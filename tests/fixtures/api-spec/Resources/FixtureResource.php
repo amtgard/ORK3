@@ -17,7 +17,6 @@ final class FixtureResource
         operationId: 'getFixturePlayer',
         summary: 'Get a fixture player',
         description: 'Returns one fixture player, as the compiler fixture for single responses.',
-        tags: ['Players'],
         security: [[], ['orkKey' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId')],
         responses: [new OA\Response(response: 200, description: 'The player', content: new OA\JsonContent(ref: '#/components/schemas/FixturePlayerEnvelope')), new OA\Response(response: 404, ref: '#/components/responses/Problem404'), new OA\Response(response: 429, ref: '#/components/responses/Problem429')],
@@ -33,7 +32,6 @@ final class FixtureResource
         operationId: 'listFixturePlayers',
         summary: 'List fixture players',
         description: 'Lists fixture players, as the compiler fixture for collections and query parameters.',
-        tags: ['Players'],
         security: [['orkKey' => []]],
         parameters: [
             new OA\Parameter(name: 'limit', in: 'query', description: 'Page size.', schema: new OA\Schema(type: 'integer', minimum: 1, maximum: 200, default: 50)),
@@ -54,7 +52,6 @@ final class FixtureResource
         operationId: 'getFixturePlayerMe',
         summary: 'Get the signed-in fixture player',
         description: 'Static path beside a dynamic one, as the compiler fixture for static routes.',
-        tags: ['Players'],
         security: [['orkKey' => [], 'bearer' => []]],
         responses: [new OA\Response(response: 200, description: 'The player', content: new OA\JsonContent(ref: '#/components/schemas/FixturePlayerEnvelope')), new OA\Response(response: 401, ref: '#/components/responses/Problem401'), new OA\Response(response: 403, ref: '#/components/responses/Problem403')],
         x: ['ork-scope' => 'account', 'ork-policy' => ['name' => 'authenticated'], 'ork-cost' => 1]
@@ -69,7 +66,6 @@ final class FixtureResource
         operationId: 'createFixturePlayerNote',
         summary: 'Create a fixture note',
         description: 'Creates a note, as the compiler fixture for bodies, idempotency and policies.',
-        tags: ['Players'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/PlayerId'),
@@ -95,7 +91,6 @@ final class FixtureResource
         operationId: 'deleteFixturePlayerNote',
         summary: 'Delete a fixture note',
         description: 'Deletes a note, as the compiler fixture for bodyless writes and deprecation.',
-        tags: ['Players'],
         security: [['orkKey' => [], 'bearer' => []]],
         deprecated: true,
         parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId'), new OA\Parameter(ref: '#/components/parameters/NoteId')],
@@ -119,7 +114,6 @@ final class FixtureResource
         operationId: 'getFixturePageCsv',
         summary: 'Export a fixture page',
         description: 'Streams CSV, as the compiler fixture for streams and string path parameters.',
-        tags: ['Players'],
         security: [['orkKey' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/Slug')],
         responses: [new OA\Response(response: 200, description: 'CSV', content: new OA\MediaType(mediaType: 'text/csv', schema: new OA\Schema(type: 'string'))), new OA\Response(response: 401, ref: '#/components/responses/Problem401'), new OA\Response(response: 403, ref: '#/components/responses/Problem403'), new OA\Response(response: 404, ref: '#/components/responses/Problem404')],

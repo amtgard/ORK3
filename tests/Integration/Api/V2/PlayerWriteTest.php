@@ -180,7 +180,7 @@ final class PlayerWriteTest extends ApiTestCase
     public function testAFieldAboveTheCallersTierIs403NamingItAndChangesNothing(): void
     {
         // self may not change officer fields
-        $r = $this->patch($this->w->target, ['persona' => 'Sneaky', 'given_name' => 'Forged', 'active' => false], ['key' => self::KEY, 'actor' => $this->w->target]);
+        $r = $this->patch($this->w->target, ['persona' => 'Sneaky', 'given_name' => 'Forged', 'surname' => 'Forged'], ['key' => self::KEY, 'actor' => $this->w->target]);
         $this->assertProblem($r, 403, 'forbidden');
         $this->assertSame(['body.given_name'], array_column($this->json($r)['errors'], 'field'), 'the first field in tier-map order');
         // an officer may not change the player's design keys (the domain would silently ignore them)
@@ -194,13 +194,13 @@ final class PlayerWriteTest extends ApiTestCase
     public function testOfficerChangesOfficerFields(): void
     {
         $until = $this->dbDate(200);
-        $r = $this->patch($this->w->target, ['given_name' => 'Officially', 'surname' => 'Renamed', 'email' => 'new@example.org', 'active' => false,
+        $r = $this->patch($this->w->target, ['given_name' => 'Officially', 'surname' => 'Renamed', 'email' => 'new@example.org',
             'park_member_since' => '2016-01-02', 'reeve_qualified' => true, 'reeve_qualified_until' => $until], ['key' => self::KEY, 'actor' => $this->w->officer]);
         $this->assertSame(200, $r->status, (string) $r->body);
         $data = $this->json($r)['data'];
         $this->assertSame('Officially', $data['given_name']);
         $this->assertSame('new@example.org', $data['email']);
-        $this->assertFalse($data['active']);
+        $this->assertTrue($data['active'], 'PATCH never retires a player (wave 3A fix: only PUT …/active does)');
         $this->assertSame('2016-01-02', $data['park_member_since']);
         $this->assertSame('1', (string) $this->w->column($this->w->target, 'reeve_qualified'));
         $this->assertSame($until, (string) $this->w->column($this->w->target, 'reeve_qualified_until'));
@@ -308,8 +308,8 @@ final class PlayerWriteTest extends ApiTestCase
         $this->assertProblem($r, 403, 'forbidden');
         $this->assertSame(['body.email'], array_column($this->json($r)['errors'], 'field'));
         $this->assertSame('officer@example.org', $this->w->column($monarch, 'email'));
-        // the park officer still edits the kingdom officer's other officer fields (no credential in them)
-        $this->assertSame(200, $this->patch($monarch, ['given_name' => 'Still'], ['key' => self::KEY, 'actor' => $this->w->officer])->status);
+        // wave 3A fix: the park officer may not change the kingdom officer's other officer fields either (lenient cover)
+        $this->assertProblem($this->patch($monarch, ['given_name' => 'Still'], ['key' => self::KEY, 'actor' => $this->w->officer]), 403, 'forbidden');
         // a kingdom officer covers a kingdom edit grant
         $r = $this->patch($monarch, ['email' => 'new-monarch@example.org'], ['key' => self::KEY, 'actor' => $kingdomOfficer]);
         $this->assertSame(200, $r->status, (string) $r->body);
@@ -343,5 +343,45 @@ final class PlayerWriteTest extends ApiTestCase
         $this->assertSame(200, $r->status, (string) $r->body);
         $this->assertSame('legend@example.org', $this->w->column($legend, 'email'));
         $this->assertSame('Remembered', $this->w->column($legend, 'given_name'));
+    }
+
+    // ---- wave 3A fix ----------------------------------------------------------------------------------------------
+
+    /** `active` is not a profile field: deactivation is PUT …/active only (W-02's set_active and its cover guard). */
+    public function testActiveIsNotAPatchField(): void
+    {
+        foreach ([$this->w->officer, $this->w->target] as $actor) {
+            $r = $this->patch($this->w->target, ['active' => false], ['key' => self::KEY, 'actor' => $actor]);
+            $this->assertProblem($r, 422, 'validation_failed');
+            $this->assertSame(['body.active'], array_column($this->json($r)['errors'], 'field'));
+        }
+        $this->assertSame('1', $this->w->column($this->w->target, 'active'));
+    }
+
+    /** Officer-tier fields on another player need the lenient cover of their grants and seats (as moderation does). */
+    public function testOfficerFieldsOnAnotherPlayerNeedCoverOfTheirAuthority(): void
+    {
+        $monarch = $this->w->officerHomedInPark(['kingdom_id' => $this->w->kingdom]);
+        $this->w->fx->insert('officer', ['kingdom_id' => $this->w->kingdom, 'park_id' => 0, 'mundane_id' => $monarch, 'role' => 'Monarch', 'system' => 0, 'authorization_id' => 0]);
+        $parkCreator = $this->w->officerHomedInPark(['park_id' => $this->w->park], 'create');
+        foreach ([$monarch, $parkCreator] as $target) {
+            foreach ([['given_name' => 'Renamed'], ['surname' => 'Renamed'], ['reeve_qualified' => true], ['park_member_since' => '2010-01-01']] as $body) {
+                $r = $this->patch($target, $body, ['key' => self::KEY, 'actor' => $this->w->officer]);
+                $this->assertProblem($r, 403, 'forbidden');
+                $this->assertSame(['body.' . array_key_first($body)], array_column($this->json($r)['errors'], 'field'));
+            }
+            $this->assertSame('Given', $this->w->column($target, 'given_name'));
+            $this->assertSame('0', $this->w->column($target, 'reeve_qualified'));
+        }
+        // a plain player homed in the park: the park officer is fine
+        $r = $this->patch($this->w->target, ['given_name' => 'Plain', 'reeve_qualified' => true], ['key' => self::KEY, 'actor' => $this->w->officer]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertSame('Plain', $this->w->column($this->w->target, 'given_name'));
+        // a kingdom officer covers the Monarch's kingdom grant and seat (Monarch seat needs create: give it)
+        $crown = $this->w->officerHomedInPark(['kingdom_id' => $this->w->kingdom], 'create');
+        $this->assertSame(200, $this->patch($monarch, ['given_name' => 'Crowned'], ['key' => self::KEY, 'actor' => $crown])->status);
+        $this->assertSame('Crowned', $this->w->column($monarch, 'given_name'));
+        // self PATCH is unchanged: the Monarch edits their own self-tier fields
+        $this->assertSame(200, $this->patch($monarch, ['persona' => 'Monarch Self'], ['key' => self::KEY, 'actor' => $monarch])->status);
     }
 }

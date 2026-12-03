@@ -278,7 +278,8 @@ final class PlayerAwardsWriteTest extends ApiTestCase
         $this->assertNull($d['award']['note']);
         $this->assertSame('', $this->w->awardsOf($this->w->target)[0]['note']);
         $this->assertSame(1, $d['recommendations_resolved']);
-        $this->assertNotNull($d['cluster_warning'], 'a recommendation left open is reported, never swallowed');
+        // Wave 3C review I-3: a recommendation the caller may not see is neither closed nor counted.
+        $this->assertNull($d['cluster_warning'], 'no warning reveals a hidden recommendation');
         $this->assertNull($this->w->row('recommendations', 'recommendations_id', $hidden)['deleted_by']);
     }
 
@@ -428,6 +429,29 @@ final class PlayerAwardsWriteTest extends ApiTestCase
         $this->assertContains($id, array_column($list, 'player_award_id'));
     }
 
+    /**
+     * CL-P3A (W-03 C-1): reactivation resolves the award through the `award_row` fact's owner_id (the holder, or stripped_from once
+     * revoked), like every other award route, instead of in the wrapper. A parent-bound fact is read only once the policy allows
+     * (G-05): a refused officer gets 403 whatever the id, an allowed one 404 for an id that is not the path player's.
+     */
+    public function testReactivationResolvesTheAwardThroughTheFactOwner(): void
+    {
+        $policy = $this->compiledRoute('deletePlayerAwardRevocation')['policy'];
+        $this->assertSame(['fact' => 'award_row', 'id' => 'path.player_award_id', 'field' => 'owner_id', 'parent' => 'path.player_id'], $policy['player']);
+
+        $revoked = $this->w->award(0, $this->w->ladder, '2024-01-01', 1, ['stripped_from' => $this->w->target, 'revoked' => 1, 'revoked_at' => '2026-01-01', 'revocation' => 'x', 'revoked_by_id' => $this->w->officer]);
+        $others = $this->w->award(0, $this->w->ladder, '2024-01-01', 1, ['stripped_from' => $this->w->plain, 'revoked' => 1, 'revoked_at' => '2026-01-01', 'revocation' => 'x', 'revoked_by_id' => $this->w->officer]);
+        $base = "/v2/players/{$this->w->target}/awards";
+        foreach ([$revoked, $others, 2147000000] as $id) {
+            $this->assertProblem($this->send('DELETE', "$base/$id/revocation", $this->w->farOfficer), 403, 'forbidden');
+        }
+        $this->assertProblem($this->send('DELETE', "$base/$others/revocation", $this->w->officer), 404, 'not_found');
+        $this->assertProblem($this->send('DELETE', "$base/2147000000/revocation", $this->w->officer), 404, 'not_found');
+        $this->assertSame(0, (int) $this->w->row('awards', 'awards_id', $others)['mundane_id']);
+        $this->assertSame(204, $this->send('DELETE', "$base/$revoked/revocation", $this->w->officer)->status);
+        $this->assertSame($this->w->target, (int) $this->w->row('awards', 'awards_id', $revoked)['mundane_id']);
+    }
+
     // ---- W-03.3: revoke all (confirm), reconciliation ------------------------------------------------------------
 
     public function testBoundaryCasesDispatch3(): void
@@ -523,7 +547,9 @@ final class PlayerAwardsWriteTest extends ApiTestCase
         $rec = $this->w->recommendation($this->w->target, $this->w->ladder, 3, $this->w->plain);
         $other = new PDO(sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8', DB_HOSTNAME, DB_PORT, DB_DATABASE), DB_USERNAME, DB_PASSWORD, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
         $name = \ApiDataAwards::grant_lock_name($this->w->target, $this->w->ladder, 3);
-        $this->assertSame('ork:grant:' . $this->w->target . ':' . $this->w->ladder . ':3', $name);
+        // database-scoped (ApiNamedLock): ork and ork_test on one server never share an honor lock
+        $this->assertSame('ork:' . DB_DATABASE . ':grant:' . $this->w->target . ':' . $this->w->ladder . ':3', $name);
+        $this->assertNotSame($name, \ApiNamedLock::lock_name('grant:' . $this->w->target . ':' . $this->w->ladder . ':3', DB_DATABASE . '_staging'));
         $this->assertSame(1, (int) $other->query("SELECT GET_LOCK('$name', 0)")->fetchColumn(), 'the second connection holds the honor');
         try {
             foreach ([$this->grantBody(['recommendation_id' => $rec]), $this->grantBody()] as $body) {
@@ -634,5 +660,82 @@ final class PlayerAwardsWriteTest extends ApiTestCase
     {
         $r = $this->call('POST', "/v2/players/{$this->w->legend}/awards/revocations", ['key' => self::KEY, 'actor' => $this->w->editOfficer, 'body' => ['revocation' => 'x'], 'query' => ['confirm' => 'true']]);
         $this->assertProblem($r, 403, 'forbidden');
+    }
+
+    // ---- CL-P3C item 3: no award carries a future date (today is the database clock's, UTC) ----------------------
+
+    public function testAGrantOrAChangeDatedAfterTodayIs422(): void
+    {
+        $count = fn (): int => (int) $this->pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . 'awards WHERE mundane_id = ' . (int) $this->w->target)->fetchColumn();
+        $before = $count();
+        $this->assertField($this->grant($this->w->officer, $this->grantBody(['date' => $this->dbDate(1)])), 'body.date');
+        $this->assertField($this->grant($this->w->officer, $this->grantBody(['date' => '2099-01-01'])), 'body.date');
+        $this->assertSame($before, $count(), 'nothing was granted');
+        $r = $this->grant($this->w->officer, $this->grantBody(['date' => $this->dbDate(0)]));
+        $this->assertSame(201, $r->status, (string) $r->body);
+
+        $id = $this->seeded();
+        $base = "/v2/players/{$this->w->target}/awards/$id";
+        $this->assertField($this->send('PATCH', $base, $this->w->officer, ['date' => $this->dbDate(1)]), 'body.date');
+        $this->assertSame('2025-06-10', substr((string) $this->w->row('awards', 'awards_id', $id)['date'], 0, 10));
+        $r = $this->send('PATCH', $base, $this->w->officer, ['date' => $this->dbDate(0)]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertSame($this->dbDate(0), substr((string) $this->w->row('awards', 'awards_id', $id)['date'], 0, 10));
+        // A change that does not send a date leaves a stored (legacy) future date alone.
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'awards SET date = ? WHERE awards_id = ?')->execute([$this->dbDate(5), $id]);
+        $this->assertSame(200, $this->send('PATCH', $base, $this->w->officer, ['rank' => 4])->status);
+    }
+
+    // ---- Wave 3C review: one rank rule and one cluster close (ApiDataRecommendations::close_granted_cluster) -----------
+
+    public function testAGrantFromARecommendationIsAtItsRankOrHigher(): void
+    {
+        $rec = $this->w->recommendation($this->w->target, $this->w->ladder, 3, $this->w->plain);
+        $low = $this->grant($this->w->officer, $this->grantBody(['recommendation_id' => $rec, 'rank' => 2]));
+        $this->assertField($low, 'body.rank');
+        $this->assertStringContainsString('the recommended rank or higher', (string) $low->body, 'the reason reaches the client (re-review: not dropped by sanitise)');
+        $this->assertSame([], $this->w->awardsOf($this->w->target));
+        $this->assertNull($this->w->row('recommendations', 'recommendations_id', $rec)['deleted_by']);
+        $r = $this->grant($this->w->officer, $this->grantBody(['recommendation_id' => $rec, 'rank' => 4]));
+        $this->assertSame(201, $r->status, (string) $r->body);
+        $this->assertSame($this->w->officer, (int) $this->w->row('recommendations', 'recommendations_id', $rec)['deleted_by']);
+    }
+
+    public function testABackdatedGrantClosesItsRecommendationButNotALaterSibling(): void
+    {
+        $rec = $this->w->recommendation($this->w->target, $this->w->ladder, 3, $this->w->plain);
+        $older = $this->w->recommendation($this->w->target, $this->w->ladder, 3, $this->w->giver, ['date_recommended' => '2024-06-01']);
+        $later = $this->w->recommendation($this->w->target, $this->w->ladder, 3, $this->w->giver, ['date_recommended' => '2026-03-01']);
+        $r = $this->grant($this->w->officer, $this->grantBody(['recommendation_id' => $rec, 'date' => '2025-01-01']));
+        $this->assertSame(201, $r->status, (string) $r->body);
+        $d = $this->json($r)['data'];
+        $this->assertSame(2, $d['recommendations_resolved'], 'the named recommendation and the one made before the grant');
+        $this->assertSame($this->w->officer, (int) $this->w->row('recommendations', 'recommendations_id', $rec)['deleted_by']);
+        $this->assertSame($this->w->officer, (int) $this->w->row('recommendations', 'recommendations_id', $older)['deleted_by']);
+        $this->assertNull($this->w->row('recommendations', 'recommendations_id', $later)['deleted_by'], 'made after the grant: not fulfilled by it');
+        $this->assertNotNull($d['cluster_warning'], 'the visible one left open is reported');
+        $this->assertStringContainsString('1 recommendation', (string) $d['cluster_warning']);
+    }
+
+    public function testAPrivateKingdomsRecommendationIsGrantedOnlyByItsKingdomAuthority(): void
+    {
+        $this->pdo->prepare('INSERT INTO ' . DB_PREFIX . "configuration (type, id, `key`, value, var_type, user_setting, allowed_values) VALUES ('Kingdom', ?, 'AwardRecsPublic', ?, 'fixed', 1, 'null')")
+            ->execute([$this->w->kingdom, json_encode('0')]);
+        $cfg = (int) $this->pdo->lastInsertId();
+        try {
+            $rec = $this->w->recommendation($this->w->target, $this->w->ladder, 3, $this->w->plain);
+            $sibling = $this->w->recommendation($this->w->target, $this->w->ladder, 3, $this->w->giver);
+            // The park officer gets 404 on GET /recommendations/{id}: here the same id is unknown (one neutral 422).
+            $r = $this->grant($this->w->officer, $this->grantBody(['recommendation_id' => $rec]));
+            $this->assertField($r, 'body.recommendation_id');
+            $this->assertStringNotContainsString('W03 reason', (string) $r->body);
+            $this->assertSame([], $this->w->awardsOf($this->w->target));
+            $r = $this->grant($this->w->kingdomOfficer, $this->grantBody(['recommendation_id' => $rec]));
+            $this->assertSame(201, $r->status, (string) $r->body);
+            $this->assertSame(2, $this->json($r)['data']['recommendations_resolved']);
+            $this->assertSame($this->w->kingdomOfficer, (int) $this->w->row('recommendations', 'recommendations_id', $sibling)['deleted_by']);
+        } finally {
+            $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'configuration WHERE configuration_id = ' . $cfg);
+        }
     }
 }

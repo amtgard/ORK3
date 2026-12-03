@@ -20,7 +20,7 @@ Never read identity or privilege from the request: the actor is `$ctx->actorId()
 
 1. `path`, HTTP method attribute, `operationId` (camelCase verbNoun, unique, never renamed after release).
 2. `summary` (one line, imperative) and `description` (what it returns or changes, who may call it, side effects, limits).
-3. `tags`: exactly one, from the list in `orkservice/Api/src/V2/OpenApi.php`.
+3. No `tags` (lint OP-17). Place the operation in the navigation manifest instead: add its `operationId` to `tools/api-spec/nav/<tag>.php` at its place in the workflow (find, create, read, update, lifecycle, remove; one path's methods together, in the order GET, PUT, POST, DELETE, PATCH). The build fails on an unplaced operation (NAV-01 to NAV-04).
 4. `security`: explicit. `[[], ['orkKey' => []]]` for public (no credential needed; a key, when sent, raises the rate limit, so generated clients should send it if configured), `[['orkKey' => []]]` for key-only, `[['orkKey' => [], 'bearer' => []]]` when an actor is needed, and `[['orkKey' => []], ['orkKey' => [], 'bearer' => []]]` for a `key` policy where a session token adds what the viewer may see (lint OP-04, OP-07). A `public` route whose output widens with an actor (drafts, officer-tier fields) may use `[[], ['orkKey' => []], ['orkKey' => [], 'bearer' => []]]`, and then declares `x-ork-actor-adds: '<what a Bearer adds>'` (required with that form, forbidden otherwise; the build appends it to the description). A `calendar_item.view` route (scope `public`) may use either empty-requirement form; `calendar_item.view` joins `link_token` as a policy that decides for itself.
 5. Every path, query and header parameter with `description`, `schema` and, for query parameters, bounds (`minimum`, `maximum`, `maxLength`, `enum`). Path parameters are `$ref`s to the shared parameters in `OpenApi.php` (names fixed in the catalog, section 0). Array query parameters declare `style: form, explode: false` (comma-separated) and `maxItems`.
 6. A request body schema for `POST`, `PUT`, `PATCH`, with `additionalProperties: false`, descriptions and at least one example. `PATCH` bodies have no `required` list: an absent property is left unchanged, `null` clears a nullable property, and any other value replaces it (merge semantics on the top level only; nested objects are replaced whole).
@@ -48,7 +48,7 @@ website shows the same value to a logged-out visitor. When unsure, choose the st
 - A `public` property is listed in `required` (always present; `null` only if declared nullable as `type: [T, 'null']`).
 - A property above `public` is never in `required`: it is omitted, not nulled, when the viewer's tier hides it.
 - Enums are lower-case snake_case strings. Clients must tolerate unknown enum values and unknown properties (say so in
-  the tag description); adding either is an additive change.
+  the tag description; the build appends that sentence to every tag); adding either is an additive change.
 - No `oneOf`, `anyOf`, `allOf` or `not` in v2.0 schemas, except the nullable reference `oneOf: [{$ref: X}, {type: 'null'}]` (SC-06). A mixed list (calendar entries, search hits) is one flat schema
   with a `kind` enum and kind-specific properties declared nullable.
 - Times: instants (created, modified, expiry, last used) are `format: date-time`, emitted in UTC with `Z`, converted

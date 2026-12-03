@@ -7,12 +7,12 @@ namespace Ork\Api\V2\Resources;
 use OpenApi\Attributes as OA;
 use Ork\Api\Kernel\Context;
 use Ork\Api\Kernel\Cursor;
-use Ork\Api\Kernel\DomainResult;
 use Ork\Api\Kernel\ErrorCodes;
 use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
+use Ork\Api\V2\Support\UnitMapping;
 
 /**
  * Units family, read routes (catalog section 6): the list, activity counts, one unit and its members.
@@ -36,7 +36,6 @@ final class UnitsResource
             . 'and by `kingdom_id` or `park_id`, which keep the units that have at least one active member whose home kingdom '
             . '(principalities included where the kingdom counts them in its statistics) or home park matches. Retired units are '
             . 'not listed; fetch one by id to see it. Pages are stable while units are added. Anyone may call it, with or without a key.',
-        tags: ['Units'],
         security: [[], ['orkKey' => []]],
         parameters: [
             new OA\Parameter(name: 'q', in: 'query', required: false, description: 'Part of the unit name.', schema: new OA\Schema(type: 'string', minLength: 1, maxLength: 100, example: 'silver')),
@@ -81,7 +80,7 @@ final class UnitsResource
         $page = $ctx->domain(\ApiDataUnits::class)->unit_page($q, $kingdomId, $parkId, $limit, $after);
         $next = $page['next'] === null ? null : Cursor::encode($page['next'], 'listUnits', $filters);
 
-        return Result::collection(array_map(self::mapSummary(...), $page['items']), 'UnitSummary', $next);
+        return Result::collection(array_map(UnitMapping::summary(...), $page['items']), 'UnitSummary', $next);
     }
 
     #[OA\Get(
@@ -91,7 +90,6 @@ final class UnitsResource
         description: 'Returns, for up to 25 units named in `ids`, how many distinct members signed in during the last twelve months. '
             . 'Unknown unit ids are left out; a unit nobody signed in for reads 0. Results are shared for five minutes. '
             . 'Anyone may call it, with or without a key.',
-        tags: ['Units'],
         security: [[], ['orkKey' => []]],
         parameters: [
             new OA\Parameter(name: 'ids', in: 'query', required: true, description: 'Comma-separated unit ids, at most 25.', style: 'form', explode: false, schema: new OA\Schema(type: 'array', minItems: 1, maxItems: 25, items: new OA\Items(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295), example: [21, 22])),
@@ -128,7 +126,6 @@ final class UnitsResource
         summary: 'Get a unit',
         description: 'Returns one unit: name, type, whether it is retired, its description and history (Markdown), its link and its heraldry '
             . 'image. The roster is `/units/{unit_id}/members`. A retired unit can still be fetched. Anyone may call it, with or without a key.',
-        tags: ['Units'],
         security: [[], ['orkKey' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/UnitId')],
         responses: [
@@ -147,28 +144,8 @@ final class UnitsResource
     public function get(Request $request, Context $ctx): Result
     {
         $unitId = $request->params['unit_id'];
-        $raw = $ctx->domain(\Unit::class)->GetUnit(['UnitId' => $unitId]);
-        // A public route answers its own 404: GetUnit reports an unknown id as status 4 (which would map to 422).
-        if (!is_array($raw['Status'] ?? null) || (int) ($raw['Status']['Status'] ?? 1) === 4) {
-            throw new Problem(404, ErrorCodes::NOT_FOUND, 'Unit not found');
-        }
-        $u = (array) (DomainResult::nested($raw)->orThrow()->payload()['Unit'] ?? []);
 
-        $heraldry = null;
-        if ((int) ($u['HasHeraldry'] ?? 0) === 1) {
-            $heraldry = self::text($ctx->domain(\Heraldry::class)->GetHeraldryUrl(['Type' => 'Unit', 'Id' => $unitId])['Url'] ?? null);
-        }
-
-        return Result::ok([
-            'unit_id' => (int) ($u['UnitId'] ?? $unitId),
-            'name' => (string) ($u['Name'] ?? ''),
-            'type' => self::type($u['Type'] ?? null),
-            'active' => (string) ($u['Active'] ?? 'Active') !== 'Retired',
-            'description' => self::text($u['Description'] ?? null),
-            'history' => self::text($u['History'] ?? null),
-            'url' => self::text($u['Url'] ?? null),
-            'heraldry_url' => $heraldry,
-        ], 'Unit');
+        return Result::ok(UnitMapping::unit($ctx, $unitId), 'Unit');
     }
 
     #[OA\Get(
@@ -178,7 +155,6 @@ final class UnitsResource
         description: 'Returns the unit\'s active members, ordered by persona: the unit role and title, and who they are (persona, home park and '
             . 'kingdom, status flags). Real names and emails are never included. A Legend stays on the list, flagged. The list holds at most '
             . '1000 members. Anyone may call it, with or without a key.',
-        tags: ['Units'],
         security: [[], ['orkKey' => []], ['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/UnitId')],
         responses: [
@@ -200,7 +176,7 @@ final class UnitsResource
         if ($rows === null) {
             throw new Problem(404, ErrorCodes::NOT_FOUND, 'Unit not found');
         }
-        $items = array_map(self::mapMember(...), $rows);
+        $items = array_map(UnitMapping::member(...), $rows);
 
         // A per-person collection (P2-16): tiers and opt-ins are evaluated against each member, not the unit.
         return Result::collection(
@@ -210,57 +186,5 @@ final class UnitsResource
             static fn (array $item): Subject => Subject::player((int) $item['player']['player_id']),
             ['count' => count($items)]
         );
-    }
-
-    private static function mapSummary(array $r): array
-    {
-        return [
-            'unit_id' => (int) $r['unit_id'],
-            'name' => (string) $r['name'],
-            'type' => self::type($r['type'] ?? null),
-        ];
-    }
-
-    private static function mapMember(array $r): array
-    {
-        return [
-            'unit_member_id' => (int) $r['unit_mundane_id'],
-            'role' => (string) $r['role'],
-            'title' => self::text($r['title'] ?? null),
-            'player' => [
-                'player_id' => (int) $r['mundane_id'],
-                'persona' => (string) $r['persona'],
-                'park_id' => self::id($r['park_id'] ?? null),
-                'park_name' => self::id($r['park_id'] ?? null) === null ? null : self::text($r['park_name'] ?? null),
-                'kingdom_id' => self::id($r['kingdom_id'] ?? null),
-                'kingdom_name' => self::id($r['kingdom_id'] ?? null) === null ? null : self::text($r['kingdom_name'] ?? null),
-                'active' => (int) ($r['active'] ?? 0) === 1,
-                'suspended' => (int) ($r['suspended'] ?? 0) === 1,
-                'is_legend' => (int) ($r['is_legend'] ?? 0) === 1,
-                'banned' => (int) ($r['penalty_box'] ?? 0) === 1,
-            ],
-        ];
-    }
-
-    /** The stored enum ('Company') as the API enum; an empty value is "none". */
-    private static function type(mixed $v): ?string
-    {
-        $t = strtolower(trim((string) $v));
-        return in_array($t, ['company', 'household', 'event'], true) ? $t : null;
-    }
-
-    private static function id(mixed $v): ?int
-    {
-        return is_numeric($v) && (int) $v > 0 ? (int) $v : null;
-    }
-
-    /** A legacy text column: '' means "none". */
-    private static function text(mixed $v): ?string
-    {
-        if ($v === null) {
-            return null;
-        }
-        $s = (string) $v;
-        return trim($s) === '' ? null : $s;
     }
 }

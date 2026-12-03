@@ -13,7 +13,9 @@ use OpenApi\Attributes as OA;
  *   - `self`: the player themself (an ORK admin also passes): persona, pronouns, the about texts, the profile design,
  *     the name display and `show_*` opt-ins, milestone visibility and the font preferences;
  *   - `officer`: an officer with edit authority over the player's home park or kingdom (or an admin): real names,
- *     email, active, park membership date and the Reeve and Corpora qualifications.
+ *     email, park membership date and the Reeve and Corpora qualifications. On ANOTHER player these also need authority
+ *     covering every grant and officer seat that player holds (403 otherwise). `active` is not here: retiring is
+ *     PUT …/active only.
  * A property above the caller's tier is 403 naming it; nothing is silently ignored. Not here: username and password
  * (PUT …/credentials), restriction, waiver, image, heraldry and dues (their own routes).
  */
@@ -73,7 +75,6 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'surname', example: 'Smith', type: 'string', description: 'Real surname; an empty string clears it.', maxLength: 50, x: ['ork-writable' => 'officer']),
         new OA\Property(property: 'other_name', example: '', type: 'string', description: 'Other (alternate) name; an empty string clears it.', maxLength: 50, x: ['ork-writable' => 'officer']),
         new OA\Property(property: 'email', example: 'bob@example.org', type: 'string', format: 'email', description: 'Email address (the password-reset address). The player changes their own through PUT /v2/me/email.', maxLength: 165, x: ['ork-writable' => 'officer']),
-        new OA\Property(property: 'active', example: true, type: 'boolean', description: 'False retires the player.', x: ['ork-writable' => 'officer']),
         new OA\Property(property: 'park_member_since', example: '2015-04-11', type: 'string', format: 'date', description: 'Date the player joined their home park.', x: ['ork-writable' => 'officer']),
         new OA\Property(property: 'reeve_qualified', example: true, type: 'boolean', description: 'Holds a Reeve qualification.', x: ['ork-writable' => 'officer']),
         new OA\Property(property: 'reeve_qualified_until', example: '2027-06-30', type: 'string', format: 'date', description: 'End of the Reeve qualification.', x: ['ork-writable' => 'officer']),

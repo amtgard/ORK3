@@ -14,6 +14,7 @@ use Ork\Api\Kernel\Middleware\CredentialsInQuery;
 use Ork\Api\Kernel\Middleware\EndActorSession;
 use Ork\Api\Kernel\Middleware\ErrorBoundary;
 use Ork\Api\Kernel\Middleware\Idempotency;
+use Ork\Api\Kernel\Middleware\IdempotencyReplay;
 use Ork\Api\Kernel\Middleware\InputValidation;
 use Ork\Api\Kernel\Middleware\KeyAuth;
 use Ork\Api\Kernel\Middleware\PolicyCheck;
@@ -62,6 +63,7 @@ final class KernelFactory
         ScopeCheck::class,
         InputValidation::class,
         Preconditions::class,
+        IdempotencyReplay::class,
         PolicyCheck::class,
         Idempotency::class,
         CacheHeaders::class,
@@ -104,6 +106,8 @@ final class KernelFactory
         $engine = $o['engine'] ?? new PolicyEngine(new PolicyRegistry());
         // R-00.2 (P2-01): the semaphore and result cache share the limiter's Store; handlers reach them through Context.
         Context::useShared(new Semaphore($store, \Closure::fromCallable($logger)), new ResultCache($store, \Closure::fromCallable($logger)), $engine);
+        // CL-P3B: one Idempotency serves both places; IdempotencyReplay answers a completed record's retry before the policy.
+        $idempotency = new Idempotency($o['idempotency'] ?? null);
 
         return [
             new RequestId(),
@@ -124,8 +128,9 @@ final class KernelFactory
             new ScopeCheck(),
             new InputValidation(),
             new Preconditions(),
+            new IdempotencyReplay($idempotency),
             new PolicyCheck($engine),
-            new Idempotency($o['idempotency'] ?? null),
+            $idempotency,
             new CacheHeaders(),
             new Present(new Presenter($schemas)),
         ];

@@ -11,9 +11,13 @@ declare(strict_types=1);
  *   php tools/api-spec/build.php --check      lint, rebuild into a temp dir and fail when any output differs
  *                                             from the file on disk (under --out, default orkservice/Api)
  *   php tools/api-spec/build.php --src=PATH   scan PATH (repeatable) instead of orkservice/Api/src/V2; for tests
+ *   php tools/api-spec/build.php --nav=DIR    read the navigation manifest from DIR instead of tools/api-spec/nav; for tests
  *
  * Both modes run the ORK lint rules (standard section 3) before anything is written, so a route with
  * incomplete documentation never compiles. The generated files are untouched when lint fails.
+ *
+ * Tags, their order and the explorer's sections come from the navigation manifest (tools/api-spec/nav, DOC-IA);
+ * its gates (NAV-01 to NAV-04) run with the lint rules.
  *
  * Never loads startup.php (no database). Composer's autoloader (swagger-php is
  * a dev dependency) is found under ORK_API_TOOLS_ROOT first, then this
@@ -45,11 +49,12 @@ if ($autoload === null) {
 
 require $autoload;
 require_once $root . '/orkservice/Api/autoload.php';
-foreach (['BuildError', 'Scanner', 'SchemaCompiler', 'RouteCompiler', 'SpecWriter', 'Linter'] as $class) {
+foreach (['BuildError', 'Scanner', 'SchemaCompiler', 'RouteCompiler', 'NavManifest', 'SpecWriter', 'Linter'] as $class) {
     require_once __DIR__ . '/src/' . $class . '.php';
 }
 
 $outDir = $root . '/orkservice/Api';
+$navDir = __DIR__ . '/nav';
 $check = false;
 $sources = [];
 foreach (array_slice($argv, 1) as $arg) {
@@ -58,6 +63,9 @@ foreach (array_slice($argv, 1) as $arg) {
     } elseif (strncmp($arg, '--src=', 6) === 0) {
         $path = substr($arg, 6);
         $sources[] = $path !== '' && $path[0] === '/' ? $path : $root . '/' . $path;
+    } elseif (strncmp($arg, '--nav=', 6) === 0) {
+        $path = rtrim(substr($arg, 6), '/');
+        $navDir = $path !== '' && $path[0] === '/' ? $path : $root . '/' . $path;
     } elseif ($arg === '--check') {
         $check = true;
     } else {
@@ -76,10 +84,12 @@ fwrite(STDOUT, sprintf("api-spec: PHP %s, swagger-php %s, autoloader %s\n", PHP_
  *
  * @return array{0: array<string, string>, 1: list<array{rule: string, where: string, message: string}>}
  */
-$buildAndLint = static function () use ($root, $sources): array {
+$buildAndLint = static function () use ($root, $sources, $navDir): array {
     $scanned = $sources === [] ? [$root . '/orkservice/Api/src/V2'] : $sources;
+    $nav = \Ork\ApiSpec\NavManifest::load($navDir);
     $scan = (new \Ork\ApiSpec\Scanner($scanned))->scan();
-    $outputs = (new \Ork\ApiSpec\SpecWriter())->outputs($scan['spec'], $scan['handlers']);
+    $sourceViolations = \Ork\ApiSpec\Linter::sourceTags(\Ork\ApiSpec\SpecWriter::toArray($scan['spec']));
+    $outputs = (new \Ork\ApiSpec\SpecWriter())->outputs($scan['spec'], $scan['handlers'], $nav);
     $doc = json_decode($outputs[\Ork\ApiSpec\SpecWriter::SPEC_FILE], true, 512, JSON_THROW_ON_ERROR);
     // DOC-01 checks the real resource classes only when this build scans them: a --src build of fixtures must not
     // report the real resources' public methods as undocumented (their attributes were not scanned).
@@ -90,7 +100,7 @@ $buildAndLint = static function () use ($root, $sources): array {
             $doc01 = $resourcesDir;
         }
     }
-    $violations = \Ork\ApiSpec\Linter::lint($doc, $scan['handlers'], $doc01);
+    $violations = array_merge($sourceViolations, $nav->violations($doc), \Ork\ApiSpec\Linter::lint($doc, $scan['handlers'], $doc01));
     return [$outputs, $violations];
 };
 

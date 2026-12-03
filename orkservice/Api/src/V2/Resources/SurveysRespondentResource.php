@@ -39,7 +39,6 @@ final class SurveysRespondentResource
         description: 'Returns what a survey share link shows anyone, signed in or not (the website\'s link card): the title, who the '
             . 'survey is for, whether answering earns a bonus credit and its scheduled close, both only while it is open. Nothing about the '
             . 'questions. A draft survey, or a slug that names no survey, is 404.',
-        tags: ['Surveys'],
         security: [[], ['orkKey' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/Slug')],
         responses: [
@@ -80,10 +79,10 @@ final class SurveysRespondentResource
         description: 'Returns whether the caller may answer the survey now and, when they may, its pages, questions and options (choices '
             . 'of a question set to randomize in the caller\'s own stable order), the copy and runner options, whether a full-data '
             . 'response would earn them a bonus credit, and their saved draft. When they may not (closed, not open yet, outside the '
-            . 'audience, already answered, banned, ...), only the title, who runs it and the reason. A pure read: opening the runner '
+            . 'audience, already answered, banned, ...), only the title, who runs it and the reason. The draft is returned only to a signed-in '
+            . 'player (a key that acts as its owner gets `draft: null`). A pure read: opening the runner '
             . 'is recorded by `POST /surveys/{survey_id}/starts`. `preview=true` lets a manager see it as a respondent would, whatever '
             . 'the audience rules. A draft survey is 404 for anyone who does not manage it.',
-        tags: ['Surveys'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/SurveyId'),
@@ -144,7 +143,6 @@ final class SurveysRespondentResource
             . '(outside its audience), `inactive`, `event_attendance`, `recent_attendance`, `tenure`, `completed` or `banned`. '
             . '`editing` is true when they already answered and may still change that response. A draft survey is 404 for anyone '
             . 'who does not manage it.',
-        tags: ['Surveys'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/SurveyId')],
         responses: [
@@ -183,7 +181,6 @@ final class SurveysRespondentResource
             . 'home park, kingdom or an event they attended and whose audience rules they meet, plus ones they answered and may '
             . 'still change (`editable`). Each says whether they have a draft and whether a full-data response would earn a bonus '
             . 'credit. At most 200; `meta.truncated` says when the list was cut.',
-        tags: ['Me'],
         security: [['orkKey' => [], 'bearer' => []]],
         responses: [
             new OA\Response(response: 200, description: 'The available surveys.', content: new OA\JsonContent(ref: '#/components/schemas/SurveyAvailableListEnvelope')),
@@ -226,7 +223,6 @@ final class SurveysRespondentResource
             . 'reaches names it with `grantor_type` and `grantor_id` and sees, while the survey is open or closed, the switches related '
             . 'to that org, plus `mine`: its own switch, whether they may turn it on or off, and a dry run of turning it on. '
             . 'Anyone else is refused (403).',
-        tags: ['Surveys'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/SurveyId'),
@@ -295,19 +291,7 @@ final class SurveysRespondentResource
     {
         $surveyId = (int) $row['survey_id'];
         $data = $ctx->domain(\ApiDataSurveys::class);
-        $images = [];
-        foreach ($data->survey_images($surveyId) as $img) {
-            $images[(int) $img['image_id']] = SurveyMapping::image($img, $survey);
-        }
-        $options = [];
-        foreach ($data->survey_options($surveyId) as $o) {
-            $options[(int) $o['question_id']][] = $o;
-        }
-        $questions = [];
-        foreach ($data->survey_questions($surveyId) as $q) {
-            $q['options'] = $options[(int) $q['question_id']] ?? [];
-            $questions[] = $q;
-        }
+        ['images' => $images, 'questions' => $questions] = SurveyMapping::load($data, $survey, $surveyId);
         // The runner's stable per-respondent shuffle (SurveyResponse::definitionForRespondent): same seed, same order.
         $seed = (int) crc32($surveyId . '-' . $actor);
         $order = static fn (array $q, array $mapped): array => !empty(SurveyMapping::settings((string) $q['type'], $q['settings'] ?? null)['randomize'])
@@ -318,7 +302,9 @@ final class SurveysRespondentResource
         $credit = new \SurveyCredit();
         $creditAvailable = $editing ? false : ($preview ? $credit->hasConfigs($surveyId) : $credit->creditAvailableFor($row, $actor));
         $draft = null;
-        if (!$preview && !empty($row['allow_resume'])) {
+        // W-19 fix round 1 (I-1): a draft is the player's own unsent (or edited) answers; a key acting as its owner may
+        // not answer (W-19 ruling), so it never reads one back either. Only a Bearer session gets the draft.
+        if (!$preview && !empty($row['allow_resume']) && $ctx->principal->actorVia === 'session') {
             $d = $data->survey_draft($surveyId, $actor);
             if ($d !== null) {
                 $answers = json_decode($d['answers_json'], true);

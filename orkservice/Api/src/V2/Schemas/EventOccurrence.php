@@ -17,7 +17,7 @@ use OpenApi\Attributes as OA;
     description: 'One dated occurrence of an event. Start and end are wall-clock times at the event, with no zone.',
     required: [
         'occurrence_id', 'event_id', 'start', 'end', 'current', 'price', 'description', 'url', 'url_name', 'address', 'city',
-        'province', 'postal_code', 'country', 'location', 'map_url', 'map_url_name', 'at_park_id', 'modified',
+        'province', 'postal_code', 'country', 'location', 'map_url', 'map_url_name', 'at_park_id', 'event_type', 'modified',
     ],
     properties: [
         new OA\Property(property: 'occurrence_id', type: 'integer', format: 'int64', description: 'Occurrence id.', example: 412, x: ['ork-visibility' => 'public']),
@@ -38,6 +38,7 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'map_url', type: ['string', 'null'], description: 'Map link as entered; null when none.', example: 'https://maps.example.org/?q=1+Main+St', x: ['ork-visibility' => 'public']),
         new OA\Property(property: 'map_url_name', type: ['string', 'null'], description: 'Label for the map link; null when none.', example: 'Map', x: ['ork-visibility' => 'public']),
         new OA\Property(property: 'at_park_id', type: ['integer', 'null'], format: 'int64', description: 'Park the occurrence is held at, when that differs from a free address; null when none.', example: 7, x: ['ork-visibility' => 'public']),
+        new OA\Property(property: 'event_type', type: ['string', 'null'], enum: ['coronation', 'midreign', 'endreign', 'crown_qualifications', 'day_event', 'park_raid', 'meeting', 'althing', 'interkingdom_event', 'weaponmaster', 'warmaster', 'dragonmaster', 'other', null], description: 'What kind of event this is, for the calendar; null when none is set. The same values the occurrence writes accept; an older stored type outside this list reads as `other`.', example: 'day_event', x: ['ork-visibility' => 'public']),
         new OA\Property(property: 'modified', type: ['string', 'null'], format: 'date-time', description: 'When the occurrence was last changed (UTC).', example: '2026-11-30T18:04:05Z', x: ['ork-visibility' => 'public']),
     ]
 )]

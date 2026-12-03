@@ -32,7 +32,6 @@ final class CourtReportsResource
             . 'number of honors given. Name `kingdom_id` or `park_id`. The window is `from` to `to` (default: the last six months), at most '
             . '366 days. A park report includes kingdom courts that honored players whose home is that park. Signed-in callers only, as on '
             . 'the website: a report names its recipients. Draft, published and unfinished courts never appear.',
-        tags: ['Courts'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(name: 'kingdom_id', in: 'query', required: false, description: 'The kingdom to report on; required unless `park_id` is given.', schema: new OA\Schema(type: 'integer', minimum: 1, maximum: 4294967295, example: 14)),
@@ -107,7 +106,6 @@ final class CourtReportsResource
             . 'who gave it and the scroll and regalia makers, with artisans. Honors whose award was revoked are left out and a citation that '
             . 'would reveal a hidden recommendation is withheld. A court that does not exist or is not complete answers 404. Signed-in '
             . 'callers only, as on the website.',
-        tags: ['Courts'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/CourtId')],
         responses: [

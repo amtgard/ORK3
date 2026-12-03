@@ -13,7 +13,6 @@ use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
 use Ork\Api\V2\Support\EventMapping as M;
-use Ork\Api\V2\Support\EventPageData;
 use Ork\Api\V2\Support\EventVisibility;
 
 /**
@@ -33,7 +32,6 @@ final class EventOccurrencesResource
         summary: 'List an event\'s occurrences',
         description: 'Returns every dated occurrence of the event, latest start first (at most 1000; `meta.count` is the full '
             . 'number). A draft event answers 404 unless the caller may manage it. No credentials are needed for a published event.',
-        tags: ['Events'],
         security: [[], ['orkKey' => []], ['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/EventId')],
         responses: [
@@ -58,7 +56,7 @@ final class EventOccurrencesResource
         // checked above, so that is an empty list). `Current => 0` always: the key is read unguarded (P2-30).
         $r = DomainResult::nested($ctx->domain(\Event::class)->GetEventDetails(['EventId' => $eventId, 'Current' => 0]));
         $rows = $r->isOk() ? (array) ($r->payload()['CalendarEventDetails'] ?? []) : self::emptyOnNoRows($r);
-        $items = array_map(M::occurrence(...), $rows);
+        $items = array_map(M::occurrence(...), M::withEventTypes($ctx, $rows));
         // Latest start first, then newest id (the domain's own ORDER BY is not applied by its yapo find()).
         usort($items, static fn (array $a, array $b): int => [(string) $b['start'], $b['occurrence_id']] <=> [(string) $a['start'], $a['occurrence_id']]);
         return Result::collection(array_slice($items, 0, self::MAX_OCCURRENCES), 'EventOccurrence', null, null, ['count' => count($items)]);
@@ -70,7 +68,6 @@ final class EventOccurrencesResource
         summary: 'Get an occurrence by id',
         description: 'Returns one occurrence looked up by its own id, without its event. An occurrence of a draft event answers '
             . '404 unless the caller may manage it. No credentials are needed for a published event.',
-        tags: ['Events'],
         security: [[], ['orkKey' => []], ['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/OccurrenceId')],
         responses: [
@@ -101,7 +98,6 @@ final class EventOccurrencesResource
             . 'links, staff and schedule. Staff capability flags are shown to the event\'s officers and admins only. An '
             . 'occurrence that is not the event\'s, or of a draft event the caller may not manage, answers 404. No credentials '
             . 'are needed for a published event.',
-        tags: ['Events'],
         security: [[], ['orkKey' => []], ['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/EventId'), new OA\Parameter(ref: '#/components/parameters/OccurrenceId')],
         responses: [
@@ -121,35 +117,8 @@ final class EventOccurrencesResource
         $eventId = $request->params['event_id'];
         $occurrenceId = $request->params['occurrence_id'];
         EventVisibility::visibleOccurrence($ctx, $occurrenceId, $eventId);
-        $page = EventPageData::get($ctx, $eventId, $occurrenceId);
-        $event = $ctx->domain(\ApiDataEvents::class)->event_rows([$eventId])[$eventId] ?? null;
-        if (!is_array($event)) {
-            throw new Problem(404, ErrorCodes::NOT_FOUND, 'Occurrence not found');
-        }
-        $atPark = is_array($page['AtPark'] ?? null) ? $page['AtPark'] : [];
 
-        return Result::ok([
-            'event' => M::summary($event),
-            'occurrence' => $this->occurrenceRow($ctx, $occurrenceId),
-            'occurrence_count' => (int) ($page['CalendarDetailCount'] ?? 1),
-            'venue_name' => M::text($atPark['Name'] ?? null),
-            'venue_address' => M::text($atPark['Address'] ?? null),
-            'venue_city' => M::text($atPark['City'] ?? null),
-            'venue_province' => M::text($atPark['Province'] ?? null),
-            'venue_postal_code' => M::text($atPark['PostalCode'] ?? null),
-            'venue_location' => M::text($atPark['Location'] ?? null),
-            'fees' => array_map(static fn (array $f): array => [
-                'admission_type' => (string) ($f['AdmissionType'] ?? ''),
-                'cost' => (float) ($f['Cost'] ?? 0),
-            ], (array) ($page['EventFees'] ?? [])),
-            'links' => array_map(static fn (array $l): array => [
-                'title' => (string) ($l['Title'] ?? ''),
-                'url' => (string) ($l['Url'] ?? ''),
-                'icon' => M::text($l['Icon'] ?? null),
-            ], (array) ($page['ExternalLinks'] ?? [])),
-            'staff' => array_map(M::staff(...), (array) ($page['StaffList'] ?? [])),
-            'schedule' => array_map(M::scheduleItem(...), (array) ($page['ScheduleList'] ?? [])),
-        ], 'EventOccurrenceDetail', Subject::event($eventId));
+        return Result::ok(M::occurrenceDetail($ctx, $eventId, $occurrenceId), 'EventOccurrenceDetail', Subject::event($eventId));
     }
 
     #[OA\Get(
@@ -159,7 +128,6 @@ final class EventOccurrencesResource
         description: 'Returns how many players are going to, or interested in, each listed occurrence (up to 100 ids), in the '
             . 'order asked. Ids that do not exist, and occurrences of draft events the caller may not manage, are left out. '
             . 'No credentials are needed.',
-        tags: ['Events'],
         security: [[], ['orkKey' => []], ['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(
@@ -225,7 +193,6 @@ final class EventOccurrencesResource
         description: 'Returns current occurrences of published events starting in a date window (default: today to 90 days '
             . 'ahead, at most 366 days) within `distance_km` of a point, by week of start and then distance, at most `limit` '
             . '(default 12, at most 100). Draft events are never listed. Needs a signed-in player; costs 5.',
-        tags: ['Events'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(name: 'lat', in: 'query', required: true, description: 'Latitude of the point.', schema: new OA\Schema(type: 'number', minimum: -90, maximum: 90, example: 30.27)),
@@ -302,15 +269,10 @@ final class EventOccurrencesResource
 
     // ---- helpers ------------------------------------------------------------------------------------------------
 
-    /** One occurrence through GetEventDetail (NESTED status); the caller has already proved it exists and is visible. */
+    /** One occurrence (EventMapping::occurrenceRow); the caller has already proved it exists and is visible. */
     private function occurrenceRow(Context $ctx, int $occurrenceId): array
     {
-        $r = DomainResult::nested($ctx->domain(\Event::class)->GetEventDetail(['EventCalendarDetailId' => $occurrenceId]));
-        $row = $r->isOk() ? ($r->payload()['CalendarEventDetails'][0] ?? null) : null;
-        if (!is_array($row)) {
-            throw new Problem(404, ErrorCodes::NOT_FOUND, 'Occurrence not found');
-        }
-        return M::occurrence($row);
+        return M::occurrenceRow($ctx, $occurrenceId);
     }
 
     /** A failed domain list read: status 4 (InvalidParameter, "no rows") is an empty list, anything else throws. */

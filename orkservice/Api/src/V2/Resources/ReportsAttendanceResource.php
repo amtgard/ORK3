@@ -25,11 +25,10 @@ final class ReportsAttendanceResource
     #[OA\Get(
         path: '/v2/reports/active-kingdoms',
         operationId: 'listReportsActiveKingdoms',
-        summary: 'Active kingdoms with attendance figures',
+        summary: 'List active kingdoms with attendance figures',
         description: 'Returns every active kingdom and principality with its park count and attendance over rolling windows: player-weeks in the last 26 weeks, '
             . 'player-months and the average distinct players per month in the last 12 months, and the parks with attendance in the last 4 weeks. '
             . '`attendance_type` narrows the figures to in-person or online sign-ins. The answer names no player and is kept on the server for 10 minutes. Anyone may call it, with or without a key.',
-        tags: ['Reports'],
         security: [[], ['orkKey' => []]],
         parameters: [
             new OA\Parameter(name: 'attendance_type', in: 'query', required: false, description: 'Count all sign-ins (default), in-person only or online only.', schema: new OA\Schema(type: 'string', enum: ['all', 'in_person', 'online'], default: 'all', example: 'all')),
@@ -73,11 +72,10 @@ final class ReportsAttendanceResource
     #[OA\Get(
         path: '/v2/reports/top-parks',
         operationId: 'listReportsTopParks',
-        summary: 'Top parks by attendance',
+        summary: 'List the top parks by attendance',
         description: 'Returns the active parks of active kingdoms ranked by player-weeks of attendance in a window (a player counts once per week), highest first. '
             . '`from` and `to` give the window (at most 366 days; the default is the last 365 days), `limit` the number of parks (default 25). '
             . 'The answer names no player and is kept on the server for 10 minutes. Anyone may call it, with or without a key.',
-        tags: ['Reports'],
         security: [[], ['orkKey' => []]],
         parameters: [
             new OA\Parameter(name: 'from', in: 'query', required: false, description: 'First day of the window, YYYY-MM-DD.', schema: new OA\Schema(type: 'string', format: 'date', maxLength: 10, example: '2026-01-01')),
@@ -124,10 +122,9 @@ final class ReportsAttendanceResource
     #[OA\Get(
         path: '/v2/reports/kingdoms/{kingdom_id}/park-averages',
         operationId: 'listReportsKingdomParkAverages',
-        summary: 'Weekly attendance of a kingdom\'s parks',
+        summary: 'List the weekly attendance of a kingdom\'s parks',
         description: 'Returns each active park of the kingdom with its player-weeks of attendance over the last `weeks` weeks (default 26), by park name. '
             . 'The list shows the kingdom\'s own parks only; principalities have their own. The answer names no player and is kept on the server for 10 minutes. Anyone may call it, with or without a key.',
-        tags: ['Reports'],
         security: [[], ['orkKey' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/KingdomId'),
@@ -174,10 +171,9 @@ final class ReportsAttendanceResource
     #[OA\Get(
         path: '/v2/reports/kingdoms/{kingdom_id}/park-monthly-averages',
         operationId: 'listReportsKingdomParkMonthlyAverages',
-        summary: 'Monthly attendance averages of a kingdom\'s parks',
+        summary: 'List the monthly attendance averages of a kingdom\'s parks',
         description: 'Returns, for each park of the kingdom with attendance in the last year, the average number of distinct players per month, '
             . 'counted over the months the park had attendance. The answer names no player and is kept on the server for 10 minutes. Anyone may call it, with or without a key.',
-        tags: ['Reports'],
         security: [[], ['orkKey' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/KingdomId'),
@@ -212,11 +208,10 @@ final class ReportsAttendanceResource
     #[OA\Get(
         path: '/v2/reports/kingdoms/{kingdom_id}/extended-park-averages',
         operationId: 'getReportsKingdomExtendedParkAverages',
-        summary: 'Extended park averages of a kingdom',
+        summary: 'Get the extended park averages of a kingdom',
         description: 'Returns, for every park of the kingdom (and its principalities) with figures, weekly attendance over 6 months, the monthly average and the distinct '
             . 'players and home-park members over 12 months, plus the kingdom-wide totals. An ORK admin (with the admin:read scope) also gets the figures for the period before. '
             . 'The answer names no player and is kept on the server for 20 minutes. The signed-in admin form is never shared with other callers. Anyone may call it, with or without a key.',
-        tags: ['Reports'],
         security: [[], ['orkKey' => []], ['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/KingdomId'),

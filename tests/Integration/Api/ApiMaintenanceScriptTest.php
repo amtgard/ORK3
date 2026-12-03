@@ -63,7 +63,7 @@ final class ApiMaintenanceScriptTest extends TestCase
             $row = $kf->seedApiKey(['owner_mundane_id' => $owner, 'acts_as_owner' => 1, 'status' => 'pending', 'secret_hash' => '', 'created_at' => gmdate('Y-m-d H:i:s', time() - 9 * 86400)])['row'];
             $id = (int)$row['api_key_id'];
             $out = $this->run_script();
-            $this->assertMatchesRegularExpression('/pending key requests expired [1-9]\d*, idempotency rows purged \d+, actor sessions purged \d+/', $out);
+            $this->assertMatchesRegularExpression('/pending key requests expired [1-9]\d*, idempotency rows purged \d+, respondent idempotency rows purged \d+, actor sessions purged \d+/', $out);
             $this->assertSame('revoked', $pdo->query('SELECT status FROM ' . DB_PREFIX . 'api_key WHERE api_key_id = ' . $id)->fetchColumn());
             $this->assertSame(1, (int)$pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . "api_audit WHERE api_key_id = $id AND event = 'key.request_expired'")->fetchColumn());
             $out = $this->run_script('actor-sessions');
@@ -73,6 +73,54 @@ final class ApiMaintenanceScriptTest extends TestCase
             $pdo->exec('DELETE FROM ' . DB_PREFIX . 'notification WHERE mundane_id = ' . (int)$owner);
             $kf->cleanup();
             $pf->cleanup();
+        }
+    }
+
+    /** CL-P3C item 4: the operations flagged `x-ork-audit: respondent` are read from the compiled route table. */
+    public function testRespondentOperationsComeFromTheRouteTable(): void
+    {
+        require_once dirname(__DIR__, 3) . '/bin/api-maintenance.php';
+        $ops = api_maintenance_respondent_operations();
+        sort($ops);
+        $this->assertSame(['createSurveyResponse', 'createSurveyStart', 'replaceSurveyResponsesMine', 'setSurveyDraft'], $ops);
+        $this->assertSame(['a'], api_maintenance_respondent_operations(['ops' => [['id' => 'a', 'audit' => 'respondent'], ['id' => 'b'], ['id' => 'c', 'audit' => 'other']]]));
+    }
+
+    /**
+     * CL-P3C item 4: `--only=respondent-idempotency` (hourly) removes the respondent operations' records older than the
+     * kernel's retention (ten minutes) and nothing else; the daily run includes the step.
+     */
+    public function testTheRespondentPurgeRemovesOnlyOldRespondentRecords(): void
+    {
+        if (!ork3_test_db_available()) {
+            $this->markTestSkipped('Test database is not available.');
+        }
+        require_once dirname(__DIR__, 3) . '/bin/api-maintenance.php';
+        $pdo = new PDO(sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8', DB_HOSTNAME, DB_PORT, DB_DATABASE), DB_USERNAME, DB_PASSWORD, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+        $tag = 'clp3c-' . bin2hex(random_bytes(6));
+        $seed = function (string $op, int $ageSeconds, string $name) use ($pdo, $tag): int {
+            $pdo->prepare('INSERT INTO ' . DB_PREFIX . 'api_idempotency (api_key_id, actor_mundane_id, operation, idem_key_hash, request_hash, state, response_status,'
+                . " response_body, response_headers, created_at) VALUES (0, 0, ?, ?, ?, 'done', 201, '', '{}', ?)")
+                ->execute([$op, hash('sha256', $tag . $name), hash('sha256', 'r'), date('Y-m-d H:i:s', time() - $ageSeconds)]);
+            return (int) $pdo->lastInsertId();
+        };
+        $ids = [];
+        try {
+            $ids['old_submit'] = $seed('createSurveyResponse', 11 * 60, 'a');
+            $ids['old_edit'] = $seed('replaceSurveyResponsesMine', 3600, 'b');
+            $ids['new_submit'] = $seed('createSurveyResponse', 5 * 60, 'c');
+            $ids['old_other'] = $seed('createPlayerAward', 3600, 'd');
+            $left = fn (): array => array_keys(array_filter($ids, fn (int $id): bool => (bool) $pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . "api_idempotency WHERE api_idempotency_id = $id")->fetchColumn()));
+
+            $out = $this->run_script('respondent-idempotency');
+            $this->assertMatchesRegularExpression('/^respondent idempotency rows purged [2-9]\d*$/', $out);
+            $this->assertSame(['new_submit', 'old_other'], $left());
+
+            $ids['old_start'] = $seed('createSurveyStart', 20 * 60, 'e');
+            $this->assertMatchesRegularExpression('/respondent idempotency rows purged [1-9]\d*/', $this->run_script());
+            $this->assertSame(['new_submit', 'old_other'], $left());
+        } finally {
+            $pdo->exec('DELETE FROM ' . DB_PREFIX . 'api_idempotency WHERE api_idempotency_id IN (' . implode(',', array_map('intval', $ids ?: [0])) . ')');
         }
     }
 }

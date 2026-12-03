@@ -25,7 +25,6 @@ final class LiveResource
         description: 'Returns sign-in counts for the last 24 hours, the last 3 hours and the last 30 minutes, per park and per event, with the '
             . 'park or event place and each park\'s current weather from the ORK weather cache. No player is named. The name of an event that is '
             . 'not published (a draft) is null. Anyone may call it, with or without a key.',
-        tags: ['Live'],
         security: [[], ['orkKey' => []]],
         responses: [
             new OA\Response(response: 200, description: 'The live counts.', content: new OA\JsonContent(ref: '#/components/schemas/LiveStatsEnvelope')),
@@ -99,7 +98,6 @@ final class LiveResource
         description: 'Returns up to 50 of the latest sign-ins of the last 24 hours, newest first, for a live ticker: when, where, whether it was the '
             . 'player\'s first ever and whether they signed in themself or online. The player is never named. The name of an event that is not '
             . 'published (a draft) is null. Anyone may call it, with or without a key.',
-        tags: ['Live'],
         security: [[], ['orkKey' => []]],
         responses: [
             new OA\Response(response: 200, description: 'The recent sign-ins.', content: new OA\JsonContent(ref: '#/components/schemas/LiveSigninListEnvelope')),

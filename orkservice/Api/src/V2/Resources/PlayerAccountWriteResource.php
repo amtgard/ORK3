@@ -28,7 +28,7 @@ use Ork\Api\V2\Support\PlayerWriteGuard;
  * player's credentials need authority covering each of their grants (I-2, PlayerWriteGuard::refuseUncoveredGrants);
  * a Legend refusal carries its reason (M-5); invisible-only usernames are 422 (M-7); a failed session purge is 500 (M-3).
  *
- * Domain calls (P3-06): UpdatePlayer through ApiDataPlayers::update_credentials (flat standard; 3 with `Field` for a
+ * Domain calls (P3-06): UpdatePlayer and the session purge through ApiDataPlayers::change_credentials (flat standard; 3 with `Field` for a
  * taken username -> 409); SaveOwnEmail through ApiDataPlayers::save_own_email (flat standard); SaveDietaryPreferences
  * (returns true) through ApiDataPlayers::save_dietary (flat standard); DestroySessionsForUser (flat standard, ignored
  * beyond the call: the change already happened).
@@ -61,10 +61,9 @@ final class PlayerAccountWriteResource
             . 'per-username limit as sign-in (5 attempts per 15 minutes; a wrong password is 403 and counts as a failed sign-in). An officer with edit '
             . 'authority over the player\'s home park or kingdom (or an ORK admin) may change another player\'s without it, but must send a new password '
             . 'with a new username, and needs authority covering every officer grant that player holds (a park officer cannot reset a kingdom '
-            . 'officer). Only an ORK admin may change an ORK admin\'s. A key that acts as its owner cannot call this. A username already in use is 409. Afterwards your other sessions '
+            . 'officer). An officer with authority over either the source or the destination park may move an ordinary player and then set that player\'s credentials, as on the website; players who hold grants or officer seats, own events or manage an event\'s staff are protected. Only an ORK admin may change an ORK admin\'s. A key that acts as its owner cannot call this. A username already in use is 409. Afterwards your other sessions '
             . 'are signed out (this one stays); when an officer changes another player\'s credentials, all of that player\'s sessions end. A Legend\'s '
             . 'login cannot be changed. Nothing is returned, and the password is never echoed or logged.',
-        tags: ['Players'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/PlayerCredentialsInput')),
@@ -120,18 +119,13 @@ final class PlayerAccountWriteResource
             throw self::invalid('password', 'required', 'A new username needs a new password: the stored password is keyed on the username.');
         }
 
-        $r = $ctx->domain(\ApiDataPlayers::class)->update_credentials($ctx->token(), $ctx->actorId(), $playerId, $username, $password);
+        // The credential write and its session purge are one ApiData method (wave 3A review, minor 3).
+        $r = $ctx->domain(\ApiDataPlayers::class)->change_credentials($ctx->token(), $ctx->actorId(), $playerId, $username, $password);
         PlayerWriteGuard::throwFieldError($r, ['UserName' => 'username']);
         PlayerWriteGuard::throwForbiddenWithReason($r);
         DomainResult::flat($r)->orThrow();
-
-        // M-3: the session purge is part of the change; if it fails the caller must not read success.
-        if ($self) {
-            $ended = DomainResult::flat($ctx->domain(\Authorization::class)->DestroySessionsForUser(['Token' => $ctx->token(), 'KeepCurrent' => true]))->isOk();
-        } else {
-            $ended = $ctx->domain(\ApiDataPlayers::class)->end_all_sessions($playerId) !== null;
-        }
-        if (!$ended) {
+        if (($r['SessionsEnded'] ?? false) !== true) {
+            // M-3: the purge is part of the change; if it failed the caller must not read success.
             throw new Problem(500, ErrorCodes::INTERNAL_ERROR, 'sessions not ended', 'The credentials were changed but the other sessions could not be ended; sign out everywhere and try again.');
         }
         if ($bucket !== null) {
@@ -148,7 +142,6 @@ final class PlayerAccountWriteResource
             . '`current_password`. It is checked against the same per-username limit as sign-in (5 attempts per 15 minutes); a wrong password is 403 '
             . 'and counts as a failed sign-in. A key that acts as its owner cannot call this. An officer changes another player\'s email through '
             . 'PATCH /v2/players/{player_id}. Nothing is returned.',
-        tags: ['Me'],
         security: [['orkKey' => [], 'bearer' => []]],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/MyEmailInput')),
         responses: [
@@ -188,7 +181,6 @@ final class PlayerAccountWriteResource
         description: 'Replaces the signed-in player\'s dietary flags and allergy severities for event feasts with the set sent, as the website\'s form '
             . 'does: a flag left out is false and an allergy left out is `none`. `is_anonymous` decides whether organisers see your name next to these '
             . 'needs. Only the player themself may call it. Read them back with GET …/dietary-preferences; nothing is returned here.',
-        tags: ['Players'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/PlayerDietaryPreferencesInput')),

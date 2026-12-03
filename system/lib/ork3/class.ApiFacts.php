@@ -140,9 +140,19 @@ class ApiFacts extends Ork3
         ];
     }
 
+    /**
+     * player_id is the holder (0 once the award is revoked: RevokeAward moves it to stripped_from). owner_id falls back to
+     * stripped_from when nobody holds the row (CL-P3A, W-03 C-1), so a revoked award still resolves to the player it was taken
+     * from (reactivation); a route that must only touch held awards keeps using player_id.
+     */
     public function award_row_scope(int $awards_id): ?array
     {
-        return $this->playerOf('SELECT mundane_id FROM ' . DB_PREFIX . 'awards WHERE awards_id = :id', $awards_id);
+        $r = $this->fetch('SELECT mundane_id, stripped_from FROM ' . DB_PREFIX . 'awards WHERE awards_id = :id', ['id' => $awards_id]);
+        if ($r === null) {
+            return null;
+        }
+        $holder = (int)$r['mundane_id'];
+        return ['player_id' => $holder, 'owner_id' => $holder > 0 ? $holder : (int)$r['stripped_from']];
     }
 
     public function note_scope(int $note_id): ?array
@@ -210,13 +220,17 @@ class ApiFacts extends Ork3
         ];
     }
 
-    /** kind: question|set|attempt -> kingdom_id (attempt also player_id, the owner). */
+    /**
+     * kind: question|set|attempt|open_attempt -> kingdom_id (attempt and open_attempt also player_id, the owner). An open attempt
+     * is a row of ork_qual_open_attempt (W-21, P3-44: its own id space, never a qual_attempt_id).
+     */
     public function qual_scope(string $kind, int $id): ?array
     {
         $sql = match ($kind) {
             'question' => 'SELECT kingdom_id FROM ' . DB_PREFIX . 'qual_question WHERE qual_question_id = :id',
             'set' => 'SELECT kingdom_id FROM ' . DB_PREFIX . 'qual_question_set WHERE qual_question_set_id = :id',
             'attempt' => 'SELECT kingdom_id, player_id FROM ' . DB_PREFIX . 'qual_attempt WHERE qual_attempt_id = :id',
+            'open_attempt' => 'SELECT kingdom_id, player_id FROM ' . DB_PREFIX . 'qual_open_attempt WHERE qual_open_attempt_id = :id',
             default => throw new \InvalidArgumentException('Unknown qual kind: ' . $kind),
         };
         $r = $this->fetch($sql, ['id' => $id]);
@@ -224,7 +238,7 @@ class ApiFacts extends Ork3
             return null;
         }
         $out = ['kingdom_id' => (int)$r['kingdom_id']];
-        if ($kind === 'attempt') {
+        if ($kind === 'attempt' || $kind === 'open_attempt') {
             $out['player_id'] = (int)$r['player_id'];
         }
         return $out;
@@ -249,7 +263,7 @@ class ApiFacts extends Ork3
     /**
      * Parent ids of a nested row, null when unknown. kind: milestone (player_id) | park_day (park_id) |
      * unit_member (unit_id) | grant (scope type + id) | schedule_item (event_id, occurrence_id) |
-     * event_staff (event_id, occurrence_id) | rec_second (rec_id, author_id) | attendance_link (scope type + id, event_id) |
+     * event_staff (event_id, occurrence_id) | rec_second (rec_id, author_id) | attendance_link (scope type + id, typed ids, occurrence_id) |
      * survey_page | survey_question | survey_image (survey_id) | kingdom_award (kingdom_id) |
      * bonus_category (scope type + id) | notification (player_id) | bonus_granter (kingdom_id, player_id; W-00.2,
      * P3-05). Unknown kind throws InvalidArgumentException.
@@ -267,7 +281,7 @@ class ApiFacts extends Ork3
             'event_staff' => "SELECT s.event_calendardetail_id, c.event_id FROM {$p}event_staff s JOIN {$p}event_calendardetail c "
                 . 'ON c.event_calendardetail_id = s.event_calendardetail_id WHERE s.event_staff_id = :id',
             'rec_second' => "SELECT recommendations_id, supporter_mundane_id FROM {$p}recommendation_seconds WHERE recommendation_seconds_id = :id",
-            'attendance_link' => "SELECT kingdom_id, park_id, event_id FROM {$p}attendance_link WHERE link_id = :id",
+            'attendance_link' => "SELECT kingdom_id, park_id, event_id, event_calendardetail_id FROM {$p}attendance_link WHERE link_id = :id",
             'survey_page' => "SELECT survey_id FROM {$p}survey_page WHERE page_id = :id",
             'survey_question' => "SELECT survey_id FROM {$p}survey_question WHERE question_id = :id",
             'survey_image' => "SELECT survey_id FROM {$p}survey_image WHERE image_id = :id",
@@ -297,7 +311,10 @@ class ApiFacts extends Ork3
             case 'rec_second':
                 return ['rec_id' => (int)$r['recommendations_id'], 'author_id' => (int)$r['supporter_mundane_id']];
             case 'attendance_link':
-                return $this->typedScope($r, ['event_id' => 'event', 'park_id' => 'park', 'kingdom_id' => 'kingdom']);
+                // CL-P3A: an event link also carries its occurrence (0 for a park or kingdom link, like the other typed ids), so
+                // event.cap can prove attendance staff of that occurrence.
+                $scope = $this->typedScope($r, ['event_id' => 'event', 'park_id' => 'park', 'kingdom_id' => 'kingdom']);
+                return $scope + ['occurrence_id' => $scope['scope_type'] === 'event' ? (int)$r['event_calendardetail_id'] : 0];
             case 'kingdom_award':
                 return ['kingdom_id' => (int)$r['kingdom_id']];
             case 'bonus_granter':

@@ -34,7 +34,6 @@ final class AdminReadResource
             . 'Filter by event name, key (its 12-character public prefix), the player the call acted as, request id, or a UTC day range. '
             . 'Redaction is best effort over legacy text: before they are stored and again in this answer, any JSON key whose name contains token, secret, password, salt, hash, session, cookie, csrf, authorization, otp or pin is replaced by [redacted], as are text values that start with ork_sk_ or ork_pk_ or hold a 32 to 64 character hex run inside a URL or query string. Keys are named by prefix, never by hash. '
             . 'The caller address is shown (shortened after 90 days). For admins only (a key needs the `admin:read` scope). Charged 5.',
-        tags: ['Admin'],
         security: self::SECURITY,
         parameters: [
             new OA\Parameter(name: 'event', in: 'query', required: false, description: 'Only rows of this event name.', schema: new OA\Schema(type: 'string', maxLength: 40, example: 'request.write')),
@@ -123,7 +122,6 @@ final class AdminReadResource
             . 'Filter by a day range (`from` to `to`, at most 366 days; default the last 7 days), method name, the player who made the change, or one record (`entity_type` with `entity_id`). '
             . 'Pages are by position, so pass the same filters and the same `limit` with `cursor`; a change made between two page requests can shift a row to the neighbouring page. '
             . 'Redaction is best effort over legacy text: any JSON key whose name contains token, secret, password, salt, hash, session, cookie, csrf, authorization, otp or pin is replaced by [redacted], as are text values that start with ork_sk_ or ork_pk_ or hold a 32 to 64 character hex run inside a URL or query string. Each JSON text is cut at 8000 characters. For admins only (a key needs the `admin:read` scope). Charged 5.',
-        tags: ['Admin'],
         security: self::SECURITY,
         parameters: [
             new OA\Parameter(name: 'from', in: 'query', required: false, description: 'First day, YYYY-MM-DD. Default six days before `to`.', schema: new OA\Schema(type: 'string', format: 'date', maxLength: 10, example: '2026-11-24')),
@@ -204,7 +202,6 @@ final class AdminReadResource
         summary: 'List the methods in the danger audit log',
         description: 'Returns the distinct method names that have at least one row in the danger audit log, alphabetically, one page at a time with `cursor`. '
             . 'Use a name as the `method` filter of `/admin/audit-log`. The list is shared and kept for ten minutes. For admins only (a key needs the `admin:read` scope). Charged 5.',
-        tags: ['Admin'],
         security: self::SECURITY,
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/Limit'),
@@ -241,7 +238,6 @@ final class AdminReadResource
             . 'The counts scan a year or two of attendance, so the answer is computed once and kept for an hour (`as_of` says when). Charged 25. '
             . 'Needs a signed-in admin session (a Bearer token), because the figures are computed under that admin\'s authority; a key that acts as its owner without a session is refused. '
             . 'For admins only (a key needs the `admin:read` scope).',
-        tags: ['Admin'],
         security: self::SECURITY,
         responses: [
             new OA\Response(response: 200, description: 'The dashboard figures.', content: new OA\JsonContent(ref: '#/components/schemas/AdminDashboardStatsEnvelope')),
@@ -306,7 +302,6 @@ final class AdminReadResource
         description: 'Returns how much each feature of the recent ORK releases is used: newest release first, each feature with headline numbers, charts and example links, '
             . 'and the denominators the percentages use. The figures are expensive to compute, so they are computed once and kept for an hour (`generated_at` says when). '
             . 'Charged 25. For admins only (a key needs the `admin:read` scope).',
-        tags: ['Admin'],
         security: self::SECURITY,
         responses: [
             new OA\Response(response: 200, description: 'The release utilization.', content: new OA\JsonContent(ref: '#/components/schemas/AdminReleaseUtilizationEnvelope')),

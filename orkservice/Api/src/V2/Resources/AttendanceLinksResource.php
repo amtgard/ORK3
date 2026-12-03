@@ -32,7 +32,6 @@ final class AttendanceLinksResource
             . 'pass `scope_type` with `scope_id` for a park or kingdom, or `event_id` for an event (never both). Event staff who hold the '
             . 'attendance flag must also pass the `occurrence_id` they hold it on. Each link\'s secret is `link_token`, shown to '
             . 'callers the route admits (managers and attendance staff); the response is never cached.',
-        tags: ['Attendance'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(name: 'scope_type', in: 'query', required: false, description: 'Whether `scope_id` is a park or a kingdom. Give both or neither.', schema: new OA\Schema(type: 'string', enum: ['park', 'kingdom'], example: 'park')),
@@ -108,7 +107,6 @@ final class AttendanceLinksResource
         description: 'Returns where a sign-in link signs players in (park, kingdom or event), its credits and expiry, so a sign-in page '
             . 'can show them before the player signs in. Possession of the token is the authorization; the token is never returned. '
             . 'A link that is unknown, expired or revoked answers 404.',
-        tags: ['Attendance'],
         security: [['orkKey' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/LinkToken')],
         responses: [
@@ -149,7 +147,6 @@ final class AttendanceLinksResource
         description: 'Tells the caller whether they already signed in for the scope of the link (the same event occurrence, or the same '
             . 'park today), and with which class, so a sign-in page can offer to change the class. It looks up the caller only, never '
             . 'another player. The token is never returned; a link that is unknown, expired or revoked answers 404.',
-        tags: ['Attendance'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/LinkToken')],
         responses: [

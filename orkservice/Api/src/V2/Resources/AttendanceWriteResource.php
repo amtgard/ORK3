@@ -13,6 +13,7 @@ use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
 use Ork\Api\V2\Support\AttendanceMapping as M;
+use Ork\Api\V2\Support\EventMapping;
 use Ork\Api\V2\Support\EventVisibility;
 use Ork\Api\V2\Support\WriteSupport;
 
@@ -52,14 +53,13 @@ final class AttendanceWriteResource
         path: '/v2/attendance',
         operationId: 'createAttendance',
         summary: 'Record a sign-in for a player',
-        description: 'Records one sign-in of `player_id` at a park, a kingdom or an event occurrence and returns it. Name exactly one of '
+        description: 'Records one sign-in of `player_id` at a park, a kingdom or an event occurrence and returns it. An event owned by a player or a unit (an old record, with no kingdom or park) takes no attendance through the API: 409, manage it on the website. Name exactly one of '
             . '`occurrence_id`, `park_id` and `kingdom_id`; more than one is 422. Allowed for officers with edit authority over that park or kingdom, '
             . 'and for the event\'s officers and the staff of that occurrence who hold the attendance flag (a refused caller of a draft event gets 404). '
             . 'The class must be an active one, credits are above 0 and at most 99.99, and the date is never after today by the server\'s database clock '
             . '(an occurrence sign-in takes the occurrence\'s own date). The player must exist and must not be a Legend. Like the website, an inactive '
             . 'player is reactivated by the sign-in. Recording the identical sign-in twice (same player, day, scope, class, note and persona) is 409. The row is attributed to the caller. Requires an Idempotency-Key, because clients retry on a lost response. '
             . 'The Location header names the player\'s attendance list: a single sign-in has no route of its own.',
-        tags: ['Attendance'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/IdempotencyKey')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/AttendanceInput')),
@@ -87,6 +87,9 @@ final class AttendanceWriteResource
         $in = $request->input['body'];
         // The policy authorised the first scope present; more than one is refused here, so only the authorised scope reaches the domain.
         $scope = WriteSupport::exactlyOne($in, ['occurrence_id', 'park_id', 'kingdom_id']);
+        if ($scope === 'occurrence_id') {
+            EventMapping::requireOrgOwnedOccurrence($ctx, (int) $in['occurrence_id']); // a legacy player- or unit-owned event takes no credit
+        }
         $playerId = (int) $in['player_id'];
         $classId = (int) $in['class_id'];
         $credits = (float) $in['credits'];
@@ -161,9 +164,8 @@ final class AttendanceWriteResource
         description: 'Changes the class, credits or date of one sign-in and returns it; only the properties you send change, and the player and '
             . 'the scope never do. Allowed for whoever may record sign-ins at the row\'s own park, kingdom or event (see POST /attendance); anyone '
             . 'else, and an unknown row, gets 404. A Legend\'s rows are corrected by kingdom officers and admins only (403). The change is audited '
-            . 'and attributed to the caller. A change that would make the row identical to another sign-in (same player, day, scope, class, note and persona) is 409. There is no If-Match: two simultaneous corrections of one row, each changing different properties, '
+            . 'and attributed to the caller. A change that would make the row identical to another sign-in (same player, day, scope, class, note and persona) is 409. A sign-in at an event with no kingdom or park owner (a legacy personal or unit event) cannot be corrected here (409; manage it on the website). There is no If-Match: two simultaneous corrections of one row, each changing different properties, '
             . 'can overwrite one another.',
-        tags: ['Attendance'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/AttendanceId')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/AttendancePatchInput')),
@@ -186,6 +188,11 @@ final class AttendanceWriteResource
             throw M::invalid('body', 'required', 'Send at least one of `class_id`, `credits` and `date`.');
         }
         $data = $ctx->domain(\ApiDataAttendance::class);
+        // User decision 2026-12-02 (events are officer-only): a sign-in at a legacy player- or unit-owned event cannot be edited here.
+        $current = $data->attendance_row($id);
+        if ($current !== null && (int) ($current['EventId'] ?? 0) > 0) {
+            EventMapping::requireOrgOwned($ctx, (int) $current['EventId']);
+        }
         $changes = [];
         if (array_key_exists('class_id', $in)) {
             M::requireActiveClass($ctx, (int) $in['class_id']);
@@ -225,7 +232,6 @@ final class AttendanceWriteResource
         description: 'Deletes one sign-in. Allowed for whoever may record sign-ins at the row\'s own park, kingdom or event (see POST /attendance); '
             . 'anyone else, and an unknown row, gets 404. A Legend\'s rows are removed by kingdom officers and admins only (403). The removal is '
             . 'audited with the row\'s prior state. Removing a row that is already gone is 404.',
-        tags: ['Attendance'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/AttendanceId')],
         responses: [
@@ -259,7 +265,6 @@ final class AttendanceWriteResource
         description: 'Lets a player change the class on any sign-in recorded for them (RT-24): a self sign-in through a link, or one an officer '
             . 'entered. Credits, date and scope never change here. A row that is not the caller\'s, and an unknown row, answer 404. A Legend '
             . 'cannot change their own sign-ins (403). The change is audited with the prior and new class.',
-        tags: ['Attendance'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/AttendanceId')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/AttendanceClassInput')),

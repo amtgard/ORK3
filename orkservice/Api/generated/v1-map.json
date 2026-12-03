@@ -1,6 +1,13 @@
 {
+    "Administration/GetGlobalAdminGrants": [
+        "listAdminGlobalAdmins"
+    ],
+    "Administration/GetScopedAuths": [
+        "listAdminPermissions"
+    ],
     "Attendance/AddAttendance": [
-        "createAttendance"
+        "createAttendance",
+        "createEventOccurrenceAttendance"
     ],
     "Attendance/CreateAttendanceLink": [
         "createAttendanceLink"
@@ -38,6 +45,12 @@
     "Attendance/UseAttendanceLink": [
         "createAttendanceLinkSignIn"
     ],
+    "Authorization/AddAuthorization": [
+        "createEventAuthorization",
+        "createKingdomAuthorization",
+        "createParkAuthorization",
+        "createUnitAuthorization"
+    ],
     "Authorization/Authorize": [
         "createSession"
     ],
@@ -54,6 +67,12 @@
     "Authorization/ListSessionsForToken": [
         "listMySessions"
     ],
+    "Authorization/RemoveAuthorization": [
+        "deleteEventAuthorization",
+        "deleteKingdomAuthorization",
+        "deleteParkAuthorization",
+        "deleteUnitAuthorization"
+    ],
     "Authorization/WhoAmI": [
         "getMe"
     ],
@@ -66,8 +85,63 @@
     "Award/GetAwardOptionGroups": [
         "listKingdomAwardOptions"
     ],
+    "Banner/CopyBanner": [
+        "copyEventBanner",
+        "copyKingdomBanner",
+        "copyParkBanner",
+        "copyPlayerBanner",
+        "copyUnitBanner"
+    ],
+    "Banner/RemoveBanner": [
+        "deleteEventBanner",
+        "deleteKingdomBanner",
+        "deleteParkBanner",
+        "deletePlayerBanner",
+        "deleteUnitBanner"
+    ],
+    "Banner/SetBanner": [
+        "setEventBanner",
+        "setKingdomBanner",
+        "setParkBanner",
+        "setPlayerBanner",
+        "setUnitBanner"
+    ],
+    "Banner/UpdateBannerConfig": [
+        "updateEventBanner",
+        "updateKingdomBanner",
+        "updateParkBanner",
+        "updatePlayerBanner",
+        "updateUnitBanner"
+    ],
     "Calendar/Next": [
         "listCalendar"
+    ],
+    "CalendarItem/CreateCalendarItem": [
+        "createCalendarItem"
+    ],
+    "CalendarItem/DeleteCalendarItem": [
+        "deleteCalendarItem"
+    ],
+    "CalendarItem/UpdateCalendarItem": [
+        "updateCalendarItem"
+    ],
+    "Court/AddArtisan": [
+        "createCourtLineArtisan"
+    ],
+    "Court/AddAward": [
+        "createCourtLine"
+    ],
+    "Court/AddNote": [
+        "createCourtNote"
+    ],
+    "Court/BulkStagePlanned": [
+        "bulkStageCourtLines"
+    ],
+    "Court/CreateCourt": [
+        "createCourt"
+    ],
+    "Court/FinalizeCourt": [
+        "finalizeCourt"
     ],
     "Court/GetCourtAwards": [
         "getCourt",
@@ -98,6 +172,57 @@
     "Court/GetUnrecordedCourts": [
         "listUnrecordedCourts"
     ],
+    "Court/MarkCourtPrinted": [
+        "markCourtPrinted"
+    ],
+    "Court/PassAwardToLocal": [
+        "passCourtLineToLocal"
+    ],
+    "Court/PrepopulateFromLastCourt": [
+        "createCourtPrepopulation"
+    ],
+    "Court/RemoveArtisan": [
+        "deleteCourtLineArtisan"
+    ],
+    "Court/RemoveAward": [
+        "deleteCourtLine"
+    ],
+    "Court/RemoveNote": [
+        "deleteCourtNote"
+    ],
+    "Court/ReorderAwards": [
+        "reorderCourtLines"
+    ],
+    "Court/SetAwardStatus": [
+        "setCourtLineStatus"
+    ],
+    "Court/SetCourtMode": [
+        "setCourtMode"
+    ],
+    "Court/SkipAward": [
+        "skipCourtLine"
+    ],
+    "Court/StageAward": [
+        "stageCourtLine"
+    ],
+    "Court/UnstageAward": [
+        "deleteCourtLineStage"
+    ],
+    "Court/UpdateAward": [
+        "updateCourtLine"
+    ],
+    "Court/UpdateAwardTrackingStatus": [
+        "setCourtLineTracking"
+    ],
+    "Court/UpdateCourt": [
+        "updateCourt"
+    ],
+    "Court/UpdateCourtStatus": [
+        "setCourtStatus"
+    ],
+    "Court/UpdateNote": [
+        "updateCourtNote"
+    ],
     "EraPhoenice/GetDate": [
         "getEraPhoeniceDate"
     ],
@@ -106,6 +231,18 @@
     ],
     "EraPhoenice/GetToday": [
         "getEraPhoeniceToday"
+    ],
+    "Event/CreateEvent": [
+        "createEvent"
+    ],
+    "Event/CreateEventDetails": [
+        "createEventOccurrence"
+    ],
+    "Event/DeleteEvent": [
+        "deleteEvent"
+    ],
+    "Event/DeleteEventDetail": [
+        "deleteEventOccurrence"
     ],
     "Event/GetEvent": [
         "getEvent"
@@ -125,12 +262,97 @@
     "Event/GetUpcomingRsvps": [
         "listMyRsvps"
     ],
+    "Event/RemoveRsvp": [
+        "removeEventOccurrenceRsvp"
+    ],
+    "Event/SetCurrent": [
+        "setEventOccurrenceCurrent"
+    ],
+    "Event/SetEvent": [
+        "updateEvent"
+    ],
+    "Event/SetEventDetails": [
+        "updateEventOccurrence"
+    ],
+    "Event/SetRsvp": [
+        "setMyEventOccurrenceRsvp"
+    ],
+    "Event/WithdrawRsvp": [
+        "withdrawMyEventOccurrenceRsvp"
+    ],
+    "EventPlanning/AddEventSchedule": [
+        "createEventOccurrenceScheduleItem"
+    ],
+    "EventPlanning/AddEventStaff": [
+        "createEventOccurrenceStaff"
+    ],
+    "EventPlanning/ApplyScheduleOps": [
+        "createEventOccurrenceScheduleBatch"
+    ],
+    "EventPlanning/CopyScheduleInto": [
+        "createEventOccurrenceScheduleCopy"
+    ],
+    "EventPlanning/CreateEventWithCopy": [
+        "createEvent"
+    ],
+    "EventPlanning/ReconcilePastAttendance": [
+        "createEventOccurrenceAttendanceReconciliation"
+    ],
+    "EventPlanning/RemoveEventSchedule": [
+        "deleteEventOccurrenceScheduleItem"
+    ],
+    "EventPlanning/RemoveEventStaff": [
+        "deleteEventOccurrenceStaff"
+    ],
+    "EventPlanning/SetCalendarDetailEventType": [
+        "updateEventOccurrence"
+    ],
+    "EventPlanning/SetCalendarDetailFeesAndLinks": [
+        "createEventOccurrence",
+        "updateEventOccurrence"
+    ],
+    "EventPlanning/SetEventStatus": [
+        "setEventStatus"
+    ],
+    "EventPlanning/UpdateEventSchedule": [
+        "updateEventOccurrenceScheduleItem"
+    ],
     "Heraldry/GetHeraldryUrl": [
         "getEventHeraldry",
         "getKingdomHeraldry",
         "getParkHeraldry",
         "getPlayerHeraldry",
         "getUnitHeraldry"
+    ],
+    "Heraldry/RemoveEventHeraldry": [
+        "deleteEventHeraldry"
+    ],
+    "Heraldry/RemoveKingdomHeraldry": [
+        "deleteKingdomHeraldry"
+    ],
+    "Heraldry/RemoveParkHeraldry": [
+        "deleteParkHeraldry"
+    ],
+    "Heraldry/RemoveUnitHeraldry": [
+        "deleteUnitHeraldry"
+    ],
+    "Heraldry/SetEventHeraldry": [
+        "setEventHeraldry"
+    ],
+    "Heraldry/SetKingdomHeraldry": [
+        "setKingdomHeraldry"
+    ],
+    "Heraldry/SetParkHeraldry": [
+        "setParkHeraldry"
+    ],
+    "Heraldry/SetUnitHeraldry": [
+        "setUnitHeraldry"
+    ],
+    "IdpIntegration/BeginClaimOrkMail": [
+        "createIdpClaim"
+    ],
+    "IdpIntegration/ValidateClaimOrkCode": [
+        "verifyIdpClaim"
     ],
     "Kingdom/CreateAward": [
         "createKingdomAward"
@@ -143,6 +365,9 @@
     ],
     "Kingdom/GetAwardList": [
         "listKingdomAwards"
+    ],
+    "Kingdom/GetKingdomAuthorizations": [
+        "listKingdomAuthorizations"
     ],
     "Kingdom/GetKingdomDetails": [
         "getKingdom"
@@ -217,6 +442,9 @@
     "Park/GetOfficers": [
         "listParkOfficers"
     ],
+    "Park/GetParkAuthorizations": [
+        "listParkAuthorizations"
+    ],
     "Park/GetParkDayTypeForDate": [
         "getParkDayType"
     ],
@@ -262,11 +490,17 @@
     "Player/AddAward": [
         "createPlayerAward"
     ],
+    "Player/AddAwardRecommendation": [
+        "createRecommendation"
+    ],
     "Player/AddDues": [
         "createPlayerDues"
     ],
     "Player/AddNote": [
         "createPlayerNote"
+    ],
+    "Player/AddSecondToRecommendation": [
+        "createRecommendationSecond"
     ],
     "Player/AttendanceForPlayer": [
         "listPlayerAttendance"
@@ -280,8 +514,17 @@
     "Player/CreatePlayer": [
         "createPlayer"
     ],
+    "Player/DeleteAwardRecommendation": [
+        "deleteRecommendation"
+    ],
+    "Player/EditAwardRecommendationReason": [
+        "updateRecommendation"
+    ],
     "Player/EditNote": [
         "updatePlayerNote"
+    ],
+    "Player/EditSecondNotes": [
+        "updateRecommendationSecond"
     ],
     "Player/GetBeltlineForPlayer": [
         "getPlayerBeltline"
@@ -343,12 +586,24 @@
     "Player/RemoveAward": [
         "deletePlayerAward"
     ],
+    "Player/RemoveHeraldry": [
+        "deletePlayerHeraldry"
+    ],
+    "Player/RemoveImage": [
+        "deletePlayerImage"
+    ],
     "Player/RemoveNote": [
         "deletePlayerNote"
     ],
     "Player/ResetWaivers": [
         "resetKingdomWaivers",
         "resetParkWaivers"
+    ],
+    "Player/ResolveRecommendationCluster": [
+        "createRecommendationClusterResolution"
+    ],
+    "Player/RestoreAwardRecommendation": [
+        "restoreRecommendation"
     ],
     "Player/RevokeAllAwards": [
         "createPlayerAwardRevocations"
@@ -365,11 +620,23 @@
     "Player/SetBan": [
         "setPlayerBan"
     ],
+    "Player/SetHeraldry": [
+        "setPlayerHeraldry"
+    ],
+    "Player/SetImage": [
+        "setPlayerImage"
+    ],
     "Player/SetPlayerReconciledCredits": [
         "setPlayerClassesReconciledCredits"
     ],
     "Player/SetPlayerSuspension": [
         "setPlayerSuspension"
+    ],
+    "Player/SetRecommendationMonarchyOnly": [
+        "setRecommendationVisibility"
+    ],
+    "Player/SetRecommendationPassedToLocal": [
+        "passRecommendationToLocal"
     ],
     "Player/SetRestriction": [
         "setPlayerRestriction"
@@ -377,11 +644,87 @@
     "Player/SetWaiver": [
         "setPlayerWaiver"
     ],
+    "Player/SnoozeAwardRecommendation": [
+        "setRecommendationSnooze"
+    ],
+    "Player/UnsnoozeAwardRecommendation": [
+        "deleteRecommendationSnooze"
+    ],
     "Player/UpdateAward": [
         "updatePlayerAward"
     ],
     "Player/UpdatePlayer": [
         "updatePlayer"
+    ],
+    "Player/WithdrawSecond": [
+        "deleteRecommendationSecond"
+    ],
+    "QualTest/addManager": [
+        "setKingdomQualTestManager"
+    ],
+    "QualTest/addQuestionToSet": [
+        "setQualSetQuestion"
+    ],
+    "QualTest/clearReports": [
+        "deleteQualQuestionReports"
+    ],
+    "QualTest/copyQuestionToKingdom": [
+        "createKingdomQualTestLibraryCopy"
+    ],
+    "QualTest/createDraft": [
+        "createKingdomQualTestSet"
+    ],
+    "QualTest/discardDraft": [
+        "deleteQualSet"
+    ],
+    "QualTest/duplicateQuestion": [
+        "createQualQuestionDuplicate"
+    ],
+    "QualTest/getCorrectAnswers": [
+        "createQualOpenAttemptCheck"
+    ],
+    "QualTest/getQuestionsForTest": [
+        "createKingdomQualTestAttempt"
+    ],
+    "QualTest/publishSet": [
+        "publishQualSet"
+    ],
+    "QualTest/recordAttempt": [
+        "createQualOpenAttemptAnswer"
+    ],
+    "QualTest/removeManager": [
+        "deleteKingdomQualTestManager"
+    ],
+    "QualTest/removeQuestionFromSet": [
+        "deleteQualSetQuestion"
+    ],
+    "QualTest/reportQuestion": [
+        "createQualQuestionReport"
+    ],
+    "QualTest/resetAllRetakes": [
+        "deleteKingdomQualTestRetakes"
+    ],
+    "QualTest/resetPlayerRetakes": [
+        "deleteKingdomQualTestRetake"
+    ],
+    "QualTest/resetQuestionStats": [
+        "createQualQuestionStatsReset"
+    ],
+    "QualTest/saveConfig": [
+        "setKingdomQualTestConfig"
+    ],
+    "QualTest/saveQuestion": [
+        "createKingdomQualTestQuestion",
+        "updateQualQuestion"
+    ],
+    "QualTest/saveQuestionBatch": [
+        "createKingdomQualTestQuestionImport"
+    ],
+    "QualTest/setQuestionStatusBatch": [
+        "updateKingdomQualTestQuestionStatuses"
+    ],
+    "QualTest/updateSet": [
+        "updateQualSet"
     ],
     "Report/AttendanceForDate": [
         "listParkAttendance"
@@ -592,8 +935,47 @@
     "SearchService/UniversalSearch": [
         "searchAll"
     ],
+    "Unit/AddMember": [
+        "createUnitMember"
+    ],
+    "Unit/ClaimUnit": [
+        "createUnitClaim"
+    ],
+    "Unit/ConvertToCompany": [
+        "setUnitType"
+    ],
+    "Unit/ConvertToHousehold": [
+        "setUnitType"
+    ],
+    "Unit/CreateUnit": [
+        "createUnit"
+    ],
     "Unit/GetUnit": [
         "getUnit"
+    ],
+    "Unit/MergeUnits": [
+        "createUnitMerge"
+    ],
+    "Unit/RemoveMember": [
+        "deleteUnitMember"
+    ],
+    "Unit/RestoreUnit": [
+        "restoreUnit"
+    ],
+    "Unit/RetireMember": [
+        "updateUnitMember"
+    ],
+    "Unit/RetireUnit": [
+        "retireUnit"
+    ],
+    "Unit/SetMember": [
+        "updateUnitMember"
+    ],
+    "Unit/SetUnit": [
+        "updateUnit"
+    ],
+    "Unit/TransferOwnership": [
+        "setUnitOwner"
     ],
     "Weather/GetArchiveForCoords": [
         "getWeatherArchive"

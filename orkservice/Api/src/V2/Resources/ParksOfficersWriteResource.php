@@ -39,7 +39,6 @@ final class ParksOfficersWriteResource
             . 'For monarch, regent and prime minister the office\'s `create` grant moves to the new holder. Needs `create` authority over '
             . 'the park, which is stricter than the website. The player must exist, must not be a Legend and must belong to the park\'s '
             . 'kingdom (or its parent kingdom or one of its principalities); a park whose office seat is missing answers 409.',
-        tags: ['Parks'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/ParkId'), new OA\Parameter(ref: '#/components/parameters/Role')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/ParkOfficerInput')),
@@ -101,7 +100,6 @@ final class ParksOfficersWriteResource
         description: 'Empties the office (monarch, regent, prime minister, champion or GMR). For monarch, regent and prime minister the '
             . 'seat\'s `create` grant is released with it. Vacating an office that is already empty succeeds. Needs `create` authority '
             . 'over the park, which is stricter than the website.',
-        tags: ['Parks'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/ParkId'), new OA\Parameter(ref: '#/components/parameters/Role')],
         responses: [

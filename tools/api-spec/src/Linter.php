@@ -112,6 +112,32 @@ final class Linter
         return $linter->violations;
     }
 
+    /**
+     * OP-17, over the scanned document before the navigation manifest is applied: tags come only from the manifest
+     * (tools/api-spec/nav), so no operation attribute declares `tags` and no `#[OA\Tag]` is declared in the sources.
+     *
+     * @param array $scanned the scanned document, decoded with assoc = true
+     * @return list<array{rule: string, where: string, message: string}>
+     */
+    public static function sourceTags(array $scanned): array
+    {
+        $out = [];
+        foreach ((array) ($scanned['tags'] ?? []) as $tag) {
+            $name = is_array($tag) ? (string) ($tag['name'] ?? '?') : '?';
+            $out[] = ['rule' => 'OP-17', 'where' => "tag '$name'", 'message' => 'tags are declared only in the navigation manifest (tools/api-spec/nav/<tag>.php), never with #[OA\\Tag]'];
+        }
+        foreach ((array) ($scanned['paths'] ?? []) as $path => $item) {
+            foreach (Scanner::METHODS as $m) {
+                $op = $item[$m] ?? null;
+                if (is_array($op) && array_key_exists('tags', $op)) {
+                    $id = is_string($op['operationId'] ?? null) ? $op['operationId'] : 'no operationId';
+                    $out[] = ['rule' => 'OP-17', 'where' => strtoupper($m) . " $path ($id)", 'message' => 'remove `tags` from the attribute: the navigation manifest (tools/api-spec/nav) places the operation'];
+                }
+            }
+        }
+        return $out;
+    }
+
     /** @param list<array{rule: string, where: string, message: string}> $violations */
     public static function format(array $violations): string
     {
@@ -254,7 +280,7 @@ final class Linter
         $tags = $op['tags'] ?? null;
         $declared = array_map(static fn ($t): string => (string) ($t['name'] ?? ''), (array) ($this->doc['tags'] ?? []));
         if (!is_array($tags) || count($tags) !== 1 || !in_array($tags[0] ?? null, $declared, true)) {
-            $this->add('OP-03', $where, 'exactly one tag, declared in OpenApi.php; got ' . json_encode($tags));
+            $this->add('OP-03', $where, 'exactly one tag, from the navigation manifest (tools/api-spec/nav); got ' . json_encode($tags));
         }
     }
 

@@ -25,7 +25,6 @@ final class ReferenceResource
         summary: 'List the classes a player can sign in as',
         description: 'Returns the classes offered at sign-in (Archer, Healer, Monk and so on). Retired classes are left out unless '
             . '`include_inactive` is true. Anyone may call it, with or without a key. The list changes rarely and is cached for an hour.',
-        tags: ['Reference'],
         security: [[], ['orkKey' => []]],
         parameters: [
             new OA\Parameter(name: 'include_inactive', in: 'query', required: false, description: 'Also list retired classes.', schema: new OA\Schema(type: 'boolean', default: false, example: false)),
@@ -58,7 +57,6 @@ final class ReferenceResource
         summary: 'List the class level thresholds',
         description: 'Returns the six class levels and the total credits in one class a player needs to reach each. A player\'s level in a class '
             . 'is the highest level whose threshold their credits meet. Anyone may call it, with or without a key. The list is fixed and is cached for a day.',
-        tags: ['Reference'],
         security: [[], ['orkKey' => []]],
         responses: [
             new OA\Response(response: 200, description: 'The levels, lowest first.', content: new OA\JsonContent(ref: '#/components/schemas/ClassLevelListEnvelope')),
@@ -82,7 +80,6 @@ final class ReferenceResource
         summary: 'List the pronoun sets',
         description: 'Returns every pronoun set a player can choose, in id order, with the forms the profile page shows. A set may leave a form blank. '
             . 'Anyone may call it, with or without a key. The list changes rarely and is cached for a day.',
-        tags: ['Reference'],
         security: [[], ['orkKey' => []]],
         responses: [
             new OA\Response(response: 200, description: 'The pronoun sets.', content: new OA\JsonContent(ref: '#/components/schemas/PronounListEnvelope')),
@@ -110,7 +107,6 @@ final class ReferenceResource
         summary: 'List the pride flag gradients',
         description: 'Returns the pride flags a player can choose for the Amtpride nameplate on their profile: the preset key stored on the profile, '
             . 'the flag name and its ordered colour stops. Anyone may call it, with or without a key. The list is fixed between releases and is cached for a day.',
-        tags: ['Reference'],
         security: [[], ['orkKey' => []]],
         responses: [
             new OA\Response(response: 200, description: 'The flags, in display order.', content: new OA\JsonContent(ref: '#/components/schemas/PrideFlagListEnvelope')),
@@ -136,7 +132,6 @@ final class ReferenceResource
         description: 'Returns the categories an event schedule item can carry (Tournament, Feast and Food, Court and so on) with the icon and the light and dark '
             . 'colours the website draws them in, the entry-grammar tag and aliases, and the title keywords used to guess a category. In display order. '
             . 'Anyone may call it, with or without a key. The list changes rarely and is cached for a day.',
-        tags: ['Reference'],
         security: [[], ['orkKey' => []]],
         responses: [
             new OA\Response(response: 200, description: 'The categories, in display order.', content: new OA\JsonContent(ref: '#/components/schemas/ScheduleCategoryListEnvelope')),
@@ -173,7 +168,6 @@ final class ReferenceResource
         description: 'Returns the voting-eligibility rule set the ORK stores for each kingdom that has one, in kingdom id order. A kingdom not listed has no '
             . 'stored rules and the generic defaults apply. These are the rules the voting eligibility report applies. Anyone may call it, with or without a key. '
             . 'The rules change with a release and are cached for an hour.',
-        tags: ['Reference'],
         security: [[], ['orkKey' => []]],
         responses: [
             new OA\Response(response: 200, description: 'One rule set per kingdom that has one.', content: new OA\JsonContent(ref: '#/components/schemas/VotingRuleSetListEnvelope')),
@@ -198,7 +192,6 @@ final class ReferenceResource
         summary: 'Get a kingdom\'s voting rules',
         description: 'Returns the voting-eligibility rule set stored for one kingdom or principality. A kingdom that exists but has no stored rules answers 404 '
             . '(the generic defaults apply to it); so does an unknown id. Anyone may call it, with or without a key. The rules change with a release and are cached for an hour.',
-        tags: ['Kingdoms'],
         security: [[], ['orkKey' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/KingdomId')],
         responses: [
@@ -228,7 +221,6 @@ final class ReferenceResource
         summary: 'List the survey question types',
         description: 'Returns the question types the survey builder offers, in palette order: whether respondents answer them, whether a later question may '
             . 'depend on their answer, and the kinds of option each owns. Anyone may call it, with or without a key. The list changes with a release and is cached for an hour.',
-        tags: ['Reference'],
         security: [[], ['orkKey' => []]],
         responses: [
             new OA\Response(response: 200, description: 'The question types, in palette order.', content: new OA\JsonContent(ref: '#/components/schemas/SurveyQuestionTypeListEnvelope')),
@@ -257,7 +249,6 @@ final class ReferenceResource
         description: 'Returns every award and title in the global catalogue that kingdoms draw their own award lists from: name, whether it is a ladder award or a '
             . 'title, its title class, peerage and the office it marks. Ladder awards come last, then titles, then by name. Filter with `is_ladder` and `is_title`. '
             . 'Deprecated awards are included and flagged. A kingdom\'s own list is under the kingdom. Anyone may call it, with or without a key. It is cached for an hour.',
-        tags: ['Reference'],
         security: [[], ['orkKey' => []]],
         parameters: [
             new OA\Parameter(name: 'is_ladder', in: 'query', required: false, description: 'Only ladder awards (true) or only non-ladder awards (false).', schema: new OA\Schema(type: 'boolean', example: true)),
@@ -278,16 +269,7 @@ final class ReferenceResource
             isset($query['is_ladder']) ? (bool) $query['is_ladder'] : null,
             isset($query['is_title']) ? (bool) $query['is_title'] : null
         );
-        $items = array_map(static fn (array $a): array => [
-            'award_id' => (int) $a['award_id'],
-            'name' => (string) $a['name'],
-            'is_ladder' => (int) $a['is_ladder'] === 1,
-            'is_title' => (int) $a['is_title'] === 1,
-            'title_class' => (int) $a['title_class'],
-            'peerage' => str_replace('-', '_', strtolower((string) $a['peerage'])),
-            'officer_role' => str_replace('-', '_', strtolower((string) $a['officer_role'])),
-            'deprecated' => (int) $a['deprecate'] === 1,
-        ], $rows);
+        $items = array_map(\Ork\Api\V2\Support\AwardCatalogMapping::award(...), $rows);
         return Result::collection($items, 'Award', null, null, ['count' => count($items)]);
     }
 

@@ -13,6 +13,7 @@ use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
 use Ork\Api\V2\Support\AttendanceMapping as M;
+use Ork\Api\V2\Support\EventMapping;
 use Ork\Api\V2\Support\EventVisibility;
 use Ork\Api\V2\Support\WriteSupport;
 
@@ -41,8 +42,9 @@ final class AttendanceLinksWriteResource
 
     /**
      * As create, with the scope taken from the link row (child_scope('attendance_link')), never from the request. The read of the
-     * parentless row makes every refusal a 404. The row does not carry its occurrence, so event staff holding only the attendance flag
-     * (who may create an event link) cannot revoke it: officers with edit authority over the event, park or kingdom can.
+     * parentless row makes every refusal a 404 (G-05, CO-4). An event link carries its occurrence (CL-P3A), so event.cap admits the
+     * attendance staff of that occurrence, as Attendance::DeleteAttendanceLink does; staff of another occurrence are refused. A park or
+     * kingdom link reads event 0 and occurrence 0, so the event branch never applies to it.
      */
     private const DELETE_POLICY = ['any' => [
         [
@@ -54,6 +56,7 @@ final class AttendanceLinksWriteResource
         [
             'name' => 'event.cap',
             'event' => ['fact' => 'attendance_link', 'id' => 'path.attendance_link_id', 'field' => 'event_id'],
+            'occurrence' => ['fact' => 'attendance_link', 'id' => 'path.attendance_link_id', 'field' => 'occurrence_id'],
             'cap' => 'attendance',
         ],
     ]];
@@ -63,14 +66,14 @@ final class AttendanceLinksWriteResource
         operationId: 'createAttendanceLink',
         summary: 'Create a sign-in link for a park, kingdom or event',
         description: 'Creates a link players sign in with and returns it, including its secret as `link_token` (shown only here and in the '
-            . 'list of active links; keep it private, it is never logged). Give either `scope_type` with `scope_id` (a park or kingdom link that '
+            . 'list of active links; keep it private, it is never logged). An event owned by a player or a unit (an old record, with no kingdom or park) takes no attendance through the API: 409, manage it on the website. '
+            . 'Give either `scope_type` with `scope_id` (a park or kingdom link that '
             . 'stays valid for `hours`, 3 by default) or `event_id` with `occurrence_id` (an event link that expires a day after the occurrence '
             . 'ends; it cannot be created more than a day before the event starts, nor after it ended). Credits above 10 are refused (422), not '
             . 'capped. Allowed for officers with edit authority over the park or kingdom, and for event officers with create authority and '
             . 'staff of that occurrence who hold the attendance flag; this is stricter than the website for event officers who only hold edit '
             . 'authority. A refused caller of the park or kingdom form gets 404, of a published event 403, and of a draft event they may not see 404 '
             . '(as does an occurrence that is not the event\'s); naming neither form, or half of one, is 404 from the policy. Not idempotency-stored: a retry after a lost response creates a second link, which you can revoke.',
-        tags: ['Attendance'],
         security: [['orkKey' => [], 'bearer' => []]],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/AttendanceLinkInput')),
         responses: [
@@ -83,6 +86,7 @@ final class AttendanceLinksWriteResource
             new OA\Response(response: 401, ref: '#/components/responses/Problem401'),
             new OA\Response(response: 403, ref: '#/components/responses/Problem403'),
             new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
+            new OA\Response(response: 409, ref: '#/components/responses/Problem409'),
             new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
@@ -98,6 +102,9 @@ final class AttendanceLinksWriteResource
             throw $scopeForm
                 ? M::invalid('body.event_id', 'conflict', 'Give either scope_type with scope_id, or event_id with occurrence_id, not both.')
                 : M::invalid('body.scope_type', 'required', 'Give scope_type with scope_id, or event_id with occurrence_id.');
+        }
+        if ($eventForm) {
+            EventMapping::requireOrgOwned($ctx, (int) $in['event_id']); // a legacy player- or unit-owned event takes no link
         }
         $credits = (float) $in['credits'];
         M::requireCreditScale($credits);
@@ -150,9 +157,8 @@ final class AttendanceLinksWriteResource
         summary: 'Revoke a sign-in link',
         description: 'Revokes the link: from now on it signs nobody in and disappears from the list of active links. Revoking is idempotent: a '
             . 'link that is already revoked answers 204 again, and the first revocation (when and by whom) is kept. Allowed for officers with '
-            . 'edit authority over the link\'s park, kingdom or event, and for event officers with create authority. Anyone else, and an '
-            . 'unknown link, gets 404. Staff who hold only the attendance flag of an event may create its links but not revoke them.',
-        tags: ['Attendance'],
+            . 'edit authority over the link\'s park, kingdom or event, for event officers with create authority, and for staff of the link\'s '
+            . 'event occurrence who hold the attendance flag. Anyone else (staff of another occurrence included), and an unknown link, gets 404.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/AttendanceLinkId')],
         responses: [
@@ -184,13 +190,14 @@ final class AttendanceLinksWriteResource
         path: '/v2/attendance-links/by-token/{link_token}/sign-ins',
         operationId: 'createAttendanceLinkSignIn',
         summary: 'Sign the caller in through an attendance link',
-        description: 'Records the signed-in player\'s own attendance through the link and returns the sign-in. The link decides the scope, '
-            . 'date (the occurrence\'s date, or today for a park or kingdom link) and credits; the caller chooses only the class, which must be '
+        description: 'Records the signed-in player\'s own attendance through the link and returns the sign-in. A link to an event owned by a player or a unit (an old record) is refused with 409, even if it was made earlier: manage that event on the website. The link decides the scope, '
+            . 'date and credits. The date of an event link\'s sign-in is the day its occurrence starts, which can be tomorrow: an event link '
+            . 'opens a day before the event, and a sign-in then is dated the event day, as on the website. A park or kingdom link\'s sign-in is '
+            . 'dated today in the ORK\'s local time zone (America/Chicago), the date the website records. The caller chooses only the class, which must be '
             . 'an active one. Possession of the token is what authorises this, the player is always the caller, and a Legend cannot sign in '
             . '(403). A link that is unknown, expired or revoked answers 404; signing in twice for the same link scope (the same event '
             . 'occurrence, or the same park and day) is 409, and the first sign-in\'s class is changed with PATCH /me/attendance/{attendance_id}. '
             . 'The token is never returned.',
-        tags: ['Attendance'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/LinkToken')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/SignInInput')),
@@ -216,8 +223,14 @@ final class AttendanceLinksWriteResource
         $token = (string) $request->params['link_token'];
         $classId = (int) $request->input['body']['class_id'];
 
+        // Clocks (CL-P3A): unlike the rest of W-05, which compares dates with the database clock (UTC), a link sign-in is dated by the
+        // domain on the PHP clock (America/Chicago): UseAttendanceLink takes no date, and GetExistingSignin, the duplicate pre-check below,
+        // uses the same clock, so the two always agree with each other and with the website. Checking the duplicate on the database clock
+        // instead would disagree with the insert for the hours each evening when the UTC date is already tomorrow.
         // The generic 404 for every link that is unknown, malformed, expired or revoked (before anything else about the caller is said).
         $info = M::linkInfo($ctx, $token);
+        // A link to a legacy player- or unit-owned event is refused even when it was made before that rule existed.
+        EventMapping::requireOrgOwned($ctx, (int) ($info['EventId'] ?? 0));
         M::requireActiveClass($ctx, $classId);
         // Already signed in for this link's scope (the domain's own duplicate check says the same, in text that is dropped): 409.
         if (is_array($ctx->domain(\Attendance::class)->GetExistingSignin($actor, $info))) {

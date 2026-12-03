@@ -17,7 +17,6 @@ final class LintBadResource
         operationId: 'getLintBadThing',
         summary: 'Get a lint fixture thing',
         description: 'Returns one thing; the lint fixture that is complete except for its cost declaration.',
-        tags: ['Players'],
         security: [[], ['orkKey' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId')],
         responses: [new OA\Response(response: 200, description: 'The thing', content: new OA\JsonContent(ref: '#/components/schemas/LintBadThingEnvelope')), new OA\Response(response: 404, ref: '#/components/responses/Problem404')],

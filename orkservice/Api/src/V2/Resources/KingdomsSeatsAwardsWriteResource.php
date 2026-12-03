@@ -39,7 +39,6 @@ final class KingdomsSeatsAwardsWriteResource
             . 'must exist, belong to this kingdom and not be a Legend (422). For the Monarch, Regent and Prime Minister the seat\'s create '
             . 'authority moves to the new holder. Seating the person already in the seat succeeds. Only officers with create authority over the '
             . 'kingdom and ORK admins may call this; this is stricter than the website, which lets an edit officer do it.',
-        tags: ['Kingdoms'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/KingdomId'), new OA\Parameter(ref: '#/components/parameters/Role')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/KingdomOfficerInput')),
@@ -77,7 +76,6 @@ final class KingdomsSeatsAwardsWriteResource
         description: 'Empties the office; for the Monarch, Regent and Prime Minister the seat\'s create authority goes with it. Vacating an '
             . 'office that is already empty succeeds. Only officers with create authority over the kingdom and ORK admins may call this; '
             . 'this is stricter than the website, which lets an edit officer do it.',
-        tags: ['Kingdoms'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/KingdomId'), new OA\Parameter(ref: '#/components/parameters/Role')],
         responses: [
@@ -109,7 +107,6 @@ final class KingdomsSeatsAwardsWriteResource
         description: 'Adds an award the kingdom offers under its own name, based on an award definition, and returns it. The name must not be '
             . 'used by another of the kingdom\'s awards (409) and the award definition must exist (422). Only officers with create authority '
             . 'over the kingdom and ORK admins may call this.',
-        tags: ['Kingdoms'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/KingdomId'),
@@ -181,7 +178,6 @@ final class KingdomsSeatsAwardsWriteResource
         description: 'Changes the name, limits, title flag or title class that are sent and leaves the rest as they are; returns the award. The '
             . 'award definition cannot be changed. A new name must not be used by another of the kingdom\'s awards (409). An award id that '
             . 'does not belong to this kingdom is 404. Only officers with create authority over the kingdom and ORK admins may call this.',
-        tags: ['Kingdoms'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/KingdomId'), new OA\Parameter(ref: '#/components/parameters/KingdomAwardId')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/KingdomAwardPatch')),
@@ -229,7 +225,6 @@ final class KingdomsSeatsAwardsWriteResource
         description: 'Removes the award. It is refused with 409 while any player award, recommendation or court award refers to it, because the '
             . 'domain deletes the row without checking; the website lets this through, this route does not. The deletion is recorded in the ORK '
             . 'audit trail. An award id that does not belong to this kingdom is 404. Only officers with create authority over the kingdom and ORK admins may call this.',
-        tags: ['Kingdoms'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/KingdomId'), new OA\Parameter(ref: '#/components/parameters/KingdomAwardId')],
         responses: [

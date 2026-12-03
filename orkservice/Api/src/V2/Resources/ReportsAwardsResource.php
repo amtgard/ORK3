@@ -30,7 +30,6 @@ final class ReportsAwardsResource
         description: 'Returns the active players (and Legends) holding a Master or Paragon award, optionally of one kingdom (and its counted principalities) or one park, '
             . 'ordered by kingdom, park and persona. With no scope it lists every kingdom, cut at 2000 rows (`meta.truncated`). Names individual players, so a signed-in caller is required. '
             . 'Charged 5; the result is cached on the server for 10 minutes.',
-        tags: ['Reports'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(name: 'kingdom_id', in: 'query', required: false, description: 'Only players of this kingdom (and its counted principalities). Not with park_id.', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 3)),
@@ -78,7 +77,6 @@ final class ReportsAwardsResource
         description: 'Returns the players of one kingdom (and its counted principalities) whose kingdom and ducal crown points reach the crown-qualified threshold '
             . '(4 kingdom points, or 6 combined or ducal points), with the points. Legends are not listed. Names individual players, so a signed-in caller is required. '
             . 'Charged 5; the result is cached on the server for 10 minutes.',
-        tags: ['Reports'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(name: 'kingdom_id', in: 'query', required: true, description: 'The kingdom to report on.', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 3)),
@@ -118,7 +116,6 @@ final class ReportsAwardsResource
         description: 'Returns, for each player and class, how many sign-ins in that class a kingdom\'s (and its counted principalities\') or one park\'s unsuspended players have in the last `months` months, '
             . 'keeping those with at least `min_attendance`. A scope is required, as on the website. Cut at 2000 rows (`meta.truncated`). Names individual players, so a signed-in caller is required. '
             . 'Charged 5; the result is cached on the server for 10 minutes.',
-        tags: ['Reports'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(name: 'kingdom_id', in: 'query', required: false, description: 'The kingdom to report on. Exactly one of kingdom_id and park_id is required.', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 3)),
@@ -175,7 +172,6 @@ final class ReportsAwardsResource
         description: 'Returns the name and heraldry image of every player (not suspended), park (not retired), kingdom, unit or published event, by `type`. `show` picks those with heraldry (default), all, or those still missing it. '
             . '`kingdom_id` and `park_id` narrow players, parks and events (`park_id` not kingdoms; neither for units); any other combination is a 422. Players are listed by persona, so `type=player` needs a signed-in caller and a scope; '
             . 'the other types are open to any key. Cut at 2000 rows (`meta.truncated`). Charged 5; cached on the server for 10 minutes, and publicly for 10 minutes when the caller has no token.',
-        tags: ['Reports'],
         security: [[], ['orkKey' => []], ['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(name: 'type', in: 'query', required: true, description: 'What to list.', schema: new OA\Schema(type: 'string', enum: ['player', 'park', 'kingdom', 'unit', 'event'], example: 'park')),
@@ -225,7 +221,6 @@ final class ReportsAwardsResource
         description: 'Returns the unsuspended, non-Legend players whose reeve qualification has not expired, optionally of one kingdom (and its counted principalities) or one park, '
             . 'with the date it runs to. With no scope it lists every kingdom, cut at 2000 rows (`meta.truncated`). Names individual players, so a signed-in caller is required. '
             . 'Charged 5; the result is cached on the server for 10 minutes.',
-        tags: ['Reports'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(name: 'kingdom_id', in: 'query', required: false, description: 'Only players of this kingdom (and its counted principalities). Not with park_id.', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 3)),
@@ -254,7 +249,6 @@ final class ReportsAwardsResource
         description: 'Returns the unsuspended, non-Legend players whose corpora qualification has not expired, optionally of one kingdom (and its counted principalities) or one park, '
             . 'with the date it runs to. With no scope it lists every kingdom, cut at 2000 rows (`meta.truncated`). Names individual players, so a signed-in caller is required. '
             . 'Charged 5; the result is cached on the server for 10 minutes.',
-        tags: ['Reports'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(name: 'kingdom_id', in: 'query', required: false, description: 'Only players of this kingdom (and its counted principalities). Not with park_id.', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 3)),

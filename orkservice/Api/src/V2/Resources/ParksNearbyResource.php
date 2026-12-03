@@ -28,7 +28,6 @@ final class ParksNearbyResource
             . 'result is one park day expanded onto a date by its recurrence rule, with the distance to its meeting place. '
             . 'Active parks only. At most 100 results (default 25); the route is not paginated. Results are cached for 5 '
             . 'minutes with the coordinates rounded to two decimals (about a kilometre). Anyone may call it.',
-        tags: ['Parks'],
         security: [[], ['orkKey' => []]],
         parameters: [
             new OA\Parameter(name: 'lat', in: 'query', required: true, description: 'Latitude of the point, in degrees.', schema: new OA\Schema(type: 'number', minimum: -90, maximum: 90, example: 39.78)),
@@ -94,7 +93,6 @@ final class ParksNearbyResource
         description: 'Returns every active park with its name, kingdom, kingdom map colour, city, province and coordinates, '
             . 'optionally only those of one kingdom: the data behind the website\'s park map. A park with no geocoded '
             . 'location is listed with null coordinates. Anyone may call it.',
-        tags: ['Parks'],
         security: [[], ['orkKey' => []]],
         parameters: [
             new OA\Parameter(name: 'kingdom_id', in: 'query', required: false, description: 'Only parks of this kingdom.', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 3)),

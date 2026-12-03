@@ -20,7 +20,7 @@ use Ork\Api\V2\Support\WriteSupport;
  * Player award writes (catalog section 3, task W-03): grant, change, delete, revoke and reactivate, revoke all
  * (`?confirm=true`, P3-17), and reconcile a historical award. Every route is policy `player.officer` on the path player
  * (role `create`, as the domain checks, except revoke-all and reconcile which the domain gates on `edit`); a
- * `player_award_id` that is not the path player's is 404 through the `award_row` fact (reactivation excepted: see it). The domain re-checks authority with the actor's token, including the
+ * `player_award_id` that is not the path player's is 404 through the `award_row` fact (reactivation through its owner_id). The domain re-checks authority with the actor's token, including the
  * Legend rule (403).
  *
  * Status shapes (P3-06): everything goes through ApiDataAwards, which answers the standard FLAT status. The legacy
@@ -35,6 +35,15 @@ final class PlayerAwardsWriteResource
     private const AWARD_CREATE = [
         'name' => 'player.officer',
         'player' => ['fact' => 'award_row', 'id' => 'path.player_award_id', 'field' => 'player_id', 'parent' => 'path.player_id'],
+        'role' => 'create',
+    ];
+    /**
+     * Reactivation (CL-P3A, W-03 C-1): a revoked award is held by nobody, so it is tied to the path player through the fact's
+     * owner_id (the holder, else stripped_from). An award held by the path player passes here and is 409 in the wrapper.
+     */
+    private const AWARD_OWNER_CREATE = [
+        'name' => 'player.officer',
+        'player' => ['fact' => 'award_row', 'id' => 'path.player_award_id', 'field' => 'owner_id', 'parent' => 'path.player_id'],
         'role' => 'create',
     ];
     private const AWARD_EDIT = [
@@ -52,8 +61,11 @@ final class PlayerAwardsWriteResource
             . 'from any kingdom. The record is entered by the signed-in officer; `given_by_id` names who gave it. With `recommendation_id`, '
             . 'the same call does what the website\'s grant from the Recommendations Manager does: a Monarchy Only recommendation\'s reason is '
             . 'never saved as the note, open court lines for the honor on courts the caller manages are marked given or cancelled '
-            . '(`court_action`) and linked to the new record, and every live recommendation for the same player, award and rank is closed as '
-            . 'granted (their authors are notified). A grant from a recommendation must be for the recommended award (422); one that is '
+            . '(`court_action`) and linked to the new record, and the recommendation is closed as granted together with the others for the same '
+            . 'player, award and rank that the caller may see and that were made on or before the grant\'s date (their authors are notified; '
+            . '`cluster_warning` counts the visible ones left open, never one the caller may not see). A grant from a recommendation must be for '
+            . 'the recommended award, at its rank or higher (422); a recommendation the caller may not see (Monarchy Only, or a kingdom that keeps recommendations private and over '
+            . 'which the caller has no create authority) is 422 on `recommendation_id` as for an unknown id; one that is '
             . 'already granted or dismissed, or a ladder award or title the player already holds at that rank, is 409 (`already_awarded` on the field). '
             . 'Grants of the same award and rank to the same player are serialised: two officers working the same backlog cannot grant it '
             . 'twice, and a grant that waits too long for another is 503 with Retry-After. Without a recommendation, if the player already '
@@ -61,7 +73,6 @@ final class PlayerAwardsWriteResource
             . 'Only officers with create authority over the player\'s home park (or its kingdom) and ORK admins may call this; a Legend\'s '
             . 'awards only kingdom officers and admins (403). Idempotency-Key is required: a retry with the same key replays the first '
             . 'response and never grants twice.',
-        tags: ['Players'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/PlayerId'),
@@ -146,7 +157,6 @@ final class PlayerAwardsWriteResource
             . 'award at an event keeps only the event. The award itself is not changed here. Only officers with create authority over the '
             . 'player\'s home park (or its kingdom) and ORK admins may call this; a Legend\'s awards only kingdom officers and admins (403). '
             . 'An award id that is not this player\'s is 404. Two concurrent changes to the same record: the last one wins.',
-        tags: ['Players'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId'), new OA\Parameter(ref: '#/components/parameters/PlayerAwardId')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/AwardUpdateInput')),
@@ -179,7 +189,6 @@ final class PlayerAwardsWriteResource
             . 'player and keep the record, revoke it instead. Only officers with create authority over the player\'s home park (or its '
             . 'kingdom) and ORK admins may call this; a Legend\'s awards only kingdom officers and admins (403). An award id that is not '
             . 'this player\'s is 404.',
-        tags: ['Players'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId'), new OA\Parameter(ref: '#/components/parameters/PlayerAwardId')],
         responses: [
@@ -208,7 +217,6 @@ final class PlayerAwardsWriteResource
             . 'Returns the record. Only officers with edit authority over the player\'s home park (or its kingdom) and ORK admins may call '
             . 'this; a Legend\'s awards only kingdom officers and admins (403). An award id that is not this player\'s is 404. Two '
             . 'concurrent changes to the same record: the last one wins.',
-        tags: ['Players'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId'), new OA\Parameter(ref: '#/components/parameters/PlayerAwardId')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/AwardReconciliationInput')),
@@ -241,7 +249,6 @@ final class PlayerAwardsWriteResource
             . '(GET /v2/players/{player_id}/awards/revoked). It no longer appears on the player\'s awards. Undo it with DELETE on the same '
             . 'path. Only officers with create authority over the player\'s home park (or its kingdom) and ORK admins may call this; a '
             . 'Legend\'s awards only kingdom officers and admins (403). An award id that is not one this player holds is 404.',
-        tags: ['Players'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId'), new OA\Parameter(ref: '#/components/parameters/PlayerAwardId')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/AwardRevocationInput')),
@@ -270,7 +277,6 @@ final class PlayerAwardsWriteResource
             . 'of the player\'s revoked awards (GET /v2/players/{player_id}/awards/revoked): an award that was never this player\'s is 404, '
             . 'one they hold that is not revoked is 409. Only officers with create authority over the player\'s home park (or its kingdom) '
             . 'and ORK admins may call this; a Legend\'s awards only kingdom officers and admins (403).',
-        tags: ['Players'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId'), new OA\Parameter(ref: '#/components/parameters/PlayerAwardId')],
         responses: [
@@ -281,9 +287,9 @@ final class PlayerAwardsWriteResource
             new OA\Response(response: 409, ref: '#/components/responses/Problem409'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
-        // A revoked award is held by nobody, so the award_row fact cannot tie it to the path player: the policy proves
-        // authority over the path player and ApiDataAwards::reactivate_award answers 404 unless it was stripped from them.
-        x: ['ork-scope' => 'awards:write', 'ork-policy' => self::OFFICER_CREATE, 'ork-cost' => 1, 'ork-replaces' => ['Player/ReactivateAward']]
+        // The award_row fact's owner_id ties a revoked award to the player it was stripped from; ApiDataAwards::reactivate_award
+        // still re-reads the row (404 unless revoked from this player, 409 if held and not revoked).
+        x: ['ork-scope' => 'awards:write', 'ork-policy' => self::AWARD_OWNER_CREATE, 'ork-cost' => 1, 'ork-replaces' => ['Player/ReactivateAward']]
     )]
     public function deleteRevocation(Request $request, Context $ctx): Result
     {
@@ -303,7 +309,6 @@ final class PlayerAwardsWriteResource
             . 'records stay among the player\'s revoked awards. Returns how many were revoked (0 when the player held none). Because one '
             . 'call strips a whole record, `?confirm=true` is required (422 without it). Only officers with edit authority over the '
             . 'player\'s home park (or its kingdom) and ORK admins may call this; a Legend\'s awards only kingdom officers and admins (403).',
-        tags: ['Players'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId'), new OA\Parameter(ref: '#/components/parameters/Confirm')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/AwardRevocationInput')),

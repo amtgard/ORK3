@@ -455,13 +455,14 @@ The middleware list is an onion: each layer calls `$next($request)` and sees the
 13. `ScopeCheck` (F-17).
 14. `InputValidation` (F-05): fills `$request->input['query']` and `$request->input['body']`.
 15. `Preconditions` (F-13): header presence only (`Idempotency-Key` → 400, `If-Match` → 428).
+15a. `IdempotencyReplay` (CL-P3B, as built): replays a COMPLETED record whose key id, actor, operation, key and request hash all match, before the policy, so the retry of a write that deleted its own path resource gets the stored answer instead of the policy's 404/403. Nothing else moves.
 16. `PolicyCheck` (F-18).
 17. `Idempotency` (F-13): begin / replay / mismatch / in-progress; stores the response produced by the layers inside it (status, body, `Location`, `ETag`), so a replay is byte-identical to the original.
 18. `CacheHeaders` (F-20): `Cache-Control`, weak ETag over the presented body, 304, `Vary`, deprecation headers.
 19. `Present` (F-20): turns the handler's `Result` into a `Response` through the `Presenter`.
 20. The handler.
 
-Idempotency records are opened only after the policy allowed the request, so a refused caller never creates one and cannot observe a replay, and a 403 that later becomes allowed is not frozen into the record.
+Idempotency records are opened only after the policy allowed the request, so a refused caller never creates one and cannot observe a replay, and a 403 that later becomes allowed is not frozen into the record. (CL-P3B: the one exception is the replay of the caller's own completed record, keyed by key id and actor, in `IdempotencyReplay`; a refused caller still never opens a record or sees anyone else's.)
 
 `Kernel::handle` (F-20) wraps the whole chain in a last-resort `catch (\Throwable)` that answers a bare 500 problem, so it never throws even if an outer layer fails.
 

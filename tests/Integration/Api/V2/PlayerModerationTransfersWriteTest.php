@@ -71,20 +71,13 @@ final class PlayerModerationTransfersWriteTest extends ApiTestCase
         $this->assertBoundary('movePlayer', ['player_id' => $this->w->target], ['park_id' => $this->w->parkA2]);
     }
 
-    /** assertBoundary sends no Idempotency-Key, which this route requires before its policy runs: the cases by hand. */
+    /** The generic cases carry the Idempotency-Key this route requires before its policy runs (CL-P3A headers option). */
     public function testMergeBoundaries(): void
     {
         $dup = $this->w->player($this->w->kA, $this->w->parkA);
         $path = '/v2/players/' . $this->w->target . '/merges';
-        $idem = ['Idempotency-Key' => 'w02-boundary-' . bin2hex(random_bytes(4))];
         $body = ['from_player_id' => $dup];
-        $this->assertProblem($this->call('POST', $path, ['body' => $body, 'headers' => $idem]), 401, 'key_required');
-        $this->assertProblem($this->call('POST', $path, ['body' => $body, 'headers' => $idem, 'key' => ['key_type' => 'secret', 'scopes' => ['players:read']]]), 403, 'insufficient_scope');
-        $this->assertProblem($this->call('POST', $path, ['body' => $body, 'headers' => $idem, 'key' => $this->key()]), 401, 'actor_required');
-        $this->assertProblem($this->call('POST', $path, ['body' => $body, 'headers' => $idem, 'key' => $this->key(), 'query' => ['key' => 'ork_sk_in_the_url']]), 400, 'credentials_in_query');
-        $r = $this->call('POST', $path, ['body' => $body + ['zz_not_a_property' => 1], 'headers' => $idem, 'key' => $this->key(), 'actor' => $this->w->parkEdit]);
-        $this->assertProblem($r, 422, 'validation_failed');
-        $this->assertContains('body.zz_not_a_property', array_column($this->json($r)['errors'], 'field'));
+        $this->assertBoundary('mergePlayer', ['player_id' => $this->w->target], $body, null, ['Idempotency-Key' => 'w02-boundary-' . bin2hex(random_bytes(4))]);
         $this->assertProblem($this->call('POST', $path, ['body' => $body, 'key' => $this->key(), 'actor' => $this->w->parkEdit]), 400, 'idempotency_key_required');
         $this->assertTrue($this->exists($dup), 'no merge through any boundary case');
     }
@@ -108,9 +101,13 @@ final class PlayerModerationTransfersWriteTest extends ApiTestCase
         $this->assertCount(1, $audit);
         $this->assertSame($this->w->parkEdit, (int) $audit[0]['by_whom_id']);
 
-        // a retry with the same key: the policy runs before a replay, and the duplicate is gone, so 404 and no second merge
+        // a retry with the same key replays the stored answer although the duplicate is gone (CL-P3B), and merges nothing again
         $again = $this->merge($this->w->target, $dup, $this->w->parkEdit, null, $idem);
-        $this->assertProblem($again, 404, 'not_found');
+        $this->assertSame(200, $again->status, (string) $again->body);
+        $this->assertSame('true', $this->header($again, 'Idempotent-Replayed'));
+        $this->assertSame($this->json($r)['data'], $this->json($again)['data']);
+        // without the key the policy answers: the duplicate no longer exists
+        $this->assertProblem($this->merge($this->w->target, $dup, $this->w->parkEdit, null, $idem . '-new'), 404, 'not_found');
         $this->assertCount(1, $this->w->dangerAudit('Player', $dup, 'Player::MergePlayer'), 'merged once');
     }
 
@@ -285,6 +282,23 @@ final class PlayerModerationTransfersWriteTest extends ApiTestCase
         $this->assertSame($this->w->parkA, (int) $this->w->column($this->w->target, 'park_id'), 'never moved');
         $this->assertProblem($this->move($this->w->target, $this->w->parkB, $this->w->admin, $this->adminKey(false)), 403, 'insufficient_scope');
         $this->assertSame($this->w->parkA, (int) $this->w->column($this->w->target, 'park_id'));
+    }
+
+    public function testAnOutsiderCannotMoveAPlayerWhoseAuthorityTheyDoNotCover(): void
+    {
+        // wave 3A review I-2: kingdom B's officer (park create over the destination) pulling kingdom A's Monarch into
+        // kingdom B would change the Monarch's kingdom and make the outsider their officer
+        $monarch = $this->w->player($this->w->kA, $this->w->parkA);
+        $this->w->grant($monarch, ['kingdom_id' => $this->w->kA], 'create');
+        $this->w->fx->insert('officer', ['kingdom_id' => $this->w->kA, 'park_id' => 0, 'mundane_id' => $monarch, 'role' => 'Monarch', 'system' => 0, 'authorization_id' => 0]);
+        $this->w->fx->updatePlayer($monarch, ['waivered' => 1]);
+        $this->assertProblem($this->move($monarch, $this->w->parkB, $this->w->foreign), 403, 'forbidden');
+        $this->assertSame($this->w->parkA, (int) $this->w->column($monarch, 'park_id'), 'nothing changed');
+        $this->assertSame($this->w->kA, (int) $this->w->column($monarch, 'kingdom_id'));
+        $this->assertSame(1, (int) $this->w->column($monarch, 'waivered'));
+        $this->assertSame([], $this->w->dangerAudit('Player', $monarch, 'Player::MovePlayer'));
+        // someone who covers the Monarch's authority may move them
+        $this->assertSame(200, $this->move($monarch, $this->w->parkB, $this->w->admin, $this->adminKey())->status);
     }
 
     public function testAnOfficerOfTheDestinationInAnotherKingdomPullsThePlayerIn(): void

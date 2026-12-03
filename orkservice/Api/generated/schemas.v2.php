@@ -3639,6 +3639,108 @@ return [
         ],
         'required' => [],
     ],
+    'AuthorizationGrantInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'player_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'role' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'edit',
+                    'create',
+                ],
+            ],
+        ],
+        'required' => [
+            'player_id',
+            'role',
+        ],
+        'additionalProperties' => false,
+    ],
+    'AuthorizationScopeGrant' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'authorization_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'officer',
+            ],
+            'role' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'edit',
+                    'create',
+                    'admin',
+                ],
+                'visibility' => 'officer',
+            ],
+            'player_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'officer',
+            ],
+            'persona' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'officer',
+            ],
+            'officer_role' => [
+                'type' => 'string',
+                'nullable' => true,
+                'enum' => [
+                    'monarch',
+                    'regent',
+                    'prime_minister',
+                    'champion',
+                    'gmr',
+                    null,
+                ],
+                'visibility' => 'officer',
+            ],
+            'is_office' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'officer',
+            ],
+            'scope_type' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'park',
+                    'kingdom',
+                    'event',
+                    'unit',
+                    'ork',
+                ],
+                'visibility' => 'officer',
+            ],
+            'scope_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'officer',
+            ],
+            'modified' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'date-time',
+                'visibility' => 'officer',
+            ],
+        ],
+        'required' => [],
+    ],
     'Award' => [
         'type' => 'object',
         'nullable' => false,
@@ -3716,6 +3818,69 @@ return [
             'deprecated',
         ],
     ],
+    'AwardCreateInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'minLength' => 1,
+                'maxLength' => 100,
+            ],
+            'is_ladder' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'default' => false,
+            ],
+            'is_title' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'default' => false,
+            ],
+            'title_class' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 1000,
+                'default' => 0,
+            ],
+            'peerage' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'none',
+                    'knight',
+                    'squire',
+                    'man_at_arms',
+                    'page',
+                    'lords_page',
+                    'master',
+                    'paragon',
+                    'apprentice',
+                    'kingdom_level_award',
+                ],
+                'default' => 'none',
+            ],
+            'officer_role' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'none',
+                    'kingdom',
+                    'park',
+                    'principality',
+                    'bod',
+                    'other_officer',
+                ],
+                'default' => 'none',
+            ],
+        ],
+        'required' => [
+            'name',
+        ],
+        'additionalProperties' => false,
+    ],
     'AwardGrantInput' => [
         'type' => 'object',
         'nullable' => false,
@@ -3791,6 +3956,57 @@ return [
             'kingdom_award_id',
             'given_by_id',
             'date',
+        ],
+        'additionalProperties' => false,
+    ],
+    'AwardPatch' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'minLength' => 1,
+                'maxLength' => 100,
+            ],
+            'title_class' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 1000,
+            ],
+            'peerage' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'none',
+                    'knight',
+                    'squire',
+                    'man_at_arms',
+                    'page',
+                    'lords_page',
+                    'master',
+                    'paragon',
+                    'apprentice',
+                    'kingdom_level_award',
+                ],
+            ],
+            'officer_role' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'none',
+                    'kingdom',
+                    'park',
+                    'principality',
+                    'bod',
+                    'other_officer',
+                ],
+            ],
+            'deprecated' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
         ],
         'additionalProperties' => false,
     ],
@@ -3911,6 +4127,75 @@ return [
                 'format' => 'int64',
                 'minimum' => 1,
                 'maximum' => 4294967295,
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
+    'Banner' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'has_banner' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'show_logo' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'vignette' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'offset_x' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 100,
+                'visibility' => 'public',
+            ],
+            'offset_y' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 100,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'has_banner',
+            'show_logo',
+            'vignette',
+            'offset_x',
+            'offset_y',
+        ],
+    ],
+    'BannerSettingsInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'show_logo' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'vignette' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'offset_x' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 100,
+            ],
+            'offset_y' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 100,
             ],
         ],
         'additionalProperties' => false,
@@ -4546,6 +4831,119 @@ return [
             'color',
         ],
     ],
+    'CalendarItemInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'park_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'kingdom_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '[^ \\t\\r\\n]',
+                'minLength' => 1,
+                'maxLength' => 120,
+            ],
+            'description' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 20000,
+            ],
+            'all_day' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'default' => false,
+            ],
+            'start' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'local-date-time',
+            ],
+            'end' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'local-date-time',
+            ],
+            'is_officer_only' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'default' => false,
+            ],
+            'is_locals_only' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'default' => false,
+            ],
+            'color' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '^#[0-9a-fA-F]{6}$',
+            ],
+        ],
+        'required' => [
+            'name',
+            'start',
+        ],
+        'additionalProperties' => false,
+    ],
+    'CalendarItemPatchInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '[^ \\t\\r\\n]',
+                'minLength' => 1,
+                'maxLength' => 120,
+            ],
+            'description' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 20000,
+            ],
+            'all_day' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'start' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'local-date-time',
+            ],
+            'end' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'local-date-time',
+            ],
+            'is_officer_only' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'is_locals_only' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'color' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '^#[0-9a-fA-F]{6}$',
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
     'ClassLevel' => [
         'type' => 'object',
         'nullable' => false,
@@ -4966,6 +5364,29 @@ return [
             ],
         ],
     ],
+    'CourtArtisanInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'player_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'contribution' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 255,
+                'default' => '',
+            ],
+        ],
+        'required' => [
+            'player_id',
+        ],
+        'additionalProperties' => false,
+    ],
     'CourtAttention' => [
         'type' => 'object',
         'nullable' => false,
@@ -5020,6 +5441,593 @@ return [
                 'visibility' => 'authenticated',
             ],
         ],
+    ],
+    'CourtBulkStaging' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'staged' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'staged_count' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'given_by_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'lines' => [
+                'type' => 'array',
+                'nullable' => false,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'line_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'etag' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'recipient_id' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'recipient_persona' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'recipient_is_legend' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'recipient_park_abbreviation' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'kingdom_award_id' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'award_id' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'award_name' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'is_ladder' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'is_title' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'peerage' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'rank' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'recommendation_id' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'is_walk_on' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'sort_order' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'given_by_id' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'given_by_persona' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'pass_to_local' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'notes' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'public_comment' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'public_comment_cleared' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'status' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'enum' => [
+                                'planned',
+                                'announced',
+                                'staged',
+                                'given',
+                                'cancelled',
+                            ],
+                            'visibility' => 'authenticated',
+                        ],
+                        'scroll_status' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'regalia_status' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'scroll_maker_id' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'scroll_maker_persona' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'regalia_maker_id' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'regalia_maker_persona' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'rec_reason' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'rec_monarchy_only' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'rec_by_persona' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'artisans' => [
+                            'type' => 'array',
+                            'nullable' => false,
+                            'maxItems' => 50,
+                            'items' => [
+                                'type' => 'object',
+                                'nullable' => false,
+                                'properties' => [
+                                    'artisan_id' => [
+                                        'type' => 'integer',
+                                        'nullable' => false,
+                                        'format' => 'int64',
+                                        'visibility' => 'authenticated',
+                                    ],
+                                    'player_id' => [
+                                        'type' => 'integer',
+                                        'nullable' => true,
+                                        'format' => 'int64',
+                                        'visibility' => 'authenticated',
+                                    ],
+                                    'persona' => [
+                                        'type' => 'string',
+                                        'nullable' => true,
+                                        'visibility' => 'authenticated',
+                                    ],
+                                    'is_legend' => [
+                                        'type' => 'boolean',
+                                        'nullable' => false,
+                                        'visibility' => 'authenticated',
+                                    ],
+                                    'contribution' => [
+                                        'type' => 'string',
+                                        'nullable' => false,
+                                        'visibility' => 'authenticated',
+                                    ],
+                                ],
+                            ],
+                            'visibility' => 'authenticated',
+                        ],
+                    ],
+                ],
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'CourtFinalization' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'court_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'completed' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'status' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'published',
+                    'complete',
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'committed' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'cancelled' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'lines' => [
+                'type' => 'array',
+                'nullable' => false,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'line_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'recipient_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'kingdom_award_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'rank' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'result' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'enum' => [
+                                'ok',
+                                'noop',
+                                'duplicate',
+                                'skipped',
+                                'error',
+                            ],
+                            'visibility' => 'authenticated',
+                        ],
+                        'player_award_id' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'code' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'enum' => [
+                                'same_court',
+                                'ledger',
+                                'unstaged',
+                                'cancelled',
+                                'needs_review',
+                                'busy',
+                                'not_authorized',
+                                'no_giver',
+                                'recommendation_closed',
+                                'recommendation_mismatch',
+                                'not_committable',
+                                'grant_failed',
+                                null,
+                            ],
+                            'visibility' => 'authenticated',
+                        ],
+                        'detail' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'duplicate_of_line_id' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                    ],
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'cluster_warnings' => [
+                'type' => 'array',
+                'nullable' => false,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'player_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'kingdom_award_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'rank' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'code' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'enum' => [
+                                'failed',
+                                'remaining',
+                            ],
+                            'visibility' => 'authenticated',
+                        ],
+                        'detail' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                    ],
+                ],
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'CourtFinalizationLine' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'line_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'recipient_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'kingdom_award_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'rank' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'result' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'ok',
+                    'noop',
+                    'duplicate',
+                    'skipped',
+                    'error',
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'player_award_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'code' => [
+                'type' => 'string',
+                'nullable' => true,
+                'enum' => [
+                    'same_court',
+                    'ledger',
+                    'unstaged',
+                    'cancelled',
+                    'needs_review',
+                    'busy',
+                    'not_authorized',
+                    'no_giver',
+                    'recommendation_closed',
+                    'recommendation_mismatch',
+                    'not_committable',
+                    'grant_failed',
+                    null,
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'detail' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'duplicate_of_line_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'CourtFinalizationWarning' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'player_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'kingdom_award_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'rank' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'code' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'failed',
+                    'remaining',
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'detail' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'CourtFinalizeInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'skip_remaining' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'default' => false,
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
+    'CourtInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'park_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'kingdom_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '[^ \\t\\r\\n]',
+                'minLength' => 1,
+                'maxLength' => 100,
+            ],
+            'court_date' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'date',
+            ],
+            'occurrence_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'mode' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'run',
+                    'plan',
+                ],
+                'default' => 'run',
+            ],
+        ],
+        'required' => [
+            'name',
+        ],
+        'additionalProperties' => false,
     ],
     'CourtLine' => [
         'type' => 'object',
@@ -5241,6 +6249,225 @@ return [
             ],
         ],
     ],
+    'CourtLineInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'recipient_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'kingdom_award_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'rank' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 10,
+                'default' => 0,
+            ],
+            'recommendation_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'pass_to_local' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'default' => false,
+            ],
+            'notes' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 5000,
+            ],
+            'public_comment' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 2000,
+            ],
+        ],
+        'required' => [
+            'recipient_id',
+            'kingdom_award_id',
+        ],
+        'additionalProperties' => false,
+    ],
+    'CourtLineOrderInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'order' => [
+                'type' => 'array',
+                'nullable' => false,
+                'minItems' => 1,
+                'maxItems' => 1000,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'type' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'enum' => [
+                                'line',
+                                'note',
+                            ],
+                        ],
+                        'id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'minimum' => 1,
+                            'maximum' => 4294967295,
+                        ],
+                    ],
+                    'required' => [
+                        'type',
+                        'id',
+                    ],
+                    'additionalProperties' => false,
+                ],
+            ],
+        ],
+        'required' => [
+            'order',
+        ],
+        'additionalProperties' => false,
+    ],
+    'CourtLinePatchInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'notes' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 5000,
+            ],
+            'public_comment' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 2000,
+            ],
+            'public_comment_cleared' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'pass_to_local' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'scroll_maker_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'regalia_maker_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
+    'CourtLineStageInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'given_by_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'rank' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 10,
+            ],
+            'public_comment' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 2000,
+            ],
+        ],
+        'required' => [
+            'given_by_id',
+        ],
+        'additionalProperties' => false,
+    ],
+    'CourtLineStatusInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'status' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'planned',
+                    'announced',
+                    'cancelled',
+                ],
+            ],
+        ],
+        'required' => [
+            'status',
+        ],
+        'additionalProperties' => false,
+    ],
+    'CourtLineTrackingInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'status' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'enum' => [
+                    0,
+                    1,
+                    2,
+                ],
+            ],
+        ],
+        'required' => [
+            'status',
+        ],
+        'additionalProperties' => false,
+    ],
+    'CourtModeInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'mode' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'run',
+                    'plan',
+                ],
+            ],
+        ],
+        'required' => [
+            'mode',
+        ],
+        'additionalProperties' => false,
+    ],
     'CourtNote' => [
         'type' => 'object',
         'nullable' => false,
@@ -5264,6 +6491,354 @@ return [
             'sort_order' => [
                 'type' => 'integer',
                 'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'CourtNoteInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'title' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '[^ \\t\\r\\n]',
+                'minLength' => 1,
+                'maxLength' => 150,
+            ],
+            'details' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 20000,
+                'default' => '',
+            ],
+            'position' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'top',
+                    'bottom',
+                ],
+                'default' => 'bottom',
+            ],
+        ],
+        'required' => [
+            'title',
+        ],
+        'additionalProperties' => false,
+    ],
+    'CourtNotePatchInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'title' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '[^ \\t\\r\\n]',
+                'minLength' => 1,
+                'maxLength' => 150,
+            ],
+            'details' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 20000,
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
+    'CourtPatchInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '[^ \\t\\r\\n]',
+                'minLength' => 1,
+                'maxLength' => 100,
+            ],
+            'court_date' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'date',
+            ],
+            'occurrence_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'recorder_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
+    'CourtPrepopulation' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'added' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'skipped' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'lines' => [
+                'type' => 'array',
+                'nullable' => false,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'line_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'etag' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'recipient_id' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'recipient_persona' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'recipient_is_legend' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'recipient_park_abbreviation' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'kingdom_award_id' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'award_id' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'award_name' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'is_ladder' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'is_title' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'peerage' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'rank' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'recommendation_id' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'is_walk_on' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'sort_order' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'given_by_id' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'given_by_persona' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'pass_to_local' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'notes' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'public_comment' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'public_comment_cleared' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'status' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'enum' => [
+                                'planned',
+                                'announced',
+                                'staged',
+                                'given',
+                                'cancelled',
+                            ],
+                            'visibility' => 'authenticated',
+                        ],
+                        'scroll_status' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'regalia_status' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'scroll_maker_id' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'scroll_maker_persona' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'regalia_maker_id' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'regalia_maker_persona' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'rec_reason' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'rec_monarchy_only' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'rec_by_persona' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'artisans' => [
+                            'type' => 'array',
+                            'nullable' => false,
+                            'maxItems' => 50,
+                            'items' => [
+                                'type' => 'object',
+                                'nullable' => false,
+                                'properties' => [
+                                    'artisan_id' => [
+                                        'type' => 'integer',
+                                        'nullable' => false,
+                                        'format' => 'int64',
+                                        'visibility' => 'authenticated',
+                                    ],
+                                    'player_id' => [
+                                        'type' => 'integer',
+                                        'nullable' => true,
+                                        'format' => 'int64',
+                                        'visibility' => 'authenticated',
+                                    ],
+                                    'persona' => [
+                                        'type' => 'string',
+                                        'nullable' => true,
+                                        'visibility' => 'authenticated',
+                                    ],
+                                    'is_legend' => [
+                                        'type' => 'boolean',
+                                        'nullable' => false,
+                                        'visibility' => 'authenticated',
+                                    ],
+                                    'contribution' => [
+                                        'type' => 'string',
+                                        'nullable' => false,
+                                        'visibility' => 'authenticated',
+                                    ],
+                                ],
+                            ],
+                            'visibility' => 'authenticated',
+                        ],
+                    ],
+                ],
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'CourtPresence' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'player_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'persona' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'last_seen_at' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'date-time',
                 'visibility' => 'authenticated',
             ],
         ],
@@ -5700,6 +7275,32 @@ return [
                 'visibility' => 'authenticated',
             ],
         ],
+    ],
+    'CourtStatusInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'status' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'draft',
+                    'published',
+                ],
+            ],
+            'mode' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'run',
+                    'plan',
+                ],
+            ],
+        ],
+        'required' => [
+            'status',
+        ],
+        'additionalProperties' => false,
     ],
     'CourtSummary' => [
         'type' => 'object',
@@ -6196,6 +7797,159 @@ return [
             'heraldry_url',
         ],
     ],
+    'EventAttendanceInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'player_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'class_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'credits' => [
+                'type' => 'number',
+                'nullable' => false,
+                'minimum' => 0.01,
+                'maximum' => 99.99,
+            ],
+            'online' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+        ],
+        'required' => [
+            'player_id',
+            'class_id',
+        ],
+        'additionalProperties' => false,
+    ],
+    'EventAttendanceReconciliation' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'occurrence_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'new_occurrence_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'EventBannerCopyInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'source_event_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'required' => [
+            'source_event_id',
+        ],
+        'additionalProperties' => false,
+    ],
+    'EventCopyFrom' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'event_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'start' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'local-date-time',
+            ],
+            'end' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'local-date-time',
+            ],
+            'modules' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'details' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'schedule' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'staff' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'feast' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'banner' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                ],
+                'additionalProperties' => false,
+            ],
+        ],
+        'required' => [
+            'event_id',
+            'start',
+            'end',
+        ],
+        'additionalProperties' => false,
+    ],
+    'EventCopyModules' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'details' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'schedule' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'staff' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'feast' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'banner' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
     'EventCopySource' => [
         'type' => 'object',
         'nullable' => false,
@@ -6559,6 +8313,139 @@ return [
             'schedule',
         ],
     ],
+    'EventInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '[^ \\t\\r\\n]',
+                'minLength' => 1,
+                'maxLength' => 100,
+            ],
+            'kingdom_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'park_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'status' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'draft',
+                    'published',
+                ],
+                'default' => 'published',
+            ],
+            'copy_from' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'event_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'start' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'local-date-time',
+                    ],
+                    'end' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'local-date-time',
+                    ],
+                    'modules' => [
+                        'type' => 'object',
+                        'nullable' => false,
+                        'properties' => [
+                            'details' => [
+                                'type' => 'boolean',
+                                'nullable' => false,
+                            ],
+                            'schedule' => [
+                                'type' => 'boolean',
+                                'nullable' => false,
+                            ],
+                            'staff' => [
+                                'type' => 'boolean',
+                                'nullable' => false,
+                            ],
+                            'feast' => [
+                                'type' => 'boolean',
+                                'nullable' => false,
+                            ],
+                            'banner' => [
+                                'type' => 'boolean',
+                                'nullable' => false,
+                            ],
+                        ],
+                        'additionalProperties' => false,
+                    ],
+                ],
+                'required' => [
+                    'event_id',
+                    'start',
+                    'end',
+                ],
+                'additionalProperties' => false,
+            ],
+        ],
+        'required' => [
+            'name',
+        ],
+        'additionalProperties' => false,
+    ],
+    'EventMyRsvp' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'occurrence_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'status' => [
+                'type' => 'string',
+                'nullable' => true,
+                'enum' => [
+                    'going',
+                    'interested',
+                    null,
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'going' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'interested' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'total' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
     'EventNearbyOccurrence' => [
         'type' => 'object',
         'nullable' => false,
@@ -6793,6 +8680,27 @@ return [
                 'format' => 'int64',
                 'visibility' => 'public',
             ],
+            'event_type' => [
+                'type' => 'string',
+                'nullable' => true,
+                'enum' => [
+                    'coronation',
+                    'midreign',
+                    'endreign',
+                    'crown_qualifications',
+                    'day_event',
+                    'park_raid',
+                    'meeting',
+                    'althing',
+                    'interkingdom_event',
+                    'weaponmaster',
+                    'warmaster',
+                    'dragonmaster',
+                    'other',
+                    null,
+                ],
+                'visibility' => 'public',
+            ],
             'modified' => [
                 'type' => 'string',
                 'nullable' => true,
@@ -6819,6 +8727,7 @@ return [
             'map_url',
             'map_url_name',
             'at_park_id',
+            'event_type',
             'modified',
         ],
     ],
@@ -6973,6 +8882,27 @@ return [
                         'format' => 'int64',
                         'visibility' => 'public',
                     ],
+                    'event_type' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'enum' => [
+                            'coronation',
+                            'midreign',
+                            'endreign',
+                            'crown_qualifications',
+                            'day_event',
+                            'park_raid',
+                            'meeting',
+                            'althing',
+                            'interkingdom_event',
+                            'weaponmaster',
+                            'warmaster',
+                            'dragonmaster',
+                            'other',
+                            null,
+                        ],
+                        'visibility' => 'public',
+                    ],
                     'modified' => [
                         'type' => 'string',
                         'nullable' => true,
@@ -6999,6 +8929,7 @@ return [
                     'map_url',
                     'map_url_name',
                     'at_park_id',
+                    'event_type',
                     'modified',
                 ],
                 'visibility' => 'public',
@@ -7353,6 +9284,20 @@ return [
             'icon',
         ],
     ],
+    'EventPatch' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '[^ \\t\\r\\n]',
+                'minLength' => 1,
+                'maxLength' => 100,
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
     'EventRsvp' => [
         'type' => 'object',
         'nullable' => false,
@@ -7454,6 +9399,24 @@ return [
             'interested',
             'total',
         ],
+    ],
+    'EventRsvpInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'status' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'going',
+                    'interested',
+                ],
+            ],
+        ],
+        'required' => [
+            'status',
+        ],
+        'additionalProperties' => false,
     ],
     'EventScheduleCopySource' => [
         'type' => 'object',
@@ -7714,6 +9677,24 @@ return [
             'role',
             'lead_categories',
         ],
+    ],
+    'EventStatusInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'status' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'draft',
+                    'published',
+                ],
+            ],
+        ],
+        'required' => [
+            'status',
+        ],
+        'additionalProperties' => false,
     ],
     'EventSummary' => [
         'type' => 'object',
@@ -8732,6 +10713,29 @@ return [
             'cells',
         ],
     ],
+    'FeeInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'admission_type' => [
+                'type' => 'string',
+                'nullable' => false,
+                'minLength' => 1,
+                'maxLength' => 100,
+            ],
+            'cost' => [
+                'type' => 'number',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 999999.99,
+            ],
+        ],
+        'required' => [
+            'admission_type',
+            'cost',
+        ],
+        'additionalProperties' => false,
+    ],
     'HeraldryInfo' => [
         'type' => 'object',
         'nullable' => false,
@@ -8751,6 +10755,75 @@ return [
             'has_heraldry',
             'url',
         ],
+    ],
+    'IdpClaimInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'send_nonce' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '^[!-~]+$',
+                'minLength' => 1,
+                'maxLength' => 512,
+            ],
+        ],
+        'required' => [
+            'send_nonce',
+        ],
+        'additionalProperties' => false,
+    ],
+    'IdpClaimVerification' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'player_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'idp_user_id' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'player_id',
+            'idp_user_id',
+        ],
+    ],
+    'IdpClaimVerificationInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'idp_user_id' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '^[!-~]+$',
+                'minLength' => 1,
+                'maxLength' => 64,
+            ],
+            'player_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 2147483647,
+            ],
+            'code' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '^[A-Za-z0-9]{16}$',
+            ],
+        ],
+        'required' => [
+            'idp_user_id',
+            'player_id',
+            'code',
+        ],
+        'additionalProperties' => false,
     ],
     'Kingdom' => [
         'type' => 'object',
@@ -9164,6 +11237,23 @@ return [
                 'minimum' => 0,
                 'maximum' => 1000,
             ],
+        ],
+        'additionalProperties' => false,
+    ],
+    'KingdomBannerCopyInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'source_kingdom_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'required' => [
+            'source_kingdom_id',
         ],
         'additionalProperties' => false,
     ],
@@ -9854,6 +11944,36 @@ return [
             'parent_kingdom_id',
             'active',
         ],
+    ],
+    'LinkInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'title' => [
+                'type' => 'string',
+                'nullable' => false,
+                'minLength' => 1,
+                'maxLength' => 100,
+            ],
+            'url' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'uri',
+                'maxLength' => 500,
+            ],
+            'icon' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '^(fab fa-facebook|fab fa-discord|fas fa-globe|far fa-clipboard|fas fa-link|fas fa-ticket-alt)$',
+                'maxLength' => 20,
+                'default' => 'fas fa-link',
+            ],
+        ],
+        'required' => [
+            'title',
+            'url',
+        ],
+        'additionalProperties' => false,
     ],
     'LiveParkWeather' => [
         'type' => 'object',
@@ -10568,6 +12688,339 @@ return [
             ],
         ],
     ],
+    'OccurrenceInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'start' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'local-date-time',
+            ],
+            'end' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'local-date-time',
+            ],
+            'current' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'default' => true,
+            ],
+            'price' => [
+                'type' => 'number',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 9999.99,
+                'default' => 0,
+            ],
+            'description' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 20000,
+            ],
+            'url' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'uri',
+                'maxLength' => 255,
+            ],
+            'url_name' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 40,
+            ],
+            'address' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 255,
+            ],
+            'city' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 50,
+            ],
+            'province' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 35,
+            ],
+            'postal_code' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 10,
+            ],
+            'country' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 50,
+            ],
+            'map_url' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'uri',
+                'maxLength' => 2000,
+            ],
+            'map_url_name' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 40,
+            ],
+            'at_park_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'event_type' => [
+                'type' => 'string',
+                'nullable' => true,
+                'enum' => [
+                    'coronation',
+                    'midreign',
+                    'endreign',
+                    'crown_qualifications',
+                    'day_event',
+                    'park_raid',
+                    'meeting',
+                    'althing',
+                    'interkingdom_event',
+                    'weaponmaster',
+                    'warmaster',
+                    'dragonmaster',
+                    'other',
+                    null,
+                ],
+            ],
+            'fees' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 20,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'admission_type' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'minLength' => 1,
+                            'maxLength' => 100,
+                        ],
+                        'cost' => [
+                            'type' => 'number',
+                            'nullable' => false,
+                            'minimum' => 0,
+                            'maximum' => 999999.99,
+                        ],
+                    ],
+                    'required' => [
+                        'admission_type',
+                        'cost',
+                    ],
+                    'additionalProperties' => false,
+                ],
+            ],
+            'links' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 20,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'title' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'minLength' => 1,
+                            'maxLength' => 100,
+                        ],
+                        'url' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'format' => 'uri',
+                            'maxLength' => 500,
+                        ],
+                        'icon' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'pattern' => '^(fab fa-facebook|fab fa-discord|fas fa-globe|far fa-clipboard|fas fa-link|fas fa-ticket-alt)$',
+                            'maxLength' => 20,
+                            'default' => 'fas fa-link',
+                        ],
+                    ],
+                    'required' => [
+                        'title',
+                        'url',
+                    ],
+                    'additionalProperties' => false,
+                ],
+            ],
+        ],
+        'required' => [
+            'start',
+            'end',
+        ],
+        'additionalProperties' => false,
+    ],
+    'OccurrencePatch' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'start' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'local-date-time',
+            ],
+            'end' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'local-date-time',
+            ],
+            'price' => [
+                'type' => 'number',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 9999.99,
+            ],
+            'description' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 20000,
+            ],
+            'url' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'uri',
+                'maxLength' => 255,
+            ],
+            'url_name' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 40,
+            ],
+            'address' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 255,
+            ],
+            'city' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 50,
+            ],
+            'province' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 35,
+            ],
+            'postal_code' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 10,
+            ],
+            'country' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 50,
+            ],
+            'map_url' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'uri',
+                'maxLength' => 2000,
+            ],
+            'map_url_name' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 40,
+            ],
+            'event_type' => [
+                'type' => 'string',
+                'nullable' => true,
+                'enum' => [
+                    'coronation',
+                    'midreign',
+                    'endreign',
+                    'crown_qualifications',
+                    'day_event',
+                    'park_raid',
+                    'meeting',
+                    'althing',
+                    'interkingdom_event',
+                    'weaponmaster',
+                    'warmaster',
+                    'dragonmaster',
+                    'other',
+                    null,
+                ],
+            ],
+            'fees' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 20,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'admission_type' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'minLength' => 1,
+                            'maxLength' => 100,
+                        ],
+                        'cost' => [
+                            'type' => 'number',
+                            'nullable' => false,
+                            'minimum' => 0,
+                            'maximum' => 999999.99,
+                        ],
+                    ],
+                    'required' => [
+                        'admission_type',
+                        'cost',
+                    ],
+                    'additionalProperties' => false,
+                ],
+            ],
+            'links' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 20,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'title' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'minLength' => 1,
+                            'maxLength' => 100,
+                        ],
+                        'url' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'format' => 'uri',
+                            'maxLength' => 500,
+                        ],
+                        'icon' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'pattern' => '^(fab fa-facebook|fab fa-discord|fas fa-globe|far fa-clipboard|fas fa-link|fas fa-ticket-alt)$',
+                            'maxLength' => 20,
+                            'default' => 'fas fa-link',
+                        ],
+                    ],
+                    'required' => [
+                        'title',
+                        'url',
+                    ],
+                    'additionalProperties' => false,
+                ],
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
     'OccurrenceSummary' => [
         'type' => 'object',
         'nullable' => false,
@@ -10903,6 +13356,23 @@ return [
             'weekly_average',
             'monthly_average',
         ],
+    ],
+    'ParkBannerCopyInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'source_park_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'required' => [
+            'source_park_id',
+        ],
+        'additionalProperties' => false,
     ],
     'ParkDay' => [
         'type' => 'object',
@@ -12611,6 +15081,23 @@ return [
             ],
         ],
     ],
+    'PlayerBannerCopyInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'source_player_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'required' => [
+            'source_player_id',
+        ],
+        'additionalProperties' => false,
+    ],
     'PlayerBeltline' => [
         'type' => 'object',
         'nullable' => false,
@@ -13796,6 +16283,20 @@ return [
         ],
         'required' => [],
     ],
+    'PlayerImage' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'has_image' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'has_image',
+        ],
+    ],
     'PlayerLadderProgress' => [
         'type' => 'object',
         'nullable' => false,
@@ -14393,10 +16894,6 @@ return [
                 'nullable' => false,
                 'format' => 'email',
                 'maxLength' => 165,
-            ],
-            'active' => [
-                'type' => 'boolean',
-                'nullable' => false,
             ],
             'park_member_since' => [
                 'type' => 'string',
@@ -15021,6 +17518,61 @@ return [
             ],
         ],
     ],
+    'QualAnswerCheck' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'qual_question_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'correct' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'correct_answer_ids' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 50,
+                'items' => [
+                    'type' => 'integer',
+                    'nullable' => false,
+                    'format' => 'int64',
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'checks_remaining' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'QualAnswerInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'answer_text' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '[^ \\t\\r\\n]',
+                'minLength' => 1,
+                'maxLength' => 500,
+            ],
+            'is_correct' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+        ],
+        'required' => [
+            'answer_text',
+            'is_correct',
+        ],
+        'additionalProperties' => false,
+    ],
     'QualAnswerKey' => [
         'type' => 'object',
         'nullable' => false,
@@ -15100,6 +17652,54 @@ return [
                 'visibility' => 'authenticated',
             ],
         ],
+    ],
+    'QualAttemptAnswersInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'answers' => [
+                'type' => 'array',
+                'nullable' => false,
+                'minItems' => 1,
+                'maxItems' => 200,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'qual_question_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'minimum' => 1,
+                            'maximum' => 4294967295,
+                        ],
+                        'qual_answer_ids' => [
+                            'type' => 'array',
+                            'nullable' => false,
+                            'minItems' => 1,
+                            'maxItems' => 50,
+                            'uniqueItems' => true,
+                            'items' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'format' => 'int64',
+                                'minimum' => 1,
+                                'maximum' => 4294967295,
+                            ],
+                        ],
+                    ],
+                    'required' => [
+                        'qual_question_id',
+                        'qual_answer_ids',
+                    ],
+                    'additionalProperties' => false,
+                ],
+            ],
+        ],
+        'required' => [
+            'answers',
+        ],
+        'additionalProperties' => false,
     ],
     'QualAttemptDetail' => [
         'type' => 'object',
@@ -15388,6 +17988,20 @@ return [
             ],
         ],
     ],
+    'QualLibraryCopyInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'qual_set_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
     'QualManager' => [
         'type' => 'object',
         'nullable' => false,
@@ -15418,6 +18032,180 @@ return [
                 'type' => 'string',
                 'nullable' => true,
                 'format' => 'local-date-time',
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'QualOpenAttempt' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'qual_open_attempt_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'kingdom_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'test_type' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'reeve',
+                    'corpora',
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'question_count' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'pass_percent' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'instructions' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'expires_at' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'date-time',
+                'visibility' => 'authenticated',
+            ],
+            'checks_remaining' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'questions' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 200,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'qual_question_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'question_text' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'answer_mode' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'enum' => [
+                                'single',
+                                'multi',
+                            ],
+                            'visibility' => 'authenticated',
+                        ],
+                        'answers' => [
+                            'type' => 'array',
+                            'nullable' => false,
+                            'maxItems' => 50,
+                            'items' => [
+                                'type' => 'object',
+                                'nullable' => false,
+                                'properties' => [
+                                    'qual_answer_id' => [
+                                        'type' => 'integer',
+                                        'nullable' => false,
+                                        'format' => 'int64',
+                                        'visibility' => 'authenticated',
+                                    ],
+                                    'answer_text' => [
+                                        'type' => 'string',
+                                        'nullable' => false,
+                                        'visibility' => 'authenticated',
+                                    ],
+                                ],
+                            ],
+                            'visibility' => 'authenticated',
+                        ],
+                    ],
+                ],
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'QualOpenAttemptAnswer' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'qual_answer_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'answer_text' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'QualOpenAttemptQuestion' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'qual_question_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'question_text' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'answer_mode' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'single',
+                    'multi',
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'answers' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 50,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'qual_answer_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'answer_text' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                    ],
+                ],
                 'visibility' => 'authenticated',
             ],
         ],
@@ -15476,6 +18264,38 @@ return [
                 'visibility' => 'authenticated',
             ],
         ],
+    ],
+    'QualQuestionAnswerInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'qual_question_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'qual_answer_ids' => [
+                'type' => 'array',
+                'nullable' => false,
+                'minItems' => 1,
+                'maxItems' => 50,
+                'uniqueItems' => true,
+                'items' => [
+                    'type' => 'integer',
+                    'nullable' => false,
+                    'format' => 'int64',
+                    'minimum' => 1,
+                    'maximum' => 4294967295,
+                ],
+            ],
+        ],
+        'required' => [
+            'qual_question_id',
+            'qual_answer_ids',
+        ],
+        'additionalProperties' => false,
     ],
     'QualQuestionBankRow' => [
         'type' => 'object',
@@ -15568,6 +18388,325 @@ return [
                 'visibility' => 'authenticated',
             ],
         ],
+    ],
+    'QualQuestionCreateInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'question_text' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '[^ \\t\\r\\n]',
+                'minLength' => 1,
+                'maxLength' => 2000,
+            ],
+            'answer_mode' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'single',
+                    'multi',
+                ],
+                'default' => 'single',
+            ],
+            'answers' => [
+                'type' => 'array',
+                'nullable' => false,
+                'minItems' => 2,
+                'maxItems' => 10,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'answer_text' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'pattern' => '[^ \\t\\r\\n]',
+                            'minLength' => 1,
+                            'maxLength' => 500,
+                        ],
+                        'is_correct' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                        ],
+                    ],
+                    'required' => [
+                        'answer_text',
+                        'is_correct',
+                    ],
+                    'additionalProperties' => false,
+                ],
+            ],
+            'qual_set_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'required' => [
+            'question_text',
+            'answers',
+        ],
+        'additionalProperties' => false,
+    ],
+    'QualQuestionImportInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'questions' => [
+                'type' => 'array',
+                'nullable' => false,
+                'minItems' => 1,
+                'maxItems' => 200,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'question_text' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'pattern' => '[^ \\t\\r\\n]',
+                            'minLength' => 1,
+                            'maxLength' => 2000,
+                        ],
+                        'answer_mode' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'enum' => [
+                                'single',
+                                'multi',
+                            ],
+                            'default' => 'single',
+                        ],
+                        'answers' => [
+                            'type' => 'array',
+                            'nullable' => false,
+                            'minItems' => 2,
+                            'maxItems' => 10,
+                            'items' => [
+                                'type' => 'object',
+                                'nullable' => false,
+                                'properties' => [
+                                    'answer_text' => [
+                                        'type' => 'string',
+                                        'nullable' => false,
+                                        'pattern' => '[^ \\t\\r\\n]',
+                                        'minLength' => 1,
+                                        'maxLength' => 500,
+                                    ],
+                                    'is_correct' => [
+                                        'type' => 'boolean',
+                                        'nullable' => false,
+                                    ],
+                                ],
+                                'required' => [
+                                    'answer_text',
+                                    'is_correct',
+                                ],
+                                'additionalProperties' => false,
+                            ],
+                        ],
+                    ],
+                    'required' => [
+                        'question_text',
+                        'answers',
+                    ],
+                    'additionalProperties' => false,
+                ],
+            ],
+            'qual_set_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'required' => [
+            'questions',
+        ],
+        'additionalProperties' => false,
+    ],
+    'QualQuestionImportRejection' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'index' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'message' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'QualQuestionImportResult' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'imported' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'rejected' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 200,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'index' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'message' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                    ],
+                ],
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'QualQuestionInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'question_text' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '[^ \\t\\r\\n]',
+                'minLength' => 1,
+                'maxLength' => 2000,
+            ],
+            'answer_mode' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'single',
+                    'multi',
+                ],
+                'default' => 'single',
+            ],
+            'answers' => [
+                'type' => 'array',
+                'nullable' => false,
+                'minItems' => 2,
+                'maxItems' => 10,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'answer_text' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'pattern' => '[^ \\t\\r\\n]',
+                            'minLength' => 1,
+                            'maxLength' => 500,
+                        ],
+                        'is_correct' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                        ],
+                    ],
+                    'required' => [
+                        'answer_text',
+                        'is_correct',
+                    ],
+                    'additionalProperties' => false,
+                ],
+            ],
+        ],
+        'required' => [
+            'question_text',
+            'answers',
+        ],
+        'additionalProperties' => false,
+    ],
+    'QualQuestionPatchInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'question_text' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '[^ \\t\\r\\n]',
+                'minLength' => 1,
+                'maxLength' => 2000,
+            ],
+            'answer_mode' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'single',
+                    'multi',
+                ],
+            ],
+            'answers' => [
+                'type' => 'array',
+                'nullable' => false,
+                'minItems' => 2,
+                'maxItems' => 10,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'answer_text' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'pattern' => '[^ \\t\\r\\n]',
+                            'minLength' => 1,
+                            'maxLength' => 500,
+                        ],
+                        'is_correct' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                        ],
+                    ],
+                    'required' => [
+                        'answer_text',
+                        'is_correct',
+                    ],
+                    'additionalProperties' => false,
+                ],
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
+    'QualQuestionReportInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'reason' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'wording',
+                    'correct',
+                    'outdated',
+                    'other',
+                ],
+            ],
+            'comment' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 500,
+            ],
+        ],
+        'required' => [
+            'reason',
+        ],
+        'additionalProperties' => false,
     ],
     'QualQuestionReporter' => [
         'type' => 'object',
@@ -15702,6 +18841,92 @@ return [
                 'visibility' => 'authenticated',
             ],
         ],
+    ],
+    'QualQuestionStatsReset' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'qual_question_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'times_answered' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'times_correct' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'QualQuestionStatusChange' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'status' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'active',
+                    'archived',
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'updated' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'qual_question_ids' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 200,
+                'items' => [
+                    'type' => 'integer',
+                    'nullable' => false,
+                    'format' => 'int64',
+                ],
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'QualQuestionStatusInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'qual_question_ids' => [
+                'type' => 'array',
+                'nullable' => false,
+                'minItems' => 1,
+                'maxItems' => 200,
+                'uniqueItems' => true,
+                'items' => [
+                    'type' => 'integer',
+                    'nullable' => false,
+                    'format' => 'int64',
+                    'minimum' => 1,
+                    'maximum' => 4294967295,
+                ],
+            ],
+            'status' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'active',
+                    'archived',
+                ],
+            ],
+        ],
+        'required' => [
+            'qual_question_ids',
+            'status',
+        ],
+        'additionalProperties' => false,
     ],
     'QualQuestionWithKey' => [
         'type' => 'object',
@@ -15914,6 +19139,105 @@ return [
             ],
         ],
     ],
+    'QualSetInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 100,
+            ],
+            'rules_version' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 100,
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
+    'QualSetPatchInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '[^ \\t\\r\\n]',
+                'minLength' => 1,
+                'maxLength' => 100,
+            ],
+            'rules_version' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 100,
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
+    'QualSubmission' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'qual_attempt_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'kingdom_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'test_type' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'reeve',
+                    'corpora',
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'passed' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'score_percent' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'correct' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'total' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'pass_percent' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'qualification_updated' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'qualified_until' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'date',
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
     'QualTestConfiguration' => [
         'type' => 'object',
         'nullable' => false,
@@ -15985,6 +19309,63 @@ return [
                 'visibility' => 'authenticated',
             ],
         ],
+    ],
+    'QualTestConfigurationInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'question_count' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 1,
+                'maximum' => 200,
+            ],
+            'pass_percent' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 1,
+                'maximum' => 100,
+            ],
+            'valid_days' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 1,
+                'maximum' => 3650,
+            ],
+            'valid_until' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'date',
+            ],
+            'max_retakes' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 1000,
+                'default' => 0,
+            ],
+            'share_questions' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'default' => false,
+            ],
+            'instructions' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 5000,
+            ],
+            'show_correct_on_incorrect' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'default' => false,
+            ],
+        ],
+        'required' => [
+            'question_count',
+            'pass_percent',
+            'valid_days',
+        ],
+        'additionalProperties' => false,
     ],
     'QualTestPreview' => [
         'type' => 'object',
@@ -18492,6 +21873,229 @@ return [
             'dismissed_at',
         ],
     ],
+    'RecommendationBatchInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'kingdom_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'park_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'action' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'dismiss',
+                    'restore',
+                    'snooze',
+                    'unsnooze',
+                    'pass_to_local',
+                    'unpass_to_local',
+                    'hide',
+                    'unhide',
+                ],
+            ],
+            'recommendation_ids' => [
+                'type' => 'array',
+                'nullable' => false,
+                'minItems' => 1,
+                'maxItems' => 1000,
+                'uniqueItems' => true,
+                'items' => [
+                    'type' => 'integer',
+                    'nullable' => false,
+                    'format' => 'int64',
+                    'minimum' => 1,
+                    'maximum' => 4294967295,
+                ],
+            ],
+        ],
+        'required' => [
+            'action',
+            'recommendation_ids',
+        ],
+        'additionalProperties' => false,
+    ],
+    'RecommendationBatchResult' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'action' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'ok' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'failed' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'results' => [
+                'type' => 'array',
+                'nullable' => false,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'recommendation_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'public',
+                        ],
+                        'ok' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'code' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'public',
+                        ],
+                        'detail' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'public',
+                        ],
+                    ],
+                    'required' => [
+                        'recommendation_id',
+                        'ok',
+                        'code',
+                        'detail',
+                    ],
+                ],
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'action',
+            'ok',
+            'failed',
+            'results',
+        ],
+    ],
+    'RecommendationBatchResultItem' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'recommendation_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'ok' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'code' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'detail' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'recommendation_id',
+            'ok',
+            'code',
+            'detail',
+        ],
+    ],
+    'RecommendationClusterResolution' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'player_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'kingdom_award_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'rank' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'resolved' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'remaining' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'player_id',
+            'kingdom_award_id',
+            'rank',
+            'resolved',
+            'remaining',
+        ],
+    ],
+    'RecommendationClusterResolutionInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'player_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'kingdom_award_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'rank' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 99,
+                'default' => 0,
+            ],
+        ],
+        'required' => [
+            'player_id',
+            'kingdom_award_id',
+        ],
+        'additionalProperties' => false,
+    ],
     'RecommendationCount' => [
         'type' => 'object',
         'nullable' => false,
@@ -18987,6 +22591,83 @@ return [
             'members',
         ],
     ],
+    'RecommendationInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'player_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'kingdom_award_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'rank' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 99,
+            ],
+            'reason' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '[^ \\t\\r\\n]',
+                'minLength' => 1,
+                'maxLength' => 400,
+            ],
+            'anonymous' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'default' => false,
+            ],
+            'monarchy_only' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'default' => false,
+            ],
+        ],
+        'required' => [
+            'player_id',
+            'kingdom_award_id',
+            'reason',
+        ],
+        'additionalProperties' => false,
+    ],
+    'RecommendationPassToLocalInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'passed' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+        ],
+        'required' => [
+            'passed',
+        ],
+        'additionalProperties' => false,
+    ],
+    'RecommendationPatch' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'reason' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '[^ \\t\\r\\n]',
+                'minLength' => 1,
+                'maxLength' => 400,
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
     'RecommendationPeer' => [
         'type' => 'object',
         'nullable' => false,
@@ -19061,6 +22742,65 @@ return [
             'created_at',
             'updated_at',
         ],
+    ],
+    'RecommendationSecondInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'notes' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 400,
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
+    'RecommendationSecondPatch' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'notes' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 400,
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
+    'RecommendationSnoozeInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'kingdom_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'park_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
+    'RecommendationVisibilityInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'monarchy_only' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+        ],
+        'required' => [
+            'monarchy_only',
+        ],
+        'additionalProperties' => false,
     ],
     'ReportActiveKingdom' => [
         'type' => 'object',
@@ -21641,6 +25381,822 @@ return [
             'member_since',
         ],
     ],
+    'ScheduleBatchInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'ops' => [
+                'type' => 'array',
+                'nullable' => false,
+                'minItems' => 1,
+                'maxItems' => 200,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'op' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'enum' => [
+                                'add',
+                                'update',
+                                'remove',
+                            ],
+                        ],
+                        'client_ref' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'maxLength' => 64,
+                        ],
+                        'item' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'title' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'pattern' => '[^ \\t\\r\\n]',
+                                    'minLength' => 1,
+                                    'maxLength' => 255,
+                                ],
+                                'start' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'format' => 'local-date-time',
+                                ],
+                                'end' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'format' => 'local-date-time',
+                                ],
+                                'location' => [
+                                    'type' => 'string',
+                                    'nullable' => true,
+                                    'maxLength' => 255,
+                                ],
+                                'description' => [
+                                    'type' => 'string',
+                                    'nullable' => true,
+                                    'maxLength' => 4000,
+                                ],
+                                'category' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'maxLength' => 50,
+                                    'default' => 'Other',
+                                ],
+                                'secondary_category' => [
+                                    'type' => 'string',
+                                    'nullable' => true,
+                                    'maxLength' => 50,
+                                ],
+                                'menu' => [
+                                    'type' => 'string',
+                                    'nullable' => true,
+                                    'maxLength' => 4000,
+                                ],
+                                'cost' => [
+                                    'type' => 'number',
+                                    'nullable' => true,
+                                    'minimum' => 0,
+                                    'maximum' => 999999.99,
+                                ],
+                                'dietary' => [
+                                    'type' => 'string',
+                                    'nullable' => true,
+                                    'maxLength' => 500,
+                                ],
+                                'allergens' => [
+                                    'type' => 'string',
+                                    'nullable' => true,
+                                    'maxLength' => 500,
+                                ],
+                                'leads' => [
+                                    'type' => 'array',
+                                    'nullable' => false,
+                                    'maxItems' => 20,
+                                    'items' => [
+                                        'type' => 'object',
+                                        'nullable' => false,
+                                        'properties' => [
+                                            'player_id' => [
+                                                'type' => 'integer',
+                                                'nullable' => false,
+                                                'format' => 'int64',
+                                                'minimum' => 1,
+                                                'maximum' => 4294967295,
+                                            ],
+                                            'auto' => [
+                                                'type' => 'boolean',
+                                                'nullable' => false,
+                                                'default' => false,
+                                            ],
+                                        ],
+                                        'required' => [
+                                            'player_id',
+                                        ],
+                                        'additionalProperties' => false,
+                                    ],
+                                ],
+                            ],
+                            'required' => [
+                                'title',
+                                'start',
+                                'end',
+                            ],
+                            'additionalProperties' => false,
+                        ],
+                        'schedule_item_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'minimum' => 1,
+                            'maximum' => 4294967295,
+                        ],
+                        'etag' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'maxLength' => 255,
+                        ],
+                        'changes' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'title' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'pattern' => '[^ \\t\\r\\n]',
+                                    'minLength' => 1,
+                                    'maxLength' => 255,
+                                ],
+                                'start' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'format' => 'local-date-time',
+                                ],
+                                'end' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'format' => 'local-date-time',
+                                ],
+                                'location' => [
+                                    'type' => 'string',
+                                    'nullable' => true,
+                                    'maxLength' => 255,
+                                ],
+                                'description' => [
+                                    'type' => 'string',
+                                    'nullable' => true,
+                                    'maxLength' => 4000,
+                                ],
+                                'category' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'maxLength' => 50,
+                                ],
+                                'secondary_category' => [
+                                    'type' => 'string',
+                                    'nullable' => true,
+                                    'maxLength' => 50,
+                                ],
+                                'menu' => [
+                                    'type' => 'string',
+                                    'nullable' => true,
+                                    'maxLength' => 4000,
+                                ],
+                                'cost' => [
+                                    'type' => 'number',
+                                    'nullable' => true,
+                                    'minimum' => 0,
+                                    'maximum' => 999999.99,
+                                ],
+                                'dietary' => [
+                                    'type' => 'string',
+                                    'nullable' => true,
+                                    'maxLength' => 500,
+                                ],
+                                'allergens' => [
+                                    'type' => 'string',
+                                    'nullable' => true,
+                                    'maxLength' => 500,
+                                ],
+                                'leads' => [
+                                    'type' => 'array',
+                                    'nullable' => false,
+                                    'maxItems' => 20,
+                                    'items' => [
+                                        'type' => 'object',
+                                        'nullable' => false,
+                                        'properties' => [
+                                            'player_id' => [
+                                                'type' => 'integer',
+                                                'nullable' => false,
+                                                'format' => 'int64',
+                                                'minimum' => 1,
+                                                'maximum' => 4294967295,
+                                            ],
+                                            'auto' => [
+                                                'type' => 'boolean',
+                                                'nullable' => false,
+                                                'default' => false,
+                                            ],
+                                        ],
+                                        'required' => [
+                                            'player_id',
+                                        ],
+                                        'additionalProperties' => false,
+                                    ],
+                                ],
+                            ],
+                            'additionalProperties' => false,
+                        ],
+                    ],
+                    'required' => [
+                        'op',
+                    ],
+                    'additionalProperties' => false,
+                ],
+            ],
+        ],
+        'required' => [
+            'ops',
+        ],
+        'additionalProperties' => false,
+    ],
+    'ScheduleBatchOp' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'op' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'add',
+                    'update',
+                    'remove',
+                ],
+            ],
+            'client_ref' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 64,
+            ],
+            'item' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'title' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'pattern' => '[^ \\t\\r\\n]',
+                        'minLength' => 1,
+                        'maxLength' => 255,
+                    ],
+                    'start' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'local-date-time',
+                    ],
+                    'end' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'local-date-time',
+                    ],
+                    'location' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 255,
+                    ],
+                    'description' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 4000,
+                    ],
+                    'category' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'maxLength' => 50,
+                        'default' => 'Other',
+                    ],
+                    'secondary_category' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 50,
+                    ],
+                    'menu' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 4000,
+                    ],
+                    'cost' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'minimum' => 0,
+                        'maximum' => 999999.99,
+                    ],
+                    'dietary' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 500,
+                    ],
+                    'allergens' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 500,
+                    ],
+                    'leads' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'maxItems' => 20,
+                        'items' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'player_id' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'minimum' => 1,
+                                    'maximum' => 4294967295,
+                                ],
+                                'auto' => [
+                                    'type' => 'boolean',
+                                    'nullable' => false,
+                                    'default' => false,
+                                ],
+                            ],
+                            'required' => [
+                                'player_id',
+                            ],
+                            'additionalProperties' => false,
+                        ],
+                    ],
+                ],
+                'required' => [
+                    'title',
+                    'start',
+                    'end',
+                ],
+                'additionalProperties' => false,
+            ],
+            'schedule_item_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'etag' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 255,
+            ],
+            'changes' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'title' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'pattern' => '[^ \\t\\r\\n]',
+                        'minLength' => 1,
+                        'maxLength' => 255,
+                    ],
+                    'start' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'local-date-time',
+                    ],
+                    'end' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'local-date-time',
+                    ],
+                    'location' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 255,
+                    ],
+                    'description' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 4000,
+                    ],
+                    'category' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'maxLength' => 50,
+                    ],
+                    'secondary_category' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 50,
+                    ],
+                    'menu' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 4000,
+                    ],
+                    'cost' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'minimum' => 0,
+                        'maximum' => 999999.99,
+                    ],
+                    'dietary' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 500,
+                    ],
+                    'allergens' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 500,
+                    ],
+                    'leads' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'maxItems' => 20,
+                        'items' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'player_id' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'minimum' => 1,
+                                    'maximum' => 4294967295,
+                                ],
+                                'auto' => [
+                                    'type' => 'boolean',
+                                    'nullable' => false,
+                                    'default' => false,
+                                ],
+                            ],
+                            'required' => [
+                                'player_id',
+                            ],
+                            'additionalProperties' => false,
+                        ],
+                    ],
+                ],
+                'additionalProperties' => false,
+            ],
+        ],
+        'required' => [
+            'op',
+        ],
+        'additionalProperties' => false,
+    ],
+    'ScheduleBatchResult' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'results' => [
+                'type' => 'array',
+                'nullable' => false,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'op' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'enum' => [
+                                'add',
+                                'update',
+                                'remove',
+                            ],
+                            'visibility' => 'public',
+                        ],
+                        'client_ref' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'public',
+                        ],
+                        'schedule_item_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'public',
+                        ],
+                        'status' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'enum' => [
+                                'applied',
+                                'conflict',
+                                'gone',
+                            ],
+                            'visibility' => 'public',
+                        ],
+                        'item' => [
+                            'type' => 'object',
+                            'nullable' => true,
+                            'properties' => [
+                                'schedule_item_id' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'visibility' => 'public',
+                                ],
+                                'title' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'visibility' => 'public',
+                                ],
+                                'start' => [
+                                    'type' => 'string',
+                                    'nullable' => true,
+                                    'format' => 'local-date-time',
+                                    'visibility' => 'public',
+                                ],
+                                'end' => [
+                                    'type' => 'string',
+                                    'nullable' => true,
+                                    'format' => 'local-date-time',
+                                    'visibility' => 'public',
+                                ],
+                                'location' => [
+                                    'type' => 'string',
+                                    'nullable' => true,
+                                    'visibility' => 'public',
+                                ],
+                                'description' => [
+                                    'type' => 'string',
+                                    'nullable' => true,
+                                    'visibility' => 'public',
+                                ],
+                                'category' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'visibility' => 'public',
+                                ],
+                                'secondary_category' => [
+                                    'type' => 'string',
+                                    'nullable' => true,
+                                    'visibility' => 'public',
+                                ],
+                                'menu' => [
+                                    'type' => 'string',
+                                    'nullable' => true,
+                                    'visibility' => 'public',
+                                ],
+                                'cost' => [
+                                    'type' => 'number',
+                                    'nullable' => true,
+                                    'visibility' => 'public',
+                                ],
+                                'dietary' => [
+                                    'type' => 'string',
+                                    'nullable' => true,
+                                    'visibility' => 'public',
+                                ],
+                                'allergens' => [
+                                    'type' => 'string',
+                                    'nullable' => true,
+                                    'visibility' => 'public',
+                                ],
+                                'leads' => [
+                                    'type' => 'array',
+                                    'nullable' => false,
+                                    'items' => [
+                                        'type' => 'object',
+                                        'nullable' => false,
+                                        'properties' => [
+                                            'player_id' => [
+                                                'type' => 'integer',
+                                                'nullable' => false,
+                                                'format' => 'int64',
+                                                'visibility' => 'public',
+                                            ],
+                                            'persona' => [
+                                                'type' => 'string',
+                                                'nullable' => false,
+                                                'visibility' => 'public',
+                                            ],
+                                            'auto' => [
+                                                'type' => 'boolean',
+                                                'nullable' => false,
+                                                'visibility' => 'public',
+                                            ],
+                                        ],
+                                        'required' => [
+                                            'player_id',
+                                            'persona',
+                                            'auto',
+                                        ],
+                                    ],
+                                    'visibility' => 'public',
+                                ],
+                                'etag' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'visibility' => 'public',
+                                ],
+                            ],
+                            'required' => [
+                                'schedule_item_id',
+                                'title',
+                                'start',
+                                'end',
+                                'location',
+                                'description',
+                                'category',
+                                'secondary_category',
+                                'menu',
+                                'cost',
+                                'dietary',
+                                'allergens',
+                                'leads',
+                                'etag',
+                            ],
+                            'visibility' => 'public',
+                        ],
+                    ],
+                    'required' => [
+                        'op',
+                        'client_ref',
+                        'schedule_item_id',
+                        'status',
+                        'item',
+                    ],
+                ],
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'results',
+        ],
+    ],
+    'ScheduleBatchResultItem' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'op' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'add',
+                    'update',
+                    'remove',
+                ],
+                'visibility' => 'public',
+            ],
+            'client_ref' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'public',
+            ],
+            'schedule_item_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'status' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'applied',
+                    'conflict',
+                    'gone',
+                ],
+                'visibility' => 'public',
+            ],
+            'item' => [
+                'type' => 'object',
+                'nullable' => true,
+                'properties' => [
+                    'schedule_item_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'public',
+                    ],
+                    'title' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'start' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'format' => 'local-date-time',
+                        'visibility' => 'public',
+                    ],
+                    'end' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'format' => 'local-date-time',
+                        'visibility' => 'public',
+                    ],
+                    'location' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'description' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'category' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                    'secondary_category' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'menu' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'cost' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'dietary' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'allergens' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'public',
+                    ],
+                    'leads' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'items' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'player_id' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'visibility' => 'public',
+                                ],
+                                'persona' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'visibility' => 'public',
+                                ],
+                                'auto' => [
+                                    'type' => 'boolean',
+                                    'nullable' => false,
+                                    'visibility' => 'public',
+                                ],
+                            ],
+                            'required' => [
+                                'player_id',
+                                'persona',
+                                'auto',
+                            ],
+                        ],
+                        'visibility' => 'public',
+                    ],
+                    'etag' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'visibility' => 'public',
+                    ],
+                ],
+                'required' => [
+                    'schedule_item_id',
+                    'title',
+                    'start',
+                    'end',
+                    'location',
+                    'description',
+                    'category',
+                    'secondary_category',
+                    'menu',
+                    'cost',
+                    'dietary',
+                    'allergens',
+                    'leads',
+                    'etag',
+                ],
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'op',
+            'client_ref',
+            'schedule_item_id',
+            'status',
+            'item',
+        ],
+    ],
     'ScheduleCategory' => [
         'type' => 'object',
         'nullable' => false,
@@ -21728,6 +26284,377 @@ return [
             'keywords',
             'keyword_rank',
         ],
+    ],
+    'ScheduleCopyInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'source_occurrence_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'required' => [
+            'source_occurrence_id',
+        ],
+        'additionalProperties' => false,
+    ],
+    'ScheduleCopyResult' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'items' => [
+                'type' => 'array',
+                'nullable' => false,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'schedule_item_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'public',
+                        ],
+                        'title' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'start' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'format' => 'local-date-time',
+                            'visibility' => 'public',
+                        ],
+                        'end' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'format' => 'local-date-time',
+                            'visibility' => 'public',
+                        ],
+                        'location' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'public',
+                        ],
+                        'description' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'public',
+                        ],
+                        'category' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                        'secondary_category' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'public',
+                        ],
+                        'menu' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'public',
+                        ],
+                        'cost' => [
+                            'type' => 'number',
+                            'nullable' => true,
+                            'visibility' => 'public',
+                        ],
+                        'dietary' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'public',
+                        ],
+                        'allergens' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'public',
+                        ],
+                        'leads' => [
+                            'type' => 'array',
+                            'nullable' => false,
+                            'items' => [
+                                'type' => 'object',
+                                'nullable' => false,
+                                'properties' => [
+                                    'player_id' => [
+                                        'type' => 'integer',
+                                        'nullable' => false,
+                                        'format' => 'int64',
+                                        'visibility' => 'public',
+                                    ],
+                                    'persona' => [
+                                        'type' => 'string',
+                                        'nullable' => false,
+                                        'visibility' => 'public',
+                                    ],
+                                    'auto' => [
+                                        'type' => 'boolean',
+                                        'nullable' => false,
+                                        'visibility' => 'public',
+                                    ],
+                                ],
+                                'required' => [
+                                    'player_id',
+                                    'persona',
+                                    'auto',
+                                ],
+                            ],
+                            'visibility' => 'public',
+                        ],
+                        'etag' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'public',
+                        ],
+                    ],
+                    'required' => [
+                        'schedule_item_id',
+                        'title',
+                        'start',
+                        'end',
+                        'location',
+                        'description',
+                        'category',
+                        'secondary_category',
+                        'menu',
+                        'cost',
+                        'dietary',
+                        'allergens',
+                        'leads',
+                        'etag',
+                    ],
+                ],
+                'visibility' => 'public',
+            ],
+            'skipped_feast' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'items',
+            'skipped_feast',
+        ],
+    ],
+    'ScheduleItemInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'title' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '[^ \\t\\r\\n]',
+                'minLength' => 1,
+                'maxLength' => 255,
+            ],
+            'start' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'local-date-time',
+            ],
+            'end' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'local-date-time',
+            ],
+            'location' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 255,
+            ],
+            'description' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 4000,
+            ],
+            'category' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 50,
+                'default' => 'Other',
+            ],
+            'secondary_category' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 50,
+            ],
+            'menu' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 4000,
+            ],
+            'cost' => [
+                'type' => 'number',
+                'nullable' => true,
+                'minimum' => 0,
+                'maximum' => 999999.99,
+            ],
+            'dietary' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 500,
+            ],
+            'allergens' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 500,
+            ],
+            'leads' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 20,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'player_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'minimum' => 1,
+                            'maximum' => 4294967295,
+                        ],
+                        'auto' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'default' => false,
+                        ],
+                    ],
+                    'required' => [
+                        'player_id',
+                    ],
+                    'additionalProperties' => false,
+                ],
+            ],
+        ],
+        'required' => [
+            'title',
+            'start',
+            'end',
+        ],
+        'additionalProperties' => false,
+    ],
+    'ScheduleItemPatch' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'title' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '[^ \\t\\r\\n]',
+                'minLength' => 1,
+                'maxLength' => 255,
+            ],
+            'start' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'local-date-time',
+            ],
+            'end' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'local-date-time',
+            ],
+            'location' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 255,
+            ],
+            'description' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 4000,
+            ],
+            'category' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 50,
+            ],
+            'secondary_category' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 50,
+            ],
+            'menu' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 4000,
+            ],
+            'cost' => [
+                'type' => 'number',
+                'nullable' => true,
+                'minimum' => 0,
+                'maximum' => 999999.99,
+            ],
+            'dietary' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 500,
+            ],
+            'allergens' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 500,
+            ],
+            'leads' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 20,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'player_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'minimum' => 1,
+                            'maximum' => 4294967295,
+                        ],
+                        'auto' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'default' => false,
+                        ],
+                    ],
+                    'required' => [
+                        'player_id',
+                    ],
+                    'additionalProperties' => false,
+                ],
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
+    'ScheduleLeadInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'player_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'auto' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'default' => false,
+            ],
+        ],
+        'required' => [
+            'player_id',
+        ],
+        'additionalProperties' => false,
     ],
     'SearchHit' => [
         'type' => 'object',
@@ -22011,6 +26938,61 @@ return [
         ],
         'required' => [
             'class_id',
+        ],
+        'additionalProperties' => false,
+    ],
+    'StaffInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'player_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'role' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '[^ \\t\\r\\n]',
+                'minLength' => 1,
+                'maxLength' => 100,
+            ],
+            'can_manage' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'default' => false,
+            ],
+            'can_attendance' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'default' => false,
+            ],
+            'can_schedule' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'default' => false,
+            ],
+            'can_feast' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'default' => false,
+            ],
+            'lead_categories' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 20,
+                'items' => [
+                    'type' => 'string',
+                    'nullable' => false,
+                    'maxLength' => 50,
+                ],
+            ],
+        ],
+        'required' => [
+            'player_id',
+            'role',
         ],
         'additionalProperties' => false,
     ],
@@ -25767,6 +30749,49 @@ return [
             ],
         ],
     ],
+    'SurveyCreditChange' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'credit_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'bonus_credit_category_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'already' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'granted' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'skipped' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'pending' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'remaining' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
     'SurveyCreditCoveredBy' => [
         'type' => 'object',
         'nullable' => false,
@@ -25783,6 +30808,32 @@ return [
                 'visibility' => 'authenticated',
             ],
         ],
+    ],
+    'SurveyCreditInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'grantor_type' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'kingdom',
+                    'park',
+                ],
+            ],
+            'grantor_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'required' => [
+            'grantor_type',
+            'grantor_id',
+        ],
+        'additionalProperties' => false,
     ],
     'SurveyCreditMine' => [
         'type' => 'object',
@@ -25886,6 +30937,54 @@ return [
                 'visibility' => 'authenticated',
             ],
         ],
+    ],
+    'SurveyCreditReconciliation' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'granted' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'skipped' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'pending' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'remaining' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'SurveyCreditReconciliationInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'grantor_type' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'kingdom',
+                    'park',
+                ],
+            ],
+            'grantor_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'additionalProperties' => false,
     ],
     'SurveyCreditSwitch' => [
         'type' => 'object',
@@ -26565,6 +31664,68 @@ return [
             ],
         ],
     ],
+    'SurveyDraftInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'answers_json' => [
+                'type' => 'string',
+                'nullable' => false,
+                'minLength' => 2,
+                'maxLength' => 262144,
+            ],
+            'page_index' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 65535,
+                'default' => 0,
+            ],
+            'editing' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'default' => false,
+            ],
+        ],
+        'required' => [
+            'answers_json',
+        ],
+        'additionalProperties' => false,
+    ],
+    'SurveyDraftSave' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'saved' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'draft' => [
+                'type' => 'object',
+                'nullable' => true,
+                'properties' => [
+                    'answers_json' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                    'page_index' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                    'started_at' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'format' => 'local-date-time',
+                        'visibility' => 'authenticated',
+                    ],
+                ],
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
     'SurveyEligibility' => [
         'type' => 'object',
         'nullable' => false,
@@ -26663,6 +31824,40 @@ return [
             ],
         ],
     ],
+    'SurveyInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'scope_type' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'ork',
+                    'kingdom',
+                    'park',
+                ],
+            ],
+            'scope_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'title' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '[^ \\t\\r\\n]',
+                'minLength' => 1,
+                'maxLength' => 200,
+            ],
+        ],
+        'required' => [
+            'scope_type',
+            'title',
+        ],
+        'additionalProperties' => false,
+    ],
     'SurveyLinkPreview' => [
         'type' => 'object',
         'nullable' => false,
@@ -26694,6 +31889,59 @@ return [
             'audience',
             'offers_credit',
             'close_at',
+        ],
+    ],
+    'SurveyMarkdownInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'markdown' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 20000,
+            ],
+        ],
+        'required' => [
+            'markdown',
+        ],
+        'additionalProperties' => false,
+    ],
+    'SurveyMarkdownPreview' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'html' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'SurveyMyResponse' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'survey_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'consent' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'full',
+                    'partial',
+                    'anonymous',
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'answers_json' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
         ],
     ],
     'SurveyOption' => [
@@ -26737,6 +31985,98 @@ return [
                 'visibility' => 'authenticated',
             ],
         ],
+    ],
+    'SurveyOptionInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'option_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'label' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '[^ \\t\\r\\n]',
+                'minLength' => 1,
+                'maxLength' => 255,
+            ],
+            'value_num' => [
+                'type' => 'number',
+                'nullable' => true,
+            ],
+            'is_other' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'default' => false,
+            ],
+            'is_exclusive' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'default' => false,
+            ],
+        ],
+        'required' => [
+            'label',
+        ],
+        'additionalProperties' => false,
+    ],
+    'SurveyOptionsInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'options' => [
+                'type' => 'array',
+                'nullable' => false,
+                'minItems' => 1,
+                'maxItems' => 200,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'option_id' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'format' => 'int64',
+                            'minimum' => 1,
+                            'maximum' => 4294967295,
+                        ],
+                        'label' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'pattern' => '[^ \\t\\r\\n]',
+                            'minLength' => 1,
+                            'maxLength' => 255,
+                        ],
+                        'value_num' => [
+                            'type' => 'number',
+                            'nullable' => true,
+                        ],
+                        'is_other' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'default' => false,
+                        ],
+                        'is_exclusive' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'default' => false,
+                        ],
+                    ],
+                    'required' => [
+                        'label',
+                    ],
+                    'additionalProperties' => false,
+                ],
+            ],
+        ],
+        'required' => [
+            'options',
+        ],
+        'additionalProperties' => false,
     ],
     'SurveyPage' => [
         'type' => 'object',
@@ -27086,6 +32426,61 @@ return [
             ],
         ],
     ],
+    'SurveyPageOrder' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'survey_page_ids' => [
+                'type' => 'array',
+                'nullable' => false,
+                'minItems' => 1,
+                'maxItems' => 1000,
+                'uniqueItems' => true,
+                'items' => [
+                    'type' => 'integer',
+                    'nullable' => false,
+                    'format' => 'int64',
+                    'minimum' => 1,
+                    'maximum' => 4294967295,
+                ],
+            ],
+        ],
+        'required' => [
+            'survey_page_ids',
+        ],
+        'additionalProperties' => false,
+    ],
+    'SurveyPagePatch' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'title' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 200,
+            ],
+            'description_md' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 20000,
+            ],
+            'show_if_question_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'show_if_option_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
     'SurveyPairwisePlan' => [
         'type' => 'object',
         'nullable' => false,
@@ -27126,6 +32521,153 @@ return [
                 'visibility' => 'authenticated',
             ],
         ],
+    ],
+    'SurveyPatch' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'title' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '[^ \\t\\r\\n]',
+                'minLength' => 1,
+                'maxLength' => 200,
+            ],
+            'description' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 20000,
+            ],
+            'welcome_md' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 20000,
+            ],
+            'welcome_image_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'thanks_md' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 20000,
+            ],
+            'thanks_image_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'open_at' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'local-date-time',
+            ],
+            'close_at' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'local-date-time',
+            ],
+            'audience_kingdom_ids' => [
+                'type' => 'array',
+                'nullable' => false,
+                'maxItems' => 500,
+                'uniqueItems' => true,
+                'items' => [
+                    'type' => 'integer',
+                    'nullable' => false,
+                    'format' => 'int64',
+                    'minimum' => 1,
+                    'maximum' => 4294967295,
+                ],
+            ],
+            'audience_active_only' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'audience_min_tenure_months' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 1200,
+            ],
+            'audience_recent_months' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 120,
+            ],
+            'audience_occurrence_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'data_gate_enabled' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'results_share' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'none',
+                    'scoped',
+                    'all',
+                ],
+            ],
+            'results_share_timing' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'ongoing',
+                    'after_close',
+                ],
+            ],
+            'show_banner' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'show_progress' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'allow_resume' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'allow_edit' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'accent_color' => [
+                'type' => 'string',
+                'nullable' => true,
+                'pattern' => '^#[0-9a-fA-F]{6}$',
+            ],
+            'scope_type' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'ork',
+                    'kingdom',
+                    'park',
+                ],
+            ],
+            'scope_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'additionalProperties' => false,
     ],
     'SurveyQuestion' => [
         'type' => 'object',
@@ -27430,6 +32972,261 @@ return [
             ],
         ],
     ],
+    'SurveyQuestionInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'type' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'single',
+                    'multi',
+                    'dropdown',
+                    'yesno',
+                    'rating',
+                    'nps',
+                    'matrix',
+                    'ranking',
+                    'pairwise',
+                    'short_text',
+                    'paragraph',
+                    'number',
+                    'date',
+                    'section',
+                    'image',
+                ],
+            ],
+            'after_survey_question_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'required' => [
+            'type',
+        ],
+        'additionalProperties' => false,
+    ],
+    'SurveyQuestionMove' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'survey_page_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'index' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 1000,
+            ],
+        ],
+        'required' => [
+            'survey_page_id',
+        ],
+        'additionalProperties' => false,
+    ],
+    'SurveyQuestionOrder' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'survey_question_ids' => [
+                'type' => 'array',
+                'nullable' => false,
+                'minItems' => 1,
+                'maxItems' => 1000,
+                'uniqueItems' => true,
+                'items' => [
+                    'type' => 'integer',
+                    'nullable' => false,
+                    'format' => 'int64',
+                    'minimum' => 1,
+                    'maximum' => 4294967295,
+                ],
+            ],
+        ],
+        'required' => [
+            'survey_question_ids',
+        ],
+        'additionalProperties' => false,
+    ],
+    'SurveyQuestionPatch' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'type' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'single',
+                    'multi',
+                    'dropdown',
+                    'yesno',
+                    'rating',
+                    'nps',
+                    'matrix',
+                    'ranking',
+                    'pairwise',
+                    'short_text',
+                    'paragraph',
+                    'number',
+                    'date',
+                    'section',
+                    'image',
+                ],
+            ],
+            'prompt' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '[^ \\t\\r\\n]',
+                'minLength' => 1,
+                'maxLength' => 5000,
+            ],
+            'help_md' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 20000,
+            ],
+            'survey_image_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'required' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'settings' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'randomize' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'min_select' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 0,
+                        'maximum' => 1000,
+                    ],
+                    'max_select' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 0,
+                        'maximum' => 1000,
+                    ],
+                    'scale_min' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => -1000,
+                        'maximum' => 1000,
+                    ],
+                    'scale_max' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => -1000,
+                        'maximum' => 1000,
+                    ],
+                    'min_label' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'maxLength' => 255,
+                    ],
+                    'max_label' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'maxLength' => 255,
+                    ],
+                    'icon' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'star',
+                            'number',
+                        ],
+                    ],
+                    'require_all_rows' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'rank_all' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'max_length' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 1,
+                        'maximum' => 65535,
+                    ],
+                    'placeholder' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'maxLength' => 255,
+                    ],
+                    'number_min' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                    ],
+                    'number_max' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                    ],
+                    'step' => [
+                        'type' => 'number',
+                        'nullable' => false,
+                        'minimum' => 0.001,
+                    ],
+                    'unit' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'maxLength' => 255,
+                    ],
+                    'date_min' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'format' => 'date',
+                    ],
+                    'date_max' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'format' => 'date',
+                    ],
+                    'caption' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'maxLength' => 500,
+                    ],
+                ],
+                'additionalProperties' => false,
+            ],
+            'show_if_question_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'show_if_option_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
     'SurveyQuestionSettings' => [
         'type' => 'object',
         'nullable' => false,
@@ -27533,6 +33330,111 @@ return [
             ],
         ],
     ],
+    'SurveyQuestionSettingsInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'randomize' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'min_select' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 1000,
+            ],
+            'max_select' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 1000,
+            ],
+            'scale_min' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => -1000,
+                'maximum' => 1000,
+            ],
+            'scale_max' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => -1000,
+                'maximum' => 1000,
+            ],
+            'min_label' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 255,
+            ],
+            'max_label' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 255,
+            ],
+            'icon' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'star',
+                    'number',
+                ],
+            ],
+            'require_all_rows' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'rank_all' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+            'max_length' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 1,
+                'maximum' => 65535,
+            ],
+            'placeholder' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 255,
+            ],
+            'number_min' => [
+                'type' => 'number',
+                'nullable' => true,
+            ],
+            'number_max' => [
+                'type' => 'number',
+                'nullable' => true,
+            ],
+            'step' => [
+                'type' => 'number',
+                'nullable' => false,
+                'minimum' => 0.001,
+            ],
+            'unit' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 255,
+            ],
+            'date_min' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'date',
+            ],
+            'date_max' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'date',
+            ],
+            'caption' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 500,
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
     'SurveyQuestionType' => [
         'type' => 'object',
         'nullable' => false,
@@ -27585,6 +33487,60 @@ return [
                 'visibility' => 'authenticated',
             ],
         ],
+    ],
+    'SurveyResponseEditInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'answers_json' => [
+                'type' => 'string',
+                'nullable' => false,
+                'minLength' => 2,
+                'maxLength' => 262144,
+            ],
+        ],
+        'required' => [
+            'answers_json',
+        ],
+        'additionalProperties' => false,
+    ],
+    'SurveyResponseInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'answers_json' => [
+                'type' => 'string',
+                'nullable' => false,
+                'minLength' => 2,
+                'maxLength' => 262144,
+            ],
+            'consent' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'full',
+                    'partial',
+                    'anonymous',
+                ],
+            ],
+            'duration_seconds' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 2592000,
+                'default' => 0,
+            ],
+            'credit_notice_acknowledged' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'default' => false,
+            ],
+        ],
+        'required' => [
+            'answers_json',
+            'consent',
+        ],
+        'additionalProperties' => false,
     ],
     'SurveyResponseRow' => [
         'type' => 'object',
@@ -27690,6 +33646,22 @@ return [
                         ],
                     ],
                 ],
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'SurveyResponsesCleared' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'count' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'dry_run' => [
+                'type' => 'boolean',
+                'nullable' => false,
                 'visibility' => 'authenticated',
             ],
         ],
@@ -32307,6 +38279,72 @@ return [
             ],
         ],
     ],
+    'SurveyStatusInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'status' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'open',
+                    'closed',
+                    'archived',
+                ],
+            ],
+        ],
+        'required' => [
+            'status',
+        ],
+        'additionalProperties' => false,
+    ],
+    'SurveySubmission' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'survey_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'consent' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'full',
+                    'partial',
+                    'anonymous',
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'credit' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'none',
+                    'granted',
+                    'pending',
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'edited' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'editable' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'thanks_html' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
     'SurveySummary' => [
         'type' => 'object',
         'nullable' => false,
@@ -32719,6 +38757,88 @@ return [
             'active_member_count',
         ],
     ],
+    'UnitBannerCopyInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'source_unit_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'required' => [
+            'source_unit_id',
+        ],
+        'additionalProperties' => false,
+    ],
+    'UnitClaim' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'unit_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'player_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'unit_id',
+            'player_id',
+        ],
+    ],
+    'UnitInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '[^ \\t\\r\\n]',
+                'minLength' => 1,
+                'maxLength' => 100,
+            ],
+            'type' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'household',
+                    'company',
+                ],
+            ],
+            'description' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 20000,
+            ],
+            'history' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 20000,
+            ],
+            'url' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'uri',
+                'pattern' => '^https?://',
+                'maxLength' => 255,
+            ],
+        ],
+        'required' => [
+            'name',
+            'type',
+        ],
+        'additionalProperties' => false,
+    ],
     'UnitMember' => [
         'type' => 'object',
         'nullable' => false,
@@ -32825,6 +38945,163 @@ return [
             'player',
         ],
     ],
+    'UnitMemberInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'player_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'role' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'captain',
+                    'lord',
+                    'member',
+                    'owner',
+                    'organizer',
+                ],
+            ],
+            'title' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 100,
+            ],
+        ],
+        'required' => [
+            'player_id',
+            'role',
+        ],
+        'additionalProperties' => false,
+    ],
+    'UnitMemberPatch' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'role' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'captain',
+                    'lord',
+                    'member',
+                    'owner',
+                    'organizer',
+                ],
+            ],
+            'title' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 100,
+            ],
+            'active' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'enum' => [
+                    false,
+                ],
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
+    'UnitMerge' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'from_unit_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'into_unit_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'members_moved' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'from_unit_id',
+            'into_unit_id',
+            'members_moved',
+        ],
+    ],
+    'UnitMergeInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'into_unit_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'required' => [
+            'into_unit_id',
+        ],
+        'additionalProperties' => false,
+    ],
+    'UnitOwnerInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'player_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'required' => [
+            'player_id',
+        ],
+        'additionalProperties' => false,
+    ],
+    'UnitPatch' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '[^ \\t\\r\\n]',
+                'minLength' => 1,
+                'maxLength' => 100,
+            ],
+            'description' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 20000,
+            ],
+            'history' => [
+                'type' => 'string',
+                'nullable' => true,
+                'maxLength' => 20000,
+            ],
+            'url' => [
+                'type' => 'string',
+                'nullable' => true,
+                'format' => 'uri',
+                'pattern' => '^https?://',
+                'maxLength' => 255,
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
     'UnitSummary' => [
         'type' => 'object',
         'nullable' => false,
@@ -32856,6 +39133,24 @@ return [
             'name',
             'type',
         ],
+    ],
+    'UnitTypeInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'type' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'household',
+                    'company',
+                ],
+            ],
+        ],
+        'required' => [
+            'type',
+        ],
+        'additionalProperties' => false,
     ],
     'UpcomingRsvp' => [
         'type' => 'object',

@@ -41,7 +41,7 @@ Never read identity or privilege from the request: the actor is `$ctx->actorId()
 
 1. `path`, HTTP method attribute, `operationId` (camelCase verbNoun, unique, never renamed after release).
 2. `summary` (one line, imperative) and `description` (what it returns or changes, who may call it, side effects, limits).
-3. `tags`: exactly one, from the list in `orkservice/Api/src/V2/OpenApi.php`.
+3. No `tags` (OP-17). The operation's tag and its place in the docs come from the navigation manifest: add its `operationId` to `tools/api-spec/nav/<tag>.php` at its place in the workflow (find, create, read, update, lifecycle, remove). A new tag is a new file there, listed in `tools/api-spec/nav/index.php`.
 4. `security`: explicit. `[[], ['orkKey' => []]]` for public (no credential needed; a key, when sent, raises the rate limit, so generated clients should send it if configured), `[['orkKey' => []]]` for key-only, `[['orkKey' => [], 'bearer' => []]]` when an actor is needed, and `[[], ['orkKey' => []], ['orkKey' => [], 'bearer' => []]]` for a public route whose output widens with an actor (drafts for managers, officer-tier fields) and for `calendar_item.view`; the description then says what the actor adds.
 5. Every path, query and header parameter with `description`, `schema` and, for query parameters, bounds (`minimum`, `maximum`, `maxLength`, `enum`). Path parameters are `$ref`s to the shared parameters in `OpenApi.php` (names fixed in the catalog, section 0). Array query parameters declare `style: form, explode: false` (comma-separated) and `maxItems`.
 6. A request body schema for `POST`, `PUT`, `PATCH`, with `additionalProperties: false`, descriptions and at least one example. `PATCH` bodies have no `required` list: an absent property is left unchanged, `null` clears a nullable property, and any other value replaces it (merge semantics on the top level only; nested objects are replaced whole).
@@ -70,7 +70,7 @@ website shows the same value to a logged-out visitor. When unsure, choose the st
 - A `public` property is listed in `required` (always present; `null` only if declared nullable as `type: [T, 'null']`).
 - A property above `public` is never in `required`: it is omitted, not nulled, when the viewer's tier hides it.
 - Enums are lower-case snake_case strings. Clients must tolerate unknown enum values and unknown properties (say so in
-  the tag description); adding either is an additive change.
+  the tag description; the build appends that sentence to every tag); adding either is an additive change.
 - No `oneOf`, `anyOf`, `allOf` or `not` in v2.0 schemas, except the nullable reference `oneOf: [{$ref: X}, {type: 'null'}]` (SC-06). A mixed list (calendar entries, search hits) is one flat schema
   with a `kind` enum and kind-specific properties declared nullable.
 - Times: instants (created, modified, expiry, last used) are `format: date-time`, emitted in UTC with `Z`, converted
@@ -131,7 +131,7 @@ Each rule has an id, used in error output and in the linter's tests. All are err
 |---|---|
 | OP-01 | Operation has `operationId`, unique across the document, matching `^[a-z][A-Za-z0-9]+$` |
 | OP-02 | `summary` present, at most 80 characters; `description` present, at least 40 characters |
-| OP-03 | Exactly one tag, and the tag is declared in `OpenApi.php` |
+| OP-03 | Exactly one tag in the built document, from the navigation manifest (`tools/api-spec/nav`) |
 | OP-04 | `security` is explicitly present; an entry that is an empty requirement (`[]`, "no credential") is allowed only with `x-ork-policy: public` or `calendar_item.view`, where the value is exactly `[[], ['orkKey' => []]]`, or exactly `[[], ['orkKey' => []], ['orkKey' => [], 'bearer' => []]]` when an actor widens the output (Phase 2 ruling P2-05). The three-element form requires `x-ork-actor-adds: "<text>"` (non-empty, at most 300 characters; the build appends it to the description as "With a Bearer token: ...") and the annotation is forbidden with any other form |
 | OP-05 | `x-ork-scope` present and in `Scopes::ALL` or `public` |
 | OP-06 | `x-ork-policy` present; every policy name exists in `PolicyRegistry::names()`; every `path.`/`query.`/`body.` reference resolves to a declared parameter or body property |
@@ -145,6 +145,7 @@ Each rule has an id, used in error output and in the linter's tests. All are err
 | OP-14 | Every policy leaf (including each leaf inside `any`/`all`) names only arguments its policy declares in `ARGS`, supplies every required argument, and gives any argument with a declared enum a value from it when the value is a literal. A value that is a `path.`/`query.`/`body.` reference or a fact reference is not a literal and is not enum-checked; the inside of a fact reference is checked: only the keys `fact`, `id`, `field` and `parent`, with `fact`, `id` and `field` present as strings, and its `id`/`parent` references resolve as in OP-06 (the kind of fact is the engine's list and is not checked). The linter reads `ARGS` from the policy classes through `PolicyRegistry`, the same test `PolicyEngine::checkArgs` runs at request time |
 | OP-15 | `deprecated: true` operations declare `x-ork-successor`, the `operationId` or the path of another operation in the document, `x-ork-successor` appears only on deprecated operations, and the target is neither the operation itself nor itself deprecated. The compiler emits it as the route's `successor` path (plan 3.9) and the kernel sends it as `Link: <path>; rel="successor-version"` |
 | OP-16 | `x-ork-person-level` is forbidden on any operation whose `x-ork-policy` tree (including every leaf inside `any`/`all`) does not include `key`: the kernel reads it only on `key` routes (`Kernel/PersonLevel.php`), so on any other policy a `true` or `false` is dead text that later authors copy (ruling J-4; Phase 2 gate, wave 2C review C-8). Lands with the one-time sweep that removes the annotation from the Phase 2 operations that carry it (K-4, SW-1); until then the build does not enforce it |
+| OP-17 | No operation attribute declares `tags` and no `#[OA\Tag]` is declared in the sources: tags, their descriptions and order come only from the navigation manifest (DOC-IA). Checked on the scanned document, before the manifest is applied |
 | PA-01 | Every parameter has `description` and `schema`; path parameters are `required` and typed integer or a pattern-bound string |
 | PA-02 | Numeric query parameters have `minimum` and `maximum`; string query parameters have `maxLength` or `enum`; `limit` parameters cap at 200 |
 | PA-03 | No parameter or body property is named (case- and separator-insensitive) `token`, `key`, `api_key`, `session`, `password_salt`, `requested_by`, `caller_user_id`, `caller_id`, `viewer_id`, `actor_id`, `user_id`, `by_whom_id`, `created_by`, `entered_by`, `suspended_by_id`, `owner_player_id`, `is_admin`, `admin`, `include_drafts`, `include_hidden`, `as_user`, `impersonate`, `mundane_id` (deny list held in the linter). Reviewed exceptions are listed in the linter with a reason, the same way as SC-03 (for example `password` and `current_password` on the credentials and login inputs, `given_by_id` on award inputs, where it is a real attribute and not the actor) |
@@ -166,6 +167,10 @@ Each rule has an id, used in error output and in the linter's tests. All are err
 | DOC-02 | `info.version` matches `^2\.\d+\.\d+$`. The version constant in `OpenApi.php` is owned by the orchestrator, never by a task: it stays `2.0.0` until general availability (T0), and after T0 the orchestrator bumps the minor version once per merged change set that adds operations or properties. The bump requirement is enforced by the CI `breaking` job against the base branch, not by the local build (a task branch has no stable "previous spec" to compare with) |
 | DOC-03 | Every name in `Idempotency::NEVER_STORE` (operations whose responses carry a credential) is a compiled `operationId` or one of the reserved credential-operation names listed in the linter, and `POST /v2/sessions` and `POST /v2/me/sessions/current/rotate` carry an id from that list, so a rename cannot silently start storing credentials |
 | MAP-01 | Each `x-ork-replaces` entry matches `^[A-Za-z]+/[A-Za-z0-9]+$` and is not repeated within one operation. A v1 method may be listed by several operations; `v1-map.json` maps each method to the sorted list of its operation ids |
+| NAV-01 | Every operation is placed in the navigation manifest (`tools/api-spec/nav/<tag>.php`) exactly once |
+| NAV-02 | The manifest names no unknown operation id, in an `operations` list or in a description link `[text](op:operationId)` |
+| NAV-03 | Every tag file is listed once in `nav/index.php` and every listed tag has a file named after its RapiDoc slug, a unique non-empty `name`, a `description` of at least 40 characters (a short workflow guide) and at least one operation; every section has a name, at least one tag, and no tag's name |
+| NAV-04 | The manifest order is the order the explorer shows: RapiDoc lists a tag's operations by the position of their path in `paths` (the path's first placement in the manifest), then by method in the order GET, PUT, POST, DELETE, PATCH. So operations on one path are listed together in that method order |
 
 The normal build (`php tools/api-spec/build.php`) runs every rule before it writes anything: a route that fails lint never compiles, and the generated files are left as they were. `--check` also runs `redocly lint` on the freshly built spec (redocly is found under `ORK_API_TOOLS_ROOT`, then this checkout, then the main checkout; when none has it a notice is printed and the step is skipped) and additionally fails when the regenerated `openapi.v2.json`, `routes.v2.php`, `schemas.v2.php` or `v1-map.json` differ from the files on disk. In CI and on the integration branch the files on disk are the committed ones. On a task branch (generated files deliberately not committed) the task runs a plain build first, so `--check` there proves lint passes and the build is deterministic, which is all a task branch can prove.
 
@@ -275,7 +280,7 @@ When you add or change anything under these paths:
 
 1. Read `agent-instructions/api-v2-standard.md` first. It is binding.
 2. Find the catalog row in `docs/api-v2/plan/01-resource-catalog.md`. If there is none, stop and ask; do not invent endpoints, scopes or policies.
-3. Write the OpenAPI attributes before the handler body. An operation needs summary, description, tag, security,
+3. Write the OpenAPI attributes before the handler body. An operation needs summary, description, a place in the navigation manifest (`tools/api-spec/nav`), security,
    parameters, request and response schemas with examples, `x-ork-scope`, `x-ork-policy`, `x-ork-cost`, and
    `x-ork-visibility` on every response property.
 4. Never read identity or privilege from input. Never put SQL under `orkservice/Api/`.
@@ -309,7 +314,6 @@ Append under "Architecture":
     summary: 'List officer notes on a player',
     description: 'Returns the notes officers have recorded about the player. Only officers with edit authority '
         . 'over the player\'s home park (or its kingdom) and ORK admins may call this. Notes are never public.',
-    tags: ['Players'],
     security: [['orkKey' => [], 'bearer' => []]],
     parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId')],
     responses: [

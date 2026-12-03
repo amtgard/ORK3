@@ -20,7 +20,7 @@ use Ork\ApiSpec\SchemaCompiler;
 use Ork\ApiSpec\SpecWriter;
 use PHPUnit\Framework\TestCase;
 
-foreach (['BuildError', 'Scanner', 'SchemaCompiler', 'RouteCompiler', 'SpecWriter'] as $class) {
+foreach (['BuildError', 'Scanner', 'SchemaCompiler', 'RouteCompiler', 'NavManifest', 'SpecWriter', 'Linter'] as $class) {
     require_once dirname(__DIR__, 4) . '/tools/api-spec/src/' . $class . '.php';
 }
 
@@ -47,6 +47,12 @@ final class CompilerTest extends TestCase
         return [self::ROOT . '/orkservice/Api/src/V2/OpenApi.php', self::ROOT . '/tests/fixtures/api-spec'];
     }
 
+    /** The fixtures' own navigation manifest (DOC-IA). */
+    public static function fixtureNav(): string
+    {
+        return self::ROOT . '/tests/fixtures/api-spec/nav';
+    }
+
     /** @return array<string, string> */
     private static function outputs(): array
     {
@@ -54,7 +60,7 @@ final class CompilerTest extends TestCase
             if (!class_exists(\OpenApi\Generator::class)) {
                 self::markTestSkipped('swagger-php is not installed (composer install)');
             }
-            self::$outputs = SpecWriter::build(self::fixtureSources());
+            self::$outputs = SpecWriter::build(self::fixtureSources(), self::fixtureNav());
         }
         return self::$outputs;
     }
@@ -398,10 +404,8 @@ final class CompilerTest extends TestCase
         $spec = self::spec();
         $this->assertSame('3.1.0', $spec['openapi']);
         $this->assertSame('openapi', array_key_first($spec));
-        $paths = array_keys($spec['paths']);
-        $sorted = $paths;
-        sort($sorted, SORT_STRING);
-        $this->assertSame($sorted, $paths);
+        // paths follow the navigation manifest (DOC-IA), not name order: testDocumentRoot pins the order
+        $this->assertSame('/v2/fixture-players', array_key_first($spec['paths']));
         $this->assertSame('public', $spec['components']['schemas']['FixturePlayer']['properties']['park']['x-ork-visibility']);
         $this->assertSame('#/components/schemas/FixturePark', $spec['components']['schemas']['FixturePlayer']['properties']['park']['$ref']);
         $home = $spec['components']['schemas']['FixturePlayer']['properties']['home_park'];
@@ -421,7 +425,7 @@ final class CompilerTest extends TestCase
 
     public function testBuildIsDeterministic(): void
     {
-        $again = SpecWriter::build(self::fixtureSources());
+        $again = SpecWriter::build(self::fixtureSources(), self::fixtureNav());
         foreach (self::outputs() as $file => $bytes) {
             $this->assertSame($bytes, $again[$file], $file);
         }
@@ -643,16 +647,19 @@ final class CompilerTest extends TestCase
         $spec = self::spec();
         $this->assertSame(OpenApi::VERSION, $spec['info']['version']);
         $this->assertSame([['url' => 'https://ork.amtgard.com/api', 'description' => $spec['servers'][0]['description']]], $spec['servers']);
-        $this->assertSame([
-            'Meta', 'Reference', 'Sessions', 'Me', 'Players', 'Kingdoms', 'Parks',
-            'Units', 'Events', 'Calendar', 'Attendance', 'Recommendations', 'Courts', 'Reports', 'Recap', 'Explorers',
-            'Search', 'Weather', 'Era Phoenice', 'Live', 'Surveys', 'Qualification tests', 'Bonus credits', 'IdP',
-            // W-00.2 (P3-07, CO-6): Media and Account removed; the three Phase 3 roots added.
-            'Usernames', 'Self-registration links', 'Geocode', 'Admin',
-        ], array_column($spec['tags'], 'name'));
+        // Tags come from the navigation manifest (DOC-IA), here the fixtures' own; OpenApi.php declares none (OP-17).
+        $this->assertSame(['Fixture players', 'Fixture pages'], array_column($spec['tags'], 'name'));
+        $this->assertSame([['name' => 'Fixture people', 'tags' => ['Fixture players', 'Fixture pages']]], $spec['x-tagGroups']);
         foreach ($spec['tags'] as $tag) {
-            $this->assertGreaterThan(40, strlen($tag['description']), $tag['name']);
+            $this->assertStringEndsWith(trim(OpenApi::TOLERANCE), $tag['description'], $tag['name']);
         }
+        $this->assertStringContainsString('[List players](#fixture-players--list-fixture-players)', $spec['tags'][0]['description']);
+        $this->assertSame(['Fixture pages'], $spec['paths']['/v2/fixture-pages/{slug}.csv']['get']['tags']);
+        // paths follow the manifest: a path sits at its first operation's place, not in name order
+        $this->assertSame([
+            '/v2/fixture-players', '/v2/fixture-players/me', '/v2/fixture-players/{player_id}',
+            '/v2/fixture-players/{player_id}/notes', '/v2/fixture-players/{player_id}/notes/{note_id}', '/v2/fixture-pages/{slug}.csv',
+        ], array_keys($spec['paths']));
         $this->assertSame(['type' => 'apiKey', 'name' => 'X-Ork-Key', 'in' => 'header'], array_intersect_key($spec['components']['securitySchemes']['orkKey'], ['type' => 1, 'name' => 1, 'in' => 1]));
         $this->assertSame(['type' => 'http', 'scheme' => 'bearer'], array_intersect_key($spec['components']['securitySchemes']['bearer'], ['type' => 1, 'scheme' => 1]));
 
@@ -767,8 +774,8 @@ final class CompilerTest extends TestCase
     public function testRealSourcesBuildDeterministically(): void
     {
         $sources = [self::ROOT . '/orkservice/Api/src/V2'];
-        $a = SpecWriter::build($sources);
-        $b = SpecWriter::build($sources);
+        $a = SpecWriter::build($sources, self::ROOT . '/tools/api-spec/nav');
+        $b = SpecWriter::build($sources, self::ROOT . '/tools/api-spec/nav');
         $this->assertSame($a, $b);
         $this->assertSame('3.1.0', json_decode($a[SpecWriter::SPEC_FILE], true)['openapi']);
     }

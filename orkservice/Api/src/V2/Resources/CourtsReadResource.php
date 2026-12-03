@@ -11,6 +11,7 @@ use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
 use Ork\Api\V2\Support\CourtMapping;
+use Ork\Api\V2\Support\CourtReadBack;
 
 /**
  * Courts family, read side (catalog section 11): the court lists, one court with its agenda, the live state, the
@@ -36,7 +37,6 @@ final class CourtsReadResource
         description: 'Returns the courts of one scope, newest date first (at most 500): header, status, mode and line counts. A park '
             . 'request lists that park\'s courts only; a kingdom request lists the kingdom\'s own courts, and `include_park_courts` '
             . 'adds every subordinate park\'s. ' . self::LIST_PARAMS_DOC . ' A pure read: it sends no reminder notifications.',
-        tags: ['Courts'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(name: 'kingdom_id', in: 'query', required: false, description: 'The kingdom whose courts to list.', schema: new OA\Schema(type: 'integer', minimum: 1, maximum: 4294967295, example: 14)),
@@ -86,7 +86,6 @@ final class CourtsReadResource
         description: 'Returns the scope\'s published courts that are dated in the past (or undated) and have no line marked given or '
             . 'staged: the courts nobody has recorded yet. ' . self::LIST_PARAMS_DOC . ' A pure read: the reminder notifications the '
             . 'website sent from this list are not sent here.',
-        tags: ['Courts'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(name: 'kingdom_id', in: 'query', required: false, description: 'The kingdom to check.', schema: new OA\Schema(type: 'integer', minimum: 1, maximum: 4294967295, example: 14)),
@@ -121,7 +120,6 @@ final class CourtsReadResource
         description: 'Returns the scope\'s draft or published courts that have lines marked given (staged) but never finalized, '
             . 'once the three-day grace period after the court date has passed: those honors are not on anyone\'s record yet. '
             . self::LIST_PARAMS_DOC . ' A pure read: it sends no notifications.',
-        tags: ['Courts'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(name: 'kingdom_id', in: 'query', required: false, description: 'The kingdom to check.', schema: new OA\Schema(type: 'integer', minimum: 1, maximum: 4294967295, example: 14)),
@@ -155,9 +153,9 @@ final class CourtsReadResource
         summary: 'Get a court with its agenda',
         description: 'Returns one court: its header, every line in running order (each with its version as `etag`) and its notes. '
             . 'A line backed by a Monarchy Only recommendation the caller may not see comes back without the reason and recommender, '
-            . 'and a manager who is that line\'s recipient does not learn a hidden recommendation backs it. Only a manager of the '
+            . 'and a manager who is that line\'s recipient does not learn a hidden recommendation backs it. A line whose recommendation has '
+            . 'since been dismissed or granted also comes back without them. Only a manager of the '
             . 'court\'s kingdom or park and ORK admins may call it.',
-        tags: ['Courts'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/CourtId')],
         responses: [
@@ -176,36 +174,9 @@ final class CourtsReadResource
     )]
     public function getCourt(Request $request, Context $ctx): Result
     {
-        $courtId = $request->params['court_id'];
-        $court = $ctx->domain(\Court::class);
-        $d = $court->getCourtDetail($courtId);
-        if ($d === null) {
-            throw new Problem(404, \Ork\Api\Kernel\ErrorCodes::NOT_FOUND, 'Court not found');
-        }
-        $state = $court->getCourtState($courtId);
-        $lines = array_map(CourtMapping::mapLine(...), $court->getCourtAwards($courtId, $ctx->actorId()));
-        $notes = array_map(CourtMapping::mapNote(...), $court->getCourtNotes($courtId));
-        return Result::ok([
-            'court_id' => (int) $d['CourtId'],
-            'kingdom_id' => (int) $d['KingdomId'],
-            'park_id' => CourtMapping::id($d['ParkId']),
-            'name' => (string) $d['Name'],
-            'court_date' => CourtMapping::date($d['CourtDate']),
-            'held_before_today' => (bool) $d['HeldBeforeToday'],
-            'status' => (string) $d['Status'],
-            'mode' => (string) ($state['mode'] ?? 'run'),
-            'occurrence_id' => CourtMapping::id($d['EventCalendarDetailId']),
-            'event_name' => CourtMapping::text($d['EventName']),
-            'park_name' => CourtMapping::text($d['ParkName']),
-            'kingdom_name' => CourtMapping::text($d['KingdomName']),
-            'created_by_id' => CourtMapping::id($d['CreatedBy']),
-            'recorder_id' => CourtMapping::id($d['RecorderMundaneId']),
-            'recorder_persona' => CourtMapping::text($d['RecorderPersona']),
-            'last_printed_at' => CourtMapping::dateTime($d['LastPrintedAt']),
-            'last_printed_award_count' => $d['LastPrintedAwardCount'] === null ? null : (int) $d['LastPrintedAwardCount'],
-            'lines' => $lines,
-            'notes' => $notes,
-        ], 'Court', Subject::none());
+        // The same read as every court write's read-back (CL-P3C): a line whose recommendation was dismissed or granted after it
+        // was added shows no reason or recommender.
+        return Result::ok(CourtReadBack::court($ctx, (int) $request->params['court_id']), 'Court', Subject::none());
     }
 
     #[OA\Get(
@@ -216,7 +187,6 @@ final class CourtsReadResource
             . 'status, order, giver and version. `version` changes on any edit, reorder, add or remove of a line or note, and is sent '
             . 'as the ETag, so a client polls with `If-None-Match` and gets 304 while nothing changed. Writes nothing (the website\'s '
             . 'presence heartbeat is a separate write). Only a manager of the court\'s kingdom or park and ORK admins may call it.',
-        tags: ['Courts'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/CourtId')],
         responses: [

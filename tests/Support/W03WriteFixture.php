@@ -138,6 +138,8 @@ final class W03WriteFixture
             $this->pdo->exec('DELETE FROM ' . DB_PREFIX . "awards WHERE mundane_id IN ($in) OR stripped_from IN ($in)");
             $this->pdo->exec('DELETE FROM ' . DB_PREFIX . "recommendation_seconds WHERE recommendations_id IN (SELECT recommendations_id FROM " . DB_PREFIX . "recommendations WHERE mundane_id IN ($in))");
             $this->pdo->exec('DELETE FROM ' . DB_PREFIX . "notification WHERE mundane_id IN ($in)");
+            // the domain's DangerAudit rows for these players (AddAward, UpdateAward, RemoveAward, ...; wave 3A review minor 1)
+            $this->pdo->exec('DELETE FROM ' . DB_PREFIX . "danger_audit WHERE entity = 'Player' AND entity_id IN ($in)");
         }
         $this->fx->cleanup();
         $this->players = [];

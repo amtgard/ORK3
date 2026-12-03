@@ -15,9 +15,13 @@ use Ork\Api\Kernel\ErrorCodes;
  *   generated/schemas.v2.php    compiled schemas (plan 3.13)
  *   generated/v1-map.json       v1 Class/Method => sorted operation ids
  *
- * Stable order: top-level keys in a fixed order, paths sorted, methods in a
- * fixed order, every components section sorted by name; everything inside a
- * schema keeps its declared order (property order is the presented order).
+ * Stable order: top-level keys in a fixed order, paths in navigation-manifest
+ * order (DOC-IA; sorted by name when no manifest is given), methods in a fixed
+ * order, every components section sorted by name; everything inside a schema
+ * keeps its declared order (property order is the presented order).
+ *
+ * Tags come only from the navigation manifest (tools/api-spec/nav): it assigns
+ * each operation's tag and emits `tags` and `x-tagGroups`.
  */
 final class SpecWriter
 {
@@ -26,32 +30,42 @@ final class SpecWriter
     public const SCHEMAS_FILE = 'generated/schemas.v2.php';
     public const V1_MAP_FILE = 'generated/v1-map.json';
 
-    private const TOP_ORDER = ['openapi', 'info', 'jsonSchemaDialect', 'servers', 'security', 'tags', 'paths', 'webhooks', 'components', 'externalDocs'];
+    private const TOP_ORDER = ['openapi', 'info', 'jsonSchemaDialect', 'servers', 'security', 'tags', 'x-tagGroups', 'paths', 'webhooks', 'components', 'externalDocs'];
     private const PATH_ITEM_ORDER = ['summary', 'description', 'servers', 'parameters', 'get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace'];
     private const COMPONENT_ORDER = ['schemas', 'responses', 'parameters', 'examples', 'requestBodies', 'headers', 'securitySchemes', 'links', 'callbacks', 'pathItems'];
 
     private const JSON_FLAGS = JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR;
 
     /**
-     * Scans the sources and returns every output, relative path => bytes.
+     * Scans the sources and returns every output, relative path => bytes. With a navigation manifest directory, a
+     * manifest gate failure (NAV-01 to NAV-04) is a build error.
      *
      * @param list<string> $sources
      * @return array<string, string>
      */
-    public static function build(array $sources): array
+    public static function build(array $sources, ?string $navDir = null): array
     {
         $scan = (new Scanner($sources))->scan();
-        return (new self())->outputs($scan['spec'], $scan['handlers']);
+        $nav = $navDir === null ? null : NavManifest::load($navDir);
+        $outputs = (new self())->outputs($scan['spec'], $scan['handlers'], $nav);
+        if ($nav !== null) {
+            $violations = $nav->violations(json_decode($outputs[self::SPEC_FILE], true, 512, JSON_THROW_ON_ERROR));
+            if ($violations !== []) {
+                throw new BuildError("navigation manifest:\n" . Linter::format($violations));
+            }
+        }
+        return $outputs;
     }
 
     /**
      * @param \stdClass $spec raw scanned document (objects preserved)
      * @param array<string, array{0: string, 1: string}> $handlers
+     * @param NavManifest|null $nav the navigation manifest; null keeps the scanned tags (none in the real sources) and sorts paths by name
      * @return array<string, string>
      */
-    public function outputs(\stdClass $spec, array $handlers): array
+    public function outputs(\stdClass $spec, array $handlers, ?NavManifest $nav = null): array
     {
-        $doc = $this->compose($spec);
+        $doc = $this->compose($spec, $nav);
         $arr = self::toArray($doc);
         $version = (string) ($arr['info']['version'] ?? '');
         if ($version === '') {
@@ -73,7 +87,7 @@ final class SpecWriter
      * the Problem code enum filled from ErrorCodes, the access line appended to
      * every operation description, stable order.
      */
-    public function compose(\stdClass $spec): \stdClass
+    public function compose(\stdClass $spec, ?NavManifest $nav = null): \stdClass
     {
         $doc = self::copy($spec);
         $doc->openapi = Scanner::OPENAPI_VERSION;
@@ -82,7 +96,10 @@ final class SpecWriter
         self::applyListMeta($doc);
         self::decorateProblem($doc);
         self::appendAccessLines($doc);
-        return self::order($doc);
+        if ($nav !== null) {
+            $nav->apply($doc, class_exists(\Ork\Api\V2\OpenApi::class) ? \Ork\Api\V2\OpenApi::TOLERANCE : '');
+        }
+        return self::order($doc, $nav);
     }
 
     // --------------------------------------------------------------- envelopes
@@ -372,11 +389,11 @@ final class SpecWriter
         }
     }
 
-    private static function order(\stdClass $doc): \stdClass
+    private static function order(\stdClass $doc, ?NavManifest $nav = null): \stdClass
     {
         $doc = self::orderKeys($doc, self::TOP_ORDER);
         if (isset($doc->paths) && $doc->paths instanceof \stdClass) {
-            $paths = self::sortKeys($doc->paths);
+            $paths = $nav === null ? self::sortKeys($doc->paths) : self::navOrder($doc->paths, $nav);
             foreach (get_object_vars($paths) as $p => $item) {
                 if ($item instanceof \stdClass) {
                     $paths->{$p} = self::orderKeys($item, self::PATH_ITEM_ORDER);
@@ -394,6 +411,19 @@ final class SpecWriter
             $doc->components = $c;
         }
         return $doc;
+    }
+
+    /** Paths in the manifest's display order (NavManifest::pathRank); a path with no operation goes last, by name. */
+    private static function navOrder(\stdClass $paths, NavManifest $nav): \stdClass
+    {
+        $rank = $nav->pathRank(NavManifest::operations(['paths' => self::toArray($paths)]));
+        $keys = array_map('strval', array_keys(get_object_vars($paths)));
+        usort($keys, static fn (string $a, string $b): int => [$rank[$a] ?? PHP_INT_MAX, $a] <=> [$rank[$b] ?? PHP_INT_MAX, $b]);
+        $out = new \stdClass();
+        foreach ($keys as $k) {
+            $out->{$k} = $paths->{$k};
+        }
+        return $out;
     }
 
     /** Keys in $order first (in that order), then the rest in their existing order. */

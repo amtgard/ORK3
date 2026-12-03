@@ -6,8 +6,8 @@
 return [
     'api_version' => '2.0.0',
     'static' => [
-        'DELETE /v2/me/sessions' => 107,
-        'DELETE /v2/me/sessions/current' => 108,
+        'DELETE /v2/me/sessions' => 190,
+        'DELETE /v2/me/sessions/current' => 191,
         'GET /v2' => 0,
         'GET /v2/admin/api-audit' => 1,
         'GET /v2/admin/api-usage' => 2,
@@ -16,111 +16,125 @@ return [
         'GET /v2/admin/audit-log' => 6,
         'GET /v2/admin/audit-log/methods' => 7,
         'GET /v2/admin/dashboard-stats' => 8,
-        'GET /v2/admin/release-utilization' => 9,
-        'GET /v2/admin/reports/inactive-kingdoms' => 10,
-        'GET /v2/admin/reports/inactive-parks' => 11,
-        'GET /v2/admin/reports/new-player-attendance-by-kingdom' => 12,
-        'GET /v2/admin/reports/park-activity' => 13,
-        'GET /v2/attendance-links' => 15,
-        'GET /v2/awards' => 23,
-        'GET /v2/bonus-credit-categories' => 24,
-        'GET /v2/calendar' => 28,
-        'GET /v2/court-reports' => 30,
-        'GET /v2/courts' => 32,
-        'GET /v2/courts/stalled' => 33,
-        'GET /v2/courts/unrecorded' => 34,
-        'GET /v2/era-phoenice/holidays' => 40,
-        'GET /v2/era-phoenice/today' => 41,
-        'GET /v2/events' => 42,
-        'GET /v2/events/copy-sources' => 43,
-        'GET /v2/events/nearby' => 44,
-        'GET /v2/kingdoms' => 56,
-        'GET /v2/live/recent' => 94,
-        'GET /v2/live/stats' => 95,
-        'GET /v2/map/parks' => 96,
-        'GET /v2/me' => 97,
-        'GET /v2/me/attendance/last-class' => 98,
-        'GET /v2/me/authorizations' => 101,
-        'GET /v2/me/dues-notice' => 102,
-        'GET /v2/me/notifications' => 104,
-        'GET /v2/me/rsvps' => 105,
-        'GET /v2/me/sessions' => 106,
-        'GET /v2/me/surveys/available' => 110,
-        'GET /v2/occurrences/rsvp-counts' => 111,
-        'GET /v2/openapi.json' => 113,
-        'GET /v2/parks' => 114,
-        'GET /v2/parks/nearby' => 116,
-        'GET /v2/ping' => 143,
-        'GET /v2/players' => 144,
-        'GET /v2/recap/trends' => 197,
-        'GET /v2/recap/weeks' => 198,
-        'GET /v2/recommendations' => 202,
-        'GET /v2/recommendations/count' => 203,
-        'GET /v2/recommendations/deleted' => 204,
-        'GET /v2/recommendations/export.csv' => 205,
-        'GET /v2/recommendations/peers' => 206,
-        'GET /v2/reference/attendance-classes' => 209,
-        'GET /v2/reference/class-levels' => 210,
-        'GET /v2/reference/pride-flags' => 211,
-        'GET /v2/reference/pronouns' => 212,
-        'GET /v2/reference/schedule-categories' => 213,
-        'GET /v2/reference/survey-question-types' => 214,
-        'GET /v2/reference/voting-rules' => 215,
-        'GET /v2/reports/active-kingdoms' => 216,
-        'GET /v2/reports/active-players' => 217,
-        'GET /v2/reports/attendance-summary' => 218,
-        'GET /v2/reports/awards/registry' => 220,
-        'GET /v2/reports/beltline' => 221,
-        'GET /v2/reports/class-masters' => 222,
-        'GET /v2/reports/closest-parks' => 223,
-        'GET /v2/reports/corpora-qualified' => 224,
-        'GET /v2/reports/crown-qualified' => 225,
-        'GET /v2/reports/custom-awards' => 226,
-        'GET /v2/reports/distinct-player-stats' => 227,
-        'GET /v2/reports/event-attendance' => 228,
-        'GET /v2/reports/guilds' => 229,
-        'GET /v2/reports/heraldry' => 230,
-        'GET /v2/reports/ladder-grid' => 234,
-        'GET /v2/reports/monthly-chart' => 235,
-        'GET /v2/reports/new-player-attendance' => 236,
-        'GET /v2/reports/officer-directory' => 237,
-        'GET /v2/reports/park-attendance' => 238,
-        'GET /v2/reports/park-distance-matrix' => 239,
-        'GET /v2/reports/player-awards' => 240,
-        'GET /v2/reports/player-status-reconciliation' => 241,
-        'GET /v2/reports/population/registry' => 244,
-        'GET /v2/reports/reeve-qualified' => 245,
-        'GET /v2/reports/rosters/authorizations' => 246,
-        'GET /v2/reports/rosters/dues-paid' => 247,
-        'GET /v2/reports/state-of-amtgard/bootstrap' => 248,
-        'GET /v2/reports/top-parks' => 250,
-        'GET /v2/reports/tournaments' => 251,
-        'GET /v2/reports/unit-summary' => 252,
-        'GET /v2/reports/voting-eligible' => 253,
-        'GET /v2/search' => 254,
-        'GET /v2/search/locations' => 255,
-        'GET /v2/survey-scopes' => 257,
-        'GET /v2/surveys' => 258,
-        'GET /v2/units' => 270,
-        'GET /v2/units/activity' => 271,
-        'GET /v2/weather/archive' => 275,
-        'GET /v2/weather/freshness' => 276,
-        'GET /v2/weather/play' => 277,
-        'GET /v2/weather/severities' => 278,
-        'GET /v2/weather/summary' => 279,
-        'GET /v2/weather/upcoming-events' => 280,
-        'POST /v2/attendance' => 14,
-        'POST /v2/attendance-links' => 16,
-        'POST /v2/kingdoms' => 57,
-        'POST /v2/me/authorization-checks' => 100,
-        'POST /v2/me/sessions/current/rotate' => 109,
-        'POST /v2/parks' => 115,
-        'POST /v2/players' => 145,
-        'POST /v2/reports/awards/query' => 219,
-        'POST /v2/reports/population/exports' => 242,
-        'POST /v2/reports/population/query' => 243,
-        'POST /v2/sessions' => 256,
-        'PUT /v2/me/email' => 103,
+        'GET /v2/admin/global-admins' => 9,
+        'GET /v2/admin/permissions' => 10,
+        'GET /v2/admin/release-utilization' => 11,
+        'GET /v2/admin/reports/inactive-kingdoms' => 12,
+        'GET /v2/admin/reports/inactive-parks' => 13,
+        'GET /v2/admin/reports/new-player-attendance-by-kingdom' => 14,
+        'GET /v2/admin/reports/park-activity' => 15,
+        'GET /v2/attendance-links' => 17,
+        'GET /v2/awards' => 25,
+        'GET /v2/bonus-credit-categories' => 29,
+        'GET /v2/calendar' => 33,
+        'GET /v2/court-reports' => 38,
+        'GET /v2/courts' => 40,
+        'GET /v2/courts/stalled' => 42,
+        'GET /v2/courts/unrecorded' => 43,
+        'GET /v2/era-phoenice/holidays' => 72,
+        'GET /v2/era-phoenice/today' => 73,
+        'GET /v2/events' => 74,
+        'GET /v2/events/copy-sources' => 76,
+        'GET /v2/events/nearby' => 77,
+        'GET /v2/kingdoms' => 119,
+        'GET /v2/live/recent' => 177,
+        'GET /v2/live/stats' => 178,
+        'GET /v2/map/parks' => 179,
+        'GET /v2/me' => 180,
+        'GET /v2/me/attendance/last-class' => 181,
+        'GET /v2/me/authorizations' => 184,
+        'GET /v2/me/dues-notice' => 185,
+        'GET /v2/me/notifications' => 187,
+        'GET /v2/me/rsvps' => 188,
+        'GET /v2/me/sessions' => 189,
+        'GET /v2/me/surveys/available' => 193,
+        'GET /v2/occurrences/rsvp-counts' => 194,
+        'GET /v2/openapi.json' => 196,
+        'GET /v2/parks' => 197,
+        'GET /v2/parks/nearby' => 199,
+        'GET /v2/ping' => 235,
+        'GET /v2/players' => 236,
+        'GET /v2/recap/trends' => 309,
+        'GET /v2/recap/weeks' => 310,
+        'GET /v2/recommendations' => 314,
+        'GET /v2/recommendations/count' => 318,
+        'GET /v2/recommendations/deleted' => 319,
+        'GET /v2/recommendations/export.csv' => 320,
+        'GET /v2/recommendations/peers' => 321,
+        'GET /v2/reference/attendance-classes' => 334,
+        'GET /v2/reference/class-levels' => 335,
+        'GET /v2/reference/pride-flags' => 336,
+        'GET /v2/reference/pronouns' => 337,
+        'GET /v2/reference/schedule-categories' => 338,
+        'GET /v2/reference/survey-question-types' => 339,
+        'GET /v2/reference/voting-rules' => 340,
+        'GET /v2/reports/active-kingdoms' => 341,
+        'GET /v2/reports/active-players' => 342,
+        'GET /v2/reports/attendance-summary' => 343,
+        'GET /v2/reports/awards/registry' => 345,
+        'GET /v2/reports/beltline' => 346,
+        'GET /v2/reports/class-masters' => 347,
+        'GET /v2/reports/closest-parks' => 348,
+        'GET /v2/reports/corpora-qualified' => 349,
+        'GET /v2/reports/crown-qualified' => 350,
+        'GET /v2/reports/custom-awards' => 351,
+        'GET /v2/reports/distinct-player-stats' => 352,
+        'GET /v2/reports/event-attendance' => 353,
+        'GET /v2/reports/guilds' => 354,
+        'GET /v2/reports/heraldry' => 355,
+        'GET /v2/reports/ladder-grid' => 359,
+        'GET /v2/reports/monthly-chart' => 360,
+        'GET /v2/reports/new-player-attendance' => 361,
+        'GET /v2/reports/officer-directory' => 362,
+        'GET /v2/reports/park-attendance' => 363,
+        'GET /v2/reports/park-distance-matrix' => 364,
+        'GET /v2/reports/player-awards' => 365,
+        'GET /v2/reports/player-status-reconciliation' => 366,
+        'GET /v2/reports/population/registry' => 369,
+        'GET /v2/reports/reeve-qualified' => 370,
+        'GET /v2/reports/rosters/authorizations' => 371,
+        'GET /v2/reports/rosters/dues-paid' => 372,
+        'GET /v2/reports/state-of-amtgard/bootstrap' => 373,
+        'GET /v2/reports/top-parks' => 375,
+        'GET /v2/reports/tournaments' => 376,
+        'GET /v2/reports/unit-summary' => 377,
+        'GET /v2/reports/voting-eligible' => 378,
+        'GET /v2/search' => 379,
+        'GET /v2/search/locations' => 380,
+        'GET /v2/survey-scopes' => 393,
+        'GET /v2/surveys' => 394,
+        'GET /v2/units' => 423,
+        'GET /v2/units/activity' => 425,
+        'GET /v2/weather/archive' => 448,
+        'GET /v2/weather/freshness' => 449,
+        'GET /v2/weather/play' => 450,
+        'GET /v2/weather/severities' => 451,
+        'GET /v2/weather/summary' => 452,
+        'GET /v2/weather/upcoming-events' => 453,
+        'POST /v2/attendance' => 16,
+        'POST /v2/attendance-links' => 18,
+        'POST /v2/awards' => 26,
+        'POST /v2/calendar-items' => 34,
+        'POST /v2/courts' => 41,
+        'POST /v2/events' => 75,
+        'POST /v2/idp/claims' => 117,
+        'POST /v2/idp/claims/verify' => 118,
+        'POST /v2/kingdoms' => 120,
+        'POST /v2/me/authorization-checks' => 183,
+        'POST /v2/me/sessions/current/rotate' => 192,
+        'POST /v2/parks' => 198,
+        'POST /v2/players' => 237,
+        'POST /v2/recommendations' => 315,
+        'POST /v2/recommendations/batches' => 316,
+        'POST /v2/recommendations/cluster-resolutions' => 317,
+        'POST /v2/reports/awards/query' => 344,
+        'POST /v2/reports/population/exports' => 367,
+        'POST /v2/reports/population/query' => 368,
+        'POST /v2/sessions' => 381,
+        'POST /v2/survey-markdown-previews' => 383,
+        'POST /v2/surveys' => 395,
+        'POST /v2/units' => 424,
+        'PUT /v2/me/email' => 186,
     ],
     'dynamic' => [
         'DELETE' => [
@@ -129,21 +143,236 @@ return [
                 [
                     'attendance_link_id',
                 ],
-                20,
+                22,
             ],
             [
                 '#^/v2/attendance/(\\d+)$#D',
                 [
                     'attendance_id',
                 ],
-                21,
+                23,
+            ],
+            [
+                '#^/v2/awards/(\\d+)$#D',
+                [
+                    'award_id',
+                ],
+                27,
+            ],
+            [
+                '#^/v2/calendar\\-items/(\\d+)$#D',
+                [
+                    'calendar_item_id',
+                ],
+                36,
+            ],
+            [
+                '#^/v2/events/(\\d+)$#D',
+                [
+                    'event_id',
+                ],
+                79,
+            ],
+            [
+                '#^/v2/qual\\-sets/(\\d+)$#D',
+                [
+                    'qual_set_id',
+                ],
+                303,
+            ],
+            [
+                '#^/v2/recommendations/(\\d+)$#D',
+                [
+                    'recommendation_id',
+                ],
+                323,
+            ],
+            [
+                '#^/v2/survey\\-images/(\\d+)$#D',
+                [
+                    'survey_image_id',
+                ],
+                382,
+            ],
+            [
+                '#^/v2/survey\\-pages/(\\d+)$#D',
+                [
+                    'survey_page_id',
+                ],
+                384,
+            ],
+            [
+                '#^/v2/survey\\-questions/(\\d+)$#D',
+                [
+                    'survey_question_id',
+                ],
+                388,
+            ],
+            [
+                '#^/v2/surveys/(\\d+)$#D',
+                [
+                    'survey_id',
+                ],
+                398,
+            ],
+            [
+                '#^/v2/events/(\\d+)/banner$#D',
+                [
+                    'event_id',
+                ],
+                85,
+            ],
+            [
+                '#^/v2/events/(\\d+)/heraldry$#D',
+                [
+                    'event_id',
+                ],
+                91,
+            ],
+            [
+                '#^/v2/kingdoms/(\\d+)/banner$#D',
+                [
+                    'kingdom_id',
+                ],
+                133,
+            ],
+            [
+                '#^/v2/kingdoms/(\\d+)/heraldry$#D',
+                [
+                    'kingdom_id',
+                ],
+                146,
+            ],
+            [
+                '#^/v2/parks/(\\d+)/banner$#D',
+                [
+                    'park_id',
+                ],
+                213,
+            ],
+            [
+                '#^/v2/parks/(\\d+)/heraldry$#D',
+                [
+                    'park_id',
+                ],
+                225,
+            ],
+            [
+                '#^/v2/players/(\\d+)/banner$#D',
+                [
+                    'player_id',
+                ],
+                255,
+            ],
+            [
+                '#^/v2/players/(\\d+)/heraldry$#D',
+                [
+                    'player_id',
+                ],
+                271,
+            ],
+            [
+                '#^/v2/players/(\\d+)/image$#D',
+                [
+                    'player_id',
+                ],
+                273,
             ],
             [
                 '#^/v2/players/(\\d+)/notes$#D',
                 [
                     'player_id',
                 ],
-                183,
+                283,
+            ],
+            [
+                '#^/v2/qual\\-questions/(\\d+)/reports$#D',
+                [
+                    'qual_question_id',
+                ],
+                301,
+            ],
+            [
+                '#^/v2/recommendations/(\\d+)/snooze$#D',
+                [
+                    'recommendation_id',
+                ],
+                332,
+            ],
+            [
+                '#^/v2/surveys/(\\d+)/credit$#D',
+                [
+                    'survey_id',
+                ],
+                404,
+            ],
+            [
+                '#^/v2/surveys/(\\d+)/responses$#D',
+                [
+                    'survey_id',
+                ],
+                416,
+            ],
+            [
+                '#^/v2/units/(\\d+)/banner$#D',
+                [
+                    'unit_id',
+                ],
+                432,
+            ],
+            [
+                '#^/v2/units/(\\d+)/heraldry$#D',
+                [
+                    'unit_id',
+                ],
+                438,
+            ],
+            [
+                '#^/v2/units/(\\d+)/retirement$#D',
+                [
+                    'unit_id',
+                ],
+                446,
+            ],
+            [
+                '#^/v2/courts/(\\d+)/lines/(\\d+)$#D',
+                [
+                    'court_id',
+                    'line_id',
+                ],
+                50,
+            ],
+            [
+                '#^/v2/courts/(\\d+)/notes/(\\d+)$#D',
+                [
+                    'court_id',
+                    'court_note_id',
+                ],
+                63,
+            ],
+            [
+                '#^/v2/events/(\\d+)/authorizations/(\\d+)$#D',
+                [
+                    'event_id',
+                    'authorization_id',
+                ],
+                83,
+            ],
+            [
+                '#^/v2/events/(\\d+)/occurrences/(\\d+)$#D',
+                [
+                    'event_id',
+                    'occurrence_id',
+                ],
+                95,
+            ],
+            [
+                '#^/v2/kingdoms/(\\d+)/authorizations/(\\d+)$#D',
+                [
+                    'kingdom_id',
+                    'authorization_id',
+                ],
+                126,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/awards/(\\d+)$#D',
@@ -151,7 +380,7 @@ return [
                     'kingdom_id',
                     'kingdom_award_id',
                 ],
-                64,
+                130,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/officers/([^/]+)$#D',
@@ -159,7 +388,15 @@ return [
                     'kingdom_id',
                     'role',
                 ],
-                77,
+                149,
+            ],
+            [
+                '#^/v2/parks/(\\d+)/authorizations/(\\d+)$#D',
+                [
+                    'park_id',
+                    'authorization_id',
+                ],
+                211,
             ],
             [
                 '#^/v2/parks/(\\d+)/days/(\\d+)$#D',
@@ -167,7 +404,7 @@ return [
                     'park_id',
                     'park_day_id',
                 ],
-                130,
+                220,
             ],
             [
                 '#^/v2/parks/(\\d+)/officers/([^/]+)$#D',
@@ -175,7 +412,7 @@ return [
                     'park_id',
                     'role',
                 ],
-                137,
+                229,
             ],
             [
                 '#^/v2/players/(\\d+)/awards/(\\d+)$#D',
@@ -183,7 +420,7 @@ return [
                     'player_id',
                     'player_award_id',
                 ],
-                156,
+                248,
             ],
             [
                 '#^/v2/players/(\\d+)/milestones/(\\d+)$#D',
@@ -191,7 +428,7 @@ return [
                     'player_id',
                     'milestone_id',
                 ],
-                178,
+                278,
             ],
             [
                 '#^/v2/players/(\\d+)/notes/(\\d+)$#D',
@@ -199,7 +436,55 @@ return [
                     'player_id',
                     'note_id',
                 ],
-                184,
+                284,
+            ],
+            [
+                '#^/v2/qual\\-sets/(\\d+)/questions/(\\d+)$#D',
+                [
+                    'qual_set_id',
+                    'qual_question_id',
+                ],
+                308,
+            ],
+            [
+                '#^/v2/recommendations/(\\d+)/seconds/(\\d+)$#D',
+                [
+                    'recommendation_id',
+                    'second_id',
+                ],
+                329,
+            ],
+            [
+                '#^/v2/units/(\\d+)/authorizations/(\\d+)$#D',
+                [
+                    'unit_id',
+                    'authorization_id',
+                ],
+                430,
+            ],
+            [
+                '#^/v2/units/(\\d+)/members/(\\d+)$#D',
+                [
+                    'unit_id',
+                    'unit_member_id',
+                ],
+                441,
+            ],
+            [
+                '#^/v2/courts/(\\d+)/lines/(\\d+)/stage$#D',
+                [
+                    'court_id',
+                    'line_id',
+                ],
+                57,
+            ],
+            [
+                '#^/v2/kingdoms/(\\d+)/qual\\-tests/([^/]+)/retakes$#D',
+                [
+                    'kingdom_id',
+                    'type',
+                ],
+                170,
             ],
             [
                 '#^/v2/players/(\\d+)/awards/(\\d+)/revocation$#D',
@@ -207,7 +492,69 @@ return [
                     'player_id',
                     'player_award_id',
                 ],
-                160,
+                252,
+            ],
+            [
+                '#^/v2/events/(\\d+)/occurrences/(\\d+)/rsvps/me$#D',
+                [
+                    'event_id',
+                    'occurrence_id',
+                ],
+                104,
+            ],
+            [
+                '#^/v2/courts/(\\d+)/lines/(\\d+)/artisans/(\\d+)$#D',
+                [
+                    'court_id',
+                    'line_id',
+                    'artisan_id',
+                ],
+                53,
+            ],
+            [
+                '#^/v2/events/(\\d+)/occurrences/(\\d+)/rsvps/(\\d+)$#D',
+                [
+                    'event_id',
+                    'occurrence_id',
+                    'player_id',
+                ],
+                105,
+            ],
+            [
+                '#^/v2/events/(\\d+)/occurrences/(\\d+)/schedule/(\\d+)$#D',
+                [
+                    'event_id',
+                    'occurrence_id',
+                    'schedule_item_id',
+                ],
+                111,
+            ],
+            [
+                '#^/v2/events/(\\d+)/occurrences/(\\d+)/staff/(\\d+)$#D',
+                [
+                    'event_id',
+                    'occurrence_id',
+                    'staff_id',
+                ],
+                115,
+            ],
+            [
+                '#^/v2/kingdoms/(\\d+)/qual\\-tests/([^/]+)/managers/(\\d+)$#D',
+                [
+                    'kingdom_id',
+                    'type',
+                    'player_id',
+                ],
+                163,
+            ],
+            [
+                '#^/v2/kingdoms/(\\d+)/qual\\-tests/([^/]+)/retakes/(\\d+)$#D',
+                [
+                    'kingdom_id',
+                    'type',
+                    'player_id',
+                ],
+                171,
             ],
         ],
         'GET' => [
@@ -223,672 +570,707 @@ return [
                 [
                     'link_token',
                 ],
-                17,
+                19,
             ],
             [
                 '#^/v2/era\\-phoenice/dates/([^/]+)$#D',
                 [
                     'date',
                 ],
-                39,
+                71,
             ],
             [
                 '#^/v2/reports/state\\-of\\-amtgard/([^/]+)$#D',
                 [
                     'section',
                 ],
-                249,
+                374,
             ],
             [
                 '#^/v2/reports/kingdoms/(\\d+)/extended\\-park\\-averages$#D',
                 [
                     'kingdom_id',
                 ],
-                231,
+                356,
             ],
             [
                 '#^/v2/reports/kingdoms/(\\d+)/park\\-averages$#D',
                 [
                     'kingdom_id',
                 ],
-                232,
+                357,
             ],
             [
                 '#^/v2/reports/kingdoms/(\\d+)/park\\-monthly\\-averages$#D',
                 [
                     'kingdom_id',
                 ],
-                233,
+                358,
             ],
             [
                 '#^/v2/surveys/by\\-slug/([^/]+)/preview$#D',
                 [
                     'slug',
                 ],
-                259,
+                396,
             ],
             [
                 '#^/v2/attendance\\-links/by\\-token/([^/]+)/sign\\-ins/me$#D',
                 [
                     'link_token',
                 ],
-                19,
+                21,
             ],
             [
                 '#^/v2/calendar\\-items/(\\d+)$#D',
                 [
                     'calendar_item_id',
                 ],
-                29,
+                35,
             ],
             [
                 '#^/v2/court\\-reports/(\\d+)$#D',
                 [
                     'court_id',
                 ],
-                31,
+                39,
             ],
             [
                 '#^/v2/courts/(\\d+)$#D',
                 [
                     'court_id',
                 ],
-                35,
+                44,
             ],
             [
                 '#^/v2/events/(\\d+)$#D',
                 [
                     'event_id',
                 ],
-                45,
+                78,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)$#D',
                 [
                     'kingdom_id',
                 ],
-                58,
+                121,
             ],
             [
                 '#^/v2/occurrences/(\\d+)$#D',
                 [
                     'occurrence_id',
                 ],
-                112,
+                195,
             ],
             [
                 '#^/v2/parks/(\\d+)$#D',
                 [
                     'park_id',
                 ],
-                117,
+                200,
             ],
             [
                 '#^/v2/players/(\\d+)$#D',
                 [
                     'player_id',
                 ],
-                146,
+                238,
             ],
             [
                 '#^/v2/qual\\-attempts/(\\d+)$#D',
                 [
                     'qual_attempt_id',
                 ],
-                193,
+                293,
             ],
             [
                 '#^/v2/qual\\-questions/(\\d+)$#D',
                 [
                     'qual_question_id',
                 ],
-                194,
+                296,
             ],
             [
                 '#^/v2/recap/([^/]+)$#D',
                 [
                     'week_start',
                 ],
-                199,
+                311,
             ],
             [
                 '#^/v2/recommendations/(\\d+)$#D',
                 [
                     'recommendation_id',
                 ],
-                207,
+                322,
             ],
             [
                 '#^/v2/surveys/(\\d+)$#D',
                 [
                     'survey_id',
                 ],
-                260,
+                397,
             ],
             [
                 '#^/v2/units/(\\d+)$#D',
                 [
                     'unit_id',
                 ],
-                272,
+                426,
             ],
             [
                 '#^/v2/bonus\\-credit\\-categories/(\\d+)/adoptions$#D',
                 [
                     'bonus_credit_category_id',
                 ],
-                25,
+                30,
             ],
             [
                 '#^/v2/bonus\\-credit\\-categories/(\\d+)/allowance$#D',
                 [
                     'bonus_credit_category_id',
                 ],
-                26,
+                31,
             ],
             [
                 '#^/v2/bonus\\-credit\\-categories/(\\d+)/credits$#D',
                 [
                     'bonus_credit_category_id',
                 ],
-                27,
+                32,
             ],
             [
                 '#^/v2/courts/(\\d+)/lines$#D',
                 [
                     'court_id',
                 ],
-                36,
+                47,
             ],
             [
                 '#^/v2/courts/(\\d+)/notes$#D',
                 [
                     'court_id',
                 ],
-                37,
+                61,
             ],
             [
                 '#^/v2/courts/(\\d+)/state$#D',
                 [
                     'court_id',
                 ],
-                38,
+                69,
+            ],
+            [
+                '#^/v2/events/(\\d+)/authorizations$#D',
+                [
+                    'event_id',
+                ],
+                81,
             ],
             [
                 '#^/v2/events/(\\d+)/embed$#D',
                 [
                     'event_id',
                 ],
-                46,
+                88,
             ],
             [
                 '#^/v2/events/(\\d+)/heraldry$#D',
                 [
                     'event_id',
                 ],
-                47,
+                89,
             ],
             [
                 '#^/v2/events/(\\d+)/occurrences$#D',
                 [
                     'event_id',
                 ],
-                48,
+                92,
+            ],
+            [
+                '#^/v2/kingdoms/(\\d+)/authorizations$#D',
+                [
+                    'kingdom_id',
+                ],
+                124,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/award\\-options$#D',
                 [
                     'kingdom_id',
                 ],
-                61,
+                127,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/awards$#D',
                 [
                     'kingdom_id',
                 ],
-                62,
+                128,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/bonus\\-credit\\-granters$#D',
                 [
                     'kingdom_id',
                 ],
-                66,
+                136,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/bonus\\-credit\\-outside\\-setting$#D',
                 [
                     'kingdom_id',
                 ],
-                67,
+                137,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/calendar$#D',
                 [
                     'kingdom_id',
                 ],
-                68,
+                138,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/configuration$#D',
                 [
                     'kingdom_id',
                 ],
-                69,
+                139,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/event\\-templates$#D',
                 [
                     'kingdom_id',
                 ],
-                71,
+                141,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/events$#D',
                 [
                     'kingdom_id',
                 ],
-                72,
+                142,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/events\\.ics$#D',
                 [
                     'kingdom_id',
                 ],
-                73,
+                143,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/heraldry$#D',
                 [
                     'kingdom_id',
                 ],
-                74,
+                144,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/officers$#D',
                 [
                     'kingdom_id',
                 ],
-                75,
+                147,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/park\\-titles$#D',
                 [
                     'kingdom_id',
                 ],
-                79,
+                151,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/parks$#D',
                 [
                     'kingdom_id',
                 ],
-                81,
+                153,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/players$#D',
                 [
                     'kingdom_id',
                 ],
-                82,
+                154,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/principalities$#D',
                 [
                     'kingdom_id',
                 ],
-                83,
+                155,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/voting\\-rules$#D',
                 [
                     'kingdom_id',
                 ],
-                92,
+                175,
             ],
             [
                 '#^/v2/parks/(\\d+)/attendance$#D',
                 [
                     'park_id',
                 ],
-                120,
+                203,
+            ],
+            [
+                '#^/v2/parks/(\\d+)/authorizations$#D',
+                [
+                    'park_id',
+                ],
+                209,
             ],
             [
                 '#^/v2/parks/(\\d+)/calendar$#D',
                 [
                     'park_id',
                 ],
-                126,
+                216,
             ],
             [
                 '#^/v2/parks/(\\d+)/day\\-type$#D',
                 [
                     'park_id',
                 ],
-                127,
+                217,
             ],
             [
                 '#^/v2/parks/(\\d+)/days$#D',
                 [
                     'park_id',
                 ],
-                128,
+                218,
             ],
             [
                 '#^/v2/parks/(\\d+)/events$#D',
                 [
                     'park_id',
                 ],
-                132,
+                222,
             ],
             [
                 '#^/v2/parks/(\\d+)/heraldry$#D',
                 [
                     'park_id',
                 ],
-                133,
+                223,
             ],
             [
                 '#^/v2/parks/(\\d+)/officers$#D',
                 [
                     'park_id',
                 ],
-                135,
+                227,
             ],
             [
                 '#^/v2/parks/(\\d+)/players$#D',
                 [
                     'park_id',
                 ],
-                138,
+                230,
             ],
             [
                 '#^/v2/parks/(\\d+)/weather$#D',
                 [
                     'park_id',
                 ],
-                141,
+                233,
             ],
             [
                 '#^/v2/players/(\\d+)/attendance$#D',
                 [
                     'player_id',
                 ],
-                149,
+                241,
             ],
             [
                 '#^/v2/players/(\\d+)/authorizations$#D',
                 [
                     'player_id',
                 ],
-                150,
+                242,
             ],
             [
                 '#^/v2/players/(\\d+)/awards$#D',
                 [
                     'player_id',
                 ],
-                151,
+                243,
             ],
             [
                 '#^/v2/players/(\\d+)/beltline$#D',
                 [
                     'player_id',
                 ],
-                162,
+                258,
             ],
             [
                 '#^/v2/players/(\\d+)/bonus\\-credits$#D',
                 [
                     'player_id',
                 ],
-                163,
+                259,
             ],
             [
                 '#^/v2/players/(\\d+)/classes$#D',
                 [
                     'player_id',
                 ],
-                164,
+                260,
             ],
             [
                 '#^/v2/players/(\\d+)/dietary\\-preferences$#D',
                 [
                     'player_id',
                 ],
-                167,
+                263,
             ],
             [
                 '#^/v2/players/(\\d+)/dues$#D',
                 [
                     'player_id',
                 ],
-                169,
+                265,
             ],
             [
                 '#^/v2/players/(\\d+)/heraldry$#D',
                 [
                     'player_id',
                 ],
-                173,
+                269,
             ],
             [
                 '#^/v2/players/(\\d+)/ladder\\-progress$#D',
                 [
                     'player_id',
                 ],
-                174,
+                274,
             ],
             [
                 '#^/v2/players/(\\d+)/milestones$#D',
                 [
                     'player_id',
                 ],
-                176,
+                276,
             ],
             [
                 '#^/v2/players/(\\d+)/notes$#D',
                 [
                     'player_id',
                 ],
-                181,
+                281,
             ],
             [
                 '#^/v2/players/(\\d+)/officer\\-roles$#D',
                 [
                     'player_id',
                 ],
-                186,
+                286,
             ],
             [
                 '#^/v2/players/(\\d+)/qual\\-attempts$#D',
                 [
                     'player_id',
                 ],
-                187,
+                287,
             ],
             [
                 '#^/v2/players/(\\d+)/qual\\-results$#D',
                 [
                     'player_id',
                 ],
-                188,
+                288,
             ],
             [
                 '#^/v2/players/(\\d+)/voting\\-eligibility$#D',
                 [
                     'player_id',
                 ],
-                191,
+                291,
             ],
             [
                 '#^/v2/qual\\-questions/(\\d+)/reports$#D',
                 [
                     'qual_question_id',
                 ],
-                195,
+                299,
             ],
             [
                 '#^/v2/qual\\-sets/(\\d+)/export\\.txt$#D',
                 [
                     'qual_set_id',
                 ],
-                196,
+                305,
             ],
             [
                 '#^/v2/recap/([^/]+)/kingdoms$#D',
                 [
                     'week_start',
                 ],
-                200,
+                312,
             ],
             [
                 '#^/v2/recommendations/(\\d+)/seconds$#D',
                 [
                     'recommendation_id',
                 ],
-                208,
+                327,
             ],
             [
                 '#^/v2/surveys/(\\d+)/activity$#D',
                 [
                     'survey_id',
                 ],
-                261,
+                400,
             ],
             [
                 '#^/v2/surveys/(\\d+)/credit$#D',
                 [
                     'survey_id',
                 ],
-                262,
+                402,
             ],
             [
                 '#^/v2/surveys/(\\d+)/definition$#D',
                 [
                     'survey_id',
                 ],
-                263,
+                406,
             ],
             [
                 '#^/v2/surveys/(\\d+)/eligibility$#D',
                 [
                     'survey_id',
                 ],
-                264,
+                408,
             ],
             [
                 '#^/v2/surveys/(\\d+)/event\\-options$#D',
                 [
                     'survey_id',
                 ],
-                265,
+                409,
             ],
             [
                 '#^/v2/surveys/(\\d+)/export\\.csv$#D',
                 [
                     'survey_id',
                 ],
-                266,
+                410,
             ],
             [
                 '#^/v2/surveys/(\\d+)/responses$#D',
                 [
                     'survey_id',
                 ],
-                267,
+                414,
             ],
             [
                 '#^/v2/surveys/(\\d+)/results$#D',
                 [
                     'survey_id',
                 ],
-                268,
+                419,
+            ],
+            [
+                '#^/v2/units/(\\d+)/authorizations$#D',
+                [
+                    'unit_id',
+                ],
+                428,
             ],
             [
                 '#^/v2/units/(\\d+)/heraldry$#D',
                 [
                     'unit_id',
                 ],
-                273,
+                436,
             ],
             [
                 '#^/v2/units/(\\d+)/members$#D',
                 [
                     'unit_id',
                 ],
-                274,
+                439,
             ],
             [
                 '#^/v2/parks/(\\d+)/attendance/adjacent\\-dates$#D',
                 [
                     'park_id',
                 ],
-                121,
+                204,
             ],
             [
                 '#^/v2/parks/(\\d+)/attendance/averages$#D',
                 [
                     'park_id',
                 ],
-                122,
+                205,
             ],
             [
                 '#^/v2/parks/(\\d+)/attendance/dates$#D',
                 [
                     'park_id',
                 ],
-                123,
+                206,
             ],
             [
                 '#^/v2/parks/(\\d+)/attendance/field\\-count$#D',
                 [
                     'park_id',
                 ],
-                124,
+                207,
             ],
             [
                 '#^/v2/parks/(\\d+)/attendance/recent\\-attendees$#D',
                 [
                     'park_id',
                 ],
-                125,
+                208,
             ],
             [
                 '#^/v2/parks/(\\d+)/weather/archive$#D',
                 [
                     'park_id',
                 ],
-                142,
+                234,
             ],
             [
                 '#^/v2/players/(\\d+)/awards/reconciliation$#D',
                 [
                     'player_id',
                 ],
-                153,
+                245,
             ],
             [
                 '#^/v2/players/(\\d+)/awards/revoked$#D',
                 [
                     'player_id',
                 ],
-                155,
+                247,
             ],
             [
                 '#^/v2/players/(\\d+)/dues/standing$#D',
                 [
                     'player_id',
                 ],
-                171,
+                267,
+            ],
+            [
+                '#^/v2/surveys/(\\d+)/responses/mine$#D',
+                [
+                    'survey_id',
+                ],
+                417,
             ],
             [
                 '#^/v2/surveys/(\\d+)/results/kingdoms$#D',
                 [
                     'survey_id',
                 ],
-                269,
+                420,
             ],
             [
                 '#^/v2/events/(\\d+)/occurrences/(\\d+)$#D',
@@ -896,7 +1278,7 @@ return [
                     'event_id',
                     'occurrence_id',
                 ],
-                49,
+                94,
             ],
             [
                 '#^/v2/recap/([^/]+)/kingdoms/(\\d+)$#D',
@@ -904,7 +1286,7 @@ return [
                     'week_start',
                     'kingdom_id',
                 ],
-                201,
+                313,
             ],
             [
                 '#^/v2/events/(\\d+)/occurrences/(\\d+)/attendance$#D',
@@ -912,7 +1294,7 @@ return [
                     'event_id',
                     'occurrence_id',
                 ],
-                50,
+                97,
             ],
             [
                 '#^/v2/events/(\\d+)/occurrences/(\\d+)/dietary\\-summary$#D',
@@ -920,7 +1302,7 @@ return [
                     'event_id',
                     'occurrence_id',
                 ],
-                51,
+                101,
             ],
             [
                 '#^/v2/events/(\\d+)/occurrences/(\\d+)/rsvps$#D',
@@ -928,7 +1310,7 @@ return [
                     'event_id',
                     'occurrence_id',
                 ],
-                52,
+                102,
             ],
             [
                 '#^/v2/events/(\\d+)/occurrences/(\\d+)/schedule$#D',
@@ -936,7 +1318,7 @@ return [
                     'event_id',
                     'occurrence_id',
                 ],
-                53,
+                106,
             ],
             [
                 '#^/v2/events/(\\d+)/occurrences/(\\d+)/staff$#D',
@@ -944,7 +1326,7 @@ return [
                     'event_id',
                     'occurrence_id',
                 ],
-                55,
+                113,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/qual\\-tests/([^/]+)/config$#D',
@@ -952,7 +1334,7 @@ return [
                     'kingdom_id',
                     'type',
                 ],
-                84,
+                157,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/qual\\-tests/([^/]+)/library$#D',
@@ -960,7 +1342,7 @@ return [
                     'kingdom_id',
                     'type',
                 ],
-                85,
+                159,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/qual\\-tests/([^/]+)/managers$#D',
@@ -968,7 +1350,7 @@ return [
                     'kingdom_id',
                     'type',
                 ],
-                86,
+                161,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/qual\\-tests/([^/]+)/preview$#D',
@@ -976,7 +1358,7 @@ return [
                     'kingdom_id',
                     'type',
                 ],
-                87,
+                164,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/qual\\-tests/([^/]+)/questions$#D',
@@ -984,7 +1366,7 @@ return [
                     'kingdom_id',
                     'type',
                 ],
-                88,
+                165,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/qual\\-tests/([^/]+)/results$#D',
@@ -992,7 +1374,7 @@ return [
                     'kingdom_id',
                     'type',
                 ],
-                89,
+                169,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/qual\\-tests/([^/]+)/sets$#D',
@@ -1000,7 +1382,7 @@ return [
                     'kingdom_id',
                     'type',
                 ],
-                90,
+                172,
             ],
             [
                 '#^/v2/events/(\\d+)/occurrences/(\\d+)/schedule/copy\\-sources$#D',
@@ -1008,7 +1390,7 @@ return [
                     'event_id',
                     'occurrence_id',
                 ],
-                54,
+                110,
             ],
         ],
         'PATCH' => [
@@ -1017,42 +1399,178 @@ return [
                 [
                     'attendance_id',
                 ],
-                99,
+                182,
             ],
             [
                 '#^/v2/attendance/(\\d+)$#D',
                 [
                     'attendance_id',
                 ],
-                22,
+                24,
+            ],
+            [
+                '#^/v2/awards/(\\d+)$#D',
+                [
+                    'award_id',
+                ],
+                28,
+            ],
+            [
+                '#^/v2/calendar\\-items/(\\d+)$#D',
+                [
+                    'calendar_item_id',
+                ],
+                37,
+            ],
+            [
+                '#^/v2/courts/(\\d+)$#D',
+                [
+                    'court_id',
+                ],
+                45,
+            ],
+            [
+                '#^/v2/events/(\\d+)$#D',
+                [
+                    'event_id',
+                ],
+                80,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)$#D',
                 [
                     'kingdom_id',
                 ],
-                59,
+                122,
             ],
             [
                 '#^/v2/parks/(\\d+)$#D',
                 [
                     'park_id',
                 ],
-                118,
+                201,
             ],
             [
                 '#^/v2/players/(\\d+)$#D',
                 [
                     'player_id',
                 ],
-                147,
+                239,
+            ],
+            [
+                '#^/v2/qual\\-questions/(\\d+)$#D',
+                [
+                    'qual_question_id',
+                ],
+                297,
+            ],
+            [
+                '#^/v2/qual\\-sets/(\\d+)$#D',
+                [
+                    'qual_set_id',
+                ],
+                304,
+            ],
+            [
+                '#^/v2/recommendations/(\\d+)$#D',
+                [
+                    'recommendation_id',
+                ],
+                324,
+            ],
+            [
+                '#^/v2/survey\\-pages/(\\d+)$#D',
+                [
+                    'survey_page_id',
+                ],
+                385,
+            ],
+            [
+                '#^/v2/survey\\-questions/(\\d+)$#D',
+                [
+                    'survey_question_id',
+                ],
+                389,
+            ],
+            [
+                '#^/v2/surveys/(\\d+)$#D',
+                [
+                    'survey_id',
+                ],
+                399,
+            ],
+            [
+                '#^/v2/units/(\\d+)$#D',
+                [
+                    'unit_id',
+                ],
+                427,
+            ],
+            [
+                '#^/v2/events/(\\d+)/banner$#D',
+                [
+                    'event_id',
+                ],
+                86,
+            ],
+            [
+                '#^/v2/kingdoms/(\\d+)/banner$#D',
+                [
+                    'kingdom_id',
+                ],
+                134,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/configuration$#D',
                 [
                     'kingdom_id',
                 ],
-                70,
+                140,
+            ],
+            [
+                '#^/v2/parks/(\\d+)/banner$#D',
+                [
+                    'park_id',
+                ],
+                214,
+            ],
+            [
+                '#^/v2/players/(\\d+)/banner$#D',
+                [
+                    'player_id',
+                ],
+                256,
+            ],
+            [
+                '#^/v2/units/(\\d+)/banner$#D',
+                [
+                    'unit_id',
+                ],
+                433,
+            ],
+            [
+                '#^/v2/courts/(\\d+)/lines/(\\d+)$#D',
+                [
+                    'court_id',
+                    'line_id',
+                ],
+                51,
+            ],
+            [
+                '#^/v2/courts/(\\d+)/notes/(\\d+)$#D',
+                [
+                    'court_id',
+                    'court_note_id',
+                ],
+                64,
+            ],
+            [
+                '#^/v2/events/(\\d+)/occurrences/(\\d+)$#D',
+                [
+                    'event_id',
+                    'occurrence_id',
+                ],
+                96,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/awards/(\\d+)$#D',
@@ -1060,7 +1578,7 @@ return [
                     'kingdom_id',
                     'kingdom_award_id',
                 ],
-                65,
+                131,
             ],
             [
                 '#^/v2/parks/(\\d+)/days/(\\d+)$#D',
@@ -1068,7 +1586,7 @@ return [
                     'park_id',
                     'park_day_id',
                 ],
-                131,
+                221,
             ],
             [
                 '#^/v2/players/(\\d+)/awards/(\\d+)$#D',
@@ -1076,7 +1594,7 @@ return [
                     'player_id',
                     'player_award_id',
                 ],
-                157,
+                249,
             ],
             [
                 '#^/v2/players/(\\d+)/milestones/(\\d+)$#D',
@@ -1084,7 +1602,7 @@ return [
                     'player_id',
                     'milestone_id',
                 ],
-                179,
+                279,
             ],
             [
                 '#^/v2/players/(\\d+)/notes/(\\d+)$#D',
@@ -1092,7 +1610,40 @@ return [
                     'player_id',
                     'note_id',
                 ],
-                185,
+                285,
+            ],
+            [
+                '#^/v2/recommendations/(\\d+)/seconds/(\\d+)$#D',
+                [
+                    'recommendation_id',
+                    'second_id',
+                ],
+                330,
+            ],
+            [
+                '#^/v2/units/(\\d+)/members/(\\d+)$#D',
+                [
+                    'unit_id',
+                    'unit_member_id',
+                ],
+                442,
+            ],
+            [
+                '#^/v2/kingdoms/(\\d+)/qual\\-tests/([^/]+)/questions/status$#D',
+                [
+                    'kingdom_id',
+                    'type',
+                ],
+                168,
+            ],
+            [
+                '#^/v2/events/(\\d+)/occurrences/(\\d+)/schedule/(\\d+)$#D',
+                [
+                    'event_id',
+                    'occurrence_id',
+                    'schedule_item_id',
+                ],
+                112,
             ],
         ],
         'POST' => [
@@ -1101,191 +1652,760 @@ return [
                 [
                     'link_token',
                 ],
-                18,
+                20,
+            ],
+            [
+                '#^/v2/courts/(\\d+)/finalize$#D',
+                [
+                    'court_id',
+                ],
+                46,
+            ],
+            [
+                '#^/v2/courts/(\\d+)/lines$#D',
+                [
+                    'court_id',
+                ],
+                48,
+            ],
+            [
+                '#^/v2/courts/(\\d+)/notes$#D',
+                [
+                    'court_id',
+                ],
+                62,
+            ],
+            [
+                '#^/v2/courts/(\\d+)/prepopulations$#D',
+                [
+                    'court_id',
+                ],
+                65,
+            ],
+            [
+                '#^/v2/courts/(\\d+)/printed$#D',
+                [
+                    'court_id',
+                ],
+                67,
+            ],
+            [
+                '#^/v2/events/(\\d+)/authorizations$#D',
+                [
+                    'event_id',
+                ],
+                82,
+            ],
+            [
+                '#^/v2/events/(\\d+)/occurrences$#D',
+                [
+                    'event_id',
+                ],
+                93,
+            ],
+            [
+                '#^/v2/kingdoms/(\\d+)/authorizations$#D',
+                [
+                    'kingdom_id',
+                ],
+                125,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/awards$#D',
                 [
                     'kingdom_id',
                 ],
-                63,
+                129,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/waiver\\-resets$#D',
                 [
                     'kingdom_id',
                 ],
-                93,
+                176,
+            ],
+            [
+                '#^/v2/parks/(\\d+)/authorizations$#D',
+                [
+                    'park_id',
+                ],
+                210,
             ],
             [
                 '#^/v2/parks/(\\d+)/days$#D',
                 [
                     'park_id',
                 ],
-                129,
+                219,
             ],
             [
                 '#^/v2/parks/(\\d+)/merges$#D',
                 [
                     'park_id',
                 ],
-                134,
+                226,
             ],
             [
                 '#^/v2/parks/(\\d+)/transfers$#D',
                 [
                     'park_id',
                 ],
-                139,
+                231,
             ],
             [
                 '#^/v2/parks/(\\d+)/waiver\\-resets$#D',
                 [
                     'park_id',
                 ],
-                140,
+                232,
             ],
             [
                 '#^/v2/players/(\\d+)/awards$#D',
                 [
                     'player_id',
                 ],
-                152,
+                244,
             ],
             [
                 '#^/v2/players/(\\d+)/dues$#D',
                 [
                     'player_id',
                 ],
-                170,
+                266,
             ],
             [
                 '#^/v2/players/(\\d+)/merges$#D',
                 [
                     'player_id',
                 ],
-                175,
+                275,
             ],
             [
                 '#^/v2/players/(\\d+)/milestones$#D',
                 [
                     'player_id',
                 ],
-                177,
+                277,
             ],
             [
                 '#^/v2/players/(\\d+)/moves$#D',
                 [
                     'player_id',
                 ],
-                180,
+                280,
             ],
             [
                 '#^/v2/players/(\\d+)/notes$#D',
                 [
                     'player_id',
                 ],
-                182,
+                282,
+            ],
+            [
+                '#^/v2/qual\\-open\\-attempts/(\\d+)/answers$#D',
+                [
+                    'qual_open_attempt_id',
+                ],
+                294,
+            ],
+            [
+                '#^/v2/qual\\-open\\-attempts/(\\d+)/checks$#D',
+                [
+                    'qual_open_attempt_id',
+                ],
+                295,
+            ],
+            [
+                '#^/v2/qual\\-questions/(\\d+)/duplicate$#D',
+                [
+                    'qual_question_id',
+                ],
+                298,
+            ],
+            [
+                '#^/v2/qual\\-questions/(\\d+)/reports$#D',
+                [
+                    'qual_question_id',
+                ],
+                300,
+            ],
+            [
+                '#^/v2/qual\\-questions/(\\d+)/stats\\-resets$#D',
+                [
+                    'qual_question_id',
+                ],
+                302,
+            ],
+            [
+                '#^/v2/qual\\-sets/(\\d+)/publish$#D',
+                [
+                    'qual_set_id',
+                ],
+                306,
+            ],
+            [
+                '#^/v2/recommendations/(\\d+)/pass\\-to\\-local$#D',
+                [
+                    'recommendation_id',
+                ],
+                325,
+            ],
+            [
+                '#^/v2/recommendations/(\\d+)/restore$#D',
+                [
+                    'recommendation_id',
+                ],
+                326,
+            ],
+            [
+                '#^/v2/recommendations/(\\d+)/seconds$#D',
+                [
+                    'recommendation_id',
+                ],
+                328,
+            ],
+            [
+                '#^/v2/survey\\-pages/(\\d+)/questions$#D',
+                [
+                    'survey_page_id',
+                ],
+                386,
+            ],
+            [
+                '#^/v2/survey\\-questions/(\\d+)/duplicate$#D',
+                [
+                    'survey_question_id',
+                ],
+                390,
+            ],
+            [
+                '#^/v2/survey\\-questions/(\\d+)/moves$#D',
+                [
+                    'survey_question_id',
+                ],
+                391,
+            ],
+            [
+                '#^/v2/surveys/(\\d+)/clone$#D',
+                [
+                    'survey_id',
+                ],
+                401,
+            ],
+            [
+                '#^/v2/surveys/(\\d+)/images$#D',
+                [
+                    'survey_id',
+                ],
+                411,
+            ],
+            [
+                '#^/v2/surveys/(\\d+)/pages$#D',
+                [
+                    'survey_id',
+                ],
+                412,
+            ],
+            [
+                '#^/v2/surveys/(\\d+)/responses$#D',
+                [
+                    'survey_id',
+                ],
+                415,
+            ],
+            [
+                '#^/v2/surveys/(\\d+)/starts$#D',
+                [
+                    'survey_id',
+                ],
+                421,
+            ],
+            [
+                '#^/v2/units/(\\d+)/authorizations$#D',
+                [
+                    'unit_id',
+                ],
+                429,
+            ],
+            [
+                '#^/v2/units/(\\d+)/claims$#D',
+                [
+                    'unit_id',
+                ],
+                435,
+            ],
+            [
+                '#^/v2/units/(\\d+)/members$#D',
+                [
+                    'unit_id',
+                ],
+                440,
+            ],
+            [
+                '#^/v2/units/(\\d+)/merges$#D',
+                [
+                    'unit_id',
+                ],
+                443,
+            ],
+            [
+                '#^/v2/courts/(\\d+)/staging/bulk$#D',
+                [
+                    'court_id',
+                ],
+                68,
+            ],
+            [
+                '#^/v2/events/(\\d+)/banner/copies$#D',
+                [
+                    'event_id',
+                ],
+                87,
+            ],
+            [
+                '#^/v2/kingdoms/(\\d+)/banner/copies$#D',
+                [
+                    'kingdom_id',
+                ],
+                135,
+            ],
+            [
+                '#^/v2/parks/(\\d+)/banner/copies$#D',
+                [
+                    'park_id',
+                ],
+                215,
             ],
             [
                 '#^/v2/players/(\\d+)/awards/revocations$#D',
                 [
                     'player_id',
                 ],
-                154,
+                246,
+            ],
+            [
+                '#^/v2/players/(\\d+)/banner/copies$#D',
+                [
+                    'player_id',
+                ],
+                257,
+            ],
+            [
+                '#^/v2/surveys/(\\d+)/credit/reconciliations$#D',
+                [
+                    'survey_id',
+                ],
+                405,
+            ],
+            [
+                '#^/v2/units/(\\d+)/banner/copies$#D',
+                [
+                    'unit_id',
+                ],
+                434,
+            ],
+            [
+                '#^/v2/courts/(\\d+)/lines/(\\d+)/artisans$#D',
+                [
+                    'court_id',
+                    'line_id',
+                ],
+                52,
+            ],
+            [
+                '#^/v2/courts/(\\d+)/lines/(\\d+)/pass\\-to\\-local$#D',
+                [
+                    'court_id',
+                    'line_id',
+                ],
+                54,
+            ],
+            [
+                '#^/v2/courts/(\\d+)/lines/(\\d+)/skip$#D',
+                [
+                    'court_id',
+                    'line_id',
+                ],
+                55,
+            ],
+            [
+                '#^/v2/courts/(\\d+)/lines/(\\d+)/stage$#D',
+                [
+                    'court_id',
+                    'line_id',
+                ],
+                56,
+            ],
+            [
+                '#^/v2/events/(\\d+)/occurrences/(\\d+)/attendance$#D',
+                [
+                    'event_id',
+                    'occurrence_id',
+                ],
+                98,
+            ],
+            [
+                '#^/v2/events/(\\d+)/occurrences/(\\d+)/schedule$#D',
+                [
+                    'event_id',
+                    'occurrence_id',
+                ],
+                107,
+            ],
+            [
+                '#^/v2/events/(\\d+)/occurrences/(\\d+)/staff$#D',
+                [
+                    'event_id',
+                    'occurrence_id',
+                ],
+                114,
+            ],
+            [
+                '#^/v2/kingdoms/(\\d+)/qual\\-tests/([^/]+)/attempts$#D',
+                [
+                    'kingdom_id',
+                    'type',
+                ],
+                156,
+            ],
+            [
+                '#^/v2/kingdoms/(\\d+)/qual\\-tests/([^/]+)/questions$#D',
+                [
+                    'kingdom_id',
+                    'type',
+                ],
+                166,
+            ],
+            [
+                '#^/v2/kingdoms/(\\d+)/qual\\-tests/([^/]+)/sets$#D',
+                [
+                    'kingdom_id',
+                    'type',
+                ],
+                173,
+            ],
+            [
+                '#^/v2/events/(\\d+)/occurrences/(\\d+)/attendance/reconciliations$#D',
+                [
+                    'event_id',
+                    'occurrence_id',
+                ],
+                99,
+            ],
+            [
+                '#^/v2/events/(\\d+)/occurrences/(\\d+)/schedule/batches$#D',
+                [
+                    'event_id',
+                    'occurrence_id',
+                ],
+                108,
+            ],
+            [
+                '#^/v2/events/(\\d+)/occurrences/(\\d+)/schedule/copies$#D',
+                [
+                    'event_id',
+                    'occurrence_id',
+                ],
+                109,
+            ],
+            [
+                '#^/v2/kingdoms/(\\d+)/qual\\-tests/([^/]+)/questions/imports$#D',
+                [
+                    'kingdom_id',
+                    'type',
+                ],
+                167,
+            ],
+            [
+                '#^/v2/kingdoms/(\\d+)/qual\\-tests/([^/]+)/library/(\\d+)/copies$#D',
+                [
+                    'kingdom_id',
+                    'type',
+                    'qual_question_id',
+                ],
+                160,
             ],
         ],
         'PUT' => [
+            [
+                '#^/v2/courts/(\\d+)/mode$#D',
+                [
+                    'court_id',
+                ],
+                60,
+            ],
+            [
+                '#^/v2/courts/(\\d+)/presence$#D',
+                [
+                    'court_id',
+                ],
+                66,
+            ],
+            [
+                '#^/v2/courts/(\\d+)/status$#D',
+                [
+                    'court_id',
+                ],
+                70,
+            ],
+            [
+                '#^/v2/events/(\\d+)/banner$#D',
+                [
+                    'event_id',
+                ],
+                84,
+            ],
+            [
+                '#^/v2/events/(\\d+)/heraldry$#D',
+                [
+                    'event_id',
+                ],
+                90,
+            ],
+            [
+                '#^/v2/events/(\\d+)/status$#D',
+                [
+                    'event_id',
+                ],
+                116,
+            ],
             [
                 '#^/v2/kingdoms/(\\d+)/active$#D',
                 [
                     'kingdom_id',
                 ],
-                60,
+                123,
+            ],
+            [
+                '#^/v2/kingdoms/(\\d+)/banner$#D',
+                [
+                    'kingdom_id',
+                ],
+                132,
+            ],
+            [
+                '#^/v2/kingdoms/(\\d+)/heraldry$#D',
+                [
+                    'kingdom_id',
+                ],
+                145,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/parent$#D',
                 [
                     'kingdom_id',
                 ],
-                78,
+                150,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/park\\-titles$#D',
                 [
                     'kingdom_id',
                 ],
-                80,
+                152,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/recommendation\\-visibility$#D',
                 [
                     'kingdom_id',
                 ],
-                91,
+                174,
             ],
             [
                 '#^/v2/parks/(\\d+)/active$#D',
                 [
                     'park_id',
                 ],
-                119,
+                202,
+            ],
+            [
+                '#^/v2/parks/(\\d+)/banner$#D',
+                [
+                    'park_id',
+                ],
+                212,
+            ],
+            [
+                '#^/v2/parks/(\\d+)/heraldry$#D',
+                [
+                    'park_id',
+                ],
+                224,
             ],
             [
                 '#^/v2/players/(\\d+)/active$#D',
                 [
                     'player_id',
                 ],
-                148,
+                240,
             ],
             [
                 '#^/v2/players/(\\d+)/ban$#D',
                 [
                     'player_id',
                 ],
-                161,
+                253,
+            ],
+            [
+                '#^/v2/players/(\\d+)/banner$#D',
+                [
+                    'player_id',
+                ],
+                254,
             ],
             [
                 '#^/v2/players/(\\d+)/credentials$#D',
                 [
                     'player_id',
                 ],
-                166,
+                262,
             ],
             [
                 '#^/v2/players/(\\d+)/dietary\\-preferences$#D',
                 [
                     'player_id',
                 ],
-                168,
+                264,
+            ],
+            [
+                '#^/v2/players/(\\d+)/heraldry$#D',
+                [
+                    'player_id',
+                ],
+                270,
+            ],
+            [
+                '#^/v2/players/(\\d+)/image$#D',
+                [
+                    'player_id',
+                ],
+                272,
             ],
             [
                 '#^/v2/players/(\\d+)/restriction$#D',
                 [
                     'player_id',
                 ],
-                189,
+                289,
             ],
             [
                 '#^/v2/players/(\\d+)/suspension$#D',
                 [
                     'player_id',
                 ],
-                190,
+                290,
             ],
             [
                 '#^/v2/players/(\\d+)/waiver$#D',
                 [
                     'player_id',
                 ],
-                192,
+                292,
+            ],
+            [
+                '#^/v2/recommendations/(\\d+)/snooze$#D',
+                [
+                    'recommendation_id',
+                ],
+                331,
+            ],
+            [
+                '#^/v2/recommendations/(\\d+)/visibility$#D',
+                [
+                    'recommendation_id',
+                ],
+                333,
+            ],
+            [
+                '#^/v2/surveys/(\\d+)/credit$#D',
+                [
+                    'survey_id',
+                ],
+                403,
+            ],
+            [
+                '#^/v2/surveys/(\\d+)/draft$#D',
+                [
+                    'survey_id',
+                ],
+                407,
+            ],
+            [
+                '#^/v2/surveys/(\\d+)/status$#D',
+                [
+                    'survey_id',
+                ],
+                422,
+            ],
+            [
+                '#^/v2/units/(\\d+)/banner$#D',
+                [
+                    'unit_id',
+                ],
+                431,
+            ],
+            [
+                '#^/v2/units/(\\d+)/heraldry$#D',
+                [
+                    'unit_id',
+                ],
+                437,
+            ],
+            [
+                '#^/v2/units/(\\d+)/owner$#D',
+                [
+                    'unit_id',
+                ],
+                444,
+            ],
+            [
+                '#^/v2/units/(\\d+)/retirement$#D',
+                [
+                    'unit_id',
+                ],
+                445,
+            ],
+            [
+                '#^/v2/units/(\\d+)/type$#D',
+                [
+                    'unit_id',
+                ],
+                447,
+            ],
+            [
+                '#^/v2/courts/(\\d+)/lines/order$#D',
+                [
+                    'court_id',
+                ],
+                49,
             ],
             [
                 '#^/v2/players/(\\d+)/classes/reconciled\\-credits$#D',
                 [
                     'player_id',
                 ],
-                165,
+                261,
+            ],
+            [
+                '#^/v2/survey\\-pages/(\\d+)/questions/order$#D',
+                [
+                    'survey_page_id',
+                ],
+                387,
+            ],
+            [
+                '#^/v2/surveys/(\\d+)/pages/order$#D',
+                [
+                    'survey_id',
+                ],
+                413,
+            ],
+            [
+                '#^/v2/surveys/(\\d+)/responses/mine$#D',
+                [
+                    'survey_id',
+                ],
+                418,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/officers/([^/]+)$#D',
@@ -1293,7 +2413,7 @@ return [
                     'kingdom_id',
                     'role',
                 ],
-                76,
+                148,
             ],
             [
                 '#^/v2/parks/(\\d+)/officers/([^/]+)$#D',
@@ -1301,7 +2421,47 @@ return [
                     'park_id',
                     'role',
                 ],
-                136,
+                228,
+            ],
+            [
+                '#^/v2/qual\\-sets/(\\d+)/questions/(\\d+)$#D',
+                [
+                    'qual_set_id',
+                    'qual_question_id',
+                ],
+                307,
+            ],
+            [
+                '#^/v2/survey\\-questions/(\\d+)/options/([^/]+)$#D',
+                [
+                    'survey_question_id',
+                    'option_role',
+                ],
+                392,
+            ],
+            [
+                '#^/v2/courts/(\\d+)/lines/(\\d+)/status$#D',
+                [
+                    'court_id',
+                    'line_id',
+                ],
+                58,
+            ],
+            [
+                '#^/v2/events/(\\d+)/occurrences/(\\d+)/current$#D',
+                [
+                    'event_id',
+                    'occurrence_id',
+                ],
+                100,
+            ],
+            [
+                '#^/v2/kingdoms/(\\d+)/qual\\-tests/([^/]+)/config$#D',
+                [
+                    'kingdom_id',
+                    'type',
+                ],
+                158,
             ],
             [
                 '#^/v2/players/(\\d+)/awards/(\\d+)/reconciliation$#D',
@@ -1309,7 +2469,7 @@ return [
                     'player_id',
                     'player_award_id',
                 ],
-                158,
+                250,
             ],
             [
                 '#^/v2/players/(\\d+)/awards/(\\d+)/revocation$#D',
@@ -1317,7 +2477,7 @@ return [
                     'player_id',
                     'player_award_id',
                 ],
-                159,
+                251,
             ],
             [
                 '#^/v2/players/(\\d+)/dues/(\\d+)/revocation$#D',
@@ -1325,7 +2485,33 @@ return [
                     'player_id',
                     'dues_id',
                 ],
-                172,
+                268,
+            ],
+            [
+                '#^/v2/events/(\\d+)/occurrences/(\\d+)/rsvps/me$#D',
+                [
+                    'event_id',
+                    'occurrence_id',
+                ],
+                103,
+            ],
+            [
+                '#^/v2/courts/(\\d+)/lines/(\\d+)/tracking/([^/]+)$#D',
+                [
+                    'court_id',
+                    'line_id',
+                    'kind',
+                ],
+                59,
+            ],
+            [
+                '#^/v2/kingdoms/(\\d+)/qual\\-tests/([^/]+)/managers/(\\d+)$#D',
+                [
+                    'kingdom_id',
+                    'type',
+                    'player_id',
+                ],
+                162,
             ],
         ],
     ],
@@ -1831,6 +3017,112 @@ return [
                 'collection' => false,
             ],
             'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'listAdminGlobalAdmins',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\AuthorizationGrantsAdminResource',
+                'globalAdmins',
+            ],
+            'scope' => 'admin:read',
+            'policy' => [
+                'name' => 'admin',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'AuthorizationScopeGrant',
+                'collection' => true,
+            ],
+            'replaces' => [
+                'Administration/GetGlobalAdminGrants',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'listAdminPermissions',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\AuthorizationGrantsAdminResource',
+                'permissions',
+            ],
+            'scope' => 'admin:read',
+            'policy' => [
+                'all' => [
+                    [
+                        'name' => 'admin',
+                    ],
+                    [
+                        'name' => 'org',
+                        'type' => 'query.scope_type',
+                        'id' => 'query.scope_id',
+                        'role' => 'create',
+                    ],
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'scope_type' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'park',
+                            'kingdom',
+                            'event',
+                            'unit',
+                        ],
+                    ],
+                    'scope_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'scope_type',
+                    'scope_id',
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'AuthorizationScopeGrant',
+                'collection' => true,
+            ],
+            'replaces' => [
+                'Administration/GetScopedAuths',
+            ],
             'deprecated' => false,
             'sunset' => null,
         ],
@@ -2580,6 +3872,11 @@ return [
                             'id' => 'path.attendance_link_id',
                             'field' => 'event_id',
                         ],
+                        'occurrence' => [
+                            'fact' => 'attendance_link',
+                            'id' => 'path.attendance_link_id',
+                            'field' => 'occurrence_id',
+                        ],
                         'cap' => 'attendance',
                     ],
                 ],
@@ -2827,6 +4124,249 @@ return [
             'replaces' => [
                 'Award/GetAwardList',
             ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'createAward',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\AwardCatalogWriteResource',
+                'createAward',
+            ],
+            'scope' => 'admin:write',
+            'policy' => [
+                'name' => 'admin',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'required',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'name' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'minLength' => 1,
+                        'maxLength' => 100,
+                    ],
+                    'is_ladder' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'default' => false,
+                    ],
+                    'is_title' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'default' => false,
+                    ],
+                    'title_class' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 0,
+                        'maximum' => 1000,
+                        'default' => 0,
+                    ],
+                    'peerage' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'none',
+                            'knight',
+                            'squire',
+                            'man_at_arms',
+                            'page',
+                            'lords_page',
+                            'master',
+                            'paragon',
+                            'apprentice',
+                            'kingdom_level_award',
+                        ],
+                        'default' => 'none',
+                    ],
+                    'officer_role' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'none',
+                            'kingdom',
+                            'park',
+                            'principality',
+                            'bod',
+                            'other_officer',
+                        ],
+                        'default' => 'none',
+                    ],
+                ],
+                'required' => [
+                    'name',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'Award',
+                'collection' => false,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'deleteAward',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\AwardCatalogWriteResource',
+                'deleteAward',
+            ],
+            'scope' => 'admin:write',
+            'policy' => [
+                'name' => 'admin',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'award_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'award_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'updateAward',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\AwardCatalogWriteResource',
+                'updateAward',
+            ],
+            'scope' => 'admin:write',
+            'policy' => [
+                'name' => 'admin',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'award_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'award_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'name' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'minLength' => 1,
+                        'maxLength' => 100,
+                    ],
+                    'title_class' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 0,
+                        'maximum' => 1000,
+                    ],
+                    'peerage' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'none',
+                            'knight',
+                            'squire',
+                            'man_at_arms',
+                            'page',
+                            'lords_page',
+                            'master',
+                            'paragon',
+                            'apprentice',
+                            'kingdom_level_award',
+                        ],
+                    ],
+                    'officer_role' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'none',
+                            'kingdom',
+                            'park',
+                            'principality',
+                            'bod',
+                            'other_officer',
+                        ],
+                    ],
+                    'deprecated' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'Award',
+                'collection' => false,
+            ],
+            'replaces' => [],
             'deprecated' => false,
             'sunset' => null,
         ],
@@ -3146,6 +4686,113 @@ return [
             'sunset' => null,
         ],
         [
+            'id' => 'createCalendarItem',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\CalendarItemsWriteResource',
+                'create',
+            ],
+            'scope' => 'events:write',
+            'policy' => [
+                'name' => 'calendar_item.manage',
+                'park' => 'body.park_id',
+                'kingdom' => 'body.kingdom_id',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'optional',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'name' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'pattern' => '[^ \\t\\r\\n]',
+                        'minLength' => 1,
+                        'maxLength' => 120,
+                    ],
+                    'description' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'maxLength' => 20000,
+                    ],
+                    'all_day' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'default' => false,
+                    ],
+                    'start' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'local-date-time',
+                    ],
+                    'end' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'local-date-time',
+                    ],
+                    'is_officer_only' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'default' => false,
+                    ],
+                    'is_locals_only' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'default' => false,
+                    ],
+                    'color' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'pattern' => '^#[0-9a-fA-F]{6}$',
+                    ],
+                ],
+                'required' => [
+                    'name',
+                    'start',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'CalendarItem',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'CalendarItem/CreateCalendarItem',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
             'id' => 'getCalendarItem',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\CalendarResource',
@@ -3189,6 +4836,151 @@ return [
                 'collection' => false,
             ],
             'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'deleteCalendarItem',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\CalendarItemsWriteResource',
+                'delete',
+            ],
+            'scope' => 'events:write',
+            'policy' => [
+                'name' => 'calendar_item.manage',
+                'item' => 'path.calendar_item_id',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'calendar_item_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'calendar_item_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'CalendarItem/DeleteCalendarItem',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'updateCalendarItem',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\CalendarItemsWriteResource',
+                'update',
+            ],
+            'scope' => 'events:write',
+            'policy' => [
+                'name' => 'calendar_item.manage',
+                'item' => 'path.calendar_item_id',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'calendar_item_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'calendar_item_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'name' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'pattern' => '[^ \\t\\r\\n]',
+                        'minLength' => 1,
+                        'maxLength' => 120,
+                    ],
+                    'description' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 20000,
+                    ],
+                    'all_day' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'start' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'local-date-time',
+                    ],
+                    'end' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'local-date-time',
+                    ],
+                    'is_officer_only' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'is_locals_only' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'color' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'pattern' => '^#[0-9a-fA-F]{6}$',
+                    ],
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'CalendarItem',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'CalendarItem/UpdateCalendarItem',
+            ],
             'deprecated' => false,
             'sunset' => null,
         ],
@@ -3360,6 +5152,98 @@ return [
             'sunset' => null,
         ],
         [
+            'id' => 'createCourt',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\CourtsWriteResource',
+                'createCourt',
+            ],
+            'scope' => 'courts:write',
+            'policy' => [
+                'name' => 'court.scope',
+                'kingdom' => 'body.kingdom_id',
+                'park' => 'body.park_id',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'optional',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'name' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'pattern' => '[^ \\t\\r\\n]',
+                        'minLength' => 1,
+                        'maxLength' => 100,
+                    ],
+                    'court_date' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'date',
+                    ],
+                    'occurrence_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'mode' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'run',
+                            'plan',
+                        ],
+                        'default' => 'run',
+                    ],
+                ],
+                'required' => [
+                    'name',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'Court',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Court/CreateCourt',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
             'id' => 'listStalledCourts',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\CourtsReadResource',
@@ -3515,6 +5399,151 @@ return [
             'sunset' => null,
         ],
         [
+            'id' => 'updateCourt',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\CourtsWriteResource',
+                'updateCourt',
+            ],
+            'scope' => 'courts:write',
+            'policy' => [
+                'name' => 'court.manage',
+                'court' => 'path.court_id',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'court_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'court_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'name' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'pattern' => '[^ \\t\\r\\n]',
+                        'minLength' => 1,
+                        'maxLength' => 100,
+                    ],
+                    'court_date' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'format' => 'date',
+                    ],
+                    'occurrence_id' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'recorder_id' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'Court',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Court/UpdateCourt',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'finalizeCourt',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\CourtFinalizeWriteResource',
+                'finalizeCourt',
+            ],
+            'scope' => 'courts:write',
+            'policy' => [
+                'name' => 'court.manage',
+                'court' => 'path.court_id',
+            ],
+            'cost' => 25,
+            'cache' => null,
+            'idempotency' => 'required',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'court_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'court_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'skip_remaining' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'default' => false,
+                    ],
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'CourtFinalization',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Court/FinalizeCourt',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
             'id' => 'listCourtLines',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\CourtLinesResource',
@@ -3559,6 +5588,1040 @@ return [
             ],
             'replaces' => [
                 'Court/GetCourtAwards',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'createCourtLine',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\CourtLinesWriteResource',
+                'createCourtLine',
+            ],
+            'scope' => 'courts:write',
+            'policy' => [
+                'name' => 'court.manage',
+                'court' => 'path.court_id',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'optional',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'court_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'court_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'recipient_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'kingdom_award_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'rank' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 0,
+                        'maximum' => 10,
+                        'default' => 0,
+                    ],
+                    'recommendation_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'pass_to_local' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'default' => false,
+                    ],
+                    'notes' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'maxLength' => 5000,
+                    ],
+                    'public_comment' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'maxLength' => 2000,
+                    ],
+                ],
+                'required' => [
+                    'recipient_id',
+                    'kingdom_award_id',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'CourtLine',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Court/AddAward',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'reorderCourtLines',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\CourtLinesWriteResource',
+                'reorderCourtLines',
+            ],
+            'scope' => 'courts:write',
+            'policy' => [
+                'name' => 'court.manage',
+                'court' => 'path.court_id',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'court_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'court_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'order' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'minItems' => 1,
+                        'maxItems' => 1000,
+                        'items' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'type' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'enum' => [
+                                        'line',
+                                        'note',
+                                    ],
+                                ],
+                                'id' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'minimum' => 1,
+                                    'maximum' => 4294967295,
+                                ],
+                            ],
+                            'required' => [
+                                'type',
+                                'id',
+                            ],
+                            'additionalProperties' => false,
+                        ],
+                    ],
+                ],
+                'required' => [
+                    'order',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'Court',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Court/ReorderAwards',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'deleteCourtLine',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\CourtLinesWriteResource',
+                'deleteCourtLine',
+            ],
+            'scope' => 'courts:write',
+            'policy' => [
+                'name' => 'court.manage',
+                'court' => [
+                    'fact' => 'court_line',
+                    'id' => 'path.line_id',
+                    'field' => 'court_id',
+                    'parent' => 'path.court_id',
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => true,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'court_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'line_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'court_id',
+                    'line_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Court/RemoveAward',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'updateCourtLine',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\CourtLinesWriteResource',
+                'updateCourtLine',
+            ],
+            'scope' => 'courts:write',
+            'policy' => [
+                'name' => 'court.manage',
+                'court' => [
+                    'fact' => 'court_line',
+                    'id' => 'path.line_id',
+                    'field' => 'court_id',
+                    'parent' => 'path.court_id',
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => true,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'court_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'line_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'court_id',
+                    'line_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'notes' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'maxLength' => 5000,
+                    ],
+                    'public_comment' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'maxLength' => 2000,
+                    ],
+                    'public_comment_cleared' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'pass_to_local' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'scroll_maker_id' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'regalia_maker_id' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'CourtLine',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Court/UpdateAward',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'createCourtLineArtisan',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\CourtLinesWriteResource',
+                'createCourtLineArtisan',
+            ],
+            'scope' => 'courts:write',
+            'policy' => [
+                'name' => 'court.manage',
+                'court' => [
+                    'fact' => 'court_line',
+                    'id' => 'path.line_id',
+                    'field' => 'court_id',
+                    'parent' => 'path.court_id',
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'court_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'line_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'court_id',
+                    'line_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'contribution' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'maxLength' => 255,
+                        'default' => '',
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'CourtArtisan',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Court/AddArtisan',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'deleteCourtLineArtisan',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\CourtLinesWriteResource',
+                'deleteCourtLineArtisan',
+            ],
+            'scope' => 'courts:write',
+            'policy' => [
+                'name' => 'court.manage',
+                'court' => [
+                    'fact' => 'court_artisan',
+                    'id' => 'path.artisan_id',
+                    'field' => 'court_id',
+                    'parent' => 'path.court_id',
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'court_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'line_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'artisan_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'court_id',
+                    'line_id',
+                    'artisan_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Court/RemoveArtisan',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'passCourtLineToLocal',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\CourtRunResource',
+                'passCourtLineToLocal',
+            ],
+            'scope' => 'courts:write',
+            'policy' => [
+                'name' => 'court.manage',
+                'court' => [
+                    'fact' => 'court_line',
+                    'id' => 'path.line_id',
+                    'field' => 'court_id',
+                    'parent' => 'path.court_id',
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'court_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'line_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'court_id',
+                    'line_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Court/PassAwardToLocal',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'skipCourtLine',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\CourtRunResource',
+                'skipCourtLine',
+            ],
+            'scope' => 'courts:write',
+            'policy' => [
+                'name' => 'court.manage',
+                'court' => [
+                    'fact' => 'court_line',
+                    'id' => 'path.line_id',
+                    'field' => 'court_id',
+                    'parent' => 'path.court_id',
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => true,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'court_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'line_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'court_id',
+                    'line_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'CourtLine',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Court/SkipAward',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'stageCourtLine',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\CourtRunResource',
+                'stageCourtLine',
+            ],
+            'scope' => 'courts:write',
+            'policy' => [
+                'name' => 'court.manage',
+                'court' => [
+                    'fact' => 'court_line',
+                    'id' => 'path.line_id',
+                    'field' => 'court_id',
+                    'parent' => 'path.court_id',
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => true,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'court_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'line_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'court_id',
+                    'line_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'given_by_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'rank' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 0,
+                        'maximum' => 10,
+                    ],
+                    'public_comment' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'maxLength' => 2000,
+                    ],
+                ],
+                'required' => [
+                    'given_by_id',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'CourtLine',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Court/StageAward',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'deleteCourtLineStage',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\CourtRunResource',
+                'deleteCourtLineStage',
+            ],
+            'scope' => 'courts:write',
+            'policy' => [
+                'name' => 'court.manage',
+                'court' => [
+                    'fact' => 'court_line',
+                    'id' => 'path.line_id',
+                    'field' => 'court_id',
+                    'parent' => 'path.court_id',
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => true,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'court_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'line_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'court_id',
+                    'line_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'CourtLine',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Court/UnstageAward',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'setCourtLineStatus',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\CourtLinesWriteResource',
+                'setCourtLineStatus',
+            ],
+            'scope' => 'courts:write',
+            'policy' => [
+                'name' => 'court.manage',
+                'court' => [
+                    'fact' => 'court_line',
+                    'id' => 'path.line_id',
+                    'field' => 'court_id',
+                    'parent' => 'path.court_id',
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => true,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'court_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'line_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'court_id',
+                    'line_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'status' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'planned',
+                            'announced',
+                            'cancelled',
+                        ],
+                    ],
+                ],
+                'required' => [
+                    'status',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'CourtLine',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Court/SetAwardStatus',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'setCourtLineTracking',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\CourtLinesWriteResource',
+                'setCourtLineTracking',
+            ],
+            'scope' => 'courts:write',
+            'policy' => [
+                'name' => 'court.manage',
+                'court' => [
+                    'fact' => 'court_line',
+                    'id' => 'path.line_id',
+                    'field' => 'court_id',
+                    'parent' => 'path.court_id',
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'court_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'line_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'kind' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'scroll',
+                            'regalia',
+                        ],
+                    ],
+                ],
+                'required' => [
+                    'court_id',
+                    'line_id',
+                    'kind',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'status' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'enum' => [
+                            0,
+                            1,
+                            2,
+                        ],
+                    ],
+                ],
+                'required' => [
+                    'status',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'CourtLine',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Court/UpdateAwardTrackingStatus',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'setCourtMode',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\CourtsWriteResource',
+                'setCourtMode',
+            ],
+            'scope' => 'courts:write',
+            'policy' => [
+                'name' => 'court.manage',
+                'court' => 'path.court_id',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'court_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'court_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'mode' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'run',
+                            'plan',
+                        ],
+                    ],
+                ],
+                'required' => [
+                    'mode',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'Court',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Court/SetCourtMode',
             ],
             'deprecated' => false,
             'sunset' => null,
@@ -3613,6 +6676,426 @@ return [
             'sunset' => null,
         ],
         [
+            'id' => 'createCourtNote',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\CourtNotesWriteResource',
+                'createCourtNote',
+            ],
+            'scope' => 'courts:write',
+            'policy' => [
+                'name' => 'court.manage',
+                'court' => 'path.court_id',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'optional',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'court_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'court_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'title' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'pattern' => '[^ \\t\\r\\n]',
+                        'minLength' => 1,
+                        'maxLength' => 150,
+                    ],
+                    'details' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'maxLength' => 20000,
+                        'default' => '',
+                    ],
+                    'position' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'top',
+                            'bottom',
+                        ],
+                        'default' => 'bottom',
+                    ],
+                ],
+                'required' => [
+                    'title',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'CourtNote',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Court/AddNote',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'deleteCourtNote',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\CourtNotesWriteResource',
+                'deleteCourtNote',
+            ],
+            'scope' => 'courts:write',
+            'policy' => [
+                'name' => 'court.manage',
+                'court' => [
+                    'fact' => 'court_note',
+                    'id' => 'path.court_note_id',
+                    'field' => 'court_id',
+                    'parent' => 'path.court_id',
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'court_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'court_note_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'court_id',
+                    'court_note_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Court/RemoveNote',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'updateCourtNote',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\CourtNotesWriteResource',
+                'updateCourtNote',
+            ],
+            'scope' => 'courts:write',
+            'policy' => [
+                'name' => 'court.manage',
+                'court' => [
+                    'fact' => 'court_note',
+                    'id' => 'path.court_note_id',
+                    'field' => 'court_id',
+                    'parent' => 'path.court_id',
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'court_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'court_note_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'court_id',
+                    'court_note_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'title' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'pattern' => '[^ \\t\\r\\n]',
+                        'minLength' => 1,
+                        'maxLength' => 150,
+                    ],
+                    'details' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'maxLength' => 20000,
+                    ],
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'CourtNote',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Court/UpdateNote',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'createCourtPrepopulation',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\CourtRunResource',
+                'createCourtPrepopulation',
+            ],
+            'scope' => 'courts:write',
+            'policy' => [
+                'name' => 'court.manage',
+                'court' => 'path.court_id',
+            ],
+            'cost' => 5,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'court_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'court_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'CourtPrepopulation',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Court/PrepopulateFromLastCourt',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'touchCourtPresence',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\CourtsWriteResource',
+                'touchCourtPresence',
+            ],
+            'scope' => 'courts:write',
+            'policy' => [
+                'name' => 'court.manage',
+                'court' => 'path.court_id',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'court_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'court_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'CourtPresence',
+                'collection' => true,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'markCourtPrinted',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\CourtsWriteResource',
+                'markCourtPrinted',
+            ],
+            'scope' => 'courts:write',
+            'policy' => [
+                'name' => 'court.manage',
+                'court' => 'path.court_id',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'court_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'court_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'Court',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Court/MarkCourtPrinted',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'bulkStageCourtLines',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\CourtRunResource',
+                'bulkStageCourtLines',
+            ],
+            'scope' => 'courts:write',
+            'policy' => [
+                'name' => 'court.manage',
+                'court' => 'path.court_id',
+            ],
+            'cost' => 5,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'court_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'court_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'CourtBulkStaging',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Court/BulkStagePlanned',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
             'id' => 'getCourtState',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\CourtsReadResource',
@@ -3657,6 +7140,82 @@ return [
             ],
             'replaces' => [
                 'Court/GetCourtState',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'setCourtStatus',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\CourtsWriteResource',
+                'setCourtStatus',
+            ],
+            'scope' => 'courts:write',
+            'policy' => [
+                'name' => 'court.manage',
+                'court' => 'path.court_id',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'court_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'court_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'status' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'draft',
+                            'published',
+                        ],
+                    ],
+                    'mode' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'run',
+                            'plan',
+                        ],
+                    ],
+                ],
+                'required' => [
+                    'status',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'Court',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Court/UpdateCourtStatus',
             ],
             'deprecated' => false,
             'sunset' => null,
@@ -3873,6 +7432,141 @@ return [
             'sunset' => null,
         ],
         [
+            'id' => 'createEvent',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\EventsWriteResource',
+                'create',
+            ],
+            'scope' => 'events:write',
+            'policy' => [
+                'name' => 'authenticated',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'required',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'name' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'pattern' => '[^ \\t\\r\\n]',
+                        'minLength' => 1,
+                        'maxLength' => 100,
+                    ],
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'status' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'draft',
+                            'published',
+                        ],
+                        'default' => 'published',
+                    ],
+                    'copy_from' => [
+                        'type' => 'object',
+                        'nullable' => false,
+                        'properties' => [
+                            'event_id' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'format' => 'int64',
+                                'minimum' => 1,
+                                'maximum' => 4294967295,
+                            ],
+                            'start' => [
+                                'type' => 'string',
+                                'nullable' => false,
+                                'format' => 'local-date-time',
+                            ],
+                            'end' => [
+                                'type' => 'string',
+                                'nullable' => false,
+                                'format' => 'local-date-time',
+                            ],
+                            'modules' => [
+                                'type' => 'object',
+                                'nullable' => false,
+                                'properties' => [
+                                    'details' => [
+                                        'type' => 'boolean',
+                                        'nullable' => false,
+                                    ],
+                                    'schedule' => [
+                                        'type' => 'boolean',
+                                        'nullable' => false,
+                                    ],
+                                    'staff' => [
+                                        'type' => 'boolean',
+                                        'nullable' => false,
+                                    ],
+                                    'feast' => [
+                                        'type' => 'boolean',
+                                        'nullable' => false,
+                                    ],
+                                    'banner' => [
+                                        'type' => 'boolean',
+                                        'nullable' => false,
+                                    ],
+                                ],
+                                'additionalProperties' => false,
+                            ],
+                        ],
+                        'required' => [
+                            'event_id',
+                            'start',
+                            'end',
+                        ],
+                        'additionalProperties' => false,
+                    ],
+                ],
+                'required' => [
+                    'name',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'Event',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Event/CreateEvent',
+                'EventPlanning/CreateEventWithCopy',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
             'id' => 'listEventsCopySources',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\EventsResource',
@@ -4063,6 +7757,593 @@ return [
             'sunset' => null,
         ],
         [
+            'id' => 'deleteEvent',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\EventsWriteResource',
+                'delete',
+            ],
+            'scope' => 'events:write',
+            'policy' => [
+                'name' => 'event',
+                'id' => 'path.event_id',
+                'role' => 'create',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'event_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'event_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Event/DeleteEvent',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'updateEvent',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\EventsWriteResource',
+                'update',
+            ],
+            'scope' => 'events:write',
+            'policy' => [
+                'name' => 'event',
+                'id' => 'path.event_id',
+                'role' => 'edit',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'event_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'event_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'name' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'pattern' => '[^ \\t\\r\\n]',
+                        'minLength' => 1,
+                        'maxLength' => 100,
+                    ],
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'Event',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Event/SetEvent',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'listEventAuthorizations',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\AuthorizationGrantsResource',
+                'listEvent',
+            ],
+            'scope' => 'events:write',
+            'policy' => [
+                'name' => 'event',
+                'id' => 'path.event_id',
+                'role' => 'create',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'event_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'event_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'AuthorizationScopeGrant',
+                'collection' => true,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'createEventAuthorization',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\AuthorizationGrantsResource',
+                'createEvent',
+            ],
+            'scope' => 'events:write',
+            'policy' => [
+                'name' => 'event',
+                'id' => 'path.event_id',
+                'role' => 'create',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'optional',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'event_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'event_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'role' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'edit',
+                            'create',
+                        ],
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                    'role',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'AuthorizationScopeGrant',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Authorization/AddAuthorization',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'deleteEventAuthorization',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\AuthorizationGrantsResource',
+                'deleteEvent',
+            ],
+            'scope' => 'events:write',
+            'policy' => [
+                'name' => 'event',
+                'id' => [
+                    'fact' => 'grant',
+                    'id' => 'path.authorization_id',
+                    'field' => 'event_id',
+                    'parent' => 'path.event_id',
+                ],
+                'role' => 'create',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'event_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'authorization_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'event_id',
+                    'authorization_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Authorization/RemoveAuthorization',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'setEventBanner',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaBannerUploadWriteResource',
+                'setBanner',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'any' => [
+                    [
+                        'name' => 'event',
+                        'id' => 'path.event_id',
+                        'role' => 'edit',
+                    ],
+                    [
+                        'name' => 'event.cap',
+                        'event' => 'path.event_id',
+                        'cap' => 'manage',
+                    ],
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 1064960,
+            'body_types' => [
+                'multipart/form-data',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'event_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'event_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'Banner',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Banner/SetBanner',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'deleteEventBanner',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaBannerRemoveWriteResource',
+                'deleteBanner',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'any' => [
+                    [
+                        'name' => 'event',
+                        'id' => 'path.event_id',
+                        'role' => 'edit',
+                    ],
+                    [
+                        'name' => 'event.cap',
+                        'event' => 'path.event_id',
+                        'cap' => 'manage',
+                    ],
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'event_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'event_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Banner/RemoveBanner',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'updateEventBanner',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaBannerSettingsWriteResource',
+                'updateBanner',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'any' => [
+                    [
+                        'name' => 'event',
+                        'id' => 'path.event_id',
+                        'role' => 'edit',
+                    ],
+                    [
+                        'name' => 'event.cap',
+                        'event' => 'path.event_id',
+                        'cap' => 'manage',
+                    ],
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'event_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'event_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'show_logo' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'vignette' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'offset_x' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 0,
+                        'maximum' => 100,
+                    ],
+                    'offset_y' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 0,
+                        'maximum' => 100,
+                    ],
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'Banner',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Banner/UpdateBannerConfig',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'copyEventBanner',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaBannerCopyWriteResource',
+                'copyBanner',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'any' => [
+                    [
+                        'name' => 'event',
+                        'id' => 'path.event_id',
+                        'role' => 'edit',
+                    ],
+                    [
+                        'name' => 'event.cap',
+                        'event' => 'path.event_id',
+                        'cap' => 'manage',
+                    ],
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'event_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'event_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'source_event_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'source_event_id',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'Banner',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Banner/CopyBanner',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
             'id' => 'getEventEmbed',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\EventScheduleResource',
@@ -4157,6 +8438,108 @@ return [
             'sunset' => null,
         ],
         [
+            'id' => 'setEventHeraldry',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaHeraldryUploadWriteResource',
+                'setHeraldry',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'name' => 'event',
+                'id' => 'path.event_id',
+                'role' => 'edit',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 364384,
+            'body_types' => [
+                'multipart/form-data',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'event_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'event_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'HeraldryInfo',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Heraldry/SetEventHeraldry',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'deleteEventHeraldry',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaHeraldryRemoveWriteResource',
+                'deleteHeraldry',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'name' => 'event',
+                'id' => 'path.event_id',
+                'role' => 'edit',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'event_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'event_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Heraldry/RemoveEventHeraldry',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
             'id' => 'listEventOccurrences',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\EventOccurrencesResource',
@@ -4200,6 +8583,233 @@ return [
             ],
             'replaces' => [
                 'Event/GetEventDetails',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'createEventOccurrence',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\EventOccurrencesWriteResource',
+                'create',
+            ],
+            'scope' => 'events:write',
+            'policy' => [
+                'name' => 'event',
+                'id' => 'path.event_id',
+                'role' => 'create',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'optional',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'event_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'event_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'start' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'local-date-time',
+                    ],
+                    'end' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'local-date-time',
+                    ],
+                    'current' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'default' => true,
+                    ],
+                    'price' => [
+                        'type' => 'number',
+                        'nullable' => false,
+                        'minimum' => 0,
+                        'maximum' => 9999.99,
+                        'default' => 0,
+                    ],
+                    'description' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 20000,
+                    ],
+                    'url' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'format' => 'uri',
+                        'maxLength' => 255,
+                    ],
+                    'url_name' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 40,
+                    ],
+                    'address' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 255,
+                    ],
+                    'city' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 50,
+                    ],
+                    'province' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 35,
+                    ],
+                    'postal_code' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 10,
+                    ],
+                    'country' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 50,
+                    ],
+                    'map_url' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'format' => 'uri',
+                        'maxLength' => 2000,
+                    ],
+                    'map_url_name' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 40,
+                    ],
+                    'at_park_id' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'event_type' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'enum' => [
+                            'coronation',
+                            'midreign',
+                            'endreign',
+                            'crown_qualifications',
+                            'day_event',
+                            'park_raid',
+                            'meeting',
+                            'althing',
+                            'interkingdom_event',
+                            'weaponmaster',
+                            'warmaster',
+                            'dragonmaster',
+                            'other',
+                            null,
+                        ],
+                    ],
+                    'fees' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'maxItems' => 20,
+                        'items' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'admission_type' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'minLength' => 1,
+                                    'maxLength' => 100,
+                                ],
+                                'cost' => [
+                                    'type' => 'number',
+                                    'nullable' => false,
+                                    'minimum' => 0,
+                                    'maximum' => 999999.99,
+                                ],
+                            ],
+                            'required' => [
+                                'admission_type',
+                                'cost',
+                            ],
+                            'additionalProperties' => false,
+                        ],
+                    ],
+                    'links' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'maxItems' => 20,
+                        'items' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'title' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'minLength' => 1,
+                                    'maxLength' => 100,
+                                ],
+                                'url' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'format' => 'uri',
+                                    'maxLength' => 500,
+                                ],
+                                'icon' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'pattern' => '^(fab fa-facebook|fab fa-discord|fas fa-globe|far fa-clipboard|fas fa-link|fas fa-ticket-alt)$',
+                                    'maxLength' => 20,
+                                    'default' => 'fas fa-link',
+                                ],
+                            ],
+                            'required' => [
+                                'title',
+                                'url',
+                            ],
+                            'additionalProperties' => false,
+                        ],
+                    ],
+                ],
+                'required' => [
+                    'start',
+                    'end',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'EventOccurrenceDetail',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Event/CreateEventDetails',
+                'EventPlanning/SetCalendarDetailFeesAndLinks',
             ],
             'deprecated' => false,
             'sunset' => null,
@@ -4259,6 +8869,289 @@ return [
             'sunset' => null,
         ],
         [
+            'id' => 'deleteEventOccurrence',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\EventOccurrencesWriteResource',
+                'delete',
+            ],
+            'scope' => 'events:write',
+            'policy' => [
+                'name' => 'event',
+                'id' => [
+                    'fact' => 'occurrence',
+                    'id' => 'path.occurrence_id',
+                    'field' => 'event_id',
+                    'parent' => 'path.event_id',
+                ],
+                'role' => 'create',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'event_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'occurrence_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'event_id',
+                    'occurrence_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Event/DeleteEventDetail',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'updateEventOccurrence',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\EventOccurrencesWriteResource',
+                'update',
+            ],
+            'scope' => 'events:write',
+            'policy' => [
+                'name' => 'event.cap',
+                'event' => 'path.event_id',
+                'occurrence' => 'path.occurrence_id',
+                'cap' => 'manage',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'event_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'occurrence_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'event_id',
+                    'occurrence_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'start' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'local-date-time',
+                    ],
+                    'end' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'local-date-time',
+                    ],
+                    'price' => [
+                        'type' => 'number',
+                        'nullable' => false,
+                        'minimum' => 0,
+                        'maximum' => 9999.99,
+                    ],
+                    'description' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 20000,
+                    ],
+                    'url' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'format' => 'uri',
+                        'maxLength' => 255,
+                    ],
+                    'url_name' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 40,
+                    ],
+                    'address' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 255,
+                    ],
+                    'city' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 50,
+                    ],
+                    'province' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 35,
+                    ],
+                    'postal_code' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 10,
+                    ],
+                    'country' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 50,
+                    ],
+                    'map_url' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'format' => 'uri',
+                        'maxLength' => 2000,
+                    ],
+                    'map_url_name' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 40,
+                    ],
+                    'event_type' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'enum' => [
+                            'coronation',
+                            'midreign',
+                            'endreign',
+                            'crown_qualifications',
+                            'day_event',
+                            'park_raid',
+                            'meeting',
+                            'althing',
+                            'interkingdom_event',
+                            'weaponmaster',
+                            'warmaster',
+                            'dragonmaster',
+                            'other',
+                            null,
+                        ],
+                    ],
+                    'fees' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'maxItems' => 20,
+                        'items' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'admission_type' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'minLength' => 1,
+                                    'maxLength' => 100,
+                                ],
+                                'cost' => [
+                                    'type' => 'number',
+                                    'nullable' => false,
+                                    'minimum' => 0,
+                                    'maximum' => 999999.99,
+                                ],
+                            ],
+                            'required' => [
+                                'admission_type',
+                                'cost',
+                            ],
+                            'additionalProperties' => false,
+                        ],
+                    ],
+                    'links' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'maxItems' => 20,
+                        'items' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'title' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'minLength' => 1,
+                                    'maxLength' => 100,
+                                ],
+                                'url' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'format' => 'uri',
+                                    'maxLength' => 500,
+                                ],
+                                'icon' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'pattern' => '^(fab fa-facebook|fab fa-discord|fas fa-globe|far fa-clipboard|fas fa-link|fas fa-ticket-alt)$',
+                                    'maxLength' => 20,
+                                    'default' => 'fas fa-link',
+                                ],
+                            ],
+                            'required' => [
+                                'title',
+                                'url',
+                            ],
+                            'additionalProperties' => false,
+                        ],
+                    ],
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'EventOccurrenceDetail',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Event/SetEventDetails',
+                'EventPlanning/SetCalendarDetailFeesAndLinks',
+                'EventPlanning/SetCalendarDetailEventType',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
             'id' => 'listEventOccurrenceAttendance',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\AttendanceOccurrenceResource',
@@ -4314,6 +9207,227 @@ return [
             'deprecated' => false,
             'sunset' => null,
             'person_level' => true,
+        ],
+        [
+            'id' => 'createEventOccurrenceAttendance',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\EventRsvpWriteResource',
+                'signIn',
+            ],
+            'scope' => 'attendance:write',
+            'policy' => [
+                'name' => 'event.cap',
+                'event' => 'path.event_id',
+                'occurrence' => 'path.occurrence_id',
+                'cap' => 'attendance',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'required',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'event_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'occurrence_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'event_id',
+                    'occurrence_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'class_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'credits' => [
+                        'type' => 'number',
+                        'nullable' => false,
+                        'minimum' => 0.01,
+                        'maximum' => 99.99,
+                    ],
+                    'online' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                    'class_id',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'AttendanceEntry',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Attendance/AddAttendance',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'createEventOccurrenceAttendanceReconciliation',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\EventRsvpWriteResource',
+                'reconcile',
+            ],
+            'scope' => 'attendance:write',
+            'policy' => [
+                'name' => 'event',
+                'id' => [
+                    'fact' => 'occurrence',
+                    'id' => 'path.occurrence_id',
+                    'field' => 'event_id',
+                    'parent' => 'path.event_id',
+                ],
+                'role' => 'create',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'required',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'event_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'occurrence_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'event_id',
+                    'occurrence_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'EventAttendanceReconciliation',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'EventPlanning/ReconcilePastAttendance',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'setEventOccurrenceCurrent',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\EventOccurrencesWriteResource',
+                'setCurrent',
+            ],
+            'scope' => 'events:write',
+            'policy' => [
+                'name' => 'event',
+                'id' => [
+                    'fact' => 'occurrence',
+                    'id' => 'path.occurrence_id',
+                    'field' => 'event_id',
+                    'parent' => 'path.event_id',
+                ],
+                'role' => 'create',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'event_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'occurrence_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'event_id',
+                    'occurrence_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Event/SetCurrent',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
         ],
         [
             'id' => 'listEventOccurrenceDietarySummary',
@@ -4446,6 +9560,214 @@ return [
             'sunset' => null,
         ],
         [
+            'id' => 'setMyEventOccurrenceRsvp',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\EventRsvpWriteResource',
+                'set',
+            ],
+            'scope' => 'rsvps:write',
+            'policy' => [
+                'name' => 'authenticated',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'event_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'occurrence_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'event_id',
+                    'occurrence_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'status' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'going',
+                            'interested',
+                        ],
+                    ],
+                ],
+                'required' => [
+                    'status',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'EventMyRsvp',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Event/SetRsvp',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'withdrawMyEventOccurrenceRsvp',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\EventRsvpWriteResource',
+                'withdraw',
+            ],
+            'scope' => 'rsvps:write',
+            'policy' => [
+                'name' => 'authenticated',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'event_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'occurrence_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'event_id',
+                    'occurrence_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'EventMyRsvp',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Event/WithdrawRsvp',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'removeEventOccurrenceRsvp',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\EventRsvpWriteResource',
+                'remove',
+            ],
+            'scope' => 'events:write',
+            'policy' => [
+                'any' => [
+                    [
+                        'name' => 'event.cap',
+                        'event' => 'path.event_id',
+                        'occurrence' => 'path.occurrence_id',
+                        'cap' => 'manage',
+                    ],
+                    [
+                        'name' => 'event.cap',
+                        'event' => 'path.event_id',
+                        'occurrence' => 'path.occurrence_id',
+                        'cap' => 'attendance',
+                    ],
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'event_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'occurrence_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'event_id',
+                    'occurrence_id',
+                    'player_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Event/RemoveRsvp',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
             'id' => 'listEventOccurrenceSchedule',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\EventScheduleResource',
@@ -4496,6 +9818,543 @@ return [
                 'collection' => true,
             ],
             'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'createEventOccurrenceScheduleItem',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\EventScheduleWriteResource',
+                'create',
+            ],
+            'scope' => 'events:write',
+            'policy' => [
+                'name' => 'event.cap',
+                'event' => 'path.event_id',
+                'occurrence' => 'path.occurrence_id',
+                'cap' => 'feast',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'optional',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'event_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'occurrence_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'event_id',
+                    'occurrence_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'title' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'pattern' => '[^ \\t\\r\\n]',
+                        'minLength' => 1,
+                        'maxLength' => 255,
+                    ],
+                    'start' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'local-date-time',
+                    ],
+                    'end' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'local-date-time',
+                    ],
+                    'location' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 255,
+                    ],
+                    'description' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 4000,
+                    ],
+                    'category' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'maxLength' => 50,
+                        'default' => 'Other',
+                    ],
+                    'secondary_category' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 50,
+                    ],
+                    'menu' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 4000,
+                    ],
+                    'cost' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'minimum' => 0,
+                        'maximum' => 999999.99,
+                    ],
+                    'dietary' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 500,
+                    ],
+                    'allergens' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 500,
+                    ],
+                    'leads' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'maxItems' => 20,
+                        'items' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'player_id' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'minimum' => 1,
+                                    'maximum' => 4294967295,
+                                ],
+                                'auto' => [
+                                    'type' => 'boolean',
+                                    'nullable' => false,
+                                    'default' => false,
+                                ],
+                            ],
+                            'required' => [
+                                'player_id',
+                            ],
+                            'additionalProperties' => false,
+                        ],
+                    ],
+                ],
+                'required' => [
+                    'title',
+                    'start',
+                    'end',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'EventScheduleItem',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'EventPlanning/AddEventSchedule',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'createEventOccurrenceScheduleBatch',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\EventScheduleBatchWriteResource',
+                'batch',
+            ],
+            'scope' => 'events:write',
+            'policy' => [
+                'name' => 'event.cap',
+                'event' => 'path.event_id',
+                'occurrence' => 'path.occurrence_id',
+                'cap' => 'schedule',
+            ],
+            'cost' => 5,
+            'cache' => null,
+            'idempotency' => 'required',
+            'if_match' => false,
+            'max_body' => 1048576,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'event_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'occurrence_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'event_id',
+                    'occurrence_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'ops' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'minItems' => 1,
+                        'maxItems' => 200,
+                        'items' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'op' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'enum' => [
+                                        'add',
+                                        'update',
+                                        'remove',
+                                    ],
+                                ],
+                                'client_ref' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'maxLength' => 64,
+                                ],
+                                'item' => [
+                                    'type' => 'object',
+                                    'nullable' => false,
+                                    'properties' => [
+                                        'title' => [
+                                            'type' => 'string',
+                                            'nullable' => false,
+                                            'pattern' => '[^ \\t\\r\\n]',
+                                            'minLength' => 1,
+                                            'maxLength' => 255,
+                                        ],
+                                        'start' => [
+                                            'type' => 'string',
+                                            'nullable' => false,
+                                            'format' => 'local-date-time',
+                                        ],
+                                        'end' => [
+                                            'type' => 'string',
+                                            'nullable' => false,
+                                            'format' => 'local-date-time',
+                                        ],
+                                        'location' => [
+                                            'type' => 'string',
+                                            'nullable' => true,
+                                            'maxLength' => 255,
+                                        ],
+                                        'description' => [
+                                            'type' => 'string',
+                                            'nullable' => true,
+                                            'maxLength' => 4000,
+                                        ],
+                                        'category' => [
+                                            'type' => 'string',
+                                            'nullable' => false,
+                                            'maxLength' => 50,
+                                            'default' => 'Other',
+                                        ],
+                                        'secondary_category' => [
+                                            'type' => 'string',
+                                            'nullable' => true,
+                                            'maxLength' => 50,
+                                        ],
+                                        'menu' => [
+                                            'type' => 'string',
+                                            'nullable' => true,
+                                            'maxLength' => 4000,
+                                        ],
+                                        'cost' => [
+                                            'type' => 'number',
+                                            'nullable' => true,
+                                            'minimum' => 0,
+                                            'maximum' => 999999.99,
+                                        ],
+                                        'dietary' => [
+                                            'type' => 'string',
+                                            'nullable' => true,
+                                            'maxLength' => 500,
+                                        ],
+                                        'allergens' => [
+                                            'type' => 'string',
+                                            'nullable' => true,
+                                            'maxLength' => 500,
+                                        ],
+                                        'leads' => [
+                                            'type' => 'array',
+                                            'nullable' => false,
+                                            'maxItems' => 20,
+                                            'items' => [
+                                                'type' => 'object',
+                                                'nullable' => false,
+                                                'properties' => [
+                                                    'player_id' => [
+                                                        'type' => 'integer',
+                                                        'nullable' => false,
+                                                        'format' => 'int64',
+                                                        'minimum' => 1,
+                                                        'maximum' => 4294967295,
+                                                    ],
+                                                    'auto' => [
+                                                        'type' => 'boolean',
+                                                        'nullable' => false,
+                                                        'default' => false,
+                                                    ],
+                                                ],
+                                                'required' => [
+                                                    'player_id',
+                                                ],
+                                                'additionalProperties' => false,
+                                            ],
+                                        ],
+                                    ],
+                                    'required' => [
+                                        'title',
+                                        'start',
+                                        'end',
+                                    ],
+                                    'additionalProperties' => false,
+                                ],
+                                'schedule_item_id' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'minimum' => 1,
+                                    'maximum' => 4294967295,
+                                ],
+                                'etag' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'maxLength' => 255,
+                                ],
+                                'changes' => [
+                                    'type' => 'object',
+                                    'nullable' => false,
+                                    'properties' => [
+                                        'title' => [
+                                            'type' => 'string',
+                                            'nullable' => false,
+                                            'pattern' => '[^ \\t\\r\\n]',
+                                            'minLength' => 1,
+                                            'maxLength' => 255,
+                                        ],
+                                        'start' => [
+                                            'type' => 'string',
+                                            'nullable' => false,
+                                            'format' => 'local-date-time',
+                                        ],
+                                        'end' => [
+                                            'type' => 'string',
+                                            'nullable' => false,
+                                            'format' => 'local-date-time',
+                                        ],
+                                        'location' => [
+                                            'type' => 'string',
+                                            'nullable' => true,
+                                            'maxLength' => 255,
+                                        ],
+                                        'description' => [
+                                            'type' => 'string',
+                                            'nullable' => true,
+                                            'maxLength' => 4000,
+                                        ],
+                                        'category' => [
+                                            'type' => 'string',
+                                            'nullable' => false,
+                                            'maxLength' => 50,
+                                        ],
+                                        'secondary_category' => [
+                                            'type' => 'string',
+                                            'nullable' => true,
+                                            'maxLength' => 50,
+                                        ],
+                                        'menu' => [
+                                            'type' => 'string',
+                                            'nullable' => true,
+                                            'maxLength' => 4000,
+                                        ],
+                                        'cost' => [
+                                            'type' => 'number',
+                                            'nullable' => true,
+                                            'minimum' => 0,
+                                            'maximum' => 999999.99,
+                                        ],
+                                        'dietary' => [
+                                            'type' => 'string',
+                                            'nullable' => true,
+                                            'maxLength' => 500,
+                                        ],
+                                        'allergens' => [
+                                            'type' => 'string',
+                                            'nullable' => true,
+                                            'maxLength' => 500,
+                                        ],
+                                        'leads' => [
+                                            'type' => 'array',
+                                            'nullable' => false,
+                                            'maxItems' => 20,
+                                            'items' => [
+                                                'type' => 'object',
+                                                'nullable' => false,
+                                                'properties' => [
+                                                    'player_id' => [
+                                                        'type' => 'integer',
+                                                        'nullable' => false,
+                                                        'format' => 'int64',
+                                                        'minimum' => 1,
+                                                        'maximum' => 4294967295,
+                                                    ],
+                                                    'auto' => [
+                                                        'type' => 'boolean',
+                                                        'nullable' => false,
+                                                        'default' => false,
+                                                    ],
+                                                ],
+                                                'required' => [
+                                                    'player_id',
+                                                ],
+                                                'additionalProperties' => false,
+                                            ],
+                                        ],
+                                    ],
+                                    'additionalProperties' => false,
+                                ],
+                            ],
+                            'required' => [
+                                'op',
+                            ],
+                            'additionalProperties' => false,
+                        ],
+                    ],
+                ],
+                'required' => [
+                    'ops',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'ScheduleBatchResult',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'EventPlanning/ApplyScheduleOps',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'createEventOccurrenceScheduleCopy',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\EventScheduleBatchWriteResource',
+                'copy',
+            ],
+            'scope' => 'events:write',
+            'policy' => [
+                'name' => 'event.cap',
+                'event' => 'path.event_id',
+                'occurrence' => 'path.occurrence_id',
+                'cap' => 'schedule',
+            ],
+            'cost' => 5,
+            'cache' => null,
+            'idempotency' => 'required',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'event_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'occurrence_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'event_id',
+                    'occurrence_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'source_occurrence_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'source_occurrence_id',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'ScheduleCopyResult',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'EventPlanning/CopyScheduleInto',
+            ],
             'deprecated' => false,
             'sunset' => null,
         ],
@@ -4557,6 +10416,243 @@ return [
             'sunset' => null,
         ],
         [
+            'id' => 'deleteEventOccurrenceScheduleItem',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\EventScheduleWriteResource',
+                'delete',
+            ],
+            'scope' => 'events:write',
+            'policy' => [
+                'name' => 'event.cap',
+                'event' => 'path.event_id',
+                'occurrence' => [
+                    'fact' => 'schedule_item',
+                    'id' => 'path.schedule_item_id',
+                    'field' => 'occurrence_id',
+                    'parent' => 'path.occurrence_id',
+                ],
+                'cap' => 'feast',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => true,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'event_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'occurrence_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'schedule_item_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'event_id',
+                    'occurrence_id',
+                    'schedule_item_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'EventPlanning/RemoveEventSchedule',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'updateEventOccurrenceScheduleItem',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\EventScheduleWriteResource',
+                'update',
+            ],
+            'scope' => 'events:write',
+            'policy' => [
+                'name' => 'event.cap',
+                'event' => 'path.event_id',
+                'occurrence' => [
+                    'fact' => 'schedule_item',
+                    'id' => 'path.schedule_item_id',
+                    'field' => 'occurrence_id',
+                    'parent' => 'path.occurrence_id',
+                ],
+                'cap' => 'feast',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => true,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'event_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'occurrence_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'schedule_item_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'event_id',
+                    'occurrence_id',
+                    'schedule_item_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'title' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'pattern' => '[^ \\t\\r\\n]',
+                        'minLength' => 1,
+                        'maxLength' => 255,
+                    ],
+                    'start' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'local-date-time',
+                    ],
+                    'end' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'format' => 'local-date-time',
+                    ],
+                    'location' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 255,
+                    ],
+                    'description' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 4000,
+                    ],
+                    'category' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'maxLength' => 50,
+                    ],
+                    'secondary_category' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 50,
+                    ],
+                    'menu' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 4000,
+                    ],
+                    'cost' => [
+                        'type' => 'number',
+                        'nullable' => true,
+                        'minimum' => 0,
+                        'maximum' => 999999.99,
+                    ],
+                    'dietary' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 500,
+                    ],
+                    'allergens' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 500,
+                    ],
+                    'leads' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'maxItems' => 20,
+                        'items' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'player_id' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'minimum' => 1,
+                                    'maximum' => 4294967295,
+                                ],
+                                'auto' => [
+                                    'type' => 'boolean',
+                                    'nullable' => false,
+                                    'default' => false,
+                                ],
+                            ],
+                            'required' => [
+                                'player_id',
+                            ],
+                            'additionalProperties' => false,
+                        ],
+                    ],
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'EventScheduleItem',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'EventPlanning/UpdateEventSchedule',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
             'id' => 'listEventOccurrenceStaff',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\EventScheduleResource',
@@ -4609,6 +10705,388 @@ return [
             'replaces' => [],
             'deprecated' => false,
             'sunset' => null,
+        ],
+        [
+            'id' => 'createEventOccurrenceStaff',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\EventStaffWriteResource',
+                'create',
+            ],
+            'scope' => 'events:write',
+            'policy' => [
+                'name' => 'event.cap',
+                'event' => 'path.event_id',
+                'occurrence' => 'path.occurrence_id',
+                'cap' => 'create',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'event_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'occurrence_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'event_id',
+                    'occurrence_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'role' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'pattern' => '[^ \\t\\r\\n]',
+                        'minLength' => 1,
+                        'maxLength' => 100,
+                    ],
+                    'can_manage' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'default' => false,
+                    ],
+                    'can_attendance' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'default' => false,
+                    ],
+                    'can_schedule' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'default' => false,
+                    ],
+                    'can_feast' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'default' => false,
+                    ],
+                    'lead_categories' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'maxItems' => 20,
+                        'items' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'maxLength' => 50,
+                        ],
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                    'role',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'EventStaffMember',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'EventPlanning/AddEventStaff',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'deleteEventOccurrenceStaff',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\EventStaffWriteResource',
+                'delete',
+            ],
+            'scope' => 'events:write',
+            'policy' => [
+                'name' => 'event.cap',
+                'event' => 'path.event_id',
+                'occurrence' => [
+                    'fact' => 'event_staff',
+                    'id' => 'path.staff_id',
+                    'field' => 'occurrence_id',
+                    'parent' => 'path.occurrence_id',
+                ],
+                'cap' => 'create',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'event_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'occurrence_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'staff_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'event_id',
+                    'occurrence_id',
+                    'staff_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'EventPlanning/RemoveEventStaff',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'setEventStatus',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\EventsWriteResource',
+                'setStatus',
+            ],
+            'scope' => 'events:write',
+            'policy' => [
+                'name' => 'event.cap',
+                'event' => 'path.event_id',
+                'cap' => 'manage',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'event_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'event_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'status' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'draft',
+                            'published',
+                        ],
+                    ],
+                ],
+                'required' => [
+                    'status',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'EventPlanning/SetEventStatus',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'createIdpClaim',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\IdpResource',
+                'claim',
+            ],
+            'scope' => 'idp:integration',
+            'policy' => [
+                'name' => 'key',
+            ],
+            'cost' => 5,
+            'cache' => null,
+            'idempotency' => 'optional',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'send_nonce' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'pattern' => '^[!-~]+$',
+                        'minLength' => 1,
+                        'maxLength' => 512,
+                    ],
+                ],
+                'required' => [
+                    'send_nonce',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'IdpIntegration/BeginClaimOrkMail',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+            'person_level' => false,
+        ],
+        [
+            'id' => 'verifyIdpClaim',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\IdpResource',
+                'verify',
+            ],
+            'scope' => 'idp:integration',
+            'policy' => [
+                'name' => 'key',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'optional',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'idp_user_id' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'pattern' => '^[!-~]+$',
+                        'minLength' => 1,
+                        'maxLength' => 64,
+                    ],
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 2147483647,
+                    ],
+                    'code' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'pattern' => '^[A-Za-z0-9]{16}$',
+                    ],
+                ],
+                'required' => [
+                    'idp_user_id',
+                    'player_id',
+                    'code',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'IdpClaimVerification',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'IdpIntegration/ValidateClaimOrkCode',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+            'person_level' => false,
         ],
         [
             'id' => 'listKingdoms',
@@ -4991,6 +11469,196 @@ return [
             'sunset' => null,
         ],
         [
+            'id' => 'listKingdomAuthorizations',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\AuthorizationGrantsResource',
+                'listKingdom',
+            ],
+            'scope' => 'org:write',
+            'policy' => [
+                'name' => 'kingdom',
+                'id' => 'path.kingdom_id',
+                'role' => 'create',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'kingdom_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'AuthorizationScopeGrant',
+                'collection' => true,
+            ],
+            'replaces' => [
+                'Kingdom/GetKingdomAuthorizations',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'createKingdomAuthorization',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\AuthorizationGrantsResource',
+                'createKingdom',
+            ],
+            'scope' => 'org:write',
+            'policy' => [
+                'name' => 'kingdom',
+                'id' => 'path.kingdom_id',
+                'role' => 'create',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'optional',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'kingdom_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'role' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'edit',
+                            'create',
+                        ],
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                    'role',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'AuthorizationScopeGrant',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Authorization/AddAuthorization',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'deleteKingdomAuthorization',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\AuthorizationGrantsResource',
+                'deleteKingdom',
+            ],
+            'scope' => 'org:write',
+            'policy' => [
+                'name' => 'kingdom',
+                'id' => [
+                    'fact' => 'grant',
+                    'id' => 'path.authorization_id',
+                    'field' => 'kingdom_id',
+                    'parent' => 'path.kingdom_id',
+                ],
+                'role' => 'create',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'authorization_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'kingdom_id',
+                    'authorization_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Authorization/RemoveAuthorization',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
             'id' => 'listKingdomAwardOptions',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\KingdomsCatalogueResource',
@@ -5354,6 +12022,254 @@ return [
             ],
             'replaces' => [
                 'Kingdom/EditAward',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'setKingdomBanner',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaBannerUploadWriteResource',
+                'setBanner',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'name' => 'kingdom',
+                'id' => 'path.kingdom_id',
+                'role' => 'edit',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 1064960,
+            'body_types' => [
+                'multipart/form-data',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'kingdom_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'Banner',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Banner/SetBanner',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'deleteKingdomBanner',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaBannerRemoveWriteResource',
+                'deleteBanner',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'name' => 'kingdom',
+                'id' => 'path.kingdom_id',
+                'role' => 'edit',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'kingdom_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Banner/RemoveBanner',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'updateKingdomBanner',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaBannerSettingsWriteResource',
+                'updateBanner',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'name' => 'kingdom',
+                'id' => 'path.kingdom_id',
+                'role' => 'edit',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'kingdom_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'show_logo' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'vignette' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'offset_x' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 0,
+                        'maximum' => 100,
+                    ],
+                    'offset_y' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 0,
+                        'maximum' => 100,
+                    ],
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'Banner',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Banner/UpdateBannerConfig',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'copyKingdomBanner',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaBannerCopyWriteResource',
+                'copyBanner',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'name' => 'kingdom',
+                'id' => 'path.kingdom_id',
+                'role' => 'edit',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'kingdom_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'source_kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'source_kingdom_id',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'Banner',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Banner/CopyBanner',
             ],
             'deprecated' => false,
             'sunset' => null,
@@ -5980,6 +12896,108 @@ return [
             'sunset' => null,
         ],
         [
+            'id' => 'setKingdomHeraldry',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaHeraldryUploadWriteResource',
+                'setHeraldry',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'name' => 'kingdom',
+                'id' => 'path.kingdom_id',
+                'role' => 'edit',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 364384,
+            'body_types' => [
+                'multipart/form-data',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'kingdom_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'HeraldryInfo',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Heraldry/SetKingdomHeraldry',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'deleteKingdomHeraldry',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaHeraldryRemoveWriteResource',
+                'deleteHeraldry',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'name' => 'kingdom',
+                'id' => 'path.kingdom_id',
+                'role' => 'edit',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'kingdom_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Heraldry/RemoveKingdomHeraldry',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
             'id' => 'listKingdomOfficers',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\KingdomsCatalogueResource',
@@ -6586,6 +13604,63 @@ return [
             'sunset' => null,
         ],
         [
+            'id' => 'createKingdomQualTestAttempt',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\QualTakeResource',
+                'open',
+            ],
+            'scope' => 'qualtests:take',
+            'policy' => [
+                'name' => 'authenticated',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'type' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'reeve',
+                            'corpora',
+                        ],
+                    ],
+                ],
+                'required' => [
+                    'kingdom_id',
+                    'type',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'QualOpenAttempt',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'QualTest/getQuestionsForTest',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
             'id' => 'getKingdomQualTestConfig',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\QualTestsReadResource',
@@ -6638,6 +13713,122 @@ return [
                 'collection' => false,
             ],
             'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'setKingdomQualTestConfig',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\QualTestsManageWriteResource',
+                'setConfig',
+            ],
+            'scope' => 'qualtests:manage',
+            'policy' => [
+                'name' => 'qualtest.manage',
+                'kingdom' => 'path.kingdom_id',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'type' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'reeve',
+                            'corpora',
+                        ],
+                    ],
+                ],
+                'required' => [
+                    'kingdom_id',
+                    'type',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'question_count' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 1,
+                        'maximum' => 200,
+                    ],
+                    'pass_percent' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 1,
+                        'maximum' => 100,
+                    ],
+                    'valid_days' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 1,
+                        'maximum' => 3650,
+                    ],
+                    'valid_until' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'format' => 'date',
+                    ],
+                    'max_retakes' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 0,
+                        'maximum' => 1000,
+                        'default' => 0,
+                    ],
+                    'share_questions' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'default' => false,
+                    ],
+                    'instructions' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 5000,
+                    ],
+                    'show_correct_on_incorrect' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'default' => false,
+                    ],
+                ],
+                'required' => [
+                    'question_count',
+                    'pass_percent',
+                    'valid_days',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'QualTestConfiguration',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'QualTest/saveConfig',
+            ],
             'deprecated' => false,
             'sunset' => null,
         ],
@@ -6705,6 +13896,87 @@ return [
             'sunset' => null,
         ],
         [
+            'id' => 'createKingdomQualTestLibraryCopy',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\QualQuestionsBulkWriteResource',
+                'copyFromLibrary',
+            ],
+            'scope' => 'qualtests:manage',
+            'policy' => [
+                'name' => 'qualtest.manage',
+                'kingdom' => 'path.kingdom_id',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'type' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'reeve',
+                            'corpora',
+                        ],
+                    ],
+                    'qual_question_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'kingdom_id',
+                    'type',
+                    'qual_question_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'qual_set_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'QualQuestionWithKey',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'QualTest/copyQuestionToKingdom',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
             'id' => 'listKingdomQualTestManagers',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\QualTestsReadResource',
@@ -6757,6 +14029,138 @@ return [
                 'collection' => true,
             ],
             'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'setKingdomQualTestManager',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\QualTestsManageWriteResource',
+                'setManager',
+            ],
+            'scope' => 'qualtests:manage',
+            'policy' => [
+                'name' => 'qualtest.manage',
+                'kingdom' => 'path.kingdom_id',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'type' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'reeve',
+                            'corpora',
+                        ],
+                    ],
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'kingdom_id',
+                    'type',
+                    'player_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'QualManager',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'QualTest/addManager',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'deleteKingdomQualTestManager',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\QualTestsManageWriteResource',
+                'deleteManager',
+            ],
+            'scope' => 'qualtests:manage',
+            'policy' => [
+                'name' => 'qualtest.manage',
+                'kingdom' => 'path.kingdom_id',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'type' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'reeve',
+                            'corpora',
+                        ],
+                    ],
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'kingdom_id',
+                    'type',
+                    'player_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'QualTest/removeManager',
+            ],
             'deprecated' => false,
             'sunset' => null,
         ],
@@ -6884,6 +14288,356 @@ return [
             'sunset' => null,
         ],
         [
+            'id' => 'createKingdomQualTestQuestion',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\QualQuestionsWriteResource',
+                'create',
+            ],
+            'scope' => 'qualtests:manage',
+            'policy' => [
+                'name' => 'qualtest.manage',
+                'kingdom' => 'path.kingdom_id',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'optional',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'type' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'reeve',
+                            'corpora',
+                        ],
+                    ],
+                ],
+                'required' => [
+                    'kingdom_id',
+                    'type',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'question_text' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'pattern' => '[^ \\t\\r\\n]',
+                        'minLength' => 1,
+                        'maxLength' => 2000,
+                    ],
+                    'answer_mode' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'single',
+                            'multi',
+                        ],
+                        'default' => 'single',
+                    ],
+                    'answers' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'minItems' => 2,
+                        'maxItems' => 10,
+                        'items' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'answer_text' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'pattern' => '[^ \\t\\r\\n]',
+                                    'minLength' => 1,
+                                    'maxLength' => 500,
+                                ],
+                                'is_correct' => [
+                                    'type' => 'boolean',
+                                    'nullable' => false,
+                                ],
+                            ],
+                            'required' => [
+                                'answer_text',
+                                'is_correct',
+                            ],
+                            'additionalProperties' => false,
+                        ],
+                    ],
+                    'qual_set_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'question_text',
+                    'answers',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'QualQuestionWithKey',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'QualTest/saveQuestion',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'createKingdomQualTestQuestionImport',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\QualQuestionsBulkWriteResource',
+                'import',
+            ],
+            'scope' => 'qualtests:manage',
+            'policy' => [
+                'name' => 'qualtest.manage',
+                'kingdom' => 'path.kingdom_id',
+            ],
+            'cost' => 5,
+            'cache' => null,
+            'idempotency' => 'required',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'type' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'reeve',
+                            'corpora',
+                        ],
+                    ],
+                ],
+                'required' => [
+                    'kingdom_id',
+                    'type',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'questions' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'minItems' => 1,
+                        'maxItems' => 200,
+                        'items' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'question_text' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'pattern' => '[^ \\t\\r\\n]',
+                                    'minLength' => 1,
+                                    'maxLength' => 2000,
+                                ],
+                                'answer_mode' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'enum' => [
+                                        'single',
+                                        'multi',
+                                    ],
+                                    'default' => 'single',
+                                ],
+                                'answers' => [
+                                    'type' => 'array',
+                                    'nullable' => false,
+                                    'minItems' => 2,
+                                    'maxItems' => 10,
+                                    'items' => [
+                                        'type' => 'object',
+                                        'nullable' => false,
+                                        'properties' => [
+                                            'answer_text' => [
+                                                'type' => 'string',
+                                                'nullable' => false,
+                                                'pattern' => '[^ \\t\\r\\n]',
+                                                'minLength' => 1,
+                                                'maxLength' => 500,
+                                            ],
+                                            'is_correct' => [
+                                                'type' => 'boolean',
+                                                'nullable' => false,
+                                            ],
+                                        ],
+                                        'required' => [
+                                            'answer_text',
+                                            'is_correct',
+                                        ],
+                                        'additionalProperties' => false,
+                                    ],
+                                ],
+                            ],
+                            'required' => [
+                                'question_text',
+                                'answers',
+                            ],
+                            'additionalProperties' => false,
+                        ],
+                    ],
+                    'qual_set_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'questions',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'QualQuestionImportResult',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'QualTest/saveQuestionBatch',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'updateKingdomQualTestQuestionStatuses',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\QualQuestionsWriteResource',
+                'setStatuses',
+            ],
+            'scope' => 'qualtests:manage',
+            'policy' => [
+                'name' => 'qualtest.manage',
+                'kingdom' => 'path.kingdom_id',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'type' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'reeve',
+                            'corpora',
+                        ],
+                    ],
+                ],
+                'required' => [
+                    'kingdom_id',
+                    'type',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'qual_question_ids' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'minItems' => 1,
+                        'maxItems' => 200,
+                        'uniqueItems' => true,
+                        'items' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'minimum' => 1,
+                            'maximum' => 4294967295,
+                        ],
+                    ],
+                    'status' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'active',
+                            'archived',
+                        ],
+                    ],
+                ],
+                'required' => [
+                    'qual_question_ids',
+                    'status',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'QualQuestionStatusChange',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'QualTest/setQuestionStatusBatch',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
             'id' => 'listKingdomQualTestResults',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\QualTestsAttemptsResource',
@@ -6949,6 +14703,146 @@ return [
             'sunset' => null,
         ],
         [
+            'id' => 'deleteKingdomQualTestRetakes',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\QualTestsResetsWriteResource',
+                'resetAll',
+            ],
+            'scope' => 'qualtests:manage',
+            'policy' => [
+                'name' => 'qualtest.manage',
+                'kingdom' => 'path.kingdom_id',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'type' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'reeve',
+                            'corpora',
+                        ],
+                    ],
+                ],
+                'required' => [
+                    'kingdom_id',
+                    'type',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'confirm' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                ],
+                'required' => [
+                    'confirm',
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'QualTest/resetAllRetakes',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'deleteKingdomQualTestRetake',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\QualTestsResetsWriteResource',
+                'resetPlayer',
+            ],
+            'scope' => 'qualtests:manage',
+            'policy' => [
+                'name' => 'qualtest.manage',
+                'kingdom' => 'path.kingdom_id',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'type' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'reeve',
+                            'corpora',
+                        ],
+                    ],
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'kingdom_id',
+                    'type',
+                    'player_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'confirm' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                ],
+                'required' => [
+                    'confirm',
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'QualTest/resetPlayerRetakes',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
             'id' => 'listKingdomQualTestSets',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\QualTestsSetsResource',
@@ -7001,6 +14895,82 @@ return [
                 'collection' => true,
             ],
             'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'createKingdomQualTestSet',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\QualSetsWriteResource',
+                'create',
+            ],
+            'scope' => 'qualtests:manage',
+            'policy' => [
+                'name' => 'qualtest.manage',
+                'kingdom' => 'path.kingdom_id',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'optional',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'type' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'reeve',
+                            'corpora',
+                        ],
+                    ],
+                ],
+                'required' => [
+                    'kingdom_id',
+                    'type',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'name' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'maxLength' => 100,
+                    ],
+                    'rules_version' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'maxLength' => 100,
+                    ],
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'QualSet',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'QualTest/createDraft',
+            ],
             'deprecated' => false,
             'sunset' => null,
         ],
@@ -8849,6 +16819,444 @@ return [
             'person_level' => true,
         ],
         [
+            'id' => 'listParkAuthorizations',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\AuthorizationGrantsResource',
+                'listPark',
+            ],
+            'scope' => 'org:write',
+            'policy' => [
+                'name' => 'park',
+                'id' => 'path.park_id',
+                'role' => 'create',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'park_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'AuthorizationScopeGrant',
+                'collection' => true,
+            ],
+            'replaces' => [
+                'Park/GetParkAuthorizations',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'createParkAuthorization',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\AuthorizationGrantsResource',
+                'createPark',
+            ],
+            'scope' => 'org:write',
+            'policy' => [
+                'name' => 'park',
+                'id' => 'path.park_id',
+                'role' => 'create',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'optional',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'park_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'role' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'edit',
+                            'create',
+                        ],
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                    'role',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'AuthorizationScopeGrant',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Authorization/AddAuthorization',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'deleteParkAuthorization',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\AuthorizationGrantsResource',
+                'deletePark',
+            ],
+            'scope' => 'org:write',
+            'policy' => [
+                'name' => 'park',
+                'id' => [
+                    'fact' => 'grant',
+                    'id' => 'path.authorization_id',
+                    'field' => 'park_id',
+                    'parent' => 'path.park_id',
+                ],
+                'role' => 'create',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'authorization_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'park_id',
+                    'authorization_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Authorization/RemoveAuthorization',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'setParkBanner',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaBannerUploadWriteResource',
+                'setBanner',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'name' => 'park',
+                'id' => 'path.park_id',
+                'role' => 'edit',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 1064960,
+            'body_types' => [
+                'multipart/form-data',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'park_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'Banner',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Banner/SetBanner',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'deleteParkBanner',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaBannerRemoveWriteResource',
+                'deleteBanner',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'name' => 'park',
+                'id' => 'path.park_id',
+                'role' => 'edit',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'park_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Banner/RemoveBanner',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'updateParkBanner',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaBannerSettingsWriteResource',
+                'updateBanner',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'name' => 'park',
+                'id' => 'path.park_id',
+                'role' => 'edit',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'park_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'show_logo' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'vignette' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'offset_x' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 0,
+                        'maximum' => 100,
+                    ],
+                    'offset_y' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 0,
+                        'maximum' => 100,
+                    ],
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'Banner',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Banner/UpdateBannerConfig',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'copyParkBanner',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaBannerCopyWriteResource',
+                'copyBanner',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'name' => 'park',
+                'id' => 'path.park_id',
+                'role' => 'edit',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'park_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'source_park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'source_park_id',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'Banner',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Banner/CopyBanner',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
             'id' => 'listParkCalendar',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\CalendarResource',
@@ -9545,6 +17953,108 @@ return [
             ],
             'replaces' => [
                 'Heraldry/GetHeraldryUrl',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'setParkHeraldry',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaHeraldryUploadWriteResource',
+                'setHeraldry',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'name' => 'park',
+                'id' => 'path.park_id',
+                'role' => 'edit',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 364384,
+            'body_types' => [
+                'multipart/form-data',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'park_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'HeraldryInfo',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Heraldry/SetParkHeraldry',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'deleteParkHeraldry',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaHeraldryRemoveWriteResource',
+                'deleteHeraldry',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'name' => 'park',
+                'id' => 'path.park_id',
+                'role' => 'edit',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'park_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Heraldry/RemoveParkHeraldry',
             ],
             'deprecated' => false,
             'sunset' => null,
@@ -10689,10 +19199,6 @@ return [
                         'format' => 'email',
                         'maxLength' => 165,
                     ],
-                    'active' => [
-                        'type' => 'boolean',
-                        'nullable' => false,
-                    ],
                     'park_member_since' => [
                         'type' => 'string',
                         'nullable' => false,
@@ -11661,7 +20167,12 @@ return [
             'scope' => 'awards:write',
             'policy' => [
                 'name' => 'player.officer',
-                'player' => 'path.player_id',
+                'player' => [
+                    'fact' => 'award_row',
+                    'id' => 'path.player_award_id',
+                    'field' => 'owner_id',
+                    'parent' => 'path.player_id',
+                ],
                 'role' => 'create',
             ],
             'cost' => 1,
@@ -11769,6 +20280,286 @@ return [
             ],
             'replaces' => [
                 'Player/SetBan',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'setPlayerBanner',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaBannerUploadWriteResource',
+                'setBanner',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'any' => [
+                    [
+                        'name' => 'self',
+                        'player' => 'path.player_id',
+                    ],
+                    [
+                        'name' => 'player.officer',
+                        'player' => 'path.player_id',
+                        'role' => 'edit',
+                    ],
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 1064960,
+            'body_types' => [
+                'multipart/form-data',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'Banner',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Banner/SetBanner',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'deletePlayerBanner',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaBannerRemoveWriteResource',
+                'deleteBanner',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'any' => [
+                    [
+                        'name' => 'self',
+                        'player' => 'path.player_id',
+                    ],
+                    [
+                        'name' => 'player.officer',
+                        'player' => 'path.player_id',
+                        'role' => 'edit',
+                    ],
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Banner/RemoveBanner',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'updatePlayerBanner',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaBannerSettingsWriteResource',
+                'updateBanner',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'any' => [
+                    [
+                        'name' => 'self',
+                        'player' => 'path.player_id',
+                    ],
+                    [
+                        'name' => 'player.officer',
+                        'player' => 'path.player_id',
+                        'role' => 'edit',
+                    ],
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'show_logo' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'vignette' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'offset_x' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 0,
+                        'maximum' => 100,
+                    ],
+                    'offset_y' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 0,
+                        'maximum' => 100,
+                    ],
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'Banner',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Banner/UpdateBannerConfig',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'copyPlayerBanner',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaBannerCopyWriteResource',
+                'copyBanner',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'any' => [
+                    [
+                        'name' => 'self',
+                        'player' => 'path.player_id',
+                    ],
+                    [
+                        'name' => 'player.officer',
+                        'player' => 'path.player_id',
+                        'role' => 'edit',
+                    ],
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'source_player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'source_player_id',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'Banner',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Banner/CopyBanner',
             ],
             'deprecated' => false,
             'sunset' => null,
@@ -12711,6 +21502,242 @@ return [
             ],
             'replaces' => [
                 'Heraldry/GetHeraldryUrl',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'setPlayerHeraldry',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaHeraldryUploadWriteResource',
+                'setHeraldry',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'any' => [
+                    [
+                        'name' => 'self',
+                        'player' => 'path.player_id',
+                    ],
+                    [
+                        'name' => 'player.officer',
+                        'player' => 'path.player_id',
+                        'role' => 'edit',
+                    ],
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 364384,
+            'body_types' => [
+                'multipart/form-data',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'HeraldryInfo',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Player/SetHeraldry',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'deletePlayerHeraldry',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaHeraldryRemoveWriteResource',
+                'deleteHeraldry',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'any' => [
+                    [
+                        'name' => 'self',
+                        'player' => 'path.player_id',
+                    ],
+                    [
+                        'name' => 'player.officer',
+                        'player' => 'path.player_id',
+                        'role' => 'edit',
+                    ],
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Player/RemoveHeraldry',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'setPlayerImage',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaImageWriteResource',
+                'setImage',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'any' => [
+                    [
+                        'name' => 'self',
+                        'player' => 'path.player_id',
+                    ],
+                    [
+                        'name' => 'player.officer',
+                        'player' => 'path.player_id',
+                        'role' => 'edit',
+                    ],
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 1016384,
+            'body_types' => [
+                'multipart/form-data',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'PlayerImage',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Player/SetImage',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'deletePlayerImage',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaImageWriteResource',
+                'deleteImage',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'any' => [
+                    [
+                        'name' => 'self',
+                        'player' => 'path.player_id',
+                    ],
+                    [
+                        'name' => 'player.officer',
+                        'player' => 'path.player_id',
+                        'role' => 'edit',
+                    ],
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Player/RemoveImage',
             ],
             'deprecated' => false,
             'sunset' => null,
@@ -14041,6 +23068,194 @@ return [
             'sunset' => null,
         ],
         [
+            'id' => 'createQualOpenAttemptAnswer',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\QualTakeResource',
+                'submit',
+            ],
+            'scope' => 'qualtests:take',
+            'policy' => [
+                'name' => 'self',
+                'player' => [
+                    'fact' => 'qual_open_attempt',
+                    'id' => 'path.qual_open_attempt_id',
+                    'field' => 'player_id',
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'required',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'qual_open_attempt_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'qual_open_attempt_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'answers' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'minItems' => 1,
+                        'maxItems' => 200,
+                        'items' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'qual_question_id' => [
+                                    'type' => 'integer',
+                                    'nullable' => false,
+                                    'format' => 'int64',
+                                    'minimum' => 1,
+                                    'maximum' => 4294967295,
+                                ],
+                                'qual_answer_ids' => [
+                                    'type' => 'array',
+                                    'nullable' => false,
+                                    'minItems' => 1,
+                                    'maxItems' => 50,
+                                    'uniqueItems' => true,
+                                    'items' => [
+                                        'type' => 'integer',
+                                        'nullable' => false,
+                                        'format' => 'int64',
+                                        'minimum' => 1,
+                                        'maximum' => 4294967295,
+                                    ],
+                                ],
+                            ],
+                            'required' => [
+                                'qual_question_id',
+                                'qual_answer_ids',
+                            ],
+                            'additionalProperties' => false,
+                        ],
+                    ],
+                ],
+                'required' => [
+                    'answers',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'QualSubmission',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'QualTest/recordAttempt',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'createQualOpenAttemptCheck',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\QualTakeResource',
+                'check',
+            ],
+            'scope' => 'qualtests:take',
+            'policy' => [
+                'name' => 'self',
+                'player' => [
+                    'fact' => 'qual_open_attempt',
+                    'id' => 'path.qual_open_attempt_id',
+                    'field' => 'player_id',
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'qual_open_attempt_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'qual_open_attempt_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'qual_question_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'qual_answer_ids' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'minItems' => 1,
+                        'maxItems' => 50,
+                        'uniqueItems' => true,
+                        'items' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'minimum' => 1,
+                            'maximum' => 4294967295,
+                        ],
+                    ],
+                ],
+                'required' => [
+                    'qual_question_id',
+                    'qual_answer_ids',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'QualAnswerCheck',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'QualTest/getCorrectAnswers',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
             'id' => 'getQualQuestion',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\QualTestsReadResource',
@@ -14088,6 +23303,163 @@ return [
                 'collection' => false,
             ],
             'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'updateQualQuestion',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\QualQuestionsWriteResource',
+                'update',
+            ],
+            'scope' => 'qualtests:manage',
+            'policy' => [
+                'name' => 'qualtest.manage',
+                'kingdom' => [
+                    'fact' => 'qual_question',
+                    'id' => 'path.qual_question_id',
+                    'field' => 'kingdom_id',
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'qual_question_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'qual_question_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'question_text' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'pattern' => '[^ \\t\\r\\n]',
+                        'minLength' => 1,
+                        'maxLength' => 2000,
+                    ],
+                    'answer_mode' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'single',
+                            'multi',
+                        ],
+                    ],
+                    'answers' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'minItems' => 2,
+                        'maxItems' => 10,
+                        'items' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'answer_text' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'pattern' => '[^ \\t\\r\\n]',
+                                    'minLength' => 1,
+                                    'maxLength' => 500,
+                                ],
+                                'is_correct' => [
+                                    'type' => 'boolean',
+                                    'nullable' => false,
+                                ],
+                            ],
+                            'required' => [
+                                'answer_text',
+                                'is_correct',
+                            ],
+                            'additionalProperties' => false,
+                        ],
+                    ],
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'QualQuestionWithKey',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'QualTest/saveQuestion',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'createQualQuestionDuplicate',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\QualQuestionsWriteResource',
+                'duplicate',
+            ],
+            'scope' => 'qualtests:manage',
+            'policy' => [
+                'name' => 'qualtest.manage',
+                'kingdom' => [
+                    'fact' => 'qual_question',
+                    'id' => 'path.qual_question_id',
+                    'field' => 'kingdom_id',
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'qual_question_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'qual_question_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'QualQuestionWithKey',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'QualTest/duplicateQuestion',
+            ],
             'deprecated' => false,
             'sunset' => null,
         ],
@@ -14143,6 +23515,328 @@ return [
             'sunset' => null,
         ],
         [
+            'id' => 'createQualQuestionReport',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\QualTakeResource',
+                'report',
+            ],
+            'scope' => 'qualtests:take',
+            'policy' => [
+                'name' => 'authenticated',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'optional',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'qual_question_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'qual_question_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'reason' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'wording',
+                            'correct',
+                            'outdated',
+                            'other',
+                        ],
+                    ],
+                    'comment' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'maxLength' => 500,
+                    ],
+                ],
+                'required' => [
+                    'reason',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'QualTest/reportQuestion',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'deleteQualQuestionReports',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\QualTestsResetsWriteResource',
+                'clearReports',
+            ],
+            'scope' => 'qualtests:manage',
+            'policy' => [
+                'name' => 'qualtest.manage',
+                'kingdom' => [
+                    'fact' => 'qual_question',
+                    'id' => 'path.qual_question_id',
+                    'field' => 'kingdom_id',
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'qual_question_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'qual_question_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'confirm' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                ],
+                'required' => [
+                    'confirm',
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'QualTest/clearReports',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'createQualQuestionStatsReset',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\QualQuestionsBulkWriteResource',
+                'resetStats',
+            ],
+            'scope' => 'qualtests:manage',
+            'policy' => [
+                'name' => 'qualtest.manage',
+                'kingdom' => [
+                    'fact' => 'qual_question',
+                    'id' => 'path.qual_question_id',
+                    'field' => 'kingdom_id',
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'qual_question_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'qual_question_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'confirm' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                ],
+                'required' => [
+                    'confirm',
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'QualQuestionStatsReset',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'QualTest/resetQuestionStats',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'deleteQualSet',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\QualSetsWriteResource',
+                'delete',
+            ],
+            'scope' => 'qualtests:manage',
+            'policy' => [
+                'name' => 'qualtest.manage',
+                'kingdom' => [
+                    'fact' => 'qual_set',
+                    'id' => 'path.qual_set_id',
+                    'field' => 'kingdom_id',
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'qual_set_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'qual_set_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'QualTest/discardDraft',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'updateQualSet',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\QualSetsWriteResource',
+                'update',
+            ],
+            'scope' => 'qualtests:manage',
+            'policy' => [
+                'name' => 'qualtest.manage',
+                'kingdom' => [
+                    'fact' => 'qual_set',
+                    'id' => 'path.qual_set_id',
+                    'field' => 'kingdom_id',
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'qual_set_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'qual_set_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'name' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'pattern' => '[^ \\t\\r\\n]',
+                        'minLength' => 1,
+                        'maxLength' => 100,
+                    ],
+                    'rules_version' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'maxLength' => 100,
+                    ],
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'QualSet',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'QualTest/updateSet',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
             'id' => 'getQualSetExportTxt',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\QualTestsSetsResource',
@@ -14189,6 +23883,181 @@ return [
                 'stream' => 'text/plain',
             ],
             'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'publishQualSet',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\QualSetsWriteResource',
+                'publish',
+            ],
+            'scope' => 'qualtests:manage',
+            'policy' => [
+                'name' => 'qualtest.manage',
+                'kingdom' => [
+                    'fact' => 'qual_set',
+                    'id' => 'path.qual_set_id',
+                    'field' => 'kingdom_id',
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'qual_set_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'qual_set_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'QualSet',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'QualTest/publishSet',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'setQualSetQuestion',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\QualSetsWriteResource',
+                'addQuestion',
+            ],
+            'scope' => 'qualtests:manage',
+            'policy' => [
+                'name' => 'qualtest.manage',
+                'kingdom' => [
+                    'fact' => 'qual_set',
+                    'id' => 'path.qual_set_id',
+                    'field' => 'kingdom_id',
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'qual_set_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'qual_question_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'qual_set_id',
+                    'qual_question_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'QualTest/addQuestionToSet',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'deleteQualSetQuestion',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\QualSetsWriteResource',
+                'removeQuestion',
+            ],
+            'scope' => 'qualtests:manage',
+            'policy' => [
+                'name' => 'qualtest.manage',
+                'kingdom' => [
+                    'fact' => 'qual_set',
+                    'id' => 'path.qual_set_id',
+                    'field' => 'kingdom_id',
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'qual_set_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'qual_question_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'qual_set_id',
+                    'qual_question_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'QualTest/removeQuestionFromSet',
+            ],
             'deprecated' => false,
             'sunset' => null,
         ],
@@ -14508,6 +24377,273 @@ return [
             'person_level' => true,
         ],
         [
+            'id' => 'createRecommendation',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\RecommendationsWriteResource',
+                'create',
+            ],
+            'scope' => 'recommendations:write',
+            'policy' => [
+                'name' => 'authenticated',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'optional',
+            'if_match' => false,
+            'max_body' => 4096,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'kingdom_award_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'rank' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 0,
+                        'maximum' => 99,
+                    ],
+                    'reason' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'pattern' => '[^ \\t\\r\\n]',
+                        'minLength' => 1,
+                        'maxLength' => 400,
+                    ],
+                    'anonymous' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'default' => false,
+                    ],
+                    'monarchy_only' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'default' => false,
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                    'kingdom_award_id',
+                    'reason',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'Recommendation',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Player/AddAwardRecommendation',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'createRecommendationBatch',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\RecommendationsBatchWriteResource',
+                'batch',
+            ],
+            'scope' => 'recommendations:write',
+            'policy' => [
+                'name' => 'court.scope',
+                'kingdom' => 'body.kingdom_id',
+                'park' => 'body.park_id',
+            ],
+            'cost' => 25,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 32768,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'action' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'dismiss',
+                            'restore',
+                            'snooze',
+                            'unsnooze',
+                            'pass_to_local',
+                            'unpass_to_local',
+                            'hide',
+                            'unhide',
+                        ],
+                    ],
+                    'recommendation_ids' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'minItems' => 1,
+                        'maxItems' => 1000,
+                        'uniqueItems' => true,
+                        'items' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'minimum' => 1,
+                            'maximum' => 4294967295,
+                        ],
+                    ],
+                ],
+                'required' => [
+                    'action',
+                    'recommendation_ids',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'RecommendationBatchResult',
+                'collection' => false,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'createRecommendationClusterResolution',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\RecommendationsBatchWriteResource',
+                'resolveCluster',
+            ],
+            'scope' => 'recommendations:write',
+            'policy' => [
+                'any' => [
+                    [
+                        'name' => 'kingdom',
+                        'id' => [
+                            'fact' => 'player',
+                            'id' => 'body.player_id',
+                            'field' => 'kingdom_id',
+                        ],
+                        'role' => 'create',
+                    ],
+                    [
+                        'name' => 'park',
+                        'id' => [
+                            'fact' => 'player',
+                            'id' => 'body.player_id',
+                            'field' => 'park_id',
+                        ],
+                        'role' => 'create',
+                    ],
+                ],
+            ],
+            'cost' => 5,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 4096,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'kingdom_award_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'rank' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 0,
+                        'maximum' => 99,
+                        'default' => 0,
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                    'kingdom_award_id',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'RecommendationClusterResolution',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Player/ResolveRecommendationCluster',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
             'id' => 'getRecommendationsCount',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\RecommendationsReadResource',
@@ -14789,6 +24925,228 @@ return [
             'sunset' => null,
         ],
         [
+            'id' => 'deleteRecommendation',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\RecommendationsWriteResource',
+                'delete',
+            ],
+            'scope' => 'recommendations:write',
+            'policy' => [
+                'name' => 'domain',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'recommendation_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'recommendation_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Player/DeleteAwardRecommendation',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'updateRecommendation',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\RecommendationsWriteResource',
+                'update',
+            ],
+            'scope' => 'recommendations:write',
+            'policy' => [
+                'name' => 'domain',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 4096,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'recommendation_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'recommendation_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'reason' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'pattern' => '[^ \\t\\r\\n]',
+                        'minLength' => 1,
+                        'maxLength' => 400,
+                    ],
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'Recommendation',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Player/EditAwardRecommendationReason',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'passRecommendationToLocal',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\RecommendationsStateWriteResource',
+                'passToLocal',
+            ],
+            'scope' => 'recommendations:write',
+            'policy' => [
+                'name' => 'domain',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'recommendation_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'recommendation_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'passed' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                ],
+                'required' => [
+                    'passed',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'Recommendation',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Player/SetRecommendationPassedToLocal',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'restoreRecommendation',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\RecommendationsWriteResource',
+                'restore',
+            ],
+            'scope' => 'recommendations:write',
+            'policy' => [
+                'name' => 'domain',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'recommendation_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'recommendation_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'Recommendation',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Player/RestoreAwardRecommendation',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
             'id' => 'listRecommendationSeconds',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\RecommendationsItemResource',
@@ -14832,6 +25190,419 @@ return [
             ],
             'replaces' => [
                 'Player/GetSecondsForRecommendations',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'createRecommendationSecond',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\RecommendationsSecondsWriteResource',
+                'create',
+            ],
+            'scope' => 'recommendations:write',
+            'policy' => [
+                'name' => 'authenticated',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 4096,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'recommendation_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'recommendation_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'notes' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'maxLength' => 400,
+                    ],
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'RecommendationSecond',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Player/AddSecondToRecommendation',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'deleteRecommendationSecond',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\RecommendationsSecondsWriteResource',
+                'delete',
+            ],
+            'scope' => 'recommendations:write',
+            'policy' => [
+                'any' => [
+                    [
+                        'name' => 'self',
+                        'player' => [
+                            'fact' => 'rec_second',
+                            'id' => 'path.second_id',
+                            'field' => 'author_id',
+                        ],
+                    ],
+                    [
+                        'name' => 'park',
+                        'id' => [
+                            'fact' => 'recommendation',
+                            'id' => [
+                                'fact' => 'rec_second',
+                                'id' => 'path.second_id',
+                                'field' => 'rec_id',
+                                'parent' => 'path.recommendation_id',
+                            ],
+                            'field' => 'park_id',
+                        ],
+                        'role' => 'create',
+                    ],
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'recommendation_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'second_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'recommendation_id',
+                    'second_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Player/WithdrawSecond',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'updateRecommendationSecond',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\RecommendationsSecondsWriteResource',
+                'update',
+            ],
+            'scope' => 'recommendations:write',
+            'policy' => [
+                'any' => [
+                    [
+                        'name' => 'self',
+                        'player' => [
+                            'fact' => 'rec_second',
+                            'id' => 'path.second_id',
+                            'field' => 'author_id',
+                        ],
+                    ],
+                    [
+                        'name' => 'park',
+                        'id' => [
+                            'fact' => 'recommendation',
+                            'id' => [
+                                'fact' => 'rec_second',
+                                'id' => 'path.second_id',
+                                'field' => 'rec_id',
+                                'parent' => 'path.recommendation_id',
+                            ],
+                            'field' => 'park_id',
+                        ],
+                        'role' => 'create',
+                    ],
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 4096,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'recommendation_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'second_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'recommendation_id',
+                    'second_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'notes' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 400,
+                    ],
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'RecommendationSecond',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Player/EditSecondNotes',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'setRecommendationSnooze',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\RecommendationsStateWriteResource',
+                'snooze',
+            ],
+            'scope' => 'recommendations:write',
+            'policy' => [
+                'name' => 'domain',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'recommendation_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'recommendation_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'park_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Player/SnoozeAwardRecommendation',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'deleteRecommendationSnooze',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\RecommendationsStateWriteResource',
+                'unsnooze',
+            ],
+            'scope' => 'recommendations:write',
+            'policy' => [
+                'name' => 'domain',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'recommendation_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'recommendation_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Player/UnsnoozeAwardRecommendation',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'setRecommendationVisibility',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\RecommendationsStateWriteResource',
+                'visibility',
+            ],
+            'scope' => 'recommendations:write',
+            'policy' => [
+                'name' => 'domain',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'recommendation_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'recommendation_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'monarchy_only' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                ],
+                'required' => [
+                    'monarchy_only',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Player/SetRecommendationMonarchyOnly',
             ],
             'deprecated' => false,
             'sunset' => null,
@@ -18090,6 +28861,923 @@ return [
             'person_level' => false,
         ],
         [
+            'id' => 'deleteSurveyImage',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\SurveyStructureMediaWriteResource',
+                'deleteImage',
+            ],
+            'scope' => 'surveys:write',
+            'policy' => [
+                'name' => 'survey.manage',
+                'survey' => [
+                    'fact' => 'survey_image',
+                    'id' => 'path.survey_image_id',
+                    'field' => 'survey_id',
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'survey_image_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'survey_image_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'previewSurveyMarkdown',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\SurveyStructureMediaWriteResource',
+                'previewMarkdown',
+            ],
+            'scope' => 'surveys:write',
+            'policy' => [
+                'name' => 'authenticated',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'markdown' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'maxLength' => 20000,
+                    ],
+                ],
+                'required' => [
+                    'markdown',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'SurveyMarkdownPreview',
+                'collection' => false,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'deleteSurveyPage',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\SurveyStructureWriteResource',
+                'deletePage',
+            ],
+            'scope' => 'surveys:write',
+            'policy' => [
+                'name' => 'survey.manage',
+                'survey' => [
+                    'fact' => 'survey_page',
+                    'id' => 'path.survey_page_id',
+                    'field' => 'survey_id',
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'survey_page_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'survey_page_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'updateSurveyPage',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\SurveyStructureWriteResource',
+                'updatePage',
+            ],
+            'scope' => 'surveys:write',
+            'policy' => [
+                'name' => 'survey.manage',
+                'survey' => [
+                    'fact' => 'survey_page',
+                    'id' => 'path.survey_page_id',
+                    'field' => 'survey_id',
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'survey_page_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'survey_page_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'title' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 200,
+                    ],
+                    'description_md' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 20000,
+                    ],
+                    'show_if_question_id' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'show_if_option_id' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'SurveyPage',
+                'collection' => false,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'createSurveyQuestion',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\SurveyQuestionsWriteResource',
+                'createQuestion',
+            ],
+            'scope' => 'surveys:write',
+            'policy' => [
+                'name' => 'survey.manage',
+                'survey' => [
+                    'fact' => 'survey_page',
+                    'id' => 'path.survey_page_id',
+                    'field' => 'survey_id',
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'optional',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'survey_page_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'survey_page_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'type' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'single',
+                            'multi',
+                            'dropdown',
+                            'yesno',
+                            'rating',
+                            'nps',
+                            'matrix',
+                            'ranking',
+                            'pairwise',
+                            'short_text',
+                            'paragraph',
+                            'number',
+                            'date',
+                            'section',
+                            'image',
+                        ],
+                    ],
+                    'after_survey_question_id' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'type',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'SurveyQuestion',
+                'collection' => false,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'setSurveyQuestionOrder',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\SurveyQuestionsWriteResource',
+                'setQuestionOrder',
+            ],
+            'scope' => 'surveys:write',
+            'policy' => [
+                'name' => 'survey.manage',
+                'survey' => [
+                    'fact' => 'survey_page',
+                    'id' => 'path.survey_page_id',
+                    'field' => 'survey_id',
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'survey_page_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'survey_page_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'survey_question_ids' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'minItems' => 1,
+                        'maxItems' => 1000,
+                        'uniqueItems' => true,
+                        'items' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'minimum' => 1,
+                            'maximum' => 4294967295,
+                        ],
+                    ],
+                ],
+                'required' => [
+                    'survey_question_ids',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'SurveyQuestion',
+                'collection' => true,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'deleteSurveyQuestion',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\SurveyQuestionsWriteResource',
+                'deleteQuestion',
+            ],
+            'scope' => 'surveys:write',
+            'policy' => [
+                'name' => 'survey.manage',
+                'survey' => [
+                    'fact' => 'survey_question',
+                    'id' => 'path.survey_question_id',
+                    'field' => 'survey_id',
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'survey_question_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'survey_question_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'updateSurveyQuestion',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\SurveyQuestionsWriteResource',
+                'updateQuestion',
+            ],
+            'scope' => 'surveys:write',
+            'policy' => [
+                'name' => 'survey.manage',
+                'survey' => [
+                    'fact' => 'survey_question',
+                    'id' => 'path.survey_question_id',
+                    'field' => 'survey_id',
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'survey_question_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'survey_question_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'type' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'single',
+                            'multi',
+                            'dropdown',
+                            'yesno',
+                            'rating',
+                            'nps',
+                            'matrix',
+                            'ranking',
+                            'pairwise',
+                            'short_text',
+                            'paragraph',
+                            'number',
+                            'date',
+                            'section',
+                            'image',
+                        ],
+                    ],
+                    'prompt' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'pattern' => '[^ \\t\\r\\n]',
+                        'minLength' => 1,
+                        'maxLength' => 5000,
+                    ],
+                    'help_md' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 20000,
+                    ],
+                    'survey_image_id' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'required' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'settings' => [
+                        'type' => 'object',
+                        'nullable' => false,
+                        'properties' => [
+                            'randomize' => [
+                                'type' => 'boolean',
+                                'nullable' => false,
+                            ],
+                            'min_select' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'minimum' => 0,
+                                'maximum' => 1000,
+                            ],
+                            'max_select' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'minimum' => 0,
+                                'maximum' => 1000,
+                            ],
+                            'scale_min' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'minimum' => -1000,
+                                'maximum' => 1000,
+                            ],
+                            'scale_max' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'minimum' => -1000,
+                                'maximum' => 1000,
+                            ],
+                            'min_label' => [
+                                'type' => 'string',
+                                'nullable' => false,
+                                'maxLength' => 255,
+                            ],
+                            'max_label' => [
+                                'type' => 'string',
+                                'nullable' => false,
+                                'maxLength' => 255,
+                            ],
+                            'icon' => [
+                                'type' => 'string',
+                                'nullable' => false,
+                                'enum' => [
+                                    'star',
+                                    'number',
+                                ],
+                            ],
+                            'require_all_rows' => [
+                                'type' => 'boolean',
+                                'nullable' => false,
+                            ],
+                            'rank_all' => [
+                                'type' => 'boolean',
+                                'nullable' => false,
+                            ],
+                            'max_length' => [
+                                'type' => 'integer',
+                                'nullable' => false,
+                                'minimum' => 1,
+                                'maximum' => 65535,
+                            ],
+                            'placeholder' => [
+                                'type' => 'string',
+                                'nullable' => false,
+                                'maxLength' => 255,
+                            ],
+                            'number_min' => [
+                                'type' => 'number',
+                                'nullable' => true,
+                            ],
+                            'number_max' => [
+                                'type' => 'number',
+                                'nullable' => true,
+                            ],
+                            'step' => [
+                                'type' => 'number',
+                                'nullable' => false,
+                                'minimum' => 0.001,
+                            ],
+                            'unit' => [
+                                'type' => 'string',
+                                'nullable' => false,
+                                'maxLength' => 255,
+                            ],
+                            'date_min' => [
+                                'type' => 'string',
+                                'nullable' => true,
+                                'format' => 'date',
+                            ],
+                            'date_max' => [
+                                'type' => 'string',
+                                'nullable' => true,
+                                'format' => 'date',
+                            ],
+                            'caption' => [
+                                'type' => 'string',
+                                'nullable' => false,
+                                'maxLength' => 500,
+                            ],
+                        ],
+                        'additionalProperties' => false,
+                    ],
+                    'show_if_question_id' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'show_if_option_id' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'SurveyQuestion',
+                'collection' => false,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'duplicateSurveyQuestion',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\SurveyQuestionsWriteResource',
+                'duplicateQuestion',
+            ],
+            'scope' => 'surveys:write',
+            'policy' => [
+                'name' => 'survey.manage',
+                'survey' => [
+                    'fact' => 'survey_question',
+                    'id' => 'path.survey_question_id',
+                    'field' => 'survey_id',
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'optional',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'survey_question_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'survey_question_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'SurveyQuestion',
+                'collection' => false,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'moveSurveyQuestion',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\SurveyQuestionsWriteResource',
+                'moveQuestion',
+            ],
+            'scope' => 'surveys:write',
+            'policy' => [
+                'name' => 'survey.manage',
+                'survey' => [
+                    'fact' => 'survey_question',
+                    'id' => 'path.survey_question_id',
+                    'field' => 'survey_id',
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'survey_question_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'survey_question_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'survey_page_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'index' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 0,
+                        'maximum' => 1000,
+                    ],
+                ],
+                'required' => [
+                    'survey_page_id',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'SurveyPage',
+                'collection' => false,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'setSurveyQuestionOptions',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\SurveyStructureMediaWriteResource',
+                'setOptions',
+            ],
+            'scope' => 'surveys:write',
+            'policy' => [
+                'name' => 'survey.manage',
+                'survey' => [
+                    'fact' => 'survey_question',
+                    'id' => 'path.survey_question_id',
+                    'field' => 'survey_id',
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'survey_question_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'option_role' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'choice',
+                            'row',
+                            'column',
+                        ],
+                    ],
+                ],
+                'required' => [
+                    'survey_question_id',
+                    'option_role',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'options' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'minItems' => 1,
+                        'maxItems' => 200,
+                        'items' => [
+                            'type' => 'object',
+                            'nullable' => false,
+                            'properties' => [
+                                'option_id' => [
+                                    'type' => 'integer',
+                                    'nullable' => true,
+                                    'format' => 'int64',
+                                    'minimum' => 1,
+                                    'maximum' => 4294967295,
+                                ],
+                                'label' => [
+                                    'type' => 'string',
+                                    'nullable' => false,
+                                    'pattern' => '[^ \\t\\r\\n]',
+                                    'minLength' => 1,
+                                    'maxLength' => 255,
+                                ],
+                                'value_num' => [
+                                    'type' => 'number',
+                                    'nullable' => true,
+                                ],
+                                'is_other' => [
+                                    'type' => 'boolean',
+                                    'nullable' => false,
+                                    'default' => false,
+                                ],
+                                'is_exclusive' => [
+                                    'type' => 'boolean',
+                                    'nullable' => false,
+                                    'default' => false,
+                                ],
+                            ],
+                            'required' => [
+                                'label',
+                            ],
+                            'additionalProperties' => false,
+                        ],
+                    ],
+                ],
+                'required' => [
+                    'options',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'SurveyOption',
+                'collection' => true,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
             'id' => 'listSurveyScopes',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\SurveysReadResource',
@@ -18177,6 +29865,76 @@ return [
                 'meta' => [
                     'truncated',
                 ],
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'createSurvey',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\SurveysWriteResource',
+                'create',
+            ],
+            'scope' => 'surveys:write',
+            'policy' => [
+                'name' => 'authenticated',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'optional',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'scope_type' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'ork',
+                            'kingdom',
+                            'park',
+                        ],
+                    ],
+                    'scope_id' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'title' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'pattern' => '[^ \\t\\r\\n]',
+                        'minLength' => 1,
+                        'maxLength' => 200,
+                    ],
+                ],
+                'required' => [
+                    'scope_type',
+                    'title',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'Survey',
+                'collection' => false,
             ],
             'replaces' => [],
             'deprecated' => false,
@@ -18275,6 +30033,248 @@ return [
             'sunset' => null,
         ],
         [
+            'id' => 'deleteSurvey',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\SurveysWriteResource',
+                'delete',
+            ],
+            'scope' => 'surveys:write',
+            'policy' => [
+                'name' => 'survey.manage',
+                'survey' => 'path.survey_id',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'survey_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'survey_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'updateSurvey',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\SurveysWriteResource',
+                'update',
+            ],
+            'scope' => 'surveys:write',
+            'policy' => [
+                'name' => 'survey.manage',
+                'survey' => 'path.survey_id',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'survey_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'survey_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'title' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'pattern' => '[^ \\t\\r\\n]',
+                        'minLength' => 1,
+                        'maxLength' => 200,
+                    ],
+                    'description' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 20000,
+                    ],
+                    'welcome_md' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 20000,
+                    ],
+                    'welcome_image_id' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'thanks_md' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 20000,
+                    ],
+                    'thanks_image_id' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'open_at' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'format' => 'local-date-time',
+                    ],
+                    'close_at' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'format' => 'local-date-time',
+                    ],
+                    'audience_kingdom_ids' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'maxItems' => 500,
+                        'uniqueItems' => true,
+                        'items' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'minimum' => 1,
+                            'maximum' => 4294967295,
+                        ],
+                    ],
+                    'audience_active_only' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'audience_min_tenure_months' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 0,
+                        'maximum' => 1200,
+                    ],
+                    'audience_recent_months' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 0,
+                        'maximum' => 120,
+                    ],
+                    'audience_occurrence_id' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'data_gate_enabled' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'results_share' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'none',
+                            'scoped',
+                            'all',
+                        ],
+                    ],
+                    'results_share_timing' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'ongoing',
+                            'after_close',
+                        ],
+                    ],
+                    'show_banner' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'show_progress' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'allow_resume' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'allow_edit' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'accent_color' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'pattern' => '^#[0-9a-fA-F]{6}$',
+                    ],
+                    'scope_type' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'ork',
+                            'kingdom',
+                            'park',
+                        ],
+                    ],
+                    'scope_id' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'Survey',
+                'collection' => false,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
             'id' => 'listSurveyActivity',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\SurveysReadResource',
@@ -18329,6 +30329,53 @@ return [
             'response' => [
                 'schema' => 'SurveyActivity',
                 'collection' => true,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'cloneSurvey',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\SurveysWriteResource',
+                'clone',
+            ],
+            'scope' => 'surveys:write',
+            'policy' => [
+                'name' => 'survey.manage',
+                'survey' => 'path.survey_id',
+            ],
+            'cost' => 5,
+            'cache' => null,
+            'idempotency' => 'optional',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'survey_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'survey_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'Survey',
+                'collection' => false,
             ],
             'replaces' => [],
             'deprecated' => false,
@@ -18397,6 +30444,214 @@ return [
             'sunset' => null,
         ],
         [
+            'id' => 'setSurveyCredit',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\SurveyCreditResource',
+                'setSurveyCredit',
+            ],
+            'scope' => 'surveys:write',
+            'policy' => [
+                'name' => 'domain',
+            ],
+            'cost' => 5,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'survey_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'survey_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'grantor_type' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'kingdom',
+                            'park',
+                        ],
+                    ],
+                    'grantor_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'grantor_type',
+                    'grantor_id',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'SurveyCreditChange',
+                'collection' => false,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'deleteSurveyCredit',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\SurveyCreditResource',
+                'deleteSurveyCredit',
+            ],
+            'scope' => 'surveys:write',
+            'policy' => [
+                'name' => 'domain',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'survey_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'survey_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'grantor_type' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'kingdom',
+                            'park',
+                        ],
+                    ],
+                    'grantor_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'grantor_type',
+                    'grantor_id',
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'createSurveyCreditReconciliation',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\SurveyCreditResource',
+                'createSurveyCreditReconciliation',
+            ],
+            'scope' => 'surveys:write',
+            'policy' => [
+                'name' => 'domain',
+            ],
+            'cost' => 5,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'survey_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'survey_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'grantor_type' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'kingdom',
+                            'park',
+                        ],
+                    ],
+                    'grantor_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'SurveyCreditReconciliation',
+                'collection' => false,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
             'id' => 'getSurveyDefinition',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\SurveysRespondentResource',
@@ -18447,6 +30702,82 @@ return [
             'replaces' => [],
             'deprecated' => false,
             'sunset' => null,
+        ],
+        [
+            'id' => 'setSurveyDraft',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\SurveyRespondResource',
+                'setSurveyDraft',
+            ],
+            'scope' => 'surveys:respond',
+            'policy' => [
+                'name' => 'authenticated',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 600000,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'survey_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'survey_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'answers_json' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'minLength' => 2,
+                        'maxLength' => 262144,
+                    ],
+                    'page_index' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 0,
+                        'maximum' => 65535,
+                        'default' => 0,
+                    ],
+                    'editing' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'default' => false,
+                    ],
+                ],
+                'required' => [
+                    'answers_json',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'SurveyDraftSave',
+                'collection' => false,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+            'audit' => 'respondent',
         ],
         [
             'id' => 'getSurveyEligibility',
@@ -18639,6 +30970,174 @@ return [
             'sunset' => null,
         ],
         [
+            'id' => 'createSurveyImage',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\SurveyStructureMediaWriteResource',
+                'createImage',
+            ],
+            'scope' => 'surveys:write',
+            'policy' => [
+                'name' => 'survey.manage',
+                'survey' => 'path.survey_id',
+            ],
+            'cost' => 5,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 2016384,
+            'body_types' => [
+                'multipart/form-data',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'survey_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'survey_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'SurveyImage',
+                'collection' => false,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'createSurveyPage',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\SurveyStructureWriteResource',
+                'createPage',
+            ],
+            'scope' => 'surveys:write',
+            'policy' => [
+                'name' => 'survey.manage',
+                'survey' => 'path.survey_id',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'optional',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'survey_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'survey_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'SurveyPage',
+                'collection' => false,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'setSurveyPageOrder',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\SurveyStructureWriteResource',
+                'setPageOrder',
+            ],
+            'scope' => 'surveys:write',
+            'policy' => [
+                'name' => 'survey.manage',
+                'survey' => 'path.survey_id',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'survey_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'survey_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'survey_page_ids' => [
+                        'type' => 'array',
+                        'nullable' => false,
+                        'minItems' => 1,
+                        'maxItems' => 1000,
+                        'uniqueItems' => true,
+                        'items' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'minimum' => 1,
+                            'maximum' => 4294967295,
+                        ],
+                    ],
+                ],
+                'required' => [
+                    'survey_page_ids',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'SurveyPage',
+                'collection' => true,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
             'id' => 'listSurveyResponses',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\SurveyResultsResource',
@@ -18740,6 +31239,259 @@ return [
             'replaces' => [],
             'deprecated' => false,
             'sunset' => null,
+        ],
+        [
+            'id' => 'createSurveyResponse',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\SurveyRespondResource',
+                'createSurveyResponse',
+            ],
+            'scope' => 'surveys:respond',
+            'policy' => [
+                'name' => 'authenticated',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'required',
+            'if_match' => false,
+            'max_body' => 600000,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'survey_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'survey_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'answers_json' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'minLength' => 2,
+                        'maxLength' => 262144,
+                    ],
+                    'consent' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'full',
+                            'partial',
+                            'anonymous',
+                        ],
+                    ],
+                    'duration_seconds' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 0,
+                        'maximum' => 2592000,
+                        'default' => 0,
+                    ],
+                    'credit_notice_acknowledged' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'default' => false,
+                    ],
+                ],
+                'required' => [
+                    'answers_json',
+                    'consent',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'SurveySubmission',
+                'collection' => false,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+            'audit' => 'respondent',
+        ],
+        [
+            'id' => 'deleteSurveyResponses',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\SurveysWriteResource',
+                'deleteResponses',
+            ],
+            'scope' => 'surveys:write',
+            'policy' => [
+                'name' => 'survey.manage',
+                'survey' => 'path.survey_id',
+            ],
+            'cost' => 5,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'survey_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'survey_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'confirm' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'dry_run' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'default' => false,
+                    ],
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'SurveyResponsesCleared',
+                'collection' => false,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'getSurveyResponsesMine',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\SurveyRespondResource',
+                'getSurveyResponsesMine',
+            ],
+            'scope' => 'surveys:respond',
+            'policy' => [
+                'name' => 'authenticated',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'survey_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'survey_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'SurveyMyResponse',
+                'collection' => false,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'replaceSurveyResponsesMine',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\SurveyRespondResource',
+                'replaceSurveyResponsesMine',
+            ],
+            'scope' => 'surveys:respond',
+            'policy' => [
+                'name' => 'authenticated',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 600000,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'survey_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'survey_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'answers_json' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'minLength' => 2,
+                        'maxLength' => 262144,
+                    ],
+                ],
+                'required' => [
+                    'answers_json',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'SurveySubmission',
+                'collection' => false,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+            'audit' => 'respondent',
         ],
         [
             'id' => 'getSurveyResults',
@@ -18919,6 +31671,120 @@ return [
             'sunset' => null,
         ],
         [
+            'id' => 'createSurveyStart',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\SurveyRespondResource',
+                'createSurveyStart',
+            ],
+            'scope' => 'surveys:respond',
+            'policy' => [
+                'name' => 'authenticated',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'survey_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'survey_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'SurveyEligibility',
+                'collection' => false,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+            'audit' => 'respondent',
+        ],
+        [
+            'id' => 'setSurveyStatus',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\SurveysWriteResource',
+                'setStatus',
+            ],
+            'scope' => 'surveys:write',
+            'policy' => [
+                'name' => 'survey.manage',
+                'survey' => 'path.survey_id',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'survey_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'survey_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'status' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'open',
+                            'closed',
+                            'archived',
+                        ],
+                    ],
+                ],
+                'required' => [
+                    'status',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'Survey',
+                'collection' => false,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
             'id' => 'listUnits',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\UnitsResource',
@@ -18984,6 +31850,87 @@ return [
             ],
             'replaces' => [
                 'Search/Unit',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'createUnit',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\UnitsWriteResource',
+                'create',
+            ],
+            'scope' => 'org:write',
+            'policy' => [
+                'name' => 'authenticated',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'optional',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'name' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'pattern' => '[^ \\t\\r\\n]',
+                        'minLength' => 1,
+                        'maxLength' => 100,
+                    ],
+                    'type' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'household',
+                            'company',
+                        ],
+                    ],
+                    'description' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 20000,
+                    ],
+                    'history' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 20000,
+                    ],
+                    'url' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'format' => 'uri',
+                        'pattern' => '^https?://',
+                        'maxLength' => 255,
+                    ],
+                ],
+                'required' => [
+                    'name',
+                    'type',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'Unit',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Unit/CreateUnit',
             ],
             'deprecated' => false,
             'sunset' => null,
@@ -19089,6 +32036,572 @@ return [
             'sunset' => null,
         ],
         [
+            'id' => 'updateUnit',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\UnitsWriteResource',
+                'update',
+            ],
+            'scope' => 'org:write',
+            'policy' => [
+                'name' => 'unit',
+                'id' => 'path.unit_id',
+                'role' => 'create',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'unit_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'unit_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'name' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'pattern' => '[^ \\t\\r\\n]',
+                        'minLength' => 1,
+                        'maxLength' => 100,
+                    ],
+                    'description' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 20000,
+                    ],
+                    'history' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 20000,
+                    ],
+                    'url' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'format' => 'uri',
+                        'pattern' => '^https?://',
+                        'maxLength' => 255,
+                    ],
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'Unit',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Unit/SetUnit',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'listUnitAuthorizations',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\AuthorizationGrantsResource',
+                'listUnit',
+            ],
+            'scope' => 'org:write',
+            'policy' => [
+                'name' => 'unit',
+                'id' => 'path.unit_id',
+                'role' => 'create',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'unit_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'unit_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'AuthorizationScopeGrant',
+                'collection' => true,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'createUnitAuthorization',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\AuthorizationGrantsResource',
+                'createUnit',
+            ],
+            'scope' => 'org:write',
+            'policy' => [
+                'name' => 'unit',
+                'id' => 'path.unit_id',
+                'role' => 'create',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'optional',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'unit_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'unit_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'role' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'edit',
+                            'create',
+                        ],
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                    'role',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'AuthorizationScopeGrant',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Authorization/AddAuthorization',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'deleteUnitAuthorization',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\AuthorizationGrantsResource',
+                'deleteUnit',
+            ],
+            'scope' => 'org:write',
+            'policy' => [
+                'name' => 'unit',
+                'id' => [
+                    'fact' => 'grant',
+                    'id' => 'path.authorization_id',
+                    'field' => 'unit_id',
+                    'parent' => 'path.unit_id',
+                ],
+                'role' => 'create',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'unit_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'authorization_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'unit_id',
+                    'authorization_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Authorization/RemoveAuthorization',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'setUnitBanner',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaBannerUploadWriteResource',
+                'setBanner',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'name' => 'unit',
+                'id' => 'path.unit_id',
+                'role' => 'create',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 1064960,
+            'body_types' => [
+                'multipart/form-data',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'unit_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'unit_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'Banner',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Banner/SetBanner',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'deleteUnitBanner',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaBannerRemoveWriteResource',
+                'deleteBanner',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'name' => 'unit',
+                'id' => 'path.unit_id',
+                'role' => 'create',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'unit_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'unit_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Banner/RemoveBanner',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'updateUnitBanner',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaBannerSettingsWriteResource',
+                'updateBanner',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'name' => 'unit',
+                'id' => 'path.unit_id',
+                'role' => 'create',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'unit_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'unit_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'show_logo' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'vignette' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                    ],
+                    'offset_x' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 0,
+                        'maximum' => 100,
+                    ],
+                    'offset_y' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 0,
+                        'maximum' => 100,
+                    ],
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'Banner',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Banner/UpdateBannerConfig',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'copyUnitBanner',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaBannerCopyWriteResource',
+                'copyBanner',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'name' => 'unit',
+                'id' => 'path.unit_id',
+                'role' => 'create',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'unit_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'unit_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'source_unit_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'source_unit_id',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'Banner',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Banner/CopyBanner',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'createUnitClaim',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\UnitsTransfersWriteResource',
+                'claim',
+            ],
+            'scope' => 'org:write',
+            'policy' => [
+                'name' => 'authenticated',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'unit_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'unit_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'UnitClaim',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Unit/ClaimUnit',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
             'id' => 'getUnitHeraldry',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\MediaReadResource',
@@ -19137,6 +32650,108 @@ return [
             'sunset' => null,
         ],
         [
+            'id' => 'setUnitHeraldry',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaHeraldryUploadWriteResource',
+                'setHeraldry',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'name' => 'unit',
+                'id' => 'path.unit_id',
+                'role' => 'create',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 364384,
+            'body_types' => [
+                'multipart/form-data',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'unit_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'unit_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'HeraldryInfo',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Heraldry/SetUnitHeraldry',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'deleteUnitHeraldry',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\MediaHeraldryRemoveWriteResource',
+                'deleteHeraldry',
+            ],
+            'scope' => 'media:write',
+            'policy' => [
+                'name' => 'unit',
+                'id' => 'path.unit_id',
+                'role' => 'create',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'unit_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'unit_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Heraldry/RemoveUnitHeraldry',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
             'id' => 'listUnitMembers',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\UnitsResource',
@@ -19179,6 +32794,563 @@ return [
                 'collection' => true,
             ],
             'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'createUnitMember',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\UnitsMembersWriteResource',
+                'create',
+            ],
+            'scope' => 'org:write',
+            'policy' => [
+                'name' => 'unit',
+                'id' => 'path.unit_id',
+                'role' => 'create',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'unit_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'unit_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'role' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'captain',
+                            'lord',
+                            'member',
+                            'owner',
+                            'organizer',
+                        ],
+                    ],
+                    'title' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 100,
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                    'role',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'UnitMember',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Unit/AddMember',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'deleteUnitMember',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\UnitsMembersWriteResource',
+                'delete',
+            ],
+            'scope' => 'org:write',
+            'policy' => [
+                'name' => 'unit',
+                'id' => [
+                    'fact' => 'unit_member',
+                    'id' => 'path.unit_member_id',
+                    'field' => 'unit_id',
+                    'parent' => 'path.unit_id',
+                ],
+                'role' => 'create',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'unit_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'unit_member_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'unit_id',
+                    'unit_member_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Unit/RemoveMember',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'updateUnitMember',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\UnitsMembersWriteResource',
+                'update',
+            ],
+            'scope' => 'org:write',
+            'policy' => [
+                'name' => 'unit',
+                'id' => [
+                    'fact' => 'unit_member',
+                    'id' => 'path.unit_member_id',
+                    'field' => 'unit_id',
+                    'parent' => 'path.unit_id',
+                ],
+                'role' => 'create',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'unit_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                    'unit_member_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'unit_id',
+                    'unit_member_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'role' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'captain',
+                            'lord',
+                            'member',
+                            'owner',
+                            'organizer',
+                        ],
+                    ],
+                    'title' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'maxLength' => 100,
+                    ],
+                    'active' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'enum' => [
+                            false,
+                        ],
+                    ],
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'UnitMember',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Unit/SetMember',
+                'Unit/RetireMember',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'createUnitMerge',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\UnitsTransfersWriteResource',
+                'merge',
+            ],
+            'scope' => 'org:write',
+            'policy' => [
+                'all' => [
+                    [
+                        'name' => 'unit',
+                        'id' => 'path.unit_id',
+                        'role' => 'create',
+                    ],
+                    [
+                        'name' => 'unit',
+                        'id' => 'body.into_unit_id',
+                        'role' => 'create',
+                    ],
+                ],
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'required',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'unit_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'unit_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'into_unit_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'into_unit_id',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'UnitMerge',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Unit/MergeUnits',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'setUnitOwner',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\UnitsTransfersWriteResource',
+                'setOwner',
+            ],
+            'scope' => 'org:write',
+            'policy' => [
+                'name' => 'unit',
+                'id' => 'path.unit_id',
+                'role' => 'create',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'unit_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'unit_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'player_id',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Unit/TransferOwnership',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'retireUnit',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\UnitsWriteResource',
+                'retire',
+            ],
+            'scope' => 'org:write',
+            'policy' => [
+                'name' => 'unit',
+                'id' => 'path.unit_id',
+                'role' => 'create',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'unit_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'unit_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'Unit',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Unit/RetireUnit',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'restoreUnit',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\UnitsWriteResource',
+                'restore',
+            ],
+            'scope' => 'org:write',
+            'policy' => [
+                'name' => 'unit.officer',
+                'id' => 'path.unit_id',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'unit_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'unit_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Unit/RestoreUnit',
+            ],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'setUnitType',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\UnitsWriteResource',
+                'setType',
+            ],
+            'scope' => 'org:write',
+            'policy' => [
+                'name' => 'unit',
+                'id' => 'path.unit_id',
+                'role' => 'create',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'unit_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'unit_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'type' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'household',
+                            'company',
+                        ],
+                    ],
+                ],
+                'required' => [
+                    'type',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'Unit',
+                'collection' => false,
+            ],
+            'replaces' => [
+                'Unit/ConvertToHousehold',
+                'Unit/ConvertToCompany',
+            ],
             'deprecated' => false,
             'sunset' => null,
         ],

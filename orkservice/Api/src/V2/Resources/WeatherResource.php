@@ -31,7 +31,6 @@ final class WeatherResource extends WeatherMapping
             . 'on the date, how many carry each warning badge (extreme heat, frostbite risk, thunderstorms, severe wind, very high UV), '
             . 'the worst-hit park, and how many events in the next seven days are on or near a warning. It reads only the forecast cache '
             . 'and never contacts a weather service. The date defaults to today. Anyone may call it, with or without a key.',
-        tags: ['Weather'],
         security: [[], ['orkKey' => []]],
         parameters: [
             new OA\Parameter(name: 'date', in: 'query', required: false, description: 'The day to summarise; defaults to today.', schema: new OA\Schema(type: 'string', format: 'date', maxLength: 10, example: '2026-12-05')),
@@ -61,7 +60,6 @@ final class WeatherResource extends WeatherMapping
             . 'from the cache and its safety badges, worst weather first. A park whose forecast is missing says why in `forecast_status`. '
             . 'It reads only the forecast cache and never contacts a weather service. The date defaults to today. '
             . 'Anyone may call it, with or without a key.',
-        tags: ['Weather'],
         security: [[], ['orkKey' => []]],
         parameters: [
             new OA\Parameter(name: 'date', in: 'query', required: false, description: 'The day to list; defaults to today.', schema: new OA\Schema(type: 'string', format: 'date', maxLength: 10, example: '2026-12-05')),
@@ -91,7 +89,6 @@ final class WeatherResource extends WeatherMapping
             . 'start day and the safety badges of that forecast, ordered by start. Draft events are never listed. A forecast is null when the '
             . 'cache has none for that place and day. It reads only the forecast cache and never contacts a weather service. '
             . 'Anyone may call it, with or without a key.',
-        tags: ['Weather'],
         security: [[], ['orkKey' => []]],
         parameters: [
             new OA\Parameter(name: 'days', in: 'query', required: false, description: 'How many days ahead to look.', schema: new OA\Schema(type: 'integer', minimum: 1, maximum: 14, default: 7, example: 7)),
@@ -127,7 +124,6 @@ final class WeatherResource extends WeatherMapping
         description: 'Returns the sentence the website shows under its weather page header, such as "Forecasts updated within the last hour.", '
             . 'worked out from the median age of the cached park forecasts. The phrase is null when the cache holds no forecasts. '
             . 'Anyone may call it, with or without a key.',
-        tags: ['Weather'],
         security: [[], ['orkKey' => []]],
         responses: [
             new OA\Response(response: 200, description: 'The freshness phrase.', content: new OA\JsonContent(ref: '#/components/schemas/WeatherFreshnessEnvelope')),
@@ -151,7 +147,6 @@ final class WeatherResource extends WeatherMapping
         description: 'Returns, for each date asked (at most 31), the worst safety badge among the parks playing in person that day: `none` when no '
             . 'park plays, `ok` when parks play and none carries a badge, else `caution` or `warning`. The website uses it for the warning dots on '
             . 'its date strip. Dates are answered in the order given, repeats once. It reads only the forecast cache. Anyone may call it, with or without a key.',
-        tags: ['Weather'],
         security: [[], ['orkKey' => []]],
         parameters: [
             new OA\Parameter(name: 'dates', in: 'query', required: true, description: 'Comma-separated dates (YYYY-MM-DD), at most 31.', style: 'form', explode: false, schema: new OA\Schema(type: 'array', minItems: 1, maxItems: 31, items: new OA\Items(type: 'string', format: 'date', maxLength: 10, example: '2026-12-05'))),

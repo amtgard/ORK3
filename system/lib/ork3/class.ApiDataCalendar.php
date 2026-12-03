@@ -232,7 +232,131 @@ class ApiDataCalendar extends Ork3
         return array_slice($rows, 0, self::ICS_CAP);
     }
 
-    /** db->DataSet() never returns false: a failed query is visible only in its SQLSTATE (and would read as "no rows"). */
+    // ---------------------------------------------------------------------------------------------------------
+    // Writes (W-13). Each returns the standard FLAT status [Status, Error, Detail]: 0 success, -1 not found (the wrapper's
+    // own check, because the domain answers "invalid parameter" for an unknown item), 4 invalid, 5 not authorised.
+    // ---------------------------------------------------------------------------------------------------------
+
+    /**
+     * The stored item as the domain's update call takes it (name, description, all_day, event_start, event_end, is_officer_only,
+     * is_locals_only, color), read through a bound query; null for an unknown item.
+     *
+     * @return array<string,mixed>|null
+     */
+    public function item_row(int $item_id): ?array
+    {
+        $this->db->Clear();
+        $this->db->iid = $item_id;
+        $rs = $this->db->DataSet(
+            'SELECT name, description, all_day, event_start, event_end, is_officer_only, is_locals_only, color FROM '
+            . DB_PREFIX . 'calendar_item WHERE calendar_item_id = :iid'
+        );
+        $this->assertOk($rs, 'item_row');
+        return ($rs && $rs->Next()) ? $rs->CurrentFieldSet() : null;
+    }
+
+    /**
+     * Creates an item through CalendarItem::CreateCalendarItem. $f holds `park_id` and `kingdom_id` (the wrapper's caller derived the
+     * kingdom from the park, so the pair is consistent; a kingdom item has `park_id` 0), `name`, `description`, `all_day`, `start`,
+     * `end`, `is_officer_only`, `is_locals_only` and `color`. The new id is in `Detail` on success.
+     *
+     * @param array<string,mixed> $f
+     * @return array{Status:int,Error:string,Detail:mixed}
+     */
+    public function create_item(string $token, array $f): array
+    {
+        $allDay = ($f['all_day'] ?? false) === true;
+        $order = self::order_error($allDay, (string)$f['start'], (string)$f['end']);
+        if ($order !== null) {
+            return ['Status' => 4, 'Error' => $order, 'Detail' => null];
+        }
+        $r = (new CalendarItem())->CreateCalendarItem([
+            'Token' => $token,
+            'KingdomId' => (int)($f['kingdom_id'] ?? 0),
+            'ParkId' => (int)($f['park_id'] ?? 0),
+            'Name' => (string)$f['name'],
+            'Description' => (string)($f['description'] ?? ''),
+            'AllDay' => $allDay ? 1 : 0,
+            'EventStart' => (string)$f['start'],
+            'EventEnd' => (string)$f['end'],
+            'IsOfficerOnly' => ($f['is_officer_only'] ?? false) === true ? 1 : 0,
+            'IsLocalsOnly' => ($f['is_locals_only'] ?? false) === true ? 1 : 0,
+            'Color' => (string)($f['color'] ?? ''),
+        ]);
+        return self::flat($r);
+    }
+
+    /**
+     * PATCH over CalendarItem::UpdateCalendarItem (P3-11), which blanks every absent key: reads the row, overlays only the keys in
+     * $changes (`name`, `description` (null clears it), `all_day`, `start`, `end`, `is_officer_only`, `is_locals_only`, `color`) and
+     * calls the domain once with the actor's token. The item's park and kingdom never change. Unknown item: Status -1. An end before
+     * the merged start is Status 4. Without If-Match the read-merge-write race is accepted.
+     *
+     * @param array<string,mixed> $changes
+     * @return array{Status:int,Error:string,Detail:mixed}
+     */
+    public function update_item(string $token, int $item_id, array $changes): array
+    {
+        $row = $this->item_row($item_id);
+        if ($row === null) {
+            return ['Status' => -1, 'Error' => 'Not found', 'Detail' => null];
+        }
+        $has = static fn (string $k): bool => array_key_exists($k, $changes);
+        $allDay = $has('all_day') ? $changes['all_day'] === true : (int)$row['all_day'] === 1;
+        $start = $has('start') ? (string)$changes['start'] : (string)$row['event_start'];
+        $end = $has('end') ? (string)$changes['end'] : (string)$row['event_end'];
+        $order = self::order_error($allDay, $start, $end);
+        if ($order !== null) {
+            return ['Status' => 4, 'Error' => $order, 'Detail' => null];
+        }
+        $r = (new CalendarItem())->UpdateCalendarItem([
+            'Token' => $token,
+            'CalendarItemId' => $item_id,
+            'Name' => $has('name') ? (string)$changes['name'] : (string)$row['name'],
+            'Description' => $has('description') ? (string)($changes['description'] ?? '') : (string)($row['description'] ?? ''),
+            'AllDay' => $allDay ? 1 : 0,
+            'EventStart' => $start,
+            'EventEnd' => $end,
+            'IsOfficerOnly' => $has('is_officer_only') ? ($changes['is_officer_only'] === true ? 1 : 0) : (int)$row['is_officer_only'],
+            'IsLocalsOnly' => $has('is_locals_only') ? ($changes['is_locals_only'] === true ? 1 : 0) : (int)$row['is_locals_only'],
+            'Color' => $has('color') ? (string)$changes['color'] : (string)$row['color'],
+        ]);
+        return self::flat($r);
+    }
+
+    /** CalendarItem::DeleteCalendarItem. Unknown item: Status -1 (the domain would say "invalid parameter"). */
+    public function delete_item(string $token, int $item_id): array
+    {
+        if ($this->item_row($item_id) === null) {
+            return ['Status' => -1, 'Error' => 'Not found', 'Detail' => null];
+        }
+        return self::flat((new CalendarItem())->DeleteCalendarItem(['Token' => $token, 'CalendarItemId' => $item_id]));
+    }
+
+    /** The domain silently clamps an end before the start; the API refuses it. All-day items compare their dates only. */
+    private static function order_error(bool $allDay, string $start, string $end): ?string
+    {
+        $norm = static function (string $v) use ($allDay): string {
+            $v = str_replace('T', ' ', trim($v));
+            if ($allDay) {
+                return substr($v, 0, 10);
+            }
+            return strlen($v) === 16 ? $v . ':00' : substr($v, 0, 19);
+        };
+        return $norm($end) < $norm($start) ? 'The end is before the start.' : null;
+    }
+
+    /** @return array{Status:int,Error:string,Detail:mixed} */
+    private static function flat($r): array
+    {
+        return [
+            'Status' => (int)($r['Status'] ?? 1),
+            'Error' => (string)($r['Error'] ?? ''),
+            'Detail' => $r['Detail'] ?? null,
+        ];
+    }
+
+    /** A DataSet call never returns false: a failed query is visible only in its SQLSTATE (and would read as "no rows"). */
     private function assertOk($rs, string $what): void
     {
         $err = is_object($rs) && isset($rs->__ERROR[0]) ? $rs->__ERROR[0] : null;

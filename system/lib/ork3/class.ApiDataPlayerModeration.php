@@ -92,8 +92,8 @@ class ApiDataPlayerModeration extends Ork3
     }
 
     /**
-     * The CANONICAL "is the target's authority covered by the actor" check (orchestrator rulings on W-02; W-01's
-     * `ApiDataPlayers::authority_covered` is to be consolidated onto this one). Moderation of ANOTHER player
+     * The CANONICAL "is the target's authority covered by the actor" check (orchestrator rulings on W-02; the only
+     * implementation: W-01's credential, email and officer-field writes call it too). Moderation of ANOTHER player
      * (suspension, ban, restriction, deactivation) is refused (403) when the target holds org authority beyond the
      * actor's, so a kingdom officer cannot suspend a global admin and lock them out of the ORK, nor a park officer retire
      * their own Monarch. Stricter than the website.
@@ -107,11 +107,20 @@ class ApiDataPlayerModeration extends Ork3
      *   - each `ork_officer` seat: Monarch, Regent and Prime Minister need `create`, Champion, GMR and any other seat
      *     `edit`, over the seat's park (when set) or kingdom.
      * What does not count (they confer no power over players or orgs):
-     *   - `unit_id` and `event_id` on a grant row (unit leaders and event staff stay moderatable by their Monarch);
+     *   - `unit_id` and `event_id` on a grant row, and event staff rows (unit leaders and event staff stay moderatable by
+     *     their Monarch);
      *   - a non-admin row with every scope column zero (inert);
      *   - event ownership (`ork_event.mundane_id`). The merge guard (`merge_player`) does count it, because a merge
      *     hands the ownership, and its AUTH_EVENT, to the survivor.
-     * A grant or seat in another kingdom is covered only by someone who covers that scope (intended).
+     * A grant or seat in another kingdom is covered only by someone who covers that scope (ruling 7), with one
+     * exception in the LENIENT set (wave 3B fix, W-08 review I-1; updates ruling 7 for moderation only): a park or
+     * kingdom grant, or a seat, OUTSIDE the target's home kingdom family (the home kingdom's top kingdom and that top's
+     * principalities) is also covered when the actor holds `create` over the target's home kingdom (`HasAuthority`
+     * walks a principality up to its top kingdom, so the family's top Monarch counts). Otherwise anyone with park create
+     * in kingdom A could shield a kingdom B player from their own Monarch by granting them `edit` on a park of A (250 of
+     * 2,027 park and kingdom grants on the dev copy are held by players homed in another kingdom, so such grants are
+     * legitimate and cannot simply be refused). The STRICT set keeps ruling 7: a credential takeover must not hand over
+     * another kingdom's power.
      *
      * Checks run on `Ork3::$Lib->authorization`, which is the masked instance on an API write (U-P3-2): an admin
      * covers everything only through a key with `admin:write`.
@@ -119,8 +128,24 @@ class ApiDataPlayerModeration extends Ork3
      * STRICT set (`$strict = true`; orchestrator ruling at the W-01 re-review): credential and email writes to another
      * player hand the whole account to the actor, so they ALSO count, in addition to everything above:
      *   - `event_id` on a grant row: `HasAuthority(actor, Event, event_id, <row role>)`;
-     *   - `unit_id` on a grant row: `HasAuthority(actor, Unit, unit_id, <row role>)`;
-     *   - every event the target owns (`ork_event.mundane_id`): `HasAuthority(actor, Event, event_id, edit)`.
+     *   - `unit_id` on a grant row: covered when the actor holds unit-officer authority over that unit
+     *     (`Authorization::HasUnitOfficerAuthority`, the check the kernel's `unit.officer` policy uses: a global admin,
+     *     or EDIT authority over a park or kingdom where an ACTIVE member of the unit is homed; for a unit with no
+     *     active member, any park or kingdom of anyone ever on its roster), or `HasAuthority(actor, Unit, unit_id,
+     *     <row role>)`. Wave 3B fix (W-09 review): any player can plant a unit manager grant on another (create a unit,
+     *     add them, hand them ownership); a unit officer already holds the power the grant carries, so the victim's own
+     *     park officer is not locked out of their credentials. A unit whose roster sits only elsewhere still needs an
+     *     officer of THAT park or kingdom;
+     *   - every event the target owns (`ork_event.mundane_id`): `HasAuthority(actor, Event, event_id, edit)`, or
+     *     `create` over the target's home kingdom (wave 3B fix part 3: one legacy personal event no longer shields a
+     *     player's credentials from their own Monarch; the API itself creates events only for kingdoms and parks);
+     *   - every event on whose occurrence staff the target sits with `can_manage` (`ork_event_staff`; CL-P3B: a managing
+     *     staffer adds and removes staff and changes the occurrence) or `can_attendance` (wave 3B fix part 3: attendance
+     *     staff record attendance credits): `HasAuthority(actor, Event, event_id, edit)`, or `create` over the target's
+     *     home kingdom, the event-grant rule below. Schedule and feast staff are not counted.
+     *   - In the strict set an `event_id` or `unit_id` grant is ALSO covered when the actor holds `create` over the
+     *     target's home kingdom (wave 3B fix, W-08 review I-2: anyone can create a personal event or a unit and grant the
+     *     victim `edit` on it, and a personal event has no roster path; Monarch level, never a park officer).
      * Moderation callers keep the lenient set (`false`).
      */
     public function authority_covered(int $actor_id, int $target_id, bool $strict = false): bool
@@ -129,6 +154,24 @@ class ApiDataPlayerModeration extends Ork3
             return true;
         }
         $auth = Ork3::$Lib->authorization;
+        // Lazily: whether the actor holds create over the target's home kingdom, and the home kingdom family.
+        $homeCreate = null;
+        $family = null;
+        $holdsHomeCreate = function () use (&$homeCreate, $auth, $actor_id, $target_id): bool {
+            if ($homeCreate === null) {
+                $home = (int)($this->moderation_state($target_id)['kingdom_id'] ?? 0);
+                $homeCreate = $home > 0 && (bool)$auth->HasAuthority($actor_id, AUTH_KINGDOM, $home, AUTH_CREATE);
+            }
+            return $homeCreate;
+        };
+        $outsideFamily = function (int $kingdom) use (&$family, $target_id): bool {
+            if ($family === null) {
+                $family = $this->kingdom_family((int)($this->moderation_state($target_id)['kingdom_id'] ?? 0));
+            }
+            return $kingdom > 0 && !in_array($kingdom, $family, true);
+        };
+        // lenient only: an out-of-family park or kingdom scope is also covered by home-kingdom create (I-1)
+        $foreignCovered = fn (int $kingdom): bool => !$strict && $outsideFamily($kingdom) && $holdsHomeCreate();
         $this->db->Clear();
         $this->db->mid = $target_id;
         $rs = $this->db->DataSet('SELECT park_id, kingdom_id, event_id, unit_id, role FROM ' . DB_PREFIX . 'authorization WHERE mundane_id = :mid');
@@ -147,16 +190,22 @@ class ApiDataPlayerModeration extends Ork3
                 }
                 continue; // otherwise an inert row
             }
-            if ($park > 0 && !$auth->HasAuthority($actor_id, AUTH_PARK, $park, $role)) {
+            if ($park > 0 && !$auth->HasAuthority($actor_id, AUTH_PARK, $park, $role)
+                && !$foreignCovered($this->park_kingdom($park))) {
                 return false;
             }
-            if ($kingdom > 0 && !$auth->HasAuthority($actor_id, AUTH_KINGDOM, $kingdom, $role)) {
+            if ($kingdom > 0 && !$auth->HasAuthority($actor_id, AUTH_KINGDOM, $kingdom, $role)
+                && !$foreignCovered($kingdom)) {
                 return false;
             }
-            if ($strict && (int)$g['event_id'] > 0 && !$auth->HasAuthority($actor_id, AUTH_EVENT, (int)$g['event_id'], $role)) {
+            if ($strict && (int)$g['event_id'] > 0 && !$auth->HasAuthority($actor_id, AUTH_EVENT, (int)$g['event_id'], $role)
+                && !$holdsHomeCreate()) {
                 return false;
             }
-            if ($strict && (int)$g['unit_id'] > 0 && !$auth->HasAuthority($actor_id, AUTH_UNIT, (int)$g['unit_id'], $role)) {
+            if ($strict && (int)$g['unit_id'] > 0
+                && !$auth->HasUnitOfficerAuthority($actor_id, (int)$g['unit_id'])
+                && !$auth->HasAuthority($actor_id, AUTH_UNIT, (int)$g['unit_id'], $role)
+                && !$holdsHomeCreate()) {
                 return false;
             }
             // lenient set: unit_id / event_id are not counted
@@ -171,7 +220,25 @@ class ApiDataPlayerModeration extends Ork3
                 $owned[] = (int)$rs->event_id;
             }
             foreach ($owned as $eventId) {
-                if (!$auth->HasAuthority($actor_id, AUTH_EVENT, $eventId, AUTH_EDIT)) {
+                // wave 3B fix part 3: home-kingdom create covers owned (legacy personal) events, as every event rule
+                if (!$auth->HasAuthority($actor_id, AUTH_EVENT, $eventId, AUTH_EDIT) && !$holdsHomeCreate()) {
+                    return false;
+                }
+            }
+            // CL-P3B: managing staff (`can_manage`) of an occurrence hold that event's power, like an event grant;
+            // wave 3B fix part 3: so do attendance staff (`can_attendance`), who record attendance credits.
+            $this->db->Clear();
+            $this->db->mid = $target_id;
+            $rs = $this->db->DataSet('SELECT DISTINCT d.event_id FROM ' . DB_PREFIX . 'event_staff s'
+                . ' JOIN ' . DB_PREFIX . 'event_calendardetail d ON d.event_calendardetail_id = s.event_calendardetail_id'
+                . ' WHERE s.mundane_id = :mid AND (s.can_manage = 1 OR s.can_attendance = 1)');
+            $this->check($rs, 'authority_covered');
+            $managed = [];
+            while ($rs && $rs->Next()) {
+                $managed[] = (int)$rs->event_id;
+            }
+            foreach ($managed as $eventId) {
+                if ($eventId > 0 && !$auth->HasAuthority($actor_id, AUTH_EVENT, $eventId, AUTH_EDIT) && !$holdsHomeCreate()) {
                     return false;
                 }
             }
@@ -188,7 +255,9 @@ class ApiDataPlayerModeration extends Ork3
             $need = in_array((string)$seat['role'], ['Monarch', 'Regent', 'Prime Minister'], true) ? AUTH_CREATE : AUTH_EDIT;
             $ok = (int)$seat['park_id'] > 0
                 ? $auth->HasAuthority($actor_id, AUTH_PARK, (int)$seat['park_id'], $need)
-                : $auth->HasAuthority($actor_id, AUTH_KINGDOM, (int)$seat['kingdom_id'], $need);
+                    || $foreignCovered($this->park_kingdom((int)$seat['park_id']))
+                : $auth->HasAuthority($actor_id, AUTH_KINGDOM, (int)$seat['kingdom_id'], $need)
+                    || $foreignCovered((int)$seat['kingdom_id']);
             if (!$ok) {
                 return false;
             }
@@ -419,10 +488,15 @@ class ApiDataPlayerModeration extends Ork3
     /**
      * `Player::MovePlayer` to `$park_id` with `Waivered` fixed to 0, as on the website (P3-12, H-02 RT-26), between the
      * roster busts of the website's `move_player` (before: the source park's rosters, after: the destination's) and
-     * the profile bust.
+     * the profile bust. Refused with 5 (403), before anything changes, when the target holds authority the actor does
+     * not cover (lenient `authority_covered`, wave 3A review I-2): otherwise an officer of the destination park alone
+     * could pull another kingdom's Monarch into their park and become that Monarch's officer.
      */
-    public function move_player(int $player_id, int $park_id, string $token): array
+    public function move_player(int $player_id, int $park_id, int $actor_id, string $token): array
     {
+        if (!$this->authority_covered($actor_id, $player_id)) {
+            return self::uncovered();
+        }
         $player = new Player();
         $player->bustRosterCachesForPlayer($player_id);
         $r = self::flat($player->MovePlayer([
@@ -435,6 +509,45 @@ class ApiDataPlayerModeration extends Ork3
             $this->bust($player_id);
         }
         return $r;
+    }
+
+    /**
+     * A kingdom's family: its top kingdom (itself, or its parent when it is a principality) and every principality of
+     * that top. Empty for 0.
+     *
+     * @return list<int>
+     */
+    private function kingdom_family(int $kingdom_id): array
+    {
+        if ($kingdom_id <= 0) {
+            return [];
+        }
+        $this->db->Clear();
+        $this->db->kid = $kingdom_id;
+        $rs = $this->db->DataSet('SELECT parent_kingdom_id FROM ' . DB_PREFIX . 'kingdom WHERE kingdom_id = :kid');
+        $this->check($rs, 'kingdom_family');
+        $parent = $rs && $rs->Next() ? (int)$rs->parent_kingdom_id : 0;
+        $top = $parent > 0 ? $parent : $kingdom_id;
+        $this->db->Clear();
+        $this->db->top = $top;
+        $this->db->top2 = $top;
+        $rs = $this->db->DataSet('SELECT kingdom_id FROM ' . DB_PREFIX . 'kingdom WHERE kingdom_id = :top OR parent_kingdom_id = :top2');
+        $this->check($rs, 'kingdom_family');
+        $out = [];
+        while ($rs && $rs->Next()) {
+            $out[] = (int)$rs->kingdom_id;
+        }
+        return $out;
+    }
+
+    /** The kingdom a park belongs to, 0 when unknown. */
+    private function park_kingdom(int $park_id): int
+    {
+        $this->db->Clear();
+        $this->db->pid = $park_id;
+        $rs = $this->db->DataSet('SELECT kingdom_id FROM ' . DB_PREFIX . 'park WHERE park_id = :pid');
+        $this->check($rs, 'park_kingdom');
+        return $rs && $rs->Next() ? (int)$rs->kingdom_id : 0;
     }
 
     /** What authority the player holds, as a phrase for the 409 detail, or null when none (merge guard, P3-25d). */

@@ -14,7 +14,7 @@ use Ork\ApiSpec\SpecWriter;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-foreach (['BuildError', 'Scanner', 'SchemaCompiler', 'RouteCompiler', 'SpecWriter', 'Linter'] as $class) {
+foreach (['BuildError', 'Scanner', 'SchemaCompiler', 'RouteCompiler', 'NavManifest', 'SpecWriter', 'Linter'] as $class) {
     require_once dirname(__DIR__, 4) . '/tools/api-spec/src/' . $class . '.php';
 }
 
@@ -511,6 +511,7 @@ final class LinterTest extends TestCase
         preg_match_all('/^\| ((?:OP|PA|RB|RS|SC|DOC|MAP)-\d\d) \|/m', $standard, $m);
         $covered = array_map(static fn (array $case): string => $case[0], self::failing());
         $covered = array_merge($covered, ['OP-12', 'DOC-01', 'DOC-03']); // the three with their own tests below
+        $covered[] = 'OP-17'; // Linter::sourceTags, over the scanned document: NavManifestTest
         foreach ($m[1] as $rule) {
             $this->assertContains($rule, $covered, "$rule has no failing fixture");
         }

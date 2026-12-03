@@ -76,7 +76,6 @@ final class ParksWriteResource
             . 'abbreviation must be unused in the kingdom. A name that a park of the same kingdom already uses is 409 `park_name_taken`; a name used in another kingdom gets a short suffix '
             . '(website behaviour), so read the name from the response. An `Idempotency-Key` is required, so a retry never creates a second park. '
             . 'The meeting place, website and heraldry are set afterwards.',
-        tags: ['Parks'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/IdempotencyKey')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/ParkInput')),
@@ -148,7 +147,6 @@ final class ParksWriteResource
             . '(the website silently ignores such a change). A changed address is looked up on the map, which sets the coordinates. '
             . 'A park is moved to another kingdom with `POST /parks/{park_id}/transfers`, retired with `PUT /parks/{park_id}/active`, '
             . 'and its heraldry is a separate upload.',
-        tags: ['Parks'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/ParkId')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/ParkPatch')),
@@ -207,7 +205,6 @@ final class ParksWriteResource
         description: 'Sets whether the park is active and returns it: `active: false` retires it, `active: true` restores it. A retired park '
             . 'stays readable and keeps its players, days and history. Needs edit authority over the park\'s kingdom; a caller without it '
             . 'gets 404, because the kingdom is derived from the park. Repeating the call is harmless.',
-        tags: ['Parks'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/ParkId')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/ParkActiveInput')),

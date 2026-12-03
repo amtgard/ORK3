@@ -116,6 +116,31 @@ final class SurveyMapping
     }
 
     /**
+     * A survey's images (image_id => `SurveyImage`) and its flat question rows, each with its options under `options`,
+     * composed from the pure readers (extracted verbatim from the respondent runner, P3-14, so the writes read back
+     * exactly what the definition GET and the runner emit).
+     *
+     * @return array{images: array<int,array>, questions: list<array>}
+     */
+    public static function load(\ApiDataSurveys $data, \Survey $survey, int $surveyId): array
+    {
+        $images = [];
+        foreach ($data->survey_images($surveyId) as $img) {
+            $images[(int) $img['image_id']] = self::image($img, $survey);
+        }
+        $options = [];
+        foreach ($data->survey_options($surveyId) as $o) {
+            $options[(int) $o['question_id']][] = $o;
+        }
+        $questions = [];
+        foreach ($data->survey_questions($surveyId) as $q) {
+            $q['options'] = $options[(int) $q['question_id']] ?? [];
+            $questions[] = $q;
+        }
+        return ['images' => $images, 'questions' => $questions];
+    }
+
+    /**
      * Pages with their questions nested, in survey order. $questions are flat rows (each with `page_id`, decoded or
      * raw `settings`, and its options under `Options` or `options`); $images is image_id => `SurveyImage`.
      *

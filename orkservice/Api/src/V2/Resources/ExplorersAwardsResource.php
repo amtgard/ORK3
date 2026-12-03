@@ -38,7 +38,6 @@ final class ExplorersAwardsResource
         summary: 'Get the Award Explorer criteria, columns and options',
         description: 'Returns what an Award Explorer filter may use: the criteria with their operators and notes, the columns (with the defaults), and the named '
             . 'catalog awards (with their picker group), kingdoms, parks and peerage classes. For any signed-in caller. Cached on the server for 10 minutes.',
-        tags: ['Explorers'],
         security: [['orkKey' => [], 'bearer' => []]],
         responses: [
             new OA\Response(response: 200, description: 'The registry.', content: new OA\JsonContent(ref: '#/components/schemas/ExplorerRegistryEnvelope')),
@@ -85,7 +84,6 @@ final class ExplorersAwardsResource
             . 'say when more follow; `total` is counted only with `with_total`. For any signed-in caller. Charged 25 and counted against the per-caller daily explorer '
             . 'allowance (300 a day, shared with the Population Explorer; 429 when spent). One run per caller at a time (429 with `Retry-After`); each database statement is limited to 10 seconds '
             . '(503 `timeout`); 503 `busy` when every explorer slot of the site is in use. Recorded in the audit log.',
-        tags: ['Explorers'],
         security: [['orkKey' => [], 'bearer' => []]],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/ExplorerAwardQuery')),
         responses: [

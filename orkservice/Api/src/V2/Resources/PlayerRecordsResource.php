@@ -37,7 +37,6 @@ final class PlayerRecordsResource
             . 'flagged revoked yet still held by the player; like the website, this list keeps them. Awards stripped from the '
             . 'player are not listed here; their own list is restricted to officers. Pages are stable: records added while a client pages '
             . 'through never repeat or shift a row. Any application key may call it.',
-        tags: ['Players'],
         security: [['orkKey' => []], ['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/PlayerId'),
@@ -96,7 +95,6 @@ final class PlayerRecordsResource
         description: 'Returns every active class with the weeks and sign-ins the player has as that class and the credits toward its levels '
             . '(attendance plus bonus credits; reconciled credits are separate). Classes the player never played are listed with zeros. '
             . 'Any application key may call it; there is no keyless access. Cached for a minute.',
-        tags: ['Players'],
         security: [['orkKey' => []], ['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId')],
         responses: [
@@ -143,7 +141,6 @@ final class PlayerRecordsResource
         summary: 'List a player\'s milestones',
         description: 'Returns the player\'s timeline, oldest first: their first sign-in, knighthood, master and paragon awards, titles, offices '
             . 'and the custom milestones they added. Milestone types the player switched off on their profile (custom ones included) are left out for every viewer. Beltline relationships are not part of it (they are a restricted read). Any application key may call it.',
-        tags: ['Players'],
         security: [['orkKey' => []], ['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId')],
         responses: [
@@ -191,7 +188,6 @@ final class PlayerRecordsResource
         description: 'Returns the player\'s progress on each ladder award they hold or have mastered: the rank reached, the ladder\'s maximum, '
             . 'whether they hold the Master award, and the ids of their award records that count. The rank is flagged approximate when it is inferred from '
             . 'the number of awards rather than a recorded rank. Any application key may call it.',
-        tags: ['Players'],
         security: [['orkKey' => []], ['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId')],
         responses: [
@@ -237,7 +233,6 @@ final class PlayerRecordsResource
         description: 'Returns the booleans the public profile\'s voting badge shows: whether the kingdom has voting rules, whether the player is eligible under '
             . 'them, and the province, active-knight and active-member flags. It never shows attendance counts, dues or waiver status. `kingdom_id` checks '
             . 'the player against another kingdom\'s rules; by default their home kingdom is used. A retired player is never eligible. Any application key may call it.',
-        tags: ['Players'],
         security: [['orkKey' => []], ['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/PlayerId'),

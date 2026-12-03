@@ -38,7 +38,6 @@ final class AttendanceReadResource
             . 'sign-in note and who entered it are shown only to an officer over the player\'s home park or kingdom and to admins. '
             . 'The event of a sign-in is left out when the event is a draft the caller may not see. A date with no sign-ins returns an '
             . 'empty list. Any application key may call it.',
-        tags: ['Parks'],
         security: [['orkKey' => []], ['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/ParkId'),
@@ -95,7 +94,6 @@ final class AttendanceReadResource
         summary: 'List the dates a park has attendance',
         description: 'Returns the distinct days on which at least one sign-in is credited to the park, newest first (at most 5000). '
             . 'The website\'s public attendance report shows the same list. Anyone may call it.',
-        tags: ['Parks'],
         security: [[], ['orkKey' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/ParkId')],
         responses: [
@@ -132,7 +130,6 @@ final class AttendanceReadResource
         summary: 'Get the attendance dates either side of a date',
         description: 'Returns the latest day before the date and the earliest day after it on which the park has sign-ins, for '
             . '"previous" and "next" navigation. Either is null when there is none. Anyone may call it.',
-        tags: ['Parks'],
         security: [[], ['orkKey' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/ParkId'),
@@ -169,7 +166,6 @@ final class AttendanceReadResource
         summary: 'List who has attended a park lately',
         description: 'Returns the players who signed in at the park in the last 90 days, by persona (at most 1000; `meta.count` is the '
             . 'full number), each with the class and date of their latest sign-in there. Legends are left out. Any application key may call it.',
-        tags: ['Parks'],
         security: [['orkKey' => []], ['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/ParkId')],
         responses: [
@@ -214,7 +210,6 @@ final class AttendanceReadResource
         summary: 'Count who is at a park today',
         description: 'Returns how many distinct players have an in-person sign-in at the park today. The park page shows it on a park '
             . 'day. Anyone may call it; the answer is cached for a minute.',
-        tags: ['Parks'],
         security: [[], ['orkKey' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/ParkId')],
         responses: [

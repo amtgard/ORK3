@@ -36,7 +36,6 @@ final class ParksAdminWriteResource
             . 'The domain records what it removes in the audit log. Only ORK administrators may merge parks: the key must be a secret key '
             . 'that holds `admin:write`. An `Idempotency-Key` is required, so a retry never merges twice. The merge is not undone by '
             . 'anything except a restore from the audit snapshot.',
-        tags: ['Parks'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/ParkId'), new OA\Parameter(ref: '#/components/parameters/IdempotencyKey')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/ParkMergeInput')),
@@ -88,7 +87,6 @@ final class ParksAdminWriteResource
             . 'destination must not already have a park of the same name. The park keeps its current park title, which belongs to the old '
             . 'kingdom: set one of the new kingdom\'s titles afterwards with `PATCH /parks/{park_id}`. Only ORK administrators may move a '
             . 'park: the key must be a secret key that holds `admin:write`. The move is not wrapped in a transaction.',
-        tags: ['Parks'],
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/ParkId')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/ParkTransferInput')),

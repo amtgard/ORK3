@@ -20,5 +20,5 @@ final class Scopes
         'admin:read', 'admin:write', 'idp:integration',
     ];
     public const PUBLISHABLE_FORBIDDEN = ['admin:read', 'admin:write', 'idp:integration'];
-    public const ACTS_AS_OWNER_FORBIDDEN = ['admin:write'];
+    public const ACTS_AS_OWNER_FORBIDDEN = ['admin:write', 'idp:integration'];
 }
