@@ -26,7 +26,8 @@ use Ork\Api\Kernel\Result;
  *                 (mailed, no mailbox, a Legend, suspended, throttled: no enumeration); 4 (nonce not vouched for) -> 422 on
  *                 body.send_nonce; Unavailable (IdP or outbound mail not configured) -> 503; 1 -> 500.
  *   verify_claim  IdpIntegration::ValidateClaimOrkCode (flat Success + Email/MundaneId | NoAuthorization): 0 -> 200; 3 (this
- *                 IdP account is linked to another player) -> 409; 4 (any refusal of the code) -> 422 on body.code, one fixed
+ *                 IdP account is linked to another player) -> 409; 4 (any refusal of the code, including an id that differs only in case and a player
+ *                 suspended or banned since the code was sent) -> 422 on body.code, one fixed
  *                 text; Busy -> 503; 1 -> 500.
  * Domain request keys sent (P3-12): BeginClaimOrkMail `SendNonce`; ValidateClaimOrkCode `IdpUserId`, `MundaneId`, `Code`, each
  * from the validated body (P3-47: the IdP names its own account, the player and the code by design). The domain's `Email`
@@ -72,9 +73,11 @@ final class IdpResource
         description: 'For the Amtgard identity provider only. Send your account id, the ORK player and the code the player received; when it matches the newest '
             . 'live code mailed for that account and player, the ORK links the account to the player (the account can then sign in to the ORK as that player) and '
             . 'returns the pair. Letters are matched without regard to case. A code works once, for 10 minutes, and 8 wrong tries spend it. '
-            . 'Every refusal of a code (wrong, expired, spent, never sent, for another account or player, an unknown player, a Legend) is the same 422, so the '
-            . 'answer tells nothing about which players or codes exist. One identity provider account links one player: an account already linked to another '
-            . 'player gets 409 and the code is not tried. A player who proves the mailbox again from a new account moves to that account. '
+            . 'The account id is matched exactly, case included. Every refusal of a code (wrong, expired, spent, never sent, for another account or player, an '
+            . 'unknown player, a Legend, a player suspended or banned since the code was sent) is the same 422, so the answer tells nothing about which players '
+            . 'or codes exist. One identity provider account links one player: an account already linked to another player gets 409 and the code is not tried. '
+            . 'A player has one link: proving the mailbox again from a new account moves that link to the new account, and the earlier account can no longer '
+            . 'sign in as the player. '
             . 'Needs a secret key with `idp:integration`, without an actor: a key that acts as its owner, or a Bearer token, gets 403. '
             . 'An Idempotency-Key is optional and makes a retry answer as the first try did.',
         security: [['orkKey' => []]],

@@ -322,6 +322,95 @@ final class IdpClaimsWriteTest extends ApiTestCase
         $this->assertSame(200, $this->verify($this->body($this->u, $this->p1, $code))->status);
     }
 
+    /** Review M1: the account id is compared byte for byte, though its columns' collation ignores case. */
+    public function testACaseVariantOfTheAccountIdIsRefused(): void
+    {
+        $code = self::code('case' . $this->tag);
+        $c = $this->challenge($this->u, $this->p1, $code);
+        $variant = strtoupper($this->u);
+        $this->assertNotSame($this->u, $variant);
+        $this->assertRefused($this->verify($this->body($variant, $this->p1, $code)), 'an upper-case variant');
+        $this->assertSame(['attempts' => 0, 'consumed' => false], $this->state($c));
+        $this->assertSame([], $this->linksOf($this->p1));
+
+        // A link held under the exact id blocks its case variants too (one row per id under the unique key).
+        $this->link($this->u, $this->p2);
+        $c2 = $this->challenge($variant, $this->p1, $code);
+        $this->assertProblem($this->verify($this->body($variant, $this->p1, $code)), 409, 'conflict');
+        $this->assertSame(['attempts' => 0, 'consumed' => false], $this->state($c2));
+        $this->assertSame([], $this->linksOf($this->p1));
+    }
+
+    /** Review M3: a player suspended or banned after the code was mailed cannot complete the link. */
+    public function testARestrictedPlayerIsRefusedAlike(): void
+    {
+        foreach (['suspended' => ['suspended' => 1], 'banned' => ['penalty_box' => 1]] as $why => $set) {
+            $code = self::code($why . $this->tag);
+            $c = $this->challenge($this->u, $this->p1, $code);
+            $this->fx->updatePlayer($this->p1, $set);
+            $this->assertRefused($this->verify($this->body($this->u, $this->p1, $code)), $why);
+            $this->assertSame(['attempts' => 0, 'consumed' => false], $this->state($c), $why);
+            $this->assertSame([], $this->linksOf($this->p1), $why);
+            $this->fx->updatePlayer($this->p1, ['suspended' => 0, 'penalty_box' => 0]);
+            $this->pdo->prepare('DELETE FROM ' . DB_PREFIX . 'idp_mailbox_challenge WHERE id = ?')->execute([$c]);
+        }
+    }
+
+    /** Review M5: a live challenge created in the same second as a spent one is the one checked. */
+    public function testASameSecondChallengeIsNotHidden(): void
+    {
+        $spent = self::code('spent' . $this->tag);
+        $live = self::code('live' . $this->tag);
+        $a = $this->challenge($this->u, $this->p1, $spent, 8);
+        $b = $this->challenge($this->u, $this->p1, $live);
+        // Same created_at; the later id wins the tie whichever way the random ids fall.
+        [$older, $newer] = strcmp($a, $b) < 0 ? [$a, $b] : [$b, $a];
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'idp_mailbox_challenge SET attempts = 8 WHERE id = ?')->execute([$older]);
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'idp_mailbox_challenge SET attempts = 0 WHERE id = ?')->execute([$newer]);
+        $code = $newer === $b ? $live : $spent;
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'idp_mailbox_challenge SET created_at = (SELECT created_at FROM (SELECT created_at FROM ' . DB_PREFIX . 'idp_mailbox_challenge WHERE id = ?) t) WHERE id = ?')->execute([$a, $b]);
+        $data = new ApiDataIdp();
+        $read = new ReflectionMethod(ApiDataIdp::class, 'open_challenge');
+        $this->assertSame($newer, $read->invoke($data, $this->u, $this->p1)['id'], 'the wrapper checks the later challenge');
+        // IdpIntegration::loadOpenChallenge orders by created_at alone, so on a tie the domain may check the spent row and
+        // refuse (domain code, out of scope): either way the answer is the right link or the uniform refusal, never another.
+        $r = $this->verify($this->body($this->u, $this->p1, $code));
+        if ($r->status === 200) {
+            $this->assertSame([$this->p1], $this->linkedTo($this->u));
+        } else {
+            $this->assertRefused($r, 'the domain checked the spent tie');
+            $this->assertSame([], $this->linkedTo($this->u));
+        }
+    }
+
+    /** Review M4: a website sign-in that writes the link between the domain's check and the wrapper's insert decides the answer. */
+    public function testASignInRacingTheInsertIsReadBack(): void
+    {
+        foreach ([[$this->p1, 0], [$this->p2, 3]] as [$signedInAs, $want]) {
+            $this->pdo->prepare('DELETE FROM ' . DB_PREFIX . 'idp_auth WHERE idp_user_id = ?')->execute([$this->u]);
+            $code = self::code('race' . $signedInAs . $this->tag);
+            $this->challenge($this->u, $this->p1, $code);
+            $pdo = $this->pdo;
+            $u = $this->u;
+            $data = new class ($pdo, $u, $signedInAs) extends ApiDataIdp {
+                public function __construct(private PDO $pdo, private string $u, private int $as)
+                {
+                    parent::__construct();
+                }
+
+                protected function validate_code(array $request): array
+                {
+                    $r = parent::validate_code($request);
+                    $this->pdo->prepare('INSERT INTO ' . DB_PREFIX . "idp_auth (mundane_id, idp_user_id, access_token, refresh_token, created_at) VALUES (?, ?, '', '', NOW())")->execute([$this->as, $this->u]);
+                    return $r;
+                }
+            };
+            $res = $data->verify_claim($this->u, $this->p1, $code);
+            $this->assertSame($want, $res['Status'], 'signed in as ' . $signedInAs);
+            $this->assertSame([$signedInAs], $this->linkedTo($this->u));
+        }
+    }
+
     public function testOneIdpAccountLinksOnePlayer(): void
     {
         $this->link($this->u, $this->p1);
