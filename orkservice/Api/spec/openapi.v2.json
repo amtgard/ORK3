@@ -102,7 +102,7 @@
         },
         {
             "name": "Courts",
-            "description": "Planning and running court. [List the courts](#courts--list-courts) of a kingdom or park, [create one](#courts--create-court) and [get it with its agenda](#courts--get-court); [change its details](#courts--update-court), then [publish it](#courts--set-court-status) when it is ready and [set its mode](#courts--set-court-mode) to plan ahead or run it live. While court runs, [announce that you are viewing it](#courts--touch-court-presence) so several managers see each other, and poll [its live state](#courts--get-court-state). [Mark it printed](#courts--mark-court-printed) when the packet goes to paper. The awards and honours on the agenda are its lines, in the Court lines section; [the notes](#courts--list-court-notes) hold the court's reminders and share its running order. When court is over, [finalize it](#courts--finalize-court): every staged line is granted on the players' records and the court is completed; a complete court is never changed again.\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+            "description": "Planning and running court. [List the courts](#courts--list-courts) of a kingdom or park, [create one](#courts--create-court) and [get it with its agenda](#courts--get-court); [change its details](#courts--update-court), then [publish it](#courts--set-court-status) when it is ready and [set its mode](#courts--set-court-mode) to plan ahead or run it live. While court runs, [announce that you are viewing it](#courts--touch-court-presence) so several managers see each other, and poll [its live state](#courts--get-court-state). [Mark it printed](#courts--mark-court-printed) when the packet goes to paper. The awards and honours on the agenda are its lines, in the Court lines section; [the notes](#courts--list-court-notes) hold the court's reminders and share its running order: [add one](#courts--create-court-note), [change it](#courts--update-court-note) or [remove it](#courts--delete-court-note). When court is over, [finalize it](#courts--finalize-court): every staged line is granted on the players' records and the court is completed; a complete court is never changed again.\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
         },
         {
             "name": "Court lines",
@@ -15921,7 +15921,7 @@
         "/v2/recommendations/{recommendation_id}/restore": {
             "post": {
                 "summary": "Restore a dismissed recommendation",
-                "description": "Makes a dismissed recommendation live again, with the seconds that were withdrawn together with it, and returns it. Officers with create authority over the recommended player's park may. A live recommendation is returned unchanged. For a dismissed recommendation anyone else gets 404, as for one that does not exist; for a live one they can see, 403.\n\nAccess: scope `recommendations:write`; policy a signed-in user; the domain method enforces its own rule; cost 1.",
+                "description": "Makes a dismissed recommendation live again, with the seconds that were withdrawn together with it, and returns it. Officers with create authority over the recommended player's park may. A live recommendation is returned unchanged. For a dismissed recommendation anyone else gets 404, as for one that does not exist; for a live one they can see, 403. Only a dismissal can be undone: a recommendation closed as granted (by a grant, a finalized court line or a cluster resolution), or one whose award and rank the player has been given on or after the day it was made, is 409 and stays closed.\n\nAccess: scope `recommendations:write`; policy a signed-in user; the domain method enforces its own rule; cost 1.",
                 "operationId": "restoreRecommendation",
                 "parameters": [
                     {
@@ -15950,6 +15950,9 @@
                     },
                     "404": {
                         "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
                     },
                     "429": {
                         "$ref": "#/components/responses/Problem429"
@@ -16398,7 +16401,7 @@
         "/v2/courts/{court_id}": {
             "get": {
                 "summary": "Get a court with its agenda",
-                "description": "Returns one court: its header, every line in running order (each with its version as `etag`) and its notes. A line backed by a Monarchy Only recommendation the caller may not see comes back without the reason and recommender, and a manager who is that line's recipient does not learn a hidden recommendation backs it. Only a manager of the court's kingdom or park and ORK admins may call it.\n\nAccess: scope `courts:read`; policy a manager of the court (court `path.court_id`); cost 1.",
+                "description": "Returns one court: its header, every line in running order (each with its version as `etag`) and its notes. A line backed by a Monarchy Only recommendation the caller may not see comes back without the reason and recommender, and a manager who is that line's recipient does not learn a hidden recommendation backs it. A line whose recommendation has since been dismissed or granted also comes back without them. Only a manager of the court's kingdom or park and ORK admins may call it.\n\nAccess: scope `courts:read`; policy a manager of the court (court `path.court_id`); cost 1.",
                 "operationId": "getCourt",
                 "parameters": [
                     {
@@ -17198,7 +17201,7 @@
         "/v2/courts/{court_id}/lines": {
             "get": {
                 "summary": "List the lines of a court",
-                "description": "Returns every agenda line of the court in running order (at most 1000), each with its version in the body as `etag` (`\"rv-<n>\"`, the exact value a client sends in `If-Match` when changing the line). The caller is the viewer: a line backed by a Monarchy Only recommendation they may not see comes back without the reason and recommender, and a manager who is the line's recipient does not learn a hidden recommendation backs it. Only a manager of the court's kingdom or park and ORK admins may call it.\n\nAccess: scope `courts:read`; policy a manager of the court (court `path.court_id`); cost 1.",
+                "description": "Returns every agenda line of the court in running order (at most 1000), each with its version in the body as `etag` (`\"rv-<n>\"`, the exact value a client sends in `If-Match` when changing the line). The caller is the viewer: a line backed by a Monarchy Only recommendation they may not see comes back without the reason and recommender, and a manager who is the line's recipient does not learn a hidden recommendation backs it. A line whose recommendation has since been dismissed or granted also comes back without them. Only a manager of the court's kingdom or park and ORK admins may call it.\n\nAccess: scope `courts:read`; policy a manager of the court (court `path.court_id`); cost 1.",
                 "operationId": "listCourtLines",
                 "parameters": [
                     {
@@ -18745,7 +18748,7 @@
             },
             "post": {
                 "summary": "Grant an award to a player",
-                "description": "Records an award or title for the player and returns the new record with what the grant did besides. The award must belong to the player's kingdom (or a principality of the same kingdom); an `event_id` must be an event the caller may see, from any kingdom. The record is entered by the signed-in officer; `given_by_id` names who gave it. With `recommendation_id`, the same call does what the website's grant from the Recommendations Manager does: a Monarchy Only recommendation's reason is never saved as the note, open court lines for the honor on courts the caller manages are marked given or cancelled (`court_action`) and linked to the new record, and every live recommendation for the same player, award and rank is closed as granted (their authors are notified). A grant from a recommendation must be for the recommended award (422); one that is already granted or dismissed, or a ladder award or title the player already holds at that rank, is 409 (`already_awarded` on the field). Grants of the same award and rank to the same player are serialised: two officers working the same backlog cannot grant it twice, and a grant that waits too long for another is 503 with Retry-After. Without a recommendation, if the player already has the same ladder award or title at the same rank on the same date the grant is still saved and `duplicate_warning` says so. Only officers with create authority over the player's home park (or its kingdom) and ORK admins may call this; a Legend's awards only kingdom officers and admins (403). Idempotency-Key is required: a retry with the same key replays the first response and never grants twice.\n\nAccess: scope `awards:write`; policy officer with create authority over the player's home park or its kingdom, or an ORK admin (player `path.player_id`); cost 1; `Idempotency-Key` required.",
+                "description": "Records an award or title for the player and returns the new record with what the grant did besides. The award must belong to the player's kingdom (or a principality of the same kingdom); an `event_id` must be an event the caller may see, from any kingdom. The record is entered by the signed-in officer; `given_by_id` names who gave it. With `recommendation_id`, the same call does what the website's grant from the Recommendations Manager does: a Monarchy Only recommendation's reason is never saved as the note, open court lines for the honor on courts the caller manages are marked given or cancelled (`court_action`) and linked to the new record, and the recommendation is closed as granted together with the others for the same player, award and rank that the caller may see and that were made on or before the grant's date (their authors are notified; `cluster_warning` counts the visible ones left open, never one the caller may not see). A grant from a recommendation must be for the recommended award, at its rank or higher (422); a recommendation the caller may not see (Monarchy Only, or a kingdom that keeps recommendations private and over which the caller has no create authority) is 422 on `recommendation_id` as for an unknown id; one that is already granted or dismissed, or a ladder award or title the player already holds at that rank, is 409 (`already_awarded` on the field). Grants of the same award and rank to the same player are serialised: two officers working the same backlog cannot grant it twice, and a grant that waits too long for another is 503 with Retry-After. Without a recommendation, if the player already has the same ladder award or title at the same rank on the same date the grant is still saved and `duplicate_warning` says so. Only officers with create authority over the player's home park (or its kingdom) and ORK admins may call this; a Legend's awards only kingdom officers and admins (403). Idempotency-Key is required: a retry with the same key replays the first response and never grants twice.\n\nAccess: scope `awards:write`; policy officer with create authority over the player's home park or its kingdom, or an ORK admin (player `path.player_id`); cost 1; `Idempotency-Key` required.",
                 "operationId": "createPlayerAward",
                 "parameters": [
                     {
@@ -20614,7 +20617,7 @@
         "/v2/surveys/{survey_id}/status": {
             "put": {
                 "summary": "Set a survey's status",
-                "description": "Moves the survey along its lifecycle and returns it: draft to open or archived, open to closed or archived, closed to open or archived, archived to open. A move the lifecycle does not allow (including to the status it already has, and back to draft) is 409. Opening checks the whole definition first: every answerable survey needs at least one question that records an answer, each question its prompt, settings and enough options, and each show-if condition a valid earlier source; a survey that fails is 422 with one `errors[]` entry per problem, `survey_questions.<id>` or `survey_pages.<id>`. The first opening locks the structure for good. Opening past a close date that has already passed is 409. Leaving `open` deletes the saved half-finished answers and the respondents' edit links; archiving archives the survey's bonus credit category (credit already given stays). For the survey's managers.\n\nAccess: scope `surveys:write`; policy a manager of the survey (survey `path.survey_id`); cost 1.",
+                "description": "Moves the survey along its lifecycle and returns it: draft to open or archived, open to closed or archived, closed to open or archived, archived to open. Setting the status it already has changes nothing and returns the survey (200), so a retried request is safe. A move the lifecycle does not allow is 409. Opening checks the whole definition first: every answerable survey needs at least one question that records an answer, each question its prompt, settings and enough options, and each show-if condition a valid earlier source; a survey that fails is 422 with one `errors[]` entry per problem, `survey_questions.<id>` or `survey_pages.<id>`. The first opening locks the structure for good. Opening past a close date that has already passed is 409. Leaving `open` deletes the saved half-finished answers and the respondents' edit links; archiving archives the survey's bonus credit category (credit already given stays). For the survey's managers.\n\nAccess: scope `surveys:write`; policy a manager of the survey (survey `path.survey_id`); cost 1.",
                 "operationId": "setSurveyStatus",
                 "parameters": [
                     {
@@ -22303,7 +22306,7 @@
             },
             "delete": {
                 "summary": "Delete every response to a survey",
-                "description": "Permanently deletes every response to the survey (the builder's test responses too) with its answers, completion markers, start markers and saved drafts, resets the response count and returns how many were deleted. It cannot be undone and changes a whole survey's results at once, so it needs `?confirm=true` (422 without it); `?dry_run=true` counts what would be deleted and deletes nothing. Attendance credit already posted stays, so a respondent cannot earn it twice, and the structure stays locked. The response never names a respondent. For the survey's managers; the activity log records who cleared the results.\n\nAccess: scope `surveys:write`; policy a manager of the survey (survey `path.survey_id`); cost 5.",
+                "description": "Permanently deletes every response to the survey (the builder's test responses too) with its answers, completion markers, start markers and saved drafts, resets the response count and returns how many were deleted. It cannot be undone and changes a whole survey's results at once, so it needs `?confirm=true` (422 without it); `?dry_run=true` counts what would be deleted and deletes nothing. Credit survives the clear: bonus credit already given for a response stays, and so does its ledger entry, so a respondent who answers again cannot earn it twice (the credit panel still counts it as granted, with no response left behind it). The structure stays locked. The response never names a respondent. For the survey's managers; the activity log records who cleared the results.\n\nAccess: scope `surveys:write`; policy a manager of the survey (survey `path.survey_id`); cost 5.",
                 "operationId": "deleteSurveyResponses",
                 "parameters": [
                     {
@@ -23662,7 +23665,7 @@
         "/v2/kingdoms/{kingdom_id}/qual-tests/{type}/questions/status": {
             "patch": {
                 "summary": "Archive or restore test questions",
-                "description": "Sets the status of up to 200 of the kingdom's questions at once: `archived` takes them out of every draw, in every version, and `active` puts them back. Archiving does not remove a question from a version, so a version can end up with fewer active questions than the test draws. Every question must belong to this kingdom's question bank for this test: if any does not (or does not exist), nothing changes and the answer is 422. Setting a question to the status it already has is fine. Only managers of the kingdom may call it: kingdom editors, its Monarch, Regent, Prime Minister and GMR, players named as test managers, and ORK admins.\n\nAccess: scope `qualtests:manage`; policy a qualification test manager of the kingdom (kingdom `path.kingdom_id`); cost 1.",
+                "description": "Sets the status of up to 200 of the kingdom's questions at once: `archived` takes them out of every draw, in every version, and `active` puts them back. Archiving does not remove a question from a version, so a draft can end up with fewer active questions than the test draws; the live version cannot: a change that would leave it fewer than the test draws is 409 and changes nothing (bringing questions back is never refused). Every question must belong to this kingdom's question bank for this test: if any does not (or does not exist), nothing changes and the answer is 422. Setting a question to the status it already has is fine. Only managers of the kingdom may call it: kingdom editors, its Monarch, Regent, Prime Minister and GMR, players named as test managers, and ORK admins.\n\nAccess: scope `qualtests:manage`; policy a qualification test manager of the kingdom (kingdom `path.kingdom_id`); cost 1.",
                 "operationId": "updateKingdomQualTestQuestionStatuses",
                 "parameters": [
                     {
@@ -23701,6 +23704,9 @@
                     },
                     "404": {
                         "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
                     },
                     "422": {
                         "$ref": "#/components/responses/Problem422"
@@ -24504,7 +24510,7 @@
             },
             "post": {
                 "summary": "Start the next test version",
-                "description": "Creates the draft version of the kingdom's test and returns it. The draft starts with the live version's questions, so unchanged questions carry over without being copied; changes to the draft do not touch the live test until you publish it. A test has at most one draft (a second is 409) and a draft needs a live version to follow (a test with none is 409: its first question creates the first version). The name defaults to the next number; the rules edition may be left blank until you publish. An Idempotency-Key is optional: without one, a retried request fails with 409 once the draft exists. The Location header names the version. Only managers of the kingdom may call it: kingdom editors, its Monarch, Regent, Prime Minister and GMR, players named as test managers, and ORK admins.\n\nAccess: scope `qualtests:manage`; policy a qualification test manager of the kingdom (kingdom `path.kingdom_id`); cost 1; `Idempotency-Key` optional.",
+                "description": "Creates the draft version of the kingdom's test and returns it. The draft starts with the live version's questions, so unchanged questions carry over without being copied; changes to the draft do not touch the live test until you publish it. A test has at most one draft (a second is 409) and a draft needs a live version to follow (a test with none is 409: its first question creates the first version). The name defaults to the next number; the rules edition may be left blank until you publish. An Idempotency-Key is optional: without one, a retried request fails with 409 once the draft exists. The Location header names the kingdom's version list (`GET …/qual-tests/{type}/sets`, which lists the new draft by its `qual_set_id`): a single version has no read of its own. Only managers of the kingdom may call it: kingdom editors, its Monarch, Regent, Prime Minister and GMR, players named as test managers, and ORK admins.\n\nAccess: scope `qualtests:manage`; policy a qualification test manager of the kingdom (kingdom `path.kingdom_id`); cost 1; `Idempotency-Key` optional.",
                 "operationId": "createKingdomQualTestSet",
                 "parameters": [
                     {
@@ -24532,7 +24538,7 @@
                         "description": "The draft was created.",
                         "headers": {
                             "Location": {
-                                "description": "Path of the new version.",
+                                "description": "Path of the kingdom's version list, which holds the new version.",
                                 "schema": {
                                     "type": "string"
                                 }
@@ -24855,7 +24861,7 @@
             },
             "delete": {
                 "summary": "Take a question out of a test version",
-                "description": "Removes the question from the version. The question is not archived or deleted: it stays in the bank and in every other version, including the live one. A question that is not in the version, or does not belong to its kingdom and test, is 404. A retired version cannot be edited (409). Removing from the live version changes the live test at once. Only managers of the kingdom that owns the version may call it; anyone else, and an unknown version, gets 404. Only managers of the kingdom may call it: kingdom editors, its Monarch, Regent, Prime Minister and GMR, players named as test managers, and ORK admins.\n\nAccess: scope `qualtests:manage`; policy a qualification test manager of the kingdom (kingdom qual_set.kingdom_id of `path.qual_set_id`); cost 1.",
+                "description": "Removes the question from the version. The question is not archived or deleted: it stays in the bank and in every other version, including the live one. A question that is not in the version, or does not belong to its kingdom and test, is 404. A retired version cannot be edited (409). Removing from the live version changes the live test at once, and is 409 when it would leave the live version fewer active questions than the test draws. Only managers of the kingdom that owns the version may call it; anyone else, and an unknown version, gets 404. Only managers of the kingdom may call it: kingdom editors, its Monarch, Regent, Prime Minister and GMR, players named as test managers, and ORK admins.\n\nAccess: scope `qualtests:manage`; policy a qualification test manager of the kingdom (kingdom qual_set.kingdom_id of `path.qual_set_id`); cost 1.",
                 "operationId": "deleteQualSetQuestion",
                 "parameters": [
                     {
@@ -37402,7 +37408,7 @@
                         "minimum": 0
                     },
                     "date": {
-                        "description": "Date the award was given.",
+                        "description": "Date the award was given. Not after today (the server's UTC date): a later date is 422.",
                         "type": "string",
                         "format": "date"
                     },
@@ -37642,7 +37648,7 @@
                         "example": 4
                     },
                     "date": {
-                        "description": "Date the award was given.",
+                        "description": "Date the award was given. Not after today (the server's UTC date): a later date is 422.",
                         "type": "string",
                         "format": "date",
                         "example": "2026-11-14"
@@ -77602,7 +77608,7 @@
             "IdempotencyKey": {
                 "name": "Idempotency-Key",
                 "in": "header",
-                "description": "Client-chosen unique key for this write (a UUID is ideal). A retry with the same key and body replays the stored response with `Idempotent-Replayed: true`; a different body is `422 idempotency_key_reuse`.",
+                "description": "Client-chosen unique key for this write (a UUID is ideal). A retry with the same key and body replays the stored response with `Idempotent-Replayed: true`; a different body is `422 idempotency_key_reuse`. Records are kept 24 hours, except a survey answer's (the respondent routes), which is kept about ten minutes and stores no body and no link to the player.",
                 "required": true,
                 "schema": {
                     "type": "string",
