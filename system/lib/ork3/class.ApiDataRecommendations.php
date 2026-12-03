@@ -397,20 +397,74 @@ class ApiDataRecommendations extends Ork3
             if ($granted === null || strcmp($granted, (string)reset($live)) < 0) {
                 return ['Status' => 3, 'Detail' => 'The player holds no grant of this award and rank given on or after its open recommendations; grant it first.'];
             }
-            $resolved = 0;
-            foreach ($live as $id => $date) {
-                if (strcmp($date, $granted) > 0) {
-                    continue;
-                }
-                $r = $this->player()->DeleteAwardRecommendation(['Token' => $token, 'RecommendationsId' => $id, 'Granted' => 1]);
-                if (self::statusOf($r) === 0) {
-                    $resolved++;
-                }
-            }
-            return ['Status' => 0, 'Resolved' => $resolved, 'Remaining' => count($this->live_cluster($actor_id, $player_id, $ka_id, $rank))];
+            $closed = $this->close_granted_cluster($actor_id, $token, $player_id, $ka_id, $rank, $granted);
+            return ['Status' => 0, 'Resolved' => $closed['Resolved'], 'Remaining' => $closed['Remaining']];
         } finally {
             $locks->release_all([$lock]);
         }
+    }
+
+    /**
+     * THE close path for a granted honour's recommendations, shared by `resolve_cluster` and court finalize
+     * (`ApiDataCourts::finalize_court`, W-17 follow-up): closes, as granted, each live recommendation of the (recipient, kingdom
+     * award, rank) cluster that $actor_id may see (Monarchy Only) and that was made on or before $granted (the grant's date,
+     * Y-m-d), through DeleteAwardRecommendation with the caller's token and `Granted` = 1 set here. Each one's liveness is
+     * re-read just before it is closed and a recommendation closed meanwhile is skipped (review N-3: no second "granted"
+     * notice). When the recipient's kingdom keeps recommendations private, only its kingdom create officers may close them
+     * (the read gate's private-kingdom step, P2-13): anyone else closes nothing (`Gated`), and is told nothing.
+     *
+     * The CALLER MUST HOLD the honour's grant lock (ApiDataAwards::grant_lock_name); this method never takes it, because
+     * GET_LOCK is re-entrant per connection and one release would leave a second acquisition held.
+     *
+     * @return array{Resolved:int,Remaining:int,Gated:bool} Remaining: live members the caller may see still open afterwards
+     */
+    public function close_granted_cluster(int $actor_id, string $token, int $player_id, int $ka_id, int $rank, string $granted): array
+    {
+        if (!$this->may_close_private($actor_id, $player_id)) {
+            return ['Resolved' => 0, 'Remaining' => 0, 'Gated' => true];
+        }
+        $vis = Ork3::$Lib->recommendationvisibility;
+        $resolved = 0;
+        foreach ($this->live_cluster($actor_id, $player_id, $ka_id, $rank) as $id => $date) {
+            if (strcmp($date, $granted) > 0) {
+                continue;
+            }
+            $now = $vis->loadRec($id);
+            if ($now === null || $now['Deleted']) {
+                continue;
+            }
+            $r = $this->player()->DeleteAwardRecommendation(['Token' => $token, 'RecommendationsId' => $id, 'Granted' => 1]);
+            if (self::statusOf($r) === 0) {
+                $resolved++;
+            }
+        }
+        return ['Resolved' => $resolved, 'Remaining' => count($this->live_cluster($actor_id, $player_id, $ka_id, $rank)), 'Gated' => false];
+    }
+
+    /**
+     * The private-kingdom step of the read gate (RecommendationMapping::recsPublic, P2-13) for closing a recipient's
+     * recommendations: true when the recipient's kingdom keeps them public (`AwardRecsPublic`, default public), or $actor_id has
+     * kingdom create authority there.
+     */
+    private function may_close_private(int $actor_id, int $player_id): bool
+    {
+        $who = $this->recipient($player_id);
+        if ($who === null) {
+            return false; // unknown or suspended: close nothing (resolve_cluster answers 404 before it gets here)
+        }
+        $kid = $who['kingdom_id'];
+        if ($kid <= 0) {
+            return true;
+        }
+        $stored = (new ApiDataKingdoms())->public_configuration($kid, ['AwardRecsPublic']);
+        if (array_key_exists('AwardRecsPublic', $stored)) {
+            $v = json_decode(stripslashes((string)$stored['AwardRecsPublic']), true);
+            $v = json_last_error() === JSON_ERROR_NONE ? $v : $stored['AwardRecsPublic'];
+            if (!(is_scalar($v) && (int)$v === 1)) {
+                return (bool)Ork3::$Lib->authorization->HasAuthority($actor_id, AUTH_KINGDOM, $kid, AUTH_CREATE);
+            }
+        }
+        return true;
     }
 
     // ---- private -----------------------------------------------------------------------------------------------

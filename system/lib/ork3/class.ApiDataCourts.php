@@ -332,7 +332,7 @@ class ApiDataCourts extends Ork3
      * One line with the facts the guards need, read through a bound query; null when there is no such line ON THIS COURT (a line of
      * another court is not found, whatever the policy proved).
      *
-     * @return array{court_award_id:int,court_id:int,status:string,row_version:int,recommendations_id:int,mundane_id:int,court_status:string,kingdom_id:int,park_id:int}|null
+     * @return array{court_award_id:int,court_id:int,status:string,row_version:int,recommendations_id:int,mundane_id:int,kingdomaward_id:int,rank:int,public_comment:string,award_id:int,court_status:string,kingdom_id:int,park_id:int,court_date:?string}|null
      */
     public function line_row(int $court_id, int $line_id): ?array
     {
@@ -340,8 +340,9 @@ class ApiDataCourts extends Ork3
         $this->db->cid = $court_id;
         $this->db->lid = $line_id;
         $rs = $this->db->DataSet(
-            'SELECT ca.court_award_id, ca.court_id, ca.status, ca.row_version, ca.recommendations_id, ca.mundane_id,'
-            . ' c.status AS court_status, c.kingdom_id, c.park_id FROM ' . DB_PREFIX . 'court_award ca JOIN ' . DB_PREFIX
+            'SELECT ca.court_award_id, ca.court_id, ca.status, ca.row_version, ca.recommendations_id, ca.mundane_id, ca.kingdomaward_id,'
+            . ' ca.rank, ca.public_comment, ca.award_id, c.status AS court_status, c.kingdom_id, c.park_id, c.court_date FROM '
+            . DB_PREFIX . 'court_award ca JOIN ' . DB_PREFIX
             . 'court c ON c.court_id = ca.court_id WHERE ca.court_award_id = :lid AND ca.court_id = :cid'
         );
         $this->assertOk($rs, 'line_row');
@@ -355,9 +356,14 @@ class ApiDataCourts extends Ork3
             'row_version' => (int)$rs->row_version,
             'recommendations_id' => (int)$rs->recommendations_id,
             'mundane_id' => (int)$rs->mundane_id,
+            'kingdomaward_id' => (int)$rs->kingdomaward_id,
+            'rank' => (int)$rs->rank,
+            'public_comment' => (string)($rs->public_comment ?? ''),
+            'award_id' => (int)$rs->award_id,
             'court_status' => (string)$rs->court_status,
             'kingdom_id' => (int)$rs->kingdom_id,
             'park_id' => (int)$rs->park_id,
+            'court_date' => $rs->court_date === null ? null : (string)$rs->court_date,
         ];
     }
 
@@ -863,6 +869,727 @@ class ApiDataCourts extends Ork3
         }
         (new Court())->removeNote($note_id);
         return self::ok($note_id);
+    }
+
+    // ---------------------------------------------------------------------------------------------------------
+    // Running court: stage, unstage, skip, pass to local (W-17.1)
+    // ---------------------------------------------------------------------------------------------------------
+
+    /**
+     * The guard every run-of-court write shares (P3-40c): the line must be on this court (else Status -1), the court must not be
+     * complete (Status 3, the one complete-court refusal) and must be published (Status 3: a draft is still being planned, and the
+     * website refuses the same). Returns the refusal, or null when the write may go ahead.
+     */
+    private function run_closed(?array $line): ?array
+    {
+        if ($line === null) {
+            return self::fail(-1, 'Not found');
+        }
+        if ($line['court_status'] === 'complete') {
+            return self::complete();
+        }
+        if ($line['court_status'] !== 'published') {
+            return self::fail(3, 'The court must be published before court is run.');
+        }
+        return null;
+    }
+
+    /**
+     * Whether the line's recommendation was soft-deleted (granted elsewhere or dismissed) since the line was planned. Such a line is not
+     * staged, passed to local or committed: the honour may already be on the player's record, and a dismissed recommendation's text is
+     * withheld everywhere else. A walk-on (no recommendation) is never closed.
+     */
+    private function line_rec_closed(array $line): bool
+    {
+        $rid = (int)$line['recommendations_id'];
+        if ($rid <= 0) {
+            return false;
+        }
+        $rec = Ork3::$Lib->recommendationvisibility->loadRec($rid);
+        return $rec === null || $rec['Deleted'];
+    }
+
+    /**
+     * Whether $actor_id is the line's RECIPIENT and its recommendation is one they may not see (Monarchy Only). Such a caller is
+     * answered exactly as for a walk-on, so nothing reveals that a hidden recommendation backs their own line (review M-3; the same
+     * rule as `Court::withholdHiddenRecs`, which shows them the line as a walk-on).
+     */
+    private function rec_hidden_from(array $line, int $actor_id): bool
+    {
+        $rid = (int)$line['recommendations_id'];
+        return $rid > 0 && $actor_id > 0 && $actor_id === (int)$line['mundane_id']
+            && !Ork3::$Lib->recommendationvisibility->canSeeRecId($actor_id, $rid);
+    }
+
+    /** The refusal for a line whose recommendation is closed. */
+    private static function rec_closed(): array
+    {
+        return self::fail(3, 'The recommendation behind this line was already granted or dismissed. Skip the line, or restore the recommendation first.');
+    }
+
+    /** Whether the court was dated before today (a Legend may then be credited as the giver; an undated court counts as today). */
+    private static function held_before_today(?string $court_date): bool
+    {
+        $d = trim((string)$court_date);
+        return $d !== '' && self::valid_date($d) && $d < date('Y-m-d');
+    }
+
+    /**
+     * Stages a line (`Court::stageAward`, the website's "grant at court"): captures who gave it, the rank and the citation, and marks it
+     * `staged`, with the caller's version `$expected_rv`. Nothing reaches the player's record until the court is finalized. $f holds
+     * `given_by_id` (required), `rank` (null keeps the line's rank) and `public_comment` (null keeps the line's citation; a stored
+     * citation that is a hidden recommendation's text is not carried over).
+     *
+     * The domain answers a bare false for every refusal, so each is made visible first: an unknown giver, a Legend giving at a court held
+     * today or later, and a citation that is a Monarchy Only recommendation's text are Status 4; a line that is already staged, given or
+     * skipped, or whose recommendation was closed, is Status 3 (except for the line's recipient when that recommendation is hidden
+     * from them: they are answered as for a walk-on, M-3); a moved version is Status 3 with `Stale`.
+     *
+     * @param array{given_by_id:int,rank:?int,public_comment:?string} $f
+     * @return array<string,mixed>
+     */
+    public function stage_line(int $actor_id, int $court_id, int $line_id, array $f, int $expected_rv): array
+    {
+        $line = $this->line_row($court_id, $line_id);
+        $closed = $this->run_closed($line);
+        if ($closed !== null) {
+            return $closed;
+        }
+        if ($line['status'] === 'given') {
+            return self::fail(3, 'This line was already given.');
+        }
+        if ($line['status'] === 'staged') {
+            return self::fail(3, 'This line is already staged; unstage it first to change who gave it.');
+        }
+        if ($line['status'] === 'cancelled') {
+            return self::fail(3, 'This line was skipped; set it back to planned before staging it.');
+        }
+        // A recipient who may not see the line's recommendation is treated as for a walk-on (M-3); finalize refuses neutrally.
+        if (!$this->rec_hidden_from($line, $actor_id) && $this->line_rec_closed($line)) {
+            return self::rec_closed();
+        }
+        $giver = (int)$f['given_by_id'];
+        if (!$this->player_exists($giver)) {
+            return self::fail(4, 'There is no such giver.');
+        }
+        if (\Legend::isLegend($giver) && !self::held_before_today($line['court_date'])) {
+            return self::fail(4, 'A Legend cannot be credited as the giver at a court held today or later.');
+        }
+        $domain = new Court();
+        if ($f['public_comment'] === null) {
+            $comment = $line['public_comment'];
+            if ($comment !== '' && $domain->isHiddenRecCitation($line_id, $comment)) {
+                $comment = ''; // never carry a hidden recommendation's text forward as the citation
+            }
+        } else {
+            $comment = trim((string)$f['public_comment']);
+            if ($domain->isHiddenRecCitation($line_id, $comment)) {
+                return self::fail(4, Court::HIDDEN_CITATION_MESSAGE);
+            }
+        }
+        $rank = $f['rank'] === null ? $line['rank'] : (int)$f['rank'];
+        if (!$domain->stageAward($line_id, $giver, $comment, $rank, $expected_rv)) {
+            return $this->write_refused($court_id, $line_id, $expected_rv, 'The line could not be staged.');
+        }
+        return self::ok($line_id);
+    }
+
+    /**
+     * Undoes a stage (`Court::unstageAward`): `staged` back to `planned`, clearing the captured giver and citation, with the caller's
+     * version. A line that is not staged is Status 3; a moved version is Status 3 with `Stale`.
+     *
+     * @return array<string,mixed>
+     */
+    public function unstage_line(int $court_id, int $line_id, int $expected_rv): array
+    {
+        $line = $this->line_row($court_id, $line_id);
+        $closed = $this->run_closed($line);
+        if ($closed !== null) {
+            return $closed;
+        }
+        if ($line['status'] !== 'staged') {
+            return self::fail(3, 'This line is not staged.');
+        }
+        if (!(new Court())->unstageAward($line_id, $expected_rv)) {
+            return $this->write_refused($court_id, $line_id, $expected_rv, 'This line is no longer staged.');
+        }
+        return self::ok($line_id);
+    }
+
+    /**
+     * Skips a line (`Court::skipAward`): it becomes `cancelled`, from any state but `given`, with the caller's version. A staged line can
+     * be skipped (it then is not committed). A given line is Status 3; a moved version is Status 3 with `Stale`.
+     *
+     * @return array<string,mixed>
+     */
+    public function skip_line(int $court_id, int $line_id, int $expected_rv): array
+    {
+        $line = $this->line_row($court_id, $line_id);
+        $closed = $this->run_closed($line);
+        if ($closed !== null) {
+            return $closed;
+        }
+        if ($line['status'] === 'given') {
+            return self::fail(3, 'This line was already given and can no longer be skipped.');
+        }
+        if (!(new Court())->skipAward($line_id, $expected_rv)) {
+            return $this->write_refused($court_id, $line_id, $expected_rv, 'This line can no longer be skipped.');
+        }
+        return self::ok($line_id);
+    }
+
+    /**
+     * Hands a recommendation-backed line down to the recipient's local park (the website's `pass_award_to_local`): marks the
+     * recommendation passed to local through `Player::SetRecommendationPassedToLocal` with the caller's token, then removes the line
+     * (`Court::removeAward`). The recommendation's own rule stands: the caller needs kingdom create authority over the RECIPIENT's
+     * kingdom (a park officer, or an officer of another kingdom, is Status 5), and a recommendation they may not see is Status 5 too, so
+     * a hidden one never shows. A walk-on, a line already staged, given or skipped, and a line whose recommendation was closed are Status
+     * 3, checked before anything is written; the line's recipient, when its recommendation is hidden from them, gets the walk-on
+     * answer (M-3). A complete court is Status 3; a draft court may pass lines (website parity).
+     *
+     * @return array{Status:int,Error:string,Detail:mixed}
+     */
+    public function pass_line_to_local(int $actor_id, int $court_id, int $line_id, string $token): array
+    {
+        $line = $this->line_row($court_id, $line_id);
+        if ($line === null) {
+            return self::fail(-1, 'Not found');
+        }
+        if ($line['court_status'] === 'complete') {
+            return self::complete();
+        }
+        // The recipient of a line whose recommendation is hidden from them gets the walk-on answer (M-3).
+        if ($line['recommendations_id'] <= 0 || $this->rec_hidden_from($line, $actor_id)) {
+            return self::fail(3, 'This line has no recommendation behind it, so it cannot be passed to the local park.');
+        }
+        if ($line['status'] === 'given') {
+            return self::fail(3, 'This line was already given, so it cannot be passed to the local park.');
+        }
+        if (in_array($line['status'], ['staged', 'cancelled'], true)) {
+            return self::fail(3, 'This line is already resolved on this court, so it cannot be passed to the local park.');
+        }
+        if ($this->line_rec_closed($line)) {
+            return self::rec_closed();
+        }
+        $r = Ork3::$Lib->player->SetRecommendationPassedToLocal([
+            'Token' => $token,
+            'RecommendationsId' => $line['recommendations_id'],
+            'Passed' => 1,
+        ]);
+        $status = is_array($r) && isset($r['Status']) && !is_array($r['Status']) ? (int)$r['Status'] : 1;
+        if ($status === 5 || $status === 4) {
+            // 4 is the domain's answer for a recommendation the caller may not see: answered like a refusal, so it never shows.
+            return ['Status' => 5, 'Error' => 'No authorization', 'Detail' => 'Only an officer of the recipient\'s kingdom may pass this recommendation to the local park.'];
+        }
+        if ($status !== 0) {
+            return self::fail(1, 'The recommendation could not be passed to the local park.');
+        }
+        if (!(new Court())->removeAward($line_id)) {
+            return self::fail(3, 'This line was already given, so it stays on the court.');
+        }
+        return self::ok($line_id);
+    }
+
+    // ---------------------------------------------------------------------------------------------------------
+    // Bulk staging and prepopulation (W-17.2)
+    // ---------------------------------------------------------------------------------------------------------
+
+    /** The court-level guard of a run-of-court write (P3-40c): -1 unknown, 3 complete, 3 not published; else null. */
+    private function court_run_closed(?array $court): ?array
+    {
+        if ($court === null) {
+            return self::fail(-1, 'Not found');
+        }
+        if ($court['status'] === 'complete') {
+            return self::complete();
+        }
+        if ($court['status'] !== 'published') {
+            return self::fail(3, 'The court must be published before court is run.');
+        }
+        return null;
+    }
+
+    /**
+     * Stages every `planned` line of the court at once (`Court::bulkStagePlanned`, the website's "record grants" in plan mode), crediting
+     * the court's default giver (its Monarch: the park's for a park court, else the kingdom's; the giver roster frozen at publishing for
+     * a court held before today) on every line that has no giver yet. Rank and citation stay as planned; `announced` lines are left
+     * alone, as on the website. A court with no default giver is Status 3 (stage lines one by one instead), and so is a default giver
+     * who is a Legend at a court held today or later (the domain would silently stage nothing). On success `Detail` holds `staged` (lines
+     * staged now), `staged_count` (staged lines on the court) and `given_by_id`.
+     *
+     * @return array{Status:int,Error:string,Detail:mixed}
+     */
+    public function bulk_stage(int $court_id): array
+    {
+        $court = $this->court_row($court_id);
+        $closed = $this->court_run_closed($court);
+        if ($closed !== null) {
+            return $closed;
+        }
+        $domain = new Court();
+        $givers = $domain->getCourtGiverOptions($court_id);
+        $giver = (int)($givers['default']['mundane_id'] ?? 0);
+        if ($giver <= 0) {
+            return self::fail(3, 'This court has no Monarch to credit, so its lines cannot be staged together. Stage them one by one, choosing the giver.');
+        }
+        if (\Legend::isLegend($giver) && !self::held_before_today($court['court_date'])) {
+            return self::fail(3, 'The court\'s Monarch is a Legend, who cannot be credited at a court held today or later. Stage the lines one by one.');
+        }
+        $staged = (int)$domain->bulkStagePlanned($court_id, $giver);
+        return self::ok(['staged' => $staged, 'staged_count' => (int)$domain->countStagedAwards($court_id), 'given_by_id' => $giver]);
+    }
+
+    /**
+     * Copies onto this court what the last completed court at the same level (the same kingdom, and the same park or none) left
+     * ungiven (`Court::getUngrantedFromLastCourt`, the website's prepopulate): each line the recipient still does not hold, as `planned`,
+     * through `Court::addAward` with the ACTOR as the caller (so a Monarchy Only recommendation they may not see is not copied). A line
+     * already on this court (the same recipient, award and rank) is left alone; a line whose recommendation was since granted or
+     * dismissed, or that the domain refuses, is skipped. Re-running adds nothing new. On success `Detail` holds `added` and `skipped`.
+     *
+     * @return array{Status:int,Error:string,Detail:mixed}
+     */
+    public function prepopulate_court(int $actor_id, int $court_id): array
+    {
+        $court = $this->court_row($court_id);
+        $closed = $this->court_run_closed($court);
+        if ($closed !== null) {
+            return $closed;
+        }
+        $domain = new Court();
+        $rows = $domain->getUngrantedFromLastCourt($court['kingdom_id'], $court['park_id']);
+        $existing = $domain->getCourtAwardKeys($court_id);
+        $vis = Ork3::$Lib->recommendationvisibility;
+        $added = 0;
+        $skipped = 0;
+        foreach ($rows as $row) {
+            $key = (int)$row['MundaneId'] . ':' . (int)$row['KingdomAwardId'] . ':' . (int)$row['Rank'];
+            if (isset($existing[$key])) {
+                continue;
+            }
+            $rid = (int)$row['RecommendationsId'];
+            if ($rid > 0) {
+                $rec = $vis->loadRec($rid);
+                if ($rec === null || $rec['Deleted']) {
+                    $skipped++;
+                    continue;
+                }
+            }
+            $res = $domain->addAward(
+                $court_id,
+                $court['kingdom_id'],
+                (int)$row['MundaneId'],
+                (int)$row['KingdomAwardId'],
+                (int)$row['Rank'],
+                $rid,
+                $row['PassToLocal'] ? 1 : 0,
+                (string)$row['Notes'],
+                (string)$row['PublicComment'],
+                false,
+                $actor_id
+            );
+            if ($res === false) {
+                $skipped++;
+                continue;
+            }
+            $existing[$key] = true;
+            if (!empty($res['AlreadyOnCourt'])) {
+                continue; // its recommendation was already on the court under another honor: nothing was added
+            }
+            $added++;
+        }
+        return self::ok(['added' => $added, 'skipped' => $skipped]);
+    }
+
+    // ---------------------------------------------------------------------------------------------------------
+    // Finalize (W-17.3)
+    // ---------------------------------------------------------------------------------------------------------
+
+    /** Seconds a finalize waits for a named lock (the court's, or an honour's) before giving up; the same as a W-03 grant. */
+    public const LOCK_WAIT = 5;
+
+    /** The fixed per-line texts of a finalize failure: the domain's own text can carry an exception message, so it is never echoed. */
+    private const LINE_ERRORS = [
+        'needs_review' => 'This line was marked given but no award is linked to it (an earlier finalize stopped part way). It is never granted again automatically: check the recipient\'s awards and resolve the line on the website.',
+        'rank_changed' => 'The line was restaged at another rank while it was being committed, and the award was recorded at the rank it now shows. Check it on the recipient\'s record and resolve the line on the website.',
+        'not_committable' => 'You cannot commit this line. Another court manager must finalize it, or skip it.',
+        'busy' => 'Another grant of this honour was in progress. The line is still staged; finalize again.',
+        'not_authorized' => 'You may not grant awards to this recipient (it needs authority over the recipient\'s home park). The line is still staged.',
+        'no_giver' => 'No giver is recorded for this line. Unstage it and stage it again with the giver.',
+        'recommendation_closed' => 'The recommendation behind this line was granted or dismissed since it was planned. Skip the line, or restore the recommendation.',
+        'grant_failed' => 'The award could not be recorded. The line is still staged; finalize again.',
+    ];
+
+    /** The named lock that serialises two finalizes of one court (a second waits, then finds nothing left to commit). */
+    public static function finalize_lock_name(int $court_id): string
+    {
+        return ApiNamedLock::lock_name('court_finalize:' . $court_id);
+    }
+
+    /** The court domain finalize commits through. A seam for the tests, which simulate a restage inside the domain's commit. */
+    protected function court_domain(): Court
+    {
+        return new Court();
+    }
+
+    /** Seconds to wait for a lock. A seam for the tests, which never wait. */
+    protected function lock_wait(): int
+    {
+        return self::LOCK_WAIT;
+    }
+
+    /**
+     * Closes the granted honour's other recommendations through W-15's one close path (`ApiDataRecommendations::close_granted_cluster`:
+     * visible, live, made on or before the grant, private-kingdom gate, liveness re-read). The caller holds the honour's lock. A seam for
+     * the tests, which make it fail.
+     *
+     * @return array{Resolved:int,Remaining:int,Gated:bool}
+     */
+    protected function close_cluster(int $actor_id, string $token, array $line, string $granted): array
+    {
+        return (new ApiDataRecommendations())->close_granted_cluster($actor_id, $token, $line['mundane_id'], $line['kingdomaward_id'], $line['rank'], $granted);
+    }
+
+    /**
+     * Finalizes a court: the website's `CourtAjax.finalize_court` sequence, here so no handler orchestrates it (P3-40, plan section 4
+     * item 7). In order, under the court's own named lock (`finalize_lock_name`; a second finalize of the same court waits, and is
+     * `Busy` after LOCK_WAIT seconds):
+     *
+     *   1. the court must exist (-1), be published (3; a draft is still planned), not complete (3: finalized already, so a re-run
+     *      without the idempotency key grants nothing) and not dated after today (3: no award is granted with a future date, M-4);
+     *   2. with $skip_remaining, every `planned` or `announced` line is cancelled first (`Court::cancelUnresolved`);
+     *   3. a line left `given` with no award linked (a crash between the claim and the grant) is reported `error` / `needs_review` and is
+     *      NEVER re-granted (P3-40a);
+     *   4. every `staged` line in running order (`Court::getStagedAwards`, read once), each through `finalize_line`, which re-reads the
+     *      line under its honour locks and re-locks once for a line restaged meanwhile (review I-1; a line given meanwhile is `noop`,
+     *      unstaged or skipped meanwhile `skipped`, M-2); then:
+     *        - the same honour (recipient, kingdom award, rank) already committed by an earlier line of THIS run: the line is skipped
+     *          (`Court::skipAward`, cancelled) and reported `duplicate` / `same_court`;
+     *        - a line whose recommendation was granted or dismissed since it was planned: `error` / `recommendation_closed`, left staged
+     *          (the honour may already be on the record; nothing is claimed);
+     *        - otherwise, under the honour's named lock (`ApiDataAwards::grant_lock_name` for the line's rank and, for a recommendation-
+     *          backed line, the recommendation's own rank, taken in sorted order: exactly the locks a W-03 grant of that honour takes, so a
+     *          finalize and an API grant of one honour never run at the same time), `Court::commitStagedAward`: the atomic claim (`staged`
+     *          to `given`; a line another finalize claimed first is `noop`), the giver backstop (`no_giver`), the permanent-record
+     *          duplicate guard (the same honour on the court's date: the line is cancelled, `duplicate` / `ledger`), `Player::AddAward`
+     *          with the caller's token (it authorizes on the RECIPIENT's home park, so a recipient outside the caller's authority is
+     *          `error` / `not_authorized`, website parity, P3-40b), the award linked to the line, and the line's own recommendation closed.
+     *          A failed grant leaves the line staged, its reason recorded on the line by the domain. A lock not granted in time is
+     *          `error` / `busy`, the line untouched;
+     *   5. right after each successful commit, still under the honour's lock (never taken twice: GET_LOCK is re-entrant per connection),
+     *      the honour's other recommendations are closed as granted through W-15's one close path,
+     *      `ApiDataRecommendations::close_granted_cluster` (coordinator ruling, replacing the domain's unbounded
+     *      `ResolveRecommendationCluster`): only live ones the caller may see, made on or before the new award's date, behind the
+     *      private-kingdom gate, each re-read just before it is closed. It never undoes a grant: a failure (`failed`), or recommendations
+     *      the caller may see still open afterwards (`remaining`, e.g. made after the court's date) is a `cluster_warnings` entry.
+     *      Recommendations the caller may not see or close are never reported;
+     *   6. the court is completed (`Court::setCourtFinalized`, by $actor_id) only when no line is `error`. Otherwise it stays published
+     *      and finalize can run again: only lines still staged are tried.
+     *
+     * Status 0 even when lines failed (partial success is the documented outcome); `Detail` holds `completed`, `committed`,
+     * `cancelled` (by $skip_remaining), `lines` (one entry per line considered: `line_id`, `recipient_id`, `kingdom_award_id`, `rank`,
+     * `result` ok|noop|duplicate|skipped|error, `player_award_id`, `code`, `detail`, `duplicate_of_line_id`) and `cluster_warnings`
+     * (`player_id`, `kingdom_award_id`, `rank`, `code` failed|remaining, `detail`).
+     *
+     * @return array<string,mixed>
+     */
+    public function finalize_court(int $court_id, int $actor_id, string $token, bool $skip_remaining): array
+    {
+        $locks = new ApiNamedLock();
+        $courtLock = self::finalize_lock_name($court_id);
+        if (!$locks->acquire_lock($courtLock, $this->lock_wait())) {
+            return ['Status' => 1, 'Error' => 'Busy', 'Detail' => null, 'Busy' => true];
+        }
+        try {
+            return $this->finalize_locked($court_id, $actor_id, $token, $skip_remaining);
+        } finally {
+            $locks->release_all([$courtLock]);
+        }
+    }
+
+    /** Steps 1 to 6 of finalize_court, under the court's lock. */
+    private function finalize_locked(int $court_id, int $actor_id, string $token, bool $skip_remaining): array
+    {
+        $court = $this->court_row($court_id);
+        if ($court === null) {
+            return self::fail(-1, 'Not found');
+        }
+        if ($court['status'] === 'complete') {
+            return self::fail(3, 'This court is already finalized.');
+        }
+        if ($court['status'] !== 'published') {
+            return self::fail(3, 'The court must be published before it is finalized.');
+        }
+        $date = trim((string)$court['court_date']);
+        if ($date !== '' && self::valid_date($date) && $date > date('Y-m-d')) {
+            return self::fail(3, 'This court is dated after today. Finalize it on or after its date, so no award carries a future date.');
+        }
+        $domain = $this->court_domain();
+        $cancelled = $skip_remaining ? (int)$domain->cancelUnresolved($court_id) : 0;
+
+        $results = [];
+        $committed = 0;
+        $committedHonours = [];
+        $warnings = [];
+        $eventId = (int)$domain->getEventIdFromCalendarDetail($court['event_calendardetail_id']);
+        foreach ($domain->getStagedAwards($court_id, $actor_id) as $row) {
+            $result = $this->finalize_line($domain, $court_id, (int)$row['CourtAwardId'], $row, $actor_id, $token, $eventId, $committedHonours, $warnings);
+            if ($result === null) {
+                continue; // removed since the read: nothing to commit or report
+            }
+            if ($result['player_award_id'] !== null) {
+                $committed++;
+            }
+            $results[] = $result;
+        }
+        foreach ($this->unlinked_given_lines($court_id) as $line) {
+            $results[] = self::line_result($line, 'error', null, 'needs_review');
+        }
+
+        $completed = true;
+        foreach ($results as $r) {
+            if ($r['result'] === 'error') {
+                $completed = false;
+                break;
+            }
+        }
+        if ($completed) {
+            $domain->setCourtFinalized($court_id, $actor_id);
+        }
+        return self::ok([
+            'completed' => $completed,
+            'committed' => $committed,
+            'cancelled' => $cancelled,
+            'lines' => $results,
+            'cluster_warnings' => $warnings,
+        ]);
+    }
+
+    /**
+     * Step 4 for one staged line (review I-1). The line is read, its honour locks are taken, and it is read AGAIN under the locks: the
+     * honour (recipient, award, rank, recommendation) is what the locks were taken for, so if a co-manager restaged it at another rank
+     * meanwhile, the locks are released and taken again for the new honour, once; a line that keeps changing is `error`/`busy`. A line
+     * no longer staged is `noop` (given by someone else) or `skipped` (`unstaged`, or `cancelled`) (M-2). Everything after (the duplicate
+     * key, the commit, the result's rank and the cluster close) uses the line as read under the locks. `commitStagedAward` re-reads the
+     * rank itself with no version guard, so if the rank it granted still differs from the locked one (a restage in that last instant),
+     * the line is `error`/`needs_review` with the award id and its own detail, and no cluster is closed for it. Returns null for a line that was removed.
+     *
+     * @param array<string,int> $committedHonours honour key => line id, this run
+     * @param list<array<string,mixed>> $warnings cluster warnings, this run
+     */
+    private function finalize_line(Court $domain, int $court_id, int $lineId, array $row, int $actor_id, string $token, int $eventId, array &$committedHonours, array &$warnings): ?array
+    {
+        $line = $this->line_row($court_id, $lineId);
+        $held = [];
+        for ($attempt = 0; ; $attempt++) {
+            if ($line === null) {
+                return null;
+            }
+            if ($line['status'] !== 'staged') {
+                return self::moved_result($line);
+            }
+            $held = $this->lock_honour($line);
+            if ($held === null) {
+                return self::line_result(self::base_of($line), 'error', null, 'busy');
+            }
+            $now = $this->line_row($court_id, $lineId);
+            if ($now !== null && $now['status'] === 'staged' && self::same_honour($now, $line)) {
+                $line = $now;
+                break;
+            }
+            (new ApiNamedLock())->release_all($held);
+            if ($now !== null && $now['status'] === 'staged' && $attempt >= 1) {
+                return self::line_result(self::base_of($now), 'error', null, 'busy');
+            }
+            $line = $now; // gone, no longer staged, or restaged: decided above on the next pass
+        }
+        try {
+            $base = self::base_of($line);
+            $honour = $line['mundane_id'] . ':' . $line['kingdomaward_id'] . ':' . $line['rank'];
+            if (isset($committedHonours[$honour])) {
+                $domain->skipAward($lineId);
+                return self::line_result($base, 'duplicate', null, 'same_court', $committedHonours[$honour]);
+            }
+            if ($this->line_rec_closed($line)) {
+                // The recipient may not learn that a hidden recommendation backs their own line (M-3).
+                return self::line_result($base, 'error', null, $this->rec_hidden_from($line, $actor_id) ? 'not_committable' : 'recommendation_closed');
+            }
+            $res = $domain->commitStagedAward($lineId, ['Token' => $token, 'Row' => $row, 'EventId' => $eventId]);
+            $status = (string)($res['status'] ?? 'error');
+            if ($status === 'ok') {
+                $award = (int)$res['award_id'];
+                $granted = (int)($res['row']['Rank'] ?? $line['rank']);
+                if ($granted !== $line['rank']) {
+                    return self::line_result(['rank' => $granted] + $base, 'error', $award, 'needs_review', null, 'rank_changed');
+                }
+                $committedHonours[$honour] = $lineId;
+                $warning = $this->close_honour($line, $award, $actor_id, $token);
+                if ($warning !== null) {
+                    $warnings[] = $warning;
+                }
+                return self::line_result($base, 'ok', $award);
+            }
+            if ($status === 'duplicate') {
+                return self::line_result($base, 'duplicate', null, 'ledger');
+            }
+            if ($status === 'noop') {
+                $now = $this->line_row($court_id, $lineId);
+                return $now === null ? null : self::moved_result($now);
+            }
+            return self::line_result($base, 'error', null, self::commit_error_code((string)($res['error'] ?? '')));
+        } finally {
+            (new ApiNamedLock())->release_all($held);
+        }
+    }
+
+    /** Whether two reads of a line name the same honour (the locks' key) and the same recommendation. */
+    private static function same_honour(array $a, array $b): bool
+    {
+        return $a['mundane_id'] === $b['mundane_id'] && $a['kingdomaward_id'] === $b['kingdomaward_id']
+            && $a['rank'] === $b['rank'] && $a['recommendations_id'] === $b['recommendations_id'];
+    }
+
+    /** @return array{line_id:int,recipient_id:int,kingdom_award_id:int,rank:int} */
+    private static function base_of(array $line): array
+    {
+        return ['line_id' => $line['court_award_id'], 'recipient_id' => $line['mundane_id'], 'kingdom_award_id' => $line['kingdomaward_id'], 'rank' => $line['rank']];
+    }
+
+    /** A line that left `staged` under finalize (M-2): given meanwhile is `noop`; unstaged or skipped meanwhile is `skipped`. */
+    private static function moved_result(array $line): array
+    {
+        if ($line['status'] === 'given') {
+            return self::line_result(self::base_of($line), 'noop');
+        }
+        return self::line_result(self::base_of($line), 'skipped', null, $line['status'] === 'cancelled' ? 'cancelled' : 'unstaged');
+    }
+
+    /**
+     * Takes the honour locks a W-03 grant of this line's honour would take: the line's rank and, for a recommendation-backed line, the
+     * recommendation's own rank, in sorted order. Returns the names held, or null (nothing held) when one is not granted in time.
+     *
+     * @return list<string>|null
+     */
+    private function lock_honour(array $line): ?array
+    {
+        $ranks = [$line['rank']];
+        $recRank = $this->rec_rank($line['recommendations_id'], $line['mundane_id']);
+        if ($recRank !== null) {
+            $ranks[] = $recRank;
+        }
+        $ranks = array_values(array_unique($ranks));
+        sort($ranks);
+        $locks = new ApiNamedLock();
+        $held = [];
+        foreach ($ranks as $rank) {
+            $name = ApiDataAwards::grant_lock_name($line['mundane_id'], $line['kingdomaward_id'], $rank);
+            if (!$locks->acquire_lock($name, $this->lock_wait())) {
+                $locks->release_all($held);
+                return null;
+            }
+            $held[] = $name;
+        }
+        return $held;
+    }
+
+    /** The rank of the line's recommendation when it is about the line's recipient; else null. */
+    private function rec_rank(int $rec_id, int $recipient): ?int
+    {
+        if ($rec_id <= 0) {
+            return null;
+        }
+        $this->db->Clear();
+        $this->db->rid = $rec_id;
+        $rs = $this->db->DataSet('SELECT mundane_id, COALESCE(rank, 0) AS rec_rank FROM ' . DB_PREFIX . 'recommendations WHERE recommendations_id = :rid');
+        $this->assertOk($rs, 'rec_rank');
+        if (!$rs || !$rs->Next() || (int)$rs->mundane_id !== $recipient) {
+            return null;
+        }
+        return (int)$rs->rec_rank;
+    }
+
+    /** Lines of the court left `given` with no award linked (P3-40a), in running order. @return list<array<string,int>> */
+    private function unlinked_given_lines(int $court_id): array
+    {
+        $this->db->Clear();
+        $this->db->cid = $court_id;
+        $rs = $this->db->DataSet(
+            'SELECT court_award_id, mundane_id, kingdomaward_id, rank FROM ' . DB_PREFIX . 'court_award'
+            . " WHERE court_id = :cid AND status = 'given' AND (award_id IS NULL OR award_id = 0) ORDER BY sort_order, court_award_id"
+        );
+        $this->assertOk($rs, 'unlinked_given_lines');
+        $out = [];
+        while ($rs && $rs->Next()) {
+            $out[] = ['line_id' => (int)$rs->court_award_id, 'recipient_id' => (int)$rs->mundane_id, 'kingdom_award_id' => (int)$rs->kingdomaward_id, 'rank' => (int)$rs->rank];
+        }
+        return $out;
+    }
+
+    /**
+     * Step 5 for one committed honour, still under the honour's lock: its other recommendations made on or before the grant's date are
+     * closed through the shared close path. Returns a warning (`failed`: the close threw; `remaining`: recommendations the caller may see
+     * are still open, e.g. made after the court's date), or null. A private kingdom's recommendations a caller may not close are left
+     * alone and never reported.
+     */
+    private function close_honour(array $line, int $award_id, int $actor_id, string $token): ?array
+    {
+        $base = ['player_id' => $line['mundane_id'], 'kingdom_award_id' => $line['kingdomaward_id'], 'rank' => $line['rank']];
+        try {
+            $granted = $this->award_date($award_id);
+            if ($granted === null) {
+                throw new \RuntimeException('the new award ' . $award_id . ' has no date');
+            }
+            $closed = $this->close_cluster($actor_id, $token, $line, $granted);
+            if (empty($closed['Gated']) && (int)($closed['Remaining'] ?? 0) > 0) {
+                return $base + ['code' => 'remaining', 'detail' => 'The award was recorded. Some of its recommendations stay open: they were made after the court, or could not be closed. Check them in the recommendations list.'];
+            }
+            return null;
+        } catch (\Throwable $e) {
+            error_log('ApiDataCourts::finalize_court cluster close failed (player ' . $line['mundane_id'] . ', award ' . $line['kingdomaward_id'] . '): ' . $e->getMessage());
+            return $base + ['code' => 'failed', 'detail' => 'The award was recorded, but its other recommendations could not be closed. Close them in the recommendations list.'];
+        }
+    }
+
+    /** The date (Y-m-d) of a player award, or null. */
+    private function award_date(int $award_id): ?string
+    {
+        $this->db->Clear();
+        $this->db->aid = $award_id;
+        $rs = $this->db->DataSet('SELECT date FROM ' . DB_PREFIX . 'awards WHERE awards_id = :aid');
+        $this->assertOk($rs, 'award_date');
+        if (!$rs || !$rs->Next()) {
+            return null;
+        }
+        $d = substr(trim((string)$rs->date), 0, 10);
+        return $d === '' || $d === '0000-00-00' ? null : $d;
+    }
+
+    /** The finalize code of a `commitStagedAward` error, from the domain's text; the text itself is never echoed. */
+    private static function commit_error_code(string $error): string
+    {
+        if (str_starts_with($error, 'No giver recorded')) {
+            return 'no_giver';
+        }
+        $refused = class_exists('ServiceErrorMessages') ? \ServiceErrorMessages::NoAuthorization : 'You do not have privileges to perform this action.';
+        if (str_starts_with($error, $refused)) {
+            return 'not_authorized';
+        }
+        return 'grant_failed';
+    }
+
+    /** One `lines` entry of a finalize answer. */
+    private static function line_result(array $base, string $result, ?int $award = null, ?string $code = null, ?int $duplicateOf = null, ?string $detailKey = null): array
+    {
+        return [
+            'line_id' => (int)$base['line_id'],
+            'recipient_id' => (int)$base['recipient_id'],
+            'kingdom_award_id' => (int)$base['kingdom_award_id'],
+            'rank' => (int)$base['rank'],
+            'result' => $result,
+            'player_award_id' => $award !== null && $award > 0 ? $award : null,
+            'code' => $code,
+            'detail' => $result === 'error' ? self::LINE_ERRORS[$detailKey ?? $code] : null,
+            'duplicate_of_line_id' => $duplicateOf,
+        ];
     }
 
     // ---------------------------------------------------------------------------------------------------------
