@@ -1,0 +1,169 @@
+<?php
+
+declare(strict_types=1);
+
+require_once dirname(__DIR__, 3) . '/Support/W22WriteFixture.php';
+
+/**
+ * W-22 fix round 1. I-1: a category an automated source owns (a survey's) is system-only through the API: grant,
+ * archive, restore, PATCH of its credits and naming a granter for it are 409 (after the caller's authority, so a refused
+ * caller still gets 403); revoking one of its credits stays an officer's correction. M-1: grant and PATCH answer 403 to a
+ * caller without authority whatever the target's state (live, revoked, archived). M-2: PATCH never raises a credit of
+ * an archived category.
+ */
+final class BonusCreditSourceGuardTest extends ApiTestCase
+{
+    private const KEY = ['key_type' => 'secret', 'scopes' => ['credits:write']];
+
+    private W22WriteFixture $w;
+    private int $catSurveyLive;
+    private int $n = 0;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->w = new W22WriteFixture($this->pdo);
+        $this->catSurveyLive = $this->w->category(['name' => $this->w->tag . 'SurveyLive', 'source_type' => 'survey', 'source_id' => 2147000002]);
+    }
+
+    protected function tearDown(): void
+    {
+        if (isset($this->w)) {
+            $this->w->cleanup();
+            unset($this->w);
+        }
+        parent::tearDown();
+    }
+
+    private function req(string $method, string $path, ?array $body, int $actor, array $headers = [], array $query = []): \Ork\Api\Kernel\Response
+    {
+        $opts = ['key' => self::KEY, 'actor' => $actor, 'headers' => $headers, 'query' => $query];
+        if ($body !== null) {
+            $opts['body'] = $body;
+        }
+        return $this->call($method, $path, $opts);
+    }
+
+    private function grant(int $player, array $body, int $actor): \Ork\Api\Kernel\Response
+    {
+        return $this->req('POST', "/v2/players/$player/bonus-credits", $body + ['class_id' => $this->w->classId], $actor, ['Idempotency-Key' => 'w22f-' . $this->w->tag . '-' . (++$this->n)]);
+    }
+
+    private function snapshot(): array
+    {
+        $in = implode(',', array_map('intval', $this->w->players()));
+        return $this->w->rows('SELECT * FROM ' . DB_PREFIX . "bonus_credit WHERE mundane_id IN ($in) ORDER BY bonus_credit_id");
+    }
+
+    private function cat(int $id): array
+    {
+        return (array) $this->w->row('bonus_credit_category', 'category_id', $id);
+    }
+
+    private function assertConflict(\Ork\Api\Kernel\Response $r, string $detail): void
+    {
+        $this->assertProblem($r, 409, 'conflict');
+        $this->assertSame($detail, $this->json($r)['detail'] ?? null);
+    }
+
+    /** @return array<string,int> */
+    private function sources(): array
+    {
+        return ['live survey category' => $this->catSurveyLive, 'archived survey category' => $this->w->catSource];
+    }
+
+    // ---- I-1 -------------------------------------------------------------------------------------------------------
+
+    public function testASurveyCategoryIsNeverGrantedByHand(): void
+    {
+        $w = $this->w;
+        foreach ($this->sources() as $label => $cat) {
+            $this->assertConflict($this->grant($w->target, ['bonus_credit_category_id' => $cat], $w->definer), ApiDataBonusCredits::SOURCE_OWNED);
+            // The reviewer's over-grant probe: a partial grant by hand, which the survey's own grant would then top up past the allowance.
+            $this->assertConflict($this->grant($w->target, ['bonus_credit_category_id' => $cat, 'credits' => 0.5], $w->parkOfficer), ApiDataBonusCredits::SOURCE_OWNED);
+            // A refused caller learns nothing about the category.
+            $this->assertProblem($this->grant($w->target, ['bonus_credit_category_id' => $cat], $w->farOfficer), 403, 'forbidden');
+            $this->assertSame([], $this->snapshot(), $label);
+        }
+    }
+
+    public function testASurveyCategoryIsNeverArchivedOrRestoredByHand(): void
+    {
+        $w = $this->w;
+        foreach (['archive' => $this->catSurveyLive, 'restore' => $w->catSource] as $action => $cat) {
+            foreach (['archive', 'restore'] as $try) {
+                $before = $this->cat($cat);
+                $this->assertConflict($this->req('POST', "/v2/bonus-credit-categories/$cat/$try", null, $w->definer), ApiDataBonusCredits::SOURCE_OWNED);
+                $this->assertProblem($this->req('POST', "/v2/bonus-credit-categories/$cat/$try", null, $w->farDefiner), 403, 'forbidden');
+                $this->assertSame($before, $this->cat($cat), "$action / $try");
+            }
+        }
+        $this->assertSame([], $w->dangerAudit('archiveCategory', 'Kingdom', $w->k));
+        $this->assertSame([], $w->dangerAudit('restoreCategory', 'Kingdom', $w->k));
+    }
+
+    public function testASurveyCreditIsNeverChangedButMayBeRevoked(): void
+    {
+        $w = $this->w;
+        foreach ($this->sources() as $label => $cat) {
+            $c = $w->credit($w->target, $cat, ['granted_by' => $w->definer]);
+            $before = $w->row('bonus_credit', 'bonus_credit_id', $c);
+            $this->assertConflict($this->req('PATCH', "/v2/bonus-credits/$c", ['class_id' => $w->classId2], $w->definer), ApiDataBonusCredits::SOURCE_OWNED);
+            $this->assertConflict($this->req('PATCH', "/v2/bonus-credits/$c", ['credits' => 0.5], $w->parkOfficer), ApiDataBonusCredits::SOURCE_OWNED);
+            $this->assertProblem($this->req('PATCH', "/v2/bonus-credits/$c", ['credits' => 0.5], $w->farDefiner), 403, 'forbidden');
+            $this->assertSame($before, $w->row('bonus_credit', 'bonus_credit_id', $c), $label);
+            // Revoking stays an officer's correction.
+            $this->assertSame(204, $this->req('DELETE', "/v2/bonus-credits/$c", null, $w->parkOfficer)->status, $label);
+            $this->assertNotNull($w->row('bonus_credit', 'bonus_credit_id', $c)['revoked_at']);
+        }
+    }
+
+    public function testNoGranterIsNamedForASurveyCategory(): void
+    {
+        $w = $this->w;
+        foreach ($this->sources() as $label => $cat) {
+            $this->assertConflict($this->req('POST', "/v2/kingdoms/{$w->k}/bonus-credit-granters", ['player_id' => $w->target, 'bonus_credit_category_id' => $cat], $w->definer), ApiDataBonusCredits::SOURCE_OWNED);
+            $this->assertProblem($this->req('POST', "/v2/kingdoms/{$w->k}/bonus-credit-granters", ['player_id' => $w->target, 'bonus_credit_category_id' => $cat], $w->farDefiner), 403, 'forbidden');
+            $this->assertSame(0, (int) $w->value('SELECT COUNT(*) FROM ' . DB_PREFIX . 'bonus_credit_granter WHERE kingdom_id = ? AND mundane_id = ?', [$w->k, $w->target]), $label);
+        }
+    }
+
+    // ---- M-1 -------------------------------------------------------------------------------------------------------
+
+    public function testAuthorityIsCheckedBeforeTheTargetsState(): void
+    {
+        $w = $this->w;
+        $live = $w->credit($w->target, $w->catRepeat, ['credits' => 0.5]);
+        $revoked = $w->credit($w->target, $w->catRepeat, ['credits' => 0.5, 'revoked_at' => '2026-11-03 00:00:00', 'revoked_by' => $w->definer]);
+        $archived = $w->credit($w->target, $w->catArchived, ['credits' => 0.5]);
+        foreach (['live' => $live, 'revoked' => $revoked, 'archived category' => $archived] as $label => $c) {
+            $before = $w->row('bonus_credit', 'bonus_credit_id', $c);
+            $this->assertProblem($this->req('PATCH', "/v2/bonus-credits/$c", ['credits' => 0.25], $w->farOfficer), 403, 'forbidden');
+            $this->assertSame($before, $w->row('bonus_credit', 'bonus_credit_id', $c), $label);
+        }
+        // The same caller granting a live or an archived category: 403 alike.
+        $this->assertProblem($this->grant($w->target, ['bonus_credit_category_id' => $w->catRepeat], $w->farOfficer), 403, 'forbidden');
+        $this->assertProblem($this->grant($w->target, ['bonus_credit_category_id' => $w->catArchived], $w->farOfficer), 403, 'forbidden');
+        $this->assertProblem($this->grant($w->target, ['bonus_credit_category_id' => $w->catArchived, 'scope_type' => 'park', 'scope_id' => $w->farPark], $w->farOfficer), 403, 'forbidden');
+        // With authority the state answers.
+        $this->assertProblem($this->req('PATCH', "/v2/bonus-credits/$revoked", ['credits' => 0.25], $w->definer), 409, 'conflict');
+        $this->assertProblem($this->grant($w->target, ['bonus_credit_category_id' => $w->catArchived], $w->definer), 409, 'conflict');
+        $this->assertCount(3, $this->snapshot());
+    }
+
+    // ---- M-2 -------------------------------------------------------------------------------------------------------
+
+    public function testACreditOfAnArchivedCategoryIsNeverRaised(): void
+    {
+        $w = $this->w;
+        $c = $w->credit($w->target, $w->catArchived, ['credits' => 0.5]);
+        $this->assertConflict($this->req('PATCH', "/v2/bonus-credits/$c", ['credits' => 0.75], $w->definer), ApiDataBonusCredits::ARCHIVED_RAISE);
+        $this->assertSame('0.50', (string) $w->row('bonus_credit', 'bonus_credit_id', $c)['credits']);
+        $r = $this->req('PATCH', "/v2/bonus-credits/$c", ['credits' => 0.25, 'class_id' => $w->classId2], $w->definer);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $row = $w->row('bonus_credit', 'bonus_credit_id', $c);
+        $this->assertSame('0.25', (string) $row['credits']);
+        $this->assertSame((string) $w->classId2, (string) $row['class_id']);
+        $this->assertSame(200, $this->req('PATCH', "/v2/bonus-credits/$c", ['credits' => 0.25], $w->definer)->status, 'the same amount is no raise');
+    }
+}

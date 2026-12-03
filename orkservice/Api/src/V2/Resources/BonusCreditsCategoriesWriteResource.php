@@ -104,7 +104,7 @@ final class BonusCreditsCategoriesWriteResource extends BonusCreditsMapping
         summary: 'Archive a bonus credit category',
         description: 'Stops offering a bonus credit category: it can no longer be granted or adopted, and per-credit granter rows for it go dormant. Credits already granted '
             . 'for it stay. Needs CREATE on the defining kingdom, or an ORK admin (with `admin:write`) for an Amtgard-wide category. Archiving an archived category changes '
-            . 'nothing. Returns the category. An unknown id is 404.',
+            . 'nothing. A category an automated source (a survey) owns is the source\'s to archive (409). Returns the category. An unknown id is 404.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/BonusCreditCategoryId'),
@@ -137,7 +137,7 @@ final class BonusCreditsCategoriesWriteResource extends BonusCreditsMapping
         summary: 'Restore an archived bonus credit category',
         description: 'Offers an archived bonus credit category again, with its amount and rules as they were; dormant per-credit granter rows for it come back to life. '
             . 'Needs CREATE on the defining kingdom, or an ORK admin (with `admin:write`) for an Amtgard-wide category. Restoring a live category changes nothing. '
-            . 'Returns the category. An unknown id is 404.',
+            . 'A category an automated source (a survey) owns is the source\'s to restore (409). Returns the category. An unknown id is 404.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/BonusCreditCategoryId'),

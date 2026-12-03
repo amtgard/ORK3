@@ -126,7 +126,7 @@ final class BonusCreditsKingdomWriteResource extends BonusCreditsMapping
         operationId: 'createKingdomBonusCreditGranter',
         summary: 'Name a bonus credit granter for a kingdom',
         description: 'Names a player who may hand out the kingdom\'s bonus credits, and revoke them, anywhere in the kingdom without holding a kingdom authorization: for '
-            . 'every credit, or for one category (the kingdom\'s own, or an Amtgard-wide one it adopted; another kingdom\'s is 422). A granter cannot define, archive or '
+            . 'every credit, or for one category (the kingdom\'s own, or an Amtgard-wide one it adopted; another kingdom\'s is 422; one an automated source such as a survey owns is 409). A granter cannot define, archive or '
             . 'restore credits, or name other granters. Needs CREATE on the kingdom (an ORK admin with `admin:write` passes). An officer cannot name themself (403): a '
             . 'granter row would outlast their office. A Legend is refused (403). Naming every credit replaces the player\'s per-category rows. An appointment that '
             . 'already applies changes nothing and returns the row that covers it (200). Send an optional `Idempotency-Key` so a retry is a replay.',

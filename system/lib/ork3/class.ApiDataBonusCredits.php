@@ -305,6 +305,16 @@ class ApiDataBonusCredits extends Ork3
     /** The wrapper's own refusal when an automated source owns the archived category a create would bring back. */
     public const SOURCE_NAME_TAKEN = 'An archived credit with that name belongs to an automated source (a survey); choose another name.';
 
+    /**
+     * The wrapper's own refusal of a hand-made change to a category an automated source owns (W-22 fix round 1, I-1):
+     * grant, archive, restore, a credit's class or amount, a granter row. The survey's ledger points at the category and
+     * its credits, and the recorded giver is whoever switched the survey's credit on. Revoking stays allowed.
+     */
+    public const SOURCE_OWNED = 'This credit belongs to an automated source (a survey), which alone grants and changes it.';
+
+    /** The wrapper's own refusal of a raise on a credit whose category is archived (fix round 1, M-2). */
+    public const ARCHIVED_RAISE = 'This credit\'s category is archived; its amount can be lowered but not raised.';
+
     /** The wrapper's own refusal of a self-appointment. */
     public const SELF_GRANTER = 'An officer cannot appoint themself as a bonus credit granter.';
 
@@ -382,6 +392,17 @@ class ApiDataBonusCredits extends Ork3
         return $out;
     }
 
+    /** True for a category an automated source owns (a survey's): system-only through the API (I-1). */
+    private static function source_owned(?array $category): bool
+    {
+        return $category !== null && (string)($category['SourceType'] ?? BonusCredit::SOURCE_MANUAL) !== BonusCredit::SOURCE_MANUAL;
+    }
+
+    private static function source_conflict(): array
+    {
+        return ['Status' => 3, 'Error' => self::SOURCE_OWNED, 'Detail' => self::SOURCE_OWNED];
+    }
+
     /** One category of a scope by its (whitespace-collapsed) name, live or archived, compared as the domain compares it. */
     private function category_named(string $scope_type, int $scope_id, string $name): ?array
     {
@@ -450,6 +471,11 @@ class ApiDataBonusCredits extends Ork3
             return self::refuse();
         }
         $bc = $this->write_domain();
+        $category = $bc->category($category_id);
+        // Authority first (the domain's own canDefine), so a refused caller gets 403 for a source's category too.
+        if ($category !== null && $bc->canDefine($actor, $category['ScopeType'], $category['ScopeId']) && self::source_owned($category)) {
+            return self::source_conflict();
+        }
         return $this->write_std($archived ? $bc->archiveCategory($actor, $category_id) : $bc->restoreCategory($actor, $category_id));
     }
 
@@ -516,6 +542,9 @@ class ApiDataBonusCredits extends Ork3
         if ($player_id === $actor) {
             return ['Status' => 5, 'Error' => self::SELF_GRANTER];
         }
+        if ($category_id > 0 && self::source_owned($bc->category($category_id))) {
+            return self::source_conflict();
+        }
         $before = array_column($bc->granters($kingdom_id), 'GranterId');
         $r = $this->write_std($bc->addGranter($actor, $kingdom_id, $player_id, $category_id), ['Player not found.' => [4, 'body.player_id']]);
         if ($r['Status'] !== 0) {
@@ -557,6 +586,35 @@ class ApiDataBonusCredits extends Ork3
         $r = $this->write_std($bc->removeGranter($actor, $kingdom_id, $granter_id));
         unset($r['Granters']);
         return $r;
+    }
+
+    /**
+     * BonusCredit::mayChange through its public parts: the giver, an officer or covering granter over the player's own
+     * park (canGrantCategory), or the defining kingdom's people for a credit that crossed into another kingdom
+     * (canGrantForDefiningKingdom). The category falls back to the credit's own scope when it is gone, as revoke() does.
+     *
+     * @param array<string,mixed> $row BonusCredit::credit()
+     */
+    private function may_change(BonusCredit $bc, int $actor, array $row): bool
+    {
+        if ($actor <= 0) {
+            return false;
+        }
+        if ((int)$row['GrantedBy'] === $actor) {
+            return true;
+        }
+        $category = $bc->category((int)$row['CategoryId'])
+            ?? ['ScopeType' => $row['ScopeType'], 'ScopeId' => $row['ScopeId'], 'CategoryId' => $row['CategoryId']];
+        $scope = (new ApiFacts())->player_scope((int)$row['MundaneId']);
+        if ($scope === null) {
+            return false;
+        }
+        if ($bc->canGrantCategory($actor, (int)$scope['park_id'], $category)) {
+            return true;
+        }
+        $crossed = ($category['ScopeType'] ?? '') === 'kingdom'
+            && !BonusCredit::covers('kingdom', (int)$category['ScopeId'], $scope, $bc->kingdomFamily((int)$category['ScopeId']));
+        return $crossed && $bc->canGrantForDefiningKingdom($actor, $category);
     }
 
     /** Seconds to wait for the credit lock. A seam: tests shorten it. */
@@ -603,6 +661,28 @@ class ApiDataBonusCredits extends Ork3
         if ($actor <= 0) {
             return self::refuse();
         }
+        $bc = $this->write_domain();
+        $category = $bc->category($category_id);
+        if ($category !== null) {
+            // Authority first, with the domain's own predicates (offeredAt + canGrantFrom on the host page, the player's
+            // home park when none is named), so a caller without it gets 403 whatever the category's state (M-1).
+            $hostType = $host_type;
+            $hostId = $host_id;
+            if ($hostType === '') {
+                $scope = (new ApiFacts())->player_scope($player_id);
+                $hostType = 'park';
+                $hostId = $scope === null ? 0 : (int)$scope['park_id'];
+            }
+            if ($hostId > 0) {
+                $hostKingdom = $hostType === 'park' ? $bc->parkKingdom($hostId) : $hostId;
+                if (!$bc->offeredAt($hostKingdom, $category) || !$bc->canGrantFrom($actor, $hostType, $hostId, $category)) {
+                    return self::refuse();
+                }
+            }
+            if (self::source_owned($category)) {
+                return self::source_conflict();
+            }
+        }
         $req = ['MundaneId' => $player_id, 'ClassId' => $class_id, 'CategoryId' => $category_id, 'Note' => $note];
         if ($credits !== null) {
             $req['Credits'] = $credits;
@@ -614,7 +694,7 @@ class ApiDataBonusCredits extends Ork3
             $req['HostType'] = $host_type;
             $req['HostId'] = $host_id;
         }
-        return $this->under_credit_lock($category_id, $player_id, fn (): array => $this->write_std($this->write_domain()->grant($actor, $req)));
+        return $this->under_credit_lock($category_id, $player_id, fn (): array => $this->write_std($bc->grant($actor, $req)));
     }
 
     /**
@@ -638,6 +718,9 @@ class ApiDataBonusCredits extends Ork3
         if ($row === null) {
             return self::missing('Credit not found.');
         }
+        if (!$this->may_change($bc, $actor, $row)) {
+            return self::refuse(); // before any revoked or archived state is told (M-1)
+        }
         $req = [];
         if ($class_id !== null) {
             $req['ClassId'] = $class_id;
@@ -645,7 +728,22 @@ class ApiDataBonusCredits extends Ork3
         if ($credits !== null) {
             $req['Credits'] = $credits;
         }
-        return $this->under_credit_lock((int)$row['CategoryId'], (int)$row['MundaneId'], fn (): array => $this->write_std($bc->update($actor, $credit_id, $req)));
+        return $this->under_credit_lock((int)$row['CategoryId'], (int)$row['MundaneId'], function () use ($bc, $actor, $credit_id, $credits, $req): array {
+            // Re-read under the lock: the credit and its category decide (wave 3C lesson).
+            $now = $bc->credit($credit_id);
+            if ($now === null) {
+                return self::missing('Credit not found.');
+            }
+            $category = $bc->category((int)$now['CategoryId']);
+            if (self::source_owned($category)) {
+                return self::source_conflict();
+            }
+            if ($category !== null && $category['ArchivedAt'] !== null && $now['RevokedAt'] === null
+                && $credits !== null && $credits > (float)$now['Credits'] + 0.0001) {
+                return ['Status' => 3, 'Error' => self::ARCHIVED_RAISE, 'Detail' => self::ARCHIVED_RAISE];
+            }
+            return $this->write_std($bc->update($actor, $credit_id, $req));
+        });
     }
 
     /**

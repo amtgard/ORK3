@@ -28,6 +28,10 @@ use Ork\Api\V2\Support\WriteSupport;
  * H-02: a grant from a park page may go to any player of the credit's kingdom family (RT-21), and the giver may change or
  * revoke their credit for as long as it lives (RT-25). The admin-write mask (U-P3-2) covers every authority check here.
  *
+ * Categories an automated source owns are system-only here (fix round 1): grant and PATCH answer 409, revoke stays an
+ * officer's correction. The wrapper checks authority before any state, so a refused caller gets 403 for a live, revoked or
+ * archived target alike, and PATCH never raises a credit of an archived category (409).
+ *
  * `authority_covered` does not apply (ruling W-22): a bonus credit is a class credit like an attendance row, not a
  * player's standing, identity or account, and the domain already limits who may take one away to the player's own park
  * officers, the defining kingdom's people and the giver (the same rule the website applies).
@@ -44,6 +48,7 @@ final class BonusCreditsWriteResource extends BonusCreditsMapping
             . 'whichever park they call home; a player of another kingdom only when that kingdom accepts outside credits (`PUT …/bonus-credit-outside-setting`); '
             . 'an Amtgard-wide credit only where the player\'s kingdom adopted it (403 otherwise). A once-only category caps the player\'s live total at its amount '
             . '(409 when nothing is left; 422 for more than is left); a repeatable one caps each grant. The date is not in the future. Legends are refused. '
+            . 'A category an automated source owns (a survey\'s) is granted only by that source (409). An officer may grant to themself, as on the website. '
             . 'The giver is the caller. `Idempotency-Key` is required: a retry with the same key replays the first answer and grants nothing more.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId'), new OA\Parameter(ref: '#/components/parameters/IdempotencyKey')],
@@ -96,7 +101,8 @@ final class BonusCreditsWriteResource extends BonusCreditsMapping
         description: 'Changes the class or the amount of a live bonus credit; its date, note, category and player stay (a credit for something else is a new grant). '
             . 'The officers over the player\'s own park (and their kingdom\'s), a kingdom granter whose row covers the category, the defining kingdom\'s people for a '
             . 'credit that went to another kingdom\'s player, and whoever gave it (for as long as it lives) may change it. The amount stays within the category\'s '
-            . 'allowance with this credit\'s own amount not counted (422). A revoked credit is 409. An absent property is unchanged; nothing new answers `changed: false`.',
+            . 'allowance with this credit\'s own amount not counted (422). A revoked credit is 409, so is a credit of a category an automated source (a survey) owns, and a raise of a credit whose category is archived (lowering it or changing its class is allowed). '
+            . 'A caller without authority gets 403 whatever the credit\'s state. An absent property is unchanged; nothing new answers `changed: false`.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/BonusCreditId')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/BonusCreditPatchInput')),
@@ -132,7 +138,7 @@ final class BonusCreditsWriteResource extends BonusCreditsMapping
         description: 'Revokes a bonus credit: it stops counting toward the player\'s class levels and frees its share of a once-only allowance. The row stays, with who '
             . 'revoked it, when and the `note`, in the officers\' view of the player\'s credits. The same people who may change it may revoke it (the player\'s own park '
             . 'officers, a covering granter, the defining kingdom\'s people for a credit that crossed kingdoms, and the giver for as long as it lives). A Legend\'s '
-            . 'credit only by those who may manage the Legend. Revoking a revoked credit changes nothing.',
+            . 'credit only by those who may manage the Legend. Revoking a revoked credit changes nothing. A credit an automated source (a survey) gave may be revoked too, as an officer\'s correction.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/BonusCreditId'),
