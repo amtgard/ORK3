@@ -124,9 +124,9 @@ class Model_Scrollery extends Model
         //
         // PERMISSION FIRST, facts about the row second. A missing id, a revoked row and
         // an excluded/no-art row are each reported as DENIED_AUTH to a viewer with no
-        // claim on that row, or the Refused map (and print_manifest(), which returns it
-        // verbatim) is an oracle over which award ids exist, were revoked, or carry
-        // art. A print admin may see the real reason for a missing id.
+        // claim on that row, or the Refused map is an oracle over which award ids
+        // exist, were revoked, or carry art. A print admin may see the real reason for a
+        // missing id.
         $allowed    = [];
         $refused    = [];
         $mundaneIds = [];
@@ -503,61 +503,6 @@ class Model_Scrollery extends Model
         }
 
         return ['Scrolls' => $scrolls, 'Skipped' => $skipped, 'Dropped' => $dropped, 'Lines' => $meta];
-    }
-
-    /**
-     * A print run as DATA — everything Scrollery knows about a set of certificates,
-     * with no markup anywhere in it.
-     *
-     * WHY. Scrollery/render is a page, so a renderer, an archiver or a mail-merge
-     * that wants the facts has to scrape them back out of SVG. This is the same
-     * BuildScroll() output the render surface draws from, keyed by awards id, plus
-     * the refusals — so a consumer knows which of the ids it asked for did not come
-     * back, and why, instead of counting the answers.
-     *
-     * BuildScroll()'s output is already markup-free: it is order, rank, variant,
-     * title, phrase, player, pronoun, reason, date, issuer, heraldry, palette,
-     * resources and recipe. Scroll::Render() is what turns that into a certificate,
-     * and it is not called here.
-     *
-     * The gate is identical to the render route's, because it IS the render route's
-     * — scrolls_for_awards_ids(), one call, one set of decisions. A manifest can
-     * therefore never disclose a certificate the same viewer could not print.
-     *
-     * @param array<int, mixed> $awardsIds
-     * @return array{Generated:string, ViewerId:int, Variant:string, Requested:int, Returned:int,
-     *               Scrolls:array<int, array>, Refused:array<int, array{AwardsId:int, Reason:string, Message:string}>}
-     */
-    public function print_manifest(array $awardsIds, int $viewerId, string $variant = ''): array
-    {
-        $run = $this->scrolls_for_awards_ids($awardsIds, $viewerId, $variant);
-
-        $refused = [];
-        foreach ($run['Refused'] as $awardsId => $reason) {
-            $refused[] = [
-                'AwardsId' => (int) $awardsId,
-                'Reason'   => $reason,
-                'Message'  => Scroll::DenialMessage($reason),
-            ];
-        }
-
-        $scrolls = [];
-        foreach ($run['Scrolls'] as $awardsId => $scroll) {
-            $scrolls[] = ['awardsId' => (int) $awardsId] + $scroll;
-        }
-
-        return [
-            // ISO 8601 with an offset: a manifest that outlives the request has to
-            // say which clock it was written by, and PHP's is five hours off the
-            // database's in this deployment (see ScrollPrintLog::printedRecently()).
-            'Generated' => date('c'),
-            'ViewerId'  => $viewerId,
-            'Variant'   => $variant,
-            'Requested' => count($run['Scrolls']) + count($run['Refused']),
-            'Returned'  => count($run['Scrolls']),
-            'Scrolls'   => $scrolls,
-            'Refused'   => $refused,
-        ];
     }
 
     /**
@@ -1406,17 +1351,6 @@ class Model_Scrollery extends Model
         }
 
         return ['Fell' => $fell, 'None' => $none, 'Total' => count($scrolls)];
-    }
-
-    /**
-     * A print token's verdict for the ids a request carries — see Scroll::VerifyPrintToken().
-     *
-     * @param array<int, int> $awardsIds
-     * @return array{Valid:bool, ViewerId:int, Reason:string}
-     */
-    public function verify_print_token(string $token, array $awardsIds): array
-    {
-        return Scroll::VerifyPrintToken($token, $awardsIds);
     }
 
     /**

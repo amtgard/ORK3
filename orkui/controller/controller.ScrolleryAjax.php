@@ -94,8 +94,7 @@ class Controller_ScrolleryAjax extends Controller
      * written, deduped by ScrollPrintLog::RecordPrints().
      *
      * Identity is the session, behind a per-session CSRF token and a same-origin
-     * check — or, for an award run only, a valid print token for exactly the id set
-     * (Scroll::VerifyPrintToken()), which is itself an unguessable credential.
+     * check.
      */
     public function log_print()
     {
@@ -121,29 +120,16 @@ class Controller_ScrolleryAjax extends Controller
 
         $this->load_model('Scrollery');
 
-        // A print token identifies the viewer for an award run, in place of the session,
-        // exactly as Controller_Scrollery::print_viewer() does for the page itself.
-        $viewerId  = 0;
-        $awardsIds = array_values(array_unique(array_filter(array_map('intval', explode(',', $str('awards'))))));
-        $token     = trim($str('token'));
-        if ($kind === 'awards' && $token !== '' && $awardsIds !== []) {
-            $verdict = $this->Scrollery->verify_print_token($token, $awardsIds);
-            if (!empty($verdict['Valid'])) {
-                $viewerId = (int) $verdict['ViewerId'];
-            }
-        }
-
+        $viewerId = isset($this->session->user_id) ? (int) $this->session->user_id : 0;
         if ($viewerId <= 0) {
-            $viewerId = isset($this->session->user_id) ? (int) $this->session->user_id : 0;
-            if ($viewerId <= 0) {
-                $fail(401, 5, 'Not logged in');
-            }
-            $expected = (string) ($this->session->scrollery_print_csrf ?? '');
-            $sent     = (string) ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? ($_POST['csrf'] ?? ''));
-            if (strlen($expected) !== 64 || !hash_equals($expected, $sent)) {
-                $fail(403, 9, 'Invalid or expired request token.');
-            }
+            $fail(401, 5, 'Not logged in');
         }
+        $expected = (string) ($this->session->scrollery_print_csrf ?? '');
+        $sent     = (string) ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? ($_POST['csrf'] ?? ''));
+        if (strlen($expected) !== 64 || !hash_equals($expected, $sent)) {
+            $fail(403, 9, 'Invalid or expired request token.');
+        }
+        $awardsIds = array_values(array_unique(array_filter(array_map('intval', explode(',', $str('awards'))))));
 
         // The log is all that is left to do; release the session lock first.
         if (session_status() === PHP_SESSION_ACTIVE) {

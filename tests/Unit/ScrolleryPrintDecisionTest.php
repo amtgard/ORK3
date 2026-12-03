@@ -196,8 +196,8 @@ final class ScrolleryPrintDecisionTest extends TestCase
      * The refusal reason must not be an oracle. A viewer with no claim on a row —
      * not the recipient, not an officer where it was given, not an admin — is told
      * only "not authorised" for a revoked id, an id with no certificate artwork and
-     * an id that does not exist, on every surface: print_decision(), the render
-     * run's Refused map, and print_manifest(), which returns that map verbatim.
+     * an id that does not exist, on every surface: print_decision() and the render
+     * run's Refused map.
      * Otherwise any logged-in member could enumerate which award ids were revoked,
      * which exist, and which carry art.
      */
@@ -231,11 +231,6 @@ final class ScrolleryPrintDecisionTest extends TestCase
                 ],
                 $run['Refused']
             );
-
-            $manifest = $this->model->print_manifest([$revoked, $noArt, $missing], $stranger);
-            foreach ($manifest['Refused'] as $refusal) {
-                $this->assertSame(Model_Scrollery::DENIED_AUTH, $refusal['Reason']);
-            }
 
             // The entitled still get the true reason.
             $own = $this->model->scrolls_for_awards_ids([$revoked, $noArt, $missing], 100000057)['Refused'];

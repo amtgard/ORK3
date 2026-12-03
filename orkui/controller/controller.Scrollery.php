@@ -363,17 +363,10 @@ class Controller_Scrollery extends Controller
         $awardsIds = $this->requested_awards_ids();
         $variant   = $this->requested_variant();
 
-        // Identity, never authorisation — see print_viewer(). The per-award gate
-        // below runs unchanged against whichever viewer this resolves to.
-        $viewerId = $this->print_viewer($awardsIds);
+        $viewerId = isset($this->session->user_id) ? (int) $this->session->user_id : 0;
 
         // Each id costs a page of markup and a share of the batch query, so the list
         // is capped rather than unbounded. The overflow is reported on the page.
-        //
-        // AFTER the token check, deliberately: the token signs the set the request
-        // asks for, and the cap is this route's own rendering policy. Verifying the
-        // truncated list would make a >MAX_RUN token fail as 'bad-signature' — a
-        // security-shaped error for what is really "that is too many to print".
         $dropped = 0;
         if (count($awardsIds) > Scroll::MAX_PRINT_RUN) {
             $dropped   = count($awardsIds) - Scroll::MAX_PRINT_RUN;
@@ -438,15 +431,11 @@ class Controller_Scrollery extends Controller
             'Scrolls'    => $scrolls,
             'Skipped'    => $skipped,
             'PrintLog'   => $this->print_log_config('awards', [
-                // The id set AS REQUESTED, uncapped: a print token signs exactly that
-                // set, and the endpoint re-runs the cap and the gate itself, so what is
-                // logged is still only what this page printed.
+                // The id set AS REQUESTED, uncapped: the endpoint re-runs the cap and
+                // the gate itself, so what is logged is still only what this page printed.
                 'awards'   => implode(',', $this->requested_awards_ids()),
                 'variant'  => $variant,
                 'heraldry' => $heraldry,
-                // A token-identified viewer may have no session; the token is then what
-                // identifies them to the log endpoint, verified there for this id set.
-                'token'    => trim((string) ($_GET['token'] ?? '')),
             ]),
             'AutoPrint'  => isset($_GET['print']),
             // A player reprinting only their own scrolls, with no officer standing over
@@ -484,9 +473,7 @@ class Controller_Scrollery extends Controller
      * ISSUING scope (Model_Scrollery::may_issue_for_court): the kingdom for a Kingdom
      * Court, even one held at a park, else the court's park. Managing the court is
      * not enough — a host-park officer may run a Kingdom Court's planner, but its
-     * scrolls are headed in the kingdom's name. Session only, no print token: the
-     * planner is a signed-in surface, and a court line has no awards_id for a token
-     * to sign.
+     * scrolls are headed in the kingdom's name.
      *
      * The planner's preflight (CourtAjax/scrollery_print_plan) already removed
      * unprintable lines before this tab opened, so a Skipped line here is one that
@@ -613,65 +600,6 @@ class Controller_Scrollery extends Controller
         ] + $this->Scrollery->print_options($_GET));
     }
 
-    /**
-     * The same print run as DATA — item 41's other half.
-     *
-     * `render` is a page, so anything that wants the FACTS about a run — a PDF
-     * service, an archiver, a mail merge — has to scrape them back out of SVG. This
-     * answers the same resolution as JSON: order, rank, variant, title, recipient,
-     * pronoun, reason, date, issuer, heraldry and recipe, plus the refusals, keyed by
-     * awards id. Model_Scrollery::print_manifest() builds it from
-     * scrolls_for_awards_ids() — literally the call render() above makes — so a
-     * manifest can never disclose a certificate the same viewer could not print, and
-     * the two surfaces cannot drift apart about what a run contains.
-     *
-     * Same identity rules and the same cap as render(). Nothing is written to the
-     * print log: reading the facts about a certificate is not printing one, and a
-     * log that cannot tell those apart is worth less than one that can.
-     */
-    public function manifest($action = null)
-    {
-        $awardsIds = $this->requested_awards_ids();
-        $variant   = $this->requested_variant();
-        $viewerId  = $this->print_viewer($awardsIds);
-
-        header('Content-Type: application/json; charset=utf-8');
-        // A manifest names a person and their award history exactly as the
-        // certificate does. Same rule, same reason — see render_bare().
-        header('Cache-Control: private, no-store, max-age=0');
-
-        $dropped = 0;
-        if (count($awardsIds) > Scroll::MAX_PRINT_RUN) {
-            $dropped   = count($awardsIds) - Scroll::MAX_PRINT_RUN;
-            $awardsIds = array_slice($awardsIds, 0, Scroll::MAX_PRINT_RUN);
-        }
-
-        if ($viewerId <= 0 || $awardsIds === []) {
-            http_response_code($viewerId <= 0 ? 403 : 400);
-            // Deliberately one sentence for both an absent session and a token that
-            // failed: Scroll::VerifyPrintToken()'s reasons are for a log, not for the
-            // requester — telling an unauthenticated caller apart 'expired' from
-            // 'bad-signature' is free information about the secret.
-            echo json_encode([
-                'Status' => [
-                    'Status' => 1,
-                    'Error'  => $viewerId <= 0
-                        ? 'A manifest needs a signed-in session or a valid print token.'
-                        : 'No award ids were given.',
-                ],
-            ]);
-            // index.php appends the whole themed page to anything that does not stop
-            // here, which would make this valid JSON followed by an HTML document.
-            exit;
-        }
-
-        echo json_encode(
-            ['Status' => ['Status' => 0], 'Dropped' => $dropped]
-            + $this->Scrollery->print_manifest($awardsIds, $viewerId, $variant)
-        );
-        exit;
-    }
-
     /** The `awards=1,2,3` list, unique and positive, in the order the URL gave them. */
     private function requested_awards_ids(): array
     {
@@ -684,50 +612,6 @@ class Controller_Scrollery extends Controller
     private function requested_variant(): string
     {
         return preg_replace('/[^a-z]/', '', strtolower((string) ($_GET['variant'] ?? '')));
-    }
-
-    /**
-     * WHO is asking for this print run — a signed token if there is a valid one,
-     * otherwise the session.
-     *
-     * ⚠️ IDENTITY, NEVER AUTHORISATION. The token answers "who", and the ordinary
-     * per-award gate then runs against that viewer exactly as it does for a session:
-     * Model_Scrollery::scrolls_for_awards_ids() re-decides every id. Nothing here
-     * says "let this through", and a token can therefore never reach a certificate
-     * the viewer it names could not have printed by logging in.
-     *
-     * IN PLACE OF the session, not in addition to it — that is the whole point. A
-     * headless fetcher (a PDF sidecar, a print worker) has no session to read an
-     * identity out of; requiring one as well would make the token pointless.
-     *
-     * The id set is signed but not carried, so a token minted for one run cannot be
-     * widened or narrowed to another, and the token itself discloses nothing about
-     * which awards it covers.
-     *
-     * An invalid, expired or forged token FALLS BACK to the session rather than
-     * refusing outright. That direction is the safe one: the session can only reach
-     * what it could always reach, and a stale link in a browser tab then behaves
-     * exactly as it did before tokens existed instead of becoming a denial an
-     * officer cannot explain. VerifyPrintToken()'s Reason is deliberately not
-     * surfaced — it is for a log, not for the requester.
-     *
-     * DORMANT UNLESS CONFIGURED. Tokens verify only when config defines
-     * SCROLL_PRINT_SECRET; without it Scroll::VerifyPrintToken() refuses every
-     * token and this is a plain session read (see Scroll::printTokenSecret()).
-     *
-     * @param array<int, int> $awardsIds the ids the request actually carries
-     */
-    private function print_viewer(array $awardsIds): int
-    {
-        $token = trim((string) ($_GET['token'] ?? ''));
-        if ($token !== '') {
-            $verdict = $this->Scrollery->verify_print_token($token, $awardsIds);
-            if (!empty($verdict['Valid'])) {
-                return (int) $verdict['ViewerId'];
-            }
-        }
-
-        return isset($this->session->user_id) ? (int) $this->session->user_id : 0;
     }
 
     /**
@@ -797,7 +681,7 @@ class Controller_Scrollery extends Controller
         $composeParams = [];
         foreach ($_GET as $key => $value) {
             if (is_string($key) && is_scalar($value)
-                && !in_array($key, ['Route', 'print', 'configure', 'token'], true)) {
+                && !in_array($key, ['Route', 'print', 'configure'], true)) {
                 $composeParams[$key] = (string) $value;
             }
         }
@@ -852,7 +736,7 @@ class Controller_Scrollery extends Controller
      *
      * Csrf is a per-session synchronizer token (minted once, kept in the session);
      * the endpoint compares it with hash_equals(). It is '' for a viewer with no
-     * session (a print-token viewer), whose token then rides in Params instead.
+     * session, whom the endpoint refuses.
      *
      * @param array<string, scalar> $params
      * @return array{Url: string, Kind: string, Csrf: string, Params: array<string, string>}
@@ -895,8 +779,6 @@ class Controller_Scrollery extends Controller
          *
          * private, no-store rather than no-cache: no-cache still permits a stored
          * copy that is merely revalidated, and there is nothing here worth storing.
-         * This is also what keeps the future signed-token seam honest — a URL that a
-         * PDF service may fetch on someone's behalf must not leave a copy behind it.
          */
         header('Cache-Control: private, no-store, max-age=0');
         (static function (string $__path, array $__data): void {
