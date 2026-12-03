@@ -312,6 +312,23 @@ final class AwardCatalogWriteTest extends ApiTestCase
         $this->assertNotEmpty($this->row($b));
     }
 
+    public function testACustomTitleAliasBlocksTheDeleteAndTheStandingChange(): void
+    {
+        // A Custom Title row points at the catalogue award through alias_award_id; its own award_id is a sentinel.
+        $id = $this->newAward(['peerage' => 'None']);
+        $sentinel = $this->newAward(['name' => "AC{$this->tag} sentinel"]);
+        $this->fx->insert('awards', ['kingdomaward_id' => 0, 'award_id' => $sentinel, 'alias_award_id' => $id, 'mundane_id' => $this->stranger, 'kingdom_id' => $this->kingdom, 'rank' => 0, 'date' => '2001-01-01', 'custom_name' => 'Sir Test']);
+        $r = $this->send('DELETE', "/v2/awards/$id", $this->admin);
+        $this->assertProblem($r, 409, 'conflict');
+        $this->assertStringContainsString('1 custom titles', (string) $this->json($r)['detail']);
+        $this->assertNotEmpty($this->row($id), 'nothing removed');
+        foreach ([['peerage' => 'knight'], ['officer_role' => 'kingdom']] as $change) {
+            $this->assertProblem($this->send('PATCH', "/v2/awards/$id", $this->admin, $change), 409, 'conflict');
+        }
+        $this->assertSame('None', $this->row($id)['peerage']);
+        $this->assertSame(200, $this->send('PATCH', "/v2/awards/$id", $this->admin, ['title_class' => 2])->status);
+    }
+
     public function testEveryWriteLeavesAnAuditRowAndNoMemcachedFlushIsReachable(): void
     {
         $r = $this->send('POST', '/v2/awards', $this->admin, ['name' => "AC{$this->tag} audited"], null, $this->idem());
