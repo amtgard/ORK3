@@ -5,8 +5,10 @@
  * own notification list lives here: bound parameters only (gate 5), public methods have an underscore in their name,
  * the constructor does no I/O, and there is no authorization logic (the caller passes the signed-in player's id).
  *
- * Nothing here writes. In particular it never calls Notification::MarkAllRead: reading a notification never marks it
- * read (the website does that from its own bell menu; v2 does it only through POST /me/notifications/read).
+ * The page query never writes, and reading a notification never marks it read (the website does that from its own bell
+ * menu; v2 does it only through POST /me/notifications/read). W-25 adds the three write wrappers below: Notification's
+ * methods take the actor and return void, so each wrapper returns the standard flat shape (Status 0 ok, -1 not found) and
+ * every one acts on the given player's own rows only (the domain filters on mundane_id; nothing takes an owner from input).
  */
 class ApiDataNotifications extends Ork3
 {
@@ -69,6 +71,40 @@ class ApiDataNotifications extends Ork3
             $next = (int)$rows[$limit - 1]['notification_id'];
         }
         return ['rows' => $rows, 'next' => $next];
+    }
+
+    /** POST /me/notifications/read: every unread, non-dismissed notification of the player gets read_at. @return array{Status:int} */
+    public function mark_all_read(int $player_id): array
+    {
+        (new \Notification())->MarkAllRead($player_id);
+        return ['Status' => 0];
+    }
+
+    /**
+     * DELETE /me/notifications/{id}: dismiss one of the player's notifications. Dismissing an already dismissed one is
+     * harmless; a row that is not the player's (or does not exist) is -1, and nothing changes.
+     *
+     * @return array{Status:int}
+     */
+    public function dismiss_one(int $player_id, int $notification_id): array
+    {
+        $this->db->Clear();
+        $this->db->pid = $player_id;
+        $this->db->nid = $notification_id;
+        $rs = $this->db->DataSet('SELECT notification_id FROM ' . DB_PREFIX . 'notification WHERE notification_id = :nid AND mundane_id = :pid');
+        $this->assertOk($rs, 'dismiss_one');
+        if (!$rs || !$rs->Next()) {
+            return ['Status' => -1];
+        }
+        (new \Notification())->Dismiss($notification_id, $player_id);
+        return ['Status' => 0];
+    }
+
+    /** DELETE /me/notifications: dismiss every notification of the player that is not dismissed yet. @return array{Status:int} */
+    public function dismiss_all(int $player_id): array
+    {
+        (new \Notification())->DismissAll($player_id);
+        return ['Status' => 0];
     }
 
     private function assertOk($rs, string $what): void

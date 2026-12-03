@@ -9,7 +9,7 @@ return [
     'name' => 'Your account',
     'description' => 'The signed-in player\'s own corner. [Get the signed-in player](op:getMe) first: it names their home park and kingdom and the key\'s scopes. '
         . '[List my grants](op:listMyAuthorizations) or [check one authority](op:createMyAuthorizationCheck) before showing officer tools. '
-        . 'Players keep their [email address](op:setMyEmail) and [dietary preferences](op:getPlayerDietaryPreferences) current here, see their [dues notice](op:getMyDuesNotice) and read [their notifications](op:listMyNotifications).',
+        . 'Players keep their [email address](op:setMyEmail) and [dietary preferences](op:getPlayerDietaryPreferences) current here, see their [dues notice](op:getMyDuesNotice) and read [their notifications](op:listMyNotifications), then [mark them all read](op:markMyNotificationsRead) or dismiss [one](op:deleteMyNotification) or [all](op:deleteMyNotifications).',
     'operations' => [
         'getMe',
         'listMyAuthorizations',
@@ -19,5 +19,8 @@ return [
         'setPlayerDietaryPreferences',
         'getMyDuesNotice',
         'listMyNotifications',
+        'deleteMyNotifications',
+        'markMyNotificationsRead',
+        'deleteMyNotification',
     ],
 ];
