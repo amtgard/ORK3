@@ -16,8 +16,8 @@ use Ork\Api\Kernel\Response;
  * route with scope players:sensitive or admin:read, an export or explorer route, or a person-level response
  * (subject kind player) whose presented tier set held officer or admin (Present records that on the response).
  * Detail carries method and reason only: never a body, query, header, token or path string. A replayed response
- * is not audited again. A route compiled with `audit => respondent` (survey respondent writes, W-19 fix round 1) writes
- * no `request.write` row on a 2xx; its refusals still do. Never throws.
+ * is not audited again. A route compiled with `audit => respondent` (survey respondent writes, W-19 fix rounds 1 and 2)
+ * writes a `request.write` row only for a 403 or a 5xx. Never throws.
  */
 final class WriteAudit implements Middleware
 {
@@ -66,10 +66,12 @@ final class WriteAudit implements Middleware
             }
         }
         $read = $request->method === 'GET' || $request->method === 'HEAD';
-        // W-19 fix round 1 (C-1): a survey respondent write (route `audit => respondent`) leaves no row when it succeeds.
-        // An exact, actor-named row per submission would order and date answers the survey stores anonymously or by day
-        // only; `ork_survey_participation` already says who answered, deliberately without a time. Refusals still audit.
-        if (!$read && ($route['audit'] ?? null) === 'respondent' && $status >= 200 && $status <= 299) {
+        // W-19 fix rounds 1 and 2 (C-1): a survey respondent write (route `audit => respondent`) leaves no row unless it
+        // was refused with 403 or failed with a 5xx. An exact, actor-named row per submission would order and date answers
+        // the survey stores anonymously or by day only (`ork_survey_participation` already says who answered, deliberately
+        // without a time), and so would a refused first attempt (409, 422, 404) followed seconds later by a successful
+        // retry. 403 rows stay (the acting-key and scope-abuse trail), and so do server errors.
+        if (!$read && ($route['audit'] ?? null) === 'respondent' && $status < 500 && $status !== 403) {
             return;
         }
         $reason = null;

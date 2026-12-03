@@ -34,9 +34,9 @@ use Ork\Api\V2\Support\Values;
  * Ruling (W-19): answering is the player's own act, like sitting a qualification test, so a key that acts as its owner
  * may not start, draft, send, read back or change a response (403). Only a Bearer session answers.
  *
- * Fix round 1 (C-1): start, draft, submit and edit carry `x-ork-audit: respondent`, so a success writes no
- * `request.write` audit row and the idempotency record keeps no body and lives about ten minutes; an exact, actor-named
- * timestamp per submission would order the anonymous, day-stamped responses. Refusals are still audited.
+ * Fix rounds 1 and 2 (C-1): start, draft, submit and edit carry `x-ork-audit: respondent`, so only a 403 or a 5xx writes a
+ * `request.write` audit row, and the idempotency record keeps no body and lives about ten minutes; an exact, actor-named
+ * timestamp per submission (or per refused first attempt) would order the anonymous, day-stamped responses.
  *
  * No route here can tie answers to a player beyond what the respondent chose: no body carries the response id, the
  * consent stored is the domain's (`effectiveConsent`), and the caller's own answers are found by the caller alone.

@@ -482,11 +482,26 @@ final class SurveyRespondWriteTest extends ApiTestCase
             $this->assertSame([], $this->writeAudit(), 'edit');
         }
         $this->assertCount(2, $this->responses($sid));
-        // Refusals still audit.
+        // A 403 (outside the audience, an acting key: the scope-abuse trail) still audits.
         $this->assertProblem($this->submit($sid, $this->full($s), $w->farPlayer), 403, 'forbidden');
         $this->assertCount(1, $this->writeAudit());
+        $this->assertSame(403, (int) $this->writeAudit()[0]['status']);
+        // Fix round 2: other refusals below 500 leave no row: a refused first attempt followed by an anonymous retry would
+        // otherwise date the retry. 409 (already answered), 422 (answers the survey cannot take, and the kernel's own body
+        // validation) and 404 (a hidden draft).
         $this->assertProblem($this->submit($sid, $this->full($s), $w->resp), 409, 'conflict');
-        $this->assertCount(1, $this->writeAudit());
+        $this->assertSame([], $this->writeAudit(), '409');
+        $fresh = $w->openSurvey();
+        $this->assertProblem($this->submit($fresh['survey'], ['answers_json' => self::answers([$fresh['text'] => 'x']), 'consent' => 'anonymous'], $w->resp), 422, 'validation_failed');
+        $this->assertSame([], $this->writeAudit(), '422 from the domain');
+        $this->assertProblem($this->submit($fresh['survey'], $this->full($fresh, ['consent' => 'everything']), $w->resp), 422, 'validation_failed');
+        $this->assertSame([], $this->writeAudit(), '422 from body validation');
+        $this->assertProblem($this->req('PUT', "/v2/surveys/{$fresh['survey']}/draft", ['answers_json' => '[1]'], $w->resp), 422, 'validation_failed');
+        $this->assertSame([], $this->writeAudit(), '422 on a draft');
+        $draft = $w->openSurvey(['status' => 'draft', 'opened_at' => null]);
+        $this->assertProblem($this->req('POST', "/v2/surveys/{$draft['survey']}/starts", null, $w->resp), 404, 'not_found');
+        $this->assertSame([], $this->writeAudit(), '404');
+        $this->assertSame(0, $this->rowsIn('survey_response', $fresh['survey']));
         // Other writes keep their audit rows.
         $this->assertSame(200, $this->req('PUT', "/v2/surveys/$sid/credit", ['grantor_type' => 'kingdom', 'grantor_id' => $w->k], $w->kOfficer, ['key_type' => 'secret', 'scopes' => ['surveys:write']])->status);
         $this->assertCount(1, $this->writeAudit());
