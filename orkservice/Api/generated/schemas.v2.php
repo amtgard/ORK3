@@ -5328,6 +5328,539 @@ return [
             ],
         ],
     ],
+    'CourtBulkStaging' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'staged' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'staged_count' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'given_by_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'lines' => [
+                'type' => 'array',
+                'nullable' => false,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'line_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'etag' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'recipient_id' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'recipient_persona' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'recipient_is_legend' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'recipient_park_abbreviation' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'kingdom_award_id' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'award_id' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'award_name' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'is_ladder' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'is_title' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'peerage' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'rank' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'recommendation_id' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'is_walk_on' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'sort_order' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'given_by_id' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'given_by_persona' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'pass_to_local' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'notes' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'public_comment' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'public_comment_cleared' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'status' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'enum' => [
+                                'planned',
+                                'announced',
+                                'staged',
+                                'given',
+                                'cancelled',
+                            ],
+                            'visibility' => 'authenticated',
+                        ],
+                        'scroll_status' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'regalia_status' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'scroll_maker_id' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'scroll_maker_persona' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'regalia_maker_id' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'regalia_maker_persona' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'rec_reason' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'rec_monarchy_only' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'rec_by_persona' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'artisans' => [
+                            'type' => 'array',
+                            'nullable' => false,
+                            'maxItems' => 50,
+                            'items' => [
+                                'type' => 'object',
+                                'nullable' => false,
+                                'properties' => [
+                                    'artisan_id' => [
+                                        'type' => 'integer',
+                                        'nullable' => false,
+                                        'format' => 'int64',
+                                        'visibility' => 'authenticated',
+                                    ],
+                                    'player_id' => [
+                                        'type' => 'integer',
+                                        'nullable' => true,
+                                        'format' => 'int64',
+                                        'visibility' => 'authenticated',
+                                    ],
+                                    'persona' => [
+                                        'type' => 'string',
+                                        'nullable' => true,
+                                        'visibility' => 'authenticated',
+                                    ],
+                                    'is_legend' => [
+                                        'type' => 'boolean',
+                                        'nullable' => false,
+                                        'visibility' => 'authenticated',
+                                    ],
+                                    'contribution' => [
+                                        'type' => 'string',
+                                        'nullable' => false,
+                                        'visibility' => 'authenticated',
+                                    ],
+                                ],
+                            ],
+                            'visibility' => 'authenticated',
+                        ],
+                    ],
+                ],
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'CourtFinalization' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'court_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'completed' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'status' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'published',
+                    'complete',
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'committed' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'cancelled' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'lines' => [
+                'type' => 'array',
+                'nullable' => false,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'line_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'recipient_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'kingdom_award_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'rank' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'result' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'enum' => [
+                                'ok',
+                                'noop',
+                                'duplicate',
+                                'skipped',
+                                'error',
+                            ],
+                            'visibility' => 'authenticated',
+                        ],
+                        'player_award_id' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'code' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'enum' => [
+                                'same_court',
+                                'ledger',
+                                'unstaged',
+                                'cancelled',
+                                'needs_review',
+                                'busy',
+                                'not_authorized',
+                                'no_giver',
+                                'recommendation_closed',
+                                'not_committable',
+                                'grant_failed',
+                                null,
+                            ],
+                            'visibility' => 'authenticated',
+                        ],
+                        'detail' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'duplicate_of_line_id' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                    ],
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'cluster_warnings' => [
+                'type' => 'array',
+                'nullable' => false,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'player_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'kingdom_award_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'rank' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'code' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'enum' => [
+                                'failed',
+                                'remaining',
+                            ],
+                            'visibility' => 'authenticated',
+                        ],
+                        'detail' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                    ],
+                ],
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'CourtFinalizationLine' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'line_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'recipient_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'kingdom_award_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'rank' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'result' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'ok',
+                    'noop',
+                    'duplicate',
+                    'skipped',
+                    'error',
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'player_award_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'code' => [
+                'type' => 'string',
+                'nullable' => true,
+                'enum' => [
+                    'same_court',
+                    'ledger',
+                    'unstaged',
+                    'cancelled',
+                    'needs_review',
+                    'busy',
+                    'not_authorized',
+                    'no_giver',
+                    'recommendation_closed',
+                    'not_committable',
+                    'grant_failed',
+                    null,
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'detail' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'duplicate_of_line_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'CourtFinalizationWarning' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'player_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'kingdom_award_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'rank' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'code' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'failed',
+                    'remaining',
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'detail' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'CourtFinalizeInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'skip_remaining' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'default' => false,
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
     'CourtInput' => [
         'type' => 'object',
         'nullable' => false,
@@ -5735,6 +6268,34 @@ return [
         ],
         'additionalProperties' => false,
     ],
+    'CourtLineStageInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'given_by_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'rank' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 10,
+            ],
+            'public_comment' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 2000,
+            ],
+        ],
+        'required' => [
+            'given_by_id',
+        ],
+        'additionalProperties' => false,
+    ],
     'CourtLineStatusInput' => [
         'type' => 'object',
         'nullable' => false,
@@ -5901,6 +6462,247 @@ return [
             ],
         ],
         'additionalProperties' => false,
+    ],
+    'CourtPrepopulation' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'added' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'skipped' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'lines' => [
+                'type' => 'array',
+                'nullable' => false,
+                'items' => [
+                    'type' => 'object',
+                    'nullable' => false,
+                    'properties' => [
+                        'line_id' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'etag' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'recipient_id' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'recipient_persona' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'recipient_is_legend' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'recipient_park_abbreviation' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'kingdom_award_id' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'award_id' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'award_name' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'is_ladder' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'is_title' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'peerage' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'rank' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'recommendation_id' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'is_walk_on' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'sort_order' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'given_by_id' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'given_by_persona' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'pass_to_local' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'notes' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'public_comment' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'public_comment_cleared' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'status' => [
+                            'type' => 'string',
+                            'nullable' => false,
+                            'enum' => [
+                                'planned',
+                                'announced',
+                                'staged',
+                                'given',
+                                'cancelled',
+                            ],
+                            'visibility' => 'authenticated',
+                        ],
+                        'scroll_status' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'regalia_status' => [
+                            'type' => 'integer',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'scroll_maker_id' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'scroll_maker_persona' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'regalia_maker_id' => [
+                            'type' => 'integer',
+                            'nullable' => true,
+                            'format' => 'int64',
+                            'visibility' => 'authenticated',
+                        ],
+                        'regalia_maker_persona' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'rec_reason' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'rec_monarchy_only' => [
+                            'type' => 'boolean',
+                            'nullable' => false,
+                            'visibility' => 'authenticated',
+                        ],
+                        'rec_by_persona' => [
+                            'type' => 'string',
+                            'nullable' => true,
+                            'visibility' => 'authenticated',
+                        ],
+                        'artisans' => [
+                            'type' => 'array',
+                            'nullable' => false,
+                            'maxItems' => 50,
+                            'items' => [
+                                'type' => 'object',
+                                'nullable' => false,
+                                'properties' => [
+                                    'artisan_id' => [
+                                        'type' => 'integer',
+                                        'nullable' => false,
+                                        'format' => 'int64',
+                                        'visibility' => 'authenticated',
+                                    ],
+                                    'player_id' => [
+                                        'type' => 'integer',
+                                        'nullable' => true,
+                                        'format' => 'int64',
+                                        'visibility' => 'authenticated',
+                                    ],
+                                    'persona' => [
+                                        'type' => 'string',
+                                        'nullable' => true,
+                                        'visibility' => 'authenticated',
+                                    ],
+                                    'is_legend' => [
+                                        'type' => 'boolean',
+                                        'nullable' => false,
+                                        'visibility' => 'authenticated',
+                                    ],
+                                    'contribution' => [
+                                        'type' => 'string',
+                                        'nullable' => false,
+                                        'visibility' => 'authenticated',
+                                    ],
+                                ],
+                            ],
+                            'visibility' => 'authenticated',
+                        ],
+                    ],
+                ],
+                'visibility' => 'authenticated',
+            ],
+        ],
     ],
     'CourtPresence' => [
         'type' => 'object',

@@ -102,11 +102,11 @@
         },
         {
             "name": "Courts",
-            "description": "Planning and running court. [List the courts](#courts--list-courts) of a kingdom or park, [create one](#courts--create-court) and [get it with its agenda](#courts--get-court); [change its details](#courts--update-court), then [publish it](#courts--set-court-status) when it is ready and [set its mode](#courts--set-court-mode) to plan ahead or run it live. While court runs, [announce that you are viewing it](#courts--touch-court-presence) so several managers see each other, and poll [its live state](#courts--get-court-state). [Mark it printed](#courts--mark-court-printed) when the packet goes to paper. The awards and honours on the agenda are its lines, in the Court lines section; [the notes](#courts--list-court-notes) hold the court's reminders and share its running order. A court is completed only by finalizing it, and a complete court is never changed again.\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+            "description": "Planning and running court. [List the courts](#courts--list-courts) of a kingdom or park, [create one](#courts--create-court) and [get it with its agenda](#courts--get-court); [change its details](#courts--update-court), then [publish it](#courts--set-court-status) when it is ready and [set its mode](#courts--set-court-mode) to plan ahead or run it live. While court runs, [announce that you are viewing it](#courts--touch-court-presence) so several managers see each other, and poll [its live state](#courts--get-court-state). [Mark it printed](#courts--mark-court-printed) when the packet goes to paper. The awards and honours on the agenda are its lines, in the Court lines section; [the notes](#courts--list-court-notes) hold the court's reminders and share its running order. When court is over, [finalize it](#courts--finalize-court): every staged line is granted on the players' records and the court is completed; a complete court is never changed again.\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
         },
         {
             "name": "Court lines",
-            "description": "The agenda of a court, line by line. [List the lines](#court-lines--list-court-lines) of a court and [add one](#court-lines--create-court-line) for a recipient and an award, with or without a recommendation behind it, then [set the running order](#court-lines--reorder-court-lines). Every line carries its version as `etag`: send it as `If-Match` when you [change the line](#court-lines--update-court-line), [set its status](#court-lines--set-court-line-status) or [remove it](#court-lines--delete-court-line), and a 412 means someone else changed it first. Alongside the court itself, [track the scroll and regalia](#court-lines--set-court-line-tracking) as they are made and [credit the artisans](#court-lines--create-court-line-artisan) who made them; none of those need an `If-Match`.\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+            "description": "The agenda of a court, line by line. [List the lines](#court-lines--list-court-lines) of a court and [add one](#court-lines--create-court-line) for a recipient and an award, with or without a recommendation behind it, or [copy what the last court left ungiven](#court-lines--create-court-prepopulation), then [set the running order](#court-lines--reorder-court-lines). Every line carries its version as `etag`: send it as `If-Match` when you [change the line](#court-lines--update-court-line), [set its status](#court-lines--set-court-line-status) or [remove it](#court-lines--delete-court-line), and a 412 means someone else changed it first. While court runs, [stage each line](#court-lines--stage-court-line) as it is given (who conferred it, the rank and the citation), [undo a stage](#court-lines--delete-court-line-stage), [skip a line](#court-lines--skip-court-line) that was not given, or [pass a recommendation down](#court-lines--pass-court-line-to-local) to the recipient's home park. A court planned ahead can [stage every planned line at once](#court-lines--bulk-stage-court-lines) under its Monarch; staged lines reach the players' records only when the court is finalized. Alongside the court itself, [track the scroll and regalia](#court-lines--set-court-line-tracking) as they are made and [credit the artisans](#court-lines--create-court-line-artisan) who made them; none of those need an `If-Match`.\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
         },
         {
             "name": "Court records",
@@ -17104,6 +17104,97 @@
                 ]
             }
         },
+        "/v2/courts/{court_id}/finalize": {
+            "post": {
+                "summary": "Finalize a court",
+                "description": "The last step of a court: grants every staged line on the recipients' records (dated the court's date, given by the giver each line names), closes the honour's other open recommendations made on or before the court's date that the caller can see (newer ones stay open), and completes the court. Set `skip_remaining` to cancel the lines still planned or announced first. The answer lists each line with `ok`, `noop`, `duplicate`, `skipped` (unstaged by someone else meanwhile) or `error`. Partial success is normal and still 200: when any line is `error`, `completed` is false, the court stays published and the failed lines stay staged, so fix or skip them and finalize again; only lines still staged are tried, so a line is never granted twice. Each grant is made as the caller, and needs authority over the recipient's home park: a recipient outside it is a per-line `not_authorized` error, not a 403. The same honour twice in one run, or already on the player's record for the court's date, is granted once and the extra line cancelled (`duplicate`). A line marked given with no award linked is reported `needs_review` and never granted again. A finalize waits for a grant of the same honour made at the same moment, so the two never both grant it. An Idempotency-Key is required. The court must be published and dated today or earlier (a draft, a court dated after today, or a court already complete, is 409). Allowed for whoever manages courts there; anyone else gets 403 and an unknown court 404.\n\nAccess: scope `courts:write`; policy a manager of the court (court `path.court_id`); cost 25; `Idempotency-Key` required.",
+                "operationId": "finalizeCourt",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CourtId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/IdempotencyKey"
+                    }
+                ],
+                "requestBody": {
+                    "required": false,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CourtFinalizeInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The court was finalized, completely or in part (see `completed`).",
+                        "headers": {
+                            "Idempotent-Replayed": {
+                                "description": "The string `true`, present only when this response replays an earlier request with the same Idempotency-Key.",
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "true"
+                                    ]
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CourtFinalizationEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "courts:write",
+                "x-ork-policy": {
+                    "name": "court.manage",
+                    "court": "path.court_id"
+                },
+                "x-ork-cost": 25,
+                "x-ork-idempotent": "required",
+                "x-ork-replaces": [
+                    "Court/FinalizeCourt"
+                ],
+                "tags": [
+                    "Courts"
+                ]
+            }
+        },
         "/v2/courts/{court_id}/lines": {
             "get": {
                 "summary": "List the lines of a court",
@@ -17268,6 +17359,63 @@
                 "x-ork-idempotent": "optional",
                 "x-ork-replaces": [
                     "Court/AddAward"
+                ],
+                "tags": [
+                    "Court lines"
+                ]
+            }
+        },
+        "/v2/courts/{court_id}/prepopulations": {
+            "post": {
+                "summary": "Copy the last court's ungiven lines onto a court",
+                "description": "Copies onto this court, as `planned` lines, what the last completed court at the same level (the same kingdom, and the same park or none) left ungiven and the recipient still does not hold. A line already on this court (the same recipient, award and rank) is left alone, so running it again adds nothing new. A line whose recommendation was granted or dismissed since, or is a Monarchy Only recommendation the caller may not see, is skipped and counted. Answers with the counts and every line of the court. The court must be published (a complete court or a draft is 409). Allowed for whoever manages courts there; anyone else gets 403 and an unknown court 404.\n\nAccess: scope `courts:write`; policy a manager of the court (court `path.court_id`); cost 5.",
+                "operationId": "createCourtPrepopulation",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CourtId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The lines were copied.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CourtPrepopulationEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "courts:write",
+                "x-ork-policy": {
+                    "name": "court.manage",
+                    "court": "path.court_id"
+                },
+                "x-ork-cost": 5,
+                "x-ork-replaces": [
+                    "Court/PrepopulateFromLastCourt"
                 ],
                 "tags": [
                     "Court lines"
@@ -17596,6 +17744,381 @@
                 "x-ork-if-match": true,
                 "x-ork-replaces": [
                     "Court/SetAwardStatus"
+                ],
+                "tags": [
+                    "Court lines"
+                ]
+            }
+        },
+        "/v2/courts/{court_id}/lines/{line_id}/stage": {
+            "post": {
+                "summary": "Stage a court line (record who gave it)",
+                "description": "Records that the award on this line was given at court: who conferred it (`given_by_id`), the rank and the citation, and marks the line `staged`. Nothing reaches the player's record yet: finalizing the court commits every staged line. Leave `rank` or `public_comment` out to keep the line's own. `If-Match` is required and carries the line's `etag`: when someone else changed the line since, nothing is changed and the answer is 412. The court must be published; a complete court, a draft, and a line that is already staged, given or skipped are 409, as is a line whose recommendation was granted or dismissed since it was planned. The giver must be a real player, a Legend only at a court held before today, and the citation may not be the text of a Monarchy Only recommendation (422). Allowed for whoever manages courts there; anyone else gets 403, and an unknown court, or a line that is not on this court, 404.\n\nAccess: scope `courts:write`; policy a manager of the court (court court_line.court_id of `path.line_id`, which must match `path.court_id`); cost 1; `If-Match` required.",
+                "operationId": "stageCourtLine",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CourtId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/LineId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/IfMatch"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CourtLineStageInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The line, now staged.",
+                        "headers": {
+                            "ETag": {
+                                "description": "The line's new version.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CourtLineEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "412": {
+                        "$ref": "#/components/responses/Problem412"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "428": {
+                        "$ref": "#/components/responses/Problem428"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "courts:write",
+                "x-ork-policy": {
+                    "name": "court.manage",
+                    "court": {
+                        "fact": "court_line",
+                        "id": "path.line_id",
+                        "field": "court_id",
+                        "parent": "path.court_id"
+                    }
+                },
+                "x-ork-cost": 1,
+                "x-ork-if-match": true,
+                "x-ork-replaces": [
+                    "Court/StageAward"
+                ],
+                "tags": [
+                    "Court lines"
+                ]
+            },
+            "delete": {
+                "summary": "Unstage a court line",
+                "description": "Undoes a stage before the court is finalized: the line goes back to `planned` and the giver and citation it captured are cleared. `If-Match` is required and carries the line's `etag`: when someone else changed the line since, nothing is changed and the answer is 412. Only a staged line can be unstaged (409 otherwise), and the court must be published (a complete court or a draft is 409). Allowed for whoever manages courts there; anyone else gets 403, and an unknown court, or a line that is not on this court, 404.\n\nAccess: scope `courts:write`; policy a manager of the court (court court_line.court_id of `path.line_id`, which must match `path.court_id`); cost 1; `If-Match` required.",
+                "operationId": "deleteCourtLineStage",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CourtId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/LineId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/IfMatch"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The line, planned again.",
+                        "headers": {
+                            "ETag": {
+                                "description": "The line's new version.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CourtLineEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "412": {
+                        "$ref": "#/components/responses/Problem412"
+                    },
+                    "428": {
+                        "$ref": "#/components/responses/Problem428"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "courts:write",
+                "x-ork-policy": {
+                    "name": "court.manage",
+                    "court": {
+                        "fact": "court_line",
+                        "id": "path.line_id",
+                        "field": "court_id",
+                        "parent": "path.court_id"
+                    }
+                },
+                "x-ork-cost": 1,
+                "x-ork-if-match": true,
+                "x-ork-replaces": [
+                    "Court/UnstageAward"
+                ],
+                "tags": [
+                    "Court lines"
+                ]
+            }
+        },
+        "/v2/courts/{court_id}/lines/{line_id}/skip": {
+            "post": {
+                "summary": "Skip a court line",
+                "description": "Marks the line `cancelled`: it was not given at this court and is not committed when the court is finalized. A staged line can be skipped too. `If-Match` is required and carries the line's `etag`: when someone else changed the line since, nothing is changed and the answer is 412. A line that was already given cannot be skipped, and the court must be published (a complete court or a draft is 409). Allowed for whoever manages courts there; anyone else gets 403, and an unknown court, or a line that is not on this court, 404.\n\nAccess: scope `courts:write`; policy a manager of the court (court court_line.court_id of `path.line_id`, which must match `path.court_id`); cost 1; `If-Match` required.",
+                "operationId": "skipCourtLine",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CourtId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/LineId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/IfMatch"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The line, now skipped.",
+                        "headers": {
+                            "ETag": {
+                                "description": "The line's new version.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CourtLineEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "412": {
+                        "$ref": "#/components/responses/Problem412"
+                    },
+                    "428": {
+                        "$ref": "#/components/responses/Problem428"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "courts:write",
+                "x-ork-policy": {
+                    "name": "court.manage",
+                    "court": {
+                        "fact": "court_line",
+                        "id": "path.line_id",
+                        "field": "court_id",
+                        "parent": "path.court_id"
+                    }
+                },
+                "x-ork-cost": 1,
+                "x-ork-if-match": true,
+                "x-ork-replaces": [
+                    "Court/SkipAward"
+                ],
+                "tags": [
+                    "Court lines"
+                ]
+            }
+        },
+        "/v2/courts/{court_id}/lines/{line_id}/pass-to-local": {
+            "post": {
+                "summary": "Pass a court line to the local park",
+                "description": "Hands a recommendation-backed line down to the recipient's home park: the recommendation is marked passed to local (its park's officers are notified and can now see it) and the line is removed from this court. The recommendation's own rule applies on top of managing the court: only an officer with create authority over the recipient's kingdom may pass it (403 otherwise, also for a recommendation the caller may not see). A walk-on, a line that is already staged, given or skipped, and a line whose recommendation was granted or dismissed are 409, and nothing is written. A complete court is 409; a draft court may pass lines. There is no If-Match. Allowed for whoever manages courts there; anyone else gets 403, and an unknown court, or a line that is not on this court, 404.\n\nAccess: scope `courts:write`; policy a manager of the court (court court_line.court_id of `path.line_id`, which must match `path.court_id`); cost 1.",
+                "operationId": "passCourtLineToLocal",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CourtId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/LineId"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The recommendation was passed to the local park and the line removed."
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "courts:write",
+                "x-ork-policy": {
+                    "name": "court.manage",
+                    "court": {
+                        "fact": "court_line",
+                        "id": "path.line_id",
+                        "field": "court_id",
+                        "parent": "path.court_id"
+                    }
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Court/PassAwardToLocal"
+                ],
+                "tags": [
+                    "Court lines"
+                ]
+            }
+        },
+        "/v2/courts/{court_id}/staging/bulk": {
+            "post": {
+                "summary": "Stage every planned line of a court",
+                "description": "Stages every `planned` line at once, as the website's \"record grants\" does in plan mode, crediting the court's default giver (its Monarch: the park's for a park court, else the kingdom's) on each line that has no giver yet; ranks and citations stay as planned and `announced` lines are left alone. Answers with the counts and every line of the court with its new `etag`. Running it again stages only lines planned since. The court must be published (a complete court or a draft is 409), and a court with no Monarch to credit, or whose Monarch is a Legend at a court held today or later, is 409: stage those lines one by one. Allowed for whoever manages courts there; anyone else gets 403 and an unknown court 404.\n\nAccess: scope `courts:write`; policy a manager of the court (court `path.court_id`); cost 5.",
+                "operationId": "bulkStageCourtLines",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/CourtId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The lines were staged.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CourtBulkStagingEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "courts:write",
+                "x-ork-policy": {
+                    "name": "court.manage",
+                    "court": "path.court_id"
+                },
+                "x-ork-cost": 5,
+                "x-ork-replaces": [
+                    "Court/BulkStagePlanned"
                 ],
                 "tags": [
                     "Court lines"
@@ -39241,6 +39764,70 @@
                     }
                 }
             },
+            "CourtBulkStaging": {
+                "description": "The outcome of staging every planned line of a court at once, with every line of the court as it now stands.",
+                "properties": {
+                    "staged": {
+                        "description": "Lines staged by this call (planned lines only; announced lines are left alone).",
+                        "type": "integer",
+                        "example": 12,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "staged_count": {
+                        "description": "Staged lines on the court now, waiting for finalize.",
+                        "type": "integer",
+                        "example": 14,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "given_by_id": {
+                        "description": "The court's default giver, credited on every staged line that had no giver yet.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 7006,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "lines": {
+                        "description": "Every line of the court, in running order, each with its new `etag`.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/CourtLine"
+                        },
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "CourtBulkStagingEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `CourtBulkStaging`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/CourtBulkStaging"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
             "CourtEnvelope": {
                 "type": "object",
                 "description": "Envelope of one `Court`.",
@@ -39271,6 +39858,250 @@
                         }
                     }
                 }
+            },
+            "CourtFinalization": {
+                "description": "The outcome of finalizing a court: one entry per line it considered, and whether the court is now complete. Partial success is a normal outcome: `completed` is false while any line is `error`, and finalize can be run again.",
+                "properties": {
+                    "court_id": {
+                        "description": "The court.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 812,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "completed": {
+                        "description": "True when no line failed and the court is now complete. False leaves the court published: fix or skip the failed lines and finalize again.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "status": {
+                        "description": "The court's status now.",
+                        "type": "string",
+                        "enum": [
+                            "published",
+                            "complete"
+                        ],
+                        "example": "complete",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "committed": {
+                        "description": "Awards granted by this run.",
+                        "type": "integer",
+                        "example": 14,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "cancelled": {
+                        "description": "Planned or announced lines cancelled first because `skip_remaining` was true.",
+                        "type": "integer",
+                        "example": 0,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "lines": {
+                        "description": "One entry per staged line, in running order, then any line left given with no award.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/CourtFinalizationLine"
+                        },
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "cluster_warnings": {
+                        "description": "Honours granted whose other recommendations could not all be closed. The grants stand; close the rest in the recommendations list.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/CourtFinalizationWarning"
+                        },
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "CourtFinalizationEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `CourtFinalization`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/CourtFinalization"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "CourtFinalizationLine": {
+                "description": "What finalize did with one line.",
+                "properties": {
+                    "line_id": {
+                        "description": "The court line.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 9101,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "recipient_id": {
+                        "description": "The recipient's player id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 7002,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "kingdom_award_id": {
+                        "description": "The kingdom award of the line.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 412,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "rank": {
+                        "description": "The rank of the line.",
+                        "type": "integer",
+                        "example": 3,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "result": {
+                        "description": "`ok`: granted now. `noop`: the line was given by someone else while finalize ran, nothing done. `duplicate`: not granted because the honour is already granted (see `code`), and the line is cancelled. `skipped`: the line was unstaged or skipped by someone else while finalize ran (see `code`), nothing done. `error`: not granted (except a `needs_review` that carries a `player_award_id`); see `code`.",
+                        "type": "string",
+                        "enum": [
+                            "ok",
+                            "noop",
+                            "duplicate",
+                            "skipped",
+                            "error"
+                        ],
+                        "example": "ok",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "player_award_id": {
+                        "description": "The award granted on the player's record, for `ok`, and for a `needs_review` whose rank changed while it was committed; null otherwise.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 55120,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "code": {
+                        "description": "For `duplicate`: `same_court` (an earlier line of this run granted the honour) or `ledger` (the player already holds it on the court's date). For `skipped`: `unstaged` or `cancelled`. For `error`: `needs_review` (check the player's record and resolve the line on the website: either the line is marked given but no award is linked, and it is never granted again automatically; or, with a `player_award_id`, it was restaged at another rank in the instant it was committed and the award WAS recorded, at the rank shown), `busy` (another grant of the honour was in progress, or the line kept changing), `not_authorized` (the caller may not grant to this recipient: it needs authority over the recipient's home park), `no_giver`, `recommendation_closed` (granted or dismissed since it was planned), `not_committable` (the caller cannot commit this line; another manager must) or `grant_failed`. Null for `ok` and `noop`.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "enum": [
+                            "same_court",
+                            "ledger",
+                            "unstaged",
+                            "cancelled",
+                            "needs_review",
+                            "busy",
+                            "not_authorized",
+                            "no_giver",
+                            "recommendation_closed",
+                            "not_committable",
+                            "grant_failed",
+                            null
+                        ],
+                        "example": null,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "detail": {
+                        "description": "What to do about an `error`; null otherwise.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": null,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "duplicate_of_line_id": {
+                        "description": "For a `same_court` duplicate, the line that granted the honour; null otherwise.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": null,
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "CourtFinalizationWarning": {
+                "description": "An honour granted by finalize whose other recommendations were not all closed. The grant stands.",
+                "properties": {
+                    "player_id": {
+                        "description": "The recipient.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 7002,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "kingdom_award_id": {
+                        "description": "The kingdom award granted.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 412,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "rank": {
+                        "description": "The rank granted.",
+                        "type": "integer",
+                        "example": 3,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "code": {
+                        "description": "`failed`: closing them failed; `remaining`: recommendations you can see are still open afterwards, because they were made after the court's date or could not be closed.",
+                        "type": "string",
+                        "enum": [
+                            "failed",
+                            "remaining"
+                        ],
+                        "example": "failed",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "detail": {
+                        "description": "What to do about it.",
+                        "type": "string",
+                        "example": "The award was recorded, but its other recommendations could not be closed. Close them in the recommendations list.",
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "CourtFinalizeInput": {
+                "description": "How to finalize a court. The body may be left out: nothing is skipped.",
+                "properties": {
+                    "skip_remaining": {
+                        "description": "Cancel every line still `planned` or `announced` first (they were not given at this court). Left out or false, those lines stay as they are on the completed court.",
+                        "type": "boolean",
+                        "default": false,
+                        "example": false
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "skip_remaining": false
+                },
+                "additionalProperties": false
             },
             "CourtInput": {
                 "description": "A new court. Name exactly one of `park_id` and `kingdom_id`.",
@@ -39900,6 +40731,42 @@
                 },
                 "additionalProperties": false
             },
+            "CourtLineStageInput": {
+                "description": "Who gave a line at court, and with what rank and citation. Nothing reaches the player's record until the court is finalized.",
+                "required": [
+                    "given_by_id"
+                ],
+                "properties": {
+                    "given_by_id": {
+                        "description": "The player who conferred the award (usually the Monarch). A Legend may be credited only at a court held before today (422 otherwise).",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 7006
+                    },
+                    "rank": {
+                        "description": "Rank given; leave it out to keep the line's rank.",
+                        "type": "integer",
+                        "maximum": 10,
+                        "minimum": 0,
+                        "example": 3
+                    },
+                    "public_comment": {
+                        "description": "The citation to publish; leave it out to keep the line's citation, send an empty string for none. It may not be the text of a Monarchy Only recommendation (422).",
+                        "type": "string",
+                        "maxLength": 2000,
+                        "example": "For service to the realm."
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "given_by_id": 7006,
+                    "rank": 3,
+                    "public_comment": "For service to the realm."
+                },
+                "additionalProperties": false
+            },
             "CourtLineStatusInput": {
                 "description": "A court line's status. A line is staged through the stage route and becomes given only when the court is finalized.",
                 "required": [
@@ -40210,6 +41077,63 @@
                     "court_date": "2026-12-21"
                 },
                 "additionalProperties": false
+            },
+            "CourtPrepopulation": {
+                "description": "The outcome of copying the lines the last completed court left ungiven onto this court, with every line of the court as it now stands.",
+                "properties": {
+                    "added": {
+                        "description": "Lines added to this court as planned.",
+                        "type": "integer",
+                        "example": 3,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "skipped": {
+                        "description": "Lines not copied: their recommendation was granted or dismissed since, or may not be used by the caller.",
+                        "type": "integer",
+                        "example": 1,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "lines": {
+                        "description": "Every line of the court, in running order, each with its `etag`.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/CourtLine"
+                        },
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "CourtPrepopulationEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `CourtPrepopulation`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/CourtPrepopulation"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
             },
             "CourtPresence": {
                 "description": "A manager who is currently looking at a court.",

@@ -134,8 +134,14 @@
     "Court/AddNote": [
         "createCourtNote"
     ],
+    "Court/BulkStagePlanned": [
+        "bulkStageCourtLines"
+    ],
     "Court/CreateCourt": [
         "createCourt"
+    ],
+    "Court/FinalizeCourt": [
+        "finalizeCourt"
     ],
     "Court/GetCourtAwards": [
         "getCourt",
@@ -169,6 +175,12 @@
     "Court/MarkCourtPrinted": [
         "markCourtPrinted"
     ],
+    "Court/PassAwardToLocal": [
+        "passCourtLineToLocal"
+    ],
+    "Court/PrepopulateFromLastCourt": [
+        "createCourtPrepopulation"
+    ],
     "Court/RemoveArtisan": [
         "deleteCourtLineArtisan"
     ],
@@ -186,6 +198,15 @@
     ],
     "Court/SetCourtMode": [
         "setCourtMode"
+    ],
+    "Court/SkipAward": [
+        "skipCourtLine"
+    ],
+    "Court/StageAward": [
+        "stageCourtLine"
+    ],
+    "Court/UnstageAward": [
+        "deleteCourtLineStage"
     ],
     "Court/UpdateAward": [
         "updateCourtLine"
