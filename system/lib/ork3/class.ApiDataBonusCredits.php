@@ -452,4 +452,110 @@ class ApiDataBonusCredits extends Ork3
         $bc = $this->write_domain();
         return $this->write_std($archived ? $bc->archiveCategory($actor, $category_id) : $bc->restoreCategory($actor, $category_id));
     }
+
+    /**
+     * May the actor change this kingdom's adoptions or outside-credit setting? Kingdom CREATE, or an ORK admin on its
+     * behalf (BonusCredit::setAdopted and setAcceptsOutside ask the same), checked first so a refused caller learns
+     * nothing about a category or kingdom.
+     */
+    private function may_speak_for(BonusCredit $bc, int $actor, int $kingdom_id): bool
+    {
+        return $actor > 0 && ($bc->canAppoint($actor, $kingdom_id) || $bc->isOrkAdmin($actor));
+    }
+
+    /**
+     * BonusCredit::adopt / withdraw (Controller_BonusCreditAjax::adopt, withdraw): an Amtgard-wide category for a kingdom.
+     * Idempotent both ways; credits already granted stay on withdrawal. Only an Amtgard-wide category can be adopted: a
+     * kingdom's own category (this one's or another's) is 404, as is an unknown id; an archived one cannot be adopted (409).
+     *
+     * @return array<string,mixed> on success Adopted
+     */
+    public function set_adoption(int $actor, int $kingdom_id, int $category_id, bool $adopt): array
+    {
+        $bc = $this->write_domain();
+        if (!$this->may_speak_for($bc, $actor, $kingdom_id)) {
+            return self::refuse();
+        }
+        return $this->write_std($adopt ? $bc->adopt($actor, $category_id, $kingdom_id) : $bc->withdraw($actor, $category_id, $kingdom_id));
+    }
+
+    /**
+     * BonusCredit::setAcceptsOutside (outside_set): whether other kingdoms' credits may reach this kingdom's players. A no-op
+     * when the answer already applies. Reads back what the website reads back (outsideCreditSetting).
+     *
+     * @return array<string,mixed> on success AcceptsOutside, Setting
+     */
+    public function set_outside_setting(int $actor, int $kingdom_id, bool $accept): array
+    {
+        $bc = $this->write_domain();
+        if (!$this->may_speak_for($bc, $actor, $kingdom_id)) {
+            return self::refuse();
+        }
+        $r = $this->write_std($bc->setAcceptsOutside($actor, $kingdom_id, $accept));
+        if ($r['Status'] === 0) {
+            $r['Setting'] = $bc->outsideCreditSetting($kingdom_id);
+        }
+        return $r;
+    }
+
+    /**
+     * BonusCredit::addGranter (granter_add): name a player who may hand out the kingdom's credits (every credit, or one
+     * of its own or adopted categories) without a kingdom authorization. Kingdom CREATE (canAppoint), checked first.
+     * Stricter than the website: an officer may not appoint themself (5), since a granter row outlives the office and
+     * gives its holder nothing they hold while in office. Idempotent: an appointment that already applies (the same row,
+     * or a per-credit one under an all-credits row) returns the existing row with Created false.
+     *
+     * @return array<string,mixed> on success Granter (the row that covers the request), Created
+     */
+    public function add_granter(int $actor, int $kingdom_id, int $player_id, int $category_id): array
+    {
+        $bc = $this->write_domain();
+        if ($actor <= 0 || !$bc->canAppoint($actor, $kingdom_id)) {
+            return self::refuse();
+        }
+        if ($player_id === $actor) {
+            return ['Status' => 5, 'Error' => self::SELF_GRANTER];
+        }
+        $before = array_column($bc->granters($kingdom_id), 'GranterId');
+        $r = $this->write_std($bc->addGranter($actor, $kingdom_id, $player_id, $category_id), ['Player not found.' => [4, 'body.player_id']]);
+        if ($r['Status'] !== 0) {
+            return $r;
+        }
+        $exact = null;
+        $all = null;
+        foreach ((array)($r['Granters'] ?? []) as $g) {
+            if ((int)$g['MundaneId'] !== $player_id) {
+                continue;
+            }
+            if ((int)$g['CategoryId'] === max(0, $category_id)) {
+                $exact = $g;
+            } elseif (!empty($g['AllCredits'])) {
+                $all = $g;
+            }
+        }
+        $row = $exact ?? $all;
+        if ($row === null) {
+            error_log('ApiDataBonusCredits: addGranter succeeded but the row cannot be read back.');
+            return ['Status' => 1, 'Error' => ''];
+        }
+        unset($r['Granters']);
+        return $r + ['Granter' => $row, 'Created' => !in_array((int)$row['GranterId'], array_map('intval', $before), true)];
+    }
+
+    /**
+     * BonusCredit::removeGranter (granter_remove). Kingdom CREATE (canAppoint), checked first; the route's policy has
+     * already proved the row belongs to the path's kingdom (`bonus_granter` fact, P3-05). Idempotent.
+     *
+     * @return array<string,mixed>
+     */
+    public function remove_granter(int $actor, int $kingdom_id, int $granter_id): array
+    {
+        $bc = $this->write_domain();
+        if ($actor <= 0 || !$bc->canAppoint($actor, $kingdom_id)) {
+            return self::refuse();
+        }
+        $r = $this->write_std($bc->removeGranter($actor, $kingdom_id, $granter_id));
+        unset($r['Granters']);
+        return $r;
+    }
 }
