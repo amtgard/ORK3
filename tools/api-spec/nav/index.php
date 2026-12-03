@@ -24,6 +24,7 @@ return [
     [
         'section' => 'People',
         'tags' => [
+            'self-registration',
             'player-profiles',
             'player-accounts',
             'player-conduct',
