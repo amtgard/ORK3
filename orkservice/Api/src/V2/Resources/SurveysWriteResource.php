@@ -279,7 +279,8 @@ final class SurveysWriteResource
         summary: 'Delete every response to a survey',
         description: 'Permanently deletes every response to the survey (the builder\'s test responses too) with its answers, completion markers, start markers and saved drafts, resets the response count and returns how many were deleted. '
             . 'It cannot be undone and changes a whole survey\'s results at once, so it needs `?confirm=true` (422 without it); `?dry_run=true` counts what would be deleted and deletes nothing. '
-            . 'Attendance credit already posted stays, so a respondent cannot earn it twice, and the structure stays locked. The response never names a respondent. For the survey\'s managers; the activity log records who cleared the results.',
+            . 'Credit survives the clear: bonus credit already given for a response stays, and so does its ledger entry, so a respondent who answers again cannot earn it twice '
+            . '(the credit panel still counts it as granted, with no response left behind it). The structure stays locked. The response never names a respondent. For the survey\'s managers; the activity log records who cleared the results.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/SurveyId'),

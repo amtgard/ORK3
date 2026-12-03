@@ -312,6 +312,11 @@ final class QualTestsTest extends ApiTestCase
         $this->assertSame(200, $r->status, (string) $r->body);
         $this->assertMatchesSchema($r, 'QualQuestion');
         $body = $this->json($r);
+        // The library is global: other worktrees' fixtures may share questions too. Assert only on this fixture's kingdoms
+        // (CL-P3C, wave 3C review T-1), and on the meta counts only when nothing foreign is listed.
+        $all = $body['data'];
+        $body['data'] = array_values(array_filter($all, fn (array $q): bool => in_array($q['kingdom_id'], [$this->k, $this->k2], true)));
+        $foreign = count($all) !== count($body['data']);
         $this->assertSame([$this->k2q3], array_column($body['data'], 'qual_question_id'));
         $item = $body['data'][0];
         $this->assertSame($this->k2, $item['kingdom_id']);
@@ -320,9 +325,11 @@ final class QualTestsTest extends ApiTestCase
         $this->assertSame(1, $item['report_count']);
         $this->assertEqualsCanonicalizing(["K2KEYCANARY {$this->tag}", "K2WRONG3 {$this->tag}"], array_column($item['answers'], 'answer_text'));
         $this->assertSame(['answer_text'], array_keys($item['answers'][0]));
-        $this->assertSame(2, $body['meta']['shared']);
-        $this->assertSame(1, $body['meta']['already_have']);
-        $this->assertSame(1, $body['meta']['available']);
+        if (!$foreign) {
+            $this->assertSame(2, $body['meta']['shared']);
+            $this->assertSame(1, $body['meta']['already_have']);
+            $this->assertSame(1, $body['meta']['available']);
+        }
         $this->assertSame('RV2', $body['meta']['my_rules_version']); // the draft is the version being built
         $this->assertFalse($body['meta']['truncated']);
         // the key and the other kingdom's draft never appear
