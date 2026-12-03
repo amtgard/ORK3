@@ -29762,6 +29762,49 @@ return [
             ],
         ],
     ],
+    'SurveyCreditChange' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'credit_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'bonus_credit_category_id' => [
+                'type' => 'integer',
+                'nullable' => true,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'already' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'granted' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'skipped' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'pending' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'remaining' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
     'SurveyCreditCoveredBy' => [
         'type' => 'object',
         'nullable' => false,
@@ -29778,6 +29821,32 @@ return [
                 'visibility' => 'authenticated',
             ],
         ],
+    ],
+    'SurveyCreditInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'grantor_type' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'kingdom',
+                    'park',
+                ],
+            ],
+            'grantor_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'required' => [
+            'grantor_type',
+            'grantor_id',
+        ],
+        'additionalProperties' => false,
     ],
     'SurveyCreditMine' => [
         'type' => 'object',
@@ -29881,6 +29950,54 @@ return [
                 'visibility' => 'authenticated',
             ],
         ],
+    ],
+    'SurveyCreditReconciliation' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'granted' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'skipped' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'pending' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'remaining' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'SurveyCreditReconciliationInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'grantor_type' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'kingdom',
+                    'park',
+                ],
+            ],
+            'grantor_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'additionalProperties' => false,
     ],
     'SurveyCreditSwitch' => [
         'type' => 'object',
@@ -30560,6 +30677,68 @@ return [
             ],
         ],
     ],
+    'SurveyDraftInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'answers_json' => [
+                'type' => 'string',
+                'nullable' => false,
+                'minLength' => 2,
+                'maxLength' => 262144,
+            ],
+            'page_index' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 65535,
+                'default' => 0,
+            ],
+            'editing' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'default' => false,
+            ],
+        ],
+        'required' => [
+            'answers_json',
+        ],
+        'additionalProperties' => false,
+    ],
+    'SurveyDraftSave' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'saved' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'draft' => [
+                'type' => 'object',
+                'nullable' => true,
+                'properties' => [
+                    'answers_json' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                    'page_index' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                    'started_at' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'format' => 'local-date-time',
+                        'visibility' => 'authenticated',
+                    ],
+                ],
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
     'SurveyEligibility' => [
         'type' => 'object',
         'nullable' => false,
@@ -30745,6 +30924,33 @@ return [
         'nullable' => false,
         'properties' => [
             'html' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'SurveyMyResponse' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'survey_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'consent' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'full',
+                    'partial',
+                    'anonymous',
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'answers_json' => [
                 'type' => 'string',
                 'nullable' => false,
                 'visibility' => 'authenticated',
@@ -32294,6 +32500,60 @@ return [
                 'visibility' => 'authenticated',
             ],
         ],
+    ],
+    'SurveyResponseEditInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'answers_json' => [
+                'type' => 'string',
+                'nullable' => false,
+                'minLength' => 2,
+                'maxLength' => 262144,
+            ],
+        ],
+        'required' => [
+            'answers_json',
+        ],
+        'additionalProperties' => false,
+    ],
+    'SurveyResponseInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'answers_json' => [
+                'type' => 'string',
+                'nullable' => false,
+                'minLength' => 2,
+                'maxLength' => 262144,
+            ],
+            'consent' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'full',
+                    'partial',
+                    'anonymous',
+                ],
+            ],
+            'duration_seconds' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 2592000,
+                'default' => 0,
+            ],
+            'credit_notice_acknowledged' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'default' => false,
+            ],
+        ],
+        'required' => [
+            'answers_json',
+            'consent',
+        ],
+        'additionalProperties' => false,
     ],
     'SurveyResponseRow' => [
         'type' => 'object',
@@ -37050,6 +37310,53 @@ return [
             'status',
         ],
         'additionalProperties' => false,
+    ],
+    'SurveySubmission' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'survey_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'consent' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'full',
+                    'partial',
+                    'anonymous',
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'credit' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'none',
+                    'granted',
+                    'pending',
+                ],
+                'visibility' => 'authenticated',
+            ],
+            'edited' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'editable' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'thanks_html' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+        ],
     ],
     'SurveySummary' => [
         'type' => 'object',

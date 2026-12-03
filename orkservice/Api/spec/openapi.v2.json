@@ -130,11 +130,11 @@
         },
         {
             "name": "Taking surveys",
-            "description": "For respondents. [List the open surveys the caller may answer](#taking-surveys--list-my-surveys-available), or start from a share link's [public preview](#taking-surveys--get-surveys-by-slug-preview). [Check eligibility](#taking-surveys--get-survey-eligibility), then [get the survey for answering](#taking-surveys--get-survey-definition).\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+            "description": "For respondents. [List the open surveys the caller may answer](#taking-surveys--list-my-surveys-available), or start from a share link's [public preview](#taking-surveys--get-surveys-by-slug-preview). [Check eligibility](#taking-surveys--get-survey-eligibility), then [get the survey for answering](#taking-surveys--get-survey-definition). [Record the start](#taking-surveys--create-survey-start) when the questions are shown, [save a draft](#taking-surveys--set-survey-draft) to resume later, and [send the response](#taking-surveys--create-survey-response) with the data-gate choice (an Idempotency-Key is required). Where the survey allows it, [read back](#taking-surveys--get-survey-responses-mine) and [change](#taking-surveys--replace-survey-responses-mine) the answers until it closes. Only a signed-in player answers: a key that acts as its owner cannot.\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
         },
         {
             "name": "Survey results and credit",
-            "description": "After the responses come in. [Get the results](#survey-results-and-credit--get-survey-results), filtered by [kingdom](#survey-results-and-credit--list-survey-results-kingdoms) and other lenses; [the responses](#survey-results-and-credit--list-survey-responses) and [the CSV export](#survey-results-and-credit--get-survey-export-csv) give the rows, naming respondents only where they consented; [deleting the responses](#survey-results-and-credit--delete-survey-responses) clears them all and needs `?confirm=true`. [The credit panel](#survey-results-and-credit--get-survey-credit) shows the bonus credit a survey grants.\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+            "description": "After the responses come in. [Get the results](#survey-results-and-credit--get-survey-results), filtered by [kingdom](#survey-results-and-credit--list-survey-results-kingdoms) and other lenses; [the responses](#survey-results-and-credit--list-survey-responses) and [the CSV export](#survey-results-and-credit--get-survey-export-csv) give the rows, naming respondents only where they consented; [deleting the responses](#survey-results-and-credit--delete-survey-responses) clears them all and needs `?confirm=true`. [The credit panel](#survey-results-and-credit--get-survey-credit) shows the bonus credit a survey grants. An officer of an org the survey reaches [turns its credit on](#survey-results-and-credit--set-survey-credit) (the survey's own category is made in the owning kingdom) or [off](#survey-results-and-credit--delete-survey-credit), and [posts the credits still owed](#survey-results-and-credit--create-survey-credit-reconciliation).\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
         },
         {
             "name": "Qualification test setup",
@@ -21330,7 +21330,7 @@
         "/v2/surveys/{survey_id}/definition": {
             "get": {
                 "summary": "Get a survey for answering",
-                "description": "Returns whether the caller may answer the survey now and, when they may, its pages, questions and options (choices of a question set to randomize in the caller's own stable order), the copy and runner options, whether a full-data response would earn them a bonus credit, and their saved draft. When they may not (closed, not open yet, outside the audience, already answered, banned, ...), only the title, who runs it and the reason. A pure read: opening the runner is recorded by `POST /surveys/{survey_id}/starts`. `preview=true` lets a manager see it as a respondent would, whatever the audience rules. A draft survey is 404 for anyone who does not manage it.\n\nAccess: scope `surveys:respond`; policy any signed-in user; cost 1.",
+                "description": "Returns whether the caller may answer the survey now and, when they may, its pages, questions and options (choices of a question set to randomize in the caller's own stable order), the copy and runner options, whether a full-data response would earn them a bonus credit, and their saved draft. When they may not (closed, not open yet, outside the audience, already answered, banned, ...), only the title, who runs it and the reason. The draft is returned only to a signed-in player (a key that acts as its owner gets `draft: null`). A pure read: opening the runner is recorded by `POST /surveys/{survey_id}/starts`. `preview=true` lets a manager see it as a respondent would, whatever the audience rules. A draft survey is 404 for anyone who does not manage it.\n\nAccess: scope `surveys:respond`; policy any signed-in user; cost 1.",
                 "operationId": "getSurveyDefinition",
                 "parameters": [
                     {
@@ -21386,6 +21386,592 @@
                     "name": "authenticated"
                 },
                 "x-ork-cost": 1,
+                "tags": [
+                    "Taking surveys"
+                ]
+            }
+        },
+        "/v2/surveys/{survey_id}/starts": {
+            "post": {
+                "summary": "Record that the caller started a survey",
+                "description": "Records that the caller opened the survey to answer it, as the website does when its runner loads: the completion rate counts these starts. Call it once before showing the questions; a repeat records nothing more. Returns the caller's eligibility. Refusals: 409 when the survey is closed, not open yet or already answered; 403 when the caller is outside its audience; a draft survey is 404 to anyone who does not manage it. Only a signed-in player answers: a key that acts as its owner is 403.\n\nAccess: scope `surveys:respond`; policy any signed-in user; cost 1.",
+                "operationId": "createSurveyStart",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/SurveyId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The start was recorded.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/SurveyEligibilityEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "surveys:respond",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 1,
+                "x-ork-audit": "respondent",
+                "tags": [
+                    "Taking surveys"
+                ]
+            }
+        },
+        "/v2/surveys/{survey_id}/draft": {
+            "put": {
+                "summary": "Save the caller's unsent answers",
+                "description": "Saves the caller's answers so far and the page they are on, replacing their earlier draft, so they can resume later; returns the draft as stored. The answers are checked only on submit. A survey that does not keep drafts stores nothing and answers `saved: false`. While changing a response already sent, send `editing: true`. Refusals: 409 when the survey is closed or not open yet, 403 when the caller is outside its audience, 422 for answers that are not a JSON object of the survey's question ids; a draft survey is 404 to anyone who does not manage it. Only a signed-in player answers: a key that acts as its owner is 403.\n\nAccess: scope `surveys:respond`; policy any signed-in user; cost 1; body at most 600000 bytes.",
+                "operationId": "setSurveyDraft",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/SurveyId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SurveyDraftInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The draft.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/SurveyDraftSaveEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "413": {
+                        "$ref": "#/components/responses/Problem413"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "surveys:respond",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 1,
+                "x-ork-max-body": 600000,
+                "x-ork-audit": "respondent",
+                "tags": [
+                    "Taking surveys"
+                ]
+            }
+        },
+        "/v2/surveys/{survey_id}/responses": {
+            "get": {
+                "summary": "List a survey's responses",
+                "description": "Returns the survey's responses one page at a time, each with its answers as display text. A response shows who answered, the exact time and the years played only when the respondent chose full ORK data, for every caller, admins included; a partial response shows its kingdom and a years-played band only when at least 5 partial responses share them; an anonymous one shows neither. Rows come in a keyed order that does not follow submission order, and the database id is never shown. `meta.count` is the number of responses the filters match. For the survey's managers; every view that can carry identity is written to the survey's activity log.\n\nAccess: scope `surveys:read`; policy a manager of the survey (survey `path.survey_id`); cost 5.",
+                "operationId": "listSurveyResponses",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/SurveyId"
+                    },
+                    {
+                        "name": "kingdom_ids",
+                        "in": "query",
+                        "description": "Only responses from these kingdoms (comma-separated, at most 50).",
+                        "required": false,
+                        "style": "form",
+                        "explode": false,
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "integer",
+                                "format": "int64",
+                                "maximum": 4294967295,
+                                "minimum": 1
+                            },
+                            "maxItems": 50,
+                            "example": [
+                                14
+                            ]
+                        }
+                    },
+                    {
+                        "name": "consent",
+                        "in": "query",
+                        "description": "Only responses of this consent level.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "default": "any",
+                            "enum": [
+                                "any",
+                                "full",
+                                "partial",
+                                "anonymous"
+                            ],
+                            "example": "any"
+                        }
+                    },
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "description": "Only responses submitted on or after this day.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "maxLength": 10,
+                            "example": "2026-11-01"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "description": "Only responses submitted on or before this day.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "format": "date",
+                            "maxLength": 10,
+                            "example": "2026-11-30"
+                        }
+                    },
+                    {
+                        "name": "include_test",
+                        "in": "query",
+                        "description": "Also list managers' test responses.",
+                        "required": false,
+                        "schema": {
+                            "type": "boolean",
+                            "default": false,
+                            "example": false
+                        }
+                    },
+                    {
+                        "$ref": "#/components/parameters/Limit"
+                    },
+                    {
+                        "$ref": "#/components/parameters/Cursor"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "One page of responses.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "allOf": [
+                                        {
+                                            "$ref": "#/components/schemas/SurveyResponseRowListEnvelope"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "description": "Adds this operation's own `meta` keys to the list envelope.",
+                                            "properties": {
+                                                "meta": {
+                                                    "type": "object",
+                                                    "description": "Paging metadata plus the keys this operation documents.",
+                                                    "properties": {
+                                                        "partial_cell_rule": {
+                                                            "type": "boolean",
+                                                            "description": "True when a kingdom filter leaves out partial-consent responses from kingdoms with fewer than 5 of them.",
+                                                            "example": false
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "surveys:read",
+                "x-ork-policy": {
+                    "name": "survey.manage",
+                    "survey": "path.survey_id"
+                },
+                "x-ork-cost": 5,
+                "x-ork-list-meta": {
+                    "partial_cell_rule": {
+                        "type": "boolean",
+                        "description": "True when a kingdom filter leaves out partial-consent responses from kingdoms with fewer than 5 of them.",
+                        "example": false
+                    }
+                },
+                "tags": [
+                    "Survey results and credit"
+                ]
+            },
+            "post": {
+                "summary": "Send the caller's response to a survey",
+                "description": "Sends the caller's answers. The respondent is always the caller; nobody answers for anyone else. `consent` is the data-gate choice and decides what is stored with the answers: `full` links them to the caller's ORK record, `partial` keeps only their kingdom and a years-played band, `anonymous` neither, and with the survey's data gate off every response is anonymous; the response says what was stored and never carries an id that could tie the answers to the caller. A bonus credit is given only for a `full` response sent with `credit_notice_acknowledged` (the client showed the credit line before the choice). The saved draft is removed. One response per player: a caller who already answered gets 409 (to change answers where the survey allows it, use `PUT /surveys/{survey_id}/responses/mine`). Other refusals: 409 when the survey is closed or not open yet, 403 outside its audience, 422 with one `errors[]` entry per question for answers the survey cannot take; a draft survey is 404 to anyone who does not manage it. An `Idempotency-Key` is required, so a retry never sends twice. Only a signed-in player answers: a key that acts as its owner is 403. The Location header names the caller's own response, readable while it may still be changed.\n\nAccess: scope `surveys:respond`; policy any signed-in user; cost 1; `Idempotency-Key` required; body at most 600000 bytes.",
+                "operationId": "createSurveyResponse",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/SurveyId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/IdempotencyKey"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SurveyResponseInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "The response was stored.",
+                        "headers": {
+                            "Location": {
+                                "description": "Path of the caller's own response.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "Idempotent-Replayed": {
+                                "description": "The string `true`, present only when this response replays an earlier request with the same Idempotency-Key.",
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "true"
+                                    ]
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/SurveySubmissionEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "413": {
+                        "$ref": "#/components/responses/Problem413"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "surveys:respond",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 1,
+                "x-ork-idempotent": "required",
+                "x-ork-max-body": 600000,
+                "x-ork-audit": "respondent",
+                "tags": [
+                    "Taking surveys"
+                ]
+            },
+            "delete": {
+                "summary": "Delete every response to a survey",
+                "description": "Permanently deletes every response to the survey (the builder's test responses too) with its answers, completion markers, start markers and saved drafts, resets the response count and returns how many were deleted. It cannot be undone and changes a whole survey's results at once, so it needs `?confirm=true` (422 without it); `?dry_run=true` counts what would be deleted and deletes nothing. Attendance credit already posted stays, so a respondent cannot earn it twice, and the structure stays locked. The response never names a respondent. For the survey's managers; the activity log records who cleared the results.\n\nAccess: scope `surveys:write`; policy a manager of the survey (survey `path.survey_id`); cost 5.",
+                "operationId": "deleteSurveyResponses",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/SurveyId"
+                    },
+                    {
+                        "name": "confirm",
+                        "in": "query",
+                        "description": "Must be `true` to delete (unless `dry_run` is `true`); anything else, or absent, is 422.",
+                        "required": false,
+                        "schema": {
+                            "type": "boolean",
+                            "example": true
+                        }
+                    },
+                    {
+                        "name": "dry_run",
+                        "in": "query",
+                        "description": "Send `true` to count the responses a delete would remove without deleting any.",
+                        "required": false,
+                        "schema": {
+                            "type": "boolean",
+                            "default": false,
+                            "example": false
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "How many responses were (or, for a dry run, would be) deleted.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/SurveyResponsesClearedEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "surveys:write",
+                "x-ork-policy": {
+                    "name": "survey.manage",
+                    "survey": "path.survey_id"
+                },
+                "x-ork-cost": 5,
+                "tags": [
+                    "Survey results and credit"
+                ]
+            }
+        },
+        "/v2/surveys/{survey_id}/responses/mine": {
+            "get": {
+                "summary": "Get the caller's own sent answers",
+                "description": "Returns the answers the caller sent and the consent stored with them, to prefill a change. Only while the caller may still change the response: the survey allows editing and is open, and the response was sent while editing was on. Otherwise, or when the caller has not answered, 404. The response is found by the caller alone; there is no way to name another player's. Closing the survey ends editing and removes the kept answers. Only a signed-in player reads it: a key that acts as its owner is 403.\n\nAccess: scope `surveys:respond`; policy any signed-in user; cost 1.",
+                "operationId": "getSurveyResponsesMine",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/SurveyId"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The caller's sent answers.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/SurveyMyResponseEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "surveys:respond",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 1,
+                "tags": [
+                    "Taking surveys"
+                ]
+            },
+            "put": {
+                "summary": "Change the caller's sent answers",
+                "description": "Replaces every answer of the caller's response with the new set, where the survey allows changing answers, until it closes. The consent, what is stored about the caller and the time first sent stay as they were, and a change never earns a bonus credit. 409 when the caller has no response they may still change (never answered, sent before editing was on, or the survey has closed): a change never creates a first response. 422 with one `errors[]` entry per question for answers the survey cannot take; a draft survey is 404 to anyone who does not manage it. Only a signed-in player answers: a key that acts as its owner is 403.\n\nAccess: scope `surveys:respond`; policy any signed-in user; cost 1; body at most 600000 bytes.",
+                "operationId": "replaceSurveyResponsesMine",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/SurveyId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SurveyResponseEditInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The response was changed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/SurveySubmissionEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "413": {
+                        "$ref": "#/components/responses/Problem413"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "surveys:respond",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 1,
+                "x-ork-max-body": 600000,
+                "x-ork-audit": "respondent",
                 "tags": [
                     "Taking surveys"
                 ]
@@ -21643,246 +22229,6 @@
                 ]
             }
         },
-        "/v2/surveys/{survey_id}/responses": {
-            "get": {
-                "summary": "List a survey's responses",
-                "description": "Returns the survey's responses one page at a time, each with its answers as display text. A response shows who answered, the exact time and the years played only when the respondent chose full ORK data, for every caller, admins included; a partial response shows its kingdom and a years-played band only when at least 5 partial responses share them; an anonymous one shows neither. Rows come in a keyed order that does not follow submission order, and the database id is never shown. `meta.count` is the number of responses the filters match. For the survey's managers; every view that can carry identity is written to the survey's activity log.\n\nAccess: scope `surveys:read`; policy a manager of the survey (survey `path.survey_id`); cost 5.",
-                "operationId": "listSurveyResponses",
-                "parameters": [
-                    {
-                        "$ref": "#/components/parameters/SurveyId"
-                    },
-                    {
-                        "name": "kingdom_ids",
-                        "in": "query",
-                        "description": "Only responses from these kingdoms (comma-separated, at most 50).",
-                        "required": false,
-                        "style": "form",
-                        "explode": false,
-                        "schema": {
-                            "type": "array",
-                            "items": {
-                                "type": "integer",
-                                "format": "int64",
-                                "maximum": 4294967295,
-                                "minimum": 1
-                            },
-                            "maxItems": 50,
-                            "example": [
-                                14
-                            ]
-                        }
-                    },
-                    {
-                        "name": "consent",
-                        "in": "query",
-                        "description": "Only responses of this consent level.",
-                        "required": false,
-                        "schema": {
-                            "type": "string",
-                            "default": "any",
-                            "enum": [
-                                "any",
-                                "full",
-                                "partial",
-                                "anonymous"
-                            ],
-                            "example": "any"
-                        }
-                    },
-                    {
-                        "name": "from",
-                        "in": "query",
-                        "description": "Only responses submitted on or after this day.",
-                        "required": false,
-                        "schema": {
-                            "type": "string",
-                            "format": "date",
-                            "maxLength": 10,
-                            "example": "2026-11-01"
-                        }
-                    },
-                    {
-                        "name": "to",
-                        "in": "query",
-                        "description": "Only responses submitted on or before this day.",
-                        "required": false,
-                        "schema": {
-                            "type": "string",
-                            "format": "date",
-                            "maxLength": 10,
-                            "example": "2026-11-30"
-                        }
-                    },
-                    {
-                        "name": "include_test",
-                        "in": "query",
-                        "description": "Also list managers' test responses.",
-                        "required": false,
-                        "schema": {
-                            "type": "boolean",
-                            "default": false,
-                            "example": false
-                        }
-                    },
-                    {
-                        "$ref": "#/components/parameters/Limit"
-                    },
-                    {
-                        "$ref": "#/components/parameters/Cursor"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "One page of responses.",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "allOf": [
-                                        {
-                                            "$ref": "#/components/schemas/SurveyResponseRowListEnvelope"
-                                        },
-                                        {
-                                            "type": "object",
-                                            "description": "Adds this operation's own `meta` keys to the list envelope.",
-                                            "properties": {
-                                                "meta": {
-                                                    "type": "object",
-                                                    "description": "Paging metadata plus the keys this operation documents.",
-                                                    "properties": {
-                                                        "partial_cell_rule": {
-                                                            "type": "boolean",
-                                                            "description": "True when a kingdom filter leaves out partial-consent responses from kingdoms with fewer than 5 of them.",
-                                                            "example": false
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    ]
-                                }
-                            }
-                        }
-                    },
-                    "400": {
-                        "$ref": "#/components/responses/Problem400"
-                    },
-                    "401": {
-                        "$ref": "#/components/responses/Problem401"
-                    },
-                    "403": {
-                        "$ref": "#/components/responses/Problem403"
-                    },
-                    "404": {
-                        "$ref": "#/components/responses/Problem404"
-                    },
-                    "422": {
-                        "$ref": "#/components/responses/Problem422"
-                    },
-                    "429": {
-                        "$ref": "#/components/responses/Problem429"
-                    }
-                },
-                "security": [
-                    {
-                        "orkKey": [],
-                        "bearer": []
-                    }
-                ],
-                "x-ork-scope": "surveys:read",
-                "x-ork-policy": {
-                    "name": "survey.manage",
-                    "survey": "path.survey_id"
-                },
-                "x-ork-cost": 5,
-                "x-ork-list-meta": {
-                    "partial_cell_rule": {
-                        "type": "boolean",
-                        "description": "True when a kingdom filter leaves out partial-consent responses from kingdoms with fewer than 5 of them.",
-                        "example": false
-                    }
-                },
-                "tags": [
-                    "Survey results and credit"
-                ]
-            },
-            "delete": {
-                "summary": "Delete every response to a survey",
-                "description": "Permanently deletes every response to the survey (the builder's test responses too) with its answers, completion markers, start markers and saved drafts, resets the response count and returns how many were deleted. It cannot be undone and changes a whole survey's results at once, so it needs `?confirm=true` (422 without it); `?dry_run=true` counts what would be deleted and deletes nothing. Attendance credit already posted stays, so a respondent cannot earn it twice, and the structure stays locked. The response never names a respondent. For the survey's managers; the activity log records who cleared the results.\n\nAccess: scope `surveys:write`; policy a manager of the survey (survey `path.survey_id`); cost 5.",
-                "operationId": "deleteSurveyResponses",
-                "parameters": [
-                    {
-                        "$ref": "#/components/parameters/SurveyId"
-                    },
-                    {
-                        "name": "confirm",
-                        "in": "query",
-                        "description": "Must be `true` to delete (unless `dry_run` is `true`); anything else, or absent, is 422.",
-                        "required": false,
-                        "schema": {
-                            "type": "boolean",
-                            "example": true
-                        }
-                    },
-                    {
-                        "name": "dry_run",
-                        "in": "query",
-                        "description": "Send `true` to count the responses a delete would remove without deleting any.",
-                        "required": false,
-                        "schema": {
-                            "type": "boolean",
-                            "default": false,
-                            "example": false
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "How many responses were (or, for a dry run, would be) deleted.",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/SurveyResponsesClearedEnvelope"
-                                }
-                            }
-                        }
-                    },
-                    "400": {
-                        "$ref": "#/components/responses/Problem400"
-                    },
-                    "401": {
-                        "$ref": "#/components/responses/Problem401"
-                    },
-                    "403": {
-                        "$ref": "#/components/responses/Problem403"
-                    },
-                    "404": {
-                        "$ref": "#/components/responses/Problem404"
-                    },
-                    "422": {
-                        "$ref": "#/components/responses/Problem422"
-                    },
-                    "429": {
-                        "$ref": "#/components/responses/Problem429"
-                    }
-                },
-                "security": [
-                    {
-                        "orkKey": [],
-                        "bearer": []
-                    }
-                ],
-                "x-ork-scope": "surveys:write",
-                "x-ork-policy": {
-                    "name": "survey.manage",
-                    "survey": "path.survey_id"
-                },
-                "x-ork-cost": 5,
-                "tags": [
-                    "Survey results and credit"
-                ]
-            }
-        },
         "/v2/surveys/{survey_id}/export.csv": {
             "get": {
                 "summary": "Export a survey's responses as CSV",
@@ -22102,6 +22448,213 @@
                     "name": "domain"
                 },
                 "x-ork-cost": 1,
+                "tags": [
+                    "Survey results and credit"
+                ]
+            },
+            "put": {
+                "summary": "Turn an org's bonus credit on for a survey",
+                "description": "Turns on the bonus credit the named kingdom or park gives respondents for this survey: from now on a respondent it covers who chooses Any ORK Data after the client showed the credit line gets one bonus credit, dated the day they answered, counting toward their class levels. The first switch makes the survey's own bonus-credit category in the kingdom that owns the survey (Amtgard-wide for an Amtgard-wide survey); the category is never chosen by the caller. Respondents already owed a credit are credited now, up to 200 or 10 seconds; the rest post later. Turning on a switch that is already on changes nothing and runs the backfill again. Needs create authority over the org, which the survey must reach: its own org, a kingdom or park below it, or a kingdom an Amtgard-wide survey reaches (422 otherwise). The survey's managers may set this up on a draft; for anyone else the survey must be open or closed (403 otherwise). 409 when the survey has no Any ORK Data choice, is archived, is not open yet (for an org below its owner), or, for a park on an Amtgard-wide survey, its kingdom has not turned the credit on. Counts cover only the switches the caller's credit panel shows.\n\nAccess: scope `surveys:write`; policy a signed-in user; the domain method enforces its own rule; cost 5.",
+                "operationId": "setSurveyCredit",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/SurveyId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SurveyCreditInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The switch is on.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/SurveyCreditChangeEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "surveys:write",
+                "x-ork-policy": {
+                    "name": "domain"
+                },
+                "x-ork-cost": 5,
+                "tags": [
+                    "Survey results and credit"
+                ]
+            },
+            "delete": {
+                "summary": "Turn an org's bonus credit off for a survey",
+                "description": "Turns off the bonus credit the named kingdom or park gives for this survey. Responses sent before now are still owed theirs; later ones earn nothing from this org. Credits already given stay (an officer revokes one at a time). Turning off a switch that is already off succeeds; one that was never on is 404. Needs create authority over the org (403), which the survey must reach (422); for a caller who does not manage the survey, it must be open or closed (403).\n\nAccess: scope `surveys:write`; policy a signed-in user; the domain method enforces its own rule; cost 1.",
+                "operationId": "deleteSurveyCredit",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/SurveyId"
+                    },
+                    {
+                        "name": "grantor_type",
+                        "in": "query",
+                        "description": "The kind of org whose switch to turn off.",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "kingdom",
+                                "park"
+                            ],
+                            "example": "park"
+                        }
+                    },
+                    {
+                        "name": "grantor_id",
+                        "in": "query",
+                        "description": "That kingdom or park.",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "maximum": 4294967295,
+                            "minimum": 1,
+                            "example": 210
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The switch is off."
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "surveys:write",
+                "x-ork-policy": {
+                    "name": "domain"
+                },
+                "x-ork-cost": 1,
+                "tags": [
+                    "Survey results and credit"
+                ]
+            }
+        },
+        "/v2/surveys/{survey_id}/credit/reconciliations": {
+            "post": {
+                "summary": "Post the bonus credits a survey still owes",
+                "description": "Posts the bonus credits owed to respondents under the survey's switches that are on (or were on when they answered), up to 200 or 10 seconds; the rest are counted in `remaining` for the hourly sweep or another call. Re-running changes nothing already posted: a player holds at most one credit per survey. Every credit follows its category's rules: none while the category is archived, none to a player whose kingdom declines outside credits or has not adopted an Amtgard-wide one (`skipped`), none to a banned or suspended player until the sanction lifts. For the survey's managers, or an officer with create authority over an org the survey reaches, named with `grantor_type` and `grantor_id`, while the survey is open or closed (403 otherwise). Counts cover only the switches the caller's credit panel shows.\n\nAccess: scope `surveys:write`; policy a signed-in user; the domain method enforces its own rule; cost 5.",
+                "operationId": "createSurveyCreditReconciliation",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/SurveyId"
+                    }
+                ],
+                "requestBody": {
+                    "required": false,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SurveyCreditReconciliationInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The owed credits were posted.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/SurveyCreditReconciliationEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "surveys:write",
+                "x-ork-policy": {
+                    "name": "domain"
+                },
+                "x-ork-cost": 5,
                 "tags": [
                     "Survey results and credit"
                 ]
@@ -68268,6 +68821,90 @@
                 },
                 "type": "object"
             },
+            "SurveyCreditChange": {
+                "description": "The switch that is now on, and the credits its backfill gave.",
+                "properties": {
+                    "credit_id": {
+                        "description": "The switch id (as `GET /surveys/{survey_id}/credit` lists it).",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 12,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "bonus_credit_category_id": {
+                        "description": "The survey's bonus-credit category, made the first time any org turns credit on.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "format": "int64",
+                        "example": 77,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "already": {
+                        "description": "True when the switch was already on (nothing changed but the backfill).",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "granted": {
+                        "description": "Credits given now to respondents who were owed one.",
+                        "type": "integer",
+                        "example": 4,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "skipped": {
+                        "description": "Respondents left out by their own kingdom's rules (it declines outside credits, or has not adopted an Amtgard-wide one); retried later.",
+                        "type": "integer",
+                        "example": 0,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "pending": {
+                        "description": "Credits owed that could not post now; they post later.",
+                        "type": "integer",
+                        "example": 0,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "remaining": {
+                        "description": "Owed credits beyond this request's cap (200 or 10 seconds); the hourly sweep or a reconciliation posts them.",
+                        "type": "integer",
+                        "example": 0,
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "SurveyCreditChangeEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `SurveyCreditChange`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/SurveyCreditChange"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
             "SurveyCreditCoveredBy": {
                 "description": "An earlier credit switch that already covers an organization's players.",
                 "properties": {
@@ -68317,6 +68954,38 @@
                         }
                     }
                 }
+            },
+            "SurveyCreditInput": {
+                "description": "The org whose bonus-credit switch to turn on.",
+                "required": [
+                    "grantor_type",
+                    "grantor_id"
+                ],
+                "properties": {
+                    "grantor_type": {
+                        "description": "The kind of org that gives the credit.",
+                        "type": "string",
+                        "enum": [
+                            "kingdom",
+                            "park"
+                        ],
+                        "example": "park"
+                    },
+                    "grantor_id": {
+                        "description": "That kingdom or park. The survey must reach it (its own org, a kingdom or park below it, or a kingdom an Amtgard-wide survey reaches).",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 210
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "grantor_type": "park",
+                    "grantor_id": 210
+                },
+                "additionalProperties": false
             },
             "SurveyCreditMine": {
                 "description": "The caller's own organization's credit switch for a survey and what they may do with it.",
@@ -68422,6 +69091,95 @@
                     }
                 },
                 "type": "object"
+            },
+            "SurveyCreditReconciliation": {
+                "description": "The owed credits this reconciliation posted.",
+                "properties": {
+                    "granted": {
+                        "description": "Credits given now.",
+                        "type": "integer",
+                        "example": 3,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "skipped": {
+                        "description": "Respondents left out by their own kingdom's rules; retried later.",
+                        "type": "integer",
+                        "example": 0,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "pending": {
+                        "description": "Credits owed that could not post now (for example, the category is archived); they stay owed.",
+                        "type": "integer",
+                        "example": 1,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "remaining": {
+                        "description": "Owed credits beyond this request's cap (200 or 10 seconds), left for the hourly sweep or another reconciliation.",
+                        "type": "integer",
+                        "example": 0,
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "SurveyCreditReconciliationEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `SurveyCreditReconciliation`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/SurveyCreditReconciliation"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "SurveyCreditReconciliationInput": {
+                "description": "The org the caller acts for, when they do not manage the survey. Send both properties or neither.",
+                "properties": {
+                    "grantor_type": {
+                        "description": "The kind of org the caller acts for.",
+                        "type": "string",
+                        "enum": [
+                            "kingdom",
+                            "park"
+                        ],
+                        "example": "park"
+                    },
+                    "grantor_id": {
+                        "description": "That kingdom or park.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 210
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "grantor_type": "park",
+                    "grantor_id": 210
+                },
+                "additionalProperties": false
             },
             "SurveyCreditSwitch": {
                 "description": "One organization's bonus-credit switch for a survey.",
@@ -68637,6 +69395,97 @@
                     }
                 },
                 "type": "object"
+            },
+            "SurveyDraftInput": {
+                "description": "The caller's unsent answers to save for later.",
+                "required": [
+                    "answers_json"
+                ],
+                "properties": {
+                    "answers_json": {
+                        "description": "The answers so far as a JSON object text keyed by `survey_question_id`, each value in the shape `POST /surveys/{survey_id}/responses` takes. Keys must be the survey's question ids. Stored as sent; checked only on submit.",
+                        "type": "string",
+                        "maxLength": 262144,
+                        "minLength": 2,
+                        "example": "{\"301\":902}"
+                    },
+                    "page_index": {
+                        "description": "The page the respondent is on (0-based), to resume there.",
+                        "type": "integer",
+                        "default": 0,
+                        "maximum": 65535,
+                        "minimum": 0,
+                        "example": 1
+                    },
+                    "editing": {
+                        "description": "True when the caller is changing a response they already sent (see `PUT /surveys/{survey_id}/responses/mine`). After a submission, a save without it is dropped (`saved` false), so a late autosave of the first attempt never comes back as an edit in progress.",
+                        "type": "boolean",
+                        "default": false,
+                        "example": false
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "answers_json": "{\"301\":902,\"302\":\"More parking\"}",
+                    "page_index": 1,
+                    "editing": false
+                },
+                "additionalProperties": false
+            },
+            "SurveyDraftSave": {
+                "description": "Whether the draft was saved, and the caller's draft as now stored.",
+                "properties": {
+                    "saved": {
+                        "description": "False when nothing was stored: the survey does not keep drafts, or the save was a first attempt's after the caller already submitted.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "draft": {
+                        "description": "The caller's draft as stored; null when there is none.",
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/SurveyDraft"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "SurveyDraftSaveEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `SurveyDraftSave`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/SurveyDraftSave"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
             },
             "SurveyEligibility": {
                 "description": "Whether the caller may answer a survey now, and why not.",
@@ -69072,6 +69921,67 @@
                 "properties": {
                     "data": {
                         "$ref": "#/components/schemas/SurveyMarkdownPreview"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "SurveyMyResponse": {
+                "description": "The answers the caller sent, to prefill a change.",
+                "properties": {
+                    "survey_id": {
+                        "description": "Survey id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 41,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "consent": {
+                        "description": "The consent stored with the response; a change keeps it.",
+                        "type": "string",
+                        "enum": [
+                            "full",
+                            "partial",
+                            "anonymous"
+                        ],
+                        "example": "anonymous",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "answers_json": {
+                        "description": "The answers as sent, as a JSON object text keyed by `survey_question_id` (answers to questions a condition hid are not kept).",
+                        "type": "string",
+                        "example": "{\"301\":902}",
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "SurveyMyResponseEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `SurveyMyResponse`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/SurveyMyResponse"
                     },
                     "meta": {
                         "type": "object",
@@ -70670,6 +71580,74 @@
                 },
                 "type": "object"
             },
+            "SurveyResponseEditInput": {
+                "description": "The caller's new answers to a response they already sent. The consent first given stays.",
+                "required": [
+                    "answers_json"
+                ],
+                "properties": {
+                    "answers_json": {
+                        "description": "The whole new set of answers, as `POST /surveys/{survey_id}/responses` takes them; it replaces every answer sent before.",
+                        "type": "string",
+                        "maxLength": 262144,
+                        "minLength": 2,
+                        "example": "{\"301\":903}"
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "answers_json": "{\"301\":903}"
+                },
+                "additionalProperties": false
+            },
+            "SurveyResponseInput": {
+                "description": "The caller's answers and how much of their ORK data the response may carry.",
+                "required": [
+                    "answers_json",
+                    "consent"
+                ],
+                "properties": {
+                    "answers_json": {
+                        "description": "The answers as a JSON object text keyed by `survey_question_id`. A choice question takes an option id (or `{\"option_id\": id, \"other\": \"text\"}` for an \"other\" option), a multi-choice a list of them, a matrix an object of row option id to column option id, text a string, a number or rating a number, a date `YYYY-MM-DD`, a ranking a list of option ids in order. Keys must be the survey's question ids; answers to questions hidden by a condition are dropped.",
+                        "type": "string",
+                        "maxLength": 262144,
+                        "minLength": 2,
+                        "example": "{\"301\":902}"
+                    },
+                    "consent": {
+                        "description": "The data-gate choice. `full` links the response to the caller's ORK record; `partial` keeps only their kingdom and a years-played band; `anonymous` keeps neither. With the survey's data gate off every response is stored `anonymous`. The response says what was stored.",
+                        "type": "string",
+                        "enum": [
+                            "full",
+                            "partial",
+                            "anonymous"
+                        ],
+                        "example": "partial"
+                    },
+                    "duration_seconds": {
+                        "description": "How long the caller took, by the client's clock; stored only with `full` consent.",
+                        "type": "integer",
+                        "default": 0,
+                        "maximum": 2592000,
+                        "minimum": 0,
+                        "example": 240
+                    },
+                    "credit_notice_acknowledged": {
+                        "description": "The client showed the caller the bonus-credit line on the data gate before they chose. A bonus credit is given only for a `full` response with this set; it is never kept on a partial or anonymous response.",
+                        "type": "boolean",
+                        "default": false,
+                        "example": false
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "answers_json": "{\"301\":902,\"302\":\"More parking\"}",
+                    "consent": "partial",
+                    "duration_seconds": 240,
+                    "credit_notice_acknowledged": false
+                },
+                "additionalProperties": false
+            },
             "SurveyResponseRow": {
                 "description": "One response as its survey's managers may see it. Identity is present only when the respondent chose full ORK data.",
                 "properties": {
@@ -72251,6 +73229,90 @@
                     "status": "open"
                 },
                 "additionalProperties": false
+            },
+            "SurveySubmission": {
+                "description": "What was stored for the caller's response.",
+                "properties": {
+                    "survey_id": {
+                        "description": "Survey id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 41,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "consent": {
+                        "description": "The consent stored: what was asked, or `anonymous` when the survey's data gate is off. An edit keeps the first one.",
+                        "type": "string",
+                        "enum": [
+                            "full",
+                            "partial",
+                            "anonymous"
+                        ],
+                        "example": "partial",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "credit": {
+                        "description": "The bonus credit this response earned now: `granted`, `pending` (owed; it posts later), or `none`. Only a first `full` response sent after the credit line was shown earns one.",
+                        "type": "string",
+                        "enum": [
+                            "none",
+                            "granted",
+                            "pending"
+                        ],
+                        "example": "none",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "edited": {
+                        "description": "True when this changed an earlier response.",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "editable": {
+                        "description": "True when the caller may change the response until the survey closes (`PUT /surveys/{survey_id}/responses/mine`).",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "thanks_html": {
+                        "description": "The survey's thank-you text, rendered from its Markdown.",
+                        "type": "string",
+                        "example": "<p>Thank you!</p>",
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "SurveySubmissionEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `SurveySubmission`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/SurveySubmission"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
             },
             "SurveySummary": {
                 "description": "A survey in a list: header, schedule, response count and what the caller may do with it.",

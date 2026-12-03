@@ -103,14 +103,14 @@ return [
         'GET /v2/search/locations' => 368,
         'GET /v2/survey-scopes' => 381,
         'GET /v2/surveys' => 382,
-        'GET /v2/units' => 403,
-        'GET /v2/units/activity' => 405,
-        'GET /v2/weather/archive' => 428,
-        'GET /v2/weather/freshness' => 429,
-        'GET /v2/weather/play' => 430,
-        'GET /v2/weather/severities' => 431,
-        'GET /v2/weather/summary' => 432,
-        'GET /v2/weather/upcoming-events' => 433,
+        'GET /v2/units' => 411,
+        'GET /v2/units/activity' => 413,
+        'GET /v2/weather/archive' => 436,
+        'GET /v2/weather/freshness' => 437,
+        'GET /v2/weather/play' => 438,
+        'GET /v2/weather/severities' => 439,
+        'GET /v2/weather/summary' => 440,
+        'GET /v2/weather/upcoming-events' => 441,
         'POST /v2/attendance' => 16,
         'POST /v2/attendance-links' => 18,
         'POST /v2/calendar-items' => 31,
@@ -130,7 +130,7 @@ return [
         'POST /v2/sessions' => 369,
         'POST /v2/survey-markdown-previews' => 371,
         'POST /v2/surveys' => 383,
-        'POST /v2/units' => 404,
+        'POST /v2/units' => 412,
         'PUT /v2/me/email' => 174,
     ],
     'dynamic' => [
@@ -290,32 +290,39 @@ return [
                 320,
             ],
             [
+                '#^/v2/surveys/(\\d+)/credit$#D',
+                [
+                    'survey_id',
+                ],
+                392,
+            ],
+            [
                 '#^/v2/surveys/(\\d+)/responses$#D',
                 [
                     'survey_id',
                 ],
-                399,
+                404,
             ],
             [
                 '#^/v2/units/(\\d+)/banner$#D',
                 [
                     'unit_id',
                 ],
-                412,
+                420,
             ],
             [
                 '#^/v2/units/(\\d+)/heraldry$#D',
                 [
                     'unit_id',
                 ],
-                418,
+                426,
             ],
             [
                 '#^/v2/units/(\\d+)/retirement$#D',
                 [
                     'unit_id',
                 ],
-                426,
+                434,
             ],
             [
                 '#^/v2/courts/(\\d+)/lines/(\\d+)$#D',
@@ -443,7 +450,7 @@ return [
                     'unit_id',
                     'authorization_id',
                 ],
-                410,
+                418,
             ],
             [
                 '#^/v2/units/(\\d+)/members/(\\d+)$#D',
@@ -451,7 +458,7 @@ return [
                     'unit_id',
                     'unit_member_id',
                 ],
-                421,
+                429,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/qual\\-tests/([^/]+)/retakes$#D',
@@ -692,7 +699,7 @@ return [
                 [
                     'unit_id',
                 ],
-                406,
+                414,
             ],
             [
                 '#^/v2/bonus\\-credit\\-categories/(\\d+)/adoptions$#D',
@@ -1112,63 +1119,63 @@ return [
                 [
                     'survey_id',
                 ],
-                391,
+                394,
             ],
             [
                 '#^/v2/surveys/(\\d+)/eligibility$#D',
                 [
                     'survey_id',
                 ],
-                392,
+                396,
             ],
             [
                 '#^/v2/surveys/(\\d+)/event\\-options$#D',
                 [
                     'survey_id',
                 ],
-                393,
+                397,
             ],
             [
                 '#^/v2/surveys/(\\d+)/export\\.csv$#D',
                 [
                     'survey_id',
                 ],
-                394,
+                398,
             ],
             [
                 '#^/v2/surveys/(\\d+)/responses$#D',
                 [
                     'survey_id',
                 ],
-                398,
+                402,
             ],
             [
                 '#^/v2/surveys/(\\d+)/results$#D',
                 [
                     'survey_id',
                 ],
-                400,
+                407,
             ],
             [
                 '#^/v2/units/(\\d+)/authorizations$#D',
                 [
                     'unit_id',
                 ],
-                408,
+                416,
             ],
             [
                 '#^/v2/units/(\\d+)/heraldry$#D',
                 [
                     'unit_id',
                 ],
-                416,
+                424,
             ],
             [
                 '#^/v2/units/(\\d+)/members$#D',
                 [
                     'unit_id',
                 ],
-                419,
+                427,
             ],
             [
                 '#^/v2/parks/(\\d+)/attendance/adjacent\\-dates$#D',
@@ -1234,11 +1241,18 @@ return [
                 255,
             ],
             [
+                '#^/v2/surveys/(\\d+)/responses/mine$#D',
+                [
+                    'survey_id',
+                ],
+                405,
+            ],
+            [
                 '#^/v2/surveys/(\\d+)/results/kingdoms$#D',
                 [
                     'survey_id',
                 ],
-                401,
+                408,
             ],
             [
                 '#^/v2/events/(\\d+)/occurrences/(\\d+)$#D',
@@ -1465,7 +1479,7 @@ return [
                 [
                     'unit_id',
                 ],
-                407,
+                415,
             ],
             [
                 '#^/v2/events/(\\d+)/banner$#D',
@@ -1507,7 +1521,7 @@ return [
                 [
                     'unit_id',
                 ],
-                413,
+                421,
             ],
             [
                 '#^/v2/courts/(\\d+)/lines/(\\d+)$#D',
@@ -1587,7 +1601,7 @@ return [
                     'unit_id',
                     'unit_member_id',
                 ],
-                422,
+                430,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/qual\\-tests/([^/]+)/questions/status$#D',
@@ -1844,42 +1858,56 @@ return [
                 [
                     'survey_id',
                 ],
-                395,
+                399,
             ],
             [
                 '#^/v2/surveys/(\\d+)/pages$#D',
                 [
                     'survey_id',
                 ],
-                396,
+                400,
+            ],
+            [
+                '#^/v2/surveys/(\\d+)/responses$#D',
+                [
+                    'survey_id',
+                ],
+                403,
+            ],
+            [
+                '#^/v2/surveys/(\\d+)/starts$#D',
+                [
+                    'survey_id',
+                ],
+                409,
             ],
             [
                 '#^/v2/units/(\\d+)/authorizations$#D',
                 [
                     'unit_id',
                 ],
-                409,
+                417,
             ],
             [
                 '#^/v2/units/(\\d+)/claims$#D',
                 [
                     'unit_id',
                 ],
-                415,
+                423,
             ],
             [
                 '#^/v2/units/(\\d+)/members$#D',
                 [
                     'unit_id',
                 ],
-                420,
+                428,
             ],
             [
                 '#^/v2/units/(\\d+)/merges$#D',
                 [
                     'unit_id',
                 ],
-                423,
+                431,
             ],
             [
                 '#^/v2/events/(\\d+)/banner/copies$#D',
@@ -1917,11 +1945,18 @@ return [
                 245,
             ],
             [
+                '#^/v2/surveys/(\\d+)/credit/reconciliations$#D',
+                [
+                    'survey_id',
+                ],
+                393,
+            ],
+            [
                 '#^/v2/units/(\\d+)/banner/copies$#D',
                 [
                     'unit_id',
                 ],
-                414,
+                422,
             ],
             [
                 '#^/v2/courts/(\\d+)/lines/(\\d+)/artisans$#D',
@@ -2212,46 +2247,60 @@ return [
                 321,
             ],
             [
+                '#^/v2/surveys/(\\d+)/credit$#D',
+                [
+                    'survey_id',
+                ],
+                391,
+            ],
+            [
+                '#^/v2/surveys/(\\d+)/draft$#D',
+                [
+                    'survey_id',
+                ],
+                395,
+            ],
+            [
                 '#^/v2/surveys/(\\d+)/status$#D',
                 [
                     'survey_id',
                 ],
-                402,
+                410,
             ],
             [
                 '#^/v2/units/(\\d+)/banner$#D',
                 [
                     'unit_id',
                 ],
-                411,
+                419,
             ],
             [
                 '#^/v2/units/(\\d+)/heraldry$#D',
                 [
                     'unit_id',
                 ],
-                417,
+                425,
             ],
             [
                 '#^/v2/units/(\\d+)/owner$#D',
                 [
                     'unit_id',
                 ],
-                424,
+                432,
             ],
             [
                 '#^/v2/units/(\\d+)/retirement$#D',
                 [
                     'unit_id',
                 ],
-                425,
+                433,
             ],
             [
                 '#^/v2/units/(\\d+)/type$#D',
                 [
                     'unit_id',
                 ],
-                427,
+                435,
             ],
             [
                 '#^/v2/courts/(\\d+)/lines/order$#D',
@@ -2279,7 +2328,14 @@ return [
                 [
                     'survey_id',
                 ],
-                397,
+                401,
+            ],
+            [
+                '#^/v2/surveys/(\\d+)/responses/mine$#D',
+                [
+                    'survey_id',
+                ],
+                406,
             ],
             [
                 '#^/v2/kingdoms/(\\d+)/officers/([^/]+)$#D',
@@ -29512,6 +29568,214 @@ return [
             'sunset' => null,
         ],
         [
+            'id' => 'setSurveyCredit',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\SurveyCreditResource',
+                'setSurveyCredit',
+            ],
+            'scope' => 'surveys:write',
+            'policy' => [
+                'name' => 'domain',
+            ],
+            'cost' => 5,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'survey_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'survey_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'grantor_type' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'kingdom',
+                            'park',
+                        ],
+                    ],
+                    'grantor_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'grantor_type',
+                    'grantor_id',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'SurveyCreditChange',
+                'collection' => false,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'deleteSurveyCredit',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\SurveyCreditResource',
+                'deleteSurveyCredit',
+            ],
+            'scope' => 'surveys:write',
+            'policy' => [
+                'name' => 'domain',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'survey_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'survey_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'grantor_type' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'kingdom',
+                            'park',
+                        ],
+                    ],
+                    'grantor_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'grantor_type',
+                    'grantor_id',
+                ],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => null,
+                'collection' => false,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'createSurveyCreditReconciliation',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\SurveyCreditResource',
+                'createSurveyCreditReconciliation',
+            ],
+            'scope' => 'surveys:write',
+            'policy' => [
+                'name' => 'domain',
+            ],
+            'cost' => 5,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'survey_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'survey_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'grantor_type' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'kingdom',
+                            'park',
+                        ],
+                    ],
+                    'grantor_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'SurveyCreditReconciliation',
+                'collection' => false,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
             'id' => 'getSurveyDefinition',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\SurveysRespondentResource',
@@ -29562,6 +29826,82 @@ return [
             'replaces' => [],
             'deprecated' => false,
             'sunset' => null,
+        ],
+        [
+            'id' => 'setSurveyDraft',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\SurveyRespondResource',
+                'setSurveyDraft',
+            ],
+            'scope' => 'surveys:respond',
+            'policy' => [
+                'name' => 'authenticated',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 600000,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'survey_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'survey_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'answers_json' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'minLength' => 2,
+                        'maxLength' => 262144,
+                    ],
+                    'page_index' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 0,
+                        'maximum' => 65535,
+                        'default' => 0,
+                    ],
+                    'editing' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'default' => false,
+                    ],
+                ],
+                'required' => [
+                    'answers_json',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'SurveyDraftSave',
+                'collection' => false,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+            'audit' => 'respondent',
         ],
         [
             'id' => 'getSurveyEligibility',
@@ -30025,6 +30365,92 @@ return [
             'sunset' => null,
         ],
         [
+            'id' => 'createSurveyResponse',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\SurveyRespondResource',
+                'createSurveyResponse',
+            ],
+            'scope' => 'surveys:respond',
+            'policy' => [
+                'name' => 'authenticated',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'required',
+            'if_match' => false,
+            'max_body' => 600000,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'survey_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'survey_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'answers_json' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'minLength' => 2,
+                        'maxLength' => 262144,
+                    ],
+                    'consent' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'full',
+                            'partial',
+                            'anonymous',
+                        ],
+                    ],
+                    'duration_seconds' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'minimum' => 0,
+                        'maximum' => 2592000,
+                        'default' => 0,
+                    ],
+                    'credit_notice_acknowledged' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'default' => false,
+                    ],
+                ],
+                'required' => [
+                    'answers_json',
+                    'consent',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'SurveySubmission',
+                'collection' => false,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+            'audit' => 'respondent',
+        ],
+        [
             'id' => 'deleteSurveyResponses',
             'handler' => [
                 'Ork\\Api\\V2\\Resources\\SurveysWriteResource',
@@ -30080,6 +30506,116 @@ return [
             'replaces' => [],
             'deprecated' => false,
             'sunset' => null,
+        ],
+        [
+            'id' => 'getSurveyResponsesMine',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\SurveyRespondResource',
+                'getSurveyResponsesMine',
+            ],
+            'scope' => 'surveys:respond',
+            'policy' => [
+                'name' => 'authenticated',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'survey_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'survey_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'SurveyMyResponse',
+                'collection' => false,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+        ],
+        [
+            'id' => 'replaceSurveyResponsesMine',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\SurveyRespondResource',
+                'replaceSurveyResponsesMine',
+            ],
+            'scope' => 'surveys:respond',
+            'policy' => [
+                'name' => 'authenticated',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 600000,
+            'body_types' => [
+                'application/json',
+            ],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'survey_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'survey_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'answers_json' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'minLength' => 2,
+                        'maxLength' => 262144,
+                    ],
+                ],
+                'required' => [
+                    'answers_json',
+                ],
+                'additionalProperties' => false,
+            ],
+            'response' => [
+                'schema' => 'SurveySubmission',
+                'collection' => false,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+            'audit' => 'respondent',
         ],
         [
             'id' => 'getSurveyResults',
@@ -30257,6 +30793,53 @@ return [
             'replaces' => [],
             'deprecated' => false,
             'sunset' => null,
+        ],
+        [
+            'id' => 'createSurveyStart',
+            'handler' => [
+                'Ork\\Api\\V2\\Resources\\SurveyRespondResource',
+                'createSurveyStart',
+            ],
+            'scope' => 'surveys:respond',
+            'policy' => [
+                'name' => 'authenticated',
+            ],
+            'cost' => 1,
+            'cache' => null,
+            'idempotency' => 'none',
+            'if_match' => false,
+            'max_body' => 65536,
+            'body_types' => [],
+            'params' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'survey_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'minimum' => 1,
+                        'maximum' => 4294967295,
+                    ],
+                ],
+                'required' => [
+                    'survey_id',
+                ],
+            ],
+            'query' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [],
+            ],
+            'body' => null,
+            'response' => [
+                'schema' => 'SurveyEligibility',
+                'collection' => false,
+            ],
+            'replaces' => [],
+            'deprecated' => false,
+            'sunset' => null,
+            'audit' => 'respondent',
         ],
         [
             'id' => 'setSurveyStatus',
