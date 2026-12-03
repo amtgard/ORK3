@@ -49,6 +49,13 @@ class ApiDataQualTests extends Ork3
         if (($f['share_questions'] ?? false) === true && $type !== 'reeve') {
             return self::invalid('body.share_questions', 'Question sharing exists for the reeve test only.');
         }
+        // CL-P3C round 2: a raised draw may not pass the live version's active questions (the same guard and lock as archiving).
+        return $this->keeping_live_draw($kingdom_id, $type, [], fn (): array => $this->write_config($kingdom_id, $type, $f), (int)$f['question_count']);
+    }
+
+    /** @param array<string,mixed> $f @return array{Status:int,Error:string,Detail:mixed} */
+    private function write_config(int $kingdom_id, string $type, array $f): array
+    {
         $qt = new QualTest();
         $existing = $qt->getConfig($kingdom_id, $type);
         $qt->saveConfig(
@@ -663,19 +670,21 @@ class ApiDataQualTests extends Ork3
 
     /**
      * Runs $write unless it would leave the live (published) version of the kingdom's test with fewer active questions than the test
-     * draws (`QualTest::getConfig` QuestionCount, what `start_attempt` draws): 3 (409) then, and nothing is written (CL-P3C). The
-     * website allows it, and players then get no test at all. $leaving: the question ids the write takes out of the draw (archived, or
-     * removed from the live version); a write that takes none out runs unchecked, so bringing questions back is never refused even
-     * when the live test is already short. The check and the write run under one named lock per kingdom and test, so two managers
-     * archiving at once cannot each pass the check on the same count; its counts are read under the lock.
+     * draws (`QualTest::getConfig` QuestionCount, what `start_attempt` draws), or ($new_draw, a settings save, CL-P3C round 2) raise
+     * the number drawn above the live version's active questions while a version is live: 3 (409) then, and nothing is written
+     * (CL-P3C). The website allows both, and players then get no test at all. $leaving: the question ids the write takes out of the
+     * draw (archived, or removed from the live version). Only shrinking the pool and raising the draw are checked, so bringing
+     * questions back, lowering the draw, or re-saving a count the test already has is never refused, even when the live test is
+     * already short. The check and the write run under one named lock per kingdom and test, so two managers cannot each pass the
+     * check on the same count; its counts are read under the lock.
      *
      * @param list<int> $leaving
      * @param callable(): array $write
      * @return array{Status:int,Error:string,Detail:mixed}
      */
-    private function keeping_live_draw(int $kingdom_id, string $type, array $leaving, callable $write): array
+    private function keeping_live_draw(int $kingdom_id, string $type, array $leaving, callable $write, ?int $new_draw = null): array
     {
-        if ($leaving === []) {
+        if ($leaving === [] && $new_draw === null) {
             return $write();
         }
         $locks = new ApiNamedLock();
@@ -696,18 +705,33 @@ class ApiDataQualTests extends Ork3
                 )
             );
             $taken = count(array_intersect($live, $leaving));
+            $current = (int)((new QualTest())->getConfig($kingdom_id, $type)['QuestionCount'] ?? 0);
             if ($taken > 0) {
-                $need = (int)((new QualTest())->getConfig($kingdom_id, $type)['QuestionCount'] ?? 0);
                 $left = count($live) - $taken;
-                if ($left < $need) {
-                    return self::fail(3, 'The live test draws ' . $need . ' question' . ($need === 1 ? '' : 's') . ' and this would leave it '
+                if ($left < $current) {
+                    return self::fail(3, 'The live test draws ' . $current . ' question' . ($current === 1 ? '' : 's') . ' and this would leave it '
                         . $left . ' active. Add questions to the live version, or lower the number drawn, first.');
                 }
+            }
+            // A raised draw (CL-P3C round 2), only when a version is live: a test with none yet may be set up freely.
+            if ($new_draw !== null && $new_draw > $current && $new_draw > count($live) && $this->has_live_version($kingdom_id, $type)) {
+                return self::fail(3, 'The live test has ' . count($live) . ' active questions, so it cannot draw ' . $new_draw
+                    . '. Add questions to the live version first, or draw fewer.');
             }
             return $write();
         } finally {
             $locks->release_all([$lock]);
         }
+    }
+
+    /** Whether the kingdom's test has a published (live) version. */
+    private function has_live_version(int $kingdom_id, string $type): bool
+    {
+        return $this->fetch_rows(
+            "SELECT qual_question_set_id FROM " . DB_PREFIX . "qual_question_set WHERE kingdom_id = :k AND test_type = :t AND status = 'published' LIMIT 1",
+            ['k' => $kingdom_id, 't' => $type],
+            'has_live_version'
+        ) !== [];
     }
 
     /**

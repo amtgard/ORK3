@@ -1020,7 +1020,7 @@ class ApiDataCourts extends Ork3
         $recRank = $line['recommendations_id'] > 0 && !$this->rec_hidden_from($line, $actor_id)
             ? $this->rec_rank($line['recommendations_id'], $line['mundane_id']) : null;
         if ($recRank !== null && !ApiDataRecommendations::rank_fulfils($rank, $recRank)) {
-            return self::fail(4, 'A line drawn from a recommendation is given at the recommended rank or higher.');
+            return self::fail(4, 'A line for a recommendation is given at the recommended rank or higher.');
         }
         if (!$domain->stageAward($line_id, $giver, $comment, $rank, $expected_rv)) {
             return $this->write_refused($court_id, $line_id, $expected_rv, 'The line could not be staged.');
@@ -1250,6 +1250,7 @@ class ApiDataCourts extends Ork3
         'not_authorized' => 'You may not grant awards to this recipient (it needs authority over the recipient\'s home park). The line is still staged.',
         'no_giver' => 'No giver is recorded for this line. Unstage it and stage it again with the giver.',
         'recommendation_closed' => 'The recommendation behind this line was granted or dismissed since it was planned. Skip the line, or restore the recommendation.',
+        'recommendation_mismatch' => 'This line does not match the recommendation it was planned for (another award, or a rank below the recommended one), so committing it would close that recommendation falsely. Skip the line, or plan a new one for the recommended award and rank.',
         'grant_failed' => 'The award could not be recorded. The line is still staged; finalize again.',
     ];
 
@@ -1448,6 +1449,12 @@ class ApiDataCourts extends Ork3
                 // The recipient may not learn that a hidden recommendation backs their own line (M-3).
                 return self::line_result($base, 'error', null, $this->rec_hidden_from($line, $actor_id) ? 'not_committable' : 'recommendation_closed');
             }
+            // Re-review R-1: committing a line closes its recommendation as granted, so the line must fit it (its kingdom award,
+            // at its rank or higher: the one rank rule). This one check covers lines made on the website, lines carried over by
+            // prepopulation, older lines, and a recipient who staged their own line below a recommendation hidden from them.
+            if (!$this->line_fits_rec($line)) {
+                return self::line_result($base, 'error', null, $this->rec_hidden_from($line, $actor_id) ? 'not_committable' : 'recommendation_mismatch');
+            }
             $res = $domain->commitStagedAward($lineId, ['Token' => $token, 'Row' => $row, 'EventId' => $eventId]);
             $status = (string)($res['status'] ?? 'error');
             if ($status === 'ok') {
@@ -1474,6 +1481,21 @@ class ApiDataCourts extends Ork3
         } finally {
             (new ApiNamedLock())->release_all($held);
         }
+    }
+
+    /**
+     * Whether a line fits the recommendation behind it (true for a walk-on): the recommendation is about the line's recipient and for
+     * its kingdom award, and the line's rank is at or above the recommended rank (`ApiDataRecommendations::rank_fulfils`). Read under
+     * the honour lock, from the row itself (never through the viewer's visibility).
+     */
+    private function line_fits_rec(array $line): bool
+    {
+        if ($line['recommendations_id'] <= 0) {
+            return true;
+        }
+        $rec = (new ApiDataRecommendations())->rec_row($line['recommendations_id']);
+        return $rec !== null && $rec['recipient_id'] === $line['mundane_id'] && $rec['kingdom_award_id'] === $line['kingdomaward_id']
+            && ApiDataRecommendations::rank_fulfils($line['rank'], $rec['rank']);
     }
 
     /** Whether two reads of a line name the same honour (the locks' key) and the same recommendation. */

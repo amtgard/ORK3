@@ -484,7 +484,7 @@ These steps need access agents do not have. Each is tracked on the H-14 checklis
 | Production configuration constants (pepper, cursor secret, docs key, kill switch; 3.12 of Phase 1) | Whoever deploys | GA |
 | `ORK_API_IDEMPOTENCY_SECRET` (CL-IDEM, Phase 3): a production value of at least 32 bytes, not the dev default. Without it every request carrying an `Idempotency-Key` answers 503 | Whoever deploys | GA (and every Phase 3 deploy: idempotency-required writes are unusable without it) |
 | Migration `2026-12-02-api-v2-qual-open-attempts.sql` (W-21, `ork_qual_open_attempt`): deploy it **before** the code. Until it runs, the qualification-test take routes answer 500 and grant nothing | Whoever deploys | The Phase 3 deploy that carries W-21 |
-| Cron for `bin/api-maintenance.php`: the daily line, plus the hourly `--only=actor-sessions` and `--only=respondent-idempotency` lines (CL-P3C: survey respondent idempotency records are kept about ten minutes; the lines are in the script's docblock) | Whoever deploys | GA |
+| Cron for `bin/api-maintenance.php`: the daily line, plus the hourly `--only=actor-sessions` and `--only=respondent-idempotency` lines (CL-P3C: survey respondent idempotency records are kept up to about an hour, purged hourly; the lines are in the script's docblock) | Whoever deploys | GA |
 
 Related project, outside this plan: upgrade the containers to PHP 8.3 or 8.4 (U4). v2 is not waiting on it and stays 8.1-compatible; once it lands, D3's swagger-php pin and the `php81` CI job can be revisited.
 

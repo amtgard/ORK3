@@ -35,7 +35,7 @@ use Ork\Api\V2\Support\Values;
  * may not start, draft, send, read back or change a response (403). Only a Bearer session answers.
  *
  * Fix rounds 1 and 2 (C-1): start, draft, submit and edit carry `x-ork-audit: respondent`, so only a 403 or a 5xx writes a
- * `request.write` audit row, and the idempotency record keeps no body and lives about ten minutes; an exact, actor-named
+ * `request.write` audit row, and the idempotency record keeps no body, key, player or survey and is purged hourly (CL-P3C); an exact, actor-named
  * timestamp per submission (or per refused first attempt) would order the anonymous, day-stamped responses.
  *
  * No route here can tie answers to a player beyond what the respondent chose: no body carries the response id, the
@@ -45,6 +45,11 @@ use Ork\Api\V2\Support\Values;
  */
 final class SurveyRespondResource
 {
+    /** Said on every respondent route (CL-P3C round 2): what answering leaves behind, and the quota exemption. */
+    private const RESPONDENT_DOC = 'Answering leaves no trail tied to the player: a success writes no audit row, the usage counters record the call '
+        . 'under no key and no client, and an Idempotency-Key record keeps no body, key, player or survey and is purged within about an hour. '
+        . 'So answering does not count toward a key\'s daily quota (the per-minute limits still apply).';
+
     /** The answers text may reach SurveyResponse::MAX_DRAFT_BYTES, and JSON escaping can double it in the body. */
     private const MAX_BODY = 600000;
 
@@ -55,7 +60,7 @@ final class SurveyRespondResource
         description: 'Records that the caller opened the survey to answer it, as the website does when its runner loads: the completion rate counts '
             . 'these starts. Call it once before showing the questions; a repeat records nothing more. Returns the caller\'s eligibility. '
             . 'Refusals: 409 when the survey is closed, not open yet or already answered; 403 when the caller is outside its audience; '
-            . 'a draft survey is 404 to anyone who does not manage it. Only a signed-in player answers: a key that acts as its owner is 403.',
+            . 'a draft survey is 404 to anyone who does not manage it. Only a signed-in player answers: a key that acts as its owner is 403.' . ' ' . self::RESPONDENT_DOC,
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/SurveyId')],
         responses: [
@@ -86,7 +91,7 @@ final class SurveyRespondResource
             . 'as stored. The answers are checked only on submit. A survey that does not keep drafts stores nothing and answers `saved: false`. '
             . 'While changing a response already sent, send `editing: true`. Refusals: 409 when the survey is closed or not open yet, '
             . '403 when the caller is outside its audience, 422 for answers that are not a JSON object of the survey\'s question ids; a draft survey is 404 '
-            . 'to anyone who does not manage it. Only a signed-in player answers: a key that acts as its owner is 403.',
+            . 'to anyone who does not manage it. Only a signed-in player answers: a key that acts as its owner is 403.' . ' ' . self::RESPONDENT_DOC,
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/SurveyId')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/SurveyDraftInput')),
@@ -139,7 +144,7 @@ final class SurveyRespondResource
             . 'the survey allows it, use `PUT /surveys/{survey_id}/responses/mine`). Other refusals: 409 when the survey is closed or not open yet, 403 outside '
             . 'its audience, 422 with one `errors[]` entry per question for answers the survey cannot take; a draft survey is 404 to anyone who does not manage it. '
             . 'An `Idempotency-Key` is required, so a retry never sends twice. Only a signed-in player answers: a key that acts as its owner is 403. '
-            . 'The Location header names the caller\'s own response, readable while it may still be changed.',
+            . 'The Location header names the caller\'s own response, readable while it may still be changed.' . ' ' . self::RESPONDENT_DOC,
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/SurveyId'), new OA\Parameter(ref: '#/components/parameters/IdempotencyKey')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/SurveyResponseInput')),
@@ -221,7 +226,7 @@ final class SurveyRespondResource
             . 'what is stored about the caller and the time first sent stay as they were, and a change never earns a bonus credit. 409 when the caller has no '
             . 'response they may still change (never answered, sent before editing was on, or the survey has closed): a change never creates a first response. '
             . '422 with one `errors[]` entry per question for answers the survey cannot take; a draft survey is 404 to anyone who does not manage it. Only a signed-in '
-            . 'player answers: a key that acts as its owner is 403.',
+            . 'player answers: a key that acts as its owner is 403.' . ' ' . self::RESPONDENT_DOC,
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/SurveyId')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/SurveyResponseEditInput')),

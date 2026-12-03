@@ -215,7 +215,7 @@ class ApiDataAwards extends Ork3
                 return self::invalid('kingdom_award_id', 'The award must be the one the recommendation is for.');
             }
             if (!ApiDataRecommendations::rank_fulfils($rank, (int)$rec['rec_rank'])) {
-                return self::invalid('rank', 'A grant from a recommendation is at the recommended rank or higher.');
+                return self::invalid('rank', 'A grant for a recommendation is given at the recommended rank or higher.');
             }
             if ((int)$rec['deleted_by'] > 0) {
                 return ['Status' => 3, 'Error' => 'Conflict', 'Detail' => 'That recommendation has already been granted or dismissed.'];

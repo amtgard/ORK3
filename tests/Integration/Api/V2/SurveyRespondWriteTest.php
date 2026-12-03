@@ -29,9 +29,9 @@ final class SurveyRespondWriteTest extends ApiTestCase
     {
         foreach ($this->idemKeys as $k) {
             $this->pdo->prepare('DELETE FROM ' . DB_PREFIX . 'api_idempotency WHERE idem_key_hash = ?')->execute([hash('sha256', $k)]);
-            // A respondent record is stored under actor 0 with the actor folded into the key (CL-P3C item 4).
-            foreach (isset($this->w) ? [$this->w->resp, $this->w->resp2, $this->w->farPlayer] : [] as $who) {
-                $this->pdo->prepare('DELETE FROM ' . DB_PREFIX . 'api_idempotency WHERE idem_key_hash = ?')->execute([hash('sha256', Idempotency::respondentRecordKey($who, $k))]);
+            // A respondent record is stored under key id 0 and actor 0, both folded into the key (CL-P3C item 4, round 2 R-2).
+            foreach ($this->recordKeyHashes($k) as $h) {
+                $this->pdo->prepare('DELETE FROM ' . DB_PREFIX . 'api_idempotency WHERE idem_key_hash = ?')->execute([$h]);
             }
         }
         if (isset($this->w)) {
@@ -41,13 +41,34 @@ final class SurveyRespondWriteTest extends ApiTestCase
         parent::tearDown();
     }
 
+    /** @var array<int,true> key ids the calls of this test used (a respondent record folds the key id into its key) */
+    private array $usedKeyIds = [];
+
     private function req(string $method, string $path, ?array $body, ?int $actor, array $key = self::KEY, array $headers = []): \Ork\Api\Kernel\Response
     {
         $opts = ['key' => $key] + ($body !== null ? ['body' => $body] : []) + ($headers !== [] ? ['headers' => $headers] : []);
         if ($actor !== null) {
             $opts['actor'] = $actor;
         }
-        return $this->call($method, $path, $opts);
+        $r = $this->call($method, $path, $opts);
+        $kid = $this->lastRequest?->principal?->keyId();
+        if ($kid !== null) {
+            $this->usedKeyIds[$kid] = true;
+        }
+        return $r;
+    }
+
+    /** The stored key hashes a respondent record of this Idempotency-Key could have, for every key and fixture player. @return list<string> */
+    private function recordKeyHashes(string $idemKey, ?int $actor = null): array
+    {
+        $who = $actor !== null ? [$actor] : (isset($this->w) ? [$this->w->resp, $this->w->resp2, $this->w->farPlayer] : []);
+        $out = [];
+        foreach (array_keys($this->usedKeyIds) as $kid) {
+            foreach ($who as $p) {
+                $out[] = hash('sha256', Idempotency::respondentRecordKey($kid, $p, $idemKey));
+            }
+        }
+        return $out;
     }
 
     private function idem(): array
@@ -449,7 +470,8 @@ final class SurveyRespondWriteTest extends ApiTestCase
     /** A respondent's records for one Idempotency-Key: stored under actor 0, the actor folded into the key (CL-P3C item 4). @return list<array<string,mixed>> */
     private function idemRows(string $key, int $actor): array
     {
-        return $this->w->rows('SELECT * FROM ' . DB_PREFIX . 'api_idempotency WHERE idem_key_hash = ?', [hash('sha256', Idempotency::respondentRecordKey($actor, $key))]);
+        $hashes = $this->recordKeyHashes($key, $actor) ?: [''];
+        return $this->w->rows('SELECT * FROM ' . DB_PREFIX . 'api_idempotency WHERE idem_key_hash IN (' . implode(',', array_fill(0, count($hashes), '?')) . ')', $hashes);
     }
 
     /** @return list<array<string,mixed>> */
@@ -478,10 +500,12 @@ final class SurveyRespondWriteTest extends ApiTestCase
             $this->assertSame([], $this->writeAudit(), 'submit');
             $this->assertSame([], $w->rows('SELECT api_idempotency_id FROM ' . DB_PREFIX . 'api_idempotency WHERE idem_key_hash = ?', [hash('sha256', $h['Idempotency-Key'])]), 'the plain key names no record');
             [$rec] = $this->idemRows($h['Idempotency-Key'], $who);
-            $this->assertSame('0', (string) $rec['actor_mundane_id'], 'the record names no player (CL-P3C item 4)');
+            // Round 2 R-2: no player, no key (whose owner is the player), no survey.
+            $this->assertSame(['0', '0'], [(string) $rec['actor_mundane_id'], (string) $rec['api_key_id']], 'the record names no player or key');
             $this->assertSame('', (string) $rec['response_body'], 'no stored body');
             $this->assertSame('201', (string) $rec['response_status']);
-            $this->assertSame("/api/v2/surveys/$sid/responses/mine", json_decode((string) $rec['response_headers'], true)['Location'] ?? null);
+            $this->assertStringNotContainsString((string) $sid, (string) $rec['response_headers'], 'no Location naming the survey');
+            $this->assertStringNotContainsString('surveys', (string) $rec['response_headers']);
             $retry = $this->req('POST', "/v2/surveys/$sid/responses", $this->full($s, ['consent' => 'anonymous']), $who, self::KEY, $h);
             $this->assertSame(201, $retry->status);
             $this->assertSame('true', $this->header($retry, 'Idempotent-Replayed'));
@@ -490,6 +514,8 @@ final class SurveyRespondWriteTest extends ApiTestCase
             $this->assertSame([], $this->writeAudit(), 'edit');
         }
         $this->assertCount(2, $this->responses($sid));
+        // The probe's join: no respondent record leads to either player through its key's owner.
+        $this->assertSame(0, (int) $w->value('SELECT COUNT(*) FROM ' . DB_PREFIX . 'api_idempotency i JOIN ' . DB_PREFIX . "api_key k ON k.api_key_id = i.api_key_id WHERE i.operation IN ('createSurveyResponse', 'replaceSurveyResponsesMine') AND (k.owner_mundane_id IN (?, ?) OR i.actor_mundane_id IN (?, ?))", [$w->resp, $w->resp2, $w->resp, $w->resp2]));
         // A 403 (outside the audience, an acting key: the scope-abuse trail) still audits.
         $this->assertProblem($this->submit($sid, $this->full($s), $w->farPlayer), 403, 'forbidden');
         $this->assertCount(1, $this->writeAudit());
@@ -527,7 +553,7 @@ final class SurveyRespondWriteTest extends ApiTestCase
         $old = $this->idem();
         $this->assertSame(201, $this->req('POST', "/v2/surveys/$sid/responses", $this->full($s), $w->resp, self::KEY, $old)->status);
         $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'api_idempotency SET created_at = ? WHERE idem_key_hash = ?')
-            ->execute([date('Y-m-d H:i:s', time() - 11 * 60), hash('sha256', Idempotency::respondentRecordKey($w->resp, $old['Idempotency-Key']))]);
+            ->execute([date('Y-m-d H:i:s', time() - 11 * 60), $this->idemRows($old['Idempotency-Key'], $w->resp)[0]['idem_key_hash']]);
         $fresh = $this->idem();
         $this->assertSame(201, $this->req('POST', "/v2/surveys/$sid/responses", $this->full($s), $w->resp2, self::KEY, $fresh)->status);
         $this->assertCount(1, $this->idemRows($old['Idempotency-Key'], $w->resp), 'no inline purge');

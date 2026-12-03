@@ -46,7 +46,9 @@ final class QualTestsManageWriteResource
             . 'the instructions, and whether players may see the right answers to questions they missed. Optional properties you leave out take their '
             . 'defaults, as the website\'s settings form does. The rules edition belongs to the test version and is not set here: publishing a version '
             . 'writes it down. Turning a test on for players is a separate switch, `QualTestReeveEnabled` or `QualTestCorporaEnabled` in the kingdom '
-            . 'configuration. ' . self::MANAGE_DOC,
+            . 'configuration. While a version is live, raising the number drawn above its active questions is 409 and changes nothing (players '
+            . 'would get no test); lowering it, or keeping the number it has, is never refused. A test with no live version may be set up freely. '
+            . self::MANAGE_DOC,
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/KingdomId'), new OA\Parameter(ref: '#/components/parameters/Type')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/QualTestConfigurationInput')),
@@ -55,6 +57,7 @@ final class QualTestsManageWriteResource
             new OA\Response(response: 401, ref: '#/components/responses/Problem401'),
             new OA\Response(response: 403, ref: '#/components/responses/Problem403'),
             new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
+            new OA\Response(response: 409, ref: '#/components/responses/Problem409'),
             new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],

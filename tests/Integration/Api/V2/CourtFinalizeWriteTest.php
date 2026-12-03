@@ -598,6 +598,51 @@ final class CourtFinalizeWriteTest extends ApiTestCase
         $this->assertSame('staged', $w->lineRow($line)['status']);
     }
 
+    /**
+     * Re-review R-1: finalize commits a line backed by a recommendation only when the line fits it (its kingdom award, at its
+     * rank or higher). The probe: the recipient, a court manager, stages their own line backed by a rank-5 recommendation hidden
+     * from them, at rank 2 (stage lets them, so it reveals nothing).
+     */
+    public function testFinalizeRefusesALineThatDoesNotFitItsRecommendation(): void
+    {
+        $w = $this->w;
+        $hidden = $this->r->rec($w->officer, $w->ka, 5, "HIDFIT{$w->tag}", 2);
+        $line = $this->r->staged($w->court, ['mundane_id' => $w->officer, 'recommendations_id' => $hidden, 'rank' => 2]);
+        // The recipient finalizing: neutral, nothing about a recommendation.
+        $res = $this->results($this->finalize($w->court, $w->officer))[$line];
+        $this->assertSame(['error', 'not_committable'], [$res['result'], $res['code']]);
+        $this->assertStringNotContainsStringIgnoringCase('recommendation', (string) $res['detail']);
+        // Another manager: the mismatch, named.
+        $r = $this->finalize($w->court, $w->recorder);
+        $res = $this->results($r)[$line];
+        $this->assertSame(['error', 'recommendation_mismatch'], [$res['result'], $res['code']]);
+        $this->assertNotSame('', (string) $res['detail']);
+        $this->assertStringNotContainsString("HIDFIT{$w->tag}", (string) $r->body);
+        $this->assertSame('staged', $w->lineRow($line)['status']);
+        $this->assertNull($this->r->recRow($hidden)['deleted_by'], 'the recommendation stays live');
+        $this->assertSame([], $this->r->awardsOf($w->officer), 'no award row');
+    }
+
+    /** Re-review R-1: a website-style line for another award, or below the recommended rank, is never committed. */
+    public function testFinalizeRefusesAWebsiteMadeMismatchedLine(): void
+    {
+        $w = $this->w;
+        $rec = $this->r->rec($w->recipient, $w->ka, 3, "FIT{$w->tag}");
+        $otherAward = $this->r->staged($w->court, ['kingdomaward_id' => $this->r->ladderKa, 'rank' => 3, 'recommendations_id' => $rec]);
+        $rec2 = $this->r->rec($w->recipient, $w->ka, 3, "FIT2{$w->tag}");
+        $lower = $this->r->staged($w->court, ['rank' => 2, 'recommendations_id' => $rec2, 'sort_order' => 60]);
+        $r = $this->finalize($w->court, $w->officer);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        foreach ([$otherAward => $rec, $lower => $rec2] as $line => $id) {
+            $res = $this->results($r)[$line];
+            $this->assertSame(['error', 'recommendation_mismatch'], [$res['result'], $res['code']]);
+            $this->assertNull($res['player_award_id']);
+            $this->assertSame('staged', $w->lineRow($line)['status']);
+            $this->assertNull($this->r->recRow($id)['deleted_by']);
+        }
+        $this->assertSame([], $this->r->awardsOf($w->recipient));
+    }
+
     // ---- refusals ---------------------------------------------------------------------------------------------------
 
     public function testFinalizeRefusesDraftCompleteUnknownAndOutsidersAndChangesNothing(): void

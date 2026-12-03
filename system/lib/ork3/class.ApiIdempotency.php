@@ -133,10 +133,10 @@ class ApiIdempotency extends Ork3
     }
 
     /**
-     * Deletes the records of one operation older than $seconds (W-19 fix round 1, C-1: survey respondent writes keep their
-     * records only about ten minutes, so no record dates a player's answering for long). Served by ix_created; the
-     * operation filter runs on the rows the cutoff leaves. Called by the kernel on each keyed request of such an operation
-     * and by `bin/api-maintenance.php` (hourly, CL-P3C); returns the number of records removed.
+     * Deletes the records of one operation older than $seconds (W-19 fix round 1, C-1: a survey respondent write's record holds
+     * no body, key, player or survey, and is purged hourly so its time does not linger). Served by ix_created; the operation
+     * filter runs on the rows the cutoff leaves. Called by `bin/api-maintenance.php --only=respondent-idempotency` (hourly,
+     * CL-P3C); returns the number of records removed.
      */
     public function purge_operation(string $operation, int $seconds): int
     {
