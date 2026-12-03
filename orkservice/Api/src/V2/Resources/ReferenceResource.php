@@ -269,16 +269,7 @@ final class ReferenceResource
             isset($query['is_ladder']) ? (bool) $query['is_ladder'] : null,
             isset($query['is_title']) ? (bool) $query['is_title'] : null
         );
-        $items = array_map(static fn (array $a): array => [
-            'award_id' => (int) $a['award_id'],
-            'name' => (string) $a['name'],
-            'is_ladder' => (int) $a['is_ladder'] === 1,
-            'is_title' => (int) $a['is_title'] === 1,
-            'title_class' => (int) $a['title_class'],
-            'peerage' => str_replace('-', '_', strtolower((string) $a['peerage'])),
-            'officer_role' => str_replace('-', '_', strtolower((string) $a['officer_role'])),
-            'deprecated' => (int) $a['deprecate'] === 1,
-        ], $rows);
+        $items = array_map(\Ork\Api\V2\Support\AwardCatalogMapping::award(...), $rows);
         return Result::collection($items, 'Award', null, null, ['count' => count($items)]);
     }
 
