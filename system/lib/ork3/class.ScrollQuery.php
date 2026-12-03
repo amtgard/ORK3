@@ -679,7 +679,7 @@ class ScrollQuery extends Ork3
 
         $this->db->Clear();
         $rs = $this->db->DataSet(
-            'SELECT mundane_id, persona, pronoun_id, pronoun_custom, has_heraldry, suspended, active'
+            'SELECT mundane_id, persona, pronoun_id, pronoun_custom, has_heraldry, suspended, active, park_id'
             . ($hasFreetext ? ', pronoun_freetext' : '')
             . ' FROM ' . DB_PREFIX . 'mundane
               WHERE mundane_id IN (' . implode(',', array_keys($ids)) . ')'
@@ -700,6 +700,9 @@ class ScrollQuery extends Ork3
                 'HasHeraldry' => (int) $rs->has_heraldry,
                 'Suspended' => (int) $rs->suspended,
                 'Active' => (int) $rs->active,
+                // The home park: what a run's Park arms fall back to when the award was
+                // not given at a park (a kingdom grant). See Model_Scrollery::scrolls_for_awards_ids().
+                'ParkId' => (int) $rs->park_id,
             ];
         }
 

@@ -56,7 +56,7 @@ $heraldry = ['s' => $s, 'width' => 370, 'height' => 460, 'top' => 5];
 ?>
 <div class="award-template" data-order="owl" data-rank="<?= (int) $s['rank'] ?>" data-variant="<?= scroll_e($s['variant']) ?>" style="position:absolute;top:0;left:0;right:0;bottom:0;">
     <?php if ($variant === 'cyanotype'): ?>
-        <img class="bleed" <?= scroll_art_attrs('owl/cyanotype.jpg') ?> alt="">
+        <img class="bleed" data-sc-ground <?= scroll_art_attrs('owl/cyanotype.jpg') ?> alt="">
     <?php endif; ?>
     <?php if ($variant === 'parchment'): ?>
         <?php scroll_partial('parchment'); ?>

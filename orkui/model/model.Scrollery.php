@@ -107,7 +107,7 @@ class Model_Scrollery extends Model
         $ids = array_keys($ids);
 
         if ($ids === [] || $viewerId <= 0) {
-            return ['Scrolls' => [], 'Refused' => []];
+            return ['Scrolls' => [], 'Refused' => [], 'Personal' => false];
         }
 
         $rows = $this->award_rows_by_id($ids);
@@ -186,6 +186,12 @@ class Model_Scrollery extends Model
                 if ($kingdomId <= 0 && $parkId > 0) {
                     $kingdomId = (int) ($this->park_details($parkId)['KingdomId'] ?? 0);
                 }
+                // An award not given at a park (a kingdom grant) has no park of its own,
+                // so "Park" means the recipient's home park rather than falling straight
+                // through to the kingdom's arms with a warning.
+                if ($parkId <= 0) {
+                    $parkId = (int) ($player['ParkId'] ?? 0);
+                }
                 $arms = $this->run_heraldry($heraldry, $parkId, $kingdomId, $player, ['park', 'kingdom']);
                 $context['heraldry'] = $arms['Url'];
                 $context['design']   = ['heraldrySource' => $arms['Source']];
@@ -194,7 +200,51 @@ class Model_Scrollery extends Model
             $scrolls[$id] = Scroll::BuildScroll($row, $context);
         }
 
-        return ['Scrolls' => $scrolls, 'Refused' => $refused];
+        return [
+            'Scrolls'  => $scrolls,
+            'Refused'  => $refused,
+            'Personal' => $this->is_personal_run($allowed, $viewerId, $isAdmin),
+        ];
+    }
+
+    /**
+     * Whether a run is a player reprinting their OWN scrolls with no officer standing
+     * behind any of them: every certificate on the page is the viewer's, and the viewer
+     * is not a print admin and holds no park or kingdom edit authority over any of the
+     * awards. The render page then offers the reduced "Personalize This Scroll" sheet
+     * (hand, heraldry, version) instead of the officer's full options.
+     *
+     * Asked here rather than read off Scroll::PrintAuthBasis(), which answers
+     * 'recipient' before it looks at authority: an officer reprinting their own award
+     * is still an officer, and keeps the full sheet.
+     *
+     * @param array<int, array<string, mixed>> $allowed the run's printable award rows
+     */
+    private function is_personal_run(array $allowed, int $viewerId, bool $isAdmin): bool
+    {
+        if ($allowed === [] || $viewerId <= 0 || $isAdmin) {
+            return false;
+        }
+        $auth = Ork3::$Lib->authorization;
+        // Asked once per park and per kingdom, not per certificate: a player's own run
+        // of many scrolls mostly shares a handful of each.
+        $asked = [];
+        foreach ($allowed as $row) {
+            if ((int) ($row['MundaneId'] ?? 0) !== $viewerId) {
+                return false;
+            }
+            foreach ([[AUTH_PARK, (int) ($row['ParkId'] ?? 0)], [AUTH_KINGDOM, (int) ($row['KingdomId'] ?? 0)]] as [$type, $id]) {
+                if ($id <= 0 || isset($asked[$type . ':' . $id])) {
+                    continue;
+                }
+                $asked[$type . ':' . $id] = true;
+                if ((bool) $auth->HasAuthority($viewerId, $type, $id, AUTH_EDIT)) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
     }
 
     /**
@@ -397,7 +447,10 @@ class Model_Scrollery extends Model
                 ];
                 if ($heraldry !== Scroll::HERALDRY_AUTO) {
                     // Automatic stays the court's own arms above, with no design key.
-                    $arms = $this->run_heraldry($heraldry, $parkId, $armsKingdomId, $recipient, [$scopeType]);
+                    // A kingdom court has no park, so "Park" is each recipient's home park,
+                    // as on a reprint of a kingdom grant.
+                    $armsParkId = $parkId > 0 ? $parkId : (int) ($recipient['ParkId'] ?? 0);
+                    $arms = $this->run_heraldry($heraldry, $armsParkId, $armsKingdomId, $recipient, [$scopeType]);
                     $context['heraldry'] = $arms['Url'];
                     $context['design']   = ['heraldrySource' => $arms['Source']];
                 }

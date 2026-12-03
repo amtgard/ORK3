@@ -104,13 +104,13 @@ $knotStyle = Scroll::CustomKnotStyle((string) $recipe['ground']);
                  deliberate — here the wash is filling the ground slot, so it has to
                  finish being the ground before any layer that reads against it. */ ?>
         <?php scroll_partial('parchment'); ?>
-        <img class="bleed" src="<?= scroll_e(scroll_art($v['grounds'][$recipe['ground']])) ?>" width="2550" height="3300" style="<?= $wash ?>" alt="">
+        <img class="bleed" data-sc-ground src="<?= scroll_e(scroll_art($v['grounds'][$recipe['ground']])) ?>" width="2550" height="3300" style="<?= $wash ?>" alt="">
     <?php else: ?>
 <?php /* scroll_custom_ground(): with a Custom Border on a framed ground (jovious,
          sunburst) the frameless twin is drawn instead, so the knot is the only frame
          on the page. A wash is never a framed ground, so the branch above needs no
          such swap. At column 0 so a certificate without one prints its old bytes. */ ?>
-        <img class="bleed" src="<?= scroll_e(scroll_art(scroll_custom_ground($s, $v['grounds'][$recipe['ground']]))) ?>" width="2550" height="3300" alt="">
+        <img class="bleed" data-sc-ground src="<?= scroll_e(scroll_art(scroll_custom_ground($s, $v['grounds'][$recipe['ground']]))) ?>" width="2550" height="3300" alt="">
     <?php endif; ?>
 
 <?php /* Custom Border: the recipe's one border pass — knot, raster frame or band — is

@@ -449,6 +449,9 @@ class Controller_Scrollery extends Controller
                 'token'    => trim((string) ($_GET['token'] ?? '')),
             ]),
             'AutoPrint'  => isset($_GET['print']),
+            // A player reprinting only their own scrolls, with no officer standing over
+            // any of them, gets the reduced "Personalize This Scroll" sheet.
+            'Personal'   => !empty($run['Personal']),
             // The options sheet offers the run-level arms choice here and on court(),
             // never on compose(), whose arms were already chosen in the composer.
             'HeraldryChoice' => true,

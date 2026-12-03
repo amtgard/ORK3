@@ -775,6 +775,61 @@
     height: 100%;
 }
 
+/* The sheet — Scroll::Sheet(). The 2550x3300 canvas is the whole 8.5x11in page: the
+   ground runs out to the paper edge (.sc-paper-bleed, a full-size copy of the order's
+   ground layers) and the composed certificate sits on it at --sc-paper-scale, centred
+   (.sc-paper-trim). Every surface draws this same box, so a certificate looks the
+   same in the composer, on the render page, in a multi-up cell and on paper.
+
+   The scale is a transform, not a smaller box: the typeset engine measures in layout
+   px and reads the screen scale off .award-template's own rect (scrollery-typeset.js
+   frameScale), so one more ancestor scale is invisible to it, as the SVG's is. */
+.sc-paper,
+.sc-paper-bleed,
+.sc-paper-trim {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+}
+
+.sc-paper {
+    width: 2550px;
+    height: 3300px;
+}
+
+.sc-paper-bleed > img {
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.sc-paper-trim {
+    transform: scale(var(--sc-paper-scale, 1));
+    transform-origin: 50% 50%;
+}
+
+/* The two grounds meet 38px (sides) and 50px (top and bottom) in from the paper edge,
+   and on a patterned ground (zodiac's star field, owl's cyanotype grid) a hard join
+   shows as a seam. The certificate's OWN ground fades out over its outer 60px so the
+   full-size copy behind takes over gradually. Only the ground: every frame plate keeps
+   its painted knot 90px or more in from its edge, clear of the fade, and no layer
+   above the ground is touched. */
+.sc-paper-trim [data-sc-ground] {
+    -webkit-mask-image:
+        linear-gradient(to right, transparent 0, #000 60px, #000 calc(100% - 60px), transparent 100%),
+        linear-gradient(to bottom, transparent 0, #000 60px, #000 calc(100% - 60px), transparent 100%);
+    -webkit-mask-composite: source-in;
+    mask-image:
+        linear-gradient(to right, transparent 0, #000 60px, #000 calc(100% - 60px), transparent 100%),
+        linear-gradient(to bottom, transparent 0, #000 60px, #000 calc(100% - 60px), transparent 100%);
+    mask-composite: intersect;
+}
+
 /* --------------------------------------------------------------------------
    2b. The knotwork border — formerly _border.tpl's own inline <style>.
 
@@ -2353,6 +2408,37 @@ section.SignAndDate {
     filter: brightness(1.12);
 }
 
+/* The cue a &print=1 arrival gives instead of opening the print dialog: the Print
+   button pulses twice, a ring of its own accent colour swelling out and fading. With
+   reduced motion it is a still ring the page removes after a few seconds. */
+.sc-btn-pulse {
+    outline: 3px solid var(--sc-accent);
+    outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .sc-btn-pulse {
+        outline: none;
+        animation: sc-btn-pulse 0.9s ease-out 2;
+    }
+}
+
+@keyframes sc-btn-pulse {
+    0% {
+        box-shadow: 0 0 0 0 var(--sc-accent);
+        transform: scale(1);
+    }
+
+    30% {
+        transform: scale(1.06);
+    }
+
+    100% {
+        box-shadow: 0 0 0 14px transparent;
+        transform: scale(1);
+    }
+}
+
 /* Phone widths: the house 600px break. Three buttons fit one row; they only need to
    be tappable. Below 420px — measured: where the title and three buttons stop fitting
    one row — the title gives way and "Configure Scroll Options" says "Options" (its
@@ -2376,6 +2462,70 @@ section.SignAndDate {
     .sc-btn-long {
         display: none;
     }
+}
+
+/* "Personalize This Scroll" — the player's own reprint (Scrollery_render.tpl). A short
+   label stands in for the long one on a phone, as "Options" does for its button. */
+.sc-btn-short {
+    display: none;
+}
+
+@media (max-width: 420px) {
+    .sc-btn-short {
+        display: inline;
+    }
+}
+
+.sc-btn-icon {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.sc-btn-glyph {
+    width: 1.05em;
+    height: 1.05em;
+    flex: none;
+}
+
+/* The instant tip. This bare page does not load revised.css, where the site's [data-tip]
+   lives, so it carries its own: no delay, wrapping, anchored to the button's right edge
+   so it never runs off the right of the toolbar, and shown on keyboard focus too. */
+.sc-tip {
+    position: relative;
+}
+
+.sc-tip[data-tip]::after {
+    content: attr(data-tip);
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    z-index: 20;
+    width: max-content;
+    max-width: 260px;
+    padding: 8px 10px;
+    border: 1px solid var(--sc-line);
+    border-radius: 4px;
+    background: var(--sc-panel);
+    color: var(--sc-ink);
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1.4;
+    white-space: normal;
+    text-align: left;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+    pointer-events: none;
+    visibility: hidden;
+}
+
+.sc-tip[data-tip]:hover::after,
+.sc-tip[data-tip]:focus-visible::after {
+    visibility: visible;
+}
+
+/* Not while its own sheet is open over it. */
+.sc-tip[aria-expanded="true"]::after {
+    visibility: hidden;
 }
 
 /* --------------------------------------------------------------------------
@@ -2808,8 +2958,44 @@ section.SignAndDate {
            width:100%> inside .scroll-page, so it is already inset by exactly the
            @page margin and never bleeds: at 0.125in it drew 8.25 x 10.68in inside a
            10.75in-tall page box, and at 0.25in it draws 8.0 x 10.35in inside a
-           10.5in one. Both fit; only the second one fits on the actual hardware. */
+           10.5in one. Both fit; only the second one fits on the actual hardware.
+
+           This default box now serves multi-up (5d) and engines without named pages.
+           A single certificate prints on `@page sheet` below. */
         margin: 0.25in;
+    }
+
+    /* One certificate per sheet: the canvas IS the sheet (Scroll::Sheet()), so the
+       page box is the whole of it. The margin the default box keeps for the paper's
+       unprintable edge is drawn here as the certificate's own ground instead, and the
+       composed certificate starts 0.13in in — the 0.16 to 0.25in a printer cannot
+       reach crops plain ground and nothing else. A driver that shrinks to fit rather
+       than cropping shrinks the whole sheet evenly, which leaves the certificate the
+       size it was before this change.
+
+       Named, so it cannot reach multi-up's or trim mode's pages. An engine without
+       named pages (Chromium before 118) prints on the default box: the same
+       certificate, drawn inside the 0.25in margin as it was. */
+    @page sheet {
+        size: letter;
+        margin: 0;
+    }
+
+    .scroll-page {
+        page: sheet;
+    }
+
+    /* A block, so the inline SVG's baseline gap cannot add the few px below it that,
+       against a page box with no margin, spill a blank second sheet. */
+    .scroll-page > svg {
+        display: block;
+    }
+
+    /* And held to exactly the sheet, so nothing else rounding up can either. Scoped
+       off multi-up and trim mode, which size their pages themselves. */
+    body:not([data-scroll-up]):not([data-scroll-trim="1"]) .scroll-page {
+        height: 11in;
+        overflow: hidden;
     }
 
     html,
@@ -2881,13 +3067,13 @@ section.SignAndDate {
          trim box    8.5 x 11in     where the guillotine lands
          crop marks  in the outer 0.125in ring, aligned to the trim lines
 
-       The certificate keeps its own 8.5:11 aspect, so inside the 8.75 x 11.25
-       bleed box the viewBox letterboxes to 8.727 x 11.25 and leaves a 0.023in
-       sliver of white at each side. That sliver is 0.102in OUTSIDE the trim line
-       and is cut off with the rest of the bleed; the alternative (a `slice`
-       preserveAspectRatio, which would fill the box by cropping 0.037in off the
-       top and bottom of the artwork) trades a defect nobody can see for one that
-       reaches the printed page.
+       The certificate's canvas is the 8.5 x 11in sheet (Scroll::Sheet()), so it
+       sits exactly on the TRIM box — the guillotined certificate is the very sheet
+       a desktop printer makes, at the same size. The bleed is the sheet's ground
+       carried 0.125in past the trim on every side: .sc-paper-bleed is stretched
+       37.5px (0.125in at 300px/in) beyond the canvas, which the frame lets show by
+       not clipping in this mode. The stretch is 2.9% across and 2.3% down, of a
+       plain ground, in a band that is cut off.
 
        Named @page rather than a second stylesheet: @page cannot be scoped by a
        selector, but the `page` property can, so the whole mode is one attribute.
@@ -2902,11 +3088,23 @@ section.SignAndDate {
 
     [data-scroll-trim="1"] .scroll-page {
         page: trim;
-        width: 8.75in;
-        height: 11.25in;
+        width: 8.5in;
+        height: 11in;
         /* The aspect-ratio the base rule sets would fight the explicit height. */
         aspect-ratio: auto;
-        margin: 0.125in;
+        margin: 0.25in;
+    }
+
+    [data-scroll-trim="1"] .scroll-page > svg,
+    [data-scroll-trim="1"] .sc-paper {
+        overflow: visible !important;
+    }
+
+    [data-scroll-trim="1"] .sc-paper-bleed {
+        top: -37.5px;
+        right: -37.5px;
+        bottom: -37.5px;
+        left: -37.5px;
     }
 
     /* Crop marks. position:fixed is how a print sheet gets furniture: Chromium
@@ -3016,6 +3214,10 @@ section.SignAndDate {
 
     [data-scroll-up="2"] .scroll-page,
     [data-scroll-up="4"] .scroll-page {
+        /* The default 0.25in box, not `sheet`: the cells need the margin, and each
+           cell is already a whole sheet in miniature (its ground runs to the cell's
+           hairline). */
+        page: auto;
         width: 4in;
         margin: 0;
 

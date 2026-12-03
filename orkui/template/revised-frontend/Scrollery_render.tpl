@@ -114,6 +114,10 @@ $scrollery_heading = isset($Heading) ? (string) $Heading : Scroll::NormaliseHead
  * scroll's design.heraldrySource, which is the source that was actually drawn.
  */
 $scrollery_heraldry_choice = !empty($HeraldryChoice);
+// A player reprinting their OWN scrolls with no officer standing behind any of them
+// (Model_Scrollery::is_personal_run()). They get "Personalize This Scroll": the hand,
+// the heraldry and the version, and none of the officer's signing and typesetting tools.
+$scrollery_personal = !empty($Personal);
 $scrollery_heraldry        = Scroll::NormaliseRunHeraldry(isset($Heraldry) ? (string) $Heraldry : null);
 $scrollery_arms_note       = '';
 if ($scrollery_heraldry_choice && $scrollery_heraldry !== Scroll::HERALDRY_AUTO) {
@@ -304,9 +308,19 @@ foreach ($Scrolls as $scrollery_scan) {
     <a class="sc-btn" id="sc-back" href="<?= scroll_e($scrollery_back) ?>">&larr; Back</a>
     <?php /* The visible label shortens to "Options" on a phone (scrollery.css); the
              accessible name stays whole, and still contains the visible word. */ ?>
+<?php if ($scrollery_personal): ?>
+    <?php /* The player's own reprint: one inviting button, an instant tip (data-tip, never
+             title — a title waits a second and never shows on touch), and no Upload
+             Signature, which is an officer's tool for signing what they grant. The palette
+             is inline SVG so the print page loads no icon font for one glyph. */ ?>
+    <button type="button" class="sc-btn sc-btn-icon sc-tip" id="sc-configure" aria-haspopup="dialog" aria-controls="sc-sheet"
+            aria-expanded="false" aria-label="Personalize This Scroll"
+            data-tip="Want to get creative with this reprint? Choose your own font, change up the heraldry, and more!"><svg class="sc-btn-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 2C6.5 2 2 6.1 2 11.2c0 4.7 3.9 8.6 8.6 8.6h1.6c.9 0 1.6-.7 1.6-1.6 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6h1.9c3.1 0 5.5-2.5 5.5-5.5C22 5.9 17.5 2 12 2zM6.5 12.5a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3-4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3 4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"/></svg><span class="sc-btn-long">Personalize This Scroll</span><span class="sc-btn-short">Personalize</span></button>
+<?php else: ?>
     <button type="button" class="sc-btn" id="sc-configure" aria-haspopup="dialog" aria-controls="sc-sheet"
             aria-expanded="false" aria-label="Configure Scroll Options"><span class="sc-btn-long">Configure Scroll </span>Options</button>
     <button type="button" class="sc-btn" id="sc-signature-open" aria-controls="sc-sheet">Upload Signature</button>
+<?php endif; ?>
     <button type="button" class="sc-btn sc-btn-primary" id="sc-print">Print</button>
 </div>
 <?php /*
@@ -328,7 +342,7 @@ foreach ($Scrolls as $scrollery_scan) {
     <div class="sc-sheet" id="sc-sheet" role="dialog" aria-modal="true" aria-labelledby="sc-sheet-title" aria-describedby="sc-sheet-sub">
         <div class="sc-sheet-head">
             <div>
-                <h2 class="sc-sheet-title" id="sc-sheet-title">Scroll options</h2>
+                <h2 class="sc-sheet-title" id="sc-sheet-title"><?= $scrollery_personal ? 'Personalize this scroll' : 'Scroll options' ?></h2>
                 <p class="sc-sheet-sub" id="sc-sheet-sub"><?= count($Scrolls) === 1 ? 'For the scroll on this page.' : 'For all ' . (int) count($Scrolls) . ' scrolls on this page.' ?></p>
             </div>
             <button type="button" class="sc-sheet-x" data-sc-sheet-close aria-label="Close">&times;</button>
@@ -364,6 +378,9 @@ foreach ($Scrolls as $scrollery_scan) {
                 </select>
                 <p class="sc-opt-help">Remembered for your next print. Not stored on the award.</p>
             </div>
+            <?php if (!$scrollery_personal): ?>
+            <?php /* Officer tools: the signature hand and image, the forced heading and the
+                     reason lines. A player personalising their own reprint gets none of them. */ ?>
             <?php /* The signature hand, beside the hand it is a sibling of: how the given-by line is
                      lettered, for a REPRINT where the signer would rather sign in script. Same
                      listbox as the hand (each option drawn in its own face), re-lettered in place
@@ -432,6 +449,7 @@ foreach ($Scrolls as $scrollery_scan) {
                 </label>
                 <p class="sc-opt-help">The ruled lines behind the citation, for finishing a certificate by hand.</p>
             </div>
+            <?php endif; /* officer tools */ ?>
             <?php if ($scrollery_heraldry_choice): ?>
             <?php /*
                 The run's arms — &heraldry=. Offered on a reprint and a court run only; a
@@ -451,7 +469,7 @@ foreach ($Scrolls as $scrollery_scan) {
                     <button type="button" class="sc-seg-btn" data-heraldry="<?= scroll_e($scrollery_akey) ?>" aria-pressed="<?= $scrollery_akey === $scrollery_heraldry ? 'true' : 'false' ?>"><?= scroll_e($scrollery_alabel) ?></button>
                     <?php endforeach; ?>
                 </div>
-                <p class="sc-opt-help" id="sc-arms-help">Automatic keeps the arms these scrolls usually draw. A scroll with no arms from the source you pick uses the next one that has some &mdash; park, kingdom, then the recipient&rsquo;s own. Changing this reloads the page.</p>
+                <p class="sc-opt-help" id="sc-arms-help">Automatic keeps the arms these scrolls usually draw. Park is the park that gave the award, or the recipient&rsquo;s home park for an award given by a kingdom. A scroll with no arms from the source you pick uses the next one that has some &mdash; park, kingdom, then the recipient&rsquo;s own. Changing this reloads the page.</p>
                 <?php if ($scrollery_arms_note !== ''): ?>
                 <p class="sc-opt-note" role="status"><?= scroll_e($scrollery_arms_note) ?></p>
                 <?php endif; ?>
@@ -1236,8 +1254,15 @@ foreach ($Scrolls as $scrollery_scan) {
  *
  * The failsafe is not optional. A font 404 settles document.fonts.ready, but a
  * hanging image request does not settle `load`, and an old browser may have no
- * FontFaceSet at all — either way this must end at the print dialog rather than at a
- * page that never prints. Whatever has finished by then is what prints.
+ * FontFaceSet at all — either way this must end at the cue rather than at a page that
+ * never gives it.
+ *
+ * &print=1 no longer opens the print dialog. Every "Print" link in the module and the
+ * composer's Print button still arrive with it, but the page now shows the
+ * certificate and, once it has finished setting its type, pulses the toolbar's Print
+ * button twice to say where printing happens. The officer looks first and prints on
+ * purpose. Nothing is logged here: the Print button's own gated path logs the run
+ * when it is actually sent to the printer.
  */
 (function () {
     var FAILSAFE_MS = 10000;
@@ -1246,8 +1271,16 @@ foreach ($Scrolls as $scrollery_scan) {
     function go() {
         if (fired) { return; }
         fired = true;
-        if (window.scLogPrint) { window.scLogPrint(); }
-        window.print();
+        var btn = document.getElementById('sc-print');
+        if (!btn) { return; }
+        btn.classList.remove('sc-btn-pulse');
+        void btn.offsetWidth; /* restart the animation if the class was already there */
+        btn.classList.add('sc-btn-pulse');
+        btn.addEventListener('animationend', function () {
+            btn.classList.remove('sc-btn-pulse');
+        }, { once: true });
+        /* Reduced motion has no animation to end it; the static cue clears itself. */
+        window.setTimeout(function () { btn.classList.remove('sc-btn-pulse'); }, 4000);
     }
 
     function settled(p) {

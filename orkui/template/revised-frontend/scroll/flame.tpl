@@ -15,7 +15,7 @@
 ?>
 <div class="award-template" data-order="flame" data-rank="<?= (int) $s['rank'] ?>" style="position:absolute;top:0;left:0;right:0;bottom:0;">
     <?php /* Replaces the parchment partial. */ ?>
-    <img <?= scroll_art_attrs('flame/bg.jpg') ?> alt="">
+    <img data-sc-ground <?= scroll_art_attrs('flame/bg.jpg') ?> alt="">
 
     <?php scroll_partial('heraldry', ['s' => $s]); ?>
 

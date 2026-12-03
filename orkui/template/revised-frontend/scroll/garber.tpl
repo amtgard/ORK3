@@ -13,7 +13,7 @@
 ?>
 <div class="award-template" data-order="garber" data-rank="<?= (int) $s['rank'] ?>" style="position:absolute;top:0;left:0;right:0;bottom:0;">
     <?php /* Replaces the parchment partial. The source carries no width/height here. */ ?>
-    <img class="bleed" <?= scroll_art_attrs('garber/linen.jpg') ?> alt="">
+    <img class="bleed" data-sc-ground <?= scroll_art_attrs('garber/linen.jpg') ?> alt="">
 
     <?php /* Heraldry is smaller and sits higher than the 420/420/50 default. */ ?>
     <?php scroll_partial('heraldry', ['s' => $s, 'width' => 380, 'height' => 380, 'top' => 35]); ?>

@@ -3232,6 +3232,58 @@ class Scroll extends Ork3
     }
 
     /**
+     * The certificate is the whole 8.5 x 11in sheet: the 2550 x 3300 canvas maps to
+     * the paper edge to edge, on every surface (print, the render page, the composer's
+     * preview, multi-up cells, trim mode). What used to be a 0.25in white page margin
+     * around the art is now the order's own ground, carried out to the sheet edge, with
+     * the composed certificate drawn SHEET_SCALE of full size and centred on it.
+     *
+     * The numbers: at 0.97 the certificate's own edge sits 38px (0.13in) in from the
+     * sides and 50px (0.17in) from the top and bottom, and the knotwork's outer edge
+     * lands about 0.43in from the paper where it used to land about 0.54in. A printer
+     * that cannot reach the edge of the sheet (most leave 0.16 to 0.25in unprinted)
+     * clips only that outer band of ground; nothing the certificate composed is out
+     * there to lose.
+     */
+    public const SHEET_SCALE = 0.97;
+
+    /**
+     * Bumped whenever Sheet()'s markup changes, so Render()'s cache cannot serve a
+     * certificate wrapped the old way. Sheet() lives in this class, not in a .tpl, so
+     * partialGeneration() would never notice it move.
+     */
+    private const SHEET_VERSION = 2;
+
+    /**
+     * Wrap one composed certificate in its sheet.
+     *
+     * Two layers. Behind: a full-size copy of the certificate's ground — every layer an
+     * order partial tags data-sc-ground, in document order, so a ground built of more
+     * than one plate (a parchment under a wash, a soft-light plate) stacks the same way
+     * here as it does in the certificate. In front: the certificate itself, scaled about
+     * the centre. Only the backdrop's outer band ever shows.
+     *
+     * The WHOLE certificate is scaled, ground included, rather than everything above
+     * the ground: jovious, flame, zodiac and warrior 10 paint their frame INTO the ground
+     * plate, and scaling the layers over an unscaled plate would pull their knot and
+     * heraldry off the painted frame. The backdrop's copy is unscaled, but its frame (90
+     * or more px in from its edge) is covered: the scaled certificate starts at 38px.
+     *
+     * A certificate with no tagged ground gets an empty backdrop, so its band is white,
+     * which is how it looked before; every shipping order does tag one.
+     */
+    public static function Sheet(string $certificate): string
+    {
+        preg_match_all('/<img\b(?=[^>]*\sdata-sc-ground\b)[^>]*>/i', $certificate, $m);
+        $ground = implode('', $m[0]);
+
+        return '<div class="sc-paper" style="--sc-paper-scale:' . self::SHEET_SCALE . ';">'
+            . '<div class="sc-paper-bleed" aria-hidden="true">' . $ground . '</div>'
+            . '<div class="sc-paper-trim">' . $certificate . '</div>'
+            . '</div>';
+    }
+
+    /**
      * Render one certificate's markup. `$s` is the name every partial binds to.
      *
      * A missing partial file is a deploy/packaging fault, not a user error, and a
@@ -3276,7 +3328,7 @@ class Scroll extends Ork3
         ob_start();
         try {
             include $path;
-            $html = (string) ob_get_clean();
+            $html = self::Sheet((string) ob_get_clean());
         } finally {
             self::$artSize = $previousSize;
         }
@@ -3347,6 +3399,8 @@ class Scroll extends Ork3
              * browser only as each certificate's cache entry expired.
              */
             'layout' => self::layoutGeneration(),
+            /* Sheet()'s wrapper is in this class, not a template; see SHEET_VERSION. */
+            'sheet' => self::SHEET_VERSION,
             'data' => $s,
         ]));
     }
