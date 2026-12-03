@@ -97,7 +97,7 @@ final class CourtRunResource
         $in = $request->input['body'];
         $data = $ctx->domain(\ApiDataCourts::class);
         $expected = CourtLineVersion::expected($request, $data, $courtId, $lineId);
-        $r = $data->stage_line($courtId, $lineId, [
+        $r = $data->stage_line($ctx->actorId(), $courtId, $lineId, [
             'given_by_id' => (int) $in['given_by_id'],
             'rank' => array_key_exists('rank', $in) ? (int) $in['rank'] : null,
             'public_comment' => array_key_exists('public_comment', $in) ? (string) $in['public_comment'] : null,
@@ -204,7 +204,7 @@ final class CourtRunResource
     )]
     public function passCourtLineToLocal(Request $request, Context $ctx): Result
     {
-        DomainResult::flat($ctx->domain(\ApiDataCourts::class)->pass_line_to_local($request->params['court_id'], $request->params['line_id'], $ctx->token()))->orThrow();
+        DomainResult::flat($ctx->domain(\ApiDataCourts::class)->pass_line_to_local($ctx->actorId(), $request->params['court_id'], $request->params['line_id'], $ctx->token()))->orThrow();
 
         return Result::noContent();
     }

@@ -400,6 +400,25 @@ final class CourtRunWriteTest extends ApiTestCase
         $this->assertSame($before, $this->r->snapshot());
     }
 
+    /** Review M-3: the recipient of a line backed by a recommendation hidden from them gets the walk-on answers: nothing reveals it. */
+    public function testARecipientsOwnLineWithAHiddenRecommendationAnswersLikeAWalkOn(): void
+    {
+        $w = $this->w;
+        $hidden = $this->r->rec($w->officer, $w->ka, 1, "HID{$w->tag}", 2);
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'recommendations SET deleted_at = NOW(), deleted_by = ? WHERE recommendations_id = ?')->execute([$w->recorder, $hidden]);
+        $own = $this->r->line($w->court, ['mundane_id' => $w->officer, 'recommendations_id' => $hidden, 'row_version' => 1]);
+        $walkOn = $this->r->line($w->court, ['mundane_id' => $w->officer, 'row_version' => 1]);
+        $a = $this->send('POST', $this->path($w->court, $own, '/pass-to-local'), $w->officer);
+        $b = $this->send('POST', $this->path($w->court, $walkOn, '/pass-to-local'), $w->officer);
+        $this->assertProblem($a, 409, 'conflict');
+        $this->assertSame($this->json($b)['detail'], $this->json($a)['detail'], 'the same answer as a walk-on');
+        $this->assertSame(0, (int) $this->r->recRow($hidden)['passed_to_local']);
+        // Staging is not refused for a closed recommendation the recipient cannot know about (finalize refuses it neutrally).
+        $r = $this->stage($w->court, $own, $w->officer, '"rv-1"');
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertStringNotContainsString("HID{$w->tag}", (string) $r->body);
+    }
+
     // ---- acting key -------------------------------------------------------------------------------------------------
 
     public function testAnActingKeyRunsCourtAsItsOwner(): void

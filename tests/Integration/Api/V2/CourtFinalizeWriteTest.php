@@ -7,13 +7,13 @@ require_once dirname(__DIR__, 3) . '/Support/W17CourtRunFixture.php';
 /**
  * W-17.3 (POST /courts/{court_id}/finalize). Run `php tools/api-spec/build.php` first: assertBoundary reads the built spec.
  *
- * World: W17CourtRunFixture. The court under test is the W-16 world's published kingdom court ($w->court, dated 2030-05-06, with
+ * World: W17CourtRunFixture. The court under test is the W-16 world's published kingdom court ($w->court, re-dated to COURT_DATE (2026-05-06) in setUp because finalize refuses a court dated after today, with
  * line1 planned and line2 announced); each test stages its own lines. Every count is scoped to the fixture's players and courts.
  */
 final class CourtFinalizeWriteTest extends ApiTestCase
 {
     private const KEY = ['key_type' => 'secret', 'scopes' => ['courts:write']];
-    private const COURT_DATE = '2030-05-06';
+    private const COURT_DATE = '2026-05-06';
 
     private ApiFactsFixture $fx;
     private W17CourtRunFixture $r;
@@ -27,6 +27,7 @@ final class CourtFinalizeWriteTest extends ApiTestCase
         $this->fx = new ApiFactsFixture($this->pdo);
         $this->r = new W17CourtRunFixture($this->fx, $this->pdo);
         $this->w = $this->r->w;
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'court SET court_date = ? WHERE court_id IN (?, ?)')->execute([self::COURT_DATE, $this->w->court, $this->w->parkCourt]);
     }
 
     protected function tearDown(): void
@@ -62,21 +63,31 @@ final class CourtFinalizeWriteTest extends ApiTestCase
     }
 
     /** A direct wrapper whose locks never wait, and whose cluster resolve can be made to fail. */
-    private function wrapper(bool $failCluster = false): ApiDataCourts
+    private function wrapper(bool $failCluster = false, ?Closure $onLock = null, ?Closure $onClose = null): ApiDataCourts
     {
-        return new class ($failCluster) extends ApiDataCourts {
-            public function __construct(private bool $failCluster)
+        return new class ($failCluster, $onLock, $onClose) extends ApiDataCourts {
+            private int $calls = 0;
+
+            public function __construct(private bool $failCluster, private ?Closure $onLock, private ?Closure $onClose)
             {
                 parent::__construct();
             }
 
+            /** Never waits; `$onLock(n)` runs before the n-th lock acquisition (1 is the court's own lock). */
             protected function lock_wait(): int
             {
+                $this->calls++;
+                if ($this->onLock !== null) {
+                    ($this->onLock)($this->calls);
+                }
                 return 0;
             }
 
             protected function close_cluster(int $actor_id, string $token, array $line, string $granted): array
             {
+                if ($this->onClose !== null) {
+                    ($this->onClose)($line);
+                }
                 if ($this->failCluster) {
                     throw new RuntimeException('cluster store unavailable');
                 }
@@ -369,9 +380,9 @@ final class CourtFinalizeWriteTest extends ApiTestCase
     public function testOnlyRecommendationsMadeOnOrBeforeTheCourtDateAreClosed(): void
     {
         $w = $this->w;
-        $before = $this->r->rec($w->recipient, $this->r->ladderKa, 3, 'Before the court', 0, '2030-05-01');
+        $before = $this->r->rec($w->recipient, $this->r->ladderKa, 3, 'Before the court', 0, '2026-05-01');
         $onTheDay = $this->r->rec($w->recipient, $this->r->ladderKa, 3, 'On the day', 0, self::COURT_DATE);
-        $after = $this->r->rec($w->recipient, $this->r->ladderKa, 3, 'After the court', 0, '2030-06-01');
+        $after = $this->r->rec($w->recipient, $this->r->ladderKa, 3, 'After the court', 0, '2026-06-01');
         $line = $this->r->staged($w->court, ['kingdomaward_id' => $this->r->ladderKa, 'rank' => 3]);
         $r = $this->finalize($w->court, $w->officer);
         $this->assertSame(200, $r->status, (string) $r->body);
@@ -407,8 +418,8 @@ final class CourtFinalizeWriteTest extends ApiTestCase
     public function testTheSharedCloseRereadsEachRecommendationAndSkipsOneClosedMeanwhile(): void
     {
         $w = $this->w;
-        $first = $this->r->rec($w->recipient, $this->r->ladderKa, 3, 'First', 0, '2030-01-01');
-        $second = $this->r->rec($w->recipient, $this->r->ladderKa, 3, 'Second', 0, '2030-02-01');
+        $first = $this->r->rec($w->recipient, $this->r->ladderKa, 3, 'First', 0, '2026-01-01');
+        $second = $this->r->rec($w->recipient, $this->r->ladderKa, 3, 'Second', 0, '2026-02-01');
         $pdo = $this->pdo;
         // A Player whose first close also closes the second recommendation behind the listing's back (a concurrent dismissal).
         $player = new class ($pdo, $second, $w->officer) extends Player {
@@ -445,6 +456,146 @@ final class CourtFinalizeWriteTest extends ApiTestCase
         $this->assertSame(1, $out['Resolved']);
         $this->assertSame(0, $out['Remaining']);
         $this->assertNotNull($this->r->recRow($first)['deleted_by']);
+    }
+
+    // ---- fix round 1: a line changed while finalize runs (review I-1, M-2, M-4) --------------------------------------
+
+    /** Probe A: a co-manager unstages and restages the line at another rank between finalize's first read and its lock. */
+    public function testALineRestagedAtAnotherRankMidFinalizeIsGrantedAtTheNewRankUnderThatRanksLock(): void
+    {
+        $w = $this->w;
+        $rank3 = $this->r->rec($w->recipient, $this->r->ladderKa, 3, 'Rank three');
+        $rank5 = $this->r->rec($w->recipient, $this->r->ladderKa, 5, 'Rank five');
+        $line = $this->r->staged($w->court, ['kingdomaward_id' => $this->r->ladderKa, 'rank' => 3]);
+        $pdo = $this->pdo;
+        $heldAtClose = null;
+        $data = $this->wrapper(false, function (int $n) use ($pdo, $line): void {
+            if ($n === 2) { // the honour lock for rank 3 is about to be taken: the restage lands first
+                $pdo->prepare('UPDATE ' . DB_PREFIX . 'court_award SET rank = 5, row_version = row_version + 2 WHERE court_award_id = ?')->execute([$line]);
+            }
+        }, function (array $l) use ($w, &$heldAtClose): void {
+            $other = new PDO(sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8', DB_HOSTNAME, DB_PORT, DB_DATABASE), DB_USERNAME, DB_PASSWORD);
+            $heldAtClose = [];
+            foreach ([3, 5] as $rank) {
+                $name = ApiDataAwards::grant_lock_name($w->recipient, $this->r->ladderKa, $rank);
+                $heldAtClose[$rank] = (int) $other->query("SELECT IS_USED_LOCK('$name') IS NOT NULL")->fetchColumn();
+            }
+        });
+        $out = $data->finalize_court($w->court, $w->officer, $this->sessions->seedSession($w->officer), false);
+        $this->assertSame(0, $out['Status']);
+        $res = $out['Detail']['lines'][0];
+        $this->assertSame(['ok', 5], [$res['result'], $res['rank']], 'the response states the rank actually granted');
+        $awards = $this->r->awardsOf($w->recipient);
+        $this->assertCount(1, $awards);
+        $this->assertSame('5', (string) $awards[0]['rank']);
+        $this->assertNull($this->r->recRow($rank3)['deleted_by'], 'the rank-3 recommendation is not closed as granted');
+        $this->assertNotNull($this->r->recRow($rank5)['deleted_by'], 'the rank-5 one is');
+        $this->assertTrue($out['Detail']['completed']);
+        $this->assertSame([3 => 0, 5 => 1], $heldAtClose, 'the grant and its cluster close ran under the rank-5 honour lock, the rank-3 one released');
+    }
+
+    public function testALineThatKeepsChangingIsReportedBusyAndNotGranted(): void
+    {
+        $w = $this->w;
+        $line = $this->r->staged($w->court, ['kingdomaward_id' => $this->r->ladderKa, 'rank' => 3]);
+        $pdo = $this->pdo;
+        $data = $this->wrapper(false, function (int $n) use ($pdo, $line): void {
+            if ($n >= 2) {
+                $pdo->prepare('UPDATE ' . DB_PREFIX . 'court_award SET rank = rank + 1 WHERE court_award_id = ?')->execute([$line]);
+            }
+        });
+        $out = $data->finalize_court($w->court, $w->officer, $this->sessions->seedSession($w->officer), false);
+        $this->assertSame(['error', 'busy'], [$out['Detail']['lines'][0]['result'], $out['Detail']['lines'][0]['code']]);
+        $this->assertSame('staged', $w->lineRow($line)['status']);
+        $this->assertSame([], $this->r->awardsOf($w->recipient));
+    }
+
+    public function testALineUnstagedMidFinalizeIsSkippedAndOneGivenElsewhereIsANoop(): void
+    {
+        $w = $this->w;
+        $unstaged = $this->r->staged($w->court, ['rank' => 1]);
+        $given = $this->r->staged($w->court, ['rank' => 2]);
+        $pdo = $this->pdo;
+        $data = $this->wrapper(false, function (int $n) use ($pdo, $unstaged, $given): void {
+            if ($n === 2) {
+                $pdo->prepare('UPDATE ' . DB_PREFIX . "court_award SET status = 'planned', given_by_mundane_id = 0 WHERE court_award_id = ?")->execute([$unstaged]);
+                $pdo->prepare('UPDATE ' . DB_PREFIX . "court_award SET status = 'given', award_id = 999999999 WHERE court_award_id = ?")->execute([$given]);
+            }
+        });
+        $out = $data->finalize_court($w->court, $w->officer, $this->sessions->seedSession($w->officer), false);
+        $res = array_column($out['Detail']['lines'], null, 'line_id');
+        $this->assertSame(['skipped', 'unstaged'], [$res[$unstaged]['result'], $res[$unstaged]['code']]);
+        $this->assertSame(['noop', null], [$res[$given]['result'], $res[$given]['code']]);
+        $this->assertTrue($out['Detail']['completed'], 'neither is a failure');
+        $this->assertSame([], $this->r->awardsOf($w->recipient));
+    }
+
+    /** The residual window: the rank changes inside the domain's own commit, after finalize's locked re-read. */
+    public function testARankChangedInsideTheCommitIsNeedsReviewWithTheAwardAndClosesNoCluster(): void
+    {
+        $w = $this->w;
+        $sibling = $this->r->rec($w->recipient, $this->r->ladderKa, 3, 'Rank three');
+        $line = $this->r->staged($w->court, ['kingdomaward_id' => $this->r->ladderKa, 'rank' => 3]);
+        $data = new class () extends ApiDataCourts {
+            protected function lock_wait(): int
+            {
+                return 0;
+            }
+
+            protected function court_domain(): Court
+            {
+                return new class () extends Court {
+                    public function getAwardCommitFields($court_award_id)
+                    {
+                        $f = parent::getAwardCommitFields($court_award_id);
+                        return $f === null ? null : ['Rank' => 7] + $f; // restaged at rank 7 between the claim and the grant
+                    }
+                };
+            }
+        };
+        $out = $data->finalize_court($w->court, $w->officer, $this->sessions->seedSession($w->officer), false);
+        $res = $out['Detail']['lines'][0];
+        $this->assertSame(['error', 'needs_review', 7], [$res['result'], $res['code'], $res['rank']]);
+        $awards = $this->r->awardsOf($w->recipient);
+        $this->assertCount(1, $awards);
+        $this->assertSame((string) $awards[0]['awards_id'], (string) $res['player_award_id']);
+        $this->assertStringContainsString('website', $res['detail']);
+        $this->assertFalse($out['Detail']['completed']);
+        $this->assertNull($this->r->recRow($sibling)['deleted_by'], 'no cluster is closed for a rank nobody locked');
+    }
+
+    public function testACourtDatedAfterTodayIsNotFinalized(): void
+    {
+        $w = $this->w;
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'court SET court_date = ? WHERE court_id = ?')->execute([$this->dbDate(2), $w->court]);
+        $this->r->staged($w->court);
+        $before = $this->r->snapshot();
+        $this->assertProblem($this->finalize($w->court, $w->officer), 409, 'conflict');
+        $this->assertSame($before, $this->r->snapshot());
+        $this->assertSame([], $this->r->awardsOf($w->recipient));
+    }
+
+    public function testANeedsReviewLineSaysToResolveItOnTheWebsite(): void
+    {
+        $w = $this->w;
+        $orphan = $this->r->line($w->court, ['status' => 'given', 'rank' => 6, 'row_version' => 3]);
+        $res = $this->results($this->finalize($w->court, $w->officer));
+        $this->assertStringContainsString('website', $res[$orphan]['detail']);
+    }
+
+    /** M-3: a recipient finalizing their own line, backed by a recommendation hidden from them and since closed, learns nothing of it. */
+    public function testARecipientsOwnLineWithAHiddenClosedRecommendationFailsNeutrally(): void
+    {
+        $w = $this->w;
+        $hidden = $this->r->rec($w->officer, $w->ka, 1, "HID{$w->tag}", 2);
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'recommendations SET deleted_at = NOW(), deleted_by = ? WHERE recommendations_id = ?')->execute([$w->recorder, $hidden]);
+        $line = $this->r->staged($w->court, ['mundane_id' => $w->officer, 'recommendations_id' => $hidden]);
+        $r = $this->finalize($w->court, $w->officer);
+        $res = $this->results($r)[$line];
+        $this->assertSame(['error', 'not_committable'], [$res['result'], $res['code']]);
+        $this->assertStringNotContainsStringIgnoringCase('recommendation', (string) $res['detail']);
+        $this->assertStringNotContainsString("HID{$w->tag}", (string) $r->body);
+        $this->assertSame('staged', $w->lineRow($line)['status']);
     }
 
     // ---- refusals ---------------------------------------------------------------------------------------------------

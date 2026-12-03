@@ -27,7 +27,7 @@ use Ork\Api\Kernel\Subject;
  * each line is claimed atomically and only lines still staged are tried, and a run on a completed court is 409 with nothing written.
  *
  * Per-call status map (P3-06): finalize_court (FLAT; partial success is Status 0): 0 -> 200 `CourtFinalization`; -1 -> 404; 3 (a draft
- * court, or a court already complete) -> 409; `Busy` (another finalize of this court held its lock past the wait) -> 503 with
+ * court, a court dated after today, or a court already complete) -> 409; `Busy` (another finalize of this court held its lock past the wait) -> 503 with
  * Retry-After. Inside it, per line: Court::commitStagedAward (`ok`, `noop`, `duplicate`, `error` with the domain's text, mapped to a
  * fixed code and message, never echoed), ApiDataRecommendations::close_granted_cluster (W-15's close path, under the honour lock; a failure or open members is a cluster warning),
  * Court::setCourtFinalized (void).
@@ -46,14 +46,14 @@ final class CourtFinalizeWriteResource
         summary: 'Finalize a court',
         description: 'The last step of a court: grants every staged line on the recipients\' records (dated the court\'s date, given by the giver each '
             . 'line names), closes the honour\'s other open recommendations made on or before the court\'s date that the caller can see (newer ones stay open), and completes the court. Set `skip_remaining` to cancel the '
-            . 'lines still planned or announced first. The answer lists each line with `ok`, `noop`, `duplicate` or `error`. Partial success is normal and '
+            . 'lines still planned or announced first. The answer lists each line with `ok`, `noop`, `duplicate`, `skipped` (unstaged by someone else meanwhile) or `error`. Partial success is normal and '
             . 'still 200: when any line is `error`, `completed` is false, the court stays published and the failed lines stay staged, so fix or skip them '
             . 'and finalize again; only lines still staged are tried, so a line is never granted twice. Each grant is made as the caller, and needs '
             . 'authority over the recipient\'s home park: a recipient outside it is a per-line `not_authorized` error, not a 403. The same honour twice in '
             . 'one run, or already on the player\'s record for the court\'s date, is granted once and the extra line cancelled (`duplicate`). A line marked '
             . 'given with no award linked is reported `needs_review` and never granted again. A finalize waits for a grant of the same honour made at the '
-            . 'same moment, so the two never both grant it. An Idempotency-Key is required. The court must be published (a draft, or a court already '
-            . 'complete, is 409). Allowed for whoever manages courts there; anyone else gets 403 and an unknown court 404.',
+            . 'same moment, so the two never both grant it. An Idempotency-Key is required. The court must be published and dated today or earlier (a draft, a court '
+            . 'dated after today, or a court already complete, is 409). Allowed for whoever manages courts there; anyone else gets 403 and an unknown court 404.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/CourtId'), new OA\Parameter(ref: '#/components/parameters/IdempotencyKey')],
         requestBody: new OA\RequestBody(required: false, content: new OA\JsonContent(ref: '#/components/schemas/CourtFinalizeInput')),
