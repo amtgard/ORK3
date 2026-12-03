@@ -7,10 +7,13 @@ declare(strict_types=1);
 
 return [
     'name' => 'Bonus credits',
-    'description' => 'Credits a kingdom or park grants outside sign-ins, by category. [List the categories](op:listBonusCreditCategories) an organisation offers, and see [which kingdoms adopted a category](op:listBonusCreditCategoryAdoptions), [whether outside credits reach a kingdom](op:getKingdomBonusCreditOutsideSetting) and [who may grant](op:listKingdomBonusCreditGranters). '
+    'description' => 'Credits a kingdom or park grants outside sign-ins, by category. [List the categories](op:listBonusCreditCategories) an organisation offers; a kingdom\'s CREATE officers [define a category](op:createBonusCreditCategory) and [archive](op:archiveBonusCreditCategory) or [restore](op:restoreBonusCreditCategory) it. See [which kingdoms adopted a category](op:listBonusCreditCategoryAdoptions), [whether outside credits reach a kingdom](op:getKingdomBonusCreditOutsideSetting) and [who may grant](op:listKingdomBonusCreditGranters). '
         . 'Before granting, check [a player\'s remaining allowance](op:getBonusCreditCategoryAllowance); [a player\'s bonus credits](op:listPlayerBonusCredits) and [who holds a category](op:listBonusCreditCategoryCredits) show what was given.',
     'operations' => [
         'listBonusCreditCategories',
+        'createBonusCreditCategory',
+        'archiveBonusCreditCategory',
+        'restoreBonusCreditCategory',
         'listBonusCreditCategoryAdoptions',
         'getKingdomBonusCreditOutsideSetting',
         'listKingdomBonusCreditGranters',

@@ -16,6 +16,13 @@
  *
  * Phase 4 refusal table (H-02): read_categories, read_category_credits, read_allowance, read_adoptions,
  * read_outside_setting, read_granters, read_player_credits.
+ *
+ * WRITE wrappers (Phase 3, W-22) follow the reads below. BonusCredit's writers take the actor and check authority
+ * themselves (canDefine, canAppoint, canGrantFrom, mayChange); they answer 1 = bad request and 3 = NOT AUTHORIZED. Each
+ * wrapper passes `$actor` (the handler's `$ctx->actorId()`), builds the domain request key by key (never SourceType or
+ * SourceId, P3-12) and returns the standard flat vocabulary (P3-06): 0; -1 -> 404; 3 -> 409; 4 -> 422 with `Field`;
+ * 5 -> 403; 1 -> 500 (logged); `Busy` -> 503. The text map is WRITE_TEXTS / WRITE_PATTERNS (write_code); the drift test
+ * ApiDataBonusCreditsWriteMapTest reads every BonusCredit refusal text so a new one cannot turn into a silent 500.
  */
 class ApiDataBonusCredits extends Ork3
 {
@@ -240,5 +247,209 @@ class ApiDataBonusCredits extends Ork3
             return self::refuse();
         }
         return self::ok(['Items' => $bc->forPlayer($player_id, $include_revoked)]);
+    }
+
+    // -----------------------------------------------------------------------------------------------------------------
+    // Writes (Phase 3, W-22)
+    // -----------------------------------------------------------------------------------------------------------------
+
+    /** Seconds a write waits for the per-player, per-category lock before answering 503. */
+    public const LOCK_WAIT = 5;
+
+    /** Retry-After (seconds) on that 503. */
+    public const BUSY_RETRY_AFTER = 2;
+
+    /**
+     * BonusCredit's status-1 texts, classified: [standard status, the input it is about]. Status 3 (not authorized) is
+     * always 403, and every "Could not ..." text is a server fault (500). A wrapper may override a text for its own
+     * call (`That Kingdom does not exist.` is a body field on create, the path on the kingdom routes).
+     */
+    public const WRITE_TEXTS = [
+        // shared
+        'That Kingdom does not exist.' => [-1, null],
+        'Credit not found.' => [-1, null],
+        'Player not found.' => [-1, null],
+        // createCategory
+        'Credits are defined by a Kingdom or Amtgard-wide; choose which.' => [4, 'body.scope_type'],
+        'Give the credit a name (up to 100 characters).' => [4, 'body.name'],
+        'This Kingdom already has a credit with that name.' => [3, null],
+        // unreachable: the wrapper never sends a source (P3-12), so these would be a fault
+        'Bad credit source.' => [1, null],
+        'Bad credit source id.' => [1, null],
+        'That source already has a credit set up for this Kingdom.' => [1, null],
+        // adopt / withdraw
+        'That is not an Amtgard-wide credit.' => [-1, null],
+        'That credit is archived and cannot be adopted.' => [3, null],
+        // addGranter
+        'That credit is not one of this Kingdom\'s (an Amtgard-wide credit must be adopted first).' => [4, 'body.bonus_credit_category_id'],
+        // grant / update
+        'Choose what the credit is for.' => [4, 'body.bonus_credit_category_id'],
+        'That credit is no longer offered.' => [3, null],
+        'Choose an active class for the credit.' => [4, 'body.class_id'],
+        'This credit has no usable amount; ask a Kingdom officer to fix it.' => [3, null],
+        'That date is not usable: use YYYY-MM-DD, not in the future.' => [4, 'body.date'],
+        'That credit was removed; grant it again instead.' => [3, null],
+        'This credit\'s category no longer exists; remove the credit and grant another.' => [3, null],
+    ];
+
+    /** BonusCredit's status-1 texts built at run time (they name the player, category or amount). First match wins. */
+    public const WRITE_PATTERNS = [
+        '/ already has the full /' => [3, null],
+        '/^Default credits must be between /' => [4, 'body.default_credits'],
+        '/^Credits must be between 0\.25 and /' => [4, 'body.credits'],
+        '/^A single grant of /' => [4, 'body.credits'],
+        '/ left to give\.$/' => [4, 'body.credits'],
+        '/; this one can be at most /' => [4, 'body.credits'],
+    ];
+
+    /** The wrapper's own refusal when an automated source owns the archived category a create would bring back. */
+    public const SOURCE_NAME_TAKEN = 'An archived credit with that name belongs to an automated source (a survey); choose another name.';
+
+    /** The wrapper's own refusal of a self-appointment. */
+    public const SELF_GRANTER = 'An officer cannot appoint themself as a bonus credit granter.';
+
+    /**
+     * The standard status for one BonusCredit result: [status, field]. 3 -> 5 (403); a status-1 text through the
+     * overrides, WRITE_TEXTS, then WRITE_PATTERNS; an unknown text, a "Could not ..." text or any other status is 1 (500).
+     *
+     * @param array<string,array{0:int,1:?string}> $overrides
+     * @return array{0:int,1:?string}
+     */
+    public static function write_code(int $status, string $error, array $overrides = []): array
+    {
+        if ($status === 0) {
+            return [0, null];
+        }
+        if ($status === 3) {
+            return [5, null];
+        }
+        if ($status !== 1 || str_starts_with($error, 'Could not ')) {
+            return [1, null];
+        }
+        if (isset($overrides[$error])) {
+            return $overrides[$error];
+        }
+        if (isset(self::WRITE_TEXTS[$error])) {
+            return self::WRITE_TEXTS[$error];
+        }
+        foreach (self::WRITE_PATTERNS as $re => $code) {
+            if (preg_match($re, $error) === 1) {
+                return $code;
+            }
+        }
+        return [1, null];
+    }
+
+    /** The named lock that serialises every grant and amount change of one category for one player (RT-22, closed for API calls). */
+    public static function credit_lock_name(int $category_id, int $player_id): string
+    {
+        return ApiNamedLock::lock_name('bonus-credit:' . $category_id . ':' . $player_id);
+    }
+
+    /** A fresh BonusCredit for a write. A seam: tests override it to make a domain call fail. */
+    protected function write_domain(): BonusCredit
+    {
+        return new BonusCredit();
+    }
+
+    /**
+     * A BonusCredit result in the standard flat vocabulary (the success payload is kept as the domain returned it).
+     *
+     * @param array<string,array{0:int,1:?string}> $overrides
+     * @return array<string,mixed>
+     */
+    private function write_std(mixed $r, array $overrides = []): array
+    {
+        if (!is_array($r) || !isset($r['Status']) || is_array($r['Status'])) {
+            error_log('ApiDataBonusCredits: the BonusCredit domain returned no status.');
+            return ['Status' => 1, 'Error' => ''];
+        }
+        $status = (int)$r['Status'];
+        $error = (string)($r['Error'] ?? '');
+        if ($status === 0) {
+            unset($r['Status'], $r['Error']);
+            return ['Status' => 0, 'Error' => ''] + $r;
+        }
+        [$code, $field] = self::write_code($status, $error, $overrides);
+        if ($code === 1) {
+            error_log('ApiDataBonusCredits: the BonusCredit domain failed: ' . substr($error, 0, 200));
+            return ['Status' => 1, 'Error' => $error];
+        }
+        $out = ['Status' => $code, 'Error' => $error, 'Detail' => $error];
+        if ($field !== null) {
+            $out['Field'] = $field;
+        }
+        return $out;
+    }
+
+    /** One category of a scope by its (whitespace-collapsed) name, live or archived, compared as the domain compares it. */
+    private function category_named(string $scope_type, int $scope_id, string $name): ?array
+    {
+        $this->db->Clear();
+        $this->db->st = $scope_type;
+        $this->db->sid = $scope_id;
+        $this->db->nm = $name;
+        $rs = $this->db->DataSet('SELECT category_id, source_type, archived_at FROM ' . DB_PREFIX . 'bonus_credit_category WHERE scope_type = :st AND scope_id = :sid AND name = :nm LIMIT 1');
+        $this->check($rs, 'category_named');
+        return ($rs && $rs->Next()) ? $rs->CurrentFieldSet() : null;
+    }
+
+    private function check(mixed $rs, string $what): void
+    {
+        $err = is_object($rs) && isset($rs->__ERROR[0]) ? $rs->__ERROR[0] : null;
+        if (is_array($err) && ($err[1] ?? '00000') !== '00000') {
+            throw new \RuntimeException('ApiDataBonusCredits::' . $what . ' failed: SQLSTATE ' . $err[1]);
+        }
+    }
+
+    /**
+     * BonusCredit::createCategory (Controller_BonusCreditAjax::category_create). CREATE on the kingdom, or an ORK admin
+     * for an Amtgard-wide category (canDefine), checked here first so a refused caller learns nothing about the names a
+     * kingdom holds. The source is never sent (P3-12), so the category is always `manual`. The same name as an archived
+     * category brings that one back (Restored), with the description, amount and repeatable flag given; but an archived
+     * category an automated source owns (a survey's) is never brought back or changed this way (409), so a source's
+     * category cannot be re-minted by hand.
+     *
+     * @return array<string,mixed> on success CategoryId, Category, Restored
+     */
+    public function create_category(int $actor, string $scope_type, int $scope_id, string $name, string $description, float $default_credits, bool $repeatable): array
+    {
+        $bc = $this->write_domain();
+        $scope_id = $scope_type === 'ork' ? 0 : $scope_id;
+        if ($actor <= 0 || !in_array($scope_type, ['ork', 'kingdom'], true) || !$bc->canDefine($actor, $scope_type, $scope_id)) {
+            return self::refuse();
+        }
+        $same = $this->category_named($scope_type, $scope_id, trim((string)preg_replace('/\s+/', ' ', $name)));
+        if ($same !== null && (string)$same['source_type'] !== BonusCredit::SOURCE_MANUAL && !empty($same['archived_at'])) {
+            return ['Status' => 3, 'Error' => self::SOURCE_NAME_TAKEN, 'Detail' => self::SOURCE_NAME_TAKEN];
+        }
+        $r = $this->write_std($bc->createCategory($actor, [
+            'ScopeType' => $scope_type,
+            'ScopeId' => $scope_id,
+            'Name' => $name,
+            'Description' => $description,
+            'DefaultCredits' => $default_credits,
+            'Repeatable' => $repeatable ? 1 : 0,
+        ]), ['That Kingdom does not exist.' => [4, 'body.scope_id']]);
+        if ($r['Status'] === 0) {
+            $r['Restored'] = !empty($r['Restored']);
+        }
+        return $r;
+    }
+
+    /**
+     * BonusCredit::archiveCategory / restoreCategory (category_archive, category_restore): CREATE on the defining kingdom,
+     * an ORK admin for an Amtgard-wide one. Idempotent. An unknown id is 404 to anyone (the domain looks it up first;
+     * category ids are enumerable on the reads too, catalog section 18).
+     *
+     * @return array<string,mixed> on success CategoryId, Category
+     */
+    public function set_category_archived(int $actor, int $category_id, bool $archived): array
+    {
+        if ($actor <= 0) {
+            return self::refuse();
+        }
+        $bc = $this->write_domain();
+        return $this->write_std($archived ? $bc->archiveCategory($actor, $category_id) : $bc->restoreCategory($actor, $category_id));
     }
 }
