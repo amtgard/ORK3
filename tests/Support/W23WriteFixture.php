@@ -32,8 +32,10 @@ final class W23WriteFixture
     public int $stranger;
     /** Global admin grant only. */
     public int $admin;
-    /** @var list<int> */
+    /** @var list<int> every player to remove: seeded and registered */
     private array $players = [];
+    /** @var list<int> the players the fixture seeded */
+    private array $seeded = [];
     /** @var list<string> */
     private array $idempotency = [];
     /** @var list<string> */
@@ -71,6 +73,7 @@ final class W23WriteFixture
             'suspended_at' => null, 'suspension' => '', 'given_name' => 'Given', 'surname' => 'Sur', 'email' => 'w23-' . $this->tag . '@example.invalid',
             'other_name' => '', 'reeve_qualified' => 0]);
         $this->players[] = $id;
+        $this->seeded[] = $id;
         return $id;
     }
 
@@ -147,7 +150,7 @@ final class W23WriteFixture
     {
         $st = $this->pdo->prepare('SELECT mundane_id FROM ' . DB_PREFIX . 'mundane WHERE park_id IN (?, ?, ?) ORDER BY mundane_id');
         $st->execute([$this->park, $this->retiredPark, $this->farPark]);
-        return array_values(array_diff(array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN)), $this->players));
+        return array_values(array_diff(array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN)), $this->seeded));
     }
 
     public function sessionCount(int $player): int
@@ -223,6 +226,7 @@ final class W23WriteFixture
             $this->pdo->prepare('DELETE FROM ' . DB_PREFIX . 'mundane WHERE mundane_id = ?')->execute([$id]);
         }
         $this->players = [];
+        $this->seeded = [];
         $this->idempotency = [];
         $this->credentials = [];
     }
