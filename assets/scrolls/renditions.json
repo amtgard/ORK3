@@ -448,6 +448,12 @@
       "print": { "file": "dragon/under_9.webp", "bytes": 113968 },
       "display": { "file": "dragon/under_9_display.webp", "bytes": 21338, "dimensions": "422x289" }
     },
+    "flame/bg-edge.jpg": {
+      "sha": "cc3a8c247ba9fe12",
+      "bytes": 499690,
+      "print": { "file": "flame/bg-edge.webp", "bytes": 326126 },
+      "display": { "file": "flame/bg-edge_display.webp", "bytes": 54518, "dimensions": "850x1100" }
+    },
     "flame/bg.jpg": {
       "sha": "f6e660f96058931f",
       "bytes": 803187,
@@ -513,6 +519,12 @@
       "bytes": 124883,
       "print": { "file": "flame/rank_9.webp", "bytes": 74208 },
       "display": { "file": "flame/rank_9_display.webp", "bytes": 6038, "dimensions": "850x1100" }
+    },
+    "garber/linen-edge.jpg": {
+      "sha": "58842e89410a9b12",
+      "bytes": 732691,
+      "print": { "file": "garber/linen-edge.webp", "bytes": 547586 },
+      "display": { "file": "garber/linen-edge_display.webp", "bytes": 67134, "dimensions": "850x1100" }
     },
     "garber/linen-plain.jpg": {
       "sha": "a2240195bca69b29",
@@ -1364,7 +1376,7 @@
       "sha": "f7612c1e572dfd2b",
       "bytes": 1024077,
       "print": { "file": "smith/burn.webp", "bytes": 511788 },
-      "display": { "file": "smith/burn_display.webp", "bytes": 34080, "dimensions": "425x550" }
+      "display": { "file": "smith/burn_display.webp", "bytes": 94912, "dimensions": "850x1100" }
     },
     "smith/symbol.png": {
       "sha": "a4d18a421ca60ae1",

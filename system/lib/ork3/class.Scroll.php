@@ -369,6 +369,22 @@ class Scroll extends Ork3
     ];
 
     /**
+     * Grounds whose full-sheet copy (Sheet()) is a different file: the outer band of
+     * the same plate with everything painted on it replaced by bare ground.
+     *
+     * Garber's needle, spool and thread ends reach to within 20px of the plate's edge,
+     * so the unscaled copy showed them a second time beside the certificate's own.
+     * Flame's two side emblems bulge to 57px from the edge and did the same. Only the
+     * outer 150px of a twin is real; the certificate is solid over the rest.
+     *
+     * @var array<string, string>
+     */
+    public const BLEED_GROUNDS = [
+        'garber/linen.jpg' => 'garber/linen-edge.jpg',
+        'flame/bg.jpg'     => 'flame/bg-edge.jpg',
+    ];
+
+    /**
      * How a raster border is composited, per ground tone.
      *
      * On a LIGHT ground a frame multiplies into the paper, which is what all nine of
@@ -4156,20 +4172,30 @@ function scroll_art_attrs(string $relative): string
 }
 
 /**
- * The plain-paper twin of a ground that has its frame painted into it, as a style
- * attribute for that ground's <img>, or '' when it has none.
+ * The twins of a ground that has its frame painted into it, as a style attribute for
+ * that ground's <img>, or '' when it has none.
  *
- * The print page's "Plain paper" option blanks the shared parchment in CSS. A ground
- * like garber's linen cannot be blanked, because the knotwork is in the same file, so
- * it ships a twin with the cloth taken out and the frame left on white. The URL rides
- * on the element as --sc-plain-art and scrollery.css swaps it in under
- * body[data-scroll-plain="1"]; nothing is fetched until the option is turned on.
+ * --sc-plain-art  Scroll::PLAIN_GROUNDS. The print page's "Plain paper" option blanks
+ *                 the shared parchment in CSS. A ground like garber's linen cannot be
+ *                 blanked, because the knotwork is in the same file, so it ships a twin
+ *                 with the cloth taken out and the frame left on white.
+ * --sc-bleed-art  Scroll::BLEED_GROUNDS. What Scroll::Sheet()'s full-sheet copy draws
+ *                 instead of the plate itself, for a plate whose art would otherwise
+ *                 show round the certificate's edge.
+ *
+ * The URLs ride on the element and scrollery.css swaps them in; nothing is fetched
+ * for a twin that is not drawn.
  */
-function scroll_plain_ground_attr(string $relative): string
+function scroll_ground_twins_attr(string $relative): string
 {
-    $twin = Scroll::PLAIN_GROUNDS[$relative] ?? null;
+    $vars = '';
+    foreach (['--sc-plain-art' => Scroll::PLAIN_GROUNDS, '--sc-bleed-art' => Scroll::BLEED_GROUNDS] as $name => $map) {
+        if (isset($map[$relative])) {
+            $vars .= $name . ':url(\'' . scroll_e(scroll_art($map[$relative])) . '\');';
+        }
+    }
 
-    return $twin === null ? '' : ' style="--sc-plain-art:url(\'' . scroll_e(scroll_art($twin)) . '\')"';
+    return $vars === '' ? '' : ' style="' . $vars . '"';
 }
 
 function scroll_resource(string $relative): string

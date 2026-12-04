@@ -61,4 +61,3 @@ rose/symbol_6.png 2
 rose/symbol_7.png 2
 rose/symbol_8.png 2
 rose/symbol_9.png 2
-smith/burn.jpg 2

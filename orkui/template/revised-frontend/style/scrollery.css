@@ -816,10 +816,16 @@
    and only cloth is left in the band. Keyed on the file, so the custom order's
    jovious ground is covered too.
 
-   Garber has a faint version of the same thing along its foot, but its spool and
-   needle reach too far into the plate for an enlargement to clear them. */
+   Garber has the same fault, but its spool and needle reach too far into the plate
+   for an enlargement to clear them; it names a cloth-only twin instead (below). */
 .sc-paper-bleed > img[src*="jovious/bg"] {
     transform: scale(1.2);
+}
+
+/* A ground that names a twin for the full-sheet copy (scroll_ground_twins_attr(),
+   Scroll::BLEED_GROUNDS): the copy draws that instead of the plate. */
+.sc-paper-bleed > img[style*="--sc-bleed-art"] {
+    content: var(--sc-bleed-art);
 }
 
 .sc-paper-trim {
@@ -835,13 +841,26 @@
    above the ground is touched. */
 .sc-paper-trim [data-sc-ground] {
     -webkit-mask-image:
-        linear-gradient(to right, transparent 0, #000 60px, #000 calc(100% - 60px), transparent 100%),
-        linear-gradient(to bottom, transparent 0, #000 60px, #000 calc(100% - 60px), transparent 100%);
+        linear-gradient(to right, transparent 0, #000 var(--sc-ground-fade, 60px), #000 calc(100% - var(--sc-ground-fade, 60px)), transparent 100%),
+        linear-gradient(to bottom, transparent 0, #000 var(--sc-ground-fade, 60px), #000 calc(100% - var(--sc-ground-fade, 60px)), transparent 100%);
     -webkit-mask-composite: source-in;
     mask-image:
-        linear-gradient(to right, transparent 0, #000 60px, #000 calc(100% - 60px), transparent 100%),
-        linear-gradient(to bottom, transparent 0, #000 60px, #000 calc(100% - 60px), transparent 100%);
+        linear-gradient(to right, transparent 0, #000 var(--sc-ground-fade, 60px), #000 calc(100% - var(--sc-ground-fade, 60px)), transparent 100%),
+        linear-gradient(to bottom, transparent 0, #000 var(--sc-ground-fade, 60px), #000 calc(100% - var(--sc-ground-fade, 60px)), transparent 100%);
     mask-composite: intersect;
+}
+
+/* Flame and tenth-level warrior paint their knot into the ground, starting 92px in
+   from the sides and 95px from the top. A 60px fade is not solid until 96px and
+   108px, so the top edge of the full-sheet copy's knot showed through it as a faint
+   broken line above the real frame. At 44px the fade is over by 81px and 93px, clear
+   of the copy's knot. The custom order's flame and sunburst grounds are the same two
+   plates. */
+.sc-paper-trim .award-template[data-order="flame"] > [data-sc-ground],
+.sc-paper-trim .award-template[data-order="warrior"][data-rank="10"] > [data-sc-ground],
+.sc-paper-trim .award-template[data-order="custom"][data-ground="flame"] > [data-sc-ground],
+.sc-paper-trim .award-template[data-order="custom"][data-ground="sunburst"] > [data-sc-ground] {
+    --sc-ground-fade: 44px;
 }
 
 /* --------------------------------------------------------------------------
