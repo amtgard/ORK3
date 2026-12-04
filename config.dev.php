@@ -167,10 +167,12 @@ define('AMAZON_SES_PORT', ($amazonSesPort !== false && trim((string) $amazonSesP
     ? (int) $amazonSesPort
     : 587);
 
-// CARTO basemap tile key (Live Attendance + Weather maps) — keep empty in
-// committed config.dev.php; set the real value in an untracked local
-// override if you need working maps locally.
-define('CARTO_API_KEY', '');
+// CARTO basemap tile key (Live Attendance + Weather maps). Never committed:
+// set CARTO_API_KEY in the environment (staging: .stage.env) for real tiles.
+// Without it the maps still work and the tiles read "API KEY REQUIRED".
+// The production key is restricted to *.amtgard.com; localhost needs a key
+// of its own.
+define('CARTO_API_KEY', getenv('CARTO_API_KEY') ?: '');
 
 // INCLUDE
 require_once(DIR_LIB . 'mail.php');
