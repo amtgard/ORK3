@@ -3392,3 +3392,25 @@ html.sc-webkit svg[data-scroll-frame] {
 [data-scroll-plain="1"] .award-template[data-order="griffon"] .centre-bottom + .centre-bottom > img[style*="soft-light"] {
     visibility: hidden;
 }
+
+/* A ground with its frame painted in (garber's linen) cannot be blanked, so it names
+   a twin with the texture taken out: scroll_plain_ground_attr() puts the URL on the
+   element as --sc-plain-art. Same swap as the parchment's, a different picture. */
+[data-scroll-plain="1"] [data-sc-ground][style*="--sc-plain-art"] {
+    content: var(--sc-plain-art);
+}
+
+/* Only the certificate's own plate takes the twin. The full-sheet copy behind it is
+   drawn unscaled, so its frame sits a little further out than the certificate's, and
+   normally the certificate's opaque cloth covers it. The certificate's ground fades
+   over its outer 60px, though, and with nothing but white around the frame the copy's
+   knotwork ghosted through that fade at the sheet edge. So: the copy goes plain
+   white, and the certificate's plate stops fading. */
+[data-scroll-plain="1"] .sc-paper-bleed [data-sc-ground][style*="--sc-plain-art"] {
+    content: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='2550' height='3300'%3E%3Crect width='100%25' height='100%25' fill='%23fff'/%3E%3C/svg%3E");
+}
+
+[data-scroll-plain="1"] .sc-paper-trim [data-sc-ground][style*="--sc-plain-art"] {
+    -webkit-mask-image: none;
+    mask-image: none;
+}

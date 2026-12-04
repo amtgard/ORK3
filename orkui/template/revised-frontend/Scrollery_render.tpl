@@ -468,7 +468,7 @@ foreach ($Scrolls as $scrollery_scan) {
                     <input type="checkbox" id="sc-plain"<?= $scrollery_plain ? ' checked' : '' ?>>
                     <span>Plain paper (no parchment)</span>
                 </label>
-                <p class="sc-opt-help" id="sc-plain-help">Leaves the parchment texture off, for printing on specialty paper or saving ink. Designs painted with their own background (Flame, Garber, Jovious, Zodiac, tenth-level Warrior and the Owl cyanotype) print unchanged.</p>
+                <p class="sc-opt-help" id="sc-plain-help">Leaves the parchment texture off, for printing on specialty paper or saving ink. Designs painted with their own background (Flame, Jovious, Zodiac, tenth-level Warrior and the Owl cyanotype) print unchanged.</p>
             </div>
             <?php if ($scrollery_heraldry_choice): ?>
             <?php /*
@@ -769,7 +769,7 @@ foreach ($Scrolls as $scrollery_scan) {
 
     /* Nothing on this page draws the parchment plate: say so rather than offer a
        switch that changes nothing. */
-    if (!document.querySelector('.award-template [data-sc-ground="parchment"]')) {
+    if (!document.querySelector('.award-template [data-sc-ground="parchment"], .award-template [data-sc-ground][style*="--sc-plain-art"]')) {
         box.checked = false;
         box.disabled = true;
         body.removeAttribute('data-scroll-plain');

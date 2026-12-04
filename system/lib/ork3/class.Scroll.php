@@ -354,6 +354,20 @@ class Scroll extends Ork3
     public const DARK_GROUNDS = ['cyanotype'];
 
     /**
+     * Grounds with a plain-paper twin: the same plate with its texture taken out and
+     * its painted frame left on white. Keyed by the master the order draws; see
+     * scroll_plain_ground_attr().
+     *
+     * The twins are not in renditions.json, so they resolve to themselves and carry no
+     * content token: the ?v= is the cache-buster, to be bumped if a twin is redrawn.
+     *
+     * @var array<string, string>
+     */
+    public const PLAIN_GROUNDS = [
+        'garber/linen.jpg' => 'garber/linen-plain.jpg?v=1',
+    ];
+
+    /**
      * How a raster border is composited, per ground tone.
      *
      * On a LIGHT ground a frame multiplies into the paper, which is what all nine of
@@ -4138,6 +4152,23 @@ function scroll_art_attrs(string $relative): string
     $box = Scroll::ArtBox($relative);
 
     return $box === null ? $out : $out . ' width="' . $box[0] . '" height="' . $box[1] . '"';
+}
+
+/**
+ * The plain-paper twin of a ground that has its frame painted into it, as a style
+ * attribute for that ground's <img>, or '' when it has none.
+ *
+ * The print page's "Plain paper" option blanks the shared parchment in CSS. A ground
+ * like garber's linen cannot be blanked, because the knotwork is in the same file, so
+ * it ships a twin with the cloth taken out and the frame left on white. The URL rides
+ * on the element as --sc-plain-art and scrollery.css swaps it in under
+ * body[data-scroll-plain="1"]; nothing is fetched until the option is turned on.
+ */
+function scroll_plain_ground_attr(string $relative): string
+{
+    $twin = Scroll::PLAIN_GROUNDS[$relative] ?? null;
+
+    return $twin === null ? '' : ' style="--sc-plain-art:url(\'' . scroll_e(scroll_art($twin)) . '\')"';
 }
 
 function scroll_resource(string $relative): string
