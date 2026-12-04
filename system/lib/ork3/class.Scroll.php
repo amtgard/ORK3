@@ -358,14 +358,14 @@ class Scroll extends Ork3
      * its painted frame left on white. Keyed by the master the order draws; see
      * scroll_plain_ground_attr().
      *
-     * The twins are not in renditions.json, so they resolve to themselves and carry no
-     * content token: the ?v= is the cache-buster, to be bumped if a twin is redrawn.
+     * The twins are ordinary masters: they are in renditions.json, so they resolve to
+     * a print rendition and carry their content token like any other plate.
      *
      * @var array<string, string>
      */
     public const PLAIN_GROUNDS = [
-        'garber/linen.jpg' => 'garber/linen-plain.jpg?v=1',
-        'jovious/bg.jpg'   => 'jovious/bg-plain.jpg?v=1',
+        'garber/linen.jpg' => 'garber/linen-plain.jpg',
+        'jovious/bg.jpg'   => 'jovious/bg-plain.jpg',
     ];
 
     /**

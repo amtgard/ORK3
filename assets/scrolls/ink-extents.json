@@ -3,6 +3,9 @@
     "raster": 512,
     "inkFloor": 0.06,
     "blank": [
+        "common/knot/knot-interlock.svg",
+        "common/knot/knot-single-dark.svg",
+        "common/knot/knot-single.svg",
         "common/knot/knot.svg"
     ],
     "files": {
@@ -1121,6 +1124,18 @@
                 "y1": 0.9707
             }
         },
+        "garber/linen-plain.jpg": {
+            "box": [
+                2550,
+                3300
+            ],
+            "ink": {
+                "x0": 0,
+                "y0": 0,
+                "x1": 1,
+                "y1": 1
+            }
+        },
         "garber/linen.jpg": {
             "box": [
                 2550,
@@ -2082,6 +2097,18 @@
             }
         },
         "jovious/bg-noborder.jpg": {
+            "box": [
+                2550,
+                3300
+            ],
+            "ink": {
+                "x0": 0,
+                "y0": 0,
+                "x1": 1,
+                "y1": 1
+            }
+        },
+        "jovious/bg-plain.jpg": {
             "box": [
                 2550,
                 3300

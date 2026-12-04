@@ -514,6 +514,12 @@
       "print": { "file": "flame/rank_9.webp", "bytes": 74208 },
       "display": { "file": "flame/rank_9_display.webp", "bytes": 6038, "dimensions": "850x1100" }
     },
+    "garber/linen-plain.jpg": {
+      "sha": "a2240195bca69b29",
+      "bytes": 1035214,
+      "print": { "file": "garber/linen-plain.webp", "bytes": 541914 },
+      "display": { "file": "garber/linen-plain_display.webp", "bytes": 82872, "dimensions": "850x1100" }
+    },
     "garber/linen.jpg": {
       "sha": "064d4bb5b6758919",
       "bytes": 1406912,
@@ -999,6 +1005,12 @@
       "bytes": 932564,
       "print": { "file": "jovious/bg-noborder.webp", "bytes": 554704 },
       "display": { "file": "jovious/bg-noborder_display.webp", "bytes": 122636, "dimensions": "850x1100" }
+    },
+    "jovious/bg-plain.jpg": {
+      "sha": "d804b10e184150d0",
+      "bytes": 1266727,
+      "print": { "file": "jovious/bg-plain.webp", "bytes": 536630 },
+      "display": { "file": "jovious/bg-plain_display.webp", "bytes": 89070, "dimensions": "850x1100" }
     },
     "jovious/bg.jpg": {
       "sha": "bd156d73c268c143",
