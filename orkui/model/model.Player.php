@@ -46,7 +46,22 @@ class Model_Player extends Model
 
     public function fetch_player_details($mundane_id)
     {
-        return $this->_player()->GetPlayerProfileDetails((int) $mundane_id);
+        $details = $this->_player()->GetPlayerProfileDetails((int) $mundane_id);
+        // Scrollery: whether each row may offer a Print control is the domain's
+        // answer (Scroll::IsPrintableRow(): not revoked, and has art once the
+        // dangling-officer correction has run), surfaced here once per row so the
+        // profile template never reaches into Scroll itself.
+        if (is_array($details) && is_array($details['Awards'] ?? null)) {
+            foreach ($details['Awards'] as $i => $row) {
+                if (is_array($row)) {
+                    $row                    = Award::correct_dangling_officer_role($row);
+                    $row['CanPrintScroll']  = Scroll::IsPrintableRow($row);
+                    $details['Awards'][$i]  = $row;
+                }
+            }
+        }
+
+        return $details;
     }
 
     public function fetch_player_attendance($mundane_id)
@@ -258,6 +273,13 @@ class Model_Player extends Model
         return (int) $this->_recommendation_visibility()->officerLevel((int)$uid, (int)$kingdom_id, (int)$park_id);
     }
 
+    // The profile's recs gate (Recommendations tab and award info modal), measured
+    // against the recipient's kingdom and home park.
+    public function profile_recs_visible($uid, $kingdom_id, $park_id)
+    {
+        return Ork3::$Lib->recommendationvisibility->profileRecsVisible((int)$uid, (int)$kingdom_id, (int)$park_id);
+    }
+
     // Kingdom page Add Rec modal: offer the Monarchy Only checkbox to an officer of the
     // kingdom or of any park in it. The recipient check is monarchy_only_level_for().
     public function monarchy_only_eligible_in_kingdom($uid, $kingdom_id)
@@ -270,6 +292,14 @@ class Model_Player extends Model
     public function monarchy_only_level_for($uid, $recipient_id)
     {
         return (int) $this->_recommendation_visibility()->creatorLevel((int)$uid, (int)$recipient_id);
+    }
+
+    // Recipient (mundane_id) of a rec, live or closed; 0 when it does not exist.
+    // Lets a per-player endpoint refuse a rec id that is not about that player.
+    public function recommendation_recipient_id($rec_id)
+    {
+        $rec = Ork3::$Lib->recommendationvisibility->loadRec((int)$rec_id);
+        return $rec === null ? 0 : (int)$rec['MundaneId'];
     }
 
     // Award note from a "Give from rec" form: '' when it is the reason of a rec that

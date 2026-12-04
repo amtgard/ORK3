@@ -131,7 +131,90 @@ class Controller_PlayerAjax extends Controller
 
         $this->load_model('Player');
 
-        if ($action === 'revokeaward') {
+        if ($action === 'addaward') {
+            // Powers the Add Award modal on the CRM player profile
+            // (Playernew_index.tpl / pnOpenAwardModal). Unlike Admin/player's
+            // legacy 'addaward' case, this is a pure JSON endpoint so the modal
+            // can read back the new row's id and offer a "Print certificate"
+            // link without re-rendering the whole admin page.
+            $kingdom_award_id = (int)($_POST['KingdomAwardId'] ?? 0);
+            $given_by_id      = (int)($_POST['GivenById']      ?? 0);
+            $date             = trim($_POST['Date']            ?? '');
+            if (!valid_id($kingdom_award_id)) {
+                echo json_encode(['status' => 1, 'error' => 'Please select an award.']);
+                exit;
+            }
+            if (!valid_id($given_by_id)) {
+                echo json_encode(['status' => 1, 'error' => 'Please select who gave this award.']);
+                exit;
+            }
+            if (!strlen($date)) {
+                echo json_encode(['status' => 1, 'error' => 'Please enter the award date.']);
+                exit;
+            }
+            // "Where given" is required. Player::AddAward enforces it for every grant
+            // path; this pre-check only gives the modal a friendlier message.
+            $at_park_id    = valid_id($_POST['ParkId']    ?? 0) ? (int)$_POST['ParkId'] : 0;
+            $at_kingdom_id = valid_id($_POST['KingdomId'] ?? 0) ? (int)$_POST['KingdomId'] : 0;
+            if ($at_park_id <= 0 && $at_kingdom_id <= 0) {
+                echo json_encode(['status' => 1, 'error' => 'Please choose where this award was given.']);
+                exit;
+            }
+            // Admin/player's addaward read these through $this->request, which strips
+            // tags; $_POST does not. The profile prints an award's note as HTML, so
+            // they are stripped here the same way.
+            $award_note  = strip_tags((string)($_POST['Note']      ?? ''));
+            $custom_name = strip_tags((string)($_POST['AwardName'] ?? ''));
+            // "Give from rec" sends the source rec. A Monarchy Only rec's reason is
+            // never a public award note (same gate as Admin/player's addaward): a tab
+            // opened while the rec was public pre-filled it, so it is blanked here and
+            // the header lets the modal say so (orkMonarchyOnlyCheckWithheld).
+            $source_rec    = (int)($_POST['RecommendationsId'] ?? 0);
+            $note_withheld = false;
+            if ($source_rec > 0 && trim($award_note) !== '') {
+                $gated_note = $this->Player->publishable_award_note($award_note, $source_rec, (int)$player_id);
+                if ($gated_note !== $award_note) {
+                    $note_withheld = true;
+                    $award_note    = $gated_note;
+                }
+            }
+            $r = $this->Player->add_player_award([
+                'Token'          => $this->session->token,
+                'RecipientId'    => $player_id,
+                'KingdomAwardId' => $kingdom_award_id,
+                'CustomName'     => $custom_name,
+                'AliasAwardId'   => (int)($_POST['AliasAwardId'] ?? 0),
+                'Rank'           => $_POST['Rank']          ?? '',
+                'Date'           => $date,
+                'GivenById'      => $given_by_id,
+                'Note'           => $award_note,
+                'ParkId'         => $at_park_id,
+                'KingdomId'      => $at_kingdom_id,
+                'EventId'        => valid_id($_POST['EventId']   ?? 0) ? (int)$_POST['EventId'] : 0,
+                'RecommendationsId' => $source_rec,
+            ]);
+            if ($note_withheld && ($r['Status'] ?? 1) == 0 && !headers_sent()) {
+                header('X-Ork-Note-Withheld: 1');
+            }
+            if (($r['Status'] ?? 1) == 0) {
+                $awards_id = (int)($r['AwardsId'] ?? 0);
+                $this->load_model('Scrollery');
+                $printable = $awards_id > 0 && $this->Scrollery->award_is_printable($awards_id, (int)$this->session->user_id);
+                $out = ['status' => 0, 'awardsId' => $awards_id, 'printable' => $printable];
+                // Opened from a recommendation ("Give from rec"): Player::AddAward closed
+                // it as GRANTED. A failure there never undoes the award; relay it.
+                if (array_key_exists('RecClosed', $r)) {
+                    $out['recClosed'] = (bool)$r['RecClosed'];
+                    if (!$r['RecClosed']) {
+                        $out['recError'] = 'The award was recorded, but its recommendation could not be closed (' . ($r['RecError'] ?? 'error') . '). Close it from the Recommendations tab.';
+                    }
+                }
+                echo json_encode($out);
+            } else {
+                echo json_encode(['status' => $r['Status'], 'error' => rtrim(($r['Error'] ?? 'Error') . ': ' . ($r['Detail'] ?? ''), ': ')]);
+            }
+
+        } elseif ($action === 'revokeaward') {
             $awards_id  = (int)($_POST['AwardsId']   ?? 0);
             $revocation = trim($_POST['Revocation'] ?? '');
             if (!valid_id($awards_id)) {
@@ -272,6 +355,21 @@ class Controller_PlayerAjax extends Controller
             // courtLines lets the client repaint the row's court badges from what the
             // server actually did, instead of issuing its own follow-up court calls.
             $out = ['status' => 0, 'awardId' => $new_award_id, 'courtLines' => $court_lines, 'courtAction' => $court_action];
+            // Print-after-grant, the same contract as the profile's addaward: awardsId +
+            // printable for THIS officer (the render route's own gate), so the Manager's
+            // toast never offers a dead link. Best-effort like the reconcile above — the
+            // award row is already committed, and a throw would invite a double grant.
+            $printable = false;
+            if ($new_award_id > 0) {
+                try {
+                    $this->load_model('Scrollery');
+                    $printable = $this->Scrollery->award_is_printable($new_award_id, (int)$this->session->user_id);
+                } catch (\Throwable $e) {
+                    error_log('PlayerAjax::grantaward printable check failed (award ' . $new_award_id . '): ' . $e->getMessage());
+                }
+            }
+            $out['awardsId']  = $new_award_id;
+            $out['printable'] = $printable;
             if ($noteWithheld) {
                 $out['noteWithheld'] = true;
                 $out['noteWithheldMessage'] = "The note matched a Monarchy Only recommendation's reason and was not saved.";
@@ -499,6 +597,53 @@ class Controller_PlayerAjax extends Controller
                 echo json_encode(['status' => 1, 'error' => 'Player not found']);
             }
             exit;
+
+        } elseif ($action === 'deletedrecommendations' || $action === 'restorerecommendation') {
+            // Profile twin of the Kingdom/Park closed-recs panel endpoints. Authority
+            // is the one Player::RestoreAwardRecommendation enforces: park CREATE over
+            // the recipient's home park. The recipient never sees their own closed
+            // recs here, even as an officer of their own park.
+            $uid = (int)$this->session->user_id;
+            $recipient = $this->Player->player_info($player_id);
+            $recip_park_id = is_array($recipient) ? (int)$recipient['ParkId'] : 0;
+            if ($uid === $player_id || !valid_id($recip_park_id)
+                || !$this->Authorization->has_authority($uid, AUTH_PARK, $recip_park_id, AUTH_CREATE)) {
+                echo json_encode(['status' => 5, 'error' => 'Not authorized.']);
+                exit;
+            }
+            if ($action === 'deletedrecommendations') {
+                $this->load_model('Reports');
+                // Paged like the Kingdom/Park panels (dismissals are never purged).
+                $limit  = (int)($_POST['Limit'] ?? $_GET['Limit'] ?? 200);
+                $limit  = ($limit > 0 && $limit <= 500) ? $limit : 200;
+                $offset = max(0, (int)($_POST['Offset'] ?? $_GET['Offset'] ?? 0));
+                $recs = $this->Reports->deleted_recommended_awards(['PlayerId' => $player_id, 'KingdomId' => 0, 'ParkId' => 0, 'Limit' => $limit, 'Offset' => $offset, 'Token' => $this->session->token]);
+                $recs = is_array($recs) ? array_values($recs) : [];
+                // Granted rows offer View/Print scroll only where this viewer may print it.
+                $this->load_model('Scrollery');
+                $recs = $this->Scrollery->flag_printable_granted_recs($recs, $uid);
+                echo json_encode([
+                    'status'          => 0,
+                    'recommendations' => $recs,
+                    'offset'          => $offset + count($recs),
+                    'hasMore'         => count($recs) >= $limit,
+                ]);
+                exit;
+            }
+            $rec_id = (int)($_POST['RecommendationsId'] ?? 0);
+            // Scoped to this player: the self check above only holds if the rec is
+            // really about $player_id.
+            if (!valid_id($rec_id) || $this->Player->recommendation_recipient_id($rec_id) !== $player_id) {
+                echo json_encode(['status' => 1, 'error' => 'Invalid recommendation.']);
+                exit;
+            }
+            $r = $this->Player->restore_player_recommendation([
+                'Token'             => $this->session->token,
+                'RecommendationsId' => $rec_id,
+            ]);
+            echo ($r['Status'] == 0)
+                ? json_encode(['status' => 0])
+                : json_encode(['status' => $r['Status'], 'error' => rtrim(($r['Error'] ?? 'Error') . ': ' . ($r['Detail'] ?? ''), ': ')]);
 
         } elseif ($action === 'updateprofile') {
             // Own-profile customization: about, colors, name prefix/suffix, photo focus.
@@ -747,6 +892,36 @@ class Controller_PlayerAjax extends Controller
         $this->load_model('Player');
         $notes = $this->Player->get_notes($mundane_id);
         echo json_encode(['status' => 0, 'notes' => is_array($notes) ? $notes : []]);
+        exit;
+    }
+
+    // GET PlayerAjax/award_info/{awards_id} — the profile's (i) award-info modal.
+    // Open to every viewer, anonymous included: AwardProvenance filters for the
+    // session user (recs need a login and the profile's own recs gate; court data
+    // mirrors the login-free court report). The viewer is never taken from input.
+    public function award_info($p = null)
+    {
+        header('Content-Type: application/json');
+        $awards_id = (int)preg_replace('/[^0-9]/', '', (string)($p ?? ''));
+        if (!valid_id($awards_id)) {
+            echo json_encode(['status' => 1, 'error' => 'Invalid award']);
+            exit;
+        }
+        $viewer = isset($this->session->user_id) ? (int)$this->session->user_id : 0;
+        $this->load_model('Award');
+        $info = $this->Award->award_provenance($awards_id, $viewer);
+        if ($info === null) {
+            echo json_encode(['status' => 1, 'error' => 'Award not found']);
+            exit;
+        }
+        // The render route's own gate (where the award was GIVEN, or the recipient),
+        // so the modal's View/Print links never open a refusal. Anonymous: false.
+        $info['CanPrint'] = false;
+        if ($viewer > 0) {
+            $this->load_model('Scrollery');
+            $info['CanPrint'] = $this->Scrollery->award_is_printable($awards_id, $viewer);
+        }
+        echo json_encode(['status' => 0, 'info' => $info]);
         exit;
     }
 
