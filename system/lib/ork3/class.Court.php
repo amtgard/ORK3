@@ -1777,12 +1777,19 @@ class Court
     /**
      * Undo a stage: 'staged' -> 'planned'. No player-record trace to reverse.
      *
-     * Also clears the capture the stage made — giver and public citation. Leaving
-     * them behind meant an undone grant kept the giver the officer had just
-     * withdrawn, and any later route back to 'staged' would let finalize commit that
-     * rejected giver and citation to the permanent record: commitStagedAward's
-     * backstop only refuses a row with NO giver, and this row would still have one.
-     * Assigns '' rather than null because yapo drops nulls from an UPDATE.
+     * Also clears the giver the stage captured. Leaving it behind meant an undone
+     * grant kept the giver the officer had just withdrawn, and any later route back
+     * to 'staged' would let finalize commit that rejected giver to the permanent
+     * record: commitStagedAward's backstop only refuses a row with NO giver, and
+     * this row would still have one.
+     *
+     * The public citation is deliberately KEPT. It is not only the stage's capture:
+     * it is the same column the officer fills in when adding or editing the line,
+     * and blanking it here erased text typed long before the grant. A line with no
+     * recommendation has nothing to fall back on, so a court that was bulk-recorded,
+     * undone line by line and granted again was finalized with every hand-typed
+     * citation gone. The citation stays visible and editable on the planned line,
+     * and every publish path still gates it (effectiveCitation).
      *
      * S5 optimistic lock: pass $expectedRowVersion to require the client's token
      * still be current (mirrors stageAward/skipAward — same WHERE-clause guard,
@@ -1803,7 +1810,6 @@ class Court
             'UPDATE ' . DB_PREFIX . 'court_award
                 SET status = \'planned\',
                     given_by_mundane_id = 0,
-                    public_comment = \'\',
                     row_version = row_version + 1
               WHERE ' . $where
         );
