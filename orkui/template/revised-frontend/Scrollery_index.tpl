@@ -78,7 +78,11 @@ html[data-theme="dark"] .sc-door h2 { color: var(--ork-text); background: none;
              Flame is one of the ladders, and the two custom entries print as well.
              The exclusions are named because the alternative is a knight looking for
              a Print button that policy removed and concluding the tool is broken. */ ?>
+    <?php /* One <span> around the lot: .rp-context is a flex row (icon + text), and
+             bare text with <strong>s in it becomes one flex item per run, which set
+             this paragraph in ragged columns. */ ?>
     <div class="rp-context sc-lede">
+        <span>
         Print award scrolls straight from the record — the recipient, rank, date,
         giver and issuing park all come from the award itself, so nothing is typed twice.
         Scrollery prints the <strong>ladder orders</strong> — Battle, Crown, Dragon, Flame,
@@ -90,6 +94,7 @@ html[data-theme="dark"] .sc-door h2 { color: var(--ork-text); background: none;
         generated scroll. Officer positions are jobs somebody held rather than honours
         they were given, so they are out too. An award with no Print button is one of those,
         not a fault.
+        </span>
     </div>
 
     <div class="sc-doors">
