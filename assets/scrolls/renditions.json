@@ -448,6 +448,24 @@
       "print": { "file": "dragon/under_9.webp", "bytes": 113968 },
       "display": { "file": "dragon/under_9_display.webp", "bytes": 21338, "dimensions": "422x289" }
     },
+    "flame/bg-edge.jpg": {
+      "sha": "cc3a8c247ba9fe12",
+      "bytes": 499690,
+      "print": { "file": "flame/bg-edge.webp", "bytes": 326126 },
+      "display": { "file": "flame/bg-edge_display.webp", "bytes": 54518, "dimensions": "850x1100" }
+    },
+    "flame/bg-plain-edge.jpg": {
+      "sha": "7c60904ec6354417",
+      "bytes": 452184,
+      "print": { "file": "flame/bg-plain-edge.webp", "bytes": 264288 },
+      "display": { "file": "flame/bg-plain-edge_display.webp", "bytes": 48230, "dimensions": "850x1100" }
+    },
+    "flame/bg-plain.jpg": {
+      "sha": "a6d09667a8ea889d",
+      "bytes": 1661385,
+      "print": { "file": "flame/bg-plain.webp", "bytes": 761790 },
+      "display": { "file": "flame/bg-plain_display.webp", "bytes": 122772, "dimensions": "850x1100" }
+    },
     "flame/bg.jpg": {
       "sha": "f6e660f96058931f",
       "bytes": 803187,
@@ -513,6 +531,12 @@
       "bytes": 124883,
       "print": { "file": "flame/rank_9.webp", "bytes": 74208 },
       "display": { "file": "flame/rank_9_display.webp", "bytes": 6038, "dimensions": "850x1100" }
+    },
+    "garber/linen-edge.jpg": {
+      "sha": "58842e89410a9b12",
+      "bytes": 732691,
+      "print": { "file": "garber/linen-edge.webp", "bytes": 547586 },
+      "display": { "file": "garber/linen-edge_display.webp", "bytes": 67134, "dimensions": "850x1100" }
     },
     "garber/linen-plain.jpg": {
       "sha": "a2240195bca69b29",
@@ -1364,7 +1388,7 @@
       "sha": "f7612c1e572dfd2b",
       "bytes": 1024077,
       "print": { "file": "smith/burn.webp", "bytes": 511788 },
-      "display": { "file": "smith/burn_display.webp", "bytes": 34080, "dimensions": "425x550" }
+      "display": { "file": "smith/burn_display.webp", "bytes": 94912, "dimensions": "850x1100" }
     },
     "smith/symbol.png": {
       "sha": "a4d18a421ca60ae1",
@@ -1372,11 +1396,35 @@
       "print": { "file": "smith/symbol.webp", "bytes": 17598 },
       "display": { "file": "smith/symbol_display.webp", "bytes": 3806, "dimensions": "290x147" }
     },
+    "warrior/bg_10-noborder-plain-edge.jpg": {
+      "sha": "3303d289be6a7638",
+      "bytes": 174755,
+      "print": { "file": "warrior/bg_10-noborder-plain-edge.webp", "bytes": 42284 },
+      "display": { "file": "warrior/bg_10-noborder-plain-edge_display.webp", "bytes": 6756, "dimensions": "850x1100" }
+    },
+    "warrior/bg_10-noborder-plain.jpg": {
+      "sha": "f2deeecd450fba6a",
+      "bytes": 452458,
+      "print": { "file": "warrior/bg_10-noborder-plain.webp", "bytes": 125174 },
+      "display": { "file": "warrior/bg_10-noborder-plain_display.webp", "bytes": 20822, "dimensions": "850x1100" }
+    },
     "warrior/bg_10-noborder.jpg": {
       "sha": "105a61665ce4f923",
       "bytes": 399636,
       "print": { "file": "warrior/bg_10-noborder.webp", "bytes": 210160 },
       "display": { "file": "warrior/bg_10-noborder_display.webp", "bytes": 33328, "dimensions": "850x1100" }
+    },
+    "warrior/bg_10-plain-edge.jpg": {
+      "sha": "83d86fada654baa1",
+      "bytes": 459387,
+      "print": { "file": "warrior/bg_10-plain-edge.webp", "bytes": 260768 },
+      "display": { "file": "warrior/bg_10-plain-edge_display.webp", "bytes": 44886, "dimensions": "850x1100" }
+    },
+    "warrior/bg_10-plain.jpg": {
+      "sha": "5e00cd92045c8564",
+      "bytes": 1425284,
+      "print": { "file": "warrior/bg_10-plain.webp", "bytes": 656922 },
+      "display": { "file": "warrior/bg_10-plain_display.webp", "bytes": 105546, "dimensions": "850x1100" }
     },
     "warrior/bg_10.jpg": {
       "sha": "5e951d32db902167",
@@ -1444,11 +1492,29 @@
       "print": { "file": "warrior/symbol_9.webp", "bytes": 1505222 },
       "display": { "file": "warrior/symbol_9_display.webp", "bytes": 47314, "dimensions": "850x367" }
     },
+    "zodiac/bg-plain.jpg": {
+      "sha": "7a9351ac7758d59e",
+      "bytes": 292853,
+      "print": { "file": "zodiac/bg-plain.webp", "bytes": 51608 },
+      "display": { "file": "zodiac/bg-plain_display.webp", "bytes": 7778, "dimensions": "850x1100" }
+    },
+    "zodiac/bg_generic-edge.jpg": {
+      "sha": "bfa857bab8a1c723",
+      "bytes": 347889,
+      "print": { "file": "zodiac/bg_generic-edge.webp", "bytes": 195688 },
+      "display": { "file": "zodiac/bg_generic-edge_display.webp", "bytes": 11296, "dimensions": "850x1100" }
+    },
     "zodiac/bg_generic.jpg": {
       "sha": "1757a2e00091ea71",
       "bytes": 915438,
       "print": null,
       "display": { "file": "zodiac/bg_generic_display.webp", "bytes": 135986, "dimensions": "850x1100" }
+    },
+    "zodiac/bg_rank-edge.jpg": {
+      "sha": "d486d2f3de65c002",
+      "bytes": 348769,
+      "print": { "file": "zodiac/bg_rank-edge.webp", "bytes": 187250 },
+      "display": { "file": "zodiac/bg_rank-edge_display.webp", "bytes": 11628, "dimensions": "850x1100" }
     },
     "zodiac/bg_rank.jpg": {
       "sha": "4ea7410e2b9df458",

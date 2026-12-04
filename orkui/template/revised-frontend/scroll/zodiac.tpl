@@ -24,9 +24,9 @@
              foreignObject's size — so, as in the source, they carry no class and
              no dimensions and still fill the certificate at their intrinsic size. */ ?>
     <?php if ((int) $s['rank'] === 0): ?>
-        <img data-sc-ground <?= scroll_art_attrs('zodiac/bg_generic.jpg') ?> alt="">
+        <img data-sc-ground <?= scroll_art_attrs('zodiac/bg_generic.jpg') ?><?= scroll_ground_twins_attr('zodiac/bg_generic.jpg') ?> alt="">
     <?php else: ?>
-        <img data-sc-ground <?= scroll_art_attrs('zodiac/bg_rank.jpg') ?> alt="">
+        <img data-sc-ground <?= scroll_art_attrs('zodiac/bg_rank.jpg') ?><?= scroll_ground_twins_attr('zodiac/bg_rank.jpg') ?> alt="">
     <?php endif; ?>
 
     <?php scroll_partial('heraldry', ['s' => $s, 'top' => 100, 'width' => 360, 'height' => 360]); ?>

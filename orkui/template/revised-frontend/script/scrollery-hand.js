@@ -224,13 +224,23 @@
     function visibleRoom(el) {
         var top = 0;
         var bottom = global.innerHeight;
+        var right = doc.documentElement.clientWidth;
         for (var n = el.parentElement; n && n !== doc.documentElement; n = n.parentElement) {
-            if (global.getComputedStyle(n).overflowY === 'visible') { continue; }
-            var r = n.getBoundingClientRect();
-            top = Math.max(top, r.top);
-            bottom = Math.min(bottom, r.bottom);
+            var cs = global.getComputedStyle(n);
+            var r = null;
+            if (cs.overflowY !== 'visible') {
+                r = n.getBoundingClientRect();
+                top = Math.max(top, r.top);
+                bottom = Math.min(bottom, r.bottom);
+            }
+            /* The same question sideways: a card that clips its overflow cuts the list
+               off at its own right edge, whatever the window has beyond it. */
+            if (cs.overflowX !== 'visible') {
+                r = r || n.getBoundingClientRect();
+                right = Math.min(right, r.left + n.clientLeft + n.clientWidth);
+            }
         }
-        return { top: top, bottom: bottom };
+        return { top: top, bottom: bottom, right: right };
     }
 
     function enhance(select) {
@@ -302,7 +312,16 @@
                 items[n].classList.toggle('is-active', n === active);
             }
             menu.setAttribute('aria-activedescendant', items[active].id);
-            items[active].scrollIntoView({ block: 'nearest' });
+            /* Scroll the LIST, and only the list. scrollIntoView() scrolls every
+               scrollable ancestor too, sideways included: in a card narrower than the
+               list it slid the whole card left to bring the item's far end into view,
+               taking the card's labels off its edge. */
+            var it = items[active];
+            if (it.offsetTop < menu.scrollTop) {
+                menu.scrollTop = it.offsetTop;
+            } else if (it.offsetTop + it.offsetHeight > menu.scrollTop + menu.clientHeight) {
+                menu.scrollTop = it.offsetTop + it.offsetHeight - menu.clientHeight;
+            }
         }
 
         function open() {
@@ -317,6 +336,10 @@
                of the card with a tall window below it must still open upward. */
             var room = visibleRoom(wrap);
             var t = trigger.getBoundingClientRect();
+            /* No wider than what can be seen of it. A name too long for that wraps
+               onto a second line (scrollery-hand.css) rather than running out of
+               sight; set before the height is measured, since wrapping changes it. */
+            menu.style.maxWidth = Math.max(t.width, room.right - t.left - 8) + 'px';
             var below = room.bottom - t.bottom;
             var above = t.top - room.top;
             var need = Math.min(menu.scrollHeight + 16, 340);

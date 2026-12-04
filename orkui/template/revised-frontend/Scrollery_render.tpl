@@ -384,7 +384,7 @@ foreach ($Scrolls as $scrollery_scan) {
                              scrollery-hand.js, and filemtime() on it further down would get a
                              hand definition instead of a file. */ ?>
                     <?php foreach ($scrollery_hands as $scrollery_key => $scrollery_def): ?>
-                    <option value="<?= scroll_e($scrollery_key) ?>"<?= $scrollery_def['family'] !== '' ? ' data-face-family="' . scroll_e($scrollery_def['family']) . '"' : '' ?><?= $scrollery_key === $scrollery_face ? ' selected' : '' ?>><?= scroll_e($scrollery_def['label']) ?></option>
+                    <option value="<?= scroll_e($scrollery_key) ?>"<?= $scrollery_def['family'] !== '' ? ' data-face-family="' . scroll_e($scrollery_def['family']) . '"' : '' ?><?= $scrollery_key === $scrollery_face ? ' selected' : '' ?>><?= scroll_e(Scroll::HandOptionLabel((string) $scrollery_key)) ?></option>
                     <?php endforeach; ?>
                 </select>
                 <p class="sc-opt-help">Remembered for your next print. Not stored on the award.</p>
@@ -468,7 +468,7 @@ foreach ($Scrolls as $scrollery_scan) {
                     <input type="checkbox" id="sc-plain"<?= $scrollery_plain ? ' checked' : '' ?>>
                     <span>Plain paper (no parchment)</span>
                 </label>
-                <p class="sc-opt-help" id="sc-plain-help">Leaves the parchment texture off, for printing on specialty paper or saving ink. Designs painted with their own background (Flame, Zodiac, tenth-level Warrior and the Owl cyanotype) print unchanged.</p>
+                <p class="sc-opt-help" id="sc-plain-help">Leaves the parchment texture off, for printing on specialty paper or saving ink. Flame and tenth-level Warrior keep their fire, and Zodiac keeps only its signs. The Owl cyanotype prints unchanged; its Transparency version is the plain one.</p>
             </div>
             <?php if ($scrollery_heraldry_choice): ?>
             <?php /*

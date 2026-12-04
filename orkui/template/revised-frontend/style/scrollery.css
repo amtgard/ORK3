@@ -816,10 +816,16 @@
    and only cloth is left in the band. Keyed on the file, so the custom order's
    jovious ground is covered too.
 
-   Garber has a faint version of the same thing along its foot, but its spool and
-   needle reach too far into the plate for an enlargement to clear them. */
+   Garber has the same fault, but its spool and needle reach too far into the plate
+   for an enlargement to clear them; it names a cloth-only twin instead (below). */
 .sc-paper-bleed > img[src*="jovious/bg"] {
     transform: scale(1.2);
+}
+
+/* A ground that names a twin for the full-sheet copy (scroll_ground_twins_attr(),
+   Scroll::BLEED_GROUNDS): the copy draws that instead of the plate. */
+.sc-paper-bleed > img[style*="--sc-bleed-art"] {
+    content: var(--sc-bleed-art);
 }
 
 .sc-paper-trim {
@@ -835,13 +841,74 @@
    above the ground is touched. */
 .sc-paper-trim [data-sc-ground] {
     -webkit-mask-image:
-        linear-gradient(to right, transparent 0, #000 60px, #000 calc(100% - 60px), transparent 100%),
-        linear-gradient(to bottom, transparent 0, #000 60px, #000 calc(100% - 60px), transparent 100%);
+        linear-gradient(to right, transparent 0, #000 var(--sc-ground-fade, 60px), #000 calc(100% - var(--sc-ground-fade, 60px)), transparent 100%),
+        linear-gradient(to bottom, transparent 0, #000 var(--sc-ground-fade, 60px), #000 calc(100% - var(--sc-ground-fade, 60px)), transparent 100%);
     -webkit-mask-composite: source-in;
     mask-image:
-        linear-gradient(to right, transparent 0, #000 60px, #000 calc(100% - 60px), transparent 100%),
-        linear-gradient(to bottom, transparent 0, #000 60px, #000 calc(100% - 60px), transparent 100%);
+        linear-gradient(to right, transparent 0, #000 var(--sc-ground-fade, 60px), #000 calc(100% - var(--sc-ground-fade, 60px)), transparent 100%),
+        linear-gradient(to bottom, transparent 0, #000 var(--sc-ground-fade, 60px), #000 calc(100% - var(--sc-ground-fade, 60px)), transparent 100%);
     mask-composite: intersect;
+}
+
+/* The layers blended over that ground must not be drawn where it is still fading.
+
+   .sc-paper-trim is a transformed box, so it is its own compositing group, and a
+   blend inside it only sees what the group has drawn. Over the outer 60px the ground
+   is part-transparent, so an opaque plate blended there has less and less to blend
+   with and paints as itself: warrior's and owl's JPEG borders (white paper, to be
+   multiplied away) drew a white frame round the certificate, battle's wash a grey
+   one, smith's burn a dark one.
+
+   So those plates start where the ground is solid. A multiplied border is cut off
+   square at 60px: its paper is white, which multiplies to nothing, and its knot is
+   90px or more in, so nothing visible is lost. A soft-light wash is eased in over the
+   next 80px instead, because it tints everything under it and a square start would
+   show as a line. A plate that is itself the ground (tenth-level warrior, the custom
+   order's washes) is left to the rule above. */
+.sc-paper-trim .award-template > img[style*="multiply"]:not([data-sc-ground]) {
+    -webkit-mask-image:
+        linear-gradient(to right, transparent 60px, #000 62px, #000 calc(100% - 62px), transparent calc(100% - 60px)),
+        linear-gradient(to bottom, transparent 60px, #000 62px, #000 calc(100% - 62px), transparent calc(100% - 60px));
+    -webkit-mask-composite: source-in;
+    mask-image:
+        linear-gradient(to right, transparent 60px, #000 62px, #000 calc(100% - 62px), transparent calc(100% - 60px)),
+        linear-gradient(to bottom, transparent 60px, #000 62px, #000 calc(100% - 62px), transparent calc(100% - 60px));
+    mask-composite: intersect;
+}
+
+.sc-paper-trim .award-template > img[style*="soft-light"]:not([data-sc-ground]) {
+    -webkit-mask-image:
+        linear-gradient(to right, transparent 60px, #000 140px, #000 calc(100% - 140px), transparent calc(100% - 60px)),
+        linear-gradient(to bottom, transparent 60px, #000 140px, #000 calc(100% - 140px), transparent calc(100% - 60px));
+    -webkit-mask-composite: source-in;
+    mask-image:
+        linear-gradient(to right, transparent 60px, #000 140px, #000 calc(100% - 140px), transparent calc(100% - 60px)),
+        linear-gradient(to bottom, transparent 60px, #000 140px, #000 calc(100% - 140px), transparent calc(100% - 60px));
+    mask-composite: intersect;
+}
+
+/* Flame and tenth-level warrior paint their knot into the ground, starting 92px in
+   from the sides and 95px from the top. A 60px fade is not solid until 96px and
+   108px, so the top edge of the full-sheet copy's knot showed through it as a faint
+   broken line above the real frame. At 44px the fade is over by 81px and 93px, clear
+   of the copy's knot. The custom order's flame and sunburst grounds are the same two
+   plates. */
+.sc-paper-trim .award-template[data-order="flame"] > [data-sc-ground],
+.sc-paper-trim .award-template[data-order="warrior"][data-rank="10"] > [data-sc-ground],
+.sc-paper-trim .award-template[data-order="custom"][data-ground="flame"] > [data-sc-ground],
+.sc-paper-trim .award-template[data-order="custom"][data-ground="sunburst"] > [data-sc-ground] {
+    --sc-ground-fade: 44px;
+}
+
+/* Zodiac is stars to the edge, and a star in the fade is a grey star: half there,
+   beside whatever the full-sheet copy drew under it. Its ground barely fades at all,
+   so every star the certificate has is drawn solid, and its copy (the -edge twins) is
+   open sky with no stars of its own to disagree. The custom order's two star fields
+   are the same plates. */
+.sc-paper-trim .award-template[data-order="zodiac"] > [data-sc-ground],
+.sc-paper-trim .award-template[data-order="custom"][data-ground="starfield"] > [data-sc-ground],
+.sc-paper-trim .award-template[data-order="custom"][data-ground="starfield2"] > [data-sc-ground] {
+    --sc-ground-fade: 6px;
 }
 
 /* --------------------------------------------------------------------------
@@ -3347,7 +3414,9 @@ html.sc-webkit svg[data-scroll-frame] {
    edge. On a plain parchment the two are the same texture and the join does not
    show. The screen keeps the mask; it is only the print path that cannot draw it. */
 @media print {
-    html.sc-webkit .sc-paper-trim [data-sc-ground] {
+    html.sc-webkit .sc-paper-trim [data-sc-ground],
+    html.sc-webkit .sc-paper-trim .award-template > img[style*="multiply"],
+    html.sc-webkit .sc-paper-trim .award-template > img[style*="soft-light"] {
         -webkit-mask-image: none !important;
         mask-image: none !important;
     }
@@ -3424,7 +3493,23 @@ html.sc-webkit svg[data-scroll-frame] {
     content: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='2550' height='3300'%3E%3Crect width='100%25' height='100%25' fill='%23fff'/%3E%3C/svg%3E");
 }
 
-[data-scroll-plain="1"] .sc-paper-trim [data-sc-ground][style*="--sc-plain-art"] {
+[data-scroll-plain="1"] .sc-paper-trim [data-sc-ground][style*="--sc-plain-art"]:not([style*="--sc-plain-bleed-art"]) {
     -webkit-mask-image: none;
     mask-image: none;
+}
+
+/* A plain twin that still has a picture out to the sheet edge (flame's fire and rock)
+   names what the full-sheet copy draws on plain paper, and keeps its fade so the two
+   meet as softly as they do on parchment. */
+[data-scroll-plain="1"] .sc-paper-bleed [data-sc-ground][style*="--sc-plain-bleed-art"] {
+    content: var(--sc-plain-bleed-art);
+}
+
+/* Zodiac's numeral is a constellation: white stars and lines in a blue glow, drawn to
+   sit on the night sky. On plain paper the sky is gone and white on white is nothing,
+   so the plate is differenced against the white sheet: the stars and lines come out
+   black and the glow a warm halo. A blend rather than a filter, because Safari drops
+   a filtered image from a print altogether. */
+[data-scroll-plain="1"] .award-template[data-order="zodiac"] .centre-bottom > img {
+    mix-blend-mode: difference;
 }

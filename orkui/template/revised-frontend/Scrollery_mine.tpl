@@ -186,7 +186,7 @@ html[data-theme="dark"] .sc-order.sc-unnamed { color: var(--rp-text-muted); }
                     <label for="sc-face">Hand</label>
                     <select id="sc-face" class="adm-select">
                         <?php foreach (Scroll::HandChoices() as $handKey => $handDef): ?>
-                        <option value="<?= scroll_e($handKey) ?>" <?= $handDef['family'] !== '' ? 'data-face-family="' . scroll_e($handDef['family']) . '"' : '' ?><?= $handKey === Scroll::DEFAULT_HAND ? ' selected' : '' ?>><?= scroll_e($handDef['label']) ?></option>
+                        <option value="<?= scroll_e($handKey) ?>" <?= $handDef['family'] !== '' ? 'data-face-family="' . scroll_e($handDef['family']) . '"' : '' ?><?= $handKey === Scroll::DEFAULT_HAND ? ' selected' : '' ?>><?= scroll_e(Scroll::HandOptionLabel((string) $handKey)) ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>

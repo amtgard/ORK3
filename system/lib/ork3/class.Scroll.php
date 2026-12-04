@@ -366,6 +366,63 @@ class Scroll extends Ork3
     public const PLAIN_GROUNDS = [
         'garber/linen.jpg' => 'garber/linen-plain.jpg',
         'jovious/bg.jpg'   => 'jovious/bg-plain.jpg',
+        // Flame keeps its fire and rock: the foot of its knot is hidden behind the rock,
+        // so a frame alone would have no bottom edge. Only the parchment goes.
+        'flame/bg.jpg'     => 'flame/bg-plain.jpg',
+        // Tenth-level warrior, like flame, keeps its fire and rock. Its phoenix is white
+        // light, so on white it is redrawn in pale gold.
+        'warrior/bg_10.jpg' => 'warrior/bg_10-plain.jpg',
+        // ...and the frameless plate it draws under a Custom Border.
+        'warrior/bg_10-noborder.jpg' => 'warrior/bg_10-noborder-plain.jpg',
+        // Zodiac loses its night sky and the torn sheet with it; the twelve signs stay
+        // where they were. Both plates carry the same signs, so they share one twin.
+        'zodiac/bg_generic.jpg' => 'zodiac/bg-plain.jpg',
+        'zodiac/bg_rank.jpg'    => 'zodiac/bg-plain.jpg',
+        // Drawn in place of bg.jpg when a Custom Border is on: the same cloth with the
+        // painted knot already taken out, so its plain-paper twin is no picture at all.
+        'jovious/bg-noborder.jpg' => self::PLAIN_WHITE,
+    ];
+
+    /**
+     * What Sheet()'s full-sheet copy draws on plain paper, for a plain twin that still
+     * has a picture running to the sheet edge. Without an entry the copy goes blank
+     * white, which is right for a frame on bare paper and wrong for flame, whose fire
+     * and rock would stop short of the edge. Same idea as BLEED_GROUNDS: the twin with
+     * its side emblems taken out of the band.
+     *
+     * @var array<string, string>
+     */
+    public const PLAIN_BLEED_GROUNDS = [
+        'flame/bg.jpg' => 'flame/bg-plain-edge.jpg',
+        'warrior/bg_10.jpg' => 'warrior/bg_10-plain-edge.jpg',
+        'warrior/bg_10-noborder.jpg' => 'warrior/bg_10-noborder-plain-edge.jpg',
+    ];
+
+    /**
+     * Sentinel in PLAIN_GROUNDS: the twin is a blank white plate rather than a file.
+     * The data URI scroll_ground_twins_attr() emits for it, percent-encoded throughout
+     * so it carries no quote of either kind into the style attribute.
+     */
+    public const PLAIN_WHITE = 'data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%272550%27 height=%273300%27%3E%3Crect width=%27100%25%27 height=%27100%25%27 fill=%27%23fff%27/%3E%3C/svg%3E';
+
+    /**
+     * Grounds whose full-sheet copy (Sheet()) is a different file: the outer band of
+     * the same plate with everything painted on it replaced by bare ground.
+     *
+     * Garber's needle, spool and thread ends reach to within 20px of the plate's edge,
+     * so the unscaled copy showed them a second time beside the certificate's own.
+     * Flame's two side emblems bulge to 57px from the edge and did the same. Only the
+     * outer 150px of a twin is real; the certificate is solid over the rest.
+     *
+     * @var array<string, string>
+     */
+    public const BLEED_GROUNDS = [
+        'garber/linen.jpg' => 'garber/linen-edge.jpg',
+        'flame/bg.jpg'     => 'flame/bg-edge.jpg',
+        // Zodiac's torn sheet rises to 35px from the top edge, inside the band itself,
+        // and its stars doubled against the certificate's. The twins are open sky.
+        'zodiac/bg_generic.jpg' => 'zodiac/bg_generic-edge.jpg',
+        'zodiac/bg_rank.jpg'    => 'zodiac/bg_rank-edge.jpg',
     ];
 
     /**
@@ -714,6 +771,40 @@ class Scroll extends Ork3
             'fonts'  => [],
         ]] + self::Hands();
     }
+
+    /**
+     * A hand's label as a picker shows it: the name, then in brackets the order or
+     * orders that letter in it when nobody has chosen ("Rocker Scroll Font (Battle)").
+     * A hand no order claims, and the ORDER_HAND choice itself, are just the name.
+     *
+     * Kept out of the label proper on purpose: a label is the face's name
+     * (ScrollRecipeTest holds it to that), and which order defaults to it is
+     * commentary derived from ORDER_HANDS, so the two cannot drift.
+     */
+    public static function HandOptionLabel(string $key): string
+    {
+        $label = (string) (self::HandChoices()[$key]['label'] ?? '');
+        $names = [];
+        foreach (self::ORDER_HANDS as $order => $hand) {
+            if ($hand === $key) {
+                $names[] = self::ORDER_HAND_NAMES[$order] ?? ucfirst($order);
+            }
+        }
+
+        return $names === [] ? $label : $label . ' (' . implode(', ', $names) . ')';
+    }
+
+    /**
+     * How an order is named beside its hand, where ucfirst() of the id is not it: the
+     * ids keep Arcanyst's spellings, and `custom` is not an order anyone was given.
+     *
+     * @var array<string, string>
+     */
+    public const ORDER_HAND_NAMES = [
+        'griffon' => 'Griffin',
+        'jovious' => 'Jovius',
+        'custom'  => 'custom awards',
+    ];
 
     /** The hand an order letters in under ORDER_HAND; the base hand for an unknown order. */
     public static function HandForOrder(string $orderId): string
@@ -4156,20 +4247,39 @@ function scroll_art_attrs(string $relative): string
 }
 
 /**
- * The plain-paper twin of a ground that has its frame painted into it, as a style
- * attribute for that ground's <img>, or '' when it has none.
+ * The twins of a ground that has its frame painted into it, as a style attribute for
+ * that ground's <img>, or '' when it has none.
  *
- * The print page's "Plain paper" option blanks the shared parchment in CSS. A ground
- * like garber's linen cannot be blanked, because the knotwork is in the same file, so
- * it ships a twin with the cloth taken out and the frame left on white. The URL rides
- * on the element as --sc-plain-art and scrollery.css swaps it in under
- * body[data-scroll-plain="1"]; nothing is fetched until the option is turned on.
+ * --sc-plain-art  Scroll::PLAIN_GROUNDS. The print page's "Plain paper" option blanks
+ *                 the shared parchment in CSS. A ground like garber's linen cannot be
+ *                 blanked, because the knotwork is in the same file, so it ships a twin
+ *                 with the cloth taken out and the frame left on white.
+ * --sc-bleed-art  Scroll::BLEED_GROUNDS. What Scroll::Sheet()'s full-sheet copy draws
+ *                 instead of the plate itself, for a plate whose art would otherwise
+ *                 show round the certificate's edge.
+ * --sc-plain-bleed-art  Scroll::PLAIN_BLEED_GROUNDS. The same, on plain paper.
+ *
+ * The URLs ride on the element and scrollery.css swaps them in; nothing is fetched
+ * for a twin that is not drawn.
  */
-function scroll_plain_ground_attr(string $relative): string
+function scroll_ground_twins_attr(string $relative, string $style = ''): string
 {
-    $twin = Scroll::PLAIN_GROUNDS[$relative] ?? null;
+    // $style: the plate's own inline style, for a ground that has one. An element
+    // takes one style attribute, so the two are written together.
+    $vars = $style === '' ? '' : rtrim($style, ';') . ';';
+    $twins = [
+        '--sc-plain-art'       => Scroll::PLAIN_GROUNDS,
+        '--sc-bleed-art'       => Scroll::BLEED_GROUNDS,
+        '--sc-plain-bleed-art' => Scroll::PLAIN_BLEED_GROUNDS,
+    ];
+    foreach ($twins as $name => $map) {
+        if (isset($map[$relative])) {
+            $twin  = $map[$relative];
+            $vars .= $name . ':url(\'' . scroll_e($twin === Scroll::PLAIN_WHITE ? $twin : scroll_art($twin)) . '\');';
+        }
+    }
 
-    return $twin === null ? '' : ' style="--sc-plain-art:url(\'' . scroll_e(scroll_art($twin)) . '\')"';
+    return $vars === '' ? '' : ' style="' . $vars . '"';
 }
 
 function scroll_resource(string $relative): string

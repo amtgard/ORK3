@@ -28,6 +28,10 @@ class Controller_Scrollery extends Controller
         $this->data['MundaneId']    = $viewerId;
         $this->data['OfficerScope'] = $scopes;
         $this->data['IsOfficer']    = $scopes !== [];
+        // A global admin holds no office, so viewer_scopes() has no door to draw for
+        // them, yet may_issue_for() lets them through for any park or kingdom. The
+        // landing page gives them a way to name one instead of typing the address.
+        $this->data['IsOrkAdmin']   = Scroll::IsPrintAdmin($viewerId);
         $this->data['page_title']   = 'Scrollery';
         $this->template             = '../revised-frontend/Scrollery_index.tpl';
     }
