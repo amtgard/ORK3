@@ -898,7 +898,8 @@ class Controller_PlayerAjax extends Controller
     // GET PlayerAjax/award_info/{awards_id} — the profile's (i) award-info modal.
     // Open to every viewer, anonymous included: AwardProvenance filters for the
     // session user (recs need a login and the profile's own recs gate; court data
-    // mirrors the login-free court report). The viewer is never taken from input.
+    // mirrors the login-free court report, except Court.InternalNote, which is
+    // private to the court's managers). The viewer is never taken from input.
     public function award_info($p = null)
     {
         header('Content-Type: application/json');
