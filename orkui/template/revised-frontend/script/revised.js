@@ -723,7 +723,16 @@ function acKeyNav(inputEl, resultsEl, openClass, itemSel) {
                 return;
             }
 
-            activeSelect.value = val;
+            // By position, not by value. Two options may carry the same value (the
+            // Scrollery composer lists a kingdom's own named awards, which all share
+            // the Custom Award id), and setting .value picks the FIRST of them, so
+            // choosing the fourth silently selected the first.
+            var idx = parseInt(item.getAttribute('data-index'), 10);
+            if (idx >= 0 && activeSelect.options[idx] && activeSelect.options[idx].value === val) {
+                activeSelect.selectedIndex = idx;
+            } else {
+                activeSelect.value = val;
+            }
             activeSelect.dispatchEvent(new Event('change', { bubbles: true }));
             syncTrigger(activeSelect);
             closeDropdown();
@@ -774,8 +783,10 @@ function acKeyNav(inputEl, resultsEl, openClass, itemSel) {
         var desc = isL && typeof AWARD_DESCRIPTIONS !== 'undefined' ? (AWARD_DESCRIPTIONS[aid] || '') : '';
         // A multiple select has many chosen values, so "active" follows the
         // option's own selected state rather than one current value.
-        var cls = 'aw-pick-item' + ((multi ? opt.selected : (opt.value === cur && cur)) ? ' aw-active' : '');
-        var h = '<div class="' + cls + '" data-value="' + opt.value + '" tabindex="0">';
+        // The single-select case asks the option too, not the value: options that
+        // share a value would otherwise all light up as the current one.
+        var cls = 'aw-pick-item' + ((multi ? opt.selected : (opt.selected && opt.value === cur && cur)) ? ' aw-active' : '');
+        var h = '<div class="' + cls + '" data-value="' + opt.value + '" data-index="' + opt.index + '" tabindex="0">';
         h += '<span class="aw-pick-name">' + escHtml(opt.textContent) + '</span>';
         if (desc) h += '<span class="aw-pick-desc">' + escHtml(desc) + '</span>';
         return h + '</div>';
