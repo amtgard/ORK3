@@ -25,6 +25,12 @@
  * revoked award. A certificate printed through Scrollery has no scroll maker, so
  * that half is withheld. Print state (PrintedWithScrollery / LastPrintedAt) is
  * top-level, for every award, court or not.
+ *
+ * One exception to the mirror: Court.InternalNote, the line's private notes, is
+ * added only for a viewer who passes Court::canManage for the conferring court
+ * (the Court Planner's own gate), is not the recipient, and only when non-blank.
+ * A note that is a Monarchy Only rec's reason also requires sight of that rec.
+ * For anyone else, anonymous included, the key is absent.
  */
 class AwardProvenance extends Ork3
 {
@@ -50,7 +56,7 @@ class AwardProvenance extends Ork3
             return null;
         }
         $recsShown = $this->recsVisibleTo($viewer, $award);
-        $court     = $this->courtLine($award);
+        $court     = $this->courtLine($award, $viewer);
         // Print state belongs to every award, not just finalized-court ones: most
         // scrolls are printed straight off the profile or the bulk tools. The court
         // line already read it (against its own line id); otherwise fall back to the
@@ -301,7 +307,21 @@ class AwardProvenance extends Ork3
         return $out;
     }
 
-    private function courtLine(array $award): ?array
+    /**
+     * The court line's internal note for a viewer: trimmed, and only for one who
+     * manages the conferring court; null when withheld or blank. Pure, for tests.
+     */
+    public static function internalNoteFor(string $notes, bool $viewerManagesCourt): ?string
+    {
+        if (!$viewerManagesCourt) {
+            return null;
+        }
+        $notes = trim($notes);
+
+        return $notes === '' ? null : $notes;
+    }
+
+    private function courtLine(array $award, int $viewer): ?array
     {
         $awardsId = $award['AwardsId'];
         $lineClause = 'ca.award_id = ' . $awardsId;
@@ -311,7 +331,7 @@ class AwardProvenance extends Ork3
         $this->db->Clear();
         $rs = $this->db->DataSet(
             'SELECT ca.court_award_id, ca.court_id, ca.scroll_maker_id, ca.scroll_status,
-                    ca.regalia_maker_id, ca.public_comment, ca.given_by_mundane_id,
+                    ca.regalia_maker_id, ca.public_comment, ca.notes, ca.recommendations_id, ca.given_by_mundane_id,
                     rec.reason AS rec_reason, IFNULL(rec.monarchy_only, 0) AS rec_monarchy_only,
                     c.name AS court_name, c.court_date, c.park_id, c.kingdom_id,
                     p.name AS park_name, k.name AS kingdom_name, e.name AS event_name,
@@ -374,6 +394,30 @@ class AwardProvenance extends Ork3
             ],
             'Artisans'          => [],
         ];
+
+        // Private court notes, for the conferring court's managers only, never the
+        // recipient. Read from the row before canManage runs its own queries on the
+        // shared handle; never asked for an anonymous viewer.
+        $notes = (string) ($rs->notes ?? '');
+        // "Add to Court" on a profile copies the rec's reason into the notes, so a
+        // note that IS a Monarchy Only reason also needs sight of that rec.
+        $isHiddenReason = RecommendationVisibility::publishable_citation(
+            $notes,
+            (string) ($rs->rec_reason ?? ''),
+            (int) $rs->rec_monarchy_only !== 0
+        ) === '';
+        $recId = (int) ($rs->recommendations_id ?? 0);
+        if ($viewer > 0 && $viewer !== $award['MundaneId'] && trim($notes) !== ''
+            && (!$isHiddenReason || Ork3::$Lib->recommendationvisibility->canSeeRecId($viewer, $recId))
+        ) {
+            $note = self::internalNoteFor(
+                $notes,
+                Ork3::$Lib->court->canManage($viewer, $line['KingdomId'], $line['ParkId'])
+            );
+            if ($note !== null) {
+                $line['InternalNote'] = $note;
+            }
+        }
 
         $this->db->Clear();
         $ars = $this->db->DataSet(

@@ -95,6 +95,23 @@
         }
         return section('fa-gavel', 'Court', html);
     }
+    // The court line's private notes. The server sends InternalNote only to a
+    // viewer who manages the conferring court (the Court Planner's gate), so its
+    // absence is the whole check here; nobody else gets the key.
+    function renderInternalNote(info) {
+        var c = info.Court;
+        if (!c || !c.InternalNote) return '';
+        var d = /^(\d{4})-(\d{2})-(\d{2})/.exec(c.CourtDate || '');
+        var date = d && +d[1] ? (+d[2]) + '/' + (+d[3]) + '/' + d[1] : '';
+        var source = '<span class="pn-ai-internal-court">' + esc(c.CourtName || 'Court') + '</span>' + (date ? ' - ' + date : '');
+        return section('fa-eye-slash', 'Officer Only',
+            '<div class="pn-ai-internal-h">Internal Notes from Court Plan</div>'
+            + '<div class="pn-ai-internal-note">'
+            + '<div class="pn-ai-internal-source">' + source + '</div>'
+            + '<div class="pn-ai-internal-text">' + esc(c.InternalNote) + '</div>'
+            + '</div>'
+            + '<p class="pn-ai-note">Court managers only. Not shown on the court report or to the recipient.</p>');
+    }
     // Print state for EVERY award (not only finalized-court ones). "Not printed
     // yet" is only news to someone who could print it, so others see nothing.
     function renderScroll(info) {
@@ -128,7 +145,7 @@
         if (info.IsLadder && info.Rank > 0) {
             gid('pn-award-info-name').textContent = (name || info.AwardName) + ' · Rank ' + info.Rank;
         }
-        gid('pn-award-info-body').innerHTML = renderRecs(info) + renderCourt(info) + renderScroll(info);
+        gid('pn-award-info-body').innerHTML = renderRecs(info) + renderCourt(info) + renderInternalNote(info) + renderScroll(info);
         setScrollLinks(info);
     }
     function isOpen() { return ov.classList.contains('pn-open'); }
