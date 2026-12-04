@@ -709,4 +709,29 @@ final class ScrollRecipeTest extends TestCase
             $tpl
         );
     }
+
+    /**
+     * The pickers name, beside each hand, the order that letters in it by default.
+     * Every order has to turn up beside exactly one hand, and the hand's own name has
+     * to survive in front of it.
+     */
+    public function testEveryOrderIsNamedBesideItsOwnHand(): void
+    {
+        $this->assertSame('New Rocker Scroll Font (Battle)', Scroll::HandOptionLabel('rocker'));
+        $this->assertSame(Scroll::HandChoices()[Scroll::ORDER_HAND]['label'], Scroll::HandOptionLabel(Scroll::ORDER_HAND));
+
+        $seen = [];
+        foreach (Scroll::HandChoices() as $key => $hand) {
+            $label = Scroll::HandOptionLabel((string) $key);
+            $this->assertStringStartsWith($hand['label'], $label, (string) $key);
+            foreach (Scroll::ORDER_HANDS as $order => $own) {
+                $name = Scroll::ORDER_HAND_NAMES[$order] ?? ucfirst($order);
+                if (preg_match('/[(, ]' . preg_quote($name, '/') . '[,)]/', $label)) {
+                    $this->assertSame($own, $key, $name . ' is named beside the wrong hand');
+                    $seen[$order] = true;
+                }
+            }
+        }
+        $this->assertEqualsCanonicalizing(array_keys(Scroll::ORDER_HANDS), array_keys($seen), 'an order is named beside no hand');
+    }
 }

@@ -772,6 +772,40 @@ class Scroll extends Ork3
         ]] + self::Hands();
     }
 
+    /**
+     * A hand's label as a picker shows it: the name, then in brackets the order or
+     * orders that letter in it when nobody has chosen ("Rocker Scroll Font (Battle)").
+     * A hand no order claims, and the ORDER_HAND choice itself, are just the name.
+     *
+     * Kept out of the label proper on purpose: a label is the face's name
+     * (ScrollRecipeTest holds it to that), and which order defaults to it is
+     * commentary derived from ORDER_HANDS, so the two cannot drift.
+     */
+    public static function HandOptionLabel(string $key): string
+    {
+        $label = (string) (self::HandChoices()[$key]['label'] ?? '');
+        $names = [];
+        foreach (self::ORDER_HANDS as $order => $hand) {
+            if ($hand === $key) {
+                $names[] = self::ORDER_HAND_NAMES[$order] ?? ucfirst($order);
+            }
+        }
+
+        return $names === [] ? $label : $label . ' (' . implode(', ', $names) . ')';
+    }
+
+    /**
+     * How an order is named beside its hand, where ucfirst() of the id is not it: the
+     * ids keep Arcanyst's spellings, and `custom` is not an order anyone was given.
+     *
+     * @var array<string, string>
+     */
+    public const ORDER_HAND_NAMES = [
+        'griffon' => 'Griffin',
+        'jovious' => 'Jovius',
+        'custom'  => 'custom awards',
+    ];
+
     /** The hand an order letters in under ORDER_HAND; the base hand for an unknown order. */
     public static function HandForOrder(string $orderId): string
     {

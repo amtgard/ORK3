@@ -384,7 +384,7 @@ foreach ($Scrolls as $scrollery_scan) {
                              scrollery-hand.js, and filemtime() on it further down would get a
                              hand definition instead of a file. */ ?>
                     <?php foreach ($scrollery_hands as $scrollery_key => $scrollery_def): ?>
-                    <option value="<?= scroll_e($scrollery_key) ?>"<?= $scrollery_def['family'] !== '' ? ' data-face-family="' . scroll_e($scrollery_def['family']) . '"' : '' ?><?= $scrollery_key === $scrollery_face ? ' selected' : '' ?>><?= scroll_e($scrollery_def['label']) ?></option>
+                    <option value="<?= scroll_e($scrollery_key) ?>"<?= $scrollery_def['family'] !== '' ? ' data-face-family="' . scroll_e($scrollery_def['family']) . '"' : '' ?><?= $scrollery_key === $scrollery_face ? ' selected' : '' ?>><?= scroll_e(Scroll::HandOptionLabel((string) $scrollery_key)) ?></option>
                     <?php endforeach; ?>
                 </select>
                 <p class="sc-opt-help">Remembered for your next print. Not stored on the award.</p>
