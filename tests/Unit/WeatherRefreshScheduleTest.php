@@ -18,14 +18,13 @@ final class WeatherRefreshScheduleTest extends TestCase
         return date('Y-m-d H:i:s', self::NOW - $minutesAgo * 60);
     }
 
-    public function testIntervalShortensAsTheMeetingApproaches(): void
+    public function testAParkMeetingTodayIsHourlyAndEveryOtherParkNinetyMinutes(): void
     {
         $this->assertSame(60, Weather::refresh_interval_minutes(0));
-        $this->assertSame(180, Weather::refresh_interval_minutes(1));
-        $this->assertSame(360, Weather::refresh_interval_minutes(2));
-        $this->assertSame(360, Weather::refresh_interval_minutes(4));
-        $this->assertSame(720, Weather::refresh_interval_minutes(5));
-        $this->assertSame(720, Weather::refresh_interval_minutes(null));
+        $this->assertSame(90, Weather::refresh_interval_minutes(1));
+        $this->assertSame(90, Weather::refresh_interval_minutes(4));
+        $this->assertSame(90, Weather::refresh_interval_minutes(30));
+        $this->assertSame(90, Weather::refresh_interval_minutes(null));
     }
 
     public function testAnEventAlreadyUnderWayCountsAsToday(): void
@@ -42,16 +41,14 @@ final class WeatherRefreshScheduleTest extends TestCase
 
     public function testDueDependsOnTheParksSchedule(): void
     {
-        // 90 minutes old: due for a park meeting today, not for one meeting tomorrow.
-        $this->assertTrue(Weather::refresh_is_due($this->at(90), 0, self::NOW));
-        $this->assertFalse(Weather::refresh_is_due($this->at(90), 1, self::NOW));
-        // 4 hours old: due for tomorrow, not for later in the week.
-        $this->assertTrue(Weather::refresh_is_due($this->at(240), 1, self::NOW));
-        $this->assertFalse(Weather::refresh_is_due($this->at(240), 3, self::NOW));
-        // 7 hours old: due for later in the week, not for a park with nothing scheduled.
-        $this->assertTrue(Weather::refresh_is_due($this->at(420), 3, self::NOW));
-        $this->assertFalse(Weather::refresh_is_due($this->at(420), null, self::NOW));
-        $this->assertTrue(Weather::refresh_is_due($this->at(721), null, self::NOW));
+        // 70 minutes old: due for a park meeting today, not for any other park.
+        $this->assertTrue(Weather::refresh_is_due($this->at(70), 0, self::NOW));
+        $this->assertFalse(Weather::refresh_is_due($this->at(70), 1, self::NOW));
+        $this->assertFalse(Weather::refresh_is_due($this->at(70), null, self::NOW));
+        // 90 minutes old: due for every park, whenever it next meets.
+        $this->assertTrue(Weather::refresh_is_due($this->at(90), 1, self::NOW));
+        $this->assertTrue(Weather::refresh_is_due($this->at(90), 5, self::NOW));
+        $this->assertTrue(Weather::refresh_is_due($this->at(90), null, self::NOW));
     }
 
     public function testSlackLetsTheHalfHourlyCronHitAnHourlySchedule(): void
@@ -93,7 +90,16 @@ final class WeatherRefreshScheduleTest extends TestCase
 
     public function testTheSlowestScheduleStaysInsideWhatPagesWillShow(): void
     {
-        $this->assertLessThan(Weather::SERVE_MAX_AGE_MIN, Weather::REFRESH_MIN_IDLE + 60);
+        $this->assertLessThan(Weather::SERVE_MAX_AGE_MIN, Weather::REFRESH_MIN_OTHER + 60);
+    }
+
+    public function testCurrentConditionsOutlastTheWaitForTheNextCronRun(): void
+    {
+        // Cron runs every 30 minutes, so a row can be one run short of due and
+        // wait another 30. Even then its current conditions must still show.
+        $oldest = Weather::REFRESH_MIN_OTHER - Weather::REFRESH_SLACK_MIN + 30;
+        $this->assertLessThan(Weather::CURRENT_MAX_AGE_MIN, $oldest);
+        $this->assertLessThanOrEqual(Weather::REFRESH_MIN_OTHER, Weather::REFRESH_MIN_TODAY + 30);
     }
 
     public function testPastWeatherLookupsStopAtTheDailyLimit(): void
