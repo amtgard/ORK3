@@ -1027,6 +1027,8 @@ html[data-theme="dark"] .sc-key-fwd   { background: linear-gradient(135deg, #345
          work at parse time (its own first pass is inside a promise on
          document.fonts.ready), and it has to have defined the global by the time
          scrollery.js runs. */ ?>
+<?php /* Safari / iOS cannot draw a scroll yet; this says so. See the file. */ ?>
+<script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/scrollery-webkit-note.js?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/script/scrollery-webkit-note.js') ?>"></script>
 <script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/scrollery-autofit.js?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/script/scrollery-autofit.js') ?>"></script>
 <script>
 window.ScConfig = {
