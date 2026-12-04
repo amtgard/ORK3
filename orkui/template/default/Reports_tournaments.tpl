@@ -70,6 +70,11 @@
 		<span>Tournament results<?php if ($scopeNoun !== 'scope'): ?> for this <?=$scopeNoun?><?php endif; ?><?php if ($periodLbl): ?> over the selected date range<?php endif; ?>. Championships count per-bracket wins; <strong>Warrior level</strong> (0–12) reflects each fighter's Order of the Warrior ranking. Upsets are wins over opponents ranked 3+ Warrior levels higher.</span>
 	</div>
 
+	<div class="tnr-playtest" role="note">
+		<i class="fas fa-flask" aria-hidden="true"></i>
+		<span><strong>Playtest results.</strong> The Tournament module is in open playtesting, so records and standings shown here may be incomplete or wrong. Check them before relying on or sharing them.</span>
+	</div>
+
 	<!-- Stats row -->
 	<div class="rp-stats-row">
 		<div class="rp-stat-card">

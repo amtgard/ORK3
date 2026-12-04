@@ -2936,6 +2936,7 @@ html[data-theme="dark"] #kn-cfe-results .kn-ac-empty { color: var(--ork-text-mut
 			<button class="kn-modal-close-btn" id="kn-addtournament-close-btn" aria-label="Close">&times;</button>
 		</div>
 		<div class="kn-modal-body">
+			<div class="ork-playtest-note"><i class="fas fa-flask" aria-hidden="true"></i><span>Tournaments are in open playtesting. Keep a paper backup of your results.</span></div>
 			<div id="kn-addtournament-feedback" style="display:none;margin-bottom:12px;font-size:13px;font-weight:600;"></div>
 			<div class="kn-acct-field">
 				<label for="kn-addtournament-name">Name <span style="color:#e53e3e">*</span></label>

@@ -3710,6 +3710,7 @@ html[data-theme="dark"] #pk-addday-startdate { color-scheme:dark; }
 			<button class="pk-modal-close-btn" id="pk-addtournament-close-btn" aria-label="Close">&times;</button>
 		</div>
 		<div class="pk-modal-body">
+			<div class="ork-playtest-note"><i class="fas fa-flask" aria-hidden="true"></i><span>Tournaments are in open playtesting. Keep a paper backup of your results.</span></div>
 			<div id="pk-addtournament-feedback" style="display:none;margin-bottom:12px;font-size:13px;font-weight:600;"></div>
 			<div class="pk-addday-field">
 				<label for="pk-addtournament-name">Name <span style="color:#e53e3e">*</span></label>

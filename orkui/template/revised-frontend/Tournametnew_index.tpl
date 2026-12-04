@@ -175,6 +175,7 @@ html[data-theme="dark"] [data-tip]::before { border-top-color:#1a202c; }
 .tn-playtest-warn-icon { font-size:16px; color:#dd6b20; flex-shrink:0; margin-top:2px; }
 .tn-playtest-warn-text { flex:1; }
 .tn-playtest-warn-text strong { color:#7b341e; font-weight:700; }
+.tn-playtest-warn-text a { color:#7b341e; font-weight:700; text-decoration:underline; }
 
 /* ---- Spectator Mode banner (Feature 1) ---- */
 .tn-spectator-bar { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:9px 16px; background:#fff5f5; border:1px solid #feb2b2; border-left:4px solid #e53e3e; border-radius:8px; margin:0 0 14px; color:#742a2a; font-size:13px; }
@@ -1246,7 +1247,8 @@ html[data-theme="dark"] .tn-hero-icon { background:rgba(255,255,255,0.08); borde
 /* Playtest warning */
 html[data-theme="dark"] .tn-playtest-warn { background:rgba(221,107,32,0.15); border-color:rgba(221,107,32,0.5); border-left-color:#dd6b20; color:#fbd38d; }
 html[data-theme="dark"] .tn-playtest-warn-icon { color:#f6ad55; }
-html[data-theme="dark"] .tn-playtest-warn-text strong { color:#fbd38d; }
+html[data-theme="dark"] .tn-playtest-warn-text strong,
+html[data-theme="dark"] .tn-playtest-warn-text a { color:#fbd38d; }
 html[data-theme="dark"] .tn-spectator-bar { background:rgba(229,62,62,0.14); border-color:rgba(229,62,62,0.5); border-left-color:#e53e3e; color:#feb2b2; }
 html[data-theme="dark"] .tn-spectator-bar strong { color:#fc8181; }
 html[data-theme="dark"] .tn-spectator-sync { color:#fc8181; }
@@ -1700,6 +1702,7 @@ html[data-theme="dark"] .tn-bv-podium-card[style*="background:#f7fafc"] { backgr
 .tn-focus-bar { display:none; position:sticky; top:0; z-index:50; align-items:center; justify-content:space-between; gap:12px; background:linear-gradient(135deg,#1a202c 0%,#2d3748 100%); color:#fff; padding:10px 16px; border-radius:0 0 12px 12px; margin-bottom:14px; box-shadow:0 2px 10px rgba(0,0,0,0.28); }
 .tn-focus-bar-title { font-size:1.05rem; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .tn-focus-bar-title i { color:#f6e05e; margin-right:8px; }
+.tn-focus-playtest { flex-shrink:0; margin-right:auto; display:inline-flex; align-items:center; gap:5px; background:rgba(221,107,32,0.22); color:#fbd38d; border:1px solid rgba(251,211,141,0.5); border-radius:20px; padding:3px 10px; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.04em; cursor:help; }
 .tn-focus-exit { flex-shrink:0; background:rgba(255,255,255,0.12); color:#fff; border:1px solid rgba(255,255,255,0.32); border-radius:6px; padding:6px 12px; font-size:13px; font-weight:600; cursor:pointer; display:flex; align-items:center; gap:6px; }
 .tn-focus-exit:hover { background:rgba(255,255,255,0.22); }
 #tn-root.tn-focus .tn-hero,
@@ -2280,6 +2283,7 @@ html[data-theme="dark"] .tn-mobile .tn-imd-empty { color:#718096; }
 <!-- Focus-mode slim bar (hidden unless focus mode active) -->
 <div class="tn-focus-bar">
 	<div class="tn-focus-bar-title"><i class="fas fa-trophy"></i><?= htmlspecialchars($tName) ?></div>
+	<span class="tn-focus-playtest" data-tip="Tournaments are in open playtesting. Keep a paper backup."><i class="fas fa-flask" aria-hidden="true"></i> Playtest</span>
 	<button class="tn-focus-exit" onclick="tnToggleFocus()"><i class="fas fa-compress"></i> Exit focus</button>
 </div>
 
@@ -2349,7 +2353,7 @@ html[data-theme="dark"] .tn-mobile .tn-imd-empty { color:#718096; }
 	<i class="fas fa-flask tn-playtest-warn-icon" aria-hidden="true"></i>
 	<div class="tn-playtest-warn-text">
 		<strong>The Amtgard ORK Tournament module is currently in open playtesting.</strong>
-		Use at your own risk: your tournaments may not record as expected, standings may not calculate properly, bugs may impact your brackets or data. You've been warned!
+		Use at your own risk: your tournaments may not record as expected, standings may not calculate properly, and bugs may affect your brackets or data. Keep a paper backup, and report problems on the <a href="https://discord.gg/YTS82nxnsh" target="_blank" rel="noopener">Amtgard ORK Discord</a>.
 	</div>
 </div>
 
@@ -9691,11 +9695,15 @@ window.tnGenerateMatches = function(bracketId, tournamentId, skipConfirm) {
 			body += '<p class="tn-confirm-warn">\u26a0\ufe0f This bracket is currently ACTIVE with existing match data. Re-generating will DELETE all current matches and results.</p>';
 		}
 		tnConfirm({
-			title: isPoints ? 'Start scoring?' : 'Generate matches?',
+			title: isRegen ? 'Regenerate matches?' : (isPoints ? 'Start scoring?' : 'Generate matches?'),
 			body: body,
-			confirmLabel: isPoints ? 'Start Scoring' : 'Generate',
-			danger: false,
-			onConfirm: function() { tnGenerateMatches(bracketId, tournamentId, true); }
+			confirmLabel: isRegen ? 'Regenerate' : (isPoints ? 'Start Scoring' : 'Generate'),
+			danger: isRegen,
+			onConfirm: function() {
+				// An active bracket must be cleared first; the server refuses to generate over it.
+				if (isRegen) window.tnRegenCommit(bracketId, tournamentId);
+				else tnGenerateMatches(bracketId, tournamentId, true);
+			}
 		});
 		return;
 	}
