@@ -3248,3 +3248,93 @@ section.SignAndDate {
         break-before: auto;
     }
 }
+
+/* --------------------------------------------------------------------------
+   WebKit: scale with CSS, not the viewBox.
+
+   Everywhere else the certificate is 2550 x 3300 of HTML inside a <foreignObject>,
+   and the SVG's viewBox shrinks it to the page. WebKit does not apply that scale to
+   this content (Safari, and every iOS browser), and drew the top-left corner of the
+   scroll at full print size. So under html.sc-webkit (set in <head> by
+   scrollery-webkit.js) the SVG is drawn 1:1, where there is no viewBox scale to
+   lose, and shrunk by a CSS transform, which WebKit honours.
+
+   The factor is the wrapper's width over 2550. tan(atan2(a, b)) is how CSS divides
+   one length by another into a plain number, and 100cqw is the wrapper's width
+   because the wrapper is made a size container. That holds on screen, on a phone,
+   and on every print geometry (one-up, trim, two-up, four-up) with no script and no
+   per-mode constant. The plain scale(0.32) above it is the fallback for a WebKit too
+   old for either function: right for a full letter page, 8.5in / 2550.
+
+   Last in the file and !important so it also beats the inline width/height on the
+   <svg> and whatever the print block sizes. Other engines never match it.
+   -------------------------------------------------------------------------- */
+html.sc-webkit .scroll-page,
+html.sc-webkit .sc-stage {
+    container-type: inline-size;
+    overflow: hidden;
+}
+
+html.sc-webkit svg[data-scroll-frame] {
+    display: block;
+    width: 2550px !important;
+    height: 3300px !important;
+    max-width: none !important;
+    transform-origin: 0 0;
+    transform: scale(0.32);
+    transform: scale(tan(atan2(100cqw, 2550px)));
+}
+
+/* WebKit, printing one certificate per sheet: fit the page, whatever the page is.
+
+   WebKit has no named pages, so `@page sheet` (margin 0) never applies and the sheet
+   keeps the default 0.25in margin; and with "Print headers and footers" on, Safari
+   takes roughly another 0.6in off the top and bottom that no stylesheet can see. The
+   11in-tall .scroll-page above then ran onto a second sheet: blank with headers off,
+   carrying the foot of the certificate with them on.
+
+   So here the wrapper is exactly one page area (percentage heights resolve against
+   the page in print), it is a size container, and the certificate is scaled to
+   whichever of the page's width or height runs out first, then centred in what is
+   left. One sheet per certificate at any margin, as large as that sheet allows.
+
+   html's height is not scoped to one-up on purpose: scoping needs :has(), and a
+   WebKit without it would leave the wrapper's 100% resolving against nothing.
+   Multi-up keeps the width-only rule above. Trim mode needs an oversize named page,
+   which WebKit cannot give it, and is left as it was. */
+@media print {
+    html.sc-webkit,
+    html.sc-webkit body:not([data-scroll-up]):not([data-scroll-trim="1"]),
+    html.sc-webkit body:not([data-scroll-up]):not([data-scroll-trim="1"]) .scroll-flow {
+        height: 100% !important;
+    }
+
+    html.sc-webkit body:not([data-scroll-up]):not([data-scroll-trim="1"]) .scroll-page {
+        width: 100% !important;
+        height: 100% !important;
+        aspect-ratio: auto !important;
+        container-type: size;
+    }
+
+    html.sc-webkit body:not([data-scroll-up]):not([data-scroll-trim="1"]) svg[data-scroll-frame] {
+        --sc-wk-fit: min(100cqw, 100cqh * 8.5 / 11);
+        transform: scale(tan(atan2(var(--sc-wk-fit), 2550px)));
+        margin-left: calc((100cqw - var(--sc-wk-fit)) / 2);
+        margin-top: calc((100cqh - var(--sc-wk-fit) * 11 / 8.5) / 2);
+    }
+}
+
+/* WebKit, printing: no mask on the ground.
+
+   WebKit's print path writes a CSS-masked image into the PDF as solid black, so the
+   certificate's own ground (masked above so it fades into the full-size copy behind
+   it) printed as a black sheet with the black text lost on it. On paper, on WebKit,
+   the fade is given up: the ground prints whole and meets the copy behind at a hard
+   edge. On a plain parchment the two are the same texture and the join does not
+   show. The screen keeps the mask; it is only the print path that cannot draw it. */
+@media print {
+    html.sc-webkit .sc-paper-trim [data-sc-ground] {
+        -webkit-mask-image: none !important;
+        mask-image: none !important;
+    }
+}

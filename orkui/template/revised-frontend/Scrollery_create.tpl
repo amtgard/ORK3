@@ -185,6 +185,8 @@ $awardOption = static function (array $c) use ($awardLumAttr, $prefillKaId): str
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/revised.css?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/style/revised.css') ?>">
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>default/style/reports.css?v=<?= filemtime($reports) ?>">
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/scrollery.css?v=<?= filemtime($css) ?>">
+<?php /* In <head>, before the certificate is drawn: marks WebKit so scrollery.css scales it with CSS. */ ?>
+<script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/scrollery-webkit.js?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/script/scrollery-webkit.js') ?>"></script>
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/scrollery-signature.css?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/style/scrollery-signature.css') ?>">
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/scrollery-hand.css?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/style/scrollery-hand.css') ?>">
 <style>
@@ -1027,8 +1029,6 @@ html[data-theme="dark"] .sc-key-fwd   { background: linear-gradient(135deg, #345
          work at parse time (its own first pass is inside a promise on
          document.fonts.ready), and it has to have defined the global by the time
          scrollery.js runs. */ ?>
-<?php /* Safari / iOS cannot draw a scroll yet; this says so. See the file. */ ?>
-<script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/scrollery-webkit-note.js?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/script/scrollery-webkit-note.js') ?>"></script>
 <script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/scrollery-autofit.js?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/script/scrollery-autofit.js') ?>"></script>
 <script>
 window.ScConfig = {

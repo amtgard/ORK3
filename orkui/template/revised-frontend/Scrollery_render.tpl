@@ -244,6 +244,8 @@ if ($scrollery_ref !== ''
 <link rel="preload" as="font" type="font/woff2" crossorigin href="<?= $fontBase . $f ?>">
 <?php endforeach; ?>
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/scrollery.css?v=<?= filemtime($scrollery_css) ?>">
+<?php /* In <head>, before the certificate is drawn: marks WebKit so scrollery.css scales it with CSS. */ ?>
+<script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/scrollery-webkit.js?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/script/scrollery-webkit.js') ?>"></script>
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/scrollery-signature.css?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/style/scrollery-signature.css') ?>">
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/scrollery-hand.css?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/style/scrollery-hand.css') ?>">
 </head>
@@ -669,8 +671,6 @@ foreach ($Scrolls as $scrollery_scan) {
     before the print gate below runs, and it does no DOM work at parse time — its own
     first pass is inside a promise on document.fonts.ready.
 */ ?>
-<?php /* Safari / iOS cannot draw a scroll yet; this says so. See the file. */ ?>
-<script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/scrollery-webkit-note.js?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/script/scrollery-webkit-note.js') ?>"></script>
 <script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/scrollery-autofit.js?v=<?= filemtime($scrollery_fit) ?>"></script>
 <script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/scrollery-hand.js?v=<?= filemtime($scrollery_hand) ?>"></script>
 <script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/scrollery-sig-upload.js?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/script/scrollery-sig-upload.js') ?>"></script>
