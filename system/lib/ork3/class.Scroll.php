@@ -372,6 +372,8 @@ class Scroll extends Ork3
         // Tenth-level warrior, like flame, keeps its fire and rock. Its phoenix is white
         // light, so on white it is redrawn in pale gold.
         'warrior/bg_10.jpg' => 'warrior/bg_10-plain.jpg',
+        // ...and the frameless plate it draws under a Custom Border.
+        'warrior/bg_10-noborder.jpg' => 'warrior/bg_10-noborder-plain.jpg',
         // Zodiac loses its night sky and the torn sheet with it; the twelve signs stay
         // where they were. Both plates carry the same signs, so they share one twin.
         'zodiac/bg_generic.jpg' => 'zodiac/bg-plain.jpg',
@@ -393,6 +395,7 @@ class Scroll extends Ork3
     public const PLAIN_BLEED_GROUNDS = [
         'flame/bg.jpg' => 'flame/bg-plain-edge.jpg',
         'warrior/bg_10.jpg' => 'warrior/bg_10-plain-edge.jpg',
+        'warrior/bg_10-noborder.jpg' => 'warrior/bg_10-noborder-plain-edge.jpg',
     ];
 
     /**

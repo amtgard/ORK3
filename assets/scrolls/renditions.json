@@ -1396,6 +1396,18 @@
       "print": { "file": "smith/symbol.webp", "bytes": 17598 },
       "display": { "file": "smith/symbol_display.webp", "bytes": 3806, "dimensions": "290x147" }
     },
+    "warrior/bg_10-noborder-plain-edge.jpg": {
+      "sha": "3303d289be6a7638",
+      "bytes": 174755,
+      "print": { "file": "warrior/bg_10-noborder-plain-edge.webp", "bytes": 42284 },
+      "display": { "file": "warrior/bg_10-noborder-plain-edge_display.webp", "bytes": 6756, "dimensions": "850x1100" }
+    },
+    "warrior/bg_10-noborder-plain.jpg": {
+      "sha": "f2deeecd450fba6a",
+      "bytes": 452458,
+      "print": { "file": "warrior/bg_10-noborder-plain.webp", "bytes": 125174 },
+      "display": { "file": "warrior/bg_10-noborder-plain_display.webp", "bytes": 20822, "dimensions": "850x1100" }
+    },
     "warrior/bg_10-noborder.jpg": {
       "sha": "105a61665ce4f923",
       "bytes": 399636,
@@ -1403,16 +1415,16 @@
       "display": { "file": "warrior/bg_10-noborder_display.webp", "bytes": 33328, "dimensions": "850x1100" }
     },
     "warrior/bg_10-plain-edge.jpg": {
-      "sha": "abf2272ff43dcfe1",
-      "bytes": 464661,
-      "print": { "file": "warrior/bg_10-plain-edge.webp", "bytes": 268684 },
-      "display": { "file": "warrior/bg_10-plain-edge_display.webp", "bytes": 45196, "dimensions": "850x1100" }
+      "sha": "83d86fada654baa1",
+      "bytes": 459387,
+      "print": { "file": "warrior/bg_10-plain-edge.webp", "bytes": 260768 },
+      "display": { "file": "warrior/bg_10-plain-edge_display.webp", "bytes": 44886, "dimensions": "850x1100" }
     },
     "warrior/bg_10-plain.jpg": {
-      "sha": "94cb812ce4f1369e",
-      "bytes": 1492586,
-      "print": { "file": "warrior/bg_10-plain.webp", "bytes": 682190 },
-      "display": { "file": "warrior/bg_10-plain_display.webp", "bytes": 107474, "dimensions": "850x1100" }
+      "sha": "5e00cd92045c8564",
+      "bytes": 1425284,
+      "print": { "file": "warrior/bg_10-plain.webp", "bytes": 656922 },
+      "display": { "file": "warrior/bg_10-plain_display.webp", "bytes": 105546, "dimensions": "850x1100" }
     },
     "warrior/bg_10.jpg": {
       "sha": "5e951d32db902167",
