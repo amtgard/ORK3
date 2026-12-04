@@ -21,6 +21,8 @@ $mundaneId = (int) ($MundaneId ?? 0);
 $scopes    = is_array($OfficerScope ?? null) ? $OfficerScope : [];
 $isOfficer = !empty($IsOfficer) && $scopes !== [];
 $multi     = count($scopes) > 1;
+/* A global admin: no office of their own to draw a door for, but entitled everywhere. */
+$isOrkAdmin = !empty($IsOrkAdmin);
 
 /* One scope: the whole card is the link, as before. More than one: the card
    carries a chooser, because picking for the officer is what caused the bug. */
@@ -57,6 +59,34 @@ $doorPath = static function (string $route, array $scope): string {
                         font-weight: 700; color: var(--rp-text-muted); width: 100%; }
 .sc-credit    { margin-top: 26px; font-size: 11px; color: var(--rp-text-muted); line-height: 1.6;
                 text-align: left; }
+/* The ORK Admin panel. Set apart from the doors above it on purpose (its own row, a
+   dashed amber edge, a badge): an admin has to be able to tell at a glance that this
+   is theirs by role, and that an officer looking at the same page does not have it. */
+.sc-admin        { margin-top: 16px; padding: 20px; border: 1.5px dashed #b7791f; }
+.sc-admin-badge  { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px;
+                   background: #b7791f; color: #fff; font-size: 11px; font-weight: 700;
+                   letter-spacing: .05em; text-transform: uppercase; }
+.sc-admin h2     { font-size: 15px; margin: 10px 0 6px; background: none; border: 0; padding: 0;
+                   color: var(--rp-text); }
+.sc-admin p      { font-size: 12.5px; color: var(--rp-text-muted); line-height: 1.5; margin: 0 0 12px; text-align: left; }
+.sc-admin label  { display: block; margin-bottom: 4px; }
+.sc-admin-search { width: 100%; max-width: 420px; box-sizing: border-box; padding: 8px 10px; font: inherit;
+                   font-size: 14px; border: 1px solid var(--rp-border, #cbd5e0); border-radius: 6px;
+                   background: var(--rp-surface, #fff); color: var(--rp-text); }
+.sc-admin-results { list-style: none; margin: 10px 0 0; padding: 0; max-width: 720px; }
+.sc-admin-results li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 0;
+                   border-top: 1px solid var(--rp-border, #e2e8f0); font-size: 13.5px; color: var(--rp-text); }
+.sc-admin-results .sc-admin-name { flex: 1 1 220px; min-width: 0; }
+.sc-admin-results .sc-admin-sub  { color: var(--rp-text-muted); font-size: 12px; }
+.sc-admin-none   { color: var(--rp-text-muted); font-size: 12.5px; margin: 10px 0 0; }
+html[data-theme="dark"] .sc-admin h2 { color: var(--ork-text); background: none;
+                                       border: 0; padding: 0; border-radius: 0; }
+html[data-theme="dark"] .sc-admin        { border-color: #d69e2e; }
+html[data-theme="dark"] .sc-admin-badge  { background: #d69e2e; color: #1a202c; }
+html[data-theme="dark"] .sc-admin-search { background: var(--ork-input-bg, #1f2733); color: var(--ork-text); border-color: var(--ork-border, #3a4557); }
+/* The theme's dark link tint is an id selector and would turn these labels blue. */
+html[data-theme="dark"] #theme_container .sc-admin-results a.adm-btn-primary,
+html[data-theme="dark"] #theme_container .sc-admin-results a.adm-btn-primary:hover { color: #fff; }
 html[data-theme="dark"] .sc-door h2 { color: var(--ork-text); background: none;
                                       border: 0; padding: 0; border-radius: 0; }
 </style>
@@ -144,6 +174,73 @@ html[data-theme="dark"] .sc-door h2 { color: var(--ork-text); background: none;
             <?php endforeach; ?>
         <?php endif; ?>
     </div>
+
+    <?php if ($isOrkAdmin): ?>
+    <?php /*
+        ORK Admins only. The doors above are drawn from the offices a viewer holds; a
+        global admin holds none, so until this panel they had no way in but the address
+        bar. Listing every kingdom and park would be hundreds of doors, so it is a
+        search: SearchAjax/universal, the site's own header search, which already
+        answers with kingdoms and parks. Each result links to the same two routes the
+        officer doors use, and each of those re-checks authority itself.
+    */ ?>
+    <section class="rp-filter-card sc-admin" aria-labelledby="sc-admin-title">
+        <span class="sc-admin-badge"><i class="fa-solid fa-user-shield"></i> ORK Admin</span>
+        <h2 id="sc-admin-title">Open Scrollery for any kingdom or park</h2>
+        <p>You are seeing this because you are an ORK Admin. Officers only see the kingdoms and parks they hold office in; an admin can print for any of them, so search for one here.</p>
+        <label class="sc-door-scopes-label" for="sc-admin-search">Kingdom or park</label>
+        <input type="search" id="sc-admin-search" class="sc-admin-search" placeholder="Start typing a name&hellip;" autocomplete="off">
+        <ul class="sc-admin-results" id="sc-admin-results" aria-live="polite"></ul>
+        <p class="sc-admin-none" id="sc-admin-none" hidden>No kingdom or park matches that.</p>
+    </section>
+    <script>
+    (function () {
+        var input = document.getElementById('sc-admin-search');
+        var list  = document.getElementById('sc-admin-results');
+        var none  = document.getElementById('sc-admin-none');
+        if (!input || !list) { return; }
+        var UIR = <?= json_encode(UIR) ?>;
+        var timer = null, latest = 0;
+
+        function esc(s) {
+            return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+                return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+            });
+        }
+
+        function row(type, id, name, sub) {
+            var base = UIR + 'Scrollery/';
+            var tail = '/' + type + '/' + parseInt(id, 10);
+            return '<li><span class="sc-admin-name"><i class="fa-solid ' + (type === 'kingdom' ? 'fa-crown' : 'fa-shield-halved') + '"></i> '
+                + esc(name) + (sub ? ' <span class="sc-admin-sub">' + esc(sub) + '</span>' : '') + '</span>'
+                + '<a class="adm-btn adm-btn-primary" href="' + base + 'create' + tail + '">New Scroll</a>'
+                + '<a class="adm-btn adm-btn-ghost" href="' + base + 'bulk' + tail + '">Bulk Print</a></li>';
+        }
+
+        function search(term) {
+            var mine = ++latest;
+            fetch(UIR + 'SearchAjax/universal&q=' + encodeURIComponent(term), { credentials: 'same-origin' })
+                .then(function (r) { return r.json(); })
+                .then(function (d) {
+                    if (mine !== latest) { return; }   /* a slower, older answer */
+                    var html = '';
+                    (d.kingdoms || []).forEach(function (k) { html += row('kingdom', k.id, k.name, 'Kingdom'); });
+                    (d.parks || []).forEach(function (p) { html += row('park', p.id, p.name, p.kingdom ? 'Park in ' + p.kingdom : 'Park'); });
+                    list.innerHTML = html;
+                    none.hidden = html !== '';
+                })
+                .catch(function () { if (mine === latest) { list.innerHTML = ''; none.hidden = false; } });
+        }
+
+        input.addEventListener('input', function () {
+            var term = input.value.trim();
+            clearTimeout(timer);
+            if (term.length < 2) { latest++; list.innerHTML = ''; none.hidden = true; return; }
+            timer = setTimeout(function () { search(term); }, 250);
+        });
+    }());
+    </script>
+    <?php endif; ?>
 
     <p class="sc-credit">
         Certificates derive from the
