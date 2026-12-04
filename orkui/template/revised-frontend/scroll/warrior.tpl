@@ -31,7 +31,7 @@ $rank = (int) $s['rank'];
              With a Custom Border it draws bg_10-noborder.jpg instead: the same ground
              with its painted frame taken out, so the knot is the only frame. */ ?>
     <?php if ($rank === 10): ?>
-        <img data-sc-ground <?= scroll_art_attrs(scroll_custom_ground($s, 'warrior/bg_10.jpg')) ?> style="mix-blend-mode:soft-light" alt="">
+        <img data-sc-ground <?= scroll_art_attrs(scroll_custom_ground($s, 'warrior/bg_10.jpg')) ?><?= scroll_ground_twins_attr(scroll_custom_ground($s, 'warrior/bg_10.jpg'), 'mix-blend-mode:soft-light') ?> alt="">
     <?php endif; ?>
 
 <?php /* The exact-colour knot sits BELOW the heraldry (spec), so arms an officer scales

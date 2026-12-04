@@ -1402,6 +1402,18 @@
       "print": { "file": "warrior/bg_10-noborder.webp", "bytes": 210160 },
       "display": { "file": "warrior/bg_10-noborder_display.webp", "bytes": 33328, "dimensions": "850x1100" }
     },
+    "warrior/bg_10-plain-edge.jpg": {
+      "sha": "abf2272ff43dcfe1",
+      "bytes": 464661,
+      "print": { "file": "warrior/bg_10-plain-edge.webp", "bytes": 268684 },
+      "display": { "file": "warrior/bg_10-plain-edge_display.webp", "bytes": 45196, "dimensions": "850x1100" }
+    },
+    "warrior/bg_10-plain.jpg": {
+      "sha": "94cb812ce4f1369e",
+      "bytes": 1492586,
+      "print": { "file": "warrior/bg_10-plain.webp", "bytes": 682190 },
+      "display": { "file": "warrior/bg_10-plain_display.webp", "bytes": 107474, "dimensions": "850x1100" }
+    },
     "warrior/bg_10.jpg": {
       "sha": "5e951d32db902167",
       "bytes": 1019847,

@@ -369,6 +369,9 @@ class Scroll extends Ork3
         // Flame keeps its fire and rock: the foot of its knot is hidden behind the rock,
         // so a frame alone would have no bottom edge. Only the parchment goes.
         'flame/bg.jpg'     => 'flame/bg-plain.jpg',
+        // Tenth-level warrior, like flame, keeps its fire and rock. Its phoenix is white
+        // light, so on white it is redrawn in pale gold.
+        'warrior/bg_10.jpg' => 'warrior/bg_10-plain.jpg',
         // Zodiac loses its night sky and the torn sheet with it; the twelve signs stay
         // where they were. Both plates carry the same signs, so they share one twin.
         'zodiac/bg_generic.jpg' => 'zodiac/bg-plain.jpg',
@@ -389,6 +392,7 @@ class Scroll extends Ork3
      */
     public const PLAIN_BLEED_GROUNDS = [
         'flame/bg.jpg' => 'flame/bg-plain-edge.jpg',
+        'warrior/bg_10.jpg' => 'warrior/bg_10-plain-edge.jpg',
     ];
 
     /**
@@ -4221,9 +4225,11 @@ function scroll_art_attrs(string $relative): string
  * The URLs ride on the element and scrollery.css swaps them in; nothing is fetched
  * for a twin that is not drawn.
  */
-function scroll_ground_twins_attr(string $relative): string
+function scroll_ground_twins_attr(string $relative, string $style = ''): string
 {
-    $vars = '';
+    // $style: the plate's own inline style, for a ground that has one. An element
+    // takes one style attribute, so the two are written together.
+    $vars = $style === '' ? '' : rtrim($style, ';') . ';';
     $twins = [
         '--sc-plain-art'       => Scroll::PLAIN_GROUNDS,
         '--sc-bleed-art'       => Scroll::BLEED_GROUNDS,
