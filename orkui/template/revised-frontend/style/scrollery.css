@@ -808,6 +808,20 @@
     height: 100%;
 }
 
+/* Jovious paints its knotwork into the ground, 42 to 56px in from the plate's edge.
+   The certificate's own ground is still fading in out there (it is not solid until
+   about 96px from the paper edge), so the unscaled copy's frame showed through the
+   fade as a second, fainter frame just outside the real one. The ground is plain
+   cloth apart from the knot, so the copy is enlarged until its frame is off the sheet
+   and only cloth is left in the band. Keyed on the file, so the custom order's
+   jovious ground is covered too.
+
+   Garber has a faint version of the same thing along its foot, but its spool and
+   needle reach too far into the plate for an enlargement to clear them. */
+.sc-paper-bleed > img[src*="jovious/bg"] {
+    transform: scale(1.2);
+}
+
 .sc-paper-trim {
     transform: scale(var(--sc-paper-scale, 1));
     transform-origin: 50% 50%;

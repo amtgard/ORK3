@@ -23,7 +23,7 @@
              Custom Border swaps in bg-noborder.jpg — the same ground, frame removed —
              and draws its knot over it: in match mode straight on the ground, where
              the painted one was; in exact mode just below the heraldry. */ ?>
-    <img data-sc-ground <?= scroll_art_attrs(scroll_custom_ground($s, 'jovious/bg.jpg')) ?> alt="">
+    <img data-sc-ground <?= scroll_art_attrs(scroll_custom_ground($s, 'jovious/bg.jpg')) ?><?= scroll_plain_ground_attr(scroll_custom_ground($s, 'jovious/bg.jpg')) ?> alt="">
 <?php scroll_custom_border_slot($s, 'match'); ?>
 
 <?php /* The exact-colour knot sits BELOW the heraldry (spec), so arms an officer scales

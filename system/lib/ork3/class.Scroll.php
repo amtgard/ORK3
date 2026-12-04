@@ -365,6 +365,7 @@ class Scroll extends Ork3
      */
     public const PLAIN_GROUNDS = [
         'garber/linen.jpg' => 'garber/linen-plain.jpg?v=1',
+        'jovious/bg.jpg'   => 'jovious/bg-plain.jpg?v=1',
     ];
 
     /**
