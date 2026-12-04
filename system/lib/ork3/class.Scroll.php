@@ -366,7 +366,17 @@ class Scroll extends Ork3
     public const PLAIN_GROUNDS = [
         'garber/linen.jpg' => 'garber/linen-plain.jpg',
         'jovious/bg.jpg'   => 'jovious/bg-plain.jpg',
+        // Drawn in place of bg.jpg when a Custom Border is on: the same cloth with the
+        // painted knot already taken out, so its plain-paper twin is no picture at all.
+        'jovious/bg-noborder.jpg' => self::PLAIN_WHITE,
     ];
+
+    /**
+     * Sentinel in PLAIN_GROUNDS: the twin is a blank white plate rather than a file.
+     * The data URI scroll_ground_twins_attr() emits for it, percent-encoded throughout
+     * so it carries no quote of either kind into the style attribute.
+     */
+    public const PLAIN_WHITE = 'data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%272550%27 height=%273300%27%3E%3Crect width=%27100%25%27 height=%27100%25%27 fill=%27%23fff%27/%3E%3C/svg%3E';
 
     /**
      * Grounds whose full-sheet copy (Sheet()) is a different file: the outer band of
@@ -4191,7 +4201,8 @@ function scroll_ground_twins_attr(string $relative): string
     $vars = '';
     foreach (['--sc-plain-art' => Scroll::PLAIN_GROUNDS, '--sc-bleed-art' => Scroll::BLEED_GROUNDS] as $name => $map) {
         if (isset($map[$relative])) {
-            $vars .= $name . ':url(\'' . scroll_e(scroll_art($map[$relative])) . '\');';
+            $twin  = $map[$relative];
+            $vars .= $name . ':url(\'' . scroll_e($twin === Scroll::PLAIN_WHITE ? $twin : scroll_art($twin)) . '\');';
         }
     }
 
