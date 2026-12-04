@@ -468,7 +468,7 @@ foreach ($Scrolls as $scrollery_scan) {
                     <input type="checkbox" id="sc-plain"<?= $scrollery_plain ? ' checked' : '' ?>>
                     <span>Plain paper (no parchment)</span>
                 </label>
-                <p class="sc-opt-help" id="sc-plain-help">Leaves the parchment texture off, for printing on specialty paper or saving ink. Designs painted with their own background (Flame, Zodiac, tenth-level Warrior and the Owl cyanotype) print unchanged.</p>
+                <p class="sc-opt-help" id="sc-plain-help">Leaves the parchment texture off, for printing on specialty paper or saving ink. Flame keeps its fire and Zodiac keeps only its signs. Tenth-level Warrior and the Owl cyanotype are painted with their own background and print unchanged.</p>
             </div>
             <?php if ($scrollery_heraldry_choice): ?>
             <?php /*

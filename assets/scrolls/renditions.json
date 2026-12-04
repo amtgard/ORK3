@@ -454,6 +454,18 @@
       "print": { "file": "flame/bg-edge.webp", "bytes": 326126 },
       "display": { "file": "flame/bg-edge_display.webp", "bytes": 54518, "dimensions": "850x1100" }
     },
+    "flame/bg-plain-edge.jpg": {
+      "sha": "7c60904ec6354417",
+      "bytes": 452184,
+      "print": { "file": "flame/bg-plain-edge.webp", "bytes": 264288 },
+      "display": { "file": "flame/bg-plain-edge_display.webp", "bytes": 48230, "dimensions": "850x1100" }
+    },
+    "flame/bg-plain.jpg": {
+      "sha": "a6d09667a8ea889d",
+      "bytes": 1661385,
+      "print": { "file": "flame/bg-plain.webp", "bytes": 761790 },
+      "display": { "file": "flame/bg-plain_display.webp", "bytes": 122772, "dimensions": "850x1100" }
+    },
     "flame/bg.jpg": {
       "sha": "f6e660f96058931f",
       "bytes": 803187,
@@ -1456,11 +1468,29 @@
       "print": { "file": "warrior/symbol_9.webp", "bytes": 1505222 },
       "display": { "file": "warrior/symbol_9_display.webp", "bytes": 47314, "dimensions": "850x367" }
     },
+    "zodiac/bg-plain.jpg": {
+      "sha": "7a9351ac7758d59e",
+      "bytes": 292853,
+      "print": { "file": "zodiac/bg-plain.webp", "bytes": 51608 },
+      "display": { "file": "zodiac/bg-plain_display.webp", "bytes": 7778, "dimensions": "850x1100" }
+    },
+    "zodiac/bg_generic-edge.jpg": {
+      "sha": "bfa857bab8a1c723",
+      "bytes": 347889,
+      "print": { "file": "zodiac/bg_generic-edge.webp", "bytes": 195688 },
+      "display": { "file": "zodiac/bg_generic-edge_display.webp", "bytes": 11296, "dimensions": "850x1100" }
+    },
     "zodiac/bg_generic.jpg": {
       "sha": "1757a2e00091ea71",
       "bytes": 915438,
       "print": null,
       "display": { "file": "zodiac/bg_generic_display.webp", "bytes": 135986, "dimensions": "850x1100" }
+    },
+    "zodiac/bg_rank-edge.jpg": {
+      "sha": "d486d2f3de65c002",
+      "bytes": 348769,
+      "print": { "file": "zodiac/bg_rank-edge.webp", "bytes": 187250 },
+      "display": { "file": "zodiac/bg_rank-edge_display.webp", "bytes": 11628, "dimensions": "850x1100" }
     },
     "zodiac/bg_rank.jpg": {
       "sha": "4ea7410e2b9df458",

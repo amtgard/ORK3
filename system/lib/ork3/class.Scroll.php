@@ -366,9 +366,29 @@ class Scroll extends Ork3
     public const PLAIN_GROUNDS = [
         'garber/linen.jpg' => 'garber/linen-plain.jpg',
         'jovious/bg.jpg'   => 'jovious/bg-plain.jpg',
+        // Flame keeps its fire and rock: the foot of its knot is hidden behind the rock,
+        // so a frame alone would have no bottom edge. Only the parchment goes.
+        'flame/bg.jpg'     => 'flame/bg-plain.jpg',
+        // Zodiac loses its night sky and the torn sheet with it; the twelve signs stay
+        // where they were. Both plates carry the same signs, so they share one twin.
+        'zodiac/bg_generic.jpg' => 'zodiac/bg-plain.jpg',
+        'zodiac/bg_rank.jpg'    => 'zodiac/bg-plain.jpg',
         // Drawn in place of bg.jpg when a Custom Border is on: the same cloth with the
         // painted knot already taken out, so its plain-paper twin is no picture at all.
         'jovious/bg-noborder.jpg' => self::PLAIN_WHITE,
+    ];
+
+    /**
+     * What Sheet()'s full-sheet copy draws on plain paper, for a plain twin that still
+     * has a picture running to the sheet edge. Without an entry the copy goes blank
+     * white, which is right for a frame on bare paper and wrong for flame, whose fire
+     * and rock would stop short of the edge. Same idea as BLEED_GROUNDS: the twin with
+     * its side emblems taken out of the band.
+     *
+     * @var array<string, string>
+     */
+    public const PLAIN_BLEED_GROUNDS = [
+        'flame/bg.jpg' => 'flame/bg-plain-edge.jpg',
     ];
 
     /**
@@ -392,6 +412,10 @@ class Scroll extends Ork3
     public const BLEED_GROUNDS = [
         'garber/linen.jpg' => 'garber/linen-edge.jpg',
         'flame/bg.jpg'     => 'flame/bg-edge.jpg',
+        // Zodiac's torn sheet rises to 35px from the top edge, inside the band itself,
+        // and its stars doubled against the certificate's. The twins are open sky.
+        'zodiac/bg_generic.jpg' => 'zodiac/bg_generic-edge.jpg',
+        'zodiac/bg_rank.jpg'    => 'zodiac/bg_rank-edge.jpg',
     ];
 
     /**
@@ -4192,6 +4216,7 @@ function scroll_art_attrs(string $relative): string
  * --sc-bleed-art  Scroll::BLEED_GROUNDS. What Scroll::Sheet()'s full-sheet copy draws
  *                 instead of the plate itself, for a plate whose art would otherwise
  *                 show round the certificate's edge.
+ * --sc-plain-bleed-art  Scroll::PLAIN_BLEED_GROUNDS. The same, on plain paper.
  *
  * The URLs ride on the element and scrollery.css swaps them in; nothing is fetched
  * for a twin that is not drawn.
@@ -4199,7 +4224,12 @@ function scroll_art_attrs(string $relative): string
 function scroll_ground_twins_attr(string $relative): string
 {
     $vars = '';
-    foreach (['--sc-plain-art' => Scroll::PLAIN_GROUNDS, '--sc-bleed-art' => Scroll::BLEED_GROUNDS] as $name => $map) {
+    $twins = [
+        '--sc-plain-art'       => Scroll::PLAIN_GROUNDS,
+        '--sc-bleed-art'       => Scroll::BLEED_GROUNDS,
+        '--sc-plain-bleed-art' => Scroll::PLAIN_BLEED_GROUNDS,
+    ];
+    foreach ($twins as $name => $map) {
         if (isset($map[$relative])) {
             $twin  = $map[$relative];
             $vars .= $name . ':url(\'' . scroll_e($twin === Scroll::PLAIN_WHITE ? $twin : scroll_art($twin)) . '\');';
