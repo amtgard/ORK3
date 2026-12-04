@@ -9100,7 +9100,7 @@ class Report extends Ork3
         return array(
             'version' => '3.5.8',
             'name'    => 'Dragon II',
-            'date'    => '2026-11-30',
+            'date'    => '2026-12-03',
             'blurb'   => 'The Scrollery: award certificates printed from the ORK record by players, officers and whole courts, with custom scrolls, a new typesetting engine and a deeper Court Planner behind them.',
             'features' => array(
                 $featPrints,

@@ -8,7 +8,7 @@
 // Bump WHATS_NEW_VERSION whenever you add new items — every logged-in user will see
 // the modal once on their next page load, then not again until the version changes.
 if (!defined('WHATS_NEW_VERSION')) {
-    define('WHATS_NEW_VERSION', '2026-11-30');
+    define('WHATS_NEW_VERSION', '2026-12-03');
 }
 
 // Application version — shown in the site footer. Change this if you change the above date.
@@ -19,10 +19,9 @@ if (!defined('ORK_VERSION')) {
 // An array of releases, each with a version, date, and array of items. Each item has an icon (Font Awesome class), title, and body. Make sure the latest
 // version matches the ORK_VERSION above, and that the date is in YYYY-MM-DD format and matches the WHATS_NEW_VERSION above.
 $WHATS_NEW_ITEMS = [
-    // The 3.5.8 date is a placeholder until release day. Set the real date here, in
-    // WHATS_NEW_VERSION above, and in Report::_rfuDragonIIRelease(); it must be later
-    // than 3.5.7's or Release Notes sorts the two backwards.
-    ['version' => '3.5.8 Dragon II', 'date' => '2026-11-30', 'items' => [
+    // The 3.5.8 date also lives in WHATS_NEW_VERSION above and in
+    // Report::_rfuDragonIIRelease(); keep the three in step.
+    ['version' => '3.5.8 Dragon II', 'date' => '2026-12-03', 'items' => [
         ['icon' => 'fas fa-scroll', 'title' => 'Welcome to the Scrollery', 'body' => 'The ORK now prints award certificates. Open Scrollery: Digital Scroll Builder under Reports and Utilities on the ORK home page. Recipient, rank, date, giver and issuing park all come from the award record, and all sixteen ladder orders have their own design, from Battle to Zodiac, with archery printed under your kingdom\'s own name for it.'],
         ['icon' => 'fas fa-print', 'title' => 'Print Your Own Scrolls', 'body' => 'Click Print My Scrolls on your profile to print any award on your record the Scrollery can draw. Knighthoods, masterhoods, paragons, noble titles and offices are left to your scribes on purpose, so an award with no Print button is not a fault.'],
         ['icon' => 'fas fa-layer-group', 'title' => 'One Scroll or a Whole Event', 'body' => 'Officers print a scroll while granting an award, or every certificate from an event or date range, up to 200 at once, from the Scrolls card in Admin Tasks on a kingdom or park page. Awards lists show Print only where you may print, and the Add Award window has one too.'],
