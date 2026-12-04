@@ -199,6 +199,14 @@ $scrollery_configure = isset($_GET['configure']) && (string) $_GET['configure'] 
  * officer's typo into a layout they did not ask for prints the wrong thing.
  */
 $scrollery_trim = isset($_GET['trim']) && (string) $_GET['trim'] === '1';
+
+/*
+ * &plain=1 — plain paper: the parchment texture is left off, for printing on
+ * specialty paper or saving ink. An attribute the stylesheet reads, like the reason
+ * lines, and remembered per browser by the script further down. Only the shared
+ * parchment plate goes; a ground with its frame or art painted into it stays.
+ */
+$scrollery_plain = isset($_GET['plain']) && (string) $_GET['plain'] === '1';
 $scrollery_up   = (int) ($_GET['up'] ?? 0);
 if (!in_array($scrollery_up, [2, 4], true)) {
     $scrollery_up = 0;
@@ -256,6 +264,7 @@ if ($scrollery_ref !== ''
       <?php if ($scrollery_configure): ?>data-sc-configure="1"<?php endif; ?>
       <?php if ($scrollery_sig_run !== ''): ?>data-sc-sig-run="<?= scroll_e($scrollery_sig_run) ?>"<?php endif; ?>
       <?php if (!$scrollery_lines): ?>data-scroll-lines="0"<?php endif; ?>
+      <?php if ($scrollery_plain): ?>data-scroll-plain="1"<?php endif; ?>
       <?php if ($scrollery_trim): ?>data-scroll-trim="1"<?php endif; ?>
       <?php if ($scrollery_up): ?>data-scroll-up="<?= $scrollery_up ?>"<?php endif; ?>>
 <?php /*
@@ -452,6 +461,15 @@ foreach ($Scrolls as $scrollery_scan) {
                 <p class="sc-opt-help">The ruled lines behind the citation, for finishing a certificate by hand.</p>
             </div>
             <?php endif; /* officer tools */ ?>
+            <?php /* Plain paper. Outside the officer tools on purpose: a player printing
+                     their own scroll onto specialty paper is who asked for it. */ ?>
+            <div class="sc-opt" id="sc-plain-opt">
+                <label class="sc-opt-check">
+                    <input type="checkbox" id="sc-plain"<?= $scrollery_plain ? ' checked' : '' ?>>
+                    <span>Plain paper (no parchment)</span>
+                </label>
+                <p class="sc-opt-help" id="sc-plain-help">Leaves the parchment texture off, for printing on specialty paper or saving ink. Designs painted with their own background (Flame, Garber, Jovious, Zodiac, tenth-level Warrior and the Owl cyanotype) print unchanged.</p>
+            </div>
             <?php if ($scrollery_heraldry_choice): ?>
             <?php /*
                 The run's arms — &heraldry=. Offered on a reprint and a court run only; a
@@ -734,6 +752,61 @@ foreach ($Scrolls as $scrollery_scan) {
     if (stored !== document.body.getAttribute('data-scroll-face')) {
         Hand.apply(document.body, stored, document);
     }
+}());
+</script>
+<script>
+/*
+ * The plain-paper switch. scrollery.css blanks the parchment plate under
+ * body[data-scroll-plain="1"]; this keeps the box, the attribute, the URL and the
+ * remembered choice in step. Remembered per browser because a batched run opens one
+ * tab per batch, and somebody printing on specialty paper wants every tab plain.
+ */
+(function () {
+    var box = document.getElementById('sc-plain');
+    if (!box) { return; }
+    var KEY = 'sc-plain';
+    var body = document.body;
+
+    /* Nothing on this page draws the parchment plate: say so rather than offer a
+       switch that changes nothing. */
+    if (!document.querySelector('.award-template [data-sc-ground="parchment"]')) {
+        box.checked = false;
+        box.disabled = true;
+        body.removeAttribute('data-scroll-plain');
+        var help = document.getElementById('sc-plain-help');
+        if (help) {
+            help.textContent = document.querySelectorAll('.award-template').length === 1
+                ? 'This design is painted with its own background, so there is no parchment layer to leave off.'
+                : 'These designs are painted with their own backgrounds, so there is no parchment layer to leave off.';
+        }
+        return;
+    }
+
+    function apply(on) {
+        if (on) { body.setAttribute('data-scroll-plain', '1'); }
+        else { body.removeAttribute('data-scroll-plain'); }
+        box.checked = on;
+    }
+
+    /* An explicit &plain= is this print's stated intent and beats the remembered
+       choice, as &face= and &lines= do. */
+    if (!/[?&]plain=/.test(window.location.search)) {
+        var remembered = false;
+        try { remembered = window.localStorage.getItem(KEY) === '1'; } catch (e) { /* private mode */ }
+        apply(remembered);
+    }
+
+    box.addEventListener('change', function () {
+        var on = box.checked;
+        apply(on);
+        try { window.localStorage.setItem(KEY, on ? '1' : '0'); } catch (e) { /* private mode */ }
+        try {
+            /* Only ever plain=1 on the URL: absent already means parchment. */
+            var next = (window.location.search || '').replace(/([?&])plain=[^&]*&?/, '$1').replace(/[?&]$/, '');
+            if (on) { next += (next === '' ? '?' : '&') + 'plain=1'; }
+            window.history.replaceState(null, '', window.location.pathname + next + window.location.hash);
+        } catch (e) { /* older browser: the attribute swap still worked */ }
+    });
 }());
 </script>
 <script>

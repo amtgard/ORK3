@@ -3338,3 +3338,57 @@ html.sc-webkit svg[data-scroll-frame] {
         mask-image: none !important;
     }
 }
+
+
+/* ==========================================================================
+   Plain paper — body[data-scroll-plain="1"], the print page's "Plain paper" option.
+
+   The parchment plate is replaced by a white one rather than hidden. Hidden, the
+   layers above it would have nothing to blend against: .sc-paper-trim is a
+   transformed box, so it is its own compositing group, and a soft-light wash or a
+   multiplied frame over an empty group paints as a flat grey sheet (Battle arcane did
+   exactly that). A white plate keeps every blend above it honest and costs no ink.
+
+   An image, not a background colour, so it survives a print with "Background
+   graphics" turned off, which is what someone saving ink is likely to try.
+
+   Only [data-sc-ground="parchment"], the shared texture (_parchment.tpl, and the
+   custom order's parchment ground). Grounds with a frame or art painted into them
+   keep the bare attribute and are untouched. The rule reaches both copies: the
+   certificate's own plate and the full-sheet one in .sc-paper-bleed.
+   ========================================================================== */
+[data-scroll-plain="1"] [data-sc-ground="parchment"] {
+    content: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='2550' height='3300'%3E%3Crect width='100%25' height='100%25' fill='%23fff'/%3E%3C/svg%3E");
+}
+
+/* The certificate's own ground normally fades out over its outer 60px so a patterned
+   ground meets its full-sheet copy without a seam. White on white has no seam to
+   hide, and a thinned plate leaves the soft-light washes above it (Battle arcane,
+   Smith) less to blend against. */
+[data-scroll-plain="1"] .sc-paper-trim [data-sc-ground="parchment"] {
+    -webkit-mask-image: none;
+    mask-image: none;
+}
+
+/* Those washes are the same size as the plate, and a PDF rasteriser anti-aliases the
+   two edges separately, so the wash's outermost pixel lands on nothing and prints as
+   a grey hairline round the certificate. On parchment it is lost in the texture; on
+   white it is the only mark out there. Pulled in 4px (0.013in), the wash ends on
+   solid plate. Warrior is left out: tenth level's soft-light layer IS its ground. */
+[data-scroll-plain="1"] .sc-paper-trim .award-template:not([data-order="warrior"]) > img[style*="soft-light"] {
+    clip-path: inset(4px);
+}
+
+/* Griffin draws its emblem as two soft-light passes and nothing else, so against
+   white it is not there at all: soft-light over white is white. The art is a grey
+   drawing that takes its tan from the parchment, so on plain paper one pass is
+   multiplied at a pencil weight and warmed, and the second is dropped. */
+[data-scroll-plain="1"] .award-template[data-order="griffon"] .centre-bottom > img[style*="soft-light"] {
+    mix-blend-mode: multiply !important;
+    filter: sepia(0.6);
+    opacity: 0.5;
+}
+
+[data-scroll-plain="1"] .award-template[data-order="griffon"] .centre-bottom + .centre-bottom > img[style*="soft-light"] {
+    visibility: hidden;
+}
