@@ -34,6 +34,10 @@ if ($error === '') {
 .sc-wrap      { max-width: 720px; margin: 0 auto 60px; }
 /* .sc-alert / .sc-alert-error come from scrollery-list.css, shared with Bulk. */
 .sc-next      { margin-top: 18px; text-align: left; }
+/* The theme's dark link tint (`html[data-theme="dark"] #theme_container a`) is an id
+   selector and would turn this button's white label blue; answered at its own weight. */
+html[data-theme="dark"] #theme_container .sc-next a.adm-btn-primary,
+html[data-theme="dark"] #theme_container .sc-next a.adm-btn-primary:hover { color: #fff; }
 </style>
 
 <div class="rp-root sc-wrap">

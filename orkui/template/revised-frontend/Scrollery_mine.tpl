@@ -73,6 +73,15 @@ $displayTitle = static function (array $a): string {
    flex row keeps the gap honest once the phone breakpoint left-aligns. */
 .sc-actions     { text-align: right; white-space: nowrap; }
 .sc-actions .adm-btn + .adm-btn { margin-left: 6px; }
+/* reports.css colours every link in a report table with the accent, which outranks
+   .adm-btn-primary and leaves indigo text on the blue Print button. In dark mode the
+   theme's `html[data-theme="dark"] #theme_container a` link tint does the same with an
+   id selector, so that one is answered at its own weight. */
+.rp-table-area table.dataTable tbody .sc-actions a.adm-btn-primary,
+.rp-table-area table.dataTable tbody .sc-actions a.adm-btn-primary:hover,
+html[data-theme="dark"] #theme_container .sc-actions a.adm-btn-primary,
+html[data-theme="dark"] #theme_container .sc-actions a.adm-btn-primary:hover { color: #fff; }
+.rp-table-area table.dataTable tbody .sc-actions a.adm-btn:hover { text-decoration: none; }
 .sc-credit      { margin-top: 22px; font-size: 11px; color: var(--rp-text-muted); line-height: 1.6;
                   text-align: left; }
 /* The toolbar above the table: the hand and the reason lines every link carries.
