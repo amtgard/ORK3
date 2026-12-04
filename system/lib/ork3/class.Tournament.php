@@ -1147,6 +1147,17 @@ class Tournament extends Ork3
 
     public function AddParticipant($request)
     {
+        // Legend status: refuse new participation by a Legend (upstream 2eaa0a702).
+        $entrants = [(int)($request['MundaneId'] ?? 0)];
+        foreach ((array)($request['Members'] ?? []) as $member) {
+            $entrants[] = (int)($member['MundaneId'] ?? 0);
+        }
+        foreach ($entrants as $entrant) {
+            if (Legend::isLegend($entrant)) {
+                return NoAuthorization(Legend::REFUSED);
+            }
+        }
+
         if (!$this->check_auth($request)) {
             return NoAuthorization();
         }
@@ -2149,6 +2160,17 @@ class Tournament extends Ork3
 
     public function RegisterTeam($request)
     {
+        // Legend status: refuse new participation by a Legend (upstream 2eaa0a702).
+        $entrants = [(int)($request['MundaneId'] ?? 0)];
+        foreach ((array)($request['Members'] ?? []) as $member) {
+            $entrants[] = (int)($member['MundaneId'] ?? 0);
+        }
+        foreach ($entrants as $entrant) {
+            if (Legend::isLegend($entrant)) {
+                return NoAuthorization(Legend::REFUSED);
+            }
+        }
+
         if (!$this->check_auth($request)) {
             return NoAuthorization();
         }
@@ -2587,6 +2609,17 @@ class Tournament extends Ork3
      */
     public function RegisterParticipant($request)
     {
+        // Legend status: refuse new participation by a Legend (upstream 2eaa0a702).
+        $entrants = [(int)($request['MundaneId'] ?? 0)];
+        foreach ((array)($request['Members'] ?? []) as $member) {
+            $entrants[] = (int)($member['MundaneId'] ?? 0);
+        }
+        foreach ($entrants as $entrant) {
+            if (Legend::isLegend($entrant)) {
+                return NoAuthorization(Legend::REFUSED);
+            }
+        }
+
         if (!$this->check_auth($request)) {
             return NoAuthorization();
         }

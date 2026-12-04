@@ -87,8 +87,10 @@ class Controller_Kingdom extends Controller
         $kid     = (int)$kingdom_id;
         $uid     = (int)($this->session->user_id ?? 0);
         $isAdmin = $uid > 0 && $this->Authorization->has_authority($uid, AUTH_KINGDOM, $kid, AUTH_EDIT);
+        // In-Person / Online / All (default All): informational only, never the kingdom setting.
+        $type    = isset($_GET['AttendanceType']) && is_string($_GET['AttendanceType']) ? $_GET['AttendanceType'] : 'all';
         $this->load_model('KingdomProfile');
-        $result = $this->KingdomProfile->extended_park_averages($kid, $isAdmin);
+        $result = $this->KingdomProfile->extended_park_averages($kid, $isAdmin, $type);
         header('Content-Type: application/json');
         echo json_encode($result);
         exit();
@@ -207,7 +209,8 @@ class Controller_Kingdom extends Controller
         // Same-slug kingdom-original ladders, so the rank pickers can say when the
         // recipient already holds the equivalent ladder in another kingdom.
         // Informational only -- see Award::pseudoLadderSiblings().
-        $this->data['PseudoLadderSiblings'] = (new Award())->pseudoLadderSiblings();
+        $this->load_model('Award');
+        $this->data['PseudoLadderSiblings'] = $this->Award->pseudo_ladder_siblings();
         $this->template = '../revised-frontend/Kingdomnew_index.tpl';
         $kingdom_id = preg_replace('/[^0-9]/', '', $kingdom_id);
         if (!valid_id($kingdom_id)) {
@@ -374,6 +377,7 @@ class Controller_Kingdom extends Controller
 
         $uid = $kn_uid;
         $this->data['IsLoggedIn']       = $uid > 0;
+        $this->data['CurrentUserId']    = $uid;
 
         // Pin the logged-in user's home park to the first slot in the parks list
         $this->data['UserParkId'] = $uid > 0 ? $this->KingdomProfile->user_home_park_id($uid) : 0;
@@ -382,6 +386,10 @@ class Controller_Kingdom extends Controller
         $this->data['knCanManageBanner'] = $this->data['CanEditKingdom'];
         $this->data['CanManageKingdom'] = $uid > 0
             && $this->Authorization->has_authority($uid, AUTH_KINGDOM, (int)$kingdom_id, AUTH_CREATE);
+        // The Scrolls links ask Scrollery's own issuing gate (AUTH_EDIT), the one
+        // Scrollery/create and /bulk enforce, not CanManageKingdom's AUTH_CREATE.
+        $this->load_model('Scrollery');
+        $this->data['CanIssueScrolls'] = $uid > 0 && $this->Scrollery->may_issue_for($uid, 'kingdom', (int)$kingdom_id);
         // Bonus Credits button + modal: kingdom EDIT hands credits out, CREATE
         // also defines them, and a named manager does both with no kingdom row.
         $this->load_model('BonusCredit');
@@ -497,6 +505,10 @@ class Controller_Kingdom extends Controller
                 if (($cfg['Key'] ?? '') === 'IncludePrincipalityInStatistics' && !$hasChildPrinz) {
                     continue;
                 }
+                // CountOnlineAttendance only affects Voting Eligibility — hide it where there are no voting rules.
+                if (($cfg['Key'] ?? '') === 'CountOnlineAttendance' && empty($this->data['ShowVotingEligibleLink'])) {
+                    continue;
+                }
                 $adminConfig[] = $cfg;
             }
             $this->data['AdminConfig']     = $adminConfig;
@@ -533,7 +545,8 @@ class Controller_Kingdom extends Controller
             $this->data['SystemAwards'] = $sysAwards;
         }
 
-        $this->data['CallerIsOrkAdmin']    = $uid > 0 && Ork3::$Lib->authorization->HasAuthority($uid, AUTH_ADMIN, 0, AUTH_EDIT);
+        $this->load_model('Authorization');
+        $this->data['CallerIsOrkAdmin']    = $uid > 0 && $this->Authorization->has_authority((int) $uid, AUTH_ADMIN, 0, AUTH_EDIT);
         $this->data['CanManageCourt']      = $uid > 0 && $this->Court->can_manage($uid, (int)$kingdom_id, 0);
         $this->load_model('Player');
         // Offered to any officer in the kingdom (its own or any of its parks'); the modal

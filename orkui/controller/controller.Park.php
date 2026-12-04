@@ -57,12 +57,33 @@ class Controller_Park extends Controller
         $this->data['park_tournaments'] = $this->Reports->get_tournaments(null, null, $park_id);
     }
 
+    /**
+     * Park hero Avg / Week and Avg / Month for the In-Person / Online / All control
+     * (default All). Informational only; the kingdom CountOnlineAttendance setting
+     * never applies. Public, like the profile it refreshes.
+     */
+    public function attendance_averages_json($park_id = null)
+    {
+        session_write_close(); // release session lock so navigation is not blocked
+        $pid  = (int)preg_replace('/[^0-9]/', '', (string)$park_id);
+        $type = isset($_GET['AttendanceType']) && is_string($_GET['AttendanceType']) ? $_GET['AttendanceType'] : 'all';
+        $this->load_model('ParkProfile');
+        $averages = $pid > 0 ? $this->ParkProfile->attendance_averages($pid, $type) : ['MonthlyAvg' => 0, 'WeeklyAvg' => 0];
+        header('Content-Type: application/json');
+        echo json_encode([
+            'WeeklyAvg'  => (float)$averages['WeeklyAvg'],
+            'MonthlyAvg' => (float)$averages['MonthlyAvg'],
+        ]);
+        exit();
+    }
+
     public function profile($park_id = null)
     {
         // Same-slug kingdom-original ladders, so the rank pickers can say when the
         // recipient already holds the equivalent ladder in another kingdom.
         // Informational only -- see Award::pseudoLadderSiblings().
-        $this->data['PseudoLadderSiblings'] = (new Award())->pseudoLadderSiblings();
+        $this->load_model('Award');
+        $this->data['PseudoLadderSiblings'] = $this->Award->pseudo_ladder_siblings();
         $this->template = '../revised-frontend/Parknew_index.tpl';
         $park_id = preg_replace('/[^0-9]/', '', $park_id);
         if (!valid_id($park_id)) {
@@ -291,6 +312,10 @@ class Controller_Park extends Controller
         $this->data['CanBonusCredits'] = $uid > 0 && $this->BonusCredit->can_grant($uid, (int)$park_id);
         $this->data['CanAdminPark']  = $uid > 0
             && $this->Authorization->has_authority($uid, AUTH_PARK, (int)$park_id, AUTH_CREATE);
+        // The Scrolls links ask Scrollery's own issuing gate (AUTH_EDIT), the one
+        // Scrollery/create and /bulk enforce, not CanAdminPark's AUTH_CREATE.
+        $this->load_model('Scrollery');
+        $this->data['CanIssueScrolls'] = $uid > 0 && $this->Scrollery->may_issue_for($uid, 'park', (int)$park_id);
         // Park admins can merge two players who both belong to THIS park.
         // Cross-park or cross-kingdom merges still need higher rights and are
         // performed from the kingdom profile. The server-side MergePlayer
@@ -303,7 +328,8 @@ class Controller_Park extends Controller
             ? (bool)(int)$knConfigs['AwardRecsPublic']['Value']
             : true;
         $this->data['AwardRecsPublic'] = $recsPublic;
-        $this->data['CallerIsOrkAdmin'] = $uid > 0 && Ork3::$Lib->authorization->HasAuthority($uid, AUTH_ADMIN, 0, AUTH_EDIT);
+        $this->load_model('Authorization');
+        $this->data['CallerIsOrkAdmin'] = $uid > 0 && $this->Authorization->has_authority((int) $uid, AUTH_ADMIN, 0, AUTH_EDIT);
 
         $this->data['AwardRecommendations'] = [];
         $canManagePark = $this->data['CanManagePark'] ?? false;
