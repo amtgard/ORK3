@@ -371,6 +371,7 @@ class Controller_TournamentAjax extends Controller
             $r = $this->Tournament->create_quick_bracket($this->tokenRequest($tournament_id, [
                 'Method'   => trim($_POST['Method'] ?? ''),
                 'DrawSize' => (int)($_POST['DrawSize'] ?? 0),
+                'Style'    => trim($_POST['Style'] ?? ''),
             ]));
             $this->respond($r, fn () => ['bracketId' => (int)($r['Detail'] ?? 0)]);
 
@@ -909,8 +910,10 @@ class Controller_TournamentAjax extends Controller
 
     /**
      * Event autocomplete search.
-     * Route: TournamentAjax/eventsearch&q={term}&KingdomId={kid}
+     * Route: TournamentAjax/eventsearch&q={term}&KingdomId={kid}&Recent=1
      * KingdomId (optional) scopes results to that kingdom's events.
+     * Recent=1 (optional, for creating a tournament) lists events from the last 60
+     * days onward, nearest first; without it every past event can be found.
      */
     public function eventsearch($p = null)
     {
@@ -922,7 +925,7 @@ class Controller_TournamentAjax extends Controller
             exit;
         }
         $this->load_model('Tournament');
-        $r = $this->Tournament->search_events($q, (int)($_GET['KingdomId'] ?? 0));
+        $r = $this->Tournament->search_events($q, (int)($_GET['KingdomId'] ?? 0), !empty($_GET['Recent']) ? 60 : 0);
         echo json_encode(($r['Status'] == 0) ? ($r['Detail'] ?? []) : []);
         exit;
     }

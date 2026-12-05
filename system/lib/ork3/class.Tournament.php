@@ -877,8 +877,14 @@ class Tournament extends Ork3
     private function insertBracketEntrant(int $tournament_id, int $bracket_id, array $person): array
     {
         $mid  = (int)($person['MundaneId'] ?? 0);
-        $reg  = $this->ensureRegistrant($tournament_id, $person);
-        $pnum = (int)$reg['ParticipantNumber'];
+        // A team is not a person: it gets no individual registration row and no
+        // player number (same as AssignTeamToBracket, which copies the identity's 0).
+        if (!empty($person['IsTeam'])) {
+            $pnum = 0;
+        } else {
+            $reg  = $this->ensureRegistrant($tournament_id, $person);
+            $pnum = (int)$reg['ParticipantNumber'];
+        }
 
         $this->Participant->clear();
         $this->Participant->tournament_id      = $tournament_id;
@@ -1275,6 +1281,7 @@ class Tournament extends Ork3
                     'UnitId'    => (int)($request['UnitId'] ?? 0),
                     'ParkId'    => $_park,
                     'KingdomId' => $_kingdom,
+                    'IsTeam'    => !valid_id($_mid) && !empty($request['Members']),
                 ]);
                 $_pnum = $ent['ParticipantNumber'];
                 if (!valid_id($ent['ParticipantId'])) {
@@ -1382,10 +1389,12 @@ class Tournament extends Ork3
     /**
      * Quick Bracket: an individual, manually seeded single/double-elim bracket with the defaults
      * below plus draw_size, which makes the UI render it as an empty seeded draft draw.
-     * Request: Token, TournamentId, Method (single|double), DrawSize (4|8|12|16|24|32).
+     * Request: Token, TournamentId, Method (single|double), DrawSize (4|8|12|16|24|32),
+     * Style (optional weapon style; defaults to Open Weapons, validated by AddBracket).
      */
     public function CreateQuickBracket($request)
     {
+        $style     = trim((string)($request['Style'] ?? ''));
         $method    = (string)($request['Method'] ?? '');
         $draw_size = (int)($request['DrawSize'] ?? 0);
         if (!in_array($method, ['single', 'double'], true)) {
@@ -1397,7 +1406,7 @@ class Tournament extends Ork3
         $r = $this->AddBracket([
             'Token'           => $request['Token'] ?? '',
             'TournamentId'    => (int)($request['TournamentId'] ?? 0),
-            'Style'           => 'Open Weapons',
+            'Style'           => $style !== '' ? $style : 'Open Weapons',
             'StyleNote'       => '',
             'Method'          => $method,
             'Rings'           => 1,
@@ -1730,8 +1739,11 @@ class Tournament extends Ork3
 
     /**
      * GetRegistrants($request)
-     * Returns the tournament roster: one row per registration (ork_participant
-     * rows with bracket_id IS NULL), decorated with award/warrior pills and a
+     * Returns the tournament roster of individuals: one row per registration
+     * (ork_participant rows with bracket_id IS NULL, participant_number > 0). Team
+     * identity rows carry number 0; a registration row that shares its number with a
+     * team's bracket entrant (left by the per-bracket Add Team flow before it stopped
+     * registering the team name as a person) is a team too, so it is skipped. Decorated with award/warrior pills and a
      * Brackets[] list of which brackets each registrant is assigned to (matched
      * by the tournament-stable participant_number).
      */
@@ -1752,6 +1764,10 @@ class Tournament extends Ork3
 					LEFT JOIN " . DB_PREFIX . "park park ON p.park_id = park.park_id
 					LEFT JOIN " . DB_PREFIX . "kingdom k ON k.kingdom_id = p.kingdom_id
 				WHERE p.tournament_id = $tid AND p.bracket_id IS NULL AND p.participant_number > 0
+					AND NOT EXISTS (SELECT 1 FROM " . DB_PREFIX . "participant_teams pt
+						JOIN " . DB_PREFIX . "participant tp ON tp.participant_id = pt.participant_id
+						WHERE pt.tournament_id = p.tournament_id AND pt.bracket_id IS NOT NULL
+						  AND tp.participant_number = p.participant_number)
 				ORDER BY p.participant_number";
         $r = $this->db->query($sql);
         $regs = [];
@@ -3012,8 +3028,15 @@ class Tournament extends Ork3
             // without a rating falls back to a DETERMINISTIC seed order — never a shuffle —
             // so this mode can no longer silently randomize.
             $this->seedByPerformanceScore($participants);
+        } elseif ($seeding === 'random-manual' && $this->seedsWereReordered($bracket_id)) {
+            // Random + Manual Adjust: once a reeve has dragged the roster into an order
+            // (ReorderSeeds saves it to participant.seed and logs 'seeds_reordered'),
+            // that order is the draw. Never adjusted: shuffle, as plain random does.
+            usort($participants, function ($a, $b) {
+                return ((int)$a['Seed'] - (int)$b['Seed']) ?: ((int)$a['ParticipantId'] - (int)$b['ParticipantId']);
+            });
         } else {
-            // random, random-manual, and any unknown seeding mode: randomize
+            // random, random-manual with no saved order, and any unknown mode: randomize
             shuffle($participants);
         }
 
@@ -5898,6 +5921,16 @@ class Tournament extends Ork3
      * bracket is active/complete/finalized. Per-row updates run in a transaction.
      * Request: Token, TournamentId, BracketId, Order (array seedIndex => participantId)
      */
+    /** True once ReorderSeeds has saved a dragged seed order for this bracket. */
+    private function seedsWereReordered(int $bracket_id): bool
+    {
+        $r = $this->db->query(
+            "SELECT 1 AS hit FROM " . DB_PREFIX . "tournament_event WHERE bracket_id = :bid AND type = 'seeds_reordered' LIMIT 1",
+            [':bid' => $bracket_id]
+        );
+        return (bool)($r && $r->next());
+    }
+
     public function ReorderSeeds($request)
     {
         if (!$this->check_auth($request)) {
@@ -6284,23 +6317,32 @@ class Tournament extends Ork3
     }
 
     /**
-     * SearchEvents($query, $kingdom_id = 0)
+     * SearchEvents($query, $kingdom_id = 0, $recent_days = 0)
      * Event autocomplete: event name LIKE match, joined to calendar detail,
      * kingdom and park for the display abbreviation. Read-only. A kingdom_id > 0
      * limits results to that kingdom's events (directly or via one of its parks).
+     * recent_days > 0 (1-365) keeps only occurrences that start no more than that many
+     * days ago or later, nearest to today first: the window for creating a new
+     * tournament. 0 keeps every occurrence, newest first (linking an old record).
      */
-    public function SearchEvents($query, $kingdom_id = 0)
+    public function SearchEvents($query, $kingdom_id = 0, $recent_days = 0)
     {
         $q = trim((string)$query);
         if (strlen($q) < 2) {
             return Success([]);
         }
-        $kingdom_id = (int)$kingdom_id;
-        $params     = [':q' => '%' . $q . '%'];
-        $scopeSql   = '';
+        $kingdom_id  = (int)$kingdom_id;
+        $recent_days = max(0, min(365, (int)$recent_days));
+        $params      = [':q' => '%' . $q . '%'];
+        $scopeSql    = '';
+        $orderSql    = 'ORDER BY cd.event_start DESC ';
+        if ($recent_days > 0) {
+            $scopeSql .= 'AND cd.event_start >= (NOW() - INTERVAL ' . $recent_days . ' DAY) ';
+            $orderSql  = 'ORDER BY ABS(TIMESTAMPDIFF(MINUTE, NOW(), cd.event_start)) ASC ';
+        }
         if ($kingdom_id > 0) {
             // Scope to the kingdom: kingdom-level events or events hosted by one of its parks.
-            $scopeSql        = "AND (e.kingdom_id = :kid OR p.kingdom_id = :kid2) ";
+            $scopeSql       .= "AND (e.kingdom_id = :kid OR p.kingdom_id = :kid2) ";
             $params[':kid']  = $kingdom_id;
             $params[':kid2'] = $kingdom_id;
         }
@@ -6315,7 +6357,7 @@ class Tournament extends Ork3
             . "LEFT JOIN " . DB_PREFIX . "park p ON p.park_id = e.park_id "
             . "WHERE e.name LIKE :q "
             . $scopeSql
-            . "ORDER BY cd.event_start DESC LIMIT 12",
+            . $orderSql . "LIMIT 12",
             $params
         );
         $results = [];

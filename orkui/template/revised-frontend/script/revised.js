@@ -17107,8 +17107,9 @@ function knInitAddTournamentHostPickers(config) {
         done(parks.filter(function(p) { return String(p.label).toLowerCase().indexOf(q) !== -1; }).slice(0, 12));
     });
     // Events: server-side search scoped to this kingdom (its own and its parks' events).
-    var resetEvent = bindSearch('event', 'ecd-id', 'No events found', function(term, done) {
-        fetch(config.uir + 'TournamentAjax/eventsearch&q=' + encodeURIComponent(term) + '&KingdomId=' + (parseInt(config.kingdomId, 10) || 0))
+    var resetEvent = bindSearch('event', 'ecd-id', 'No events from the last 60 days or upcoming', function(term, done) {
+        // Recent=1: creating a tournament, so offer events from the last 60 days onward.
+        fetch(config.uir + 'TournamentAjax/eventsearch&q=' + encodeURIComponent(term) + '&KingdomId=' + (parseInt(config.kingdomId, 10) || 0) + '&Recent=1')
             .then(function(r) { return r.json(); })
             .then(function(data) {
                 done((Array.isArray(data) ? data : []).map(function(ev) { return { id: ev.EcdId, label: ev.Label || ev.EventName || '' }; }));

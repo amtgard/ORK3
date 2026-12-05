@@ -13,9 +13,10 @@
     var PREF_KEY = 'tnQbPrefs';
 
     function loadPrefs() {
-        var p = { method: 'single', size: 8 };
+        var p = { method: 'single', size: 8, style: 'Open Weapons' };
         try {
             var s = JSON.parse(localStorage.getItem(PREF_KEY) || 'null');
+            if (s && typeof s.style === 'string' && s.style) p.style = s.style;
             if (s && (s.method === 'single' || s.method === 'double')) p.method = s.method;
             if (s && [4, 8, 12, 16, 24, 32].indexOf(parseInt(s.size, 10)) !== -1) p.size = parseInt(s.size, 10);
         } catch (e) {}
@@ -73,6 +74,8 @@
         var p = loadPrefs();
         setChip('tn-qb-method', p.method);
         setChip('tn-qb-size', p.size);
+        var st = document.getElementById('tn-qb-style');
+        if (st && Array.prototype.some.call(st.options, function (o) { return o.value === p.style; })) st.value = p.style;
         var fb = document.getElementById('tn-qb-feedback');
         if (fb) fb.style.display = 'none';
         var btn = document.getElementById('tn-qb-generate');
@@ -85,10 +88,12 @@
         var method = chipVal('tn-qb-method');
         var size   = parseInt(chipVal('tn-qb-size'), 10);
         var btn    = document.getElementById('tn-qb-generate');
+        var stEl   = document.getElementById('tn-qb-style');
+        var style  = stEl ? stEl.value : 'Open Weapons';
         if (!method || !size) return;
-        savePrefs({ method: method, size: size });
+        savePrefs({ method: method, size: size, style: style });
         btn.disabled = true;
-        post('TournamentAjax/tournament/' + TnConfig.tournamentId + '/quickbracket', { Method: method, DrawSize: size })
+        post('TournamentAjax/tournament/' + TnConfig.tournamentId + '/quickbracket', { Method: method, DrawSize: size, Style: style })
             .then(function (d) {
                 if (!d || d.status !== 0) {
                     btn.disabled = false;

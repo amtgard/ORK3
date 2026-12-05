@@ -94,6 +94,52 @@ if (!function_exists('tnMatchWinnerSide')) {
 		}
 	}
 }
+if (!function_exists('tnRoundName')) {
+	// One vocabulary for rounds on every surface (bracket columns, Next Up, Match
+	// Results). $maxBySide = deepest round per bracket side. Twin of JS tnRoundName().
+	function tnRoundName(string $method, string $side, int $round, array $maxBySide, bool $short = false): string {
+		$side = $side !== '' ? $side : 'winners';
+		if ($method !== 'single' && $method !== 'double') return 'Round ' . $round;
+		if ($side === 'grand-final') return $round > 1 ? 'Grand Final rematch' : 'Grand Final';
+		if ($side === 'tiebreaker-3rd') return '3rd Place match';
+		$max = (int)($maxBySide[$side] ?? $round);
+		if ($side === 'losers') {
+			$n = $round === $max ? 'Final' : 'Round ' . $round;
+			return $short ? $n : 'Second Chance ' . $n;
+		}
+		$n = $round === $max ? 'Final' : ($round === $max - 1 ? 'Semifinal' : ($round === $max - 2 ? 'Quarterfinal' : 'Round ' . $round));
+		return ($method === 'double' && !$short) ? 'Winners ' . $n : $n;
+	}
+	function tnMaxRoundBySide(array $mList): array {
+		$mx = [];
+		foreach ($mList as $m) { $sd = (string)($m['BracketSide'] ?? '') ?: 'winners'; $mx[$sd] = max($mx[$sd] ?? 0, (int)($m['Round'] ?? 0)); }
+		return $mx;
+	}
+}
+if (!function_exists('tnRosterBtnHtml')) {
+	function tnRosterBtnHtml(int $n, bool $open): string {
+		return '<i class="fas fa-chevron-' . ($open ? 'down' : 'right') . '" aria-hidden="true"></i> <i class="fas fa-users" aria-hidden="true"></i> ' . $n . ' member' . ($n === 1 ? '' : 's');
+	}
+}
+if (!function_exists('tnMatchCounts')) {
+	// The one definition of "matches" used everywhere on this page (hero, Brackets
+	// menu, Run view): every non-voided match row except byes. A bye is a decided row
+	// with an empty side; an undecided row with an empty side is a match still to be
+	// fed by an earlier one, so it counts. Done = decided with both sides seated.
+	// Twin of the JS tnMatchCounts().
+	function tnMatchCounts(array $mList): array {
+		$total = 0; $done = 0;
+		foreach ($mList as $m) {
+			if (!empty($m['Voided'])) continue;
+			$res = (string)($m['Result'] ?? '');
+			$both = (int)($m['Participant1Id'] ?? 0) > 0 && (int)($m['Participant2Id'] ?? 0) > 0;
+			if ($res !== '' && (!$both || substr($res, -7) === '-is-bye')) continue;
+			$total++;
+			if ($res !== '' && $both) $done++;
+		}
+		return ['total' => $total, 'done' => $done];
+	}
+}
 if (!function_exists('tnOrdinal')) {
 	function tnOrdinal(int $n): string {
 		$v = abs($n) % 100;
@@ -154,6 +200,22 @@ foreach ($brackets as $b) {
 	$heroStyles[$b['Style']] = true;
 }
 $heroStyles = array_keys($heroStyles);
+// Hero counts: fighters and teams separately, matches by tnMatchCounts().
+$totalMatches = 0; $tnTeamCount = 0;
+foreach ($bracketData as $__bd) {
+	if (($__bd['Bracket']['Method'] ?? '') === 'ironman') {
+		foreach (($__bd['Matches'] ?? []) as $__m) { if (!empty($__m['Result']) && empty($__m['Voided'])) $totalMatches++; }
+	} else {
+		$totalMatches += tnMatchCounts($__bd['Matches'] ?? [])['total'];
+	}
+}
+foreach (($registered_teams ?? []) as $__t) { $tnTeamCount++; }
+// The playtest warning is for tournaments being run now: not for old records (more
+// than two weeks past) or ones whose every bracket is already finished.
+$tnAllDone = !empty($brackets);
+foreach ($brackets as $__b) { if (!in_array($__b['Status'] ?? '', ['complete', 'finalized'], true)) { $tnAllDone = false; break; } }
+$tnPastDate = ($tDate && substr($tDate, 0, 10) !== '0000-00-00' && strtotime($tDate) < strtotime('-14 days'));
+$tnShowPlaytest = !$tnAllDone && !$tnPastDate;
 ?>
 
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/revised.css?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/style/revised.css') ?>">
@@ -166,7 +228,7 @@ $heroStyles = array_keys($heroStyles);
 
 /* In-product tooltips (project convention: no native data-tip="" tooltips) */
 [data-tip] { position:relative; cursor:help; }
-[data-tip]::after { content:attr(data-tip); position:absolute; bottom:calc(100% + 6px); left:50%; transform:translateX(-50%); background:#2d3748; color:#fff; font-size:11px; padding:4px 10px; border-radius:4px; white-space:normal; width:max-content; max-width:240px; pointer-events:none; opacity:0; transition:opacity 0.05s; z-index:500; }
+[data-tip]::after { content:attr(data-tip); position:absolute; bottom:calc(100% + 6px); left:50%; transform:translateX(-50%); background:#2d3748; color:#fff; font-size:12px; padding:4px 10px; border-radius:4px; white-space:normal; width:max-content; max-width:240px; pointer-events:none; opacity:0; transition:opacity 0.05s; z-index:500; }
 [data-tip]::before { content:''; position:absolute; bottom:calc(100% + 2px); left:50%; transform:translateX(-50%); border:4px solid transparent; border-top-color:#2d3748; pointer-events:none; opacity:0; transition:opacity 0.05s; z-index:500; }
 /* Right-edge action buttons: anchor the bubble to the right so long tips don't clip past the viewport. */
 [data-tip][data-tip-right]::after { left:auto; right:0; transform:none; }
@@ -186,7 +248,7 @@ html[data-theme="dark"] [data-tip]::before { border-top-color:#1a202c; }
 .tn-breadcrumb a:hover { color:#fff; }
 .tn-breadcrumb span { margin:0 5px; }
 .tn-hero-badges { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
-.tn-badge { display:inline-flex; align-items:center; gap:4px; padding:3px 9px; border-radius:20px; font-size:11px; font-weight:600; }
+.tn-badge { display:inline-flex; align-items:center; gap:4px; padding:3px 9px; border-radius:20px; font-size:12px; font-weight:600; }
 .tn-badge-style  { background:rgba(255,255,255,0.15); color:#fff; border:1px solid rgba(255,255,255,0.25); }
 .tn-badge-date   { background:rgba(39,103,73,0.6); color:#9ae6b4; border:1px solid rgba(39,103,73,0.5); }
 .tn-badge-event  { background:rgba(49,130,206,0.4); color:#bee3f8; border:1px solid rgba(49,130,206,0.4); }
@@ -207,7 +269,7 @@ html[data-theme="dark"] [data-tip]::before { border-top-color:#1a202c; }
 .tn-spectator-msg strong { color:#742a2a; font-weight:700; }
 .tn-spectator-dot { width:9px; height:9px; border-radius:50%; background:#e53e3e; box-shadow:0 0 0 0 rgba(229,62,62,0.6); animation:tnSpectatorPulse 1.6s infinite; flex-shrink:0; }
 @keyframes tnSpectatorPulse { 0% { box-shadow:0 0 0 0 rgba(229,62,62,0.55); } 70% { box-shadow:0 0 0 7px rgba(229,62,62,0); } 100% { box-shadow:0 0 0 0 rgba(229,62,62,0); } }
-.tn-spectator-sync { color:#9b2c2c; font-size:11px; font-weight:500; }
+.tn-spectator-sync { color:#9b2c2c; font-size:12px; font-weight:500; }
 .tn-spectator-sync.tn-spectator-flash { color:#276749; }
 .tn-spectator-dismiss { background:transparent; border:none; color:#9b2c2c; cursor:pointer; font-size:14px; padding:2px 6px; border-radius:4px; line-height:1; }
 .tn-spectator-dismiss:hover { background:rgba(229,62,62,0.12); color:#742a2a; }
@@ -218,21 +280,21 @@ html[data-theme="dark"] [data-tip]::before { border-top-color:#1a202c; }
 .tn-reeves-head { display:flex; align-items:center; justify-content:space-between; gap:10px; }
 .tn-reeves-title { margin:0; font-size:14px; font-weight:700; color:#2d3748; background:transparent; border:none; padding:0; border-radius:0; text-shadow:none; }
 .tn-reeves-title i { color:#276749; margin-right:5px; }
-.tn-reeves-sub { margin:8px 0 12px; font-size:12px; color:#718096; line-height:1.5; }
+.tn-reeves-sub { margin:8px 0 12px; font-size:12px; color:#5a6577; line-height:1.5; }
 .tn-reeves-sub strong { color:#4a5568; }
 .tn-reeves-list { list-style:none; margin:0; padding:0; }
-.tn-reeves-empty { padding:10px 4px; font-size:13px; color:#a0aec0; }
+.tn-reeves-empty { padding:10px 4px; font-size:13px; color:#5a6577; }
 .tn-reeve-row { display:flex; align-items:center; gap:10px; padding:8px 4px; border-bottom:1px solid #edf2f7; }
 .tn-reeve-row:last-child { border-bottom:none; }
 .tn-reeve-persona { flex:1; font-size:13px; font-weight:600; }
 .tn-reeve-persona a { color:#276749; text-decoration:none; }
 .tn-reeve-persona a:hover { text-decoration:underline; }
-.tn-reeve-badge { font-size:11px; font-weight:700; padding:2px 9px; border-radius:11px; white-space:nowrap; }
+.tn-reeve-badge { font-size:12px; font-weight:700; padding:2px 9px; border-radius:11px; white-space:nowrap; }
 .tn-reeve-badge-organizer { background:#e9d8fd; color:#553c9a; }
 .tn-reeve-badge-bracket_runner { background:#c6f6d5; color:#22543d; }
 .tn-reeve-remove { background:transparent; border:none; color:#cbd5e0; cursor:pointer; font-size:13px; padding:3px 7px; border-radius:4px; line-height:1; }
 .tn-reeve-remove:hover { background:#fed7d7; color:#c53030; }
-.tn-reeve-remove.tn-reeve-confirm { background:#fed7d7; color:#c53030; font-size:11px; font-weight:700; }
+.tn-reeve-remove.tn-reeve-confirm { background:#fed7d7; color:#c53030; font-size:12px; font-weight:700; }
 
 /* ---- Recommend column + modal (Feature 3) ---- */
 .tn-rec-actions { display:inline-flex; gap:6px; white-space:nowrap; }
@@ -248,7 +310,7 @@ html[data-theme="dark"] [data-tip]::before { border-top-color:#1a202c; }
 .tn-rank-pill.tn-rank-selected { background:#276749; border-color:#276749; color:#fff; }
 .tn-rec-standing { font-size:12px; color:#4a5568; margin:0 0 8px; min-height:16px; }
 .tn-rec-standing-topped { color:#c05621; font-weight:600; }
-.tn-char-count { display:block; margin-top:5px; font-size:11px; color:#a0aec0; }
+.tn-char-count { display:block; margin-top:5px; font-size:12px; color:#5a6577; }
 .tn-char-count.tn-char-warn { color:#dd6b20; }
 
 /* Stats row */
@@ -256,10 +318,10 @@ html[data-theme="dark"] [data-tip]::before { border-top-color:#1a202c; }
 .tn-stat-card { flex:1; min-width:120px; background:#fff; border:1px solid #e2e8f0; border-radius:10px; padding:14px 12px; text-align:center; box-shadow:0 1px 3px rgba(0,0,0,0.04); }
 .tn-stat-card-link { cursor:pointer; transition:box-shadow 0.15s, border-color 0.15s; }
 .tn-stat-card-link:hover { border-color:#276749; box-shadow:0 2px 8px rgba(39,103,73,0.12); }
-.tn-stat-icon { font-size:18px; color:#a0aec0; margin-bottom:4px; }
+.tn-stat-icon { font-size:18px; color:#5a6577; margin-bottom:4px; }
 .tn-stat-value { font-size:1.6rem; font-weight:800; color:#1a202c; line-height:1; }
-.tn-stat-sub { font-size:11px; color:#718096; margin-top:2px; }
-.tn-stat-label { font-size:11px; color:#718096; margin-top:4px; text-transform:uppercase; letter-spacing:0.5px; font-weight:600; }
+.tn-stat-sub { font-size:12px; color:#5a6577; margin-top:2px; }
+.tn-stat-label { font-size:12px; color:#5a6577; margin-top:4px; text-transform:uppercase; letter-spacing:0.5px; font-weight:600; }
 
 /* Layout */
 .tn-layout { display:flex; gap:18px; align-items:flex-start; }
@@ -268,10 +330,10 @@ html[data-theme="dark"] [data-tip]::before { border-top-color:#1a202c; }
 
 /* Card */
 .tn-card { background:#fff; border:1px solid #e2e8f0; border-radius:10px; padding:16px; box-shadow:0 1px 3px rgba(0,0,0,0.04); }
-.tn-card h4 { margin:0 0 10px; font-size:13px; font-weight:700; color:#4a5568; display:flex; align-items:center; gap:6px; background:transparent!important; border:none!important; padding:0!important; border-radius:0!important; text-shadow:none!important; }
+.tn-card :is(h2,h4) { margin:0 0 10px; font-size:13px; line-height:1.3; letter-spacing:0; text-transform:none; font-family:inherit; font-weight:700; color:#4a5568; display:flex; align-items:center; gap:6px; background:transparent!important; border:none!important; padding:0!important; border-radius:0!important; text-shadow:none!important; }
 .tn-detail-row { display:flex; align-items:flex-start; gap:8px; padding:5px 0; font-size:13px; color:#4a5568; border-bottom:1px solid #f0f4f8; }
 .tn-detail-row:last-child { border-bottom:none; }
-.tn-detail-icon { width:16px; color:#a0aec0; flex-shrink:0; margin-top:2px; text-align:center; }
+.tn-detail-icon { width:16px; color:#5a6577; flex-shrink:0; margin-top:2px; text-align:center; }
 .tn-detail-text { flex:1; word-break:break-word; }
 .tn-detail-text a { color:#276749; text-decoration:none; }
 .tn-detail-text a:hover { text-decoration:underline; }
@@ -282,10 +344,10 @@ html[data-theme="dark"] [data-tip]::before { border-top-color:#1a202c; }
 .tn-tabs { background:#fff; border:1px solid #e2e8f0; border-radius:10px; box-shadow:0 1px 3px rgba(0,0,0,0.05); overflow:hidden; overflow:clip; }
 .tn-tab-nav { list-style:none; margin:0; padding:0; display:flex; flex-wrap:wrap; border-bottom:1px solid #e2e8f0; overflow:hidden; overflow:clip; }
 .tn-tab-nav::-webkit-scrollbar { display:none; }
-.tn-tab-nav li { padding:11px 16px; font-size:13px; font-weight:600; color:#718096; cursor:pointer; border-bottom:2px solid transparent; white-space:nowrap; display:flex; align-items:center; gap:5px; }
+.tn-tab-nav li { padding:11px 16px; font-size:13px; font-weight:600; color:#5a6577; cursor:pointer; border-bottom:2px solid transparent; white-space:nowrap; display:flex; align-items:center; gap:5px; }
 .tn-tab-nav li:hover { color:#276749; background:#f7fafc; }
 .tn-tab-active { color:#276749!important; border-bottom-color:#276749!important; background:#fff!important; }
-.tn-tab-count { font-size:11px; color:#a0aec0; }
+.tn-tab-count { font-size:12px; color:#5a6577; }
 .tn-tab-panel { padding:16px 18px; }
 
 /* Bracket cards */
@@ -378,15 +440,25 @@ html[data-theme="dark"] .tn-pip.tn-pip-selected { background:#3182ce; color:#fff
 	display:inline-block; width:14px; height:14px; margin-left:4px; vertical-align:middle;
 }
 .tn-points-status.tn-saving::before { content:'...'; color:#a0aec0; }
-.tn-points-status.tn-saved::before  { content:'OK'; color:#48bb78; font-size:10px; font-weight:700; }
+.tn-points-status.tn-saved::before  { content:'OK'; color:#276749; font-size:12px; font-weight:700; }
+html[data-theme="dark"] .tn-points-status.tn-saved::before { color:#9ae6b4; }
 .tn-points-status.tn-error::before  { content:'!'; color:#e53e3e; font-weight:700; }
 html[data-theme="dark"] .tn-points-ribbon { background:#2d3748; border-color:#4a5568; color:#e2e8f0; }
 html[data-theme="dark"] .tn-points-rib-item strong { color:#63b3ed; }
 html[data-theme="dark"] .tn-points-grid th { background:#2d3748; color:#e2e8f0; }
 html[data-theme="dark"] .tn-points-grid td { border-color:#4a5568; color:#e2e8f0; }
-html[data-theme="dark"] .tn-points-grid td.tn-points-col-player { background:#1a202c; }
+/* Frozen columns match the card surface (was a near-black band). */
+html[data-theme="dark"] .tn-points-grid td.tn-points-col-player,
 html[data-theme="dark"] .tn-points-grid td.tn-points-col-total,
-html[data-theme="dark"] .tn-points-grid td.tn-points-col-add { background:#1a202c; }
+html[data-theme="dark"] .tn-points-grid td.tn-points-col-add { background:#2d3748; }
+html[data-theme="dark"] .tn-points-grid th.tn-points-col-player,
+html[data-theme="dark"] .tn-points-grid th.tn-points-col-total,
+html[data-theme="dark"] .tn-points-grid th.tn-points-col-add { background:#374151; }
+html[data-theme="dark"] .tn-points-grid th { background:#374151; }
+.tn-points-grid td.tn-points-col-total, .tn-points-grid th.tn-points-col-total { box-shadow:inset 1px 0 0 #e2e8f0; }
+html[data-theme="dark"] .tn-points-grid td.tn-points-col-total, html[data-theme="dark"] .tn-points-grid th.tn-points-col-total { box-shadow:inset 1px 0 0 #4a5568; }
+.tn-points-key { margin:0 0 8px; font-size:12px; color:#4a5568; }
+html[data-theme="dark"] .tn-points-key { color:#cbd5e0; }
 html[data-theme="dark"] .tn-points-input { background:#2d3748; color:#e2e8f0; border-color:#4a5568; }
 html[data-theme="dark"] .tn-points-readonly { color:#a0aec0; }
 
@@ -395,6 +467,17 @@ html[data-theme="dark"] .tn-points-readonly { color:#a0aec0; }
    near-white #e2e8f0 rank illegible on the light table, dark-green links and
    #718096 grays) that ignored the theme toggle. Classes carry light + dark. */
 .tn-lb-rank { color:#64748b; font-weight:700; }
+.tn-lb-heading { all:unset; display:block; font-size:14px; font-weight:700; color:#2d3748; margin:22px 0 6px; }
+#tn-lb-heading { margin-top:4px; }
+html[data-theme="dark"] .tn-lb-heading { color:#e2e8f0; }
+.tn-std-alive { display:inline-block; padding:1px 8px; border-radius:999px; background:#c6f6d5; color:#22543d; font-size:12px; font-weight:700; }
+html[data-theme="dark"] .tn-std-alive { background:rgba(56,161,105,.25); color:#9ae6b4; }
+.tn-std-loss { color:#c53030; }
+html[data-theme="dark"] .tn-std-loss { color:#feb2b2; }
+.tn-std-pts { color:#1a202c; }
+html[data-theme="dark"] .tn-std-pts { color:#f7fafc; }
+.tn-std-placepts { color:#276749; }
+html[data-theme="dark"] .tn-std-placepts { color:#9ae6b4; }
 .tn-lb-rank-tied { color:#64748b; font-weight:400; }
 .tn-lb-link { color:#276749; text-decoration:none; }
 .tn-lb-muted { color:#64748b; }
@@ -416,24 +499,24 @@ html[data-theme="dark"] .tn-lb-points { color:#68d391; }
 
 .tn-bracket-card:last-child { margin-bottom:0; }
 .tn-bracket-header { background:#f7fafc; padding:12px 14px; display:flex; align-items:center; gap:10px; border-bottom:1px solid #e2e8f0; }
-.tn-bracket-header h4 { margin:0; font-size:14px; font-weight:700; color:#1a202c; background:transparent!important; border:none!important; padding:0!important; border-radius:0!important; text-shadow:none!important; }
-.tn-bracket-meta { font-size:12px; color:#718096; display:flex; gap:10px; flex-wrap:wrap; margin-top:3px; }
+.tn-bracket-header :is(h3,h4) { margin:0; font-size:14px; line-height:1.3; letter-spacing:0; text-transform:none; font-family:inherit; font-weight:700; color:#1a202c; background:transparent!important; border:none!important; padding:0!important; border-radius:0!important; text-shadow:none!important; }
+.tn-bracket-meta { font-size:12px; color:#5a6577; display:flex; gap:10px; flex-wrap:wrap; margin-top:3px; }
 .tn-bracket-meta span { display:inline-flex; align-items:center; gap:3px; }
 .tn-bracket-body { padding:12px 14px; }
 .tn-participant-list { list-style:none; margin:0; padding:0; }
 .tn-participant-list li { display:flex; align-items:center; gap:8px; padding:5px 0; font-size:13px; color:#4a5568; border-bottom:1px solid #f0f4f8; }
 .tn-participant-list li:last-child { border-bottom:none; }
-.tn-participant-seed { width:20px; height:20px; background:#e2e8f0; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:10px; font-weight:700; color:#718096; flex-shrink:0; }
+.tn-participant-seed { width:20px; height:20px; background:#e2e8f0; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:700; color:#4a5568; flex-shrink:0; }
 /* Stable player-ID shield (same number across every bracket) + seed marker */
-.tn-pid { display:inline-flex; align-items:center; justify-content:center; min-width:20px; height:21px; padding:0 5px 3px; margin-right:4px; font-size:10px; font-weight:800; line-height:1; color:#fff; background:linear-gradient(135deg,#4c51bf,#5a67d8); -webkit-clip-path:polygon(0 0,100% 0,100% 60%,50% 100%,0 60%); clip-path:polygon(0 0,100% 0,100% 60%,50% 100%,0 60%); flex-shrink:0; box-shadow:0 1px 2px rgba(0,0,0,0.18); }
+.tn-pid { display:inline-flex; align-items:center; justify-content:center; min-width:20px; height:21px; padding:0 5px 3px; margin-right:4px; font-size:12px; font-weight:800; line-height:1; color:#fff; background:linear-gradient(135deg,#4c51bf,#5a67d8); -webkit-clip-path:polygon(0 0,100% 0,100% 60%,50% 100%,0 60%); clip-path:polygon(0 0,100% 0,100% 60%,50% 100%,0 60%); flex-shrink:0; box-shadow:0 1px 2px rgba(0,0,0,0.18); }
 td .tn-pid { vertical-align:middle; }
-.tn-bv-tree .tn-pid { height:18px; min-width:15px; font-size:9px; padding:0 4px 2px; margin-right:3px; }
+.tn-bv-tree .tn-pid { height:20px; min-width:20px; font-size:12px; padding:0 4px 2px; margin-right:3px; }
 .tn-seedling { color:#68a063; }
 .tn-boutlist-seed .tn-seedling, .tn-bv-seed .tn-seedling { margin-right:2px; opacity:0.9; }
-html[data-theme="dark"] .tn-pid { background:linear-gradient(135deg,#667eea,#7f9cf5); color:#fff; }
+html[data-theme="dark"] .tn-pid { background:linear-gradient(135deg,#434190,#4c51bf); color:#fff; }
 html[data-theme="dark"] .tn-seedling { color:#9ae6b4; }
 /* Inline alias editor */
-.tn-alias-edit { background:none; border:none; padding:0 4px; margin-left:2px; cursor:pointer; color:#a0aec0; font-size:11px; opacity:0; transition:opacity .12s,color .12s; }
+.tn-alias-edit { background:none; border:none; padding:0 4px; margin-left:2px; cursor:pointer; color:#5a6577; font-size:12px; opacity:0; transition:opacity .12s,color .12s; }
 .tn-participant-list li:hover .tn-alias-edit { opacity:1; }
 .tn-table tr:hover .tn-alias-edit { opacity:1; }
 .tn-alias-edit:focus { opacity:1; outline:none; }
@@ -441,34 +524,42 @@ html[data-theme="dark"] .tn-seedling { color:#9ae6b4; }
 .tn-alias-input { font-size:13px; font-weight:600; padding:1px 5px; border:1px solid #276749; border-radius:4px; min-width:120px; max-width:220px; }
 .tn-alias-warn { margin-top:6px; padding:7px 10px; font-size:12px; line-height:1.4; background:#fefcbf; border:1px solid #f6e05e; border-radius:6px; color:#975a16; }
 html[data-theme="dark"] .tn-alias-warn { background:#3b3214; border-color:#9c7a1a; color:#f6e05e; }
-html[data-theme="dark"] .tn-alias-edit { color:#718096; }
+html[data-theme="dark"] .tn-alias-edit { color:#cbd5e0; }
 html[data-theme="dark"] .tn-alias-edit:hover { color:#9ae6b4; }
 html[data-theme="dark"] .tn-alias-input { background:#1a202c; color:#e2e8f0; border-color:#38a169; }
-.tn-empty { color:#a0aec0; font-size:13px; font-style:italic; padding:8px 0; }
-.tn-remove-participant { background:none; border:none; color:#cbd5e0; cursor:pointer; font-size:15px; padding:0 2px; line-height:1; flex-shrink:0; }
+.tn-empty { color:#5a6577; font-size:13px; font-style:italic; padding:8px 0; }
+.tn-remove-participant { background:none; border:none; color:#5a6577; cursor:pointer; font-size:18px; line-height:1; flex-shrink:0; min-width:32px; min-height:32px; display:inline-flex; align-items:center; justify-content:center; border-radius:6px; padding:0; }
+.tn-remove-participant:hover:not(:disabled) { background:#fff5f5; }
+.tn-seq-toggle { display:flex; align-items:center; gap:8px; width:100%; background:none; border:none; padding:6px 0; min-height:36px; cursor:pointer; font:700 12px/1.2 inherit; text-transform:uppercase; letter-spacing:.04em; color:#4a5568; text-align:left; }
+.tn-seq-toggle .tn-seq-count { margin-left:auto; text-transform:none; letter-spacing:0; font-weight:600; }
+html[data-theme="dark"] .tn-seq-toggle { color:#cbd5e0; }
+html[data-theme="dark"] .tn-remove-participant:hover:not(:disabled) { background:rgba(229,62,62,.15); }
+.tn-mobile .tn-remove-participant { min-width:44px; min-height:44px; }
 .tn-remove-participant:hover { color:#e53e3e; }
 .tn-remove-participant:disabled, .tn-remove-participant:disabled:hover { color:#cbd5e0; opacity:.5; cursor:not-allowed; }
-.tn-pill { display:inline-flex; align-items:center; justify-content:center; font-size:9px; font-weight:700; border-radius:10px; padding:1px 5px; line-height:1.4; letter-spacing:0.3px; flex-shrink:0; }
+.tn-pill { display:inline-flex; align-items:center; justify-content:center; font-size:12px; font-weight:700; border-radius:10px; padding:1px 5px; line-height:1.4; letter-spacing:0.3px; flex-shrink:0; }
 .tn-pill-warrior { background:#ebf8ff; color:#2b6cb0; border:1px solid #bee3f8; }
 .tn-team-member-tag { display:inline-flex; align-items:center; gap:4px; background:#ebf8ff; color:#2b6cb0; border:1px solid #bee3f8; border-radius:12px; padding:3px 10px; font-size:12px; font-weight:600; margin:2px 4px 2px 0; }
 .tn-team-member-remove { background:none; border:none; color:#2b6cb0; cursor:pointer; font-size:14px; line-height:1; padding:0 0 0 4px; }
 .tn-createteam-reglist { display:flex; flex-wrap:wrap; gap:6px; max-height:160px; overflow-y:auto; }
 .tn-createteam-regchip { display:inline-flex; align-items:center; gap:5px; background:#f7fafc; color:#2d3748; border:1px solid #e2e8f0; border-radius:14px; padding:3px 10px; font-size:12px; font-weight:600; cursor:pointer; user-select:none; }
 .tn-createteam-regchip:hover { background:#ebf8ff; border-color:#bee3f8; color:#2b6cb0; }
-.tn-createteam-regchip i { font-size:10px; color:#718096; }
+.tn-createteam-regchip i { font-size:12px; color:#5a6577; }
 .tn-createteam-regchip:hover i { color:#2b6cb0; }
-.tn-createteam-regchip.tn-createteam-regchip-added { background:#ebf8ff; color:#a0aec0; border-color:#bee3f8; cursor:default; opacity:0.6; }
+.tn-createteam-regchip.tn-createteam-regchip-added { background:#edf2f7; color:#4a5568; border-color:#cbd5e0; cursor:default; }
+.tn-ct-reason { font-weight:400; font-size:12px; margin-left:4px; }
+.tn-ct-reason::before { content:'· '; }
 .tn-createteam-reglist .tn-createteam-regempty { font-size:12px; color:#a0aec0; padding:2px 0; }
 html[data-theme="dark"] .tn-createteam-regchip { background:rgba(255,255,255,0.04); color:#cbd5e0; border-color:rgba(255,255,255,0.12); }
 html[data-theme="dark"] .tn-createteam-regchip:hover { background:rgba(49,130,206,0.2); color:#90cdf4; border-color:rgba(49,130,206,0.4); }
 html[data-theme="dark"] .tn-createteam-regchip i { color:#a0aec0; }
 html[data-theme="dark"] .tn-createteam-regchip:hover i { color:#90cdf4; }
-html[data-theme="dark"] .tn-createteam-regchip.tn-createteam-regchip-added { background:rgba(49,130,206,0.12); color:#718096; border-color:rgba(49,130,206,0.25); }
-html[data-theme="dark"] .tn-createteam-reglist .tn-createteam-regempty { color:#718096; }
+html[data-theme="dark"] .tn-createteam-regchip.tn-createteam-regchip-added { background:rgba(255,255,255,0.06); color:#cbd5e0; border-color:#4a5568; }
+html[data-theme="dark"] .tn-createteam-reglist .tn-createteam-regempty { color:#a0aec0; }
 .tn-pill-warlord { background:#fff8e1; color:#b45309; border:1px solid #fcd34d; }
 .tn-pill-knight  { background:#f0fff4; color:#276749; border:1px solid #9ae6b4; }
-.tn-bracket-status { display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:12px; font-size:11px; font-weight:600; line-height:1.4; }
-.tn-bracket-status-setup { background:#edf2f7; color:#718096; }
+.tn-bracket-status { display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:12px; font-size:12px; font-weight:600; line-height:1.4; }
+.tn-bracket-status-setup { background:#edf2f7; color:#5a6577; }
 .tn-bracket-status-active { background:#f0fff4; color:#276749; border:1px solid #c6f6d5; }
 .tn-bracket-status-active i { animation: tn-pulse 1.5s ease-in-out infinite; }
 @keyframes tn-pulse { 0%,100% { opacity:1; } 50% { opacity:0.4; } }
@@ -480,7 +571,7 @@ html[data-theme="dark"] .tn-createteam-reglist .tn-createteam-regempty { color:#
 .tn-placement-num { font-weight:700; color:#276749; min-width:34px; font-size:12px; flex-shrink:0; }
 .tn-placement-spacer { height:6px; border-bottom:none !important; }
 .tn-pill-team-wl { background:#e9d8fd; color:#553c9a; border:1px solid #d6bcfa; }
-.tn-team-roster-btn { background:none; border:none; color:#276749; cursor:pointer; font-size:11px; font-weight:600; padding:0 4px; white-space:nowrap; text-decoration:none; display:inline-flex; align-items:center; gap:3px; }
+.tn-team-roster-btn { background:none; border:none; color:#276749; cursor:pointer; font-size:12px; font-weight:600; padding:0 4px; white-space:nowrap; text-decoration:none; display:inline-flex; align-items:center; gap:3px; }
 .tn-team-roster-btn:hover { text-decoration:underline; }
 .tn-team-roster-row td { background:#f7fafc; padding:4px 10px 8px 30px !important; border-bottom:1px solid #e2e8f0; font-size:12px; }
 .tn-roster-member { display:inline-flex; align-items:center; gap:4px; margin:2px 8px 2px 0; color:#4a5568; }
@@ -492,8 +583,8 @@ html[data-theme="dark"] .tn-createteam-reglist .tn-createteam-regempty { color:#
 .tn-bout-score { text-align:center; font-size:13px; font-weight:700; color:#276749; margin-top:10px; min-height:18px; }
 .tn-btn-danger { background:#fff; color:#e53e3e; border:1px solid #e53e3e; }
 .tn-btn-danger:hover { background:#e53e3e; color:#fff; }
-.tn-bracket-toggle { background:none; border:none; color:#a0aec0; cursor:pointer; padding:4px 6px; display:flex; align-items:center; flex-shrink:0; }
-.tn-bracket-toggle:hover { color:#4a5568; }
+.tn-bracket-toggle { background:none; border:none; color:#5a6577; cursor:pointer; padding:4px 6px; display:flex; align-items:center; flex-shrink:0; }
+.tn-bracket-toggle:hover { color:#1a202c; }
 .tn-bracket-toggle i { transition:transform .2s; }
 .tn-bracket-card.tn-collapsed .tn-bracket-toggle i { transform:rotate(-90deg); }
 .tn-bracket-card.tn-collapsed .tn-bracket-body { display:none; }
@@ -509,17 +600,16 @@ html[data-theme="dark"] .tn-createteam-reglist .tn-createteam-regempty { color:#
 .tn-btn-primary:hover { background:#1e4e36; }
 .tn-btn-outline { background:transparent; color:#276749; border:1px solid #276749; }
 .tn-btn-outline:hover { background:#f0fff4; }
-.tn-btn-ghost { background:transparent; color:#718096; border:1px solid #e2e8f0; }
+.tn-btn-ghost { background:transparent; color:#5a6577; border:1px solid #e2e8f0; }
 .tn-btn-ghost:hover { background:#f7fafc; }
 .tn-btn-sm { padding:4px 10px; font-size:12px; }
 .tn-btn:disabled { opacity:0.6; cursor:not-allowed; }
 
 /* Tables */
 .tn-table { width:100%; border-collapse:collapse; font-size:13px; }
-.tn-table th { background:#f7fafc; padding:8px 10px; text-align:left; font-size:11px; font-weight:700; color:#64748b; text-transform:uppercase; letter-spacing:0.5px; border-bottom:2px solid #e2e8f0; }
+.tn-table th { background:#f7fafc; padding:8px 10px; text-align:left; font-size:12px; font-weight:700; color:#64748b; text-transform:uppercase; letter-spacing:0.5px; border-bottom:2px solid #e2e8f0; }
 .tn-table td { padding:8px 10px; border-bottom:1px solid #f0f4f8; color:#4a5568; }
 /* Muted cells use inline color:#a0aec0 (~2.3:1 on white); darken to #64748b (~4.8:1) in light mode for WCAG AA. */
-.tn-table [style*="color:#a0aec0"], .tn-table [style*="color:#718096"] { color:#64748b !important; }
 .tn-table tr:last-child td { border-bottom:none; }
 /* DataTables-managed .tn-table: keep the tn look over jquery.dataTables.css defaults */
 table.dataTable.tn-table { border-collapse:collapse; }
@@ -534,24 +624,24 @@ table.dataTable.tn-rank-ordered > tbody > tr.tn-tie-gap > td { border-top:6px so
 .tn-roster-bar { display:flex; justify-content:flex-end; margin-bottom:10px; }
 .tn-roster-bar-split { justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
 .tn-subtabs { display:inline-flex; gap:2px; background:#edf2f7; border:1px solid #e2e8f0; border-radius:8px; padding:2px; }
-.tn-subtab { border:none; background:transparent; color:#718096; font-size:12px; font-weight:600; padding:5px 14px; border-radius:6px; cursor:pointer; transition:background .15s,color .15s; }
+.tn-subtab { border:none; background:transparent; color:#5a6577; font-size:12px; font-weight:600; padding:5px 14px; border-radius:6px; cursor:pointer; transition:background .15s,color .15s; }
 .tn-subtab:hover { color:#2d3748; }
 .tn-subtab-active { background:#fff; color:#276749; box-shadow:0 1px 2px rgba(0,0,0,0.08); }
 .tn-roster-actions { display:inline-flex; gap:6px; align-items:center; }
 .tn-team-chip { border:1px solid #bee3f8; margin:0 4px 4px 0; }
 .tn-reg-chip { display:inline-flex; align-items:center; background:#ebf8ff; color:#2b6cb0; border:1px solid #bee3f8; border-radius:10px; padding:1px 8px; font-size:12px; font-weight:600; margin:0 4px 4px 0; }
-.tn-reg-unassigned { color:#64748b; font-size:12px; font-style:italic; }
+.tn-reg-unassigned { color:#5a6577; font-size:12px; font-style:italic; }
 .tn-reg-withdrawn td { opacity:0.55; }
-.tn-reg-wd-badge { display:inline-block; background:#fed7d7; color:#9b2c2c; border-radius:8px; padding:0 7px; font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:0.4px; vertical-align:middle; }
+.tn-reg-wd-badge { display:inline-block; background:#fed7d7; color:#9b2c2c; border-radius:8px; padding:0 7px; font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:0.4px; vertical-align:middle; }
 /* Per-registrant row action buttons */
 .tn-reg-actions { display:flex; flex-wrap:wrap; gap:4px; justify-content:flex-end; align-items:center; }
 .tn-reg-act-btn { background:#fff; border:1px solid #e2e8f0; color:#4a5568; border-radius:6px; min-height:32px; display:inline-flex; align-items:center; justify-content:center; gap:5px; cursor:pointer; font-size:12px; font-weight:600; white-space:nowrap; padding:5px 9px; transition:background .15s,border-color .15s,color .15s; }
 .tn-reg-act-btn:hover { background:#f7fafc; border-color:#cbd5e0; color:#2d3748; }
 .tn-reg-act-btn:disabled { opacity:0.5; cursor:default; }
-.tn-reg-act-btn.tn-reg-act-danger { color:#e53e3e; border-color:#fed7d7; }
-.tn-reg-act-btn.tn-reg-act-danger:hover { background:#e53e3e; border-color:#e53e3e; color:#fff; }
-.tn-reg-act-btn.tn-reg-act-wd { color:#dd6b20; border-color:#feebc8; }
-.tn-reg-act-btn.tn-reg-act-wd:hover { background:#dd6b20; border-color:#dd6b20; color:#fff; }
+.tn-reg-act-btn.tn-reg-act-danger { color:#c53030; border-color:#fed7d7; }
+.tn-reg-act-btn.tn-reg-act-danger:hover { background:#c53030; border-color:#c53030; color:#fff; }
+.tn-reg-act-btn.tn-reg-act-wd { color:#c05621; border-color:#feebc8; }
+.tn-reg-act-btn.tn-reg-act-wd:hover { background:#c05621; border-color:#c05621; color:#fff; }
 .tn-reg-act-btn.tn-reg-act-reactivate { color:#276749; border-color:#c6f6d5; }
 .tn-reg-act-btn.tn-reg-act-reactivate:hover { background:#276749; border-color:#276749; color:#fff; }
 /* Assign-to-brackets modal checkbox list */
@@ -562,9 +652,9 @@ table.dataTable.tn-rank-ordered > tbody > tr.tn-tie-gap > td { border-top:6px so
 .tn-assign-row.tn-assign-disabled input[type=checkbox] { cursor:default; }
 .tn-assign-row label { flex:1; font-size:13px; font-weight:600; color:#2d3748; cursor:pointer; margin:0; text-transform:none; letter-spacing:0; }
 .tn-assign-row.tn-assign-disabled label { cursor:default; }
-.tn-assign-meta { font-size:11px; font-weight:600; color:#a0aec0; text-transform:uppercase; letter-spacing:0.4px; }
+.tn-assign-meta { font-size:12px; font-weight:600; color:#5a6577; text-transform:uppercase; letter-spacing:0.4px; }
 .tn-assign-meta.tn-assign-meta-locked { color:#c05621; }
-.tn-assign-empty { color:#a0aec0; font-size:13px; font-style:italic; padding:8px 2px; }
+.tn-assign-empty { color:#5a6577; font-size:13px; font-style:italic; padding:8px 2px; }
 .tn-btn.tn-team-act-danger { color:#e53e3e; border-color:#fed7d7; }
 .tn-btn.tn-team-act-danger:hover { background:#e53e3e; border-color:#e53e3e; color:#fff; }
 /* Assign Participants (bulk) modal */
@@ -578,10 +668,10 @@ table.dataTable.tn-rank-ordered > tbody > tr.tn-tie-gap > td { border-top:6px so
 .tn-assignparts-row input[type=checkbox] { width:16px; height:16px; flex-shrink:0; accent-color:#276749; cursor:pointer; }
 .tn-assignparts-main { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
 .tn-assignparts-alias { font-size:13px; font-weight:600; color:#2d3748; display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
-.tn-assignparts-sub { font-size:11px; color:#718096; }
+.tn-assignparts-sub { font-size:12px; color:#5a6577; }
 .tn-assignparts-row.tn-assignparts-wd { opacity:0.6; }
 .tn-assignparts-row.tn-assignparts-wd .tn-assignparts-alias { text-decoration:line-through; color:#d69e2e; }
-.tn-assignparts-empty { color:#a0aec0; font-size:13px; font-style:italic; padding:12px 4px; text-align:center; }
+.tn-assignparts-empty { color:#5a6577; font-size:13px; font-style:italic; padding:12px 4px; text-align:center; }
 .tn-assignparts-empty a { color:#276749; font-weight:600; cursor:pointer; text-decoration:underline; font-style:normal; }
 
 /* Modals */
@@ -593,15 +683,15 @@ table.dataTable.tn-rank-ordered > tbody > tr.tn-tie-gap > td { border-top:6px so
 .tn-overlay.tn-open .tn-modal-box { transform:translateY(0); opacity:1; }
 .tn-modal-header { display:flex; align-items:center; justify-content:space-between; padding:16px 20px; border-bottom:1px solid #e2e8f0; flex-shrink:0; }
 .tn-modal-title { font-size:16px; font-weight:700; color:#1a202c; margin:0; background:transparent!important; border:none!important; padding:0!important; border-radius:0!important; text-shadow:none!important; }
-.tn-modal-close { background:none; border:none; font-size:22px; color:#a0aec0; cursor:pointer; line-height:1; padding:0 4px; }
-.tn-modal-close:hover { color:#4a5568; }
+.tn-modal-close { background:none; border:none; font-size:22px; color:#5a6577; cursor:pointer; line-height:1; padding:0 4px; }
+.tn-modal-close:hover { color:#1a202c; }
 .tn-modal-body { padding:20px; overflow-y:auto; flex:1; }
 /* Override the global orkui.css p { text-align:justify } inside tn modals. */
 .tn-modal-body p { text-align:start; }
 .tn-modal-footer { padding:14px 20px; border-top:1px solid #e2e8f0; display:flex; align-items:center; justify-content:flex-end; gap:10px; flex-shrink:0; }
 .tn-field { display:flex; flex-direction:column; gap:4px; margin-bottom:14px; }
 .tn-field label { font-size:12px; font-weight:700; color:#4a5568; text-transform:uppercase; letter-spacing:0.4px; }
-.tn-field input, .tn-field select, .tn-field textarea { width:100%; padding:8px 10px; border:1px solid #e2e8f0; border-radius:6px; font-size:13px; color:#1a202c; box-sizing:border-box; }
+.tn-field input, .tn-field select, .tn-field textarea { width:100%; padding:8px 10px; border:1px solid #c3ccd7; border-radius:6px; font-size:13px; font-family:inherit; color:#1a202c; box-sizing:border-box; }
 .tn-field input:focus, .tn-field select:focus, .tn-field textarea:focus { outline:none; border-color:#276749; box-shadow:0 0 0 2px rgba(39,103,73,0.12); }
 .tn-feedback { font-size:13px; font-weight:600; margin-bottom:12px; display:none; }
 .tn-feedback-err { color:#c53030; }
@@ -612,7 +702,7 @@ table.dataTable.tn-rank-ordered > tbody > tr.tn-tie-gap > td { border-top:6px so
 .tn-seg-btn { flex:1 1 0; min-width:80px; padding:8px 10px; font-size:12px; font-weight:600; line-height:1.2; text-align:center; border:1px solid #e2e8f0; border-radius:6px; background:#fff; color:#2d3748; cursor:pointer; transition:border-color .15s,background .15s,color .15s; }
 .tn-seg-btn:hover { border-color:#276749; }
 .tn-seg-btn.tn-seg-active { background:#276749; border-color:#276749; color:#fff; }
-.tn-field-hint { font-size:11px; color:#718096; margin-top:6px; }
+.tn-field-hint { font-size:12px; color:#5a6577; margin-top:6px; }
 
 /* Bracket visualization */
 .tn-bv-viewport { overflow-x:auto; -webkit-overflow-scrolling:touch; min-width:0; max-width:100%; }
@@ -620,36 +710,45 @@ table.dataTable.tn-rank-ordered > tbody > tr.tn-tie-gap > td { border-top:6px so
 .tn-bv-tree { display:flex; gap:0; align-items:stretch; min-width:max-content; position:relative; }
 .tn-bv-round { display:flex; flex-direction:column; min-width:190px; padding:0 14px; }
 .tn-bv-round-body { display:flex; flex-direction:column; justify-content:space-around; flex:1; }
-.tn-bv-round-label { font-size:11px; font-weight:700; color:#a0aec0; text-transform:uppercase; letter-spacing:0.5px; text-align:center; margin-bottom:10px; padding-bottom:6px; border-bottom:1px solid #e2e8f0; }
+.tn-bv-round-label { font-size:12px; font-weight:700; color:#5a6577; text-transform:uppercase; letter-spacing:0.5px; text-align:center; margin-bottom:10px; padding-bottom:6px; border-bottom:1px solid #e2e8f0; }
 .tn-bv-match { border:1px solid #e2e8f0; border-radius:7px; overflow:hidden; background:#fff; box-shadow:0 1px 3px rgba(0,0,0,0.05); margin:6px 0; position:relative; z-index:1; }
 .tn-bv-match.tn-bv-clickable { cursor:pointer; border-color:#276749; }
 .tn-bv-match.tn-bv-clickable:hover { box-shadow:0 2px 8px rgba(39,103,73,0.18); background:#f0fff4; }
 .tn-bv-hit:focus-visible { outline:2px solid #3182ce; outline-offset:-2px; }
 .tn-bv-match.tn-bv-resolved { border-color:#c6f6d5; background:#f0fff4; }
-.tn-bv-slot { display:flex; align-items:center; gap:6px; padding:6px 10px; font-size:13px; min-height:32px; box-sizing:border-box; }
+.tn-bv-slot { display:flex; align-items:center; gap:6px; padding:6px 10px; font-size:14px; min-height:34px; box-sizing:border-box; }
+.tn-bv-name { min-width:0; flex:0 1 auto; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+/* Long team names ("A & B") truncate inside a capped column; the hover card has the full name. */
+.tn-bv-tree > .tn-bv-round { max-width:300px; }
+.tn-bv-slot { min-width:0; }
 .tn-bv-slot:first-child { border-bottom:1px solid #e2e8f0; }
 .tn-bv-slot.tn-bv-winner { font-weight:700; color:#276749; }
-.tn-bv-slot.tn-bv-loser  { color:#a0aec0; text-decoration:line-through; }
-.tn-bv-slot.tn-bv-bye    { color:#cbd5e0; font-style:italic; font-size:12px; }
+/* Only the loser's name is struck, so the player number and initials stay readable. */
+.tn-bv-slot.tn-bv-loser  { color:#4a5568; }
+.tn-bv-slot.tn-bv-loser .tn-bv-name { text-decoration:line-through; text-decoration-color:#718096; text-decoration-thickness:1.5px; }
+.tn-bv-slot.tn-bv-bye    { color:#5a6577; font-style:italic; font-size:12px; }
 .tn-mobile .tn-bv-slot { min-height:28px; padding:4px 8px; }
-.tn-bv-seed { width:18px; height:18px; border-radius:50%; background:#e2e8f0; display:flex; align-items:center; justify-content:center; font-size:9px; font-weight:700; color:#718096; flex-shrink:0; }
-.tn-bv-result-pill { font-size:10px; font-weight:700; padding:1px 6px; border-radius:10px; background:#c6f6d5; color:#276749; margin-left:auto; flex-shrink:0; }
-.tn-bv-reset-btn { position:absolute; top:4px; right:4px; background:none; border:none; padding:3px 5px; border-radius:4px; color:#5a6577; cursor:pointer; font-size:13px; line-height:1; opacity:0; transition:opacity .15s,color .15s,background .15s; }
-.tn-bv-match.tn-bv-resolved .tn-bv-reset-btn { opacity:.55; }
+.tn-bv-seed { min-width:20px; height:20px; padding:0 4px; box-sizing:border-box; border-radius:10px; background:#e2e8f0; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:700; color:#4a5568; flex-shrink:0; }
+.tn-bv-result-pill { font-size:12px; font-weight:700; padding:0 6px; border-radius:10px; background:#c6f6d5; color:#276749; margin-left:auto; flex-shrink:0; }
+.tn-bv-reset-btn { background:none; border:none; padding:3px 6px; margin:0 4px 3px auto; border-radius:4px; color:#4a5568; cursor:pointer; font:600 12px/1 inherit; transition:color .15s,background .15s; display:flex; align-items:center; gap:5px; }
+/* A labelled footer control, in the card's flow (the shared [data-tip] rule forces position:relative anyway). */
+.tn-bv-match .tn-bv-reset-btn[data-tip] { position:relative !important; }
+.tn-bv-reset-txt { white-space:nowrap; }
+.tn-bv-match.tn-bv-resolved .tn-bv-reset-btn { opacity:.8; }
 .tn-bv-match:hover .tn-bv-reset-btn { opacity:1; }
-.tn-bv-reset-btn:focus-visible { opacity:1; }
+.tn-bv-reset-btn:focus-visible { opacity:1; outline:2px solid #3182ce; }
 .tn-bv-reset-btn:hover { color:#e53e3e; background:#fff5f5; }
-.tn-bv-reset-btn.tn-bv-reset-confirm { opacity:1; color:#e53e3e; background:#fff5f5; font-weight:700; font-size:10px; border:1px solid #e53e3e; padding:2px 5px; border-radius:4px; white-space:nowrap; }
+.tn-bv-reset-btn.tn-bv-reset-confirm { opacity:1; color:#e53e3e; background:#fff5f5; font-weight:700; font-size:12px; border:1px solid #e53e3e; padding:2px 5px; border-radius:4px; white-space:nowrap; }
 .tn-bv-reset-btn:disabled { opacity:.3; cursor:not-allowed; }
 /* The card (overflow:hidden) and the scroll viewport clip a CSS bubble here, so the reset tip renders through the body-level .tn-bv-tooltip instead. */
 .tn-bv-reset-btn[data-tip]::after, .tn-bv-reset-btn[data-tip]::before { display:none; }
 /* ── Ironman / King of the Hill tap-to-win view ── */
-.tn-im-fight-num { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.6px; color:#718096; }
+.tn-im-fight-num { font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:0.6px; color:#5a6577; }
 .tn-im-king-badge { display:flex; align-items:center; gap:6px; background:#f0fff4; border:1px solid #9ae6b4; border-radius:20px; padding:5px 12px; }
 .tn-im-king-badge-crown { color:#d69e2e; font-size:13px; }
-.tn-im-king-badge-label { font-size:10px; font-weight:700; text-transform:uppercase; color:#276749; letter-spacing:0.5px; }
+.tn-im-king-badge-label { font-size:12px; font-weight:700; text-transform:uppercase; color:#276749; letter-spacing:0.5px; }
 .tn-im-king-badge-name { font-size:13px; font-weight:700; color:#1a202c; }
-.tn-im-king-badge-streak { font-size:11px; font-weight:700; color:#276749; background:#c6f6d5; border-radius:10px; padding:1px 6px; }
+.tn-im-king-badge-streak { font-size:12px; font-weight:700; color:#276749; background:#c6f6d5; border-radius:10px; padding:1px 6px; }
 .tn-im-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(110px,1fr)); gap:10px; margin-bottom:16px; }
 .tn-im-card { border:2px solid #e2e8f0; border-radius:10px; padding:12px 8px 10px; background:#fff; text-align:center; position:relative; transition:border-color .15s,background .15s,transform .1s,box-shadow .15s; }
 .tn-im-card.tn-im-card-king { border-color:#3182ce; background:#ebf8ff; } /* border-color overridden per-ring by JS */
@@ -659,24 +758,24 @@ table.dataTable.tn-rank-ordered > tbody > tr.tn-tie-gap > td { border-top:6px so
 .tn-im-card.tn-im-card-btn.tn-im-card-king:hover { background:#bee3f8; }
 .tn-im-card-crown { position:absolute; top:5px; right:7px; color:#d69e2e; font-size:11px; }
 .tn-im-avatar { width:36px; height:36px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:800; color:#fff; margin:0 auto 8px; }
-.tn-im-card-name { font-size:11px; font-weight:700; color:#1a202c; line-height:1.2; word-break:break-word; margin-bottom:4px; text-transform:uppercase; letter-spacing:0.2px; }
-.tn-im-card-wins { font-size:11px; color:#718096; }
+.tn-im-card-name { font-size:12px; font-weight:700; color:#1a202c; line-height:1.2; word-break:break-word; margin-bottom:4px; text-transform:uppercase; letter-spacing:0.2px; }
+.tn-im-card-wins { font-size:12px; color:#5a6577; }
 .tn-im-card-wins i { font-size:10px; margin-right:2px; }
-.tn-im-card-streak { font-size:11px; color:#dd6b20; font-weight:700; }
+.tn-im-card-streak { font-size:12px; color:#dd6b20; font-weight:700; }
 .tn-im-card-streak i { font-size:10px; margin-right:2px; }
-.tn-im-section-title { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#718096; margin-bottom:8px; }
+.tn-im-section-title { font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#5a6577; margin-bottom:8px; }
 .tn-im-history { margin-top:4px; }
 .tn-im-history-row { display:flex; justify-content:space-between; align-items:center; padding:5px 8px; border-radius:4px; font-size:12px; }
 .tn-im-history-row:nth-child(odd) { background:#f7fafc; }
-.tn-im-history-fight { color:#a0aec0; font-size:10px; font-weight:700; margin-right:8px; }
+.tn-im-history-fight { color:#5a6577; font-size:12px; font-weight:700; margin-right:8px; }
 .tn-im-history-winner { font-weight:700; color:#276749; }
-.tn-im-history-expand { padding:4px 8px; font-size:11px; color:#3182ce; cursor:pointer; font-weight:600; }
+.tn-im-history-expand { display:inline-flex; align-items:center; gap:6px; padding:6px 8px; font:600 12px/1.2 inherit; color:#2b6cb0; cursor:pointer; background:none; border:none; }
 .tn-im-history-expand:hover { text-decoration:underline; }
 .tn-im-qe-wrap { display:flex; align-items:center; gap:8px; background:#f7fafc; border:1px solid #e2e8f0; border-radius:8px; padding:6px 12px; }
 .tn-im-qe-label { font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#5a6577; white-space:nowrap; }
 .tn-im-qe-input { width:80px; padding:6px 10px; border:2px solid #e2e8f0; border-radius:6px; font-size:18px; font-weight:700; text-align:center; outline:none; transition:border-color .15s; }
 .tn-im-qe-input:focus { border-color:#3182ce; }
-.tn-im-qe-status { font-size:12px; flex:1; color:#718096; }
+.tn-im-qe-status { font-size:12px; flex:1; color:#5a6577; }
 .tn-im-qe-status.ok { color:#276749; font-weight:600; }
 .tn-im-qe-status.err { color:#e53e3e; font-weight:600; }
 .tn-im-timer-bar { display:flex; align-items:center; gap:10px; margin-bottom:14px; background:#1a202c; border-radius:10px; padding:10px 16px; flex-wrap:wrap; }
@@ -699,20 +798,22 @@ table.dataTable.tn-rank-ordered > tbody > tr.tn-tie-gap > td { border-top:6px so
 .tn-im-timer-btn.standings { background:#3182ce; color:#fff; margin-left:auto; }
 .tn-im-timer-btn.standings:hover { background:#2c5282; }
 .tn-im-timer-display.paused { color:#ecc94b; }
-.tn-im-timer-locked { font-size:11px; color:#a0aec0; margin-left:auto; }
+.tn-im-timer-locked { font-size:12px; color:#a0aec0; margin-left:auto; }
 .tn-im-rings-wrap { display:flex; flex-direction:column; gap:18px; }
 .tn-im-ring { border:3px solid #e2e8f0; border-radius:12px; padding:14px 14px 10px; background:#fff; }
 .tn-im-ring-header { display:flex; align-items:center; gap:8px; margin-bottom:12px; flex-wrap:wrap; }
 .tn-im-card-blocked { opacity:0.38; cursor:not-allowed !important; pointer-events:none; }
 
 .tn-bk-pills { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:14px; }
-.tn-bk-pill { padding:5px 14px; border-radius:20px; font-size:12px; font-weight:600; border:1px solid #e2e8f0; background:#fff; color:#718096; cursor:pointer; transition:background .15s,border-color .15s,color .15s; white-space:nowrap; }
+.tn-bk-pill { padding:5px 14px; border-radius:20px; font-size:12px; font-weight:600; border:1px solid #e2e8f0; background:#fff; color:#5a6577; cursor:pointer; transition:background .15s,border-color .15s,color .15s; white-space:nowrap; }
 .tn-bk-pill:hover { border-color:#276749; color:#276749; background:#f0fff4; }
 .tn-bk-pill.tn-bk-pill-active { background:#276749; border-color:#276749; color:#fff; }
 .tn-rr-round-body { display:flex; flex-wrap:wrap; gap:10px; padding:4px 0; }
 .tn-rr-round-body .tn-bv-match { min-width:260px; flex:1 1 260px; margin:0; }
 .tn-bv-round-nav { display:flex; align-items:center; gap:8px; margin-bottom:12px; flex-wrap:wrap; }
-.tn-bv-round-btn { padding:4px 12px; border-radius:20px; font-size:12px; font-weight:600; border:1px solid #e2e8f0; background:#fff; color:#718096; cursor:pointer; }
+.tn-mobile .tn-bv-round-nav { flex-wrap:nowrap; overflow-x:auto; -webkit-overflow-scrolling:touch; padding-bottom:4px; }
+.tn-mobile .tn-bv-round-btn { flex-shrink:0; min-height:44px; }
+.tn-bv-round-btn { padding:4px 12px; border-radius:20px; font-size:12px; font-weight:600; border:1px solid #e2e8f0; background:#fff; color:#5a6577; cursor:pointer; }
 .tn-bv-round-btn.active { background:#276749; color:#fff; border-color:#276749; }
 .tn-bv-round-btn.tn-rr-complete:not(.active) { background:#3182ce; color:#fff; border-color:#2b6cb0; }
 .tn-bv-round-btn.tn-bv-round-btn-tb:not(.active) { background:#fffaf0; color:#c05621; border-color:#fbd38d; }
@@ -720,13 +821,13 @@ table.dataTable.tn-rank-ordered > tbody > tr.tn-tie-gap > td { border-top:6px so
 @keyframes tn-pill-pulse { 0%,100% { box-shadow:0 0 0 0 rgba(49,130,206,0); } 50% { box-shadow:0 0 0 5px rgba(49,130,206,0.38); } }
 .tn-bv-round-btn.tn-rr-next-pulse { animation:tn-pill-pulse 1.4s ease-in-out 3; }
 .tn-bv-generate-bar { display:flex; align-items:center; gap:10px; padding:12px 14px; background:#f7fafc; border:1px dashed #e2e8f0; border-radius:8px; margin-bottom:14px; }
-.tn-bv-status-badge { font-size:11px; font-weight:700; padding:2px 8px; border-radius:10px; }
-.tn-bv-status-setup    { background:#e2e8f0; color:#718096; }
+.tn-bv-status-badge { font-size:12px; font-weight:700; padding:2px 8px; border-radius:10px; }
+.tn-bv-status-setup    { background:#e2e8f0; color:#5a6577; }
 .tn-bv-status-active   { background:#bee3f8; color:#2b6cb0; }
 .tn-bv-status-complete  { background:#c6f6d5; color:#276749; }
 .tn-bv-status-finalized { background:#fefcbf; color:#744210; }
-.tn-bv-empty { color:#a0aec0; font-size:13px; font-style:italic; padding:16px 0; text-align:center; }
-.tn-bv-section-hdr { display:flex; align-items:center; gap:7px; padding:5px 12px; border-radius:5px; margin:14px 0 6px; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; }
+.tn-bv-empty { color:#5a6577; font-size:13px; font-style:italic; padding:16px 0; text-align:center; }
+.tn-bv-section-hdr { display:flex; align-items:center; gap:7px; padding:5px 12px; border-radius:5px; margin:14px 0 6px; font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; }
 .tn-bv-section-hdr.winners { border-left:3px solid #276749; background:#f0fff4; color:#276749; }
 .tn-bv-section-hdr.losers { border-left:3px solid #d97706; background:#fffbeb; color:#b7791f; }
 .tn-bv-section-hdr.grand-final { border-left:3px solid #6b46c1; background:#faf5ff; color:#6b46c1; }
@@ -734,17 +835,17 @@ table.dataTable.tn-rank-ordered > tbody > tr.tn-tie-gap > td { border-top:6px so
 .tn-gf-confirm-text { color:#744210; font-size:13px; display:flex; align-items:center; gap:7px; flex:1; }
 .tn-gf-confirm-btns { display:flex; flex-direction:column; gap:6px; flex-shrink:0; }
 .tn-gf-inline-btns { display:flex; flex-direction:column; gap:6px; justify-content:center; margin-left:10px; }
-.tn-gf-confirm-yes { background:#38a169; color:#fff; border:none; border-radius:5px; padding:6px 13px; cursor:pointer; font-size:13px; font-weight:600; display:flex; align-items:center; gap:5px; }
+.tn-gf-confirm-yes { background:#276749; color:#fff; border:none; border-radius:5px; padding:6px 13px; cursor:pointer; font-size:13px; font-weight:600; display:flex; align-items:center; gap:5px; }
 .tn-gf-confirm-yes:hover { background:#2f855a; }
-.tn-gf-confirm-no { background:#e53e3e; color:#fff; border:none; border-radius:5px; padding:6px 13px; cursor:pointer; font-size:13px; font-weight:600; display:flex; align-items:center; gap:5px; }
-.tn-gf-confirm-no:hover { background:#c53030; }
-.tn-bv-progress-info { font-size:11px; color:#a0aec0; }
+.tn-gf-confirm-no { background:#fff; color:#2d3748; border:1px solid #a0aec0; border-radius:5px; padding:6px 13px; cursor:pointer; font-size:13px; font-weight:600; display:flex; align-items:center; gap:5px; }
+.tn-gf-confirm-no:hover { background:#edf2f7; border-color:#718096; }
+.tn-bv-progress-info { font-size:12px; color:#5a6577; }
 .tn-bv-progress-info .tn-bv-pi-ready { color:#276749; font-weight:700; }
 .tn-bv-bout-row { display:flex; align-items:center; gap:4px; padding:4px 10px 5px; justify-content:center; border-top:1px solid #e2e8f0; background:#f7fafc; }
 .tn-bv-bout-dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
 .tn-bv-bout-dot.tn-bd-1 { background:#276749; }
 .tn-bv-bout-dot.tn-bd-2 { background:#e53e3e; }
-.tn-bv-tbd-label { font-size:10px; color:#a0aec0; font-style:italic; }
+.tn-bv-tbd-label { font-size:12px; color:#5a6577; font-style:italic; }
 
 /* ================================================================
    ROUND ROBIN ENHANCEMENTS
@@ -763,7 +864,7 @@ table.dataTable.tn-rank-ordered > tbody > tr.tn-tie-gap > td { border-top:6px so
 	padding:4px 14px;
 	font-size:12px;
 	font-weight:600;
-	color:#718096;
+	color:#5a6577;
 	background:#fff;
 	border:none;
 	cursor:pointer;
@@ -805,9 +906,9 @@ table.dataTable.tn-rank-ordered > tbody > tr.tn-tie-gap > td { border-top:6px so
 	top:0;
 	z-index:3;
 	background:#f7fafc;
-	font-size:11px;
+	font-size:12px;
 	font-weight:700;
-	color:#718096;
+	color:#5a6577;
 	text-transform:uppercase;
 	letter-spacing:0.3px;
 	border-bottom:2px solid #e2e8f0;
@@ -851,29 +952,29 @@ table.dataTable.tn-rank-ordered > tbody > tr.tn-tie-gap > td { border-top:6px so
 .tn-rr-mx-cell-clickable { cursor:pointer; transition:background .12s, box-shadow .12s; }
 .tn-rr-mx-cell-clickable:hover { box-shadow:inset 0 0 0 2px #276749; background:#f0fff4; }
 .tn-rr-mx-avatar {
-	width:20px; height:20px; border-radius:50%;
+	width:24px; height:24px; border-radius:50%;
 	display:inline-flex; align-items:center; justify-content:center;
-	font-size:9px; font-weight:800; color:#fff; flex-shrink:0;
+	font-size:12px; font-weight:800; color:#fff; flex-shrink:0;
 	vertical-align:middle; margin-right:4px;
 }
-.tn-rr-mx-avatar-sm { width:16px; height:16px; font-size:7px; margin-right:2px; }
+.tn-rr-mx-avatar-sm { width:24px; height:24px; font-size:12px; margin-right:2px; }
 .tn-rr-mx-col-header { vertical-align:bottom; padding:8px 6px !important; }
-.tn-rr-mx-col-name { display:block; margin-top:3px; font-size:10px; }
+.tn-rr-mx-col-name { display:block; margin-top:3px; font-size:12px; }
 .tn-rr-mx-player-name { vertical-align:middle; }
 .tn-rr-mx-result { display:block; font-size:13px; line-height:1.2; }
-.tn-rr-mx-bouts { display:block; font-size:9px; color:inherit; opacity:0.65; line-height:1; margin-top:1px; }
+.tn-rr-mx-bouts { display:block; font-size:12px; color:inherit; opacity:0.85; line-height:1; margin-top:1px; }
 .tn-rr-mx-corner { min-width:120px; }
 
 /* ── Enhanced Standings Table ── */
 .tn-rr-standings-enhanced { width:100%; border-collapse:collapse; font-size:12px; margin-top:18px; }
 .tn-rr-standings-enhanced caption {
-	font-size:11px; font-weight:700; color:#718096;
+	font-size:12px; font-weight:700; color:#5a6577;
 	text-transform:uppercase; letter-spacing:0.4px;
 	text-align:left; padding:0 0 6px; caption-side:top;
 }
 .tn-rr-standings-enhanced th {
-	background:#f7fafc; padding:6px 10px; font-size:11px; font-weight:700;
-	color:#718096; text-transform:uppercase; letter-spacing:0.4px;
+	background:#f7fafc; padding:6px 10px; font-size:12px; font-weight:700;
+	color:#5a6577; text-transform:uppercase; letter-spacing:0.4px;
 	border-bottom:2px solid #e2e8f0; text-align:center;
 }
 .tn-rr-standings-enhanced td {
@@ -885,22 +986,44 @@ table.dataTable.tn-rank-ordered > tbody > tr.tn-tie-gap > td { border-top:6px so
 .tn-rr-std-col-rank { width:44px; }
 .tn-rr-std-col-progress { min-width:90px; }
 .tn-rr-std-rank { text-align:center; }
-.tn-rr-std-medal { font-size:16px; line-height:1; }
+.tn-rr-std-medal { font-size:14px; line-height:1; margin-right:2px; }
+.tn-medal-1 { color:#b7791f; } .tn-medal-2 { color:#718096; } .tn-medal-3 { color:#9c4221; }
+html[data-theme="dark"] .tn-medal-1 { color:#f6e05e; } html[data-theme="dark"] .tn-medal-2 { color:#cbd5e0; } html[data-theme="dark"] .tn-medal-3 { color:#f6ad55; }
+/* Table CSV export: a quiet secondary button here (the shared gold fill shouted
+   over every standings table); scoped to this page. */
+#tn-root button.ork-dt-csv { background:transparent; color:#2d3748; border:1px solid #cbd5e0; font-weight:600; }
+#tn-root button.ork-dt-csv:hover { background:#edf2f7; }
+html[data-theme="dark"] #tn-root button.ork-dt-csv { background:transparent; color:#e2e8f0; border-color:#4a5568; }
+html[data-theme="dark"] #tn-root button.ork-dt-csv:hover { background:#374151; }
+/* Phone: the bracket strip gets the full width on its own row (it was squeezed to ~85px). */
+.tn-mobile .tn-standings-toolbar { flex-wrap:wrap; }
+.tn-mobile .tn-standings-toolbar #tn-standings-pills { flex:1 1 100% !important; order:2; min-width:0; }
+.tn-mobile .tn-standings-toolbar > :not(#tn-standings-pills) { order:1; }
+/* Short tabs (empty roster, no brackets): keep the site footer at the bottom of
+   the window instead of floating mid-page. Scoped to this page. */
+#tn-root { min-height:calc(100vh - 256px); }
+.tn-collab-chip { display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:600; color:#2d3748; }
+html[data-theme="dark"] .tn-collab-chip { color:#e2e8f0; }
+.tn-collab-dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+.tn-collab-chip-float { position:fixed; left:12px; bottom:12px; z-index:1060; padding:5px 10px; border-radius:16px; background:#1f2937; color:#e5e7eb; }
+.tn-sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
 .tn-rr-std-player { text-align:left !important; }
 .tn-rr-std-player-wrap { display:flex; align-items:center; gap:8px; }
 .tn-rr-std-avatar {
-	width:24px; height:24px; border-radius:50%;
+	width:28px; height:28px; border-radius:50%;
 	display:flex; align-items:center; justify-content:center;
-	font-size:9px; font-weight:800; color:#fff; flex-shrink:0;
+	font-size:12px; font-weight:800; color:#fff; flex-shrink:0;
 }
 .tn-rr-std-name-wrap { display:flex; flex-direction:column; gap:1px; }
 .tn-rr-std-name { font-weight:600; color:#2d3748; font-size:12px; }
-.tn-rr-std-park { font-size:10px; color:#a0aec0; display:block; }
+.tn-rr-std-park { font-size:12px; color:#5a6577; display:block; }
 .tn-rr-std-w { color:#276749; font-weight:700; }
-.tn-rr-std-l { color:#e53e3e; font-weight:600; }
+.tn-rr-std-l { color:#c53030; font-weight:600; }
+.tn-rr-std-zero { color:#4a5568; }
+html[data-theme="dark"] .tn-rr-std-zero { color:#cbd5e0; }
 .tn-rr-std-t { color:#744210; font-weight:600; }
 .tn-rr-std-pts { font-weight:800; color:#1a202c; font-size:14px; }
-.tn-rr-std-winpct { font-weight:700; color:#276749; font-size:11px; }
+.tn-rr-std-winpct { font-weight:700; color:#276749; font-size:12px; }
 .tn-rr-std-bar {
 	display:inline-flex; align-items:center; gap:6px;
 }
@@ -913,8 +1036,8 @@ table.dataTable.tn-rank-ordered > tbody > tr.tn-tie-gap > td { border-top:6px so
 	background:linear-gradient(90deg, #38a169, #276749);
 	transition:width .3s ease;
 }
-.tn-rr-std-bar-text { font-size:10px; color:#718096; font-weight:600; white-space:nowrap; }
-.tn-rr-std-caption-progress { font-size:10px; color:#a0aec0; margin-left:8px; font-weight:400; }
+.tn-rr-std-bar-text { font-size:12px; color:#5a6577; font-weight:600; white-space:nowrap; }
+.tn-rr-std-caption-progress { font-size:12px; color:#5a6577; margin-left:8px; font-weight:400; }
 .tn-rr-std-active td { background:#ebf8ff !important; box-shadow:inset 3px 0 0 #3182ce; }
 .tn-rr-std-clickable tr { cursor:pointer; transition:background .12s; }
 .tn-rr-std-clickable tr:hover td { background:#f7fafc; }
@@ -934,14 +1057,14 @@ table.dataTable.tn-rank-ordered > tbody > tr.tn-tie-gap > td { border-top:6px so
 .tn-rr-progress-label {
 	position:absolute; top:0; left:0; right:0; bottom:0;
 	display:flex; align-items:center; justify-content:center;
-	font-size:11px; font-weight:700; color:#fff;
+	font-size:12px; font-weight:700; color:#fff;
 	text-shadow:0 1px 2px rgba(0,0,0,0.2); pointer-events:none;
 }
 .tn-rr-progress-bar.tn-rr-progress-low .tn-rr-progress-label {
 	color:#4a5568; text-shadow:none;
 }
 .tn-rr-round-count {
-	display:inline-block; font-size:9px; font-weight:700; color:#a0aec0;
+	display:inline-block; font-size:12px; font-weight:700; color:#4a5568;
 	background:#f7fafc; border:1px solid #e2e8f0;
 	padding:0 5px; border-radius:8px; margin-left:4px;
 	vertical-align:middle; line-height:16px;
@@ -956,19 +1079,19 @@ table.dataTable.tn-rank-ordered > tbody > tr.tn-tie-gap > td { border-top:6px so
 /* ── Champion Banner sub-elements ── */
 .tn-bv-champion-row { display:flex; align-items:center; gap:12px; }
 .tn-bv-champion-trophy { font-size:32px; flex-shrink:0; }
-.tn-bv-podium-rank { font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:0.3px; }
+.tn-bv-podium-rank { font-size:12px; font-weight:800; text-transform:uppercase; letter-spacing:0.3px; }
 .tn-bv-podium-avatar {
-	width:28px; height:28px; border-radius:50%;
+	width:32px; height:32px; border-radius:50%;
 	display:flex; align-items:center; justify-content:center;
-	font-size:10px; font-weight:800; color:#fff; margin:4px auto;
+	font-size:12px; font-weight:800; color:#fff; margin:4px auto;
 }
 .tn-bv-podium-name { font-size:12px; font-weight:700; color:#1a202c; text-align:center; }
-.tn-bv-podium-park { font-size:10px; color:#718096; text-align:center; }
-.tn-bv-podium-stats { font-size:10px; color:#276749; font-weight:600; text-align:center; margin-top:2px; }
+.tn-bv-podium-park { font-size:12px; color:#4a5568; text-align:center; }
+.tn-bv-podium-stats { font-size:12px; color:#276749; font-weight:600; text-align:center; margin-top:2px; }
 
 /* ── Match Card Record Badge ── */
 .tn-rr-card-record {
-	font-size:9px; font-weight:600; color:#a0aec0;
+	font-size:12px; font-weight:600; color:#5a6577;
 	white-space:nowrap; flex-shrink:0; margin-left:4px;
 }
 
@@ -1000,13 +1123,13 @@ table.dataTable.tn-rank-ordered > tbody > tr.tn-tie-gap > td { border-top:6px so
 
 /* ── Mobile Overrides ── */
 @media (max-width: 768px) {
-	.tn-rr-matrix th, .tn-rr-matrix td { padding:4px 6px; font-size:11px; }
-	.tn-rr-mx-player-col { min-width:90px; font-size:11px; }
-	.tn-rr-standings-enhanced th, .tn-rr-standings-enhanced td { padding:5px 6px; font-size:11px; }
+	.tn-rr-matrix th, .tn-rr-matrix td { padding:4px 6px; font-size:12px; }
+	.tn-rr-mx-player-col { min-width:90px; font-size:12px; }
+	.tn-rr-standings-enhanced th, .tn-rr-standings-enhanced td { padding:5px 6px; font-size:12px; }
 	.tn-rr-std-bar-track { width:40px; }
-	.tn-rr-focus-banner { flex-wrap:wrap; font-size:11px; }
+	.tn-rr-focus-banner { flex-wrap:wrap; font-size:12px; }
 	.tn-rr-progress-bar { height:18px; }
-	.tn-rr-progress-label { font-size:10px; }
+	.tn-rr-progress-label { font-size:12px; }
 }
 @media (max-width: 480px) {
 	.tn-rr-matrix-wrap { position:relative; }
@@ -1015,41 +1138,41 @@ table.dataTable.tn-rank-ordered > tbody > tr.tn-tie-gap > td { border-top:6px so
 		background:linear-gradient(90deg, transparent, rgba(255,255,255,0.85));
 		pointer-events:none; border-radius:0 8px 8px 0;
 	}
-	.tn-rr-matrix th, .tn-rr-matrix td { padding:4px 5px; font-size:10px; min-width:36px; }
-	.tn-rr-mx-player-col { min-width:70px; font-size:10px; }
+	.tn-rr-matrix th, .tn-rr-matrix td { padding:4px 5px; font-size:12px; min-width:40px; }
+	.tn-rr-mx-player-col { min-width:90px; font-size:12px; }
 	.tn-rr-mx-cell-clickable { min-height:36px; min-width:36px; }
 	.tn-rr-std-bar-track { width:32px; height:6px; }
-	.tn-rr-std-winpct { font-size:10px; }
+	.tn-rr-std-winpct { font-size:12px; }
 	.tn-rr-std-pts { font-size:12px; }
 	.tn-rr-view-toggle { width:100%; }
 	.tn-rr-view-toggle-btn { flex:1; text-align:center; padding:8px 12px; }
 	.tn-rr-progress-bar { height:16px; border-radius:8px; }
 	.tn-rr-progress-fill { border-radius:8px; }
-	.tn-rr-progress-label { font-size:9px; }
+	.tn-rr-progress-label { font-size:12px; }
 	.tn-rr-focus-banner-close { padding:6px 10px; font-size:18px; }
 }
 
 
 /* -- Bracket Viz Enhancements -- */
-.tn-bv-match-num { position:absolute; top:3px; left:6px; font-size:9px; font-weight:700; color:#a0aec0; letter-spacing:0.3px; z-index:2; }
+.tn-bv-match-num { position:absolute; top:3px; left:6px; font-size:12px; font-weight:700; color:#5a6577; letter-spacing:0.3px; z-index:2; }
 /* Corner badge (e.g. '3rd Place'): reserve a top strip so it never covers slot 1's name / W pill (or the reset button on the right). */
 .tn-bv-match.tn-bv-has-badge { padding-top:18px; }
 .tn-bv-match-num.tn-bv-tb-badge { line-height:12px; padding:1px 6px; border-radius:3px; background:#dd6b20; color:#fff; }
 .tn-bv-match.tn-bv-bye-match { border-style:dashed; border-color:#e2e8f0; background:#fafafa; opacity:0.7; }
-.tn-bv-match.tn-bv-bye-match .tn-bv-slot { color:#cbd5e0; }
-.tn-bv-bye-label { font-size:9px; color:#a0aec0; text-align:center; padding:2px 0; font-style:italic; border-top:1px dashed #e2e8f0; }
+.tn-bv-match.tn-bv-bye-match .tn-bv-slot { color:#5a6577; }
+.tn-bv-bye-label { font-size:12px; color:#5a6577; text-align:center; padding:2px 0; font-style:italic; border-top:1px dashed #e2e8f0; }
 .tn-bv-match.tn-bv-next-playable { animation:tn-next-pulse 2s ease-in-out infinite; }
 @keyframes tn-next-pulse { 0%,100% { box-shadow:0 0 0 0 rgba(39,103,73,0); } 50% { box-shadow:0 0 0 4px rgba(39,103,73,0.2); } }
-.tn-bv-avatar { width:20px; height:20px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:9px; font-weight:800; color:#fff; flex-shrink:0; line-height:1; }
+.tn-bv-avatar { width:22px; height:22px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:800; color:#fff; flex-shrink:0; line-height:1; }
 .tn-bv-tooltip { position:fixed; background:#1a202c; color:#fff; padding:8px 12px; border-radius:6px; font-size:12px; line-height:1.4; z-index:2000; pointer-events:none; max-width:260px; box-shadow:0 4px 12px rgba(0,0,0,0.25); opacity:0; transition:opacity .15s; }
 .tn-bv-tooltip.tn-bv-tooltip-show { opacity:1; }
 .tn-bv-tooltip-name { font-weight:700; }
-.tn-bv-tooltip-park { color:#a0aec0; font-size:11px; }
-.tn-bv-tooltip-bouts { margin-top:4px; font-size:11px; color:#cbd5e0; }
+.tn-bv-tooltip-park { color:#a0aec0; font-size:12px; }
+.tn-bv-tooltip-bouts { margin-top:4px; font-size:12px; color:#cbd5e0; }
 .tn-bv-champion-banner { display:flex; align-items:center; gap:12px; padding:14px 18px; background:linear-gradient(135deg,#f6e05e 0%,#ecc94b 100%); border-radius:8px; margin-bottom:14px; box-shadow:0 2px 8px rgba(236,201,75,0.3); }
 .tn-bv-champion-crown { font-size:28px; flex-shrink:0; }
 .tn-bv-champion-info { flex:1; }
-.tn-bv-champion-label { font-size:10px; font-weight:800; text-transform:uppercase; letter-spacing:1px; color:#744210; }
+.tn-bv-champion-label { font-size:12px; font-weight:800; text-transform:uppercase; letter-spacing:1px; color:#744210; }
 .tn-bv-champion-name { font-size:18px; font-weight:800; color:#1a202c; }
 .tn-bv-champion-park { font-size:12px; color:#744210; }
 .tn-bv-podium { display:flex; gap:8px; flex-wrap:wrap; }
@@ -1057,19 +1180,18 @@ table.dataTable.tn-rank-ordered > tbody > tr.tn-tie-gap > td { border-top:6px so
 .tn-bv-podium-1st { background:#fefcbf; color:#744210; border:1px solid #ecc94b; }
 .tn-bv-podium-2nd { background:#e2e8f0; color:#4a5568; border:1px solid #cbd5e0; }
 .tn-bv-podium-3rd { background:#fed7aa; color:#7b341e; border:1px solid #f6ad55; }
-.tn-bv-podium-num { font-size:11px; font-weight:800; }
+.tn-bv-podium-4th { background:#f7fafc; color:#4a5568; border:1px solid #e2e8f0; }
+.tn-bv-podium-num { font-size:12px; font-weight:800; }
 .tn-bv-zoom-controls { display:flex; align-items:center; gap:6px; margin-bottom:10px; }
-.tn-bv-zoom-btn { width:28px; height:28px; border-radius:6px; border:1px solid #e2e8f0; background:#fff; color:#718096; cursor:pointer; display:flex; align-items:center; justify-content:center; font-size:14px; font-weight:700; transition:background .15s,color .15s; }
+.tn-bv-zoom-btn { width:28px; height:28px; border-radius:6px; border:1px solid #e2e8f0; background:#fff; color:#5a6577; cursor:pointer; display:flex; align-items:center; justify-content:center; font-size:14px; font-weight:700; transition:background .15s,color .15s; }
 .tn-bv-zoom-btn:hover { background:#f0fff4; color:#276749; border-color:#276749; }
-.tn-bv-zoom-level { font-size:11px; color:#a0aec0; min-width:36px; text-align:center; }
+.tn-bv-zoom-level { font-size:12px; color:#5a6577; min-width:36px; text-align:center; }
 .tn-bv-section-hdr.tiebreaker-3rd,
 .tn-bv-section-hdr.tiebreaker-rr { border-left:3px solid #dd6b20; background:#fffaf0; color:#c05621; }
 .tn-bv-losers-compact .tn-bv-round { min-width:160px; padding:0 8px; }
 .tn-bv-losers-compact .tn-bv-match { margin:3px 0; }
-.tn-bv-losers-compact .tn-bv-slot { padding:4px 8px; font-size:12px; min-height:28px; }
-.tn-bv-losers-compact .tn-bv-seed { width:16px; height:16px; font-size:8px; }
-.tn-bv-losers-compact .tn-bv-avatar { width:16px; height:16px; font-size:7px; }
-.tn-bv-losers-compact .tn-bv-round-label { font-size:10px; margin-bottom:6px; padding-bottom:4px; }
+.tn-bv-losers-compact .tn-bv-slot { padding:4px 8px; font-size:14px; min-height:30px; }
+.tn-bv-losers-compact .tn-bv-round-label { font-size:12px; margin-bottom:6px; padding-bottom:4px; }
 
 /* Responsive */
 @media (max-width: 768px) {
@@ -1129,8 +1251,10 @@ table.dataTable.tn-rank-ordered > tbody > tr.tn-tie-gap > td { border-top:6px so
 
 /* ── Participant status menu ── */
 .tn-status-wrap { position:relative; flex-shrink:0; }
-.tn-status-btn { background:none; border:none; color:#a0aec0; cursor:pointer; padding:2px 5px; font-size:14px; line-height:1; }
-.tn-status-btn:hover { color:#4a5568; }
+.tn-status-btn { background:none; border:none; color:#5a6577; cursor:pointer; padding:0; font-size:16px; line-height:1; min-width:32px; min-height:32px; display:inline-flex; align-items:center; justify-content:center; border-radius:6px; }
+.tn-status-btn:hover { background:#edf2f7; }
+html[data-theme="dark"] .tn-status-btn:hover { background:#4a5568; }
+.tn-status-btn:hover { color:#1a202c; }
 .tn-status-menu { display:none; position:absolute; right:0; top:100%; background:#fff; border:1px solid #e2e8f0; border-radius:6px; box-shadow:0 4px 12px rgba(0,0,0,.12); z-index:50; min-width:150px; overflow:hidden; }
 .tn-status-menu.tn-status-open { display:block; }
 .tn-status-menu-item { padding:8px 14px; font-size:12px; font-weight:600; cursor:pointer; display:flex; align-items:center; gap:6px; border:0; border-bottom:1px solid #f0f4f8; white-space:nowrap; width:100%; background:none; color:inherit; font-family:inherit; text-align:left; }
@@ -1146,10 +1270,10 @@ table.dataTable.tn-rank-ordered > tbody > tr.tn-tie-gap > td { border-top:6px so
 /* Visual states on participant row */
 .tn-participant-list li.tn-pstatus-withdrawn span:not(.tn-participant-seed):not(.tn-pid):not(.tn-status-wrap):not(.tn-status-btn) { text-decoration:line-through; color:#d69e2e; }
 .tn-participant-list li.tn-pstatus-disqualified span:not(.tn-participant-seed):not(.tn-pid):not(.tn-status-wrap):not(.tn-status-btn) { text-decoration:line-through; color:#e53e3e; }
-.tn-pstatus-pill { font-size:9px; font-weight:700; padding:1px 6px; border-radius:10px; margin-left:4px; text-decoration:none !important; }
+.tn-pstatus-pill { font-size:12px; font-weight:700; padding:1px 6px; border-radius:10px; margin-left:4px; text-decoration:none !important; }
 .tn-pstatus-pill-withdrawn { background:#fefcbf; color:#b45309; border:1px solid #fcd34d; }
 .tn-pstatus-pill-disqualified { background:#fff5f5; color:#e53e3e; border:1px solid #fc8181; }
-.tn-match-void-pill { background:#edf2f7; color:#718096; border:1px solid #cbd5e0; }
+.tn-match-void-pill { background:#edf2f7; color:#5a6577; border:1px solid #cbd5e0; }
 .tn-match-voided td:not(:nth-child(3)) { text-decoration:line-through; opacity:0.6; }
 
 /* --- G2: participant-list mobile two-line reflow (CSS only — no markup change) --- */
@@ -1168,13 +1292,13 @@ table.dataTable.tn-rank-ordered > tbody > tr.tn-tie-gap > td { border-top:6px so
 .tn-mobile .tn-participant-list li > span[style*="flex:1"] { order:2; flex:1 1 auto; min-width:0; font-size:14px; }
 .tn-mobile .tn-participant-list li > .tn-status-wrap { order:8; margin-left:auto; }
 .tn-mobile .tn-participant-list li > .tn-remove-participant { order:9; }
-/* Park / persona name (the muted 11px direct-child span) drops to its own full-width line 2 */
-.tn-mobile .tn-participant-list li > span[style*="font-size:11px"] {
+/* Park / persona name drops to its own full-width line 2 */
+.tn-mobile .tn-participant-list li > .tn-plist-sub {
 	order:10;
 	flex:0 0 100%;
 	width:100%;
 	margin-left:28px;
-	font-size:11px;
+	font-size:12px;
 }
 /* Bigger touch targets for the per-row controls */
 .tn-mobile .tn-participant-list li .tn-status-btn {
@@ -1198,7 +1322,7 @@ table.dataTable.tn-rank-ordered > tbody > tr.tn-tie-gap > td { border-top:6px so
 
 /* ── Quick Result Entry (inline on bracket viz) ── */
 .tn-qr-bar { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:6px 10px; border-top:1px solid #e2e8f0; background:#f7fafc; }
-.tn-qr-btn { padding:4px 10px; border-radius:5px; font-size:11px; font-weight:700; border:none; cursor:pointer; transition:background .15s; }
+.tn-qr-btn { padding:4px 10px; border-radius:5px; font-size:12px; font-weight:700; border:none; cursor:pointer; transition:background .15s; }
 .tn-qr-btn-p1, .tn-qr-btn-p2 { display:inline-flex; align-items:center; justify-content:center; min-width:0; flex:1 1 0; white-space:nowrap; min-height:36px; font-size:12px; }
 .tn-qr-name { overflow:hidden; text-overflow:ellipsis; min-width:0; }
 .tn-qr-sfx { flex-shrink:0; }
@@ -1213,12 +1337,12 @@ table.dataTable.tn-rank-ordered > tbody > tr.tn-tie-gap > td { border-top:6px so
 .tn-bv-match.tn-qr-expanded { border-color:#276749; box-shadow:0 2px 8px rgba(39,103,73,0.18); }
 
 /* ── Bout Score Pill ── */
-.tn-bout-score-pill { display:inline-flex; align-items:center; justify-content:center; font-size:10px; font-weight:800; padding:2px 8px; border-radius:10px; background:#c6f6d5; color:#276749; margin-top:2px; }
+.tn-bout-score-pill { display:inline-flex; align-items:center; justify-content:center; font-size:12px; font-weight:800; padding:2px 8px; border-radius:10px; background:#c6f6d5; color:#276749; margin-top:2px; }
 
 /* ── Round Status Badge ── */
 
 /* ── Enhanced Seed Display ── */
-.tn-seed-enhanced { width:24px; height:24px; background:linear-gradient(135deg,#276749,#38a169); color:#fff; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:10px; font-weight:800; flex-shrink:0; box-shadow:0 1px 3px rgba(0,0,0,0.12); transition:transform .15s,box-shadow .15s; }
+.tn-seed-enhanced { width:24px; height:24px; background:linear-gradient(135deg,#276749,#38a169); color:#fff; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:800; flex-shrink:0; box-shadow:0 1px 3px rgba(0,0,0,0.12); transition:transform .15s,box-shadow .15s; }
 .tn-dnd-list li[draggable='true']:hover .tn-seed-enhanced { transform:scale(1.1); box-shadow:0 2px 6px rgba(39,103,73,0.25); }
 .tn-dnd-over .tn-seed-enhanced { background:linear-gradient(135deg,#d69e2e,#ecc94b); }
 
@@ -1239,7 +1363,7 @@ html[data-theme="dark"] .tn-dnd-list li.tn-dnd-placeholder { background:rgba(56,
 html[data-theme="dark"] .tn-bv-stale-warning { background:#742a2a; color:#fed7d7; }
 
 /* Autocomplete dropdown: house .kn-ac-results / .kn-ac-item (revised.css); only the empty state is local */
-.kn-ac-item.kn-ac-empty { color:#a0aec0; cursor:default; }
+.kn-ac-item.kn-ac-empty { color:#5a6577; cursor:default; }
 
 /* =================================================================
    DARK MODE — Tournament Profile (tn-)
@@ -1271,12 +1395,12 @@ html[data-theme="dark"] .tn-reeves-title { color:#f7fafc; }
 html[data-theme="dark"] .tn-reeves-title i { color:#68d391; }
 html[data-theme="dark"] .tn-reeves-sub { color:#a0aec0; }
 html[data-theme="dark"] .tn-reeves-sub strong { color:#cbd5e0; }
-html[data-theme="dark"] .tn-reeves-empty { color:#718096; }
+html[data-theme="dark"] .tn-reeves-empty { color:#cbd5e0; }
 html[data-theme="dark"] .tn-reeve-row { border-bottom-color:#2d3748; }
 html[data-theme="dark"] .tn-reeve-persona a { color:#68d391; }
 html[data-theme="dark"] .tn-reeve-badge-organizer { background:#44337a; color:#d6bcfa; }
 html[data-theme="dark"] .tn-reeve-badge-bracket_runner { background:#22543d; color:#9ae6b4; }
-html[data-theme="dark"] .tn-reeve-remove { color:#718096; }
+html[data-theme="dark"] .tn-reeve-remove { color:#a0aec0; }
 html[data-theme="dark"] .tn-reeve-remove:hover { background:#742a2a; color:#feb2b2; }
 html[data-theme="dark"] .tn-reeve-remove.tn-reeve-confirm { background:#742a2a; color:#feb2b2; }
 /* Recommend column + modal (dark) */
@@ -1290,22 +1414,22 @@ html[data-theme="dark"] .tn-rank-pill:focus-visible { outline-color:#68d391; }
 html[data-theme="dark"] .tn-rank-pill.tn-rank-selected { background:#276749; border-color:#68d391; color:#fff; }
 html[data-theme="dark"] .tn-rec-standing { color:#a0aec0; }
 html[data-theme="dark"] .tn-rec-standing-topped { color:#f6ad55; }
-html[data-theme="dark"] .tn-char-count { color:#718096; }
+html[data-theme="dark"] .tn-char-count { color:#cbd5e0; }
 html[data-theme="dark"] .tn-char-count.tn-char-warn { color:#f6ad55; }
 
 /* Stats row */
 html[data-theme="dark"] .tn-stat-card { background:#2d3748; border-color:#4a5568; box-shadow:0 1px 3px rgba(0,0,0,0.3); }
 html[data-theme="dark"] .tn-stat-card-link:hover { border-color:#68d391; box-shadow:0 2px 8px rgba(104,211,145,0.2); }
-html[data-theme="dark"] .tn-stat-icon { color:#718096; }
+html[data-theme="dark"] .tn-stat-icon { color:#cbd5e0; }
 html[data-theme="dark"] .tn-stat-value { color:#f7fafc; }
 html[data-theme="dark"] .tn-stat-sub,
 html[data-theme="dark"] .tn-stat-label { color:#a0aec0; }
 
 /* Card */
 html[data-theme="dark"] .tn-card { background:#2d3748; border-color:#4a5568; box-shadow:0 1px 3px rgba(0,0,0,0.3); }
-html[data-theme="dark"] .tn-card h4 { color:#cbd5e0; }
+html[data-theme="dark"] .tn-card :is(h2,h4) { color:#cbd5e0; }
 html[data-theme="dark"] .tn-detail-row { color:#cbd5e0; border-bottom-color:#4a5568; }
-html[data-theme="dark"] .tn-detail-icon { color:#718096; }
+html[data-theme="dark"] .tn-detail-icon { color:#cbd5e0; }
 html[data-theme="dark"] .tn-detail-text a { color:#68d391; }
 
 /* Tabs */
@@ -1314,17 +1438,17 @@ html[data-theme="dark"] .tn-tab-nav { border-bottom-color:#4a5568; }
 html[data-theme="dark"] .tn-tab-nav li { color:#a0aec0; }
 html[data-theme="dark"] .tn-tab-nav li:hover { color:#68d391; background:#1a202c; }
 html[data-theme="dark"] .tn-tab-active { color:#68d391!important; border-bottom-color:#68d391!important; background:#2d3748!important; }
-html[data-theme="dark"] .tn-tab-count { color:#718096; }
+html[data-theme="dark"] .tn-tab-count { color:#cbd5e0; }
 
 /* Bracket cards */
 html[data-theme="dark"] .tn-bracket-card { border-color:#4a5568; }
 html[data-theme="dark"] .tn-bracket-header { background:#1a202c; border-bottom-color:#4a5568; }
-html[data-theme="dark"] .tn-bracket-header h4 { color:#f7fafc; }
+html[data-theme="dark"] .tn-bracket-header :is(h3,h4) { color:#f7fafc; }
 html[data-theme="dark"] .tn-bracket-meta { color:#a0aec0; }
 html[data-theme="dark"] .tn-participant-list li { color:#cbd5e0; border-bottom-color:#2d3748; }
 html[data-theme="dark"] .tn-participant-seed { background:#4a5568; color:#cbd5e0; }
-html[data-theme="dark"] .tn-empty { color:#718096; }
-html[data-theme="dark"] .tn-remove-participant { color:#718096; }
+html[data-theme="dark"] .tn-empty { color:#cbd5e0; }
+html[data-theme="dark"] .tn-remove-participant { color:#a0aec0; }
 html[data-theme="dark"] .tn-remove-participant:hover { color:#fc8181; }
 html[data-theme="dark"] .tn-remove-participant:disabled, html[data-theme="dark"] .tn-remove-participant:disabled:hover { color:#718096; }
 
@@ -1358,21 +1482,20 @@ html[data-theme="dark"] .tn-btn-ghost { color:#cbd5e0; border-color:#4a5568; bac
 html[data-theme="dark"] .tn-btn-ghost:hover { background:#2d3748; color:#f7fafc; }
 html[data-theme="dark"] .tn-btn-danger { background:transparent; color:#fc8181; border-color:#fc8181; }
 html[data-theme="dark"] .tn-btn-danger:hover { background:#c53030; color:#fff; }
-html[data-theme="dark"] .tn-bracket-toggle { color:#718096; }
-html[data-theme="dark"] .tn-bracket-toggle:hover { color:#cbd5e0; }
+html[data-theme="dark"] .tn-bracket-toggle { color:#cbd5e0; }
+html[data-theme="dark"] .tn-bracket-toggle:hover { color:#fff; }
 html[data-theme="dark"] .tn-quickadd-row { border-bottom-color:#2d3748; }
 html[data-theme="dark"] .tn-quickadd-name { color:#cbd5e0; }
-html[data-theme="dark"] .tn-quickadd-row.tn-quickadd-done .tn-quickadd-name { color:#718096; }
+html[data-theme="dark"] .tn-quickadd-row.tn-quickadd-done .tn-quickadd-name { color:#a0aec0; }
 html[data-theme="dark"] .tn-bracket-actions { border-top-color:#2d3748; }
 
 /* Tables */
 html[data-theme="dark"] .tn-table th { background:#1a202c; color:#a0aec0; border-bottom-color:#4a5568; }
 html[data-theme="dark"] .tn-table td { color:#cbd5e0; border-bottom-color:#2d3748; }
-html[data-theme="dark"] .tn-table [style*="color:#a0aec0"] { color:#a0aec0 !important; }
 html[data-theme="dark"] table.dataTable.tn-table > thead > tr > th { border-bottom-color:#4a5568; }
 html[data-theme="dark"] .tn-reg-chip { background:#2a4365; color:#90cdf4; border-color:#2c5282; }
 html[data-theme="dark"] .tn-team-chip { border-color:#2c5282; }
-html[data-theme="dark"] .tn-reg-unassigned { color:#718096; }
+html[data-theme="dark"] .tn-reg-unassigned { color:#cbd5e0; }
 html[data-theme="dark"] .tn-subtabs { background:#2d3748; border-color:#4a5568; }
 html[data-theme="dark"] .tn-subtab { color:#a0aec0; }
 html[data-theme="dark"] .tn-subtab:hover { color:#f7fafc; }
@@ -1389,20 +1512,20 @@ html[data-theme="dark"] .tn-reg-act-btn.tn-reg-act-reactivate:hover { background
 html[data-theme="dark"] .tn-assign-row { background:#2d3748; border-color:#3a4658; }
 html[data-theme="dark"] .tn-assign-row.tn-assign-disabled { background:#252d3a; }
 html[data-theme="dark"] .tn-assign-row label { color:#e2e8f0; }
-html[data-theme="dark"] .tn-assign-meta { color:#718096; }
+html[data-theme="dark"] .tn-assign-meta { color:#cbd5e0; }
 html[data-theme="dark"] .tn-assign-meta.tn-assign-meta-locked { color:#f6ad55; }
-html[data-theme="dark"] .tn-assign-empty { color:#718096; }
+html[data-theme="dark"] .tn-assign-empty { color:#cbd5e0; }
 html[data-theme="dark"] .tn-btn.tn-team-act-danger { color:#fc8181; border-color:#742a2a; }
 html[data-theme="dark"] .tn-btn.tn-team-act-danger:hover { background:#c53030; border-color:#c53030; color:#fff; }
 html[data-theme="dark"] .tn-assignparts-filter { background:#2d3748; border-color:#3a4658; color:#e2e8f0; }
-html[data-theme="dark"] .tn-assignparts-filter::placeholder { color:#718096; }
+html[data-theme="dark"] .tn-assignparts-filter::placeholder { color:#a0aec0; }
 html[data-theme="dark"] .tn-assignparts-filter:focus { border-color:#48bb78; box-shadow:0 0 0 2px rgba(72,187,120,0.2); }
 html[data-theme="dark"] .tn-assignparts-row { background:#2d3748; border-color:#3a4658; }
 html[data-theme="dark"] .tn-assignparts-row:hover { background:#323d4f; }
 html[data-theme="dark"] .tn-assignparts-alias { color:#e2e8f0; }
 html[data-theme="dark"] .tn-assignparts-sub { color:#a0aec0; }
 html[data-theme="dark"] .tn-assignparts-row.tn-assignparts-wd .tn-assignparts-alias { color:#f6ad55; }
-html[data-theme="dark"] .tn-assignparts-empty { color:#718096; }
+html[data-theme="dark"] .tn-assignparts-empty { color:#cbd5e0; }
 html[data-theme="dark"] .tn-assignparts-empty a { color:#48bb78; }
 /* Team UI */
 html[data-theme="dark"] .tn-pill-team-wl { background:#44337a; color:#e9d8fd; border-color:#805ad5; }
@@ -1416,8 +1539,8 @@ html[data-theme="dark"] .tn-overlay { background:rgba(0,0,0,0.7); }
 html[data-theme="dark"] .tn-overlay .tn-modal-box { background:#1a202c; box-shadow:0 20px 60px rgba(0,0,0,0.6); }
 html[data-theme="dark"] .tn-modal-header { border-bottom-color:#2d3748; }
 html[data-theme="dark"] .tn-modal-title { color:#f7fafc; }
-html[data-theme="dark"] .tn-modal-close { color:#718096; }
-html[data-theme="dark"] .tn-modal-close:hover { color:#cbd5e0; }
+html[data-theme="dark"] .tn-modal-close { color:#cbd5e0; }
+html[data-theme="dark"] .tn-modal-close:hover { color:#fff; }
 html[data-theme="dark"] .tn-modal-footer { border-top-color:#2d3748; }
 html[data-theme="dark"] .tn-confirm-warn { color:#fc8181; }
 html[data-theme="dark"] .tn-field label { color:#cbd5e0; }
@@ -1425,7 +1548,7 @@ html[data-theme="dark"] .tn-field input,
 html[data-theme="dark"] .tn-field select,
 html[data-theme="dark"] .tn-field textarea { background:#2d3748; border-color:#4a5568; color:#f7fafc; }
 html[data-theme="dark"] .tn-field input::placeholder,
-html[data-theme="dark"] .tn-field textarea::placeholder { color:#718096; }
+html[data-theme="dark"] .tn-field textarea::placeholder { color:#a0aec0; }
 html[data-theme="dark"] .tn-field input:focus,
 html[data-theme="dark"] .tn-field select:focus,
 html[data-theme="dark"] .tn-field textarea:focus { border-color:#68d391; box-shadow:0 0 0 2px rgba(104,211,145,0.2); }
@@ -1437,7 +1560,7 @@ html[data-theme="dark"] .tn-feedback-err { color:#fc8181; }
 html[data-theme="dark"] .tn-feedback-ok  { color:#9ae6b4; }
 
 /* Bracket visualization */
-html[data-theme="dark"] .tn-bv-round-label { color:#a0aec0; border-bottom-color:#4a5568; }
+html[data-theme="dark"] .tn-bv-round-label { color:#cbd5e0; border-bottom-color:#4a5568; }
 html[data-theme="dark"] .tn-bv-match { background:#2d3748; border-color:#4a5568; box-shadow:0 1px 3px rgba(0,0,0,0.3); }
 html[data-theme="dark"] .tn-bv-match.tn-bv-clickable { border-color:#68d391; }
 html[data-theme="dark"] .tn-bv-match.tn-bv-clickable:hover { box-shadow:0 2px 8px rgba(104,211,145,0.25); background:rgba(56,161,105,0.12); }
@@ -1445,11 +1568,13 @@ html[data-theme="dark"] .tn-bv-hit:focus-visible { outline-color:#63b3ed; }
 html[data-theme="dark"] .tn-bv-match.tn-bv-resolved { border-color:#38a169; background:rgba(56,161,105,0.12); }
 html[data-theme="dark"] .tn-bv-slot:first-child { border-bottom-color:#4a5568; }
 html[data-theme="dark"] .tn-bv-slot.tn-bv-winner { color:#9ae6b4; }
-html[data-theme="dark"] .tn-bv-slot.tn-bv-loser  { color:#a0aec0; }
-html[data-theme="dark"] .tn-bv-slot.tn-bv-bye    { color:#718096; }
+html[data-theme="dark"] .tn-bv-slot.tn-bv-loser  { color:#cbd5e0; }
+html[data-theme="dark"] .tn-bv-slot.tn-bv-loser .tn-bv-name { text-decoration-color:#a0aec0; }
+
+html[data-theme="dark"] .tn-bv-slot.tn-bv-bye    { color:#cbd5e0; }
 html[data-theme="dark"] .tn-bv-seed { background:#4a5568; color:#cbd5e0; }
 html[data-theme="dark"] .tn-bv-result-pill { background:rgba(56,161,105,0.25); color:#9ae6b4; }
-html[data-theme="dark"] .tn-bv-reset-btn { color:#a0aec0; }
+html[data-theme="dark"] .tn-bv-reset-btn { color:#cbd5e0; }
 html[data-theme="dark"] .tn-bv-reset-btn:hover { color:#fc8181; background:rgba(229,62,62,0.18); }
 html[data-theme="dark"] .tn-bv-reset-btn.tn-bv-reset-confirm { color:#fc8181; background:rgba(229,62,62,0.18); border-color:#fc8181; }
 
@@ -1465,11 +1590,11 @@ html[data-theme="dark"] .tn-im-card.tn-im-card-king { background:rgba(49,130,206
 html[data-theme="dark"] .tn-im-card.tn-im-card-btn:hover { box-shadow:0 4px 12px rgba(0,0,0,0.5); }
 html[data-theme="dark"] .tn-im-card.tn-im-card-btn.tn-im-card-king:hover { background:rgba(49,130,206,0.3); }
 html[data-theme="dark"] .tn-im-card-name { color:#f7fafc; }
-html[data-theme="dark"] .tn-im-card-wins { color:#a0aec0; }
+html[data-theme="dark"] .tn-im-card-wins { color:#cbd5e0; }
 html[data-theme="dark"] .tn-im-card-streak { color:#f6ad55; }
 html[data-theme="dark"] .tn-im-section-title { color:#a0aec0; }
 html[data-theme="dark"] .tn-im-history-row:nth-child(odd) { background:#1a202c; }
-html[data-theme="dark"] .tn-im-history-fight { color:#718096; }
+html[data-theme="dark"] .tn-im-history-fight { color:#cbd5e0; }
 html[data-theme="dark"] .tn-im-history-winner { color:#9ae6b4; }
 html[data-theme="dark"] .tn-im-history-expand { color:#90cdf4; }
 html[data-theme="dark"] .tn-im-qe-wrap { background:#1a202c; border-color:#4a5568; }
@@ -1485,11 +1610,11 @@ html[data-theme="dark"] .tn-im-ring { background:#2d3748; border-color:#4a5568; 
 /* Method pills (sidebar bracket method picker) */
 html[data-theme="dark"] .tn-bk-pill { background:#2d3748; border-color:#4a5568; color:#a0aec0; }
 html[data-theme="dark"] .tn-bk-pill:hover { border-color:#68d391; color:#9ae6b4; background:rgba(56,161,105,0.15); }
-html[data-theme="dark"] .tn-bk-pill.tn-bk-pill-active { background:#38a169; border-color:#68d391; color:#fff; }
+html[data-theme="dark"] .tn-bk-pill.tn-bk-pill-active { background:#2c7a50; border-color:#68d391; color:#fff; }
 
 /* Round nav buttons */
 html[data-theme="dark"] .tn-bv-round-btn { background:#2d3748; border-color:#4a5568; color:#a0aec0; }
-html[data-theme="dark"] .tn-bv-round-btn.active { background:#38a169; color:#fff; border-color:#68d391; }
+html[data-theme="dark"] .tn-bv-round-btn.active { background:#2c7a50; color:#fff; border-color:#68d391; }
 html[data-theme="dark"] .tn-bv-round-btn.tn-rr-complete:not(.active) { background:#3182ce; border-color:#4299e1; }
 html[data-theme="dark"] .tn-bv-round-btn.tn-bv-round-btn-tb:not(.active) { background:rgba(221,107,32,0.18); color:#fbd38d; border-color:rgba(221,107,32,0.5); }
 html[data-theme="dark"] .tn-bv-round-btn.tn-bv-round-btn-tb.active { background:#dd6b20; color:#fff; border-color:#dd6b20; }
@@ -1500,41 +1625,47 @@ html[data-theme="dark"] .tn-bv-status-setup    { background:#4a5568; color:#cbd5
 html[data-theme="dark"] .tn-bv-status-active   { background:rgba(49,130,206,0.3); color:#90cdf4; }
 html[data-theme="dark"] .tn-bv-status-complete  { background:rgba(56,161,105,0.3); color:#9ae6b4; }
 html[data-theme="dark"] .tn-bv-status-finalized { background:rgba(180,83,9,0.3); color:#fbd38d; }
-html[data-theme="dark"] .tn-bv-empty { color:#718096; }
+html[data-theme="dark"] .tn-bv-empty { color:#cbd5e0; }
 html[data-theme="dark"] .tn-bv-section-hdr.winners { background:rgba(56,161,105,0.18); color:#9ae6b4; border-left-color:#68d391; }
 html[data-theme="dark"] .tn-bv-section-hdr.losers { background:rgba(180,83,9,0.2); color:#fbd38d; border-left-color:#d97706; }
 html[data-theme="dark"] .tn-bv-section-hdr.grand-final { background:rgba(107,70,193,0.25); color:#d6bcfa; border-left-color:#9f7aea; }
 
 html[data-theme="dark"] .tn-gf-confirm-banner { background:rgba(180,83,9,0.2); border-color:#ecc94b; }
 html[data-theme="dark"] .tn-gf-confirm-text { color:#fbd38d; }
+html[data-theme="dark"] .tn-gf-confirm-no { background:#1a202c; color:#f7fafc; border-color:#718096; }
+html[data-theme="dark"] .tn-gf-confirm-no:hover { background:#2d3748; border-color:#a0aec0; }
 
 html[data-theme="dark"] .tn-bv-progress-info { color:#a0aec0; }
 html[data-theme="dark"] .tn-bv-progress-info .tn-bv-pi-ready { color:#9ae6b4; }
 html[data-theme="dark"] .tn-bv-bout-row { background:#1a202c; border-top-color:#4a5568; }
-html[data-theme="dark"] .tn-bv-tbd-label { color:#718096; }
+html[data-theme="dark"] .tn-bv-tbd-label { color:#cbd5e0; }
 /* ── Quick Bracket (spec 2026-10-02) ── */
 .tn-qb-btnstack { display:flex; flex-direction:column; align-items:stretch; gap:6px; }
 .tn-qb-field + .tn-qb-field { margin-top:18px; }
 .tn-qb-field-label { display:block; font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:#4a5568; margin-bottom:8px; }
 .tn-qb-chips { display:flex; flex-wrap:wrap; gap:8px; }
 .tn-qb-chip { min-width:52px; min-height:44px; padding:8px 14px; border:1px solid #cbd5e0; border-radius:8px; background:#fff; color:#2d3748; font-weight:600; font-size:14px; cursor:pointer; }
-.tn-qb-chip[aria-checked="true"] { background:#2b6cb0; border-color:#2b6cb0; color:#fff; }
-.tn-qb-chip:focus-visible { outline:2px solid #2b6cb0; outline-offset:2px; }
+.tn-qb-chip[aria-checked="true"] { background:#276749; border-color:#276749; color:#fff; }
+.tn-qb-chip:focus-visible { outline:2px solid #276749; outline-offset:2px; }
+.tn-qb-intro { margin:0 0 14px; font-size:13px; color:#4a5568; line-height:1.45; }
+html[data-theme="dark"] .tn-qb-intro { color:#cbd5e0; }
+.tn-qb-select { width:100%; padding:8px 10px; border:1px solid #c3ccd7; border-radius:6px; font:inherit; font-size:14px; background:#f6f8fa; color:#1a202c; min-height:44px; }
+html[data-theme="dark"] .tn-qb-select { background:#1a202c; border-color:#4a5568; color:#e2e8f0; }
 .tn-qb-toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding:10px 12px; margin-bottom:10px; border:1px solid #e2e8f0; border-radius:8px; background:#f7fafc; }
 .tn-qb-badge { display:inline-flex; align-items:center; gap:5px; font-size:12px; font-weight:700; color:#975a16; text-transform:uppercase; letter-spacing:.03em; }
 .tn-qb-count { flex:1; min-width:140px; font-size:13px; color:#4a5568; }
-.tn-qb-note { font-size:12px; color:#718096; margin:0 0 8px; }
+.tn-qb-note { font-size:12px; color:#5a6577; margin:0 0 8px; }
 .tn-qb-runnote { flex-basis:100%; margin:0; font-size:12px; color:#2c5282; }
 .tn-qb-line { position:relative; }
 .tn-qb-empty { cursor:pointer; }
 .tn-qb-empty.tn-qb-ro { cursor:default; }
 .tn-qb-empty.tn-qb-ro:hover { background:transparent; }
 .tn-qb-empty:hover, .tn-qb-empty:focus-visible { background:#ebf8ff; outline:none; }
-.tn-qb-hint { color:#718096; font-style:italic; font-size:12px; }
+.tn-qb-hint { color:#5a6577; font-style:italic; font-size:12px; }
 .tn-qb-input { flex:1; min-width:0; border:none; outline:none; background:transparent; font:inherit; font-size:13px; color:inherit; padding:0; }
 .tn-qb-name { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .tn-qb-alias { font-style:italic; }
-.tn-qb-alias-tag { flex-shrink:0; font-size:10px; font-weight:700; text-transform:uppercase; color:#718096; border:1px solid #cbd5e0; border-radius:4px; padding:0 4px; }
+.tn-qb-alias-tag { flex-shrink:0; font-size:12px; font-weight:700; text-transform:uppercase; color:#5a6577; border:1px solid #cbd5e0; border-radius:4px; padding:0 4px; }
 .tn-qb-clear { flex-shrink:0; border:none; background:none; color:#a0aec0; cursor:pointer; padding:0 4px; font-size:16px; line-height:1; opacity:0; }
 .tn-qb-filled:hover .tn-qb-clear, .tn-qb-clear:focus-visible { opacity:1; color:#c53030; }
 .tn-qb-filled[draggable="true"] { cursor:grab; }
@@ -1551,15 +1682,15 @@ html[data-theme="dark"] .tn-bv-tbd-label { color:#718096; }
 .tn-mobile .tn-qb-toolbar .tn-btn, .tn-mobile .tn-qb-btnstack .tn-btn { min-height:44px; }
 html[data-theme="dark"] .tn-qb-field-label { color:#a0aec0; }
 html[data-theme="dark"] .tn-qb-chip { background:#2d3748; border-color:#4a5568; color:#e2e8f0; }
-html[data-theme="dark"] .tn-qb-chip[aria-checked="true"] { background:#2b6cb0; border-color:#4299e1; color:#fff; }
-html[data-theme="dark"] .tn-qb-chip:focus-visible { outline-color:#90cdf4; }
+html[data-theme="dark"] .tn-qb-chip[aria-checked="true"] { background:#2c7a50; border-color:#68d391; color:#fff; }
+html[data-theme="dark"] .tn-qb-chip:focus-visible { outline-color:#68d391; }
 html[data-theme="dark"] .tn-qb-toolbar { background:#1a202c; border-color:#4a5568; }
 html[data-theme="dark"] .tn-qb-badge { color:#f6e05e; }
 html[data-theme="dark"] .tn-qb-count, html[data-theme="dark"] .tn-qb-note { color:#a0aec0; }
 html[data-theme="dark"] .tn-qb-runnote { color:#90cdf4; }
 html[data-theme="dark"] .tn-qb-empty:hover, html[data-theme="dark"] .tn-qb-empty:focus-visible { background:#2a4365; }
 html[data-theme="dark"] .tn-qb-empty.tn-qb-ro:hover { background:transparent; }
-html[data-theme="dark"] .tn-qb-hint { color:#a0aec0; }
+html[data-theme="dark"] .tn-qb-hint { color:#cbd5e0; }
 html[data-theme="dark"] .tn-qb-input::placeholder { color:#a0aec0; opacity:1; }
 html[data-theme="dark"] .tn-qb-alias-tag { color:#a0aec0; border-color:#4a5568; }
 html[data-theme="dark"] .tn-qb-clear { color:#a0aec0; }
@@ -1575,7 +1706,7 @@ html[data-theme="dark"] .tn-rr-view-toggle { background:#2d3748; border-color:#4
 html[data-theme="dark"] .tn-rr-view-toggle-btn { background:#2d3748; color:#a0aec0; }
 html[data-theme="dark"] .tn-rr-view-toggle-btn:first-child { border-right-color:#4a5568; }
 html[data-theme="dark"] .tn-rr-view-toggle-btn:hover:not(.active) { background:#1a202c; color:#cbd5e0; }
-html[data-theme="dark"] .tn-rr-view-toggle-btn.active { background:#38a169; color:#fff; }
+html[data-theme="dark"] .tn-rr-view-toggle-btn.active { background:#2c7a50; color:#fff; }
 
 html[data-theme="dark"] .tn-rr-matrix-wrap { background:#2d3748; border-color:#4a5568; }
 html[data-theme="dark"] .tn-rr-matrix th,
@@ -1586,7 +1717,7 @@ html[data-theme="dark"] .tn-rr-matrix thead th:first-child { border-right-color:
 html[data-theme="dark"] .tn-rr-mx-win  { background:rgba(56,161,105,0.18); color:#9ae6b4; }
 html[data-theme="dark"] .tn-rr-mx-loss { background:rgba(229,62,62,0.18); color:#fc8181; }
 html[data-theme="dark"] .tn-rr-mx-tie  { background:rgba(180,83,9,0.2); color:#fbd38d; }
-html[data-theme="dark"] .tn-rr-mx-self { background:#1a202c; color:#4a5568; }
+html[data-theme="dark"] .tn-rr-mx-self { background:#1a202c; color:#cbd5e0; }
 html[data-theme="dark"] .tn-rr-mx-self::after { background:repeating-linear-gradient(-45deg, transparent, transparent 3px, rgba(255,255,255,0.04) 3px, rgba(255,255,255,0.04) 6px); }
 html[data-theme="dark"] .tn-rr-mx-pending { color:#cbd5e0; }
 html[data-theme="dark"] .tn-rr-mx-cell-clickable:hover { box-shadow:inset 0 0 0 2px #68d391; background:rgba(56,161,105,0.15); }
@@ -1595,7 +1726,7 @@ html[data-theme="dark"] .tn-rr-standings-enhanced caption { color:#a0aec0; }
 html[data-theme="dark"] .tn-rr-standings-enhanced th { background:#1a202c; color:#a0aec0; border-bottom-color:#4a5568; }
 html[data-theme="dark"] .tn-rr-standings-enhanced td { color:#cbd5e0; border-bottom-color:#2d3748; }
 html[data-theme="dark"] .tn-rr-std-name { color:#f7fafc; }
-html[data-theme="dark"] .tn-rr-std-park { color:#718096; }
+html[data-theme="dark"] .tn-rr-std-park { color:#cbd5e0; }
 html[data-theme="dark"] .tn-rr-std-w { color:#9ae6b4; }
 html[data-theme="dark"] .tn-rr-std-l { color:#fc8181; }
 html[data-theme="dark"] .tn-rr-std-t { color:#fbd38d; }
@@ -1603,19 +1734,19 @@ html[data-theme="dark"] .tn-rr-std-pts { color:#f7fafc; }
 html[data-theme="dark"] .tn-rr-std-winpct { color:#9ae6b4; }
 html[data-theme="dark"] .tn-rr-std-bar-track { background:#4a5568; }
 html[data-theme="dark"] .tn-rr-std-bar-text { color:#a0aec0; }
-html[data-theme="dark"] .tn-rr-std-caption-progress { color:#718096; }
+html[data-theme="dark"] .tn-rr-std-caption-progress { color:#cbd5e0; }
 html[data-theme="dark"] .tn-rr-std-active td { background:rgba(49,130,206,0.2)!important; box-shadow:inset 3px 0 0 #4299e1; }
 html[data-theme="dark"] .tn-rr-std-clickable tr:hover td { background:#1a202c; }
 
 html[data-theme="dark"] .tn-rr-progress-bar { background:#4a5568; box-shadow:inset 0 1px 2px rgba(0,0,0,0.3); }
 html[data-theme="dark"] .tn-rr-progress-bar.tn-rr-progress-low .tn-rr-progress-label { color:#cbd5e0; }
-html[data-theme="dark"] .tn-rr-round-count { background:#1a202c; border-color:#4a5568; color:#a0aec0; }
+html[data-theme="dark"] .tn-rr-round-count { background:#1a202c; border-color:#4a5568; color:#cbd5e0; }
 
 /* RR podium chips keep their pastel fills, so their inner text stays dark. */
 html[data-theme="dark"] .tn-bv-podium-name { color:#1a202c; }
 html[data-theme="dark"] .tn-bv-podium-park { color:#4a5568; }
 html[data-theme="dark"] .tn-bv-podium-stats { color:#22543d; }
-html[data-theme="dark"] .tn-rr-card-record { color:#718096; }
+html[data-theme="dark"] .tn-rr-card-record { color:#cbd5e0; }
 
 html[data-theme="dark"] .tn-rr-focus-banner { background:rgba(49,130,206,0.18); border-color:rgba(49,130,206,0.5); color:#90cdf4; }
 html[data-theme="dark"] .tn-rr-focus-banner-name { color:#f7fafc; }
@@ -1623,10 +1754,10 @@ html[data-theme="dark"] .tn-rr-focus-banner-close { color:#90cdf4; }
 html[data-theme="dark"] .tn-rr-focus-banner-close:hover { background:rgba(49,130,206,0.3); color:#bee3f8; }
 
 /* Bracket viz extras */
-html[data-theme="dark"] .tn-bv-match-num { color:#a0aec0; }
+html[data-theme="dark"] .tn-bv-match-num { color:#cbd5e0; }
 html[data-theme="dark"] .tn-bv-match-num.tn-bv-tb-badge { background:#c05621; color:#fff; }
 html[data-theme="dark"] .tn-bv-match.tn-bv-bye-match { background:#1a202c; border-color:#4a5568; }
-html[data-theme="dark"] .tn-bv-match.tn-bv-bye-match .tn-bv-slot { color:#718096; }
+html[data-theme="dark"] .tn-bv-match.tn-bv-bye-match .tn-bv-slot { color:#cbd5e0; }
 html[data-theme="dark"] .tn-bv-bye-label { color:#a0aec0; border-top-color:#4a5568; }
 /* Champion banner stays gold in both modes — podium pills sit ON the gold gradient,
    so they need backgrounds that contrast WITH the gold (not blend into it). */
@@ -1639,13 +1770,13 @@ html[data-theme="dark"] .tn-bv-champion-label { color:#744210; }
 html[data-theme="dark"] .tn-bv-champion-park { color:#744210; }
 html[data-theme="dark"] .tn-bv-zoom-btn { background:#2d3748; border-color:#4a5568; color:#a0aec0; }
 html[data-theme="dark"] .tn-bv-zoom-btn:hover { background:rgba(56,161,105,0.18); color:#9ae6b4; border-color:#68d391; }
-html[data-theme="dark"] .tn-bv-zoom-level { color:#718096; }
+html[data-theme="dark"] .tn-bv-zoom-level { color:#cbd5e0; }
 html[data-theme="dark"] .tn-bv-section-hdr.tiebreaker-3rd,
 html[data-theme="dark"] .tn-bv-section-hdr.tiebreaker-rr { background:rgba(221,107,32,0.2); color:#fbd38d; border-left-color:#dd6b20; }
 
 /* Status menu / autocomplete dropdown */
-html[data-theme="dark"] .tn-status-btn { color:#718096; }
-html[data-theme="dark"] .tn-status-btn:hover { color:#cbd5e0; }
+html[data-theme="dark"] .tn-status-btn { color:#cbd5e0; }
+html[data-theme="dark"] .tn-status-btn:hover { color:#fff; }
 html[data-theme="dark"] .tn-status-menu { background:#2d3748; border-color:#4a5568; box-shadow:0 4px 12px rgba(0,0,0,0.4); }
 html[data-theme="dark"] .tn-status-menu-item { color:#cbd5e0; border-bottom-color:#1a202c; }
 html[data-theme="dark"] .tn-status-menu-item:hover, html[data-theme="dark"] .tn-status-menu-item:focus { background:#1a202c; }
@@ -1665,34 +1796,27 @@ html[data-theme="dark"] .tn-bout-score-pill { background:rgba(56,161,105,0.25); 
 
 /* DnD reorder */
 html[data-theme="dark"] .tn-dnd-over { background:rgba(56,161,105,0.18)!important; outline-color:#68d391; }
-html[data-theme="dark"] .tn-dnd-handle { color:#4a5568; }
+html[data-theme="dark"] .tn-dnd-handle { color:#a0aec0; }
 
 /* Autocomplete */
-html[data-theme="dark"] .kn-ac-item.kn-ac-empty { color:#718096; }
+html[data-theme="dark"] .kn-ac-item.kn-ac-empty { color:#cbd5e0; }
 
-/* =================================================================
-   Inline-style overrides (PHP/JS-rendered hardcoded colors)
-   These hex codes appear repeatedly in inline style="" — neutralize
-   without touching every occurrence. Keep in sync with audit results.
-   ================================================================= */
-/* Player profile links */
-html[data-theme="dark"] [style*="color:#276749"] { color:#9ae6b4 !important; }
-/* Park/secondary text — #718096 is borderline on dark, lift to #a0aec0 */
-html[data-theme="dark"] [style*="color:#718096"] { color:#a0aec0 !important; }
-/* #a0aec0 already reads ~5:1 on dark surfaces — leave as-is */
-/* Inactive rank cells (#e2e8f0 too bright on dark, mute to subtle gray) */
-html[data-theme="dark"] [style*="color:#e2e8f0"] { color:#4a5568 !important; }
-/* Dark text bombs */
-html[data-theme="dark"] [style*="color:#1a202c"] { color:#f7fafc !important; }
-html[data-theme="dark"] [style*="color:#2d3748"] { color:#cbd5e0 !important; }
-html[data-theme="dark"] [style*="color:#4a5568"] { color:#cbd5e0 !important; }
-/* Trophy-gold and hero icon colors stay (they're warm highlights on dark gradients) */
-/* Modal title icons (#276749, #3182ce) flip via the rules above */
-/* Help-text light boxes */
-html[data-theme="dark"] [style*="background:#f7fafc"] { background:#1a202c !important; border-color:#4a5568 !important; }
-html[data-theme="dark"] [style*="background:#fff5f5"] { background:rgba(229,62,62,0.15) !important; }
+/* Formerly inline colours, now classes with their own dark values (the old
+   [style*="color:…"] override block keyed on inline styles is gone). */
+.tn-desc { color:#4a5568; }
+html[data-theme="dark"] .tn-desc { color:#cbd5e0; }
+.tn-plink { color:#276749; text-decoration:none; }
+html[data-theme="dark"] .tn-plink { color:#9ae6b4; }
+.tn-mt-icon { margin-right:8px; color:#276749; }
+html[data-theme="dark"] .tn-mt-icon { color:#9ae6b4; }
+.tn-rr-box { background:#f7fafc; border:1px solid #e2e8f0; border-radius:8px; padding:14px 16px; margin-bottom:14px; }
+html[data-theme="dark"] .tn-rr-box { background:#1a202c; border-color:#4a5568; }
+.tn-rr-pname { font-size:14px; font-weight:700; color:#1a202c; }
+html[data-theme="dark"] .tn-rr-pname { color:#f7fafc; }
+.tn-std-win { color:#276749; }
+html[data-theme="dark"] .tn-std-win { color:#9ae6b4; }
 /* JS-injected 4th-place podium card */
-html[data-theme="dark"] .tn-bv-podium-card[style*="background:#f7fafc"] { background:#2d3748 !important; color:#a0aec0 !important; border-color:#4a5568 !important; }
+html[data-theme="dark"] .tn-bv-podium-4th { background:#2d3748; color:#cbd5e0; border-color:#4a5568; }
 
 /* Bracket-method left-border accents for cards already work in dark mode (color-only) */
 
@@ -1702,7 +1826,11 @@ html[data-theme="dark"] .tn-bv-podium-card[style*="background:#f7fafc"] { backgr
 .tn-focus-bar { display:none; position:sticky; top:0; z-index:50; align-items:center; justify-content:space-between; gap:12px; background:linear-gradient(135deg,#1a202c 0%,#2d3748 100%); color:#fff; padding:10px 16px; border-radius:0 0 12px 12px; margin-bottom:14px; box-shadow:0 2px 10px rgba(0,0,0,0.28); }
 .tn-focus-bar-title { font-size:1.05rem; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .tn-focus-bar-title i { color:#f6e05e; margin-right:8px; }
-.tn-focus-playtest { flex-shrink:0; margin-right:auto; display:inline-flex; align-items:center; gap:5px; background:rgba(221,107,32,0.22); color:#fbd38d; border:1px solid rgba(251,211,141,0.5); border-radius:20px; padding:3px 10px; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.04em; cursor:help; }
+/* Phone: the full name gets its own line (it was cut to "UX Revi…"). */
+.tn-mobile .tn-focus-bar { flex-wrap:wrap; row-gap:8px; }
+.tn-mobile .tn-focus-bar-title { flex:1 1 100%; white-space:normal; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; line-height:1.25; }
+.tn-mobile .tn-hero-center h1 { font-size:1.4rem; overflow-wrap:anywhere; }
+.tn-focus-playtest { flex-shrink:0; margin-right:auto; display:inline-flex; align-items:center; gap:5px; background:rgba(221,107,32,0.22); color:#fbd38d; border:1px solid rgba(251,211,141,0.5); border-radius:20px; padding:3px 10px; font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:0.04em; cursor:help; }
 .tn-focus-exit { flex-shrink:0; background:rgba(255,255,255,0.12); color:#fff; border:1px solid rgba(255,255,255,0.32); border-radius:6px; padding:6px 12px; font-size:13px; font-weight:600; cursor:pointer; display:flex; align-items:center; gap:6px; }
 .tn-focus-exit:hover { background:rgba(255,255,255,0.22); }
 #tn-root.tn-focus .tn-focus-toggle { display:none !important; }
@@ -1885,7 +2013,7 @@ html[data-theme="dark"] .tn-mq-toggle:hover { background:#2d3748; }
 .tn-sheet-action-item:active { background:#f0fff4; }
 .tn-sheet-action-item.tn-sheet-action--danger { color:#c53030; }
 .tn-sheet-action-item.tn-sheet-action--danger:active { background:#fff5f5; }
-.tn-sheet-action-cancel { border-top:1px solid #e2e8f0; color:#718096; font-weight:700; }
+.tn-sheet-action-cancel { border-top:1px solid #e2e8f0; color:#5a6577; font-weight:700; }
 
 /* z-index: an OPEN sheet must cover the .tn-mq-toggle pill (z-index:1200). The
    base .tn-overlay is z-index:1100; raise it above the pill only when open and
@@ -1951,7 +2079,7 @@ html[data-theme="dark"] .tn-sheet-action-cancel { border-top-color:#2d3748; colo
 
 /* Progress: counter + dot bar, sits under the sticky header. */
 .tn-mobile .tn-wiz-progress { padding:4px 0 10px; }
-.tn-mobile .tn-wiz-count { font-size:12px; font-weight:700; color:#718096; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:8px; }
+.tn-mobile .tn-wiz-count { font-size:12px; font-weight:700; color:#5a6577; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:8px; }
 .tn-mobile .tn-wiz-dots { display:flex; gap:6px; align-items:center; }
 .tn-mobile .tn-wiz-dot { flex:1 1 0; height:5px; border-radius:3px; background:#e2e8f0; transition:background .15s; }
 .tn-mobile .tn-wiz-dot.tn-wiz-dot--done { background:#68d391; }
@@ -1961,7 +2089,7 @@ html[data-theme="dark"] .tn-sheet-action-cancel { border-top-color:#2d3748; colo
 .tn-mobile .tn-wiz-step { display:none; }
 .tn-mobile .tn-wiz-step.tn-wiz-step--active { display:block; }
 .tn-mobile .tn-wiz-step-title { font-size:13px; font-weight:700; color:#4a5568; text-transform:uppercase; letter-spacing:0.5px; margin:4px 0 6px; }
-.tn-mobile .tn-wiz-step-hint { font-size:13px; color:#718096; margin:0 0 12px; line-height:1.4; }
+.tn-mobile .tn-wiz-step-hint { font-size:13px; color:#5a6577; margin:0 0 12px; line-height:1.4; }
 
 /* Large radio rows (replace native selects for high-value decisions). */
 .tn-mobile .tn-wiz-opts { display:flex; flex-direction:column; gap:8px; }
@@ -1976,7 +2104,7 @@ html[data-theme="dark"] .tn-sheet-action-cancel { border-top-color:#2d3748; colo
 .tn-mobile .tn-wiz-opt.tn-wiz-opt--sel { border-color:#276749; box-shadow:0 0 0 2px rgba(39,103,73,0.15); background:#f0fff4; }
 .tn-mobile .tn-wiz-opt-main { flex:1 1 auto; min-width:0; }
 .tn-mobile .tn-wiz-opt-label { font-weight:600; }
-.tn-mobile .tn-wiz-opt-sub { display:block; font-size:12px; color:#718096; font-weight:400; margin-top:2px; }
+.tn-mobile .tn-wiz-opt-sub { display:block; font-size:12px; color:#5a6577; font-weight:400; margin-top:2px; }
 .tn-mobile .tn-wiz-opt-radio { flex:0 0 auto; width:20px; height:20px; border-radius:50%; border:2px solid #cbd5e0; position:relative; }
 .tn-mobile .tn-wiz-opt--sel .tn-wiz-opt-radio { border-color:#276749; }
 .tn-mobile .tn-wiz-opt--sel .tn-wiz-opt-radio::after { content:''; position:absolute; top:3px; left:3px; width:10px; height:10px; border-radius:50%; background:#276749; }
@@ -2065,8 +2193,19 @@ html[data-theme="dark"] .tn-mobile .tn-wiz-footer { background:#1a202c; border-t
    instead of collapsing to a single-letter ellipsis. */
 .tn-mobile .tn-layout { align-items:stretch; }
 .tn-mobile .tn-nu-header { flex-wrap:wrap; }
-.tn-mobile .tn-nu-card-track .tn-nu-pos-label { order:-2; }
-.tn-mobile .tn-nu-card-track .tn-nu-match-num { flex-basis:100%; order:-1; }
+/* Track Fights card on a phone: NOW / round / More on line 1, the two fighters
+   and their pips on line 2 (the ::before is the line break), End on its own line. */
+.tn-mobile .tn-nu-card-track { flex-wrap:wrap; row-gap:8px; column-gap:8px; }
+.tn-mobile .tn-nu-card-track::before { content:''; flex-basis:100%; height:0; order:0; }
+.tn-mobile .tn-nu-card-track .tn-nu-pos-label { order:-3; }
+.tn-mobile .tn-nu-card-track .tn-nu-match-num { order:-2; flex:1 1 auto; }
+.tn-mobile .tn-nu-card-track .tn-nu-btn-more { order:-1; }
+.tn-mobile .tn-nu-card-track .tn-nu-mini-name-1 { order:1; }
+.tn-mobile .tn-nu-card-track .tn-nu-track-pips[data-side="1"] { order:2; }
+.tn-mobile .tn-nu-card-track .tn-nu-mini-vs { order:3; }
+.tn-mobile .tn-nu-card-track .tn-nu-track-pips[data-side="2"] { order:4; }
+.tn-mobile .tn-nu-card-track .tn-nu-mini-name-2 { order:5; }
+.tn-mobile .tn-nu-card-track .tn-nu-btn-end { order:6; flex-basis:100%; justify-content:center; }
 
 .tn-mobile .tn-deck { display:flex; flex-direction:column; gap:var(--tn-deck-gap); }
 
@@ -2136,8 +2275,8 @@ html[data-theme="dark"] .tn-mobile .tn-wiz-footer { background:#1a202c; border-t
 }
 .tn-mobile .tn-deck-compact-x { flex:0 0 auto; color:#a0aec0; font-size:12px; }
 .tn-mobile .tn-deck-compact-row .tn-nu-p-seed {
-	display:inline-block; margin-right:4px; font-size:11px; font-weight:700;
-	color:#718096;
+	display:inline-block; margin-right:4px; font-size:12px; font-weight:700;
+	color:#5a6577;
 }
 
 /* ---- Dark-mode variants ---- */
@@ -2147,7 +2286,7 @@ html[data-theme="dark"] .tn-mobile .tn-deck-card--compact { background:#222b38; 
 html[data-theme="dark"] .tn-mobile .tn-deck-card--compact:active { background:#2d3748; }
 html[data-theme="dark"] .tn-mobile .tn-deck-compact-side { color:#cbd5e0; background:#2d3748; }
 html[data-theme="dark"] .tn-mobile .tn-deck-compact-p { color:#e2e8f0; }
-html[data-theme="dark"] .tn-mobile .tn-deck-compact-x { color:#718096; }
+html[data-theme="dark"] .tn-mobile .tn-deck-compact-x { color:#a0aec0; }
 html[data-theme="dark"] .tn-mobile .tn-deck-compact-row .tn-nu-p-seed { color:#a0aec0; }
 
 /* =============================================
@@ -2160,98 +2299,101 @@ html[data-theme="dark"] .tn-mobile .tn-deck-compact-row .tn-nu-p-seed { color:#a
    head-of-queue), so swipe-through-bouts does not apply — ring switching
    is the navigation instead. Gated under .tn-mobile. Dark-mode parity below.
    ============================================= */
-.tn-mobile .tn-imd-wrap { display:flex; flex-direction:column; gap:10px; }
-.tn-mobile .tn-imd-header { display:flex; align-items:center; gap:8px; }
-.tn-mobile .tn-imd-title { font-size:13px; font-weight:800; text-transform:uppercase; letter-spacing:.04em; color:#1a202c; }
-.tn-mobile .tn-imd-sub { font-size:12px; color:#718096; flex:1; }
+.tn-imd-wrap { display:flex; flex-direction:column; gap:10px; }
+body:not(.tn-mobile) .tn-imd-wrap { max-width:720px; margin:0 auto 6px; }
+body:not(.tn-mobile) .tn-imd-ondeck { flex-direction:row; flex-wrap:wrap; }
+body:not(.tn-mobile) .tn-imd-chip { flex:1 1 180px; }
+.tn-imd-header { display:flex; align-items:center; gap:8px; }
+.tn-imd-title { font-size:13px; font-weight:800; text-transform:uppercase; letter-spacing:.04em; color:#1a202c; }
+.tn-imd-sub { font-size:12px; color:#5a6577; flex:1; }
 /* Ring selector — segmented control (few rings) */
-.tn-mobile .tn-imd-rings { display:flex; gap:6px; flex-wrap:wrap; }
-.tn-mobile .tn-imd-ring-btn {
+.tn-imd-rings { display:flex; gap:6px; flex-wrap:wrap; }
+.tn-imd-ring-btn {
 	flex:1 1 auto; min-height:var(--tn-touch); min-width:64px;
 	border:2px solid #e2e8f0; background:#fff; border-radius:10px;
 	font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.03em;
 	color:#4a5568; cursor:pointer; padding:6px 8px;
 	-webkit-tap-highlight-color:transparent; transition:background .15s,border-color .15s,color .15s;
 }
-.tn-mobile .tn-imd-ring-btn.tn-imd-ring-on { color:#fff; }
+.tn-imd-ring-btn.tn-imd-ring-on { color:#fff; }
 /* Lead card: king vs next challenger for the focused ring */
-.tn-mobile .tn-imd-lead {
+.tn-imd-lead {
 	border:2px solid #e2e8f0; border-radius:14px; background:#fff; padding:14px;
 	box-shadow:0 2px 10px rgba(0,0,0,0.06); display:flex; flex-direction:column; gap:12px;
 }
-.tn-mobile .tn-imd-lead-top { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
-.tn-mobile .tn-imd-fight { font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:#5a6577; }
-.tn-mobile .tn-imd-king-badge { display:flex; align-items:center; gap:6px; background:#f0fff4; border:1px solid #9ae6b4; border-radius:20px; padding:4px 11px; }
-.tn-mobile .tn-imd-king-crown { color:#d69e2e; font-size:12px; }
-.tn-mobile .tn-imd-king-label { font-size:12px; font-weight:700; text-transform:uppercase; color:#276749; letter-spacing:.04em; }
-.tn-mobile .tn-imd-king-name { font-size:13px; font-weight:800; color:#1a202c; }
-.tn-mobile .tn-imd-king-streak { font-size:11px; font-weight:700; color:#276749; background:#c6f6d5; border-radius:10px; padding:1px 7px; }
-.tn-mobile .tn-imd-vs { display:flex; align-items:stretch; gap:10px; }
-.tn-mobile .tn-imd-fighter {
+.tn-imd-lead-top { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+.tn-imd-fight { font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:#5a6577; }
+.tn-imd-king-badge { display:flex; align-items:center; gap:6px; background:#f0fff4; border:1px solid #9ae6b4; border-radius:20px; padding:4px 11px; }
+.tn-imd-king-crown { color:#d69e2e; font-size:12px; }
+.tn-imd-king-label { font-size:12px; font-weight:700; text-transform:uppercase; color:#276749; letter-spacing:.04em; }
+.tn-imd-king-name { font-size:13px; font-weight:800; color:#1a202c; }
+.tn-imd-king-streak { font-size:12px; font-weight:700; color:#276749; background:#c6f6d5; border-radius:10px; padding:1px 7px; }
+.tn-imd-vs { display:flex; align-items:stretch; gap:10px; }
+.tn-imd-fighter {
 	flex:1 1 0; min-width:0; border:2px solid #e2e8f0; border-radius:12px; padding:12px 8px;
 	text-align:center; background:#fbfcfe;
 }
-.tn-mobile .tn-imd-fighter.tn-imd-fighter-king { border-color:#3182ce; background:#ebf8ff; }
-.tn-mobile .tn-imd-avatar { width:42px; height:42px; border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:15px; font-weight:800; color:#fff; margin:0 auto 8px; }
-.tn-mobile .tn-imd-fname { font-size:13px; font-weight:800; color:#1a202c; line-height:1.2; word-break:break-word; text-transform:uppercase; letter-spacing:.02em; }
-.tn-mobile .tn-imd-frole { font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:#5a6577; margin-top:3px; }
-.tn-mobile .tn-imd-fwins { font-size:11px; color:#718096; margin-top:4px; }
-.tn-mobile .tn-imd-vs-sep { flex:0 0 auto; display:flex; align-items:center; font-size:12px; font-weight:800; color:#a0aec0; }
-.tn-mobile .tn-imd-win-btns { display:flex; gap:8px; }
-.tn-mobile .tn-imd-win-btn {
+.tn-imd-fighter.tn-imd-fighter-king { border-color:#3182ce; background:#ebf8ff; }
+.tn-imd-avatar { width:42px; height:42px; border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:15px; font-weight:800; color:#fff; margin:0 auto 8px; }
+.tn-imd-fname { font-size:13px; font-weight:800; color:#1a202c; line-height:1.2; word-break:break-word; text-transform:uppercase; letter-spacing:.02em; }
+.tn-imd-frole { font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:#5a6577; margin-top:3px; }
+.tn-imd-fwins { font-size:12px; color:#5a6577; margin-top:4px; }
+.tn-imd-vs-sep { flex:0 0 auto; display:flex; align-items:center; font-size:12px; font-weight:800; color:#a0aec0; }
+.tn-imd-win-btns { display:flex; gap:8px; }
+.tn-imd-win-btn {
 	flex:1 1 0; min-height:var(--tn-touch); border:none; border-radius:10px;
 	font-size:13px; font-weight:800; color:#fff; cursor:pointer; padding:10px 8px;
 	-webkit-tap-highlight-color:transparent; transition:opacity .15s, transform .1s;
 	overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
 }
-.tn-mobile .tn-imd-win-btn:active { transform:scale(0.98); }
-.tn-mobile .tn-imd-win-btn:disabled { opacity:.5; cursor:default; }
-.tn-mobile .tn-imd-win-btn-king { background:#276749; }
-.tn-mobile .tn-imd-win-btn-chal { background:#276749; }
-html[data-theme="dark"] .tn-mobile .tn-imd-win-btn-king, html[data-theme="dark"] .tn-mobile .tn-imd-win-btn-chal { background:#2c7a50; }
-.tn-mobile .tn-imd-status { font-size:12px; min-height:16px; color:#718096; text-align:center; }
-.tn-mobile .tn-imd-status.ok { color:#276749; font-weight:700; }
-.tn-mobile .tn-imd-status.err { color:#e53e3e; font-weight:700; }
-.tn-mobile .tn-imd-locked { font-size:12px; color:#a0aec0; text-align:center; padding:6px; }
+.tn-imd-win-btn:active { transform:scale(0.98); }
+.tn-imd-win-btn:disabled { opacity:.5; cursor:default; }
+.tn-imd-win-btn-king { background:#276749; }
+.tn-imd-win-btn-chal { background:#276749; }
+html[data-theme="dark"] .tn-imd-win-btn-king, html[data-theme="dark"] .tn-imd-win-btn-chal { background:#2c7a50; }
+.tn-imd-status { font-size:12px; min-height:16px; color:#5a6577; text-align:center; }
+.tn-imd-status.ok { color:#276749; font-weight:700; }
+.tn-imd-status.err { color:#e53e3e; font-weight:700; }
+.tn-imd-locked { font-size:12px; color:#4a5568; text-align:center; padding:6px; }
 /* On-deck queue */
-.tn-mobile .tn-imd-ondeck-title { font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:#5a6577; margin-top:2px; }
-.tn-mobile .tn-imd-ondeck { display:flex; flex-direction:column; gap:6px; }
-.tn-mobile .tn-imd-chip {
+.tn-imd-ondeck-title { font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:#5a6577; margin-top:2px; }
+.tn-imd-ondeck { display:flex; flex-direction:column; gap:6px; }
+.tn-imd-chip {
 	display:flex; align-items:center; gap:9px; min-height:38px;
 	border:1px solid #e2e8f0; border-radius:10px; background:#f7fafc; padding:6px 12px;
 }
-.tn-mobile .tn-imd-chip-pos { flex:0 0 auto; font-size:11px; font-weight:800; color:#a0aec0; min-width:18px; }
-.tn-mobile .tn-imd-chip-seed { flex:0 0 auto; font-size:12px; font-weight:700; color:#5a6577; }
-.tn-mobile .tn-imd-chip-name { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; color:#2d3748; font-size:13px; }
-.tn-mobile .tn-imd-empty { font-size:12px; color:#a0aec0; text-align:center; padding:8px; }
+.tn-imd-chip-pos { flex:0 0 auto; font-size:12px; font-weight:800; color:#5a6577; min-width:18px; }
+.tn-imd-chip-seed { flex:0 0 auto; font-size:12px; font-weight:700; color:#5a6577; }
+.tn-imd-chip-name { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; color:#2d3748; font-size:13px; }
+.tn-imd-empty { font-size:12px; color:#4a5568; text-align:center; padding:8px; }
 
 /* ---- Dark-mode parity ---- */
-html[data-theme="dark"] .tn-mobile .tn-imd-title { color:#f7fafc; }
-html[data-theme="dark"] .tn-mobile .tn-imd-sub { color:#a0aec0; }
-html[data-theme="dark"] .tn-mobile .tn-imd-ring-btn { background:#2d3748; border-color:#4a5568; color:#cbd5e0; }
-html[data-theme="dark"] .tn-mobile .tn-imd-lead { background:#1a202c; border-color:#2d3748; box-shadow:0 2px 10px rgba(0,0,0,0.5); }
-html[data-theme="dark"] .tn-mobile .tn-imd-fight { color:#a0aec0; }
-html[data-theme="dark"] .tn-mobile .tn-imd-king-badge { background:rgba(56,161,105,0.18); border-color:rgba(154,230,180,0.4); }
-html[data-theme="dark"] .tn-mobile .tn-imd-king-crown { color:#ecc94b; }
-html[data-theme="dark"] .tn-mobile .tn-imd-king-label { color:#9ae6b4; }
-html[data-theme="dark"] .tn-mobile .tn-imd-king-name { color:#f7fafc; }
-html[data-theme="dark"] .tn-mobile .tn-imd-king-streak { color:#9ae6b4; background:rgba(56,161,105,0.3); }
-html[data-theme="dark"] .tn-mobile .tn-imd-fighter { background:#222b38; border-color:#4a5568; }
-html[data-theme="dark"] .tn-mobile .tn-imd-fighter.tn-imd-fighter-king { background:rgba(49,130,206,0.18); border-color:#3182ce; }
-html[data-theme="dark"] .tn-mobile .tn-imd-fname { color:#f7fafc; }
-html[data-theme="dark"] .tn-mobile .tn-imd-frole { color:#a0aec0; }
-html[data-theme="dark"] .tn-mobile .tn-imd-fwins { color:#a0aec0; }
-html[data-theme="dark"] .tn-mobile .tn-imd-vs-sep { color:#718096; }
-html[data-theme="dark"] .tn-mobile .tn-imd-status { color:#a0aec0; }
-html[data-theme="dark"] .tn-mobile .tn-imd-status.ok { color:#9ae6b4; }
-html[data-theme="dark"] .tn-mobile .tn-imd-status.err { color:#fc8181; }
-html[data-theme="dark"] .tn-mobile .tn-imd-locked { color:#718096; }
-html[data-theme="dark"] .tn-mobile .tn-imd-ondeck-title { color:#a0aec0; }
-html[data-theme="dark"] .tn-mobile .tn-imd-chip { background:#222b38; border-color:#4a5568; }
-html[data-theme="dark"] .tn-mobile .tn-imd-chip-pos { color:#718096; }
-html[data-theme="dark"] .tn-mobile .tn-imd-chip-seed { color:#a0aec0; }
-html[data-theme="dark"] .tn-mobile .tn-imd-chip-name { color:#e2e8f0; }
-html[data-theme="dark"] .tn-mobile .tn-imd-empty { color:#718096; }
+html[data-theme="dark"] .tn-imd-title { color:#f7fafc; }
+html[data-theme="dark"] .tn-imd-sub { color:#a0aec0; }
+html[data-theme="dark"] .tn-imd-ring-btn { background:#2d3748; border-color:#4a5568; color:#cbd5e0; }
+html[data-theme="dark"] .tn-imd-lead { background:#1a202c; border-color:#2d3748; box-shadow:0 2px 10px rgba(0,0,0,0.5); }
+html[data-theme="dark"] .tn-imd-fight { color:#a0aec0; }
+html[data-theme="dark"] .tn-imd-king-badge { background:rgba(56,161,105,0.18); border-color:rgba(154,230,180,0.4); }
+html[data-theme="dark"] .tn-imd-king-crown { color:#ecc94b; }
+html[data-theme="dark"] .tn-imd-king-label { color:#9ae6b4; }
+html[data-theme="dark"] .tn-imd-king-name { color:#f7fafc; }
+html[data-theme="dark"] .tn-imd-king-streak { color:#9ae6b4; background:rgba(56,161,105,0.3); }
+html[data-theme="dark"] .tn-imd-fighter { background:#222b38; border-color:#4a5568; }
+html[data-theme="dark"] .tn-imd-fighter.tn-imd-fighter-king { background:rgba(49,130,206,0.18); border-color:#3182ce; }
+html[data-theme="dark"] .tn-imd-fname { color:#f7fafc; }
+html[data-theme="dark"] .tn-imd-frole { color:#a0aec0; }
+html[data-theme="dark"] .tn-imd-fwins { color:#a0aec0; }
+html[data-theme="dark"] .tn-imd-vs-sep { color:#a0aec0; }
+html[data-theme="dark"] .tn-imd-status { color:#a0aec0; }
+html[data-theme="dark"] .tn-imd-status.ok { color:#9ae6b4; }
+html[data-theme="dark"] .tn-imd-status.err { color:#fc8181; }
+html[data-theme="dark"] .tn-imd-locked { color:#cbd5e0; }
+html[data-theme="dark"] .tn-imd-ondeck-title { color:#a0aec0; }
+html[data-theme="dark"] .tn-imd-chip { background:#222b38; border-color:#4a5568; }
+html[data-theme="dark"] .tn-imd-chip-pos { color:#a0aec0; }
+html[data-theme="dark"] .tn-imd-chip-seed { color:#a0aec0; }
+html[data-theme="dark"] .tn-imd-chip-name { color:#e2e8f0; }
+html[data-theme="dark"] .tn-imd-empty { color:#cbd5e0; }
 </style>
 
 <!-- =============================================
@@ -2276,22 +2418,45 @@ html[data-theme="dark"] .tn-mobile .tn-imd-empty { color:#718096; }
 <!-- Focus-mode slim bar (hidden unless focus mode active) -->
 <div class="tn-focus-bar">
 	<div class="tn-focus-bar-title"><i class="fas fa-trophy"></i><?= htmlspecialchars($tName) ?></div>
-	<span class="tn-focus-playtest" data-tip="Tournaments are in open playtesting. Keep a paper backup."><i class="fas fa-flask" aria-hidden="true"></i> Playtest</span>
+	<?php if ($tnShowPlaytest): ?><span class="tn-focus-playtest" data-tip="Tournaments are in open playtesting. Keep a paper backup."><i class="fas fa-flask" aria-hidden="true"></i> Playtest</span><?php endif; ?>
 	<button class="tn-focus-exit" onclick="tnToggleFocus()"><i class="fas fa-compress"></i> Exit focus</button>
 </div>
 
-<div class="tn-hero">
+<?php
+/* ==== Visual identity (K): host heraldry in the hero, like Kingdom/Park profiles.
+   The host park's uploaded heraldry if park-hosted, else the kingdom's; the trophy
+   stays when neither has one. Same URL pattern as the profile pages' park/kingdom
+   tiles (HTTP_*_HERALDRY + Common::resolve_image_ext). ==== */
+$tnHeraldryUrl = ''; $tnHeraldryAlt = '';
+if ($tParkId > 0) {
+	$__hf = Common::resolve_image_ext(DIR_PARK_HERALDRY, sprintf('%05d', $tParkId));
+	if (file_exists(DIR_PARK_HERALDRY . $__hf)) { $tnHeraldryUrl = HTTP_PARK_HERALDRY . $__hf; $tnHeraldryAlt = $tParkName; }
+}
+if ($tnHeraldryUrl === '' && $tKingdomId > 0) {
+	$__hf = Common::resolve_image_ext(DIR_KINGDOM_HERALDRY, sprintf('%04d', $tKingdomId));
+	if (file_exists(DIR_KINGDOM_HERALDRY . $__hf)) { $tnHeraldryUrl = HTTP_KINGDOM_HERALDRY . $__hf; $tnHeraldryAlt = $tKingdomName; }
+}
+?>
+<div class="tn-hero<?= $tnHeraldryUrl !== '' ? ' tn-hero-heraldry' : '' ?>">
+	<?php if ($tnHeraldryUrl !== ''): ?><div class="tn-hero-bg" style="background-image:url('<?= htmlspecialchars($tnHeraldryUrl, ENT_QUOTES) ?>')" aria-hidden="true"></div><?php endif; ?>
 	<div class="tn-hero-content">
-		<!-- Trophy icon -->
+		<?php if ($tnHeraldryUrl !== ''): ?>
+		<div class="tn-hero-heraldry-wrap">
+			<img class="tn-hero-heraldry-img" src="<?= htmlspecialchars($tnHeraldryUrl, ENT_QUOTES) ?>" alt="Heraldry of <?= htmlspecialchars($tnHeraldryAlt, ENT_QUOTES) ?>" crossorigin="anonymous"
+			     onload="typeof knApplyHeroColor==='function'&&knApplyHeroColor(this)">
+		</div>
+		<?php else: ?>
+		<!-- Trophy icon (no host heraldry uploaded) -->
 		<div class="tn-hero-icon">
 			<i class="fas fa-trophy" style="color:#f6e05e"></i>
 		</div>
+		<?php endif; ?>
 
 		<!-- Name / breadcrumb / badges -->
 		<div class="tn-hero-center">
 			<div class="tn-breadcrumb">
 				<?php if ($tKingdomId > 0): ?>
-					<a href="<?= UIR ?>Kingdom/index/<?= $tKingdomId ?>"><i class="fas fa-crown" style="font-size:10px"></i> <?= htmlspecialchars($tKingdomName) ?></a>
+					<a href="<?= UIR ?>Kingdom/index/<?= $tKingdomId ?>"><i class="fas fa-crown" style="font-size:12px"></i> <?= htmlspecialchars($tKingdomName) ?></a>
 					<span>/</span>
 				<?php endif; ?>
 				<?php if ($tParkId > 0): ?>
@@ -2330,7 +2495,7 @@ html[data-theme="dark"] .tn-mobile .tn-imd-empty { color:#718096; }
 				<button class="tn-btn tn-btn-outline" style="color:#fff;border-color:rgba(255,255,255,0.4)" onclick="tnOpenAddBracketModal()">
 					<i class="fas fa-plus"></i> Add Bracket
 				</button>
-				<button class="tn-btn tn-btn-outline" style="color:#fff;border-color:rgba(255,255,255,0.4)" onclick="TnQuickBracket.openModal()" data-tip="Empty seeded bracket — type names and start">
+				<button class="tn-btn tn-btn-outline" style="color:#fff;border-color:rgba(255,255,255,0.4)" onclick="TnQuickBracket.openModal()" data-tip="Empty single or double elimination draw: type names into the seats and start">
 					<i class="fas fa-bolt"></i> Quick Bracket
 				</button>
 			</div>
@@ -2342,6 +2507,7 @@ html[data-theme="dark"] .tn-mobile .tn-imd-empty { color:#718096; }
 <!-- =============================================
      Playtest warning
      ============================================= -->
+<?php if ($tnShowPlaytest): ?>
 <div class="tn-playtest-warn tn-playtest-compact" id="tn-playtest-compact" role="note">
 	<i class="fas fa-flask tn-playtest-warn-icon" aria-hidden="true"></i>
 	<div class="tn-playtest-warn-text">
@@ -2356,6 +2522,7 @@ html[data-theme="dark"] .tn-mobile .tn-imd-empty { color:#718096; }
 function tnHidePlaytestNote() { try { sessionStorage.setItem('tnPlaytestHidden', '1'); } catch (e) {} var el = document.getElementById('tn-playtest-compact'); if (el) el.hidden = true; }
 (function() { try { if (sessionStorage.getItem('tnPlaytestHidden') === '1') document.getElementById('tn-playtest-compact').hidden = true; } catch (e) {} })();
 </script>
+<?php endif; ?>
 
 <!-- =============================================
      ZONE 2: Stats Row
@@ -2363,7 +2530,9 @@ function tnHidePlaytestNote() { try { sessionStorage.setItem('tnPlaytestHidden',
 <div class="tn-stats-row tn-statline">
 	<?php if ($totalBrackets > 0): ?><button type="button" class="tn-statline-item" onclick="tnActivateTab('brackets')"><strong><?= $totalBrackets ?></strong> bracket<?= $totalBrackets != 1 ? 's' : '' ?></button><?php else: ?><span class="tn-statline-item"><strong>0</strong> brackets</span><?php endif; ?>
 	<span class="tn-stat-sep" aria-hidden="true">&middot;</span>
-	<?php if ($totalParticipants > 0): ?><button type="button" class="tn-statline-item" onclick="tnActivateTab('participants')"><strong id="tn-stat-participants"><?= $totalParticipants ?></strong> participant<?= $totalParticipants != 1 ? 's' : '' ?></button><?php else: ?><span class="tn-statline-item"><strong id="tn-stat-participants">0</strong> participants</span><?php endif; ?>
+	<?php if ($totalParticipants > 0): ?><button type="button" class="tn-statline-item" onclick="tnActivateTab('participants')"><strong id="tn-stat-participants"><?= $totalParticipants ?></strong> <span id="tn-stat-participants-lbl">fighter<?= $totalParticipants != 1 ? 's' : '' ?></span></button><?php else: ?><span class="tn-statline-item"><strong id="tn-stat-participants">0</strong> <span id="tn-stat-participants-lbl">fighters</span></span><?php endif; ?>
+	<?php if ($tnTeamCount > 0): ?><span class="tn-stat-sep" aria-hidden="true">&middot;</span>
+	<button type="button" class="tn-statline-item" onclick="tnActivateTab('participants');if(window.tnParticipantsSubtab)tnParticipantsSubtab('teams')"><strong><?= $tnTeamCount ?></strong> team<?= $tnTeamCount != 1 ? 's' : '' ?></button><?php endif; ?>
 	<span class="tn-stat-sep" aria-hidden="true">&middot;</span>
 	<?php if ($totalMatches > 0): ?><button type="button" class="tn-statline-item" onclick="tnActivateTab('bracketviz')"><strong><?= $totalMatches ?></strong> match<?= $totalMatches != 1 ? 'es' : '' ?></button><?php else: ?><span class="tn-statline-item"><strong>0</strong> matches</span><?php endif; ?>
 	<span class="tn-stat-sep" aria-hidden="true">&middot;</span>
@@ -2388,7 +2557,7 @@ if (!function_exists('tnFirstRunHtml')) {
 		$btn = function ($n) use ($step) { return $n === $step ? 'tn-btn tn-btn-primary tn-btn-sm' : 'tn-btn tn-btn-outline tn-btn-sm'; };
 		$mark = function ($n) use ($step) { return $n < $step ? '<i class="fas fa-check" aria-hidden="true"></i>' : (string)$n; };
 		$h  = '<section class="tn-firstrun" aria-label="Getting started">';
-		$h .= '<h3 class="tn-firstrun-title">Get this tournament running</h3><ol class="tn-steps">';
+		$h .= '<h2 class="tn-firstrun-title">Get this tournament running</h2><ol class="tn-steps">';
 		$h .= '<li class="' . $cls(1) . '"><span class="tn-step-n">' . $mark(1) . '</span><div class="tn-step-body"><strong>Add a bracket</strong><span>Pick a weapon style and format. Quick Bracket makes an empty seeded draw you fill in by typing names.</span>'
 			. '<div class="tn-step-actions"><button type="button" class="' . $btn(1) . '" onclick="tnOpenAddBracketModal()"><i class="fas fa-plus"></i> Add bracket</button>'
 			. '<button type="button" class="tn-btn tn-btn-outline tn-btn-sm" onclick="TnQuickBracket.openModal()"><i class="fas fa-bolt"></i> Quick Bracket</button></div></div></li>';
@@ -2408,7 +2577,7 @@ if (!function_exists('tnFirstRunHtml')) {
 
 		<!-- Tournament details -->
 		<div class="tn-card">
-			<h4><i class="fas fa-info-circle"></i> Details</h4>
+			<h2><i class="fas fa-info-circle" aria-hidden="true"></i> Details</h2>
 			<div class="tn-detail-row">
 				<span class="tn-detail-icon"><i class="fas fa-calendar-alt"></i></span>
 				<span class="tn-detail-text"><?= htmlspecialchars($displayDate) ?></span>
@@ -2442,7 +2611,7 @@ if (!function_exists('tnFirstRunHtml')) {
 		<!-- Bracket summary -->
 		<?php if ($totalBrackets > 0): ?>
 		<div class="tn-card">
-			<h4><i class="fas fa-sitemap"></i> Brackets</h4>
+			<h2><i class="fas fa-sitemap" aria-hidden="true"></i> Brackets</h2>
 			<ul class="tn-participant-list">
 				<?php foreach ($brackets as $i => $b): ?>
 				<li style="cursor:pointer" role="button" tabindex="0" data-tn-keyclick onclick="tnActivateTab('brackets');tnScrollToBracket(<?= (int)$b['BracketId'] ?>)">
@@ -2490,7 +2659,7 @@ if (!function_exists('tnFirstRunHtml')) {
 			<div class="tn-tab-panel" id="tn-tab-about" role="tabpanel" aria-labelledby="tn-tabhdr-about" tabindex="0">
 				<?= $showFirstRun ? tnFirstRunHtml($firstRunStep, $totalBrackets) : '' ?>
 				<?php if (!empty($tDescription)): ?>
-				<div style="font-size:14px;line-height:1.6;color:#4a5568;margin-bottom:14px">
+				<div class="tn-desc" style="font-size:14px;line-height:1.6;margin-bottom:14px">
 					<?= nl2br(htmlspecialchars($tDescription)) ?>
 				</div>
 				<?php else: ?>
@@ -2504,7 +2673,7 @@ if (!function_exists('tnFirstRunHtml')) {
 					</a>
 				</div>
 				<?php elseif (!empty($tUrl)): ?>
-				<div style="margin-top:12px;font-size:13px;color:#718096">
+				<div class="tn-muted" style="margin-top:12px;font-size:13px">
 					<i class="fas fa-globe"></i> <?= htmlspecialchars($tUrl) ?>
 				</div>
 				<?php endif; ?>
@@ -2513,7 +2682,7 @@ if (!function_exists('tnFirstRunHtml')) {
 				<!-- Tournament Reeves panel (Feature 2) -->
 				<div class="tn-reeves-card" id="tn-reeves-card">
 					<div class="tn-reeves-head">
-						<h4 class="tn-reeves-title"><i class="fas fa-user-shield"></i> Tournament Reeves</h4>
+						<h2 class="tn-reeves-title"><i class="fas fa-user-shield" aria-hidden="true"></i> Tournament Reeves</h2>
 						<button type="button" class="tn-btn tn-btn-primary tn-btn-sm" id="tn-reeve-add-btn">
 							<i class="fas fa-plus"></i> Add Reeve
 						</button>
@@ -2538,36 +2707,16 @@ if (!function_exists('tnFirstRunHtml')) {
 			<!-- Brackets Tab -->
 			<div class="tn-tab-panel" id="tn-tab-brackets" role="tabpanel" aria-labelledby="tn-tabhdr-brackets" tabindex="0" style="display:none">
 				<?php if ($totalBrackets > 1): ?>
+				<!-- Add Bracket / Quick Bracket live in the page header above (one place each). -->
 				<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;gap:10px">
 					<button class="tn-btn tn-btn-ghost tn-btn-sm" onclick="tnToggleAllBrackets()" id="tn-toggle-all-btn">
 						<i class="fas fa-compress-arrows-alt"></i> <span>Collapse All</span>
 					</button>
-					<?php if ($canManage): ?>
-					<div class="tn-qb-btnstack">
-					<button class="tn-btn tn-btn-primary tn-btn-sm" onclick="tnOpenAddBracketModal()">
-						<i class="fas fa-plus"></i> Add Bracket
-					</button>
-					<button class="tn-btn tn-btn-outline tn-btn-sm" onclick="TnQuickBracket.openModal()" data-tip="Empty seeded bracket — type names and start">
-						<i class="fas fa-bolt"></i> Quick Bracket
-					</button>
-					</div>
-					<?php endif; ?>
-				</div>
-				<?php elseif ($canManage): ?>
-				<div style="display:flex;justify-content:flex-end;margin-bottom:14px">
-					<div class="tn-qb-btnstack">
-					<button class="tn-btn tn-btn-primary tn-btn-sm" onclick="tnOpenAddBracketModal()">
-						<i class="fas fa-plus"></i> Add Bracket
-					</button>
-					<button class="tn-btn tn-btn-outline tn-btn-sm" onclick="TnQuickBracket.openModal()" data-tip="Empty seeded bracket — type names and start">
-						<i class="fas fa-bolt"></i> Quick Bracket
-					</button>
-					</div>
 				</div>
 				<?php endif; ?>
 
 				<?php if ($totalBrackets === 0): ?>
-				<div class="tn-empty">No brackets yet.<?= $canManage ? ' Use "Add Bracket" or "Quick Bracket" to create one.' : '' ?></div>
+				<div class="tn-empty">No brackets yet.<?= $canManage ? ' Use Add Bracket or Quick Bracket at the top of the page to create one.' : '' ?></div>
 				<?php else: ?>
 					<?php foreach ($bracketData as $bid => $bd): ?>
 					<?php $b = $bd['Bracket']; $pList = $bd['Participants']; $mList = $bd['Matches']; ?>
@@ -2576,7 +2725,7 @@ if (!function_exists('tnFirstRunHtml')) {
 							<button class="tn-bracket-toggle" onclick="tnToggleBracket(<?= $bid ?>)" data-tip="Collapse/expand"><i class="fas fa-chevron-down"></i></button>
 							<div style="flex:1">
 								<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-							<h4 style="margin:0"><?= tnBracketNumHtml($bracketNum[$bid] ?? 0) ?><?= htmlspecialchars($styleLabelMap[$b['Style']] ?? $b['Style']) ?><?= trim($b['StyleNote'] ?? '') !== '' ? ' (' . htmlspecialchars(trim($b['StyleNote'])) . ')' : '' ?></h4><?= tnBracketMarkersHtml($b) ?>
+							<h3 style="margin:0"><?= tnBracketNumHtml($bracketNum[$bid] ?? 0) ?><?= htmlspecialchars($styleLabelMap[$b['Style']] ?? $b['Style']) ?><?= trim($b['StyleNote'] ?? '') !== '' ? ' (' . htmlspecialchars(trim($b['StyleNote'])) . ')' : '' ?></h3><?= tnBracketMarkersHtml($b) ?>
 							<?php
 							$_bStatus = $b['Status'] ?? 'setup';
 							if ($_bStatus === '' || $_bStatus === 'setup'):
@@ -2609,7 +2758,7 @@ if (!function_exists('tnFirstRunHtml')) {
 								<div class="tn-bracket-meta">
 									<?php $seedingLabels = ['warrior'=>'Orders of the Warrior','glicko2'=>'Performance Score','random-manual'=>'Random + Manual','glicko2-manual'=>'Performance + Manual']; ?>
 									<?php if (isset($seedingLabels[$b['Seeding']])): ?>
-									<span><i class="fas fa-random"></i> Seeding: <?= htmlspecialchars($seedingLabels[$b['Seeding']]) ?></span>
+									<span<?= strpos($b['Seeding'], 'glicko2') === 0 ? ' data-tip="Performance Score: a match rating kept per park; each fighter is seeded by their home park’s score."' : '' ?>><i class="fas fa-random"></i> Seeding: <?= htmlspecialchars($seedingLabels[$b['Seeding']]) ?></span>
 									<?php endif; ?>
 								</div>
 							</div>
@@ -2621,7 +2770,7 @@ if (!function_exists('tnFirstRunHtml')) {
 								$_isSetup  = in_array($b['Status'] ?? '', ['setup', ''], true);
 								$_isPoints = ($b['Method'] ?? '') === 'points';
 								$_genMin   = $_isPoints ? 1 : 2;
-								$_genLabel = $_isPoints ? 'Start Scoring' : 'Generate';
+								$_genLabel = $_isPoints ? 'Start Scoring' : 'Generate draw';
 								$_canRun   = (count($mList) > 0 || $b['Status'] === 'active');
 								$_isTeamB  = ($b['Participants'] ?? 'individual') === 'team';
 								$_rosterOpen = $_isSetup;
@@ -2663,7 +2812,7 @@ if (!function_exists('tnFirstRunHtml')) {
 											<?php endif; ?>
 											<?php if ($_isRegen && count($pList) >= $_genMin): ?>
 											<div class="tn-menu-sep" role="separator"></div>
-											<button type="button" class="tn-btn tn-btn-primary tn-btn-sm tn-regen-btn tn-menu-item tn-menu-danger" role="menuitem" data-bid="<?= $bid ?>" data-tid="<?= $tid ?>" data-match-count="<?= count($mList) ?>" onclick="tnRegenArm(this, event)"><i class="fas fa-redo"></i><span><strong>Re-generate draw</strong><small>Throws away all <?= count($mList) ?> matches and draws a new bracket. Asks you to click twice.</small></span></button>
+											<button type="button" class="tn-btn tn-btn-primary tn-btn-sm tn-regen-btn tn-menu-item tn-menu-danger" role="menuitem" data-bid="<?= $bid ?>" data-tid="<?= $tid ?>" <?php $_mc = tnMatchCounts($mList); ?>data-match-count="<?= $_mc['total'] ?>" onclick="tnRegenArm(this, event)"><i class="fas fa-redo"></i><span><strong>Re-generate draw</strong><small>Throws away all <?= $_mc['total'] ?> matches<?= $_mc['done'] ? ', including ' . $_mc['done'] . ' recorded result' . ($_mc['done'] === 1 ? '' : 's') : '' ?>, and draws a new bracket. Asks you to click twice.</small></span></button>
 											<?php endif; ?>
 											<div class="tn-menu-sep" role="separator"></div>
 											<button type="button" class="tn-menu-item tn-menu-danger" role="menuitem" onclick="this.closest('details').open=false;tnDeleteBracket(<?= $bid ?>, <?= $tid ?>)"><i class="fas fa-trash"></i><span><strong>Delete bracket</strong><small>Removes the bracket, its draw and every result. Cannot be undone.</small></span></button>
@@ -2689,7 +2838,7 @@ if (!function_exists('tnFirstRunHtml')) {
 							<div class="tn-legend" aria-label="What the badges mean">
 								<span><span class="tn-pid" aria-hidden="true">7</span> Player number (same in every bracket)</span>
 								<?php if (($b['Participants'] ?? 'individual') === 'team'): ?>
-								<span><span class="tn-pill tn-pill-team-wl" aria-hidden="true">⚔ 3</span> Team warrior level: members' levels added up (Warrior orders 1–10, Warlord 11, Knight of the Sword 12)</span>
+								<span><span class="tn-pill tn-pill-team-wl" aria-hidden="true">Lv 3</span> Team warrior level: members' levels added up (Warrior orders 1–10, Warlord 11, Knight of the Sword 12)</span>
 								<?php else: ?>
 								<span><span class="tn-pill tn-pill-warrior" aria-hidden="true">3</span> Orders of the Warrior</span>
 								<span><span class="tn-pill tn-pill-warlord" aria-hidden="true">W</span> Warlord</span>
@@ -2767,24 +2916,24 @@ if (!function_exists('tnFirstRunHtml')) {
 									<span class="tn-placement-num"><?= tnOrdinal($_row['pl']) ?></span>
 									<?php if ($_pd['IsTeam'] ?? false): ?>
 									<span style="flex:1"><?= htmlspecialchars($_pd['Alias'] ?? '—') ?>
-										<span style="display:inline-flex;gap:3px;margin-left:4px;vertical-align:middle"><span class="tn-pill tn-pill-team-wl" data-tip="Team warrior level">⚔ <?= (int)($_pd['TeamWarriorLevel'] ?? 0) ?></span></span>
+										<span style="display:inline-flex;gap:3px;margin-left:4px;vertical-align:middle"><span class="tn-pill tn-pill-team-wl" data-tip="Team warrior level: members’ Warrior levels added up">Lv <?= (int)($_pd['TeamWarriorLevel'] ?? 0) ?></span></span>
 										<?php if ($_plStatus === 'withdrawn'): ?><span class="tn-pstatus-pill tn-pstatus-pill-withdrawn">WD</span><?php elseif ($_plStatus === 'disqualified'): ?><span class="tn-pstatus-pill tn-pstatus-pill-disqualified">DQ</span><?php endif; ?>
 									</span>
 									<?php if (!empty($_pd['Members'])): ?>
-									<button class="tn-team-roster-btn" onclick="tnToggleRoster(this)" data-tip="Show/hide team roster">&#9658; <?= count($_pd['Members']) ?></button>
+									<button type="button" class="tn-team-roster-btn" onclick="tnToggleRoster(this)" data-roster-count="<?= (int)(count($_pd['Members'])) ?>" aria-expanded="false" data-tip="Show or hide who is on this team"><?= tnRosterBtnHtml((int)(count($_pd['Members'])), false) ?></button>
 									<?php endif; ?>
 									<?php else: ?>
 									<span style="flex:1"><?= htmlspecialchars($_pd['Alias'] ?? '—') ?><?= !empty($_pp) ? tnParticipantPills($_pp) : '' ?><?php if ($_plStatus === 'withdrawn'): ?><span class="tn-pstatus-pill tn-pstatus-pill-withdrawn">WD</span><?php elseif ($_plStatus === 'disqualified'): ?><span class="tn-pstatus-pill tn-pstatus-pill-disqualified">DQ</span><?php endif; ?></span>
 									<?php $_parkDisp = $_pp['ParkName'] ?? $_pd['ParkName'] ?? ''; ?>
 									<?php if (!empty($_parkDisp)): ?>
-									<span style="font-size:11px;color:#a0aec0"><?= htmlspecialchars($_parkDisp) ?></span>
+									<span class="tn-muted tn-plist-sub" style="font-size:12px"><?= htmlspecialchars($_parkDisp) ?></span>
 									<?php endif; ?>
 									<?php endif; ?>
 								</li>
 								<?php if (($_pd['IsTeam'] ?? false) && !empty($_pd['Members'])): ?>
 								<li class="tn-team-roster-sub" style="display:none;flex-wrap:wrap;padding:4px 6px 6px 42px;gap:0">
 									<?php foreach ($_pd['Members'] as $_tm): ?>
-									<span class="tn-roster-member"><?= htmlspecialchars($_tm['Persona'] ?? '') ?><span class="tn-pill tn-pill-team-wl" data-tip="Warrior level" style="margin-left:3px">⚔<?= (int)$_tm['WarriorLevel'] ?></span></span>
+									<span class="tn-roster-member"><?= htmlspecialchars($_tm['Persona'] ?? '') ?><span class="tn-pill tn-pill-team-wl" data-tip="Warrior level" style="margin-left:3px">Lv <?= (int)$_tm['WarriorLevel'] ?></span></span>
 									<?php endforeach; ?>
 								</li>
 								<?php endif; ?>
@@ -2798,25 +2947,25 @@ if (!function_exists('tnFirstRunHtml')) {
 								<?php $_pStatus = $p['Status'] ?? 'active'; $_pStatusClass = ($_pStatus !== 'active') ? ' tn-pstatus-' . htmlspecialchars($_pStatus) : ''; ?>
 								<li class="<?= $_pStatusClass ?>"<?= $isDnd ? ' data-pid="' . (int)$p['ParticipantId'] . '"' : '' ?> data-participant-id="<?= (int)$p['ParticipantId'] ?>" data-status="<?= htmlspecialchars($_pStatus) ?>">
 																		<?php if ($isDnd): ?><span class="tn-dnd-handle" data-tn-no-swipe><i class="fas fa-grip-lines"></i></span><?php endif; ?>
-									<?php $_pidBadge = tnPidShield((int)($p['ParticipantNumber'] ?? 0)); ?><?= $_pidBadge !== '' ? $_pidBadge : '<span class="' . ($isDnd ? 'tn-seed-enhanced' : 'tn-participant-seed') . '">' . ($i + 1) . '</span>' ?>
+									<?php $_pidBadge = !empty($p['IsTeam']) ? '' : tnPidShield((int)($p['ParticipantNumber'] ?? 0)); ?><?= $_pidBadge !== '' ? $_pidBadge : '<span class="' . ($isDnd ? 'tn-seed-enhanced' : 'tn-participant-seed') . '">' . ($i + 1) . '</span>' ?>
 								<?php if ($p['IsTeam'] ?? false): ?>
 									<span style="flex:1"><span class="tn-alias-text" data-alias="<?= htmlspecialchars($p['Alias'] ?? '', ENT_QUOTES) ?>"><?= htmlspecialchars($p['Alias'] ?: '—') ?></span><?php if ($canManage): ?><button class="tn-alias-edit" data-pid="<?= (int)$p['ParticipantId'] ?>" data-bid="<?= $bid ?>" data-tip="Edit name" aria-label="Edit name" onclick="tnEditAlias(this)"><i class="fas fa-pen"></i></button><?php endif; ?>
-										<span style="display:inline-flex;gap:3px;margin-left:4px;vertical-align:middle"><span class="tn-pill tn-pill-team-wl" data-tip="Team warrior level">⚔ <?= (int)($p['WarriorLevel'] ?? 0) ?></span></span>
+										<span style="display:inline-flex;gap:3px;margin-left:4px;vertical-align:middle"><span class="tn-pill tn-pill-team-wl" data-tip="Team warrior level: members’ Warrior levels added up">Lv <?= (int)($p['WarriorLevel'] ?? 0) ?></span></span>
 									</span>
 									<?php if (!empty($p['Members'])): ?>
-									<button class="tn-team-roster-btn" onclick="tnToggleRoster(this)" data-tip="Show/hide team roster">&#9658; <?= count($p['Members']) ?></button>
+									<button type="button" class="tn-team-roster-btn" onclick="tnToggleRoster(this)" data-roster-count="<?= (int)(count($p['Members'])) ?>" aria-expanded="false" data-tip="Show or hide who is on this team"><?= tnRosterBtnHtml((int)(count($p['Members'])), false) ?></button>
 									<?php endif; ?>
 									<?php if ($canManage): ?>
-									<span class="tn-status-wrap"><button type="button" class="tn-status-btn" onclick="tnToggleParticipantMenu(this)" data-tip="Set status" aria-label="Set status" aria-haspopup="menu" aria-expanded="false">&#8942;</button><div class="tn-status-menu" role="menu" aria-label="Participant status"><button type="button" role="menuitem" tabindex="-1" class="tn-status-menu-item<?= $_pStatus==='active'?' tn-sm-active':'' ?>" onclick="tnSetParticipantStatus(<?= (int)$p['ParticipantId'] ?>, 'active', <?= $bid ?>, this)"><span class="tn-sm-dot tn-sm-dot-active"></span>Active</button><button type="button" role="menuitem" tabindex="-1" class="tn-status-menu-item<?= $_pStatus==='withdrawn'?' tn-sm-active':'' ?>" onclick="tnWithdrawIntent(<?= (int)$p['ParticipantId'] ?>, 'withdrawn', <?= $bid ?>, this)"><span class="tn-sm-dot tn-sm-dot-withdrawn"></span>Withdrawn</button><button type="button" role="menuitem" tabindex="-1" class="tn-status-menu-item<?= $_pStatus==='disqualified'?' tn-sm-active':'' ?>" onclick="tnWithdrawIntent(<?= (int)$p['ParticipantId'] ?>, 'disqualified', <?= $bid ?>, this)"><span class="tn-sm-dot tn-sm-dot-disqualified"></span>Disqualified</button></div></span>
+									<span class="tn-status-wrap"><button type="button" class="tn-status-btn" onclick="tnToggleParticipantMenu(this)" data-tip="Set status" aria-label="Set status" aria-haspopup="menu" aria-expanded="false"><i class="fas fa-ellipsis-v" aria-hidden="true"></i></button><div class="tn-status-menu" role="menu" aria-label="Participant status"><button type="button" role="menuitem" tabindex="-1" class="tn-status-menu-item<?= $_pStatus==='active'?' tn-sm-active':'' ?>" onclick="tnSetParticipantStatus(<?= (int)$p['ParticipantId'] ?>, 'active', <?= $bid ?>, this)"><span class="tn-sm-dot tn-sm-dot-active"></span>Active</button><button type="button" role="menuitem" tabindex="-1" class="tn-status-menu-item<?= $_pStatus==='withdrawn'?' tn-sm-active':'' ?>" onclick="tnWithdrawIntent(<?= (int)$p['ParticipantId'] ?>, 'withdrawn', <?= $bid ?>, this)"><span class="tn-sm-dot tn-sm-dot-withdrawn"></span>Withdrawn</button><button type="button" role="menuitem" tabindex="-1" class="tn-status-menu-item<?= $_pStatus==='disqualified'?' tn-sm-active':'' ?>" onclick="tnWithdrawIntent(<?= (int)$p['ParticipantId'] ?>, 'disqualified', <?= $bid ?>, this)"><span class="tn-sm-dot tn-sm-dot-disqualified"></span>Disqualified</button></div></span>
 									<?php if (in_array($b['Status'] ?? '', ['setup', ''], true)): ?><button class="tn-remove-participant" data-pid="<?= (int)$p['ParticipantId'] ?>" data-bid="<?= $bid ?>" data-tid="<?= $tid ?>" data-tip="Remove participant" onclick="tnRemoveParticipant(this)">&times;</button><?php else: ?><button class="tn-remove-participant" disabled data-tip="Participants are locked once the bracket starts." aria-label="Remove participant (locked)">&times;</button><?php endif; ?>
 									<?php endif; ?>
 								<?php else: ?>
 									<span style="flex:1">
 										<?php if (!empty($p['Persona'])): ?>
-											<?php if ($p['MundaneId'] > 0): ?><span class="tn-alias-text" data-alias="<?= htmlspecialchars($p['Alias'] ?? '', ENT_QUOTES) ?>"><a href="<?= UIR ?>Player/profile/<?= $p['MundaneId'] ?>" style="color:#276749;text-decoration:none"><?= htmlspecialchars($p['Alias'] ?: $p['Persona']) ?></a></span><?php else: ?><span class="tn-alias-text" data-alias="<?= htmlspecialchars($p['Alias'] ?? '', ENT_QUOTES) ?>"><?= htmlspecialchars($p['Alias'] ?: $p['Persona']) ?></span><?php endif; ?><?php if ($canManage): ?><button class="tn-alias-edit" data-pid="<?= (int)$p['ParticipantId'] ?>" data-bid="<?= $bid ?>" data-tip="Edit name" aria-label="Edit name" onclick="tnEditAlias(this)"><i class="fas fa-pen"></i></button><?php endif; ?>
+											<?php if ($p['MundaneId'] > 0): ?><span class="tn-alias-text" data-alias="<?= htmlspecialchars($p['Alias'] ?? '', ENT_QUOTES) ?>"><a href="<?= UIR ?>Player/profile/<?= $p['MundaneId'] ?>" class="tn-plink"><?= htmlspecialchars($p['Alias'] ?: $p['Persona']) ?></a></span><?php else: ?><span class="tn-alias-text" data-alias="<?= htmlspecialchars($p['Alias'] ?? '', ENT_QUOTES) ?>"><?= htmlspecialchars($p['Alias'] ?: $p['Persona']) ?></span><?php endif; ?><?php if ($canManage): ?><button class="tn-alias-edit" data-pid="<?= (int)$p['ParticipantId'] ?>" data-bid="<?= $bid ?>" data-tip="Edit name" aria-label="Edit name" onclick="tnEditAlias(this)"><i class="fas fa-pen"></i></button><?php endif; ?>
 											<?= tnParticipantPills($p) ?>
 											<?php if ($p['Alias'] && $p['Alias'] !== $p['Persona']): ?>
-												<span style="color:#a0aec0;font-size:11px">(<?= htmlspecialchars($p['Persona']) ?>)</span>
+												<span class="tn-muted" style="font-size:12px">(<?= htmlspecialchars($p['Persona']) ?>)</span>
 											<?php endif; ?>
 										<?php else: ?>
 											<span class="tn-alias-text" data-alias="<?= htmlspecialchars($p['Alias'] ?? '', ENT_QUOTES) ?>"><?= htmlspecialchars($p['Alias'] ?: '—') ?></span><?php if ($canManage): ?><button class="tn-alias-edit" data-pid="<?= (int)$p['ParticipantId'] ?>" data-bid="<?= $bid ?>" data-tip="Edit name" aria-label="Edit name" onclick="tnEditAlias(this)"><i class="fas fa-pen"></i></button><?php endif; ?><?= tnParticipantPills($p) ?>
@@ -2825,10 +2974,10 @@ if (!function_exists('tnFirstRunHtml')) {
 										<?php if ($_pStatus === 'disqualified'): ?><span class="tn-pstatus-pill tn-pstatus-pill-disqualified">DQ</span><?php endif; ?>
 									</span>
 									<?php if (!empty($p['ParkName'])): ?>
-									<span style="font-size:11px;color:#a0aec0"><?= htmlspecialchars($p['ParkName']) ?></span>
+									<span class="tn-muted tn-plist-sub" style="font-size:12px"><?= htmlspecialchars($p['ParkName']) ?></span>
 									<?php endif; ?>
 									<?php if ($canManage): ?>
-									<span class="tn-status-wrap"><button type="button" class="tn-status-btn" onclick="tnToggleParticipantMenu(this)" data-tip="Set status" aria-label="Set status" aria-haspopup="menu" aria-expanded="false">&#8942;</button><div class="tn-status-menu" role="menu" aria-label="Participant status"><button type="button" role="menuitem" tabindex="-1" class="tn-status-menu-item<?= $_pStatus==='active'?' tn-sm-active':'' ?>" onclick="tnSetParticipantStatus(<?= (int)$p['ParticipantId'] ?>, 'active', <?= $bid ?>, this)"><span class="tn-sm-dot tn-sm-dot-active"></span>Active</button><button type="button" role="menuitem" tabindex="-1" class="tn-status-menu-item<?= $_pStatus==='withdrawn'?' tn-sm-active':'' ?>" onclick="tnWithdrawIntent(<?= (int)$p['ParticipantId'] ?>, 'withdrawn', <?= $bid ?>, this)"><span class="tn-sm-dot tn-sm-dot-withdrawn"></span>Withdrawn</button><button type="button" role="menuitem" tabindex="-1" class="tn-status-menu-item<?= $_pStatus==='disqualified'?' tn-sm-active':'' ?>" onclick="tnWithdrawIntent(<?= (int)$p['ParticipantId'] ?>, 'disqualified', <?= $bid ?>, this)"><span class="tn-sm-dot tn-sm-dot-disqualified"></span>Disqualified</button></div></span>
+									<span class="tn-status-wrap"><button type="button" class="tn-status-btn" onclick="tnToggleParticipantMenu(this)" data-tip="Set status" aria-label="Set status" aria-haspopup="menu" aria-expanded="false"><i class="fas fa-ellipsis-v" aria-hidden="true"></i></button><div class="tn-status-menu" role="menu" aria-label="Participant status"><button type="button" role="menuitem" tabindex="-1" class="tn-status-menu-item<?= $_pStatus==='active'?' tn-sm-active':'' ?>" onclick="tnSetParticipantStatus(<?= (int)$p['ParticipantId'] ?>, 'active', <?= $bid ?>, this)"><span class="tn-sm-dot tn-sm-dot-active"></span>Active</button><button type="button" role="menuitem" tabindex="-1" class="tn-status-menu-item<?= $_pStatus==='withdrawn'?' tn-sm-active':'' ?>" onclick="tnWithdrawIntent(<?= (int)$p['ParticipantId'] ?>, 'withdrawn', <?= $bid ?>, this)"><span class="tn-sm-dot tn-sm-dot-withdrawn"></span>Withdrawn</button><button type="button" role="menuitem" tabindex="-1" class="tn-status-menu-item<?= $_pStatus==='disqualified'?' tn-sm-active':'' ?>" onclick="tnWithdrawIntent(<?= (int)$p['ParticipantId'] ?>, 'disqualified', <?= $bid ?>, this)"><span class="tn-sm-dot tn-sm-dot-disqualified"></span>Disqualified</button></div></span>
 									<?php if (in_array($b['Status'] ?? '', ['setup', ''], true)): ?><button class="tn-remove-participant" data-pid="<?= (int)$p['ParticipantId'] ?>" data-bid="<?= $bid ?>" data-tid="<?= $tid ?>" data-tip="Remove participant" onclick="tnRemoveParticipant(this)">&times;</button><?php else: ?><button class="tn-remove-participant" disabled data-tip="Participants are locked once the bracket starts." aria-label="Remove participant (locked)">&times;</button><?php endif; ?>
 									<?php endif; ?>
 								<?php endif; ?>
@@ -2836,7 +2985,7 @@ if (!function_exists('tnFirstRunHtml')) {
 								<?php if (($p['IsTeam'] ?? false) && !empty($p['Members'])): ?>
 								<li class="tn-team-roster-sub" style="display:none;flex-wrap:wrap;padding:4px 6px 6px 46px;gap:0">
 									<?php foreach ($p['Members'] as $_pm): ?>
-									<span class="tn-roster-member"><?= htmlspecialchars($_pm['Persona'] ?? '') ?><span class="tn-pill tn-pill-team-wl" data-tip="Warrior level" style="margin-left:3px">⚔<?= (int)$_pm['WarriorLevel'] ?></span></span>
+									<span class="tn-roster-member"><?= htmlspecialchars($_pm['Persona'] ?? '') ?><span class="tn-pill tn-pill-team-wl" data-tip="Warrior level" style="margin-left:3px">Lv <?= (int)$_pm['WarriorLevel'] ?></span></span>
 									<?php endforeach; ?>
 								</li>
 								<?php endif; ?>
@@ -2871,7 +3020,7 @@ if (!function_exists('tnFirstRunHtml')) {
 										</span>
 									<?php endforeach; ?>
 									<?php if (!$pscored): ?>
-										<span style="color:#a0aec0;font-size:13px">No scores yet.</span>
+										<span class="tn-muted" style="font-size:13px">No scores yet.</span>
 									<?php endif; ?>
 								</div>
 
@@ -2918,7 +3067,7 @@ if (!function_exists('tnFirstRunHtml')) {
 												</tr>
 											<?php endforeach; ?>
 											<?php if (empty($pstand)): ?>
-												<tr><td colspan="<?= 2 + $prounds + ($canRecordResult && ($b['Status'] ?? '') === 'active' ? 1 : 0) ?>" style="text-align:center;color:#a0aec0;padding:16px">No participants yet.</td></tr>
+												<tr><td colspan="<?= 2 + $prounds + ($canRecordResult && ($b['Status'] ?? '') === 'active' ? 1 : 0) ?>" class="tn-muted" style="text-align:center;padding:16px">No participants yet.</td></tr>
 											<?php endif; ?>
 										</tbody>
 									</table>
@@ -2929,19 +3078,19 @@ if (!function_exists('tnFirstRunHtml')) {
 							<?php if (($b['Method'] ?? '') !== 'points' && count($mList) > 0): ?>
 <?php $_isIronman = ($b['Method'] === 'ironman'); $_seqId = 'tn-seq-' . $bid; ?>
 							<div style="margin-top:12px;border-top:1px solid #f0f4f8;padding-top:10px">
-								<div style="display:flex;align-items:center;gap:6px<?= $_isIronman ? '' : ';margin-bottom:8px' ?>">
-									<span style="font-size:12px;font-weight:700;color:#718096;text-transform:uppercase;letter-spacing:0.5px;flex:1"><?= $_isIronman ? 'Match Sequence' : 'Match Results' ?></span>
-									<?php if ($_isIronman): ?>
-									<button onclick="tnToggleSeq('<?= $_seqId ?>')" style="background:none;border:none;color:#a0aec0;cursor:pointer;padding:2px 5px;font-size:11px;line-height:1" data-tip="Expand/collapse sequence">
-										<i class="fas fa-chevron-down" id="<?= $_seqId ?>-icon" style="transform:rotate(-90deg);transition:transform .2s"></i>
-									</button>
-									<?php endif; ?>
-								</div>
-								<div id="<?= $_seqId ?>"<?= $_isIronman ? ' style="display:none;margin-top:8px"' : '' ?>>
+								<?php $_mcHdr = tnMatchCounts($mList); ?>
+								<!-- Collapsed by default so eight brackets don't stack eight full tables. -->
+								<button type="button" class="tn-seq-toggle" onclick="tnToggleSeq('<?= $_seqId ?>');this.setAttribute('aria-expanded', this.getAttribute('aria-expanded') === 'true' ? 'false' : 'true')" aria-expanded="false" aria-controls="<?= $_seqId ?>">
+									<i class="fas fa-chevron-down" id="<?= $_seqId ?>-icon" style="transform:rotate(-90deg);transition:transform .2s" aria-hidden="true"></i>
+									<span><?= $_isIronman ? 'Fight sequence' : 'Match results' ?></span>
+									<span class="tn-seq-count"><?= $_isIronman ? count($mList) . ' fight' . (count($mList) === 1 ? '' : 's') : $_mcHdr['done'] . ' of ' . $_mcHdr['total'] . ' played' ?></span>
+								</button>
+								<div id="<?= $_seqId ?>" style="display:none;margin-top:8px">
 								<?php $_isTeamBracket = ($b['Participants'] ?? 'individual') === 'team'; ?>
 								<?php $_side = $_isTeamBracket ? 'Team' : 'Participant'; $_resLabels = ['1-wins' => $_side . ' 1 wins', '2-wins' => $_side . ' 2 wins', 'tie' => 'Tie', 'forfeit' => $_side . ' 1 forfeits', 'disqualified' => $_side . ' 1 disqualified', '1-forfeits' => $_side . ' 1 forfeits', '2-forfeits' => $_side . ' 2 forfeits', '1-is-disqualified' => $_side . ' 1 disqualified', '2-is-disqualified' => $_side . ' 2 disqualified'];
 								// Result key => [side, verb]: labels name the side ('<Team name> wins') when its alias is known.
 								$_resSides = ['1-wins' => [1, 'wins'], '2-wins' => [2, 'wins'], 'forfeit' => [1, 'forfeits'], 'disqualified' => [1, 'disqualified'], '1-forfeits' => [1, 'forfeits'], '2-forfeits' => [2, 'forfeits'], '1-is-disqualified' => [1, 'disqualified'], '2-is-disqualified' => [2, 'disqualified']]; ?>
+								<?php $_mMax = tnMaxRoundBySide($mList); ?>
 								<table class="tn-table tn-match-results-table">
 									<thead>
 										<tr>
@@ -2962,13 +3111,9 @@ if (!function_exists('tnFirstRunHtml')) {
 											$_mBye = !$_isIronman && ($_mE1 xor $_mE2) && (in_array($_mRes, ['1-is-bye', '2-is-bye'], true) || ($_mRes === '' && !$_mElim) || $_mWin === ($_mE1 ? 2 : 1));
 										?>
 										<tr<?= $_mVoided ? ' class="tn-match-voided"' : '' ?>>
-											<td style="color:#a0aec0" data-order="<?= (int)($_isIronman ? ($m['Match'] ?? 0) : ($m['Round'] ?? 0)) ?>"><?php if ($_isIronman): ?>#<?= htmlspecialchars($m['Match'] ?? '') ?><?php elseif (($b['Method'] ?? '') === 'double'): ?><?php
-												// Double-elim: prefix the side so W/L/GF rounds are distinguishable.
-												$_mSide = $m['BracketSide'] ?? 'winners'; $_mRnd = (int)($m['Round'] ?? 0);
-												echo htmlspecialchars($_mSide === 'grand-final' ? 'GF' . ($_mRnd > 1 ? ' R' . $_mRnd : '') : ($_mSide === 'losers' ? 'L R' . $_mRnd : ($_mSide === 'tiebreaker-3rd' ? '3rd' : 'R' . $_mRnd)));
-											?><?php else: ?>R<?= htmlspecialchars($m['Round']) ?><?php endif; ?></td>
+											<td class="tn-muted" data-order="<?= (int)($_isIronman ? ($m['Match'] ?? 0) : ($m['Round'] ?? 0)) ?>"><?php if ($_isIronman): ?>#<?= htmlspecialchars($m['Match'] ?? '') ?><?php else: ?><?= htmlspecialchars(tnRoundName((string)($b['Method'] ?? ''), (string)($m['BracketSide'] ?? ''), (int)($m['Round'] ?? 0), $_mMax)) ?><?php endif; ?></td>
 											<td><?php if ($_mWin === 1): ?><i class="fas fa-circle" style="color:#38a169;font-size:8px;margin-right:5px;vertical-align:middle"></i><?php endif; ?><?= htmlspecialchars($m['Participant1Alias'] ?? '—') ?></td>
-											<td style="text-align:center;color:#718096"><?php if ($_mVoided): ?><span class="tn-pstatus-pill tn-match-void-pill" data-tip="Voided — excluded from standings">VOID</span><?php elseif ($_mBye): ?>Bye<?php else: ?><?php
+											<td class="tn-muted" style="text-align:center"><?php if ($_mVoided): ?><span class="tn-pstatus-pill tn-match-void-pill" data-tip="Voided — excluded from standings">VOID</span><?php elseif ($_mBye): ?>Bye<?php else: ?><?php
 												$_rs = $_resSides[$_mRes] ?? null; $_rsName = $_rs ? trim((string)($m['Participant' . $_rs[0] . 'Alias'] ?? '')) : '';
 												echo htmlspecialchars($_rsName !== '' ? $_rsName . ' ' . $_rs[1] : ($_resLabels[$_mRes] ?? ($_mRes ?: '—')));
 											?><?php endif; ?></td>
@@ -2981,7 +3126,7 @@ if (!function_exists('tnFirstRunHtml')) {
 							</div>
 							<?php elseif (count($pList) > 0 && !in_array($b['Method'] ?? '', ['points', 'ironman'], true) && in_array($b['Status'] ?? '', ['setup', ''], true)): ?>
 							<div class="tn-empty" style="margin-top:10px;padding-top:10px;border-top:1px solid #f0f4f8">
-								No matches generated yet. Use "Generate" to create the bracket draw.
+								No draw yet.<?= $canManage ? ' Use Generate draw to create the matches.' : '' ?>
 							</div>
 							<?php endif; ?>
 						</div>
@@ -3035,7 +3180,7 @@ if (!function_exists('tnFirstRunHtml')) {
 							<tr data-pnum="<?= $_pnum ?>"<?= $_withdrawn ? ' class="tn-reg-withdrawn"' : '' ?>>
 								<td style="font-weight:600" data-label="Name" data-order="<?= htmlspecialchars(mb_strtolower($_lead)) ?>"><?php if ($_pnum): ?><span class="tn-pid" data-tip="Player #<?= $_pnum ?>, same number across every bracket"><?= $_pnum ?></span><?php endif; ?><?php if ($_lead === ''): ?>&mdash;<?php elseif ($_mid > 0 && $_lead === $_persona): ?><a href="<?= $_plink ?>" class="tn-lb-link"><?= htmlspecialchars($_lead) ?></a><?php else: ?><?= htmlspecialchars($_lead) ?><?php endif; ?><?php if ($_withdrawn): ?> <span class="tn-reg-wd-badge">Withdrawn</span><?php endif; ?><?php if ($_mid > 0 && $_persona !== '' && $_persona !== $_lead): ?><div class="tn-namesub">Player: <a href="<?= $_plink ?>" class="tn-lb-link"><?= htmlspecialchars($_persona) ?></a></div><?php elseif ($_mid <= 0): ?><div class="tn-namesub">Not linked to an ORK player</div><?php endif; ?></td>
 								<td class="tn-lb-muted" data-label="Park"><?= htmlspecialchars(!empty($_r['ParkName']) ? $_r['ParkName'] : '') ?: '&mdash;' ?></td>
-								<td data-label="Awards"><?= tnParticipantPills($_r) ?: '<span style="color:#a0aec0">&mdash;</span>' ?></td>
+								<td data-label="Awards"><?= tnParticipantPills($_r) ?: '<span class="tn-muted">&mdash;</span>' ?></td>
 								<td data-label="Brackets">
 <?php if (!empty($_r['Brackets'])): ?>
 <?php foreach ($_r['Brackets'] as $_b): $_bNum = $bracketNum[(int)$_b['BracketId']] ?? 0; $_bBr = $bracketData[(int)$_b['BracketId']]['Bracket'] ?? []; ?><span class="tn-reg-chip" data-tip="<?= htmlspecialchars('Bracket ' . $_bNum . ': ' . ($styleLabelMap[$_b['BracketStyle']] ?? $_b['BracketStyle']) . ' — ' . ($methodLabelMap[$_bBr['Method'] ?? ''] ?? '')) ?>"><?= tnBracketNumHtml($_bNum) ?><?= htmlspecialchars($styleLabelMap[$_b['BracketStyle']] ?? $_b['BracketStyle']) ?></span><?php endforeach; ?>
@@ -3070,13 +3215,13 @@ if (!function_exists('tnFirstRunHtml')) {
 <?php $_tnum = (int)($_t['TeamNumber'] ?? 0); $_members = $_t['Members'] ?? []; $_mcount = count($_members); ?>
 								<tr data-tnum="<?= $_tnum ?>">
 									<td style="font-weight:600" data-label="Team"><?= htmlspecialchars($_t['Name'] ?? '') ?: '&mdash;' ?>
-										<span style="display:inline-flex;gap:3px;margin-left:4px;vertical-align:middle"><span class="tn-pill tn-pill-team-wl" data-tip="Team warrior level">⚔ <?= (int)($_t['WarriorLevel'] ?? 0) ?></span></span>
+										<span style="display:inline-flex;gap:3px;margin-left:4px;vertical-align:middle"><span class="tn-pill tn-pill-team-wl" data-tip="Team warrior level: members’ Warrior levels added up">Lv <?= (int)($_t['WarriorLevel'] ?? 0) ?></span></span>
 									</td>
 									<td data-order="<?= $_mcount ?>" data-label="Members">
 <?php if ($_mcount): ?>
-										<button class="tn-team-roster-btn" onclick="tnToggleRoster(this)" data-tip="Show/hide team roster">&#9658; <?= $_mcount ?></button><template class="tn-team-roster-src"><?php foreach ($_members as $_tm): ?><span class="tn-roster-member"><?= htmlspecialchars($_tm['Persona'] ?? '') ?><span class="tn-pill tn-pill-team-wl" data-tip="Warrior level" style="margin-left:3px">⚔<?= (int)($_tm['WarriorLevel'] ?? 0) ?></span></span><?php endforeach; ?></template>
+										<button type="button" class="tn-team-roster-btn" onclick="tnToggleRoster(this)" data-roster-count="<?= (int)($_mcount) ?>" aria-expanded="false" data-tip="Show or hide who is on this team"><?= tnRosterBtnHtml((int)($_mcount), false) ?></button><template class="tn-team-roster-src"><?php foreach ($_members as $_tm): ?><span class="tn-roster-member"><?= htmlspecialchars($_tm['Persona'] ?? '') ?><span class="tn-pill tn-pill-team-wl" data-tip="Warrior level" style="margin-left:3px">Lv <?= (int)($_tm['WarriorLevel'] ?? 0) ?></span></span><?php endforeach; ?></template>
 <?php else: ?>
-										<span style="color:#a0aec0">&mdash;</span>
+										<span class="tn-muted">&mdash;</span>
 <?php endif; ?>
 									</td>
 									<td data-label="Brackets">
@@ -3100,7 +3245,7 @@ if (!function_exists('tnFirstRunHtml')) {
 			<div class="tn-tab-panel" id="tn-tab-bracketviz" role="tabpanel" aria-labelledby="tn-tabhdr-bracketviz" tabindex="0" style="display:none">
 				<?php if ($showFirstRun): ?><?= tnFirstRunHtml($firstRunStep, $totalBrackets) ?><?php endif; ?>
 				<?php if ($totalBrackets === 0): ?>
-				<?php if (!$showFirstRun): ?><div class="tn-bv-empty">No brackets yet.</div><?php endif; ?>
+				<?php if (!$showFirstRun): ?><div class="tn-bv-empty">No brackets yet.<?= $canManage ? ' Use Add Bracket or Quick Bracket at the top of the page to create one.' : '' ?></div><?php endif; ?>
 				<?php else: ?>
 				<input type="hidden" id="tn-bv-bracket-select" value="<?= array_key_first($bracketData) ?? 0 ?>">
 				<?php if ($totalBrackets > 1): ?>
@@ -3133,7 +3278,7 @@ if (!function_exists('tnFirstRunHtml')) {
 			}
 ?>
 				<!-- Pills row + gear icon -->
-				<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:4px">
+				<div class="tn-standings-toolbar" style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:4px">
 					<div class="tn-bk-pills" id="tn-standings-pills" style="flex:1;flex-wrap:wrap">
 						<button class="tn-bk-pill tn-bk-pill-active" data-bid="leaderboard" onclick="tnStandingsPillClick(this,'leaderboard')">
 							<i class="fas fa-trophy" style="margin-right:5px;color:#d69e2e"></i>Leaderboard
@@ -3162,9 +3307,13 @@ if (!function_exists('tnFirstRunHtml')) {
 
 				<!-- Leaderboard section (default) -->
 				<div class="tn-standings-section" data-stbid="leaderboard">
-					<div style="margin-bottom:10px;font-size:12px;color:#718096">
-						Points awarded by final bracket placement: <span id="tn-ldb-pts-summary" style="font-weight:600;color:#276749"></span>
+					<div class="tn-muted" style="margin-bottom:10px;font-size:12px">
+						Points awarded by final bracket placement: <span id="tn-ldb-pts-summary" class="tn-std-placepts" style="font-weight:600"></span>
 					</div>
+<?php $tnHasTeamBracketTop = false; foreach ($brackets as $_tb) { if (($_tb['Participants'] ?? 'individual') === 'team') { $tnHasTeamBracketTop = true; break; } } ?>
+<?php if ($tnHasTeamBracketTop): ?>
+					<h2 class="tn-lb-heading" id="tn-lb-heading">Fighters</h2>
+<?php endif; ?>
 					<table class="tn-table" id="tn-leaderboard-table">
 						<thead>
 							<tr>
@@ -3179,9 +3328,30 @@ if (!function_exists('tnFirstRunHtml')) {
 							</tr>
 						</thead>
 						<tbody id="tn-leaderboard-body">
-							<tr><td colspan="<?= $canRecommend ? 6 : 5 ?>" style="text-align:center;color:#a0aec0;padding:20px">Computing leaderboard…</td></tr>
+							<tr><td colspan="<?= $canRecommend ? 6 : 5 ?>" class="tn-muted" style="text-align:center;padding:20px">Computing leaderboard…</td></tr>
 						</tbody>
 					</table>
+<?php
+	$tnHasTeamBracket = false;
+	foreach ($brackets as $_tb) { if (($_tb['Participants'] ?? 'individual') === 'team') { $tnHasTeamBracket = true; break; } }
+?>
+<?php if ($tnHasTeamBracket): ?>
+					<h2 class="tn-lb-heading" id="tn-team-lb-heading">Teams</h2>
+					<p class="tn-muted" style="margin:0 0 10px;font-size:12px">Team brackets are ranked here, separately from individual fighters.</p>
+					<table class="tn-table" id="tn-team-leaderboard-table" aria-labelledby="tn-team-lb-heading">
+						<thead>
+							<tr>
+								<th>Rank</th>
+								<th>Team</th>
+								<th style="text-align:center">Brackets</th>
+								<th style="text-align:right">Total Pts</th>
+							</tr>
+						</thead>
+						<tbody id="tn-team-leaderboard-body">
+							<tr><td colspan="4" class="tn-muted" style="text-align:center;padding:20px">Computing leaderboard…</td></tr>
+						</tbody>
+					</table>
+<?php endif; ?>
 				</div>
 
 				<!-- Per-bracket standings sections (JS-rendered from TnConfig.standingsData) -->
@@ -3203,8 +3373,8 @@ if (!function_exists('tnFirstRunHtml')) {
 <div class="tn-overlay" id="tn-addbracket-overlay">
 	<div class="tn-modal-box" style="width:520px;max-width:calc(100vw - 40px)">
 		<div class="tn-modal-header">
-			<h3 class="tn-modal-title"><i class="fas fa-sitemap" style="margin-right:8px;color:#276749"></i>Add Bracket</h3>
-			<button class="tn-modal-close" id="tn-addbracket-close">&times;</button>
+			<h3 class="tn-modal-title"><i class="fas fa-sitemap" class="tn-mt-icon" aria-hidden="true"></i>Add Bracket</h3>
+			<button class="tn-modal-close" aria-label="Close" id="tn-addbracket-close">&times;</button>
 		</div>
 		<div class="tn-modal-body">
 			<div id="tn-addbracket-feedback" class="tn-feedback"></div>
@@ -3258,7 +3428,7 @@ if (!function_exists('tnFirstRunHtml')) {
 				<div class="tn-field" style="flex:1">
 					<label for="tn-addbracket-point-scale">Point Scale <span style="color:#e53e3e">*</span></label>
 					<input type="text" id="tn-addbracket-point-scale" value="5,3,1,0" placeholder="e.g. 5,3,1,0">
-					<div style="font-size:11px;color:#718096;margin-top:4px">Comma-separated values shown as clickable pips. First value is highest.</div>
+					<div class="tn-muted" style="font-size:12px;margin-top:4px">Comma-separated values shown as clickable pips. First value is highest.</div>
 					<div id="tn-addbracket-point-scale-preview" style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"></div>
 					<div id="tn-addbracket-point-scale-err" style="display:none;color:#e53e3e;font-size:12px;margin-top:4px"></div>
 				</div>
@@ -3292,22 +3462,22 @@ if (!function_exists('tnFirstRunHtml')) {
 						<div class="tn-field-hint tn-hint" id="tn-addbracket-seeding-hint" aria-live="polite"></div>
 					</div>
 					<div class="tn-field" id="tn-addbracket-bestof-field">
-						<label for="tn-addbracket-bestof">Best of <span style="color:#a0aec0;font-size:11px;font-weight:400">(bouts per match)</span></label>
+						<label for="tn-addbracket-bestof">Bouts per match</label>
 						<select id="tn-addbracket-bestof">
-							<option value="1" selected>1 — single bout</option>
-							<option value="3">3</option>
-							<option value="5">5</option>
-							<option value="7">7</option>
-							<option value="9">9</option>
+							<option value="1" selected>Single bout</option>
+							<option value="3">Best of 3</option>
+							<option value="5">Best of 5</option>
+							<option value="7">Best of 7</option>
+							<option value="9">Best of 9</option>
 						</select>
 					</div>
 				</div>
 				<div class="tn-field" id="tn-addbracket-duration-field" style="display:none">
-					<label for="tn-addbracket-duration">Max Duration <span style="color:#a0aec0;font-size:11px;font-weight:400">(minutes, 0 = unlimited)</span></label>
+					<label for="tn-addbracket-duration">Max Duration <span class="tn-muted" style="font-size:12px;font-weight:400">(minutes, 0 = unlimited)</span></label>
 					<input type="number" id="tn-addbracket-duration" value="0" min="0" max="480">
 				</div>
 				<div class="tn-field">
-					<label for="tn-addbracket-stylenote">Style Note <span style="color:#a0aec0;font-size:11px;font-weight:400">(optional)</span></label>
+					<label for="tn-addbracket-stylenote">Style Note <span class="tn-muted" style="font-size:12px;font-weight:400">(optional)</span></label>
 					<input type="text" id="tn-addbracket-stylenote" placeholder="e.g. No shields allowed, florentine only…" maxlength="255">
 				</div>
 			</div>
@@ -3333,6 +3503,15 @@ if (!function_exists('tnFirstRunHtml')) {
 		</div>
 		<div class="tn-modal-body">
 			<div class="tn-feedback" id="tn-qb-feedback" style="display:none"></div>
+			<p class="tn-qb-intro">An empty single or double elimination draw. You type fighters straight into the seats in seed order, then start it. Use <strong>Add Bracket</strong> for Swiss, round robin, ironman, points, teams, or seeding by rank.</p>
+			<div class="tn-qb-field">
+				<label class="tn-qb-field-label" for="tn-qb-style">Weapon style</label>
+				<select id="tn-qb-style" class="tn-qb-select">
+					<?php foreach ($styleLabelMap as $_qsv => $_qsl): ?>
+					<option value="<?= htmlspecialchars($_qsv) ?>"<?= $_qsv === 'Open Weapons' ? ' selected' : '' ?>><?= htmlspecialchars($_qsl) ?></option>
+					<?php endforeach; ?>
+				</select>
+			</div>
 			<div class="tn-qb-field">
 				<span class="tn-qb-field-label" id="tn-qb-method-lbl">Format</span>
 				<div class="tn-qb-chips" id="tn-qb-method" role="radiogroup" aria-labelledby="tn-qb-method-lbl">
@@ -3363,8 +3542,8 @@ if (!function_exists('tnFirstRunHtml')) {
 <div class="tn-overlay" id="tn-editbracket-overlay">
 	<div class="tn-modal-box" style="width:520px;max-width:calc(100vw - 40px)">
 		<div class="tn-modal-header">
-			<h3 class="tn-modal-title"><i class="fas fa-pencil-alt" style="margin-right:8px;color:#276749"></i>Edit Bracket</h3>
-			<button class="tn-modal-close" id="tn-editbracket-close">&times;</button>
+			<h3 class="tn-modal-title"><i class="fas fa-pencil-alt" class="tn-mt-icon" aria-hidden="true"></i>Edit Bracket</h3>
+			<button class="tn-modal-close" aria-label="Close" id="tn-editbracket-close">&times;</button>
 		</div>
 		<div class="tn-modal-body">
 			<div id="tn-editbracket-feedback" class="tn-feedback"></div>
@@ -3419,7 +3598,7 @@ if (!function_exists('tnFirstRunHtml')) {
 				<div class="tn-field" style="flex:1">
 					<label for="tn-editbracket-point-scale">Point Scale <span style="color:#e53e3e">*</span></label>
 					<input type="text" id="tn-editbracket-point-scale" value="5,3,1,0" placeholder="e.g. 5,3,1,0">
-					<div style="font-size:11px;color:#718096;margin-top:4px">Comma-separated values shown as clickable pips. First value is highest.</div>
+					<div class="tn-muted" style="font-size:12px;margin-top:4px">Comma-separated values shown as clickable pips. First value is highest.</div>
 					<div id="tn-editbracket-point-scale-preview" style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"></div>
 					<div id="tn-editbracket-point-scale-err" style="display:none;color:#e53e3e;font-size:12px;margin-top:4px"></div>
 				</div>
@@ -3453,22 +3632,22 @@ if (!function_exists('tnFirstRunHtml')) {
 						<div class="tn-field-hint tn-hint" id="tn-editbracket-seeding-hint" aria-live="polite"></div>
 					</div>
 					<div class="tn-field" id="tn-editbracket-bestof-field">
-						<label for="tn-editbracket-bestof">Best of <span style="color:#a0aec0;font-size:11px;font-weight:400">(bouts per match)</span></label>
+						<label for="tn-editbracket-bestof">Bouts per match</label>
 						<select id="tn-editbracket-bestof">
-							<option value="1">1 — single bout</option>
-							<option value="3">3</option>
-							<option value="5">5</option>
-							<option value="7">7</option>
-							<option value="9">9</option>
+							<option value="1">Single bout</option>
+							<option value="3">Best of 3</option>
+							<option value="5">Best of 5</option>
+							<option value="7">Best of 7</option>
+							<option value="9">Best of 9</option>
 						</select>
 					</div>
 				</div>
 				<div class="tn-field" id="tn-editbracket-duration-field" style="display:none">
-					<label for="tn-editbracket-duration">Max Duration <span style="color:#a0aec0;font-size:11px;font-weight:400">(minutes, 0 = unlimited)</span></label>
+					<label for="tn-editbracket-duration">Max Duration <span class="tn-muted" style="font-size:12px;font-weight:400">(minutes, 0 = unlimited)</span></label>
 					<input type="number" id="tn-editbracket-duration" value="0" min="0" max="480">
 				</div>
 				<div class="tn-field">
-					<label for="tn-editbracket-stylenote">Style Note <span style="color:#a0aec0;font-size:11px;font-weight:400">(optional)</span></label>
+					<label for="tn-editbracket-stylenote">Style Note <span class="tn-muted" style="font-size:12px;font-weight:400">(optional)</span></label>
 					<input type="text" id="tn-editbracket-stylenote" placeholder="e.g. No shields allowed, florentine only…" maxlength="255">
 				</div>
 				<div class="tn-field" id="tn-editbracket-firstround-field" style="display:none">
@@ -3496,15 +3675,15 @@ if (!function_exists('tnFirstRunHtml')) {
 <div class="tn-overlay" id="tn-addparticipant-overlay">
 	<div class="tn-modal-box" style="width:480px;max-width:calc(100vw - 40px)">
 		<div class="tn-modal-header">
-			<h3 class="tn-modal-title"><i class="fas fa-user-plus" style="margin-right:8px;color:#276749"></i>Add Participant</h3>
-			<button class="tn-modal-close" id="tn-addparticipant-close">&times;</button>
+			<h3 class="tn-modal-title"><i class="fas fa-user-plus" class="tn-mt-icon" aria-hidden="true"></i>Add Participant</h3>
+			<button class="tn-modal-close" aria-label="Close" id="tn-addparticipant-close">&times;</button>
 		</div>
 		<div class="tn-modal-body">
 			<div id="tn-addparticipant-feedback" class="tn-feedback"></div>
 			<input type="hidden" id="tn-addparticipant-bracket-id" value="">
 			<input type="hidden" id="tn-addparticipant-tournament-id" value="<?= $tid ?>">
 			<div class="tn-field">
-				<label>Player <span style="color:#a0aec0;font-size:11px;font-weight:400">(search to auto-fill name)</span></label>
+				<label>Player <span class="tn-muted" style="font-size:12px;font-weight:400">(search to auto-fill name)</span></label>
 				<div style="position:relative">
 					<input type="text" id="tn-addparticipant-player-text" placeholder="Search by persona…" autocomplete="off">
 					<input type="hidden" id="tn-addparticipant-player-id" value="0">
@@ -3519,7 +3698,7 @@ if (!function_exists('tnFirstRunHtml')) {
 		</div>
 		<div id="tn-quickadd-section" style="display:none;margin-top:0;border-top:1px solid #e2e8f0;padding:12px 20px 4px">
 			<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
-				<div style="font-size:11px;font-weight:700;color:#718096;text-transform:uppercase;letter-spacing:0.5px">Quick Add from other brackets</div>
+				<div class="tn-muted" style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px">Quick Add from other brackets</div>
 				<button id="tn-quickadd-addall" class="tn-btn tn-btn-outline tn-btn-sm" style="padding:2px 10px"><i class="fas fa-users"></i> Add All</button>
 			</div>
 			<div id="tn-quickadd-list" style="max-height:180px;overflow-y:auto"></div>
@@ -3540,13 +3719,13 @@ if (!function_exists('tnFirstRunHtml')) {
 <div class="tn-overlay" id="tn-register-overlay">
 	<div class="tn-modal-box" style="width:480px;max-width:calc(100vw - 40px)">
 		<div class="tn-modal-header">
-			<h3 class="tn-modal-title"><i class="fas fa-user-plus" style="margin-right:8px;color:#276749"></i>Register Participant</h3>
-			<button class="tn-modal-close" id="tn-register-close">&times;</button>
+			<h3 class="tn-modal-title"><i class="fas fa-user-plus" class="tn-mt-icon" aria-hidden="true"></i>Register Participant</h3>
+			<button class="tn-modal-close" aria-label="Close" id="tn-register-close">&times;</button>
 		</div>
 		<div class="tn-modal-body">
 			<div id="tn-register-feedback" class="tn-feedback"></div>
 			<div class="tn-field">
-				<label>Player <span style="color:#a0aec0;font-size:11px;font-weight:400">(search to auto-fill name)</span></label>
+				<label>Player <span class="tn-muted" style="font-size:12px;font-weight:400">(search to auto-fill name)</span></label>
 				<div style="position:relative">
 					<input type="text" id="tn-register-player-text" placeholder="Search by persona…" autocomplete="off">
 					<input type="hidden" id="tn-register-player-id" value="0">
@@ -3573,12 +3752,12 @@ if (!function_exists('tnFirstRunHtml')) {
 <div class="tn-overlay" id="tn-assign-overlay">
 	<div class="tn-modal-box" style="width:480px;max-width:calc(100vw - 40px)">
 		<div class="tn-modal-header">
-			<h3 class="tn-modal-title"><i class="fas fa-sitemap" style="margin-right:8px;color:#276749"></i>Assign to Brackets</h3>
-			<button class="tn-modal-close" id="tn-assign-close">&times;</button>
+			<h3 class="tn-modal-title"><i class="fas fa-sitemap" class="tn-mt-icon" aria-hidden="true"></i>Assign to Brackets</h3>
+			<button class="tn-modal-close" aria-label="Close" id="tn-assign-close">&times;</button>
 		</div>
 		<div class="tn-modal-body">
 			<div id="tn-assign-feedback" class="tn-feedback"></div>
-			<div id="tn-assign-subtitle" style="font-size:13px;color:#718096;margin-bottom:12px"></div>
+			<div id="tn-assign-subtitle" class="tn-muted" style="font-size:13px;margin-bottom:12px"></div>
 			<div class="tn-assign-list" id="tn-assign-list"></div>
 		</div>
 		<div class="tn-modal-footer">
@@ -3596,12 +3775,12 @@ if (!function_exists('tnFirstRunHtml')) {
 <div class="tn-overlay" id="tn-teamassign-overlay">
 	<div class="tn-modal-box" style="width:480px;max-width:calc(100vw - 40px)">
 		<div class="tn-modal-header">
-			<h3 class="tn-modal-title"><i class="fas fa-sitemap" style="margin-right:8px;color:#276749"></i>Assign Team to Brackets</h3>
-			<button class="tn-modal-close" id="tn-teamassign-close">&times;</button>
+			<h3 class="tn-modal-title"><i class="fas fa-sitemap" class="tn-mt-icon" aria-hidden="true"></i>Assign Team to Brackets</h3>
+			<button class="tn-modal-close" aria-label="Close" id="tn-teamassign-close">&times;</button>
 		</div>
 		<div class="tn-modal-body">
 			<div id="tn-teamassign-feedback" class="tn-feedback"></div>
-			<div id="tn-teamassign-subtitle" style="font-size:13px;color:#718096;margin-bottom:12px"></div>
+			<div id="tn-teamassign-subtitle" class="tn-muted" style="font-size:13px;margin-bottom:12px"></div>
 			<div class="tn-assign-list" id="tn-teamassign-list"></div>
 		</div>
 		<div class="tn-modal-footer">
@@ -3619,12 +3798,12 @@ if (!function_exists('tnFirstRunHtml')) {
 <div class="tn-overlay" id="tn-assignparts-overlay">
 	<div class="tn-modal-box" style="width:520px;max-width:calc(100vw - 40px)">
 		<div class="tn-modal-header">
-			<h3 class="tn-modal-title"><i class="fas fa-user-check" style="margin-right:8px;color:#276749"></i>Assign Participants</h3>
-			<button class="tn-modal-close" id="tn-assignparts-close">&times;</button>
+			<h3 class="tn-modal-title"><i class="fas fa-user-check" class="tn-mt-icon" aria-hidden="true"></i>Assign Participants</h3>
+			<button class="tn-modal-close" aria-label="Close" id="tn-assignparts-close">&times;</button>
 		</div>
 		<div class="tn-modal-body">
 			<div id="tn-assignparts-feedback" class="tn-feedback"></div>
-			<div id="tn-assignparts-subtitle" style="font-size:13px;color:#718096;margin-bottom:10px"></div>
+			<div id="tn-assignparts-subtitle" class="tn-muted" style="font-size:13px;margin-bottom:10px"></div>
 			<div id="tn-assignparts-controls" style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
 				<input type="text" id="tn-assignparts-filter" class="tn-assignparts-filter" placeholder="Filter by alias or persona…" autocomplete="off">
 				<button type="button" class="tn-btn tn-btn-ghost tn-btn-sm" id="tn-assignparts-selectall">Select all</button>
@@ -3647,12 +3826,12 @@ if (!function_exists('tnFirstRunHtml')) {
 <div class="tn-overlay" id="tn-assignteams-overlay">
 	<div class="tn-modal-box" style="width:520px;max-width:calc(100vw - 40px)">
 		<div class="tn-modal-header">
-			<h3 class="tn-modal-title"><i class="fas fa-users" style="margin-right:8px;color:#276749"></i>Assign Teams</h3>
-			<button class="tn-modal-close" id="tn-assignteams-close">&times;</button>
+			<h3 class="tn-modal-title"><i class="fas fa-users" class="tn-mt-icon" aria-hidden="true"></i>Assign Teams</h3>
+			<button class="tn-modal-close" aria-label="Close" id="tn-assignteams-close">&times;</button>
 		</div>
 		<div class="tn-modal-body">
 			<div id="tn-assignteams-feedback" class="tn-feedback"></div>
-			<div id="tn-assignteams-subtitle" style="font-size:13px;color:#718096;margin-bottom:10px"></div>
+			<div id="tn-assignteams-subtitle" class="tn-muted" style="font-size:13px;margin-bottom:10px"></div>
 			<div id="tn-assignteams-controls" style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
 				<input type="text" id="tn-assignteams-filter" class="tn-assignparts-filter" placeholder="Filter by team name…" autocomplete="off">
 				<button type="button" class="tn-btn tn-btn-ghost tn-btn-sm" id="tn-assignteams-selectall">Select all</button>
@@ -3676,14 +3855,14 @@ if (!function_exists('tnFirstRunHtml')) {
 <div class="tn-overlay" id="tn-bulkadd-overlay">
 	<div class="tn-modal-box" style="width:520px;max-width:calc(100vw - 40px)">
 		<div class="tn-modal-header">
-			<h3 class="tn-modal-title"><i class="fas fa-clipboard-list" style="margin-right:8px;color:#276749"></i>Paste Roster</h3>
-			<button class="tn-modal-close" id="tn-bulkadd-close">&times;</button>
+			<h3 class="tn-modal-title"><i class="fas fa-clipboard-list" class="tn-mt-icon" aria-hidden="true"></i>Paste Roster</h3>
+			<button class="tn-modal-close" aria-label="Close" id="tn-bulkadd-close">&times;</button>
 		</div>
 		<div class="tn-modal-body">
 			<div id="tn-bulkadd-feedback" class="tn-feedback"></div>
 			<input type="hidden" id="tn-bulkadd-bracket-id" value="">
 			<input type="hidden" id="tn-bulkadd-tournament-id" value="<?= $tid ?>">
-			<p style="margin:0 0 10px;font-size:12px;color:#718096;line-height:1.5">
+			<p class="tn-muted" style="margin:0 0 10px;font-size:12px;line-height:1.5">
 				One fighter per line. Paste from a signup sheet or type as fast as you can.
 				Fighters won't be linked to player profiles, but you can fix that later from the bracket card.
 			</p>
@@ -3691,7 +3870,7 @@ if (!function_exists('tnFirstRunHtml')) {
 				<label for="tn-bulkadd-text">ALIASES <span style="color:#e53e3e">*</span></label>
 				<textarea id="tn-bulkadd-text" rows="10" placeholder="Sir Galahad&#10;Morgana&#10;The Grey Wolf&#10;..." style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;line-height:1.5"></textarea>
 			</div>
-			<div id="tn-bulkadd-progress" style="display:none;font-size:12px;color:#718096;margin-top:4px"></div>
+			<div id="tn-bulkadd-progress" class="tn-muted" style="display:none;font-size:12px;margin-top:4px"></div>
 		</div>
 		<div class="tn-modal-footer">
 			<button class="tn-btn tn-btn-ghost" id="tn-bulkadd-cancel">Cancel</button>
@@ -3711,7 +3890,7 @@ if (!function_exists('tnFirstRunHtml')) {
 	<div class="tn-modal-box" style="width:520px;max-width:calc(100vw - 40px)">
 		<div class="tn-modal-header">
 			<h3 class="tn-modal-title"><i class="fas fa-users" style="margin-right:8px;color:#3182ce"></i>Add Team</h3>
-			<button class="tn-modal-close" id="tn-addteam-close">&times;</button>
+			<button class="tn-modal-close" aria-label="Close" id="tn-addteam-close">&times;</button>
 		</div>
 		<div class="tn-modal-body">
 			<div id="tn-addteam-feedback" class="tn-feedback"></div>
@@ -3728,11 +3907,11 @@ if (!function_exists('tnFirstRunHtml')) {
 			<div id="tn-addteam-step2" style="display:none">
 				<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
 					<span style="font-size:13px;font-weight:700" class="tn-addteam-label" id="tn-addteam-label"></span>
-					<span style="font-size:11px;color:#a0aec0">&mdash; add members below</span>
+					<span class="tn-muted" style="font-size:12px">&mdash; add members below</span>
 				</div>
 				<div id="tn-addteam-members" style="margin-bottom:12px"></div>
 				<div class="tn-field" style="margin-bottom:0">
-					<label>Add Member <span style="color:#a0aec0;font-size:11px;font-weight:400">(search by persona)</span></label>
+					<label>Add Member <span class="tn-muted" style="font-size:12px;font-weight:400">(search by persona)</span></label>
 					<div style="position:relative">
 						<input type="text" id="tn-addteam-player-text" placeholder="Search by persona…" autocomplete="off">
 						<div id="tn-addteam-player-results" class="kn-ac-results"></div>
@@ -3743,7 +3922,7 @@ if (!function_exists('tnFirstRunHtml')) {
 		<!-- Quick add from other brackets -->
 		<div id="tn-teamquickadd-section" style="display:none;margin-top:0;border-top:1px solid #e2e8f0;padding:12px 20px 4px">
 			<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
-				<div style="font-size:11px;font-weight:700;color:#718096;text-transform:uppercase;letter-spacing:0.5px">Quick Add from other brackets</div>
+				<div class="tn-muted" style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px">Quick Add from other brackets</div>
 			</div>
 			<div id="tn-teamquickadd-list" style="max-height:180px;overflow-y:auto"></div>
 		</div>
@@ -3768,7 +3947,7 @@ if (!function_exists('tnFirstRunHtml')) {
 	<div class="tn-modal-box" style="width:520px;max-width:calc(100vw - 40px)">
 		<div class="tn-modal-header">
 			<h3 class="tn-modal-title" id="tn-createteam-title"><i class="fas fa-users" style="margin-right:8px;color:#3182ce"></i>Create Team</h3>
-			<button class="tn-modal-close" id="tn-createteam-close">&times;</button>
+			<button class="tn-modal-close" aria-label="Close" id="tn-createteam-close">&times;</button>
 		</div>
 		<div class="tn-modal-body">
 			<div id="tn-createteam-feedback" class="tn-feedback"></div>
@@ -3778,7 +3957,7 @@ if (!function_exists('tnFirstRunHtml')) {
 				<input type="text" id="tn-createteam-name" placeholder="Enter team name" maxlength="100" autocomplete="off">
 			</div>
 			<div class="tn-field" style="margin-bottom:8px">
-				<label>Members <span style="color:#a0aec0;font-size:11px;font-weight:400">(at least one required)</span></label>
+				<label>Members <span class="tn-muted" style="font-size:12px;font-weight:400">(at least one required)</span></label>
 				<div id="tn-createteam-members" style="margin-bottom:10px"></div>
 				<div style="position:relative">
 					<input type="text" id="tn-createteam-player-text" placeholder="Search by persona…" autocomplete="off">
@@ -3786,7 +3965,7 @@ if (!function_exists('tnFirstRunHtml')) {
 				</div>
 			</div>
 			<div id="tn-createteam-regsection" style="margin-top:4px">
-				<div style="font-size:11px;font-weight:700;color:#718096;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px">Add from registered individuals</div>
+				<div class="tn-muted" style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px">Add from registered individuals</div>
 				<div id="tn-createteam-reglist" class="tn-createteam-reglist"></div>
 			</div>
 		</div>
@@ -3808,19 +3987,19 @@ if (!function_exists('tnFirstRunHtml')) {
 <div class="tn-overlay" id="tn-configstandings-overlay">
 	<div class="tn-modal-box" style="width:420px;max-width:calc(100vw - 40px)">
 		<div class="tn-modal-header">
-			<h3 class="tn-modal-title"><i class="fas fa-cog" style="margin-right:8px;color:#276749"></i>Configure Standings</h3>
-			<button class="tn-modal-close" id="tn-cs-close">&times;</button>
+			<h3 class="tn-modal-title"><i class="fas fa-cog" class="tn-mt-icon" aria-hidden="true"></i>Configure Standings</h3>
+			<button class="tn-modal-close" aria-label="Close" id="tn-cs-close">&times;</button>
 		</div>
 		<div class="tn-modal-body">
 			<div id="tn-cs-feedback" class="tn-feedback"></div>
-			<p style="font-size:13px;color:#718096;margin:0 0 16px">Points awarded for each final placement across all brackets.</p>
+			<p class="tn-muted" style="font-size:13px;margin:0 0 16px">Points awarded for each final placement across all brackets.</p>
 			<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
 				<?php
 				$_ordinals = ['1st','2nd','3rd','4th','5th','6th','7th','8th'];
 				foreach ($_ordinals as $_oi => $_oLabel):
 				?>
 				<div class="tn-field" style="margin:0">
-					<label style="font-size:11px"><?= $_oLabel ?> Place</label>
+					<label style="font-size:12px"><?= $_oLabel ?> Place</label>
 					<input type="number" class="tn-cs-pts-input" data-idx="<?= $_oi ?>" min="0" max="999" step="0.5" value="<?= (float)($standingsPoints[$_oi] ?? 0) ?>" style="text-align:center">
 				</div>
 				<?php endforeach; ?>
@@ -3839,26 +4018,26 @@ if (!function_exists('tnFirstRunHtml')) {
 <div class="tn-overlay" id="tn-poolstobrackets-overlay">
 	<div class="tn-modal-box" style="width:420px;max-width:calc(100vw - 40px)">
 		<div class="tn-modal-header">
-			<h3 class="tn-modal-title"><i class="fas fa-sitemap" style="margin-right:8px;color:#276749"></i>Pools to Brackets</h3>
-			<button class="tn-modal-close" id="tn-p2b-close">&times;</button>
+			<h3 class="tn-modal-title"><i class="fas fa-sitemap" class="tn-mt-icon" aria-hidden="true"></i>Pools to Brackets</h3>
+			<button class="tn-modal-close" id="tn-p2b-close" aria-label="Close">&times;</button>
 		</div>
 		<div class="tn-modal-body">
 			<div id="tn-p2b-feedback" class="tn-feedback"></div>
-			<p style="font-size:13px;color:#718096;margin:0 0 16px">Create a new elimination bracket seeded from the top finishers of this Ironman pool.</p>
+			<p class="tn-muted" style="font-size:13px;margin:0 0 16px">Create a new elimination bracket seeded from the top finishers of this Ironman pool.</p>
 			<input type="hidden" id="tn-p2b-source-bid" value="">
 			<div class="tn-field">
-				<label>Bracket Type</label>
+				<label for="tn-p2b-method">Bracket Type</label>
 				<select id="tn-p2b-method">
 					<option value="single">Single Elimination</option>
 					<option value="double">Double Elimination</option>
 				</select>
 			</div>
 			<div class="tn-field">
-				<label>Take Top <span id="tn-p2b-pool-note" style="color:#a0aec0;font-size:11px;font-weight:400"></span></label>
+				<label for="tn-p2b-topx">Take Top <span id="tn-p2b-pool-note" class="tn-muted" style="font-size:12px;font-weight:400"></span></label>
 				<input type="number" id="tn-p2b-topx" min="2" value="8" style="text-align:center">
 			</div>
 			<div class="tn-field">
-				<label>Seed By</label>
+				<label for="tn-p2b-seed">Seed By</label>
 				<select id="tn-p2b-seed">
 					<option value="standing">Ironman Standing</option>
 					<option value="warrior">Orders of the Warrior</option>
@@ -3885,8 +4064,8 @@ if (!function_exists('tnFirstRunHtml')) {
 <div class="tn-overlay" id="tn-edittournament-overlay">
 	<div class="tn-modal-box" style="width:520px;max-width:calc(100vw - 40px)">
 		<div class="tn-modal-header">
-			<h3 class="tn-modal-title"><i class="fas fa-pencil-alt" style="margin-right:8px;color:#276749"></i>Edit Tournament</h3>
-			<button class="tn-modal-close" id="tn-edittournament-close">&times;</button>
+			<h3 class="tn-modal-title"><i class="fas fa-pencil-alt" class="tn-mt-icon" aria-hidden="true"></i>Edit Tournament</h3>
+			<button class="tn-modal-close" aria-label="Close" id="tn-edittournament-close">&times;</button>
 		</div>
 		<div class="tn-modal-body">
 			<div id="tn-edittournament-feedback" class="tn-feedback"></div>
@@ -3914,10 +4093,10 @@ if (!function_exists('tnFirstRunHtml')) {
 				<input type="hidden" id="tn-et-park-id" value="0">
 				<input type="hidden" id="tn-et-kingdom-id" value="0">
 				<div id="tn-et-park-results" class="kn-ac-results"></div>
-				<div id="tn-et-kingdom-display" style="margin-top:4px;font-size:12px;color:#718096"></div>
+				<div id="tn-et-kingdom-display" class="tn-muted" style="margin-top:4px;font-size:12px"></div>
 			</div>
 			<div class="tn-field" style="position:relative">
-				<label>EVENT <span style="color:#a0aec0;font-weight:400">(optional)</span></label>
+				<label>EVENT <span class="tn-muted" style="font-weight:400">(optional)</span></label>
 				<div style="display:flex;gap:8px;align-items:center">
 					<input type="text" id="tn-et-event-text" autocomplete="off" placeholder="Search by event name..." style="flex:1">
 					<button type="button" id="tn-et-event-clear" class="tn-btn tn-btn-ghost" style="padding:6px 10px;white-space:nowrap;font-size:12px">Clear</button>
@@ -3944,8 +4123,8 @@ if (!function_exists('tnFirstRunHtml')) {
 <div class="tn-overlay" id="tn-addreeve-overlay">
 	<div class="tn-modal-box" style="width:460px;max-width:calc(100vw - 40px)">
 		<div class="tn-modal-header">
-			<h3 class="tn-modal-title"><i class="fas fa-user-shield" style="margin-right:8px;color:#276749"></i>Add Reeve</h3>
-			<button class="tn-modal-close" id="tn-addreeve-close">&times;</button>
+			<h3 class="tn-modal-title"><i class="fas fa-user-shield" class="tn-mt-icon" aria-hidden="true"></i>Add Reeve</h3>
+			<button class="tn-modal-close" aria-label="Close" id="tn-addreeve-close">&times;</button>
 		</div>
 		<div class="tn-modal-body">
 			<div id="tn-addreeve-feedback" class="tn-feedback"></div>
@@ -3981,17 +4160,17 @@ if (!function_exists('tnFirstRunHtml')) {
 <div class="tn-overlay" id="tn-recordresult-overlay">
 	<div class="tn-modal-box" style="width:460px;max-width:calc(100vw - 40px)">
 		<div class="tn-modal-header">
-			<h3 class="tn-modal-title"><i class="fas fa-check-circle" style="margin-right:8px;color:#276749"></i>Record Result</h3>
-			<button class="tn-modal-close" id="tn-recordresult-close">&times;</button>
+			<h3 class="tn-modal-title"><i class="fas fa-check-circle" class="tn-mt-icon" aria-hidden="true"></i>Record Result</h3>
+			<button class="tn-modal-close" aria-label="Close" id="tn-recordresult-close">&times;</button>
 		</div>
 		<div class="tn-modal-body">
 			<div id="tn-recordresult-feedback" class="tn-feedback"></div>
 			<input type="hidden" id="tn-recordresult-match-id" value="">
 			<input type="hidden" id="tn-recordresult-tournament-id" value="<?= $tid ?>">
-			<div style="background:#f7fafc;border:1px solid #e2e8f0;border-radius:8px;padding:14px 16px;margin-bottom:14px">
+			<div class="tn-rr-box">
 				<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px">
 					<div style="flex:1;text-align:center">
-						<div id="tn-rr-p1-name" style="font-size:14px;font-weight:700;color:#1a202c">—</div>
+						<div id="tn-rr-p1-name" class="tn-rr-pname">—</div>
 						<div class="tn-bout-pips" id="tn-rr-pips-1">
 							<button class="tn-bout-pip" type="button" data-side="1" data-idx="0"></button>
 							<button class="tn-bout-pip" type="button" data-side="1" data-idx="1"></button>
@@ -4004,9 +4183,9 @@ if (!function_exists('tnFirstRunHtml')) {
 							<button class="tn-bout-pip" type="button" data-side="1" data-idx="8"></button>
 						</div>
 					</div>
-					<div style="font-size:12px;color:#a0aec0;font-weight:600;padding-top:4px;flex-shrink:0">vs</div>
+					<div class="tn-muted" style="font-size:12px;font-weight:600;padding-top:4px;flex-shrink:0">vs</div>
 					<div style="flex:1;text-align:center">
-						<div id="tn-rr-p2-name" style="font-size:14px;font-weight:700;color:#1a202c">—</div>
+						<div id="tn-rr-p2-name" class="tn-rr-pname">—</div>
 						<div class="tn-bout-pips" id="tn-rr-pips-2">
 							<button class="tn-bout-pip" type="button" data-side="2" data-idx="0"></button>
 							<button class="tn-bout-pip" type="button" data-side="2" data-idx="1"></button>
@@ -4021,7 +4200,7 @@ if (!function_exists('tnFirstRunHtml')) {
 					</div>
 				</div>
 				<div id="tn-rr-bout-score" class="tn-bout-score"></div>
-				<div id="tn-rr-round-info" style="text-align:center;font-size:11px;color:#a0aec0;margin-top:4px"></div>
+				<div id="tn-rr-round-info" class="tn-muted" style="text-align:center;font-size:12px;margin-top:4px"></div>
 			</div>
 			<div class="tn-winpick" role="group" aria-label="Who won?">
 				<span class="tn-winpick-lbl">Who won?</span>
@@ -4033,11 +4212,13 @@ if (!function_exists('tnFirstRunHtml')) {
 			<details class="tn-rr-more" id="tn-rr-more">
 				<summary>Forfeit, disqualification<span id="tn-rr-tie-lbl"> or tie</span></summary>
 			<div class="tn-field">
-				<label for="tn-rr-result">RESULT <span style="color:#e53e3e">*</span></label>
+				<label for="tn-rr-result">Other result</label>
+				<!-- Winners are picked with the two buttons above only; the "wins" values stay
+				     as hidden options so the one select still carries the saved result. -->
 				<select id="tn-rr-result">
-					<option value="">— select —</option>
-					<option value="1-wins" id="tn-rr-opt-p1wins">— wins</option>
-					<option value="2-wins" id="tn-rr-opt-p2wins">— wins</option>
+					<option value="">Choose…</option>
+					<option value="1-wins" id="tn-rr-opt-p1wins" hidden>— wins</option>
+					<option value="2-wins" id="tn-rr-opt-p2wins" hidden>— wins</option>
 					<option value="tie" id="tn-rr-opt-tie" disabled>Tie</option>
 					<option value="1-forfeits" id="tn-rr-opt-p1ff">— forfeits</option>
 					<option value="2-forfeits" id="tn-rr-opt-p2ff">— forfeits</option>
@@ -4066,7 +4247,7 @@ if (!function_exists('tnFirstRunHtml')) {
 	<div class="tn-modal-box" style="width:460px;max-width:calc(100vw - 40px)">
 		<div class="tn-modal-header">
 			<h3 class="tn-modal-title"><i class="fas fa-star" style="margin-right:8px;color:#d69e2e"></i>Recommend an Award</h3>
-			<button class="tn-modal-close" id="tn-rec-close">&times;</button>
+			<button class="tn-modal-close" aria-label="Close" id="tn-rec-close">&times;</button>
 		</div>
 		<div class="tn-modal-body">
 			<div id="tn-rec-feedback" class="tn-feedback"></div>
@@ -4074,7 +4255,7 @@ if (!function_exists('tnFirstRunHtml')) {
 				<input type="hidden" name="AwardId" id="tn-rec-award-id" value="">
 				<p class="tn-rec-target">Recommending <strong id="tn-rec-persona"></strong> for <strong id="tn-rec-award-name"></strong>.</p>
 				<div class="tn-field" id="tn-rec-rank-row">
-					<label>Rank <span style="color:#a0aec0;font-weight:400;font-size:11px">&mdash; click to select</span></label>
+					<label>Rank <span class="tn-muted" style="font-weight:400;font-size:12px">&mdash; click to select</span></label>
 					<div class="tn-rec-standing" id="tn-rec-standing"></div>
 					<div class="tn-rank-pills" id="tn-rec-rank-pills" role="group" aria-label="Rank"></div>
 					<input type="hidden" name="Rank" id="tn-rec-rank-val" value="">
@@ -4789,6 +4970,35 @@ TnMobile.isMobile = function() { return !!(TnMobile.viewMode && TnMobile.viewMod
 // Mirrors the server's TournamentReport::ResolveWinnerId / resolveWinnerLoser:
 // "N-forfeits"/"N-is-disqualified"/"N-is-bye" name the DISADVANTAGED side, and the
 // legacy side-less 'forfeit'/'disqualified' mean participant 1 lost (P2 wins).
+// Twin of PHP tnRoundName(): one round vocabulary on every surface.
+function tnRoundName(bid, side, round, short) {
+	var bd = (TnConfig.bracketData || {})[bid] || {};
+	var method = (bd.Bracket && bd.Bracket.Method) || '';
+	round = parseInt(round, 10) || 0;
+	side = side || 'winners';
+	if (method !== 'single' && method !== 'double') return 'Round ' + round;
+	if (side === 'grand-final') return round > 1 ? 'Grand Final rematch' : 'Grand Final';
+	if (side === 'tiebreaker-3rd') return '3rd Place match';
+	var max = 0;
+	(bd.Matches || []).forEach(function(m) { if ((m.BracketSide || 'winners') === side) max = Math.max(max, parseInt(m.Round, 10) || 0); });
+	if (!max) return 'Round ' + round;
+	if (side === 'losers') { var ln = round === max ? 'Final' : 'Round ' + round; return short ? ln : 'Second Chance ' + ln; }
+	var n = round === max ? 'Final' : round === max - 1 ? 'Semifinal' : round === max - 2 ? 'Quarterfinal' : 'Round ' + round;
+	return (method === 'double' && !short) ? 'Winners ' + n : n;
+}
+// Twin of PHP tnMatchCounts(): the one match-count definition on the page.
+function tnMatchCounts(matches) {
+	var total = 0, done = 0, ready = 0;
+	(matches || []).forEach(function(m) {
+		if (m.Voided && m.Voided !== '0') return;
+		var res = m.Result ? String(m.Result) : '';
+		var both = parseInt(m.Participant1Id, 10) > 0 && parseInt(m.Participant2Id, 10) > 0;
+		if (res && (!both || /-is-bye$/.test(res))) return;
+		total++;
+		if (res) done++; else if (both) ready++;
+	});
+	return { total: total, done: done, ready: ready };
+}
 function tnWinnerSide(result) {
 	switch (String(result || '')) {
 		case '1-wins': case '2-forfeits': case '2-is-disqualified': case '2-is-bye':
@@ -4940,7 +5150,7 @@ function tnDestroyDataTable(table) {
 function tnTeamRosterSrc(members) {
 	return '<template class="tn-team-roster-src">' + (members || []).map(function(m) {
 		return '<span class="tn-roster-member">' + tnEsc(m.Persona || '')
-			+ '<span class="tn-pill tn-pill-team-wl" data-tip="Warrior level" style="margin-left:3px">⚔' + (parseInt(m.WarriorLevel, 10) || 0) + '</span></span>';
+			+ '<span class="tn-pill tn-pill-team-wl" data-tip="Warrior level" style="margin-left:3px">Lv ' + (parseInt(m.WarriorLevel, 10) || 0) + '</span></span>';
 	}).join('') + '</template>';
 }
 
@@ -4954,7 +5164,11 @@ function tnToggleSeq(id) {
 }
 
 // Toggle roster sub-row for a team participant. Works in ul-li lists and table rows.
-// Button HTML: &#9658; (▸ closed) / &#9660; (▾ open) + member count.
+// Button HTML: tnRosterBtnHtml() — chevron + people icon + "N members".
+function tnRosterBtnHtml(n, open) {
+	n = parseInt(n, 10) || 0;
+	return '<i class="fas fa-chevron-' + (open ? 'down' : 'right') + '" aria-hidden="true"></i> <i class="fas fa-users" aria-hidden="true"></i> ' + n + ' member' + (n === 1 ? '' : 's');
+}
 function tnToggleRoster(btn) {
 	var parent = btn.closest('li') || btn.closest('tr');
 	if (!parent) return;
@@ -4963,12 +5177,13 @@ function tnToggleRoster(btn) {
 	var tbl = src ? parent.closest('table') : null;
 	if (tbl && window.jQuery && jQuery.fn.dataTable && jQuery.fn.dataTable.isDataTable(tbl)) {
 		var dtRow = jQuery(tbl).DataTable().row(parent);
-		var n = btn.getAttribute('data-roster-count') || btn.textContent.trim().replace(/[^0-9]/g, '');
+		var n = btn.getAttribute('data-roster-count') || (btn.textContent.match(/\d+/) || ['0'])[0];
 		btn.setAttribute('data-roster-count', n);
 		var opening = !dtRow.child.isShown();
 		if (opening) dtRow.child(src.innerHTML, 'tn-team-roster-row').show();
 		else dtRow.child.hide();
-		btn.innerHTML = (opening ? '&#9660;' : '&#9658;') + ' ' + n;
+		btn.innerHTML = tnRosterBtnHtml(n, opening);
+		btn.setAttribute('aria-expanded', opening ? 'true' : 'false');
 		return;
 	}
 	// No DataTable (e.g. CDN failed): materialize the roster as a hidden sibling row once.
@@ -4985,14 +5200,15 @@ function tnToggleRoster(btn) {
 	var sub = parent.nextElementSibling;
 	if (!sub || (!sub.classList.contains('tn-team-roster-sub') && !sub.classList.contains('tn-team-roster-row'))) return;
 	var isHidden = sub.style.display === 'none';
-	var count = btn.getAttribute('data-roster-count') || btn.textContent.trim().replace(/[^0-9]/g, '');
+	var count = btn.getAttribute('data-roster-count') || (btn.textContent.match(/\d+/) || ['0'])[0];
 	if (!btn.getAttribute('data-roster-count')) btn.setAttribute('data-roster-count', count);
 	if (sub.tagName === 'LI') {
 		sub.style.display = isHidden ? 'flex' : 'none';
 	} else {
 		sub.style.display = isHidden ? '' : 'none';
 	}
-	btn.innerHTML = (isHidden ? '&#9660;' : '&#9658;') + ' ' + count;
+	btn.innerHTML = tnRosterBtnHtml(count, isHidden);
+	btn.setAttribute('aria-expanded', isHidden ? 'true' : 'false');
 }
 
 function tnToggleBracket(bid) {
@@ -5003,6 +5219,7 @@ function tnToggleBracket(bid) {
 	var state = JSON.parse(sessionStorage.getItem(key) || '{}');
 	state[bid] = card.classList.contains('tn-collapsed');
 	sessionStorage.setItem(key, JSON.stringify(state));
+	tnSyncToggleAllLabel();
 }
 
 // ---- Focus mode (full-screen running view) ----
@@ -5114,6 +5331,15 @@ function tnToggleAllBrackets() {
 			if (icon) { icon.className = 'fas fa-compress-arrows-alt'; }
 		}
 	}
+}
+
+function tnSyncToggleAllLabel() {
+	var btn = document.getElementById('tn-toggle-all-btn');
+	if (!btn) return;
+	var anyExpanded = Array.prototype.some.call(document.querySelectorAll('.tn-bracket-card'), function(c) { return !c.classList.contains('tn-collapsed'); });
+	var span = btn.querySelector('span'), icon = btn.querySelector('i');
+	if (span) span.textContent = anyExpanded ? 'Collapse All' : 'Expand All';
+	if (icon) icon.className = anyExpanded ? 'fas fa-compress-arrows-alt' : 'fas fa-expand-arrows-alt';
 }
 
 function tnRemoveParticipant(btn) {
@@ -5381,8 +5607,16 @@ function tnBracketCountsForPoints(bid) {
 // countsFn (optional) decides which brackets contribute place points; the default
 // counts only settled (complete/finalized) brackets. The provisional leaderboard
 // passes one that also counts the live brackets.
-function tnComputeLeaderboard(countsFn) {
+// wantTeams: false (default) = individual fighters only; true = teams only.
+// Teams have their own leaderboard so a team never ranks against a person.
+function tnBracketIsTeam(bid) {
+	var bd = (TnConfig.bracketData || {})[bid];
+	return !!(bd && bd.Bracket && bd.Bracket.Participants === 'team');
+}
+function tnIsElimMethod(method) { return method === 'single' || method === 'double'; }
+function tnComputeLeaderboard(countsFn, wantTeams) {
 	var counts = countsFn || tnBracketCountsForPoints;
+	wantTeams = !!wantTeams;
 	var sd   = TnConfig.standingsData || {};
 	var bmap = TnConfig.bracketData   || {};
 	var entries = {}; // key -> {Alias, MundaneId, Persona, ParkName, Points, BracketCount}
@@ -5392,6 +5626,7 @@ function tnComputeLeaderboard(countsFn) {
 		// Place points count only once a bracket's placements are settled; live
 		// per-bracket tables still show in-progress ranks.
 		if (!counts(bid)) continue;
+		if (tnBracketIsTeam(bid) !== wantTeams) continue;
 		var bLabel = '';
 		if (bmap[bid] && bmap[bid].Bracket) {
 			var br = bmap[bid].Bracket;
@@ -5400,8 +5635,9 @@ function tnComputeLeaderboard(countsFn) {
 			bLabel = sl + (ml ? ' — ' + ml : '');
 		}
 		(rows || []).forEach(function(row) {
+			if ((!!row.IsTeam && row.IsTeam !== '0') !== wantTeams) return;
 			var pts = tnGetPlacePts(row.Rank);
-			var mid = parseInt(row.MundaneId) || 0;
+			var mid = wantTeams ? 0 : (parseInt(row.MundaneId) || 0);
 			var key = mid > 0 ? 'mid:' + mid : 'alias:' + (row.Alias || '').toLowerCase().trim();
 			if (!entries[key]) {
 				entries[key] = { Alias: row.Alias || '', MundaneId: mid,
@@ -5424,25 +5660,32 @@ function tnComputeLeaderboard(countsFn) {
 }
 
 function tnRenderLeaderboard() {
-	var tbody   = document.getElementById('tn-leaderboard-body');
 	var summary = document.getElementById('tn-ldb-pts-summary');
-	if (!tbody) return;
 	var sp = TnConfig.standingsPoints || [5,4,3,2,1,0,0,0];
 	if (summary) {
 		var labels = ['1st','2nd','3rd','4th','5th','6th','7th','8th'];
 		summary.textContent = labels.map(function(l,i){ return l+'='+sp[i]; }).filter(function(s,i){ return sp[i] > 0; }).join(', ');
 	}
-	var entries = tnComputeLeaderboard();
+	tnRenderLeaderboardTable(false);
+	tnRenderLeaderboardTable(true);
+	// Live brackets: what the leaderboard would be if they ended now.
+	if (window.tnRenderProvisional) window.tnRenderProvisional();
+}
+function tnRenderLeaderboardTable(teams) {
+	var tbody = document.getElementById(teams ? 'tn-team-leaderboard-body' : 'tn-leaderboard-body');
+	var table = document.getElementById(teams ? 'tn-team-leaderboard-table' : 'tn-leaderboard-table');
+	if (!tbody || !table) return;
+	var recOn = !!TnConfig.canRecommend && !teams;
+	var cols = teams ? 4 : (recOn ? 6 : 5);
+	var entries = tnComputeLeaderboard(null, teams);
 	// Tear down any previous DataTable first: destroy() puts every row back in
 	// the tbody, so the rebuild below replaces all of them, not just one page.
-	var table = document.getElementById('tn-leaderboard-table');
 	tnDestroyDataTable(table);
 	if (!entries.length) {
 		var emptyMsg = Object.keys(TnConfig.standingsData || {}).length
 			? 'Points are awarded when a bracket completes.'
 			: 'No standings data yet.';
-		tbody.innerHTML = '<tr><td colspan="' + (TnConfig.canRecommend ? 6 : 5) + '" style="text-align:center;color:#a0aec0;padding:20px">' + emptyMsg + '</td></tr>';
-		if (window.tnRenderProvisional) window.tnRenderProvisional();
+		tbody.innerHTML = '<tr><td colspan="' + cols + '" class="tn-muted" style="text-align:center;padding:20px">' + emptyMsg + '</td></tr>';
 		return;
 	}
 	var rows = '';
@@ -5456,7 +5699,7 @@ function tnRenderLeaderboard() {
 			? '<a href="' + TnConfig.uir + 'Player/profile/' + e.MundaneId + '" class="tn-lb-link" style="font-weight:600">' + tnEsc(e.Alias) + '</a>'
 			: '<span style="font-weight:600">' + tnEsc(e.Alias) + '</span>';
 		var recCell = '';
-		if (TnConfig.canRecommend) {
+		if (recOn) {
 			if (e.MundaneId > 0) {
 				var pa = tnEsc(e.Alias || '');
 				recCell = '<td style="text-align:center"><span class="tn-rec-actions">'
@@ -5464,13 +5707,13 @@ function tnRenderLeaderboard() {
 					+ '<button type="button" class="tn-rec-btn tn-rec-trigger" data-mundane-id="' + e.MundaneId + '" data-persona="' + pa + '" data-award="33"><i class="fas fa-star"></i> Griffin</button>'
 					+ '</span></td>';
 			} else {
-				recCell = '<td style="text-align:center;color:#cbd5e0;font-size:11px">—</td>';
+				recCell = '<td class="tn-muted" style="text-align:center;font-size:12px">—</td>';
 			}
 		}
 		rows += '<tr>'
 			+ rankCell
 			+ '<td>' + nameCell + '</td>'
-			+ '<td class="tn-lb-muted">' + tnEsc(e.ParkName || '—') + '</td>'
+			+ (teams ? '' : '<td class="tn-lb-muted">' + tnEsc(e.ParkName || '—') + '</td>')
 			+ '<td class="tn-lb-muted" style="text-align:center;font-size:12px">' + tnEsc(String(e.BracketCount)) + '</td>'
 			+ '<td class="tn-lb-points" style="text-align:right;font-size:15px">' + tnEsc(String(e.Points)) + '</td>'
 			+ recCell
@@ -5478,11 +5721,9 @@ function tnRenderLeaderboard() {
 	});
 	tbody.innerHTML = rows;
 	tnInitDataTable(table, {
-		csvName: 'Tournament Leaderboard',
-		columnDefs: TnConfig.canRecommend ? [{ targets: -1, orderable: false, searchable: false }] : []
+		csvName: teams ? 'Tournament Team Leaderboard' : 'Tournament Leaderboard',
+		columnDefs: recOn ? [{ targets: -1, orderable: false, searchable: false }] : []
 	});
-	// Live brackets: what the leaderboard would be if they ended now.
-	if (window.tnRenderProvisional) window.tnRenderProvisional();
 }
 
 // Per-bracket standings pills + tables, rendered from TnConfig.standingsData so a
@@ -5528,7 +5769,23 @@ function tnRenderStandingsTables() {
 			return;
 		}
 		var tid = 'tn-standings-table-' + bid;
-		html += ((isIronman || (br && br.Method === 'points')) ? '' : '<p class="tn-std-key"><strong>Pts</strong> rank fighters inside this bracket (3 per win, 1 per tie). <strong>Place Pts</strong> are what the finishing place adds to the tournament leaderboard once the bracket is complete.</p>');
+		var isElim = !!(br && tnIsElimMethod(br.Method));
+		var settled = tnBracketCountsForPoints(bid);
+		// Elimination places exist only once the final is decided; until then the
+		// fighters still in are listed as such (two "1st"s before the final misled).
+		var elimLive = isElim && !settled;
+		var aliveCount = 0;
+		if (elimLive) {
+			var _bestRank = rows.length ? (parseInt(rows[0].Rank, 10) || 0) : 0;
+			rows.forEach(function(r) { if ((parseInt(r.Rank, 10) || 0) === _bestRank) aliveCount++; });
+		}
+		if (isElim) {
+			html += '<p class="tn-std-key">' + (elimLive
+				? 'Places and <strong>Place Pts</strong> are set when the final is decided. Until then, fighters still in the bracket are shown as ' + (aliveCount === 2 ? '<strong>Finalist</strong>' : '<strong>Still in</strong>') + '.'
+				: '<strong>Place Pts</strong> are what each finishing place adds to the tournament leaderboard.') + '</p>';
+		} else if (!(isIronman || (br && br.Method === 'points'))) {
+			html += '<p class="tn-std-key"><strong>Pts</strong> rank fighters inside this bracket (3 per win, 1 per tie). <strong>Place Pts</strong> are what the finishing place adds to the tournament leaderboard once the bracket is complete.</p>';
+		}
 		html += '<table class="tn-table tn-standings-table" id="' + tid + '"><thead><tr>'
 			+ '<th>Rank</th>'
 			+ '<th>Participant</th>'
@@ -5542,7 +5799,7 @@ function tnRenderStandingsTables() {
 			html += '<th style="text-align:center">L</th>'
 				+ '<th style="text-align:center">T</th>'
 				+ '<th style="text-align:center">Byes</th>'
-				+ '<th style="text-align:center"><span data-tip="Match points in this bracket: 3 per win, 1 per tie">Pts</span></th>'
+				+ (isElim ? '' : '<th style="text-align:center"><span data-tip="Match points in this bracket: 3 per win, 1 per tie">Pts</span></th>')
 				+ '<th style="text-align:right"><span data-tip="Leaderboard points for this finishing place, counted once the bracket is complete" data-tip-right>Place Pts</span></th>';
 		}
 		if (canRecommend) html += '<th class="no-export" style="text-align:center">Recommend for&hellip;</th>';
@@ -5562,11 +5819,11 @@ function tnRenderStandingsTables() {
 			var pnum    = parseInt(r.ParticipantNumber, 10) || 0;
 
 			var partCell = '';
-			if (pnum > 0) partCell += '<span class="tn-pid" data-tip="Player #' + pnum + ' — same number across every bracket">' + pnum + '</span>';
+			if (pnum > 0 && !isTeam) partCell += '<span class="tn-pid" data-tip="Player #' + pnum + ' — same number across every bracket">' + pnum + '</span>';
 			partCell += tnEsc(r.Alias || '—');
 			if (isTeam) {
-				partCell += '<span style="display:inline-flex;gap:3px;margin-left:4px;vertical-align:middle"><span class="tn-pill tn-pill-team-wl" data-tip="Team warrior level">⚔ ' + (parseInt(r.TeamWarriorLevel, 10) || 0) + '</span></span>';
-				if (members.length) partCell += '<button class="tn-team-roster-btn" onclick="tnToggleRoster(this)" data-tip="Show/hide team roster">&#9658; ' + members.length + '</button>'
+				partCell += '<span style="display:inline-flex;gap:3px;margin-left:4px;vertical-align:middle"><span class="tn-pill tn-pill-team-wl" data-tip="Team warrior level: members’ Warrior levels added up">Lv ' + (parseInt(r.TeamWarriorLevel, 10) || 0) + '</span></span>';
+				if (members.length) partCell += '<button type="button" class="tn-team-roster-btn" onclick="tnToggleRoster(this)" data-roster-count="' + members.length + '" aria-expanded="false" data-tip="Show or hide who is on this team">' + tnRosterBtnHtml(members.length, false) + '</button>'
 					+ tnTeamRosterSrc(members);
 			} else {
 				// Warrior/award pills (mirror PHP tnParticipantPills)
@@ -5578,21 +5835,28 @@ function tnRenderStandingsTables() {
 				if (pills) partCell += '<span style="display:inline-flex;gap:3px;margin-left:4px;vertical-align:middle">' + pills + '</span>';
 			}
 
-			html += '<tr' + (tieGap ? ' class="tn-tie-gap"' : '') + '>'
-				+ '<td style="color:#a0aec0;font-weight:700">' + rank + '</td>'
+			var _alive = elimLive && rank === (parseInt(rows[0].Rank, 10) || 0);
+			var rankCell = elimLive
+				? (_alive ? '<span class="tn-std-alive">' + (aliveCount === 2 ? 'Finalist' : 'Still in') + '</span>' : '<span class="tn-muted">Out</span>')
+				: String(rank);
+			html += '<tr' + (tieGap && !elimLive ? ' class="tn-tie-gap"' : '') + '>'
+				+ '<td class="tn-muted" style="font-weight:700" data-order="' + rank + '">' + rankCell + '</td>'
 				+ '<td style="font-weight:600">' + partCell + '</td>'
-				+ '<td style="color:#718096">' + (isTeam ? '—' : (tnEsc(r.ParkName || '') || '—')) + '</td>'
-				+ '<td style="text-align:center;color:#276749;font-weight:700">' + (parseInt(r.Wins, 10) || 0) + '</td>';
+				+ '<td class="tn-muted">' + (isTeam ? '—' : (tnEsc(r.ParkName || '') || '—')) + '</td>'
+				+ '<td class="tn-std-win" style="text-align:center;font-weight:700">' + (parseInt(r.Wins, 10) || 0) + '</td>';
 			if (isIronman) {
 				html += '<td style="text-align:center;font-weight:700;color:#d69e2e">' + (parseInt(r.MaxStreak, 10) || 0) + '</td>'
-					+ '<td style="text-align:center;color:#276749">' + (parseInt(r.CurrentStreak, 10) || 0) + '</td>';
+					+ '<td class="tn-std-win" style="text-align:center">' + (parseInt(r.CurrentStreak, 10) || 0) + '</td>';
 			} else {
-				html += '<td style="text-align:center;color:#e53e3e">' + (parseInt(r.Losses, 10) || 0) + '</td>'
-					+ '<td style="text-align:center;color:#718096">' + (parseInt(r.Ties, 10) || 0) + '</td>'
-					+ '<td style="text-align:center;color:#a0aec0">' + (parseInt(r.Byes, 10) || 0) + '</td>'
-					+ '<td style="text-align:center;font-weight:800;color:#1a202c">' + (parseInt(r.Points, 10) || 0) + '</td>';
+				var _ls = parseInt(r.Losses, 10) || 0;
+				html += '<td class="' + (_ls ? 'tn-std-loss' : 'tn-muted') + '" style="text-align:center">' + _ls + '</td>'
+					+ '<td class="tn-muted" style="text-align:center">' + (parseInt(r.Ties, 10) || 0) + '</td>'
+					+ '<td class="tn-muted" style="text-align:center">' + (parseInt(r.Byes, 10) || 0) + '</td>'
+					+ (isElim ? '' : '<td class="tn-std-pts" style="text-align:center;font-weight:800">' + (parseInt(r.Points, 10) || 0) + '</td>');
 			}
-			html += '<td style="text-align:right;font-weight:800;color:#276749" data-place-rank="' + rank + '">' + tnGetPlacePts(rank) + '</td>';
+			html += elimLive
+				? '<td class="tn-muted" style="text-align:right">&mdash;</td>'
+				: '<td style="text-align:right;font-weight:800" class="tn-std-placepts" data-place-rank="' + rank + '">' + tnGetPlacePts(rank) + '</td>';
 			if (canRecommend) {
 				var mid = parseInt(r.MundaneId, 10) || 0;
 				if (mid > 0) {
@@ -5602,7 +5866,7 @@ function tnRenderStandingsTables() {
 						+ '<button type="button" class="tn-rec-btn tn-rec-trigger" data-mundane-id="' + mid + '" data-persona="' + pa + '" data-award="33"><i class="fas fa-star"></i> Griffin</button>'
 						+ '</span></td>';
 				} else {
-					html += '<td style="text-align:center"><span style="color:#cbd5e0;font-size:11px">&mdash;</span></td>';
+					html += '<td style="text-align:center"><span class="tn-muted" style="font-size:12px">&mdash;</span></td>';
 				}
 			}
 			html += '</tr>';
@@ -5830,6 +6094,7 @@ window.tnOpenAsSheet = function(overlayId, opts) {
 		var mSel = document.getElementById('tn-addbracket-method');
 		var dFld = document.getElementById('tn-addbracket-duration-field');
 		if (dFld && mSel) dFld.style.display = (mSel.value === 'ironman') ? '' : 'none';
+		var _riA = document.getElementById('tn-addbracket-rings'); if (_riA) _riA._tnTouched = false;
 		if (window.tnSyncBracketForm) window.tnSyncBracketForm('tn-addbracket');
 		// Mobile: present as a bottom sheet (swipe-down dismiss, sticky footer,
 		// leak teardown via the foundation); desktop falls through to the legacy
@@ -5888,7 +6153,7 @@ window.tnOpenAsSheet = function(overlayId, opts) {
 			fd.append('Style',        style);
 			fd.append('Method',       method);
 			fd.append('Participants', tnSegGet('tn-addbracket-participants') || 'individual');
-			fd.append('Rings',        document.getElementById('tn-addbracket-rings').value);
+			fd.append('Rings',        document.getElementById('tn-addbracket-rings').value || 1);
 			fd.append('Seeding',      document.getElementById('tn-addbracket-seeding').value);
 			fd.append('StyleNote',    document.getElementById('tn-addbracket-stylenote').value);
 			fd.append('DurationMinutes', document.getElementById('tn-addbracket-duration').value || 0);
@@ -6064,6 +6329,7 @@ window.tnOpenAsSheet = function(overlayId, opts) {
 			if (window.tnSyncEditPointsVisibility) tnSyncEditPointsVisibility();
 			if (window.tnRenderEditScalePreview) tnRenderEditScalePreview();
 		})();
+		var _riE = document.getElementById('tn-editbracket-rings'); if (_riE) _riE._tnTouched = false;
 		// Format/seeding descriptions and the Rings/Best Of fields follow the method.
 		if (window.tnSyncBracketForm) window.tnSyncBracketForm('tn-editbracket');
 		// Mobile: present as a bottom sheet (foundation handles dismiss/teardown);
@@ -6130,7 +6396,7 @@ window.tnOpenAsSheet = function(overlayId, opts) {
 			fd.append('Style',        style);
 			fd.append('Method',       method);
 			fd.append('Participants', tnSegGet('tn-editbracket-participants') || 'individual');
-			fd.append('Rings',        document.getElementById('tn-editbracket-rings').value);
+			fd.append('Rings',        document.getElementById('tn-editbracket-rings').value || 1);
 			fd.append('Seeding',      document.getElementById('tn-editbracket-seeding').value);
 			fd.append('StyleNote',    document.getElementById('tn-editbracket-stylenote').value);
 			fd.append('DurationMinutes', document.getElementById('tn-editbracket-duration').value || 0);
@@ -6319,7 +6585,7 @@ window.tnOpenAsSheet = function(overlayId, opts) {
 		['manual','Manual','Arrange every seed by hand'],
 		['warrior','Orders of the Warrior','Seed by Warrior rank'],
 		['glicko2','Performance Score','Seed by rating'],
-		['random-manual','Random + Manual Adjust','Shuffle, then tweak'],
+		['random-manual','Random + Manual Adjust','Shuffled, unless you drag an order'],
 		['glicko2-manual','Performance + Manual Adjust','Rate, then tweak']
 	];
 	var BESTOF_OPTS = [
@@ -6474,7 +6740,12 @@ window.tnOpenAsSheet = function(overlayId, opts) {
 			function render() {
 				var v = parseInt(input && input.value, 10); if (isNaN(v) || v < MIN) v = MIN; if (v > MAX) v = MAX;
 				if (input) input.value = v;
-				val.textContent = v;
+				// Swiss: this is the round count, and 1 means "pick it from the field size".
+				var mEl2 = fld(prefix, 'method'), swiss = !!(mEl2 && mEl2.value === 'swiss');
+				val.textContent = (swiss && v <= 1) ? 'Auto' : v;
+				var tEl = panel.querySelector('.tn-wiz-step-title'), hEl = panel.querySelector('.tn-wiz-step-hint');
+				if (tEl) tEl.textContent = swiss ? 'Swiss rounds' : 'Concurrent Rings';
+				if (hEl) hEl.textContent = swiss ? 'Auto picks the usual count: 3 rounds for 5–8 fighters, 4 for 9–16, 5 for 17–32. Tap + to set it yourself.' : 'How many matches run at once?';
 				minus.disabled = (v <= MIN); plus.disabled = (v >= MAX);
 			}
 			minus.addEventListener('click', function() { var v = parseInt(input.value,10)||1; input.value = Math.max(MIN, v-1); render(); });
@@ -6878,7 +7149,7 @@ function tnFixedAcPosition(inputEl, dropdownEl) {
 			var item = document.createElement('div');
 			item.className = 'kn-ac-item';
 			item.tabIndex = -1;
-			var sub = pk.KingdomName ? ' <span style="color:#a0aec0;font-size:11px">(' + tnEsc(pk.KingdomName) + ')</span>' : '';
+			var sub = pk.KingdomName ? ' <span class="tn-muted" style="font-size:12px">(' + tnEsc(pk.KingdomName) + ')</span>' : '';
 			item.innerHTML = tnEsc(pk.ParkName) + sub;
 			item.addEventListener('mousedown', function(e) {
 				e.preventDefault();
@@ -7213,7 +7484,7 @@ function tnFixedAcPosition(inputEl, dropdownEl) {
 			item.className = 'kn-ac-item';
 			item.tabIndex = -1;
 			var label = tnEsc(pl.Persona || pl.Name || '');
-			var sub   = pl.KAbbr ? (' <span style="color:#a0aec0;font-size:11px">(' + tnEsc(pl.KAbbr) + (pl.PAbbr ? ':' + tnEsc(pl.PAbbr) : '') + ')</span>') : '';
+			var sub   = pl.KAbbr ? (' <span class="tn-muted" style="font-size:12px">(' + tnEsc(pl.KAbbr) + (pl.PAbbr ? ':' + tnEsc(pl.PAbbr) : '') + ')</span>') : '';
 			item.innerHTML = label + sub;
 			item.addEventListener('mousedown', function(e) {
 				e.preventDefault();
@@ -7452,15 +7723,15 @@ function tnRenderTeamsRoster() {
 
 		var nameCell = (t.Name ? tnEsc(t.Name) : '&mdash;')
 			+ '<span style="display:inline-flex;gap:3px;margin-left:4px;vertical-align:middle">'
-			+ '<span class="tn-pill tn-pill-team-wl" data-tip="Team warrior level">⚔ '
+			+ '<span class="tn-pill tn-pill-team-wl" data-tip="Team warrior level: members’ Warrior levels added up">Lv '
 			+ (parseInt(t.WarriorLevel, 10) || 0) + '</span></span>';
 
 		var membersCell;
 		if (members.length) {
-			membersCell = '<button class="tn-team-roster-btn" onclick="tnToggleRoster(this)" data-tip="Show/hide team roster">&#9658; ' + members.length + '</button>'
+			membersCell = '<button type="button" class="tn-team-roster-btn" onclick="tnToggleRoster(this)" data-roster-count="' + members.length + '" aria-expanded="false" data-tip="Show or hide who is on this team">' + tnRosterBtnHtml(members.length, false) + '</button>'
 				+ tnTeamRosterSrc(members);
 		} else {
-			membersCell = '<span style="color:#a0aec0">&mdash;</span>';
+			membersCell = '<span class="tn-muted">&mdash;</span>';
 		}
 
 		var bracketsCell;
@@ -7516,12 +7787,12 @@ function tnRenderTeamActions() {
 		assignBtn.addEventListener('click', function() { tnOpenTeamAssignModal(tnum); });
 		cell.appendChild(assignBtn);
 
-		var removeBtn = document.createElement('button');
-		removeBtn.className = 'tn-btn tn-btn-outline tn-btn-sm tn-team-act-danger';
-		removeBtn.setAttribute('data-tip', 'Remove team');
-		removeBtn.innerHTML = '<i class="fas fa-trash"></i> Remove';
-		removeBtn.addEventListener('click', function() { tnRemoveTeam(tnum); });
-		cell.appendChild(removeBtn);
+		var menu = document.createElement('details');
+		menu.className = 'tn-menu tn-row-menu';
+		menu.innerHTML = '<summary class="tn-btn tn-btn-outline tn-btn-sm tn-row-menu-btn" aria-label="More team actions"><i class="fas fa-ellipsis-h" aria-hidden="true"></i></summary>'
+			+ '<div class="tn-menu-pop" role="menu"><button type="button" class="tn-menu-item tn-menu-danger" role="menuitem"><i class="fas fa-trash" aria-hidden="true"></i><span><strong>Remove team</strong><small>Removes the team from the tournament. Asks first.</small></span></button></div>';
+		menu.querySelector('.tn-menu-item').addEventListener('click', function() { menu.open = false; tnRemoveTeam(tnum); });
+		cell.appendChild(menu);
 	});
 }
 
@@ -7572,13 +7843,13 @@ function tnRenderTeamActions() {
 		if (!membersEl) return;
 		membersEl.innerHTML = '';
 		if (_ctMembers.length === 0) {
-			membersEl.innerHTML = '<div style="font-size:12px;color:#a0aec0;padding:4px 0">No members added yet</div>';
+			membersEl.innerHTML = '<div class="tn-muted" style="font-size:12px;padding:4px 0">No members added yet</div>';
 			return;
 		}
 		_ctMembers.forEach(function(m) {
 			var tag = document.createElement('span');
 			tag.className = 'tn-team-member-tag';
-			tag.innerHTML = '<i class="fas fa-user" style="font-size:10px"></i> ' + tnEsc(m.Persona);
+			tag.innerHTML = '<i class="fas fa-user" style="font-size:12px"></i> ' + tnEsc(m.Persona);
 			var x = document.createElement('button');
 			x.className = 'tn-team-member-remove';
 			x.innerHTML = '&times;';
@@ -7600,7 +7871,7 @@ function tnRenderTeamActions() {
 			if ((parseInt(t.TeamNumber, 10) || 0) === editingNum) return; // skip the team being edited
 			(t.Members || []).forEach(function(m) {
 				var mid = parseInt(m.MundaneId, 10) || 0;
-				if (mid > 0) set[mid] = true;
+				if (mid > 0) set[mid] = t.Name || ('Team ' + t.TeamNumber);
 			});
 		});
 		return set;
@@ -7629,9 +7900,11 @@ function tnRenderTeamActions() {
 				+ (added ? ' tn-createteam-regchip-added' : '')
 				+ (onOther ? ' tn-createteam-regchip-added' : '');
 			var label = r.Persona || r.Alias || '—';
-			chip.innerHTML = '<i class="fas fa-' + (added ? 'check' : (onOther ? 'ban' : 'plus')) + '"></i>' + tnEsc(label);
+			chip.innerHTML = '<i class="fas fa-' + (added ? 'check' : (onOther ? 'ban' : 'plus')) + '" aria-hidden="true"></i>' + tnEsc(label)
+				+ (onOther ? '<span class="tn-ct-reason">already on ' + tnEsc(otherSet[mid]) + '</span>' : '')
+				+ (added ? '<span class="tn-ct-reason">added</span>' : '');
 			if (onOther) {
-				chip.setAttribute('data-tip', 'Already on another team');
+				chip.setAttribute('aria-disabled', 'true');
 				chip.style.cursor = 'not-allowed';
 			} else if (!added) {
 				chip.addEventListener('click', function() {
@@ -7667,7 +7940,7 @@ function tnRenderTeamActions() {
 			item.className = 'kn-ac-item';
 			item.tabIndex = -1;
 			var label = tnEsc(pl.Persona || pl.Name || '');
-			var sub   = pl.KAbbr ? (' <span style="color:#a0aec0;font-size:11px">(' + tnEsc(pl.KAbbr) + (pl.PAbbr ? ':' + tnEsc(pl.PAbbr) : '') + ')</span>') : '';
+			var sub   = pl.KAbbr ? (' <span class="tn-muted" style="font-size:12px">(' + tnEsc(pl.KAbbr) + (pl.PAbbr ? ':' + tnEsc(pl.PAbbr) : '') + ')</span>') : '';
 			item.innerHTML = label + sub;
 			item.addEventListener('mousedown', function(e) {
 				e.preventDefault();
@@ -7851,6 +8124,8 @@ function tnRenderRoster() {
 	});
 	var statEl = document.getElementById('tn-stat-participants');
 	if (statEl) statEl.textContent = regCount;
+	var statLbl = document.getElementById('tn-stat-participants-lbl');
+	if (statLbl) statLbl.textContent = regCount === 1 ? 'fighter' : 'fighters';
 	var tabCount = document.querySelector('#tn-tabhdr-participants .tn-tab-count');
 	if (tabCount) tabCount.textContent = '(' + regCount + ')';
 
@@ -7880,7 +8155,7 @@ function tnRenderRoster() {
 		if (r.IsKnightSword) pills += '<span class="tn-pill tn-pill-knight" data-tip="Knight of the Sword">K</span>';
 		var pillsCell = pills
 			? '<span style="display:inline-flex;gap:3px;margin-left:4px;vertical-align:middle">' + pills + '</span>'
-			: '<span style="color:#a0aec0">&mdash;</span>';
+			: '<span class="tn-muted">&mdash;</span>';
 
 		var mid = parseInt(r.MundaneId, 10) || 0;
 
@@ -7983,7 +8258,7 @@ function tnInitRosterTable() {
 			item.className = 'kn-ac-item';
 			item.tabIndex = -1;
 			var label = tnEsc(pl.Persona || pl.Name || '');
-			var sub   = pl.KAbbr ? (' <span style="color:#a0aec0;font-size:11px">(' + tnEsc(pl.KAbbr) + (pl.PAbbr ? ':' + tnEsc(pl.PAbbr) : '') + ')</span>') : '';
+			var sub   = pl.KAbbr ? (' <span class="tn-muted" style="font-size:12px">(' + tnEsc(pl.KAbbr) + (pl.PAbbr ? ':' + tnEsc(pl.PAbbr) : '') + ')</span>') : '';
 			item.innerHTML = label + sub;
 			item.addEventListener('mousedown', function(e) {
 				e.preventDefault();
@@ -8166,16 +8441,16 @@ function tnInitRosterTable() {
 		var html = '<div class="tn-reg-actions" data-pnum="' + pnum + '">';
 		html += '<button type="button" class="tn-reg-act-btn" data-tip="Assign to brackets" aria-label="Assign to brackets" '
 			+ 'onclick="tnOpenAssignModal(' + pnum + ')"><i class="fas fa-sitemap"></i> Brackets</button>';
+		// Withdraw / Remove live in a row menu, each saying what it does; Remove keeps its confirm.
+		var who = tnEsc(r.Alias || r.Persona || ('#' + pnum));
+		html += '<details class="tn-menu tn-row-menu"><summary class="tn-reg-act-btn tn-row-menu-btn" aria-label="More actions for ' + who + '"><i class="fas fa-ellipsis-h" aria-hidden="true"></i></summary><div class="tn-menu-pop" role="menu">';
 		if (withdrawn) {
-			html += '<button type="button" class="tn-reg-act-btn tn-reg-act-reactivate" data-tip="Reactivate" aria-label="Reactivate" '
-				+ 'onclick="tnToggleRegStatus(' + pnum + ', this)"><i class="fas fa-undo"></i> Reactivate</button>';
+			html += '<button type="button" class="tn-menu-item" role="menuitem" onclick="this.closest(\'details\').open=false;tnToggleRegStatus(' + pnum + ', this)"><i class="fas fa-undo" aria-hidden="true"></i><span><strong>Reactivate</strong><small>Back on the roster as active.</small></span></button>';
 		} else {
-			html += '<button type="button" class="tn-reg-act-btn tn-reg-act-wd" data-tip="Withdraw" aria-label="Withdraw" '
-				+ 'onclick="tnToggleRegStatus(' + pnum + ', this)"><i class="fas fa-user-slash"></i> Withdraw</button>';
+			html += '<button type="button" class="tn-menu-item" role="menuitem" onclick="this.closest(\'details\').open=false;tnToggleRegStatus(' + pnum + ', this)"><i class="fas fa-user-slash" aria-hidden="true"></i><span><strong>Withdraw</strong><small>Keeps their results; you can reactivate them later.</small></span></button>';
 		}
-		html += '<button type="button" class="tn-reg-act-btn tn-reg-act-danger" data-tip="Remove" aria-label="Remove" '
-			+ 'onclick="tnRemoveRegistrant(' + pnum + ')"><i class="fas fa-trash"></i> Remove</button>';
-		html += '</div>';
+		html += '<div class="tn-menu-sep" role="separator"></div><button type="button" class="tn-menu-item tn-menu-danger" role="menuitem" onclick="this.closest(\'details\').open=false;tnRemoveRegistrant(' + pnum + ')"><i class="fas fa-trash" aria-hidden="true"></i><span><strong>Remove from tournament</strong><small>Also takes them out of setup brackets. Asks first.</small></span></button>';
+		html += '</div></details></div>';
 		return html;
 	};
 
@@ -8795,7 +9070,7 @@ function tnInitRosterTable() {
 	// Team warrior-level pill (mirrors tnRenderTeamsRoster name-cell pill).
 	function teamPill(t) {
 		var wl = parseInt(t.WarriorLevel, 10) || 0;
-		return '<span class="tn-pill tn-pill-team-wl" data-tip="Team warrior level">⚔ ' + wl + '</span>';
+		return '<span class="tn-pill tn-pill-team-wl" data-tip="Team warrior level: members’ Warrior levels added up">Lv ' + wl + '</span>';
 	}
 
 	function rowMatches(row, term) {
@@ -9080,13 +9355,13 @@ function tnInitRosterTable() {
 		var container = document.getElementById('tn-addteam-members');
 		container.innerHTML = '';
 		if (_teamMembers.length === 0) {
-			container.innerHTML = '<div style="font-size:12px;color:#a0aec0;padding:4px 0">No members added yet</div>';
+			container.innerHTML = '<div class="tn-muted" style="font-size:12px;padding:4px 0">No members added yet</div>';
 			return;
 		}
 		_teamMembers.forEach(function(m) {
 			var tag = document.createElement('span');
 			tag.className = 'tn-team-member-tag';
-			tag.innerHTML = '<i class="fas fa-user" style="font-size:10px"></i> ' + tnEsc(m.Persona);
+			tag.innerHTML = '<i class="fas fa-user" style="font-size:12px"></i> ' + tnEsc(m.Persona);
 			var x = document.createElement('button');
 			x.className = 'tn-team-member-remove';
 			x.innerHTML = '&times;';
@@ -9129,7 +9404,7 @@ function tnInitRosterTable() {
 			item.className = 'kn-ac-item';
 			item.tabIndex = -1;
 			var label = tnEsc(pl.Persona || pl.Name || '');
-			var sub   = pl.KAbbr ? (' <span style="color:#a0aec0;font-size:11px">(' + tnEsc(pl.KAbbr) + (pl.PAbbr ? ':' + tnEsc(pl.PAbbr) : '') + ')</span>') : '';
+			var sub   = pl.KAbbr ? (' <span class="tn-muted" style="font-size:12px">(' + tnEsc(pl.KAbbr) + (pl.PAbbr ? ':' + tnEsc(pl.PAbbr) : '') + ')</span>') : '';
 			item.innerHTML = label + sub;
 			item.addEventListener('mousedown', function(e) {
 				e.preventDefault();
@@ -9263,7 +9538,8 @@ function tnInitRosterTable() {
 // Standings: bracket selector + sortable columns
 // ============================================================
 window.tnBracketPillClick = function(btn, bracketId) {
-	document.querySelectorAll('.tn-bk-pills .tn-bk-pill').forEach(function(b) { b.classList.remove('tn-bk-pill-active'); });
+	// Only this strip: the Standings strip keeps its own selection.
+	btn.closest('.tn-bk-pills').querySelectorAll('.tn-bk-pill').forEach(function(b) { b.classList.remove('tn-bk-pill-active'); });
 	btn.classList.add('tn-bk-pill-active');
 	var inp = document.getElementById('tn-bv-bracket-select');
 	if (inp) inp.value = bracketId;
@@ -9339,7 +9615,13 @@ window.tnRefreshBracketCard = function(bracketIds) {
 			});
 			var freshStats = doc.querySelector('.tn-stats-row');
 			var stats = document.querySelector('.tn-stats-row');
-			if (freshStats && stats) stats.innerHTML = freshStats.innerHTML;
+			if (freshStats && stats) {
+				// Keep the live-sync chip (and its separator) that JS added to this line.
+				var chip = document.getElementById('tn-collab-chip');
+				var keep = chip && stats.contains(chip) ? [chip.previousElementSibling, chip] : [];
+				stats.innerHTML = freshStats.innerHTML;
+				keep.forEach(function(n) { if (n) stats.appendChild(n); });
+			}
 		})
 		.catch(function(err) { console.warn('[tn] bracket card refresh failed', err); });
 };
@@ -9378,6 +9660,17 @@ window.tnShowStandings = function(bracketId) {
 	var bid = String(bracketId);
 	document.querySelectorAll('.tn-standings-section').forEach(function(s) {
 		s.style.display = s.dataset.stbid === bid ? '' : 'none';
+	});
+	if (window.tnCenterActivePill) window.tnCenterActivePill(document.getElementById('tn-standings-pills'));
+};
+// Phone pill strips scroll sideways: keep the selected bracket in view.
+window.tnCenterActivePill = function(strip) {
+	if (!strip) return;
+	requestAnimationFrame(function() {
+		var act = strip.querySelector('.tn-bk-pill-active');
+		if (!act || strip.scrollWidth <= strip.clientWidth + 2) return;
+		var sr = strip.getBoundingClientRect(), ar = act.getBoundingClientRect();
+		strip.scrollLeft += (ar.left - sr.left) - (strip.clientWidth - ar.width) / 2;
 	});
 };
 
@@ -9754,7 +10047,8 @@ window.tnGenerateMatches = function(bracketId, tournamentId, skipConfirm) {
 		if (isPoints) body += '<p style="margin:10px 0 0">Participants are locked once scoring starts.</p>';
 		var isRegen = (status === 'active' && hasMatches);
 		if (isRegen) {
-			body += '<p class="tn-confirm-warn">\u26a0\ufe0f This bracket is currently ACTIVE with existing match data. Re-generating will DELETE all current matches and results.</p>';
+			var _gmc = tnMatchCounts(bd.Matches || []);
+			body += '<p class="tn-confirm-warn"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i> This bracket is running. Re-generating deletes all ' + _gmc.total + ' matches' + (_gmc.done ? ', including ' + _gmc.done + ' recorded result' + (_gmc.done === 1 ? '' : 's') : '') + '.</p>';
 		}
 		tnConfirm({
 			title: isRegen ? 'Regenerate matches?' : (isPoints ? 'Start scoring?' : 'Generate matches?'),
@@ -10062,12 +10356,10 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 			var bar = document.createElement('div');
 			bar.className = 'tn-bv-generate-bar tn-runbar';
 			if (matches.length > 0) {
-				var resolvable = matches.filter(function(m) { return parseInt(m.Participant1Id) > 0 && parseInt(m.Participant2Id) > 0; }).length;
-				// Count as resolved ONLY contestable matches (both participants) that carry a
-				// result — excluding byes/auto-advanced walkovers so the numerator can never
-				// exceed the denominator (was "7/5"; now "5/5 complete").
-				var resolved   = matches.filter(function(m) { return m.Result && m.Result !== '' && parseInt(m.Participant1Id) > 0 && parseInt(m.Participant2Id) > 0; }).length;
-				var ready      = resolvable - resolved;
+				// One definition of a match count everywhere (tnMatchCounts / PHP twin).
+				var _mc = tnMatchCounts(matches);
+				var resolved   = _mc.done;
+				var ready      = _mc.ready;
 				var progInfo = document.createElement('span');
 				progInfo.className = 'tn-bv-progress-info';
 				if (method === 'ironman') {
@@ -10076,16 +10368,9 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 					var recorded = matches.filter(function(m) { return m.Result && m.Result !== ''; }).length;
 					progInfo.textContent = recorded + ' fight' + (recorded === 1 ? '' : 's') + ' recorded';
 				} else {
-					var total = resolvable, done = resolved;
-					if (method === 'swiss' || method === 'round-robin') {
-						// Same count the round progress bar uses: voided pairings drop out, and a
-						// Swiss total covers the rounds not drawn yet.
-						var _real = matches.filter(function(m) { return !m.Voided && parseInt(m.Participant1Id, 10) > 0 && parseInt(m.Participant2Id, 10) > 0; });
-						done  = _real.filter(function(m) { return m.Result; }).length;
-						total = _real.length;
-						ready = total - done;
-						if (method === 'swiss') total = Math.max(total, (parseInt(tnComputeByesAndRounds('swiss', participants.length, bracket).rounds, 10) || 0) * Math.floor(participants.length / 2));
-					}
+					var total = _mc.total, done = _mc.done;
+					// Swiss: the total also covers rounds not drawn yet.
+					if (method === 'swiss') total = Math.max(total, (parseInt(tnComputeByesAndRounds('swiss', participants.length, bracket).rounds, 10) || 0) * Math.floor(participants.length / 2));
 					progInfo.innerHTML = done + ' of ' + total + ' matches complete' + (ready > 0 ? ' &middot; <span class="tn-bv-pi-ready">' + ready + ' ready to fight</span>' : '');
 				}
 				bar.appendChild(progInfo);
@@ -10105,12 +10390,12 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 			if (participants.length >= 2 && method !== 'ironman' && method !== 'points'
 				&& (!bracket.Status || bracket.Status === 'setup' || (bracket.Status === 'active' && matches.length > 0))) {
 				var isRegenerate = matches.length > 0;
-				var hasCompleted = isRegenerate && (typeof resolved !== 'undefined') && resolved > 0;
+				var _rmc = tnMatchCounts(matches);
 				var genBtn = document.createElement('button');
 				genBtn.type = 'button';
 				if (!isRegenerate) {
 					genBtn.className = 'tn-btn tn-btn-primary tn-btn-sm';
-					genBtn.innerHTML = '<i class="fas fa-play"></i> Generate Matches';
+					genBtn.innerHTML = '<i class="fas fa-play"></i> Generate draw';
 					genBtn.onclick = function() { tnGenerateMatches(bracketId, TnConfig.tournamentId); };
 					bar.appendChild(genBtn);
 				} else {
@@ -10121,13 +10406,12 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 					menu.innerHTML = '<summary class="tn-btn tn-btn-outline tn-btn-sm" aria-label="More bracket actions"><i class="fas fa-ellipsis-h" aria-hidden="true"></i> More</summary><div class="tn-menu-pop" role="menu"></div>';
 					genBtn.className = 'tn-menu-item tn-menu-danger';
 					genBtn.setAttribute('role', 'menuitem');
+					// Same offer and wording as the Brackets-tab menu: the server clears and
+					// redraws an active bracket whether or not results exist, so say so.
 					genBtn.innerHTML = '<i class="fas fa-redo" aria-hidden="true"></i><span><strong>Re-generate draw</strong><small>'
-						+ (hasCompleted
-							? 'Cannot regenerate: ' + resolved + ' match' + (resolved === 1 ? '' : 'es') + ' already completed. Reset completed matches first.'
-							: 'Throws away all ' + matches.length + ' matches and draws a new bracket.')
+						+ 'Throws away all ' + _rmc.total + ' matches' + (_rmc.done ? ', including ' + _rmc.done + ' recorded result' + (_rmc.done === 1 ? '' : 's') : '') + ', and draws a new bracket.'
 						+ '</small></span>';
-					if (hasCompleted) genBtn.disabled = true;
-					else genBtn.onclick = function() { menu.open = false; tnGenerateMatches(bracketId, TnConfig.tournamentId); };
+					genBtn.onclick = function() { menu.open = false; tnGenerateMatches(bracketId, TnConfig.tournamentId); };
 					menu.querySelector('.tn-menu-pop').appendChild(genBtn);
 					bar.appendChild(menu);
 				}
@@ -10139,9 +10423,9 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 			var empty = document.createElement('div');
 			empty.className = 'tn-bv-empty';
 			empty.textContent = participants.length < 2
-				? 'Add at least 2 participants to generate a bracket.'
+				? 'Add at least 2 fighters to generate a draw.'
 				: (!bracket.Status || bracket.Status === 'setup')
-					? 'No matches yet. Click "Generate Matches" to build the bracket.'
+					? 'No draw yet.' + (TnConfig.canManage ? ' Use Generate draw to create the matches.' : '')
 					: 'No matches yet.';
 			container.appendChild(empty);
 			return;
@@ -10208,9 +10492,14 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 				escapeHtml(row.Alias) + ' (' + escapeHtml(row.Total) + ')</span>';
 			topN++;
 		}
-		if (topN === 0) ribbonHtml = '<span style="color:#a0aec0;font-size:13px">No scores yet.</span>';
+		if (topN === 0) ribbonHtml = '<span class="tn-muted" style="font-size:13px">No scores yet.</span>';
 		ribbon.innerHTML = ribbonHtml;
 		wrap.appendChild(ribbon);
+		var ptsKey = document.createElement('p');
+		ptsKey.className = 'tn-points-key';
+		ptsKey.innerHTML = '<strong>Higher score wins.</strong> Each round\u2019s score adds to the fighter\u2019s Total; the highest Total takes 1st.'
+			+ (pmode === 'fixed' && scale.length ? ' Tap a score in each round (' + scale.map(escapeHtml).join(', ') + ').' : '');
+		wrap.appendChild(ptsKey);
 
 		// Points brackets have no final match, so finishing one is an explicit step.
 		if (isActive && (TnConfig.canManage || TnConfig.isOrganizerReeve)) {
@@ -10251,7 +10540,7 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 		if (standings.length === 0) {
 			var tr = document.createElement('tr');
 			var colspan = 2 + rounds + (addColShown ? 1 : 0);
-			tr.innerHTML = '<td colspan="' + colspan + '" style="text-align:center;color:#a0aec0;padding:16px">No participants yet.</td>';
+			tr.innerHTML = '<td colspan="' + colspan + '" class="tn-muted" style="text-align:center;padding:16px">No participants yet.</td>';
 			tbody.appendChild(tr);
 		} else {
 			standings.forEach(function(row){
@@ -10289,6 +10578,19 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 		wrap.appendChild(scroll);
 
 		container.appendChild(wrap);
+		// Bring the first round still missing scores into view (wide grids scroll).
+		requestAnimationFrame(function() {
+			if (scroll.scrollWidth <= scroll.clientWidth + 4) return;
+			var open = null;
+			for (var rr = 1; rr <= rounds && !open; rr++) {
+				var cells = table.querySelectorAll('td.tn-points-cell[data-round="' + rr + '"]');
+				for (var ci = 0; ci < cells.length; ci++) { if (!cells[ci].getAttribute('data-value')) { open = cells[ci]; break; } }
+			}
+			if (!open) open = table.querySelector('th.tn-points-col-add');
+			if (!open) return;
+			var stickyL = (table.querySelector('td.tn-points-col-player, th.tn-points-col-player') || {}).offsetWidth || 0;
+			scroll.scrollLeft = Math.max(0, open.offsetLeft - stickyL - 8);
+		});
 	}
 
 	function escapeHtml(s) {
@@ -10308,9 +10610,11 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 		viewport.appendChild(wrap);
 
 		// Zoom controls — persisted per bracket so collab re-renders don't reset it.
-		var _zoomKey = 'tnZoom_' + (bracketId || 0);
+		// Opens at 100% unless the reeve zoomed this bracket themselves this session
+		// (only the +/- buttons write the key; a render never does).
+		var _zoomKey = 'tnZoomUser_' + (bracketId || 0);
 		var zoomLevel = 100;
-		try { var _zSaved = parseInt(sessionStorage.getItem(_zoomKey), 10); if (_zSaved >= 40 && _zSaved <= 150) zoomLevel = _zSaved; } catch (e) {}
+		try { var _zSaved = parseInt(sessionStorage.getItem(_zoomKey), 10); if (_zSaved >= 50 && _zSaved <= 150) zoomLevel = _zSaved; } catch (e) {}
 		var zoomWrap = document.createElement('div');
 		zoomWrap.className = 'tn-bv-zoom-controls';
 		var zoomOut = document.createElement('button');
@@ -10318,7 +10622,7 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 		var zoomIn = document.createElement('button');
 		zoomIn.className = 'tn-bv-zoom-btn'; zoomIn.innerHTML = '&plus;'; zoomIn.setAttribute('data-tip', 'Zoom in');
 		var zoomReset = document.createElement('button');
-		zoomReset.className = 'tn-bv-zoom-btn'; zoomReset.innerHTML = '<i class="fas fa-compress-arrows-alt" style="font-size:11px"></i>'; zoomReset.setAttribute('data-tip', 'Reset zoom');
+		zoomReset.className = 'tn-bv-zoom-btn'; zoomReset.innerHTML = '<i class="fas fa-compress-arrows-alt" style="font-size:12px"></i>'; zoomReset.setAttribute('data-tip', 'Reset zoom');
 		var zoomLabel = document.createElement('span');
 		zoomLabel.className = 'tn-bv-zoom-level'; zoomLabel.textContent = '100%';
 		function applyZoom() {
@@ -10326,11 +10630,14 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 			// CSS zoom shrinks the content's layout box, so the fixed viewport shows
 			// more of the bracket (transform:scale only shrinks visually, not layout).
 			wrap.style.zoom = (zoomLevel / 100);
-			try { sessionStorage.setItem(_zoomKey, String(zoomLevel)); } catch (e) {}
+			zoomWrap.classList.toggle('tn-zoom-small', zoomLevel < 100);
 		}
-		zoomOut.onclick = function() { zoomLevel = Math.max(40, zoomLevel - 10); applyZoom(); };
-		zoomIn.onclick = function() { zoomLevel = Math.min(150, zoomLevel + 10); applyZoom(); };
-		zoomReset.onclick = function() { zoomLevel = 100; applyZoom(); };
+		function saveZoom() { try { if (zoomLevel === 100) sessionStorage.removeItem(_zoomKey); else sessionStorage.setItem(_zoomKey, String(zoomLevel)); } catch (e) {} }
+		zoomOut.onclick = function() { zoomLevel = Math.max(50, zoomLevel - 10); applyZoom(); saveZoom(); };
+		zoomIn.onclick = function() { zoomLevel = Math.min(150, zoomLevel + 10); applyZoom(); saveZoom(); };
+		zoomReset.onclick = function() { zoomLevel = 100; applyZoom(); saveZoom(); };
+		zoomOut.setAttribute('aria-label', 'Zoom out'); zoomIn.setAttribute('aria-label', 'Zoom in'); zoomReset.setAttribute('aria-label', 'Back to 100%');
+		zoomReset.setAttribute('data-tip', 'Back to 100%');
 		zoomWrap.appendChild(zoomOut);
 		zoomWrap.appendChild(zoomLabel);
 		zoomWrap.appendChild(zoomIn);
@@ -10413,7 +10720,16 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 						var third = thirdId ? (pMap[thirdId] || null) : null;
 						var fourth = fourthId ? (pMap[fourthId] || null) : null;
 						if (third) podiumHtml += '<div class="tn-bv-podium-card tn-bv-podium-3rd"><span class="tn-bv-podium-num">3rd</span> ' + tnEscHtml(third.Alias || third.Persona || '?') + '</div>';
-						if (fourth) podiumHtml += '<div class="tn-bv-podium-card" style="background:#f7fafc;color:#718096;border:1px solid #e2e8f0"><span class="tn-bv-podium-num">4th</span> ' + tnEscHtml(fourth.Alias || fourth.Persona || '?') + '</div>';
+						if (fourth) podiumHtml += '<div class="tn-bv-podium-card tn-bv-podium-4th"><span class="tn-bv-podium-num">4th</span> ' + tnEscHtml(fourth.Alias || fourth.Persona || '?') + '</div>';
+					} else if (method === 'single' && !hasSections) {
+						// No 3rd-place match: the semifinal losers share 3rd (a bye has no loser).
+						matches.forEach(function(m) {
+							if ((m.BracketSide || 'winners') !== 'winners' || (parseInt(m.Round) || 0) !== maxFR - 1 || !m.Result) return;
+							var _sSide = tnWinnerSide(m.Result);
+							var lId = (_sSide === 1) ? parseInt(m.Participant2Id) : (_sSide === 2) ? parseInt(m.Participant1Id) : 0;
+							var loser = lId ? (pMap[lId] || null) : null;
+							if (loser) podiumHtml += '<div class="tn-bv-podium-card tn-bv-podium-3rd"><span class="tn-bv-podium-num">3rd</span> ' + tnEscHtml(loser.Alias || loser.Persona || '?') + '</div>';
+						});
 					}
 					podium.innerHTML = podiumHtml;
 					championBanner.appendChild(podium);
@@ -10544,7 +10860,7 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 					'<div class="tn-gf-confirm-text"><i class="fas fa-exclamation-circle"></i> The Second Chance winner claimed the Grand Final — the champion may need to lose twice. Is a confirmation match required?</div>' +
 					'<div class="tn-gf-confirm-btns">' +
 						'<button class="tn-gf-confirm-yes"><i class="fas fa-check-circle"></i> Confirmation Match</button>' +
-						'<button class="tn-gf-confirm-no"><i class="fas fa-times-circle"></i> Tournament Complete</button>' +
+						'<button class="tn-gf-confirm-no"><i class="fas fa-flag-checkered"></i> No, finish bracket</button>' +
 					'</div>';
 				wrap.insertBefore(banner, wrap.firstChild);
 				banner.querySelector('.tn-gf-confirm-yes').onclick = doConfirmYes;
@@ -10557,7 +10873,7 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 					btnCol.className = 'tn-gf-inline-btns';
 					btnCol.innerHTML =
 						'<button class="tn-gf-confirm-yes"><i class="fas fa-check-circle"></i> Confirmation Match</button>' +
-						'<button class="tn-gf-confirm-no"><i class="fas fa-times-circle"></i> Tournament Complete</button>';
+						'<button class="tn-gf-confirm-no"><i class="fas fa-flag-checkered"></i> No, finish bracket</button>';
 					gfBox.parentElement.appendChild(btnCol);
 					btnCol.querySelector('.tn-gf-confirm-yes').onclick = doConfirmYes;
 					btnCol.querySelector('.tn-gf-confirm-no').onclick = doConfirmNo;
@@ -10568,7 +10884,7 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 		// ── Single-elim 3rd place tiebreaker banner ─────────────────────────────
 		// Show as soon as the finals pairing is set (both semifinals resolved) so the
 		// organizer can bracket out the 3rd/4th fight while the finals are still pending.
-		// The "Tournament Complete" (waive) button only appears once the bracket is
+		// The "No, finish bracket" (waive) button only appears once the bracket is
 		// actually complete; requires ≥2 rounds (semis exist), no tiebreaker-3rd match
 		// yet, and bracket not finalized.
 		if (method === 'single' && TnConfig.canManage) {
@@ -10584,7 +10900,12 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 					&& parseInt(m.Participant1Id) > 0 && parseInt(m.Participant2Id) > 0;
 			});
 			var bracketDone = (bracketStatus2 === 'complete');
-			if ((bracketDone || finalsReady) && bracketStatus2 !== 'finalized' && !hasTiebreaker && maxWRRound >= 2) {
+			// A 3rd-place tie needs two semifinal losers: a semifinal decided by a bye has none.
+			var realSemis = matches.filter(function(m) {
+				return (m.BracketSide || 'winners') === 'winners' && (parseInt(m.Round) || 0) === maxWRRound - 1
+					&& parseInt(m.Participant1Id) > 0 && parseInt(m.Participant2Id) > 0;
+			}).length;
+			if ((bracketDone || finalsReady) && bracketStatus2 !== 'finalized' && !hasTiebreaker && maxWRRound >= 2 && realSemis >= 2) {
 				var tid2 = TnConfig.tournamentId;
 
 				var doTiebreakerYes = function() {
@@ -10642,7 +10963,7 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 					'<div class="tn-gf-confirm-text"><i class="fas fa-medal"></i> ' + tbText + '</div>' +
 					'<div class="tn-gf-confirm-btns">' +
 						'<button class="tn-gf-confirm-yes"><i class="fas fa-check-circle"></i> Tiebreaker for 3rd</button>' +
-						(bracketDone ? '<button class="tn-gf-confirm-no"><i class="fas fa-times-circle"></i> Tournament Complete</button>' : '') +
+						(bracketDone ? '<button class="tn-gf-confirm-no"><i class="fas fa-flag-checkered"></i> No, finish bracket</button>' : '') +
 					'</div>';
 				wrap.insertBefore(tbBanner, wrap.firstChild);
 				tbBanner.querySelector('.tn-gf-confirm-yes').onclick = doTiebreakerYes;
@@ -10675,25 +10996,37 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 			// PASS 1 — gather all pairs and read every getBoundingClientRect
 			// up front so the path-building pass triggers zero forced reflows.
 			var pairs = [];
+			// Pair each match with the one its winner feeds, by match number (the
+			// server's routing), not by screen order. Second Chance odd rounds feed
+			// the same-numbered match one round on (1:1, where pairing by position
+			// drew crossing lines); every other round feeds match ceil(n/2).
 			for (var r = 1; r < maxRound; r++) {
-				var srcRound = (rounds[r] || []).slice().sort(function(a,b){ return (a.Order||0)-(b.Order||0); });
-				var dstRound = (rounds[r+1] || []).slice().sort(function(a,b){ return (a.Order||0)-(b.Order||0); });
-				for (var i = 0; i < srcRound.length; i += 2) {
-					var m1   = srcRound[i];
-					var m2   = srcRound[i+1] || null;
-					var mDst = dstRound[Math.floor(i/2)] || null;
-					if (!mDst) continue;
-					var box1   = matchBoxByMid[m1.MatchId];
-					var box2   = m2  ? matchBoxByMid[m2.MatchId]  : null;
-					var boxDst = matchBoxByMid[mDst.MatchId];
-					if (!box1 || !boxDst) continue;
-					pairs.push({
-						m1: m1, m2: m2, mDst: mDst,
-						r1: box1.getBoundingClientRect(),
-						r2: box2 ? box2.getBoundingClientRect() : null,
-						rDst: boxDst.getBoundingClientRect()
-					});
-				}
+				var _notTb = function(m) { return m.BracketSide !== 'tiebreaker-3rd'; };
+				var srcRound = (rounds[r] || []).filter(_notTb).sort(function(a,b){ return (parseInt(a.Match,10)||a.Order||0)-(parseInt(b.Match,10)||b.Order||0); });
+				var dstRound = (rounds[r+1] || []).filter(_notTb);
+				if (!srcRound.length || !dstRound.length) continue;
+				var oneToOne = (srcRound[0].BracketSide === 'losers' && r % 2 === 1) || dstRound.length === srcRound.length;
+				var dstByNum = {};
+				dstRound.forEach(function(dm, di) { dstByNum[parseInt(dm.Match, 10) || (di + 1)] = dm; });
+				var groups = {}, order = [];
+				srcRound.forEach(function(sm, si) {
+					var n = parseInt(sm.Match, 10) || (si + 1);
+					var dn = oneToOne ? n : Math.ceil(n / 2);
+					if (!dstByNum[dn]) return;
+					if (!groups[dn]) { groups[dn] = []; order.push(dn); }
+					groups[dn].push(sm);
+				});
+				order.forEach(function(dn) {
+					var g = groups[dn], m1 = g[0], m2 = g[1] || null, mDst = dstByNum[dn];
+					var box1 = matchBoxByMid[m1.MatchId], box2 = m2 ? matchBoxByMid[m2.MatchId] : null, boxDst = matchBoxByMid[mDst.MatchId];
+					if (!box1 || !boxDst) return;
+					var _r1 = box1.getBoundingClientRect(), _rD = boxDst.getBoundingClientRect();
+					var _r2 = box2 ? box2.getBoundingClientRect() : null;
+					// A collapsed (Fit) round has zero-size boxes: draw no arm from it.
+					if (!_r1.width || !_rD.width) return;
+					if (_r2 && !_r2.width) _r2 = null;
+					pairs.push({ m1: m1, m2: _r2 ? m2 : null, mDst: mDst, r1: _r1, r2: _r2, rDst: _rD });
+				});
 			}
 
 			// Orthogonal connector arm: horizontal stub from (fx,fy) to column x=cx,
@@ -10882,9 +11215,10 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 			if (_playIn && r === 1) {
 				lbl.textContent = 'Play-In';
 			} else if (side === 'grand-final') {
-				lbl.textContent = 'Grand Final';
-			} else if (maxRound === 1) {
-				lbl.textContent = 'Final';
+				lbl.textContent = r > 1 ? 'Grand Final rematch' : 'Grand Final';
+			} else if (side === 'losers') {
+				// Section header already says Second Chance Bracket.
+				lbl.textContent = r === maxRound ? 'Final' : 'Round ' + r;
 			} else if (r === maxRound) {
 				lbl.textContent = 'Final';
 			} else if (r === maxRound - 1) {
@@ -11042,7 +11376,12 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 				slot.classList.add('tn-bv-bye');
 				slot.innerHTML = (anySeed ? '<span class="tn-bv-seed">—</span>' : '') + '<span>Bye</span>';
 			} else if (!info.p) {
-				var awaitLabel = parseInt(m.Round) > 1 ? 'Awaiting Rd ' + (parseInt(m.Round) - 1) : (_mSide === 'losers' ? 'Awaiting' : 'TBD');
+				// Name the round the fighter is coming from, in the same words as the column heads.
+				var awaitLabel;
+				if (_mSide === 'grand-final') awaitLabel = info.slot === 1 ? 'Winners Bracket champion' : 'Second Chance champion';
+				else if (_mSide === 'tiebreaker-3rd') awaitLabel = 'Semifinal runner-up';
+				else if (_mSide === 'losers') awaitLabel = _mRound > 1 ? 'Winner of ' + tnRoundName(m.BracketId, 'losers', _mRound - 1, true) : 'Winners Bracket loser';
+				else awaitLabel = _mRound > 1 ? 'Winner of ' + tnRoundName(m.BracketId, _mSide || 'winners', _mRound - 1, true) : 'TBD';
 				slot.innerHTML = (anySeed ? '<span class="tn-bv-seed">?</span>' : '') + '<span class="tn-bv-tbd-label">' + awaitLabel + '</span>';
 			} else {
 				var displayName = info.p.Alias || info.p.Persona || '—';
@@ -11051,7 +11390,7 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 				av.style.background = tnAvatarColor(info.pid);
 				av.textContent = tnInitials(displayName);
 				slot.appendChild(av);
-					var _pidn = parseInt(info.p.ParticipantNumber, 10) || 0;
+					var _pidn = info.p.IsTeam ? 0 : (parseInt(info.p.ParticipantNumber, 10) || 0);
 					if (_pidn > 0) {
 						var pidEl = document.createElement('span');
 						pidEl.className = 'tn-pid';
@@ -11067,6 +11406,7 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 					slot.appendChild(seed);
 				}
 				var name = document.createElement('span');
+				name.className = 'tn-bv-name';
 				name.textContent = displayName;
 				slot.appendChild(name);
 				// Same WD/DQ pill the Brackets tab shows, so a reeve running matches can
@@ -11253,7 +11593,8 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 				var moreLink = document.createElement('button');
 				moreLink.type = 'button';
 				moreLink.className = 'tn-qr-more';
-				moreLink.textContent = _qrAllowTie ? 'Tie, forfeit, DQ\u2026' : 'Forfeit, DQ\u2026';
+				moreLink.textContent = 'Other result\u2026';
+				moreLink.setAttribute('aria-label', _qrAllowTie ? 'Other result: tie, forfeit or DQ' : 'Other result: forfeit or DQ');
 				moreLink.onclick = function(ev) { ev.stopPropagation(); tnOpenRecordResult(m, p1, p2); };
 				qrBar.appendChild(btn1);
 				qrBar.appendChild(btn2);
@@ -11269,11 +11610,12 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 			});
 		}
 
-		if (hasResult && TnConfig.canManage) {
+		// A bye advances automatically; there is nothing to reset.
+		if (hasResult && TnConfig.canManage && !(p1IsBye || p2IsBye || /-is-bye$/.test(String(m.Result)))) {
 			var canReset = isMatchResettable(m, sectionMatches || []);
 			var resetBtn = document.createElement('button');
 			resetBtn.className = 'tn-bv-reset-btn';
-			resetBtn.innerHTML = '&#9851;';
+			resetBtn.innerHTML = '<i class="fas fa-undo-alt" aria-hidden="true"></i><span class="tn-bv-reset-txt">Reset</span>';
 			resetBtn.setAttribute('data-tip', canReset ? 'Reset this match' : 'Cannot reset: a later match has been played');
 			resetBtn.setAttribute('data-tip-right', '');
 			resetBtn.setAttribute('aria-label', canReset ? 'Reset this match' : 'Cannot reset: a later match has been played');
@@ -11290,12 +11632,12 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 				if (!tnResetConfirmed) {
 					tnResetConfirmed = true;
 					resetBtn.classList.add('tn-bv-reset-confirm');
-					resetBtn.innerHTML = 'Confirm?';
+					resetBtn.innerHTML = '<i class="fas fa-undo-alt" aria-hidden="true"></i> Click again to reset';
 					resetBtn.setAttribute('data-tip', 'Click again to confirm reset');
 					tnResetTimer = setTimeout(function() {
 						tnResetConfirmed = false;
 						resetBtn.classList.remove('tn-bv-reset-confirm');
-						resetBtn.innerHTML = '&#9851;';
+						resetBtn.innerHTML = '<i class="fas fa-undo-alt" aria-hidden="true"></i><span class="tn-bv-reset-txt">Reset</span>';
 						resetBtn.setAttribute('data-tip', 'Reset this match');
 					}, 3000);
 				} else {
@@ -11482,7 +11824,7 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 			}
 		}
 		if (inputEl)  { inputEl.value = ''; inputEl.disabled = false; setTimeout(function(){ inputEl.focus(); }, 0); }
-		if (statusEl) { statusEl.className = 'tn-im-qe-status ok'; statusEl.textContent = '\u2713 ' + (winnerName || '') + ' won'; }
+		if (statusEl) { statusEl.className = 'tn-im-qe-status ok'; statusEl.innerHTML = '<i class="fas fa-check" aria-hidden="true"></i> ' + tnEsc(winnerName || '') + ' won'; }
 	}
 
 	// Title + list nodes for one ring's Fight History (newest first, last 20, 2 shown
@@ -11494,7 +11836,8 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 
 		var hList = document.createElement('div');
 		hList.className = 'tn-im-history';
-		var _allRows = rCompleted.slice().reverse().slice(0, 20);
+		// Newest first; the full history is one tap away (no cap).
+		var _allRows = rCompleted.slice().reverse();
 		var _showMax = 2;
 		_allRows.forEach(function(m, i) {
 			var fNum  = rCompleted.length - i;
@@ -11508,10 +11851,11 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 			hList.appendChild(row);
 		});
 		if (_allRows.length > _showMax) {
-			var _expandRow = document.createElement('div');
+			var _expandRow = document.createElement('button');
+			_expandRow.type = 'button';
 			_expandRow.className = 'tn-im-history-expand';
 			var _hidden = _allRows.length - _showMax;
-			_expandRow.innerHTML = '<span>&#9660; Show last ' + _hidden + ' fight' + (_hidden === 1 ? '' : 's') + '</span>';
+			_expandRow.innerHTML = '<i class="fas fa-chevron-down" aria-hidden="true"></i> Show ' + _hidden + ' earlier fight' + (_hidden === 1 ? '' : 's');
 			_expandRow.addEventListener('click', function() {
 				hList.querySelectorAll('.tn-im-history-row').forEach(function(r) { r.style.display = ''; });
 				_expandRow.remove();
@@ -11943,7 +12287,7 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 				if (ringCount > 1) {
 					var rLabel = document.createElement('span');
 					rLabel.className = 'tn-im-ring-label';
-					rLabel.style.cssText = 'background:' + ringColor + ';color:#fff;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.8px;border-radius:6px;padding:3px 10px;';
+					rLabel.style.cssText = 'background:' + ringColor + ';color:#fff;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:0.8px;border-radius:6px;padding:3px 10px;';
 					rLabel.textContent = 'Ring ' + rNum;
 					rHeader.appendChild(rLabel);
 				}
@@ -11983,7 +12327,7 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 					var lastWinKey = '_tnLastWinner_' + bracketId + '_r' + rNum;
 					if (window[lastWinKey]) {
 						qeStatus.className = 'tn-im-qe-status ok';
-						qeStatus.textContent = '\u2713 ' + window[lastWinKey] + ' — Fight #' + rCompleted.length + ' recorded';
+						qeStatus.innerHTML = '<i class="fas fa-check" aria-hidden="true"></i> ' + tnEsc(window[lastWinKey]) + ' — Fight #' + rCompleted.length + ' recorded';
 						window[lastWinKey] = null;
 					}
 
@@ -12091,7 +12435,7 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 						+ (isKingElsewhere ? ' tn-im-card-blocked' : '');
 					if (isKing) card.style.borderColor = ringColor;
 					card.innerHTML = (isKing ? '<i class="fas fa-crown tn-im-card-crown"></i>' : '')
-						+ (isKingElsewhere ? '<i class="fas fa-shield-alt tn-im-card-crown" style="color:#a0aec0" data-tip="King of Ring ' + allKingRing[pid] + '"></i>' : '')
+						+ (isKingElsewhere ? '<i class="tn-muted fas fa-shield-alt tn-im-card-crown" data-tip="King of Ring ' + allKingRing[pid] + '"></i>' : '')
 						+ '<div class="tn-im-avatar" style="background:' + color + '">' + seedNum + '</div>'
 						+ '<div class="tn-im-card-name">' + tnEsc(name) + '</div>'
 						+ '<div class="tn-im-card-wins"><i class="fas fa-trophy"></i> ' + wins + '</div>'
@@ -12188,15 +12532,32 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 			} catch(e) { return null; }
 		}
 
+		// Unplayed pairings say when they are scheduled; unpaired cells (Swiss pairs
+		// only some fighters) stay blank instead of reading "vs".
 		function cellResult(match, rowPlayerId) {
-			if (!match || !match.Result) return { code: 'pending', label: 'vs' };
+			if (!match) return { code: 'none', label: '' };
+			if (!match.Result) return { code: 'pending', label: 'Rd ' + (parseInt(match.Round, 10) || '?') };
 			var result = match.Result;
 			var isP1 = String(match.Participant1Id) === String(rowPlayerId);
 			var side = tnWinnerSide(result);
 			if (side) return (side === 1) === isP1 ? { code: 'win', label: 'W' } : { code: 'loss', label: 'L' };
 			if (result === 'tie') return { code: 'tie', label: 'T' };
-			return { code: 'pending', label: 'vs' };
+			return { code: 'pending', label: 'Rd ' + (parseInt(match.Round, 10) || '?') };
 		}
+		var _mxBid = (matches[0] && matches[0].BracketId) || (participants[0] && participants[0].BracketId);
+		var _mxBd = TnConfig.bracketData[_mxBid];
+		var _isSwissMx = !!(_mxBd && _mxBd.Bracket && _mxBd.Bracket.Method === 'swiss');
+		// Running record per row (W-L-T), so the grid answers "how is each fighter doing".
+		var _rec = {};
+		participants.forEach(function(p) { _rec[p.ParticipantId] = { w: 0, l: 0, t: 0 }; });
+		matches.forEach(function(m) {
+			if (!m.Result || (m.Voided && m.Voided !== '0')) return;
+			var a = m.Participant1Id, b = m.Participant2Id, sd = tnWinnerSide(m.Result);
+			if (!_rec[a] || !_rec[b]) return;
+			if (m.Result === 'tie') { _rec[a].t++; _rec[b].t++; }
+			else if (sd === 1) { _rec[a].w++; _rec[b].l++; }
+			else if (sd === 2) { _rec[b].w++; _rec[a].l++; }
+		});
 
 		var wrap = document.createElement('div');
 		wrap.className = 'tn-rr-matrix-wrap';
@@ -12214,14 +12575,19 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 			th.className = 'tn-rr-mx-col-header';
 			th.appendChild(makeAvatar(p.ParticipantId, true));
 			var nameSpan = document.createElement('span');
-			// Equal-width columns show initials only; the full name is the tooltip.
-			nameSpan.className = 'tn-rr-mx-col-name tn-sr';
+			// Narrow columns carry the name set sideways, readable without hovering.
+			nameSpan.className = 'tn-rr-mx-col-name';
 			nameSpan.textContent = displayName(p);
-			th.setAttribute('data-tip', displayName(p));
 			th.setAttribute('scope', 'col');
+			th.setAttribute('aria-label', displayName(p));
 			th.appendChild(nameSpan);
 			headerRow.appendChild(th);
 		});
+		var recTh = document.createElement('th');
+		recTh.className = 'tn-rr-mx-rec-col';
+		recTh.setAttribute('scope', 'col');
+		recTh.textContent = 'W-L-T';
+		headerRow.appendChild(recTh);
 		thead.appendChild(headerRow);
 		table.appendChild(thead);
 
@@ -12276,9 +12642,19 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 				}
 				row.appendChild(td);
 			});
+			var recTd = document.createElement('td');
+			recTd.className = 'tn-rr-mx-rec';
+			var rr = _rec[rowP.ParticipantId] || { w: 0, l: 0, t: 0 };
+			recTd.textContent = rr.w + '-' + rr.l + '-' + rr.t;
+			row.appendChild(recTd);
 			tbody.appendChild(row);
 		});
 		table.appendChild(tbody);
+		var mxKey = document.createElement('p');
+		mxKey.className = 'tn-rr-mx-key';
+		mxKey.innerHTML = 'Read across: each row is one fighter\u2019s result against the column\u2019s fighter. <strong>W</strong> won, <strong>L</strong> lost, <strong>T</strong> tie, <strong>Rd&nbsp;N</strong> not fought yet (scheduled for round N).'
+			+ (_isSwissMx ? ' Swiss pairs fighters with similar records, so most pairs never meet; their cells stay blank.' : '');
+		container.appendChild(mxKey);
 		wrap.appendChild(table);
 		container.appendChild(wrap);
 	}
@@ -12405,12 +12781,12 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 			// Rank
 			var tdRank = document.createElement('td');
 			tdRank.className = 'tn-rr-std-rank';
-			if (row.rank <= 3) {
-				var medals = { 1: '\uD83E\uDD47', 2: '\uD83E\uDD48', 3: '\uD83E\uDD49' };
-				tdRank.innerHTML = '<span class="tn-rr-std-medal">' + medals[row.rank] + '</span>';
-			} else {
-				tdRank.textContent = row.rank;
-			}
+			// Tied rows share a rank, so they share a medal; the number stays visible.
+			var _tied = rows.filter(function(o) { return o.rank === row.rank; }).length > 1;
+			tdRank.setAttribute('data-order', row.rank);
+			tdRank.innerHTML = (row.rank <= 3 ? '<i class="fas fa-medal tn-rr-std-medal tn-medal-' + row.rank + '" aria-hidden="true"></i> ' : '')
+				+ '<span class="tn-rr-std-ranknum">' + (_tied ? 'T-' : '') + row.rank + '</span>'
+				+ (_tied ? '<span class="tn-sr-only"> (tied)</span>' : '');
 			tr.appendChild(tdRank);
 
 			// Player
@@ -12442,8 +12818,8 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 			tr.appendChild(tdPlayer);
 
 			// W / L / T
-			var tdW = document.createElement('td'); tdW.className = 'tn-rr-std-w'; tdW.textContent = row.w; tr.appendChild(tdW);
-			var tdL = document.createElement('td'); tdL.className = 'tn-rr-std-l'; tdL.textContent = row.l; tr.appendChild(tdL);
+			var tdW = document.createElement('td'); tdW.className = row.w ? 'tn-rr-std-w' : 'tn-rr-std-zero'; tdW.textContent = row.w; tr.appendChild(tdW);
+			var tdL = document.createElement('td'); tdL.className = row.l ? 'tn-rr-std-l' : 'tn-rr-std-zero'; tdL.textContent = row.l; tr.appendChild(tdL);
 			var tdT = document.createElement('td'); tdT.className = 'tn-rr-std-t'; tdT.textContent = row.t; tr.appendChild(tdT);
 
 			// Pts
@@ -12667,7 +13043,7 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 		var focusBanner = document.createElement('div');
 		focusBanner.className = 'tn-rr-focus-banner';
 		focusBanner.style.display = 'none';
-		focusBanner.innerHTML = '<i class="fas fa-filter" style="font-size:11px"></i> Showing matches for <span class="tn-rr-focus-banner-name"></span>';
+		focusBanner.innerHTML = '<i class="fas fa-filter" style="font-size:12px"></i> Showing matches for <span class="tn-rr-focus-banner-name"></span>';
 		var focusClose = document.createElement('button');
 		focusClose.className = 'tn-rr-focus-banner-close';
 		focusClose.innerHTML = '&times;';
@@ -12722,15 +13098,23 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 
 		var nav = document.createElement('div');
 		nav.className = 'tn-bv-round-nav';
-		var _savedRound = parseInt(sessionStorage.getItem('tnRRActiveRound_' + bracketId)) || 0;
-		var _activeRound = (_savedRound >= 1 && _savedRound <= maxRound) ? _savedRound : 1;
+		// Open on the round in progress: the first round with a seated, unplayed match.
+		// A round the reeve picked this session wins while it still has matches to play.
+		function _roundOpen(r) { return (rounds[r] || []).some(function(m) { return !m.Result && !(m.Voided && m.Voided !== '0') && parseInt(m.Participant1Id, 10) > 0 && parseInt(m.Participant2Id, 10) > 0; }); }
+		var _liveRound = 0;
+		for (var _lr = 1; _lr <= maxRound && !_liveRound; _lr++) if (_roundOpen(_lr)) _liveRound = _lr;
+		if (!_liveRound) { for (var _lr2 = maxRound; _lr2 >= 1 && !_liveRound; _lr2--) if ((rounds[_lr2] || []).some(function(m) { return m.Result; })) _liveRound = _lr2; }
+		var _savedRound = 0;
+		try { _savedRound = parseInt(sessionStorage.getItem('tnRRActiveRound_' + bracketId)) || 0; } catch (e) {}
+		var _activeRound = (_savedRound >= 1 && _savedRound <= maxRound && _roundOpen(_savedRound)) ? _savedRound : (_liveRound || 1);
 
 		for (var r = 1; r <= maxRound; r++) {
 			(function(round) {
 				var btn = document.createElement('button');
 				btn.className = 'tn-bv-round-btn' + (round === _activeRound ? ' active' : '');
 				var rMatches = rounds[round] || [];
-				var rDone = rMatches.filter(function(m) { return m.Result && m.Result !== ''; }).length;
+				var _rc = tnMatchCounts(rMatches);
+				var rDone = _rc.done;
 				if (tbRoundIndex[round]) {
 					btn.textContent = 'TB' + tbRoundIndex[round] + ' ';
 					btn.classList.add('tn-bv-round-btn-tb');
@@ -12739,7 +13123,8 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 				}
 				var countBadge = document.createElement('span');
 				countBadge.className = 'tn-rr-round-count';
-				countBadge.textContent = rDone + '/' + rMatches.length;
+				countBadge.textContent = rDone + '/' + _rc.total;
+				countBadge.setAttribute('aria-label', rDone + ' of ' + _rc.total + ' matches done');
 				btn.appendChild(countBadge);
 				btn.dataset.round = round;
 				btn.addEventListener('click', function() {
@@ -12775,7 +13160,7 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 						return acc;
 					}, []);
 					tbHdr.innerHTML = '<i class="fas fa-medal"></i> Tiebreaker Round ' + tbRoundIndex[round] +
-						' <span style="font-weight:600;opacity:0.8;text-transform:none;letter-spacing:0;font-size:11px;margin-left:6px;">— Mini Round-Robin: ' + tnEsc(tiedNames.join(', ')) + '</span>';
+						' <span style="font-weight:600;opacity:0.8;text-transform:none;letter-spacing:0;font-size:12px;margin-left:6px;">— Mini Round-Robin: ' + tnEsc(tiedNames.join(', ')) + '</span>';
 					section.appendChild(tbHdr);
 				}
 
@@ -12943,12 +13328,15 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 		// Restore bracket collapse state across reloads
 		var collKey = 'tnCollapsed_' + TnConfig.tournamentId;
 		var collState = JSON.parse(sessionStorage.getItem(collKey) || '{}');
-		Object.keys(collState).forEach(function(bid) {
-			if (collState[bid]) {
-				var card = document.getElementById('tn-bracket-' + bid);
-				if (card) card.classList.add('tn-collapsed');
-			}
+		// With more than three brackets, cards start folded to their headers (status,
+		// format, counts) so the tab reads as a list; a card the reeve opened stays open.
+		var _cards = document.querySelectorAll('.tn-bracket-card');
+		_cards.forEach(function(card) {
+			var bid = card.id.replace('tn-bracket-', '');
+			var folded = (bid in collState) ? !!collState[bid] : _cards.length > 3;
+			card.classList.toggle('tn-collapsed', folded);
 		});
+		if (typeof tnSyncToggleAllLabel === 'function') tnSyncToggleAllLabel();
 
 		// Restore the last-viewed Run bracket (set by tnRenderBracketViz) before any
 		// tab activation reads #tn-bv-bracket-select.
@@ -13086,6 +13474,10 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 		});
 		var more = document.getElementById('tn-rr-more');
 		if (more && sel.value && sel.value !== '1-wins' && sel.value !== '2-wins') more.open = true;
+		else if (more && (sel.value === '1-wins' || sel.value === '2-wins')) more.open = false;
+		// A pick answers the "choose who won" prompt; don't leave it showing.
+		var fb = document.getElementById('tn-recordresult-feedback');
+		if (fb && sel.value && fb.getAttribute('data-tn-pick-prompt') === '1') { fb.style.display = 'none'; fb.textContent = ''; fb.removeAttribute('data-tn-pick-prompt'); }
 	}
 	(function() {
 		var sel = document.getElementById('tn-rr-result');
@@ -13179,6 +13571,9 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 				var pip = document.querySelector('#tn-rr-pips-' + side + ' [data-idx="' + i + '"]');
 				if (pip) pip.style.display = (i < _bestOf) ? '' : 'none';
 			}
+			// A single bout has one pip a side, which just repeats "Who won?": hide them.
+			var _pipRow = document.getElementById('tn-rr-pips-' + side);
+			if (_pipRow) _pipRow.style.display = _bestOf > 1 ? '' : 'none';
 		});
 		// Stash the effective best-of on the overlay so the auto-commit
 		// layer (task 13) can read it for its remaining-pips math.
@@ -13201,7 +13596,8 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 		if (_more) _more.open = false;
 		document.getElementById('tn-rr-round-info').textContent = (_method === 'ironman'
 			? 'Fight #' + (match.Match || '')
-			: 'Round ' + match.Round + ', Match ' + (match.Match || ''))
+			: tnRoundName(_bid, match.BracketSide || 'winners', match.Round) + ', Match ' + (match.Match || ''))
+			+ (_bestOf > 1 ? ' · Best of ' + _bestOf + ': tap a pip for each bout' : '')
 			+ (_isEdit ? ' · Editing recorded result' : '');
 		// #53: preload the recorded result for an edit (renderPips re-derives it from
 		// the loaded pips for pip-based results; forfeit/DQ results have no pips so the
@@ -13239,7 +13635,7 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 			var loserW  = (tnWinnerSide(result) === 2) ? p1w : p2w;
 			var score   = (p1w + p2w > 0) ? (winnerW + '-' + loserW) : '';
 
-			if (!result) { tnShowFeedback('tn-recordresult-feedback', 'Please select a result.', false); return; }
+			if (!result) { tnShowFeedback('tn-recordresult-feedback', 'Choose who won before saving.', false); var _fb = document.getElementById('tn-recordresult-feedback'); if (_fb) _fb.setAttribute('data-tn-pick-prompt', '1'); return; }
 
 			var url = TnConfig.uir + 'TournamentAjax/match/' + matchId + '/' + tid;
 			btn.disabled = true;
@@ -13671,7 +14067,7 @@ window.tnSubmitQuickResult = function(matchId, result, event) {
 .tn-nu-header .tn-boutlist-trigger + .tn-nu-toggle { margin-left:8px; }
 .tn-nu-header .tn-nu-toggle { margin-left:auto; }
 .tn-nu-toggle { display:inline-flex; border:1px solid #e2e8f0; border-radius:6px; overflow:hidden; background:#fff; flex-shrink:0; }
-.tn-nu-toggle-btn { padding:6px 12px; min-height:44px; font-size:12px; font-weight:700; color:#718096; background:#fff; border:none; cursor:pointer; border-right:1px solid #e2e8f0; text-transform:uppercase; letter-spacing:0.6px; }
+.tn-nu-toggle-btn { padding:6px 12px; min-height:44px; font-size:12px; font-weight:700; color:#5a6577; background:#fff; border:none; cursor:pointer; border-right:1px solid #e2e8f0; text-transform:uppercase; letter-spacing:0.6px; }
 .tn-nu-toggle-btn:last-child { border-right:none; }
 .tn-nu-toggle-btn:hover:not(.tn-nu-toggle-on) { background:#f7fafc; color:#4a5568; }
 .tn-nu-toggle-btn.tn-nu-toggle-on { background:#276749; color:#fff; }
@@ -13679,12 +14075,12 @@ window.tnSubmitQuickResult = function(matchId, result, event) {
 .tn-nu-card { background:#fff; border:1px solid #e2e8f0; border-radius:8px; padding:10px 12px; display:flex; align-items:center; gap:10px; box-shadow:0 1px 3px rgba(0,0,0,0.04); }
 .tn-nu-pos-label { flex-shrink:0; padding:3px 10px; font-size:12px; font-weight:800; letter-spacing:0.6px; text-transform:uppercase; border-radius:10px; }
 .tn-nu-pos-label.tn-nu-now  { background:#276749; color:#fff; }
-.tn-nu-pos-label.tn-nu-deck { background:#edf2f7; color:#718096; border:1px solid #e2e8f0; }
+.tn-nu-pos-label.tn-nu-deck { background:#edf2f7; color:#5a6577; border:1px solid #e2e8f0; }
 .tn-nu-match-num { font-size:12px; color:#4a5568; font-weight:700; text-transform:uppercase; letter-spacing:0.4px; }
 .tn-nu-players { flex:1; min-width:0; font-size:14px; line-height:1.25; }
 .tn-nu-players .tn-nu-p { font-weight:700; color:#1a202c; }
-.tn-nu-players .tn-nu-vs { color:#a0aec0; font-size:11px; padding:0 6px; }
-.tn-nu-players .tn-nu-p-seed { display:inline-block; width:16px; height:16px; border-radius:50%; background:#edf2f7; color:#718096; font-size:9px; font-weight:800; text-align:center; line-height:16px; margin-right:4px; vertical-align:middle; }
+.tn-nu-players .tn-nu-vs { color:#5a6577; font-size:12px; padding:0 6px; }
+.tn-nu-players .tn-nu-p-seed { display:inline-block; min-width:20px; height:20px; padding:0 3px; box-sizing:border-box; border-radius:10px; background:#edf2f7; color:#4a5568; font-size:12px; font-weight:800; text-align:center; line-height:20px; margin-right:4px; vertical-align:middle; }
 .tn-nu-actions { display:flex; gap:6px; flex-shrink:0; flex-wrap:wrap; justify-content:flex-end; }
 .tn-nu-btn { padding:7px 12px; border-radius:6px; font-size:12px; min-height:44px; font-weight:700; border:1px solid #e2e8f0; background:#fff; color:#4a5568; cursor:pointer; white-space:nowrap; }
 .tn-nu-btn:hover { background:#f7fafc; border-color:#cbd5e0; }
@@ -13698,14 +14094,17 @@ window.tnSubmitQuickResult = function(matchId, result, event) {
 .tn-nu-mini-name span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .tn-nu-track-pips { display:flex; gap:5px; flex-shrink:0; }
 .tn-nu-track-pips .tn-bout-pip { width:22px; height:22px; }
-.tn-nu-mini-vs { font-size:11px; font-weight:700; color:#a0aec0; text-transform:uppercase; letter-spacing:0.4px; flex-shrink:0; padding:0 2px; }
+.tn-nu-mini-vs { font-size:12px; font-weight:700; color:#5a6577; text-transform:uppercase; letter-spacing:0.4px; flex-shrink:0; padding:0 2px; }
 .tn-nu-card-track .tn-nu-btn-more { flex-shrink:0; }
 .tn-nu-btn-end { flex-shrink:0; background:#c53030; color:#fff; border-color:#c53030; display:none; }
 .tn-nu-btn-end:hover { background:#9b2c2c; border-color:#9b2c2c; }
-.tn-nu-btn-end.tn-nu-btn-end-tie { background:#718096; border-color:#718096; }
+.tn-nu-btn-end.tn-nu-btn-end-tie { background:#5a6577; border-color:#5a6577; }
 .tn-nu-btn-end.tn-nu-btn-end-tie:hover { background:#4a5568; border-color:#4a5568; }
 .tn-nu-btn-end.tn-nu-btn-end-show { display:inline-flex; }
 .tn-nu-btn-more { color:#2d3748; font-size:12px; font-weight:600; padding:7px 12px; }
+.tn-nu-header { flex-wrap:wrap; }
+.tn-nu-modehint { flex-basis:100%; order:10; font-size:12px; color:#4a5568; }
+html[data-theme="dark"] .tn-nu-modehint { color:#cbd5e0; }
 .tn-nu-card.tn-nu-card-error { animation:tnNuCardErr 1.2s ease; }
 @keyframes tnNuCardErr { 0%,100% { box-shadow:none; } 20% { box-shadow:0 0 0 2px #e53e3e; background:#fff5f5; } }
 @media (max-width: 720px) {
@@ -13721,17 +14120,17 @@ html[data-theme="dark"] .tn-nu-sub, html[data-theme="dark"] .tn-nu-vs { color:#c
 html[data-theme="dark"] .tn-nu-toggle { background:#2d3748; border-color:#4a5568; }
 html[data-theme="dark"] .tn-nu-toggle-btn { background:#2d3748; color:#a0aec0; border-right-color:#4a5568; }
 html[data-theme="dark"] .tn-nu-toggle-btn:hover:not(.tn-nu-toggle-on) { background:#1a202c; color:#cbd5e0; }
-html[data-theme="dark"] .tn-nu-toggle-btn.tn-nu-toggle-on { background:#38a169; color:#fff; }
+html[data-theme="dark"] .tn-nu-toggle-btn.tn-nu-toggle-on { background:#2c7a50; color:#fff; }
 html[data-theme="dark"] .tn-nu-card { background:#2d3748; border-color:#4a5568; box-shadow:0 1px 3px rgba(0,0,0,0.3); }
-html[data-theme="dark"] .tn-nu-pos-label.tn-nu-now  { background:#38a169; color:#fff; }
+html[data-theme="dark"] .tn-nu-pos-label.tn-nu-now  { background:#2c7a50; color:#fff; }
 html[data-theme="dark"] .tn-nu-pos-label.tn-nu-deck { background:#1a202c; color:#a0aec0; border-color:#4a5568; }
 html[data-theme="dark"] .tn-nu-match-num { color:#cbd5e0; }
 html[data-theme="dark"] .tn-nu-players .tn-nu-p { color:#f7fafc; }
-html[data-theme="dark"] .tn-nu-players .tn-nu-vs { color:#a0aec0; }
+html[data-theme="dark"] .tn-nu-players .tn-nu-vs { color:#cbd5e0; }
 html[data-theme="dark"] .tn-nu-players .tn-nu-p-seed { background:#4a5568; color:#cbd5e0; }
 html[data-theme="dark"] .tn-nu-btn { background:#1a202c; border-color:#4a5568; color:#cbd5e0; }
 html[data-theme="dark"] .tn-nu-btn:hover { background:#2d3748; border-color:#718096; }
-html[data-theme="dark"] .tn-nu-btn-p1, html[data-theme="dark"] .tn-nu-btn-p2 { background:#38a169; color:#fff; border-color:#68d391; }
+html[data-theme="dark"] .tn-nu-btn-p1, html[data-theme="dark"] .tn-nu-btn-p2 { background:#2c7a50; color:#fff; border-color:#68d391; }
 html[data-theme="dark"] .tn-nu-btn-p1:hover, html[data-theme="dark"] .tn-nu-btn-p2:hover { background:#48bb78; }
 html[data-theme="dark"] .tn-nu-mini-name { color:#f7fafc; }
 html[data-theme="dark"] .tn-nu-mini-vs { color:#a0aec0; }
@@ -13750,7 +14149,7 @@ html[data-theme="dark"] .tn-nu-btn-more { color:#e2e8f0; }
    ============================================================= */
 .tn-boutlist-trigger {
 	flex-shrink:0; display:inline-flex; align-items:center; gap:6px;
-	padding:6px 12px; font-size:10px; font-weight:800; letter-spacing:0.6px;
+	padding:6px 12px; font-size:12px; font-weight:800; letter-spacing:0.6px;
 	text-transform:uppercase; border-radius:6px; cursor:pointer;
 	background:#fff; color:#276749; border:1px solid #c6f6d5;
 }
@@ -13762,12 +14161,12 @@ html[data-theme="dark"] .tn-nu-btn-more { color:#e2e8f0; }
    specificity — wins on mobile and the sheet goes full-width like the others). */
 .tn-boutlist-box { width:520px; max-width:calc(100vw - 40px); }
 
-.tn-boutlist-count { font-size:12px; font-weight:700; color:#718096; }
+.tn-boutlist-count { font-size:12px; font-weight:700; color:#5a6577; }
 .tn-boutlist-list { display:flex; flex-direction:column; }
 .tn-boutlist-row {
 	display:flex; align-items:center; gap:10px;
 	padding:11px 6px; min-height:var(--tn-touch, 44px);
-	border-bottom:1px solid #edf2f7; border-left:3px solid transparent;
+	border:none; border-bottom:1px solid #edf2f7; border-radius:0;
 	text-align:left; width:100%; background:none; cursor:pointer;
 	font-size:14px; color:#2d3748;
 }
@@ -13775,31 +14174,31 @@ html[data-theme="dark"] .tn-nu-btn-more { color:#e2e8f0; }
 .tn-boutlist-glyph { flex-shrink:0; width:16px; text-align:center; font-size:13px; }
 .tn-boutlist-side {
 	flex-shrink:0; min-width:42px; padding:2px 7px; border-radius:9px;
-	font-size:10px; font-weight:800; letter-spacing:0.4px; text-align:center;
-	background:#edf2f7; color:#718096;
+	font-size:12px; font-weight:800; letter-spacing:0.4px; text-align:center;
+	background:#edf2f7; color:#5a6577;
 }
 .tn-boutlist-bout { flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; }
 .tn-boutlist-names { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.tn-boutlist-vs { color:#a0aec0; font-weight:600; margin:0 5px; font-size:12px; }
+.tn-boutlist-vs { color:#5a6577; font-weight:600; margin:0 5px; font-size:12px; }
 .tn-boutlist-seed {
-	display:inline-block; min-width:15px; height:15px; line-height:15px;
-	text-align:center; font-size:9px; font-weight:800; border-radius:8px;
-	background:#edf2f7; color:#718096; margin-right:4px; padding:0 3px;
+	display:inline-block; min-width:20px; height:20px; line-height:20px; box-sizing:border-box;
+	text-align:center; font-size:12px; font-weight:800; border-radius:10px;
+	background:#edf2f7; color:#5a6577; margin-right:4px; padding:0 3px;
 }
 .tn-boutlist-trail { flex-shrink:0; display:flex; align-items:center; gap:6px; }
 .tn-boutlist-statuspill {
-	font-size:9px; font-weight:800; letter-spacing:0.4px; text-transform:uppercase;
+	font-size:12px; font-weight:800; letter-spacing:0.4px; text-transform:uppercase;
 	padding:2px 8px; border-radius:9px; white-space:nowrap;
 }
 /* status: done */
-.tn-boutlist-row--done { color:#718096; }
+.tn-boutlist-row--done { color:#5a6577; }
 .tn-boutlist-row--done .tn-boutlist-glyph { color:#38a169; }
 .tn-boutlist-scorepill {
-	font-size:10px; font-weight:800; padding:2px 8px; border-radius:10px;
+	font-size:12px; font-weight:800; padding:2px 8px; border-radius:10px;
 	background:#c6f6d5; color:#276749; white-space:nowrap;
 }
 /* status: current */
-.tn-boutlist-row--current { border-left-color:#38a169; background:#f0fff4; }
+.tn-boutlist-row--current { background:#f0fff4; }
 .tn-boutlist-row--current .tn-boutlist-glyph { color:#38a169; }
 .tn-boutlist-row--current .tn-boutlist-statuspill { background:#276749; color:#fff; }
 /* status: on-deck */
@@ -13807,19 +14206,19 @@ html[data-theme="dark"] .tn-nu-btn-more { color:#e2e8f0; }
 .tn-boutlist-row--ondeck .tn-boutlist-statuspill { background:#fefcbf; color:#975a16; }
 /* status: upcoming */
 .tn-boutlist-row--upcoming .tn-boutlist-glyph { color:#a0aec0; }
-.tn-boutlist-row--upcoming .tn-boutlist-statuspill { background:#edf2f7; color:#718096; }
+.tn-boutlist-row--upcoming .tn-boutlist-statuspill { background:#edf2f7; color:#5a6577; }
 /* status: not-ready (non-actionable) */
-.tn-boutlist-row--notready { color:#a0aec0; cursor:default; pointer-events:none; font-style:italic; }
-.tn-boutlist-row--notready .tn-boutlist-glyph { color:#cbd5e0; }
-.tn-boutlist-row--notready .tn-boutlist-side { background:#f7fafc; color:#cbd5e0; }
-.tn-boutlist-tbd { color:#a0aec0; font-style:italic; }
-.tn-boutlist-empty { padding:24px 12px; text-align:center; color:#a0aec0; font-size:14px; }
+.tn-boutlist-row--notready { color:#5a6577; cursor:default; pointer-events:none; font-style:italic; }
+.tn-boutlist-row--notready .tn-boutlist-glyph { color:#a0aec0; }
+.tn-boutlist-row--notready .tn-boutlist-side { background:#f7fafc; color:#5a6577; }
+.tn-boutlist-tbd { color:#5a6577; font-style:italic; }
+.tn-boutlist-empty { padding:24px 12px; text-align:center; color:#5a6577; font-size:14px; }
 
 /* #36 — reeve presence "others here" badge. Subtle, dark-mode aware. */
 .tn-presence-badge {
 	display:inline-flex; align-items:center; gap:3px; vertical-align:middle;
 	margin-left:8px; padding:1px 7px; border-radius:9px; white-space:nowrap;
-	font-size:10px; font-weight:800; letter-spacing:0.3px;
+	font-size:12px; font-weight:800; letter-spacing:0.3px;
 	background:#ebf8ff; color:#2b6cb0; border:1px solid #bee3f8;
 }
 .tn-presence-badge i { font-size:9px; opacity:0.85; }
@@ -13829,29 +14228,29 @@ html[data-theme="dark"] .tn-presence-badge { background:#1a2a3a; color:#90cdf4; 
 html[data-theme="dark"] .tn-boutlist-trigger { background:#1a202c; color:#9ae6b4; border-color:#2f5540; }
 html[data-theme="dark"] .tn-boutlist-trigger:hover { background:#22543d; }
 html[data-theme="dark"] .tn-boutlist-count { color:#a0aec0; }
-html[data-theme="dark"] .tn-boutlist-row { border-bottom-color:#2d3748; color:#e2e8f0; }
+html[data-theme="dark"] .tn-boutlist-row { border-bottom-color:#4a5568; color:#e2e8f0; }
 html[data-theme="dark"] .tn-boutlist-side { background:#2d3748; color:#a0aec0; }
-html[data-theme="dark"] .tn-boutlist-vs { color:#718096; }
+html[data-theme="dark"] .tn-boutlist-vs { color:#cbd5e0; }
 html[data-theme="dark"] .tn-boutlist-seed { background:#2d3748; color:#a0aec0; }
 html[data-theme="dark"] .tn-boutlist-row--done { color:#a0aec0; }
 html[data-theme="dark"] .tn-boutlist-row--done .tn-boutlist-glyph { color:#68d391; }
 html[data-theme="dark"] .tn-boutlist-scorepill { background:rgba(56,161,105,0.25); color:#9ae6b4; }
-html[data-theme="dark"] .tn-boutlist-row--current { border-left-color:#68d391; background:#22543d; }
+html[data-theme="dark"] .tn-boutlist-row--current { background:#22543d; }
 html[data-theme="dark"] .tn-boutlist-row--current .tn-boutlist-glyph { color:#68d391; }
-html[data-theme="dark"] .tn-boutlist-row--current .tn-boutlist-statuspill { background:#38a169; color:#fff; }
+html[data-theme="dark"] .tn-boutlist-row--current .tn-boutlist-statuspill { background:#2c7a50; color:#fff; }
 html[data-theme="dark"] .tn-boutlist-row--ondeck .tn-boutlist-glyph { color:#ecc94b; }
 html[data-theme="dark"] .tn-boutlist-row--ondeck .tn-boutlist-statuspill { background:#5f4c12; color:#faf089; }
-html[data-theme="dark"] .tn-boutlist-row--upcoming .tn-boutlist-glyph { color:#718096; }
+html[data-theme="dark"] .tn-boutlist-row--upcoming .tn-boutlist-glyph { color:#a0aec0; }
 html[data-theme="dark"] .tn-boutlist-row--upcoming .tn-boutlist-statuspill { background:#2d3748; color:#a0aec0; }
-html[data-theme="dark"] .tn-boutlist-row--notready { color:#718096; }
-html[data-theme="dark"] .tn-boutlist-row--notready .tn-boutlist-glyph { color:#4a5568; }
-html[data-theme="dark"] .tn-boutlist-row--notready .tn-boutlist-side { background:#1a202c; color:#4a5568; }
-html[data-theme="dark"] .tn-boutlist-tbd { color:#718096; }
-html[data-theme="dark"] .tn-boutlist-empty { color:#718096; }
+html[data-theme="dark"] .tn-boutlist-row--notready { color:#cbd5e0; }
+html[data-theme="dark"] .tn-boutlist-row--notready .tn-boutlist-glyph { color:#a0aec0; }
+html[data-theme="dark"] .tn-boutlist-row--notready .tn-boutlist-side { background:#1a202c; color:#cbd5e0; }
+html[data-theme="dark"] .tn-boutlist-tbd { color:#cbd5e0; }
+html[data-theme="dark"] .tn-boutlist-empty { color:#cbd5e0; }
 /* Team member-count chip (deck cards + bout list) */
 .tn-team-chip {
-	display:inline-block; min-width:15px; height:15px; line-height:15px;
-	text-align:center; font-size:9px; font-weight:800; border-radius:8px;
+	display:inline-block; min-width:20px; height:20px; line-height:20px; box-sizing:border-box;
+	text-align:center; font-size:12px; font-weight:800; border-radius:10px;
 	background:#bee3f8; color:#2b6cb0; margin-left:4px; padding:0 3px;
 	vertical-align:middle; cursor:help;
 }
@@ -13966,6 +14365,7 @@ html[data-theme="dark"] .tn-team-chip { background:#2a4a6b; color:#90cdf4; }
 		var trackState = Object.create(null); // matchId -> [null|'1'|'2', × bestOf]
 		var activeBestOf = 1;          // effective best-of for the currently rendered bracket
 		var activeMethod = '';         // method of the currently rendered bracket (tie suppression, #13)
+		var activeBid = 0;             // bracket the deck is showing (round names)
 		var MODE_KEY = 'tn_nu_mode_' + (TnConfig.tournamentId || 0);
 
 		// --- Mobile Match Deck (Track R) ---------------------------------------
@@ -13997,11 +14397,8 @@ html[data-theme="dark"] .tn-team-chip { background:#2a4a6b; color:#90cdf4; }
 		function tnDeckSideLabel(m){
 			var side = (m && m._side) || '';
 			var r = (m && m._round) || 0;
-			if (side === 'grand-final') return 'GF';
-			if (side === 'tiebreaker-3rd') return '3rd';
-			if (side === 'winners') return 'R' + r + 'W';
-			if (side === 'losers')  return 'R' + r + 'L';
-			return 'R' + r;
+			if (side === 'tiebreaker') return 'Tiebreaker';
+			return tnRoundName((m && m.BracketId) || activeBid, side || 'winners', r);
 		}
 
 		function bestOfForBracket(bd){
@@ -14157,7 +14554,7 @@ html[data-theme="dark"] .tn-team-chip { background:#2a4a6b; color:#90cdf4; }
 		function tnTeamChip(p){
 			if (!p || !p.IsTeam || !p.Members || !p.Members.length) return '';
 			var names = p.Members.map(function(m){ return tnEsc(m.Persona || ''); }).filter(Boolean).join(', ');
-			return '<span class="tn-team-chip" data-tip="Members: ' + names + '">' + p.Members.length + '</span>';
+			return '<span class="tn-team-chip" data-tip="Team members: ' + names + '" aria-label="' + p.Members.length + ' team members"><i class="fas fa-users" aria-hidden="true"></i> ' + p.Members.length + '</span>';
 		}
 
 		// Seed pill + name (reusing the deck's seed lookup pattern).
@@ -14198,7 +14595,7 @@ html[data-theme="dark"] .tn-team-chip { background:#2a4a6b; color:#90cdf4; }
 
 				if (m.Result){
 					status = 'done';
-					glyph = '\u2713';                                   // check
+					glyph = '<i class="fas fa-check" aria-hidden="true"></i>';
 					var res = tnBoutListResult(m, pMap);
 					var namesHTML = '<span>' + tnEsc(res.winName) + '</span>' +
 						'<span class="tn-boutlist-vs">' + res.verb + '</span>' +
@@ -14210,7 +14607,7 @@ html[data-theme="dark"] .tn-team-chip { background:#2a4a6b; color:#90cdf4; }
 
 				if (!hasP1 || !hasP2){
 					status = 'notready';
-					glyph = '\u25cb';                                   // hollow circle
+					glyph = '<i class="far fa-circle" aria-hidden="true"></i>';
 					var n1 = hasP1 ? tnBoutListName(m.Participant1Alias || p1.Alias || p1.Persona || '\u2014', p1.Seed, p1) : '<span class="tn-boutlist-tbd">TBD</span>';
 					var n2 = hasP2 ? tnBoutListName(m.Participant2Alias || p2.Alias || p2.Persona || '\u2014', p2.Seed, p2) : '<span class="tn-boutlist-tbd">TBD</span>';
 					var namesNR = '<span>' + n1 + '</span><span class="tn-boutlist-vs">vs</span><span>' + n2 + '</span>';
@@ -14219,9 +14616,9 @@ html[data-theme="dark"] .tn-team-chip { background:#2a4a6b; color:#90cdf4; }
 
 				// Ready (both participants, no result) — current / on-deck / upcoming.
 				var idx = readyIds.indexOf(String(m.MatchId));
-				if (idx === 0){ status = 'current'; glyph = '\u25b6'; statusPill = '<span class="tn-boutlist-statuspill">\u25cf Now</span>'; }
-				else if (idx === 1 || idx === 2){ status = 'ondeck'; glyph = '\u25f7'; statusPill = '<span class="tn-boutlist-statuspill">On deck</span>'; }
-				else { status = 'upcoming'; glyph = '\u25f7'; statusPill = '<span class="tn-boutlist-statuspill">Upcoming</span>'; }
+				if (idx === 0){ status = 'current'; glyph = '<i class="fas fa-play" aria-hidden="true"></i>'; statusPill = '<span class="tn-boutlist-statuspill">\u25cf Now</span>'; }
+				else if (idx === 1 || idx === 2){ status = 'ondeck'; glyph = '<i class="far fa-clock" aria-hidden="true"></i>'; statusPill = '<span class="tn-boutlist-statuspill">On deck</span>'; }
+				else { status = 'upcoming'; glyph = '<i class="far fa-clock" aria-hidden="true"></i>'; statusPill = '<span class="tn-boutlist-statuspill">Upcoming</span>'; }
 				var rn1 = tnBoutListName(m.Participant1Alias || p1.Alias || p1.Persona || '\u2014', p1.Seed, p1);
 				var rn2 = tnBoutListName(m.Participant2Alias || p2.Alias || p2.Persona || '\u2014', p2.Seed, p2);
 				var namesR = '<span>' + rn1 + '</span><span class="tn-boutlist-vs">vs</span><span>' + rn2 + '</span>';
@@ -14236,7 +14633,7 @@ html[data-theme="dark"] .tn-team-chip { background:#2a4a6b; color:#90cdf4; }
 				'<div class="tn-modal-box tn-boutlist-box">' +
 					'<div class="tn-modal-header">' +
 						'<span class="tn-modal-title">Bout List <span class="tn-boutlist-count">' + all.length + ' bout' + (all.length === 1 ? '' : 's') + '</span></span>' +
-						'<button type="button" class="tn-modal-close" data-tn-boutlist-close="1">&times;</button>' +
+						'<button type="button" class="tn-modal-close" aria-label="Close" data-tn-boutlist-close="1">&times;</button>' +
 					'</div>' +
 					'<div class="tn-modal-body">' +
 						'<div class="tn-boutlist-list">' + rows + '</div>' +
@@ -14337,10 +14734,9 @@ html[data-theme="dark"] .tn-team-chip { background:#2a4a6b; color:#90cdf4; }
 		}
 
 		function headLine(m, posLabel){
-			var sideLabels = { winners:'Winners', losers:'Losers', 'grand-final':'Grand Final', 'tiebreaker-3rd':'3rd Place', tiebreaker:'Tiebreaker' };
-			var side = (m._side && m._side !== 'winners') ? ' &middot; ' + tnEsc(sideLabels[m._side] || m._side) : '';
+			var rn = m._side === 'tiebreaker' ? 'Tiebreaker' : tnRoundName(m.BracketId || activeBid, m._side || 'winners', m._round);
 			return '<span class="tn-nu-pos-label ' + (posLabel === 'NOW' ? 'tn-nu-now' : 'tn-nu-deck') + '">' + posLabel + '</span>' +
-				'<span class="tn-nu-match-num">Round ' + m._round + ' &middot; Match ' + m._order + side + '</span>';
+				'<span class="tn-nu-match-num">' + tnEsc(rn) + ' &middot; Match ' + m._order + '</span>';
 		}
 
 		function quickCardHTML(m, pMap, posLabel){
@@ -14363,7 +14759,7 @@ html[data-theme="dark"] .tn-team-chip { background:#2a4a6b; color:#90cdf4; }
 							'<button class="tn-nu-btn tn-nu-btn-p1" data-mid="' + parseInt(m.MatchId, 10) + '" data-r="1-wins" data-tip="' + p1Name + ' wins">' + p1Name + ' wins</button>' +
 							'<button class="tn-nu-btn tn-nu-btn-p2" data-mid="' + parseInt(m.MatchId, 10) + '" data-r="2-wins" data-tip="' + p2Name + ' wins">' + p2Name + ' wins</button>' +
 							// Tie lives with forfeit/DQ behind "More" so the two winners are the only quick choices.
-							'<button class="tn-nu-btn tn-nu-btn-more" data-mid="' + parseInt(m.MatchId, 10) + '" data-more="1" data-tip="' + ((window.tnMethodAllowsTie && window.tnMethodAllowsTie(activeMethod)) ? 'Tie, forfeit, DQ or bout scores' : 'Forfeit, DQ or bout scores') + '" data-tip-right>More</button>' +
+							'<button class="tn-nu-btn tn-nu-btn-more" data-mid="' + parseInt(m.MatchId, 10) + '" data-more="1" data-tip="' + ((window.tnMethodAllowsTie && window.tnMethodAllowsTie(activeMethod)) ? 'Tie, forfeit, DQ or bout scores' : 'Forfeit, DQ or bout scores') + '" data-tip-right>Other result\u2026</button>' +
 						'</div>'
 						: '') +
 				'</div>'
@@ -14389,7 +14785,7 @@ html[data-theme="dark"] .tn-team-chip { background:#2a4a6b; color:#90cdf4; }
 					'<div class="tn-nu-mini-name tn-nu-mini-name-2">' + p2Seed + '<span>' + p2Name + '</span>' + p2Chip + '</div>' +
 					(TnConfig.canRecordResult
 						? '<button class="tn-nu-btn tn-nu-btn-end" data-mid="' + parseInt(m.MatchId, 10) + '" data-end="1">End</button>' +
-						  '<button class="tn-nu-btn tn-nu-btn-more" data-mid="' + parseInt(m.MatchId, 10) + '" data-more="1" data-tip="Bouts / forfeit / DQ · tap a pip to record a bout">⋯</button>'
+						  '<button class="tn-nu-btn tn-nu-btn-more" data-mid="' + parseInt(m.MatchId, 10) + '" data-more="1" aria-label="Other result" data-tip="Forfeit, DQ or bout scores. Tap a pip to record a bout." data-tip-right>Other result\u2026</button>'
 						: '') +
 				'</div>'
 			);
@@ -14927,16 +15323,13 @@ html[data-theme="dark"] .tn-team-chip { background:#2a4a6b; color:#90cdf4; }
 			var bd = TnConfig.bracketData[bid];
 			var method = (bd.Bracket && bd.Bracket.Method) || '';
 			if (method === 'ironman'){
-				// Mobile: focused king-vs-challenger deck (Track R3). Desktop: the
-				// full rings grid + timer lives in #tn-bv-container (renderIronmanView),
-				// so #tn-nextup stays empty there — no double render.
-				if (isMobileView()){
-					var imStatus = (bd.Bracket && bd.Bracket.Status) || '';
-					if (imStatus === 'complete' || imStatus === 'finalized'){ destroyIronmanDeck(); nuHost.innerHTML = ''; return; }
-					renderIronmanDeck(bid, bd);
-					return;
-				}
-				destroyDeck(); destroyIronmanDeck(); nuHost.innerHTML = ''; return;
+				// Phone and desktop share the focused "On the Hill / Challenger" deck;
+				// the full rings grid + timer stay in #tn-bv-container, with the grid
+				// behind an "All fighters" button (tn-enhance-js ironmanTweaks).
+				var imStatus = (bd.Bracket && bd.Bracket.Status) || '';
+				if (imStatus === 'complete' || imStatus === 'finalized'){ destroyIronmanDeck(); nuHost.innerHTML = ''; return; }
+				renderIronmanDeck(bid, bd);
+				return;
 			}
 			// Points brackets have no matches — nothing is ever "next up".
 			if (method === 'points'){ destroyDeck(); destroyIronmanDeck(); nuHost.innerHTML = ''; return; }
@@ -14947,6 +15340,7 @@ html[data-theme="dark"] .tn-team-chip { background:#2a4a6b; color:#90cdf4; }
 			}
 			activeBestOf = bestOfForBracket(bd);
 			activeMethod = method;
+			activeBid = parseInt(bracketId, 10) || 0;
 			var unresolved = nextUnresolved(bd);
 			// Purge track state for matches that no longer exist in the queue.
 			Object.keys(trackState).forEach(function(mid){
@@ -14957,9 +15351,10 @@ html[data-theme="dark"] .tn-team-chip { background:#2a4a6b; color:#90cdf4; }
 
 			var toggleHTML =
 				'<div class="tn-nu-toggle" role="tablist" aria-label="Next Up mode">' +
-					'<button class="tn-nu-toggle-btn' + (mode === 'quick' ? ' tn-nu-toggle-on' : '') + '" data-mode="quick" role="tab" aria-selected="' + (mode === 'quick') + '">Quick Win</button>' +
-					'<button class="tn-nu-toggle-btn' + (mode === 'track' ? ' tn-nu-toggle-on' : '') + '" data-mode="track" role="tab" aria-selected="' + (mode === 'track') + '">Track Fights</button>' +
-				'</div>';
+					'<button class="tn-nu-toggle-btn' + (mode === 'quick' ? ' tn-nu-toggle-on' : '') + '" data-mode="quick" role="tab" aria-selected="' + (mode === 'quick') + '" data-tip="One tap records the winner of the whole match.">Quick Win</button>' +
+					'<button class="tn-nu-toggle-btn' + (mode === 'track' ? ' tn-nu-toggle-on' : '') + '" data-mode="track" role="tab" aria-selected="' + (mode === 'track') + '" data-tip="Tap a pip after each bout; the match records itself once someone has won the majority." data-tip-right>Track Fights</button>' +
+				'</div>' +
+				'<span class="tn-nu-modehint">' + (mode === 'track' ? 'Track Fights: tap a pip after each bout; the match records when someone wins the majority.' : 'Quick Win: one tap records who won the match.') + '</span>';
 
 			if (!unresolved.length){
 				destroyDeck();
@@ -14991,7 +15386,7 @@ html[data-theme="dark"] .tn-team-chip { background:#2a4a6b; color:#90cdf4; }
 
 			// #56: expose the same scrollable, status-tagged bout queue the mobile deck
 			// has, reachable from the desktop Next-Up strip. Reuses buildBoutListSheet.
-			var boutListBtn = '<button type="button" class="tn-boutlist-trigger" data-tn-boutlist-open="1" aria-label="Open bout list">List ≡</button>';
+			var boutListBtn = '<button type="button" class="tn-boutlist-trigger" data-tn-boutlist-open="1" aria-label="Open bout list"><i class="fas fa-list" aria-hidden="true"></i> List</button>';
 			nuHost.innerHTML =
 				'<div class="tn-nu-wrap">' +
 					'<div class="tn-nu-header">' +
@@ -15089,11 +15484,12 @@ html[data-theme="dark"] .tn-team-chip { background:#2a4a6b; color:#90cdf4; }
 			deckMode = mode;
 			var toggleHTML =
 				'<div class="tn-nu-toggle" role="tablist" aria-label="Next Up mode">' +
-					'<button class="tn-nu-toggle-btn' + (mode === 'quick' ? ' tn-nu-toggle-on' : '') + '" data-mode="quick" role="tab" aria-selected="' + (mode === 'quick') + '">Quick Win</button>' +
-					'<button class="tn-nu-toggle-btn' + (mode === 'track' ? ' tn-nu-toggle-on' : '') + '" data-mode="track" role="tab" aria-selected="' + (mode === 'track') + '">Track Fights</button>' +
-				'</div>';
+					'<button class="tn-nu-toggle-btn' + (mode === 'quick' ? ' tn-nu-toggle-on' : '') + '" data-mode="quick" role="tab" aria-selected="' + (mode === 'quick') + '" data-tip="One tap records the winner of the whole match.">Quick Win</button>' +
+					'<button class="tn-nu-toggle-btn' + (mode === 'track' ? ' tn-nu-toggle-on' : '') + '" data-mode="track" role="tab" aria-selected="' + (mode === 'track') + '" data-tip="Tap a pip after each bout; the match records itself once someone has won the majority." data-tip-right>Track Fights</button>' +
+				'</div>' +
+				'<span class="tn-nu-modehint">' + (mode === 'track' ? 'Track Fights: tap a pip after each bout; the match records when someone wins the majority.' : 'Quick Win: one tap records who won the match.') + '</span>';
 			// Bout List pill — mobile-only "where am I" jump sheet trigger.
-			var boutListBtn = '<button type="button" class="tn-boutlist-trigger" data-tn-boutlist-open="1" aria-label="Open bout list">List \u2261</button>';
+			var boutListBtn = '<button type="button" class="tn-boutlist-trigger" data-tn-boutlist-open="1" aria-label="Open bout list"><i class="fas fa-list" aria-hidden="true"></i> List</button>';
 			nuHost.innerHTML =
 				'<div class="tn-nu-wrap">' +
 					'<div class="tn-nu-header"><span class="tn-nu-title">Next up</span>' +
@@ -15859,18 +16255,28 @@ window.tnMethodAllowsTie = function(method) { return method === 'round-robin' ||
 		syncChip.id = 'tn-collab-chip';
 		syncChip.setAttribute('role', 'status');
 		syncChip.setAttribute('aria-live', 'polite');
-		// z-index stays below .tn-overlay (1100) so open modals/sheets cover the chip.
-		syncChip.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:1060;display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:16px;font-size:12px;font-weight:600;background:#1f2937;color:#e5e7eb;border:1px solid #374151;box-shadow:0 2px 8px rgba(0,0,0,.2);opacity:.9;';
+		// Sits in the stats line under the hero instead of floating over the page,
+		// where it covered the bracket zoom controls and content on phones.
+		syncChip.className = 'tn-collab-chip';
+		syncChip.setAttribute('data-tip', 'Results from other reeves appear here as they are recorded.');
 		syncChipDot = document.createElement('span');
-		syncChipDot.style.cssText = 'width:8px;height:8px;border-radius:50%;background:#38a169;flex-shrink:0;';
+		syncChipDot.className = 'tn-collab-dot';
+		syncChipDot.style.background = '#38a169';
 		syncChipText = document.createElement('span');
 		syncChipText.textContent = 'Live';
 		syncChip.appendChild(syncChipDot);
 		syncChip.appendChild(syncChipText);
-		if (document.body) document.body.appendChild(syncChip);
+		var _statline = document.querySelector('.tn-statline');
+		if (_statline) { var _sep = document.createElement('span'); _sep.className = 'tn-stat-sep'; _sep.setAttribute('aria-hidden', 'true'); _sep.innerHTML = '&middot;'; _statline.appendChild(_sep); _statline.appendChild(syncChip); }
+		else if (document.body) { syncChip.classList.add('tn-collab-chip-float'); document.body.appendChild(syncChip); }
+		// Only claim "Live" while a bracket is actually running.
+		if (!anyActive()) { syncChip.style.display = 'none'; if (syncChip.previousElementSibling && syncChip.previousElementSibling.classList.contains('tn-stat-sep')) syncChip.previousElementSibling.style.display = 'none'; }
 	})();
 	function setSyncState(live) {
 		if (!syncChip) return;
+		var _on = anyActive() || !live;
+		syncChip.style.display = _on ? '' : 'none';
+		if (syncChip.previousElementSibling && syncChip.previousElementSibling.classList.contains('tn-stat-sep')) syncChip.previousElementSibling.style.display = _on ? '' : 'none';
 		if (live) {
 			syncChipDot.style.background = '#38a169';
 			syncChipText.textContent = 'Live';
@@ -16300,7 +16706,7 @@ window.tnMethodAllowsTie = function(method) { return method === 'round-robin' ||
 			item.className = 'kn-ac-item';
 			item.tabIndex = -1;
 			var label = tnEsc(pl.Persona || pl.Name || '');
-			var sub   = pl.KAbbr ? (' <span style="color:#a0aec0;font-size:11px">(' + tnEsc(pl.KAbbr) + (pl.PAbbr ? ':' + tnEsc(pl.PAbbr) : '') + ')</span>') : '';
+			var sub   = pl.KAbbr ? (' <span class="tn-muted" style="font-size:12px">(' + tnEsc(pl.KAbbr) + (pl.PAbbr ? ':' + tnEsc(pl.PAbbr) : '') + ')</span>') : '';
 			item.innerHTML = label + sub;
 			item.addEventListener('mousedown', function(e) {
 				e.preventDefault();
@@ -16705,7 +17111,7 @@ window.tnMethodAllowsTie = function(method) { return method === 'round-robin' ||
 					escapeHtml(row.Alias) + ' (' + escapeHtml(row.Total) + ')</span>';
 				i++;
 			}
-			if (i === 0) html = '<span style="color:#a0aec0;font-size:13px">No scores yet.</span>';
+			if (i === 0) html = '<span class="tn-muted" style="font-size:13px">No scores yet.</span>';
 			ribbon.innerHTML = html;
 		}
 		// Update each row's Total column
@@ -17039,13 +17445,10 @@ html[data-theme="dark"] button.tn-statline-item:hover { background:#2d3748; colo
 html[data-theme="dark"] .tn-stat-sep { color:#a0aec0; }
 
 /* Reeves heading: the global orkui h4 fill must not reach it. */
-#tn-root h4.tn-reeves-title, #tn-root .tn-reeves-card h4 { background:transparent !important; border:none !important; padding:0 !important; box-shadow:none !important; text-shadow:none !important; border-radius:0 !important; }
-/* Edit tournament About: body font, not monospace. */
-#tn-et-description { font-family:inherit !important; font-size:14px; line-height:1.5; }
+#tn-root :is(h2,h4).tn-reeves-title, #tn-root .tn-reeves-card :is(h2,h4) { background:transparent !important; border:none !important; padding:0 !important; box-shadow:none !important; text-shadow:none !important; border-radius:0 !important; }
+/* Edit tournament About: roomier text for a longer write-up. */
+#tn-et-description { font-size:14px; line-height:1.5; }
 
-/* ---- Primary green reserved and readable (white on #2c7a50 = 5.2:1) ---- */
-html[data-theme="dark"] .tn-bk-pill.tn-bk-pill-active,
-html[data-theme="dark"] .tn-bv-round-btn.active { background:#2c7a50; border-color:#68d391; color:#fff; }
 
 /* ---- Bracket number + markers ---- */
 .tn-bnum { display:inline-flex; align-items:center; justify-content:center; min-width:20px; height:20px; padding:0 5px; margin-right:6px; border-radius:5px; background:#edf2f7; color:#2d3748; font-size:12px; font-weight:800; line-height:1; vertical-align:1px; }
@@ -17075,6 +17478,9 @@ html[data-theme="dark"] .tn-actgroup-lbl, html[data-theme="dark"] .tn-locked { c
 .tn-menu { position:relative; display:inline-block; }
 .tn-menu > summary { list-style:none; cursor:pointer; }
 .tn-menu > summary::-webkit-details-marker { display:none; }
+.tn-row-menu > summary { list-style:none; cursor:pointer; min-width:32px; min-height:32px; display:inline-flex; align-items:center; justify-content:center; }
+.tn-row-menu > summary::-webkit-details-marker { display:none; }
+.tn-mobile .tn-row-menu > summary { min-width:44px; min-height:44px; }
 .tn-menu-pop { position:absolute; right:0; top:calc(100% + 6px); z-index:60; width:300px; max-width:calc(100vw - 24px); padding:6px; background:#fff; border:1px solid #e2e8f0; border-radius:10px; box-shadow:0 10px 28px rgba(0,0,0,.18); }
 .tn-menu-item { display:flex !important; align-items:flex-start; gap:10px; width:100%; text-align:left; padding:9px 10px !important; min-height:44px; background:transparent !important; border:none !important; border-radius:7px; color:#1a202c !important; font:inherit; cursor:pointer; white-space:normal !important; }
 .tn-menu-item > i { width:16px; margin-top:3px; color:#4a5568; flex-shrink:0; }
@@ -17140,7 +17546,7 @@ html[data-theme="dark"] .tn-step-later .tn-step-body strong { color:#cbd5e0 !imp
 html[data-theme="dark"] .tn-namesub { color:#cbd5e0; }
 #tn-roster-table .tn-pid { vertical-align:1px; }
 @media (min-width:601px) { #tn-roster-table .tn-actcell { width:1%; } #tn-roster-table .tn-actcell .tn-reg-actions { flex-wrap:nowrap; } }
-.tn-reg-chip, .tn-team-chip { display:inline-flex; align-items:center; gap:0; font-size:12px !important; }
+.tn-reg-chip, .tn-team-chip { display:inline-flex; align-items:center; gap:0; }
 .tn-reg-chip .tn-bnum, .tn-team-chip .tn-bnum { min-width:18px; height:18px; font-size:12px; margin-right:5px; }
 @media (max-width:600px) {
 	.tn-cardtable thead, #tn-teams-table thead { display:none; }
@@ -17157,6 +17563,19 @@ html[data-theme="dark"] .tn-namesub { color:#cbd5e0; }
 	html[data-theme="dark"] .tn-cardtable tr, html[data-theme="dark"] #tn-teams-table tr { border-color:#4a5568; }
 	html[data-theme="dark"] .tn-cardtable td[data-label]::before, html[data-theme="dark"] #tn-teams-table td[data-label]::before { color:#cbd5e0; }
 	#tn-roster-table_wrapper .dataTables_length, #tn-teams-table_wrapper .dataTables_length { display:none; }
+	/* Compact roster card: name + actions on one line, park and awards on the next,
+	   bracket chips flowing in rows (was ~320px tall per fighter). */
+	#tn-roster-table tr { display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-areas:"name act" "meta awards" "brk brk"; gap:2px 8px; padding:8px 10px; }
+	#tn-roster-table td { padding:0 !important; }
+	#tn-roster-table td[data-label]::before { display:none; }
+	#tn-roster-table td[data-label="Name"] { grid-area:name; align-self:center; }
+	#tn-roster-table td.tn-actcell { grid-area:act; }
+	#tn-roster-table td[data-label="Park"] { grid-area:meta; font-size:12px; }
+	#tn-roster-table td[data-label="Awards"] { grid-area:awards; justify-content:flex-end; }
+	#tn-roster-table td[data-label="Brackets"] { grid-area:brk; display:block; margin-top:4px; }
+	#tn-roster-table .tn-actcell .tn-reg-actions { width:auto; flex-wrap:nowrap; }
+	#tn-roster-table .tn-actcell .tn-reg-act-btn { flex:0 0 auto; min-width:44px; }
+	#tn-roster-table .tn-reg-chip { margin:0 4px 4px 0; }
 }
 .tn-sr { position:absolute !important; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
 
@@ -17207,9 +17626,19 @@ html[data-theme="dark"] .tn-state-legend i.sw-done { border-color:#2f855a; backg
 /* Reset is visible without hover on touch and on keyboard focus */
 /* Auto-fit + scroll cue */
 .tn-bv-viewport.tn-overflow { mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent); }
-.tn-fit-btn { width:auto !important; padding:0 10px !important; font-size:12px !important; font-weight:700; }
-.tn-scrollcue { font-size:12px; color:#4a5568; margin-left:8px; }
-html[data-theme="dark"] .tn-scrollcue { color:#cbd5e0; }
+.tn-bv-viewport.tn-overflow-left { mask-image:linear-gradient(90deg,transparent,#000 40px); }
+.tn-bv-viewport.tn-overflow.tn-overflow-left { mask-image:linear-gradient(90deg,transparent,#000 40px,#000 calc(100% - 40px),transparent); }
+.tn-fit-btn, .tn-cue-btn { width:auto !important; padding:0 10px !important; font-size:12px !important; font-weight:700; gap:6px; }
+.tn-cue-btn:disabled { opacity:.4; cursor:default; }
+.tn-scrollcue { display:inline-flex; gap:6px; margin-left:auto; }
+/* Fit: a decided round folds to a slim labelled stub that re-opens it. */
+.tn-bv-round.tn-bv-round-collapsed { min-width:0; padding:0 6px; }
+.tn-bv-round.tn-bv-round-collapsed > :not(.tn-bv-round-stub) { display:none; }
+.tn-bv-round-stub { writing-mode:vertical-rl; display:flex; align-items:center; gap:6px; padding:10px 6px; min-width:36px; border:1px dashed #9ae6b4; border-radius:6px; background:transparent; color:#276749; font:600 12px/1 inherit; cursor:pointer; align-self:stretch; justify-content:center; }
+.tn-bv-round-stub i { writing-mode:horizontal-tb; }
+.tn-bv-round-stub:hover { background:#f0fff4; }
+html[data-theme="dark"] .tn-bv-round-stub { color:#9ae6b4; border-color:#2f855a; }
+html[data-theme="dark"] .tn-bv-round-stub:hover { background:rgba(56,161,105,.15); }
 
 /* Double elim: Grand Final to the right of both brackets */
 .tn-de-grid { display:grid; grid-template-columns:max-content max-content; column-gap:56px; align-items:center; position:relative; }
@@ -17222,19 +17651,8 @@ html[data-theme="dark"] .tn-scrollcue { color:#cbd5e0; }
 .tn-rr-round-body { display:grid !important; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); }
 .tn-rr-round-body .tn-bv-match { min-width:0 !important; }
 .tn-bv-round-btn.tn-rr-complete:not(.active) { background:transparent !important; color:#276749 !important; border-color:#9ae6b4 !important; }
-.tn-bv-round-btn .tn-rcheck { margin-right:4px; font-size:11px; }
+.tn-bv-round-btn .tn-rcheck { margin-right:4px; font-size:12px; }
 html[data-theme="dark"] .tn-bv-round-btn.tn-rr-complete:not(.active) { color:#9ae6b4 !important; border-color:#2f855a !important; }
-.tn-bv-round-btn.tn-rpartial:not(.active) { border-color:#d69e2e !important; color:#975a16 !important; }
-html[data-theme="dark"] .tn-bv-round-btn.tn-rpartial:not(.active) { color:#f6e05e !important; border-color:#b7791f !important; }
-.tn-round-legend { display:flex; flex-wrap:wrap; gap:4px 14px; font-size:12px; color:#4a5568; margin:-4px 0 10px; }
-.tn-round-legend span { display:inline-flex; align-items:center; gap:5px; }
-.tn-round-legend b { display:inline-block; width:22px; height:12px; border-radius:999px; border:1px solid #cbd5e0; }
-.tn-round-legend b.cur { background:#276749; border-color:#276749; }
-.tn-round-legend b.done { border-color:#9ae6b4; }
-.tn-round-legend b.part { border-color:#d69e2e; }
-html[data-theme="dark"] .tn-round-legend { color:#cbd5e0; }
-html[data-theme="dark"] .tn-round-legend b.cur { background:#2c7a50; border-color:#68d391; }
-.tn-rr-round-count { font-size:12px !important; }
 /* Progress: the count sits under a thin bar instead of over two backgrounds. */
 .tn-rr-progress-bar { height:8px !important; overflow:visible !important; position:relative; margin-bottom:22px; }
 .tn-rr-progress-label { position:absolute !important; top:12px !important; left:0 !important; right:auto !important; bottom:auto !important; display:block !important; transform:none !important; font-size:12px !important; color:#2d3748 !important; text-shadow:none !important; font-weight:600; white-space:nowrap; }
@@ -17242,7 +17660,15 @@ html[data-theme="dark"] .tn-rr-progress-label { color:#e2e8f0 !important; }
 #tn-reeve-add-btn.tn-btn-primary { background:transparent; color:#276749; border:1px solid #276749; }
 html[data-theme="dark"] #tn-reeve-add-btn.tn-btn-primary { color:#9ae6b4; border-color:#68d391; }
 .tn-rr-matrix { table-layout:fixed; }
-.tn-rr-matrix thead th.tn-rr-mx-col-header { width:52px; min-width:52px; max-width:52px; padding:6px 4px; }
+.tn-rr-matrix thead th.tn-rr-mx-col-header { width:52px; min-width:52px; max-width:52px; padding:6px 4px; vertical-align:top; text-transform:none; letter-spacing:0; }
+.tn-rr-mx-col-name { display:block; margin:6px auto 0; writing-mode:vertical-rl; transform:rotate(180deg); max-height:120px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; font-weight:600; color:#2d3748; }
+html[data-theme="dark"] .tn-rr-mx-col-name { color:#e2e8f0; }
+.tn-rr-matrix thead th.tn-rr-mx-rec-col, .tn-rr-mx-rec { width:64px; font-weight:700; white-space:nowrap; text-transform:none; vertical-align:bottom; }
+.tn-rr-mx-rec { color:#2d3748; background:#f7fafc; }
+html[data-theme="dark"] .tn-rr-mx-rec { color:#e2e8f0; background:#1a202c; }
+.tn-rr-mx-none { background:transparent; }
+.tn-rr-mx-key { margin:10px 0 0; font-size:12px; color:#4a5568; }
+html[data-theme="dark"] .tn-rr-mx-key { color:#cbd5e0; }
 .tn-rr-matrix thead th:first-child, .tn-rr-mx-player-col { width:180px; }
 .tn-rr-matrix td { font-size:12px; }
 .tn-rr-mx-pending.tn-rr-mx-cell-clickable { box-shadow:inset 0 0 0 1px #9ae6b4; }
@@ -17255,7 +17681,7 @@ html[data-theme="dark"] .tn-im-qe-input::placeholder { color:#cbd5e0; }
 html[data-theme="dark"] .tn-im-note { color:#cbd5e0; }
 .tn-im-toggle { margin:6px 0 10px; }
 .tn-mobile .tn-im-toggle { min-height:44px; }
-.tn-mobile .tn-im-collapsed > :not(.tn-im-keep) { display:none !important; }
+.tn-im-collapsed > :not(.tn-im-keep):not(.tn-im-timer-bar):not(.tn-im-note) { display:none !important; }
 /* Both ironman winner buttons get the same treatment (the king is marked by the card, not the button). */
 
 /* Points */
@@ -17265,6 +17691,8 @@ html[data-theme="dark"] .tn-points-gap { color:#f6e05e; }
 .tn-mobile .tn-points-grid-scroll { overflow-x:auto; -webkit-overflow-scrolling:touch; max-width:100%; }
 .tn-mobile .tn-points-grid td.tn-points-col-player, .tn-mobile .tn-points-grid th.tn-points-col-player { position:sticky; left:0; z-index:2; background:#fff; min-width:110px; max-width:130px; }
 .tn-mobile .tn-points-grid .tn-points-col-add { position:static !important; box-shadow:none !important; }
+/* Phone: Total scrolls with the grid, so it never covers the open round or Add round. */
+.tn-mobile .tn-points-grid .tn-points-col-total { position:static !important; }
 .tn-mobile .tn-points-grid .tn-points-col-add .tn-btn { min-height:40px; }
 .tn-mobile .tn-points-grid td.tn-points-cell { padding:6px 4px !important; }
 html[data-theme="dark"] .tn-mobile .tn-points-grid td.tn-points-col-player, html[data-theme="dark"] .tn-mobile .tn-points-grid th.tn-points-col-player { background:#2d3748; }
@@ -17288,49 +17716,33 @@ html[data-theme="dark"] .tn-win[aria-pressed="true"] { border-color:#68d391; bac
 html[data-theme="dark"] .tn-rr-more > summary { color:#90cdf4; }
 /* Quick result bar: equal winners */
 .tn-mobile .tn-qr-btn-p1, .tn-mobile .tn-qr-btn-p2 { min-height:44px; }
-/* Next Up: 12px floor, 44px targets */
-.tn-nu-title, .tn-nu-sub, .tn-nu-pos-label, .tn-nu-match-num, .tn-nu-vs, .tn-boutlist-trigger, .tn-nu-toggle-btn, .tn-nu-btn, .tn-nu-btn-more { font-size:12px !important; }
+/* Next Up: 44px targets */
 .tn-nu-btn, .tn-nu-toggle-btn, .tn-boutlist-trigger { min-height:44px; }
-html[data-theme="dark"] .tn-nu-sub, html[data-theme="dark"] .tn-nu-match-num, html[data-theme="dark"] .tn-nu-vs { color:#cbd5e0 !important; }
 
 .tn-mobile .tn-nu-actions { display:grid !important; grid-template-columns:1fr 1fr; gap:8px; }
 .tn-mobile .tn-nu-actions .tn-nu-btn-p1, .tn-mobile .tn-nu-actions .tn-nu-btn-p2 { width:auto !important; min-width:0; white-space:normal; }
 .tn-mobile .tn-nu-actions .tn-nu-btn-more, .tn-mobile .tn-nu-actions .tn-nu-btn-end { grid-column:1 / -1; }
-/* Bout List dark borders */
-html[data-theme="dark"] .tn-boutlist-row { border-bottom-color:#4a5568 !important; color:#e2e8f0; }
+/* Bout List: side chips in dark */
 html[data-theme="dark"] .tn-boutlist-side { background:#4a5568 !important; color:#f7fafc !important; }
-.tn-boutlist-side, .tn-boutlist-statuspill, .tn-boutlist-scorepill, .tn-boutlist-count { font-size:12px !important; }
 
 /* Standings */
+/* Phone: Park and Brackets give way so Total Pts stays on screen. */
+.tn-mobile #tn-leaderboard-table :is(th, td):is(:nth-child(3), :nth-child(4)):not([colspan]) { display:none; }
 .tn-std-key { font-size:12px; color:#4a5568; margin:0 0 8px; line-height:1.5; }
 html[data-theme="dark"] .tn-std-key { color:#cbd5e0; }
 .tn-prov { margin-top:18px; }
-.tn-prov h4 { margin:0 0 4px !important; font-size:14px !important; background:none !important; border:none !important; padding:0 !important; text-shadow:none !important; color:#1a202c !important; display:flex; align-items:center; gap:8px; }
+.tn-prov :is(h3,h4) { line-height:1.3; letter-spacing:0; text-transform:none; margin:0 0 4px !important; font-size:14px !important; background:none !important; border:none !important; padding:0 !important; text-shadow:none !important; color:#1a202c !important; display:flex; align-items:center; gap:8px; }
 .tn-prov-badge { font-size:12px; font-weight:700; padding:1px 8px; border-radius:999px; border:1px dashed #b7791f; color:#975a16; }
 .tn-prov p { margin:0 0 8px; font-size:12px; color:#4a5568; }
 .tn-prov table td.tn-prov-pts { font-style:italic; }
-html[data-theme="dark"] .tn-prov h4 { color:#f7fafc !important; }
+html[data-theme="dark"] .tn-prov :is(h3,h4) { color:#f7fafc !important; }
 html[data-theme="dark"] .tn-prov p { color:#cbd5e0; }
 html[data-theme="dark"] .tn-prov-badge { color:#f6e05e; border-color:#d69e2e; }
 
-/* ---- Contrast: faint text up to 4.5:1 (light) ---- */
-html:not([data-theme="dark"]) #tn-root :is(.tn-tab-count, .tn-empty, .tn-bv-round-label, .tn-bv-slot.tn-bv-loser, .tn-bv-slot.tn-bv-bye, .tn-bv-empty, .tn-bv-progress-info, .tn-bv-tbd-label, .tn-rr-std-park, .tn-rr-std-caption-progress, .tn-bv-match-num, .tn-bv-bye-label, .tn-bv-zoom-level, .tn-nu-mini-vs, .tn-boutlist-vs, .tn-boutlist-tbd, .tn-reeves-empty, .tn-im-history-fight, .tn-detail-icon, .tn-stat-icon, .tn-reg-unassigned, .tn-im-card-wins, .tn-rr-card-record, .tn-alias-edit, .tn-status-btn, .tn-bracket-toggle, .tn-qb-hint),
-html:not([data-theme="dark"]) :is(.tn-overlay, .tn-modal-box, .kn-ac-results) :is(.tn-assign-meta, .tn-assign-empty, .tn-qb-ac-sub, .tn-boutlist-empty, .tn-boutlist-vs, .tn-char-count) { color:#5a6577 !important; }
-html:not([data-theme="dark"]) #tn-root [style*="color:#a0aec0"], html:not([data-theme="dark"]) #tn-root [style*="color:#cbd5e0"], html:not([data-theme="dark"]) .tn-overlay [style*="color:#a0aec0"] { color:#5a6577 !important; }
-html:not([data-theme="dark"]) .tn-bv-slot.tn-bv-loser { text-decoration-color:#a0aec0; }
-/* Dark: #718096/#4a5568 text on #2d3748 is under 3:1 */
-html[data-theme="dark"] #tn-root :is(.tn-tab-count, .tn-empty, .tn-bv-empty, .tn-bv-tbd-label, .tn-bv-slot.tn-bv-bye, .tn-bv-slot.tn-bv-loser, .tn-rr-mx-self, .tn-rr-std-park, .tn-rr-std-caption-progress, .tn-bv-zoom-level, .tn-status-btn, .tn-reeves-empty, .tn-im-history-fight, .tn-reg-unassigned, .tn-bracket-toggle, .tn-alias-edit, .tn-detail-icon, .tn-stat-icon, .tn-bv-podium-park, .tn-rr-card-record, .tn-imd-empty, .tn-imd-locked, .tn-bv-match-num, .tn-bv-round-label, .tn-qb-hint, .tn-im-card-wins),
-html[data-theme="dark"] :is(.tn-overlay, .kn-ac-results) :is(.tn-assign-meta, .tn-assign-empty, .tn-assignparts-empty, .tn-boutlist-vs, .tn-boutlist-tbd, .tn-boutlist-empty, .tn-qb-ac-sub, .tn-modal-close, .tn-char-count, .kn-ac-empty) { color:#cbd5e0 !important; }
-html[data-theme="dark"] #tn-root [style*="color:#718096"], html[data-theme="dark"] #tn-root [style*="color:#a0aec0"], html[data-theme="dark"] .tn-overlay [style*="color:#718096"] { color:#cbd5e0 !important; }
+/* Muted text (replaces faint inline greys): readable in both themes. */
+.tn-muted { color:#5a6577 !important; }
+html[data-theme="dark"] .tn-muted { color:#cbd5e0 !important; }
 html[data-theme="dark"] .tn-bv-status-badge { color:#f7fafc; }
-html[data-theme="dark"] .tn-boutlist-row--notready { color:#cbd5e0 !important; }
-
-/* ---- Type floor: nothing informative under 12px ---- */
-#tn-root :is(.tn-tab-count, .tn-badge, .tn-pid, .tn-pill, .tn-bv-round-label, .tn-bv-match-num, .tn-bv-tb-badge, .tn-bv-status-badge, .tn-bracket-status, .tn-reg-chip, .tn-team-chip, .tn-reg-unassigned, .tn-pstatus-pill, .tn-bv-section-hdr, .tn-qb-alias-tag, .tn-im-card-name, .tn-im-card-wins, .tn-im-card-streak, .tn-imd-chip-pos, .tn-rr-std-caption-progress, .tn-bv-zoom-level, .tn-reeve-badge, .tn-breadcrumb, .tn-rr-card-record, .tn-points-col-round, .tn-stat-label),
-#tn-root [style*="font-size:11px"], #tn-root [style*="font-size:10px"], #tn-root [style*="font-size:9px"], .tn-overlay [style*="font-size:11px"] { font-size:12px !important; }
-#tn-root .tn-bv-tree .tn-pid { font-size:11px !important; height:19px; min-width:18px; }
-#tn-root .tn-bv-avatar { font-size:11px !important; }
-.tn-bv-losers-compact .tn-bv-slot { font-size:13px !important; }
 </style>
 
 
@@ -17389,8 +17801,8 @@ html[data-theme="dark"] .tn-boutlist-row--notready { color:#cbd5e0 !important; }
 		'random': 'Shuffled when you generate the draw.',
 		'manual': 'Generated in the order you drag fighters into on the bracket card.',
 		'warrior': 'Most Orders of the Warrior first; Warlord and Knight of the Sword rank above 10. Teams: highest combined level first.',
-		'glicko2': 'By Performance Score. Scores are kept per park, so each fighter uses their park’s score; fighters with no score fall back to a fixed order.',
-		'random-manual': 'Shuffled when you generate the draw. The drag order on the bracket card is not used by this option.',
+		'glicko2': 'Performance Score is a match rating the ORK keeps for each park, not each person, so every fighter is seeded by their home park’s score (higher first). Fighters whose park has no score go last.',
+		'random-manual': 'Shuffled when you generate the draw, unless you drag fighters into an order on the bracket card first. Once you have dragged them, that order is the draw.',
 		'glicko2-manual': 'Generated in the order on the bracket card; drag fighters to adjust it before generating.'
 	};
 	function swissRec(n) { return n >= 2 ? Math.ceil(Math.log(n) / Math.LN2) : 0; }
@@ -17412,14 +17824,22 @@ html[data-theme="dark"] .tn-boutlist-row--notready { color:#cbd5e0 !important; }
 					n = bd && bd.Participants ? bd.Participants.length : 0;
 				}
 				var rec = swissRec(n);
-				rh.innerHTML = rec
-					? 'Recommended for ' + n + ' fighters: <strong>' + rec + ' rounds</strong>. Leave at 1 to use that automatically.'
-					: 'Leave at 1 to use the recommended number automatically: 3 rounds for 5–8 fighters, 4 for 9–16, 5 for 17–32.';
-				if (ri && rec && prefix === 'tn-editbracket' && !ri._tnTouched && parseInt(ri.value, 10) <= 1) ri.placeholder = String(rec);
+				// 1 (or empty) means "work it out from the field size": show that as an
+				// empty box reading "Auto", so the recommendation is visible, not a bare 1.
+				if (ri && !ri._tnTouched && (parseInt(ri.value, 10) || 0) <= 1) ri.value = '';
+				if (ri) { ri.min = '0'; ri.placeholder = rec ? 'Auto (' + rec + ')' : 'Auto'; }
+				rh.innerHTML = (rec
+					? 'Leave empty for the recommended <strong>' + rec + ' rounds</strong> for ' + n + ' fighters.'
+					: 'Leave empty to use the recommended number:')
+					+ ' 3 rounds for 5–8 fighters, 4 for 9–16, 5 for 17–32. Type a number to set it yourself.';
 			} else if (method === 'ironman') {
+				if (ri && ri.value === '') ri.value = '1';
+				if (ri) { ri.min = '1'; ri.placeholder = ''; }
 				rl.textContent = 'Rings fighting at once';
 				rh.textContent = 'Each ring has its own king of the hill.';
 			} else {
+				if (ri && ri.value === '') ri.value = '1';
+				if (ri) { ri.min = '1'; ri.placeholder = ''; }
 				rl.textContent = 'Matches at once';
 				rh.textContent = 'How many fighting areas run matches at the same time.';
 			}
@@ -17465,10 +17885,59 @@ html[data-theme="dark"] .tn-boutlist-row--notready { color:#cbd5e0 !important; }
 		var lg = document.createElement('div');
 		lg.className = 'tn-state-legend';
 		lg.innerHTML = '<span><i class="sw sw-ready" aria-hidden="true"></i> Ready to fight</span><span><i class="sw sw-wait" aria-hidden="true"></i> Waiting on an earlier match</span><span><i class="sw sw-done" aria-hidden="true"></i> Done</span>'
-			+ (TnConfig.canRecordResult ? '<span>Tap a ready match to record it.</span>' : '');
+			+ (TnConfig.canRecordResult && vp.querySelector('.tn-bv-next-playable:not(.tn-bv-resolved)') ? '<span>Tap a ready match to record it.</span>' : '');
 		vp.parentNode.insertBefore(lg, vp);
 	}
 
+	// The champion and confirm/tiebreaker banners are painted inside the zoomable,
+	// side-scrolling tree, so on a phone they scale with it and run off the right edge.
+	// Move them (listeners and all) above the viewport; every paint clears the container.
+	function liftBanners(container) {
+		var vp = container.querySelector('.tn-bv-viewport');
+		var wrap = vp && vp.querySelector('.tn-bv-wrap');
+		if (!wrap) return;
+		Array.prototype.slice.call(wrap.querySelectorAll(':scope > .tn-bv-champion-banner, :scope > .tn-gf-confirm-banner')).forEach(function (b) {
+			vp.parentNode.insertBefore(b, vp);
+		});
+	}
+
+	// Big draws: never shrink text below its 12px floor. Fit first folds away
+	// rounds that are fully decided (oldest first), then zooms out only as far as
+	// the smallest bracket text allows; whatever is still too wide scrolls, with
+	// labelled buttons for earlier/later rounds.
+	function fitFloor(wrap) {
+		var cur = parseFloat(wrap.style.zoom) || 1, min = 99;
+		wrap.querySelectorAll('.tn-bv-name, .tn-pid, .tn-bv-seed, .tn-bv-round-label, .tn-bv-tbd-label, .tn-bv-result-pill').forEach(function (el) {
+			var fs = parseFloat(getComputedStyle(el).fontSize) / cur;
+			if (fs && fs < min) min = fs;
+		});
+		return min >= 99 ? 100 : Math.min(100, Math.ceil(1200 / min));
+	}
+	function roundDone(col) {
+		var boxes = col.querySelectorAll('.tn-bv-match[data-matchid]');
+		if (!boxes.length) return false;
+		for (var i = 0; i < boxes.length; i++) if (!boxes[i].classList.contains('tn-bv-resolved') && !boxes[i].classList.contains('tn-bv-bye-match')) return false;
+		return true;
+	}
+	function collapseRound(col) {
+		if (col.classList.contains('tn-bv-round-collapsed')) return;
+		col.classList.add('tn-bv-round-collapsed');
+		var lbl = col.querySelector('.tn-bv-round-label');
+		var b = document.createElement('button');
+		b.type = 'button'; b.className = 'tn-bv-round-stub';
+		b.setAttribute('data-tip', 'Decided. Show this round again');
+		b.setAttribute('aria-label', 'Show ' + (lbl ? lbl.textContent : 'round') + ' again');
+		b.innerHTML = '<i class="fas fa-check" aria-hidden="true"></i><span>' + esc(lbl ? lbl.textContent : 'Round') + '</span>';
+		b.onclick = function () { expandRound(col); };
+		col.insertBefore(b, col.firstChild);
+	}
+	function expandRound(col) {
+		col.classList.remove('tn-bv-round-collapsed');
+		var b = col.querySelector(':scope > .tn-bv-round-stub'); if (b) b.remove();
+		var c = col.closest('#tn-bv-container');
+		if (c && !c.querySelector('.tn-bv-round-collapsed')) { try { sessionStorage.removeItem('tnFitFold_' + currentBid()); } catch (e) {} }
+		if (c) { var zc = c.querySelector('.tn-bv-zoom-controls'); if (zc && zc._tnCue) zc._tnCue(); }
+	}
 	function autoFit(container, bid) {
 		var vp = container.querySelector('.tn-bv-viewport');
 		var wrap = vp && vp.querySelector('.tn-bv-wrap');
@@ -17476,37 +17945,84 @@ html[data-theme="dark"] .tn-boutlist-row--notready { color:#cbd5e0 !important; }
 		if (!vp || !wrap || !zc) return;
 		var btns = zc.querySelectorAll('.tn-bv-zoom-btn');
 		var zoomOut = btns[0];
+		var foldKey = 'tnFitFold_' + bid;
+		function over() { return vp.scrollWidth > vp.clientWidth + 4; }
+		function fold() {
+			// Oldest decided round first, never a tree's last round, until it fits.
+			var trees = wrap.querySelectorAll('.tn-bv-tree');
+			for (var guard = 0; guard < 20 && over(); guard++) {
+				var did = false;
+				for (var t = 0; t < trees.length && !did; t++) {
+					var cols = trees[t].querySelectorAll(':scope > .tn-bv-round:not(.tn-bv-round-collapsed)');
+					if (cols.length > 1 && roundDone(cols[0])) { collapseRound(cols[0]); did = true; }
+				}
+				if (!did) break;
+			}
+		}
 		function fit() {
+			try { sessionStorage.setItem(foldKey, '1'); } catch (e) {}
+			fold();
 			var cur = parseFloat(wrap.style.zoom) || 1;
 			var natural = wrap.scrollWidth * cur;
 			var avail = vp.clientWidth;
-			if (!natural || !avail) return;
-			var target = Math.max(40, Math.floor((avail / natural) * 100 / 10) * 10);
-			var level = Math.round(cur * 100);
-			var guard = 0;
-			while (level > target && guard++ < 12) { zoomOut.click(); level -= 10; }
-			cue();
+			if (natural && avail && over()) {
+				var target = Math.max(fitFloor(wrap), Math.floor((avail / natural) * 100 / 10) * 10);
+				var level = Math.round(cur * 100), g = 0;
+				while (level - 10 >= target && g++ < 12) { zoomOut.click(); level -= 10; }
+			}
+			requestAnimationFrame(cue);
+		}
+		function step(dir) {
+			var col = vp.querySelector('.tn-bv-round:not(.tn-bv-round-collapsed)');
+			vp.scrollBy({ left: dir * ((col ? col.getBoundingClientRect().width : 200) || 200), behavior: 'smooth' });
 		}
 		function cue() {
-			var over = vp.scrollWidth > vp.clientWidth + 4;
-			vp.classList.toggle('tn-overflow', over && vp.scrollLeft + vp.clientWidth < vp.scrollWidth - 4);
+			var o = over();
+			var atEnd = vp.scrollLeft + vp.clientWidth >= vp.scrollWidth - 4, atStart = vp.scrollLeft <= 4;
+			vp.classList.toggle('tn-overflow', o && !atEnd);
+			vp.classList.toggle('tn-overflow-left', o && !atStart);
 			var c = zc.querySelector('.tn-scrollcue');
-			if (over && !c) { c = document.createElement('span'); c.className = 'tn-scrollcue'; c.textContent = 'Scroll sideways for later rounds'; zc.appendChild(c); }
-			else if (!over && c) c.remove();
+			if (o && !c) {
+				c = document.createElement('span'); c.className = 'tn-scrollcue';
+				c.innerHTML = '<button type="button" class="tn-bv-zoom-btn tn-cue-btn" data-dir="-1"><i class="fas fa-chevron-left" aria-hidden="true"></i> Earlier rounds</button>'
+					+ '<button type="button" class="tn-bv-zoom-btn tn-cue-btn" data-dir="1">Later rounds <i class="fas fa-chevron-right" aria-hidden="true"></i></button>';
+				c.querySelectorAll('button').forEach(function (b) { b.onclick = function () { step(+b.getAttribute('data-dir')); }; });
+				zc.appendChild(c);
+			} else if (!o && c) c.remove();
+			if (c && o) { c.children[0].disabled = atStart; c.children[1].disabled = atEnd; }
+			var folded = wrap.querySelectorAll('.tn-bv-round-collapsed').length;
+			var sa = zc.querySelector('.tn-showall-btn');
+			if (folded && !sa) {
+				sa = document.createElement('button'); sa.type = 'button'; sa.className = 'tn-bv-zoom-btn tn-fit-btn tn-showall-btn';
+				sa.textContent = 'Show all rounds';
+				sa.onclick = function () { wrap.querySelectorAll('.tn-bv-round-collapsed').forEach(expandRound); try { sessionStorage.removeItem(foldKey); } catch (e) {} cue(); };
+				var fbtn = zc.querySelector('.tn-fit-btn'); zc.insertBefore(sa, fbtn ? fbtn.nextSibling : null);
+			} else if (!folded && sa) sa.remove();
 		}
+		zc._tnCue = cue;
 		if (!zc.querySelector('.tn-fit-btn')) {
 			var fb = document.createElement('button');
 			fb.type = 'button'; fb.className = 'tn-bv-zoom-btn tn-fit-btn'; fb.textContent = 'Fit';
-			fb.setAttribute('data-tip', 'Fit the whole bracket to the width');
+			fb.setAttribute('data-tip', 'Fold away decided rounds, then shrink only as far as names stay readable');
 			fb.onclick = fit;
 			zc.appendChild(fb);
 		}
 		vp.addEventListener('scroll', cue, { passive: true });
-		// The page re-saves its zoom on every paint, so track "fitted once" separately:
-		// the first view of each bracket per session fits; after that the reeve's zoom wins.
-		var k = 'tnFit_' + bid, first = false;
-		try { first = !sessionStorage.getItem(k); sessionStorage.setItem(k, '1'); } catch (e) {}
-		requestAnimationFrame(first ? fit : cue);
+		requestAnimationFrame(function () {
+			var folded = false; try { folded = sessionStorage.getItem(foldKey) === '1'; } catch (e) {}
+			if (folded) fold();
+			// First paint of a wide draw: bring the round in play into view.
+			if (over() && !vp._tnScrolled) {
+				var live = wrap.querySelector('.tn-bv-match.tn-bv-next-playable:not(.tn-bv-resolved)');
+				if (live) {
+					var col = live.closest('.tn-bv-round');
+					var x = col ? col.getBoundingClientRect().left - vp.getBoundingClientRect().left + vp.scrollLeft : 0;
+					if (x > vp.clientWidth / 2) vp.scrollLeft = Math.max(0, x - 24);
+				}
+				vp._tnScrolled = true;
+			}
+			cue();
+		});
 	}
 
 	function placeGrandFinal(container) {
@@ -17561,6 +18077,8 @@ html[data-theme="dark"] .tn-boutlist-row--notready { color:#cbd5e0 !important; }
 		if (window.ResizeObserver) { var ro = new ResizeObserver(function () { requestAnimationFrame(draw); }); ro.observe(grid); }
 	}
 
+	// Each round chip carries its own state: a check when every match is done,
+	// otherwise "done/total". The selected round is the filled chip.
 	function roundPills(container) {
 		var nav = container.querySelector('.tn-bv-round-nav');
 		if (!nav || nav._tnEnh) return;
@@ -17570,13 +18088,13 @@ html[data-theme="dark"] .tn-boutlist-row--notready { color:#cbd5e0 !important; }
 			var m = cnt ? /^(\d+)\/(\d+)$/.exec(cnt.textContent.trim()) : null;
 			if (m && +m[2] > 0 && +m[1] === +m[2]) {
 				b.classList.add('tn-rr-complete');
+				cnt.style.display = 'none';
 				if (!b.querySelector('.tn-rcheck')) b.insertAdjacentHTML('afterbegin', '<i class="fas fa-check tn-rcheck" aria-hidden="true"></i>');
-			} else if (m && +m[1] > 0) b.classList.add('tn-rpartial');
+				b.setAttribute('aria-label', b.textContent.trim() + ', all matches done');
+			}
 		});
-		var lg = document.createElement('div');
-		lg.className = 'tn-round-legend';
-		lg.innerHTML = '<span><b class="cur" aria-hidden="true"></b> Showing</span><span><b class="done" aria-hidden="true"></b> All matches done</span><span><b class="part" aria-hidden="true"></b> Partly done</span><span><b aria-hidden="true"></b> Not started</span>';
-		nav.parentNode.insertBefore(lg, nav.nextSibling);
+		var act = nav.querySelector('.tn-bv-round-btn.active');
+		if (act && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = Math.max(0, act.offsetLeft - nav.offsetLeft - (nav.clientWidth - act.offsetWidth) / 2);
 	}
 
 	function ironmanTweaks(container, bid) {
@@ -17592,9 +18110,9 @@ html[data-theme="dark"] .tn-boutlist-row--notready { color:#cbd5e0 !important; }
 			note.textContent = 'Numbers are tournament player numbers, the same in every bracket. Gaps are people who are not in this bracket.';
 			host.parentNode.insertBefore(note, host);
 		}
-		// Phone: the Next Up deck already runs the fights; keep the tile grid behind a button.
+		// The Next Up deck (phone and desktop) runs the fights; keep the tile grid behind a button.
 		var deck = document.querySelector('#tn-nextup .tn-imd, #tn-nextup [class*="tn-imd"]');
-		if (isPhone() && deck && !container.querySelector('.tn-im-toggle')) {
+		if (deck && !container.querySelector('.tn-im-toggle')) {
 			var bar = container.querySelector(':scope > .tn-runbar');
 			var btn = document.createElement('button');
 			btn.type = 'button';
@@ -17612,7 +18130,17 @@ html[data-theme="dark"] .tn-boutlist-row--notready { color:#cbd5e0 !important; }
 		}
 	}
 
+	// The first-run checklist is server-rendered; once any bracket has started
+	// (generated in place, or by a peer) it would still say "Start a bracket".
+	function dropFirstRun() {
+		var bd = TnConfig.bracketData || {};
+		var live = Object.keys(bd).some(function (k) { var b = bd[k] && bd[k].Bracket; return b && b.Status && b.Status !== 'setup'; });
+		if (live) document.querySelectorAll('.tn-firstrun').forEach(function (el) { el.remove(); });
+	}
+
 	function postRender(bid) {
+		dropFirstRun();
+		if (window.tnCenterActivePill) window.tnCenterActivePill(document.querySelector('#tn-tab-bracketviz .tn-bk-pills'));
 		var c = $('tn-bv-container');
 		if (!c || !bid) return;
 		c.classList.remove('tn-im-collapsed');   // the container outlives each paint
@@ -17621,7 +18149,7 @@ html[data-theme="dark"] .tn-boutlist-row--notready { color:#cbd5e0 !important; }
 		var method = bd.Bracket.Method;
 		if ((method === 'single' || method === 'double') && !(window.TnQuickBracket && window.TnQuickBracket.isDraft(bd))) {
 			try { if (method === 'double') placeGrandFinal(c); } catch (e) { console.warn('[tn] gf', e); }
-			try { stateLegend(c); autoFit(c, bid); } catch (e) { console.warn('[tn] fit', e); }
+			try { stateLegend(c); liftBanners(c); autoFit(c, bid); } catch (e) { console.warn('[tn] fit', e); }
 		}
 		if (method === 'swiss' || method === 'round-robin') { try { roundPills(c); } catch (e) {} }
 		// Quick Bracket draft: say what the bracketed and "not linked" names mean.
@@ -17693,14 +18221,19 @@ html[data-theme="dark"] .tn-boutlist-row--notready { color:#cbd5e0 !important; }
 		if (!sec || typeof tnComputeLeaderboard !== 'function' || typeof tnBracketCountsForPoints !== 'function') return;
 		var old = sec.querySelector('.tn-prov'); if (old) old.remove();
 		var sd = TnConfig.standingsData || {};
-		var live = Object.keys(sd).filter(function (bid) { return !tnBracketCountsForPoints(bid) && (sd[bid] || []).length; });
+		// Elimination brackets have no places until their final is decided, and
+		// teams have their own leaderboard, so neither feeds this preview.
+		var live = Object.keys(sd).filter(function (bid) {
+			var b = (TnConfig.bracketData[bid] || {}).Bracket || {};
+			return !tnBracketCountsForPoints(bid) && (sd[bid] || []).length && !tnIsElimMethod(b.Method) && !tnBracketIsTeam(bid);
+		});
 		if (!live.length) return;
 		var entries = tnComputeLeaderboard(function (bid) { return live.indexOf(String(bid)) !== -1 || tnBracketCountsForPoints(bid); });
 		if (!entries || !entries.length) return;
 		var box = document.createElement('div');
 		box.className = 'tn-prov';
-		box.innerHTML = '<h4>If the live brackets ended now <span class="tn-prov-badge">Provisional</span></h4>'
-			+ '<p>Uses each live bracket’s current rank. ' + live.length + ' bracket' + (live.length === 1 ? ' is' : 's are') + ' still running, so these points will change.</p>'
+		box.innerHTML = '<h3>If the live brackets ended now <span class="tn-prov-badge">Provisional</span></h3>'
+			+ '<p>Uses the current rank in ' + live.length + ' running Swiss, round robin, ironman or points bracket' + (live.length === 1 ? '' : 's') + ', so these points will change. Elimination brackets count once their final is decided.</p>'
 			+ '<table class="tn-table"><thead><tr><th>Rank</th><th>Participant</th><th style="text-align:center">Brackets</th><th style="text-align:right">Provisional pts</th></tr></thead><tbody>'
 			+ entries.slice(0, 10).map(function (e) {
 				return '<tr><td>' + esc(e.Rank) + '</td><td>' + esc(e.Alias) + '</td><td style="text-align:center">' + esc(e.BracketCount) + '</td><td class="tn-prov-pts" style="text-align:right">' + esc(e.Points) + '</td></tr>';
@@ -17722,6 +18255,19 @@ html[data-theme="dark"] .tn-boutlist-row--notready { color:#cbd5e0 !important; }
 	}
 
 	function boot() {
+		dropFirstRun();
+		// Re-center the pill strips whenever their tab is shown (hidden strips have no layout).
+		var _act = window.tnActivateTab;
+		if (typeof _act === 'function' && !_act._tnCenter) {
+			window.tnActivateTab = function (name) {
+				var r = _act.apply(this, arguments);
+				if (name === 'bracketviz') window.tnCenterActivePill(document.querySelector('#tn-tab-bracketviz .tn-bk-pills'));
+				if (name === 'standings') window.tnCenterActivePill(document.getElementById('tn-standings-pills'));
+				return r;
+			};
+			window.tnActivateTab._tnCenter = true;
+		}
+		window.tnCenterActivePill(document.querySelector('#tn-tab-bracketviz .tn-bk-pills'));
 		wireCreateTeamFilter();
 		wireRegisterBrackets();
 		window.tnRenderProvisional();
@@ -17731,5 +18277,74 @@ html[data-theme="dark"] .tn-boutlist-row--notready { color:#cbd5e0 !important; }
 	else window.addEventListener('load', function () { setTimeout(boot, 0); });
 })();
 </script>
+
+<!-- ==== Visual identity (K) — self-contained: delete this block and the hero
+     heraldry markup above to revert. Record Blue for primary actions and
+     selections (DESIGN.md); green stays for success and ready states. ==== -->
+<style id="tn-identity-styles">
+/* Hero: sampled heraldry colour over a faint blurred copy, heraldry shown large. */
+.tn-hero.tn-hero-heraldry { background:hsl(var(--kn-hue,153), var(--kn-sat,45%), var(--ork-hero-lightness,18%)); overflow:hidden; border-radius:0 0 10px 10px; min-height:160px; box-sizing:border-box; }
+html[data-theme="dark"] .tn-hero.tn-hero-heraldry { background:hsl(var(--kn-hue,153), var(--kn-sat,45%), var(--ork-hero-lightness,22%)); }
+.tn-hero-heraldry .tn-hero-bg { position:absolute; inset:-10px; background-size:cover; background-position:center; opacity:.14; filter:blur(6px); pointer-events:none; }
+.tn-hero-heraldry .tn-hero-content { z-index:1; }
+.tn-hero-heraldry-wrap { position:relative; flex-shrink:0; display:flex; align-items:center; justify-content:center; }
+.tn-hero-heraldry-wrap::before { content:""; position:absolute; inset:-18px; background:radial-gradient(ellipse at center, rgba(255,255,255,.08) 0%, transparent 65%); pointer-events:none; }
+.tn-hero-heraldry-img { position:relative; display:block; height:120px; width:auto; max-width:150px; object-fit:contain; }
+.tn-mobile .tn-hero-heraldry-img { height:84px; max-width:110px; }
+
+/* Primary actions: Record Blue. */
+.tn-btn-primary, #tn-root .tn-btn-primary { background:#2c5282; color:#fff; }
+.tn-btn-primary:hover, #tn-root .tn-btn-primary:hover { background:#2a4a7f; }
+html[data-theme="dark"] .tn-btn-primary, html[data-theme="dark"] #tn-root .tn-btn-primary { background:#2b6cb0; color:#fff; }
+html[data-theme="dark"] .tn-btn-primary:hover, html[data-theme="dark"] #tn-root .tn-btn-primary:hover { background:#2c5282; }
+.tn-nu-btn-p1, .tn-nu-btn-p2, .tn-qr-btn-p1, .tn-qr-btn-p2, .tn-imd-win-btn-king, .tn-imd-win-btn-chal { background:#2c5282; border-color:#2c5282; color:#fff; }
+.tn-nu-btn-p1:hover, .tn-nu-btn-p2:hover, .tn-qr-btn-p1:hover, .tn-qr-btn-p2:hover { background:#2a4a7f; }
+html[data-theme="dark"] .tn-nu-btn-p1, html[data-theme="dark"] .tn-nu-btn-p2, html[data-theme="dark"] .tn-qr-btn-p1, html[data-theme="dark"] .tn-qr-btn-p2,
+html[data-theme="dark"] .tn-imd-win-btn-king, html[data-theme="dark"] .tn-imd-win-btn-chal { background:#2b6cb0; border-color:#63b3ed; color:#fff; }
+html[data-theme="dark"] .tn-nu-btn-p1:hover, html[data-theme="dark"] .tn-nu-btn-p2:hover, html[data-theme="dark"] .tn-qr-btn-p1:hover, html[data-theme="dark"] .tn-qr-btn-p2:hover { background:#3182ce; }
+
+/* Secondary (outline) buttons: Record Blue outline instead of green. */
+.tn-btn-outline { color:#2c5282; border-color:#2c5282; }
+.tn-btn-outline:hover { background:#ebf8ff; }
+html[data-theme="dark"] .tn-btn-outline { color:#90cdf4; border-color:#63b3ed; }
+html[data-theme="dark"] .tn-btn-outline:hover { background:rgba(66,153,225,.16); }
+/* The hero's own outline buttons stay white on the heraldry colour. */
+.tn-hero .tn-btn-outline, html[data-theme="dark"] .tn-hero .tn-btn-outline { color:#fff; border-color:rgba(255,255,255,.4); }
+.tn-hero .tn-btn-outline:hover { background:rgba(255,255,255,.12); }
+
+/* Selections: active tab, bracket pill, segmented choices, chips, picked winner. */
+.tn-tab-active { color:#2c5282!important; border-bottom-color:#2c5282!important; }
+html[data-theme="dark"] .tn-tab-active { color:#63b3ed!important; border-bottom-color:#63b3ed!important; }
+.tn-bk-pill.tn-bk-pill-active, .tn-seg-btn.tn-seg-active, .tn-nu-toggle-btn.tn-nu-toggle-on, .tn-qb-chip[aria-checked="true"] { background:#2c5282; border-color:#2c5282; color:#fff; }
+html[data-theme="dark"] .tn-bk-pill.tn-bk-pill-active, html[data-theme="dark"] .tn-seg-btn.tn-seg-active,
+html[data-theme="dark"] .tn-nu-toggle-btn.tn-nu-toggle-on, html[data-theme="dark"] .tn-qb-chip[aria-checked="true"] { background:#2b6cb0; border-color:#63b3ed; color:#fff; }
+.tn-qb-chip:focus-visible { outline-color:#2c5282; }
+html[data-theme="dark"] .tn-qb-chip:focus-visible { outline-color:#63b3ed; }
+.tn-win[aria-pressed="true"] { border-color:#2c5282; background:#ebf8ff; box-shadow:0 0 0 3px rgba(44,82,130,.18); }
+html[data-theme="dark"] .tn-win[aria-pressed="true"] { border-color:#63b3ed; background:rgba(66,153,225,.16); }
+.tn-bv-round-btn.active { background:#2c5282 !important; border-color:#2c5282 !important; color:#fff !important; }
+html[data-theme="dark"] .tn-bv-round-btn.active { background:#2b6cb0 !important; border-color:#63b3ed !important; }
+.tn-rr-view-toggle-btn.active { background:#2c5282 !important; color:#fff !important; }
+html[data-theme="dark"] .tn-rr-view-toggle-btn.active { background:#2b6cb0 !important; }
+
+.tn-gf-confirm-yes { background:#2c5282; }
+.tn-gf-confirm-yes:hover { background:#2a4a7f; }
+html[data-theme="dark"] .tn-gf-confirm-yes { background:#2b6cb0; }
+
+/* Secondary links and title icons follow the link blue. */
+.tn-focus-toggle, .tn-focus-toggle:hover { color:#2b6cb0 !important; }
+.tn-focus-toggle:hover { background:#ebf8ff !important; }
+html[data-theme="dark"] .tn-focus-toggle, html[data-theme="dark"] .tn-focus-toggle:hover { color:#63b3ed !important; }
+.tn-mt-icon { color:#2c5282; }
+html[data-theme="dark"] .tn-mt-icon { color:#63b3ed; }
+</style>
+<script>
+// The heraldry can finish loading before revised.js defines the colour sampler.
+window.addEventListener('load', function () {
+	var i = document.querySelector('.tn-hero-heraldry-img');
+	if (i && i.complete && i.naturalWidth && typeof knApplyHeroColor === 'function') knApplyHeroColor(i);
+});
+</script>
+<!-- ==== /Visual identity (K) ==== -->
 
 <script src="<?= HTTP_TEMPLATE ?>revised-frontend/script/tournament-quickbracket.js?v=<?= filemtime(__DIR__ . '/script/tournament-quickbracket.js') ?>"></script>

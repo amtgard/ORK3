@@ -6835,12 +6835,12 @@ html[data-theme="dark"] .pk-deleted-recs-table .pk-closed-act:hover { border-col
 #kn-addtournament-overlay .kn-acct-field input[type=text],
 #kn-addtournament-overlay .kn-acct-field input[type=url],
 #kn-addtournament-overlay .kn-acct-field input[type=date],
-#kn-addtournament-overlay .kn-acct-field textarea { width:100%; padding:8px 10px; border:1.5px solid var(--ork-input-border); border-radius:6px; font-size:13px; color:var(--ork-text); background:var(--ork-input-bg); box-sizing:border-box; }
+#kn-addtournament-overlay .kn-acct-field textarea { width:100%; padding:8px 10px; border:1.5px solid var(--ork-input-border); border-radius:6px; font-size:13px; color:var(--ork-text); background:var(--ork-input-bg); box-sizing:border-box; font-family:inherit; }
 #kn-addtournament-overlay .kn-acct-field input:focus,
 #kn-addtournament-overlay .kn-acct-field textarea:focus { outline:none; border-color:#90cdf4; box-shadow:0 0 0 3px rgba(66,153,225,0.15); }
 #kn-addtournament-feedback,
 #pk-addtournament-feedback { border-radius:6px; padding:8px 12px; margin-bottom:12px; font-size:13px; font-weight:600; }
-.kn-addtn-optional { color:var(--ork-text-muted); font-size:11px; text-transform:none; letter-spacing:0; }
+.kn-addtn-optional { color:var(--ork-text-muted); font-size:12px; text-transform:none; letter-spacing:0; }
 .kn-addtn-context { margin:0 0 14px; font-size:13px; color:var(--ork-text-secondary); }
 #kn-addtournament-overlay .kn-ac-item.kn-ac-empty { color:var(--ork-text-muted); cursor:default; background:none; }
 /* Kingdom Events header: secondary "Add Tournament" beside the solid "Add Event". */
@@ -6858,7 +6858,7 @@ html[data-theme="dark"] .kn-add-tn-btn { color:#9ae6b4; border-color:#48bb78; }
 #pk-addtournament-overlay .pk-addday-field input[type=text],
 #pk-addtournament-overlay .pk-addday-field input[type=url],
 #pk-addtournament-overlay .pk-addday-field input[type=date],
-#pk-addtournament-overlay .pk-addday-field textarea { width:100%; padding:8px 10px; border:1.5px solid var(--ork-input-border, #e2e8f0); border-radius:6px; font-size:13px; color:var(--ork-text, #2d3748); background:var(--ork-input-bg, #fff); box-sizing:border-box; }
+#pk-addtournament-overlay .pk-addday-field textarea { width:100%; padding:8px 10px; border:1.5px solid var(--ork-input-border, #e2e8f0); border-radius:6px; font-size:13px; color:var(--ork-text, #2d3748); background:var(--ork-input-bg, #fff); box-sizing:border-box; font-family:inherit; }
 #pk-addtournament-overlay .pk-addday-field input:focus,
 #pk-addtournament-overlay .pk-addday-field textarea:focus { outline:none; border-color:#90cdf4; box-shadow:0 0 0 3px rgba(66,153,225,0.15); }
 /* ===========================

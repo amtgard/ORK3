@@ -1068,7 +1068,7 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 					<i class="fas fa-clipboard-list"></i><span class="ev-tab-label"> Attendance</span>
 					<span class="ev-tab-count">(<?= $attendeeCount ?>)</span>
 				</li>
-				<li data-tab="ev-tab-tournaments" onclick="evShowTab(this,'ev-tab-tournaments')">
+				<li data-tab="ev-tab-tournaments" onclick="evShowTab(this,'ev-tab-tournaments')" data-tip="Tournament records: brackets, results and standings">
 					<i class="fas fa-trophy"></i><span class="ev-tab-label"> Tournaments</span>
 					<span class="ev-tab-count">(<?= $tourneyCount ?>)</span>
 				</li>
@@ -2760,7 +2760,7 @@ html[data-theme="dark"] #ev-attendance-table_wrapper .dataTables_paginate .pagin
 					<label>Primary Category <span style="cursor:help;color:#a0aec0;font-size:11px;border-bottom:1px dotted #a0aec0" data-tip="The primary category will determine schedule color coding.">(?)</span></label>
 					<select id="ev-sched-category" style="width:100%"<?= $evFeastOnly ? ' disabled aria-describedby="ev-sched-cat-locked"' : '' ?>>
 						<?php foreach ($evSchedCategories as $evCatName => $evCatDef): ?>
-						<option value="<?= htmlspecialchars($evCatName, ENT_QUOTES) ?>"><?= htmlspecialchars($evCatName) ?></option>
+						<option value="<?= htmlspecialchars($evCatName, ENT_QUOTES) ?>"><?= htmlspecialchars($evCatName === 'Tournament' ? 'Tournament (time slot)' : $evCatName) ?></option>
 						<?php endforeach; ?>
 					</select>
 				</div>
@@ -2769,13 +2769,16 @@ html[data-theme="dark"] #ev-attendance-table_wrapper .dataTables_paginate .pagin
 					<select id="ev-sched-secondary-category" style="width:100%"<?= $evFeastOnly ? ' disabled aria-describedby="ev-sched-cat-locked"' : '' ?>>
 						<option value="">— None —</option>
 						<?php foreach ($evSchedCategories as $evCatName => $evCatDef): ?>
-						<option value="<?= htmlspecialchars($evCatName, ENT_QUOTES) ?>"><?= htmlspecialchars($evCatName) ?></option>
+						<option value="<?= htmlspecialchars($evCatName, ENT_QUOTES) ?>"><?= htmlspecialchars($evCatName === 'Tournament' ? 'Tournament (time slot)' : $evCatName) ?></option>
 						<?php endforeach; ?>
 					</select>
 				</div>
 			</div>
 			<?php if ($evFeastOnly): ?>
 			<div id="ev-sched-cat-locked" class="evb-cat-hint">You can edit feast items only, so the categories are locked.</div>
+			<?php endif; ?>
+			<?php if (!$evFeastOnly && isset($evSchedCategories['Tournament'])): ?>
+			<div class="evb-cat-hint">Tournament (time slot) only blocks out time on the schedule. Brackets and results are kept in the Tournaments tab.</div>
 			<?php endif; ?>
 			<div class="ev-modal-row">
 				<div class="ev-modal-field ev-field-full">

@@ -231,9 +231,9 @@ class Model_Tournament extends Model
         return $this->Tournament->SearchParks($query);
     }
 
-    public function search_events($query, $kingdom_id = 0)
+    public function search_events($query, $kingdom_id = 0, $recent_days = 0)
     {
-        return $this->Tournament->SearchEvents($query, $kingdom_id);
+        return $this->Tournament->SearchEvents($query, $kingdom_id, $recent_days);
     }
 
     /**
