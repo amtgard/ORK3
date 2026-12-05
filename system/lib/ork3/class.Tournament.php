@@ -2886,18 +2886,20 @@ class Tournament extends Ork3
         $where = $this->buildFilterWhere($request, 'm');
 
         // Participants linked to a player (a mundane) carry an empty participant.alias —
-        // their real name lives in mundane.persona (mirrors GetParticipants' pm/m join).
-        // COALESCE alias with the linked persona so match tables never show blanks.
+        // their real name lives in mundane.persona. COALESCE alias with the linked persona
+        // so match tables never show blanks. The persona is looked up per side, not joined:
+        // a team links several players to one participant and a join repeats the match.
+        $persona = fn (string $column) => "(SELECT mnd.persona
+						FROM " . DB_PREFIX . "participant_mundane pm
+							JOIN " . DB_PREFIX . "mundane mnd ON mnd.mundane_id = pm.mundane_id
+						WHERE pm.participant_id = m.$column
+						ORDER BY pm.mundane_id LIMIT 1)";
         $sql = "SELECT m.*,
-					COALESCE(NULLIF(p1.alias,''), mnd1.persona) AS participant1_alias,
-					COALESCE(NULLIF(p2.alias,''), mnd2.persona) AS participant2_alias
+					COALESCE(NULLIF(p1.alias,''), " . $persona('participant_1_id') . ") AS participant1_alias,
+					COALESCE(NULLIF(p2.alias,''), " . $persona('participant_2_id') . ") AS participant2_alias
 				FROM " . DB_PREFIX . "match m
 					LEFT JOIN " . DB_PREFIX . "participant p1 ON p1.participant_id = m.participant_1_id
-						LEFT JOIN " . DB_PREFIX . "participant_mundane pm1 ON pm1.participant_id = p1.participant_id
-							LEFT JOIN " . DB_PREFIX . "mundane mnd1 ON mnd1.mundane_id = pm1.mundane_id
 					LEFT JOIN " . DB_PREFIX . "participant p2 ON p2.participant_id = m.participant_2_id
-						LEFT JOIN " . DB_PREFIX . "participant_mundane pm2 ON pm2.participant_id = p2.participant_id
-							LEFT JOIN " . DB_PREFIX . "mundane mnd2 ON mnd2.mundane_id = pm2.mundane_id
 				WHERE 1 $where
 				ORDER BY m.round, m.`order`";
         $r = $this->db->query($sql);
