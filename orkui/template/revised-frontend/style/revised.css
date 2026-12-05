@@ -11800,3 +11800,9 @@ html[data-theme="dark"] .orn-online-switch[data-tip].is-flashing::after {
   background: #f7fafc;
   color: #1a202c;
 }
+
+/* ---- Playtest note (Add Tournament modals) ---- */
+.ork-playtest-note { display:flex; align-items:flex-start; gap:8px; margin-bottom:14px; padding:8px 11px; background:#fffaf0; border:1px solid #fbd38d; border-left:4px solid #dd6b20; border-radius:6px; color:#7b341e; font-size:12px; line-height:1.45; }
+.ork-playtest-note i { color:#dd6b20; margin-top:2px; }
+html[data-theme="dark"] .ork-playtest-note { background:rgba(221,107,32,0.15); border-color:rgba(221,107,32,0.5); border-left-color:#dd6b20; color:#fbd38d; }
+html[data-theme="dark"] .ork-playtest-note i { color:#f6ad55; }
