@@ -153,7 +153,6 @@ html[data-theme="dark"] [data-tip]::before { border-top-color:#1a202c; }
 
 /* Hero */
 .tn-hero { position:relative; background:linear-gradient(135deg,#1a202c 0%,#2d3748 100%); color:#fff; padding:28px 24px 22px; border-radius:0 0 12px 12px; margin-bottom:0; overflow:hidden; }
-.tn-hero-bg { position:absolute; inset:0; background-size:cover; background-position:center; opacity:0.12; pointer-events:none; }
 .tn-hero-content { position:relative; display:flex; align-items:flex-start; gap:18px; flex-wrap:wrap; }
 .tn-hero-icon { width:72px; height:72px; background:rgba(255,255,255,0.1); border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:32px; flex-shrink:0; border:2px solid rgba(255,255,255,0.18); }
 .tn-hero-center { flex:1; min-width:0; }
@@ -309,7 +308,7 @@ html[data-theme="dark"] .tn-pip.tn-pip-selected { background:#3182ce; color:#fff
 .tn-points-grid th {
 	background:#edf2f7; color:#2d3748;
 	font-size:12px; font-weight:600; text-align:center;
-	border:none; padding:6px 8px; border-radius:0;
+	border:none; border-radius:0;
 }
 .tn-points-grid th.tn-points-col-player,
 .tn-points-grid td.tn-points-col-player {
@@ -444,7 +443,6 @@ html[data-theme="dark"] .tn-createteam-regchip.tn-createteam-regchip-added { bac
 html[data-theme="dark"] .tn-createteam-reglist .tn-createteam-regempty { color:#718096; }
 .tn-pill-warlord { background:#fff8e1; color:#b45309; border:1px solid #fcd34d; }
 .tn-pill-knight  { background:#f0fff4; color:#276749; border:1px solid #9ae6b4; }
-.tn-pill-complete { background:#f0fff4; color:#276749; border:1px solid #9ae6b4; font-size:11px; font-weight:600; padding:2px 8px; border-radius:10px; display:inline-flex; align-items:center; gap:4px; }
 .tn-bracket-status { display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:12px; font-size:11px; font-weight:600; line-height:1.4; }
 .tn-bracket-status-setup { background:#edf2f7; color:#718096; }
 .tn-bracket-status-active { background:#f0fff4; color:#276749; border:1px solid #c6f6d5; }
@@ -516,7 +514,7 @@ table.dataTable.tn-rank-ordered > tbody > tr.tn-tie-gap > td { border-top:6px so
 .tn-subtab:hover { color:#2d3748; }
 .tn-subtab-active { background:#fff; color:#276749; box-shadow:0 1px 2px rgba(0,0,0,0.08); }
 .tn-roster-actions { display:inline-flex; gap:6px; align-items:center; }
-.tn-team-chip { display:inline-block; background:#ebf8ff; color:#2b6cb0; border:1px solid #bee3f8; border-radius:10px; padding:1px 8px; font-size:11px; font-weight:600; margin:0 4px 4px 0; }
+.tn-team-chip { border:1px solid #bee3f8; margin:0 4px 4px 0; }
 .tn-reg-chip { display:inline-block; background:#ebf8ff; color:#2b6cb0; border:1px solid #bee3f8; border-radius:10px; padding:1px 8px; font-size:11px; font-weight:600; margin:0 4px 4px 0; }
 .tn-reg-unassigned { color:#64748b; font-size:12px; font-style:italic; }
 .tn-reg-withdrawn td { opacity:0.55; }
@@ -620,7 +618,6 @@ table.dataTable.tn-rank-ordered > tbody > tr.tn-tie-gap > td { border-top:6px so
 /* The card (overflow:hidden) and the scroll viewport clip a CSS bubble here, so the reset tip renders through the body-level .tn-bv-tooltip instead. */
 .tn-bv-reset-btn[data-tip]::after, .tn-bv-reset-btn[data-tip]::before { display:none; }
 /* ── Ironman / King of the Hill tap-to-win view ── */
-.tn-im-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; flex-wrap:wrap; gap:8px; }
 .tn-im-fight-num { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.6px; color:#718096; }
 .tn-im-king-badge { display:flex; align-items:center; gap:6px; background:#f0fff4; border:1px solid #9ae6b4; border-radius:20px; padding:5px 12px; }
 .tn-im-king-badge-crown { color:#d69e2e; font-size:13px; }
@@ -647,7 +644,6 @@ table.dataTable.tn-rank-ordered > tbody > tr.tn-tie-gap > td { border-top:6px so
 .tn-im-history-row:nth-child(odd) { background:#f7fafc; }
 .tn-im-history-fight { color:#a0aec0; font-size:10px; font-weight:700; margin-right:8px; }
 .tn-im-history-winner { font-weight:700; color:#276749; }
-.tn-im-history-loser { color:#a0aec0; text-decoration:line-through; }
 .tn-im-history-expand { padding:4px 8px; font-size:11px; color:#3182ce; cursor:pointer; font-weight:600; }
 .tn-im-history-expand:hover { text-decoration:underline; }
 .tn-im-qe-wrap { display:flex; align-items:center; gap:8px; background:#f7fafc; border:1px solid #e2e8f0; border-radius:8px; padding:6px 12px; }
@@ -697,7 +693,6 @@ table.dataTable.tn-rank-ordered > tbody > tr.tn-tie-gap > td { border-top:6px so
 .tn-bv-round-btn.tn-bv-round-btn-tb.active { background:#dd6b20; color:#fff; border-color:#dd6b20; }
 @keyframes tn-pill-pulse { 0%,100% { box-shadow:0 0 0 0 rgba(49,130,206,0); } 50% { box-shadow:0 0 0 5px rgba(49,130,206,0.38); } }
 .tn-bv-round-btn.tn-rr-next-pulse { animation:tn-pill-pulse 1.4s ease-in-out 3; }
-.tn-bv-section-label { font-size:11px; font-weight:700; color:#718096; text-transform:uppercase; letter-spacing:0.5px; margin:14px 0 8px; padding-bottom:4px; border-bottom:1px solid #e2e8f0; }
 .tn-bv-generate-bar { display:flex; align-items:center; gap:10px; padding:12px 14px; background:#f7fafc; border:1px dashed #e2e8f0; border-radius:8px; margin-bottom:14px; }
 .tn-bv-status-badge { font-size:11px; font-weight:700; padding:2px 8px; border-radius:10px; }
 .tn-bv-status-setup    { background:#e2e8f0; color:#718096; }
@@ -724,14 +719,6 @@ table.dataTable.tn-rank-ordered > tbody > tr.tn-tie-gap > td { border-top:6px so
 .tn-bv-bout-dot.tn-bd-1 { background:#276749; }
 .tn-bv-bout-dot.tn-bd-2 { background:#e53e3e; }
 .tn-bv-tbd-label { font-size:10px; color:#a0aec0; font-style:italic; }
-.tn-rr-standings { width:100%; border-collapse:collapse; font-size:12px; margin-top:18px; }
-.tn-rr-standings caption { font-size:11px; font-weight:700; color:#718096; text-transform:uppercase; letter-spacing:0.4px; text-align:left; padding:0 0 6px; caption-side:top; }
-.tn-rr-standings th { background:#f7fafc; padding:5px 10px; font-size:11px; font-weight:700; color:#718096; text-transform:uppercase; letter-spacing:0.4px; border-bottom:2px solid #e2e8f0; text-align:center; }
-.tn-rr-standings th:nth-child(2) { text-align:left; }
-.tn-rr-standings td { padding:6px 10px; border-bottom:1px solid #f0f4f8; color:#4a5568; text-align:center; }
-.tn-rr-standings td:nth-child(2) { font-weight:600; color:#2d3748; text-align:left; }
-.tn-rr-standings tr:last-child td { border-bottom:none; }
-.tn-rr-standings .tn-rr-std-top td { background:#f0fff4; }
 
 /* ================================================================
    ROUND ROBIN ENHANCEMENTS
@@ -1069,7 +1056,6 @@ table.dataTable.tn-rank-ordered > tbody > tr.tn-tie-gap > td { border-top:6px so
 	.tn-tab-nav { flex-wrap:wrap; overflow:hidden; overflow:clip; }
 	.tn-bv-round { min-width:150px; padding:0 8px; }
 	.tn-rr-round-body .tn-bv-match { min-width:100%; flex:1 1 100%; }
-	.tn-rr-standings th, .tn-rr-standings td { padding:5px 8px; font-size:12px; }
 }
 @media (max-width: 480px) {
 	/* Hero */
@@ -1325,7 +1311,6 @@ html[data-theme="dark"] .tn-team-member-tag { background:rgba(49,130,206,0.2); c
 html[data-theme="dark"] .tn-team-member-remove { color:#90cdf4; }
 html[data-theme="dark"] .tn-pill-warlord { background:rgba(180,83,9,0.25); color:#fbd38d; border-color:rgba(252,211,77,0.45); }
 html[data-theme="dark"] .tn-pill-knight  { background:rgba(56,161,105,0.2); color:#9ae6b4; border-color:rgba(154,230,180,0.4); }
-html[data-theme="dark"] .tn-pill-complete { background:rgba(56,161,105,0.2); color:#9ae6b4; border-color:rgba(154,230,180,0.4); }
 
 /* Bracket status badges */
 html[data-theme="dark"] .tn-bracket-status-setup { background:#2d3748; color:#a0aec0; }
@@ -1363,7 +1348,7 @@ html[data-theme="dark"] .tn-table td { color:#cbd5e0; border-bottom-color:#2d374
 html[data-theme="dark"] .tn-table [style*="color:#a0aec0"] { color:#a0aec0 !important; }
 html[data-theme="dark"] table.dataTable.tn-table > thead > tr > th { border-bottom-color:#4a5568; }
 html[data-theme="dark"] .tn-reg-chip { background:#2a4365; color:#90cdf4; border-color:#2c5282; }
-html[data-theme="dark"] .tn-team-chip { background:#2a4365; color:#90cdf4; border-color:#2c5282; }
+html[data-theme="dark"] .tn-team-chip { border-color:#2c5282; }
 html[data-theme="dark"] .tn-reg-unassigned { color:#718096; }
 html[data-theme="dark"] .tn-subtabs { background:#2d3748; border-color:#4a5568; }
 html[data-theme="dark"] .tn-subtab { color:#a0aec0; }
@@ -1463,7 +1448,6 @@ html[data-theme="dark"] .tn-im-section-title { color:#a0aec0; }
 html[data-theme="dark"] .tn-im-history-row:nth-child(odd) { background:#1a202c; }
 html[data-theme="dark"] .tn-im-history-fight { color:#718096; }
 html[data-theme="dark"] .tn-im-history-winner { color:#9ae6b4; }
-html[data-theme="dark"] .tn-im-history-loser { color:#718096; }
 html[data-theme="dark"] .tn-im-history-expand { color:#90cdf4; }
 html[data-theme="dark"] .tn-im-qe-wrap { background:#1a202c; border-color:#4a5568; }
 html[data-theme="dark"] .tn-im-qe-label { color:#a0aec0; }
@@ -1488,7 +1472,6 @@ html[data-theme="dark"] .tn-bv-round-btn.tn-bv-round-btn-tb:not(.active) { backg
 html[data-theme="dark"] .tn-bv-round-btn.tn-bv-round-btn-tb.active { background:#dd6b20; color:#fff; border-color:#dd6b20; }
 
 /* Section headers */
-html[data-theme="dark"] .tn-bv-section-label { color:#a0aec0; border-bottom-color:#4a5568; }
 html[data-theme="dark"] .tn-bv-generate-bar { background:#1a202c; border-color:#4a5568; }
 html[data-theme="dark"] .tn-bv-status-setup    { background:#4a5568; color:#cbd5e0; }
 html[data-theme="dark"] .tn-bv-status-active   { background:rgba(49,130,206,0.3); color:#90cdf4; }
@@ -1563,13 +1546,7 @@ html[data-theme="dark"] .tn-qb-ac-hdr, html[data-theme="dark"] .tn-qb-ac-sub { c
 html[data-theme="dark"] .tn-qb-ac-alias { border-top-color:#4a5568; }
 html[data-theme="dark"] .kn-ac-item.tn-qb-ac-hi { background:#2a4365; }
 
-/* Round-robin standings & matrix */
-html[data-theme="dark"] .tn-rr-standings caption { color:#a0aec0; }
-html[data-theme="dark"] .tn-rr-standings th { background:#1a202c; color:#a0aec0; border-bottom-color:#4a5568; }
-html[data-theme="dark"] .tn-rr-standings td { color:#cbd5e0; border-bottom-color:#2d3748; }
-html[data-theme="dark"] .tn-rr-standings td:nth-child(2) { color:#f7fafc; }
-html[data-theme="dark"] .tn-rr-standings .tn-rr-std-top td { background:rgba(56,161,105,0.15); }
-
+/* Round-robin view toggle & matrix */
 html[data-theme="dark"] .tn-rr-view-toggle { background:#2d3748; border-color:#4a5568; }
 html[data-theme="dark"] .tn-rr-view-toggle-btn { background:#2d3748; color:#a0aec0; }
 html[data-theme="dark"] .tn-rr-view-toggle-btn:first-child { border-right-color:#4a5568; }
@@ -1944,7 +1921,6 @@ html[data-theme="dark"] .tn-sheet-action-cancel { border-top-color:#2d3748; colo
 /* When the wizard is active on mobile, hide the desktop field layout and
    the legacy footer (the wizard injects its own footer + steps). */
 .tn-mobile .tn-overlay.tn-wiz-active .tn-field-row,
-.tn-mobile .tn-overlay.tn-wiz-active .tn-advanced-toggle,
 .tn-mobile .tn-overlay.tn-wiz-active #tn-addbracket-advanced,
 .tn-mobile .tn-overlay.tn-wiz-active #tn-editbracket-advanced,
 .tn-mobile .tn-overlay.tn-wiz-active .tn-modal-footer { display:none !important; }
@@ -2140,12 +2116,6 @@ html[data-theme="dark"] .tn-mobile .tn-wiz-footer { background:#1a202c; border-t
 	color:#718096;
 }
 
-/* 3-dot deck position indicator (consumer-optional; rendered by consumer
-   markup, styled here for convenience). */
-.tn-mobile .tn-deck-dots { display:flex; justify-content:center; gap:7px; padding:4px 0 2px; }
-.tn-mobile .tn-deck-dot { width:7px; height:7px; border-radius:50%; background:#cbd5e0; }
-.tn-mobile .tn-deck-dot.tn-deck-dot--on { background:#38a169; }
-
 /* ---- Dark-mode variants ---- */
 html[data-theme="dark"] .tn-mobile .tn-deck-card { border-color:#2d3748; background:#1a202c; }
 html[data-theme="dark"] .tn-mobile .tn-deck-card--full { box-shadow:0 2px 10px rgba(0,0,0,0.5); }
@@ -2155,8 +2125,6 @@ html[data-theme="dark"] .tn-mobile .tn-deck-compact-side { color:#cbd5e0; backgr
 html[data-theme="dark"] .tn-mobile .tn-deck-compact-p { color:#e2e8f0; }
 html[data-theme="dark"] .tn-mobile .tn-deck-compact-x { color:#718096; }
 html[data-theme="dark"] .tn-mobile .tn-deck-compact-row .tn-nu-p-seed { color:#a0aec0; }
-html[data-theme="dark"] .tn-mobile .tn-deck-dot { background:#4a5568; }
-html[data-theme="dark"] .tn-mobile .tn-deck-dot.tn-deck-dot--on { background:#48bb78; }
 
 /* =============================================
    MOBILE IRONMAN / KING-OF-THE-HILL DECK (Track R3)
@@ -8363,20 +8331,6 @@ function tnInitRosterTable() {
 		return null;
 	}
 
-	// Re-fetch the registered teams from the server, update TnConfig, re-render.
-	function refreshTeams() {
-		return fetch(TnConfig.uir + 'TournamentAjax/tournament/' + TnConfig.tournamentId + '/registeredteams')
-			.then(function(r) { return r.json(); })
-			.then(function(rd) {
-				if (rd && rd.status === 0) {
-					TnConfig.registeredTeams = rd.teams || [];
-					tnRenderTeamsRoster();
-					tnRenderTeamActions();
-				}
-				return rd;
-			});
-	}
-
 	// ---- Assign team to brackets modal ----
 	window.tnOpenTeamAssignModal = function(tnum) {
 		_teamAssignTnum = parseInt(tnum, 10) || 0;
@@ -8479,7 +8433,7 @@ function tnInitRosterTable() {
 				return;
 			}
 			// All succeeded. A full reload rebuilds roster + bracket cards, so skip the
-			// interim refreshTeams() the reload would immediately discard (#58).
+			// interim registered-teams refetch the reload would immediately discard (#58).
 			tnShowFeedback('tn-teamassign-feedback', 'Saved.', true);
 			setTimeout(function() { window.location.reload(); }, 600);
 		}).catch(function(err) {
@@ -13574,7 +13528,6 @@ window.tnSubmitQuickResult = function(matchId, result, event) {
 .tn-nu-btn-end.tn-nu-btn-end-tie:hover { background:#4a5568; border-color:#4a5568; }
 .tn-nu-btn-end.tn-nu-btn-end-show { display:inline-flex; }
 .tn-nu-btn-more { color:#a0aec0; font-size:11px; font-weight:600; padding:7px 8px; }
-.tn-nu-empty { font-size:12px; font-style:italic; color:#a0aec0; padding:4px 0; }
 .tn-nu-card.tn-nu-card-error { animation:tnNuCardErr 1.2s ease; }
 @keyframes tnNuCardErr { 0%,100% { box-shadow:none; } 20% { box-shadow:0 0 0 2px #e53e3e; background:#fff5f5; } }
 @media (max-width: 720px) {
@@ -13610,7 +13563,6 @@ html[data-theme="dark"] .tn-nu-btn-end:hover { background:#9b2c2c; border-color:
 html[data-theme="dark"] .tn-nu-btn-end.tn-nu-btn-end-tie { background:#4a5568; border-color:#4a5568; color:#cbd5e0; }
 html[data-theme="dark"] .tn-nu-btn-end.tn-nu-btn-end-tie:hover { background:#718096; border-color:#718096; color:#fff; }
 html[data-theme="dark"] .tn-nu-btn-more { color:#a0aec0; }
-html[data-theme="dark"] .tn-nu-empty { color:#a0aec0; }
 
 /* =============================================================
    Track R2 — mobile Bout List jump sheet. A scrollable list of EVERY
@@ -15041,7 +14993,6 @@ html[data-theme="dark"] .tn-team-chip { background:#2a4a6b; color:#90cdf4; }
 
 		var commitTimer = null;
 		var countdownTimer = null;
-		var originalScoreHTML = '';
 
 		function countWins(side){
 			return document.querySelectorAll('#tn-rr-pips-' + side + ' .tn-pip-win').length;

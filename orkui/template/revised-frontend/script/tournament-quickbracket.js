@@ -104,13 +104,17 @@
             });
     }
 
-    function isDraftBracket(bracketId) {
-        var bd = TnConfig.bracketData && TnConfig.bracketData[bracketId];
-        var b  = bd && bd.Bracket;
+    // A Quick Bracket in setup: an individual single/double-elim bracket with a fixed draw size.
+    function isQuickSetup(b) {
         return !!b && (parseInt(b.DrawSize, 10) || 0) > 0
             && (b.Method === 'single' || b.Method === 'double')
             && b.Participants === 'individual'
             && (!b.Status || b.Status === 'setup');
+    }
+
+    function isDraftBracket(bracketId) {
+        var bd = TnConfig.bracketData && TnConfig.bracketData[bracketId];
+        return isQuickSetup(bd && bd.Bracket);
     }
 
     var _starting = {};    // bracketId → true while a quickstart is in flight (double-click guard)
@@ -145,6 +149,7 @@
         return n;
     }
     function nextPow2(n) { var p = 1; while (p < n) p *= 2; return p; }
+    function drawSlots(eff) { return Math.max(4, nextPow2(eff)); }   // slots drawn for a draft of extent eff
     function byPid(a, b) { return (parseInt(a.ParticipantId, 10) || 0) - (parseInt(b.ParticipantId, 10) || 0); }
 
     // JS port of Tournament::bracket_seed_order — standard order (8 → [1,8,4,5,2,7,3,6]),
@@ -179,12 +184,7 @@
     }
 
     function isDraft(bd) {
-        var b = bd && bd.Bracket;
-        return !!b && (parseInt(b.DrawSize, 10) || 0) > 0
-            && (b.Method === 'single' || b.Method === 'double')
-            && b.Participants === 'individual'
-            && (!b.Status || b.Status === 'setup')
-            && Array.isArray(bd.Matches) && bd.Matches.length === 0;
+        return isQuickSetup(bd && bd.Bracket) && Array.isArray(bd.Matches) && bd.Matches.length === 0;
     }
 
     function draftMatches(bracketId, slots) {
@@ -219,7 +219,7 @@
         if (b.Method === 'double') container.appendChild(el('p', 'tn-qb-note', 'Second Chance bracket builds automatically on Start.'));
         var pMap = {};
         parts.forEach(function (p) { pMap[p.ParticipantId] = p; });
-        renderTree(container, draftMatches(bracketId, Math.max(4, nextPow2(_ctx.eff))), pMap);
+        renderTree(container, draftMatches(bracketId, drawSlots(_ctx.eff)), pMap);
         if (_ctx.canEdit) afterRender(container, bracketId);
     }
 
@@ -240,7 +240,7 @@
         var gap = false;
         for (var s = 1; s <= n; s++) if (!_ctx.seats[s]) { gap = true; break; }
         var slots = nextPow2(Math.max(n, 2)), byes = slots - n;
-        if (!gap && slots === Math.max(4, nextPow2(_ctx.eff))) return '';
+        if (!gap && slots === drawSlots(_ctx.eff)) return '';
         return 'Start seats ' + n + ' fighters in ' + (slots === 8 ? 'an ' : 'a ') + slots + '-slot draw'
             + (byes === 1 ? ' \u2014 bye to seed 1' : byes > 1 ? ' \u2014 byes to seeds 1\u2013' + byes : '');
     }
@@ -423,7 +423,7 @@
         var c = _ctx;
         if (!c || c.bracketId !== bid || !c.container || !c.container.isConnected) { _held[bid] = true; return; }
         var parts = c.bd.Participants || [], seats = seatEntrants(parts), eff = drawExtent(c.bd.Bracket, parts, seats);
-        if (Math.max(4, nextPow2(eff)) !== Math.max(4, nextPow2(c.eff))) { _held[bid] = true; return; }   // draw resized: repaint on close
+        if (drawSlots(eff) !== drawSlots(c.eff)) { _held[bid] = true; return; }   // draw resized: repaint on close
         c.seats = seats; c.eff = eff; c.placed = parts.length;
         var bar = c.container.querySelector('.tn-qb-toolbar');
         if (bar) bar.parentNode.replaceChild(buildToolbar(c.bd.Bracket, bid), bar);
@@ -514,6 +514,13 @@
         renderItems();
     }
 
+    // Act on an Enter that was waiting for the persona search to land.
+    function flushPendingEnter(ed) {
+        if (!ed.pendingEnter) return;
+        ed.pendingEnter = false;
+        if (ed.items[ed.hi]) pick(ed.items[ed.hi]);
+    }
+
     function search(term) {
         var ed = _ed;
         clearTimeout(ed.timer);
@@ -535,11 +542,11 @@
                 var w = indexOfKey(ed.wantHi);   // restored highlight that only exists among the results
                 ed.wantHi = '';
                 if (w >= 0) { ed.hi = w; renderItems(); }
-                if (ed.pendingEnter) { ed.pendingEnter = false; if (ed.items[ed.hi]) pick(ed.items[ed.hi]); }
+                flushPendingEnter(ed);
             }).catch(function () {
                 if (_ed !== ed || ed.req !== req) return;
                 ed.searching = false;
-                if (ed.pendingEnter) { ed.pendingEnter = false; if (ed.items[ed.hi]) pick(ed.items[ed.hi]); }
+                flushPendingEnter(ed);
             });
         }, 280);
     }
@@ -585,7 +592,7 @@
                 // Persona search still pending/in flight: wait for it rather than adding an alias.
                 var hl = _ed.items[_ed.hi];
                 if (term.length >= 2 && _ed.searching && hl && hl.kind === 'alias') { _ed.pendingEnter = true; return; }
-                if (_ed.items[_ed.hi]) pick(_ed.items[_ed.hi]);
+                if (hl) pick(hl);
             } else if (e.key === 'Escape') {
                 e.preventDefault();
                 closeEditor();
@@ -699,8 +706,7 @@
 
     // Persist a full seat map: Order[i] = participant id in seat i+1, 0 = empty seat.
     function commitSeats(bid, seatToPid) {
-        var bd = _ctx.bd, max = 0;
-        Object.keys(seatToPid).forEach(function (s) { max = Math.max(max, parseInt(s, 10)); });
+        var bd = _ctx.bd, max = maxSeatOf(seatToPid);
         var order = [];
         for (var s = 1; s <= max; s++) order.push(seatToPid[s] || 0);
         (bd.Participants || []).forEach(function (p) {   // optimistic

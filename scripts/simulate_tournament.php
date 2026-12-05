@@ -90,6 +90,19 @@ function sim_participant_id($detail) {
 	return (int)$detail;
 }
 
+/** Current ork_bracket.status for $bracket_id, or 'unknown'. */
+function sim_bracket_status($bracket_id) {
+	global $DB;
+	$r = $DB->query("SELECT status FROM ork_bracket WHERE bracket_id = $bracket_id");
+	return ($r && $r->next()) ? $r->status : 'unknown';
+}
+
+/** Participant rows of a bracket via the lib (empty on failure). */
+function sim_bracket_participants($T, $tournament_id, $bracket_id) {
+	$r = $T->GetParticipants(['TournamentId' => $tournament_id, 'BracketId' => $bracket_id]);
+	return ($r['Status'] === 0) ? $r['Detail'] : [];
+}
+
 /** Probabilistic match winner based on warrior_level */
 function pick_winner_result($wl1, $wl2) {
 	// Small % chance of forfeit/disqualified for variety (~3%)
@@ -129,28 +142,20 @@ sim_log("Scope: kingdom_id=$kingdom_id" . ($park_id ? ", park_id=$park_id" : "")
 
 $auth_mundane_id = 0;
 
-// 1. Try global admin
-$r = $DB->query("SELECT mundane_id FROM ork_authorization WHERE kingdom_id = 0 AND park_id = 0 AND role = 'admin' LIMIT 1");
-if ($r && $r->next() && (int)$r->mundane_id > 0) {
-	$auth_mundane_id = (int)$r->mundane_id;
-	sim_log("Using global admin mundane_id=$auth_mundane_id");
+// First match wins: global admin, then kingdom-level, then park-level authorization.
+$auth_lookups = [
+	'global admin'             => "SELECT mundane_id FROM ork_authorization WHERE kingdom_id = 0 AND park_id = 0 AND role = 'admin' LIMIT 1",
+	'kingdom-level authorized' => "SELECT mundane_id FROM ork_authorization WHERE kingdom_id = $kingdom_id AND role IN ('create','edit','admin') LIMIT 1",
+];
+if ($park_id) {
+	$auth_lookups['park-level authorized'] = "SELECT mundane_id FROM ork_authorization WHERE park_id = $park_id AND role IN ('create','edit','admin') LIMIT 1";
 }
-
-// 2. Try kingdom-level authorization
-if (!$auth_mundane_id) {
-	$r = $DB->query("SELECT mundane_id FROM ork_authorization WHERE kingdom_id = $kingdom_id AND role IN ('create','edit','admin') LIMIT 1");
+foreach ($auth_lookups as $auth_label => $auth_sql) {
+	$r = $DB->query($auth_sql);
 	if ($r && $r->next() && (int)$r->mundane_id > 0) {
 		$auth_mundane_id = (int)$r->mundane_id;
-		sim_log("Using kingdom-level authorized mundane_id=$auth_mundane_id");
-	}
-}
-
-// 3. Try park-level authorization
-if (!$auth_mundane_id && $park_id) {
-	$r = $DB->query("SELECT mundane_id FROM ork_authorization WHERE park_id = $park_id AND role IN ('create','edit','admin') LIMIT 1");
-	if ($r && $r->next() && (int)$r->mundane_id > 0) {
-		$auth_mundane_id = (int)$r->mundane_id;
-		sim_log("Using park-level authorized mundane_id=$auth_mundane_id");
+		sim_log("Using $auth_label mundane_id=$auth_mundane_id");
+		break;
 	}
 }
 
@@ -459,8 +464,7 @@ foreach ($bracket_configs as $bi => $bc) {
 
 	if ($bc['method'] === 'points') {
 		// Fill every participant's cell for every round via SavePointScore.
-		$pr_resp = $T->GetParticipants(['TournamentId' => $tournament_id, 'BracketId' => $bracket_id]);
-		$plist   = ($pr_resp['Status'] === 0) ? $pr_resp['Detail'] : [];
+		$plist   = sim_bracket_participants($T, $tournament_id, $bracket_id);
 		$prounds = (int)($bc['point_rounds'] ?? 3);
 		foreach ($plist as $pp) {
 			for ($rd = 1; $rd <= $prounds; $rd++) {
@@ -485,8 +489,7 @@ foreach ($bracket_configs as $bi => $bc) {
 		sim_log("  Points grid filled: $total_matches_posted cell(s) across $prounds round(s)");
 	} elseif ($bc['method'] === 'ironman') {
 		// Record a series of live fights among random pairs of the roster.
-		$pr_resp = $T->GetParticipants(['TournamentId' => $tournament_id, 'BracketId' => $bracket_id]);
-		$plist   = ($pr_resp['Status'] === 0) ? $pr_resp['Detail'] : [];
+		$plist   = sim_bracket_participants($T, $tournament_id, $bracket_id);
 		$pids    = array_map(fn($pp) => (int)$pp['ParticipantId'], $plist);
 		$fights  = max(count($pids) * 2, 12);
 		for ($f = 0; $f < $fights && count($pids) >= 2; $f++) {
@@ -514,8 +517,7 @@ foreach ($bracket_configs as $bi => $bc) {
 	// Annul withdrawal (round-robin only): pull one entrant with Mode='annul' before
 	// playing so their matches are voided and the bracket still completes in place.
 	if ($match_based && !empty($bc['withdraw_annul']) && $bc['method'] === 'round-robin') {
-		$pr_resp = $T->GetParticipants(['TournamentId' => $tournament_id, 'BracketId' => $bracket_id]);
-		$plist   = ($pr_resp['Status'] === 0) ? $pr_resp['Detail'] : [];
+		$plist = sim_bracket_participants($T, $tournament_id, $bracket_id);
 		if (!empty($plist)) {
 			$victim = (int)$plist[array_rand($plist)]['ParticipantId'];
 			$wr = $T->UpdateParticipantStatus([
@@ -553,8 +555,7 @@ foreach ($bracket_configs as $bi => $bc) {
 		$iteration++;
 
 		// Check bracket status first
-		$bstat_r = $DB->query("SELECT status FROM ork_bracket WHERE bracket_id = $bracket_id");
-		$bstat   = ($bstat_r && $bstat_r->next()) ? $bstat_r->status : 'unknown';
+		$bstat = sim_bracket_status($bracket_id);
 		if (in_array($bstat, ['complete', 'finalized'])) {
 			sim_log("  Bracket complete after $iteration iteration(s)");
 			break;
@@ -573,8 +574,7 @@ foreach ($bracket_configs as $bi => $bc) {
 		$pending = array_filter($all_matches, function($m) {
 			$p1 = (int)$m['Participant1Id'];
 			$p2 = (int)$m['Participant2Id'];
-			$has_result = !empty($m['Result']) && $m['Result'] !== null;
-			return !$has_result && ($p1 > 0 || $p2 > 0);
+			return empty($m['Result']) && ($p1 > 0 || $p2 > 0);
 		});
 
 		if (empty($pending)) {
@@ -720,8 +720,7 @@ foreach ($bracket_configs as $bi => $bc) {
 	}
 
 	// Final bracket status
-	$bstat_r = $DB->query("SELECT status FROM ork_bracket WHERE bracket_id = $bracket_id");
-	$bstat   = ($bstat_r && $bstat_r->next()) ? $bstat_r->status : 'unknown';
+	$bstat = sim_bracket_status($bracket_id);
 	sim_log("  Final bracket status: $bstat");
 
 	// Get standings for the summary

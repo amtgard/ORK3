@@ -2,6 +2,8 @@
 
 class Controller_TournamentAjax extends Controller
 {
+    private const BRACKET_METHODS = ['single', 'double', 'swiss', 'round-robin', 'ironman', 'points'];
+
     /** Returns a compact JSON error string from a model response array. */
     private function modelError(array $r): string
     {
@@ -15,6 +17,120 @@ class Controller_TournamentAjax extends Controller
             return json_encode(['status' => $r['Status'], 'error' => $det]);
         }
         return json_encode(['status' => $r['Status'], 'error' => $det !== '' ? "$msg: $det" : $msg]);
+    }
+
+    /**
+     * Echoes the model result: `{status: 0, ...$ok()}` on success, else the model error.
+     * $ok is only evaluated on success, so it may read success-only Detail shapes.
+     */
+    private function respond(array $r, callable $ok): void
+    {
+        echo ($r['Status'] == 0)
+            ? json_encode(array_merge(['status' => 0], $ok()))
+            : $this->modelError($r);
+    }
+
+    /** Emits a JSON error and ends the request. */
+    private function fail(string $error, int $status = 1): void
+    {
+        echo json_encode(['status' => $status, 'error' => $error]);
+        exit;
+    }
+
+    /** Ends the request with status 5 unless a user is logged in. */
+    private function requireLogin(): void
+    {
+        if (!isset($this->session->user_id)) {
+            $this->fail('Not logged in', 5);
+        }
+    }
+
+    /** Reads a positive integer from POST, or fails with $error. */
+    private function requirePostId(string $field, string $error): int
+    {
+        $id = (int)($_POST[$field] ?? 0);
+        if (!valid_id($id)) {
+            $this->fail($error);
+        }
+        return $id;
+    }
+
+    /** Digits-only integer from a route segment. */
+    private function routeId($segment): int
+    {
+        return (int)preg_replace('/[^0-9]/', '', $segment);
+    }
+
+    /** Model request carrying the session token and tournament id, then $fields. */
+    private function tokenRequest(int $tournament_id, array $fields = []): array
+    {
+        return array_merge([
+            'Token'        => $this->session->token,
+            'TournamentId' => $tournament_id,
+        ], $fields);
+    }
+
+    /**
+     * Bracket settings shared by addbracket and updatebracket, after validating that
+     * Style and Method are present and Method is a known bracket method.
+     */
+    private function postedBracketSettings(): array
+    {
+        $style  = trim($_POST['Style'] ?? '');
+        $method = trim($_POST['Method'] ?? '');
+        if (!strlen($style) || !strlen($method)) {
+            $this->fail('Style and method are required.');
+        }
+        if (!in_array($method, self::BRACKET_METHODS, true)) {
+            $this->fail('Invalid bracket method.');
+        }
+        return [
+            'Style'           => $style,
+            'StyleNote'       => trim($_POST['StyleNote'] ?? ''),
+            'Method'          => $method,
+            'Rings'           => max(1, min(20, (int)($_POST['Rings'] ?? 1))),
+            'Participants'    => trim($_POST['Participants'] ?? 'individual'),
+            'Seeding'         => trim($_POST['Seeding'] ?? 'random'),
+            'DurationMinutes' => max(0, (int)($_POST['DurationMinutes'] ?? 0)),
+            'BestOf'          => (int)($_POST['BestOf'] ?? 1),
+            'PointRounds'     => (int)($_POST['PointRounds'] ?? 0),
+            'PointMode'       => trim($_POST['PointMode'] ?? ''),
+            'PointScale'      => trim($_POST['PointScale'] ?? ''),
+        ];
+    }
+
+    /**
+     * Team roster from a decoded Members payload: at most 64 entries (an abuse bound,
+     * not a game rule), keeping only entries with a valid MundaneId.
+     */
+    private function cleanMembers(array $decoded): array
+    {
+        if (count($decoded) > 64) {
+            $this->fail('Too many team members.');
+        }
+        $members = [];
+        foreach ($decoded as $m) {
+            if (is_array($m) && valid_id($m['MundaneId'] ?? 0)) {
+                $members[] = ['MundaneId' => (int)$m['MundaneId']];
+            }
+        }
+        return $members;
+    }
+
+    /**
+     * Non-empty JSON list of positive integers from POST $field (at most 500 entries
+     * before filtering), or fails with the matching error.
+     */
+    private function postedNumberList(string $field, string $missingError, string $tooManyError): array
+    {
+        $nums = json_decode(trim($_POST[$field] ?? ''), true);
+        if (!is_array($nums) || count($nums) === 0) {
+            $this->fail($missingError);
+        }
+        if (count($nums) > 500) {
+            $this->fail($tooManyError);
+        }
+        return array_values(array_filter(array_map('intval', $nums), fn ($n) => $n > 0));
     }
 
     /**
@@ -98,12 +214,11 @@ class Controller_TournamentAjax extends Controller
             exit;
         }
         $parts         = explode('/', $p ?? '');
-        $tournament_id = (int)preg_replace('/[^0-9]/', '', $parts[0] ?? '');
+        $tournament_id = $this->routeId($parts[0] ?? '');
         $action        = $parts[1] ?? '';
 
         if (!valid_id($tournament_id)) {
-            echo json_encode(['status' => 1, 'error' => 'Invalid tournament ID']);
-            exit;
+            $this->fail('Invalid tournament ID');
         }
 
         $this->load_model('Tournament');
@@ -112,25 +227,20 @@ class Controller_TournamentAjax extends Controller
         // These expose read-only data only; no mutation is reachable here.
         if ($action === 'version') {
             $r = $this->Tournament->get_version(['TournamentId' => $tournament_id]);
-            echo ($r['Status'] == 0)
-                ? json_encode(['status' => 0, 'version' => $r['Detail']['Version'] ?? ''])
-                : $this->modelError($r);
+            $this->respond($r, fn () => ['version' => $r['Detail']['Version'] ?? '']);
             exit;
 
         } elseif ($action === 'seq') {
-            $known = (int)preg_replace('/[^0-9]/', '', $_GET['known'] ?? '0');
+            $known = $this->routeId($_GET['known'] ?? '0');
             $r = $this->Tournament->get_seq(['TournamentId' => $tournament_id, 'Known' => $known]);
-            echo ($r['Status'] == 0)
-                ? json_encode([
-                    'status' => 0,
-                    'seq'    => (int)($r['Detail']['Seq'] ?? 0),
-                    'resync' => !empty($r['Detail']['Resync']),
-                ])
-                : $this->modelError($r);
+            $this->respond($r, fn () => [
+                'seq'    => (int)($r['Detail']['Seq'] ?? 0),
+                'resync' => !empty($r['Detail']['Resync']),
+            ]);
             exit;
 
         } elseif ($action === 'changes') {
-            $since = (int)preg_replace('/[^0-9]/', '', $_GET['since'] ?? '0');
+            $since = $this->routeId($_GET['since'] ?? '0');
             $r = $this->Tournament->get_changes(['TournamentId' => $tournament_id, 'Since' => $since]);
             if ($r['Status'] != 0) {
                 echo $this->modelError($r);
@@ -156,9 +266,7 @@ class Controller_TournamentAjax extends Controller
 
         } elseif ($action === 'brackets') {
             $r = $this->Tournament->get_brackets($tournament_id);
-            echo ($r['Status'] == 0)
-                ? json_encode(['status' => 0, 'brackets' => $r['Detail'] ?? []])
-                : $this->modelError($r);
+            $this->respond($r, fn () => ['brackets' => $r['Detail'] ?? []]);
             exit;
 
         } elseif ($action === 'standings') {
@@ -210,519 +318,277 @@ class Controller_TournamentAjax extends Controller
         }
 
         // ── All other tournament actions require a logged-in session ──
-        if (!isset($this->session->user_id)) {
-            echo json_encode(['status' => 5, 'error' => 'Not logged in']);
-            exit;
-        }
+        $this->requireLogin();
 
         // Ownership cross-check (#3): any BracketId supplied in a tournament-level POST
         // must belong to the tournament named in the route.
         $post_bid = (int)($_POST['BracketId'] ?? 0);
         if ($post_bid > 0 && !$this->bracketBelongsTo($post_bid, $tournament_id)) {
-            echo json_encode(['status' => 1, 'error' => 'Bracket does not belong to this tournament.']);
-            exit;
+            $this->fail('Bracket does not belong to this tournament.');
         }
 
         if ($action === 'reeves') {
-            $r = $this->Tournament->get_reeves([
-                'Token'        => $this->session->token,
-                'TournamentId' => $tournament_id,
-            ]);
-            echo ($r['Status'] == 0)
-                ? json_encode(['status' => 0, 'reeves' => $r['Detail'] ?? []])
-                : $this->modelError($r);
+            $r = $this->Tournament->get_reeves($this->tokenRequest($tournament_id));
+            $this->respond($r, fn () => ['reeves' => $r['Detail'] ?? []]);
 
         } elseif ($action === 'addreeve') {
-            $mundaneId = (int)($_POST['MundaneId'] ?? 0);
+            $mundaneId = $this->requirePostId('MundaneId', 'MundaneId required.');
             $role      = trim($_POST['Role'] ?? '');
-            if (!valid_id($mundaneId)) {
-                echo json_encode(['status' => 1, 'error' => 'MundaneId required.']);
-                exit;
-            }
             if (!in_array($role, ['organizer', 'bracket_runner'], true)) {
-                echo json_encode(['status' => 1, 'error' => 'Invalid role.']);
-                exit;
+                $this->fail('Invalid role.');
             }
-            $r = $this->Tournament->add_reeve([
-                'Token'        => $this->session->token,
-                'TournamentId' => $tournament_id,
-                'MundaneId'    => $mundaneId,
-                'Role'         => $role,
-            ]);
-            echo ($r['Status'] == 0)
-                ? json_encode(['status' => 0, 'mundaneId' => $mundaneId, 'role' => $role])
-                : $this->modelError($r);
+            $r = $this->Tournament->add_reeve($this->tokenRequest($tournament_id, [
+                'MundaneId' => $mundaneId,
+                'Role'      => $role,
+            ]));
+            $this->respond($r, fn () => ['mundaneId' => $mundaneId, 'role' => $role]);
 
         } elseif ($action === 'removereeve') {
-            $mundaneId = (int)($_POST['MundaneId'] ?? 0);
-            if (!valid_id($mundaneId)) {
-                echo json_encode(['status' => 1, 'error' => 'MundaneId required.']);
-                exit;
-            }
-            $r = $this->Tournament->remove_reeve([
-                'Token'        => $this->session->token,
-                'TournamentId' => $tournament_id,
-                'MundaneId'    => $mundaneId,
-            ]);
-            echo ($r['Status'] == 0)
-                ? json_encode(['status' => 0, 'mundaneId' => $mundaneId])
-                : $this->modelError($r);
+            $mundaneId = $this->requirePostId('MundaneId', 'MundaneId required.');
+            $r = $this->Tournament->remove_reeve($this->tokenRequest($tournament_id, [
+                'MundaneId' => $mundaneId,
+            ]));
+            $this->respond($r, fn () => ['mundaneId' => $mundaneId]);
 
         } elseif ($action === 'presence') {
             // Ephemeral reeve presence heartbeat (#36): records that this reeve is
             // viewing $bid and returns the roster of currently-present reeves so the
             // client can render an "others here" badge. BracketId 0 = no bracket selected.
-            $bid = (int)($_POST['BracketId'] ?? 0);
-            $r = $this->Tournament->reeve_presence([
-                'Token'        => $this->session->token,
-                'TournamentId' => $tournament_id,
-                'BracketId'    => $bid,
-            ]);
-            echo ($r['Status'] == 0)
-                ? json_encode(['status' => 0, 'presence' => $r['Detail']['presence'] ?? []])
-                : $this->modelError($r);
+            $r = $this->Tournament->reeve_presence($this->tokenRequest($tournament_id, [
+                'BracketId' => $post_bid,
+            ]));
+            $this->respond($r, fn () => ['presence' => $r['Detail']['presence'] ?? []]);
 
         } elseif ($action === 'addbracket') {
-            $style = trim($_POST['Style']  ?? '');
-            $method = trim($_POST['Method'] ?? '');
-            if (!strlen($style) || !strlen($method)) {
-                echo json_encode(['status' => 1, 'error' => 'Style and method are required.']);
-                exit;
-            }
-            $allowed_methods = ['single','double','swiss','round-robin','ironman','points'];
-            if (!in_array($method, $allowed_methods, true)) {
-                echo json_encode(['status' => 1, 'error' => 'Invalid bracket method.']);
-                exit;
-            }
-            $r = $this->Tournament->add_bracket([
-                'Token'        => $this->session->token,
-                'TournamentId' => $tournament_id,
-                'Style'        => $style,
-                'StyleNote'    => trim($_POST['StyleNote']   ?? ''),
-                'Method'       => $method,
-                'Rings'        => max(1, min(20, (int)($_POST['Rings'] ?? 1))),
-                'Participants' => trim($_POST['Participants'] ?? 'individual'),
-                'Seeding'         => trim($_POST['Seeding']         ?? 'random'),
-                'DurationMinutes' => max(0, (int)($_POST['DurationMinutes'] ?? 0)),
-                'BestOf'          => (int)($_POST['BestOf'] ?? 1),
-                'PointRounds'    => (int)($_POST['PointRounds'] ?? 0),
-                'PointMode'      => trim($_POST['PointMode'] ?? ''),
-                'PointScale'     => trim($_POST['PointScale'] ?? ''),
-            ]);
-            echo ($r['Status'] == 0)
-                ? json_encode(['status' => 0, 'bracketId' => (int)($r['Detail'] ?? 0)])
-                : $this->modelError($r);
+            $r = $this->Tournament->add_bracket(
+                $this->tokenRequest($tournament_id, $this->postedBracketSettings())
+            );
+            $this->respond($r, fn () => ['bracketId' => (int)($r['Detail'] ?? 0)]);
 
         } elseif ($action === 'quickbracket') {
-            $r = $this->Tournament->create_quick_bracket([
-                'Token'        => $this->session->token,
-                'TournamentId' => $tournament_id,
-                'Method'       => trim($_POST['Method'] ?? ''),
-                'DrawSize'     => (int)($_POST['DrawSize'] ?? 0),
-            ]);
-            echo ($r['Status'] == 0)
-                ? json_encode(['status' => 0, 'bracketId' => (int)($r['Detail'] ?? 0)])
-                : $this->modelError($r);
+            $r = $this->Tournament->create_quick_bracket($this->tokenRequest($tournament_id, [
+                'Method'   => trim($_POST['Method'] ?? ''),
+                'DrawSize' => (int)($_POST['DrawSize'] ?? 0),
+            ]));
+            $this->respond($r, fn () => ['bracketId' => (int)($r['Detail'] ?? 0)]);
 
         } elseif ($action === 'generate') {
-            $bracket_id = (int)($_POST['BracketId'] ?? 0);
-            if (!valid_id($bracket_id)) {
-                echo json_encode(['status' => 1, 'error' => 'BracketId required.']);
-                exit;
-            }
-            $r = $this->Tournament->generate_matches([
-                'Token'        => $this->session->token,
-                'TournamentId' => $tournament_id,
-                'BracketId'    => $bracket_id,
-                'ActionId'     => trim($_POST['ActionId'] ?? ''),
-            ]);
-            echo ($r['Status'] == 0)
-                ? json_encode(['status' => 0, 'bracketId' => (int)($r['Detail'] ?? 0)])
-                : $this->modelError($r);
+            $bracket_id = $this->requirePostId('BracketId', 'BracketId required.');
+            $r = $this->Tournament->generate_matches($this->tokenRequest($tournament_id, [
+                'BracketId' => $bracket_id,
+                'ActionId'  => trim($_POST['ActionId'] ?? ''),
+            ]));
+            $this->respond($r, fn () => ['bracketId' => (int)($r['Detail'] ?? 0)]);
 
         } elseif ($action === 'updatebracket') {
             // Manage-permission check first, so a non-manager gets NoAuthorization rather
             // than field-validation feedback. UpdateBracket re-checks it in the lib.
-            $auth = $this->Tournament->auth_check([
-                'Token'        => $this->session->token,
-                'TournamentId' => $tournament_id,
-            ]);
+            $auth = $this->Tournament->auth_check($this->tokenRequest($tournament_id));
             if ($auth['Status'] != 0) {
                 echo $this->modelError($auth);
                 exit;
             }
-            $bracket_id = (int)($_POST['BracketId'] ?? 0);
-            if (!valid_id($bracket_id)) {
-                echo json_encode(['status' => 1, 'error' => 'BracketId required.']);
-                exit;
-            }
-            $style = trim($_POST['Style'] ?? '');
-            $method = trim($_POST['Method'] ?? '');
-            if (!strlen($style) || !strlen($method)) {
-                echo json_encode(['status' => 1, 'error' => 'Style and method are required.']);
-                exit;
-            }
-            $allowed_methods = ['single','double','swiss','round-robin','ironman','points'];
-            if (!in_array($method, $allowed_methods, true)) {
-                echo json_encode(['status' => 1, 'error' => 'Invalid bracket method.']);
-                exit;
-            }
-            $r = $this->Tournament->update_bracket(array_merge([
-                'Token'        => $this->session->token,
-                'TournamentId' => $tournament_id,
-                'BracketId'    => $bracket_id,
-                'Style'        => $style,
-                'StyleNote'    => trim($_POST['StyleNote']   ?? ''),
-                'Method'       => $method,
-                'Rings'        => max(1, min(20, (int)($_POST['Rings'] ?? 1))),
-                'Participants' => trim($_POST['Participants'] ?? 'individual'),
-                'Seeding'         => trim($_POST['Seeding']         ?? 'random'),
-                'DurationMinutes' => max(0, (int)($_POST['DurationMinutes'] ?? 0)),
-                'BestOf'          => (int)($_POST['BestOf'] ?? 1),
-                'PointRounds'    => (int)($_POST['PointRounds'] ?? 0),
-                'PointMode'      => trim($_POST['PointMode'] ?? ''),
-                'PointScale'     => trim($_POST['PointScale'] ?? ''),
-                'ActionId'       => trim($_POST['ActionId'] ?? ''),
+            $bracket_id = $this->requirePostId('BracketId', 'BracketId required.');
+            $fields = array_merge(
+                ['BracketId' => $bracket_id],
+                $this->postedBracketSettings(),
+                ['ActionId' => trim($_POST['ActionId'] ?? '')]
+            );
             // Only forward FirstRoundMode when the client actually sent it, so an edit
             // that didn't offer the control leaves the stored value untouched.
-            ], isset($_POST['FirstRoundMode']) ? ['FirstRoundMode' => trim($_POST['FirstRoundMode'])] : []));
-            echo ($r['Status'] == 0)
-                ? json_encode(['status' => 0, 'bracketId' => (int)($r['Detail'] ?? 0)])
-                : $this->modelError($r);
+            if (isset($_POST['FirstRoundMode'])) {
+                $fields['FirstRoundMode'] = trim($_POST['FirstRoundMode']);
+            }
+            $r = $this->Tournament->update_bracket($this->tokenRequest($tournament_id, $fields));
+            $this->respond($r, fn () => ['bracketId' => (int)($r['Detail'] ?? 0)]);
 
         } elseif ($action === 'confirmationmatch') {
-            $bracket_id = (int)($_POST['BracketId'] ?? 0);
-            if (!valid_id($bracket_id)) {
-                echo json_encode(['status' => 1, 'error' => 'BracketId required.']);
-                exit;
-            }
-            $r = $this->Tournament->create_confirmation_match([
-                'Token'        => $this->session->token,
-                'TournamentId' => $tournament_id,
-                'BracketId'    => $bracket_id,
-            ]);
-            echo ($r['Status'] == 0)
-                ? json_encode(['status' => 0, 'matchId' => (int)($r['Detail'] ?? 0)])
-                : $this->modelError($r);
+            $bracket_id = $this->requirePostId('BracketId', 'BracketId required.');
+            $r = $this->Tournament->create_confirmation_match($this->tokenRequest($tournament_id, [
+                'BracketId' => $bracket_id,
+            ]));
+            $this->respond($r, fn () => ['matchId' => (int)($r['Detail'] ?? 0)]);
 
         } elseif ($action === 'tiebreakerfor3rd') {
-            $bracket_id = (int)($_POST['BracketId'] ?? 0);
-            if (!valid_id($bracket_id)) {
-                echo json_encode(['status' => 1, 'error' => 'BracketId required.']);
-                exit;
-            }
-            $r = $this->Tournament->create_tiebreaker_match([
-                'Token'        => $this->session->token,
-                'TournamentId' => $tournament_id,
-                'BracketId'    => $bracket_id,
-            ]);
-            echo ($r['Status'] == 0)
-                ? json_encode(['status' => 0, 'matchId' => (int)($r['Detail'] ?? 0)])
-                : $this->modelError($r);
+            $bracket_id = $this->requirePostId('BracketId', 'BracketId required.');
+            $r = $this->Tournament->create_tiebreaker_match($this->tokenRequest($tournament_id, [
+                'BracketId' => $bracket_id,
+            ]));
+            $this->respond($r, fn () => ['matchId' => (int)($r['Detail'] ?? 0)]);
 
         } elseif ($action === 'roundrobintiebreaker') {
-            $bracket_id = (int)($_POST['BracketId'] ?? 0);
-            if (!valid_id($bracket_id)) {
-                echo json_encode(['status' => 1, 'error' => 'BracketId required.']);
-                exit;
-            }
-            $r = $this->Tournament->create_round_robin_tiebreaker([
-                'Token'        => $this->session->token,
-                'TournamentId' => $tournament_id,
-                'BracketId'    => $bracket_id,
-            ]);
-            echo ($r['Status'] == 0)
-                ? json_encode(['status' => 0, 'detail' => $r['Detail']])
-                : $this->modelError($r);
+            $bracket_id = $this->requirePostId('BracketId', 'BracketId required.');
+            $r = $this->Tournament->create_round_robin_tiebreaker($this->tokenRequest($tournament_id, [
+                'BracketId' => $bracket_id,
+            ]));
+            $this->respond($r, fn () => ['detail' => $r['Detail']]);
 
         } elseif ($action === 'roundrobindecline') {
-            $bracket_id = (int)($_POST['BracketId'] ?? 0);
-            if (!valid_id($bracket_id)) {
-                echo json_encode(['status' => 1, 'error' => 'BracketId required.']);
-                exit;
-            }
-            $r = $this->Tournament->decline_round_robin_tiebreaker([
-                'Token'        => $this->session->token,
-                'TournamentId' => $tournament_id,
-                'BracketId'    => $bracket_id,
-            ]);
-            echo ($r['Status'] == 0)
-                ? json_encode(['status' => 0, 'bracketId' => $bracket_id])
-                : $this->modelError($r);
+            $bracket_id = $this->requirePostId('BracketId', 'BracketId required.');
+            $r = $this->Tournament->decline_round_robin_tiebreaker($this->tokenRequest($tournament_id, [
+                'BracketId' => $bracket_id,
+            ]));
+            $this->respond($r, fn () => ['bracketId' => $bracket_id]);
 
         } elseif ($action === 'completebracket') {
-            $bracket_id = (int)($_POST['BracketId'] ?? 0);
-            if (!valid_id($bracket_id)) {
-                echo json_encode(['status' => 1, 'error' => 'BracketId required.']);
-                exit;
-            }
-            $r = $this->Tournament->complete_bracket([
-                'Token'        => $this->session->token,
-                'TournamentId' => $tournament_id,
-                'BracketId'    => $bracket_id,
-                'WaiveReset'   => (int)($_POST['WaiveReset'] ?? 0),
-                'ActionId'     => trim($_POST['ActionId'] ?? ''),
-            ]);
-            echo ($r['Status'] == 0)
-                ? json_encode(['status' => 0, 'bracketId' => $bracket_id])
-                : $this->modelError($r);
-
+            $bracket_id = $this->requirePostId('BracketId', 'BracketId required.');
+            $r = $this->Tournament->complete_bracket($this->tokenRequest($tournament_id, [
+                'BracketId'  => $bracket_id,
+                'WaiveReset' => (int)($_POST['WaiveReset'] ?? 0),
+                'ActionId'   => trim($_POST['ActionId'] ?? ''),
+            ]));
+            $this->respond($r, fn () => ['bracketId' => $bracket_id]);
 
         } elseif ($action === 'deletebracket') {
-            $bracket_id = (int)($_POST['BracketId'] ?? 0);
-            if (!valid_id($bracket_id)) {
-                echo json_encode(['status' => 1, 'error' => 'BracketId required.']);
-                exit;
-            }
-            $r = $this->Tournament->delete_bracket([
-                'Token'        => $this->session->token,
-                'TournamentId' => $tournament_id,
-                'BracketId'    => $bracket_id,
-                'ActionId'     => trim($_POST['ActionId'] ?? ''),
-            ]);
-            echo ($r['Status'] == 0)
-                ? json_encode(['status' => 0, 'bracketId' => $bracket_id])
-                : $this->modelError($r);
+            $bracket_id = $this->requirePostId('BracketId', 'BracketId required.');
+            $r = $this->Tournament->delete_bracket($this->tokenRequest($tournament_id, [
+                'BracketId' => $bracket_id,
+                'ActionId'  => trim($_POST['ActionId'] ?? ''),
+            ]));
+            $this->respond($r, fn () => ['bracketId' => $bracket_id]);
 
         } elseif ($action === 'savestandingspoints') {
             $points_raw = trim($_POST['Points'] ?? '');
             if ($points_raw === '') {
-                echo json_encode(['status' => 1, 'error' => 'Points data is required.']);
-                exit;
+                $this->fail('Points data is required.');
             }
             $points_arr = json_decode($points_raw, true);
             if (!is_array($points_arr)) {
-                echo json_encode(['status' => 1, 'error' => 'Invalid points data.']);
-                exit;
+                $this->fail('Invalid points data.');
             }
-            $r = $this->Tournament->save_standings_points([
-                'Token'        => $this->session->token,
-                'TournamentId' => $tournament_id,
-                'Points'       => $points_arr,
-            ]);
-            echo ($r['Status'] == 0)
-                ? json_encode(['status' => 0, 'points' => $r['Detail'] ?? []])
-                : $this->modelError($r);
+            $r = $this->Tournament->save_standings_points($this->tokenRequest($tournament_id, [
+                'Points' => $points_arr,
+            ]));
+            $this->respond($r, fn () => ['points' => $r['Detail'] ?? []]);
 
         } elseif ($action === 'savepointscore') {
-            $bracket_id = (int)($_POST['BracketId'] ?? 0);
-            if (!valid_id($bracket_id)) {
-                echo json_encode(['status' => 1, 'error' => 'BracketId required.']);
-                exit;
-            }
-            $participant_id = (int)($_POST['ParticipantId'] ?? 0);
-            $round = (int)($_POST['Round'] ?? 0);
-            $points = (isset($_POST['Points']) && $_POST['Points'] !== '') ? trim($_POST['Points']) : null;
-            $actionId = trim($_POST['ActionId'] ?? '');
-            $r = $this->Tournament->save_point_score([
-                'Token'         => $this->session->token,
-                'TournamentId'  => $tournament_id,
+            $bracket_id = $this->requirePostId('BracketId', 'BracketId required.');
+            $r = $this->Tournament->save_point_score($this->tokenRequest($tournament_id, [
                 'BracketId'     => $bracket_id,
-                'ParticipantId' => $participant_id,
-                'Round'         => $round,
-                'Points'        => $points,
-                'ActionId'      => $actionId,
-            ]);
-            echo ($r['Status'] == 0)
-                ? json_encode(['status' => 0, 'detail' => $r['Detail'], 'seq' => (int)($r['Detail']['Seq'] ?? 0)])
-                : $this->modelError($r);
+                'ParticipantId' => (int)($_POST['ParticipantId'] ?? 0),
+                'Round'         => (int)($_POST['Round'] ?? 0),
+                'Points'        => (isset($_POST['Points']) && $_POST['Points'] !== '') ? trim($_POST['Points']) : null,
+                'ActionId'      => trim($_POST['ActionId'] ?? ''),
+            ]));
+            $this->respond($r, fn () => ['detail' => $r['Detail'], 'seq' => (int)($r['Detail']['Seq'] ?? 0)]);
 
         } elseif ($action === 'addpointsround') {
-            $bracket_id = (int)($_POST['BracketId'] ?? 0);
-            if (!valid_id($bracket_id)) {
-                echo json_encode(['status' => 1, 'error' => 'BracketId required.']);
-                exit;
-            }
-            $actionId = trim($_POST['ActionId'] ?? '');
-            $r = $this->Tournament->add_points_round([
-                'Token'        => $this->session->token,
-                'TournamentId' => $tournament_id,
-                'BracketId'    => $bracket_id,
-                'ActionId'     => $actionId,
-            ]);
-            echo ($r['Status'] == 0)
-                ? json_encode(['status' => 0, 'detail' => $r['Detail'], 'seq' => (int)($r['Detail']['Seq'] ?? 0)])
-                : $this->modelError($r);
+            $bracket_id = $this->requirePostId('BracketId', 'BracketId required.');
+            $r = $this->Tournament->add_points_round($this->tokenRequest($tournament_id, [
+                'BracketId' => $bracket_id,
+                'ActionId'  => trim($_POST['ActionId'] ?? ''),
+            ]));
+            $this->respond($r, fn () => ['detail' => $r['Detail'], 'seq' => (int)($r['Detail']['Seq'] ?? 0)]);
 
         } elseif ($action === 'updatetournament') {
             $name = trim($_POST['Name'] ?? '');
             if (!strlen($name)) {
-                echo json_encode(['status' => 1, 'error' => 'Name is required.']);
-                exit;
+                $this->fail('Name is required.');
             }
-            $r = $this->Tournament->update_tournament([
-                'Token'                 => $this->session->token,
-                'TournamentId'          => $tournament_id,
+            $r = $this->Tournament->update_tournament($this->tokenRequest($tournament_id, [
                 'Name'                  => $name,
                 'Description'           => trim($_POST['Description'] ?? ''),
-                'Url'                   => trim($_POST['Url']         ?? ''),
-                'When'                  => trim($_POST['When']        ?? ''),
-                'ParkId'                => (int)($_POST['ParkId']                ?? 0),
-                'KingdomId'             => (int)($_POST['KingdomId']             ?? 0),
+                'Url'                   => trim($_POST['Url'] ?? ''),
+                'When'                  => trim($_POST['When'] ?? ''),
+                'ParkId'                => (int)($_POST['ParkId'] ?? 0),
+                'KingdomId'             => (int)($_POST['KingdomId'] ?? 0),
                 'EventCalendarDetailId' => (int)($_POST['EventCalendarDetailId'] ?? 0),
                 'ActionId'              => trim($_POST['ActionId'] ?? ''),
-            ]);
-            echo ($r['Status'] == 0)
-                ? json_encode(['status' => 0, 'tournamentId' => $tournament_id])
-                : $this->modelError($r);
+            ]));
+            $this->respond($r, fn () => ['tournamentId' => $tournament_id]);
 
         } elseif ($action === 'copybracket') {
-            $source_bid = (int)($_POST['BracketId'] ?? 0);
-            if (!valid_id($source_bid)) {
-                echo json_encode(['status' => 1, 'error' => 'Source BracketId required.']);
-                exit;
-            }
-            $r = $this->Tournament->add_bracket([
-                'Token'        => $this->session->token,
-                'TournamentId' => $tournament_id,
-                'CopyOfId'     => $source_bid,
-            ]);
-            echo ($r['Status'] == 0)
-                ? json_encode(['status' => 0, 'bracketId' => (int)($r['Detail'] ?? 0)])
-                : $this->modelError($r);
+            $source_bid = $this->requirePostId('BracketId', 'Source BracketId required.');
+            $r = $this->Tournament->add_bracket($this->tokenRequest($tournament_id, [
+                'CopyOfId' => $source_bid,
+            ]));
+            $this->respond($r, fn () => ['bracketId' => (int)($r['Detail'] ?? 0)]);
 
         } elseif ($action === 'registrants') {
             // Tournament-level roster: registered participants (bracket_id IS NULL),
             // each decorated with the brackets they are currently assigned to.
-            $r = $this->Tournament->get_registrants([
-                'Token'        => $this->session->token,
-                'TournamentId' => $tournament_id,
-            ]);
-            echo ($r['Status'] == 0)
-                ? json_encode(['status' => 0, 'registrants' => $r['Detail'] ?? []])
-                : $this->modelError($r);
+            $r = $this->Tournament->get_registrants($this->tokenRequest($tournament_id));
+            $this->respond($r, fn () => ['registrants' => $r['Detail'] ?? []]);
 
         } elseif ($action === 'register') {
             // Register an individual at the tournament level (no bracket required).
-            $alias     = trim($_POST['Alias']      ?? '');
+            $alias     = trim($_POST['Alias'] ?? '');
             $mundaneId = (int)($_POST['MundaneId'] ?? 0);
             if (!strlen($alias) && !valid_id($mundaneId)) {
-                echo json_encode(['status' => 1, 'error' => 'An Alias or player is required.']);
-                exit;
+                $this->fail('An Alias or player is required.');
             }
-            $r = $this->Tournament->register_participant([
-                'Token'        => $this->session->token,
-                'TournamentId' => $tournament_id,
-                'Alias'        => $alias,
-                'MundaneId'    => $mundaneId,
-                'UnitId'       => (int)($_POST['UnitId']    ?? 0),
-                'ParkId'       => (int)($_POST['ParkId']    ?? 0),
-                'KingdomId'    => (int)($_POST['KingdomId'] ?? 0),
-            ]);
-            if ($r['Status'] == 0) {
+            $r = $this->Tournament->register_participant($this->tokenRequest($tournament_id, [
+                'Alias'     => $alias,
+                'MundaneId' => $mundaneId,
+                'UnitId'    => (int)($_POST['UnitId'] ?? 0),
+                'ParkId'    => (int)($_POST['ParkId'] ?? 0),
+                'KingdomId' => (int)($_POST['KingdomId'] ?? 0),
+            ]));
+            $this->respond($r, function () use ($r) {
                 $detail = $r['Detail'];
-                echo json_encode([
-                    'status'            => 0,
+                return [
                     'participantNumber' => is_array($detail) ? (int)($detail['ParticipantNumber'] ?? 0) : 0,
                     'registrationId'    => is_array($detail) ? (int)($detail['RegistrationId'] ?? 0) : (int)$detail,
                     'alreadyRegistered' => is_array($detail) && !empty($detail['AlreadyRegistered']),
-                ]);
-            } else {
-                echo $this->modelError($r);
-            }
+                ];
+            });
 
         } elseif ($action === 'registrationstatus') {
-            $participant_number = (int)($_POST['ParticipantNumber'] ?? 0);
-            if ($participant_number <= 0) {
-                echo json_encode(['status' => 1, 'error' => 'ParticipantNumber required.']);
-                exit;
-            }
-            $r = $this->Tournament->update_registration_status([
-                'Token'             => $this->session->token,
-                'TournamentId'      => $tournament_id,
+            $participant_number = $this->requirePostId('ParticipantNumber', 'ParticipantNumber required.');
+            $status = trim($_POST['Status'] ?? '');
+            $r = $this->Tournament->update_registration_status($this->tokenRequest($tournament_id, [
                 'ParticipantNumber' => $participant_number,
-                'Status'            => trim($_POST['Status'] ?? ''),
-            ]);
-            echo ($r['Status'] == 0)
-                ? json_encode(['status' => 0, 'participantNumber' => $participant_number, 'newStatus' => trim($_POST['Status'] ?? '')])
-                : $this->modelError($r);
+                'Status'            => $status,
+            ]));
+            $this->respond($r, fn () => ['participantNumber' => $participant_number, 'newStatus' => $status]);
 
         } elseif ($action === 'removeregistrant') {
-            $participant_number = (int)($_POST['ParticipantNumber'] ?? 0);
-            if ($participant_number <= 0) {
-                echo json_encode(['status' => 1, 'error' => 'ParticipantNumber required.']);
-                exit;
-            }
-            $r = $this->Tournament->remove_registrant([
-                'Token'             => $this->session->token,
-                'TournamentId'      => $tournament_id,
+            $participant_number = $this->requirePostId('ParticipantNumber', 'ParticipantNumber required.');
+            $r = $this->Tournament->remove_registrant($this->tokenRequest($tournament_id, [
                 'ParticipantNumber' => $participant_number,
-            ]);
-            echo ($r['Status'] == 0)
-                ? json_encode(['status' => 0, 'participantNumber' => $participant_number])
-                : $this->modelError($r);
+            ]));
+            $this->respond($r, fn () => ['participantNumber' => $participant_number]);
 
         } elseif ($action === 'registeredteams') {
             // Tournament-level team roster: registered teams (bracket_id IS NULL),
             // each with members and the brackets they are assigned to.
-            $r = $this->Tournament->get_registered_teams([
-                'Token'        => $this->session->token,
-                'TournamentId' => $tournament_id,
-            ]);
-            echo ($r['Status'] == 0)
-                ? json_encode(['status' => 0, 'teams' => $r['Detail'] ?? []])
-                : $this->modelError($r);
+            $r = $this->Tournament->get_registered_teams($this->tokenRequest($tournament_id));
+            $this->respond($r, fn () => ['teams' => $r['Detail'] ?? []]);
 
         } elseif ($action === 'createteam' || $action === 'updateteam') {
             $name = trim($_POST['Name'] ?? '');
             if (!strlen($name)) {
-                echo json_encode(['status' => 1, 'error' => 'Team name required.']);
-                exit;
+                $this->fail('Team name required.');
             }
-            $membersJson = $_POST['Members'] ?? '';
             $members = [];
+            $membersJson = $_POST['Members'] ?? '';
             if ($membersJson !== '') {
                 $decoded = json_decode($membersJson, true);
                 if (is_array($decoded)) {
-                    if (count($decoded) > 64) {
-                        echo json_encode(['status' => 1, 'error' => 'Too many team members.']);
-                        exit;
-                    }
-                    foreach ($decoded as $m) {
-                        if (is_array($m) && valid_id($m['MundaneId'] ?? 0)) {
-                            $members[] = ['MundaneId' => (int)$m['MundaneId']];
-                        }
-                    }
+                    $members = $this->cleanMembers($decoded);
                 }
             }
-            $params = [
-                'Token'        => $this->session->token,
-                'TournamentId' => $tournament_id,
-                'Name'         => $name,
-                'Members'      => $members,
-            ];
+            $params = $this->tokenRequest($tournament_id, [
+                'Name'    => $name,
+                'Members' => $members,
+            ]);
             if ($action === 'updateteam') {
-                $tn = (int)($_POST['TeamNumber'] ?? 0);
-                if ($tn <= 0) {
-                    echo json_encode(['status' => 1, 'error' => 'TeamNumber required.']);
-                    exit;
-                }
-                $params['TeamNumber'] = $tn;
+                $params['TeamNumber'] = $this->requirePostId('TeamNumber', 'TeamNumber required.');
                 $r = $this->Tournament->update_team($params);
             } else {
                 $r = $this->Tournament->register_team($params);
             }
-            echo ($r['Status'] == 0)
-                ? json_encode(array_merge(['status' => 0], is_array($r['Detail']) ? $r['Detail'] : []))
-                : $this->modelError($r);
+            $this->respond($r, fn () => is_array($r['Detail']) ? $r['Detail'] : []);
 
         } elseif ($action === 'removeteam') {
-            $tn = (int)($_POST['TeamNumber'] ?? 0);
-            if ($tn <= 0) {
-                echo json_encode(['status' => 1, 'error' => 'TeamNumber required.']);
-                exit;
-            }
-            $r = $this->Tournament->remove_registered_team([
-                'Token'        => $this->session->token,
-                'TournamentId' => $tournament_id,
-                'TeamNumber'   => $tn,
-            ]);
-            echo ($r['Status'] == 0)
-                ? json_encode(['status' => 0, 'teamNumber' => $tn])
-                : $this->modelError($r);
+            $tn = $this->requirePostId('TeamNumber', 'TeamNumber required.');
+            $r = $this->Tournament->remove_registered_team($this->tokenRequest($tournament_id, [
+                'TeamNumber' => $tn,
+            ]));
+            $this->respond($r, fn () => ['teamNumber' => $tn]);
 
         } else {
-            echo json_encode(['status' => 1, 'error' => 'Unknown action']);
+            $this->fail('Unknown action');
         }
         exit;
     }
@@ -742,12 +608,11 @@ class Controller_TournamentAjax extends Controller
             exit;
         }
         $parts      = explode('/', $p ?? '');
-        $bracket_id = (int)preg_replace('/[^0-9]/', '', $parts[0] ?? '');
+        $bracket_id = $this->routeId($parts[0] ?? '');
         $action     = $parts[1] ?? '';
 
         if (!valid_id($bracket_id)) {
-            echo json_encode(['status' => 1, 'error' => 'Invalid bracket ID']);
-            exit;
+            $this->fail('Invalid bracket ID');
         }
 
         $this->load_model('Tournament');
@@ -756,390 +621,213 @@ class Controller_TournamentAjax extends Controller
         // These expose read-only data only; no mutation is reachable here.
         if ($action === 'participants') {
             $r = $this->Tournament->get_participants(['BracketId' => $bracket_id]);
-            echo ($r['Status'] == 0)
-                ? json_encode(['status' => 0, 'participants' => $r['Detail'] ?? []])
-                : $this->modelError($r);
+            $this->respond($r, fn () => ['participants' => $r['Detail'] ?? []]);
             exit;
 
         } elseif ($action === 'matches') {
             $r = $this->Tournament->get_matches(['BracketId' => $bracket_id]);
-            echo ($r['Status'] == 0)
-                ? json_encode(['status' => 0, 'matches' => $r['Detail'] ?? []])
-                : $this->modelError($r);
+            $this->respond($r, fn () => ['matches' => $r['Detail'] ?? []]);
             exit;
 
         } elseif ($action === 'pointstandings') {
             // Points-bracket per-cell scores for collab sync (same data the profile page renders publicly).
             $r = $this->Tournament->get_point_standings(['BracketId' => $bracket_id]);
-            echo ($r['Status'] == 0)
-                ? json_encode(['status' => 0, 'standings' => $r['Detail'] ?? []])
-                : $this->modelError($r);
+            $this->respond($r, fn () => ['standings' => $r['Detail'] ?? []]);
             exit;
         }
 
         // ── All other bracket actions require a logged-in session ──
-        if (!isset($this->session->user_id)) {
-            echo json_encode(['status' => 5, 'error' => 'Not logged in']);
-            exit;
-        }
+        $this->requireLogin();
 
         // Ownership cross-check (#3): the route bracket must belong to the tournament
         // supplied in the POST body (a missing/invalid TournamentId is rejected per-action).
         $post_tid = (int)($_POST['TournamentId'] ?? 0);
         if (valid_id($post_tid) && !$this->bracketBelongsTo($bracket_id, $post_tid)) {
-            echo json_encode(['status' => 1, 'error' => 'Bracket does not belong to this tournament.']);
-            exit;
+            $this->fail('Bracket does not belong to this tournament.');
         }
 
         if ($action === 'addparticipant') {
-            $alias     = trim($_POST['Alias']        ?? '');
-            $mundaneId = (int)($_POST['MundaneId']   ?? 0);
-            $tid       = (int)($_POST['TournamentId'] ?? 0);
-
+            $alias = trim($_POST['Alias'] ?? '');
             if (!strlen($alias)) {
-                echo json_encode(['status' => 1, 'error' => 'Alias is required.']);
-                exit;
+                $this->fail('Alias is required.');
             }
-            if (!valid_id($tid)) {
-                echo json_encode(['status' => 1, 'error' => 'Invalid tournament ID.']);
-                exit;
-            }
+            $tid = $this->requirePostId('TournamentId', 'Invalid tournament ID.');
 
-            $params = [
-                'Token'        => $this->session->token,
-                'TournamentId' => $tid,
-                'BracketId'    => $bracket_id,
-                'Alias'        => $alias,
-                'MundaneId'    => $mundaneId,
-                'UnitId'       => (int)($_POST['UnitId']    ?? 0),
-                'ParkId'       => (int)($_POST['ParkId']    ?? 0),
-                'KingdomId'    => (int)($_POST['KingdomId'] ?? 0),
-            ];
+            $params = $this->tokenRequest($tid, [
+                'BracketId' => $bracket_id,
+                'Alias'     => $alias,
+                'MundaneId' => (int)($_POST['MundaneId'] ?? 0),
+                'UnitId'    => (int)($_POST['UnitId'] ?? 0),
+                'ParkId'    => (int)($_POST['ParkId'] ?? 0),
+                'KingdomId' => (int)($_POST['KingdomId'] ?? 0),
+            ]);
 
             // Team participant: pass Members array of {MundaneId} objects
             $membersJson = $_POST['Members'] ?? '';
             if ($membersJson !== '') {
-                $members = json_decode($membersJson, true);
-                if (is_array($members) && count($members) > 0) {
-                    // Safety cap on roster size (NOT a game rule, just an abuse bound).
-                    if (count($members) > 64) {
-                        echo json_encode(['status' => 1, 'error' => 'Too many team members.']);
-                        exit;
+                $decoded = json_decode($membersJson, true);
+                if (is_array($decoded) && count($decoded) > 0) {
+                    $members = $this->cleanMembers($decoded);
+                    if (count($members) === 0) {
+                        $this->fail('No valid team members.');
                     }
-                    $cleanMembers = [];
-                    foreach ($members as $m) {
-                        if (is_array($m) && valid_id($m['MundaneId'] ?? 0)) {
-                            $cleanMembers[] = ['MundaneId' => (int)$m['MundaneId']];
-                        }
-                    }
-                    if (count($cleanMembers) === 0) {
-                        echo json_encode(['status' => 1, 'error' => 'No valid team members.']);
-                        exit;
-                    }
-                    $params['Members'] = $cleanMembers;
+                    $params['Members'] = $members;
                 }
             }
 
             $r = $this->Tournament->add_participant($params);
-            if ($r['Status'] == 0) {
+            $this->respond($r, function () use ($r) {
                 $detail = $r['Detail'];
-                $new_pid  = is_array($detail) ? (int)($detail['ParticipantId'] ?? 0) : (int)$detail;
-                $new_pnum = is_array($detail) ? (int)($detail['ParticipantNumber'] ?? 0) : 0;
-                echo json_encode(['status' => 0, 'participantId' => $new_pid, 'participantNumber' => $new_pnum]);
-            } else {
-                echo $this->modelError($r);
-            }
+                return [
+                    'participantId'     => is_array($detail) ? (int)($detail['ParticipantId'] ?? 0) : (int)$detail,
+                    'participantNumber' => is_array($detail) ? (int)($detail['ParticipantNumber'] ?? 0) : 0,
+                ];
+            });
 
         } elseif ($action === 'quickplace') {
-            $tid = (int)($_POST['TournamentId'] ?? 0);
-            if (!valid_id($tid)) {
-                echo json_encode(['status' => 1, 'error' => 'TournamentId required.']);
-                exit;
-            }
-            $r = $this->Tournament->quick_place([
-                'Token'        => $this->session->token,
-                'TournamentId' => $tid,
-                'BracketId'    => $bracket_id,
-                'Seed'         => (int)($_POST['Seed'] ?? 0),
-                'MundaneId'    => (int)($_POST['MundaneId'] ?? 0),
-                'Alias'        => trim($_POST['Alias'] ?? ''),
-                'ActionId'     => trim($_POST['ActionId'] ?? ''),
-            ]);
-            if ($r['Status'] == 0) {
+            $tid = $this->requirePostId('TournamentId', 'TournamentId required.');
+            $r = $this->Tournament->quick_place($this->tokenRequest($tid, [
+                'BracketId' => $bracket_id,
+                'Seed'      => (int)($_POST['Seed'] ?? 0),
+                'MundaneId' => (int)($_POST['MundaneId'] ?? 0),
+                'Alias'     => trim($_POST['Alias'] ?? ''),
+                'ActionId'  => trim($_POST['ActionId'] ?? ''),
+            ]));
+            $this->respond($r, function () use ($r) {
                 $d = is_array($r['Detail'] ?? null) ? $r['Detail'] : [];
-                echo json_encode([
-                    'status'            => 0,
+                return [
                     'participantId'     => (int)($d['ParticipantId'] ?? 0),
                     'participantNumber' => (int)($d['ParticipantNumber'] ?? 0),
                     'seq'               => (int)($d['Seq'] ?? 0),
-                ]);
-            } else {
-                echo $this->modelError($r);
-            }
+                ];
+            });
 
         } elseif ($action === 'quickstart') {
-            $tid = (int)($_POST['TournamentId'] ?? 0);
-            if (!valid_id($tid)) {
-                echo json_encode(['status' => 1, 'error' => 'TournamentId required.']);
-                exit;
-            }
-            $r = $this->Tournament->start_quick_bracket([
-                'Token'        => $this->session->token,
-                'TournamentId' => $tid,
-                'BracketId'    => $bracket_id,
-                'ActionId'     => trim($_POST['ActionId'] ?? ''),
-            ]);
-            echo ($r['Status'] == 0)
-                ? json_encode(['status' => 0, 'bracketId' => $bracket_id])
-                : $this->modelError($r);
+            $tid = $this->requirePostId('TournamentId', 'TournamentId required.');
+            $r = $this->Tournament->start_quick_bracket($this->tokenRequest($tid, [
+                'BracketId' => $bracket_id,
+                'ActionId'  => trim($_POST['ActionId'] ?? ''),
+            ]));
+            $this->respond($r, fn () => ['bracketId' => $bracket_id]);
 
         } elseif ($action === 'removeparticipant') {
-            $participant_id = (int)($_POST['ParticipantId'] ?? 0);
-            if (!valid_id($participant_id)) {
-                echo json_encode(['status' => 1, 'error' => 'ParticipantId required.']);
-                exit;
-            }
-            $tid = (int)($_POST['TournamentId'] ?? 0);
-            if (!valid_id($tid)) {
-                echo json_encode(['status' => 1, 'error' => 'TournamentId required.']);
-                exit;
-            }
-            $r = $this->Tournament->remove_participant([
-                'Token'         => $this->session->token,
-                'TournamentId'  => $tid,
+            $participant_id = $this->requirePostId('ParticipantId', 'ParticipantId required.');
+            $tid = $this->requirePostId('TournamentId', 'TournamentId required.');
+            $r = $this->Tournament->remove_participant($this->tokenRequest($tid, [
                 'ParticipantId' => $participant_id,
                 'ActionId'      => trim($_POST['ActionId'] ?? ''),
-            ]);
-            echo ($r['Status'] == 0)
-                ? json_encode(['status' => 0, 'participantId' => $participant_id])
-                : $this->modelError($r);
+            ]));
+            $this->respond($r, fn () => ['participantId' => $participant_id]);
 
         } elseif ($action === 'clearmatches') {
-            $tid = (int)($_POST['TournamentId'] ?? 0);
-            if (!valid_id($tid)) {
-                echo json_encode(['status' => 1, 'error' => 'TournamentId required.']);
-                exit;
-            }
-            $r = $this->Tournament->clear_bracket_matches([
-                'Token'        => $this->session->token,
-                'TournamentId' => $tid,
-                'BracketId'    => $bracket_id,
-                'ActionId'     => trim($_POST['ActionId'] ?? ''),
-            ]);
-            echo ($r['Status'] == 0)
-                ? json_encode(['status' => 0])
-                : $this->modelError($r);
+            $tid = $this->requirePostId('TournamentId', 'TournamentId required.');
+            $r = $this->Tournament->clear_bracket_matches($this->tokenRequest($tid, [
+                'BracketId' => $bracket_id,
+                'ActionId'  => trim($_POST['ActionId'] ?? ''),
+            ]));
+            $this->respond($r, fn () => []);
 
         } elseif ($action === 'ironmanwin') {
-            $winner_id   = (int)($_POST['WinnerId']    ?? 0);
-            $tid         = (int)($_POST['TournamentId'] ?? 0);
-            $ring_number = max(1, min(8, (int)($_POST['RingNumber'] ?? 1)));
-            if (!valid_id($winner_id)) {
-                echo json_encode(['status' => 1, 'error' => 'WinnerId required.']);
-                exit;
-            }
-            if (!valid_id($tid)) {
-                echo json_encode(['status' => 1, 'error' => 'TournamentId required.']);
-                exit;
-            }
-            $actionId = trim($_POST['ActionId'] ?? '');
-            $r = $this->Tournament->record_ironman_win([
-                'Token'        => $this->session->token,
-                'TournamentId' => $tid,
-                'BracketId'    => $bracket_id,
-                'WinnerId'     => $winner_id,
-                'RingNumber'   => $ring_number,
-                'ActionId'     => $actionId,
-            ]);
+            $winner_id = $this->requirePostId('WinnerId', 'WinnerId required.');
+            $tid       = $this->requirePostId('TournamentId', 'TournamentId required.');
+            $r = $this->Tournament->record_ironman_win($this->tokenRequest($tid, [
+                'BracketId'  => $bracket_id,
+                'WinnerId'   => $winner_id,
+                'RingNumber' => max(1, min(8, (int)($_POST['RingNumber'] ?? 1))),
+                'ActionId'   => trim($_POST['ActionId'] ?? ''),
+            ]));
             $detail = is_array($r['Detail']) ? $r['Detail'] : ['FightNum' => (int)($r['Detail'] ?? 0)];
-            echo ($r['Status'] == 0)
-                ? json_encode(array_merge(['status' => 0], $detail, ['seq' => (int)($detail['Seq'] ?? 0)]))
-                : $this->modelError($r);
+            $this->respond($r, fn () => array_merge($detail, ['seq' => (int)($detail['Seq'] ?? 0)]));
 
         } elseif ($action === 'poolstobrackets') {
             // Create a single/double-elim playoff from the top X of this Ironman's pool.
-            $tid = (int)($_POST['TournamentId'] ?? 0);
-            if (!valid_id($tid)) {
-                echo json_encode(['status' => 1, 'error' => 'TournamentId required.']);
-                exit;
-            }
-            $r = $this->Tournament->pools_to_bracket([
-                'Token'        => $this->session->token,
-                'TournamentId' => $tid,
-                'BracketId'    => $bracket_id,
-                'Method'       => trim($_POST['Method'] ?? ''),
-                'TopX'         => (int)($_POST['TopX'] ?? 0),
-                'SeedMethod'   => trim($_POST['SeedMethod'] ?? 'standing'),
-            ]);
-            echo ($r['Status'] == 0)
-                ? json_encode(['status' => 0, 'bracketId' => (int)($r['Detail'] ?? 0)])
-                : $this->modelError($r);
+            $tid = $this->requirePostId('TournamentId', 'TournamentId required.');
+            $r = $this->Tournament->pools_to_bracket($this->tokenRequest($tid, [
+                'BracketId'  => $bracket_id,
+                'Method'     => trim($_POST['Method'] ?? ''),
+                'TopX'       => (int)($_POST['TopX'] ?? 0),
+                'SeedMethod' => trim($_POST['SeedMethod'] ?? 'standing'),
+            ]));
+            $this->respond($r, fn () => ['bracketId' => (int)($r['Detail'] ?? 0)]);
 
         } elseif ($action === 'reorder') {
             // Update seed order for participants (Phase 7 — drag-drop)
-            $tid = (int)($_POST['TournamentId'] ?? 0);
-            if (!valid_id($tid)) {
-                echo json_encode(['status' => 1, 'error' => 'TournamentId required.']);
-                exit;
-            }
-            $order_json = trim($_POST['Order'] ?? '');
-            $order_arr  = json_decode($order_json, true);
+            $tid = $this->requirePostId('TournamentId', 'TournamentId required.');
+            $order_arr = json_decode(trim($_POST['Order'] ?? ''), true);
             if (!is_array($order_arr)) {
-                echo json_encode(['status' => 1, 'error' => 'Invalid order data.']);
-                exit;
+                $this->fail('Invalid order data.');
             }
-            $r = $this->Tournament->reorder_seeds([
-                'Token'        => $this->session->token,
-                'TournamentId' => $tid,
-                'BracketId'    => $bracket_id,
-                'Order'        => $order_arr,
-                'ActionId'     => trim($_POST['ActionId'] ?? ''),
-            ]);
-            echo ($r['Status'] == 0)
-                ? json_encode(['status' => 0])
-                : $this->modelError($r);
+            $r = $this->Tournament->reorder_seeds($this->tokenRequest($tid, [
+                'BracketId' => $bracket_id,
+                'Order'     => $order_arr,
+                'ActionId'  => trim($_POST['ActionId'] ?? ''),
+            ]));
+            $this->respond($r, fn () => []);
 
         } elseif ($action === 'updateparticipantstatus') {
-            $tid = (int)($_POST['TournamentId'] ?? 0);
-            if (!valid_id($tid)) {
-                echo json_encode(['status' => 1, 'error' => 'TournamentId required.']);
-                exit;
-            }
-            $participant_id = (int)($_POST['ParticipantId'] ?? 0);
-            if (!valid_id($participant_id)) {
-                echo json_encode(['status' => 1, 'error' => 'ParticipantId required.']);
-                exit;
-            }
-            $actionId = trim($_POST['ActionId'] ?? '');
-            $r = $this->Tournament->update_participant_status([
-                'Token'         => $this->session->token,
-                'TournamentId'  => $tid,
+            $tid            = $this->requirePostId('TournamentId', 'TournamentId required.');
+            $participant_id = $this->requirePostId('ParticipantId', 'ParticipantId required.');
+            $r = $this->Tournament->update_participant_status($this->tokenRequest($tid, [
                 'BracketId'     => $bracket_id,
                 'ParticipantId' => $participant_id,
                 'Status'        => trim($_POST['Status'] ?? ''),
                 'Mode'          => trim($_POST['Mode'] ?? ''),
-                'ActionId'      => $actionId,
+                'ActionId'      => trim($_POST['ActionId'] ?? ''),
+            ]));
+            $this->respond($r, fn () => [
+                'participantId' => (int)($r['Detail']['ParticipantId'] ?? $participant_id),
+                'newStatus'     => $r['Detail']['Status'] ?? '',
+                'seq'           => (int)($r['Detail']['Seq'] ?? 0),
             ]);
-            echo ($r['Status'] == 0)
-                ? json_encode(['status' => 0, 'participantId' => (int)($r['Detail']['ParticipantId'] ?? $participant_id), 'newStatus' => $r['Detail']['Status'] ?? '', 'seq' => (int)($r['Detail']['Seq'] ?? 0)])
-                : $this->modelError($r);
 
         } elseif ($action === 'updatealias') {
-            $tid = (int)($_POST['TournamentId'] ?? 0);
-            if (!valid_id($tid)) {
-                echo json_encode(['status' => 1, 'error' => 'TournamentId required.']);
-                exit;
-            }
-            $participant_id = (int)($_POST['ParticipantId'] ?? 0);
-            if (!valid_id($participant_id)) {
-                echo json_encode(['status' => 1, 'error' => 'ParticipantId required.']);
-                exit;
-            }
-            $r = $this->Tournament->update_alias([
-                'Token'         => $this->session->token,
-                'TournamentId'  => $tid,
+            $tid            = $this->requirePostId('TournamentId', 'TournamentId required.');
+            $participant_id = $this->requirePostId('ParticipantId', 'ParticipantId required.');
+            $r = $this->Tournament->update_alias($this->tokenRequest($tid, [
                 'BracketId'     => $bracket_id,
                 'ParticipantId' => $participant_id,
                 'Alias'         => trim($_POST['Alias'] ?? ''),
                 'ActionId'      => trim($_POST['ActionId'] ?? ''),
+            ]));
+            $this->respond($r, fn () => [
+                'participantId' => (int)($r['Detail']['ParticipantId'] ?? $participant_id),
+                'alias'         => $r['Detail']['Alias'] ?? '',
             ]);
-            echo ($r['Status'] == 0)
-                ? json_encode(['status' => 0, 'participantId' => (int)($r['Detail']['ParticipantId'] ?? $participant_id), 'alias' => $r['Detail']['Alias'] ?? ''])
-                : $this->modelError($r);
 
-        } elseif ($action === 'assign') {
-            // Bulk-assign tournament registrants to this bracket (setup brackets only).
-            $tid = (int)($_POST['TournamentId'] ?? 0);
-            if (!valid_id($tid)) {
-                echo json_encode(['status' => 1, 'error' => 'TournamentId required.']);
-                exit;
-            }
-            $nums_json = trim($_POST['ParticipantNumbers'] ?? '');
-            $nums_arr  = json_decode($nums_json, true);
-            if (!is_array($nums_arr) || count($nums_arr) === 0) {
-                echo json_encode(['status' => 1, 'error' => 'ParticipantNumbers required.']);
-                exit;
-            }
-            if (count($nums_arr) > 500) {
-                echo json_encode(['status' => 1, 'error' => 'Too many participants.']);
-                exit;
-            }
-            $nums_arr = array_values(array_filter(array_map('intval', $nums_arr), fn ($n) => $n > 0));
-            $r = $this->Tournament->assign_to_bracket([
-                'Token'              => $this->session->token,
-                'TournamentId'       => $tid,
+        } elseif ($action === 'assign' || $action === 'unassign') {
+            // Bulk-assign/remove tournament registrants to/from this bracket (setup brackets only).
+            $tid  = $this->requirePostId('TournamentId', 'TournamentId required.');
+            $nums = $this->postedNumberList('ParticipantNumbers', 'ParticipantNumbers required.', 'Too many participants.');
+            $payload = $this->tokenRequest($tid, [
                 'BracketId'          => $bracket_id,
-                'ParticipantNumbers' => $nums_arr,
+                'ParticipantNumbers' => $nums,
             ]);
-            echo ($r['Status'] == 0)
-                ? json_encode(['status' => 0, 'assigned' => $r['Detail']['Assigned'] ?? []])
-                : $this->modelError($r);
-
-        } elseif ($action === 'unassign') {
-            // Bulk-remove registrants from this bracket (setup brackets only).
-            $tid = (int)($_POST['TournamentId'] ?? 0);
-            if (!valid_id($tid)) {
-                echo json_encode(['status' => 1, 'error' => 'TournamentId required.']);
-                exit;
+            if ($action === 'assign') {
+                $r = $this->Tournament->assign_to_bracket($payload);
+                $this->respond($r, fn () => ['assigned' => $r['Detail']['Assigned'] ?? []]);
+            } else {
+                $r = $this->Tournament->unassign_from_bracket($payload);
+                $this->respond($r, fn () => []);
             }
-            $nums_json = trim($_POST['ParticipantNumbers'] ?? '');
-            $nums_arr  = json_decode($nums_json, true);
-            if (!is_array($nums_arr) || count($nums_arr) === 0) {
-                echo json_encode(['status' => 1, 'error' => 'ParticipantNumbers required.']);
-                exit;
-            }
-            if (count($nums_arr) > 500) {
-                echo json_encode(['status' => 1, 'error' => 'Too many participants.']);
-                exit;
-            }
-            $nums_arr = array_values(array_filter(array_map('intval', $nums_arr), fn ($n) => $n > 0));
-            $r = $this->Tournament->unassign_from_bracket([
-                'Token'              => $this->session->token,
-                'TournamentId'       => $tid,
-                'BracketId'          => $bracket_id,
-                'ParticipantNumbers' => $nums_arr,
-            ]);
-            echo ($r['Status'] == 0)
-                ? json_encode(['status' => 0])
-                : $this->modelError($r);
 
         } elseif ($action === 'assignteams' || $action === 'unassignteams') {
             // Bulk-assign/remove registered teams to/from this team bracket (setup only).
-            $tid = (int)($_POST['TournamentId'] ?? 0);
-            if (!valid_id($tid)) {
-                echo json_encode(['status' => 1, 'error' => 'TournamentId required.']);
-                exit;
-            }
-            $nums_arr = json_decode(trim($_POST['TeamNumbers'] ?? ''), true);
-            if (!is_array($nums_arr) || count($nums_arr) === 0) {
-                echo json_encode(['status' => 1, 'error' => 'TeamNumbers required.']);
-                exit;
-            }
-            if (count($nums_arr) > 500) {
-                echo json_encode(['status' => 1, 'error' => 'Too many teams.']);
-                exit;
-            }
-            $nums_arr = array_values(array_filter(array_map('intval', $nums_arr), fn ($n) => $n > 0));
-            $payload = [
-                'Token'        => $this->session->token,
-                'TournamentId' => $tid,
-                'BracketId'    => $bracket_id,
-                'TeamNumbers'  => $nums_arr,
-            ];
+            $tid  = $this->requirePostId('TournamentId', 'TournamentId required.');
+            $nums = $this->postedNumberList('TeamNumbers', 'TeamNumbers required.', 'Too many teams.');
+            $payload = $this->tokenRequest($tid, [
+                'BracketId'   => $bracket_id,
+                'TeamNumbers' => $nums,
+            ]);
             if ($action === 'assignteams') {
                 $r = $this->Tournament->assign_team_to_bracket($payload);
-                echo ($r['Status'] == 0)
-                    ? json_encode(['status' => 0, 'assigned' => $r['Detail']['Assigned'] ?? []])
-                    : $this->modelError($r);
+                $this->respond($r, fn () => ['assigned' => $r['Detail']['Assigned'] ?? []]);
             } else {
                 $r = $this->Tournament->unassign_team_from_bracket($payload);
-                echo ($r['Status'] == 0)
-                    ? json_encode(['status' => 0])
-                    : $this->modelError($r);
+                $this->respond($r, fn () => []);
             }
 
         } else {
-            echo json_encode(['status' => 1, 'error' => 'Unknown action']);
+            $this->fail('Unknown action');
         }
         exit;
     }
@@ -1157,59 +845,44 @@ class Controller_TournamentAjax extends Controller
             exit;
         }
         $parts         = explode('/', $p ?? '');
-        $match_id      = (int)preg_replace('/[^0-9]/', '', $parts[0] ?? '');
-        $tournament_id = (int)preg_replace('/[^0-9]/', '', $parts[1] ?? '');
+        $match_id      = $this->routeId($parts[0] ?? '');
+        $tournament_id = $this->routeId($parts[1] ?? '');
         $action        = $parts[2] ?? '';
 
-        if (!isset($this->session->user_id)) {
-            echo json_encode(['status' => 5, 'error' => 'Not logged in']);
-            exit;
-        }
+        $this->requireLogin();
 
         if (!valid_id($match_id) || !valid_id($tournament_id)) {
-            echo json_encode(['status' => 1, 'error' => 'Invalid match or tournament ID']);
-            exit;
+            $this->fail('Invalid match or tournament ID');
         }
 
         $this->load_model('Tournament');
 
         if ($action === 'reset') {
-            $actionId = trim($_POST['ActionId'] ?? '');
-            $r = $this->Tournament->reset_match([
-                'Token'        => $this->session->token,
-                'TournamentId' => $tournament_id,
-                'MatchId'      => $match_id,
-                'ActionId'     => $actionId,
+            $r = $this->Tournament->reset_match($this->tokenRequest($tournament_id, [
+                'MatchId'  => $match_id,
+                'ActionId' => trim($_POST['ActionId'] ?? ''),
+            ]));
+            $this->respond($r, fn () => [
+                'matchId' => $match_id,
+                'seq'     => (int)(is_array($r['Detail'] ?? null) ? ($r['Detail']['Seq'] ?? 0) : 0),
             ]);
-            echo ($r['Status'] == 0)
-                ? json_encode(['status' => 0, 'matchId' => $match_id, 'seq' => (int)(is_array($r['Detail'] ?? null) ? ($r['Detail']['Seq'] ?? 0) : 0)])
-                : $this->modelError($r);
             exit;
         }
 
         $result = trim($_POST['Result'] ?? '');
-        $score  = trim($_POST['Score']  ?? '');
-        $bouts    = trim($_POST['Bouts']    ?? '[]');
-        $actionId = trim($_POST['ActionId'] ?? '');
-
         $allowed_results = ['1-wins', '2-wins', 'tie', 'forfeit', 'disqualified', '1-forfeits', '2-forfeits', '1-is-disqualified', '2-is-disqualified'];
         if (!in_array($result, $allowed_results, true)) {
-            echo json_encode(['status' => 1, 'error' => 'Invalid result value']);
-            exit;
+            $this->fail('Invalid result value');
         }
 
-        $r = $this->Tournament->post_match_result([
-            'Token'        => $this->session->token,
-            'TournamentId' => $tournament_id,
-            'MatchId'      => $match_id,
-            'Result'       => $result,
-            'Score'        => $score,
-            'Bouts'        => $bouts,
-            'ActionId'     => $actionId,
-        ]);
-        echo ($r['Status'] == 0)
-            ? json_encode(['status' => 0, 'matchId' => $match_id, 'seq' => (int)($r['Detail']['Seq'] ?? 0)])
-            : $this->modelError($r);
+        $r = $this->Tournament->post_match_result($this->tokenRequest($tournament_id, [
+            'MatchId'  => $match_id,
+            'Result'   => $result,
+            'Score'    => trim($_POST['Score'] ?? ''),
+            'Bouts'    => trim($_POST['Bouts'] ?? '[]'),
+            'ActionId' => trim($_POST['ActionId'] ?? ''),
+        ]));
+        $this->respond($r, fn () => ['matchId' => $match_id, 'seq' => (int)($r['Detail']['Seq'] ?? 0)]);
         exit;
     }
 
@@ -1220,10 +893,7 @@ class Controller_TournamentAjax extends Controller
     public function parksearch($p = null)
     {
         header('Content-Type: application/json');
-        if (!isset($this->session->user_id)) {
-            echo json_encode(['status' => 5, 'error' => 'Not logged in']);
-            exit;
-        }
+        $this->requireLogin();
         $q = trim($_GET['q'] ?? '');
         if (strlen($q) < 2) {
             echo json_encode([]);
@@ -1243,10 +913,7 @@ class Controller_TournamentAjax extends Controller
     public function eventsearch($p = null)
     {
         header('Content-Type: application/json');
-        if (!isset($this->session->user_id)) {
-            echo json_encode(['status' => 5, 'error' => 'Not logged in']);
-            exit;
-        }
+        $this->requireLogin();
         $q = trim($_GET['q'] ?? '');
         if (strlen($q) < 2) {
             echo json_encode([]);

@@ -210,7 +210,7 @@ class Tournament extends Ork3
 
         $tournament_id = (int)$this->Tournament->tournament_id;
         $actor_id      = (int)$mundane_id;
-        $action_id     = substr(trim($request['ActionId'] ?? ''), 0, 36);
+        $action_id     = $this->requestActionId($request);
 
         // tnEmitEvent's increment-then-read of the seq cursor must run inside a
         // transaction so the cursor bump commits atomically with the save.
@@ -220,7 +220,7 @@ class Tournament extends Ork3
             $seq = $this->tnEmitEvent($tournament_id, 0, 'tournament_updated', [
                 'tournament_id' => $tournament_id,
                 'changed'       => $changed,
-            ], $actor_id, $action_id !== '' ? $action_id : null);
+            ], $actor_id, $action_id);
             $this->db->query('COMMIT');
         } catch (\Throwable $e) {
             $this->db->query('ROLLBACK');
@@ -762,7 +762,7 @@ class Tournament extends Ork3
 
         $tournament_id = (int)$this->Tournament->tournament_id;
         $actor_id      = (int)Ork3::$Lib->authorization->IsAuthorized($request['Token'] ?? '');
-        $action_id     = substr(trim($request['ActionId'] ?? ''), 0, 36);
+        $action_id     = $this->requestActionId($request);
 
         // tnEmitEvent's increment-then-read of the seq cursor must run inside a
         // transaction so the cursor bump commits atomically with the save.
@@ -772,7 +772,7 @@ class Tournament extends Ork3
             $seq = $this->tnEmitEvent($tournament_id, $bracket_id, 'bracket_updated', [
                 'bracket_id' => $bracket_id,
                 'changed'    => $changed,
-            ], $actor_id, $action_id !== '' ? $action_id : null);
+            ], $actor_id, $action_id);
             $this->db->query('COMMIT');
         } catch (\Throwable $e) {
             $this->db->query('ROLLBACK');
@@ -893,13 +893,7 @@ class Tournament extends Ork3
             $this->Player->bracket_id     = $bracket_id;
             $this->Player->save();
             // Snapshot Order-of-the-Warrior level (0-12) at time of competition.
-            $awards_map = $this->fetchAwardsForMundanes([$mid]);
-            $lvl  = isset($awards_map[$mid]) ? $this->warriorLevelFromAwards($awards_map[$mid]) : 0;
-            $glvl = isset($awards_map[$mid]) ? $this->griffonLevelFromAwards($awards_map[$mid]) : 0;
-            $this->db->query(
-                "UPDATE " . DB_PREFIX . "participant SET warrior_level = :lvl, griffon_level = :glvl WHERE participant_id = :pid",
-                [':lvl' => (int)$lvl, ':glvl' => (int)$glvl, ':pid' => $pid]
-            );
+            $this->snapshotParticipantLevels($pid, [$mid], $this->fetchAwardsForMundanes([$mid]));
         }
         return ['ParticipantId' => $pid, 'ParticipantNumber' => $pnum];
     }
@@ -998,12 +992,7 @@ class Tournament extends Ork3
             // Reuse a caller-supplied awards map (e.g. ensureTeam prefetches once for the
             // whole roster) to avoid one single-mundane award query per member.
             $awards_map = ($awardsMap !== null) ? $awardsMap : $this->fetchAwardsForMundanes([$mid]);
-            $lvl  = isset($awards_map[$mid]) ? $this->warriorLevelFromAwards($awards_map[$mid]) : 0;
-            $glvl = isset($awards_map[$mid]) ? $this->griffonLevelFromAwards($awards_map[$mid]) : 0;
-            $this->db->query(
-                "UPDATE " . DB_PREFIX . "participant SET warrior_level = :lvl, griffon_level = :glvl WHERE participant_id = :pid",
-                [':lvl' => (int)$lvl, ':glvl' => (int)$glvl, ':pid' => $reg_id]
-            );
+            $this->snapshotParticipantLevels($reg_id, [$mid], $awards_map);
         }
         return ['ParticipantNumber' => $pnum, 'RegistrationId' => $reg_id, 'AlreadyRegistered' => false];
     }
@@ -1131,23 +1120,17 @@ class Tournament extends Ork3
         }
 
         // Snapshot summed warrior/griffon level on the team identity row.
-        $teamWL = 0;
-        $teamGL = 0;
-        foreach ($memberMids as $mid) {
-            $teamWL += isset($awards[$mid]) ? $this->warriorLevelFromAwards($awards[$mid]) : 0;
-            $teamGL += isset($awards[$mid]) ? $this->griffonLevelFromAwards($awards[$mid]) : 0;
-        }
-        $this->db->query(
-            "UPDATE " . DB_PREFIX . "participant SET warrior_level = :wl, griffon_level = :gl WHERE participant_id = :p",
-            [':wl' => (int)$teamWL, ':gl' => (int)$teamGL, ':p' => $pid]
-        );
+        $this->snapshotParticipantLevels($pid, $memberMids, $awards);
 
         return ['TeamNumber' => $tnum, 'TeamId' => $team_id, 'ParticipantId' => $pid];
     }
 
-    public function AddParticipant($request)
+    /**
+     * Legend status: the NoAuthorization response when the request's MundaneId or any
+     * Members[].MundaneId is a Legend (no new participation), else null.
+     */
+    private function refuseLegendEntrants($request): ?array
     {
-        // Legend status: refuse new participation by a Legend (upstream 2eaa0a702).
         $entrants = [(int)($request['MundaneId'] ?? 0)];
         foreach ((array)($request['Members'] ?? []) as $member) {
             $entrants[] = (int)($member['MundaneId'] ?? 0);
@@ -1156,6 +1139,16 @@ class Tournament extends Ork3
             if (Legend::isLegend($entrant)) {
                 return NoAuthorization(Legend::REFUSED);
             }
+        }
+        return null;
+    }
+
+    public function AddParticipant($request)
+    {
+        // Legend status: refuse new participation by a Legend (upstream 2eaa0a702).
+        $legendRefusal = $this->refuseLegendEntrants($request);
+        if ($legendRefusal !== null) {
+            return $legendRefusal;
         }
 
         if (!$this->check_auth($request)) {
@@ -1285,17 +1278,7 @@ class Tournament extends Ork3
                     // Snapshot team warrior_level / griffon_level as the sum of member
                     // levels at time of registration.
                     $memberMids = array_map(fn ($m) => (int)$m['MundaneId'], $request['Members']);
-                    $memberAwards = $this->fetchAwardsForMundanes($memberMids);
-                    $teamWL = 0;
-                    $teamGL = 0;
-                    foreach ($memberMids as $wmid) {
-                        $teamWL += isset($memberAwards[$wmid]) ? $this->warriorLevelFromAwards($memberAwards[$wmid]) : 0;
-                        $teamGL += isset($memberAwards[$wmid]) ? $this->griffonLevelFromAwards($memberAwards[$wmid]) : 0;
-                    }
-                    $this->db->query(
-                        "UPDATE " . DB_PREFIX . "participant SET warrior_level = :lvl, griffon_level = :glvl WHERE participant_id = :pid",
-                        [':lvl' => (int)$teamWL, ':glvl' => (int)$teamGL, ':pid' => (int)$_pid2]
-                    );
+                    $this->snapshotParticipantLevels($_pid2, $memberMids, $this->fetchAwardsForMundanes($memberMids));
                 }
                 $this->db->query('COMMIT');
             } catch (\Throwable $e) {
@@ -1494,11 +1477,11 @@ class Tournament extends Ork3
             );
 
             $actor_id  = (int)Ork3::$Lib->authorization->IsAuthorized($request['Token'] ?? '');
-            $action_id = substr(trim($request['ActionId'] ?? ''), 0, 36);
+            $action_id = $this->requestActionId($request);
             $seq = $this->tnEmitEvent($tid, $bid, 'participant_placed', [
                 'bracket_id' => $bid,
                 'seed'       => $seed,
-            ], $actor_id, $action_id !== '' ? $action_id : null);
+            ], $actor_id, $action_id);
             $this->db->query('COMMIT');
         } catch (\Throwable $e) {
             $this->db->query('ROLLBACK');
@@ -1859,6 +1842,27 @@ class Tournament extends Ork3
     }
 
     /**
+     * Snapshot warrior_level / griffon_level onto a participant row as the sum of the given
+     * mundanes' levels (one id for an individual, the roster for a team), read from an awards
+     * map prefetched by fetchAwardsForMundanes. Mundanes absent from the map count as 0.
+     */
+    private function snapshotParticipantLevels(int $participant_id, array $mundane_ids, array $awards): void
+    {
+        $warrior = 0;
+        $griffon = 0;
+        foreach ($mundane_ids as $mid) {
+            if (isset($awards[$mid])) {
+                $warrior += $this->warriorLevelFromAwards($awards[$mid]);
+                $griffon += $this->griffonLevelFromAwards($awards[$mid]);
+            }
+        }
+        $this->db->query(
+            "UPDATE " . DB_PREFIX . "participant SET warrior_level = :lvl, griffon_level = :glvl WHERE participant_id = :pid",
+            [':lvl' => $warrior, ':glvl' => $griffon, ':pid' => $participant_id]
+        );
+    }
+
+    /**
      * Batched award decoration: returns a map keyed by mundane_id with
      * warrior_count, warrior_rank, is_warlord, is_knight_sword. Replaces
      * the per-row correlated subqueries that GetParticipants/GetStandings
@@ -1966,11 +1970,11 @@ class Tournament extends Ork3
             $seq = 0;
             if ($p_bid > 0) {
                 $actor_id  = (int)Ork3::$Lib->authorization->IsAuthorized($request['Token'] ?? '');
-                $action_id = substr(trim($request['ActionId'] ?? ''), 0, 36);
+                $action_id = $this->requestActionId($request);
                 $seq = $this->tnEmitEvent($tournament_id, $p_bid, 'participant_removed', [
                     'bracket_id'     => $p_bid,
                     'participant_id' => $participant_id,
-                ], $actor_id, $action_id !== '' ? $action_id : null);
+                ], $actor_id, $action_id);
             }
             $this->db->query('COMMIT');
         } catch (\Throwable $e) {
@@ -2161,14 +2165,9 @@ class Tournament extends Ork3
     public function RegisterTeam($request)
     {
         // Legend status: refuse new participation by a Legend (upstream 2eaa0a702).
-        $entrants = [(int)($request['MundaneId'] ?? 0)];
-        foreach ((array)($request['Members'] ?? []) as $member) {
-            $entrants[] = (int)($member['MundaneId'] ?? 0);
-        }
-        foreach ($entrants as $entrant) {
-            if (Legend::isLegend($entrant)) {
-                return NoAuthorization(Legend::REFUSED);
-            }
+        $legendRefusal = $this->refuseLegendEntrants($request);
+        if ($legendRefusal !== null) {
+            return $legendRefusal;
         }
 
         if (!$this->check_auth($request)) {
@@ -2610,14 +2609,9 @@ class Tournament extends Ork3
     public function RegisterParticipant($request)
     {
         // Legend status: refuse new participation by a Legend (upstream 2eaa0a702).
-        $entrants = [(int)($request['MundaneId'] ?? 0)];
-        foreach ((array)($request['Members'] ?? []) as $member) {
-            $entrants[] = (int)($member['MundaneId'] ?? 0);
-        }
-        foreach ($entrants as $entrant) {
-            if (Legend::isLegend($entrant)) {
-                return NoAuthorization(Legend::REFUSED);
-            }
+        $legendRefusal = $this->refuseLegendEntrants($request);
+        if ($legendRefusal !== null) {
+            return $legendRefusal;
         }
 
         if (!$this->check_auth($request)) {
@@ -3017,10 +3011,10 @@ class Tournament extends Ork3
             }
 
             $actor_id  = (int)Ork3::$Lib->authorization->IsAuthorized($request['Token'] ?? '');
-            $action_id = substr(trim($request['ActionId'] ?? ''), 0, 36);
+            $action_id = $this->requestActionId($request);
             $seq = $this->tnEmitEvent($tournament_id, $bracket_id, 'matches_generated', [
                 'bracket_id' => $bracket_id,
-            ], $actor_id, $action_id !== '' ? $action_id : null);
+            ], $actor_id, $action_id);
 
             $this->db->query('COMMIT');
         } catch (\Throwable $e) {
@@ -3053,7 +3047,7 @@ class Tournament extends Ork3
         $tournament_id = (int)$request['TournamentId'];
         $result        = trim($request['Result'] ?? '');
         $score         = substr(trim($request['Score']  ?? ''), 0, 64);
-        $action_id = substr(trim($request['ActionId'] ?? ''), 0, 36);
+        $action_id = $this->requestActionId($request);
         $actor_id  = (int)Ork3::$Lib->authorization->IsAuthorized($request['Token'] ?? '');
 
         if (!in_array($result, ['1-wins', '2-wins', 'tie', 'forfeit', 'disqualified', '1-forfeits', '2-forfeits', '1-is-disqualified', '2-is-disqualified'], true)) {
@@ -3165,7 +3159,7 @@ class Tournament extends Ork3
                 'match_id' => $match_id,
                 'result'   => $result,
                 'score'    => $score,
-            ], $actor_id, $action_id !== '' ? $action_id : null);
+            ], $actor_id, $action_id);
 
             $this->db->query('COMMIT');
         } catch (\Throwable $e) {
@@ -3544,7 +3538,7 @@ class Tournament extends Ork3
             return $resp;
         }
 
-        $action_id = substr(trim($request['ActionId'] ?? ''), 0, 36);
+        $action_id = $this->requestActionId($request);
         $actor_id  = (int)Ork3::$Lib->authorization->IsAuthorized($request['Token'] ?? '');
 
         $br = $this->db->query("SELECT bracket_id FROM " . DB_PREFIX . "match WHERE match_id = $match_id AND tournament_id = $tournament_id");
@@ -3556,7 +3550,7 @@ class Tournament extends Ork3
         try {
             $seq = $this->tnEmitEvent($tournament_id, $bracket_id, 'match_reset', [
                 'match_id' => $match_id,
-            ], $actor_id, $action_id !== '' ? $action_id : null);
+            ], $actor_id, $action_id);
             $this->db->query('COMMIT');
         } catch (\Throwable $e) {
             $this->db->query('ROLLBACK');
@@ -4327,10 +4321,10 @@ class Tournament extends Ork3
             $this->db->query('DELETE FROM ' . DB_PREFIX . 'seed               WHERE bracket_id = ' . $bracket_id);
             $this->db->query('DELETE FROM ' . DB_PREFIX . 'bracket            WHERE bracket_id = ' . $bracket_id);
             $actor_id  = (int)Ork3::$Lib->authorization->IsAuthorized($request['Token'] ?? '');
-            $action_id = substr(trim($request['ActionId'] ?? ''), 0, 36);
+            $action_id = $this->requestActionId($request);
             $seq = $this->tnEmitEvent($tournament_id, $bracket_id, 'bracket_deleted', [
                 'bracket_id' => $bracket_id,
-            ], $actor_id, $action_id !== '' ? $action_id : null);
+            ], $actor_id, $action_id);
             $this->db->query('COMMIT');
         } catch (\Throwable $e) {
             $this->db->query('ROLLBACK');
@@ -4363,7 +4357,7 @@ class Tournament extends Ork3
         }
 
         $actor_id  = (int)Ork3::$Lib->authorization->IsAuthorized($request['Token'] ?? '');
-        $action_id = substr(trim($request['ActionId'] ?? ''), 0, 36);
+        $action_id = $this->requestActionId($request);
 
         $this->db->query('START TRANSACTION');
         try {
@@ -4376,7 +4370,7 @@ class Tournament extends Ork3
             $this->db->query('UPDATE ' . DB_PREFIX . 'participant SET im_wins = 0, im_current_streak = 0, im_max_streak = 0 WHERE bracket_id = ' . $bracket_id);
             $seq = $this->tnEmitEvent($tournament_id, $bracket_id, 'matches_cleared', [
                 'bracket_id' => $bracket_id,
-            ], $actor_id, $action_id !== '' ? $action_id : null);
+            ], $actor_id, $action_id);
             $this->db->query('COMMIT');
         } catch (\Throwable $e) {
             $this->db->query('ROLLBACK');
@@ -5111,7 +5105,7 @@ class Tournament extends Ork3
             return InvalidParameter('RingNumber exceeds bracket ring count');
         }
 
-        $action_id = substr(trim($request['ActionId'] ?? ''), 0, 36);
+        $action_id = $this->requestActionId($request);
         $actor_id  = (int)Ork3::$Lib->authorization->IsAuthorized($request['Token'] ?? '');
 
         // Fight number = MAX(order)+1. We deliberately do NOT range-lock the bracket
@@ -5175,7 +5169,7 @@ class Tournament extends Ork3
                 'loser_id'  => $loser_id,
                 'fight_num' => $fight_num,
                 'ring'      => $ring_number,
-            ], $actor_id, $action_id !== '' ? $action_id : null);
+            ], $actor_id, $action_id);
 
             $this->db->query('COMMIT');
         } catch (\Throwable $e) {
@@ -5551,7 +5545,7 @@ class Tournament extends Ork3
         }
 
         $actor_id  = (int)Ork3::$Lib->authorization->IsAuthorized($request['Token'] ?? '');
-        $action_id = substr(trim($request['ActionId'] ?? ''), 0, 36);
+        $action_id = $this->requestActionId($request);
 
         $this->db->query('START TRANSACTION');
         try {
@@ -5570,7 +5564,7 @@ class Tournament extends Ork3
             $seq = $this->tnEmitEvent($tournament_id, $bracket_id, 'bracket_finalized', [
                 'bracket_id' => $bracket_id,
                 'waived'     => $didWaive,
-            ], $actor_id, $action_id !== '' ? $action_id : null);
+            ], $actor_id, $action_id);
             $this->db->query('COMMIT');
         } catch (\Throwable $e) {
             $this->db->query('ROLLBACK');
@@ -5851,10 +5845,10 @@ class Tournament extends Ork3
                 }
             }
             $actor_id  = (int)Ork3::$Lib->authorization->IsAuthorized($request['Token'] ?? '');
-            $action_id = substr(trim($request['ActionId'] ?? ''), 0, 36);
+            $action_id = $this->requestActionId($request);
             $seq = $this->tnEmitEvent((int)$request['TournamentId'], $bracket_id, 'seeds_reordered', [
                 'bracket_id' => $bracket_id,
-            ], $actor_id, $action_id !== '' ? $action_id : null);
+            ], $actor_id, $action_id);
             $this->db->query('COMMIT');
         } catch (\Throwable $e) {
             $this->db->query('ROLLBACK');
@@ -5888,7 +5882,7 @@ class Tournament extends Ork3
             return InvalidParameter('ParticipantId required');
         }
 
-        $action_id = substr(trim($request['ActionId'] ?? ''), 0, 36);
+        $action_id = $this->requestActionId($request);
         $actor_id  = (int)Ork3::$Lib->authorization->IsAuthorized($request['Token'] ?? '');
 
         $exists = $this->db->query(
@@ -5964,7 +5958,7 @@ class Tournament extends Ork3
                 'participant_id' => $participant_id,
                 'status'         => $status,
                 'mode'           => $mode,
-            ], $actor_id, $action_id !== '' ? $action_id : null);
+            ], $actor_id, $action_id);
 
             $this->db->query('COMMIT');
         } catch (\Throwable $e) {
@@ -6111,7 +6105,7 @@ class Tournament extends Ork3
         // alias stays consistent across brackets. Fall back to the single row when no
         // stable number is assigned (legacy/edge rows with participant_number = 0).
         $actor_id  = (int)Ork3::$Lib->authorization->IsAuthorized($request['Token'] ?? '');
-        $action_id = substr(trim($request['ActionId'] ?? ''), 0, 36);
+        $action_id = $this->requestActionId($request);
 
         $this->db->query('START TRANSACTION');
         try {
@@ -6130,7 +6124,7 @@ class Tournament extends Ork3
             $seq = $this->tnEmitEvent($tournament_id, $bracket_id, 'alias_updated', [
                 'participant_id' => $participant_id,
                 'alias'          => $alias,
-            ], $actor_id, $action_id !== '' ? $action_id : null);
+            ], $actor_id, $action_id);
             $this->db->query('COMMIT');
         } catch (\Throwable $e) {
             $this->db->query('ROLLBACK');
@@ -6510,6 +6504,16 @@ class Tournament extends Ork3
         return $seq;
     }
 
+    /**
+     * The request's client-supplied ActionId (echo-dedup/idempotency key for tnEmitEvent),
+     * trimmed and clipped to 36 chars, or null when absent.
+     */
+    private function requestActionId($request): ?string
+    {
+        $action_id = substr(trim($request['ActionId'] ?? ''), 0, 36);
+        return $action_id !== '' ? $action_id : null;
+    }
+
     /** Mirror the current cursor to Memcache (call AFTER COMMIT). Best-effort. */
     private function tnPublishSeq($tournament_id, $seq)
     {
@@ -6886,7 +6890,7 @@ class Tournament extends Ork3
         $scoredByClause = $scoredBy > 0 ? $scoredBy : 'NULL';
         $pointsClause = ($pointsValue === null) ? 'NULL' : "'$pointsValue'";
 
-        $action_id = substr(trim($request['ActionId'] ?? ''), 0, 36);
+        $action_id = $this->requestActionId($request);
         $tournament_id = (int)($request['TournamentId'] ?? 0);
 
         // Wrap the score write + its change-log emit in one transaction: tnEmitEvent's
@@ -6908,7 +6912,7 @@ class Tournament extends Ork3
                 'participant_id' => $participant_id,
                 'round'          => $round,
                 'points'         => $pointsValue,
-            ], $scoredBy, $action_id !== '' ? $action_id : null);
+            ], $scoredBy, $action_id);
             $this->db->query('COMMIT');
         } catch (\Throwable $e) {
             $this->db->query('ROLLBACK');
@@ -6962,7 +6966,7 @@ class Tournament extends Ork3
             return InvalidParameter('Max 32 rounds.');
         }
 
-        $action_id = substr(trim($request['ActionId'] ?? ''), 0, 36);
+        $action_id = $this->requestActionId($request);
         $actor_id  = (int)Ork3::$Lib->authorization->IsAuthorized($request['Token'] ?? '');
         $tournament_id = (int)($request['TournamentId'] ?? 0);
 
@@ -6978,7 +6982,7 @@ class Tournament extends Ork3
 
             $seq = $this->tnEmitEvent($tournament_id, $bracket_id, 'points_round', [
                 'point_rounds' => $new,
-            ], $actor_id, $action_id !== '' ? $action_id : null);
+            ], $actor_id, $action_id);
             $this->db->query('COMMIT');
         } catch (\Throwable $e) {
             $this->db->query('ROLLBACK');

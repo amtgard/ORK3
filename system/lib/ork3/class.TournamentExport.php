@@ -72,6 +72,11 @@ class TournamentExport extends Ork3
         $partsAll = Ork3::$Lib->tournament->GetParticipants(['TournamentId' => $tid]);
         $participants = $partsAll['Detail'] ?? [];
 
+        // Team bracket-ids: a team's GetParticipants rows attach the team's SUMMED
+        // snapshot + host kingdom to each member via the participant_mundane join, so
+        // the Participants sheet must not read individual snapshots from them — those
+        // people come through the dedicated team-member roster instead.
+        $teamBracketIds = [];
         $bundles = [];
         $memberMids = [];
         foreach ($brackets as $b) {
@@ -88,10 +93,14 @@ class TournamentExport extends Ork3
                     }
                 }
             }
+            $isTeam = (($b['Participants'] ?? 'individual') === 'team');
+            if ($isTeam) {
+                $teamBracketIds[$bid] = true;
+            }
             $bundles[] = [
                 'Bracket'    => $b,
                 'Method'     => $method,
-                'IsTeam'     => (($b['Participants'] ?? 'individual') === 'team'),
+                'IsTeam'     => $isTeam,
                 'Standings'  => $rows,
                 'Placements' => $pl['Placements'] ?? [],
                 'Matches'    => $mt['Detail'] ?? [],
@@ -106,17 +115,6 @@ class TournamentExport extends Ork3
             }
         }
         $this->homeMap = $this->mundaneHomeMap($memberMids);
-
-        // Team bracket-ids: a team's GetParticipants rows attach the team's SUMMED
-        // snapshot + host kingdom to each member via the participant_mundane join, so
-        // the Participants sheet must not read individual snapshots from them — those
-        // people come through the dedicated team-member roster instead.
-        $teamBracketIds = [];
-        foreach ($bundles as $bn) {
-            if ($bn['IsTeam']) {
-                $teamBracketIds[(int)$bn['Bracket']['BracketId']] = true;
-            }
-        }
 
         $xlsx = new SimpleXlsx();
         $this->addSummarySheet($xlsx, $t, $bundles);
@@ -251,10 +249,9 @@ class TournamentExport extends Ork3
             if ($isTeamRow) {
                 continue;
             }
-            $name = trim((string)($p['Persona'] ?? '')) !== '' ? (string)$p['Persona'] : (string)($p['Alias'] ?? '');
             $upsert(
                 (int)($p['MundaneId'] ?? 0),
-                $name,
+                $this->personaOrAlias($p),
                 (string)($p['KingdomName'] ?? ''),
                 (string)($p['ParkName'] ?? ''),
                 (int)($p['WarriorLevel'] ?? 0),
@@ -284,7 +281,7 @@ class TournamentExport extends Ork3
         // against anyone already present from a bracket.
         $regs = Ork3::$Lib->tournament->GetRegistrants(['TournamentId' => (int)($t['TournamentId'] ?? 0)]);
         foreach (($regs['Detail'] ?? []) as $rg) {
-            $name = trim((string)($rg['Persona'] ?? '')) !== '' ? (string)$rg['Persona'] : (string)($rg['Alias'] ?? '');
+            $name = $this->personaOrAlias($rg);
             if ($name === '' && (int)($rg['MundaneId'] ?? 0) <= 0) {
                 continue;
             }
@@ -357,6 +354,12 @@ class TournamentExport extends Ork3
             $opts['autoFilterRef'] = 'A' . $headerRow . ':' . SimpleXlsx::colName(count($header)) . count($rows);
         }
         $xlsx->addSheet('Participants', $rows, $opts);
+    }
+
+    /** Display name for a participant/registrant row: its Persona, else its Alias. */
+    private function personaOrAlias($p)
+    {
+        return trim((string)($p['Persona'] ?? '')) !== '' ? (string)$p['Persona'] : (string)($p['Alias'] ?? '');
     }
 
     /**
@@ -529,24 +532,14 @@ class TournamentExport extends Ork3
     private function buildStandingsRows(&$rows, $bundle, $isTeam, $method)
     {
         $includeByes = ($method === 'round-robin' || $method === 'ironman' || $method === '');
-        $header = ['Rank', 'Competitor', 'Park'];
-        if ($isTeam) {
-            $header[] = 'Members';
-        }
-        $header = array_merge($header, ['W', 'L', 'T']);
-        if ($includeByes) {
-            $header[] = 'Byes';
-        }
-        $header[] = 'Points';
+        $stats = $includeByes ? ['W', 'L', 'T', 'Byes', 'Points'] : ['W', 'L', 'T', 'Points'];
+        $header = $this->competitorHeader($isTeam, $stats);
 
         $headerRow = count($rows) + 1;
         $rows[] = $this->styleHeader($header);
         foreach ($bundle['Standings'] as $s) {
             $rank = (int)($s['Rank'] ?? 0);
-            $row = [$rank, (string)($s['Alias'] ?? ''), (string)($s['ParkName'] ?? '')];
-            if ($isTeam) {
-                $row[] = $this->teamMembers($s);
-            }
+            $row = $this->competitorCells($s, $isTeam);
             $row[] = (int)($s['Wins'] ?? 0);
             $row[] = (int)($s['Losses'] ?? 0);
             $row[] = (int)($s['Ties'] ?? 0);
@@ -599,20 +592,13 @@ class TournamentExport extends Ork3
     /** Ironman: Rank, Competitor, Park, [Members], Wins, Max Streak, Current Streak, Points. */
     private function buildIronmanRows(&$rows, $bundle, $isTeam)
     {
-        $header = ['Rank', 'Competitor', 'Park'];
-        if ($isTeam) {
-            $header[] = 'Members';
-        }
-        $header = array_merge($header, ['Wins', 'Max Streak', 'Current Streak', 'Points']);
+        $header = $this->competitorHeader($isTeam, ['Wins', 'Max Streak', 'Current Streak', 'Points']);
 
         $headerRow = count($rows) + 1;
         $rows[] = $this->styleHeader($header);
         foreach ($bundle['Standings'] as $s) {
             $rank = (int)($s['Rank'] ?? 0);
-            $row = [$rank, (string)($s['Alias'] ?? ''), (string)($s['ParkName'] ?? '')];
-            if ($isTeam) {
-                $row[] = $this->teamMembers($s);
-            }
+            $row = $this->competitorCells($s, $isTeam);
             $row[] = (int)($s['Wins'] ?? 0);
             $row[] = (int)($s['MaxStreak'] ?? ($s['ImMaxStreak'] ?? 0));
             $row[] = (int)($s['CurrentStreak'] ?? ($s['ImCurStreak'] ?? 0));
@@ -629,10 +615,10 @@ class TournamentExport extends Ork3
         if ($pods) {
             $rows[] = [['v' => 'Podium', 's' => SimpleXlsx::S_LABEL]];
             $labels = [1 => '1st', 2 => '2nd', 3 => '3rd'];
-            $fills  = [1 => SimpleXlsx::S_GOLD, 2 => SimpleXlsx::S_SILVER, 3 => SimpleXlsx::S_BRONZE];
-            foreach ([1, 2, 3] as $p) {
+            foreach ($labels as $p => $label) {
                 if (isset($pods[$p])) {
-                    $rows[] = [['v' => $labels[$p], 's' => $fills[$p]], ['v' => $pods[$p], 's' => $fills[$p]]];
+                    $fill = $this->podiumFill($p);
+                    $rows[] = [['v' => $label, 's' => $fill], ['v' => $pods[$p], 's' => $fill]];
                 }
             }
             $rows[] = [];
@@ -644,19 +630,12 @@ class TournamentExport extends Ork3
         // is the single source of placement truth; this table just reports each fighter's
         // win/loss record.
         $rows[] = [['v' => 'Match Record', 's' => SimpleXlsx::S_LABEL]];
-        $header = ['Rank', 'Competitor', 'Park'];
-        if ($isTeam) {
-            $header[] = 'Members';
-        }
-        $header = array_merge($header, ['W', 'L', 'Byes', 'Points']);
+        $header = $this->competitorHeader($isTeam, ['W', 'L', 'Byes', 'Points']);
         $headerRow = count($rows) + 1;
         $rows[] = $this->styleHeader($header);
         foreach ($bundle['Standings'] as $s) {
             $rank = (int)($s['Rank'] ?? 0);
-            $row = [$rank, (string)($s['Alias'] ?? ''), (string)($s['ParkName'] ?? '')];
-            if ($isTeam) {
-                $row[] = $this->teamMembers($s);
-            }
+            $row = $this->competitorCells($s, $isTeam);
             $row[] = (int)($s['Wins'] ?? 0);
             $row[] = (int)($s['Losses'] ?? 0);
             $row[] = (int)($s['Byes'] ?? 0);
@@ -778,6 +757,26 @@ class TournamentExport extends Ork3
 
     // ---- shared helpers --------------------------------------------------
 
+    /** Header labels for a ranked table: Rank, Competitor, Park, [Members], then $statLabels. */
+    private function competitorHeader($isTeam, array $statLabels)
+    {
+        $header = ['Rank', 'Competitor', 'Park'];
+        if ($isTeam) {
+            $header[] = 'Members';
+        }
+        return array_merge($header, $statLabels);
+    }
+
+    /** Leading cells of a ranked-table row, matching competitorHeader(): rank, alias, park, [members]. */
+    private function competitorCells($s, $isTeam)
+    {
+        $row = [(int)($s['Rank'] ?? 0), (string)($s['Alias'] ?? ''), (string)($s['ParkName'] ?? '')];
+        if ($isTeam) {
+            $row[] = $this->teamMembers($s);
+        }
+        return $row;
+    }
+
     private function styleHeader(array $labels)
     {
         $out = [];
@@ -887,21 +886,15 @@ class TournamentExport extends Ork3
         );
         if ($r && $r->size() > 0) {
             while ($r->next()) {
-                $ka = trim((string)($r->kabbr ?? ''));
-                $pa = trim((string)($r->pabbr ?? ''));
-                if ($ka !== '' && $pa !== '') {
-                    $abbr = $ka . ':' . $pa;
-                } elseif ($ka !== '') {
-                    $abbr = $ka;
-                } elseif ($pa !== '') {
-                    $abbr = $pa;
-                } else {
-                    $abbr = '';
-                }
+                // "KINGABBR:PARKABBR", dropping whichever side is blank.
+                $parts = array_filter(
+                    [trim((string)($r->kabbr ?? '')), trim((string)($r->pabbr ?? ''))],
+                    fn ($part) => $part !== ''
+                );
                 $out[(int)$r->mundane_id] = [
                     'kingdom' => trim((string)($r->kname ?? '')),
                     'park'    => trim((string)($r->pname ?? '')),
-                    'abbr'    => $abbr,
+                    'abbr'    => implode(':', $parts),
                 ];
             }
         }

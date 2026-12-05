@@ -42,6 +42,13 @@ class Controller_Tournament extends Controller
         //$this->data['menu']['event'] = array( 'url' => UIR.'Park/index/'.$this->session->park_id, 'display' => $this->session->park_name );
     }
 
+    /** Page error text for a failed service result: Error, plus Detail when there is one. */
+    private function resultError($r): string
+    {
+        $detail = trim((string)($r['Detail'] ?? ''));
+        return $r['Error'] . (strlen($detail) ? ':<p>' . $r['Detail'] : '');
+    }
+
     public function worksheet($tournament_id)
     {
         $tournament_id = (int)preg_replace('/[^0-9]/', '', $tournament_id ?? '');
@@ -70,14 +77,16 @@ class Controller_Tournament extends Controller
                             ));
                         break;
                 }
-                if (isset($r) && $r['Status'] == 0) {
-                    $this->request->clear('Tournament_worksheet');
-                } elseif (isset($r) && $r['Status'] == 5) {
-                    // Reached only from inside the logged-in branch: Status 5 is
-                    // NoAuthorization, reported rather than disguised as a logout.
-                    $this->no_authorization('Tournament/worksheet/' . $tournament_id);
-                } elseif (isset($r)) {
-                    $this->data['Error'] = $r['Error'] . (strlen(trim((string)($r['Detail'] ?? ''))) ? ':<p>' . $r['Detail'] : '');
+                if (isset($r)) {
+                    if ($r['Status'] == 0) {
+                        $this->request->clear('Tournament_worksheet');
+                    } elseif ($r['Status'] == 5) {
+                        // Reached only from inside the logged-in branch: Status 5 is
+                        // NoAuthorization, reported rather than disguised as a logout.
+                        $this->no_authorization('Tournament/worksheet/' . $tournament_id);
+                    } else {
+                        $this->data['Error'] = $this->resultError($r);
+                    }
                 }
             }
         }
@@ -108,15 +117,17 @@ class Controller_Tournament extends Controller
                             ));
                         break;
                 }
-                if (isset($r) && $r['Status'] == 0) {
-                    $this->request->clear('Tournament_create');
-                } elseif (isset($r) && $r['Status'] == 5) {
-                    // Status 5 here is "no authority / no kingdom-or-park scope" — the user
-                    // is already authenticated (the logged-out case is guarded above), so
-                    // surface an inline error and fall through to re-render the form.
-                    $this->data['Error'] = 'You do not have authority to create a tournament here, or no kingdom or park was specified.';
-                } elseif (isset($r)) {
-                    $this->data['Error'] = $r['Error'] . (strlen(trim((string)($r['Detail'] ?? ''))) ? ':<p>' . $r['Detail'] : '');
+                if (isset($r)) {
+                    if ($r['Status'] == 0) {
+                        $this->request->clear('Tournament_create');
+                    } elseif ($r['Status'] == 5) {
+                        // Status 5 here is "no authority / no kingdom-or-park scope" — the user
+                        // is already authenticated (the logged-out case is guarded above), so
+                        // surface an inline error and fall through to re-render the form.
+                        $this->data['Error'] = 'You do not have authority to create a tournament here, or no kingdom or park was specified.';
+                    } else {
+                        $this->data['Error'] = $this->resultError($r);
+                    }
                 }
             }
         }
@@ -248,9 +259,8 @@ class Controller_Tournament extends Controller
         }
 
         // Load per-bracket participants and matches
-        $bracketData       = [];
-        $totalParticipants = 0;
-        $totalMatches      = 0;
+        $bracketData  = [];
+        $totalMatches = 0;
         foreach ($brackets as $b) {
             $bid   = (int)$b['BracketId'];
             // For team brackets, use a per-bracket fetch so GetParticipants can
@@ -267,8 +277,7 @@ class Controller_Tournament extends Controller
                 'Participants' => $pList,
                 'Matches'      => $mList,
             ];
-            $totalParticipants += count($pList);
-            $totalMatches      += count($mList);
+            $totalMatches += count($mList);
         }
         // Compute distinct participant count (by MundaneId/alias for individual brackets,
         // or by ParticipantId for team brackets — a team counts as one participant)
