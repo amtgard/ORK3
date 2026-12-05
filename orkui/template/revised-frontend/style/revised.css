@@ -6484,7 +6484,8 @@ html[data-theme="dark"] #pn-award-info-print:hover { color:#fff !important; }
 #kn-rec-overlay .kn-ac-results,
 #kn-admin-overlay .kn-ac-results,
 #kn-moveplayer-overlay .kn-ac-results,
-#kn-mergeplayer-overlay .kn-ac-results {
+#kn-mergeplayer-overlay .kn-ac-results,
+#kn-addtournament-overlay .kn-ac-results {
     position: fixed;
     top: auto; left: auto; right: auto;
     z-index: var(--z-modal-top);
@@ -6839,6 +6840,13 @@ html[data-theme="dark"] .pk-deleted-recs-table .pk-closed-act:hover { border-col
 #kn-addtournament-overlay .kn-acct-field textarea:focus { outline:none; border-color:#90cdf4; box-shadow:0 0 0 3px rgba(66,153,225,0.15); }
 #kn-addtournament-feedback,
 #pk-addtournament-feedback { border-radius:6px; padding:8px 12px; margin-bottom:12px; font-size:13px; font-weight:600; }
+.kn-addtn-optional { color:var(--ork-text-muted); font-size:11px; text-transform:none; letter-spacing:0; }
+.kn-addtn-context { margin:0 0 14px; font-size:13px; color:var(--ork-text-secondary); }
+#kn-addtournament-overlay .kn-ac-item.kn-ac-empty { color:var(--ork-text-muted); cursor:default; background:none; }
+/* Kingdom Events header: secondary "Add Tournament" beside the solid "Add Event". */
+.kn-add-tn-btn { display:inline-flex; align-items:center; gap:5px; background:var(--ork-card-bg); color:#276749; border:1px solid #276749; border-radius:5px; padding:4px 12px; font-size:12px; font-weight:600; cursor:pointer; }
+.kn-add-tn-btn:hover { background:var(--ork-bg-tertiary); }
+html[data-theme="dark"] .kn-add-tn-btn { color:#9ae6b4; border-color:#48bb78; }
 #pk-addtournament-overlay .pk-modal-header { display:flex; align-items:center; justify-content:space-between; padding:16px 20px; border-bottom:1px solid var(--ork-divider); flex-shrink:0; }
 #pk-addtournament-overlay .pk-modal-title { font-size:16px; font-weight:700; color:var(--ork-text, #1a202c); margin:0; }
 #pk-addtournament-overlay .pk-modal-close-btn { background:none; border:none; font-size:22px; color:var(--ork-text-lighter, #a0aec0); cursor:pointer; line-height:1; padding:0 4px; }

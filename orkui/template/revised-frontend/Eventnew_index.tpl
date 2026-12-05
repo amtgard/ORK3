@@ -219,6 +219,7 @@
 	$canManageAttendance = $CanManageAttendance ?? false;
 	$canManageSchedule   = $CanManageSchedule ?? false;
 	$canManageFeast      = $CanManageFeast ?? false;
+	$canAddTournament    = !empty($CanAddTournament);
 	// Can manage the feast but not the schedule: the schedule form opens for feast
 	// items only (Feast and Food as primary or secondary), with the categories locked.
 	$evFeastOnly         = $canManageFeast && !$canManageSchedule;
@@ -1662,6 +1663,13 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 
 			<?php // ---- Tournaments Tab ---- ?>
 			<div class="ev-tab-panel" id="ev-tab-tournaments">
+				<?php if ($canAddTournament): ?>
+				<div style="display:flex;justify-content:flex-end;margin:0 0 12px">
+					<button type="button" class="kn-btn kn-btn-primary" onclick="knOpenAddTournamentModal()">
+						<i class="fas fa-plus"></i> Add Tournament
+					</button>
+				</div>
+				<?php endif; ?>
 				<?php if ($tourneyCount > 0): ?>
 				<table class="ev-table" id="ev-tournaments-table">
 					<thead>
@@ -2410,6 +2418,8 @@ var EvConfig = {
 	eventPlace: <?= json_encode(trim((string)($AtParkName ?? '')) !== '' ? trim((string)$AtParkName) : implode(', ', array_filter([trim($city), trim($province)])), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE) ?>,
 	parkId:     <?= (int)($atParkId ?: $parkId) ?>,
 	kingdomId:  <?= (int)$kingdomId ?>,
+	// Add Tournament (Tournaments tab): mirrors CreateTournament's park-or-kingdom rule.
+	canAddTournament: <?= $canAddTournament ? 'true' : 'false' ?>,
 	eventStart: '<?= $eventStart ? date('Y-m-d\TH:i', strtotime($eventStart)) : '' ?>',
 	eventEnd:   '<?= $eventEnd   ? date('Y-m-d\TH:i', strtotime($eventEnd))   : '' ?>',
 	// The schedule as emitted in #evb-schedule-data (naive local datetimes). The board's
@@ -2879,6 +2889,46 @@ html[data-theme="dark"] #ev-attendance-table_wrapper .dataTables_paginate .pagin
 			</button>
 			<button class="ev-submit-btn ev-sched-save-any" type="button" id="ev-sched-save-btn" onclick="evSubmitSchedule('close')">
 				<i class="fas fa-save"></i> <span id="ev-sched-save-label">Save and Close</span>
+			</button>
+		</div>
+	</div>
+</div>
+<?php endif; ?>
+
+<?php if ($canAddTournament): ?>
+<!-- Add Tournament Modal: reuses the kingdom page's kn-addtournament ids, so revised.css
+     and the shared initAddTournamentModal factory in revised.js apply as-is. -->
+<div id="kn-addtournament-overlay">
+	<div class="kn-modal-box" style="width:480px;max-width:calc(100vw - 40px);">
+		<div class="kn-modal-header">
+			<h3 class="kn-modal-title"><i class="fas fa-trophy" style="margin-right:8px;color:#276749"></i>Add Tournament</h3>
+			<button class="kn-modal-close-btn" id="kn-addtournament-close-btn" aria-label="Close">&times;</button>
+		</div>
+		<div class="kn-modal-body">
+			<div class="ork-playtest-note"><i class="fas fa-flask" aria-hidden="true"></i><span>Tournaments are in open playtesting. Keep a paper backup of your results.</span></div>
+			<p class="kn-addtn-context"><i class="fas fa-calendar-alt" style="margin-right:6px"></i>Part of <strong><?= htmlspecialchars($info['Name'] ?? 'this event') ?></strong></p>
+			<div id="kn-addtournament-feedback" style="display:none;margin-bottom:12px;font-size:13px;font-weight:600;"></div>
+			<div class="kn-acct-field">
+				<label for="kn-addtournament-name">Name <span style="color:#e53e3e">*</span></label>
+				<input type="text" id="kn-addtournament-name" placeholder="e.g. Bear Pit" maxlength="128" />
+			</div>
+			<div class="kn-acct-field">
+				<label for="kn-addtournament-when">Date <span style="color:#e53e3e">*</span></label>
+				<input type="text" id="kn-addtournament-when" autocomplete="off" placeholder="Select date…" />
+			</div>
+			<div class="kn-acct-field">
+				<label for="kn-addtournament-desc">Description <span class="kn-addtn-optional">(optional)</span></label>
+				<textarea id="kn-addtournament-desc" rows="3" placeholder="Brief description..."></textarea>
+			</div>
+			<div class="kn-acct-field">
+				<label for="kn-addtournament-url">URL <span class="kn-addtn-optional">(optional)</span></label>
+				<input type="url" id="kn-addtournament-url" placeholder="https://..." maxlength="255" />
+			</div>
+		</div>
+		<div class="kn-modal-footer">
+			<button class="kn-btn-ghost" id="kn-addtournament-cancel">Cancel</button>
+			<button class="kn-btn kn-btn-primary" id="kn-addtournament-submit">
+				<i class="fas fa-plus"></i> Create Tournament
 			</button>
 		</div>
 	</div>

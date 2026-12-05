@@ -308,8 +308,19 @@
         if (p) {
             line.classList.add('tn-qb-filled');
             var isAlias = !(parseInt(p.MundaneId, 10) > 0);
-            line.appendChild(el('span', 'tn-qb-name' + (isAlias ? ' tn-qb-alias' : ''), p.Alias || p.Persona || '—'));
-            if (isAlias) line.appendChild(el('span', 'tn-qb-alias-tag', 'alias'));
+            var _nm = el('span', 'tn-qb-name' + (isAlias ? ' tn-qb-alias' : ''), p.Alias || p.Persona || '—');
+            // ORK records with no persona yet carry a "(placeholder)" name.
+            if (!isAlias && /^\(.*\)$/.test(String(p.Alias || p.Persona || '').trim())) {
+                _nm.setAttribute('data-tip', 'ORK player with no persona set yet; the name in brackets is their record\u2019s placeholder');
+                _nm.classList.add('tn-placeholder-name');
+            }
+            line.appendChild(_nm);
+            if (isAlias) {
+                // Say what "alias" means.
+                var _at = el('span', 'tn-qb-alias-tag', 'not linked');
+                _at.setAttribute('data-tip', 'Typed name, not linked to an ORK player');
+                line.appendChild(_at);
+            }
             if (p._pending) line.classList.add('tn-match-pending');
             if (c.canEdit && !p._pending) decorateFilled(line, p, seed);
             return line;
@@ -318,7 +329,7 @@
         var hint = '';
         if (!c.canEdit) line.classList.add('tn-qb-ro');   // spectator: no prompt, no pointer
         else if (c.placed === 0 && seed === 1) hint = 'Type to search for player';
-        else if (c.placed >= 2) hint = 'Bye fight or type to search';
+        else if (c.placed >= 2) hint = 'Leave empty for a bye, or type a name';
         line.appendChild(el('span', 'tn-qb-hint', hint));
         if (c.canEdit) {
             line.tabIndex = 0;
@@ -451,8 +462,26 @@
     // assigned MAX+1 per tournament, so it orders registrations.
     var ROSTER_LIMIT = 8;
 
+    // Team entrants are registered as alias-only rows named after the team;
+    // an individual bracket's seat search must never offer them.
+    function teamKeys() {
+        var names = {}, teamBids = {};
+        (TnConfig.registeredTeams || []).forEach(function (t) { if (t && t.Name) names[String(t.Name).toLowerCase()] = true; });
+        Object.keys(TnConfig.bracketData || {}).forEach(function (k) {
+            var b = TnConfig.bracketData[k] && TnConfig.bracketData[k].Bracket;
+            if (b && b.Participants === 'team') teamBids[parseInt(k, 10)] = true;
+        });
+        return { names: names, bids: teamBids };
+    }
+    function isTeamRegistrant(r, tk) {
+        if (parseInt(r.MundaneId, 10) > 0) return false;
+        if (tk.names[String(r.Alias || '').toLowerCase()]) return true;
+        var bs = r.Brackets || [];
+        return bs.length > 0 && bs.every(function (x) { return tk.bids[parseInt(x.BracketId, 10)]; });
+    }
+
     function rosterItems(term) {
-        var inB = bracketMundanes(), t = term.toLowerCase(), seen = {}, out = [];
+        var inB = bracketMundanes(), t = term.toLowerCase(), seen = {}, out = [], tk = teamKeys();
         var regs = (TnConfig.registrants || []).concat(_localRoster).slice().sort(function (a, b) {
             return (parseInt(b.ParticipantNumber, 10) || 0) - (parseInt(a.ParticipantNumber, 10) || 0);
         });
@@ -461,7 +490,7 @@
             var num = parseInt(r.ParticipantNumber, 10) || 0, mid = parseInt(r.MundaneId, 10) || 0;
             var name = r.Alias || r.Persona || '';
             var key = mid > 0 ? 'm' + mid : 'a' + name.toLowerCase();
-            if (!name || seen[key] || r.Status === 'withdrawn') return;
+            if (!name || seen[key] || r.Status === 'withdrawn' || isTeamRegistrant(r, tk)) return;
             if ((num && inB.nums[num]) || (mid && inB.ids[mid]) || (!mid && inB.aliases[name.toLowerCase()])) return;
             if (t && name.toLowerCase().indexOf(t) === -1 && String(r.Persona || '').toLowerCase().indexOf(t) === -1) return;
             seen[key] = true;
@@ -483,7 +512,7 @@
             if (it.kind === 'alias') {
                 row.appendChild(el('b', '', it.label));
                 row.appendChild(document.createTextNode(' '));
-                row.appendChild(el('span', 'tn-qb-ac-sub', '(add without persona match)'));
+                row.appendChild(el('span', 'tn-qb-ac-sub', '\u2014 add as typed (not linked to an ORK player)'));
             } else {
                 row.appendChild(document.createTextNode(it.label));
                 if (it.sub && it.kind === 'player') { row.appendChild(document.createTextNode(' ')); row.appendChild(el('span', 'tn-qb-ac-sub', '(' + it.sub + ')')); }
@@ -492,7 +521,19 @@
             dd.appendChild(row);
         });
         if (!_ed.items.length) { dd.classList.remove('kn-ac-open'); return; }
-        window.tnFixedAcPosition(_ed.input, dd);
+        // At least 260px wide and kept inside the viewport; tnFixedAcPosition's
+        // re-anchoring (scroll, resize, open) reuses this placement.
+        var input = _ed.input;
+        dd._tnAcPlace = function () {
+            var r = input.getBoundingClientRect(), vw = document.documentElement.clientWidth;
+            var w = Math.min(Math.max(r.width, 260), vw - 16);
+            dd.style.width = w + 'px';
+            dd.style.left = Math.max(8, Math.min(r.left, vw - w - 8)) + 'px';
+            dd.style.top = (r.bottom + 4) + 'px';
+            dd.style.bottom = 'auto';
+        };
+        window.tnFixedAcPosition(input, dd);
+        dd._tnAcPlace();
         dd.classList.add('kn-ac-open');
     }
 
