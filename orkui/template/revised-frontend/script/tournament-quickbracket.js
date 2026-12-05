@@ -66,7 +66,13 @@
         fd.append('ActionId', actionId);
         return fetch(TnConfig.uir + path, { method: 'POST', body: fd, credentials: 'same-origin' })
             .then(function (r) { return r.json(); })
-            .catch(function () { return { status: 1, error: 'Network error — try again.' }; });
+            .catch(function () {
+                // No reply: the change may or may not have saved. Repaint from the server.
+                var m = path.match(/bracket\/(\d+)\//);
+                var opts = m ? { bids: m[1] } : { reload: true };
+                window.tnResync(opts);
+                return { status: 1, error: window.tnLostText('the change may or may not have saved', opts) };
+            });
     }
 
     function openModal() {

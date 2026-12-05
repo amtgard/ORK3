@@ -7200,7 +7200,13 @@ class Tournament extends Ork3
             $f = $this->q("SELECT match_id, `order` AS ord, participant_1_id FROM " . DB_PREFIX . "match
 				WHERE bracket_id = $bracket_id AND ring_number = $ring AND voided = 0 AND result IS NOT NULL AND result != ''
 				ORDER BY `order` DESC, match_id DESC LIMIT 1");
-            if (!$f || !$f->next()) {
+            $found = $f && $f->next();
+            // The fight the reeve saw is gone and an undo of it is on record (a retry after a
+            // lost reply, or another device undid it first): say exactly that.
+            if ($seen !== null && $seen > ($found ? (int)$f->ord : 0) && $this->ironmanFightUndone($tournament_id, $bracket_id, $ring, $seen)) {
+                return $this->staleMatch('Fight #' . $seen . ' on ring ' . $ring . ' was already undone. Nothing else was taken back.');
+            }
+            if (!$found) {
                 return InvalidParameter('There is no fight on ring ' . $ring . ' to undo.');
             }
             $mid = (int)$f->match_id;
@@ -7229,6 +7235,19 @@ class Tournament extends Ork3
             $this->tnPublishSeq($tournament_id, $seq);
         }
         return Success($res + ['Seq' => $seq]);
+    }
+
+    /** True when the change log holds an undo of this fight number on this ring. */
+    private function ironmanFightUndone(int $tournament_id, int $bracket_id, int $ring, int $fight_num): bool
+    {
+        $r = $this->q("SELECT payload FROM " . DB_PREFIX . "tournament_event WHERE tournament_id = $tournament_id AND bracket_id = $bracket_id AND type = 'ironman_undo'");
+        while ($r && $r->next()) {
+            $pl = json_decode((string)$r->payload, true) ?: [];
+            if ((int)($pl['ring'] ?? 0) === $ring && (int)($pl['fight_num'] ?? 0) === $fight_num) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -7863,7 +7882,7 @@ class Tournament extends Ork3
                 'Outright' => $outright,
                 'Note' => $outright !== ''
                     ? $outright . ' wins first place outright: ' . implode(', ', array_map(fn ($pid) => $this->participantName($pid), $withdrawn)) . ' withdrew, so there is no one left to fight.'
-                    : ($withdrawn ? implode(', ', array_map(fn ($pid) => $this->participantName($pid), $withdrawn)) . ' withdrew and forfeit the tiebreaker.' : ''),
+                    : ($withdrawn ? implode(', ', array_map(fn ($pid) => $this->participantName($pid), $withdrawn)) . (count($withdrawn) === 1 ? ' is out and forfeits' : ' are out and forfeit') . ' the tiebreaker.' : ''),
             ]);
         });
 

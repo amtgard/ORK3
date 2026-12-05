@@ -5283,7 +5283,7 @@ function tnDeleteBracket(bid, tid) {
 						window.tnToast((d && d.error) ? d.error : 'Failed to delete bracket.');
 					}
 				})
-				.catch(function() { window.tnToast('Request failed. Please try again.'); });
+				.catch(function() { window.tnLost('the bracket may or may not have been deleted', { reload: true }); });
 		}
 	});
 }
@@ -5312,7 +5312,7 @@ function tnCopyBracket(bid, tid) {
 						window.tnToast((d && d.error) ? d.error : 'Failed to copy bracket.');
 					}
 				})
-				.catch(function() { window.tnToast('Request failed. Please try again.'); });
+				.catch(function() { window.tnLost('the bracket may or may not have been copied', { reload: true }); });
 		}
 	});
 }
@@ -5399,7 +5399,7 @@ function _tnRemoveParticipantConfirmed(btn) {
 				window.tnToast('Error: ' + (r.error || 'Could not remove participant.'));
 			}
 		})
-		.catch(function(){ window.tnToast('Network error removing participant.'); });
+		.catch(function(){ window.tnLost('the participant may or may not have been removed', { bids: bid }); });
 }
 // Apply dialog semantics + control labelling to a server-rendered overlay's
 // modal box (idempotent — safe to call on every open). Centralised here so all
@@ -6011,7 +6011,7 @@ function tnRefreshStandings(btn, quiet) {
 			if (!quiet) window.tnToast('Standings refreshed');
 			return true;
 		})
-		.catch(function(err) { done(); window.tnToast('Request failed: ' + err); return false; });
+		.catch(function(err) { console.warn('[tn] standings refresh failed', err); done(); window.tnToast('Could not reach the server, so the standings were not refreshed.'); return false; });
 }
 
 document.addEventListener('DOMContentLoaded', function() {
@@ -6070,7 +6070,7 @@ document.addEventListener('DOMContentLoaded', function() {
 						tnShowFeedback('tn-cs-feedback',(d&&d.error)?d.error:'Failed to save.',false);
 					}
 				})
-				.catch(function() { btn.disabled=false; tnShowFeedback('tn-cs-feedback','Request failed.',false); });
+				.catch(function() { btn.disabled=false; tnShowFeedback('tn-cs-feedback', window.tnLostText('the points may or may not have saved', { reload: true }), false); window.tnResync({ reload: true }); });
 		});
 	}
 })();
@@ -6152,7 +6152,7 @@ document.addEventListener('DOMContentLoaded', function() {
 						tnShowFeedback('tn-p2b-feedback',(d&&d.error)?d.error:'Failed to create bracket.',false);
 					}
 				})
-				.catch(function() { btn.disabled=false; tnShowFeedback('tn-p2b-feedback','Request failed.',false); });
+				.catch(function() { btn.disabled=false; tnShowFeedback('tn-p2b-feedback', window.tnLostText('the bracket may or may not have been created', { reload: true }), false); window.tnResync({ reload: true }); });
 		});
 	}
 })();
@@ -6270,7 +6270,7 @@ window.tnOpenAsSheet = function(overlayId, opts) {
 						tnShowFeedback('tn-addbracket-feedback', (d && d.error) ? d.error : 'Failed to add bracket.', false);
 					}
 				})
-				.catch(function() { btn.disabled = false; tnShowFeedback('tn-addbracket-feedback', 'Request failed. Please try again.', false); });
+				.catch(function() { btn.disabled = false; tnShowFeedback('tn-addbracket-feedback', window.tnLostText('the bracket may or may not have been added', { reload: true }), false); window.tnResync({ reload: true }); });
 		});
 	}
 // ---- Points Bracket Config (visibility + pip preview + form hooks) ----
@@ -6533,7 +6533,7 @@ window.tnOpenAsSheet = function(overlayId, opts) {
 						tnShowFeedback('tn-editbracket-feedback', (d && d.error) ? d.error : 'Failed to update bracket.', false);
 					}
 				})
-				.catch(function() { btn.disabled = false; tnShowFeedback('tn-editbracket-feedback', 'Request failed. Please try again.', false); });
+				.catch(function() { btn.disabled = false; tnShowFeedback('tn-editbracket-feedback', window.tnLostText('the changes may or may not have saved', { reload: true }), false); window.tnResync({ reload: true }); });
 		});
 	}
 // ---- Points Bracket Config — Edit Modal ----
@@ -7386,7 +7386,7 @@ function tnFixedAcPosition(inputEl, dropdownEl) {
 						tnShowFeedback('tn-edittournament-feedback', (d && d.error) ? d.error : 'Failed to save changes.', false);
 					}
 				})
-				.catch(function() { btn.disabled = false; tnShowFeedback('tn-edittournament-feedback', 'Request failed. Please try again.', false); });
+				.catch(function() { btn.disabled = false; tnShowFeedback('tn-edittournament-feedback', window.tnLostText('the changes may or may not have saved', { reload: true }), false); window.tnResync({ reload: true }); });
 		});
 	}
 })();
@@ -7547,7 +7547,7 @@ function tnFixedAcPosition(inputEl, dropdownEl) {
 					tnShowFeedback('tn-addparticipant-feedback', (d && d.error) ? d.error : 'Failed to add.', false);
 				}
 			})
-			.catch(function(){ if (qBtn) qBtn.disabled = false; tnShowFeedback('tn-addparticipant-feedback', 'Request failed.', false); });
+			.catch(function(){ if (qBtn) qBtn.disabled = false; tnShowFeedback('tn-addparticipant-feedback', window.tnLostText('the participant may or may not have been added', { bids: bracketId }), false); window.tnResync({ bids: bracketId }); });
 	}
 
 	// After adds, sync the on-screen BracketViz in place instead of a full reload (#59).
@@ -7757,7 +7757,7 @@ function tnFixedAcPosition(inputEl, dropdownEl) {
 				.catch(function(err) {
 					btn.disabled = false;
 					console.error('[AddParticipant] fetch failed:', err);
-					tnShowFeedback('tn-addparticipant-feedback', 'Request failed. Please try again.', false);
+					tnShowFeedback('tn-addparticipant-feedback', window.tnLostText('the participant may or may not have been added', { bids: bracketId }), false); window.tnResync({ bids: bracketId });
 				});
 		});
 	}
@@ -8163,7 +8163,8 @@ function tnRenderTeamActions() {
 						})
 						.catch(function() {
 							tnCloseModal(OVERLAY);
-							window.location.reload();
+							window.tnToast(msg + ' The list updates when the server answers.', 6000);
+							window.tnResync();
 						});
 				} else {
 					tnShowFeedback('tn-createteam-feedback', (d && d.error) ? d.error : 'Failed to save team.', false);
@@ -8171,7 +8172,7 @@ function tnRenderTeamActions() {
 			})
 			.catch(function() {
 				if (submitBtn) submitBtn.disabled = false;
-				tnShowFeedback('tn-createteam-feedback', 'Request failed.', false);
+				tnShowFeedback('tn-createteam-feedback', window.tnLostText('the team may or may not have saved', {}), false); window.tnResync({});
 			});
 	}
 
@@ -8488,7 +8489,7 @@ function tnInitRosterTable() {
 								return fetch(TnConfig.uir + 'TournamentAjax/bracket/' + _bid + '/assign', { method: 'POST', body: _fd })
 									.then(function(r) { return r.json(); })
 									.then(function(ad) { if (!ad || ad.status !== 0) _regErr.push((ad && ad.error) || ('Could not add to bracket #' + _bid)); })
-									.catch(function() { _regErr.push('Could not add to bracket #' + _bid); });
+									.catch(function() { _regErr.push('No reply for bracket #' + _bid + ': they may or may not have been added to it.'); window.tnResync({ bids: _bid }); });
 							});
 						});
 						_regChain = _regChain.then(function() {
@@ -8508,7 +8509,8 @@ function tnInitRosterTable() {
 						})
 						.catch(function(err) {
 							console.error('[Register] roster refresh failed:', err);
-							window.location.reload();
+							tnCloseModal(OVERLAY);
+							window.tnResync();
 						});
 				} else {
 					console.error('[Register] server error:', d);
@@ -8518,7 +8520,7 @@ function tnInitRosterTable() {
 			.catch(function(err) {
 				btn.disabled = false;
 				console.error('[Register] fetch failed:', err);
-				tnShowFeedback('tn-register-feedback', 'Request failed. Please try again.', false);
+				tnShowFeedback('tn-register-feedback', window.tnLostText('the registration may or may not have saved', {}), false); window.tnResync({});
 			});
 	};
 
@@ -8721,7 +8723,7 @@ function tnInitRosterTable() {
 		}).catch(function(err) {
 			console.error('[Assign] failed:', err);
 			btn.disabled = false;
-			tnShowFeedback('tn-assign-feedback', 'Request failed. Please try again.', false);
+			tnShowFeedback('tn-assign-feedback', window.tnLostText('the bracket changes may or may not have saved', { bids: toAssign.concat(toUnassign) }), false); window.tnResync({ bids: toAssign.concat(toUnassign) });
 		});
 	};
 
@@ -8818,7 +8820,7 @@ function tnInitRosterTable() {
 					})
 					.catch(function() {
 						if (btn) btn.disabled = false;
-						window.tnToast('Network error: the participant was not updated.');
+						window.tnLost('the participant may or may not have been updated', { bids: bids });
 					});
 			}
 		});
@@ -8858,7 +8860,8 @@ function tnInitRosterTable() {
 					})
 					.catch(function(err) {
 						console.error('[RemoveRegistrant] fetch failed:', err);
-						tnConfirm({ title: 'Error', body: 'Request failed. Please try again.', confirmLabel: 'OK', alertOnly: true });
+						tnConfirm({ title: 'No reply from the server', body: window.tnLostText('the registrant may or may not have been removed'), confirmLabel: 'OK', alertOnly: true });
+						window.tnResync();
 					});
 			}
 		});
@@ -9002,7 +9005,7 @@ function tnInitRosterTable() {
 		}).catch(function(err) {
 			console.error('[TeamAssign] failed:', err);
 			btn.disabled = false;
-			tnShowFeedback('tn-teamassign-feedback', 'Request failed. Please try again.', false);
+			tnShowFeedback('tn-teamassign-feedback', window.tnLostText('the bracket changes may or may not have saved', { reload: true }), false); window.tnResync({ reload: true });
 		});
 	};
 
@@ -9050,7 +9053,8 @@ function tnInitRosterTable() {
 					})
 					.catch(function(err) {
 						console.error('[RemoveTeam] fetch failed:', err);
-						tnConfirm({ title: 'Error', body: 'Request failed. Please try again.', confirmLabel: 'OK', alertOnly: true });
+						tnConfirm({ title: 'No reply from the server', body: window.tnLostText('the team may or may not have been removed'), confirmLabel: 'OK', alertOnly: true });
+						window.tnResync();
 					});
 			}
 		});
@@ -9186,7 +9190,7 @@ function tnInitRosterTable() {
 			return fetch(base + action, { method: 'POST', body: fd })
 				.then(function(res) { return res.json(); })
 				.then(function(d) { if (!d || d.status !== 0) errors.push((d && d.error) ? d.error : failMsg); })
-				.catch(function() { errors.push(failMsg); });
+				.catch(function() { errors.push('No reply from the server: this change may or may not have saved. Close this and reload the page to check.'); window.tnResync({ bids: _bid }); });
 		}
 
 		Promise.all([
@@ -9208,7 +9212,7 @@ function tnInitRosterTable() {
 			.catch(function(err) {
 				console.error('[AssignParts] failed:', err);
 				if (btn) btn.disabled = false;
-				tnShowFeedback('tn-assignparts-feedback', 'Request failed. Please try again.', false);
+				tnShowFeedback('tn-assignparts-feedback', window.tnLostText('the changes may or may not have saved', { reload: true }), false); window.tnResync({ reload: true });
 			});
 	};
 
@@ -9353,7 +9357,7 @@ function tnInitRosterTable() {
 			return fetch(base + action, { method: 'POST', body: fd })
 				.then(function(res) { return res.json(); })
 				.then(function(d) { if (!d || d.status !== 0) errors.push((d && d.error) ? d.error : failMsg); })
-				.catch(function() { errors.push(failMsg); });
+				.catch(function() { errors.push('No reply from the server: this change may or may not have saved. Close this and reload the page to check.'); window.tnResync({ bids: _bid }); });
 		}
 
 		Promise.all([
@@ -9375,7 +9379,7 @@ function tnInitRosterTable() {
 			.catch(function(err) {
 				console.error('[AssignTeams] failed:', err);
 				if (btn) btn.disabled = false;
-				tnShowFeedback('tn-assignteams-feedback', 'Request failed. Please try again.', false);
+				tnShowFeedback('tn-assignteams-feedback', window.tnLostText('the changes may or may not have saved', { reload: true }), false); window.tnResync({ reload: true });
 			});
 	};
 
@@ -9690,7 +9694,7 @@ function tnInitRosterTable() {
 			})
 			.catch(function(){
 				btn.disabled = false;
-				tnShowFeedback('tn-addteam-feedback', 'Request failed.', false);
+				tnShowFeedback('tn-addteam-feedback', window.tnLostText('the team may or may not have been added', { bids: bracketId }), false); window.tnResync({ bids: bracketId });
 			});
 	});
 
@@ -9913,7 +9917,7 @@ document.addEventListener('DOMContentLoaded', function() {
 		fd.append('TournamentId', TnConfig.tournamentId);
 		fetch(url, { method:'POST', body:fd }).then(function(r) { return r.json(); }).then(function(d) {
 			if (!d || d.status !== 0) { console.warn('Reorder save failed', d); restoreOrder(); }
-		}).catch(function(e) { console.warn('Reorder error', e); restoreOrder(); });
+		}).catch(function(e) { console.warn('Reorder error', e); window.tnLost('the new order may or may not have saved', { reload: true }); });
 	}
 
 	var dndDocGuards = {}; // bracketId -> document-level touch guard (see initDnd)
@@ -10307,7 +10311,7 @@ window.tnGenerateMatches = function(bracketId, tournamentId, skipConfirm) {
 				window.tnToast((d && d.error) ? d.error : 'Failed to generate matches.');
 			}
 		})
-		.catch(function() { window.tnToast('Request failed. Please try again.'); });
+		.catch(function() { window.tnLost('the matches may or may not have been generated', { bids: bracketId }); });
 };
 
 // ============================================================
@@ -11101,7 +11105,7 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 						if (_rtCur) tnRenderBracketViz(bracketId);
 						// Brackets-tab card (status, results table) + stats + standings.
 						if (window.tnAfterResultRecorded) window.tnAfterResultRecorded(bracketId);
-					}).catch(function(err) { window.tnToast('Refresh error: ' + err); });
+					}).catch(function(err) { console.warn('[tn] refresh failed', err); window.tnToast('Saved, but the page could not refresh. It updates when the server answers.', 6000); window.tnResync(); });
 				};
 				// Waiving finalizes on the GF1 result, so the GF1 WINNER (the Second-Chance
 				// bracket champion, who took game 1) is crowned — NOT the winners-bracket
@@ -11119,7 +11123,7 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 						.then(function(d) {
 							if (d.status === 0) { _gfRefresh(); }
 							else { window.tnToast('Error: ' + (d.error || 'Unknown error')); }
-						}).catch(function(err) { window.tnToast('Request failed: ' + err); });
+						}).catch(function(err) { window.tnLost('the bracket may or may not have been finished', { bids: bracketId }); });
 				};
 				var rbanner = document.createElement('div');
 				rbanner.className = 'tn-gf-confirm-banner';
@@ -11161,11 +11165,11 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 									}
 									if (_rtCur) tnRenderBracketViz(bracketId);
 									if (window.tnAfterResultRecorded) window.tnAfterResultRecorded(bracketId);
-								}).catch(function(err) { window.tnToast('Refresh error: ' + err); });
+								}).catch(function(err) { console.warn('[tn] refresh failed', err); window.tnToast('Saved, but the page could not refresh. It updates when the server answers.', 6000); window.tnResync(); });
 							} else {
 								window.tnToast('Error: ' + (d.error || 'Unknown error'));
 							}
-						}).catch(function(err) { window.tnToast('Request failed: ' + err); });
+						}).catch(function(err) { window.tnLost('the confirmation match may or may not have been created', { bids: bracketId }); });
 				};
 
 				var doConfirmNo = function() {
@@ -11182,7 +11186,7 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 							} else {
 								window.tnToast('Error: ' + (d.error || 'Unknown error'));
 							}
-						}).catch(function(err) { window.tnToast('Request failed: ' + err); });
+						}).catch(function(err) { window.tnLost('the bracket may or may not have been finished', { bids: bracketId }); });
 				};
 
 				// Yellow banner above the bracket
@@ -11263,12 +11267,12 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 									}
 									if (_rtCur) tnRenderBracketViz(bracketId);
 									if (window.tnAfterResultRecorded) window.tnAfterResultRecorded(bracketId);
-								}).catch(function(err) { window.tnToast('Refresh error: ' + err); });
+								}).catch(function(err) { console.warn('[tn] refresh failed', err); window.tnToast('Saved, but the page could not refresh. It updates when the server answers.', 6000); window.tnResync(); });
 							} else {
 								window.tnToast(d.error || 'Could not create the 3rd place match.');
 								tnRefreshAndRender(bracketId);
 							}
-							}).catch(function(err) { window.tnToast('Request failed: ' + err); });
+							}).catch(function(err) { window.tnLost('the 3rd place match may or may not have been created', { bids: bracketId }); });
 							};
 
 							var doTiebreakerNo = function() {
@@ -11285,7 +11289,7 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 							} else {
 								window.tnToast('Error: ' + (d.error || 'Unknown error'));
 							}
-						}).catch(function(err) { window.tnToast('Request failed: ' + err); });
+						}).catch(function(err) { window.tnLost('the bracket may or may not have been finished', { bids: bracketId }); });
 				};
 
 				// Yellow banner above the bracket
@@ -12054,7 +12058,7 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 								if (typeof window.tnRefreshAndRender === 'function') window.tnRefreshAndRender(m.BracketId);
 							}
 						})
-						.catch(function() { window.tnToast('Request failed.'); resetBtn.disabled = false; });
+						.catch(function() { window.tnLost('the match may or may not have been reset', { bids: m.BracketId }); resetBtn.disabled = false; });
 				}
 			});
 			box.appendChild(resetBtn);
@@ -12412,7 +12416,7 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 					fetch(TnConfig.uir + 'TournamentAjax/bracket/' + bracketId + '/clearmatches', { method: 'POST', body: fd })
 						.then(function(r){ return r.json(); })
 						.then(function(d){ if (!d || d.status !== 0) window.tnToast((d && d.error) || 'Could not erase the fights.'); tnRefreshAndRender(bracketId); })
-						.catch(function(){ b.disabled = false; window.tnToast('Error clearing results.'); });
+						.catch(function(){ b.disabled = false; window.tnLost('the fights may or may not have been erased', { bids: bracketId }); });
 				} });
 			}));
 			if (_isOrg) timerBar.appendChild(_btn('end', 'End Early', function() { window.tnIronmanFinish(bracketId, true); }));
@@ -12695,7 +12699,8 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 									var c = cur();
 									// A retry of the same winner on this ring reuses the request id, so a
 									// save that did land is not recorded twice (tnIronmanSend).
-									say('err', ((err && err.name === 'AbortError') ? 'Timed out' : 'Network error') + ': #' + num + ' may not be saved. Enter ' + num + ' again to retry (it is never saved twice).');
+									say('err', 'No reply from the server: #' + num + ' may or may not have saved. Enter ' + num + ' again to retry (it is never saved twice).');
+									window.tnResync({ bids: bracketId });
 									c.input.disabled = false;
 									c.input.focus();
 								});
@@ -12784,7 +12789,7 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 										if (d.status !== 0) { if (!d.stale) { window.tnToast('Error: ' + (d.error || 'Unknown')); tnRefreshAndRender(bracketId); } return; }
 										tnIronmanApplyWin(bracketId, d, ringN, null, null, null);
 									})
-									.catch(function(err){ grid.style.opacity = ''; grid.style.pointerEvents = ''; delete card.dataset.pending; window.tnToast((err && err.name === 'AbortError') ? 'Timed out: tap the winner again to retry (it will not be saved twice).' : 'Network error: tap the winner again to retry.', 5000); });
+									.catch(function(err){ grid.style.opacity = ''; grid.style.pointerEvents = ''; delete card.dataset.pending; window.tnToast('No reply from the server: that fight may or may not have saved. Tap the winner again to retry (it is never saved twice).', 8000, { assertive: true }); window.tnResync({ bids: bracketId }); });
 							};
 						})(pid, rNum);
 					}
@@ -13643,14 +13648,19 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 						var pi = pMap[s.p];
 						return pi ? (pi.Alias || pi.Persona || ('#' + s.p)) : ('#' + s.p);
 					}).join(', ');
-					// Only active fighters fight a tiebreaker; a withdrawn one in the tie forfeits it.
+					// Only active fighters fight a tiebreaker; a withdrawn or disqualified one in the tie forfeits it.
 					var _tbNm = function(s) { var pi = pMap[s.p]; return pi ? (pi.Alias || pi.Persona || ('#' + s.p)) : ('#' + s.p); };
 					var _tbOut = topTied.filter(function(s) { var pi = pMap[s.p]; var st = pi ? String(pi.Status || 'active').toLowerCase() : 'active'; return st === 'withdrawn' || st === 'disqualified'; });
 					var _tbIn = topTied.filter(function(s) { return _tbOut.indexOf(s) < 0; });
+					var _tbSt = _tbOut.map(function(s) { return String(pMap[s.p].Status).toLowerCase(); });
+					var _tbOne = _tbOut.length === 1;
+					var _tbGone = _tbSt.every(function(x) { return x === 'withdrawn'; }) ? (_tbOne ? ' has withdrawn' : ' have withdrawn')
+						: (_tbSt.every(function(x) { return x === 'disqualified'; }) ? (_tbOne ? ' was disqualified' : ' were disqualified') : ' are out');
+					var _tbOutNm = _tbOut.map(_tbNm).join(', ');
 					var _tbQ = _tbIn.length === 1
-						? ' ' + _tbOut.map(_tbNm).join(', ') + (_tbOut.length === 1 ? ' has' : ' have') + ' withdrawn, so a tiebreaker gives ' + _tbNm(_tbIn[0]) + ' first place outright. Run it?'
-						: (_tbIn.length === 0 ? ' Every one of them has withdrawn, so no tiebreaker can be fought: accept them as joint winners.'
-						: (_tbOut.length ? ' Run a tiebreaker round? ' + _tbOut.map(_tbNm).join(', ') + ' withdrew and forfeit it.' : ' Run a tiebreaker round?'));
+						? ' ' + _tbOutNm + _tbGone + ', so a tiebreaker gives ' + _tbNm(_tbIn[0]) + ' first place outright. Run it?'
+						: (_tbIn.length === 0 ? ' All of them are out, so no tiebreaker can be fought: accept them as joint winners.'
+						: (_tbOut.length ? ' ' + _tbOutNm + _tbGone + ' and ' + (_tbOne ? 'forfeits' : 'forfeit') + ' the tiebreaker. Run a tiebreaker round?' : ' Run a tiebreaker round?'));
 					tbBanner.innerHTML =
 						'<div class="tn-gf-confirm-text"><i class="fas fa-medal"></i> ' +
 							'<strong>' + topTied.length + ' players are tied for 1st place</strong> (<span class="tn-tb-namelist"></span>).' +
@@ -13682,7 +13692,7 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 							if (_rtCur) tnRenderBracketViz(bracketId);
 							// Brackets-tab card (status badge, results) + stats + standings.
 							if (window.tnAfterResultRecorded) window.tnAfterResultRecorded(bracketId);
-						}).catch(function(err) { window.tnToast('Refresh error: ' + err); });
+						}).catch(function(err) { console.warn('[tn] refresh failed', err); window.tnToast('Saved, but the page could not refresh. It updates when the server answers.', 6000); window.tnResync(); });
 					};
 
 					if (tbBanner.querySelector('.tn-gf-confirm-yes')) tbBanner.querySelector('.tn-gf-confirm-yes').onclick = function() {
@@ -13697,7 +13707,7 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 								// Another reeve may have answered the banner first: show the current state.
 								// (stale: 1 = a tiebreaker or joint winners already exist; the message says which.)
 								else { window.tnToast(d.error || 'Could not start the tiebreaker.', d.stale ? 7000 : 4000); refreshTb(); }
-							}).catch(function(err) { _yb.disabled = false; window.tnToast('Request failed: ' + err); });
+							}).catch(function() { _yb.disabled = false; window.tnLost('the tiebreaker may or may not have been created', { bids: bracketId }); });
 					};
 
 					tbBanner.querySelector('.tn-gf-confirm-no').onclick = function() {
@@ -13715,7 +13725,7 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 									.then(function(d) {
 										if (d.status === 0) refreshTb();
 										else { window.tnToast(d.error || 'Could not accept joint winners.', d.stale ? 7000 : 4000); refreshTb(); }
-									}).catch(function(err) { window.tnToast('Request failed: ' + err); });
+									}).catch(function(err) { window.tnLost('the joint winners may or may not have been accepted', { bids: bracketId }); });
 							}
 						});
 					};
@@ -14047,7 +14057,7 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 						tnShowFeedback('tn-recordresult-feedback', 'Result cleared' + (d.redrawnRounds && d.redrawnRounds.length ? ' (round ' + d.redrawnRounds.join(', ') + ' pairings will be redrawn)' : '') + '. Record the correct result.', true);
 						if (typeof window.tnRefreshAndRender === 'function') window.tnRefreshAndRender(match.BracketId);
 					})
-					.catch(function() { _rsBtn.disabled = false; tnShowFeedback('tn-recordresult-feedback', 'Request failed.', false); });
+					.catch(function() { _rsBtn.disabled = false; tnShowFeedback('tn-recordresult-feedback', window.tnLostText('the result may or may not have been cleared', { bids: match.BracketId }), false); window.tnResync({ bids: match.BracketId }); });
 			};
 		}
 		document.getElementById('tn-rr-bout-score').textContent = '';
@@ -14147,7 +14157,8 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 					// Drop our own-action registration so the echo is treated as new and the
 					// collab loop refetches, keeping the initiator's screen in sync.
 					if (window.tnUnregisterAction) window.tnUnregisterAction(actionId);
-					tnShowFeedback('tn-recordresult-feedback', 'Request failed.', false);
+					var _lb = _ovP ? _ovP.getAttribute('data-bid') : 0;
+					tnShowFeedback('tn-recordresult-feedback', window.tnLostText('the result may or may not have saved', { bids: _lb }), false); window.tnResync({ bids: _lb });
 				});
 		});
 	}
@@ -14285,7 +14296,7 @@ window.tnEditAlias = function(btn){
 							}
 						} else { window.tnToast((d && d.error) ? d.error : 'Failed to update name.'); }
 					})
-					.catch(function(){ span.innerHTML = originalHTML; delete span.dataset.editing; window.tnToast('Network error updating name.'); });
+					.catch(function(){ span.innerHTML = originalHTML; delete span.dataset.editing; window.tnLost('the new name may or may not have saved', { bids: bid }); });
 			}
 			input.addEventListener('keydown', function(e){
 				if (e.key === 'Enter'){ e.preventDefault(); finish(true); }
@@ -14478,7 +14489,7 @@ window.tnEditAlias = function(btn){
 				if (typeof window.tnRefreshAndRender === 'function') window.tnRefreshAndRender(bid);
 			}
 			})
-			.catch(function() { window.tnToast('Network error updating status.'); });
+			.catch(function() { window.tnLost('the status may or may not have changed', { bids: bid }); });
 			};
 
 // Close status menus when clicking elsewhere
@@ -14586,7 +14597,7 @@ window.tnSubmitQuickResult = function(matchId, result, event, p1Id, p2Id) {
 		.catch(function() {
 			if (matchObj) { matchObj.Result = prevResult; delete matchObj._pending; if (typeof tnRenderBracketViz === 'function') tnRenderBracketViz(bid); }
 			if (btn) btn.disabled = false;
-			if (window.tnToast) window.tnToast('Network error recording result.');
+			window.tnLost('the result may or may not have saved', { bids: bid });
 		});
 };
 
@@ -15521,7 +15532,7 @@ html[data-theme="dark"] .tn-team-chip { background:#2a4a6b; color:#90cdf4; }
 						restoreBouts(d && d.error ? d.error : null);
 					}
 				})
-				.catch(function(){ restoreBouts('Network error — not saved. Check your connection and try again.'); });
+				.catch(function(){ restoreBouts(window.tnLostText('the result may or may not have saved')); window.tnResync({ bids: _dkBid }); });
 		}
 
 		function refreshBracket(){
@@ -15796,7 +15807,9 @@ html[data-theme="dark"] .tn-team-chip { background:#2a4a6b; color:#90cdf4; }
 								})
 								.catch(function(err){
 									status.className = 'tn-imd-status err';
-									status.textContent = (err && err.name === 'AbortError') ? 'Timed out — tap the winner again to retry (it will not be saved twice)' : 'Network error — tap the winner again to retry';
+									status.textContent = 'No reply from the server: that fight may or may not have saved. Tap the winner again to retry (it is never saved twice).';
+									window.tnToast(status.textContent, 8000, { assertive: true });
+									window.tnResync({ bids: bid });
 									btns.querySelectorAll('button').forEach(function(x){ x.disabled = false; });
 									delete b.dataset.pending;
 								});
@@ -16268,7 +16281,7 @@ html[data-theme="dark"] .tn-team-chip { background:#2a4a6b; color:#90cdf4; }
 		fetch(TnConfig.uir + 'TournamentAjax/bracket/' + bid + '/clearmatches', { method: 'POST', body: fd1 })
 			.then(function(r){ return r.json(); })
 			.then(function(d){
-				if (!d || d.status !== 0) throw new Error((d && d.error) || 'Clear failed');
+				if (!d || d.status !== 0) { var _ce = new Error((d && d.error) || 'Clear failed'); _ce.tnServer = true; throw _ce; }
 				var fd2 = new FormData();
 				fd2.append('BracketId', bid);
 				fd2.append('ActionId', genActionId);
@@ -16276,12 +16289,13 @@ html[data-theme="dark"] .tn-team-chip { background:#2a4a6b; color:#90cdf4; }
 			})
 			.then(function(r){ return r.json(); })
 			.then(function(d){
-				if (!d || d.status !== 0) throw new Error((d && d.error) || 'Generate failed');
+				if (!d || d.status !== 0) { var _ge = new Error((d && d.error) || 'Generate failed'); _ge.tnServer = true; throw _ge; }
 				window.location.reload();
 			})
 			.catch(function(err){
 				if (typeof onError === 'function') onError(err);
-				window.tnToast('Re-generate failed: ' + (err && err.message ? err.message : err));
+				if (err && err.tnServer) window.tnToast('Re-generate failed: ' + err.message);
+				else window.tnLost('the bracket may or may not have been regenerated', { bids: bid });
 			});
 	};
 
@@ -16404,14 +16418,14 @@ html[data-theme="dark"] .tn-team-chip { background:#2a4a6b; color:#90cdf4; }
 					if (d && d.status === 0) ok++;
 					else { fail++; failed.push({ alias: alias, error: (d && d.error) || 'Unknown error.' }); }
 				})
-				.catch(function(){ fail++; failed.push({ alias: alias, error: 'Network error.' }); })
+				.catch(function(){ fail++; failed.push({ alias: alias, error: 'No reply: may or may not have been added. Check the roster before adding again.' }); _bulkReloadOnClose = true; window.tnResync({ bids: bid }); })
 				.finally(function(){ done++; prog.textContent = 'Adding ' + done + ' of ' + total + '…'; });
 		}
 		// Post one at a time so participant numbers follow the paste order.
 		lines.reduce(function(p, alias){
 			return p.then(function(){ return addOne(alias); });
 		}, Promise.resolve()).then(function(){
-			prog.textContent = 'Done — added ' + ok + (fail ? ', ' + fail + ' failed' : '') + '.';
+			prog.textContent = 'Done — added ' + ok + (fail ? ', ' + fail + ' not confirmed' : '') + '.';
 			if (!fail) {
 				setTimeout(function(){ closeBulkAdd(); tnBulkReload(); }, 500);
 				return;
@@ -16423,7 +16437,7 @@ html[data-theme="dark"] .tn-team-chip { background:#2a4a6b; color:#90cdf4; }
 			$('tn-bulkadd-text').value = failed.map(function(f){ return f.alias; }).join('\n');
 			tnUpdateBulkCount();
 			tnShowFeedback('tn-bulkadd-feedback',
-				fail + ' line' + (fail === 1 ? '' : 's') + ' failed' + (ok ? ' (' + ok + ' added)' : '') + ':\n' +
+				fail + ' line' + (fail === 1 ? ' was' : 's were') + ' not confirmed as added' + (ok ? ' (' + ok + ' added)' : '') + ':\n' +
 				failed.map(function(f){ return '• ' + f.alias + ' — ' + f.error; }).join('\n'), false);
 			fb.style.whiteSpace = 'pre-line';
 			_bulkBtn.disabled = false;
@@ -16445,6 +16459,97 @@ html[data-theme="dark"] .tn-toast { background: #e5e7eb; color: #111827; border-
 @keyframes tnPendingPulse { 0%,100% { opacity: 1; } 50% { opacity: .55; } }
 </style>
 <script>
+// A reply that never came back (network error, timeout, unreadable reply) says nothing
+// about whether the change was saved: never report it as a failure. tnLostText words it
+// and tnResync repaints from the server as soon as it answers again.
+// opts: bids (brackets to repaint, besides the one on screen), reload (the change only
+// shows in server-rendered parts of the page).
+window.tnResync = (function() {
+	var want = null, timer = null, busy = false, tries = 0, waits = [1500, 3000, 5000, 10000, 20000, 30000];
+	function getJson(path) {
+		var ac = new AbortController(), to = setTimeout(function() { ac.abort(); }, 8000);
+		return fetch(TnConfig.uir + 'TournamentAjax/' + path, { credentials: 'same-origin', cache: 'no-store', signal: ac.signal })
+			.then(function(r) { return r.json(); })
+			.finally(function() { clearTimeout(to); });
+	}
+	function schedule(ms) { clearTimeout(timer); timer = setTimeout(run, ms); }
+	function run() {
+		if (!want || busy) return;
+		busy = true;
+		getJson('tournament/' + TnConfig.tournamentId + '/brackets')
+			.then(function(d) {
+				if (!d || d.status !== 0) throw new Error('no brackets');
+				busy = false;
+				var w = want; want = null;
+				apply(w, d.brackets || []);
+			})
+			.catch(function() {
+				busy = false;
+				if (++tries > 40) { want = null; return; }
+				schedule(waits[Math.min(tries - 1, waits.length - 1)]);
+			});
+	}
+	function apply(w, brackets) {
+		// Our unanswered writes must not be skipped as "own echoes" by the live sync.
+		window.TnOwnActions = {};
+		if (w.reload) {
+			try { sessionStorage.setItem('tnLostNotice', '1'); } catch (e) {}
+			window.location.reload();
+			return;
+		}
+		brackets.forEach(function(br) {
+			var bd = TnConfig.bracketData[parseInt(br.BracketId, 10)];
+			if (bd) bd.Bracket = br;
+		});
+		var sel = document.getElementById('tn-bv-bracket-select');
+		var cur = sel ? (parseInt(sel.value, 10) || 0) : 0;
+		if (cur) w.bids[cur] = true;
+		Object.keys(w.bids).forEach(function(k) {
+			var b = parseInt(k, 10) || 0;
+			if (!b || !TnConfig.bracketData[b]) return;
+			if (b === cur && typeof window.tnRefreshAndRender === 'function') { window.tnRefreshAndRender(b); return; }
+			Promise.all([getJson('bracket/' + b + '/matches'), getJson('bracket/' + b + '/participants')]).then(function(r) {
+				if (r[0] && r[0].status === 0 && TnConfig.bracketData[b].Matches !== undefined) TnConfig.bracketData[b].Matches = r[0].matches || [];
+				if (r[1] && r[1].status === 0) TnConfig.bracketData[b].Participants = r[1].participants || [];
+				if (window.tnRefreshBracketCard) window.tnRefreshBracketCard(b);
+			}).catch(function(err) { console.warn('[tn] resync failed', err); });
+		});
+		if (window.tnRefreshRoster) window.tnRefreshRoster();
+		if (TnConfig.canManage && typeof window.tnRenderTeamsRoster === 'function') {
+			getJson('tournament/' + TnConfig.tournamentId + '/registeredteams').then(function(r) {
+				if (r && r.status === 0 && r.teams) { TnConfig.registeredTeams = r.teams; window.tnRenderTeamsRoster(); }
+			}).catch(function(err) { console.warn('[tn] resync teams failed', err); });
+		}
+		if (window.tnMarkStandingsDirty) window.tnMarkStandingsDirty();
+	}
+	window.addEventListener('online', function() { if (want) { tries = 0; schedule(300); } });
+	return function(opts) {
+		opts = opts || {};
+		if (!want) want = { bids: {}, reload: false };
+		[].concat(opts.bids || []).forEach(function(b) { if (parseInt(b, 10) > 0) want.bids[parseInt(b, 10)] = true; });
+		if (opts.reload) want.reload = true;
+		tries = 0;
+		// A reload waits long enough for the message to be read.
+		schedule(want.reload ? 4000 : 800);
+	};
+})();
+// what: a clause such as 'the bracket may or may not have been finished'.
+window.tnLostText = function(what, opts) {
+	return 'No reply from the server: ' + what + '. ' + (opts && opts.reload ? 'The page reloads' : 'The page updates') + ' when the server answers; check it before trying again.';
+};
+// Toast that message and repaint.
+window.tnLost = function(what, opts) {
+	window.tnToast(window.tnLostText(what, opts), 8000, { assertive: true });
+	window.tnResync(opts);
+};
+document.addEventListener('DOMContentLoaded', function() {
+	try {
+		if (!sessionStorage.getItem('tnLostNotice')) return;
+		sessionStorage.removeItem('tnLostNotice');
+	} catch (e) { return; }
+	window.tnToast('The server is answering again. This page shows what it has saved: check it before trying again.', 8000);
+});
+
 window.tnToast = function(msg, ms, opts) {
 	var wrap = document.getElementById('tn-toast-wrap');
 	if (!wrap) { wrap = document.createElement('div'); wrap.id = 'tn-toast-wrap'; wrap.className = 'tn-toast-wrap'; wrap.setAttribute('role', 'status'); wrap.setAttribute('aria-live', 'polite'); wrap.setAttribute('aria-atomic', 'false'); document.body.appendChild(wrap); }
@@ -16517,7 +16622,7 @@ window.tnResetMatchAjax = function(matchId, bid) {
 				window.tnToast((d && d.error) ? d.error : 'Undo failed.');
 			}
 		})
-		.catch(function() { if (window.tnToast) window.tnToast('Undo request failed.'); });
+		.catch(function() { window.tnLost('the result may or may not have been undone', { bids: bid }); });
 };
 
 // #35: one helper every record-result success path shares — shows "Result recorded"
@@ -17439,7 +17544,7 @@ window.tnMethodAllowsTie = function(method) { return method === 'round-robin' ||
 					tnShowFeedback('tn-addreeve-feedback', (d && d.error) ? d.error : 'Could not add reeve.', false);
 				}
 			})
-			.catch(function() { submitBtn.disabled = false; tnShowFeedback('tn-addreeve-feedback', 'Request failed.', false); });
+			.catch(function() { submitBtn.disabled = false; tnShowFeedback('tn-addreeve-feedback', window.tnLostText('the reeve may or may not have been added', { reload: true }), false); window.tnResync({ reload: true }); });
 	});
 
 	// Inline-confirm remove via event delegation on the list.
@@ -17489,7 +17594,7 @@ window.tnMethodAllowsTie = function(method) { return method === 'round-robin' ||
 				btn.disabled = false;
 				btn.classList.remove('tn-reeve-confirm');
 				btn.innerHTML = '<i class="fas fa-times"></i>';
-				window.tnToast('Request failed.');
+				window.tnLost('the reeve may or may not have been removed', { reload: true });
 			});
 	});
 })();
@@ -17664,7 +17769,7 @@ window.tnMethodAllowsTie = function(method) { return method === 'round-robin' ||
 				}
 			})
 			.catch(function() {
-				tnShowFeedback('tn-rec-feedback', 'Request failed. Please try again.', false);
+				tnShowFeedback('tn-rec-feedback', 'No reply from the server: the recommendation may or may not have been submitted. Check the player\u2019s recommendations before sending it again.', false);
 				resetSubmitBtn();
 			});
 	}
@@ -17765,15 +17870,20 @@ window.tnMethodAllowsTie = function(method) { return method === 'round-robin' ||
 		cellEl.classList.add('tn-points-unsaved');
 		setCellStatus(cellEl, 'tn-error');
 		var st = cellEl.querySelector('.tn-points-status');
-		if (st) st.setAttribute('data-tip', 'Not saved: no connection');
+		if (st) st.setAttribute('data-tip', 'No reply from the server: this score may or may not have saved. Retrying is safe.');
 		var btn = document.createElement('button');
 		btn.type = 'button';
 		btn.className = 'tn-points-retry';
-		btn.innerHTML = 'Not saved <span>Retry</span>';
-		btn.setAttribute('aria-label', 'Score not saved. Retry');
+		btn.innerHTML = 'Unconfirmed <span>Retry</span>';
+		btn.setAttribute('aria-label', 'Score not confirmed by the server. Retry');
 		btn.onclick = function(ev) { ev.stopPropagation(); retryOne(cellEl, bid, pid, round, value); };
 		cellEl.appendChild(btn);
-		_unsaved.push({ cell: cellEl, bid: bid, pid: pid, round: round, value: value });
+		var entry = { cell: cellEl, bid: bid, pid: pid, round: round, value: value };
+		_unsaved.push(entry);
+		// Ask again by itself a few times: sending the same score again is safe (the server
+		// accepts the value it already holds, and reports a conflict if another scorer changed it).
+		var n = cellEl._tnTries = (cellEl._tnTries || 0) + 1;
+		if (n <= 3) setTimeout(function() { if (_unsaved.indexOf(entry) >= 0 && cellEl.isConnected) retryOne(cellEl, bid, pid, round, value); }, n * 4000);
 	}
 	function retryOne(cellEl, bid, pid, round, value) {
 		if (cellEl.dataset.tnSaving === '1') return;
@@ -17873,6 +17983,7 @@ window.tnMethodAllowsTie = function(method) { return method === 'round-robin' ||
 				if (j.status !== 0 && j.conflict) { showConflict(bid, pid, round, cellEl, j); return; }
 				if (j.status !== 0) { var _se = new Error(j.error || 'Save failed'); _se.tnServer = true; throw _se; }
 				if (typeof j.seq === 'number' && window.tnCollabBumpSeq) window.tnCollabBumpSeq(j.seq);
+				cellEl._tnTries = 0;
 				var pts = (j.detail && j.detail.Cell) ? j.detail.Cell.Points : null;
 				cellEl.dataset.value = (pts === null || pts === undefined) ? '' : pts;
 				clearUnsaved(cellEl);
@@ -18117,7 +18228,7 @@ window.tnPointsAddRound = function(bid, srcBtn) {
 	fetch(url, { method:'POST', body:fd, credentials:'same-origin' })
 		.then(function(r){ return r.json(); })
 		.then(function(j){
-			if (j.status !== 0) throw new Error(j.error || 'Add round failed');
+			if (j.status !== 0) { var _re = new Error(j.error || 'Add round failed'); _re.tnServer = true; throw _re; }
 			if (typeof j.seq === 'number' && window.tnCollabBumpSeq) window.tnCollabBumpSeq(j.seq);
 			var newRound = (j.detail && j.detail.PointRounds) ? j.detail.PointRounds : null;
 			if (!newRound) return;
@@ -18180,7 +18291,8 @@ window.tnPointsAddRound = function(bid, srcBtn) {
 		})
 		.catch(function(e){
 			console.log('[points] add round failed', e);
-			window.tnToast('Could not add a round: ' + (e && e.message ? e.message : e));
+			if (e && e.tnServer) window.tnToast('Could not add a round: ' + e.message);
+			else window.tnLost('the round may or may not have been added', { bids: bid });
 		})
 		.finally(function(){
 			if (btn) btn.disabled = false;
@@ -18246,7 +18358,7 @@ window.tnIronmanTimerOp = function(bid, op, btn, extra, quiet) {
 			window.tnBracketChanged(bid);
 			return false;
 		})
-		.catch(function() { if (btn) btn.disabled = false; if (!quiet) window.tnToast('Network error: the clock was not changed.'); });
+		.catch(function() { if (btn) btn.disabled = false; if (quiet) window.tnResync({ bids: bid }); else window.tnLost(op === 'end' ? 'the ironman may or may not have been finished' : 'the clock may or may not have changed', { bids: bid }); });
 };
 // Finish an ironman (timed: End Early; untimed: Finish) after an in-page confirm.
 window.tnIronmanFinish = function(bid, early) {
@@ -18286,7 +18398,7 @@ window.tnReopenBracket = function(bid) {
 					window.tnToast('Bracket reopened.');
 					window.tnBracketChanged(bid);
 				})
-				.catch(function() { window.tnToast('Network error: the bracket was not reopened.'); });
+				.catch(function() { window.tnLost('the bracket may or may not have been reopened', { bids: bid }); });
 		}
 	});
 };
@@ -18316,7 +18428,7 @@ window.tnFinishBracket = function(bid) {
 					window.tnToast('Bracket finished.');
 					window.tnBracketChanged(bid);
 				})
-				.catch(function() { window.tnToast('Network error: the bracket was not finished.'); });
+				.catch(function() { window.tnLost('the bracket may or may not have been finished', { bids: bid }); });
 		}
 	});
 };
@@ -18408,6 +18520,7 @@ window.tnIronmanSend = function(bid, ring, winnerId) {
 		})
 		.finally(function() { clearTimeout(_to); });
 };
+window._tnImUndoPending = window._tnImUndoPending || {};
 // Take back the latest fight on one ring. FightNum is the fight the reeve saw last; if
 // another fight landed since, the server refuses (stale) and the view repaints.
 window.tnIronmanUndo = function(bid, ring, fightNum, btn) {
@@ -18416,21 +18529,31 @@ window.tnIronmanUndo = function(bid, ring, fightNum, btn) {
 	fd.append('TournamentId', TnConfig.tournamentId);
 	fd.append('RingNumber', ring);
 	fd.append('FightNum', fightNum);
-	if (window.tnTagAction) window.tnTagAction(fd);
+	// Same fight retried after a lost reply: same ActionId, so the server answers "already undone".
+	var key = bid + '_' + ring + '_' + fightNum + '_' + window.tnIronmanRingLastFight(bid, ring)[1];
+	var actionId = window._tnImUndoPending[key] || window.tnNewActionId();
+	window.tnRegisterAction(actionId);
+	fd.append('ActionId', actionId);
 	if (window.tnCollabNudge) window.tnCollabNudge();
 	fetch(TnConfig.uir + 'TournamentAjax/bracket/' + bid + '/ironmanundo', { method: 'POST', body: fd, credentials: 'same-origin' })
 		.then(function(r) { return r.json(); })
 		.then(function(d) {
 			if (btn) btn.disabled = false;
+			delete window._tnImUndoPending[key];
 			if (d && d.status === 0) {
-				if (typeof d.seq === 'number' && window.tnCollabBumpSeq) window.tnCollabBumpSeq(d.seq);
-				window.tnToast('Fight undone.');
+				if (typeof d.seq === 'number' && d.seq > 0 && window.tnCollabBumpSeq) window.tnCollabBumpSeq(d.seq);
+				window.tnToast(d.duplicate ? 'Fight #' + fightNum + ' was already undone. Nothing else was taken back.' : 'Fight undone.', d.duplicate ? 6000 : 3200);
 			} else {
 				window.tnToast((d && d.error) || 'Could not undo the fight.', 5000);
 			}
 			window.tnBracketChanged(bid);
 		})
-		.catch(function() { if (btn) btn.disabled = false; window.tnToast('Network error: nothing was undone.'); });
+		.catch(function() {
+			if (btn) btn.disabled = false;
+			window._tnImUndoPending[key] = actionId;
+			window.tnUnregisterAction(actionId);
+			window.tnLost('fight #' + fightNum + ' may or may not have been undone', { bids: bid });
+		});
 };
 
 // Take an empty last round off a Points bracket (server refuses if it has scores).
@@ -18451,7 +18574,7 @@ window.tnPointsRemoveRound = function(bid, srcBtn) {
 			if (bd && bd.Bracket && j.detail && j.detail.PointRounds) bd.Bracket.PointRounds = j.detail.PointRounds;
 			window.tnBracketChanged(bid);
 		})
-		.catch(function() { if (srcBtn) srcBtn.disabled = false; window.tnToast('Network error: the round was not removed.'); });
+		.catch(function() { if (srcBtn) srcBtn.disabled = false; window.tnLost('the round may or may not have been removed', { bids: bid }); });
 };
 // Finalize an active points bracket (no final match ever completes one). Uses the
 // same completebracket endpoint as the elimination waive paths; the refresh then
@@ -18481,7 +18604,7 @@ window.tnFinalizePointsBracket = function(bid) {
 					if (typeof window.tnRefreshAndRender === 'function') window.tnRefreshAndRender(bid);
 					else if (window.tnRefreshBracketCard) window.tnRefreshBracketCard(bid);
 				})
-				.catch(function(err) { window.tnToast('Request failed: ' + err); });
+				.catch(function() { window.tnLost('the bracket may or may not have been finalized', { bids: bid }); });
 		}
 	});
 };
