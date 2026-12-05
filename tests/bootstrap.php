@@ -68,6 +68,26 @@ if (!class_exists('Memcached', false)) {
             return true;
         }
 
+        // Mirrors the extension's result code for add() on an existing key.
+        public const RES_NOTSTORED = 14;
+
+        /** Nothing is ever stored here, so a key never exists already. */
+        public function add(string $key, mixed $value, int $expiration = 0): bool
+        {
+            return true;
+        }
+
+        /** No counters: false, as the extension answers for a missing key. */
+        public function increment(string $key, int $offset = 1): int|false
+        {
+            return false;
+        }
+
+        public function getResultCode(): int
+        {
+            return 0;
+        }
+
         /** @return array<string, array<string, int>> */
         public function getStats(): array
         {
@@ -77,6 +97,19 @@ if (!class_exists('Memcached', false)) {
 }
 
 require_once ORK3_ROOT . '/startup.php';
+
+// Survey image files written and unlinked by the tests live in their own folder
+// (config.test.php: assets/survey-test/), never the dev site's assets/survey/.
+// Refuse to run against the shared folder; create the test folder if missing.
+if (defined('DIR_SURVEY_IMAGE')) {
+    if (rtrim(DIR_SURVEY_IMAGE, '/') === rtrim(DIR_ASSETS, '/') . '/survey') {
+        fwrite(STDERR, "config.test.php points DIR_SURVEY_IMAGE at the dev assets/survey/ folder; use assets/survey-test/.\n");
+        exit(1);
+    }
+    if (!is_dir(DIR_SURVEY_IMAGE)) {
+        mkdir(DIR_SURVEY_IMAGE, 0775, true);
+    }
+}
 
 require_once __DIR__ . '/Support/EventRsvpFixture.php';
 require_once __DIR__ . '/Support/AuthorizationAddFixture.php';
@@ -89,13 +122,16 @@ require_once __DIR__ . '/Support/PlayerProfileFixture.php';
 require_once __DIR__ . '/Support/ReportsFixture.php';
 require_once __DIR__ . '/Support/SearchFixture.php';
 require_once __DIR__ . '/Support/AttendanceFixture.php';
+require_once __DIR__ . '/Support/LegendFixture.php';
 require_once __DIR__ . '/Support/InfrastructureFixture.php';
+require_once __DIR__ . '/Support/SurveyOrgFixture.php';
 require_once __DIR__ . '/Support/CourtFixture.php';
 require_once DIR_UI . 'model/model.Event.php';
 require_once DIR_UI . 'model/model.Attendance.php';
 require_once DIR_UI . 'model/model.Player.php';
 require_once DIR_UI . 'model/model.Reports.php';
 require_once DIR_UI . 'model/model.Award.php';
+require_once DIR_UI . 'model/model.Scrollery.php';
 require_once DIR_UI . 'controller/controller.PlayerAjax.php';
 require_once DIR_SERVICE . 'Common.definitions.php';
 

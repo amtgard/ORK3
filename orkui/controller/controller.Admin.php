@@ -32,16 +32,56 @@ class Controller_Admin extends Controller
         unset($this->data['menu']['kingdom']);
         unset($this->data['menu']['park']);
 
-        $this->data['ActiveKingdomSummary'] = $this->Report->GetActiveKingdomsSummary();
+        // Admin > Refresh stats: drop the cached hero/trend figures, then reload clean.
+        $this->load_model('AdminDashboard');
+        if (($this->request->refresh ?? '') === '1') {
+            $this->AdminDashboard->bust_dashboard_cache();
+            header('Location: ' . UIR . 'Admin');
+            exit;
+        }
+
+        // Kingdom Overview In-Person / Online / All; the domain normalizes the value.
+        $this->load_model('Admin');
+        $this->data['AttendanceType'] = is_string($this->request->AttendanceType ?? null) ? $this->request->AttendanceType : 'all';
+        $this->data['ActiveKingdomSummary'] = $this->Admin->get_active_kingdoms_summary($this->data['AttendanceType']);
         $this->data['TotalActivePlayers'] = $this->Report->GetDistinctActivePlayerCount(26);
 
-        $this->load_model('AdminDashboard');
         $dashboard = $this->AdminDashboard->dashboard_stats();
         $this->data['TrendStats'] = $dashboard['TrendStats'];
         $this->data['PrevWeekly'] = $dashboard['PrevWeekly'];
         $this->data['PrevMonthly'] = $dashboard['PrevMonthly'];
+        $this->data['StatsAsOf'] = (int) ($dashboard['AsOf'] ?? 0);
 
         $this->template = '../revised-frontend/Admin_index.tpl';
+    }
+
+    /**
+     * Admin/guide — the ORK Administrator Guide (docs/admin-guide.md) as a
+     * full page with linkable sections. Global admins only, like the panel.
+     */
+    public function guide($duh = null)
+    {
+        $uid = (int) ($this->session->user_id ?? 0);
+        if (!$this->Authorization->has_authority($uid, AUTH_ADMIN, 0, AUTH_ADMIN)) {
+            header('Location: ' . UIR . 'Admin');
+            exit;
+        }
+        $this->data['page_title'] = 'ORK Administrator Guide';
+
+        $path = DIR_BASENAME . 'docs/admin-guide.md';
+        if (!is_readable($path)) {
+            $this->data['GuideHtml']    = '';
+            $this->data['GuideToc']     = [];
+            $this->data['GuideUpdated'] = null;
+            $this->data['Error']        = 'The guide is missing from this install (docs/admin-guide.md).';
+        } else {
+            require_once DIR_SYSTEM . 'lib/ork3/class.GuideDoc.php';
+            $doc = GuideDoc::render((string) file_get_contents($path));
+            $this->data['GuideHtml']    = $doc['html'];
+            $this->data['GuideToc']     = $doc['toc'];
+            $this->data['GuideUpdated'] = (int) filemtime($path);
+        }
+        $this->template = '../revised-frontend/Admin_guide.tpl';
     }
 
     public function mergepark($submit = null)
@@ -940,6 +980,12 @@ class Controller_Admin extends Controller
         $_is_self_post = ($_uid === $id
             && isset($action) && $action === 'update'
             && in_array($this->request->Update, ['Update Media', 'Update Details'], true));
+        // A Legend's account and media are editable only by kingdom officers and ORK admins.
+        $this->load_model('Legend');
+        if ($this->Legend->blocks_edit($_uid, $id)) {
+            header('Location: ' . UIR . 'Player/profile/' . $id);
+            exit;
+        }
         if (!$_is_self_post
             && !$this->Authorization->has_authority($_uid, AUTH_ADMIN, 0, AUTH_EDIT)
             && !(valid_id($_target_park) && $this->Authorization->has_authority($_uid, AUTH_PARK, $_target_park, AUTH_EDIT))) {
@@ -1097,15 +1143,24 @@ class Controller_Admin extends Controller
                         break;
                     case 'addaward':
                         if (!valid_id($id)) {
-                            $this->data['Error'] = 'You must choose a recipient. Award not added!';
+                            $this->reject_award_grant('You must choose a recipient. Award not added!');
                             break;
                         }
                         if (!valid_id($this->request->Admin_player->KingdomAwardId)) {
-                            $this->data['Error'] = 'You must choose an award. Award not added!';
+                            $this->reject_award_grant('You must choose an award. Award not added!');
                             break;
                         }
                         if (!valid_id($this->request->Admin_player->GivenById)) {
-                            $this->data['Error'] = 'Who gave this award? Award not added!';
+                            $this->reject_award_grant('Who gave this award? Award not added!');
+                            break;
+                        }
+                        // "Where given" is required. Player::AddAward enforces it for
+                        // every grant path; this pre-check only gives the kingdom and
+                        // park Enter Awards modals (knDoSave / pkDoSave) a friendlier
+                        // message.
+                        if (!valid_id($this->request->Admin_player->ParkId)
+                            && !valid_id($this->request->Admin_player->KingdomId)) {
+                            $this->reject_award_grant('Where was this award given? Choose a location from the list. Award not added!');
                             break;
                         }
                         // "Give from rec" forms send the source rec. A Monarchy Only rec's
@@ -1136,11 +1191,27 @@ class Controller_Admin extends Controller
                                 'Note' => $awardNote,
                                 'ParkId' => valid_id($this->request->Admin_player->ParkId) ? $this->request->Admin_player->ParkId : 0,
                                 'KingdomId' => valid_id($this->request->Admin_player->KingdomId) ? $this->request->Admin_player->KingdomId : 0,
-                                'EventId' => valid_id($this->request->Admin_player->EventId) ? $this->request->Admin_player->EventId : 0
+                                'EventId' => valid_id($this->request->Admin_player->EventId) ? $this->request->Admin_player->EventId : 0,
+                                // The lib closes this rec as GRANTED only when the award
+                                // just saved backs it (Player::close_recommendation_as_granted);
+                                // the client never claims "granted" itself.
+                                'RecommendationsId' => $sourceRec
                             ));
                         // add_player_award returns the FLAT shape: Status 0 = saved.
                         if ($noteWithheld && (int)($r['Status'] ?? 1) === 0 && !headers_sent()) {
                             header('X-Ork-Note-Withheld: 1');
+                        }
+                        // The page body is a rendered admin page, so knDoSave / pkDoSave
+                        // read the rec outcome from headers: Closed 1 = the rec is now
+                        // granted; Closed 0 + Error = it was left open, and why.
+                        if ($sourceRec > 0 && (int)($r['Status'] ?? 1) === 0 && isset($r['RecClosed']) && !headers_sent()) {
+                            header('X-Ork-Rec-Closed: ' . (!empty($r['RecClosed']) ? '1' : '0'));
+                            if (!empty($r['RecError'])) {
+                                header('X-Ork-Rec-Error: ' . preg_replace('/[^\x20-\x7E]/', ' ', (string)$r['RecError']));
+                            }
+                        }
+                        if ((int)($r['Status'] ?? 1) === 0) {
+                            $this->emit_award_grant_followups($r, (int)$id, $sourceRec);
                         }
                         break;
                     case 'deleteaward':
@@ -1166,6 +1237,15 @@ class Controller_Admin extends Controller
                             ));
                         break;
                     case 'updateaward':
+                        // "Where given" is required on an edit too. Player::UpdateAward enforces
+                        // it; this pre-check lets the profile's Edit Award dialog, which
+                        // never reads the rendered page, see the refusal as a header.
+                        if (!valid_id($this->request->Admin_player->ParkId)
+                            && !valid_id($this->request->Admin_player->KingdomId)
+                            && !valid_id($this->request->Admin_player->EventId)) {
+                            $this->reject_award_grant('Where was this award given? Choose a location from the list. Award not saved!');
+                            break;
+                        }
                         $r = $this->Player->update_player_award(array(
                                 'Token' => $this->session->token,
                                 'AwardsId' => $roastbeef,
@@ -1183,6 +1263,15 @@ class Controller_Admin extends Controller
                             ));
                         break;
                     case 'reconcileaward':
+                        // "Where given" is required on an edit too. Player::ReconcileAward enforces
+                        // it; this pre-check lets the profile's Edit Award dialog, which
+                        // never reads the rendered page, see the refusal as a header.
+                        if (!valid_id($this->request->Admin_player->ParkId)
+                            && !valid_id($this->request->Admin_player->KingdomId)
+                            && !valid_id($this->request->Admin_player->EventId)) {
+                            $this->reject_award_grant('Where was this award given? Choose a location from the list. Award not saved!');
+                            break;
+                        }
                         $reconcile_params = array(
                                 'Token' => $this->session->token,
                                 'AwardsId' => $roastbeef,
@@ -1436,6 +1525,9 @@ class Controller_Admin extends Controller
     public function moveplayer($post = null)
     {
         $this->load_model('Player');
+        // Only an ORK admin may move a Legend, so only their Move Player search asks for Legends.
+        $_uid = (int)($this->session->user_id ?? 0);
+        $this->data['IsOrkAdmin'] = $_uid > 0 && $this->Authorization->has_authority($_uid, AUTH_ADMIN, 0, AUTH_ADMIN);
         if (strlen($post) > 0) {
             $this->request->save('Admin_moveplayer', true);
             if (!isset($this->session->user_id)) {
@@ -1885,6 +1977,7 @@ class Controller_Admin extends Controller
         $this->data[ 'page_title' ] = "Admin: " . $this->data['ParkInfo']['ParkName'];
         $_uid = isset($this->session->user_id) ? (int)$this->session->user_id : 0;
         $this->data['CanResetWaivers'] = $this->admin_can_reset_waivers($_uid);
+        $this->data['CanPrintScrolls'] = $this->admin_can_print_scrolls($_uid, AUTH_PARK, (int) $id);
     }
 
     public function new_player_attendance()
@@ -1899,14 +1992,16 @@ class Controller_Admin extends Controller
             ? $this->request->EndDate
             : date('Y-m-d');
 
-        $this->data['form'] = array('StartDate' => $start_date, 'EndDate' => $end_date);
+        // In-Person / Online / All; passed through unchanged, the domain normalizes it.
+        $attendance_type = is_string($this->request->AttendanceType ?? null) ? $this->request->AttendanceType : 'all';
+        $this->data['form'] = array('StartDate' => $start_date, 'EndDate' => $end_date, 'AttendanceType' => $attendance_type);
         $this->data['page_title'] = 'New Player Attendance';
 
         if (!isset($this->request->RunReport)) {
             return;
         }
 
-        $result = $this->Admin->get_new_player_attendance_by_kingdom($start_date, $end_date);
+        $result = $this->Admin->get_new_player_attendance_by_kingdom($start_date, $end_date, $attendance_type);
         if (is_array($result)) {
             $this->data['summary'] = $result['Summary'];
         }
@@ -1948,6 +2043,55 @@ class Controller_Admin extends Controller
     }
 
     /**
+     * Park Activity: last attendance and trailing sign-in totals for every park
+     * in a kingdom. Global admins may pick any kingdom or all of them; kingdom
+     * officers with edit rights see their own kingdom. Ported from the jsork
+     * "Freehold Activity" page so it no longer runs one API call per park.
+     */
+    public function parkactivity()
+    {
+        $this->template = 'Admin_parkactivity.tpl';
+        $this->load_model('Admin');
+        $this->load_model('AdminDashboard');
+        $_uid     = isset($this->session->user_id) ? (int)$this->session->user_id : 0;
+        $is_admin = $_uid > 0 && $this->Authorization->has_authority($_uid, AUTH_ADMIN, 0, AUTH_ADMIN);
+
+        $kingdom_id = valid_id($this->request->KingdomId ?? 0) ? (int)$this->request->KingdomId : 0;
+        if (!$kingdom_id && !$is_admin && valid_id($this->session->kingdom_id ?? 0)) {
+            $kingdom_id = (int)$this->session->kingdom_id;
+        }
+        if (!$is_admin && !($kingdom_id && $this->admin_can_edit_kingdom_reports($_uid, $kingdom_id))) {
+            header('Location: ' . UIR . 'Admin');
+            exit;
+        }
+
+        $months = (int)($this->request->Months ?? 24);
+        if (!in_array($months, array(12, 24, 36, 60), true)) {
+            $months = 24;
+        }
+        $include_retired = !empty($this->request->IncludeRetired);
+
+        $this->data['page_title'] = 'Park Activity';
+        if ($kingdom_id) {
+            $this->kingdom_route($kingdom_id);
+        } else {
+            unset($this->data['menu']['kingdom'], $this->data['menu']['park']);
+        }
+
+        $result = $this->Admin->get_park_activity($kingdom_id, $months, $include_retired);
+        $this->data['Parks']          = $result['Parks'] ?? [];
+        $this->data['ReportDate']     = $result['ReportDate'] ?? date('Y-m-d');
+        $this->data['WindowStart']    = $result['WindowStart'] ?? '';
+        $this->data['Months']         = $months;
+        $this->data['IncludeRetired'] = $include_retired;
+        $this->data['KingdomId']      = $kingdom_id;
+        $this->data['IsAdmin']        = $is_admin;
+        $this->data['Kingdoms']       = $is_admin
+            ? $this->AdminDashboard->list_all_kingdom_names()
+            : array($kingdom_id => $this->Kingdom->get_kingdom_name($kingdom_id));
+    }
+
+    /**
      * Legacy menu target from Tournament worksheets. No admin tournament editor
      * exists here — send callers to the live Tournament UI instead of 500'ing.
      */
@@ -1974,7 +2118,9 @@ class Controller_Admin extends Controller
         $week_count = max(1, ceil((strtotime($end_date) - strtotime($start_date)) / (7 * 86400)));
         $native_populace = !empty($this->request->NativePopulace);
         $waivered = !empty($this->request->Waivered);
-        $result = $this->Admin->get_top_parks_by_attendance($limit, $start_date, $end_date, $native_populace, $waivered);
+        // In-Person / Online / All; passed through unchanged, the domain normalizes it.
+        $attendance_type = is_string($this->request->AttendanceType ?? null) ? $this->request->AttendanceType : 'all';
+        $result = $this->Admin->get_top_parks_by_attendance($limit, $start_date, $end_date, $native_populace, $waivered, $attendance_type);
         $this->data['TopParks'] = $result['TopParksSummary'];
         $this->data['StartDate'] = $start_date;
         $this->data['EndDate'] = $end_date;
@@ -1982,6 +2128,7 @@ class Controller_Admin extends Controller
         $this->data['Limit'] = $limit;
         $this->data['NativePopulace'] = $native_populace;
         $this->data['Waivered'] = $waivered;
+        $this->data['AttendanceType'] = $attendance_type;
     }
 
     public function auditlog()
@@ -2110,6 +2257,7 @@ class Controller_Admin extends Controller
             $this->data['page_title'] = "Admin: " . $this->data['ParkInfo']['ParkName'];
             $_uid = isset($this->session->user_id) ? (int)$this->session->user_id : 0;
             $this->data['CanResetWaivers'] = $this->admin_can_reset_waivers($_uid);
+            $this->data['CanPrintScrolls'] = $this->admin_can_print_scrolls($_uid, AUTH_PARK, (int) $id);
             $this->template = 'Admin_park.tpl';
         }
     }
@@ -2579,6 +2727,96 @@ class Controller_Admin extends Controller
     {
         $this->data['CanResetWaivers'] = $this->admin_can_reset_waivers($uid);
         $this->data['CanEditKingdomReports'] = $this->admin_can_edit_kingdom_reports($uid, $kingdomId);
+        $this->data['CanPrintScrolls'] = $this->admin_can_print_scrolls($uid, AUTH_KINGDOM, $kingdomId);
+    }
+
+    private function admin_can_print_scrolls(int $uid, string $authType, int $scopeId): bool
+    {
+        $this->load_model('Scrollery');
+        return $this->Scrollery->may_issue_for($uid, $authType === AUTH_KINGDOM ? 'kingdom' : 'park', $scopeId);
+    }
+
+    /**
+     * Refuse an award grant so BOTH clients of Admin/player/<id>/addaward can see it.
+     *
+     * The legacy page reads $this->data['Error']. The CRM's kingdom and park Enter
+     * Awards modals (knDoSave / pkDoSave in revised.js) fetch this route and never
+     * look at the body -- it is a whole rendered admin page -- so every rejection
+     * here used to be reported to the officer as a successful grant. The header is a
+     * machine-readable echo of the same message; it costs nothing on the page render
+     * and is same-origin, so the modals can read it.
+     */
+    private function reject_award_grant(string $message): void
+    {
+        $this->data['Error'] = $message;
+        if (!headers_sent()) {
+            // Header values are a single line of ASCII; the messages here are literals,
+            // but strip control characters rather than trusting that to stay true.
+            header('X-Award-Error: ' . preg_replace('/[^\x20-\x7E]/', ' ', $message));
+        }
+    }
+
+    /**
+     * After a successful addaward: tell knDoSave / pkDoSave (which read headers, the
+     * body being a rendered page) what they need for print-after-grant and for the
+     * court lines the grant settled.
+     *
+     *  X-Ork-Awards-Id / X-Ork-Printable — the row just written, and whether THIS
+     *    officer may print its scroll (Model_Scrollery::award_is_printable, the render
+     *    route's own gate), so the modal never offers a dead link.
+     *  X-Ork-Print-Chunk — Scroll::PRINT_CHUNK, the most scrolls one print tab takes;
+     *    the modal's "Print these N scrolls" splits a long run into windows that size.
+     *  X-Ork-Court-Lines — open court lines drawn from the source rec that were marked
+     *    given (the same reconcile PlayerAjax::grantaward runs), so a later finalize
+     *    cannot grant the award a second time.
+     *
+     * Everything here runs AFTER the permanent award row is committed, so nothing may
+     * throw out of it: a 500 would read as "Save failed" and a retry would write a
+     * second award (AddAward has no duplicate guard).
+     */
+    private function emit_award_grant_followups(array $r, int $recipientId, int $sourceRec): void
+    {
+        if (headers_sent()) {
+            return;
+        }
+        $awardsId = (int)($r['AwardsId'] ?? 0);
+        if ($awardsId > 0) {
+            $printable = false;
+            try {
+                $this->load_model('Scrollery');
+                $printable = $this->Scrollery->award_is_printable($awardsId, (int)$this->session->user_id);
+            } catch (\Throwable $e) {
+                error_log('Admin::addaward printable check failed (award ' . $awardsId . '): ' . $e->getMessage());
+            }
+            header('X-Ork-Awards-Id: ' . $awardsId);
+            header('X-Ork-Printable: ' . ($printable ? '1' : '0'));
+            if ($printable) {
+                header('X-Ork-Print-Chunk: ' . (int)Scroll::PRINT_CHUNK);
+            }
+        }
+        // Only once the rec is closed as granted: a rec left open (the award does not
+        // back it) must keep its court line open too.
+        if ($sourceRec > 0 && !empty($r['RecClosed'])) {
+            $courtLines = 0;
+            try {
+                $this->load_model('Court');
+                // The acting officer scopes the reconcile: only lines on courts they can
+                // manage, never on a completed court (see Court::reconcileGrantForRecommendation).
+                $courtLines = (int)$this->Court->reconcile_grant_for_recommendation(
+                    $sourceRec,
+                    $awardsId,
+                    (int)$this->request->Admin_player->GivenById,
+                    (int)$this->request->Admin_player->Rank,
+                    $recipientId,
+                    (int)$this->request->Admin_player->KingdomAwardId,
+                    'leave',
+                    (int)$this->session->user_id
+                );
+            } catch (\Throwable $e) {
+                error_log('Admin::addaward court reconcile failed (award ' . $awardsId . ', rec ' . $sourceRec . '): ' . $e->getMessage());
+            }
+            header('X-Ork-Court-Lines: ' . $courtLines);
+        }
     }
 
 }

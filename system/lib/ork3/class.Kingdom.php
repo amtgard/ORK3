@@ -8,6 +8,7 @@ class Kingdom extends Ork3
     // redundant DB hits — most notably for ordinary kingdoms that have no children.
     private $childPrincipalityCache = array();
     private $statsIncludesPrincipalityCache = array();
+    private $countsOnlineAttendanceCache = array();
 
     public function __construct()
     {
@@ -120,7 +121,17 @@ class Kingdom extends Ork3
             return $response;
         }
     */
-    private static function awardNameLooksLikeOfficer($name)
+    /**
+     * Public so Model_Award::isDanglingRowAnOfficer() can reuse this exact pattern
+     * for one more purpose: a dangling kingdomaward row (its own award_id join
+     * missed) with no resolved sibling anywhere in its own kingdom's catalog —
+     * e.g. kingdom 21's "Shire Champion" (kingdomaward_id 6437, award_id 0), the
+     * only "Shire Champion" row that kingdom has at all, while every OTHER kingdom
+     * spelling the same position (award_id 206, officer_role='principality')
+     * resolves fine. A same-kingdom sibling search alone cannot catch that case;
+     * this body-prefix + role-suffix pattern can.
+     */
+    public static function awardNameLooksLikeOfficer($name)
     {
         if (!is_string($name) || $name === '') {
             return false;
@@ -132,6 +143,11 @@ class Kingdom extends Ork3
 
     public function GetAwardList($request)
     {
+        // Both are interpolated into $sql below whatever the request says, so both must
+        // exist. $title_clause was never assigned at all, and $ladder_clause only in
+        // some branches — every call warned on at least one of them.
+        $ladder_clause = '';
+        $title_clause  = '';
         if ($request['IsLadder'] == 'Ladder') {
             $ladder_clause = " and ka.is_ladder = 1";
         } elseif ($request['IsLadder'] == 'NonLadder') {
@@ -415,6 +431,7 @@ class Kingdom extends Ork3
             $c->add_config($mundane_id, CFG_KINGDOM, 'color', $this->kingdom->kingdom_id, 'AtlasColor', 'FE7569');
             $c->add_config($mundane_id, CFG_KINGDOM, 'fixed', $this->kingdom->kingdom_id, 'AwardRecsPublic', '1');
             $c->add_config($mundane_id, CFG_KINGDOM, 'fixed', $this->kingdom->kingdom_id, 'IncludePrincipalityInStatistics', '0');
+            $c->add_config($mundane_id, CFG_KINGDOM, 'fixed', $this->kingdom->kingdom_id, 'CountOnlineAttendance', '1');
             $c->add_config($mundane_id, CFG_KINGDOM, 'fixed', $this->kingdom->kingdom_id, 'QualTestReeveEnabled', '0');
             $c->add_config($mundane_id, CFG_KINGDOM, 'fixed', $this->kingdom->kingdom_id, 'QualTestCorporaEnabled', '0');
 
@@ -455,6 +472,16 @@ class Kingdom extends Ork3
         if (isset(Ork3::$Lib->ghettocache) && isset(Ork3::$Lib->ghettocache->memcache)) {
             Ork3::$Lib->ghettocache->memcache->flush();
         }
+    }
+
+    /**
+     * Drop every memcached entry. For changes whose reach is too wide to list key
+     * by key, such as a kingdom configuration save (it can change which kingdoms
+     * roll up into statistics, and with that reports, averages and the recap).
+     */
+    public function FlushAllCaches(): void
+    {
+        Ork3::$Lib->ghettocache->memcache->flush();
     }
 
     public function GetPrincipalities($request)
@@ -761,6 +788,21 @@ class Kingdom extends Ork3
         return $enabled;
     }
 
+    // False iff the CountOnlineAttendance config flag for $kingdomId is off; a missing
+    // row counts online sign-ins (true). Read only by Voting Eligibility: online
+    // attendance counts everywhere else. Values may be stored bare (1) or JSON-quoted ("1").
+    public function CountsOnlineAttendance(int $kingdomId): bool
+    {
+        if (isset($this->countsOnlineAttendanceCache[$kingdomId])) {
+            return $this->countsOnlineAttendanceCache[$kingdomId];
+        }
+        $configs = Common::get_configs($kingdomId, CFG_KINGDOM);
+        $counts = !isset($configs['CountOnlineAttendance'])
+            || (int)$configs['CountOnlineAttendance']['Value'] === 1;
+        $this->countsOnlineAttendanceCache[$kingdomId] = $counts;
+        return $counts;
+    }
+
     // GetFamilyKingdomIds($kingdomId) when StatsIncludesPrincipalities is true AND
     // there are children; otherwise [$kingdomId]. STATS/REPORT scoping uses THIS.
     public function GetStatsKingdomIds($kingdomId)
@@ -834,6 +876,9 @@ class Kingdom extends Ork3
         $mundane = Ork3::$Lib->player->player_info($request['MundaneId']);
         if (($mundane_id = Ork3::$Lib->authorization->IsAuthorized($request['Token'])) > 0
                 && Ork3::$Lib->authorization->HasAuthority($mundane_id, AUTH_KINGDOM, $request['KingdomId'], AUTH_EDIT)) {
+            if (Legend::isLegend((int)$request['MundaneId'])) {
+                return NoAuthorization(Legend::REFUSED);
+            }
             if ($mundane['KingdomId'] == $request['KingdomId']) {
                 // Look up prior holder so the audit can show before/after,
                 // and so we can suppress no-op re-saves of the same assignment.
