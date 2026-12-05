@@ -315,7 +315,7 @@ class TournamentReport extends Ork3
                 $b  = (int)$x['participant_2_id'];
                 $lw = self::ResolveWinnerId($a, $b, $x['result']);
                 $ll = ($lw === $a) ? $b : $a;
-                if ($ll > 0 && !in_array($ll, $ordered, true)) {
+                if ($lw > 0 && $ll > 0 && !in_array($ll, $ordered, true)) {
                     $ordered[] = $ll;
                 }
             }
@@ -339,7 +339,7 @@ class TournamentReport extends Ork3
                     $b  = (int)$x['participant_2_id'];
                     $sw = self::ResolveWinnerId($a, $b, $x['result']);
                     $sl = ($sw === $a) ? $b : $a;
-                    if ($sl > 0 && !in_array($sl, $ordered, true)) {
+                    if ($sw > 0 && $sl > 0 && !in_array($sl, $ordered, true)) {
                         $ordered[] = $sl;
                     }
                 }
@@ -1269,7 +1269,7 @@ class TournamentReport extends Ork3
     {
         $n = count($levels);
         if ($n === 0) {
-            return ['AvgLevel' => 0, 'MedianLevel' => 0, 'HighestLevel' => 0, 'Warlords' => 0, 'SwordKnights' => 0, 'Count' => 0];
+            return ['AvgLevel' => 0, 'MedianLevel' => 0, 'HighestLevel' => 0, 'Warlords' => 0, 'SwordKnights' => 0, 'Distribution' => array_fill(1, 12, 0), 'Count' => 0];
         }
         sort($levels);
         $mid = intdiv($n, 2);

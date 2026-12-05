@@ -8417,16 +8417,23 @@ function tnInitRosterTable() {
 		}
 
 		var ops = [];
-		toAssign.forEach(function(bid)   { ops.push(callBracket('assignteams', bid)); });
-		toUnassign.forEach(function(bid) { ops.push(callBracket('unassignteams', bid)); });
+		toAssign.forEach(function(bid)   { ops.push(['assignteams', bid]); });
+		toUnassign.forEach(function(bid) { ops.push(['unassignteams', bid]); });
 
-		Promise.all(ops).then(function(results) {
-			var errors = [];
-			results.forEach(function(r) {
-				if (!r.d || r.d.status !== 0) {
-					errors.push((r.d && r.d.error) ? r.d.error : ('Failed to ' + r.action + ' bracket #' + r.bid));
-				}
+		// Run sequentially so one failure doesn't race the others.
+		var errors = [];
+		var chain = Promise.resolve();
+		ops.forEach(function(op) {
+			chain = chain.then(function() {
+				return callBracket(op[0], op[1]).then(function(r) {
+					if (!r.d || r.d.status !== 0) {
+						errors.push((r.d && r.d.error) ? r.d.error : ('Failed to ' + r.action + ' bracket #' + r.bid));
+					}
+				});
 			});
+		});
+
+		chain.then(function() {
 			if (errors.length) {
 				btn.disabled = false;
 				tnShowFeedback('tn-teamassign-feedback', errors.join(' '), false);
@@ -15468,6 +15475,15 @@ window.tnMethodAllowsTie = function(method) { return method === 'round-robin' ||
 		setTimeout(function() { syncEl.classList.remove('tn-spectator-flash'); }, 2500);
 	}
 
+	// A Points bracket's per-cell standings live outside the matches payload, so pull
+	// them too. Non-fatal: on failure (or for other methods) the stored ones stay.
+	function wantPointStandings(bid) {
+		var b = TnConfig.bracketData[bid] && TnConfig.bracketData[bid].Bracket;
+		if (!b || b.Method !== 'points') return Promise.resolve(null);
+		return fetch(TnConfig.uir + 'TournamentAjax/bracket/' + bid + '/pointstandings')
+			.then(function(r) { return r.json(); }).catch(function() { return null; });
+	}
+
 	// Refresh all brackets' data and re-render the currently-shown bracket viz.
 	// Mirrors the post-result refresh path (Promise.all matches + brackets).
 	function refreshAll() {
@@ -15487,7 +15503,15 @@ window.tnMethodAllowsTie = function(method) { return method === 'round-robin' ||
 					.then(function(md) { return { bid: bid, md: md }; })
 			);
 		});
-		return Promise.all(calls).then(function(res) {
+		var points = Promise.all(bids.map(function(bid) {
+			return wantPointStandings(bid).then(function(ps) {
+				if (ps && ps.status === 0 && TnConfig.bracketData[bid] && isCur(bid)) {
+					TnConfig.bracketData[bid].PointStandings = ps.standings || [];
+				}
+			});
+		}));
+		return Promise.all([Promise.all(calls), points]).then(function(both) {
+			var res = both[0];
 			var brResp = res[0];
 			if (brResp && brResp.status === 0 && brResp.brackets) {
 				brResp.brackets.forEach(function(br) {
@@ -15552,13 +15576,20 @@ window.tnMethodAllowsTie = function(method) { return method === 'round-robin' ||
 			}
 			if (md && md.status === 0 && TnConfig.bracketData[bid]) TnConfig.bracketData[bid].Matches = md.matches;
 			if (pd && pd.status === 0 && TnConfig.bracketData[bid]) TnConfig.bracketData[bid].Participants = pd.participants || [];
+			return wantPointStandings(bid).then(function(ps) { paint(ps, tok); });
+		});
+
+		// Store any points standings, then repaint what's on screen.
+		function paint(ps, tok) {
+			if (TnConfig.bracketData[bid] && window.tnBvReqCurrent && !window.tnBvReqCurrent(bid, tok)) return;
+			if (ps && ps.status === 0 && TnConfig.bracketData[bid]) TnConfig.bracketData[bid].PointStandings = ps.standings || [];
 			if (window.tnMarkStandingsDirty) window.tnMarkStandingsDirty();
 			var sel = document.getElementById('tn-bv-bracket-select');
 			var curBid = sel ? parseInt(sel.value) : 0;
 			if (bid === curBid && typeof tnRenderBracketViz === 'function'
 				&& !(window.TnQuickBracket && window.TnQuickBracket.holdRepaint(bid))) tnRenderBracketViz(bid);
 			if (typeof tnRenderLeaderboard === 'function') tnRenderLeaderboard();
-		});
+		}
 	}
 
 	// Apply a /changes payload: refetch only the brackets the events name. A resync

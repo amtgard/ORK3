@@ -10,7 +10,7 @@ class Controller_TournamentAjax extends Controller
         $msg = $r['Error'] ?? 'Error';
         // Backend Detail can carry internal specifics; only expose it to authenticated
         // callers. Spectator (no-session) endpoints get a generic message. (#17)
-        $det = isset($this->session->user_id) ? trim((string)($r['Detail'] ?? '')) : '';
+        $det = (isset($this->session->user_id) && is_scalar($r['Detail'] ?? null)) ? trim((string)$r['Detail']) : '';
         if ($det !== '' && $msg === ServiceErrorMessages::InvalidParameter) {
             // The generic "You have set a parameter incorrectly." prefix adds nothing when
             // a specific Detail explains the problem; show the Detail alone.
@@ -168,8 +168,10 @@ class Controller_TournamentAjax extends Controller
         if ($origin === '' || $host === '') {
             return true;
         }
+        // An origin with no host (notably "Origin: null" from sandboxed iframes and
+        // some redirects) is not same-origin, so it is rejected too.
         $ohost = strtolower((string)parse_url($origin, PHP_URL_HOST));
-        if ($ohost !== '' && $ohost !== $host) {
+        if ($ohost !== $host) {
             echo json_encode(['status' => 5, 'error' => 'Invalid request origin.']);
             return false;
         }
@@ -736,7 +738,7 @@ class Controller_TournamentAjax extends Controller
                 'RingNumber' => max(1, min(8, (int)($_POST['RingNumber'] ?? 1))),
                 'ActionId'   => trim($_POST['ActionId'] ?? ''),
             ]));
-            $detail = is_array($r['Detail']) ? $r['Detail'] : ['FightNum' => (int)($r['Detail'] ?? 0)];
+            $detail = is_array($r['Detail'] ?? null) ? $r['Detail'] : ['FightNum' => (int)($r['Detail'] ?? 0)];
             $this->respond($r, fn () => array_merge($detail, ['seq' => (int)($detail['Seq'] ?? 0)]));
 
         } elseif ($action === 'poolstobrackets') {

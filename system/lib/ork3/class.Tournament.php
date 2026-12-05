@@ -446,12 +446,19 @@ class Tournament extends Ork3
                 }
             }
 
+            // Legend status: the copy is new participation, so entrants carrying a Legend
+            // stay behind (refusing would make such a bracket impossible to copy).
+            $legends  = $this->participantsWithLegend($old_pids);
+            $old_pids = array_values(array_filter($old_pids, fn ($p) => !isset($legends[$p])));
+
             $this->db->query('START TRANSACTION');
             try {
-                $sql = "INSERT INTO " . DB_PREFIX . "participant (tournament_id, bracket_id, alias, unit_id, park_id, kingdom_id, participant_number, seed)
-							SELECT tournament_id, $bracket_id, alias, unit_id, park_id, kingdom_id, participant_number, seed
-							FROM " . DB_PREFIX . "participant WHERE bracket_id = $copy_id ORDER BY participant_id ASC";
-                $this->db->query($sql);
+                if ($old_pids) {
+                    $sql = "INSERT INTO " . DB_PREFIX . "participant (tournament_id, bracket_id, alias, unit_id, park_id, kingdom_id, participant_number, seed)
+								SELECT tournament_id, $bracket_id, alias, unit_id, park_id, kingdom_id, participant_number, seed
+								FROM " . DB_PREFIX . "participant WHERE participant_id IN (" . implode(',', $old_pids) . ") ORDER BY participant_id ASC";
+                    $this->db->query($sql);
+                }
 
                 // Fetch new participant IDs in order (same insertion order as old)
                 $new_pids = [];
@@ -661,11 +668,6 @@ class Tournament extends Ork3
         if ($bad !== null) {
             return InvalidParameter(null, "Invalid $bad.");
         }
-        // Gate: Ironman brackets do not support team participants.
-        if (($request['Method'] ?? '') === 'ironman' && ($request['Participants'] ?? '') === 'team') {
-            return InvalidParameter(null, 'Team mode is not supported for Ironman brackets.');
-        }
-
         $this->Bracket->clear();
         $this->Bracket->bracket_id = $bracket_id;
         if (!$this->Bracket->find()) {
@@ -722,9 +724,16 @@ class Tournament extends Ork3
             if (isset($request['Seeding'])) {
                 $this->Bracket->seeding      = $request['Seeding'];
             }
+            // Gate: Ironman brackets do not support team participants. Checked on the
+            // resulting pair, so sending only one of the two fields cannot slip past.
+            if ($this->Bracket->method === 'ironman' && $this->Bracket->participants === 'team') {
+                return InvalidParameter(null, 'Team mode is not supported for Ironman brackets.');
+            }
         }
 
-        if (($request['Method'] ?? $this->Bracket->method) === 'points') {
+        // The bracket's resulting method, not the requested one: past setup a requested
+        // Method is not saved, so it must not pull in points settings either.
+        if ($this->Bracket->method === 'points') {
             // Determine if any cells are already scored — locks mode + scale.
             $hasScores = false;
             $r = $this->db->query("SELECT COUNT(*) AS n FROM " . DB_PREFIX . "point_score WHERE bracket_id = $bracket_id AND points IS NOT NULL");
@@ -1143,6 +1152,48 @@ class Tournament extends Ork3
         return null;
     }
 
+    /**
+     * Which of these participant rows carry a Legend, as a linked player or on the team
+     * roster. Returns [participant_id => true].
+     */
+    private function participantsWithLegend(array $participant_ids): array
+    {
+        $ids = implode(',', array_filter(array_map('intval', $participant_ids)));
+        if ($ids === '') {
+            return [];
+        }
+        $r = $this->db->query(
+            "SELECT pm.participant_id FROM " . DB_PREFIX . "participant_mundane pm
+			 JOIN " . DB_PREFIX . "mundane m ON m.mundane_id = pm.mundane_id
+			 WHERE m.is_legend = 1 AND pm.participant_id IN ($ids)
+			 UNION
+			 SELECT pt.participant_id FROM " . DB_PREFIX . "participant_teams pt
+			 JOIN " . DB_PREFIX . "participant_team_members tm ON tm.team_id = pt.team_id
+			 JOIN " . DB_PREFIX . "mundane m ON m.mundane_id = tm.mundane_id
+			 WHERE m.is_legend = 1 AND pt.participant_id IN ($ids)"
+        );
+        $found = [];
+        if ($r) {
+            while ($r->next()) {
+                $found[(int)$r->participant_id] = true;
+            }
+        }
+        return $found;
+    }
+
+    /** Legend status: refusal when any participant_id selected by $sql carries a Legend. */
+    private function refuseLegendRows(string $sql): ?array
+    {
+        $r = $this->db->query($sql);
+        $ids = [];
+        if ($r) {
+            while ($r->next()) {
+                $ids[] = (int)$r->participant_id;
+            }
+        }
+        return $this->participantsWithLegend($ids) ? NoAuthorization(Legend::REFUSED) : null;
+    }
+
     public function AddParticipant($request)
     {
         // Legend status: refuse new participation by a Legend (upstream 2eaa0a702).
@@ -1184,6 +1235,9 @@ class Tournament extends Ork3
             $tournament_id = (int)($request['TournamentId'] ?? 0);
             if (!valid_id($tournament_id)) {
                 return InvalidParameter('TournamentId required');
+            }
+            if ($this->participantsWithLegend([$pid])) {
+                return NoAuthorization(Legend::REFUSED);
             }
             $sql = "INSERT INTO " . DB_PREFIX . "participant (tournament_id, bracket_id, alias, unit_id, park_id, kingdom_id, participant_number, warrior_level, griffon_level)
 						SELECT tournament_id, $bid, alias, unit_id, park_id, kingdom_id, participant_number, warrior_level, griffon_level
@@ -1376,6 +1430,11 @@ class Tournament extends Ork3
      */
     public function QuickPlace($request)
     {
+        // Legend status: refuse new participation by a Legend.
+        $legendRefusal = $this->refuseLegendEntrants($request);
+        if ($legendRefusal !== null) {
+            return $legendRefusal;
+        }
         if (!$this->check_auth($request)) {
             return NoAuthorization();
         }
@@ -2022,6 +2081,15 @@ class Tournament extends Ork3
         if ($b->status !== 'setup') {
             return InvalidParameter('Participants can only be assigned while the bracket is in setup.');
         }
+        // Legend status: a registrant who is now a Legend may not enter another bracket.
+        $numList = implode(',', array_map('intval', $nums));
+        $legendRefusal = $this->refuseLegendRows(
+            "SELECT participant_id FROM " . DB_PREFIX . "participant
+			 WHERE tournament_id = $tid AND bracket_id IS NULL AND participant_number IN ($numList)"
+        );
+        if ($legendRefusal !== null) {
+            return $legendRefusal;
+        }
 
         // Normalize the request to unique positive numbers, preserving first-seen order
         // (dedup is equivalent to the old per-row flow: a repeated number assigns once,
@@ -2332,6 +2400,15 @@ class Tournament extends Ork3
         if ($b->status !== 'setup') {
             return InvalidParameter('Teams can only be assigned while the bracket is in setup.');
         }
+        // Legend status: a team with a Legend on its roster may not enter another bracket.
+        $numList = implode(',', array_map('intval', $nums));
+        $legendRefusal = $this->refuseLegendRows(
+            "SELECT participant_id FROM " . DB_PREFIX . "participant_teams
+			 WHERE tournament_id = $tid AND bracket_id IS NULL AND team_number IN ($numList)"
+        );
+        if ($legendRefusal !== null) {
+            return $legendRefusal;
+        }
 
         $assigned = [];
         $this->db->query('START TRANSACTION');
@@ -2489,6 +2566,26 @@ class Tournament extends Ork3
 			 WHERE pt.tournament_id = $tid AND pt.team_number = $num AND b.status <> 'setup'"
         );
         $locked = ($lock && $lock->next() && (int)$lock->c > 0);
+        // Legend status: refuse adding a Legend to the roster. One already on it stays, so
+        // the rest of the team can still be edited. A locked roster ignores Members.
+        if (!$locked) {
+            $current = [];
+            $cr = $this->db->query(
+                "SELECT tm.mundane_id FROM " . DB_PREFIX . "participant_teams pt
+				 JOIN " . DB_PREFIX . "participant_team_members tm ON tm.team_id = pt.team_id
+				 WHERE pt.tournament_id = $tid AND pt.team_number = $num AND pt.bracket_id IS NULL"
+            );
+            if ($cr) {
+                while ($cr->next()) {
+                    $current[(int)$cr->mundane_id] = true;
+                }
+            }
+            $added = array_filter($members, fn ($m) => !isset($current[(int)($m['MundaneId'] ?? 0)]));
+            $legendRefusal = $this->refuseLegendEntrants(['Members' => $added]);
+            if ($legendRefusal !== null) {
+                return $legendRefusal;
+            }
+        }
         $this->db->query('START TRANSACTION');
         try {
             if ($locked) {
@@ -2661,6 +2758,15 @@ class Tournament extends Ork3
         }
         if (!in_array($status, ['active', 'withdrawn'], true)) {
             return InvalidParameter('Invalid status');
+        }
+        // Legend status: withdrawing is always allowed; reactivating is new participation.
+        if ($status === 'active') {
+            $legendRefusal = $this->refuseLegendRows(
+                "SELECT participant_id FROM " . DB_PREFIX . "participant WHERE tournament_id = $tid AND participant_number = $num"
+            );
+            if ($legendRefusal !== null) {
+                return $legendRefusal;
+            }
         }
         $this->db->query(
             "UPDATE " . DB_PREFIX . "participant SET status = :s WHERE tournament_id = :t AND participant_number = :n",
@@ -5322,10 +5428,12 @@ class Tournament extends Ork3
         usort($rows, function ($a, $b) {
             return ((int)($a['Rank'] ?? 9999)) - ((int)($b['Rank'] ?? 9999));
         });
+        // Legend status: a Legend is not promoted; the next in rank takes the place.
+        $legends = $this->participantsWithLegend(array_column($rows, 'ParticipantId'));
         $pids  = [];
         $ranks = [];
         foreach ($rows as $r) {
-            if ((int)$r['ParticipantId'] > 0) {
+            if ((int)$r['ParticipantId'] > 0 && !isset($legends[(int)$r['ParticipantId']])) {
                 $pids[]  = (int)$r['ParticipantId'];
                 $ranks[] = (int)($r['Rank'] ?? 9999);
             }
@@ -5898,6 +6006,10 @@ class Tournament extends Ork3
         if (!in_array($status, $allowed, true)) {
             return InvalidParameter('Invalid status. Allowed: ' . implode(', ', $allowed));
         }
+        // Legend status: withdrawing is always allowed; reactivating is new participation.
+        if ($status === 'active' && $this->participantsWithLegend([$participant_id])) {
+            return NoAuthorization(Legend::REFUSED);
+        }
 
         // Withdrawal resolution mode (round-robin only): 'forfeit' | 'annul'.
         $mode = trim($request['Mode'] ?? '');
@@ -6375,6 +6487,10 @@ class Tournament extends Ork3
         }
         if (!in_array($role, ['organizer', 'bracket_runner'], true)) {
             return InvalidParameter('Invalid role');
+        }
+        // Legend status: no new appointments (RemoveReeve stays open).
+        if (Legend::isLegend($mundane_id)) {
+            return NoAuthorization(Legend::REFUSED);
         }
 
         // Verify the mundane exists.
