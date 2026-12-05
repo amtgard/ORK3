@@ -442,7 +442,9 @@ class Controller_TournamentAjax extends Controller
                 'ActionId'  => trim($_POST['ActionId'] ?? ''),
             ]));
             if (!$this->respondStale($r)) {
-                $this->respond($r, fn () => ['detail' => $r['Detail']]);
+                // detail.Outright: the one active fighter in the tie wins it outright (the
+                // others withdrew); detail.Note: what happened, for a toast.
+                $this->respond($r, fn () => ['detail' => $r['Detail'], 'note' => (string)($r['Detail']['Note'] ?? '')]);
             }
 
         } elseif ($action === 'roundrobindecline') {
@@ -462,7 +464,11 @@ class Controller_TournamentAjax extends Controller
                 'WaiveReset' => (int)($_POST['WaiveReset'] ?? 0),
                 'ActionId'   => trim($_POST['ActionId'] ?? ''),
             ]));
-            $this->respond($r, fn () => ['bracketId' => $bracket_id]);
+            // A round robin / Swiss tied for first stays complete (not finalized): `tied`
+            // lists the names and `note` says to choose tiebreaker or joint winners.
+            $this->respond($r, fn () => ['bracketId' => $bracket_id]
+                + (is_array($r['Detail'] ?? null) && !empty($r['Detail']['Tied'])
+                    ? ['tied' => $r['Detail']['Tied'], 'note' => (string)($r['Detail']['Note'] ?? ''), 'bracketStatus' => 'complete'] : []));
 
         } elseif ($action === 'reopenbracket') {
             $bracket_id = $this->requirePostId('BracketId', 'BracketId required.');
@@ -807,8 +813,12 @@ class Controller_TournamentAjax extends Controller
             if (isset($_POST['LastFightNum']) && $_POST['LastFightNum'] !== '') {
                 $fields['LastFightNum'] = max(0, (int)$_POST['LastFightNum']);
             }
+            // ...and its match id (0 = none), which never repeats after an undo.
+            if (isset($_POST['LastFightId']) && $_POST['LastFightId'] !== '') {
+                $fields['LastFightId'] = max(0, (int)$_POST['LastFightId']);
+            }
             $r = $this->Tournament->record_ironman_win($this->tokenRequest($tid, $fields));
-            if ($this->respondStale($r, ['ringFightNum' => (int)($r['RingFightNum'] ?? 0)])) {
+            if ($this->respondStale($r, ['ringFightNum' => (int)($r['RingFightNum'] ?? 0), 'ringFightId' => (int)($r['RingFightId'] ?? 0), 'undone' => !empty($r['Undone']) ? 1 : 0])) {
                 exit;
             }
             $detail = is_array($r['Detail'] ?? null) ? $r['Detail'] : ['FightNum' => (int)($r['Detail'] ?? 0)];
@@ -1012,7 +1022,9 @@ class Controller_TournamentAjax extends Controller
             echo json_encode(['status' => $r['Status'], 'error' => (string)($r['Detail'] ?? 'This match changed.'), 'stale' => 1]);
             exit;
         }
-        $this->respond($r, fn () => ['matchId' => $match_id, 'seq' => (int)($r['Detail']['Seq'] ?? 0)]);
+        // settled: the match held a withdrawn / disqualified fighter and was settled
+        // automatically instead of as entered (the text says how); repaint and show it.
+        $this->respond($r, fn () => ['matchId' => $match_id, 'seq' => (int)($r['Detail']['Seq'] ?? 0), 'settled' => (string)($r['Detail']['Settled'] ?? '')]);
         exit;
     }
 
