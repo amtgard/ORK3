@@ -57,9 +57,7 @@
 .svb-title-input::placeholder { color: rgba(255, 255, 255, 0.6); }
 
 .svb-title-input:focus {
-    outline: none;
     background: rgba(255, 255, 255, 0.14);
-    border-color: rgba(255, 255, 255, 0.5);
 }
 
 .svb-status-pill {
@@ -684,10 +682,7 @@ body:has(#svb-toc) { overflow-x: clip; }
 .svb-page-title:hover { border-color: var(--ork-border); }
 
 .svb-page-title:focus {
-    outline: none;
     background: var(--ork-input-bg);
-    border-color: var(--sv-accent);
-    box-shadow: var(--ork-shadow-focus);
 }
 
 .svb-page-count {
@@ -1017,12 +1012,6 @@ body:has(#svb-toc) { overflow-x: clip; }
     min-height: 32px;
 }
 
-.svb-prompt:focus {
-    outline: none;
-    border-bottom-color: var(--sv-accent);
-    box-shadow: 0 1px 0 0 var(--sv-accent);
-}
-
 .svb-prompt::placeholder { color: var(--ork-text-hint); font-weight: 400; }
 
 .svb-top-img { margin-top: 2px; }
@@ -1079,7 +1068,6 @@ body:has(#svb-toc) { overflow-x: clip; }
 }
 
 .svb-typesel:hover:not([disabled]) { border-color: var(--ork-border-dark); }
-.svb-typesel:focus-visible { outline: 2px solid var(--sv-accent); outline-offset: 1px; }
 .svb-typesel[disabled] { opacity: 0.5; cursor: not-allowed; }
 
 .svb-help-add { margin: 2px 0 0; min-height: 26px; padding: 3px 2px; font-size: var(--ork-font-size-base); }
@@ -1190,8 +1178,6 @@ body:has(#svb-toc) { overflow-x: clip; }
 
 .svb-optrow .svb-optlabel:focus {
     background: transparent;
-    border-bottom-color: var(--sv-accent);
-    box-shadow: none;
 }
 
 .svb-optrow .svb-optweight {
@@ -1319,8 +1305,6 @@ body:has(#svb-toc) { overflow-x: clip; }
     padding: 3px 2px;
     min-height: 28px;
 }
-
-.svb-endlabel .sv-input:focus { border-bottom-style: solid; border-bottom-color: var(--sv-accent); box-shadow: none; }
 
 /* ── ⋯ menu and card footer ───────────────────────────────────────────── */
 

@@ -290,7 +290,7 @@ html[data-theme="dark"] .wx-play-toggle:hover { background: rgba(255,255,255,0.0
 .wx-play-toggle.active { background: rgba(43, 108, 176, 0.10); border-color: var(--ork-link-bright, #2b6cb0); }
 html[data-theme="dark"] .wx-play-toggle.active { background: rgba(99, 179, 237, 0.12); border-color: #63b3ed; color: #63b3ed; }
 .wx-play-search { background: var(--ork-input-bg); border: 1px solid var(--ork-input-border); border-radius: 6px; padding: 3px 8px; font-size: 12px; color: var(--ork-text, #2d3748); width: 130px; outline: none; }
-.wx-play-search:focus { border-color: var(--ork-link-bright, #2b6cb0); background: var(--ork-card-bg); }
+.wx-play-search:focus { background: var(--ork-card-bg); }
 html[data-theme="dark"] .wx-play-search { background: var(--ork-bg-secondary, #1a202c); color: var(--ork-text, #e2e8f0); }
 .wx-play-row.wx-filtered { display: none; }
 

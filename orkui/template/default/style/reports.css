@@ -500,7 +500,6 @@ button.rp-filter-card-header[aria-expanded="false"] .rp-filter-card-chevron {
 
 .rp-table-area .dataTables_wrapper .dataTables_filter input:focus,
 .rp-table-area .dataTables_wrapper .dataTables_length select:focus {
-    border-color: var(--rp-accent-mid);
     background  : var(--ork-card-bg);
 }
 
@@ -842,11 +841,6 @@ html[data-theme="dark"] .be-table-wrap .dataTables_wrapper .dataTables_length se
 html[data-theme="dark"] .att-form-label {
   color: #a0aec0;
 }
-html[data-theme="dark"] .att-form-input:focus,
-html[data-theme="dark"] .att-form-select:focus {
-  border-color: #818cf8;
-  box-shadow: 0 0 0 3px rgba(129,140,248,0.2);
-}
 
 /* Attendance main panel / no-records state */
 html[data-theme="dark"] .att-main-panel,
@@ -1052,9 +1046,6 @@ html[data-theme="dark"] .lg-search-bar input {
   border-color: var(--ork-input-border, #4a5568);
   color: var(--ork-text, #e2e8f0);
 }
-html[data-theme="dark"] .rp-form-input:focus {
-  border-color: #818cf8;
-}
 html[data-theme="dark"] .rp-form-group label {
   color: var(--rp-text-muted);
 }
@@ -1132,9 +1123,6 @@ html[data-theme="dark"] .att-chart-card {
 }
 html[data-theme="dark"] .be-selector-bar label {
   color: var(--ork-text, #e2e8f0);
-}
-html[data-theme="dark"] .be-selector-bar select:focus {
-  border-color: #818cf8;
 }
 html[data-theme="dark"] .be-view-btn.active,
 html[data-theme="dark"] .be-view-btn:hover {
@@ -1222,9 +1210,6 @@ html[data-theme="dark"] .be-no-lineage {
    ===================================================== */
 html[data-theme="dark"] .hw-card {
   background: #2d3748;
-}
-html[data-theme="dark"] #hw-search:focus {
-  border-color: #818cf8;
 }
 
 /* =====================================================
@@ -2257,7 +2242,7 @@ html[data-theme="dark"] .apexcharts-tooltip-text-y-value {
     border-radius:6px; color:#fff;
 }
 .rp-header .tnr-date::placeholder { color:rgba(255,255,255,0.6); }
-.rp-header .tnr-date:focus { outline:none; border-color:rgba(255,255,255,0.55); background:rgba(255,255,255,0.18); }
+.rp-header .tnr-date:focus { background:rgba(255,255,255,0.18); }
 
 /* Playtest notice */
 .tnr-playtest { display:flex; align-items:flex-start; gap:8px; margin-top:12px; padding:10px 14px; background:#fffaf0; border:1px solid #fbd38d; border-left:4px solid #dd6b20; border-radius:8px; color:#7b341e; font-size:13px; line-height:1.45; }

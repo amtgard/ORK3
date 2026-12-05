@@ -411,15 +411,11 @@ html[data-theme="dark"] .evb-help-body code, html[data-theme="dark"] .evb-help-b
     font-size: 16px; line-height: 1.35;
 }
 .evb-entry .evb-entry-input::placeholder { color: var(--ork-text-lighter); opacity: 1; }
-.evb-entry .evb-entry-input:focus {
-    outline: none; border-color: var(--evb-ring); background: var(--ork-card-bg);
-    box-shadow: 0 0 0 3px rgba(66, 153, 225, 0.2);
-}
+.evb-entry .evb-entry-input:focus { background: var(--ork-card-bg); }
 .evb-entry-invalid .evb-entry-input { border-color: var(--ork-red-danger); animation: evb-shake 0.25s; }
-.evb-entry-invalid .evb-entry-input:focus { border-color: var(--ork-red-danger); }
 @keyframes evb-shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
 /* The site's dark input/textarea rule carries an id, so the board entry states need it too; the paste dialog sits outside #theme_container, so its rule does not. */
-html[data-theme="dark"] #theme_container .evb-entry .evb-entry-input:focus { border-color: var(--evb-ring); background-color: var(--ork-card-bg); }
+html[data-theme="dark"] #theme_container .evb-entry .evb-entry-input:focus { background-color: var(--ork-card-bg); }
 html[data-theme="dark"] #theme_container .evb-entry-invalid .evb-entry-input, html[data-theme="dark"] #theme_container .evb-entry-invalid .evb-entry-input:focus { border-color: #fc8181; }
 @media (prefers-reduced-motion: reduce) {
     .evb-entry-invalid .evb-entry-input, .evb-save[data-state="saving"] .evb-save-dot { animation: none; }
@@ -557,7 +553,6 @@ html[data-theme="dark"] .evb-bulk-leads, html[data-theme="dark"] .evb-bulk-outsi
     border: 1px solid var(--ork-input-border); border-radius: 6px; background: var(--ork-input-bg); color: var(--ork-text);
     font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
-.evb-paste-dialog .evb-paste-text:focus { outline: none; border-color: var(--evb-ring); box-shadow: 0 0 0 3px rgba(66, 153, 225, 0.2); }
 .evb-paste-example { margin-top: 10px; font-size: 12px; }
 .evb-paste-example pre {
     margin: 4px 0 0; padding: 6px 10px; border-radius: 6px; white-space: pre-wrap;

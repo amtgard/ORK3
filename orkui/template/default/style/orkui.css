@@ -2388,10 +2388,6 @@ html[data-theme="dark"] .se-header-title {
 html[data-theme="dark"] .se-header-sub { color: var(--ork-text-muted); }
 html[data-theme="dark"] .se-search-label { color: var(--ork-text-secondary); }
 html[data-theme="dark"] .se-search-label i { color: #63b3ed; }
-html[data-theme="dark"] .se-search-input:focus {
-  border-color: #63b3ed;
-  box-shadow: 0 0 0 3px rgba(99,179,237,0.15);
-}
 html[data-theme="dark"] .se-search-hint { color: var(--ork-text-muted); }
 html[data-theme="dark"] .se-results-header {
   border-bottom-color: var(--ork-border);

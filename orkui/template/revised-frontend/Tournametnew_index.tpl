@@ -441,7 +441,6 @@ html[data-theme="dark"] .tn-pip.tn-pip-selected { background:#3182ce; color:#fff
 	border:1px solid #cbd5e0; border-radius:4px;
 	font-size:16px; background:#fff; color:#2d3748;
 }
-.tn-points-input:focus { outline:none; border-color:#3182ce; box-shadow:0 0 0 2px rgba(49,130,206,.25); }
 .tn-points-input.tn-points-err { border-color:#e53e3e; }
 .tn-points-readonly { color:#4a5568; }
 .tn-points-status {
@@ -677,7 +676,6 @@ table.dataTable.tn-rank-ordered > tbody > tr.tn-tie-gap > td { border-top:6px so
 /* Assign Participants (bulk) modal */
 .tn-assignparts-filter { flex:1; min-width:0; padding:7px 10px; border:1px solid #cbd5e0; border-radius:6px; font-size:13px; color:#2d3748; background:#fff; }
 .tn-assignparts-filter::placeholder { color:#a0aec0; }
-.tn-assignparts-filter:focus { outline:none; border-color:#276749; box-shadow:0 0 0 2px rgba(39,103,73,0.15); }
 .tn-assignparts-list { display:flex; flex-direction:column; gap:2px; max-height:360px; overflow-y:auto; }
 .tn-assignparts-row { display:flex; align-items:center; gap:10px; padding:8px 10px; border:1px solid #edf2f7; border-radius:8px; background:#fff; cursor:pointer; }
 .tn-assignparts-row:hover { background:#f7fafc; }
@@ -709,7 +707,6 @@ table.dataTable.tn-rank-ordered > tbody > tr.tn-tie-gap > td { border-top:6px so
 .tn-field { display:flex; flex-direction:column; gap:4px; margin-bottom:14px; }
 .tn-field label { font-size:12px; font-weight:700; color:#4a5568; text-transform:uppercase; letter-spacing:0.4px; }
 .tn-field input, .tn-field select, .tn-field textarea { width:100%; padding:8px 10px; border:1px solid #c3ccd7; border-radius:6px; font-size:13px; font-family:inherit; color:#1a202c; box-sizing:border-box; }
-.tn-field input:focus, .tn-field select:focus, .tn-field textarea:focus { outline:none; border-color:#276749; box-shadow:0 0 0 2px rgba(39,103,73,0.12); }
 .tn-feedback { font-size:13px; font-weight:600; margin-bottom:12px; display:none; }
 .tn-feedback-err { color:#c53030; }
 .tn-confirm-warn { margin:12px 0 0; color:#c53030; font-weight:600; }
@@ -791,7 +788,6 @@ table.dataTable.tn-rank-ordered > tbody > tr.tn-tie-gap > td { border-top:6px so
 .tn-im-qe-wrap { display:flex; align-items:center; gap:8px; background:#f7fafc; border:1px solid #e2e8f0; border-radius:8px; padding:6px 12px; }
 .tn-im-qe-label { font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:#5a6577; white-space:nowrap; }
 .tn-im-qe-input { width:80px; padding:6px 10px; border:2px solid #e2e8f0; border-radius:6px; font-size:18px; font-weight:700; text-align:center; outline:none; transition:border-color .15s; }
-.tn-im-qe-input:focus { border-color:#3182ce; }
 .tn-im-qe-status { font-size:12px; flex:1; color:#5a6577; }
 .tn-im-qe-status.ok { color:#276749; font-weight:600; }
 .tn-im-qe-status.err { color:#e53e3e; font-weight:600; }
@@ -1536,7 +1532,6 @@ html[data-theme="dark"] .tn-btn.tn-team-act-danger { color:#fc8181; border-color
 html[data-theme="dark"] .tn-btn.tn-team-act-danger:hover { background:#c53030; border-color:#c53030; color:#fff; }
 html[data-theme="dark"] .tn-assignparts-filter { background:#2d3748; border-color:#3a4658; color:#e2e8f0; }
 html[data-theme="dark"] .tn-assignparts-filter::placeholder { color:#a0aec0; }
-html[data-theme="dark"] .tn-assignparts-filter:focus { border-color:#48bb78; box-shadow:0 0 0 2px rgba(72,187,120,0.2); }
 html[data-theme="dark"] .tn-assignparts-row { background:#2d3748; border-color:#3a4658; }
 html[data-theme="dark"] .tn-assignparts-row:hover { background:#323d4f; }
 html[data-theme="dark"] .tn-assignparts-alias { color:#e2e8f0; }
@@ -1566,9 +1561,6 @@ html[data-theme="dark"] .tn-field select,
 html[data-theme="dark"] .tn-field textarea { background:#2d3748; border-color:#4a5568; color:#f7fafc; }
 html[data-theme="dark"] .tn-field input::placeholder,
 html[data-theme="dark"] .tn-field textarea::placeholder { color:#a0aec0; }
-html[data-theme="dark"] .tn-field input:focus,
-html[data-theme="dark"] .tn-field select:focus,
-html[data-theme="dark"] .tn-field textarea:focus { border-color:#68d391; box-shadow:0 0 0 2px rgba(104,211,145,0.2); }
 html[data-theme="dark"] .tn-seg-btn { background:#2d3748; border-color:#4a5568; color:#f7fafc; }
 html[data-theme="dark"] .tn-seg-btn:hover { border-color:#68d391; }
 html[data-theme="dark"] .tn-seg-btn.tn-seg-active { background:#276749; border-color:#68d391; color:#fff; }
@@ -1617,7 +1609,6 @@ html[data-theme="dark"] .tn-im-history-expand { color:#90cdf4; }
 html[data-theme="dark"] .tn-im-qe-wrap { background:#1a202c; border-color:#4a5568; }
 html[data-theme="dark"] .tn-im-qe-label { color:#cbd5e0; }
 html[data-theme="dark"] .tn-im-qe-input { background:#2d3748; border-color:#4a5568; color:#f7fafc; }
-html[data-theme="dark"] .tn-im-qe-input:focus { border-color:#3182ce; }
 html[data-theme="dark"] .tn-im-qe-status { color:#a0aec0; }
 html[data-theme="dark"] .tn-im-qe-status.ok { color:#9ae6b4; }
 html[data-theme="dark"] .tn-im-qe-status.err { color:#fc8181; }
@@ -19654,16 +19645,6 @@ html[data-theme="dark"] .tn-gf-confirm-yes { background:#2b6cb0; }
 html[data-theme="dark"] .tn-focus-toggle, html[data-theme="dark"] .tn-focus-toggle:hover { color:#63b3ed !important; }
 .tn-mt-icon { color:#2c5282; }
 html[data-theme="dark"] .tn-mt-icon { color:#63b3ed; }
-
-/* The focused field in any tournament dialog: a solid 2px stroke (1px border + 1px ring,
-   so nothing shifts). Checkboxes, radios and sliders keep their own focus treatment.
-   !important in dark mode beats the global input border keyed on #theme_container. */
-.tn-overlay .tn-modal-box input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus,
-.tn-overlay .tn-modal-box select:focus,
-.tn-overlay .tn-modal-box textarea:focus { outline:none; border-color:#2b6cb0; box-shadow:0 0 0 1px #2b6cb0; }
-html[data-theme="dark"] .tn-overlay .tn-modal-box input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus,
-html[data-theme="dark"] .tn-overlay .tn-modal-box select:focus,
-html[data-theme="dark"] .tn-overlay .tn-modal-box textarea:focus { border-color:#63b3ed !important; box-shadow:0 0 0 1px #63b3ed; }
 </style>
 <script>
 // The heraldry can finish loading before revised.js defines the colour sampler.

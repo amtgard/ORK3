@@ -3460,7 +3460,7 @@ html[data-theme="dark"] #pk-cfe-results .kn-ac-empty { color: var(--ork-text-mut
 /* The shared .pk-addday-field rule in revised.css covers input[type=text|time]
    and select, but NOT input[type=date]. Mirror that styling for the date input. */
 #pk-addday-startdate { padding:7px 9px; border:1.5px solid var(--ork-input-border); border-radius:6px; font-size:13px; color:#2d3748; background:var(--ork-input-bg); box-sizing:border-box; width:100%; }
-#pk-addday-startdate:focus { outline:none; border-color:#90cdf4; box-shadow:0 0 0 3px rgba(66,153,225,0.15); background:var(--ork-card-bg); }
+#pk-addday-startdate:focus { background:var(--ork-card-bg); }
 html[data-theme="dark"] #pk-addday-startdate,
 html[data-theme="dark"] #pk-addday-interval { background:var(--ork-input-bg); border-color:var(--ork-input-border); color:var(--ork-text); }
 html[data-theme="dark"] #pk-addday-startdate { color-scheme:dark; }

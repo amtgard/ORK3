@@ -409,7 +409,7 @@ html[data-theme="dark"] .ev-img-modal .ev-btn-white:hover { background: #2c5282;
 .att-edit-field { margin-bottom:14px; }
 .att-edit-label { display:block; font-size:.72rem; font-weight:600; color:#6b7280; text-transform:uppercase; letter-spacing:.04em; margin-bottom:4px; }
 .att-edit-input, .att-edit-select { width:100%; padding:7px 10px; border:1px solid var(--ork-input-border); border-radius:6px; font-size:.87rem; color:#111827; background:var(--ork-input-bg); box-sizing:border-box; }
-.att-edit-input:focus, .att-edit-select:focus { outline:none; border-color:#6366f1; box-shadow:0 0 0 2px rgba(99,102,241,.15); background:var(--ork-card-bg); }
+.att-edit-input:focus, .att-edit-select:focus { background:var(--ork-card-bg); }
 .att-edit-row { display:flex; gap:12px; }
 .att-edit-row .att-edit-field { flex:1; }
 .att-edit-row .att-edit-field.att-edit-field-sm { flex:0 0 90px; }
