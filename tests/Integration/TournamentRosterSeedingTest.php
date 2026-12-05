@@ -103,6 +103,50 @@ final class TournamentRosterSeedingTest extends TestCase
         return $pairs;
     }
 
+    /** @return array<string, mixed> */
+    private function register(string $alias, int $mundane = 0): array
+    {
+        return $this->lib()->RegisterParticipant([
+            'Token' => $this->token, 'TournamentId' => $this->tournament, 'Alias' => $alias, 'MundaneId' => $mundane,
+        ]);
+    }
+
+    public function test_registering_the_same_fighter_twice_keeps_one_row(): void
+    {
+        $mid = $this->fixture->addPlayer($this->park, 'reg-twice')['mundane_id'];
+        foreach ([['Linked Fighter', $mid], ['Walk In', 0]] as [$alias, $mundane]) {
+            $first  = $this->register($alias, $mundane);
+            $second = $this->register($mundane ? 'Another Name' : '  walk in ', $mundane);
+            $this->assertSame(0, $second['Status'], json_encode($second));
+            $this->assertTrue($second['Detail']['AlreadyRegistered']);
+            $this->assertSame($first['Detail']['ParticipantNumber'], $second['Detail']['ParticipantNumber']);
+        }
+        $this->assertSame(['Linked Fighter', 'Walk In'], $this->registrantAliases());
+    }
+
+    public function test_linked_and_unlinked_entries_cannot_share_a_name(): void
+    {
+        $one = $this->fixture->addPlayer($this->park, 'reg-one')['mundane_id'];
+        $two = $this->fixture->addPlayer($this->park, 'reg-two')['mundane_id'];
+        $this->assertSame(0, $this->register('Sir Typed')['Status']);
+        $this->assertSame(0, $this->register('Sir Searched', $one)['Status']);
+
+        foreach ([$this->register('sir typed', $two), $this->register('Sir Searched')] as $refused) {
+            $this->assertNotSame(0, $refused['Status']);
+            $this->assertStringContainsString('already registered as #', (string) $refused['Detail']);
+        }
+        $this->assertSame(['Sir Typed', 'Sir Searched'], $this->registrantAliases());
+    }
+
+    public function test_two_different_players_may_share_a_name(): void
+    {
+        $one = $this->fixture->addPlayer($this->park, 'reg-same-a')['mundane_id'];
+        $two = $this->fixture->addPlayer($this->park, 'reg-same-b')['mundane_id'];
+        $this->assertSame(0, $this->register('Twin', $one)['Status']);
+        $this->assertSame(0, $this->register('Twin', $two)['Status']);
+        $this->assertSame(['Twin', 'Twin'], $this->registrantAliases());
+    }
+
     public function test_team_entered_in_a_bracket_is_not_an_individual_registrant(): void
     {
         $bracket = $this->addBracket('manual', 'team');

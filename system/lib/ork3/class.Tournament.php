@@ -2786,7 +2786,9 @@ class Tournament extends Ork3
     /**
      * Tournament-level registration (individual). Creates the registration row
      * (bracket_id IS NULL) via ensureRegistrant; re-registering the same person
-     * reuses the existing registration rather than creating a duplicate.
+     * reuses the existing registration rather than creating a duplicate, and a name
+     * already on the roster is refused when either entry has no linked player.
+     * Saves run in tnTransaction, so two simultaneous posts cannot both insert.
      */
     public function RegisterParticipant($request)
     {
@@ -2808,22 +2810,60 @@ class Tournament extends Ork3
         if (!$hasAlias && !$hasMundane) {
             return InvalidParameter('Registration requires an Alias or MundaneId');
         }
-        $this->q('START TRANSACTION');
-        try {
-            $reg = $this->ensureRegistrant($tid, [
-                'MundaneId' => (int)($request['MundaneId'] ?? 0),
-                'Alias'     => $request['Alias'] ?? '',
+        $mid   = (int)($request['MundaneId'] ?? 0);
+        $alias = trim($request['Alias'] ?? '');
+        $out = $this->tnTransaction($tid, function () use ($tid, $mid, $alias, $request) {
+            $taken = $this->registrantNameClash($tid, $mid, $alias);
+            if ($taken > 0) {
+                return InvalidParameter($alias . ' is already registered as #' . $taken
+                    . '. If this is a different fighter, give them a different alias.');
+            }
+            return Success($this->ensureRegistrant($tid, [
+                'MundaneId' => $mid,
+                'Alias'     => $alias,
                 'UnitId'    => (int)($request['UnitId'] ?? 0),
                 'ParkId'    => (int)($request['ParkId'] ?? 0),
                 'KingdomId' => (int)($request['KingdomId'] ?? 0),
-            ]);
-            $this->q('COMMIT');
-        } catch (\Throwable $e) {
-            $this->q('ROLLBACK');
-            throw $e;
+            ]));
+        });
+        if ((int)($out['Status'] ?? 1) === 0) {
+            $this->bustTournamentReportCache();
         }
-        $this->bustTournamentReportCache();
-        return Success($reg);
+        return $out;
+    }
+
+    /**
+     * The roster number already using $alias when the new entry and the existing one
+     * cannot be told apart (either has no linked player). 0 when there is no clash:
+     * two different linked players may share a name, and a person already on the
+     * roster is left to ensureRegistrant, which reuses their registration.
+     */
+    private function registrantNameClash(int $tournament_id, int $mundane_id, string $alias): int
+    {
+        if ($alias === '') {
+            return 0;
+        }
+        if ($mundane_id > 0) {
+            $own = $this->q(
+                "SELECT participant_id FROM " . DB_PREFIX . "participant_mundane
+				 WHERE tournament_id = $tournament_id AND mundane_id = $mundane_id LIMIT 1"
+            );
+            if ($own && $own->next()) {
+                return 0;
+            }
+        }
+        // An unlinked entry only clashes with a linked one here: unlinked + unlinked is the
+        // same registration, which ensureRegistrant returns as AlreadyRegistered.
+        $other = $mundane_id > 0 ? 'pm.mundane_id IS NULL' : 'pm.mundane_id IS NOT NULL';
+        $r = $this->q(
+            "SELECT p.participant_number FROM " . DB_PREFIX . "participant p
+			 LEFT JOIN " . DB_PREFIX . "participant_mundane pm ON pm.participant_id = p.participant_id
+			 WHERE p.tournament_id = $tournament_id AND p.bracket_id IS NULL AND p.participant_number > 0
+			   AND p.alias = :a AND $other
+			 ORDER BY p.participant_number LIMIT 1",
+            [':a' => $alias]
+        );
+        return ($r && $r->next()) ? (int)$r->participant_number : 0;
     }
 
     /**

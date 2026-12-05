@@ -3371,7 +3371,7 @@ if (!function_exists('tnFirstRunHtml')) {
 <div class="tn-overlay" id="tn-addbracket-overlay">
 	<div class="tn-modal-box" style="width:520px;max-width:calc(100vw - 40px)">
 		<div class="tn-modal-header">
-			<h3 class="tn-modal-title"><i class="fas fa-sitemap" class="tn-mt-icon" aria-hidden="true"></i>Add Bracket</h3>
+			<h3 class="tn-modal-title"><i class="fas fa-sitemap tn-mt-icon" aria-hidden="true"></i>Add Bracket</h3>
 			<button class="tn-modal-close" aria-label="Close" id="tn-addbracket-close">&times;</button>
 		</div>
 		<div class="tn-modal-body">
@@ -3540,7 +3540,7 @@ if (!function_exists('tnFirstRunHtml')) {
 <div class="tn-overlay" id="tn-editbracket-overlay">
 	<div class="tn-modal-box" style="width:520px;max-width:calc(100vw - 40px)">
 		<div class="tn-modal-header">
-			<h3 class="tn-modal-title"><i class="fas fa-pencil-alt" class="tn-mt-icon" aria-hidden="true"></i>Edit Bracket</h3>
+			<h3 class="tn-modal-title"><i class="fas fa-pencil-alt tn-mt-icon" aria-hidden="true"></i>Edit Bracket</h3>
 			<button class="tn-modal-close" aria-label="Close" id="tn-editbracket-close">&times;</button>
 		</div>
 		<div class="tn-modal-body">
@@ -3674,7 +3674,7 @@ if (!function_exists('tnFirstRunHtml')) {
 <div class="tn-overlay" id="tn-addparticipant-overlay">
 	<div class="tn-modal-box" style="width:480px;max-width:calc(100vw - 40px)">
 		<div class="tn-modal-header">
-			<h3 class="tn-modal-title"><i class="fas fa-user-plus" class="tn-mt-icon" aria-hidden="true"></i>Add Participant</h3>
+			<h3 class="tn-modal-title"><i class="fas fa-user-plus tn-mt-icon" aria-hidden="true"></i>Add Participant</h3>
 			<button class="tn-modal-close" aria-label="Close" id="tn-addparticipant-close">&times;</button>
 		</div>
 		<div class="tn-modal-body">
@@ -3718,7 +3718,7 @@ if (!function_exists('tnFirstRunHtml')) {
 <div class="tn-overlay" id="tn-register-overlay">
 	<div class="tn-modal-box" style="width:480px;max-width:calc(100vw - 40px)">
 		<div class="tn-modal-header">
-			<h3 class="tn-modal-title"><i class="fas fa-user-plus" class="tn-mt-icon" aria-hidden="true"></i>Register Participant</h3>
+			<h3 class="tn-modal-title"><i class="fas fa-user-plus tn-mt-icon" aria-hidden="true"></i>Register Participant</h3>
 			<button class="tn-modal-close" aria-label="Close" id="tn-register-close">&times;</button>
 		</div>
 		<div class="tn-modal-body">
@@ -3737,9 +3737,11 @@ if (!function_exists('tnFirstRunHtml')) {
 			</div>
 		</div>
 		<div class="tn-modal-footer">
-			<button class="tn-btn tn-btn-ghost" id="tn-register-cancel">Cancel</button>
-			<button class="tn-btn tn-btn-primary" id="tn-register-submit">
-				<i class="fas fa-user-plus"></i> Register
+			<button type="button" class="tn-btn tn-btn-outline" id="tn-register-another">
+				<i class="fas fa-user-plus"></i> Save and Add Another
+			</button>
+			<button type="button" class="tn-btn tn-btn-primary" id="tn-register-submit">
+				<i class="fas fa-check"></i> Save and Close
 			</button>
 		</div>
 	</div>
@@ -3751,7 +3753,7 @@ if (!function_exists('tnFirstRunHtml')) {
 <div class="tn-overlay" id="tn-assign-overlay">
 	<div class="tn-modal-box" style="width:480px;max-width:calc(100vw - 40px)">
 		<div class="tn-modal-header">
-			<h3 class="tn-modal-title"><i class="fas fa-sitemap" class="tn-mt-icon" aria-hidden="true"></i>Assign to Brackets</h3>
+			<h3 class="tn-modal-title"><i class="fas fa-sitemap tn-mt-icon" aria-hidden="true"></i>Assign to Brackets</h3>
 			<button class="tn-modal-close" aria-label="Close" id="tn-assign-close">&times;</button>
 		</div>
 		<div class="tn-modal-body">
@@ -3774,7 +3776,7 @@ if (!function_exists('tnFirstRunHtml')) {
 <div class="tn-overlay" id="tn-teamassign-overlay">
 	<div class="tn-modal-box" style="width:480px;max-width:calc(100vw - 40px)">
 		<div class="tn-modal-header">
-			<h3 class="tn-modal-title"><i class="fas fa-sitemap" class="tn-mt-icon" aria-hidden="true"></i>Assign Team to Brackets</h3>
+			<h3 class="tn-modal-title"><i class="fas fa-sitemap tn-mt-icon" aria-hidden="true"></i>Assign Team to Brackets</h3>
 			<button class="tn-modal-close" aria-label="Close" id="tn-teamassign-close">&times;</button>
 		</div>
 		<div class="tn-modal-body">
@@ -3797,7 +3799,7 @@ if (!function_exists('tnFirstRunHtml')) {
 <div class="tn-overlay" id="tn-assignparts-overlay">
 	<div class="tn-modal-box" style="width:520px;max-width:calc(100vw - 40px)">
 		<div class="tn-modal-header">
-			<h3 class="tn-modal-title"><i class="fas fa-user-check" class="tn-mt-icon" aria-hidden="true"></i>Assign Participants</h3>
+			<h3 class="tn-modal-title"><i class="fas fa-user-check tn-mt-icon" aria-hidden="true"></i>Assign Participants</h3>
 			<button class="tn-modal-close" aria-label="Close" id="tn-assignparts-close">&times;</button>
 		</div>
 		<div class="tn-modal-body">
@@ -3825,7 +3827,7 @@ if (!function_exists('tnFirstRunHtml')) {
 <div class="tn-overlay" id="tn-assignteams-overlay">
 	<div class="tn-modal-box" style="width:520px;max-width:calc(100vw - 40px)">
 		<div class="tn-modal-header">
-			<h3 class="tn-modal-title"><i class="fas fa-users" class="tn-mt-icon" aria-hidden="true"></i>Assign Teams</h3>
+			<h3 class="tn-modal-title"><i class="fas fa-users tn-mt-icon" aria-hidden="true"></i>Assign Teams</h3>
 			<button class="tn-modal-close" aria-label="Close" id="tn-assignteams-close">&times;</button>
 		</div>
 		<div class="tn-modal-body">
@@ -3854,7 +3856,7 @@ if (!function_exists('tnFirstRunHtml')) {
 <div class="tn-overlay" id="tn-bulkadd-overlay">
 	<div class="tn-modal-box" style="width:520px;max-width:calc(100vw - 40px)">
 		<div class="tn-modal-header">
-			<h3 class="tn-modal-title"><i class="fas fa-clipboard-list" class="tn-mt-icon" aria-hidden="true"></i>Paste Roster</h3>
+			<h3 class="tn-modal-title"><i class="fas fa-clipboard-list tn-mt-icon" aria-hidden="true"></i>Paste Roster</h3>
 			<button class="tn-modal-close" aria-label="Close" id="tn-bulkadd-close">&times;</button>
 		</div>
 		<div class="tn-modal-body">
@@ -3986,7 +3988,7 @@ if (!function_exists('tnFirstRunHtml')) {
 <div class="tn-overlay" id="tn-configstandings-overlay">
 	<div class="tn-modal-box" style="width:420px;max-width:calc(100vw - 40px)">
 		<div class="tn-modal-header">
-			<h3 class="tn-modal-title"><i class="fas fa-cog" class="tn-mt-icon" aria-hidden="true"></i>Configure Standings</h3>
+			<h3 class="tn-modal-title"><i class="fas fa-cog tn-mt-icon" aria-hidden="true"></i>Configure Standings</h3>
 			<button class="tn-modal-close" aria-label="Close" id="tn-cs-close">&times;</button>
 		</div>
 		<div class="tn-modal-body">
@@ -4017,7 +4019,7 @@ if (!function_exists('tnFirstRunHtml')) {
 <div class="tn-overlay" id="tn-poolstobrackets-overlay">
 	<div class="tn-modal-box" style="width:420px;max-width:calc(100vw - 40px)">
 		<div class="tn-modal-header">
-			<h3 class="tn-modal-title"><i class="fas fa-sitemap" class="tn-mt-icon" aria-hidden="true"></i>Pools to Brackets</h3>
+			<h3 class="tn-modal-title"><i class="fas fa-sitemap tn-mt-icon" aria-hidden="true"></i>Pools to Brackets</h3>
 			<button class="tn-modal-close" id="tn-p2b-close" aria-label="Close">&times;</button>
 		</div>
 		<div class="tn-modal-body">
@@ -4063,7 +4065,7 @@ if (!function_exists('tnFirstRunHtml')) {
 <div class="tn-overlay" id="tn-edittournament-overlay">
 	<div class="tn-modal-box" style="width:520px;max-width:calc(100vw - 40px)">
 		<div class="tn-modal-header">
-			<h3 class="tn-modal-title"><i class="fas fa-pencil-alt" class="tn-mt-icon" aria-hidden="true"></i>Edit Tournament</h3>
+			<h3 class="tn-modal-title"><i class="fas fa-pencil-alt tn-mt-icon" aria-hidden="true"></i>Edit Tournament</h3>
 			<button class="tn-modal-close" aria-label="Close" id="tn-edittournament-close">&times;</button>
 		</div>
 		<div class="tn-modal-body">
@@ -4122,7 +4124,7 @@ if (!function_exists('tnFirstRunHtml')) {
 <div class="tn-overlay" id="tn-addreeve-overlay">
 	<div class="tn-modal-box" style="width:460px;max-width:calc(100vw - 40px)">
 		<div class="tn-modal-header">
-			<h3 class="tn-modal-title"><i class="fas fa-user-shield" class="tn-mt-icon" aria-hidden="true"></i>Add Reeve</h3>
+			<h3 class="tn-modal-title"><i class="fas fa-user-shield tn-mt-icon" aria-hidden="true"></i>Add Reeve</h3>
 			<button class="tn-modal-close" aria-label="Close" id="tn-addreeve-close">&times;</button>
 		</div>
 		<div class="tn-modal-body">
@@ -4159,7 +4161,7 @@ if (!function_exists('tnFirstRunHtml')) {
 <div class="tn-overlay" id="tn-recordresult-overlay">
 	<div class="tn-modal-box" style="width:460px;max-width:calc(100vw - 40px)">
 		<div class="tn-modal-header">
-			<h3 class="tn-modal-title"><i class="fas fa-check-circle" class="tn-mt-icon" aria-hidden="true"></i>Record Result</h3>
+			<h3 class="tn-modal-title"><i class="fas fa-check-circle tn-mt-icon" aria-hidden="true"></i>Record Result</h3>
 			<button class="tn-modal-close" aria-label="Close" id="tn-recordresult-close">&times;</button>
 		</div>
 		<div class="tn-modal-body">
@@ -8338,7 +8340,7 @@ function tnInitRosterTable() {
 	}
 
 	// Anchor under the input and cap the height so the list stops above the
-	// modal footer (it must never cover Cancel/Register). Also used by the
+	// modal footer (it must never cover the save buttons). Also used by the
 	// tnFixedAcPosition re-anchor loop via _tnAcPlace.
 	function regAcPlace() {
 		if (!playerInput || !resultsEl) return;
@@ -8431,38 +8433,102 @@ function tnInitRosterTable() {
 		}, true);
 	}
 
-	window.tnOpenRegisterModal = function() {
+	// One "visit" per opening of the dialog: a reply that lands after the reeve closed
+	// and reopened it must not clear or close the new one.
+	var visit = 0, savedThisVisit = 0;
+
+	function regSetBusy(busy) {
+		['tn-register-another', 'tn-register-submit'].forEach(function(id) {
+			var el = document.getElementById(id);
+			if (el) el.disabled = busy;
+		});
+	}
+	// A refused save puts the cursor back on the name, ready to correct (disabling the
+	// buttons during the save drops focus out of the dialog).
+	function regRefused(msg) {
+		regSetBusy(false);
+		tnShowFeedback('tn-register-feedback', msg, false);
+		var aliasEl = document.getElementById('tn-register-alias');
+		if (aliasEl) aliasEl.focus();
+	}
+	function regClearFighter() {
 		if (playerInput) playerInput.value = '';
 		if (playerIdEl)  playerIdEl.value = '0';
 		var aliasEl = document.getElementById('tn-register-alias');
 		if (aliasEl) aliasEl.value = '';
 		regAcClose();
+	}
+	function regRefreshRoster() {
+		return fetch(TnConfig.uir + 'TournamentAjax/tournament/' + TnConfig.tournamentId + '/registrants')
+			.then(function(r) { return r.json(); })
+			.then(function(rd) {
+				if (rd && rd.status === 0) {
+					TnConfig.registrants = rd.registrants || [];
+					tnRenderRoster();
+				}
+			})
+			.catch(function(err) {
+				console.error('[Register] roster refresh failed:', err);
+				window.tnResync();
+			});
+	}
+	// Applies the optional bracket checklist with the existing assign endpoint.
+	function regAssign(pnum, picks) {
+		if (!pnum || !picks.length) return Promise.resolve();
+		var errors = [], chain = Promise.resolve();
+		picks.forEach(function(bid) {
+			chain = chain.then(function() {
+				var fd = new FormData();
+				fd.append('TournamentId', TnConfig.tournamentId);
+				fd.append('ParticipantNumbers', JSON.stringify([pnum]));
+				return fetch(TnConfig.uir + 'TournamentAjax/bracket/' + bid + '/assign', { method: 'POST', body: fd })
+					.then(function(r) { return r.json(); })
+					.then(function(d) { if (!d || d.status !== 0) errors.push((d && d.error) || ('Could not add to bracket #' + bid)); })
+					.catch(function() { errors.push('No reply for bracket #' + bid + ': they may or may not have been added to it.'); window.tnResync({ bids: bid }); });
+			});
+		});
+		return chain.then(function() {
+			if (window.tnRefreshBracketCard) window.tnRefreshBracketCard(picks);
+			if (errors.length && window.tnToast) window.tnToast('Registered, but: ' + errors.join(' '));
+		});
+	}
+
+	window.tnOpenRegisterModal = function() {
+		visit++;
+		savedThisVisit = 0;
+		regClearFighter();
+		regSetBusy(false);
 		tnHideFeedback('tn-register-feedback');
 		document.querySelectorAll('#tn-regbrackets input[type=checkbox]').forEach(function(cb) { cb.checked = false; });
 		tnOpenAsSheet(OVERLAY, {});
 		if (playerInput) setTimeout(function() { playerInput.focus(); }, 50);
 	};
 
-	['tn-register-close', 'tn-register-cancel'].forEach(function(id) {
-		var el = document.getElementById(id);
-		if (el) el.addEventListener('click', function() { tnCloseModal(OVERLAY); });
-	});
+	var closeBtn = document.getElementById('tn-register-close');
+	if (closeBtn) closeBtn.addEventListener('click', function() { tnCloseModal(OVERLAY); });
 	var ov = document.getElementById(OVERLAY);
 	if (ov) ov.addEventListener('click', function(e) { if (e.target === ov) tnCloseModal(OVERLAY); });
 
-	window.tnSubmitRegister = function() {
-		var btn      = document.getElementById('tn-register-submit');
-		var alias    = (document.getElementById('tn-register-alias').value || '').trim();
+	window.tnSubmitRegister = function(addAnother) {
+		var submitEl  = document.getElementById('tn-register-submit');
+		if (submitEl.disabled) return;
+		var typed     = (playerInput ? playerInput.value : '').trim();
+		var alias     = (document.getElementById('tn-register-alias').value || '').trim();
 		var mundaneId = document.getElementById('tn-register-player-id').value || '0';
 
 		// Require at least one of alias / selected player
-		if (!alias && (!mundaneId || mundaneId === '0')) {
+		if (!alias && mundaneId === '0') {
+			// Done adding: "Save and Close" on a blank form has nothing left to save.
+			if (!addAnother && savedThisVisit && !typed) { tnCloseModal(OVERLAY); return; }
 			tnShowFeedback('tn-register-feedback', 'Enter an alias or search and select a player.', false);
 			return;
 		}
 
 		var REG_URL = TnConfig.uir + 'TournamentAjax/tournament/' + TnConfig.tournamentId + '/register';
-		btn.disabled = true;
+		var myVisit = visit;
+		var picks = window.tnRegisterBracketPicks ? window.tnRegisterBracketPicks() : [];
+		tnHideFeedback('tn-register-feedback');
+		regSetBusy(true);
 		var fd = new FormData();
 		fd.append('Alias',     alias);
 		fd.append('MundaneId', mundaneId);
@@ -8470,62 +8536,44 @@ function tnInitRosterTable() {
 		fetch(REG_URL, { method: 'POST', body: fd })
 			.then(function(r) { return r.json(); })
 			.then(function(d) {
-				btn.disabled = false;
-				if (d && d.status === 0 && d.alreadyRegistered) {
-					// Nothing changed: keep the modal open so the duplicate notice is seen.
-					tnShowFeedback('tn-register-feedback', 'Already registered (#' + (parseInt(d.participantNumber, 10) || 0) + ')', false);
-				} else if (d && d.status === 0) {
-					tnShowFeedback('tn-register-feedback', 'Registered!', true);
-					// Apply the optional bracket checklist with the existing assign endpoint.
-					var _regPicks = window.tnRegisterBracketPicks ? window.tnRegisterBracketPicks() : [];
-					var _regPnum = parseInt(d.participantNumber, 10) || 0;
-					var _regErr = [], _regChain = Promise.resolve();
-					if (_regPnum && _regPicks.length) {
-						_regPicks.forEach(function(_bid) {
-							_regChain = _regChain.then(function() {
-								var _fd = new FormData();
-								_fd.append('TournamentId', TnConfig.tournamentId);
-								_fd.append('ParticipantNumbers', JSON.stringify([_regPnum]));
-								return fetch(TnConfig.uir + 'TournamentAjax/bracket/' + _bid + '/assign', { method: 'POST', body: _fd })
-									.then(function(r) { return r.json(); })
-									.then(function(ad) { if (!ad || ad.status !== 0) _regErr.push((ad && ad.error) || ('Could not add to bracket #' + _bid)); })
-									.catch(function() { _regErr.push('No reply for bracket #' + _bid + ': they may or may not have been added to it.'); window.tnResync({ bids: _bid }); });
-							});
-						});
-						_regChain = _regChain.then(function() {
-							if (window.tnRefreshBracketCard) window.tnRefreshBracketCard(_regPicks);
-							if (_regErr.length && window.tnToast) window.tnToast('Registered, but: ' + _regErr.join(' '));
-						});
-					}
-					// Re-fetch the roster, update TnConfig, re-render the table.
-					_regChain.then(function() { return fetch(TnConfig.uir + 'TournamentAjax/tournament/' + TnConfig.tournamentId + '/registrants'); })
-						.then(function(r) { return r.json(); })
-						.then(function(rd) {
-							if (rd && rd.status === 0) {
-								TnConfig.registrants = rd.registrants || [];
-								tnRenderRoster();
-							}
-							tnCloseModal(OVERLAY);
-						})
-						.catch(function(err) {
-							console.error('[Register] roster refresh failed:', err);
-							tnCloseModal(OVERLAY);
-							window.tnResync();
-						});
-				} else {
+				if (!d || d.status !== 0) {
 					console.error('[Register] server error:', d);
-					tnShowFeedback('tn-register-feedback', (d && d.error) ? d.error : 'Failed to register participant.', false);
+					if (myVisit === visit) regRefused((d && d.error) ? d.error : 'Failed to register participant.');
+					return;
 				}
+				var pnum = parseInt(d.participantNumber, 10) || 0;
+				if (d.alreadyRegistered) {
+					// Nothing changed: keep the modal open so the duplicate notice is seen.
+					return regRefreshRoster().then(function() {
+						if (myVisit !== visit) return;
+						regRefused('Already registered (#' + pnum + '). Nothing was added.'
+							+ (picks.length ? ' Use Brackets on their row to add them to brackets.' : ''));
+					});
+				}
+				return regAssign(pnum, picks).then(regRefreshRoster).then(function() {
+					if (myVisit !== visit) return;
+					regSetBusy(false);
+					savedThisVisit++;
+					if (!addAnother) { tnCloseModal(OVERLAY); return; }
+					// Bracket ticks stay, so a run of fighters can go into the same brackets.
+					regClearFighter();
+					tnShowFeedback('tn-register-feedback', 'Registered ' + (alias || typed) + ' (#' + pnum + '). Add the next fighter.', true);
+					if (playerInput) playerInput.focus();
+				});
 			})
 			.catch(function(err) {
-				btn.disabled = false;
 				console.error('[Register] fetch failed:', err);
-				tnShowFeedback('tn-register-feedback', window.tnLostText('the registration may or may not have saved', {}), false); window.tnResync({});
+				if (myVisit === visit) {
+					regRefused(window.tnLostText('the registration may or may not have saved', {}));
+				}
+				window.tnResync({});
 			});
 	};
 
 	var submitBtn = document.getElementById('tn-register-submit');
-	if (submitBtn) submitBtn.addEventListener('click', tnSubmitRegister);
+	if (submitBtn) submitBtn.addEventListener('click', function() { tnSubmitRegister(false); });
+	var anotherBtn = document.getElementById('tn-register-another');
+	if (anotherBtn) anotherBtn.addEventListener('click', function() { tnSubmitRegister(true); });
 })();
 
 // ============================================================
@@ -19606,6 +19654,16 @@ html[data-theme="dark"] .tn-gf-confirm-yes { background:#2b6cb0; }
 html[data-theme="dark"] .tn-focus-toggle, html[data-theme="dark"] .tn-focus-toggle:hover { color:#63b3ed !important; }
 .tn-mt-icon { color:#2c5282; }
 html[data-theme="dark"] .tn-mt-icon { color:#63b3ed; }
+
+/* The focused field in any tournament dialog: a solid 2px stroke (1px border + 1px ring,
+   so nothing shifts). Checkboxes, radios and sliders keep their own focus treatment.
+   !important in dark mode beats the global input border keyed on #theme_container. */
+.tn-overlay .tn-modal-box input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus,
+.tn-overlay .tn-modal-box select:focus,
+.tn-overlay .tn-modal-box textarea:focus { outline:none; border-color:#2b6cb0; box-shadow:0 0 0 1px #2b6cb0; }
+html[data-theme="dark"] .tn-overlay .tn-modal-box input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus,
+html[data-theme="dark"] .tn-overlay .tn-modal-box select:focus,
+html[data-theme="dark"] .tn-overlay .tn-modal-box textarea:focus { border-color:#63b3ed !important; box-shadow:0 0 0 1px #63b3ed; }
 </style>
 <script>
 // The heraldry can finish loading before revised.js defines the colour sampler.
