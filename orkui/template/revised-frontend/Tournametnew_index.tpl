@@ -2810,6 +2810,12 @@ if (!function_exists('tnFirstRunHtml')) {
 											<?php if ($_isPoints && $b['Status'] === 'active'): ?>
 											<button type="button" class="tn-menu-item" role="menuitem" onclick="this.closest('details').open=false;tnFinalizePointsBracket(<?= $bid ?>)"><i class="fas fa-flag-checkered"></i><span><strong>Finalize bracket</strong><small>Locks scoring and records the final standings.</small></span></button>
 											<?php endif; ?>
+											<?php if (($b['Method'] ?? '') === 'ironman' && $b['Status'] === 'active'): ?>
+											<button type="button" class="tn-menu-item" role="menuitem" onclick="this.closest('details').open=false;tnIronmanFinish(<?= $bid ?>)"><i class="fas fa-flag-checkered"></i><span><strong>Finish ironman</strong><small>Ends the fighting and records the final standings.</small></span></button>
+											<?php endif; ?>
+											<?php if (in_array($b['Method'] ?? '', ['points', 'ironman'], true) && in_array($b['Status'] ?? '', ['complete', 'finalized'], true)): ?>
+											<button type="button" class="tn-menu-item" role="menuitem" onclick="this.closest('details').open=false;tnReopenBracket(<?= $bid ?>)"><i class="fas fa-lock-open"></i><span><strong>Reopen bracket</strong><small><?= ($b['Method'] ?? '') === 'points' ? 'Unlocks scoring to correct it. Every score is kept; finalize again when done.' : 'Lets you record or undo fights again. Every fight is kept; finish again when done.' ?></small></span></button>
+											<?php endif; ?>
 											<?php if ($_isRegen && count($pList) >= $_genMin): ?>
 											<div class="tn-menu-sep" role="separator"></div>
 											<button type="button" class="tn-btn tn-btn-primary tn-btn-sm tn-regen-btn tn-menu-item tn-menu-danger" role="menuitem" data-bid="<?= $bid ?>" data-tid="<?= $tid ?>" <?php $_mc = tnMatchCounts($mList); ?>data-match-count="<?= $_mc['total'] ?>" onclick="tnRegenArm(this, event)"><i class="fas fa-redo"></i><span><strong>Re-generate draw</strong><small>Throws away all <?= $_mc['total'] ?> matches<?= $_mc['done'] ? ', including ' . $_mc['done'] . ' recorded result' . ($_mc['done'] === 1 ? '' : 's') : '' ?>, and draws a new bracket. Asks you to click twice.</small></span></button>
@@ -2853,58 +2859,22 @@ if (!function_exists('tnFirstRunHtml')) {
 	// Build lookup from ParticipantId -> full participant data (for pills + park)
 	$_pLookup = [];
 	foreach ($pList as $_part) { $_pLookup[(int)$_part['ParticipantId']] = $_part; }
-	// Build competition-ranked placement rows with spacers for tied positions
+	// One ranking rule: places come straight from GetStandings (Rank + Placed), the
+	// same rows the Standings tab, leaderboard, report and export read. Tied rows share
+	// a Rank; unplaced rows (disqualified, annulled, never scored) come last without one.
 	$_standings = $standingsData[$bid];
 	$_plRows = [];
-	$_plNum  = 1;
-	$_i      = 0;
-	// Single/double elimination: the top places come from the bracket itself (final,
-	// 3rd-place match / losers final) via TournamentReport::GetBracketPlacements; only
-	// the remaining entrants fall back to Points+Losses grouping below.
-	if (in_array($b['Method'] ?? '', ['single', 'double'], true) && !empty($placementsData[$bid])) {
-		// Single elim without a resolved 3rd-place match: the server's semifinal fallback
-		// picks one loser as 3rd by match_id, not by play — take only 1st/2nd from it and
-		// let the grouping below rank the semifinal losers (shared 3rd).
-		$_plMax = PHP_INT_MAX;
-		if (($b['Method'] ?? '') === 'single') {
-			$_plMax = 2;
-			foreach ($mList as $_tm) {
-				if (($_tm['BracketSide'] ?? '') === 'tiebreaker-3rd' && !empty($_tm['Result']) && empty($_tm['Voided'])) { $_plMax = PHP_INT_MAX; break; }
-			}
+	$_rankCount = [];
+	foreach ($_standings as $_srow) {
+		if (($_srow['Placed'] ?? true) !== false && (int)($_srow['Rank'] ?? 0) > 0) {
+			$_rk = (int)$_srow['Rank'];
+			$_rankCount[$_rk] = ($_rankCount[$_rk] ?? 0) + 1;
 		}
-		$_sById = [];
-		foreach ($_standings as $_srow) { $_sById[(int)$_srow['ParticipantId']] = $_srow; }
-		foreach ($placementsData[$bid] as $_plc) {
-			$_plcId = (int)$_plc['ParticipantId'];
-			if ((int)$_plc['Place'] > $_plMax) continue;
-			if (!isset($_sById[$_plcId])) continue;
-			$_plRows[] = ['type' => 'entry', 'pl' => (int)$_plc['Place'], 'data' => $_sById[$_plcId]];
-			$_plNum = max($_plNum, (int)$_plc['Place'] + 1);
-			unset($_sById[$_plcId]);
-		}
-		$_standings = array_values(array_filter($_standings, function ($_srow) use ($_sById) { return isset($_sById[(int)$_srow['ParticipantId']]); }));
 	}
-	while ($_i < count($_standings)) {
-		$_j = $_i;
-		while ($_j < count($_standings) && $_standings[$_j]['Points'] === $_standings[$_i]['Points'] && $_standings[$_j]['Losses'] === $_standings[$_i]['Losses']) $_j++;
-		$_gs = $_j - $_i;
-		// Tied entrants: same secondary order as the Run-view standings (seed, then alias).
-		$_grp = array_slice($_standings, $_i, $_gs);
-		usort($_grp, function ($_a, $_b) use ($_pLookup) {
-			$_sa = (int)($_pLookup[(int)$_a['ParticipantId']]['Seed'] ?? 0) ?: 9999;
-			$_sb = (int)($_pLookup[(int)$_b['ParticipantId']]['Seed'] ?? 0) ?: 9999;
-			$_pa = $_pLookup[(int)$_a['ParticipantId']] ?? [];
-			$_pb = $_pLookup[(int)$_b['ParticipantId']] ?? [];
-			$_na = (string)(($_pa['Alias'] ?? '') ?: ($_pa['Persona'] ?? ''));
-			$_nb = (string)(($_pb['Alias'] ?? '') ?: ($_pb['Persona'] ?? ''));
-			return $_sa !== $_sb ? $_sa - $_sb : strcasecmp($_na, $_nb);
-		});
-		foreach ($_grp as $_grow) {
-			$_plRows[] = ['type' => 'entry', 'pl' => $_plNum, 'data' => $_grow];
-		}
-		if ($_gs > 1) for ($_k = 0; $_k < $_gs - 1; $_k++) $_plRows[] = ['type' => 'spacer'];
-		$_plNum += $_gs;
-		$_i = $_j;
+	foreach ($_standings as $_srow) {
+		$_rk = (int)($_srow['Rank'] ?? 0);
+		$_placed = ($_srow['Placed'] ?? true) !== false && $_rk > 0;
+		$_plRows[] = ['type' => 'entry', 'pl' => $_placed ? $_rk : 0, 'tied' => $_placed && ($_rankCount[$_rk] ?? 0) > 1, 'data' => $_srow];
 	}
 ?>
 							<ul class="tn-placement-list">
@@ -2913,7 +2883,7 @@ if (!function_exists('tnFirstRunHtml')) {
 								<li class="tn-placement-spacer" aria-hidden="true"></li>
 								<?php else: $_pd = $_row['data']; $_pp = $_pLookup[(int)$_pd['ParticipantId']] ?? []; $_plStatus = $_pd['Status'] ?? ($_pp['Status'] ?? 'active'); ?>
 								<li>
-									<span class="tn-placement-num"><?= tnOrdinal($_row['pl']) ?></span>
+									<span class="tn-placement-num"<?= !empty($_row['tied']) ? ' data-tip="Tied"' : '' ?>><?= $_row['pl'] ? (!empty($_row['tied']) ? 'T-' : '') . tnOrdinal($_row['pl']) : '<span class="tn-muted" data-tip="Not placed">&ndash;</span>' ?></span>
 									<?php if ($_pd['IsTeam'] ?? false): ?>
 									<span style="flex:1"><?= htmlspecialchars($_pd['Alias'] ?? '—') ?>
 										<span style="display:inline-flex;gap:3px;margin-left:4px;vertical-align:middle"><span class="tn-pill tn-pill-team-wl" data-tip="Team warrior level: members’ Warrior levels added up">Lv <?= (int)($_pd['TeamWarriorLevel'] ?? 0) ?></span></span>
@@ -3046,7 +3016,7 @@ if (!function_exists('tnFirstRunHtml')) {
 													<td class="tn-points-col-player">#<?= $__row['ParticipantNumber'] ?> <?= htmlspecialchars($__row['Alias']) ?></td>
 													<?php for ($__r = 1; $__r <= $prounds; $__r++): $__val = $__row['RoundScores'][$__r-1] ?? null; ?>
 														<td class="tn-points-cell" data-pid="<?= $__pid ?>" data-round="<?= $__r ?>" data-value="<?= htmlspecialchars((string)($__val ?? '')) ?>">
-															<?php if (!$canRecordResult || in_array($b['Status'] ?? '', ['finalized', 'setup', ''], true)): ?>
+															<?php if (!$canRecordResult || in_array($b['Status'] ?? '', ['finalized', 'complete', 'setup', ''], true) || ($__row['Status'] ?? '') === 'disqualified'): ?>
 																<span class="tn-points-readonly"><?= $__val !== null ? htmlspecialchars((string)$__val) : '-' ?></span>
 															<?php elseif ($pmode === 'fixed'): ?>
 																<div class="tn-pips">
@@ -3055,7 +3025,7 @@ if (!function_exists('tnFirstRunHtml')) {
 																	<?php endforeach; ?>
 																</div>
 															<?php else: ?>
-																<input type="text" class="tn-points-input" inputmode="decimal" maxlength="5" value="<?= htmlspecialchars((string)($__val ?? '')) ?>">
+																<input type="text" class="tn-points-input" inputmode="decimal" maxlength="6" value="<?= htmlspecialchars((string)($__val ?? '')) ?>" aria-label="Round <?= $__r ?> score for <?= htmlspecialchars((string)$__row['Alias'], ENT_QUOTES) ?>">
 															<?php endif; ?>
 															<span class="tn-points-status" aria-hidden="true"></span>
 														</td>
@@ -3293,7 +3263,7 @@ if (!function_exists('tnFirstRunHtml')) {
 						Export Results
 					</a>
 <?php else: ?>
-					<span class="tn-btn tn-btn-ghost tn-btn-sm" aria-disabled="true" data-tip="Nothing to export yet — record match results or complete a bracket first" data-tip-right style="flex-shrink:0;display:inline-flex;align-items:center;gap:6px;opacity:.5;cursor:not-allowed">
+					<span class="tn-btn tn-btn-ghost tn-btn-sm" id="tn-export-disabled" data-href="<?= UIR ?>Tournament/export/<?= (int)$tournament['TournamentId'] ?>" aria-disabled="true" data-tip="Nothing to export yet — record match results or complete a bracket first" data-tip-right style="flex-shrink:0;display:inline-flex;align-items:center;gap:6px;opacity:.5;cursor:not-allowed">
 						<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
 						Export Results
 					</span>
@@ -3594,6 +3564,7 @@ if (!function_exists('tnFirstRunHtml')) {
 					</div>
 				</div>
 			</div>
+			<p id="tn-editbracket-points-lock" class="tn-points-lock-note" hidden></p>
 			<div id="tn-editbracket-point-scale-row" class="tn-field-row" style="display:none">
 				<div class="tn-field" style="flex:1">
 					<label for="tn-editbracket-point-scale">Point Scale <span style="color:#e53e3e">*</span></label>
@@ -4165,6 +4136,10 @@ if (!function_exists('tnFirstRunHtml')) {
 		</div>
 		<div class="tn-modal-body">
 			<div id="tn-recordresult-feedback" class="tn-feedback"></div>
+			<div id="tn-rr-edit-note" class="tn-rr-edit-note" hidden>
+				<p><i class="fas fa-info-circle" aria-hidden="true"></i> <span id="tn-rr-edit-text">This match already has a result.</span></p>
+				<button type="button" class="tn-btn tn-btn-outline tn-btn-sm" id="tn-rr-edit-reset"><i class="fas fa-undo-alt" aria-hidden="true"></i> Reset result</button>
+			</div>
 			<input type="hidden" id="tn-recordresult-match-id" value="">
 			<input type="hidden" id="tn-recordresult-tournament-id" value="<?= $tid ?>">
 			<div class="tn-rr-box">
@@ -5636,13 +5611,26 @@ function tnComputeLeaderboard(countsFn, wantTeams) {
 		}
 		(rows || []).forEach(function(row) {
 			if ((!!row.IsTeam && row.IsTeam !== '0') !== wantTeams) return;
-			var pts = tnGetPlacePts(row.Rank);
+			// Unplaced rows (disqualified, annulled, never scored) earn no place points.
+			var placed = row.Placed !== false && (parseInt(row.Rank, 10) || 0) > 0;
+			var pts = placed ? tnGetPlacePts(row.Rank) : 0;
 			var mid = wantTeams ? 0 : (parseInt(row.MundaneId) || 0);
-			var key = mid > 0 ? 'mid:' + mid : 'alias:' + (row.Alias || '').toLowerCase().trim();
+			// One leaderboard row per real identity: a player by player id; a team by its
+			// roster (two different teams that share a name stay apart); a name-only entrant
+			// by their tournament player number.
+			var key;
+			if (mid > 0) key = 'mid:' + mid;
+			else if (wantTeams) {
+				var _ros = (row.Members || []).map(function(mm) { return parseInt(mm.MundaneId, 10) || 0; }).filter(Boolean).sort(function(a, b) { return a - b; });
+				key = _ros.length ? 'roster:' + _ros.join(',') : 'team:' + bid + ':' + row.ParticipantId;
+			} else {
+				var _pn = parseInt(row.ParticipantNumber, 10) || 0;
+				key = _pn ? 'pnum:' + _pn : 'alias:' + (row.Alias || '').toLowerCase().trim();
+			}
 			if (!entries[key]) {
 				entries[key] = { Alias: row.Alias || '', MundaneId: mid,
 					Persona: row.Persona || '', ParkName: row.ParkName || '',
-					Points: 0, BracketCount: 0, BracketLabels: [] };
+					Points: 0, BracketCount: 0, BracketLabels: [], Members: wantTeams ? (row.Members || []) : [] };
 			}
 			entries[key].Points       += pts;
 			entries[key].BracketCount++;
@@ -5698,6 +5686,10 @@ function tnRenderLeaderboardTable(teams) {
 		var nameCell = e.MundaneId > 0
 			? '<a href="' + TnConfig.uir + 'Player/profile/' + e.MundaneId + '" class="tn-lb-link" style="font-weight:600">' + tnEsc(e.Alias) + '</a>'
 			: '<span style="font-weight:600">' + tnEsc(e.Alias) + '</span>';
+		// Teams show who is on them, so two teams with one name are told apart.
+		if (teams && e.Members && e.Members.length) {
+			nameCell += '<div class="tn-lb-roster tn-muted">' + tnEsc(e.Members.map(function(mm) { return mm.Persona || ''; }).filter(Boolean).join(', ')) + '</div>';
+		}
 		var recCell = '';
 		if (recOn) {
 			if (e.MundaneId > 0) {
@@ -5735,6 +5727,18 @@ function tnRenderStandingsTables() {
 	if (!pillsWrap || !sectionsWrap) return;
 	var sd    = TnConfig.standingsData || {};
 	var bmap  = TnConfig.bracketData   || {};
+	// The first standings turn the greyed "Export Results" into the real link.
+	var _exOff = document.getElementById('tn-export-disabled');
+	if (_exOff && Object.keys(sd).some(function(k) { return (sd[k] || []).length; })) {
+		var _exA = document.createElement('a');
+		_exA.className = 'tn-btn tn-btn-ghost tn-btn-sm';
+		_exA.href = _exOff.getAttribute('data-href');
+		_exA.setAttribute('data-tip', 'Download an .xlsx workbook of every bracket');
+		_exA.setAttribute('data-tip-right', '');
+		_exA.style.cssText = 'flex-shrink:0;display:inline-flex;align-items:center;gap:6px;text-decoration:none';
+		_exA.innerHTML = _exOff.innerHTML;
+		_exOff.parentNode.replaceChild(_exA, _exOff);
+	}
 	var canManage    = !!TnConfig.canManage;
 	var canRecommend = !!TnConfig.canRecommend;
 	var flag = function(v) { return !!v && v !== '0'; };
@@ -5770,6 +5774,9 @@ function tnRenderStandingsTables() {
 		}
 		var tid = 'tn-standings-table-' + bid;
 		var isElim = !!(br && tnIsElimMethod(br.Method));
+		var isPointsB = !!(br && br.Method === 'points');
+		var isSwissB = !!(br && br.Method === 'swiss');
+		var anyTbp = rows.some(function(r) { return (parseInt(r.TiebreakPoints, 10) || 0) > 0; });
 		var settled = tnBracketCountsForPoints(bid);
 		// Elimination places exist only once the final is decided; until then the
 		// fighters still in are listed as such (two "1st"s before the final misled).
@@ -5783,15 +5790,21 @@ function tnRenderStandingsTables() {
 			html += '<p class="tn-std-key">' + (elimLive
 				? 'Places and <strong>Place Pts</strong> are set when the final is decided. Until then, fighters still in the bracket are shown as ' + (aliveCount === 2 ? '<strong>Finalist</strong>' : '<strong>Still in</strong>') + '.'
 				: '<strong>Place Pts</strong> are what each finishing place adds to the tournament leaderboard.') + '</p>';
-		} else if (!(isIronman || (br && br.Method === 'points'))) {
+		} else if (isSwissB) {
+			html += '<p class="tn-std-key"><strong>Pts</strong> are match points (3 a win, 1 a tie, a bye counts as a win). Tiebreaks: Buchholz (opponents\u2019 points), Sonneborn-Berger, head-to-head, fought wins. A bye adds nothing to tiebreaks. <strong>Place Pts</strong> count once the bracket is complete.</p>';
+		} else if (isPointsB) {
+			html += '<p class="tn-std-key"><strong>Total</strong> is the sum of every round\u2019s score. Fighters with no score, and disqualified fighters, are not placed.</p>';
+		} else if (!isIronman) {
 			html += '<p class="tn-std-key"><strong>Pts</strong> rank fighters inside this bracket (3 per win, 1 per tie). <strong>Place Pts</strong> are what the finishing place adds to the tournament leaderboard once the bracket is complete.</p>';
 		}
 		html += '<table class="tn-table tn-standings-table" id="' + tid + '"><thead><tr>'
 			+ '<th>Rank</th>'
 			+ '<th>Participant</th>'
 			+ '<th>Park</th>'
-			+ '<th style="text-align:center">Wins</th>';
-		if (isIronman) {
+			+ (isPointsB ? '<th style="text-align:right">Total</th>' : '<th style="text-align:center">Wins</th>');
+			if (isPointsB) {
+				html += '<th style="text-align:right"><span data-tip="Leaderboard points for this finishing place, counted once the bracket is complete" data-tip-right>Place Pts</span></th>';
+			} else if (isIronman) {
 			html += '<th style="text-align:center">Max Streak</th>'
 				+ '<th style="text-align:center">Cur Streak</th>'
 				+ '<th style="text-align:right"><span data-tip="Leaderboard points for this finishing place, counted once the bracket is complete" data-tip-right>Place Pts</span></th>';
@@ -5800,6 +5813,8 @@ function tnRenderStandingsTables() {
 				+ '<th style="text-align:center">T</th>'
 				+ '<th style="text-align:center">Byes</th>'
 				+ (isElim ? '' : '<th style="text-align:center"><span data-tip="Match points in this bracket: 3 per win, 1 per tie">Pts</span></th>')
+				+ (isSwissB ? '<th style="text-align:center"><span data-tip="Buchholz: the match points of everyone this fighter met">Buch</span></th><th style="text-align:center"><span data-tip="Sonneborn-Berger: points of opponents beaten, plus half for opponents drawn">SB</span></th>' : '')
+				+ (anyTbp ? '<th style="text-align:center"><span data-tip="Tiebreaker match points (only used to split a tie)">TB</span></th>' : '')
 				+ '<th style="text-align:right"><span data-tip="Leaderboard points for this finishing place, counted once the bracket is complete" data-tip-right>Place Pts</span></th>';
 		}
 		if (canRecommend) html += '<th class="no-export" style="text-align:center">Recommend for&hellip;</th>';
@@ -5836,15 +5851,22 @@ function tnRenderStandingsTables() {
 			}
 
 			var _alive = elimLive && rank === (parseInt(rows[0].Rank, 10) || 0);
+			var _placed = r.Placed !== false && rank > 0;
+			var _rst = String(r.Status || 'active').toLowerCase();
+			if (_rst === 'withdrawn' || _rst === 'disqualified') partCell += '<span class="tn-pstatus-pill tn-pstatus-pill-' + _rst + '" data-tip="' + (_rst === 'withdrawn' ? 'Withdrawn' : 'Disqualified') + '">' + (_rst === 'withdrawn' ? 'WD' : 'DQ') + '</span>';
 			var rankCell = elimLive
 				? (_alive ? '<span class="tn-std-alive">' + (aliveCount === 2 ? 'Finalist' : 'Still in') + '</span>' : '<span class="tn-muted">Out</span>')
-				: String(rank);
+				: (_placed ? String(rank) : '<span class="tn-muted" data-tip="Not placed">&ndash;</span>');
 			html += '<tr' + (tieGap && !elimLive ? ' class="tn-tie-gap"' : '') + '>'
-				+ '<td class="tn-muted" style="font-weight:700" data-order="' + rank + '">' + rankCell + '</td>'
+				+ '<td class="tn-muted" style="font-weight:700" data-order="' + (_placed ? rank : 9999) + '">' + rankCell + '</td>'
 				+ '<td style="font-weight:600">' + partCell + '</td>'
 				+ '<td class="tn-muted">' + (isTeam ? '—' : (tnEsc(r.ParkName || '') || '—')) + '</td>'
-				+ '<td class="tn-std-win" style="text-align:center;font-weight:700">' + (parseInt(r.Wins, 10) || 0) + '</td>';
-			if (isIronman) {
+				+ (isPointsB
+					? '<td class="tn-std-pts" style="text-align:right;font-weight:800" data-order="' + (Number(r.Total != null ? r.Total : r.Points) || 0) + '">' + (Number(r.Total != null ? r.Total : r.Points) || 0).toFixed(2) + '</td>'
+					: '<td class="tn-std-win" style="text-align:center;font-weight:700">' + (parseInt(r.Wins, 10) || 0) + '</td>');
+				if (isPointsB) {
+					// Total and Place Pts only: points brackets have no wins or losses.
+				} else if (isIronman) {
 				html += '<td style="text-align:center;font-weight:700;color:#d69e2e">' + (parseInt(r.MaxStreak, 10) || 0) + '</td>'
 					+ '<td class="tn-std-win" style="text-align:center">' + (parseInt(r.CurrentStreak, 10) || 0) + '</td>';
 			} else {
@@ -5852,10 +5874,12 @@ function tnRenderStandingsTables() {
 				html += '<td class="' + (_ls ? 'tn-std-loss' : 'tn-muted') + '" style="text-align:center">' + _ls + '</td>'
 					+ '<td class="tn-muted" style="text-align:center">' + (parseInt(r.Ties, 10) || 0) + '</td>'
 					+ '<td class="tn-muted" style="text-align:center">' + (parseInt(r.Byes, 10) || 0) + '</td>'
-					+ (isElim ? '' : '<td class="tn-std-pts" style="text-align:center;font-weight:800">' + (parseInt(r.Points, 10) || 0) + '</td>');
-			}
-			html += elimLive
-				? '<td class="tn-muted" style="text-align:right">&mdash;</td>'
+					+ (isElim ? '' : '<td class="tn-std-pts" style="text-align:center;font-weight:800">' + (parseInt(r.Points, 10) || 0) + '</td>')
+					+ (isSwissB ? '<td class="tn-muted" style="text-align:center">' + (r.Buchholz != null ? r.Buchholz : '&ndash;') + '</td><td class="tn-muted" style="text-align:center">' + (r.SonnebornBerger != null ? (Math.round(Number(r.SonnebornBerger) * 10) / 10) : '&ndash;') + '</td>' : '')
+					+ (anyTbp ? '<td class="tn-muted" style="text-align:center">' + (parseInt(r.TiebreakPoints, 10) || 0) + '</td>' : '');
+					}
+			html += (elimLive || !_placed)
+				? '<td class="tn-muted" style="text-align:right"' + (!_placed && !elimLive ? ' data-tip="Not placed, so no place points" data-tip-right' : '') + '>&mdash;</td>'
 				: '<td style="text-align:right;font-weight:800" class="tn-std-placepts" data-place-rank="' + rank + '">' + tnGetPlacePts(rank) + '</td>';
 			if (canRecommend) {
 				var mid = parseInt(r.MundaneId, 10) || 0;
@@ -6009,12 +6033,33 @@ document.addEventListener('DOMContentLoaded', function() {
 	window.tnOpenPoolsToBracketsModal = function(srcBid, poolSize) {
 		tnHideFeedback('tn-p2b-feedback');
 		document.getElementById('tn-p2b-source-bid').value = srcBid;
-		var ps = Math.max(2, parseInt(poolSize) || 2);
+		// Only active, placed fighters move on: count those, and name who is left out.
+		var rows = (TnConfig.standingsData || {})[srcBid] || [];
+		var eligible = 0, excluded = [];
+		rows.forEach(function(r) {
+			var st = String(r.Status || 'active').toLowerCase();
+			if (st === 'disqualified' || st === 'withdrawn') excluded.push((r.Alias || '?') + ' (' + st + ')');
+			else if (r.Placed === false) excluded.push((r.Alias || '?') + ' (not placed)');
+			else eligible++;
+		});
+		if (!rows.length) eligible = parseInt(poolSize) || 0;
+		var ps = Math.max(2, eligible);
 		var topx = document.getElementById('tn-p2b-topx');
 		topx.max = ps;
 		topx.value = Math.min(8, ps);
 		var note = document.getElementById('tn-p2b-pool-note');
-		if (note) note.textContent = '(of ' + ps + ' in pool)';
+		if (note) note.textContent = '(of ' + eligible + ' eligible in the pool)';
+		var exNote = document.getElementById('tn-p2b-excluded');
+		if (!exNote && topx.parentNode) { exNote = document.createElement('p'); exNote.id = 'tn-p2b-excluded'; exNote.className = 'tn-muted tn-p2b-excluded'; topx.parentNode.appendChild(exNote); }
+		if (exNote) { exNote.textContent = excluded.length ? 'Left out: ' + excluded.join(', ') + '.' : ''; exNote.hidden = !excluded.length; }
+		// The pool's places are final only once it is finished.
+		var _sbd = (TnConfig.bracketData || {})[srcBid];
+		var _sst = _sbd && _sbd.Bracket ? _sbd.Bracket.Status : '';
+		var _sub = document.getElementById('tn-p2b-submit');
+		var _done = (_sst === 'complete' || _sst === 'finalized');
+		if (_sub) _sub.disabled = !_done || eligible < 2;
+		if (!_done) tnShowFeedback('tn-p2b-feedback', 'Finish the pool first: its places are not final while it is still running (Run Tournament > Finish).', false);
+		else if (eligible < 2) tnShowFeedback('tn-p2b-feedback', 'Fewer than 2 eligible fighters in this pool.', false);
 		document.getElementById('tn-p2b-method').value = 'single';
 		document.getElementById('tn-p2b-seed').value = 'standing';
 		tnOpenAsSheet(OVERLAY, {});
@@ -6049,9 +6094,10 @@ document.addEventListener('DOMContentLoaded', function() {
 				.then(function(r) { return r.json(); })
 				.then(function(d) {
 					if (d && d.status === 0) {
-						tnShowFeedback('tn-p2b-feedback','Bracket created!',true);
+						var lo = (d.leftOut || []).map(function(x) { return (x.Name || '?') + ': ' + (x.Reason || 'left out'); });
+						tnShowFeedback('tn-p2b-feedback', 'Bracket created!' + (lo.length ? ' Left out: ' + lo.join(', ') + '.' : ''), true);
 						sessionStorage.setItem('tnOpenTab','brackets');
-						setTimeout(function() { window.location.reload(); }, 500);
+						setTimeout(function() { window.location.reload(); }, lo.length ? 2500 : 500);
 					} else {
 						btn.disabled = false;
 						tnShowFeedback('tn-p2b-feedback',(d&&d.error)?d.error:'Failed to create bracket.',false);
@@ -6328,7 +6374,24 @@ window.tnOpenAsSheet = function(overlayId, opts) {
 			pm.forEach(function(r){ r.checked = (r.value === modeVal); });
 			if (window.tnSyncEditPointsVisibility) tnSyncEditPointsVisibility();
 			if (window.tnRenderEditScalePreview) tnRenderEditScalePreview();
-		})();
+			// Locked fields: a finished bracket keeps its rounds and scoring (reopen it to
+			// change them); once anyone has a score, the scoring mode and scale are fixed.
+			var _pbd = (TnConfig.bracketData || {})[bracketId] || {};
+			var _pst = (_pbd.Bracket && _pbd.Bracket.Status) || 'setup';
+			var _pScored = (_pbd.PointStandings || []).some(function(rw) { return (rw.RoundScores || []).some(function(v) { return v != null && v !== ''; }); });
+			var _pFinal = (_pst === 'finalized' || _pst === 'complete');
+			var _lockScoring = data.method === 'points' && (_pFinal || _pScored);
+			if (pr) pr.disabled = data.method === 'points' && _pFinal;
+			pm.forEach(function(r){ r.disabled = _lockScoring; });
+			if (ps) ps.disabled = _lockScoring;
+			var _lockNote = document.getElementById('tn-editbracket-points-lock');
+			if (_lockNote) {
+				_lockNote.hidden = !_lockScoring;
+				_lockNote.innerHTML = '<i class="fas fa-lock" aria-hidden="true"></i> ' + (_pFinal
+					? 'Scoring is finalized, so rounds and scoring are locked. Reopen the bracket (More &gt; Reopen bracket) to change them.'
+					: 'Scoring has started, so the scoring mode and scale are locked. Clear every score to change them. Rounds can still be added, or removed while empty.');
+			}
+			})();
 		var _riE = document.getElementById('tn-editbracket-rings'); if (_riE) _riE._tnTouched = false;
 		// Format/seeding descriptions and the Rings/Best Of fields follow the method.
 		if (window.tnSyncBracketForm) window.tnSyncBracketForm('tn-editbracket');
@@ -6738,6 +6801,10 @@ window.tnOpenAsSheet = function(overlayId, opts) {
 			panel.appendChild(wrap);
 			var MIN = 1, MAX = 20;
 			function render() {
+				// An ironman runs at most 8 rings at once (the server refuses more).
+				var _mEl = fld(prefix, 'method');
+				MAX = (_mEl && _mEl.value === 'ironman') ? 8 : 20;
+				if (input) input.max = MAX;
 				var v = parseInt(input && input.value, 10); if (isNaN(v) || v < MIN) v = MIN; if (v > MAX) v = MAX;
 				if (input) input.value = v;
 				// Swiss: this is the round count, and 1 means "pick it from the field size".
@@ -8619,29 +8686,86 @@ function tnInitRosterTable() {
 	if (assignSubmit) assignSubmit.addEventListener('click', tnSubmitAssign);
 
 	// ---- Withdraw / Reactivate toggle ----
+	// The roster Withdraw / Reactivate goes through the same bracket logic as the
+	// status menu on each bracket. An in-page dialog says first what happens in each
+	// bracket the fighter is in (running round robins ask Forfeit or Annul); finished
+	// brackets are left as they are and a bracket disqualification stays.
 	window.tnToggleRegStatus = function(pnum, btn) {
 		var r = regByPnum(pnum);
 		if (!r) return;
 		var newStatus = (r.Status === 'withdrawn') ? 'active' : 'withdrawn';
-		if (btn) btn.disabled = true;
-		var fd = new FormData();
-		fd.append('ParticipantNumber', pnum);
-		fd.append('Status', newStatus);
-		fetch(TnConfig.uir + 'TournamentAjax/tournament/' + TnConfig.tournamentId + '/registrationstatus', { method: 'POST', body: fd })
-			.then(function(res) { return res.json(); })
-			.then(function(d) {
-				if (d && d.status === 0) {
-					r.Status = newStatus;
-					tnRenderRoster();
-				} else {
-					if (btn) btn.disabled = false;
-					console.error('[RegStatus] server error:', d);
-				}
-			})
-			.catch(function(err) {
-				if (btn) btn.disabled = false;
-				console.error('[RegStatus] fetch failed:', err);
-			});
+		var name = r.Alias || ('participant #' + pnum);
+		var lines = [], needsMode = false, bids = [];
+		(r.Brackets || []).forEach(function(b) {
+			var bid = parseInt(b.BracketId, 10) || 0;
+			if (!bid) return;
+			bids.push(bid);
+			var bd = (TnConfig.bracketData || {})[bid];
+			var br = bd && bd.Bracket ? bd.Bracket : {};
+			var st = br.Status || 'setup', m = br.Method || '';
+			var label = tnEsc(br.Method ? tnBracketLabel(br) : ((TnConfig.styleLabels || {})[b.BracketStyle] || b.BracketStyle || ('Bracket ' + bid)));
+			var what;
+			if (st === 'complete' || st === 'finalized') what = 'finished: results and places stay as they are';
+			else if (newStatus === 'active') what = (st === 'setup' || !st) ? 'back in the draw' : 'back in: automatic results from the withdrawal are undone where nothing later depends on them (a disqualification in this bracket stays)';
+			else if (st === 'setup' || !st) what = 'left out of the draw';
+			else if (m === 'single' || m === 'double') what = 'their open match goes to the opponent; they keep the place they reached';
+			else if (m === 'round-robin') { what = 'their remaining matches are resolved as chosen below'; needsMode = true; }
+			else if (m === 'swiss') what = 'their remaining matches count as losses; they keep their record';
+			else if (m === 'ironman') what = 'they stop fighting and keep their wins';
+			else if (m === 'points') what = 'scoring stops; they keep their score';
+			else what = 'updated';
+			lines.push('<li><strong>' + label + '</strong>: ' + what + '</li>');
+		});
+		var body = (newStatus === 'withdrawn'
+			? '<p style="margin:0 0 8px">Withdraw <strong>' + tnEsc(name) + '</strong> from the tournament?</p>'
+			: '<p style="margin:0 0 8px">Reactivate <strong>' + tnEsc(name) + '</strong>?</p>')
+			+ (lines.length ? '<ul style="margin:0 0 8px;padding-left:18px">' + lines.join('') + '</ul>' : '<p class="tn-muted" style="margin:0">Not in any bracket yet.</p>')
+			+ (needsMode
+				? '<label style="display:block;margin:6px 0;cursor:pointer"><input type="radio" name="tn-regwd-mode" value="forfeit" checked> <strong>Forfeit</strong> — fought matches stand; remaining round-robin matches go to their opponents.</label>'
+				+ '<label style="display:block;cursor:pointer"><input type="radio" name="tn-regwd-mode" value="annul"> <strong>Annul</strong> — none of their round-robin matches count.</label>'
+				: '');
+		tnConfirm({
+			title: newStatus === 'withdrawn' ? 'Withdraw from tournament' : 'Reactivate participant',
+			body: body,
+			confirmLabel: newStatus === 'withdrawn' ? 'Withdraw' : 'Reactivate',
+			danger: newStatus === 'withdrawn',
+			onConfirm: function() {
+				var modeEl = document.querySelector('input[name="tn-regwd-mode"]:checked');
+				if (btn) btn.disabled = true;
+				var fd = new FormData();
+				fd.append('ParticipantNumber', pnum);
+				fd.append('Status', newStatus);
+				if (modeEl) fd.append('Mode', modeEl.value);
+				if (window.tnTagAction) window.tnTagAction(fd);
+				if (window.tnCollabNudge) window.tnCollabNudge();
+				fetch(TnConfig.uir + 'TournamentAjax/tournament/' + TnConfig.tournamentId + '/registrationstatus', { method: 'POST', body: fd })
+					.then(function(res) { return res.json(); })
+					.then(function(d) {
+						if (btn) btn.disabled = false;
+						if (!d || d.status !== 0) { window.tnToast((d && d.error) || 'Could not update the participant.', 6000); return; }
+						if (typeof d.seq === 'number' && window.tnCollabBumpSeq) window.tnCollabBumpSeq(d.seq);
+						r.Status = newStatus;
+						tnRenderRoster();
+						var cnt = { changed: 0, unchanged: 0, finished: 0, disqualified: 0 };
+						(d.brackets || []).forEach(function(o) { var k = String(o.Outcome || 'changed'); cnt[k] = (cnt[k] || 0) + 1; });
+						var msg = name + (newStatus === 'withdrawn' ? ' withdrawn.' : ' reactivated.');
+						if (cnt.finished) msg += ' ' + cnt.finished + ' finished bracket' + (cnt.finished === 1 ? '' : 's') + ' left unchanged.';
+						if (cnt.disqualified) msg += ' Still disqualified in ' + cnt.disqualified + ' bracket' + (cnt.disqualified === 1 ? '' : 's') + '.';
+						window.tnToast(msg, 5000);
+						// Every bracket they are in: Run view, cards and standings follow.
+						bids.forEach(function(b) {
+							var sel = document.getElementById('tn-bv-bracket-select');
+							if (sel && parseInt(sel.value, 10) === b && typeof window.tnRefreshAndRender === 'function') window.tnRefreshAndRender(b);
+						});
+						if (bids.length && window.tnRefreshBracketCard) window.tnRefreshBracketCard(bids);
+						if (window.tnMarkStandingsDirty) window.tnMarkStandingsDirty();
+					})
+					.catch(function() {
+						if (btn) btn.disabled = false;
+						window.tnToast('Network error: the participant was not updated.');
+					});
+			}
+		});
 	};
 
 	// ---- Remove registrant ----
@@ -10011,6 +10135,29 @@ function tnComputeByesAndRounds(method, pCount, bracket) {
 	}
 	return { byes: byes, rounds: rounds };
 }
+// Who a draw leaves out and what the organizer should know before generating. The
+// server leaves withdrawn / disqualified fighters out of single, double, Swiss and
+// round-robin draws, so the confirm names them and counts only the fighters drawn.
+window.tnGenerateNotes = function(bd) {
+	var out = { active: 0, total: 0, leftOut: [], warnings: [] };
+	if (!bd || !bd.Bracket) return out;
+	var method = bd.Bracket.Method || 'single';
+	var drawn = ['single', 'double', 'swiss', 'round-robin'].indexOf(method) !== -1;
+	(bd.Participants || []).forEach(function(p) {
+		out.total++;
+		var st = String(p.Status || 'active').toLowerCase();
+		if (drawn && (st === 'withdrawn' || st === 'disqualified')) {
+			out.leftOut.push((p.Alias || p.Persona || 'Fighter') + ' (' + (st === 'withdrawn' ? 'withdrawn' : 'disqualified') + ')');
+		} else {
+			out.active++;
+		}
+	});
+	if (method === 'swiss' && out.active >= 2) {
+		var r = parseInt(tnComputeByesAndRounds('swiss', out.active, bd.Bracket).rounds, 10) || 0;
+		if (r >= out.active) out.warnings.push(r + ' Swiss rounds for ' + out.active + ' fighters: there are more rounds than opponents, so some fighters will have to meet twice. Fewer rounds avoids rematches.');
+	}
+	return out;
+};
 window.tnGenerateMatches = function(bracketId, tournamentId, skipConfirm) {
 	if (!TnConfig.canManage) return;
 	// Quick Bracket drafts start through quickstart so long-way (seed 0) entrants take the lowest
@@ -10028,6 +10175,15 @@ window.tnGenerateMatches = function(bracketId, tournamentId, skipConfirm) {
 	var status  = bracket.Status || 'setup';
 	var hasMatches = (bd.Matches || []).length > 0;
 
+	// Withdrawn / disqualified fighters stay out of the draw: count only who is drawn.
+	var _gn = window.tnGenerateNotes(bd);
+	if (_gn.leftOut.length) {
+		pCount = _gn.active;
+		if (pCount < 2) {
+			window.tnToast('Need at least 2 active fighters to draw. Left out: ' + _gn.leftOut.join(', ') + '. Set a fighter back to Active or add fighters.', 6000);
+			return;
+		}
+	}
 	// Calculate byes and rounds
 	var _br = tnComputeByesAndRounds(method, pCount, bracket);
 	var byes = _br.byes, rounds = _br.rounds;
@@ -10037,6 +10193,7 @@ window.tnGenerateMatches = function(bracketId, tournamentId, skipConfirm) {
 		var body = '<p style="margin:0 0 10px;font-weight:600">' + tnEsc(styleLabel) + ' \u2014 ' + methodLabel + '</p>';
 		body += '<ul style="margin:0;padding-left:18px">';
 		body += '<li>Participants: ' + pCount + '</li>';
+		if (_gn.leftOut.length) body += '<li>Left out of the draw: ' + tnEsc(_gn.leftOut.join(', ')) + '</li>';
 		if (byes > 0) body += '<li>First-round byes: ' + byes + '</li>';
 		if (rounds) body += '<li>' + (method === 'swiss' ? 'Swiss rounds' : 'Rounds') + ': ' + rounds + '</li>';
 		// Points brackets have no matches: starting one just opens the scoring grid.
@@ -10046,6 +10203,7 @@ window.tnGenerateMatches = function(bracketId, tournamentId, skipConfirm) {
 		body += '</ul>';
 		if (isPoints) body += '<p style="margin:10px 0 0">Participants are locked once scoring starts.</p>';
 		var isRegen = (status === 'active' && hasMatches);
+		_gn.warnings.forEach(function(w) { body += '<p class="tn-confirm-warn"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i> ' + tnEsc(w) + '</p>'; });
 		if (isRegen) {
 			var _gmc = tnMatchCounts(bd.Matches || []);
 			body += '<p class="tn-confirm-warn"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i> This bracket is running. Re-generating deletes all ' + _gmc.total + ' matches' + (_gmc.done ? ', including ' + _gmc.done + ' recorded result' + (_gmc.done === 1 ? '' : 's') : '') + '.</p>';
@@ -10138,6 +10296,10 @@ window.tnMobileGenerate = function(bracketId, tournamentId, isRegen, matchCount)
 			onTap: function() { tnRegenCommit(bracketId, tournamentId); }
 		});
 	} else {
+		// Someone is left out of the draw or rematches are unavoidable: use the full
+		// confirm, which says so, instead of the one-line sheet.
+		var _mgn = window.tnGenerateNotes(bd);
+		if (_mgn.leftOut.length || _mgn.warnings.length) { tnGenerateMatches(bracketId, tournamentId); return; }
 		// First generation: informational; surfaces byes/rounds like the desktop
 		// confirm() would. Calls tnGenerateMatches with skipConfirm=true.
 		var sub = pCount + ' fighters';
@@ -10193,6 +10355,18 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 	// Exposed so the collab delta loop can tell when the local user has an open
 	// quick-result bar (in-progress entry) and defer a destructive re-render.
 	window.tnQrEntryOpen = function() { return !!_openQrBar; };
+	// True when the match under the open quick-result bar no longer matches what the bar
+	// was opened on (recorded, voided or different fighters) in the stored data.
+	window.tnQrOpenMatchChanged = function(bid) {
+		if (!_openQrBar || !_openQrBox) return false;
+		var mid = String(_openQrBox.dataset.matchid || '');
+		var bd = TnConfig.bracketData[bid];
+		var m = bd && bd.Matches ? bd.Matches.find(function(x) { return String(x.MatchId) === mid; }) : null;
+		if (!m) return true;
+		return !!m.Result || !!(m.Voided && m.Voided !== '0')
+			|| String(parseInt(m.Participant1Id, 10) || 0) !== String(_openQrBox.dataset.p1 || '')
+			|| String(parseInt(m.Participant2Id, 10) || 0) !== String(_openQrBox.dataset.p2 || '');
+	};
 	// Per-bracket request sequence for the matches/brackets refresh paths
 	// (tnRefreshAndRender, collab refetchBracket, spectator refreshAll): each fetch
 	// takes a token up front and only the newest may write + paint, so an older
@@ -10218,6 +10392,68 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 		return 0;
 	}
 
+	// ── Server standings for the Run view ──
+	// Tournament::GetStandings is the one ranking authority (ties, withdrawals, DQ,
+	// Swiss tiebreaks, joint 3rd). The Run view never re-ranks: it reads these rows.
+	// Each bracket's rows are tagged with a signature of what ranks depend on (status,
+	// results, fighters' status); a stale bracket triggers one standings fetch and a
+	// repaint when it lands.
+	var _tnStdSig = {}, _tnStdTimer = null, _tnStdBusy = false, _tnStdAgain = false;
+	function tnStdSigOf(bid) {
+		var bd = TnConfig.bracketData && TnConfig.bracketData[bid];
+		if (!bd || !bd.Bracket || bd.Matches === undefined) return '';
+		var b = bd.Bracket, parts = [b.Status || '', b.TiebreakerDeclined || 0];
+		(bd.Matches || []).forEach(function(m) {
+			parts.push(m.MatchId + ':' + (m.Result || '') + ':' + (m.Voided && m.Voided !== '0' ? 1 : 0) + ':' + (m.Participant1Id || 0) + ':' + (m.Participant2Id || 0));
+		});
+		(bd.Participants || []).forEach(function(p) { parts.push('p' + p.ParticipantId + ':' + (p.Status || '')); });
+		return parts.join('|');
+	}
+	function tnStdRequest() {
+		if (_tnStdBusy) { _tnStdAgain = true; return; }
+		clearTimeout(_tnStdTimer);
+		_tnStdTimer = setTimeout(function() {
+			_tnStdBusy = true;
+			var snap = {};
+			Object.keys(TnConfig.bracketData || {}).forEach(function(k) { snap[k] = tnStdSigOf(k); });
+			fetch(TnConfig.uir + 'TournamentAjax/tournament/' + TnConfig.tournamentId + '/standings', { credentials: 'same-origin' })
+				.then(function(r) { return r.json(); })
+				.then(function(d) {
+					if (!d || d.status !== 0) return;
+					var sd = d.standings || {};
+					TnConfig.standingsData = TnConfig.standingsData || {};
+					Object.keys(snap).forEach(function(k) {
+						if (!snap[k]) return;
+						if (sd[k]) TnConfig.standingsData[k] = sd[k];
+						_tnStdSig[k] = snap[k];
+					});
+					var sel = document.getElementById('tn-bv-bracket-select');
+					var cur = sel ? (parseInt(sel.value, 10) || 0) : 0;
+					if (cur && _tnStdSig[cur] && _tnStdSig[cur] === tnStdSigOf(cur)) {
+						if (window.tnQrEntryOpen && window.tnQrEntryOpen()) window._tnPendingRerenderBid = cur;
+						else if (!(window.TnQuickBracket && window.TnQuickBracket.holdRepaint(cur))) tnRenderBracketViz(cur);
+					}
+				})
+				.catch(function(err) { console.warn('[tn] standings fetch failed', err); })
+				.then(function() {
+					_tnStdBusy = false;
+					if (_tnStdAgain) { _tnStdAgain = false; tnStdRequest(); }
+				});
+		}, 120);
+	}
+	// Current server rows for a bracket, or null while they are being fetched.
+	window.tnServerStandings = function(bid) {
+		bid = parseInt(bid, 10) || 0;
+		var sig = tnStdSigOf(bid);
+		if (sig && _tnStdSig[bid] === sig) return (TnConfig.standingsData || {})[bid] || [];
+		tnStdRequest();
+		return null;
+	};
+	// Placed rows (Placed !== false, Rank > 0) in server order.
+	window.tnPlacedRows = function(rows) {
+		return (rows || []).filter(function(r) { return r.Placed !== false && (parseInt(r.Rank, 10) || 0) > 0; });
+	};
+
 	// force: paint even while a Quick Bracket editor is open on this bracket (the editor is
 	// reopened from its snapshot). Otherwise an open editor withholds the paint until it closes.
 	function tnRefreshAndRender(bracketId, lazyLoad, force) {
@@ -10226,12 +10462,17 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 		// Invalidate any in-flight ironman fast-path fetch so it can't land after this fuller refresh.
 		if (_tnImInfoSeq) _tnImInfoSeq[bracketId] = (_tnImInfoSeq[bracketId] || 0) + 1;
 		var _reqTok = window.tnBvReqBegin(bracketId);
+		var _rbd = TnConfig.bracketData[bracketId];
+		var _isPtsR = !!(_rbd && _rbd.Bracket && _rbd.Bracket.Method === 'points');
 		Promise.all([
 			fetch(TnConfig.uir + 'TournamentAjax/bracket/' + bracketId + '/matches').then(function(r){ return r.json(); }),
 			fetch(TnConfig.uir + 'TournamentAjax/tournament/' + tid + '/brackets').then(function(r){ return r.json(); }),
-			fetch(TnConfig.uir + 'TournamentAjax/bracket/' + bracketId + '/participants').then(function(r){ return r.json(); })
+			fetch(TnConfig.uir + 'TournamentAjax/bracket/' + bracketId + '/participants').then(function(r){ return r.json(); }),
+			// Points: the grid's scores and statuses live in the point standings.
+			_isPtsR ? fetch(TnConfig.uir + 'TournamentAjax/bracket/' + bracketId + '/pointstandings').then(function(r){ return r.json(); }).catch(function() { return null; }) : Promise.resolve(null)
 		]).then(function(results) {
 			var mData = results[0], bData = results[1], pData = results[2];
+			if (results[3] && results[3].status === 0 && TnConfig.bracketData[bracketId]) TnConfig.bracketData[bracketId].PointStandings = results[3].standings || [];
 			// A newer refresh of this bracket is in flight: let it write and paint the
 			// matches; still keep Participants and the card/standings in step.
 			if (!window.tnBvReqCurrent(bracketId, _reqTok)) {
@@ -10416,6 +10657,18 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 					bar.appendChild(menu);
 				}
 			}
+			// A running bracket with no matches (an interrupted draw): offer the draw again
+			// instead of leaving the reeve with nothing to press.
+			if (participants.length >= 2 && method !== 'ironman' && method !== 'points' && bracket.Status === 'active' && matches.length === 0) {
+				var reGenBtn = document.createElement('button');
+				reGenBtn.type = 'button';
+				reGenBtn.className = 'tn-btn tn-btn-primary tn-btn-sm';
+				reGenBtn.innerHTML = '<i class="fas fa-play"></i> Generate draw';
+				reGenBtn.onclick = function() {
+					tnConfirm({ title: 'Generate the draw again?', body: 'This bracket is running but has no matches. Draw it now?', confirmLabel: 'Generate', onConfirm: function() { window.tnRegenCommit(bracketId, TnConfig.tournamentId); } });
+				};
+				bar.appendChild(reGenBtn);
+			}
 			if (bar.firstChild) container.appendChild(bar);
 		}
 
@@ -10501,10 +10754,18 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 			+ (pmode === 'fixed' && scale.length ? ' Tap a score in each round (' + scale.map(escapeHtml).join(', ') + ').' : '');
 		wrap.appendChild(ptsKey);
 
+		// A finished points bracket is corrected by reopening it (scores are kept).
+		if ((bracket.Status === 'finalized' || bracket.Status === 'complete') && (TnConfig.canManage || TnConfig.isOrganizerReeve)) {
+			var reBar = document.createElement('div');
+			reBar.className = 'tn-points-finbar';
+			reBar.innerHTML = '<span class="tn-muted"><i class="fas fa-lock" aria-hidden="true"></i> Scoring is finalized.</span>'
+				+ '<button type="button" class="tn-btn tn-btn-outline tn-btn-sm" onclick="tnReopenBracket(' + bracketId + ')" data-tip="Unlock scoring to correct it. Every score is kept." data-tip-right><i class="fas fa-lock-open"></i> Reopen scoring</button>';
+			wrap.appendChild(reBar);
+		}
 		// Points brackets have no final match, so finishing one is an explicit step.
 		if (isActive && (TnConfig.canManage || TnConfig.isOrganizerReeve)) {
 			var finBar = document.createElement('div');
-			finBar.style.cssText = 'display:flex;justify-content:flex-end;margin:0 0 8px';
+			finBar.className = 'tn-points-finbar';
 			// Finalize is only the primary action once every round is scored.
 			var _ptGap = window.tnPointsGaps ? window.tnPointsGaps(bd) : { empty: 0 };
 			finBar.innerHTML = (_ptGap.empty > 0
@@ -10529,7 +10790,11 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 		}
 		var addColShown = canEdit && isActive;
 		if (addColShown) {
-			trh.innerHTML += '<th class="tn-points-col-add"><button type="button" class="tn-btn tn-btn-sm tn-btn-outline" onclick="tnPointsAddRound(' + bracketId + ', this)" data-tip="Add another round" data-tip-right><i class="fas fa-plus" aria-hidden="true"></i> Add round</button></th>';
+			// The last round can be taken off again while nobody has a score in it.
+			var _lastEmpty = rounds > 1 && !standings.some(function(rw) { var v = rw.RoundScores ? rw.RoundScores[rounds - 1] : null; return v != null && v !== ''; });
+			trh.innerHTML += '<th class="tn-points-col-add"><button type="button" class="tn-btn tn-btn-sm tn-btn-outline" onclick="tnPointsAddRound(' + bracketId + ', this)" data-tip="Add another round" data-tip-right><i class="fas fa-plus" aria-hidden="true"></i> Add round</button>'
+				+ (_lastEmpty ? '<button type="button" class="tn-btn tn-btn-sm tn-btn-ghost tn-points-rmround" onclick="tnPointsRemoveRound(' + bracketId + ', this)" data-tip="Remove round ' + rounds + ' (it has no scores)" data-tip-right><i class="fas fa-minus" aria-hidden="true"></i> Remove R' + rounds + '</button>' : '')
+				+ '</th>';
 		}
 		trh.innerHTML += '<th class="tn-points-col-total">Total</th>';
 		thead.appendChild(trh);
@@ -10543,18 +10808,23 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 			tr.innerHTML = '<td colspan="' + colspan + '" class="tn-muted" style="text-align:center;padding:16px">No participants yet.</td>';
 			tbody.appendChild(tr);
 		} else {
-			standings.forEach(function(row){
+			// While scoring runs, rows stay in fighter order so they do not jump under the
+			// scorer after each save; the ribbon and Total column still show the ranking.
+			var _rowsOrdered = isActive ? standings.slice().sort(function(a, b) { return (parseInt(a.ParticipantNumber, 10) || 0) - (parseInt(b.ParticipantNumber, 10) || 0); }) : standings;
+			_rowsOrdered.forEach(function(row){
 				var inactive = (row.Status !== 'active' && row.Status !== '');
+				var _dq = String(row.Status || '').toLowerCase() === 'disqualified';
 				var tr = document.createElement('tr');
 				tr.dataset.pid = row.ParticipantId;
 				if (inactive) tr.className = 'tn-points-row-inactive';
 
-				var html = '<td class="tn-points-col-player">#' + (row.ParticipantNumber || '') + ' ' + escapeHtml(row.Alias) + '</td>';
+				var html = '<td class="tn-points-col-player">#' + (row.ParticipantNumber || '') + ' ' + escapeHtml(row.Alias)
+					+ (inactive ? ' <span class="tn-pstatus-pill tn-pstatus-pill-' + escapeHtml(String(row.Status).toLowerCase()) + '">' + (String(row.Status).toLowerCase() === 'withdrawn' ? 'WD' : 'DQ') + '</span>' : '') + '</td>';
 				for (var r = 1; r <= rounds; r++) {
 					var val = (row.RoundScores && row.RoundScores[r-1] != null) ? String(row.RoundScores[r-1]) : '';
 					html += '<td class="tn-points-cell" data-pid="' + row.ParticipantId + '" data-round="' + r + '" data-value="' + escapeHtml(val) + '">';
-					if (!canEdit) {
-						html += '<span class="tn-points-readonly">' + (val !== '' ? escapeHtml(val) : '-') + '</span>';
+					if (!canEdit || _dq) {
+						html += '<span class="tn-points-readonly"' + (_dq && canEdit ? ' data-tip="Disqualified: scores are locked. Set the fighter back to Active to score them."' : '') + '>' + (val !== '' ? escapeHtml(val) : '-') + '</span>';
 					} else if (pmode === 'fixed') {
 						html += '<div class="tn-pips">';
 						scale.forEach(function(sv){
@@ -10563,7 +10833,7 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 						});
 						html += '</div>';
 					} else {
-						html += '<input type="text" class="tn-points-input" inputmode="decimal" maxlength="5" value="' + escapeHtml(val) + '">';
+						html += '<input type="text" class="tn-points-input" inputmode="decimal" maxlength="6" value="' + escapeHtml(val) + '" aria-label="Round ' + r + ' score for ' + escapeHtml(row.Alias) + '">';
 					}
 					html += '<span class="tn-points-status" aria-hidden="true"></span></td>';
 				}
@@ -10678,63 +10948,43 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 			});
 		}
 
-		// Champion / podium callout when bracket is complete/finalized
+		// Champion / podium callout when bracket is complete/finalized. Places come from
+		// the server standings (GetStandings), the same rows every other surface uses.
 		var bd0 = TnConfig.bracketData[bracketId];
 		var bracketSt = bd0 && bd0.Bracket ? (bd0.Bracket.Status || '') : '';
 		if (bracketSt === 'complete' || bracketSt === 'finalized') {
-			var finalMatches = matches.filter(function(m) {
-				var side = m.BracketSide || 'winners';
-				return side === 'grand-final' || (side === 'winners' && !hasSections);
-			});
-			if (!finalMatches.length) finalMatches = matches.filter(function(m){ return (m.BracketSide||'winners')==='winners'; });
-			var maxFR = 0;
-			finalMatches.forEach(function(m){ var rr = parseInt(m.Round)||0; if(rr>maxFR) maxFR=rr; });
-			var finalMatch = finalMatches.filter(function(m){ return (parseInt(m.Round)||0)===maxFR && m.Result; })[0];
-			if (finalMatch) {
-				var _fSide = tnWinnerSide(finalMatch.Result);
-				var champId = (_fSide === 1) ? parseInt(finalMatch.Participant1Id) : (_fSide === 2) ? parseInt(finalMatch.Participant2Id) : 0;
-				var runnerUpId = (_fSide === 1) ? parseInt(finalMatch.Participant2Id) : (_fSide === 2) ? parseInt(finalMatch.Participant1Id) : 0;
-				var champ = champId ? (pMap[champId]||null) : null;
-				var runner = runnerUpId ? (pMap[runnerUpId]||null) : null;
-				if (champ) {
-					var championBanner = document.createElement('div');
-					championBanner.className = 'tn-bv-champion-banner';
-					var crownIcon = document.createElement('div');
-					crownIcon.className = 'tn-bv-champion-crown';
-					crownIcon.innerHTML = '<i class="fas fa-trophy" style="color:#744210;font-size:28px"></i>';
-					championBanner.appendChild(crownIcon);
-					var champInfo = document.createElement('div');
-					champInfo.className = 'tn-bv-champion-info';
-					champInfo.innerHTML = '<div class="tn-bv-champion-label">Champion</div>' + '<div class="tn-bv-champion-name">' + tnEscHtml(champ.Alias || champ.Persona || 'Unknown') + '</div>' + (!champ.IsTeam && champ.ParkName ? '<div class="tn-bv-champion-park">' + tnEscHtml(champ.ParkName) + '</div>' : '');
-					championBanner.appendChild(champInfo);
-					var podium = document.createElement('div');
-					podium.className = 'tn-bv-podium';
-					var podiumHtml = '<div class="tn-bv-podium-card tn-bv-podium-1st"><span class="tn-bv-podium-num">1st</span> ' + tnEscHtml(champ.Alias || champ.Persona || '?') + '</div>';
-					if (runner) podiumHtml += '<div class="tn-bv-podium-card tn-bv-podium-2nd"><span class="tn-bv-podium-num">2nd</span> ' + tnEscHtml(runner.Alias || runner.Persona || '?') + '</div>';
-					// 3rd/4th from tiebreaker-3rd match (single elim) or semifinal losers
-					var tbMatch = matches.filter(function(m) { return m.BracketSide === 'tiebreaker-3rd' && m.Result; })[0];
-					if (tbMatch) {
-						var _tSide = tnWinnerSide(tbMatch.Result);
-						var thirdId = (_tSide === 1) ? parseInt(tbMatch.Participant1Id) : (_tSide === 2) ? parseInt(tbMatch.Participant2Id) : 0;
-						var fourthId = (_tSide === 1) ? parseInt(tbMatch.Participant2Id) : (_tSide === 2) ? parseInt(tbMatch.Participant1Id) : 0;
-						var third = thirdId ? (pMap[thirdId] || null) : null;
-						var fourth = fourthId ? (pMap[fourthId] || null) : null;
-						if (third) podiumHtml += '<div class="tn-bv-podium-card tn-bv-podium-3rd"><span class="tn-bv-podium-num">3rd</span> ' + tnEscHtml(third.Alias || third.Persona || '?') + '</div>';
-						if (fourth) podiumHtml += '<div class="tn-bv-podium-card tn-bv-podium-4th"><span class="tn-bv-podium-num">4th</span> ' + tnEscHtml(fourth.Alias || fourth.Persona || '?') + '</div>';
-					} else if (method === 'single' && !hasSections) {
-						// No 3rd-place match: the semifinal losers share 3rd (a bye has no loser).
-						matches.forEach(function(m) {
-							if ((m.BracketSide || 'winners') !== 'winners' || (parseInt(m.Round) || 0) !== maxFR - 1 || !m.Result) return;
-							var _sSide = tnWinnerSide(m.Result);
-							var lId = (_sSide === 1) ? parseInt(m.Participant2Id) : (_sSide === 2) ? parseInt(m.Participant1Id) : 0;
-							var loser = lId ? (pMap[lId] || null) : null;
-							if (loser) podiumHtml += '<div class="tn-bv-podium-card tn-bv-podium-3rd"><span class="tn-bv-podium-num">3rd</span> ' + tnEscHtml(loser.Alias || loser.Persona || '?') + '</div>';
-						});
-					}
-					podium.innerHTML = podiumHtml;
-					championBanner.appendChild(podium);
-					wrap.insertBefore(championBanner, wrap.firstChild);
-				}
+			var _srvE = window.tnServerStandings(bracketId);
+			var _plE = _srvE ? window.tnPlacedRows(_srvE) : [];
+			var _champsE = _plE.filter(function(r) { return parseInt(r.Rank, 10) === 1; });
+			if (_champsE.length) {
+				var _nm = function(r) { var pp = pMap[r.ParticipantId] || null; return (pp && (pp.Alias || pp.Persona)) || r.Alias || '?'; };
+				var champ = pMap[_champsE[0].ParticipantId] || null;
+				var championBanner = document.createElement('div');
+				championBanner.className = 'tn-bv-champion-banner';
+				var crownIcon = document.createElement('div');
+				crownIcon.className = 'tn-bv-champion-crown';
+				crownIcon.innerHTML = '<i class="fas fa-trophy" style="color:#744210;font-size:28px"></i>';
+				championBanner.appendChild(crownIcon);
+				var champInfo = document.createElement('div');
+				champInfo.className = 'tn-bv-champion-info';
+				champInfo.innerHTML = '<div class="tn-bv-champion-label">' + (_champsE.length > 1 ? 'Joint Champions' : 'Champion') + '</div>'
+					+ '<div class="tn-bv-champion-name">' + tnEscHtml(_champsE.map(_nm).join(', ')) + '</div>'
+					+ (_champsE.length === 1 && champ && !champ.IsTeam && champ.ParkName ? '<div class="tn-bv-champion-park">' + tnEscHtml(champ.ParkName) + '</div>' : '');
+				championBanner.appendChild(champInfo);
+				var podium = document.createElement('div');
+				podium.className = 'tn-bv-podium';
+				var podiumHtml = '';
+				var _rankN = {};
+				_plE.forEach(function(r) { var k = parseInt(r.Rank, 10); _rankN[k] = (_rankN[k] || 0) + 1; });
+				_plE.forEach(function(r) {
+					var k = parseInt(r.Rank, 10);
+					if (k > 4) return;
+					var cls = ['', '1st', '2nd', '3rd', '4th'][k];
+					podiumHtml += '<div class="tn-bv-podium-card tn-bv-podium-' + cls + '"><span class="tn-bv-podium-num">' + (_rankN[k] > 1 ? 'T-' : '') + tnOrdinal(k) + '</span> ' + tnEscHtml(_nm(r)) + '</div>';
+				});
+				podium.innerHTML = podiumHtml;
+				championBanner.appendChild(podium);
+				wrap.insertBefore(championBanner, wrap.firstChild);
 			}
 		}
 
@@ -10911,6 +11161,7 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 				var doTiebreakerYes = function() {
 					var fd = new FormData();
 					fd.append('BracketId', bracketId);
+					if (window.tnTagAction) window.tnTagAction(fd);
 					fetch(TnConfig.uir + 'TournamentAjax/tournament/' + tid2 + '/tiebreakerfor3rd', { method:'POST', body:fd })
 						.then(function(r) { return r.json(); })
 						.then(function(d) {
@@ -10931,12 +11182,13 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 									if (window.tnAfterResultRecorded) window.tnAfterResultRecorded(bracketId);
 								}).catch(function(err) { window.tnToast('Refresh error: ' + err); });
 							} else {
-								window.tnToast('Error: ' + (d.error || 'Unknown error'));
+								window.tnToast(d.error || 'Could not create the 3rd place match.');
+								tnRefreshAndRender(bracketId);
 							}
-						}).catch(function(err) { window.tnToast('Request failed: ' + err); });
-				};
+							}).catch(function(err) { window.tnToast('Request failed: ' + err); });
+							};
 
-				var doTiebreakerNo = function() {
+							var doTiebreakerNo = function() {
 					var fd = new FormData();
 					fd.append('BracketId', bracketId);
 					if (window.tnTagAction) window.tnTagAction(fd);
@@ -11112,26 +11364,37 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 			if (_vp) tree._tnConnObs.observe(_vp);
 		}
 	}
-	function isMatchResettable(m, allMatches) {
+	// Why a recorded match cannot be reset right now ('' = it can). Mirrors the
+	// server's ResetMatch guards so the button is disabled with the same reason.
+	function matchResetBlock(m, allMatches) {
 		var bid = m.BracketId;
 		var bd  = TnConfig.bracketData[bid];
 		var method = bd && bd.Bracket ? bd.Bracket.Method : '';
-		if (method !== 'single' && method !== 'double') return true;
-		// Use the FULL bracket's matches (not the section-local list) so a
-		// downstream match in another DE section (e.g. loser routed to LB)
-		// is visible and correctly blocks reset.
-		var fullMatches = (bd && bd.Matches) ? bd.Matches : allMatches;
+		var fullMatches = (bd && bd.Matches) ? bd.Matches : (allMatches || []);
 		var p1 = parseInt(m.Participant1Id) || 0;
 		var p2 = parseInt(m.Participant2Id) || 0;
-		var r  = parseInt(m.Round);
-		// Mirror the server's ResetMatch guards (class.Tournament.php resetMatchInternal):
-		//  1. a later-round result on the SAME bracket_side involving either fighter;
-		//  2. (double) a played Grand Final involving either fighter, unless this IS the GF;
-		//  3. (winners side) any played tiebreaker round.
-		//  4. (double, winners side) the loser was routed to the losers bracket and has
-		//     already played there: the server only clears that LB slot while it is
-		//     unplayed, so resetting would orphan the loser in a played LB match.
+		var r  = parseInt(m.Round) || 0;
 		var side = m.BracketSide || '';
+		var isVoid = function(dm) { return !!(dm.Voided && dm.Voided !== '0'); };
+		var fought = function(dm) { return !!dm.Result && !isVoid(dm) && (parseInt(dm.Participant1Id) || 0) > 0 && (parseInt(dm.Participant2Id) || 0) > 0; };
+		if (method === 'swiss') {
+			if (side === 'tiebreaker') return '';
+			var laterFought = 0;
+			fullMatches.forEach(function(dm) {
+				if ((dm.BracketSide || 'winners') !== 'winners' || (parseInt(dm.Round) || 0) <= r) return;
+				if (fought(dm) && !(parseInt(dm.AutoResolved, 10) === 1)) laterFought = Math.max(laterFought, parseInt(dm.Round) || 0);
+			});
+			return laterFought ? 'Round ' + laterFought + ' already has results. Reset the later rounds first (latest round first), then this match.' : '';
+		}
+		if (method !== 'single' && method !== 'double') return '';
+		// A semifinal whose losers already fought the 3rd place match.
+		if (method === 'single' && (side === '' || side === 'winners')) {
+			var maxWR = 0;
+			fullMatches.forEach(function(dm) { if ((dm.BracketSide || 'winners') === 'winners') maxWR = Math.max(maxWR, parseInt(dm.Round) || 0); });
+			if (r === maxWR - 1 && fullMatches.some(function(dm) { return dm.BracketSide === 'tiebreaker-3rd' && dm.Result && !isVoid(dm); })) {
+				return 'Reset the 3rd place match first: it was fought between the semifinal losers.';
+			}
+		}
 		var res  = m.Result || '';
 		var loserId = 0;
 		if (['1-wins', '2-forfeits', '2-is-disqualified'].indexOf(res) !== -1) loserId = p2;
@@ -11141,8 +11404,8 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 			var d2 = parseInt(dm.Participant2Id) || 0;
 			return (p1 && (d1 === p1 || d2 === p1)) || (p2 && (d1 === p2 || d2 === p2));
 		};
-		return !fullMatches.some(function(dm) {
-			if (!dm.Result) return false;
+		var blocked = fullMatches.some(function(dm) {
+			if (!dm.Result || isVoid(dm)) return false;
 			var dside = dm.BracketSide || '';
 			if (dside === side && parseInt(dm.Round) > r && involves(dm)) return true;
 			if (method === 'double' && side !== 'grand-final' && dside === 'grand-final' && involves(dm)) return true;
@@ -11152,10 +11415,44 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 			}
 			return false;
 		});
+		return blocked ? 'A later match with these fighters has a result. Reset that match first (latest first).' : '';
+	}
+	function isMatchResettable(m, allMatches) { return matchResetBlock(m, allMatches) === ''; }
+	// What else a reset takes with it, named on the second click so it is not a surprise.
+	function matchResetExtra(m) {
+		var bd = TnConfig.bracketData[m.BracketId];
+		var method = bd && bd.Bracket ? bd.Bracket.Method : '';
+		var all = (bd && bd.Matches) || [];
+		var r = parseInt(m.Round) || 0, side = m.BracketSide || 'winners';
+		var open = function(dm) { return !dm.Result && !(dm.Voided && dm.Voided !== '0'); };
+		if (method === 'single' && side === 'winners') {
+			var maxWR = 0;
+			all.forEach(function(dm) { if ((dm.BracketSide || 'winners') === 'winners') maxWR = Math.max(maxWR, parseInt(dm.Round) || 0); });
+			if (r === maxWR - 1 && all.some(function(dm) { return dm.BracketSide === 'tiebreaker-3rd' && open(dm); })) return 'also removes the 3rd place match';
+		}
+		if (method === 'double' && side === 'grand-final' && r === 1 && all.some(function(dm) { return dm.BracketSide === 'grand-final' && (parseInt(dm.Round) || 0) > 1 && open(dm); })) return 'also removes the Grand Final rematch';
+		if (method === 'swiss' && side === 'winners') {
+			var later = {};
+			all.forEach(function(dm) {
+				var dr = parseInt(dm.Round) || 0;
+				if ((dm.BracketSide || 'winners') === 'winners' && dr > r && ((parseInt(dm.Participant1Id) || 0) > 0 || (parseInt(dm.Participant2Id) || 0) > 0)) later[dr] = true;
+			});
+			var ks = Object.keys(later);
+			if (ks.length) return 'round ' + ks.join(', ') + ' pairings will be redrawn';
+		}
+		if ((method === 'round-robin' || method === 'swiss') && side !== 'tiebreaker' && all.some(function(dm) { return dm.BracketSide === 'tiebreaker' && open(dm); })) return 'also removes the pending tiebreaker';
+		return '';
 	}
 	// #35: expose the resettability test so the shared "undo" result toast (defined
 	// near tnToast, outside this IIFE) can decide whether to offer an Undo affordance.
-	window.tnIsMatchResettable = function(m) { return isMatchResettable(m, (m && m.BracketId && TnConfig.bracketData[m.BracketId] && TnConfig.bracketData[m.BracketId].Matches) || []); };
+	window.tnIsMatchResettable = function(m) { return window.tnMatchResetBlock(m) === ''; };
+	// Reason a recorded match cannot be reset ('' = it can), including byes and automatic results.
+	window.tnMatchResetBlock = function(m) {
+		if (!m) return 'Match not found.';
+		if (!((parseInt(m.Participant1Id) || 0) > 0 && (parseInt(m.Participant2Id) || 0) > 0)) return 'A bye has nothing to reset.';
+		if (parseInt(m.AutoResolved, 10) === 1) return 'This result was automatic (a fighter withdrew or was disqualified). To undo it, set that fighter back to Active on the Brackets tab.';
+		return matchResetBlock(m, (m.BracketId && TnConfig.bracketData[m.BracketId] && TnConfig.bracketData[m.BracketId].Matches) || []);
+	};
 
 	// Should the 'Play-In' first-round option be offered for this bracket?
 	// True only for single/double elim where the field is not a power of two AND
@@ -11289,7 +11586,9 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 		var anySeed = false;
 		for (var _spid in pMap) { if (pMap[_spid] && (parseInt(pMap[_spid].Seed) || 0) > 0) { anySeed = true; break; } }
 		var hasResult = m.Result && m.Result !== '';
-		var isClickable = !hasResult && p1 && p2 && TnConfig.canRecordResult;
+		// A voided match (both fighters out, or annulled) never takes a result.
+		var isVoided = !!(m.Voided && m.Voided !== '0' && m.Voided !== 0);
+		var isClickable = !hasResult && !isVoided && p1 && p2 && TnConfig.canRecordResult;
 
 		// An empty slot is a true bye only in round 1 (not the Grand Final / 3rd-place
 		// match, which are fed from elsewhere) or when its elimination feeder is itself
@@ -11325,13 +11624,30 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 			});
 			return !!feeder && !(parseInt(feeder.Participant1Id) || 0) && !(parseInt(feeder.Participant2Id) || 0);
 		}
-		var p1IsBye = !p1Id && slotIsBye(1);
-		var p2IsBye = !p2Id && slotIsBye(2);
+		// Server slot states (GetMatches Slot1State/Slot2State: filled | awaiting | bye) are
+		// the authority for elimination; slotIsBye stays only as a fallback for rows that
+		// lack them. Outside elimination a one-sided recorded row is a bye and an empty,
+		// unrecorded slot is waiting for the next round's pairing.
+		var _isElimBox = (_mMeth === 'single' || _mMeth === 'double');
+		function slotState(slotNum) {
+			var k = slotNum === 1 ? m.Slot1State : m.Slot2State;
+			if (_isElimBox) {
+				if (k === 'bye' || k === 'awaiting' || k === 'filled') return k;
+				return slotIsBye(slotNum) ? 'bye' : 'awaiting';
+			}
+			// Opposite a seated fighter it is that fighter's bye (round robin stores byes
+			// unrecorded); with nobody seated it waits for the next round's pairing.
+			if ((slotNum === 1 ? p2Id : p1Id) > 0) return 'bye';
+			return hasResult ? 'bye' : 'awaiting';
+			}
+		var p1IsBye = !p1Id && slotState(1) === 'bye';
+		var p2IsBye = !p2Id && slotState(2) === 'bye';
 		var isBye = (p1IsBye && p2Id) || (p1Id && p2IsBye) || (p1Id === -1 || p2Id === -1);
 
 		var box = document.createElement('div');
 		box.className = 'tn-bv-match';
 		box.dataset.matchid = m.MatchId || '';
+		box.dataset.p1 = p1Id; box.dataset.p2 = p2Id;
 		if (isClickable) {
 			box.className += ' tn-bv-clickable';
 		}
@@ -11348,11 +11664,21 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 		}
 		if (hasResult)   box.className += ' tn-bv-resolved';
 		if (isBye && !hasResult) box.className += ' tn-bv-bye-match';
-		if (!hasResult && p1 && p2) box.className += ' tn-bv-next-playable';
+		if (isVoided) box.className += ' tn-bv-voided';
+		if (!hasResult && !isVoided && p1 && p2) box.className += ' tn-bv-next-playable';
 		if (m._pending) box.className += ' tn-match-pending';
 
+			// Swiss could not avoid pairing two fighters who already met.
+			if (parseInt(m.Rematch, 10) === 1) {
+				var rmLabel = document.createElement('span');
+				rmLabel.className = 'tn-bv-match-num tn-bv-rematch-badge';
+				rmLabel.textContent = 'Rematch';
+				rmLabel.setAttribute('data-tip', 'These two have met before: no other pairing was possible this round.');
+				box.classList.add('tn-bv-has-badge');
+				box.appendChild(rmLabel);
+			}
 			if (m.BracketSide === 'tiebreaker-3rd') {
-			var tbLabel = document.createElement('span');
+				var tbLabel = document.createElement('span');
 			tbLabel.className = 'tn-bv-match-num tn-bv-tb-badge';
 			tbLabel.textContent = '3rd Place';
 			box.classList.add('tn-bv-has-badge');
@@ -11366,7 +11692,8 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 			var slot = document.createElement('div');
 			slot.className = 'tn-bv-slot';
 
-			if (hasResult) {
+			// A tie has no loser: neither side is struck through.
+			if (hasResult && tnWinnerSide(m.Result)) {
 				var w = tnWinnerSide(m.Result) === info.slot;
 				if (w) slot.classList.add('tn-bv-winner');
 				else   slot.classList.add('tn-bv-loser');
@@ -11378,7 +11705,8 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 			} else if (!info.p) {
 				// Name the round the fighter is coming from, in the same words as the column heads.
 				var awaitLabel;
-				if (_mSide === 'grand-final') awaitLabel = info.slot === 1 ? 'Winners Bracket champion' : 'Second Chance champion';
+				if (!_isElimBox) awaitLabel = 'Awaiting pairing';
+				else if (_mSide === 'grand-final') awaitLabel = info.slot === 1 ? 'Winners Bracket champion' : 'Second Chance champion';
 				else if (_mSide === 'tiebreaker-3rd') awaitLabel = 'Semifinal runner-up';
 				else if (_mSide === 'losers') awaitLabel = _mRound > 1 ? 'Winner of ' + tnRoundName(m.BracketId, 'losers', _mRound - 1, true) : 'Winners Bracket loser';
 				else awaitLabel = _mRound > 1 ? 'Winner of ' + tnRoundName(m.BracketId, _mSide || 'winners', _mRound - 1, true) : 'TBD';
@@ -11435,8 +11763,22 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 		});
 		box.appendChild(hit);
 
+		if (isVoided) {
+			var voidLabel = document.createElement('div');
+			voidLabel.className = 'tn-bv-bye-label tn-bv-void-label';
+			voidLabel.textContent = 'Void: does not count';
+			voidLabel.setAttribute('data-tip', 'A fighter in this match withdrew or was disqualified, so it will not be fought.');
+			box.appendChild(voidLabel);
+		}
+		if (hasResult && parseInt(m.AutoResolved, 10) === 1 && !isBye) {
+			var autoLabel = document.createElement('div');
+			autoLabel.className = 'tn-bv-bye-label tn-bv-auto-label';
+			autoLabel.textContent = 'Automatic result';
+			autoLabel.setAttribute('data-tip', 'Recorded automatically because a fighter withdrew or was disqualified. To undo it, set that fighter back to Active on the Brackets tab.');
+			box.appendChild(autoLabel);
+		}
 		// Bye auto-advance label
-		if (isBye && !hasResult) {
+		if (isBye && !hasResult && !isVoided) {
 			var byeLabel = document.createElement('div');
 			byeLabel.className = 'tn-bv-bye-label';
 			byeLabel.textContent = 'Auto-advance';
@@ -11578,11 +11920,11 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 				var btn1 = document.createElement('button');
 				btn1.className = 'tn-qr-btn tn-qr-btn-p1';
 				_qrLabel(btn1, p1Label);
-				btn1.onclick = function(ev) { tnSubmitQuickResult(m.MatchId, '1-wins', ev); };
+				btn1.onclick = function(ev) { tnSubmitQuickResult(m.MatchId, '1-wins', ev, p1Id, p2Id); };
 				var btn2 = document.createElement('button');
 				btn2.className = 'tn-qr-btn tn-qr-btn-p2';
 				_qrLabel(btn2, p2Label);
-				btn2.onclick = function(ev) { tnSubmitQuickResult(m.MatchId, '2-wins', ev); };
+				btn2.onclick = function(ev) { tnSubmitQuickResult(m.MatchId, '2-wins', ev, p1Id, p2Id); };
 				// The two winners are the only quick choices; Tie (where the format allows one:
 				// round-robin/swiss/points) lives with forfeit/DQ behind the secondary link.
 				var _qrSel = document.getElementById('tn-bv-bracket-select');
@@ -11610,15 +11952,19 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 			});
 		}
 
-		// A bye advances automatically; there is nothing to reset.
-		if (hasResult && TnConfig.canManage && !(p1IsBye || p2IsBye || /-is-bye$/.test(String(m.Result)))) {
-			var canReset = isMatchResettable(m, sectionMatches || []);
+		// A bye advances automatically and an automatic result (withdrawal / DQ) is undone
+		// by setting the fighter back to Active: neither has anything to reset here.
+		if (hasResult && TnConfig.canManage && p1Id > 0 && p2Id > 0 && parseInt(m.AutoResolved, 10) !== 1
+			&& !(p1IsBye || p2IsBye || /-is-bye$/.test(String(m.Result)))) {
+			var _resetWhy = matchResetBlock(m, sectionMatches || []);
+			var canReset = _resetWhy === '';
+			var _resetExtra = canReset ? matchResetExtra(m) : '';
 			var resetBtn = document.createElement('button');
 			resetBtn.className = 'tn-bv-reset-btn';
 			resetBtn.innerHTML = '<i class="fas fa-undo-alt" aria-hidden="true"></i><span class="tn-bv-reset-txt">Reset</span>';
-			resetBtn.setAttribute('data-tip', canReset ? 'Reset this match' : 'Cannot reset: a later match has been played');
+			resetBtn.setAttribute('data-tip', canReset ? 'Reset this match' + (_resetExtra ? ' (' + _resetExtra + ')' : '') : 'Cannot reset: ' + _resetWhy);
 			resetBtn.setAttribute('data-tip-right', '');
-			resetBtn.setAttribute('aria-label', canReset ? 'Reset this match' : 'Cannot reset: a later match has been played');
+			resetBtn.setAttribute('aria-label', canReset ? 'Reset this match' : 'Cannot reset: ' + _resetWhy);
 			if (!canReset) resetBtn.disabled = true;
 			// Body-level tooltip: a CSS data-tip bubble is clipped by the card / bracket viewport.
 			var showResetTip = function(e) { tnShowTooltip(e, tnEscHtml(resetBtn.getAttribute('data-tip') || '')); };
@@ -11632,8 +11978,8 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 				if (!tnResetConfirmed) {
 					tnResetConfirmed = true;
 					resetBtn.classList.add('tn-bv-reset-confirm');
-					resetBtn.innerHTML = '<i class="fas fa-undo-alt" aria-hidden="true"></i> Click again to reset';
-					resetBtn.setAttribute('data-tip', 'Click again to confirm reset');
+					resetBtn.innerHTML = '<i class="fas fa-undo-alt" aria-hidden="true"></i> Click again to reset' + (_resetExtra ? ' (' + tnEscHtml(_resetExtra) + ')' : '');
+					resetBtn.setAttribute('data-tip', 'Click again to confirm reset' + (_resetExtra ? ': ' + _resetExtra : ''));
 					tnResetTimer = setTimeout(function() {
 						tnResetConfirmed = false;
 						resetBtn.classList.remove('tn-bv-reset-confirm');
@@ -11658,6 +12004,7 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 						.then(function(d) {
 							if (d && d.status === 0) {
 								if (typeof d.seq === 'number' && window.tnCollabBumpSeq) window.tnCollabBumpSeq(d.seq);
+								if (d.redrawnRounds && d.redrawnRounds.length) window.tnToast('Match reset. Round ' + d.redrawnRounds.join(', ') + ' pairings will be redrawn when the corrected result is recorded.', 5000);
 								var sel = document.getElementById('tn-bv-bracket-select');
 								var bid = sel ? parseInt(sel.value) : 0;
 								if (bid && TnConfig.bracketData[bid]) {
@@ -11680,6 +12027,8 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 							} else {
 								window.tnToast((d && d.error) ? d.error : 'Reset failed.');
 								resetBtn.disabled = false;
+								// The board may have moved on another device: show the current state.
+								if (typeof window.tnRefreshAndRender === 'function') window.tnRefreshAndRender(m.BracketId);
 							}
 						})
 						.catch(function() { window.tnToast('Request failed.'); resetBtn.disabled = false; });
@@ -11829,10 +12178,32 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 
 	// Title + list nodes for one ring's Fight History (newest first, last 20, 2 shown
 	// until expanded). Shared by the full render and the fast-path refresh below.
-	function tnIronmanHistoryNodes(rCompleted, pMap, ringCount, rNum) {
+	function tnIronmanHistoryNodes(rCompleted, pMap, ringCount, rNum, bracketId) {
 		var hTitle = document.createElement('div');
 		hTitle.className = 'tn-im-section-title';
 		hTitle.textContent = ringCount > 1 ? 'Ring ' + rNum + ' Fight History' : 'Fight History';
+		// Undo the latest fight on this ring (a mis-tap). Only while the bracket runs.
+		var _hb = bracketId && TnConfig.bracketData[bracketId] && TnConfig.bracketData[bracketId].Bracket;
+		if (bracketId && TnConfig.canRecordResult && rCompleted.length && _hb && _hb.Status === 'active') {
+			var _last = rCompleted[rCompleted.length - 1];
+			var _lw = getIronmanWinnerId(_last);
+			var _lwName = pMap[_lw] ? (pMap[_lw].Alias || pMap[_lw].Persona || '?') : '?';
+			var undoBtn = document.createElement('button');
+			undoBtn.type = 'button';
+			undoBtn.className = 'tn-btn tn-btn-ghost tn-btn-sm tn-im-undo-btn';
+			undoBtn.innerHTML = '<i class="fas fa-undo-alt" aria-hidden="true"></i> Undo last fight';
+			undoBtn.setAttribute('data-tip', 'Take back fight #' + rCompleted.length + ' (' + _lwName + ' won)');
+			undoBtn.onclick = function() {
+				tnConfirm({
+					title: 'Undo fight #' + rCompleted.length + (ringCount > 1 ? ' on ring ' + rNum : '') + '?',
+					body: '<strong>' + tnEsc(_lwName) + '</strong> won fight #' + rCompleted.length + '. Undoing it takes that win back and the ring goes back to whoever held it before.',
+					confirmLabel: 'Undo fight',
+					danger: true,
+					onConfirm: function() { window.tnIronmanUndo(bracketId, rNum, parseInt(_last.Order, 10) || 0, undoBtn); }
+				});
+			};
+			hTitle.appendChild(undoBtn);
+		}
 
 		var hList = document.createElement('div');
 		hList.className = 'tn-im-history';
@@ -11900,7 +12271,7 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 						if (oldTitle) oldTitle.parentNode.removeChild(oldTitle);
 						if (oldList) oldList.parentNode.removeChild(oldList);
 						if (rCompleted.length > 0) {
-							tnIronmanHistoryNodes(rCompleted, pMap, rings.length, rNum).forEach(function(n) { ringDiv.appendChild(n); });
+							tnIronmanHistoryNodes(rCompleted, pMap, rings.length, rNum, bracketId).forEach(function(n) { ringDiv.appendChild(n); });
 						}
 					});
 				})
@@ -11921,298 +12292,148 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 			return an - bn;
 		});
 
-		// ── Timer state ──
-		var _timerKey   = 'tn_im_timer_' + bracketId;
-		var _durationMs = (parseInt((TnConfig.bracketData[bracketId] && TnConfig.bracketData[bracketId].Bracket && TnConfig.bracketData[bracketId].Bracket.DurationMinutes) || 0)) * 60000;
-		var _graceMs    = 10000;
-		var _timerState = null;
-		try { _timerState = JSON.parse(localStorage.getItem(_timerKey) || 'null'); } catch(e) {}
-		var _timerActive  = false;
-		var _timerExpired = false;
-		var _inGrace      = false;
-		var _timerPaused  = false;
-		var _graceRemMs   = 0;
-		var _timerRemMs   = _durationMs;
-		if (_timerState && _timerState.startedAt) {
-			var _elapsed = Date.now() - _timerState.startedAt;
-			if (_timerState.endedAt) {
-				_timerExpired = true; _timerRemMs = 0;
-			} else if (_timerState.graceStartedAt) {
-				var _graceElapsed = Date.now() - _timerState.graceStartedAt;
-				if (_graceElapsed >= _graceMs) {
-					_timerExpired = true; _timerRemMs = 0; _graceRemMs = 0;
-				} else {
-					_inGrace = true; _graceRemMs = _graceMs - _graceElapsed; _timerRemMs = 0;
-				}
-			} else if (_elapsed >= _durationMs && _durationMs > 0) {
-				_inGrace = true; _graceRemMs = _graceMs; _timerRemMs = 0;
-				_timerState.graceStartedAt = Date.now();
-				try { localStorage.setItem(_timerKey, JSON.stringify(_timerState)); } catch(e) {}
-			} else if (_timerState.pausedAt) {
-				_timerPaused = true;
-				_timerRemMs  = _timerState.pausedRemMs || 0;
-			} else {
-				_timerActive = true;
-				_timerRemMs  = _durationMs > 0 ? Math.max(0, _durationMs - _elapsed) : Infinity;
-			}
-		}
-		var _timerUnlocked = (_durationMs === 0) || _timerActive || _inGrace || _timerPaused;
+		// ── Shared clock + bracket state ──
+		// The clock lives on the server (Bracket.Timer from GetBrackets), so every device
+		// shows the same time and a pause never finishes the bracket. Fights can be
+		// recorded only while the bracket runs and the clock (if any) is running.
+		var _imBd      = TnConfig.bracketData[bracketId] || {};
+		var _imBr      = _imBd.Bracket || {};
+		var _imStatus  = _imBr.Status || 'setup';
+		var _imDone    = (_imStatus === 'complete' || _imStatus === 'finalized');
+		var _timer     = _imBr.Timer || null;
+		var _tState    = _timer ? (_timer.State || 'idle') : '';
+		var _imOut     = function(p) { var st = String((p && p.Status) || 'active').toLowerCase(); return st === 'withdrawn' || st === 'disqualified'; };
+		var _activeCnt = participants.filter(function(p) { return !_imOut(p); }).length;
+		var _remSec    = _timer ? window.tnIronmanRemaining(_timer) : 0;
+		var _graceSec  = 10;
+		var _inGrace   = !!(_timer && _tState === 'running' && _remSec <= 0);
+		var _timerUnlocked = !_imDone && _imStatus === 'active' && _activeCnt >= 2 && (!_timer || _tState === 'running');
+		var _fmtTime = function(sec) {
+			sec = Math.max(0, Math.ceil(sec));
+			var m = Math.floor(sec / 60), s2 = sec % 60;
+			return (m < 10 ? '0' : '') + m + ':' + (s2 < 10 ? '0' : '') + s2;
+		};
+		var _isOrg = !!(TnConfig.canManage || TnConfig.isOrganizerReeve);
+		var _isReeve = !!TnConfig.canRecordResult;
+		var _btn = function(cls, html, onClick, tip) {
+			var b = document.createElement('button');
+			b.type = 'button';
+			b.className = 'tn-im-timer-btn ' + cls;
+			b.innerHTML = html;
+			if (tip) b.setAttribute('data-tip', tip);
+			b.onclick = function() { onClick(b); };
+			return b;
+		};
+		var _op = function(op, btn, extra) { window.tnIronmanTimerOp(bracketId, op, btn, extra); };
+		var _fightCount = completed.length;
 
-		// ── Timer bar (single bar above all rings) ──
-		if (_durationMs > 0) {
-			var timerBar = document.createElement('div');
-			timerBar.className = 'tn-im-timer-bar' + (_timerRemMs <= 15000 && _timerActive ? ' warning' : '');
+		var timerBar = document.createElement('div');
+		timerBar.className = 'tn-im-timer-bar';
+		var timerDisplay = document.createElement('div');
+		timerDisplay.className = 'tn-im-timer-display';
+		timerBar.appendChild(timerDisplay);
 
-			var timerDisplay = document.createElement('div');
-			timerDisplay.className = 'tn-im-timer-display' + (_inGrace ? ' grace' : (_timerActive ? ' running' : (_timerExpired ? ' expired' : (_timerPaused ? ' paused' : ''))));
-			function _fmtTime(ms) {
-				if (ms === Infinity || ms < 0) ms = 0;
-				var totalSec = Math.ceil(ms / 1000);
-				var m = Math.floor(totalSec / 60), s = totalSec % 60;
-				return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
-			}
-			timerDisplay.textContent = _timerExpired ? 'ENDED' : (_inGrace ? 'FINISH RECORDING ' + _fmtTime(_graceRemMs) : (_timerPaused ? 'PAUSED ' + _fmtTime(_timerRemMs) : _fmtTime(_timerRemMs)));
-			timerBar.appendChild(timerDisplay);
-
-			if (!_timerActive && !_timerExpired && !_inGrace && TnConfig.canManage) {
-				var startBtn = document.createElement('button');
-				startBtn.className = 'tn-im-timer-btn start';
-				if (_timerPaused) {
-					startBtn.innerHTML = '<i class="fas fa-redo"></i> Restart';
-					startBtn.onclick = function() {
-						if (startBtn.dataset.confirming) {
-							startBtn.disabled = true;
-							var fd = new FormData();
-							fd.append('TournamentId', TnConfig.tournamentId);
-							if (window.tnTagAction) window.tnTagAction(fd);
-							fetch(TnConfig.uir + 'TournamentAjax/bracket/' + bracketId + '/clearmatches', { method: 'POST', body: fd })
-								.then(function(r){ return r.json(); })
-								.then(function(d){
-									try { localStorage.setItem(_timerKey, JSON.stringify({ startedAt: Date.now(), endedAt: null })); } catch(e) {}
-									// Tagged, so the matches_cleared echo is dropped: refetch Matches/Status here.
-									tnRefreshAndRender(bracketId);
-								})
-								.catch(function(){ startBtn.disabled = false; window.tnToast('Error clearing results.'); });
-						} else {
-							startBtn.dataset.confirming = '1';
-							startBtn.textContent = 'Confirm Restart?';
-							startBtn.style.background = '#276749';
-							setTimeout(function() {
-								if (startBtn.parentNode) { delete startBtn.dataset.confirming; startBtn.innerHTML = '<i class="fas fa-redo"></i> Restart'; startBtn.style.background = ''; }
-							}, 3000);
-						}
-					};
-				} else {
-					startBtn.innerHTML = '<i class="fas fa-play"></i> Start';
-					startBtn.onclick = function() {
-						var state = { startedAt: Date.now(), endedAt: null };
-						try { localStorage.setItem(_timerKey, JSON.stringify(state)); } catch(e) {}
-						tnRenderBracketViz(bracketId);
-					};
-				}
-				timerBar.appendChild(startBtn);
-			}
-
-			// Expired/ENDED: offer recovery so an organizer is never stuck.
-			// Restart runs a fresh full-duration clock; +1m reopens with a short extension.
-			if (_timerExpired && TnConfig.canManage) {
-				var restartBtn = document.createElement('button');
-				restartBtn.className = 'tn-im-timer-btn start';
-				restartBtn.innerHTML = '<i class="fas fa-redo"></i> Restart Timer';
-				restartBtn.onclick = function() {
-					try { localStorage.setItem(_timerKey, JSON.stringify({ startedAt: Date.now(), endedAt: null })); } catch(e) {}
-					tnRenderBracketViz(bracketId);
-				};
-				timerBar.appendChild(restartBtn);
-
-				var addEndedBtn = document.createElement('button');
-				addEndedBtn.className = 'tn-im-timer-btn add';
-				addEndedBtn.textContent = '+1m';
-				addEndedBtn.onclick = function() {
-					// Reopen with ~1 minute on the clock (clears the ended state).
-					try { localStorage.setItem(_timerKey, JSON.stringify({ startedAt: Date.now() - Math.max(0, _durationMs - 60000), endedAt: null })); } catch(e) {}
-					tnRenderBracketViz(bracketId);
-				};
-				timerBar.appendChild(addEndedBtn);
-			}
-
-			// Completed ironman (timer ended): anyone can jump to its standings.
-			if (_timerExpired) {
-				var standingsBtn = document.createElement('button');
-				standingsBtn.className = 'tn-im-timer-btn standings';
-				standingsBtn.innerHTML = '<i class="fas fa-medal"></i> View Standings';
-				standingsBtn.onclick = function() { tnViewIronmanStandings(bracketId); };
-				timerBar.appendChild(standingsBtn);
-			}
-
-			if (_inGrace && TnConfig.canManage) {
+		if (_imStatus === 'setup' || !_imStatus) {
+			// Never started: say what is missing instead of showing live cards.
+			timerDisplay.textContent = _timer ? _fmtTime(_timer.DurationSeconds || 0) : 'Not started';
+			var _setupNote = document.createElement('span');
+			_setupNote.className = 'tn-im-timer-locked';
+			_setupNote.innerHTML = '<i class="fas fa-lock" aria-hidden="true"></i> ' + (_activeCnt < 2 ? 'Add at least 2 fighters, then start the ironman.' : 'Start the ironman to record fights.');
+			timerBar.appendChild(_setupNote);
+			if (TnConfig.canManage && _activeCnt >= 2) timerBar.appendChild(_btn('start', '<i class="fas fa-play"></i> Start ironman', function() { tnGenerateMatches(bracketId, TnConfig.tournamentId); }));
+		} else if (_imDone) {
+			timerDisplay.textContent = _timer ? 'ENDED' : 'FINISHED';
+			timerDisplay.className = 'tn-im-timer-display expired';
+			if (_isOrg) timerBar.appendChild(_btn('add', '<i class="fas fa-lock-open"></i> Reopen bracket', function() { window.tnReopenBracket(bracketId); }, 'Lets you record or undo fights again. Every fight is kept.'));
+			timerBar.appendChild(_btn('standings', '<i class="fas fa-medal"></i> View Standings', function() { tnViewIronmanStandings(bracketId); }));
+		} else if (!_timer) {
+			// Untimed ironman: fights run until the organizer finishes it.
+			timerDisplay.textContent = 'No time limit';
+			timerDisplay.className = 'tn-im-timer-display running';
+			if (_isOrg) timerBar.appendChild(_btn('end', '<i class="fas fa-flag-checkered"></i> Finish', function() { window.tnIronmanFinish(bracketId); }, 'End the fighting and record the final standings'));
+		} else if (_tState === 'idle') {
+			timerDisplay.textContent = _fmtTime(_timer.DurationSeconds || 0);
+			if (_isReeve) timerBar.appendChild(_btn('start', '<i class="fas fa-play"></i> Start', function(b) { _op('start', b); }));
+			var _lock = document.createElement('span');
+			_lock.className = 'tn-im-timer-locked';
+			_lock.innerHTML = '<i class="fas fa-lock"></i> Start the clock to record fights';
+			timerBar.appendChild(_lock);
+			if (_isOrg) timerBar.appendChild(_btn('end', 'Finish', function() { window.tnIronmanFinish(bracketId); }, 'End the ironman now and record the final standings'));
+		} else if (_tState === 'running') {
+			timerDisplay.className = 'tn-im-timer-display ' + (_inGrace ? 'grace' : 'running');
+			timerDisplay.textContent = _inGrace ? 'FINISH RECORDING ' + _fmtTime(_graceSec + _remSec) : _fmtTime(_remSec);
+			if (!_inGrace && _remSec <= 15) timerBar.classList.add('warning');
+			if (_isReeve && !_inGrace) timerBar.appendChild(_btn('pause', '<i class="fas fa-pause"></i> Pause', function(b) { _op('pause', b); }, 'Stops the clock for everyone. Fights cannot be recorded while paused.'));
+			if (_isOrg) timerBar.appendChild(_btn('add', '+1m', function(b) { _op('addtime', b, { Seconds: 60 }); }));
+			if (_isOrg) timerBar.appendChild(_btn('end', 'End Early', function() { window.tnIronmanFinish(bracketId, true); }));
+			if (_inGrace) {
 				var graceNote = document.createElement('span');
-				graceNote.className = 'tn-im-timer-locked';
-				graceNote.style.color = '#ed8936';
-				graceNote.innerHTML = '<i class="fas fa-hourglass-end"></i> Finish recording — bracket completes automatically';
+				graceNote.className = 'tn-im-timer-locked tn-im-grace-note';
+				graceNote.innerHTML = '<i class="fas fa-hourglass-end"></i> Time is up: finish recording, then the bracket completes';
 				timerBar.appendChild(graceNote);
 			}
+		} else if (_tState === 'paused') {
+			timerDisplay.className = 'tn-im-timer-display paused';
+			timerDisplay.textContent = 'PAUSED ' + _fmtTime(_remSec);
+			if (_isReeve) timerBar.appendChild(_btn('pause', '<i class="fas fa-play"></i> Resume', function(b) { _op('resume', b); }));
+			if (_isOrg) timerBar.appendChild(_btn('add', '+1m', function(b) { _op('addtime', b, { Seconds: 60 }); }));
+			if (_isOrg) timerBar.appendChild(_btn('start', '<i class="fas fa-redo"></i> Reset clock', function(b) {
+				tnConfirm({ title: 'Reset the clock?', body: 'The clock goes back to ' + _fmtTime(_timer.DurationSeconds || 0) + ' and waits for Start. All ' + _fightCount + ' recorded fight' + (_fightCount === 1 ? '' : 's') + ' are kept.', confirmLabel: 'Reset clock', onConfirm: function() { _op('reset', b); } });
+			}, 'Back to full time; recorded fights are kept'));
+			if (_isOrg && _fightCount > 0) timerBar.appendChild(_btn('end', '<i class="fas fa-trash-alt"></i> Erase ' + _fightCount + ' fight' + (_fightCount === 1 ? '' : 's') + ' and restart', function(b) {
+				tnConfirm({ title: 'Erase every fight?', body: 'This deletes all <strong>' + _fightCount + '</strong> recorded fight' + (_fightCount === 1 ? '' : 's') + ' in this ironman and resets the clock. It cannot be undone. To keep the fights, use <strong>Reset clock</strong> instead.', confirmLabel: 'Erase ' + _fightCount + ' fight' + (_fightCount === 1 ? '' : 's'), danger: true, onConfirm: function() {
+					b.disabled = true;
+					var fd = new FormData();
+					fd.append('TournamentId', TnConfig.tournamentId);
+					if (window.tnTagAction) window.tnTagAction(fd);
+					fetch(TnConfig.uir + 'TournamentAjax/bracket/' + bracketId + '/clearmatches', { method: 'POST', body: fd })
+						.then(function(r){ return r.json(); })
+						.then(function(d){ if (!d || d.status !== 0) window.tnToast((d && d.error) || 'Could not erase the fights.'); tnRefreshAndRender(bracketId); })
+						.catch(function(){ b.disabled = false; window.tnToast('Error clearing results.'); });
+				} });
+			}));
+			if (_isOrg) timerBar.appendChild(_btn('end', 'End Early', function() { window.tnIronmanFinish(bracketId, true); }));
+			var _pl = document.createElement('span');
+			_pl.className = 'tn-im-timer-locked';
+			_pl.innerHTML = '<i class="fas fa-pause-circle"></i> Paused: resume to record fights';
+			timerBar.appendChild(_pl);
+		} else {
+			// Clock ended on a bracket that is running again (reopened): add time to go on.
+			timerDisplay.className = 'tn-im-timer-display expired';
+			timerDisplay.textContent = 'TIME UP';
+			if (_isOrg) timerBar.appendChild(_btn('add', '+1m', function(b) { _op('addtime', b, { Seconds: 60 }); }, 'Adds a minute; the clock waits paused until you resume'));
+			if (_isOrg) timerBar.appendChild(_btn('start', '<i class="fas fa-redo"></i> Reset clock', function(b) { _op('reset', b); }, 'Back to full time; recorded fights are kept'));
+			if (_isOrg) timerBar.appendChild(_btn('end', '<i class="fas fa-flag-checkered"></i> Finish', function() { window.tnIronmanFinish(bracketId); }));
+			var _tl = document.createElement('span');
+			_tl.className = 'tn-im-timer-locked';
+			_tl.innerHTML = '<i class="fas fa-lock"></i> Add time to record more fights';
+			timerBar.appendChild(_tl);
+		}
+		container.appendChild(timerBar);
 
-			if (_timerActive && TnConfig.canManage) {
-				var pauseBtn = document.createElement('button');
-				pauseBtn.className = 'tn-im-timer-btn pause';
-				pauseBtn.innerHTML = '<i class="fas fa-pause"></i> Pause';
-				pauseBtn.onclick = function() {
-					try {
-						var s = JSON.parse(localStorage.getItem(_timerKey) || 'null') || {};
-						var _nowRem = _durationMs > 0 ? Math.max(0, _durationMs - (Date.now() - (s.startedAt || Date.now()))) : 0;
-						s.pausedAt  = Date.now();
-						s.pausedRemMs = _nowRem;
-						localStorage.setItem(_timerKey, JSON.stringify(s));
-					} catch(e) {}
-					tnRenderBracketViz(bracketId);
-				};
-				timerBar.appendChild(pauseBtn);
-
-				var addBtn = document.createElement('button');
-				addBtn.className = 'tn-im-timer-btn add';
-				addBtn.textContent = '+1m';
-				addBtn.onclick = function() {
-					try {
-						var s = JSON.parse(localStorage.getItem(_timerKey) || 'null') || {};
-						s.startedAt = (s.startedAt || Date.now()) + 60000;
-						localStorage.setItem(_timerKey, JSON.stringify(s));
-					} catch(e) {}
-					tnRenderBracketViz(bracketId);
-				};
-				timerBar.appendChild(addBtn);
-
-				var endBtn = document.createElement('button');
-				endBtn.className = 'tn-im-timer-btn end';
-				endBtn.textContent = 'End Early';
-				endBtn.onclick = function() {
-					if (endBtn.dataset.confirming) {
-						try {
-							var s = JSON.parse(localStorage.getItem(_timerKey) || 'null') || {};
-							s.endedAt = Date.now();
-							localStorage.setItem(_timerKey, JSON.stringify(s));
-						} catch(e) {}
-						tnRenderBracketViz(bracketId);
-					} else {
-						endBtn.dataset.confirming = '1';
-						endBtn.textContent = 'Confirm End?';
-						endBtn.style.background = '#fc8181';
-						endBtn.style.color = '#fff';
-						setTimeout(function() {
-							if (endBtn.parentNode) { delete endBtn.dataset.confirming; endBtn.textContent = 'End Early'; endBtn.style.background = ''; endBtn.style.color = ''; }
-						}, 3000);
-					}
-				};
-				timerBar.appendChild(endBtn);
-			}
-
-			if (_timerPaused && TnConfig.canManage) {
-				var resumeBtn = document.createElement('button');
-				resumeBtn.className = 'tn-im-timer-btn pause';
-				resumeBtn.innerHTML = '<i class="fas fa-play"></i> Resume';
-				resumeBtn.onclick = function() {
-					try {
-						var s = JSON.parse(localStorage.getItem(_timerKey) || 'null') || {};
-						s.startedAt = Date.now() - (_durationMs - (s.pausedRemMs || 0));
-						delete s.pausedAt;
-						delete s.pausedRemMs;
-						localStorage.setItem(_timerKey, JSON.stringify(s));
-					} catch(e) {}
-					tnRenderBracketViz(bracketId);
-				};
-				timerBar.appendChild(resumeBtn);
-
-				var addBtnP = document.createElement('button');
-				addBtnP.className = 'tn-im-timer-btn add';
-				addBtnP.textContent = '+1m';
-				addBtnP.onclick = function() {
-					try {
-						var s = JSON.parse(localStorage.getItem(_timerKey) || 'null') || {};
-						s.pausedRemMs = Math.min((s.pausedRemMs || 0) + 60000, _durationMs);
-						localStorage.setItem(_timerKey, JSON.stringify(s));
-					} catch(e) {}
-					tnRenderBracketViz(bracketId);
-				};
-				timerBar.appendChild(addBtnP);
-
-				var endBtnP = document.createElement('button');
-				endBtnP.className = 'tn-im-timer-btn end';
-				endBtnP.textContent = 'End Early';
-				endBtnP.onclick = function() {
-					if (endBtnP.dataset.confirming) {
-						try {
-							var s = JSON.parse(localStorage.getItem(_timerKey) || 'null') || {};
-							s.endedAt = Date.now();
-							delete s.pausedAt;
-							delete s.pausedRemMs;
-							localStorage.setItem(_timerKey, JSON.stringify(s));
-						} catch(e) {}
-						tnRenderBracketViz(bracketId);
-					} else {
-						endBtnP.dataset.confirming = '1';
-						endBtnP.textContent = 'Confirm End?';
-						endBtnP.style.background = '#fc8181';
-						endBtnP.style.color = '#fff';
-						setTimeout(function() {
-							if (endBtnP.parentNode) { delete endBtnP.dataset.confirming; endBtnP.textContent = 'End Early'; endBtnP.style.background = ''; endBtnP.style.color = ''; }
-						}, 3000);
-					}
-				};
-				timerBar.appendChild(endBtnP);
-			}
-
-			if (!_timerUnlocked && !_timerExpired) {
-				var lockNote = document.createElement('span');
-				lockNote.className = 'tn-im-timer-locked';
-				lockNote.innerHTML = '<i class="fas fa-lock"></i> Start timer to record fights';
-				timerBar.appendChild(lockNote);
-			}
-
-			container.appendChild(timerBar);
-
-			// Live countdown tick (active or in grace)
-			if (_timerActive || _inGrace) {
-				if (window['_tnTimerInterval_'+bracketId]) clearInterval(window['_tnTimerInterval_'+bracketId]);
-				window['_tnTimerInterval_'+bracketId] = setInterval(function() {
-					var state = null;
-					try { state = JSON.parse(localStorage.getItem(_timerKey) || 'null'); } catch(e) {}
-					if (!state || !state.startedAt) { clearInterval(window['_tnTimerInterval_'+bracketId]); return; }
-					if (state.endedAt) { clearInterval(window['_tnTimerInterval_'+bracketId]); tnRenderBracketViz(bracketId); return; }
-					var now = Date.now();
-					var elapsed = now - state.startedAt;
-					var rem = _durationMs - elapsed;
-					if (rem > 0) {
-						timerDisplay.textContent = _fmtTime(rem);
-						timerDisplay.className = 'tn-im-timer-display running';
-						if (rem <= 15000) { timerBar.classList.add('warning'); } else { timerBar.classList.remove('warning'); }
-					} else if (!state.graceStartedAt) {
-						state.graceStartedAt = now;
-						try { localStorage.setItem(_timerKey, JSON.stringify(state)); } catch(e) {}
-						timerDisplay.textContent = 'FINISH RECORDING ' + _fmtTime(10000);
-						timerDisplay.className = 'tn-im-timer-display grace';
-					} else {
-						var graceRem = 10000 - (now - state.graceStartedAt);
-						if (graceRem > 0) {
-							timerDisplay.textContent = 'FINISH RECORDING ' + _fmtTime(graceRem);
-							timerDisplay.className = 'tn-im-timer-display grace';
-						} else {
-							// Grace expired — lock cells immediately, then auto-complete
-							clearInterval(window['_tnTimerInterval_'+bracketId]);
-							timerDisplay.textContent = 'ENDED';
-							timerDisplay.className = 'tn-im-timer-display expired';
-							container.querySelectorAll('.tn-im-card-btn').forEach(function(b) { b.disabled = true; b.style.opacity = '0.45'; b.style.cursor = 'not-allowed'; });
-							container.querySelectorAll('.tn-im-qe-input').forEach(function(el) { el.disabled = true; });
-							var fd = new FormData();
-							fd.append('BracketId', bracketId);
-							if (window.tnTagAction) window.tnTagAction(fd);
-							fetch(TnConfig.uir + 'TournamentAjax/tournament/' + TnConfig.tournamentId + '/completebracket', { method: 'POST', body: fd })
-								// Tagged, so the bracket_finalized echo is dropped: refetch Status/card here.
-								.then(function() { tnRefreshAndRender(bracketId); })
-								.catch(function() { tnRenderBracketViz(bracketId); });
-						}
-					}
-				}, 500);
-			}
+		// Live tick: count down from the shared clock; at zero give a short grace to finish
+		// recording, then one device tells the server time is up (it finalizes).
+		if (window['_tnTimerInterval_' + bracketId]) clearInterval(window['_tnTimerInterval_' + bracketId]);
+		if (_timer && _tState === 'running' && !_imDone) {
+			var _wasGrace = _inGrace;
+			window['_tnTimerInterval_' + bracketId] = setInterval(function() {
+				if (!timerDisplay.isConnected) { clearInterval(window['_tnTimerInterval_' + bracketId]); return; }
+				var rem = window.tnIronmanRemaining(_timer);
+				if (rem > 0) {
+					timerDisplay.textContent = _fmtTime(rem);
+					timerBar.classList.toggle('warning', rem <= 15);
+					return;
+				}
+				if (!_wasGrace) { _wasGrace = true; tnRenderBracketViz(bracketId); return; }
+				if (rem + _graceSec > 0) { timerDisplay.textContent = 'FINISH RECORDING ' + _fmtTime(_graceSec + rem); return; }
+				clearInterval(window['_tnTimerInterval_' + bracketId]);
+				timerDisplay.textContent = 'ENDED';
+				timerDisplay.className = 'tn-im-timer-display expired';
+				container.querySelectorAll('.tn-im-card-btn').forEach(function(b) { b.classList.remove('tn-im-card-btn'); b.onclick = null; b.style.opacity = '0.45'; });
+				container.querySelectorAll('.tn-im-qe-input').forEach(function(el) { el.disabled = true; });
+				if (_isReeve) window.tnIronmanTimerOp(bracketId, 'expire', null, null, true);
+				else setTimeout(function() { tnRefreshAndRender(bracketId); }, 4000);
+			}, 500);
 		}
 
 		// ── Determine ring count ──
@@ -12234,11 +12455,14 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 			var _rs = computeIronmanStats(completed, ringIdx);
 			ringStats[ringIdx] = _rs;
 			var _realKingId = _rs.currentKingId;
+			// A withdrawn / disqualified fighter holds no ring: the crown drops.
+			if (_realKingId && pMap[_realKingId] && _imOut(pMap[_realKingId])) _realKingId = 0;
 			// allKingRing only tracks fight-history kings — never seed defaults
 			if (_realKingId) allKingRing[_realKingId] = ringIdx;
-			// Display king: real king if fights exist, otherwise Nth seed as visual default
-			if (!_realKingId && seedSorted.length > 0) {
-				_realKingId = parseInt(seedSorted[(ringIdx - 1) % seedSorted.length].ParticipantId) || 0;
+			// Display king: real king if fights exist, otherwise Nth active seed as visual default
+			var _activeSeeds = seedSorted.filter(function(sp) { return !_imOut(sp); });
+			if (!_realKingId && _activeSeeds.length > 0) {
+				_realKingId = parseInt(_activeSeeds[(ringIdx - 1) % _activeSeeds.length].ParticipantId) || 0;
 			}
 			ringKings[ringIdx] = _realKingId;
 		}
@@ -12344,6 +12568,12 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 								return;
 							}
 							var winnerId   = pNumMap[num];
+							if (pMap[winnerId] && _imOut(pMap[winnerId])) {
+								statusEl.className = 'tn-im-qe-status err';
+								statusEl.textContent = 'Fighter #' + num + ' is ' + String(pMap[winnerId].Status).toLowerCase() + ': set them back to Active to record their fights';
+								inputEl.focus();
+								return;
+							}
 							// Block if this fighter is the real king of a different ring
 							if (allKingRing[winnerId] !== undefined && allKingRing[winnerId] !== ringN) {
 								statusEl.className = 'tn-im-qe-status err';
@@ -12427,21 +12657,23 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 
 					// Blocked if this person is king of a DIFFERENT ring
 					var isKingElsewhere = (!isKing && allKingRing[pid] !== undefined);
+					var _pOut = _imOut(participant);
 
 					var card = document.createElement('div');
 					card.dataset.pid = pid;
 					card.className = 'tn-im-card'
 						+ (isKing ? ' tn-im-card-king' : '')
-						+ (isKingElsewhere ? ' tn-im-card-blocked' : '');
+						+ (isKingElsewhere ? ' tn-im-card-blocked' : '')
+						+ (_pOut ? ' tn-im-card-out' : '');
 					if (isKing) card.style.borderColor = ringColor;
 					card.innerHTML = (isKing ? '<i class="fas fa-crown tn-im-card-crown"></i>' : '')
 						+ (isKingElsewhere ? '<i class="tn-muted fas fa-shield-alt tn-im-card-crown" data-tip="King of Ring ' + allKingRing[pid] + '"></i>' : '')
 						+ '<div class="tn-im-avatar" style="background:' + color + '">' + seedNum + '</div>'
-						+ '<div class="tn-im-card-name">' + tnEsc(name) + '</div>'
+						+ '<div class="tn-im-card-name">' + tnEsc(name) + (_pOut ? ' <span class="tn-pstatus-pill tn-pstatus-pill-' + String(participant.Status).toLowerCase() + '" data-tip="' + (String(participant.Status).toLowerCase() === 'withdrawn' ? 'Withdrawn' : 'Disqualified') + ': set back to Active on the Brackets tab to record their fights">' + (String(participant.Status).toLowerCase() === 'withdrawn' ? 'WD' : 'DQ') + '</span>' : '') + '</div>'
 						+ '<div class="tn-im-card-wins"><i class="fas fa-trophy"></i> ' + wins + '</div>'
 						+ (streak >= 2 ? '<div class="tn-im-card-streak"><i class="fas fa-link"></i> ' + streak + '</div>' : '');
 
-					if (TnConfig.canRecordResult && pid && _timerUnlocked && !isKingElsewhere) {
+					if (TnConfig.canRecordResult && pid && _timerUnlocked && !isKingElsewhere && !_pOut) {
 						card.classList.add('tn-im-card-btn');
 						(function(winnerId, ringN) {
 							card.onclick = function() {
@@ -12450,10 +12682,10 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 								grid.style.opacity = '0.5';
 								grid.style.pointerEvents = 'none';
 								var actionId = window.tnNewActionId ? window.tnNewActionId() : '';
-								if (window.tnRegisterAction) window.tnRegisterAction(actionId);
-								if (window.tnCollabNudge) window.tnCollabNudge();
-								var fd = new FormData();
-								fd.append('WinnerId',     winnerId);
+							if (window.tnRegisterAction) window.tnRegisterAction(actionId);
+							if (window.tnCollabNudge) window.tnCollabNudge();
+							var fd = new FormData();
+							fd.append('WinnerId',     winnerId);
 								fd.append('TournamentId', TnConfig.tournamentId);
 								fd.append('RingNumber',   ringN);
 								fd.append('ActionId',     actionId);
@@ -12478,7 +12710,7 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 
 				// Per-ring fight history
 				if (rCompleted.length > 0) {
-					tnIronmanHistoryNodes(rCompleted, pMap, ringCount, rNum).forEach(function(n) { ringDiv.appendChild(n); });
+					tnIronmanHistoryNodes(rCompleted, pMap, ringCount, rNum, bracketId).forEach(function(n) { ringDiv.appendChild(n); });
 				}
 
 				ringsWrap.appendChild(ringDiv);
@@ -12498,12 +12730,16 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 			return nameA < nameB ? -1 : nameA > nameB ? 1 : 0;
 		});
 
-		var matchLookup = {};
+		// Regular results and tiebreaker results are kept apart: a tiebreaker never
+		// replaces the regular result in a cell, it is shown beside it. Voided matches
+		// (annulled) do not count and are not shown as results.
+		var matchLookup = {}, tbLookup = {};
 		matches.forEach(function(match) {
-			if (match.Participant1Id && match.Participant2Id) {
-				matchLookup[match.Participant1Id + '-' + match.Participant2Id] = match;
-				matchLookup[match.Participant2Id + '-' + match.Participant1Id] = match;
-			}
+			if (!(parseInt(match.Participant1Id) > 0 && parseInt(match.Participant2Id) > 0)) return;
+			if (match.Voided && match.Voided !== '0') return;
+			var lk = match.BracketSide === 'tiebreaker' ? tbLookup : matchLookup;
+			lk[match.Participant1Id + '-' + match.Participant2Id] = match;
+			lk[match.Participant2Id + '-' + match.Participant1Id] = match;
 		});
 
 		function displayName(p) { return p.Alias || p.Persona || 'Unknown'; }
@@ -12551,7 +12787,7 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 		var _rec = {};
 		participants.forEach(function(p) { _rec[p.ParticipantId] = { w: 0, l: 0, t: 0 }; });
 		matches.forEach(function(m) {
-			if (!m.Result || (m.Voided && m.Voided !== '0')) return;
+			if (!m.Result || (m.Voided && m.Voided !== '0') || m.BracketSide === 'tiebreaker') return;
 			var a = m.Participant1Id, b = m.Participant2Id, sd = tnWinnerSide(m.Result);
 			if (!_rec[a] || !_rec[b]) return;
 			if (m.Result === 'tie') { _rec[a].t++; _rec[b].t++; }
@@ -12621,6 +12857,15 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 					resultSpan.textContent = res.label;
 					td.appendChild(resultSpan);
 
+					var tbObj = tbLookup[key] || null;
+					if (tbObj && tbObj.Result) {
+						var tbr = cellResult(tbObj, rowP.ParticipantId);
+						var tbSpan = document.createElement('span');
+						tbSpan.className = 'tn-rr-mx-tb tn-rr-mx-tb-' + tbr.code;
+						tbSpan.textContent = 'TB ' + tbr.label;
+						tbSpan.setAttribute('data-tip', 'Tiebreaker match result (the regular result stays in the cell)');
+						td.appendChild(tbSpan);
+					}
 					if (matchObj && res.code !== 'pending') {
 						var bs = boutScore(matchObj, rowP.ParticipantId);
 						if (bs) {
@@ -12652,7 +12897,7 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 		table.appendChild(tbody);
 		var mxKey = document.createElement('p');
 		mxKey.className = 'tn-rr-mx-key';
-		mxKey.innerHTML = 'Read across: each row is one fighter\u2019s result against the column\u2019s fighter. <strong>W</strong> won, <strong>L</strong> lost, <strong>T</strong> tie, <strong>Rd&nbsp;N</strong> not fought yet (scheduled for round N).'
+		mxKey.innerHTML = 'Read across: each row is one fighter\u2019s result against the column\u2019s fighter. <strong>W</strong> won, <strong>L</strong> lost, <strong>T</strong> tie, <strong>Rd&nbsp;N</strong> not fought yet (scheduled for round N).' + (Object.keys(tbLookup).length ? ' <strong>TB</strong> marks a tiebreaker result; W-L-T counts regular matches only.' : '')
 			+ (_isSwissMx ? ' Swiss pairs fighters with similar records, so most pairs never meet; their cells stay blank.' : '');
 		container.appendChild(mxKey);
 		wrap.appendChild(table);
@@ -12667,8 +12912,11 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 		pids.forEach(function(pid) { stats[pid] = { w: 0, l: 0, t: 0, played: 0 }; });
 		var completedMatches = 0;
 		matches.forEach(function(m) {
-			if (!m.Result || m.Result === '' || m.Voided) return;
+			if (!m.Result || m.Result === '' || (m.Voided && m.Voided !== '0')) return;
 			if (parseInt(m.Participant1Id) > 0 && parseInt(m.Participant2Id) > 0) completedMatches++;
+			// Tiebreaker matches only split a tie; they are not part of a fighter's record
+			// (same rule as the server standings).
+			if (m.BracketSide === 'tiebreaker') return;
 			var p1 = String(m.Participant1Id), p2 = String(m.Participant2Id);
 			if (stats[p1]) stats[p1].played++;
 			if (stats[p2]) stats[p2].played++;
@@ -12710,32 +12958,38 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 		var stats = _rr.stats;
 		var completedMatches = _rr.completedMatches;
 
+		// Ranks, records and tiebreaks come from the server standings (GetStandings);
+		// the client only adds the per-fighter progress count.
+		var _srvRows = window.tnServerStandings(bracketId);
+		if (!_srvRows) {
+			var _wait = document.createElement('div');
+			_wait.className = 'tn-rr-std-wait tn-muted';
+			_wait.textContent = 'Updating standings\u2026';
+			container.appendChild(_wait);
+			return null;
+		}
+		var _isSwissStd = !!(_bdS && _bdS.Bracket && _bdS.Bracket.Method === 'swiss');
 		var rows = [];
-		pids.forEach(function(pid) {
-			var s = stats[pid];
-			var pts = s.w * 3 + s.t * 1;
-			var pct = s.played > 0 ? ((s.w + 0.5 * s.t) / s.played) : 0; // ties count half
-			rows.push({ p: pid, w: s.w, l: s.l, t: s.t, played: s.played, pts: pts, pct: pct, totalPossible: Math.max(maxMatchesPerPlayer, s.played) });
+		_srvRows.forEach(function(r) {
+			var pid = String(r.ParticipantId);
+			if (!pMap[pid]) return;
+			var s = stats[pid] || { w: 0, l: 0, t: 0, played: 0 };
+			var w = parseInt(r.Wins, 10) || 0, l = parseInt(r.Losses, 10) || 0, t = parseInt(r.Ties, 10) || 0;
+			var dec = w + l + t;
+			rows.push({
+				p: pid, w: w, l: l, t: t, byes: parseInt(r.Byes, 10) || 0, played: s.played,
+				pts: (r.Points != null ? Number(r.Points) : (w * 3 + t)),
+				pct: dec > 0 ? ((w + 0.5 * t) / dec) : null,
+				rank: parseInt(r.Rank, 10) || 0,
+				placed: r.Placed !== false && (parseInt(r.Rank, 10) || 0) > 0,
+				status: String(r.Status || 'active').toLowerCase(),
+				bh: r.Buchholz, sb: r.SonnebornBerger, tbp: parseInt(r.TiebreakPoints, 10) || 0,
+				totalPossible: Math.max(maxMatchesPerPlayer, s.played)
+			});
 		});
-		rows.sort(function(a, b) {
-			if (b.pts !== a.pts) return b.pts - a.pts;
-			if (b.w !== a.w) return b.w - a.w;
-			if (a.l !== b.l) return a.l - b.l;
-			// Tie order shared with the Brackets-tab card placements (PHP): seed, then alias.
-			var seedA = (pMap[a.p] && parseInt(pMap[a.p].Seed, 10)) || 9999;
-			var seedB = (pMap[b.p] && parseInt(pMap[b.p].Seed, 10)) || 9999;
-			if (seedA !== seedB) return seedA - seedB;
-			var nameA = (pMap[a.p] ? (pMap[a.p].Alias || pMap[a.p].Persona || '') : '').toLowerCase();
-			var nameB = (pMap[b.p] ? (pMap[b.p].Alias || pMap[b.p].Persona || '') : '').toLowerCase();
-			return nameA < nameB ? -1 : nameA > nameB ? 1 : 0;
-		});
-		rows.forEach(function(row, idx) {
-			if (idx === 0) { row.rank = 1; }
-			else {
-				var prev = rows[idx - 1];
-				row.rank = (row.pts === prev.pts && row.w === prev.w && row.l === prev.l && row.t === prev.t) ? prev.rank : idx + 1;
-			}
-		});
+		var _anyTbp = rows.some(function(r) { return r.tbp > 0; });
+		var _rankCount = {};
+		rows.forEach(function(r) { if (r.placed) _rankCount[r.rank] = (_rankCount[r.rank] || 0) + 1; });
 
 		var table = document.createElement('table');
 		table.className = 'tn-rr-standings-enhanced';
@@ -12746,10 +13000,16 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 
 		var thead = document.createElement('thead');
 		var hRow = document.createElement('tr');
-		['Rank','Player','W','L','T','Pts','Win%','Progress'].forEach(function(col) {
+		var _cols = ['Rank','Player','W','L','T','Pts'];
+		if (_isSwissStd) _cols.push('Buch', 'SB');
+		if (_anyTbp) _cols.push('TB');
+		_cols.push('Win%','Progress');
+		var _colTips = { Buch: 'Buchholz: the match points of everyone this fighter met', SB: 'Sonneborn-Berger: points of the opponents beaten, plus half for opponents drawn', TB: 'Tiebreaker match points (only used to split a tie)', Pts: '3 per win, 1 per tie' + (_isSwissStd ? ', a bye counts as a win' : '') };
+		_cols.forEach(function(col) {
 			var th = document.createElement('th');
 			th.textContent = col;
 			th.className = 'tn-rr-std-col-' + col.toLowerCase().replace('%','pct');
+			if (_colTips[col]) { th.setAttribute('data-tip', _colTips[col]); th.setAttribute('scope', 'col'); }
 			hRow.appendChild(th);
 		});
 		thead.appendChild(hRow);
@@ -12782,9 +13042,12 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 			var tdRank = document.createElement('td');
 			tdRank.className = 'tn-rr-std-rank';
 			// Tied rows share a rank, so they share a medal; the number stays visible.
-			var _tied = rows.filter(function(o) { return o.rank === row.rank; }).length > 1;
-			tdRank.setAttribute('data-order', row.rank);
-			tdRank.innerHTML = (row.rank <= 3 ? '<i class="fas fa-medal tn-rr-std-medal tn-medal-' + row.rank + '" aria-hidden="true"></i> ' : '')
+			// Unplaced rows (disqualified, annulled) carry no rank.
+			var _tied = row.placed && (_rankCount[row.rank] || 0) > 1;
+			tdRank.setAttribute('data-order', row.placed ? row.rank : 9999);
+			tdRank.innerHTML = !row.placed
+				? '<span class="tn-rr-std-ranknum tn-muted" data-tip="Not placed">\u2013</span>'
+				: (row.rank <= 3 ? '<i class="fas fa-medal tn-rr-std-medal tn-medal-' + row.rank + '" aria-hidden="true"></i> ' : '')
 				+ '<span class="tn-rr-std-ranknum">' + (_tied ? 'T-' : '') + row.rank + '</span>'
 				+ (_tied ? '<span class="tn-sr-only"> (tied)</span>' : '');
 			tr.appendChild(tdRank);
@@ -12805,6 +13068,13 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 			var nameSpan = document.createElement('span');
 			nameSpan.className = 'tn-rr-std-name';
 			nameSpan.textContent = dName;
+			if (row.status === 'withdrawn' || row.status === 'disqualified') {
+				var _sp = document.createElement('span');
+				_sp.className = 'tn-pstatus-pill tn-pstatus-pill-' + row.status;
+				_sp.textContent = row.status === 'withdrawn' ? 'WD' : 'DQ';
+				_sp.setAttribute('data-tip', row.status === 'withdrawn' ? 'Withdrawn' : 'Disqualified');
+				nameSpan.appendChild(_sp);
+			}
 			nameWrap.appendChild(nameSpan);
 			if (pInfo && pInfo.ParkName) {
 				var parkSpan = document.createElement('small');
@@ -12824,10 +13094,15 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 
 			// Pts
 			var tdPts = document.createElement('td'); tdPts.className = 'tn-rr-std-pts'; tdPts.textContent = row.pts; tr.appendChild(tdPts);
+			if (_isSwissStd) {
+				var tdBh = document.createElement('td'); tdBh.className = 'tn-rr-std-buch'; tdBh.textContent = row.bh != null ? row.bh : '\u2013'; tr.appendChild(tdBh);
+				var tdSb = document.createElement('td'); tdSb.className = 'tn-rr-std-sb'; tdSb.textContent = row.sb != null ? (Math.round(Number(row.sb) * 10) / 10) : '\u2013'; tr.appendChild(tdSb);
+			}
+			if (_anyTbp) { var tdTb = document.createElement('td'); tdTb.className = 'tn-rr-std-tb'; tdTb.textContent = row.tbp; tr.appendChild(tdTb); }
 
 			// Win%
 			var tdPct = document.createElement('td'); tdPct.className = 'tn-rr-std-winpct';
-			tdPct.textContent = (row.pct * 100).toFixed(1) + '%'; tr.appendChild(tdPct);
+			tdPct.textContent = row.pct == null ? '\u2013' : (row.pct * 100).toFixed(1) + '%'; tr.appendChild(tdPct);
 
 			// Progress bar
 			var tdProgress = document.createElement('td');
@@ -12853,6 +13128,12 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 		});
 		table.appendChild(tbody);
 		container.appendChild(table);
+		if (_isSwissStd) {
+			var _leg = document.createElement('p');
+			_leg.className = 'tn-rr-std-legend';
+			_leg.textContent = 'Ranked by match points (3 a win, 1 a tie, a bye counts as a win). Tiebreaks: Buchholz (opponents\u2019 points), Sonneborn-Berger, head-to-head, fought wins. A bye adds nothing to tiebreaks.';
+			container.appendChild(_leg);
+		}
 
 		container._tnSetActivePlayer = function(pid) {
 			if (activePlayerId && rowEls[activePlayerId]) rowEls[activePlayerId].classList.remove('tn-rr-std-active');
@@ -12882,8 +13163,8 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 		var champLabel = document.createElement('div');
 		champLabel.className = 'tn-bv-champion-label';
 		// Declared joint winners (tiebreaker declined) share rank 1 — name them all.
-		var champs = stdRows.filter(function(r) { return r.rank === 1; });
-		if (!champs.length) champs = [stdRows[0]];
+		var champs = stdRows.filter(function(r) { return r.placed && r.rank === 1; });
+		if (!champs.length) return;
 		var joint = champs.length > 1;
 		champLabel.textContent = joint ? 'Joint Champions' : 'Champion';
 		champInfo.appendChild(champLabel);
@@ -12918,7 +13199,7 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 		// One chip per player at each podium rank, so tied places (e.g. joint 1st)
 		// all appear; tied chips are labelled 'T-1st'.
 		medals.forEach(function(medal) {
-			var tied = stdRows.filter(function(r) { return r.rank === medal.rank; });
+			var tied = stdRows.filter(function(r) { return r.placed && r.rank === medal.rank; });
 			tied.forEach(function(player) {
 				var card = document.createElement('div');
 				card.className = 'tn-bv-podium-card ' + medal.cls;
@@ -12974,6 +13255,11 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 
 	// ── Round-table renderer (Swiss / Round Robin) — Enhanced ──
 	function renderRoundTable(container, matches, pMap, bracketId) {
+		// Swiss rows left over when fewer fighters remain than were drawn come back voided
+		// and empty: they are not matches, so they are not shown or counted.
+		matches = matches.filter(function(m) {
+			return !(m.Voided && m.Voided !== '0' && !(parseInt(m.Participant1Id) > 0) && !(parseInt(m.Participant2Id) > 0));
+		});
 		// Compute shared stats once (reused by renderEnhancedStandings below)
 		var pids = Object.keys(pMap);
 		var totalPossible = rrMatchTotal(matches, pids, bracketId);
@@ -13218,8 +13504,24 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 		var _savedView = sessionStorage.getItem('tnRRView_' + bracketId);
 		if (_savedView === 'matrix') { btnMatrix.onclick(); }
 
+		// ── No contest: a finished bracket where nobody holds a place (every fighter
+		// annulled or disqualified). Say so instead of showing an empty podium.
+		var _bdNc = TnConfig.bracketData[bracketId];
+		var _stNc = _bdNc && _bdNc.Bracket ? (_bdNc.Bracket.Status || '') : '';
+		if (_stNc === 'complete' || _stNc === 'finalized') {
+			var _srvNc = window.tnServerStandings(bracketId);
+			if (_srvNc && _srvNc.length && !window.tnPlacedRows(_srvNc).length) {
+				var ncBanner = document.createElement('div');
+				ncBanner.className = 'tn-bv-nocontest';
+				ncBanner.innerHTML = '<i class="fas fa-ban" aria-hidden="true"></i> <strong>No contest.</strong> Every fighter in this bracket was disqualified or withdrawn with their matches annulled, so nobody is placed. Set a fighter back to Active from the Brackets tab to restore their results.';
+				container.insertBefore(ncBanner, container.firstChild);
+			}
+		}
+
 		// ── Enhanced standings ──
-		if (completedMatches > 0) {
+		// Also on a finished bracket with nothing fought (everyone else withdrew), so the
+		// remaining fighter is still shown as the winner.
+		if (completedMatches > 0 || _stNc === 'complete' || _stNc === 'finalized') {
 			standingsContainer = document.createElement('div');
 			var stdRows = renderEnhancedStandings(standingsContainer, matches, pMap, function(pid) {
 				setPlayerFocus(pid);
@@ -13230,9 +13532,9 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 			var bd0 = TnConfig.bracketData[bracketId];
 			var bracketSt = bd0 && bd0.Bracket ? (bd0.Bracket.Status || '') : '';
 			// ...but not while a tie for 1st is unresolved (tiebreaker not declined).
-			var _tiedFor1st = (stdRows || []).filter(function(r) { return r.rank === 1; }).length >= 2
+			var _tiedFor1st = (stdRows || []).filter(function(r) { return r.placed && r.rank === 1; }).length >= 2
 				&& parseInt((bd0 && bd0.Bracket && bd0.Bracket.TiebreakerDeclined) || 0) !== 1;
-			if ((bracketSt === 'complete' || bracketSt === 'finalized') && !_tiedFor1st) {
+			if (stdRows && (bracketSt === 'complete' || bracketSt === 'finalized') && !_tiedFor1st) {
 				renderRRChampionBanner(container, stdRows, pMap);
 			}
 
@@ -13246,7 +13548,7 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 				// Tied at rank 1 — group by shared rank from renderEnhancedStandings
 				var topTied = (function() {
 					if (!stdRows || stdRows.length < 2) return [];
-					var grp = stdRows.filter(function(r) { return r.rank === 1; });
+					var grp = stdRows.filter(function(r) { return r.placed && r.rank === 1; });
 					return grp.length >= 2 ? grp : [];
 				})();
 				if (!declined && topTied.length >= 2) {
@@ -13289,30 +13591,34 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 					};
 
 					tbBanner.querySelector('.tn-gf-confirm-yes').onclick = function() {
+						var _yb = this; _yb.disabled = true;
 						var fd = new FormData();
 						fd.append('BracketId', bracketId);
+						if (window.tnTagAction) window.tnTagAction(fd);
 						fetch(TnConfig.uir + 'TournamentAjax/tournament/' + tidRR + '/roundrobintiebreaker', { method:'POST', body:fd })
 							.then(function(r) { return r.json(); })
 							.then(function(d) {
 								if (d.status === 0) refreshTb();
-								else window.tnToast('Error: ' + (d.error || 'Unknown error'));
-							}).catch(function(err) { window.tnToast('Request failed: ' + err); });
+								// Another reeve may have answered the banner first: show the current state.
+								else { window.tnToast(d.error || 'Could not start the tiebreaker.'); refreshTb(); }
+							}).catch(function(err) { _yb.disabled = false; window.tnToast('Request failed: ' + err); });
 					};
 
 					tbBanner.querySelector('.tn-gf-confirm-no').onclick = function() {
 						tnConfirm({
 							title: 'Accept joint winners?',
-							body: 'Accept <strong>' + topTied.length + '</strong> joint winners at 1st place?' + ((stdRows || []).length > topTied.length ? ' The next ranked player will be at ' + tnOrdinal(topTied.length + 1) + '.' : '') + ' <strong>This cannot be undone from the UI.</strong>',
+							body: 'Accept <strong>' + topTied.length + '</strong> joint winners at 1st place?' + ((stdRows || []).length > topTied.length ? ' The next ranked player will be at ' + tnOrdinal(topTied.length + 1) + '.' : '') + ' To undo it later, reset one of the matches.',
 							confirmLabel: 'Accept',
 							danger: true,
 							onConfirm: function() {
 								var fd = new FormData();
 								fd.append('BracketId', bracketId);
+								if (window.tnTagAction) window.tnTagAction(fd);
 								fetch(TnConfig.uir + 'TournamentAjax/tournament/' + tidRR + '/roundrobindecline', { method:'POST', body:fd })
 									.then(function(r) { return r.json(); })
 									.then(function(d) {
 										if (d.status === 0) refreshTb();
-										else window.tnToast('Error: ' + (d.error || 'Unknown error'));
+										else { window.tnToast(d.error || 'Could not accept joint winners.'); refreshTb(); }
 									}).catch(function(err) { window.tnToast('Request failed: ' + err); });
 							}
 						});
@@ -13418,6 +13724,9 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 			var sel = document.getElementById('tn-bv-bracket-select');
 			var bid = sel ? parseInt(sel.value) : firstBracketId();
 			if (bid) tnRenderBracketViz(bid);
+		} else if (name === 'brackets' && window._tnCardsDirty && Object.keys(window._tnCardsDirty).length && window.tnRefreshBracketCard) {
+			var _dirty = Object.keys(window._tnCardsDirty); window._tnCardsDirty = {};
+			window.tnRefreshBracketCard(_dirty);
 		} else if (name === 'standings' && window._tnStandingsDirty && typeof tnRefreshStandings === 'function') {
 			window._tnStandingsDirty = false;
 			tnRefreshStandings(null, true).then(function(ok) { if (!ok) window._tnStandingsDirty = true; });
@@ -13549,6 +13858,8 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 		p1Name = p1 ? (p1.Alias || p1.Persona || '—') : '—';
 		p2Name = p2 ? (p2.Alias || p2.Persona || '—') : '—';
 		document.getElementById('tn-recordresult-match-id').value = match.MatchId;
+		var _ovIds = document.getElementById(OVERLAY);
+		if (_ovIds) { _ovIds.setAttribute('data-p1', parseInt(match.Participant1Id, 10) || 0); _ovIds.setAttribute('data-p2', parseInt(match.Participant2Id, 10) || 0); _ovIds.setAttribute('data-bid', parseInt(match.BracketId, 10) || 0); }
 		document.getElementById('tn-rr-p1-name').textContent = p1Name;
 		document.getElementById('tn-rr-p2-name').textContent = p2Name;
 		var opt1 = document.getElementById('tn-rr-opt-p1wins');
@@ -13603,6 +13914,41 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 		// the loaded pips for pip-based results; forfeit/DQ results have no pips so the
 		// preset value survives).
 		document.getElementById('tn-rr-result').value = _isEdit ? (match.Result || '') : '';
+		// A recorded result cannot be overwritten: offer to reset it here (then record the
+		// correct one), or say why it cannot be reset yet. Save stays hidden until then.
+		var _note = document.getElementById('tn-rr-edit-note'), _sv = document.getElementById('tn-recordresult-submit');
+		var _rsBtn = document.getElementById('tn-rr-edit-reset');
+		if (_note) _note.hidden = !_isEdit;
+		if (_sv) _sv.style.display = _isEdit ? 'none' : '';
+		if (_isEdit && _rsBtn) {
+			var _why = (TnConfig.canManage && window.tnMatchResetBlock) ? window.tnMatchResetBlock(match) : (TnConfig.canManage ? '' : 'Only an organizer can reset a recorded result.');
+			_rsBtn.style.display = _why ? 'none' : '';
+			_rsBtn.disabled = false;
+			document.getElementById('tn-rr-edit-text').textContent = _why
+				? 'This match already has a result. ' + _why
+				: 'This match already has a result. To change it, reset it, then record the correct result.';
+			_rsBtn.onclick = function() {
+				_rsBtn.disabled = true;
+				var rfd = new FormData();
+				if (window.tnTagAction) window.tnTagAction(rfd);
+				fetch(TnConfig.uir + 'TournamentAjax/match/' + match.MatchId + '/' + TnConfig.tournamentId + '/reset', { method: 'POST', body: rfd })
+					.then(function(r) { return r.json(); })
+					.then(function(d) {
+						if (!d || d.status !== 0) { _rsBtn.disabled = false; tnShowFeedback('tn-recordresult-feedback', (d && d.error) ? d.error : 'Reset failed.', false); return; }
+						if (typeof d.seq === 'number' && window.tnCollabBumpSeq) window.tnCollabBumpSeq(d.seq);
+						// Now an open match: clear the old result and let the reeve record the right one.
+						bouts = [null, null, null, null, null, null, null, null, null];
+						document.getElementById('tn-rr-result').value = '';
+						if (_note) _note.hidden = true;
+						if (_sv) _sv.style.display = '';
+						document.getElementById('tn-rr-round-info').textContent = document.getElementById('tn-rr-round-info').textContent.replace(' \u00b7 Editing recorded result', '');
+						renderPips();
+						tnShowFeedback('tn-recordresult-feedback', 'Result cleared' + (d.redrawnRounds && d.redrawnRounds.length ? ' (round ' + d.redrawnRounds.join(', ') + ' pairings will be redrawn)' : '') + '. Record the correct result.', true);
+						if (typeof window.tnRefreshAndRender === 'function') window.tnRefreshAndRender(match.BracketId);
+					})
+					.catch(function() { _rsBtn.disabled = false; tnShowFeedback('tn-recordresult-feedback', 'Request failed.', false); });
+			};
+		}
 		document.getElementById('tn-rr-bout-score').textContent = '';
 		renderPips();
 		tnHideFeedback('tn-recordresult-feedback');
@@ -13636,6 +13982,12 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 			var score   = (p1w + p2w > 0) ? (winnerW + '-' + loserW) : '';
 
 			if (!result) { tnShowFeedback('tn-recordresult-feedback', 'Choose who won before saving.', false); var _fb = document.getElementById('tn-recordresult-feedback'); if (_fb) _fb.setAttribute('data-tn-pick-prompt', '1'); return; }
+			// A plain win must agree with the bouts entered (the server refuses it otherwise).
+			if ((result === '1-wins' && p2w > p1w) || (result === '2-wins' && p1w > p2w)) {
+				var _bw = p2w > p1w ? p2Name : p1Name;
+				tnShowFeedback('tn-recordresult-feedback', 'The bouts entered show ' + _bw + ' winning ' + Math.max(p1w, p2w) + '-' + Math.min(p1w, p2w) + '. Clear the bouts or pick ' + _bw + '.', false);
+				return;
+			}
 
 			var url = TnConfig.uir + 'TournamentAjax/match/' + matchId + '/' + tid;
 			btn.disabled = true;
@@ -13647,6 +13999,8 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 			fd.append('Score',  score);
 			fd.append('Bouts',  JSON.stringify(bouts.filter(function(b) { return b !== null; })));
 			fd.append('ActionId', actionId);
+			var _ovP = document.getElementById(OVERLAY);
+			if (_ovP && _ovP.hasAttribute('data-p1')) { fd.append('Participant1Id', _ovP.getAttribute('data-p1')); fd.append('Participant2Id', _ovP.getAttribute('data-p2')); }
 
 			fetch(url, { method:'POST', body:fd })
 				.then(function(r) { return r.json(); })
@@ -13679,6 +14033,8 @@ window.tnMobileBracketMore = function(bracketId, tournamentId, isTeam, editData)
 							}
 						}, 400);
 					} else {
+						if (window.tnUnregisterAction) window.tnUnregisterAction(actionId);
+						if (window.tnHandleStaleResult(d, _ovP ? _ovP.getAttribute('data-bid') : 0)) return;
 						tnShowFeedback('tn-recordresult-feedback', (d && d.error) ? d.error : 'Failed to save result.', false);
 					}
 				})
@@ -13842,17 +14198,48 @@ window.tnEditAlias = function(btn){
 		var li = menuItemEl && menuItemEl.closest ? menuItemEl.closest('li') : null;
 		var card = li && li.closest ? li.closest('.tn-bracket-card') : null;
 		var method = card ? card.getAttribute('data-method') : '';
-		// Only round-robin needs the forfeit/annul choice; others apply status directly.
-		if (method !== 'round-robin') { window.tnSetParticipantStatus(pid, status, bid, menuItemEl, ''); return; }
+		var _bdW = (TnConfig.bracketData || {})[bid];
+		var bst = (_bdW && _bdW.Bracket && _bdW.Bracket.Status) || (card && card.getAttribute('data-status')) || 'setup';
+		var openMenuW = menuItemEl && menuItemEl.closest ? menuItemEl.closest('.tn-status-menu') : null;
+		// Already in that status: nothing to do.
+		if (menuItemEl && menuItemEl.classList && menuItemEl.classList.contains('tn-sm-active')) { if (openMenuW) window.tnCloseStatusMenu(openMenuW, true); return; }
+		var _pW = (_bdW && _bdW.Participants || []).find(function(p) { return parseInt(p.ParticipantId, 10) === parseInt(pid, 10); });
+		var pName = _pW ? (_pW.Alias || _pW.Persona || 'This fighter') : ((li && li.querySelector('.tn-alias-text')) ? li.querySelector('.tn-alias-text').textContent.trim() : 'This fighter');
+		// Before the draw nothing is played: the fighter is just left out of it.
+		if (bst === 'setup' || !bst) { window.tnSetParticipantStatus(pid, status, bid, menuItemEl, ''); return; }
+		// Round robin asks Forfeit or Annul (below); every other running format says what happens.
+		if (method !== 'round-robin') {
+			if (openMenuW) window.tnCloseStatusMenu(openMenuW, true);
+			var dq = status === 'disqualified';
+			var what;
+			if (method === 'single' || method === 'double') what = dq
+				? 'Their open match goes to the opponent, and they lose their place: a disqualified fighter is not placed.'
+				: 'Their open match goes to the opponent. They keep the place they reached (for example, a finalist who withdraws is 2nd).';
+			else if (method === 'swiss') what = dq ? 'Their remaining matches go to their opponents and they are not placed.' : 'Their remaining matches count as losses; they keep their record and place.';
+			else if (method === 'ironman') what = dq ? 'They stop fighting and are not placed.' : 'They stop fighting and keep their wins.';
+			else if (method === 'points') what = dq ? 'Their scores are locked and they are not placed.' : 'Scoring stops for them; they keep their score.';
+			else what = '';
+			tnConfirm({
+				title: (dq ? 'Disqualify ' : 'Withdraw ') + pName + '?',
+				body: '<p style="margin:0">' + tnEsc(what) + ' Set them back to Active to undo this.</p>',
+				confirmLabel: dq ? 'Disqualify' : 'Withdraw',
+				danger: true,
+				onConfirm: function() { window.tnSetParticipantStatus(pid, status, bid, menuItemEl, ''); }
+			});
+			return;
+		}
 
 		var verb = (status === 'disqualified') ? 'Disqualify' : 'Withdraw';
+		// The last fighter still active: nothing would be left to rank.
+		var _actLeft = (_bdW && _bdW.Participants || []).filter(function(p) { var s2 = String(p.Status || 'active').toLowerCase(); return s2 !== 'withdrawn' && s2 !== 'disqualified'; }).length;
+		var _lastWarn = _actLeft <= 2 ? '<p class="tn-confirm-warn"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i> After this, fewer than two fighters are still active, so the bracket ends. With Annul, ' + (_actLeft <= 1 ? 'no results will remain (No contest).' : 'only the remaining fighter keeps a place.') + '</p>' : '';
 		function openModal(defMode) {
 			// Close the ⋮ status menu so it doesn't linger behind the confirm.
 			var openMenu = menuItemEl && menuItemEl.closest ? menuItemEl.closest('.tn-status-menu') : null;
 			if (openMenu) window.tnCloseStatusMenu(openMenu, true);
 			tnConfirm({
 				title: verb + ' participant',
-				body:
+				body: _lastWarn +
 					'<p style="margin:0 0 10px">How should this round-robin participant\u2019s matches be resolved?</p>' +
 					'<label style="display:block;margin-bottom:8px;cursor:pointer"><input type="radio" name="tn-wd-mode" value="forfeit"' + (defMode === 'forfeit' ? ' checked' : '') + '> <strong>Forfeit</strong> \u2014 already-fought matches stand; remaining matches become wins for their opponents.</label>' +
 					'<label style="display:block;cursor:pointer"><input type="radio" name="tn-wd-mode" value="annul"' + (defMode === 'annul' ? ' checked' : '') + '> <strong>Annul</strong> \u2014 all of their matches stop counting toward everyone\u2019s standings.</label>',
@@ -13893,7 +14280,13 @@ window.tnEditAlias = function(btn){
 		}
 	};
 		window.tnSetParticipantStatus = function(pid, status, bid, menuItemEl, mode) {
-	var fd = new FormData();
+			// Picking the status the fighter already has changes nothing.
+			if (status === 'active' && menuItemEl && menuItemEl.classList && menuItemEl.classList.contains('tn-sm-active')) {
+				var _om = menuItemEl.closest ? menuItemEl.closest('.tn-status-menu') : null;
+				if (_om) window.tnCloseStatusMenu(_om, true);
+				return;
+			}
+			var fd = new FormData();
 	fd.append('ParticipantId', pid);
 	fd.append('Status', status);
 	fd.append('TournamentId', TnConfig.tournamentId);
@@ -13950,11 +14343,14 @@ window.tnEditAlias = function(btn){
 				// Reflect bracket changes (walkover advancement / completion) immediately.
 				if (typeof window.tnRefreshAndRender === 'function') window.tnRefreshAndRender(bid);
 			} else {
-				window.tnToast((d && d.error) ? d.error : 'Failed to update status.');
+				window.tnToast((d && d.error) ? d.error : 'Failed to update status.', 6000);
+				// The card may be stale (another device finished the bracket): show the current one.
+				if (window.tnRefreshBracketCard) window.tnRefreshBracketCard(bid);
+				if (typeof window.tnRefreshAndRender === 'function') window.tnRefreshAndRender(bid);
 			}
-		})
-		.catch(function() { window.tnToast('Network error updating status.'); });
-};
+			})
+			.catch(function() { window.tnToast('Network error updating status.'); });
+			};
 
 // Close status menus when clicking elsewhere
 document.addEventListener('click', function(e) {
@@ -13976,7 +14372,19 @@ window.tnShowStaleWarning = function() {
 	cont.insertBefore(w, cont.firstChild);
 };
 
-window.tnSubmitQuickResult = function(matchId, result, event) {
+// A result post refused because the match changed on another device (stale: 1):
+// close whatever entry is open, say so, and repaint the bracket from the server.
+window.tnHandleStaleResult = function(d, bid) {
+	if (!d || !d.stale) return false;
+	var ov = document.getElementById('tn-recordresult-overlay');
+	if (ov && ov.classList.contains('tn-open')) tnCloseModal('tn-recordresult-overlay');
+	window.tnToast(d.error || 'This match changed. Check the fighters and record again.', 5000, { assertive: true });
+	var b = parseInt(bid, 10) || 0;
+	if (!b) { var _s = document.getElementById('tn-bv-bracket-select'); b = _s ? (parseInt(_s.value, 10) || 0) : 0; }
+	if (b && typeof window.tnRefreshAndRender === 'function') window.tnRefreshAndRender(b);
+	return true;
+};
+window.tnSubmitQuickResult = function(matchId, result, event, p1Id, p2Id) {
 	if (event) event.stopPropagation();
 	var btn = (event && event.currentTarget) ? event.currentTarget : ((event && event.target) ? event.target : null);
 	if (btn) btn.disabled = true;
@@ -14007,6 +14415,10 @@ window.tnSubmitQuickResult = function(matchId, result, event) {
 	fd.append('Score', '');
 	fd.append('Bouts', '[]');
 	fd.append('ActionId', actionId);
+	// The two fighters the reeve was looking at: the server refuses the result if the
+	// match changed since (another device reset or re-recorded a feeder).
+	if (p1Id == null && matchObj) { p1Id = matchObj.Participant1Id; p2Id = matchObj.Participant2Id; }
+	if (p1Id != null) { fd.append('Participant1Id', parseInt(p1Id, 10) || 0); fd.append('Participant2Id', parseInt(p2Id, 10) || 0); }
 
 	fetch(TnConfig.uir + 'TournamentAjax/match/' + matchId + '/' + tid, {method:'POST', body:fd})
 		.then(function(r) { return r.json(); })
@@ -14035,6 +14447,8 @@ window.tnSubmitQuickResult = function(matchId, result, event) {
 				// Reject — roll back the optimistic change and tell the reeve why.
 				if (matchObj) { matchObj.Result = prevResult; delete matchObj._pending; if (typeof tnRenderBracketViz === 'function') tnRenderBracketViz(bid); }
 				if (btn) btn.disabled = false;
+				if (window.tnUnregisterAction) window.tnUnregisterAction(actionId);
+				if (window.tnHandleStaleResult(d, bid)) return;
 				if (window.tnToast) window.tnToast((d && d.error) ? d.error : 'Result not saved — it may have just been recorded by someone else.');
 			}
 		})
@@ -14932,6 +15346,10 @@ html[data-theme="dark"] .tn-team-chip { background:#2a4a6b; color:#90cdf4; }
 			fd.append('Score', '');
 			fd.append('Bouts', JSON.stringify(compact));
 			fd.append('ActionId', actionId);
+			// The fighters on the card: refused (stale) if the match changed on another device.
+			var _dkBid = deckBid || (function(){ var s = $('tn-bv-bracket-select'); return s ? parseInt(s.value, 10) : 0; })();
+			var _dkM = (_dkBid && TnConfig.bracketData[_dkBid] && TnConfig.bracketData[_dkBid].Matches || []).find(function(mm){ return String(mm.MatchId) === String(matchId); });
+			if (_dkM) { fd.append('Participant1Id', parseInt(_dkM.Participant1Id, 10) || 0); fd.append('Participant2Id', parseInt(_dkM.Participant2Id, 10) || 0); }
 			// #32: surface WHY the save failed. Pass the server's error (or the
 			// desktop concurrent-edit copy) so the organizer isn't left with only a
 			// red flash and no reason.
@@ -14964,6 +15382,8 @@ html[data-theme="dark"] .tn-team-chip { background:#2a4a6b; color:#90cdf4; }
 							window.tnResultRecordedToast(matchId, _bid);
 						}
 					} else {
+						if (window.tnUnregisterAction) window.tnUnregisterAction(actionId);
+						if (d && d.stale) { delete trackState[matchId]; window.tnHandleStaleResult(d, _dkBid); return; }
 						restoreBouts(d && d.error ? d.error : null);
 					}
 				})
@@ -15066,21 +15486,17 @@ html[data-theme="dark"] .tn-team-chip { background:#2a4a6b; color:#90cdf4; }
 		// ====================================================================
 		var _imAvatarColors = ['#c53030','#276749','#2b6cb0','#975a16','#6b46c1','#c05621','#0b7285','#b83280','#4c51bf','#2c7a7b'];
 
-		// Read the ironman timer lock state from the SAME localStorage key the
-		// desktop renderIronmanView uses. Unlocked => fights can be recorded.
+		// Fights can be recorded while the bracket runs and its shared clock (if any) is
+		// running, including the short grace after time is up. Same rule as desktop.
 		function imTimerUnlocked(bid, bd){
-			var durMs = (parseInt((bd.Bracket && bd.Bracket.DurationMinutes) || 0, 10) || 0) * 60000;
-			if (durMs === 0) return true; // no timer configured => always open
-			var st = null;
-			try { st = JSON.parse(localStorage.getItem('tn_im_timer_' + bid) || 'null'); } catch(e){}
-			if (!st || !st.startedAt) return false;		  // not started => locked
-			if (st.endedAt) return false;					 // ended => locked
-			if (st.graceStartedAt){						   // in grace => still open briefly
-				return (Date.now() - st.graceStartedAt) < 10000;
-			}
-			if (st.pausedAt) return true;					 // paused => recording still allowed
-			return true;									  // running
+			var b = bd.Bracket || {};
+			if (b.Status !== 'active') return false;
+			var t = b.Timer;
+			if (!t) return true;
+			if (t.State !== 'running') return false;
+			return (window.tnIronmanRemaining ? window.tnIronmanRemaining(t) : 1) + 10 > 0;
 		}
+		function imOut(p){ var st = String((p && p.Status) || 'active').toLowerCase(); return st === 'withdrawn' || st === 'disqualified'; }
 
 		function renderIronmanDeck(bid, bd){
 			var H = window.tnIronmanHelpers;
@@ -15148,9 +15564,12 @@ html[data-theme="dark"] .tn-team-chip { background:#2a4a6b; color:#90cdf4; }
 			var rCompleted = completed.filter(function(m){ return (parseInt(m.RingNumber)||1) === _imDeckRing; });
 			var fightNum   = rCompleted.length + 1;
 
-			// Display king default (Nth seed) when no fights yet — mirrors desktop.
-			if (!kingId && seedSorted.length > 0){
-				kingId = parseInt(seedSorted[(_imDeckRing - 1) % seedSorted.length].ParticipantId) || 0;
+			// A withdrawn / disqualified fighter holds no ring. Display king default (Nth
+			// active seed) when no fights yet — mirrors desktop.
+			if (kingId && imOut(pMap[kingId])) kingId = 0;
+			var _actSeeds = seedSorted.filter(function(sp){ return !imOut(sp); });
+			if (!kingId && _actSeeds.length > 0){
+				kingId = parseInt(_actSeeds[(_imDeckRing - 1) % _actSeeds.length].ParticipantId) || 0;
 			}
 
 			// Challenger queue for this ring: order from computeQueue, then drop
@@ -15158,7 +15577,7 @@ html[data-theme="dark"] .tn-team-chip { background:#2a4a6b; color:#90cdf4; }
 			// current king. Same exclusion intent as desktop's cross-ring blocking.
 			var excludeIds = kingId ? [kingId] : [];
 			var queue = H.computeQueue(completed, pMap, excludeIds).filter(function(pidv){
-				return !(allKingRing[pidv] !== undefined && allKingRing[pidv] !== _imDeckRing);
+				return !imOut(pMap[pidv]) && !(allKingRing[pidv] !== undefined && allKingRing[pidv] !== _imDeckRing);
 			});
 			var nextChallengerId = queue.length ? queue[0] : 0;
 
@@ -15269,7 +15688,12 @@ html[data-theme="dark"] .tn-team-chip { background:#2a4a6b; color:#90cdf4; }
 				} else if (!unlocked){
 					var lk = document.createElement('div');
 					lk.className = 'tn-imd-locked';
-					lk.innerHTML = '<i class="fas fa-lock"></i> Start the timer to record fights';
+					var _dB = bd.Bracket || {}, _dT = _dB.Timer;
+					lk.innerHTML = '<i class="fas fa-lock"></i> ' + ((_dB.Status === 'complete' || _dB.Status === 'finalized')
+						? 'This ironman is finished. Reopen it from the timer bar to record more fights.'
+						: (_dB.Status !== 'active' ? 'Start the ironman to record fights.'
+						: (_dT && _dT.State === 'paused' ? 'The clock is paused: resume it to record fights.'
+						: (_dT && _dT.State === 'ended' ? 'Time is up: add time to record more fights.' : 'Start the clock to record fights.'))));
 					lead.appendChild(lk);
 				}
 			} else {
@@ -15281,6 +15705,29 @@ html[data-theme="dark"] .tn-team-chip { background:#2a4a6b; color:#90cdf4; }
 				lead.appendChild(empty);
 			}
 			wrap.appendChild(lead);
+
+			// Take back the latest fight on this ring (a mis-tap), with the same in-page confirm.
+			if (TnConfig.canRecordResult && (bd.Bracket || {}).Status === 'active' && rCompleted.length) {
+				var _lastF = rCompleted[rCompleted.length - 1];
+				var _lwId = H.getWinnerId(_lastF);
+				var _lwNm = pMap[_lwId] ? (pMap[_lwId].Alias || pMap[_lwId].Persona || '?') : '?';
+				var undoRow = document.createElement('div');
+				undoRow.className = 'tn-imd-undo-row';
+				var undoB = document.createElement('button');
+				undoB.type = 'button';
+				undoB.className = 'tn-btn tn-btn-ghost tn-btn-sm tn-im-undo-btn';
+				undoB.innerHTML = '<i class="fas fa-undo-alt" aria-hidden="true"></i> Undo fight #' + rCompleted.length + ' (' + tnEsc(_lwNm) + ' won)';
+				undoB.onclick = function() {
+					tnConfirm({
+						title: 'Undo fight #' + rCompleted.length + (ringCount > 1 ? ' on ring ' + _imDeckRing : '') + '?',
+						body: '<strong>' + tnEsc(_lwNm) + '</strong> won fight #' + rCompleted.length + '. Undoing it takes that win back and the ring goes back to whoever held it before.',
+						confirmLabel: 'Undo fight', danger: true,
+						onConfirm: function() { window.tnIronmanUndo(bid, _imDeckRing, parseInt(_lastF.Order, 10) || 0, undoB); }
+					});
+				};
+				undoRow.appendChild(undoB);
+				wrap.appendChild(undoRow);
+			}
 
 			// On-deck challenger queue (next up to 3 after the current challenger).
 			var onDeckIds = queue.slice(1, 4);
@@ -16339,7 +16786,12 @@ window.tnMethodAllowsTie = function(method) { return method === 'round-robin' ||
 				var sel = document.getElementById('tn-bv-bracket-select');
 				var curBid = sel ? parseInt(sel.value) : 0;
 				if (bid === curBid && typeof tnRenderBracketViz === 'function') {
-					if (window.tnQrEntryOpen && window.tnQrEntryOpen()) {
+					if (window.tnQrEntryOpen && window.tnQrEntryOpen() && window.tnQrOpenMatchChanged && window.tnQrOpenMatchChanged(bid)) {
+						// The match under the open quick-result bar changed on another device: its
+						// buttons are stale, so close it and repaint rather than invite a wrong result.
+						tnRenderBracketViz(bid);
+						if (window.tnToast) window.tnToast('The match you had open changed on another device. Check the fighters and record again.', 5000);
+					} else if (window.tnQrEntryOpen && window.tnQrEntryOpen()) {
 						// Local user has an open quick-result bar on the on-screen bracket —
 						// deferring avoids destroying their in-progress entry. The poll loop
 						// flushes _tnPendingRerenderBid once the bar is closed.
@@ -16347,12 +16799,30 @@ window.tnMethodAllowsTie = function(method) { return method === 'round-robin' ||
 					} else if (window.TnQuickBracket && window.TnQuickBracket.holdRepaint(bid)) {
 						// Quick Bracket editor open on this draft: the data above is stored; the
 						// repaint is withheld and happens once when the editor closes.
+					} else if (document.activeElement && document.activeElement.closest && document.activeElement.closest('#tn-bv-container .tn-points-wrap')) {
+						// A scorer is typing in the points grid: patch peers' scores in place; if the
+						// grid changed shape, repaint once they leave the cell.
+						if (!(window.tnPointsPatch && window.tnPointsPatch(bid))) {
+							var _ae = document.activeElement;
+							_ae.addEventListener('blur', function onBlur() {
+							_ae.removeEventListener('blur', onBlur);
+							// Let the cell's own save land first, so the repaint shows it.
+							var _try = function() { if (document.querySelector('#tn-bv-container [data-tn-saving="1"]')) { setTimeout(_try, 150); return; } tnRenderBracketViz(bid); };
+							setTimeout(_try, 50);
+						});
+						}
 					} else {
 						tnRenderBracketViz(bid);
 					}
 				}
 				if (typeof tnRenderLeaderboard === 'function') tnRenderLeaderboard();
-			};
+					// Keep the Brackets-tab card (status, roster menus, placements) in step with the
+					// other device too, so a stale card cannot offer actions on a finished bracket.
+					// Off-screen cards are refreshed when the Brackets tab is next opened.
+					var _bkPanel = document.getElementById('tn-tab-brackets');
+					if (_bkPanel && _bkPanel.style.display !== 'none') { if (window.tnAfterResultRecorded) window.tnAfterResultRecorded(bid); }
+					else { window._tnCardsDirty = window._tnCardsDirty || {}; window._tnCardsDirty[bid] = true; }
+				};
 			// #19: a Points bracket's per-cell standings live outside the matches payload,
 			// so a peer's point_score/points_round change would otherwise never show. Pull
 			// fresh standings before re-rendering (non-fatal if the endpoint is unavailable).
@@ -16418,7 +16888,7 @@ window.tnMethodAllowsTie = function(method) { return method === 'round-robin' ||
 			var _isPeer = !selfId || parseInt(ev.ActorId, 10) !== selfId;
 			if (_isPeer) peerTouched = true;
 			// A peer's placement/removal can add a registrant or change their brackets.
-			if (ev.Type === 'participant_placed' || ev.Type === 'participant_removed') rosterTouched = true;
+			if (ev.Type === 'participant_placed' || ev.Type === 'participant_removed' || ev.Type === 'registration_status') rosterTouched = true;
 			// #10: a bracket-scoped event ('bracket_updated' etc.) refetches that
 			// bracket; a tournament-scoped 'tournament_updated' (no bracket id) does
 			// a light bracket-list refresh instead of a per-bracket refetch.
@@ -17123,6 +17593,37 @@ window.tnMethodAllowsTie = function(method) { return method === 'round-robin' ||
 		});
 	}
 
+	// Cells whose save failed for lack of a connection: retried on "online" or by tapping Retry.
+	var _unsaved = [];
+	function clearUnsaved(cellEl) {
+		cellEl.classList.remove('tn-points-unsaved');
+		var r = cellEl.querySelector('.tn-points-retry');
+		if (r) r.parentNode.removeChild(r);
+		_unsaved = _unsaved.filter(function(u) { return u.cell !== cellEl; });
+	}
+	function markUnsaved(cellEl, bid, pid, round, value) {
+		clearUnsaved(cellEl);
+		cellEl.classList.add('tn-points-unsaved');
+		setCellStatus(cellEl, 'tn-error');
+		var st = cellEl.querySelector('.tn-points-status');
+		if (st) st.setAttribute('data-tip', 'Not saved: no connection');
+		var btn = document.createElement('button');
+		btn.type = 'button';
+		btn.className = 'tn-points-retry';
+		btn.innerHTML = 'Not saved <span>Retry</span>';
+		btn.setAttribute('aria-label', 'Score not saved. Retry');
+		btn.onclick = function(ev) { ev.stopPropagation(); retryOne(cellEl, bid, pid, round, value); };
+		cellEl.appendChild(btn);
+		_unsaved.push({ cell: cellEl, bid: bid, pid: pid, round: round, value: value });
+	}
+	function retryOne(cellEl, bid, pid, round, value) {
+		if (cellEl.dataset.tnSaving === '1') return;
+		cellEl.dataset.tnSaving = '1';
+		postSave(bid, pid, round, value, cellEl);
+	}
+	window.addEventListener('online', function() {
+		_unsaved.slice().forEach(function(u) { if (u.cell.isConnected) retryOne(u.cell, u.bid, u.pid, u.round, u.value); });
+	});
 	function postSave(bid, pid, round, value, cellEl) {
 		setCellStatus(cellEl, 'tn-saving');
 		var actionId = window.tnNewActionId ? window.tnNewActionId() : '';
@@ -17141,10 +17642,14 @@ window.tnMethodAllowsTie = function(method) { return method === 'round-robin' ||
 			.then(function(j){
 				// #31: release the in-flight guard now that the request resolved.
 				cellEl.dataset.tnSaving = ''; cellEl.style.pointerEvents = '';
-				if (j.status !== 0) throw new Error(j.error || 'Save failed');
+				if (j.status !== 0) { var _se = new Error(j.error || 'Save failed'); _se.tnServer = true; throw _se; }
 				if (typeof j.seq === 'number' && window.tnCollabBumpSeq) window.tnCollabBumpSeq(j.seq);
 				var pts = (j.detail && j.detail.Cell) ? j.detail.Cell.Points : null;
 				cellEl.dataset.value = (pts === null || pts === undefined) ? '' : pts;
+				clearUnsaved(cellEl);
+				// Show the stored value (e.g. "8,5" is stored as 8.50).
+				var _inp = cellEl.querySelector('.tn-points-input');
+				if (_inp && document.activeElement !== _inp) _inp.value = cellEl.dataset.value;
 				setCellStatus(cellEl, 'tn-saved');
 				setTimeout(function(){
 					var s = cellEl.querySelector('.tn-points-status');
@@ -17152,6 +17657,7 @@ window.tnMethodAllowsTie = function(method) { return method === 'round-robin' ||
 				}, 800);
 				if (j.detail && j.detail.Standings) {
 					renderStandings(bid, j.detail.Standings, cellEl);
+					if (window.tnPointsRefreshGap) window.tnPointsRefreshGap(bid, j.detail.Standings, cellEl);
 					// Keep the cached standings current so any later re-render of the
 					// Run view (e.g. after Finalize) shows the saved scores.
 					if (TnConfig.bracketData && TnConfig.bracketData[bid]) TnConfig.bracketData[bid].PointStandings = j.detail.Standings;
@@ -17163,14 +17669,24 @@ window.tnMethodAllowsTie = function(method) { return method === 'round-robin' ||
 			.catch(function(e){
 				// #31: release the in-flight guard on failure too, so the cell stays usable.
 				cellEl.dataset.tnSaving = ''; cellEl.style.pointerEvents = '';
-				// Roll the optimistic pip selection back to the last saved value.
-				var _saved = cellEl.dataset.value || '';
-				cellEl.querySelectorAll('.tn-pip').forEach(function(s){
-					s.classList.toggle('tn-pip-selected', _saved !== '' && parseFloat(s.dataset.val) === parseFloat(_saved));
-				});
-				setCellStatus(cellEl, 'tn-error');
-				var s = cellEl.querySelector('.tn-points-status');
-				if (s) s.setAttribute('data-tip', String(e.message || e));
+				var offline = !(e && e.tnServer);
+				if (!offline) {
+					// The server refused the value: roll back to the last saved value and say why.
+					var _saved = cellEl.dataset.value || '';
+					cellEl.querySelectorAll('.tn-pip').forEach(function(s){
+						s.classList.toggle('tn-pip-selected', _saved !== '' && parseFloat(s.dataset.val) === parseFloat(_saved));
+					});
+					var _ri = cellEl.querySelector('.tn-points-input');
+					if (_ri && document.activeElement !== _ri) _ri.value = _saved;
+					setCellStatus(cellEl, 'tn-error');
+					var s = cellEl.querySelector('.tn-points-status');
+					if (s) s.setAttribute('data-tip', String(e.message || e));
+					if (window.tnToast) window.tnToast('Score not saved: ' + String(e.message || e), 5000);
+					return;
+				}
+				// No connection: keep what was typed, mark the cell "Not saved" with a Retry, and
+				// retry by itself when the connection comes back.
+				markUnsaved(cellEl, bid, pid, round, value);
 				console.log('[points] save failed', e);
 			});
 	}
@@ -17209,6 +17725,39 @@ window.tnMethodAllowsTie = function(method) { return method === 'round-robin' ||
 		postSave(bid, pid, round, willClear ? null : clickedVal, cell);
 	});
 
+	// A peer saved a score while this reeve is typing in the grid: patch the other cells,
+	// totals and ribbon in place instead of repainting (which would drop the focus and
+	// the half-typed value). Returns false when the grid's shape changed (repaint needed).
+	window.tnPointsPatch = function(bid) {
+		var wrap = document.querySelector('#tn-bv-container .tn-points-wrap[data-bid="' + bid + '"]');
+		var bd = TnConfig.bracketData[bid];
+		if (!wrap || !bd || !bd.Bracket) return false;
+		var rounds = parseInt(bd.Bracket.PointRounds, 10) || 0;
+		if (String(rounds) !== String(wrap.dataset.rounds) || bd.Bracket.Status !== 'active') return false;
+		var rows = bd.PointStandings || [];
+		if (rows.length !== wrap.querySelectorAll('tbody tr[data-pid]').length) return false;
+		var ae = document.activeElement, ok = true;
+		rows.forEach(function(row) {
+			var tr = wrap.querySelector('tr[data-pid="' + row.ParticipantId + '"]');
+			if (!tr) { ok = false; return; }
+			for (var r = 1; r <= rounds; r++) {
+				var cell = tr.querySelector('td.tn-points-cell[data-round="' + r + '"]');
+				if (!cell || (ae && cell.contains(ae)) || cell.dataset.tnSaving === '1' || cell.classList.contains('tn-points-unsaved')) continue;
+				var v = row.RoundScores ? row.RoundScores[r - 1] : null;
+				v = (v == null) ? '' : String(v);
+				cell.dataset.value = v;
+				var inp = cell.querySelector('.tn-points-input');
+				if (inp) inp.value = v;
+				cell.querySelectorAll('.tn-pip').forEach(function(pp) { pp.classList.toggle('tn-pip-selected', v !== '' && parseFloat(pp.dataset.val) === parseFloat(v)); });
+				var ro = cell.querySelector('.tn-points-readonly');
+				if (ro) ro.textContent = v !== '' ? v : '-';
+			}
+		});
+		if (!ok) return false;
+		renderStandings(bid, rows, wrap.querySelector('td'));
+		if (window.tnPointsRefreshGap) window.tnPointsRefreshGap(bid, rows, wrap.querySelector('td'));
+		return true;
+	};
 	// Expose helpers for Task 11 (open-mode input) and Task 12 (Add Round)
 	window.tnPointsPostSave = postSave;
 	window.tnPointsRenderStandings = renderStandings;
@@ -17223,7 +17772,11 @@ window.tnMethodAllowsTie = function(method) { return method === 'round-robin' ||
 (function(){
 	function validateOpen(v) {
 		if (v === '' || v === null) return { ok:true, value:null };
-		if (!/^\d+(\.\d{1,2})?$/.test(v)) return { ok:false, error:'Use non-negative decimal (<=2 dp).' };
+		// A comma is a decimal point too ("8,5" = 8.5); ".5" and "5." are fine.
+		v = String(v).trim().replace(',', '.');
+		if (/^\./.test(v)) v = '0' + v;
+		if (/\.$/.test(v)) v = v.slice(0, -1);
+		if (!/^\d+(\.\d{1,2})?$/.test(v)) return { ok:false, error:'Use a number with up to 2 decimals, e.g. 8.25.' };
 		var f = parseFloat(v);
 		if (f < 0 || f > 999.99) return { ok:false, error:'Out of range (0-999.99).' };
 		return { ok:true, value:f.toFixed(2) };
@@ -17241,7 +17794,7 @@ window.tnMethodAllowsTie = function(method) { return method === 'round-robin' ||
 		var prev  = cell.dataset.value || '';
 
 		var prevNum = (prev === '') ? null : parseFloat(prev);
-		var rawNum  = (raw === '')  ? null : parseFloat(raw);
+		var rawNum  = (raw === '')  ? null : parseFloat(raw.replace(',', '.'));
 		if (prevNum === rawNum) return;
 		if (prevNum === null && rawNum === null) return;
 
@@ -17263,6 +17816,7 @@ window.tnMethodAllowsTie = function(method) { return method === 'round-robin' ||
 		input.classList.remove('tn-points-err');
 
 		if (typeof window.tnPointsPostSave === 'function') {
+			cell.dataset.tnSaving = '1';
 			window.tnPointsPostSave(bid, pid, round, v.value, cell);
 		} else {
 			console.log('[points] tnPointsPostSave not available');
@@ -17288,10 +17842,11 @@ window.tnMethodAllowsTie = function(method) { return method === 'round-robin' ||
 	document.addEventListener('input', function(ev){
 		var t = ev.target;
 		if (!(t && t.classList && t.classList.contains('tn-points-input'))) return;
-		var cleaned = (t.value || '').replace(/[^\d.]/g, '');
-		var firstDot = cleaned.indexOf('.');
+		// Digits and one decimal separator ("." or ",", both mean a decimal point).
+		var cleaned = (t.value || '').replace(/[^\d.,]/g, '');
+		var firstDot = cleaned.search(/[.,]/);
 		if (firstDot !== -1) {
-			cleaned = cleaned.slice(0, firstDot + 1) + cleaned.slice(firstDot + 1).replace(/\./g, '');
+			cleaned = cleaned.slice(0, firstDot + 1) + cleaned.slice(firstDot + 1).replace(/[.,]/g, '');
 		}
 		if (cleaned !== t.value) t.value = cleaned;
 	});
@@ -17356,7 +17911,7 @@ window.tnPointsAddRound = function(bid, srcBtn) {
 					}).join('') + '</div>';
 					td.innerHTML = pipsHtml + '<span class="tn-points-status" aria-hidden="true"></span>';
 				} else {
-					td.innerHTML = '<input type="text" class="tn-points-input" inputmode="decimal" maxlength="5">'
+					td.innerHTML = '<input type="text" class="tn-points-input" inputmode="decimal" maxlength="6">'
 						+ '<span class="tn-points-status" aria-hidden="true"></span>';
 				}
 				var addColTd = tr.querySelector('.tn-points-col-add')
@@ -17381,6 +17936,8 @@ window.tnPointsAddRound = function(bid, srcBtn) {
 			} catch (e) { /* non-fatal */ }
 			// Brackets-tab card grid gets the new round column too.
 			if (window.tnAfterResultRecorded) window.tnAfterResultRecorded(bid);
+			// Run view: repaint so the new round also offers "Remove" while it is empty.
+			if (wrap.closest('#tn-bv-container') && typeof window.tnRenderBracketViz === 'function') window.tnRenderBracketViz(bid);
 		})
 		.catch(function(e){
 			console.log('[points] add round failed', e);
@@ -17391,6 +17948,151 @@ window.tnPointsAddRound = function(bid, srcBtn) {
 		});
 };
 
+// ── Shared bracket actions (ironman clock, finish, reopen, undo) ──
+// One refresh after any of these: the Run view, the Brackets-tab card and standings.
+window.tnBracketChanged = function(bid) {
+	if (typeof window.tnRefreshAndRender === 'function') window.tnRefreshAndRender(bid);
+	else if (window.tnRefreshBracketCard) window.tnRefreshBracketCard(bid);
+};
+// Seconds left on a shared ironman clock, on the server's clock. The skew between this
+// device and the server is measured once (a brackets fetch timed on arrival).
+window.tnIronmanRemaining = function(t) {
+	if (!t) return 0;
+	if (t.State !== 'running') return Number(t.RemainingSeconds) || 0;
+	if (window._tnSrvSkew == null && !window._tnSkewBusy) {
+		window._tnSkewBusy = true;
+		fetch(TnConfig.uir + 'TournamentAjax/tournament/' + TnConfig.tournamentId + '/brackets', { credentials: 'same-origin' })
+			.then(function(r) { return r.json(); })
+			.then(function(d) {
+				var arrived = Date.now() / 1000;
+				(d && d.brackets || []).some(function(b) {
+					if (b.Timer && b.Timer.ServerNow) { window._tnSrvSkew = arrived - Number(b.Timer.ServerNow); return true; }
+					return false;
+				});
+				if (window._tnSrvSkew == null) window._tnSrvSkew = 0;
+				(d && d.brackets || []).forEach(function(b) {
+					var bd = TnConfig.bracketData[parseInt(b.BracketId, 10)];
+					if (bd && bd.Bracket) bd.Bracket.Timer = b.Timer;
+				});
+			})
+			.catch(function() { window._tnSrvSkew = 0; });
+	}
+	var skew = window._tnSrvSkew || 0;
+	var endAt = Number(t.ServerNow) + Number(t.RemainingSeconds);
+	return endAt - (Date.now() / 1000 - skew);
+};
+// POST one clock operation: start | pause | resume | addtime | reset | end | expire.
+window.tnIronmanTimerOp = function(bid, op, btn, extra, quiet) {
+	if (btn) btn.disabled = true;
+	var fd = new FormData();
+	fd.append('TournamentId', TnConfig.tournamentId);
+	fd.append('Op', op);
+	if (extra && extra.Seconds) fd.append('Seconds', extra.Seconds);
+	if (window.tnTagAction) window.tnTagAction(fd);
+	if (window.tnCollabNudge) window.tnCollabNudge();
+	return fetch(TnConfig.uir + 'TournamentAjax/bracket/' + bid + '/ironmantimer', { method: 'POST', body: fd, credentials: 'same-origin' })
+		.then(function(r) { return r.json(); })
+		.then(function(d) {
+			if (btn) btn.disabled = false;
+			if (d && d.status === 0) {
+				if (typeof d.seq === 'number' && window.tnCollabBumpSeq) window.tnCollabBumpSeq(d.seq);
+				var bd = TnConfig.bracketData[bid];
+				if (bd && bd.Bracket && d.timer !== undefined) bd.Bracket.Timer = d.timer;
+				if (d.finalized) { window.tnToast(op === 'expire' ? 'Time is up. The ironman is finished.' : 'Ironman finished.'); }
+				window.tnBracketChanged(bid);
+				return true;
+			}
+			// Another device may already have moved the clock: show the current state.
+			if (!quiet) window.tnToast((d && d.error) || 'Could not change the clock.');
+			window.tnBracketChanged(bid);
+			return false;
+		})
+		.catch(function() { if (btn) btn.disabled = false; if (!quiet) window.tnToast('Network error: the clock was not changed.'); });
+};
+// Finish an ironman (timed: End Early; untimed: Finish) after an in-page confirm.
+window.tnIronmanFinish = function(bid, early) {
+	bid = parseInt(bid, 10) || 0;
+	var bd = TnConfig.bracketData[bid] || {};
+	var n = (bd.Matches || []).filter(function(m) { return m.Result; }).length;
+	tnConfirm({
+		title: early ? 'End the ironman early?' : 'Finish the ironman?',
+		body: 'Fighting stops and the current standings (' + n + ' fight' + (n === 1 ? '' : 's') + ' recorded) become the final results. You can reopen the bracket later if a fight needs correcting.',
+		confirmLabel: early ? 'End now' : 'Finish',
+		danger: !!early,
+		onConfirm: function() { window.tnIronmanTimerOp(bid, 'end'); }
+	});
+};
+// Reopen a finished Points or Ironman bracket (results kept) for corrections.
+window.tnReopenBracket = function(bid) {
+	bid = parseInt(bid, 10) || 0;
+	var bd = TnConfig.bracketData[bid] || {};
+	var isPts = bd.Bracket && bd.Bracket.Method === 'points';
+	tnConfirm({
+		title: 'Reopen this bracket?',
+		body: isPts
+			? 'Scoring unlocks so scores can be corrected. Every score is kept; the standings stop being final until you finalize again.'
+			: 'Fights can be recorded or undone again. Every fight is kept; the standings stop being final until you finish again.',
+		confirmLabel: 'Reopen',
+		onConfirm: function() {
+			var fd = new FormData();
+			fd.append('BracketId', bid);
+			if (window.tnTagAction) window.tnTagAction(fd);
+			fetch(TnConfig.uir + 'TournamentAjax/tournament/' + TnConfig.tournamentId + '/reopenbracket', { method: 'POST', body: fd, credentials: 'same-origin' })
+				.then(function(r) { return r.json(); })
+				.then(function(d) {
+					if (!d || d.status !== 0) { window.tnToast((d && d.error) || 'Could not reopen the bracket.'); window.tnBracketChanged(bid); return; }
+					window.tnToast('Bracket reopened.');
+					window.tnBracketChanged(bid);
+				})
+				.catch(function() { window.tnToast('Network error: the bracket was not reopened.'); });
+		}
+	});
+};
+// Take back the latest fight on one ring. FightNum is the fight the reeve saw last; if
+// another fight landed since, the server refuses (stale) and the view repaints.
+window.tnIronmanUndo = function(bid, ring, fightNum, btn) {
+	if (btn) btn.disabled = true;
+	var fd = new FormData();
+	fd.append('TournamentId', TnConfig.tournamentId);
+	fd.append('RingNumber', ring);
+	fd.append('FightNum', fightNum);
+	if (window.tnTagAction) window.tnTagAction(fd);
+	if (window.tnCollabNudge) window.tnCollabNudge();
+	fetch(TnConfig.uir + 'TournamentAjax/bracket/' + bid + '/ironmanundo', { method: 'POST', body: fd, credentials: 'same-origin' })
+		.then(function(r) { return r.json(); })
+		.then(function(d) {
+			if (btn) btn.disabled = false;
+			if (d && d.status === 0) {
+				if (typeof d.seq === 'number' && window.tnCollabBumpSeq) window.tnCollabBumpSeq(d.seq);
+				window.tnToast('Fight undone.');
+			} else {
+				window.tnToast((d && d.error) || 'Could not undo the fight.', 5000);
+			}
+			window.tnBracketChanged(bid);
+		})
+		.catch(function() { if (btn) btn.disabled = false; window.tnToast('Network error: nothing was undone.'); });
+};
+
+// Take an empty last round off a Points bracket (server refuses if it has scores).
+window.tnPointsRemoveRound = function(bid, srcBtn) {
+	bid = parseInt(bid, 10) || 0;
+	if (srcBtn) srcBtn.disabled = true;
+	var fd = new FormData();
+	fd.append('BracketId', bid);
+	if (window.tnTagAction) window.tnTagAction(fd);
+	if (window.tnCollabNudge) window.tnCollabNudge();
+	fetch(TnConfig.uir + 'TournamentAjax/tournament/' + TnConfig.tournamentId + '/removepointsround', { method: 'POST', body: fd, credentials: 'same-origin' })
+		.then(function(r) { return r.json(); })
+		.then(function(j) {
+			if (srcBtn) srcBtn.disabled = false;
+			if (!j || j.status !== 0) { window.tnToast((j && j.error) || 'Could not remove the round.'); return; }
+			if (typeof j.seq === 'number' && window.tnCollabBumpSeq) window.tnCollabBumpSeq(j.seq);
+			var bd = TnConfig.bracketData[bid];
+			if (bd && bd.Bracket && j.detail && j.detail.PointRounds) bd.Bracket.PointRounds = j.detail.PointRounds;
+			window.tnBracketChanged(bid);
+		})
+		.catch(function() { if (srcBtn) srcBtn.disabled = false; window.tnToast('Network error: the round was not removed.'); });
+};
 // Finalize an active points bracket (no final match ever completes one). Uses the
 // same completebracket endpoint as the elimination waive paths; the refresh then
 // brings the Run view (read-only grid), the Brackets-tab card and stats in step.
@@ -17399,10 +18101,12 @@ window.tnFinalizePointsBracket = function(bid) {
 	if (!bid || !(TnConfig.canManage || TnConfig.isOrganizerReeve)) return;
 	// Name the empty scores before locking the grid.
 	var _gap = window.tnPointsGaps ? window.tnPointsGaps(TnConfig.bracketData[bid]) : { empty: 0 };
+	var _uns = _gap.unscored || [];
 	tnConfirm({
 		title: _gap.empty > 0 ? 'Finalize with empty scores?' : 'Finalize bracket?',
 		body: (_gap.empty > 0 ? '<strong>' + _gap.empty + ' score' + (_gap.empty === 1 ? ' is' : 's are') + ' still empty' + (_gap.rounds ? ' in round ' + _gap.rounds : '') + '.</strong> ' : '')
-			+ 'Finalizing locks scoring: no more rounds can be added and no scores can be changed. The current totals become the final standings.',
+			+ (_uns.length ? '<p class="tn-confirm-warn"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i> ' + _uns.length + ' fighter' + (_uns.length === 1 ? ' has' : 's have') + ' no score and will be unplaced: ' + tnEsc(_uns.join(', ')) + '. Cancel to score them first.</p>' : '')
+			+ 'Finalizing locks scoring and records the final standings. Disqualified fighters are not placed. You can reopen the bracket later to correct a score.',
 		confirmLabel: _gap.empty > 0 ? 'Finalize anyway' : 'Finalize',
 		danger: _gap.empty > 0,
 		onConfirm: function() {
@@ -17743,6 +18447,41 @@ html[data-theme="dark"] .tn-prov-badge { color:#f6e05e; border-color:#d69e2e; }
 .tn-muted { color:#5a6577 !important; }
 html[data-theme="dark"] .tn-muted { color:#cbd5e0 !important; }
 html[data-theme="dark"] .tn-bv-status-badge { color:#f7fafc; }
+
+/* ---- Tournament fixes: void / automatic / rematch markers, server-ranked views ---- */
+.tn-bv-match.tn-bv-voided { opacity:.6; border-style:dashed; }
+.tn-bv-void-label, .tn-bv-auto-label { font-style:normal; font-weight:600; }
+.tn-bv-auto-label { color:#975a16; }
+.tn-bv-match-num.tn-bv-rematch-badge { line-height:12px; padding:1px 6px; border-radius:3px; background:#6b46c1; color:#fff; }
+.tn-bv-nocontest { background:#edf2f7; border:1px solid #cbd5e0; border-radius:7px; padding:10px 14px; margin:0 0 12px; font-size:13px; color:#2d3748; }
+.tn-rr-std-wait { padding:10px 2px; font-size:13px; }
+.tn-rr-std-legend, .tn-p2b-excluded, .tn-points-lock-note { font-size:12px; color:#5a6577; margin:6px 0 0; }
+.tn-points-lock-note { margin:0 0 10px; padding:6px 10px; background:#f7fafc; border:1px solid #e2e8f0; border-radius:6px; }
+.tn-rr-mx-tb { display:block; font-size:10px; font-weight:700; letter-spacing:.3px; color:#c05621; margin-top:1px; }
+.tn-points-finbar { display:flex; justify-content:flex-end; align-items:center; gap:10px; flex-wrap:wrap; margin:0 0 8px; }
+.tn-points-col-add .tn-points-rmround { margin-left:4px; }
+.tn-points-cell.tn-points-unsaved { background:#fff5f5; box-shadow:inset 0 0 0 2px #e53e3e; }
+.tn-points-retry { display:block; margin:3px auto 0; padding:1px 6px; border:0; border-radius:4px; background:#e53e3e; color:#fff; font-size:11px; font-weight:700; cursor:pointer; line-height:16px; }
+.tn-points-retry span { text-decoration:underline; margin-left:3px; }
+.tn-im-card.tn-im-card-out { opacity:.45; filter:grayscale(.7); cursor:not-allowed; }
+.tn-im-section-title { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+.tn-im-undo-btn { font-size:12px; text-transform:none; letter-spacing:0; }
+.tn-imd-undo-row { display:flex; justify-content:flex-end; margin:6px 0 0; }
+.tn-rr-edit-note { margin:0 0 10px; padding:8px 10px; border:1px solid #bee3f8; background:#ebf8ff; border-radius:6px; font-size:13px; color:#2c5282; }
+.tn-rr-edit-note p { margin:0 0 6px; }
+.tn-lb-roster { font-size:12px; font-weight:400; margin-top:2px; }
+html[data-theme="dark"] .tn-bv-auto-label { color:#f6e05e; }
+html[data-theme="dark"] .tn-bv-match-num.tn-bv-rematch-badge { background:#805ad5; }
+html[data-theme="dark"] .tn-bv-nocontest { background:#2d3748; border-color:#4a5568; color:#e2e8f0; }
+html[data-theme="dark"] .tn-rr-std-legend, html[data-theme="dark"] .tn-p2b-excluded, html[data-theme="dark"] .tn-points-lock-note { color:#a0aec0; }
+html[data-theme="dark"] .tn-points-lock-note { background:#2d3748; border-color:#4a5568; }
+html[data-theme="dark"] .tn-rr-mx-tb { color:#fbd38d; }
+html[data-theme="dark"] .tn-points-cell.tn-points-unsaved { background:rgba(229,62,62,.15); }
+html[data-theme="dark"] .tn-rr-edit-note { background:rgba(66,153,225,.12); border-color:#2c5282; color:#bee3f8; }
+@media (max-width: 600px) {
+	.tn-points-finbar { justify-content:flex-start; }
+	.tn-im-undo-btn { min-height:36px; }
+}
 </style>
 
 
@@ -17834,12 +18573,12 @@ html[data-theme="dark"] .tn-bv-status-badge { color:#f7fafc; }
 					+ ' 3 rounds for 5–8 fighters, 4 for 9–16, 5 for 17–32. Type a number to set it yourself.';
 			} else if (method === 'ironman') {
 				if (ri && ri.value === '') ri.value = '1';
-				if (ri) { ri.min = '1'; ri.placeholder = ''; }
+				if (ri) { ri.min = '1'; ri.max = '8'; ri.placeholder = ''; if ((parseInt(ri.value, 10) || 0) > 8) ri.value = '8'; }
 				rl.textContent = 'Rings fighting at once';
-				rh.textContent = 'Each ring has its own king of the hill.';
+				rh.textContent = 'Each ring has its own king of the hill (up to 8 rings).';
 			} else {
 				if (ri && ri.value === '') ri.value = '1';
-				if (ri) { ri.min = '1'; ri.placeholder = ''; }
+				if (ri) { ri.min = '1'; ri.max = '20'; ri.placeholder = ''; }
 				rl.textContent = 'Matches at once';
 				rh.textContent = 'How many fighting areas run matches at the same time.';
 			}
@@ -17871,8 +18610,28 @@ html[data-theme="dark"] .tn-bv-status-badge { color:#f7fafc; }
 			}
 		});
 		out.rounds = Object.keys(which).join(', ');
+		// Fighters with no score at all are unplaced when the bracket is finalized.
+		out.unscored = (bd.PointStandings || []).filter(function (row) {
+			if (row.Status === 'disqualified') return false;
+			if (row.Scored === false) return true;
+			return !(row.RoundScores || []).some(function (v) { return v != null && v !== ''; });
+		}).map(function (row) { return row.Alias || ('#' + (row.ParticipantNumber || '')); });
 		return out;
-	};
+		};
+		// After a save: update the "N scores still empty" note and the Finalize button.
+		window.tnPointsRefreshGap = function (bid, standings, cellEl) {
+		var bd = TnConfig.bracketData[bid];
+		if (!bd) return;
+		if (standings) bd.PointStandings = standings;
+		var wrap = (cellEl && cellEl.closest('.tn-points-wrap')) || document.querySelector('#tn-bv-container .tn-points-wrap[data-bid="' + bid + '"]');
+		var bar = wrap && wrap.querySelector('.tn-points-finbar');
+		if (!bar || !bar.querySelector('button[onclick^="tnFinalizePointsBracket"]')) return;
+		var g = window.tnPointsGaps(bd);
+		bar.innerHTML = (g.empty > 0
+			? '<span class="tn-points-gap"><i class="fas fa-exclamation-circle" aria-hidden="true"></i> ' + g.empty + ' score' + (g.empty === 1 ? '' : 's') + ' still empty' + (g.rounds ? ' (round ' + g.rounds + ')' : '') + '</span>'
+				+ '<button type="button" class="tn-btn tn-btn-outline tn-btn-sm" onclick="tnFinalizePointsBracket(' + bid + ')" data-tip="Scoring is not finished yet. Finalizing locks the grid as it is." data-tip-right><i class="fas fa-flag-checkered"></i> Finalize anyway\u2026</button>'
+			: '<button type="button" class="tn-btn tn-btn-primary tn-btn-sm" onclick="tnFinalizePointsBracket(' + bid + ')" data-tip="Lock scoring and record the final standings" data-tip-right><i class="fas fa-flag-checkered"></i> Finalize bracket</button>');
+		};
 
 	// ---------------------------------------------------------------------
 	// Run view post-processing (after every render).

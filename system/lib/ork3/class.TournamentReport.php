@@ -17,16 +17,13 @@ class TournamentReport extends Ork3
      * of completed individual brackets) share one resolution pass within a request. */
     private $placementsMemo = [];
 
-    /** Per-request bracket meta memo: bracket_id => ['method'=>..,'participants'=>..] | null.
-     * Folds the two separate per-bracket "SELECT method" and "SELECT participants"
-     * reads into one lookup (batch-prefetched for GetBracketPlacementsBatch). */
+    /** Per-request bracket meta memo: bracket_id => ['method'=>..,'participants'=>..,'status'=>..] | null.
+     * Batch-prefetched for GetBracketPlacementsBatch. */
     private $bracketMetaCache = [];
 
-    /** Per-request batched elimination match rows: bracket_id => [ row, ... ] where each
-     * row = ['match_id','participant_1_id','participant_2_id','result','round','bracket_side'].
-     * Prefetched in one bracket_id IN (...) query by GetBracketPlacementsBatch so per-bracket
-     * elimination resolution issues no decisive/tiebreaker round trips. */
-    private $eliminationRowsCache = [];
+    /** Per-request GetStandings memo: bracket_id => rows. Placements and ironman streaks
+     * read the same ranking. */
+    private $standingsMemo = [];
 
     public function __construct()
     {
@@ -34,12 +31,13 @@ class TournamentReport extends Ork3
     }
 
     /**
-     * Ordered placements (1st, 2nd, 3rd, ...) for a single bracket.
-     * Elimination: winner of grand-final/final = 1st, its loser = 2nd, semifinal losers = 3rd.
-     * RR/Swiss/Ironman: top of standings ordering (reuses Tournament::GetStandings).
+     * Places for a single bracket, read from Tournament::GetStandings (the one ranking
+     * rule). Ties share a Place, so several entries may carry the same number. A bracket
+     * that is not complete/finalized has no places. Single/double elimination also lists
+     * a 4th (a fought 3rd place match); every other method stops at 3rd.
      *
-     * Returns: ['BracketId'=>int, 'Method'=>string,
-     *           'Placements'=>[ ['Place'=>1,'ParticipantId'=>..,'MundaneId'=>..,'Alias'=>..], ... ],
+     * Returns: ['BracketId'=>int, 'Method'=>string, 'Final'=>bool,
+     *           'Placements'=>[ ['Place'=>1,'ParticipantId'=>..,'MundaneId'=>..,'Alias'=>..,'ParkId'=>..], ... ],
      *           'Status'=>Success()]
      */
     public function GetBracketPlacements($request)
@@ -57,54 +55,74 @@ class TournamentReport extends Ork3
             return ['Placements' => [], 'Status' => InvalidParameter('Bracket not found')];
         }
         $method = $meta['method'];
+        $final  = self::IsFinalStatus($meta['status']);
 
-        if (in_array($method, ['single', 'double'], true)) {
-            $placements = $this->placementsFromElimination($bracket_id, $method);
-        } else {
-            $placements = $this->placementsFromStandings($bracket_id);
+        $placements = [];
+        if ($final) {
+            $last = in_array($method, ['single', 'double'], true) ? 4 : 3;
+            $placements = $this->decoratePlacements($meta, self::podiumRows($this->standings($bracket_id), $last));
         }
 
-        $result = ['BracketId' => $bracket_id, 'Method' => $method, 'Placements' => $placements, 'Status' => Success()];
+        $result = ['BracketId' => $bracket_id, 'Method' => $method, 'Final' => $final, 'Placements' => $placements, 'Status' => Success()];
         $this->placementsMemo[$bracket_id] = $result;
         return $result;
     }
 
+    /** Only a complete or finalized bracket has a champion or places. */
+    public static function IsFinalStatus($status)
+    {
+        return in_array((string)$status, ['complete', 'finalized'], true);
+    }
+
     /**
-     * Batched placements for many brackets: [bracket_id => GetBracketPlacements result].
-     * Shares the per-request memo so a bracket resolved for one report section is not
-     * re-resolved for another (GetFighterLeaderboard / GetTournamentParkComparison /
-     * GetTeamChampions all funnel through here).
+     * Whether a GetStandings row holds a place. 'Placed' decides when the row carries it;
+     * otherwise disqualified and annulled entrants (and unranked rows) hold none. A
+     * withdrawal keeps the place earned.
+     */
+    public static function IsPlaced(array $row)
+    {
+        if (array_key_exists('Placed', $row)) {
+            return (bool)$row['Placed'];
+        }
+        $status = (string)($row['Status'] ?? '');
+        if ($status === 'disqualified') {
+            return false;
+        }
+        if (($row['WithdrawMode'] ?? '') === 'annul' && !in_array($status, ['', 'active'], true)) {
+            return false;
+        }
+        return (int)($row['Rank'] ?? 0) > 0;
+    }
+
+    /** The placed standings rows ranked $last or better, best first. */
+    private static function podiumRows(array $rows, $last)
+    {
+        $out = array_values(array_filter($rows, fn ($r) => self::IsPlaced($r)
+            && (int)($r['ParticipantId'] ?? 0) > 0
+            && (int)($r['Rank'] ?? 0) >= 1 && (int)$r['Rank'] <= $last));
+        usort($out, fn ($a, $b) => (int)$a['Rank'] <=> (int)$b['Rank']);
+        return $out;
+    }
+
+    /** GetStandings rows for a bracket, once per request. */
+    private function standings($bracket_id)
+    {
+        $bracket_id = (int)$bracket_id;
+        if (!isset($this->standingsMemo[$bracket_id])) {
+            $res = Ork3::$Lib->tournament->GetStandings(['BracketId' => $bracket_id]);
+            $this->standingsMemo[$bracket_id] = (isset($res['Detail']) && is_array($res['Detail'])) ? $res['Detail'] : [];
+        }
+        return $this->standingsMemo[$bracket_id];
+    }
+
+    /**
+     * Placements for many brackets: [bracket_id => GetBracketPlacements result].
+     * Bracket meta is read in one query; the per-request memo means a bracket resolved
+     * for one report section is not re-resolved for another.
      */
     public function GetBracketPlacementsBatch(array $bracketIds)
     {
-        // Batch the two read patterns every bracket would otherwise repeat: the bracket
-        // meta (method/participants) and the elimination decisive/tiebreaker match rows.
-        // After this prefetch each per-bracket GetBracketPlacements hits the caches and
-        // issues at most the single participant-decoration lookup (RR/Swiss brackets still
-        // resolve GetStandings individually — not an elimination round-trip).
-        $need = [];
-        foreach ($bracketIds as $bid) {
-            $bid = (int)$bid;
-            if ($bid <= 0 || isset($need[$bid]) || isset($this->placementsMemo[$bid])) {
-                continue;
-            }
-            $need[$bid] = true;
-        }
-        if (!empty($need)) {
-            $needIds = array_keys($need);
-            $this->prefetchBracketMeta($needIds);
-            $elimIds = [];
-            foreach ($needIds as $bid) {
-                $m = $this->bracketMetaCache[$bid]['method'] ?? null;
-                if ($m === 'single' || $m === 'double') {
-                    $elimIds[] = $bid;
-                }
-            }
-            if (!empty($elimIds)) {
-                $this->prefetchEliminationRows($elimIds);
-            }
-        }
-
+        $this->prefetchBracketMeta($bracketIds);
         $out = [];
         foreach ($bracketIds as $bid) {
             $bid = (int)$bid;
@@ -116,24 +134,15 @@ class TournamentReport extends Ork3
         return $out;
     }
 
-    /** Bracket meta (method + participants), memoized per request. Returns null when the
-     * bracket does not exist. Used by GetBracketPlacements (method) and decoratePlacements
-     * (team-vs-individual) so a single row read serves both. */
+    /** Bracket meta (method, participants, status), memoized per request. Returns null
+     * when the bracket does not exist. */
     private function bracketMeta($bracket_id)
     {
         $bracket_id = (int)$bracket_id;
         if (!array_key_exists($bracket_id, $this->bracketMetaCache)) {
-            $r = $this->db->query(
-                "SELECT method, participants FROM " . DB_PREFIX . "bracket WHERE bracket_id = $bracket_id"
-            );
-            if ($r === false || $r->size() === 0) {
-                $this->bracketMetaCache[$bracket_id] = null;
-            } else {
-                $r->next();
-                $this->bracketMetaCache[$bracket_id] = ['method' => $r->method, 'participants' => $r->participants];
-            }
+            $this->prefetchBracketMeta([$bracket_id]);
         }
-        return $this->bracketMetaCache[$bracket_id];
+        return $this->bracketMetaCache[$bracket_id] ?? null;
     }
 
     /** Prefetch bracket meta for many brackets in one query (feeds bracketMeta's cache). */
@@ -154,317 +163,51 @@ class TournamentReport extends Ork3
             $this->bracketMetaCache[$b] = null;
         } // mark missing until seen
         $r = $this->db->query(
-            "SELECT bracket_id, method, participants FROM " . DB_PREFIX . "bracket WHERE bracket_id IN ($idlist)"
+            "SELECT bracket_id, method, participants, status FROM " . DB_PREFIX . "bracket WHERE bracket_id IN ($idlist)"
         );
         if ($r !== false) {
             while ($r->next()) {
-                $this->bracketMetaCache[(int)$r->bracket_id] = ['method' => $r->method, 'participants' => $r->participants];
-            }
-        }
-    }
-
-    /** All non-empty-result match rows for a bracket, from the batch cache when prefetched,
-     * else a single per-bracket query. One read covers every elimination branch (decisive
-     * final, tiebreaker-3rd, losers final, semifinals). */
-    private function eliminationRows($bracket_id)
-    {
-        $bracket_id = (int)$bracket_id;
-        if (isset($this->eliminationRowsCache[$bracket_id])) {
-            return $this->eliminationRowsCache[$bracket_id];
-        }
-        $rows = [];
-        $r = $this->db->query(
-            "SELECT match_id, participant_1_id, participant_2_id, result, round, bracket_side
-			 FROM " . DB_PREFIX . "match
-			 WHERE bracket_id = $bracket_id AND result IS NOT NULL AND result <> ''"
-        );
-        if ($r !== false) {
-            while ($r->next()) {
-                $rows[] = $this->eliminationRowFromResult($r);
-            }
-        }
-        return $rows;
-    }
-
-    /** One elimination match row (the shape eliminationOrderFromRows reads) from the current result row. */
-    private function eliminationRowFromResult($r)
-    {
-        return [
-            'match_id'         => (int)$r->match_id,
-            'participant_1_id' => (int)$r->participant_1_id,
-            'participant_2_id' => (int)$r->participant_2_id,
-            'result'           => $r->result,
-            'round'            => $r->round,
-            'bracket_side'     => $r->bracket_side,
-        ];
-    }
-
-    /** Prefetch elimination match rows for many brackets in one bracket_id IN (...) query. */
-    private function prefetchEliminationRows(array $bids)
-    {
-        $ids = [];
-        foreach ($bids as $b) {
-            $b = (int)$b;
-            if ($b > 0 && !isset($this->eliminationRowsCache[$b])) {
-                $ids[$b] = true;
-            }
-        }
-        if (empty($ids)) {
-            return;
-        }
-        foreach (array_keys($ids) as $b) {
-            $this->eliminationRowsCache[$b] = [];
-        } // seed empty so no-row brackets are marked fetched
-        $idlist = implode(',', array_keys($ids));
-        $r = $this->db->query(
-            "SELECT bracket_id, match_id, participant_1_id, participant_2_id, result, round, bracket_side
-			 FROM " . DB_PREFIX . "match
-			 WHERE bracket_id IN ($idlist) AND result IS NOT NULL AND result <> ''"
-        );
-        if ($r !== false) {
-            while ($r->next()) {
-                $this->eliminationRowsCache[(int)$r->bracket_id][] = $this->eliminationRowFromResult($r);
+                $this->bracketMetaCache[(int)$r->bracket_id] = ['method' => $r->method, 'participants' => $r->participants, 'status' => $r->status];
             }
         }
     }
 
     /**
-     * Elimination placements. The decisive match is the grand-final (double) or the
-     * highest-round winners match (single). Winner=1, its opponent=2.
-     * 3rd = winner of tiebreaker-3rd match (if present, its loser = 4th),
-     * else losers of semifinals.
-     *
-     * All match reads are folded into one row set (from the batch cache when
-     * GetBracketPlacementsBatch prefetched it, else a single per-bracket query); the
-     * per-branch decisive/tiebreaker selection is resolved in PHP so no bracket issues
-     * the 3-4 separate LIMIT-1 round trips it used to.
+     * Place/ParticipantId/MundaneId/Alias/ParkId for ranked standings rows. A team row is
+     * the team itself (MundaneId=0). A linked player may be stored with an empty alias;
+     * their persona is looked up.
      */
-    private function placementsFromElimination($bracket_id, $method)
+    private function decoratePlacements(array $meta, array $rows)
     {
-        $ordered = $this->eliminationOrderFromRows($this->eliminationRows($bracket_id), $method);
-
-        // Elimination places are strictly ordered (1st, 2nd, 3rd) — no ties to carry.
-        $items = [];
-        $place = 1;
-        foreach ($ordered as $pid) {
-            $items[] = ['pid' => (int)$pid, 'place' => $place++];
-        }
-        return $this->decoratePlacements($bracket_id, $items);
-    }
-
-    /**
-     * Pure elimination resolver over a bracket's non-empty-result match rows. Mirrors the
-     * former query-based selection exactly: the decisive final is the grand-final (else the
-     * highest-round winners match), and 3rd/4th come from an explicit tiebreaker-3rd match,
-     * else (double) the last losers-bracket match, else (single) a semifinal loser.
-     * Returns the ordered list of participant_ids (1st, 2nd, [3rd, 4th]).
-     */
-    private function eliminationOrderFromRows(array $rows, $method)
-    {
-        // Decisive final: winners/grand-final, ordered grand-final first, then round desc, match_id desc.
-        $finals = self::rowsOnSides($rows, ['winners', 'grand-final']);
-        if (empty($finals)) {
-            return [];
-        }
-        usort($finals, function ($a, $b) {
-            $ga = ($a['bracket_side'] === 'grand-final') ? 1 : 0;
-            $gb = ($b['bracket_side'] === 'grand-final') ? 1 : 0;
-            if ($ga !== $gb) {
-                return $gb - $ga;
-            }
-            return self::compareRoundDescMatchDesc($a, $b);
-        });
-        $r = $finals[0];
-
-        $p1     = (int)$r['participant_1_id'];
-        $p2     = (int)$r['participant_2_id'];
-        $winner = self::ResolveWinnerId($p1, $p2, $r['result']);
-        $ordered = [];
-        if ($winner > 0) {
-            $loser = ($winner === $p1) ? $p2 : $p1;
-            $ordered[] = $winner;
-            if ($loser > 0) {
-                $ordered[] = $loser;
-            }
-        }
-
-        // 3rd place: check for an explicit tiebreaker-3rd match first (highest match_id).
-        $t3 = self::rowsOnSides($rows, ['tiebreaker-3rd']);
-        if (!empty($t3)) {
-            usort($t3, fn ($a, $b) => (int)$b['match_id'] - (int)$a['match_id']);
-            $x  = $t3[0];
-            $a  = (int)$x['participant_1_id'];
-            $b  = (int)$x['participant_2_id'];
-            $w3 = self::ResolveWinnerId($a, $b, $x['result']);
-            if ($w3 > 0 && !in_array($w3, $ordered, true)) {
-                $ordered[] = $w3;
-            }
-            $l3 = ($w3 === $a) ? $b : (($w3 === $b) ? $a : 0);
-            if ($w3 > 0 && $l3 > 0 && !in_array($l3, $ordered, true)) {
-                $ordered[] = $l3;
-            }
-        } elseif ($method === 'double') {
-            // Double-elim without an explicit 3rd-place match: 3rd = the loser of the
-            // final (highest-round) losers-bracket match — they were eliminated last on
-            // the losers side, i.e. the true bronze finisher.
-            $lb = self::rowsOnSides($rows, ['losers']);
-            if (!empty($lb)) {
-                usort($lb, fn ($a, $b) => self::compareRoundDescMatchDesc($a, $b));
-                $x  = $lb[0];
-                $a  = (int)$x['participant_1_id'];
-                $b  = (int)$x['participant_2_id'];
-                $lw = self::ResolveWinnerId($a, $b, $x['result']);
-                $ll = ($lw === $a) ? $b : $a;
-                if ($lw > 0 && $ll > 0 && !in_array($ll, $ordered, true)) {
-                    $ordered[] = $ll;
-                }
-            }
-        } else {
-            // Single-elim fallback: losers of the semifinals (round before the final).
-            $final_round = (int)$r['round'];
-            $semi_round  = $final_round - 1;
-            if ($semi_round >= 1) { // guard: skip if round arithmetic yields a nonsensical value
-                $semis = [];
-                foreach ($rows as $m) {
-                    if ((int)$m['round'] === $semi_round && $m['bracket_side'] === 'winners') {
-                        $semis[] = $m;
-                    }
-                }
-                usort($semis, fn ($a, $b) => (int)$a['match_id'] - (int)$b['match_id']);
-                foreach ($semis as $x) {
-                    if (count($ordered) >= 3) {
-                        break;
-                    }
-                    $a  = (int)$x['participant_1_id'];
-                    $b  = (int)$x['participant_2_id'];
-                    $sw = self::ResolveWinnerId($a, $b, $x['result']);
-                    $sl = ($sw === $a) ? $b : $a;
-                    if ($sw > 0 && $sl > 0 && !in_array($sl, $ordered, true)) {
-                        $ordered[] = $sl;
-                    }
-                }
-            }
-        }
-
-        return $ordered;
-    }
-
-    /** The match rows whose bracket_side is one of $sides, in their original order. */
-    private static function rowsOnSides(array $rows, array $sides)
-    {
-        $out = [];
-        foreach ($rows as $m) {
-            if (in_array($m['bracket_side'], $sides, true)) {
-                $out[] = $m;
-            }
-        }
-        return $out;
-    }
-
-    /** usort comparator: highest round first, then highest match_id. */
-    private static function compareRoundDescMatchDesc($a, $b)
-    {
-        $ra = (int)$a['round'];
-        $rb = (int)$b['round'];
-        if ($ra !== $rb) {
-            return $rb - $ra;
-        }
-        return (int)$b['match_id'] - (int)$a['match_id'];
-    }
-
-    /** RR/Swiss/Ironman: lean on the existing ranked standings. */
-    private function placementsFromStandings($bracket_id)
-    {
-        $res = Ork3::$Lib->tournament->GetStandings(['BracketId' => $bracket_id]);
-        // GetStandings returns Success($rows): { Status, Error, Detail:[ {ParticipantId, MundaneId, Rank, ...} ] }
-        // already ordered by competition Rank (wins-desc, losses-asc).
-        $rows = (is_array($res) && isset($res['Detail']) && is_array($res['Detail'])) ? $res['Detail'] : [];
-        // Carry the competition Rank from GetStandings so joint champions share a Place
-        // (two Rank=1 rows both render as 1st, and the next competitor is 3rd) instead of
-        // being renumbered 1/2/3 by enumeration. Rows are already Rank-ordered ascending.
-        $items = [];
-        $pos = 0;
+        $isTeam = ($meta['participants'] === 'team');
+        $nameless = [];
         foreach ($rows as $row) {
-            $pid = (int)($row['ParticipantId'] ?? 0);
-            if ($pid <= 0) {
-                continue;
-            }
-            // Annulled withdrawals (all their matches voided) are excluded from placement.
-            if (($row['WithdrawMode'] ?? '') === 'annul' && !in_array((string)($row['Status'] ?? ''), ['', 'active'], true)) {
-                continue;
-            }
-            $pos++;
-            $rank = (int)($row['Rank'] ?? 0);
-            if ($rank <= 0) {
-                $rank = $pos;
-            } // fall back to positional rank when unranked
-            if ($rank > 3) {
-                break;
-            }         // nothing at/after 3rd place belongs on the podium
-            $items[] = ['pid' => $pid, 'place' => $rank];
-        }
-        return $this->decoratePlacements($bracket_id, $items);
-    }
-
-    /** Given ordered ['pid'=>int,'place'=>int] items, attach Place/MundaneId/Alias/ParkId.
-     * Items carry an explicit competition rank so tied placements survive (see
-     * placementsFromStandings).
-     * For team brackets the LEFT JOIN on participant_mundane would fan out one row per
-     * member and the array-key overwrite would keep an arbitrary member. Instead, for
-     * team brackets we do NOT join participant_mundane: we return the team alias with
-     * MundaneId=0, which is the correct display for a team podium row. */
-    private function decoratePlacements($bracket_id, array $ordered)
-    {
-        $items = [];
-        foreach ($ordered as $o) {
-            $pid = (int)$o['pid'];
-            if ($pid > 0) {
-                $items[] = ['pid' => $pid, 'place' => (int)$o['place']];
+            if (trim((string)($row['Alias'] ?? '')) === '' && (int)($row['MundaneId'] ?? 0) > 0) {
+                $nameless[] = (int)$row['MundaneId'];
             }
         }
-        if (empty($items)) {
-            return [];
-        }
-        $idlist = implode(',', array_column($items, 'pid'));
-
-        // Determine whether this bracket is a team bracket (from the shared meta cache,
-        // so this no longer issues its own SELECT — folded into bracketMeta's one read).
-        $meta = $this->bracketMeta($bracket_id);
-        $isTeam = ($meta !== null && $meta['participants'] === 'team');
-
-        if ($isTeam) {
-            // Team bracket: use the team alias directly; MundaneId=0 (team, not a person).
-            $sql = "SELECT p.participant_id, p.alias, p.park_id
-				 FROM " . DB_PREFIX . "participant p
-				 WHERE p.participant_id IN ($idlist)";
-        } else {
-            // Individual bracket: the original join is correct (one mundane per participant).
-            $sql = "SELECT p.participant_id, p.alias, p.park_id, pm.mundane_id
-				 FROM " . DB_PREFIX . "participant p
-				 LEFT JOIN " . DB_PREFIX . "participant_mundane pm ON pm.participant_id = p.participant_id
-				 WHERE p.participant_id IN ($idlist)";
-        }
-        $lookup = [];
-        $r = $this->db->query($sql);
-        if ($r !== false) {
-            while ($r->next()) {
-                $lookup[(int)$r->participant_id] = [
-                    'Alias'     => $r->alias,
-                    'MundaneId' => $isTeam ? 0 : (int)$r->mundane_id,
-                    'ParkId'    => (int)$r->park_id,
-                ];
+        $personas = [];
+        if (!empty($nameless)) {
+            $r = $this->db->query(
+                "SELECT mundane_id, persona FROM " . DB_PREFIX . "mundane WHERE mundane_id IN (" . implode(',', $nameless) . ")"
+            );
+            if ($r !== false) {
+                while ($r->next()) {
+                    $personas[(int)$r->mundane_id] = (string)$r->persona;
+                }
             }
         }
 
         $out = [];
-        foreach ($items as $it) {
-            $pid = $it['pid'];
+        foreach ($rows as $row) {
+            $mid   = $isTeam ? 0 : (int)($row['MundaneId'] ?? 0);
+            $alias = (string)($row['Alias'] ?? '');
             $out[] = [
-                'Place'         => $it['place'],
-                'ParticipantId' => $pid,
-                'MundaneId'     => $lookup[$pid]['MundaneId'] ?? 0,
-                'Alias'         => $lookup[$pid]['Alias'] ?? '',
-                'ParkId'        => $lookup[$pid]['ParkId'] ?? 0,
+                'Place'         => (int)$row['Rank'],
+                'ParticipantId' => (int)$row['ParticipantId'],
+                'MundaneId'     => $mid,
+                'Alias'         => trim($alias) !== '' ? $alias : ($personas[$mid] ?? ''),
+                'ParkId'        => (int)($row['ParkId'] ?? 0),
             ];
         }
         return $out;
@@ -688,6 +431,8 @@ class TournamentReport extends Ork3
         $p2w = self::sqlP2Wins();
         $decisive = self::sqlDecisive();
 
+        // Wins and losses are the main record GetStandings shows: tiebreaker fights only order
+        // fighters who are still level, so they are left out.
         // Assumes one participant row per mundane per individual bracket (the normal case); duplicate entries in a single bracket would inflate W/L.
         $sql = "SELECT pm.mundane_id, mn.persona,
 		           COUNT(DISTINCT p.tournament_id) AS tournaments_entered,
@@ -695,14 +440,17 @@ class TournamentReport extends Ork3
 		           SUM((m.participant_1_id=p.participant_id AND m.result IN ($p1w))
 		             OR (m.participant_2_id=p.participant_id AND m.result IN ($p2w))) AS wins,
 		           SUM((m.participant_1_id=p.participant_id AND m.result IN ($p2w))
-		             OR (m.participant_2_id=p.participant_id AND m.result IN ($p1w))) AS losses,
-		           MAX(p.im_max_streak) AS max_streak
-		       FROM " . DB_PREFIX . "participant p
+		           OR (m.participant_2_id=p.participant_id AND m.result IN ($p1w))) AS losses,
+		           SUM(b.method <> 'ironman' AND ((m.participant_1_id=p.participant_id AND m.result IN ($p1w))
+		             OR (m.participant_2_id=p.participant_id AND m.result IN ($p2w)))) AS rated_wins,
+		           SUM(b.method <> 'ironman' AND ((m.participant_1_id=p.participant_id AND m.result IN ($p2w))
+		             OR (m.participant_2_id=p.participant_id AND m.result IN ($p1w)))) AS rated_losses
+FROM " . DB_PREFIX . "participant p
 		         JOIN " . DB_PREFIX . "tournament t ON t.tournament_id = p.tournament_id
 		         JOIN " . DB_PREFIX . "bracket b ON b.bracket_id = p.bracket_id AND b.participants = 'individual'
 		         JOIN " . DB_PREFIX . "participant_mundane pm ON pm.participant_id = p.participant_id
 		         LEFT JOIN " . DB_PREFIX . "mundane mn ON mn.mundane_id = pm.mundane_id
-		         LEFT JOIN " . DB_PREFIX . "match m ON (m.participant_1_id=p.participant_id OR m.participant_2_id=p.participant_id) AND m.bracket_id=p.bracket_id AND m.voided = 0
+		         LEFT JOIN " . DB_PREFIX . "match m ON (m.participant_1_id=p.participant_id OR m.participant_2_id=p.participant_id) AND m.bracket_id=p.bracket_id AND m.voided = 0 AND m.bracket_side <> 'tiebreaker'
 		       WHERE 1 $where
 		       GROUP BY pm.mundane_id, mn.persona";
         $rows = [];
@@ -723,11 +471,18 @@ class TournamentReport extends Ork3
                     'TournamentsEntered' => (int)$r->tournaments_entered,
                     'BracketsEntered' => (int)$r->brackets_entered,
                     'Wins' => $wins, 'Losses' => $losses,
-                    'WinPct' => self::winPct($wins, $losses),
-                    'MaxStreak' => (int)$r->max_streak,
+                    'WinPct' => self::winPct((int)$r->rated_wins, (int)$r->rated_losses),
+                    'MaxStreak' => null,
                     'Championships' => 0, 'Podiums' => 0, 'UpsetWins' => 0,
                     'WarriorLevel' => 0, 'Rating' => null,
                 ];
+            }
+        }
+
+        // Ironman streaks come from the replayed standings; null = never fought ironman.
+        foreach ($this->ironmanStreaks($where) as $mid => $streak) {
+            if (isset($rows[$mid])) {
+                $rows[$mid]['MaxStreak'] = $streak;
             }
         }
 
@@ -758,7 +513,7 @@ class TournamentReport extends Ork3
 		           JOIN " . DB_PREFIX . "participant pw ON pw.participant_id = (CASE WHEN m.result IN ($p1w) THEN m.participant_1_id WHEN m.result IN ($p2w) THEN m.participant_2_id END)
 		           JOIN " . DB_PREFIX . "participant pl ON pl.participant_id = (CASE WHEN m.result IN ($p1w) THEN m.participant_2_id WHEN m.result IN ($p2w) THEN m.participant_1_id END)
 		           JOIN " . DB_PREFIX . "participant_mundane pm ON pm.participant_id = pw.participant_id
-		         WHERE m.result IN ($decisive) AND m.voided = 0
+		         WHERE m.result IN ($decisive) AND m.voided = 0 AND m.bracket_side <> 'tiebreaker'
 		           AND pw.warrior_level > 0 AND pl.warrior_level > 0
 		           AND pl.warrior_level >= pw.warrior_level + 3 AND 1 $where
 		         GROUP BY pm.mundane_id";
@@ -806,10 +561,39 @@ class TournamentReport extends Ork3
         return $bids;
     }
 
-    /** Whole-number win percentage; 0 when no decisive matches. */
+    /** mundane_id => longest ironman streak across the individual ironman brackets in scope. */
+    private function ironmanStreaks($where)
+    {
+        $bids = [];
+        $br = $this->db->query(
+            "SELECT b.bracket_id FROM " . DB_PREFIX . "bracket b
+				 JOIN " . DB_PREFIX . "tournament t ON t.tournament_id=b.tournament_id
+				 WHERE b.participants='individual' AND b.method='ironman' AND 1 $where"
+        );
+        if ($br !== false) {
+            while ($br->next()) {
+                $bids[] = (int)$br->bracket_id;
+            }
+        }
+        $out = [];
+        foreach ($bids as $bid) {
+            foreach ($this->standings($bid) as $row) {
+                $mid = (int)($row['MundaneId'] ?? 0);
+                if ($mid > 0) {
+                    $out[$mid] = max($out[$mid] ?? 0, (int)($row['MaxStreak'] ?? 0));
+                }
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * Whole-number win percentage, or null when there is nothing to rate. Callers leave
+     * ironman fights out: they record a winner and no loser, which would read as 100%.
+     */
     private static function winPct($wins, $losses)
     {
-        return ($wins + $losses) > 0 ? round(100 * $wins / ($wins + $losses)) : 0;
+        return ($wins + $losses) > 0 ? round(100 * $wins / ($wins + $losses)) : null;
     }
 
     /** Live OotW level (0-12) per mundane: award 27=rank, 12=Warlord(11), 20=Sword Knight(12). */
@@ -911,12 +695,14 @@ class TournamentReport extends Ork3
 
     /**
      * Team Champions: completed/finalized team brackets in scope, with champion + runner-up
-     * team names and their member rosters.
+     * team names and their member rosters. Tied places list every team: Champions[] and
+     * RunnersUp[] (Champion / RunnerUp are the first of each).
      *
      * Returns: ['Status'=>Success(), 'Detail'=>[
      *   {TournamentId, TournamentName, TournamentDate, ParkName, BracketId, Style, Method,
      *    Champion:{TeamName, Members:[{Persona, MundaneId}, ...]},
-     *    RunnerUp:{TeamName, Members:[...]} or null}
+     *    RunnerUp:{TeamName, Members:[...]} or null,
+     *    Champions:[...], RunnersUp:[...]}
      *   ...
      * ]]
      */
@@ -986,29 +772,23 @@ class TournamentReport extends Ork3
 
         $detail = [];
         foreach ($brows as $bid => $brow) {
-            // Get placements for this bracket (reuses existing logic).
             $pl = $this->GetBracketPlacements(['BracketId' => $bid]);
-            $placements = $pl['Placements'] ?? [];
+            $bracketRoster = $rosterByBracket[$bid] ?? [];
 
-            // Extract champion (Place=1) and runner-up (Place=2) participant rows.
-            $champion  = null;
-            $runnerUp  = null;
-            foreach ($placements as $place) {
-                if ($place['Place'] === 1) {
-                    $champion  = $place;
-                }
-                if ($place['Place'] === 2) {
-                    $runnerUp  = $place;
+            // Every team sharing 1st / 2nd: joint places are common (ties, joint winners).
+            $byPlace = [1 => [], 2 => []];
+            foreach ($pl['Placements'] ?? [] as $place) {
+                if (isset($byPlace[$place['Place']])) {
+                    $byPlace[$place['Place']][] = [
+                        'TeamName' => $place['Alias'],
+                        'Members'  => $bracketRoster[(int)$place['ParticipantId']] ?? [],
+                    ];
                 }
             }
-            // Skip bracket if no champion found (incomplete data).
-            if ($champion === null) {
+            // Skip bracket if no champion found (everyone disqualified, no contest).
+            if (empty($byPlace[1])) {
                 continue;
             }
-
-            $bracketRoster = $rosterByBracket[$bid] ?? [];
-            $champPid      = (int)$champion['ParticipantId'];
-            $ruPid         = $runnerUp ? (int)$runnerUp['ParticipantId'] : 0;
 
             $detail[] = [
                 'TournamentId'   => $brow['TournamentId'],
@@ -1018,14 +798,10 @@ class TournamentReport extends Ork3
                 'BracketId'      => $bid,
                 'Style'          => $brow['Style'],
                 'Method'         => $brow['Method'],
-                'Champion' => [
-                    'TeamName' => $champion['Alias'],
-                    'Members'  => $bracketRoster[$champPid] ?? [],
-                ],
-                'RunnerUp' => $runnerUp ? [
-                    'TeamName' => $runnerUp['Alias'],
-                    'Members'  => $bracketRoster[$ruPid] ?? [],
-                ] : null,
+                'Champion'       => $byPlace[1][0],
+                'RunnerUp'       => $byPlace[2][0] ?? null,
+                'Champions'      => $byPlace[1],
+                'RunnersUp'      => $byPlace[2],
             ];
         }
 
@@ -1147,8 +923,8 @@ class TournamentReport extends Ork3
         // Every tournament in scope is listed (LEFT JOIN onto the top-fighter rows), so
         // alias-only and team-only tournaments still appear with an empty roster.
         $sql = "SELECT t.tournament_id, t.name, t.date_time, COALESCE(pk.name,'') AS park_name,
-		              q.mundane_id, q.persona, q.wl, q.wins, q.losses
-		       FROM " . DB_PREFIX . "tournament t
+		              q.mundane_id, q.persona, q.wl, q.wins, q.losses, q.rated_wins, q.rated_losses
+FROM " . DB_PREFIX . "tournament t
 		         LEFT JOIN " . DB_PREFIX . "park pk ON pk.park_id = t.park_id
 		         LEFT JOIN (
 		         SELECT g.*, ROW_NUMBER() OVER (PARTITION BY g.tournament_id ORDER BY g.wins DESC, g.losses ASC) AS rn
@@ -1158,13 +934,17 @@ class TournamentReport extends Ork3
 		                  SUM((m.participant_1_id=p.participant_id AND m.result IN ($p1w))
 		                    OR (m.participant_2_id=p.participant_id AND m.result IN ($p2w))) AS wins,
 		                  SUM((m.participant_1_id=p.participant_id AND m.result IN ($p2w))
-		                    OR (m.participant_2_id=p.participant_id AND m.result IN ($p1w))) AS losses
+		                    OR (m.participant_2_id=p.participant_id AND m.result IN ($p1w))) AS losses,
+		                  SUM(b.method <> 'ironman' AND ((m.participant_1_id=p.participant_id AND m.result IN ($p1w))
+		                    OR (m.participant_2_id=p.participant_id AND m.result IN ($p2w)))) AS rated_wins,
+		                  SUM(b.method <> 'ironman' AND ((m.participant_1_id=p.participant_id AND m.result IN ($p2w))
+		                    OR (m.participant_2_id=p.participant_id AND m.result IN ($p1w)))) AS rated_losses
 		           FROM " . DB_PREFIX . "tournament t
 		             JOIN " . DB_PREFIX . "participant p ON p.tournament_id = t.tournament_id
 		             JOIN " . DB_PREFIX . "bracket b ON b.bracket_id = p.bracket_id AND b.participants = 'individual'
 		             JOIN " . DB_PREFIX . "participant_mundane pm ON pm.participant_id = p.participant_id
 		             LEFT JOIN " . DB_PREFIX . "mundane mn ON mn.mundane_id = pm.mundane_id
-		             LEFT JOIN " . DB_PREFIX . "match m ON (m.participant_1_id=p.participant_id OR m.participant_2_id=p.participant_id) AND m.bracket_id=p.bracket_id AND m.voided = 0
+		             LEFT JOIN " . DB_PREFIX . "match m ON (m.participant_1_id=p.participant_id OR m.participant_2_id=p.participant_id) AND m.bracket_id=p.bracket_id AND m.voided = 0 AND m.bracket_side <> 'tiebreaker'
 		           WHERE 1 $where AND pm.mundane_id > 0
 		           GROUP BY t.tournament_id, pm.mundane_id, mn.persona
 		         ) g
@@ -1194,7 +974,7 @@ class TournamentReport extends Ork3
                 $tours[$tid]['_top'][] = [
                     'MundaneId' => $mid, 'Persona' => $r->persona,
                     'Wins' => $wins, 'Losses' => $losses,
-                    'WinPct' => self::winPct($wins, $losses),
+                    'WinPct' => self::winPct((int)$r->rated_wins, (int)$r->rated_losses),
                     'WarriorLevel' => $wl,
                 ];
             }

@@ -409,6 +409,7 @@ class Controller_TournamentAjax extends Controller
             $bracket_id = $this->requirePostId('BracketId', 'BracketId required.');
             $r = $this->Tournament->create_confirmation_match($this->tokenRequest($tournament_id, [
                 'BracketId' => $bracket_id,
+                'ActionId'  => trim($_POST['ActionId'] ?? ''),
             ]));
             $this->respond($r, fn () => ['matchId' => (int)($r['Detail'] ?? 0)]);
 
@@ -416,6 +417,7 @@ class Controller_TournamentAjax extends Controller
             $bracket_id = $this->requirePostId('BracketId', 'BracketId required.');
             $r = $this->Tournament->create_tiebreaker_match($this->tokenRequest($tournament_id, [
                 'BracketId' => $bracket_id,
+                'ActionId'  => trim($_POST['ActionId'] ?? ''),
             ]));
             $this->respond($r, fn () => ['matchId' => (int)($r['Detail'] ?? 0)]);
 
@@ -423,6 +425,7 @@ class Controller_TournamentAjax extends Controller
             $bracket_id = $this->requirePostId('BracketId', 'BracketId required.');
             $r = $this->Tournament->create_round_robin_tiebreaker($this->tokenRequest($tournament_id, [
                 'BracketId' => $bracket_id,
+                'ActionId'  => trim($_POST['ActionId'] ?? ''),
             ]));
             $this->respond($r, fn () => ['detail' => $r['Detail']]);
 
@@ -430,6 +433,7 @@ class Controller_TournamentAjax extends Controller
             $bracket_id = $this->requirePostId('BracketId', 'BracketId required.');
             $r = $this->Tournament->decline_round_robin_tiebreaker($this->tokenRequest($tournament_id, [
                 'BracketId' => $bracket_id,
+                'ActionId'  => trim($_POST['ActionId'] ?? ''),
             ]));
             $this->respond($r, fn () => ['bracketId' => $bracket_id]);
 
@@ -439,6 +443,14 @@ class Controller_TournamentAjax extends Controller
                 'BracketId'  => $bracket_id,
                 'WaiveReset' => (int)($_POST['WaiveReset'] ?? 0),
                 'ActionId'   => trim($_POST['ActionId'] ?? ''),
+            ]));
+            $this->respond($r, fn () => ['bracketId' => $bracket_id]);
+
+        } elseif ($action === 'reopenbracket') {
+            $bracket_id = $this->requirePostId('BracketId', 'BracketId required.');
+            $r = $this->Tournament->reopen_bracket($this->tokenRequest($tournament_id, [
+                'BracketId' => $bracket_id,
+                'ActionId'  => trim($_POST['ActionId'] ?? ''),
             ]));
             $this->respond($r, fn () => ['bracketId' => $bracket_id]);
 
@@ -478,6 +490,15 @@ class Controller_TournamentAjax extends Controller
         } elseif ($action === 'addpointsround') {
             $bracket_id = $this->requirePostId('BracketId', 'BracketId required.');
             $r = $this->Tournament->add_points_round($this->tokenRequest($tournament_id, [
+                'BracketId' => $bracket_id,
+                'ActionId'  => trim($_POST['ActionId'] ?? ''),
+            ]));
+            $this->respond($r, fn () => ['detail' => $r['Detail'], 'seq' => (int)($r['Detail']['Seq'] ?? 0)]);
+
+        } elseif ($action === 'removepointsround') {
+            // Take an empty last round off a Points bracket.
+            $bracket_id = $this->requirePostId('BracketId', 'BracketId required.');
+            $r = $this->Tournament->remove_points_round($this->tokenRequest($tournament_id, [
                 'BracketId' => $bracket_id,
                 'ActionId'  => trim($_POST['ActionId'] ?? ''),
             ]));
@@ -542,8 +563,15 @@ class Controller_TournamentAjax extends Controller
             $r = $this->Tournament->update_registration_status($this->tokenRequest($tournament_id, [
                 'ParticipantNumber' => $participant_number,
                 'Status'            => $status,
+                'Mode'              => trim($_POST['Mode'] ?? ''),
+                'ActionId'          => trim($_POST['ActionId'] ?? ''),
             ]));
-            $this->respond($r, fn () => ['participantNumber' => $participant_number, 'newStatus' => $status]);
+            $this->respond($r, fn () => [
+                'participantNumber' => $participant_number,
+                'newStatus'         => $status,
+                'brackets'          => $r['Detail']['Brackets'] ?? [],
+                'seq'               => (int)($r['Detail']['Seq'] ?? 0),
+            ]);
 
         } elseif ($action === 'removeregistrant') {
             $participant_number = $this->requirePostId('ParticipantNumber', 'ParticipantNumber required.');
@@ -742,6 +770,46 @@ class Controller_TournamentAjax extends Controller
             $detail = is_array($r['Detail'] ?? null) ? $r['Detail'] : ['FightNum' => (int)($r['Detail'] ?? 0)];
             $this->respond($r, fn () => array_merge($detail, ['seq' => (int)($detail['Seq'] ?? 0)]));
 
+        } elseif ($action === 'ironmanundo') {
+            // Take back the latest fight of one ring.
+            $tid = $this->requirePostId('TournamentId', 'TournamentId required.');
+            $fields = [
+                'BracketId'  => $bracket_id,
+                'RingNumber' => max(1, (int)($_POST['RingNumber'] ?? 1)),
+                'ActionId'   => trim($_POST['ActionId'] ?? ''),
+            ];
+            if (isset($_POST['FightNum']) && $_POST['FightNum'] !== '') {
+                $fields['FightNum'] = (int)$_POST['FightNum'];
+            }
+            $r = $this->Tournament->undo_ironman_fight($this->tokenRequest($tid, $fields));
+            if ($r['Status'] != 0 && !empty($r['Stale'])) {
+                echo json_encode(['status' => $r['Status'], 'error' => (string)($r['Detail'] ?? 'The fights changed.'), 'stale' => 1]);
+                exit;
+            }
+            $this->respond($r, fn () => [
+                'fightNum'   => (int)($r['Detail']['FightNum'] ?? 0),
+                'ringNumber' => (int)($r['Detail']['RingNumber'] ?? 0),
+                'winnerId'   => (int)($r['Detail']['WinnerId'] ?? 0),
+                'kingId'     => (int)($r['Detail']['KingId'] ?? 0),
+                'duplicate'  => (int)($r['Detail']['Duplicate'] ?? 0),
+                'seq'        => (int)($r['Detail']['Seq'] ?? 0),
+            ]);
+
+        } elseif ($action === 'ironmantimer') {
+            // The shared ironman clock: Op = start|pause|resume|expire|addtime|reset|end.
+            $tid = $this->requirePostId('TournamentId', 'TournamentId required.');
+            $r = $this->Tournament->ironman_timer($this->tokenRequest($tid, [
+                'BracketId' => $bracket_id,
+                'Op'        => trim($_POST['Op'] ?? ''),
+                'Seconds'   => (int)($_POST['Seconds'] ?? 60),
+                'ActionId'  => trim($_POST['ActionId'] ?? ''),
+            ]));
+            $this->respond($r, fn () => [
+                'timer'     => $r['Detail']['Timer'] ?? null,
+                'finalized' => !empty($r['Detail']['Finalized']),
+                'seq'       => (int)($r['Detail']['Seq'] ?? 0),
+            ]);
+
         } elseif ($action === 'poolstobrackets') {
             // Create a single/double-elim playoff from the top X of this Ironman's pool.
             $tid = $this->requirePostId('TournamentId', 'TournamentId required.');
@@ -751,7 +819,7 @@ class Controller_TournamentAjax extends Controller
                 'TopX'       => (int)($_POST['TopX'] ?? 0),
                 'SeedMethod' => trim($_POST['SeedMethod'] ?? 'standing'),
             ]));
-            $this->respond($r, fn () => ['bracketId' => (int)($r['Detail'] ?? 0)]);
+            $this->respond($r, fn () => ['bracketId' => (int)($r['Detail'] ?? 0), 'leftOut' => $r['LeftOut'] ?? []]);
 
         } elseif ($action === 'reorder') {
             // Update seed order for participants (Phase 7 — drag-drop)
@@ -866,8 +934,9 @@ class Controller_TournamentAjax extends Controller
                 'ActionId' => trim($_POST['ActionId'] ?? ''),
             ]));
             $this->respond($r, fn () => [
-                'matchId' => $match_id,
-                'seq'     => (int)(is_array($r['Detail'] ?? null) ? ($r['Detail']['Seq'] ?? 0) : 0),
+                'matchId'       => $match_id,
+                'seq'           => (int)(is_array($r['Detail'] ?? null) ? ($r['Detail']['Seq'] ?? 0) : 0),
+                'redrawnRounds' => is_array($r['Detail'] ?? null) ? ($r['Detail']['RedrawnRounds'] ?? []) : [],
             ]);
             exit;
         }
@@ -878,13 +947,25 @@ class Controller_TournamentAjax extends Controller
             $this->fail('Invalid result value');
         }
 
-        $r = $this->Tournament->post_match_result($this->tokenRequest($tournament_id, [
+        $fields = [
             'MatchId'  => $match_id,
             'Result'   => $result,
             'Score'    => trim($_POST['Score'] ?? ''),
             'Bouts'    => trim($_POST['Bouts'] ?? '[]'),
             'ActionId' => trim($_POST['ActionId'] ?? ''),
-        ]));
+        ];
+        // The two fighters the reeve was looking at: the result is refused (stale: 1) when
+        // another device changed the match since.
+        foreach (['Participant1Id', 'Participant2Id'] as $k) {
+            if (isset($_POST[$k]) && $_POST[$k] !== '') {
+                $fields[$k] = (int)$_POST[$k];
+            }
+        }
+        $r = $this->Tournament->post_match_result($this->tokenRequest($tournament_id, $fields));
+        if ($r['Status'] != 0 && !empty($r['Stale'])) {
+            echo json_encode(['status' => $r['Status'], 'error' => (string)($r['Detail'] ?? 'This match changed.'), 'stale' => 1]);
+            exit;
+        }
         $this->respond($r, fn () => ['matchId' => $match_id, 'seq' => (int)($r['Detail']['Seq'] ?? 0)]);
         exit;
     }

@@ -53,7 +53,10 @@
 		</div>
 		<div class="rp-header-actions">
 			<form class="tnr-filter" method="get" id="tnr-filter">
+				<input type="hidden" name="Route" value="Reports/tournaments">
+<?php if ($scopeType !== ''): ?>
 				<input type="hidden" name="<?=$scopeParam?>" value="<?=(int)$ScopeId?>">
+<?php endif; ?>
 				<input type="text" class="tnr-date" name="DateFrom" placeholder="From" value="<?=htmlspecialchars($dateFrom)?>">
 				<input type="text" class="tnr-date" name="DateTo" placeholder="To" value="<?=htmlspecialchars($dateTo)?>">
 				<button type="submit" class="rp-btn-ghost"><i class="fas fa-filter"></i> Apply</button>
@@ -67,7 +70,7 @@
 	<!-- Context strip -->
 	<div class="rp-context">
 		<i class="fas fa-info-circle rp-context-icon"></i>
-		<span>Tournament results<?php if ($scopeNoun !== 'scope'): ?> for this <?=$scopeNoun?><?php endif; ?><?php if ($periodLbl): ?> over the selected date range<?php endif; ?>. Championships count per-bracket wins; <strong>Warrior level</strong> (0–12) reflects each fighter's Order of the Warrior ranking. Upsets are wins over opponents ranked 3+ Warrior levels higher.</span>
+		<span>Tournament results<?php if ($scopeNoun !== 'scope'): ?> for this <?=$scopeNoun?><?php endif; ?><?php if ($periodLbl): ?> over the selected date range<?php endif; ?>. Championships and podiums count finished brackets; everyone sharing a place gets it. Wins include byes and walkovers, but not tiebreaker fights. Win % leaves out Ironman fights, which record no loser. <strong>Warrior level</strong> (0–12) reflects each fighter's Order of the Warrior ranking. Upsets are wins over opponents ranked 3+ Warrior levels higher.</span>
 	</div>
 
 	<div class="tnr-playtest" role="note">

@@ -181,9 +181,24 @@ class Model_Tournament extends Model
         return $this->Tournament->RecordIronmanWin($request);
     }
 
+    public function ironman_timer($request)
+    {
+        return $this->Tournament->IronmanTimer($request);
+    }
+
+    public function undo_ironman_fight($request)
+    {
+        return $this->Tournament->UndoIronmanFight($request);
+    }
+
     public function complete_bracket($request)
     {
         return $this->Tournament->CompleteBracket($request);
+    }
+
+    public function reopen_bracket($request)
+    {
+        return $this->Tournament->ReopenBracket($request);
     }
 
     public function delete_bracket($request)
@@ -318,6 +333,11 @@ class Model_Tournament extends Model
     public function add_points_round($request)
     {
         return $this->Tournament->AddPointsRound($request);
+    }
+
+    public function remove_points_round($request)
+    {
+        return $this->Tournament->RemovePointsRound($request);
     }
 
     public function get_point_standings($request)

@@ -12,6 +12,7 @@
  */
 	$section    = $Section ?? '';
 	$scopeType  = $ScopeType ?? '';                 // 'kingdom' | 'park' | ''
+	$pct = fn ($v) => $v === null ? '&mdash;' : (int)$v . '%';
 	// Order of the Warrior level (0-12) -> display label: 12=Sword Knight, 11=Warlord, 1-10=ordinal, 0=Unranked.
 	$warriorLabel = function ($lvl) {
 		$lvl = (int)$lvl;
@@ -68,13 +69,13 @@
 			</div>
 		</div>
 		<table class="tnr-table tnr-tstandings">
-			<thead><tr><th>#</th><th>Fighter</th><th>W</th><th>L</th><th>Win %</th><th data-tip="Order of the Warrior 0-12">Warrior</th></tr></thead>
+			<thead><tr><th>#</th><th>Fighter</th><th>W</th><th>L</th><th data-tip="Ironman fights are left out: they record no loser">Win %</th><th data-tip="Order of the Warrior 0-12">Warrior</th></tr></thead>
 			<tbody>
 <?php foreach ($tour['TopParticipants'] as $i => $p): ?>
 				<tr class="<?=$i >= 4 ? 'tnr-thidden' : ''?>">
 					<td><?=$i+1?></td>
 					<td><a href="<?=UIR?>Player/profile/<?=(int)$p['MundaneId']?>"><?=htmlspecialchars($p['Persona'])?></a></td>
-					<td><?=(int)$p['Wins']?></td><td><?=(int)$p['Losses']?></td><td><?=(int)$p['WinPct']?>%</td><td><?=(int)$p['WarriorLevel']?></td>
+					<td><?=(int)$p['Wins']?></td><td><?=(int)$p['Losses']?></td><td><?=$pct($p['WinPct'])?></td><td><?=(int)$p['WarriorLevel']?></td>
 				</tr>
 <?php endforeach; ?>
 <?php if (empty($tour['TopParticipants'])): ?>
@@ -97,9 +98,9 @@
 			<th>Fighter</th>
 			<th data-tip="Order of the Warrior 0-12">Warrior</th>
 			<th>Tournaments</th>
-			<th>W</th><th>L</th><th>Win %</th>
+			<th>W</th><th>L</th><th data-tip="Ironman fights are left out: they record no loser">Win %</th>
 			<th>Championships</th><th>Podiums</th>
-			<th>Streak</th><th data-tip="Wins vs fighters 3+ Warrior levels higher">Upsets</th>
+			<th data-tip="Longest Ironman win streak">Ironman Streak</th><th data-tip="Wins vs fighters 3+ Warrior levels higher">Upsets</th>
 		</tr></thead>
 		<tbody>
 <?php foreach (($Leaderboard['Fighters']??[]) as $f): ?>
@@ -107,9 +108,9 @@
 				<td><a href="<?=UIR?>Player/profile/<?=(int)$f['MundaneId']?>"><?=htmlspecialchars($f['Persona'])?></a></td>
 				<td><?=(int)$f['WarriorLevel']?></td>
 				<td><?=(int)$f['TournamentsEntered']?></td>
-				<td><?=(int)$f['Wins']?></td><td><?=(int)$f['Losses']?></td><td data-order="<?=(int)$f['WinPct']?>"><?=(int)$f['WinPct']?>%</td>
+				<td><?=(int)$f['Wins']?></td><td><?=(int)$f['Losses']?></td><td data-order="<?=$f['WinPct'] === null ? -1 : (int)$f['WinPct']?>"><?=$pct($f['WinPct'])?></td>
 				<td><?=(int)$f['Championships']?></td><td><?=(int)$f['Podiums']?></td>
-				<td><?=(int)$f['MaxStreak']?></td><td><?=(int)$f['UpsetWins']?></td>
+				<td data-order="<?=$f['MaxStreak'] === null ? -1 : (int)$f['MaxStreak']?>"><?=$f['MaxStreak'] === null ? '&mdash;' : (int)$f['MaxStreak']?></td><td><?=(int)$f['UpsetWins']?></td>
 			</tr>
 <?php endforeach; ?>
 		</tbody>
@@ -160,32 +161,27 @@
 			</div>
 		</div>
 		<div class="tnr-tc-podium">
-			<!-- Champion -->
-			<div class="tnr-tc-place tnr-tc-first">
-				<div class="tnr-tc-badge"><i class="fas fa-trophy"></i> Champion</div>
-				<div class="tnr-tc-teamname"><?=htmlspecialchars($tc['Champion']['TeamName'])?></div>
-<?php if (!empty($tc['Champion']['Members'])): ?>
+<?php
+	// Tied places show every team that shares them.
+	$champs  = $tc['Champions'] ?? [$tc['Champion']];
+	$runners = $tc['RunnersUp'] ?? array_filter([$tc['RunnerUp']]);
+	$cards   = [];
+	foreach ($champs as $team)  $cards[] = ['tnr-tc-first', 'fa-trophy', count($champs) > 1 ? 'Joint Champion' : 'Champion', $team];
+	foreach ($runners as $team) $cards[] = ['tnr-tc-second', 'fa-medal', count($runners) > 1 ? 'Joint Runner-up' : 'Runner-up', $team];
+?>
+<?php foreach ($cards as [$cls, $icon, $label, $team]): ?>
+			<div class="tnr-tc-place <?=$cls?>">
+				<div class="tnr-tc-badge"><i class="fas <?=$icon?>"></i> <?=$label?></div>
+				<div class="tnr-tc-teamname"><?=htmlspecialchars($team['TeamName'])?></div>
+<?php if (!empty($team['Members'])): ?>
 				<ul class="tnr-tc-roster">
-<?php foreach ($tc['Champion']['Members'] as $m): ?>
+<?php foreach ($team['Members'] as $m): ?>
 					<li><a href="<?=UIR?>Player/profile/<?=(int)$m['MundaneId']?>"><?=htmlspecialchars($m['Persona'])?></a></li>
 <?php endforeach; ?>
 				</ul>
 <?php endif; ?>
 			</div>
-<?php if ($tc['RunnerUp'] !== null): ?>
-			<!-- Runner-up -->
-			<div class="tnr-tc-place tnr-tc-second">
-				<div class="tnr-tc-badge"><i class="fas fa-medal"></i> Runner-up</div>
-				<div class="tnr-tc-teamname"><?=htmlspecialchars($tc['RunnerUp']['TeamName'])?></div>
-<?php if (!empty($tc['RunnerUp']['Members'])): ?>
-				<ul class="tnr-tc-roster">
-<?php foreach ($tc['RunnerUp']['Members'] as $m): ?>
-					<li><a href="<?=UIR?>Player/profile/<?=(int)$m['MundaneId']?>"><?=htmlspecialchars($m['Persona'])?></a></li>
 <?php endforeach; ?>
-				</ul>
-<?php endif; ?>
-			</div>
-<?php endif; ?>
 		</div>
 	</div>
 <?php endforeach; ?>

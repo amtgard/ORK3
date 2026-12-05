@@ -5,8 +5,8 @@ declare(strict_types=1);
 use PHPUnit\Framework\TestCase;
 
 /**
- * Pure placement and field-stat resolvers in TournamentReport. A deciding match with no
- * clear winner ('tie', 'score') must not hand either side a placing.
+ * Pure placement and field-stat rules in TournamentReport: which standings rows reach
+ * the podium, and who holds a place at all.
  */
 final class TournamentReportPlacementTest extends TestCase
 {
@@ -18,41 +18,29 @@ final class TournamentReportPlacementTest extends TestCase
         return $m->invokeArgs($report, $args);
     }
 
-    private function row(int $id, int $p1, int $p2, string $result, int $round, string $side): array
+    private function row(int $id, ?int $rank, array $extra = []): array
     {
-        return [
-            'match_id' => $id, 'participant_1_id' => $p1, 'participant_2_id' => $p2,
-            'result' => $result, 'round' => $round, 'bracket_side' => $side,
-        ];
+        return $extra + ['ParticipantId' => $id, 'Rank' => $rank, 'Status' => 'active', 'WithdrawMode' => ''];
     }
 
-    public function testTiedLosersFinalAwardsNoThird(): void
+    public function testPodiumKeepsEveryTiedRankAndStopsAtTheLastPlace(): void
     {
-        $rows = [
-            $this->row(9, 1, 2, '1-wins', 3, 'grand-final'),
-            $this->row(8, 3, 4, 'tie', 4, 'losers'),
-        ];
-        $this->assertSame([1, 2], $this->call('eliminationOrderFromRows', [$rows, 'double']));
+        $rows = [$this->row(4, 3), $this->row(1, 1), $this->row(2, 2), $this->row(3, 3), $this->row(5, 5)];
+        $this->assertSame([1, 2, 4, 3], array_column($this->call('podiumRows', [$rows, 3]), 'ParticipantId'));
     }
 
-    public function testDecidedLosersFinalAwardsThirdToItsLoser(): void
+    public function testWithdrawalKeepsItsPlaceButDisqualifiedAndAnnulledHoldNone(): void
     {
-        $rows = [
-            $this->row(9, 1, 2, '1-wins', 3, 'grand-final'),
-            $this->row(8, 3, 4, '2-wins', 4, 'losers'),
-        ];
-        $this->assertSame([1, 2, 3], $this->call('eliminationOrderFromRows', [$rows, 'double']));
+        $this->assertTrue(TournamentReport::IsPlaced($this->row(1, 2, ['Status' => 'withdrawn', 'WithdrawMode' => 'forfeit'])));
+        $this->assertFalse(TournamentReport::IsPlaced($this->row(1, 2, ['Status' => 'disqualified'])));
+        $this->assertFalse(TournamentReport::IsPlaced($this->row(1, 2, ['Status' => 'withdrawn', 'WithdrawMode' => 'annul'])));
+        $this->assertFalse(TournamentReport::IsPlaced($this->row(1, null)));
     }
 
-    public function testTiedSemifinalIsSkipped(): void
+    public function testStandingsPlacedFlagDecidesWhenPresent(): void
     {
-        $rows = [
-            $this->row(3, 1, 3, '1-wins', 2, 'winners'),
-            $this->row(1, 4, 3, 'score', 1, 'winners'),
-            $this->row(2, 1, 2, '1-wins', 1, 'winners'),
-        ];
-        // The unresolved first semi contributes nobody; the second semi's loser (2) places.
-        $this->assertSame([1, 3, 2], $this->call('eliminationOrderFromRows', [$rows, 'single']));
+        $this->assertFalse(TournamentReport::IsPlaced($this->row(1, 2, ['Placed' => false])));
+        $this->assertTrue(TournamentReport::IsPlaced($this->row(1, 2, ['Placed' => true])));
     }
 
     public function testEmptyWarriorFieldHasSameKeysAsPopulated(): void
