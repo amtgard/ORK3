@@ -181,7 +181,7 @@ class TournamentExport extends Ork3
         $totMatches = 0;
         foreach ($bundles as $b) {
             $totParts += count($b['Standings']);
-            $totMatches += count($b['Matches']);
+            $totMatches += $this->matchCount($b);
         }
         $rows[] = [['v' => 'Brackets', 's' => SimpleXlsx::S_LABEL], (int)count($bundles)];
         $rows[] = [['v' => 'Entries', 's' => SimpleXlsx::S_LABEL], (int)$totParts];
@@ -197,7 +197,7 @@ class TournamentExport extends Ork3
                 (string)$this->methodLabel($b['Method']),
                 $b['IsTeam'] ? 'Team' : 'Individual',
                 (int)count($b['Standings']),
-                (int)count($b['Matches']),
+                $this->matchCount($b),
                 ucfirst((string)($bk['Status'] ?? '')),
                 $pods['Final'] ? ['v' => $pods[1] ?? '', 's' => SimpleXlsx::S_GOLD] : $pods[1],
                 $pods['Final'] ? ['v' => $pods[2] ?? '', 's' => SimpleXlsx::S_SILVER] : $pods[2],
@@ -890,6 +890,12 @@ class TournamentExport extends Ork3
             $row[] = $this->teamMembers($s);
         }
         return $row;
+    }
+
+    /** Matches of one bracket as the app counts them (GetMatches Counts: no byes, every ironman fight). */
+    private function matchCount(array $bundle): int
+    {
+        return (int)array_sum(array_map(fn ($m) => (int)($m['Counts'] ?? 1), $bundle['Matches'] ?? []));
     }
 
     private function styleHeader(array $labels)

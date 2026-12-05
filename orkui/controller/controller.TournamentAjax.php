@@ -30,6 +30,20 @@ class Controller_TournamentAjax extends Controller
             : $this->modelError($r);
     }
 
+    /**
+     * A refusal the client must repaint on (the data it acted on changed under it):
+     * `{status, error, stale: 1, ...$extra}`. Returns false when $r is not one.
+     */
+    private function respondStale(array $r, array $extra = []): bool
+    {
+        if ($r['Status'] == 0 || empty($r['Stale'])) {
+            return false;
+        }
+        $det = is_scalar($r['Detail'] ?? null) ? trim((string)$r['Detail']) : '';
+        echo json_encode(array_merge(['status' => $r['Status'], 'error' => $det !== '' ? $det : (string)($r['Error'] ?? 'This changed on another device.'), 'stale' => 1], $extra));
+        return true;
+    }
+
     /** Emits a JSON error and ends the request. */
     private function fail(string $error, int $status = 1): void
     {
@@ -427,7 +441,9 @@ class Controller_TournamentAjax extends Controller
                 'BracketId' => $bracket_id,
                 'ActionId'  => trim($_POST['ActionId'] ?? ''),
             ]));
-            $this->respond($r, fn () => ['detail' => $r['Detail']]);
+            if (!$this->respondStale($r)) {
+                $this->respond($r, fn () => ['detail' => $r['Detail']]);
+            }
 
         } elseif ($action === 'roundrobindecline') {
             $bracket_id = $this->requirePostId('BracketId', 'BracketId required.');
@@ -435,7 +451,9 @@ class Controller_TournamentAjax extends Controller
                 'BracketId' => $bracket_id,
                 'ActionId'  => trim($_POST['ActionId'] ?? ''),
             ]));
-            $this->respond($r, fn () => ['bracketId' => $bracket_id]);
+            if (!$this->respondStale($r)) {
+                $this->respond($r, fn () => ['bracketId' => $bracket_id]);
+            }
 
         } elseif ($action === 'completebracket') {
             $bracket_id = $this->requirePostId('BracketId', 'BracketId required.');
@@ -478,13 +496,31 @@ class Controller_TournamentAjax extends Controller
 
         } elseif ($action === 'savepointscore') {
             $bracket_id = $this->requirePostId('BracketId', 'BracketId required.');
-            $r = $this->Tournament->save_point_score($this->tokenRequest($tournament_id, [
+            $fields = [
                 'BracketId'     => $bracket_id,
                 'ParticipantId' => (int)($_POST['ParticipantId'] ?? 0),
                 'Round'         => (int)($_POST['Round'] ?? 0),
                 'Points'        => (isset($_POST['Points']) && $_POST['Points'] !== '') ? trim($_POST['Points']) : null,
                 'ActionId'      => trim($_POST['ActionId'] ?? ''),
-            ]));
+            ];
+            // The value this screen showed before the scorer typed ('' = empty cell): a
+            // different stored value means another device changed it (conflict below).
+            if (isset($_POST['Previous'])) {
+                $fields['Previous'] = trim((string)$_POST['Previous']);
+            }
+            $r = $this->Tournament->save_point_score($this->tokenRequest($tournament_id, $fields));
+            if ($r['Status'] != 0 && isset($r['Conflict'])) {
+                echo json_encode([
+                    'status'   => $r['Status'],
+                    'error'    => (string)($r['Detail'] ?? 'Another scorer changed this score.'),
+                    'conflict' => [
+                        'current'  => $r['Conflict']['Current'],
+                        'yours'    => $r['Conflict']['Yours'],
+                        'scoredBy' => (string)$r['Conflict']['ScoredBy'],
+                    ],
+                ]);
+                exit;
+            }
             $this->respond($r, fn () => ['detail' => $r['Detail'], 'seq' => (int)($r['Detail']['Seq'] ?? 0)]);
 
         } elseif ($action === 'addpointsround') {
@@ -761,12 +797,20 @@ class Controller_TournamentAjax extends Controller
         } elseif ($action === 'ironmanwin') {
             $winner_id = $this->requirePostId('WinnerId', 'WinnerId required.');
             $tid       = $this->requirePostId('TournamentId', 'TournamentId required.');
-            $r = $this->Tournament->record_ironman_win($this->tokenRequest($tid, [
+            $fields = [
                 'BracketId'  => $bracket_id,
                 'WinnerId'   => $winner_id,
                 'RingNumber' => max(1, min(8, (int)($_POST['RingNumber'] ?? 1))),
                 'ActionId'   => trim($_POST['ActionId'] ?? ''),
-            ]));
+            ];
+            // The ring's latest fight number as this screen showed it (0 = no fight yet).
+            if (isset($_POST['LastFightNum']) && $_POST['LastFightNum'] !== '') {
+                $fields['LastFightNum'] = max(0, (int)$_POST['LastFightNum']);
+            }
+            $r = $this->Tournament->record_ironman_win($this->tokenRequest($tid, $fields));
+            if ($this->respondStale($r, ['ringFightNum' => (int)($r['RingFightNum'] ?? 0)])) {
+                exit;
+            }
             $detail = is_array($r['Detail'] ?? null) ? $r['Detail'] : ['FightNum' => (int)($r['Detail'] ?? 0)];
             $this->respond($r, fn () => array_merge($detail, ['seq' => (int)($detail['Seq'] ?? 0)]));
 
@@ -849,6 +893,8 @@ class Controller_TournamentAjax extends Controller
                 'participantId' => (int)($r['Detail']['ParticipantId'] ?? $participant_id),
                 'newStatus'     => $r['Detail']['Status'] ?? '',
                 'seq'           => (int)($r['Detail']['Seq'] ?? 0),
+                'unchanged'     => !empty($r['Detail']['Unchanged']),
+                'note'          => (string)($r['Detail']['Note'] ?? ''),
             ]);
 
         } elseif ($action === 'updatealias') {

@@ -738,6 +738,22 @@ class Tournament extends Ork3
             if ($this->Bracket->method === 'ironman' && (int)$this->Bracket->rings > self::IRONMAN_MAX_RINGS) {
                 return InvalidParameter(null, 'An ironman can run at most ' . self::IRONMAN_MAX_RINGS . ' rings at once.');
             }
+        } elseif ($this->Bracket->method === 'ironman' && isset($request['Rings']) && (int)$request['Rings'] !== (int)$this->Bracket->rings) {
+            // A running ironman can open or close rings: fights record a ring number only.
+            // A ring that already has fights stays (its holder would be stranded there).
+            $newRings = (int)$request['Rings'];
+            if (in_array((string)$this->Bracket->status, ['complete', 'finalized'], true)) {
+                return InvalidParameter(null, 'This ironman is finished. Reopen it to change its rings.');
+            }
+            if ($newRings < 1 || $newRings > self::IRONMAN_MAX_RINGS) {
+                return InvalidParameter(null, 'An ironman can run 1 to ' . self::IRONMAN_MAX_RINGS . ' rings at once.');
+            }
+            $hr = $this->q("SELECT MAX(ring_number) AS r FROM " . DB_PREFIX . "match WHERE bracket_id = $bracket_id AND voided = 0");
+            $highest = ($hr && $hr->next()) ? (int)$hr->r : 0;
+            if ($newRings < $highest) {
+                return InvalidParameter(null, 'Ring ' . $highest . ' already has fights, so it cannot be closed. Keep at least ' . $highest . ' rings.');
+            }
+            $this->Bracket->rings = $newRings;
         }
 
         // The bracket's resulting method, not the requested one: past setup a requested
@@ -2874,7 +2890,10 @@ class Tournament extends Ork3
                     $brackets[] = ['BracketId' => $bid, 'Outcome' => 'finished'];
                     continue;
                 }
-                if ($status === 'active' && $pstatus === 'disqualified') {
+                // A bracket disqualification is the bracket's own ruling: a roster Withdraw
+                // must not turn it into a withdrawal (which keeps a place), and Reactivate
+                // must not lift it. Both leave it alone.
+                if ($pstatus === 'disqualified') {
                     $brackets[] = ['BracketId' => $bid, 'Outcome' => 'disqualified'];
                     continue;
                 }
@@ -2884,7 +2903,11 @@ class Tournament extends Ork3
                 if ((int)($r['Status'] ?? 1) !== 0) {
                     return $r;
                 }
-                $brackets[] = ['BracketId' => $bid, 'Outcome' => !empty($r['Detail']['Unchanged']) ? 'unchanged' : 'changed'];
+                $entry = ['BracketId' => $bid, 'Outcome' => !empty($r['Detail']['Unchanged']) ? 'unchanged' : 'changed'];
+                if ((string)($r['Detail']['Note'] ?? '') !== '') {
+                    $entry['Note'] = (string)$r['Detail']['Note'];
+                }
+                $brackets[] = $entry;
             }
             $seq = $this->tnEmitEvent($tid, 0, 'registration_status', [
                 'participant_number' => $num,
@@ -3053,7 +3076,330 @@ class Tournament extends Ork3
             }
         }
         $this->decorateElimSlotStates($matches);
+        $this->decorateMatchMeta($matches);
         return Success($matches);
+    }
+
+    /**
+     * Adds to every row of $matches (needs whole brackets, as GetMatches by BracketId or
+     * TournamentId returns them):
+     *  - Counts (0|1): the row is a real match for "N matches" / "M of N played" counts. Byes,
+     *    void rows, round-robin bye rows and the bye seat of an unpaired Swiss round are not;
+     *    elimination matches still waiting for a fighter are; every ironman fight is.
+     *  - ResetBlock (string): why Reset is refused for this result ('' = allowed). The same
+     *    rules ResetMatch enforces (it checks this first), so the UI never re-derives them.
+     *  - ResetAlso (string): what else a reset changes ("also removes the 3rd place match",
+     *    "also redraws the round 3 pairings", ...), '' when nothing.
+     */
+    private function decorateMatchMeta(array &$matches): void
+    {
+        $byBracket = [];
+        foreach ($matches as $i => $m) {
+            $byBracket[$m['BracketId']][] = $i;
+        }
+        if (!$byBracket) {
+            return;
+        }
+        $ids = implode(',', array_map('intval', array_keys($byBracket)));
+        $meta = [];
+        $br = $this->q("SELECT bracket_id, method, status FROM " . DB_PREFIX . "bracket WHERE bracket_id IN ($ids)");
+        while ($br && $br->next()) {
+            $meta[(int)$br->bracket_id] = ['method' => (string)$br->method, 'status' => (string)$br->status];
+        }
+        $pstat = [];
+        $active = [];
+        $pr = $this->q("SELECT participant_id, bracket_id, status FROM " . DB_PREFIX . "participant WHERE bracket_id IN ($ids)");
+        while ($pr && $pr->next()) {
+            $s = ((string)$pr->status === '') ? 'active' : (string)$pr->status;
+            $pstat[(int)$pr->participant_id] = $s;
+            if ($s === 'active') {
+                $active[(int)$pr->bracket_id] = ($active[(int)$pr->bracket_id] ?? 0) + 1;
+            }
+        }
+        foreach ($byBracket as $bid => $idx) {
+            $method  = $meta[$bid]['method'] ?? '';
+            $bstatus = $meta[$bid]['status'] ?? '';
+            $rows = [];
+            foreach ($idx as $i) {
+                $rows[$matches[$i]['MatchId']] = $matches[$i];
+            }
+            $counts = $this->matchCountFlags($rows, $method, (int)($active[$bid] ?? 0));
+            $reset  = $this->resetInfoForBracket((int)$bid, $method, $bstatus, $rows, $pstat);
+            foreach ($idx as $i) {
+                $id = $matches[$i]['MatchId'];
+                $matches[$i]['Counts']     = $counts[$id] ?? 0;
+                $matches[$i]['ResetBlock'] = $reset[$id]['block'] ?? '';
+                $matches[$i]['ResetAlso']  = $reset[$id]['also'] ?? '';
+            }
+        }
+    }
+
+    /** Counts flag per match id of one bracket (see decorateMatchMeta). */
+    private function matchCountFlags(array $rows, string $method, int $activeCount): array
+    {
+        $out = [];
+        $swissEmptyRound = [];
+        if ($method === 'swiss') {
+            foreach ($rows as $m) {
+                if ($m['BracketSide'] !== 'winners') {
+                    continue;
+                }
+                $r = (int)$m['Round'];
+                $swissEmptyRound[$r] = ($swissEmptyRound[$r] ?? true) && $m['Participant1Id'] <= 0 && $m['Participant2Id'] <= 0;
+            }
+        }
+        $taken = [];
+        foreach ($rows as $id => $m) {
+            $both = $m['Participant1Id'] > 0 && $m['Participant2Id'] > 0;
+            $res  = (string)$m['Result'];
+            $c = 0;
+            if ($m['Voided'] === 1) {
+                $c = 0;
+            } elseif ($method === 'ironman') {
+                $c = $res !== '' ? 1 : 0;
+            } elseif ($method === 'single' || $method === 'double') {
+                $c = (($m['Slot1State'] ?? '') === 'bye' || ($m['Slot2State'] ?? '') === 'bye' || substr($res, -7) === '-is-bye'
+                    || ($res !== '' && !$both)) ? 0 : 1;
+            } elseif ($method === 'swiss' && $m['BracketSide'] === 'winners' && !empty($swissEmptyRound[(int)$m['Round']])) {
+                // A round still to be paired: its pairs, not the seat that will be the bye.
+                $r = (int)$m['Round'];
+                $taken[$r] = ($taken[$r] ?? 0) + 1;
+                $c = $taken[$r] <= intdiv($activeCount, 2) ? 1 : 0;
+            } else {
+                $c = $both ? 1 : 0;
+            }
+            $out[$id] = $c;
+        }
+        return $out;
+    }
+
+    /**
+     * Reset eligibility of every decided match of one bracket: [match_id => ['block' => reason
+     * or '', 'also' => what else changes or '']]. $rows: GetMatches rows keyed by match id
+     * (with Slot states); $pstat: participant id => status. Mirrors ResetMatch /
+     * resetMatchInternal / undoAutoDependents / swissClearLaterRounds.
+     */
+    private function resetInfoForBracket(int $bracket_id, string $method, string $bstatus, array $rows, array $pstat): array
+    {
+        $finished = in_array($bstatus, ['complete', 'finalized'], true);
+        $name = function (array $m, int $pid): string {
+            if ($pid === (int)$m['Participant1Id']) {
+                return trim((string)$m['Participant1Alias']) !== '' ? (string)$m['Participant1Alias'] : 'that fighter';
+            }
+            return trim((string)$m['Participant2Alias']) !== '' ? (string)$m['Participant2Alias'] : 'that fighter';
+        };
+        $out = [];
+        $isElim = ($method === 'single' || $method === 'double');
+        $L = null;
+        $byKey = [];
+        $maxWR = 0;
+        if ($isElim) {
+            $wr1 = 0;
+            foreach ($rows as $id => $m) {
+                $byKey[$m['BracketSide'] . '|' . (int)$m['Round'] . '|' . (int)$m['Match']] = $id;
+                if ($m['BracketSide'] === 'winners') {
+                    $maxWR = max($maxWR, (int)$m['Round']);
+                    if ((int)$m['Round'] === 1) {
+                        $wr1++;
+                    }
+                }
+            }
+            $wr1 = max(1, $wr1);
+            $wrRounds = max(1, (int)round(log($wr1 * 2, 2)));
+            $L = [
+                'method' => $method, 'wr1' => $wr1, 'wr_rounds' => $wrRounds,
+                'lb_total' => ($method === 'double') ? ($wrRounds - 1) * 2 : 0,
+                'drop' => ($method === 'double') ? $this->bracketDropMap($bracket_id) : 1,
+            ];
+        }
+        $deps = function (int $id) use (&$rows, $L, $byKey): array {
+            $m = $rows[$id];
+            $side = (string)$m['BracketSide'];
+            if (!in_array($side, ['winners', 'losers'], true)) {
+                return [];
+            }
+            $dests = [$this->elimWinnerDest($L, $side, (int)$m['Round'], (int)$m['Match'])];
+            if ($side === 'winners') {
+                $dests[] = $this->elimLoserDest($L, (int)$m['Round'], (int)$m['Match']);
+            }
+            $o = [];
+            foreach ($dests as $d) {
+                if ($d !== null && isset($byKey[$d[0] . '|' . $d[1] . '|' . $d[2]])) {
+                    $o[] = $byKey[$d[0] . '|' . $d[1] . '|' . $d[2]];
+                }
+            }
+            return $o;
+        };
+        $involves = fn (array $m, array $ids) => (in_array((int)$m['Participant1Id'], $ids, true) && (int)$m['Participant1Id'] > 0)
+            || (in_array((int)$m['Participant2Id'], $ids, true) && (int)$m['Participant2Id'] > 0);
+        $decided = fn (array $m) => (string)$m['Result'] !== '' && $m['Voided'] !== 1;
+        $pairLabel = fn (array $m) => trim((string)$m['Participant1Alias']) . ' v ' . trim((string)$m['Participant2Alias']);
+
+        // Elimination guards of one match, recursing through the automatic results downstream
+        // that a reset undoes first. Returns [block, also-parts].
+        $elimCheck = function (int $id, int $depth) use (&$elimCheck, &$rows, $deps, $method, $maxWR, $involves, $decided, $pairLabel): array {
+            $m = $rows[$id];
+            $side = (string)$m['BracketSide'];
+            $r = (int)$m['Round'];
+            $ids = array_values(array_filter([(int)$m['Participant1Id'], (int)$m['Participant2Id']]));
+            $also = [];
+            if ($depth > 64) {
+                return ['Cannot reset: the bracket is too deeply linked.', []];
+            }
+            if ($method === 'single' && $side === 'winners' && $maxWR >= 2 && $r === $maxWR - 1) {
+                foreach ($rows as $t) {
+                    if ($t['BracketSide'] === 'tiebreaker-3rd') {
+                        if ((string)$t['Result'] !== '') {
+                            return ['Reset the 3rd place match first: it was fought between the semifinal losers.', []];
+                        }
+                        $also['3rd'] = 'removes the 3rd place match';
+                    }
+                }
+            }
+            if ($method === 'double' && $side !== 'grand-final') {
+                foreach ($rows as $g) {
+                    if ($g['BracketSide'] === 'grand-final' && (string)$g['Result'] !== '' && $involves($g, $ids)) {
+                        return ['The Grand Final with this fighter has a result. Reset the Grand Final first.', []];
+                    }
+                }
+            }
+            if ($method === 'double' && $side === 'grand-final' && $r === 1) {
+                foreach ($rows as $g) {
+                    if ($g['BracketSide'] === 'grand-final' && (int)$g['Round'] > 1) {
+                        if ((string)$g['Result'] !== '') {
+                            return ['Reset the Grand Final rematch first.', []];
+                        }
+                        $also['gf2'] = 'removes the Grand Final rematch';
+                    }
+                }
+            }
+            foreach ($deps($id) as $d) {
+                $dm = $rows[$d];
+                if ($dm['Voided'] === 1) {
+                    // A void match passes nobody on: only automatic results past it are undone
+                    // (and can block through their own guards); fought ones stay as they are.
+                    foreach ($deps($d) as $dd) {
+                        if ((string)$rows[$dd]['Result'] !== '' && (int)$rows[$dd]['AutoResolved'] === 1) {
+                            [$blk, $a] = $elimCheck($dd, $depth + 1);
+                            if ($blk !== '') {
+                                return [$blk, []];
+                            }
+                        }
+                    }
+                    continue;
+                }
+                if ((string)$dm['Result'] === '') {
+                    continue;
+                }
+                if ((int)$dm['AutoResolved'] === 1 || $dm['Participant1Id'] <= 0 || $dm['Participant2Id'] <= 0) {
+                    [$blk, $a] = $elimCheck($d, $depth + 1);
+                    if ($blk !== '') {
+                        return [$blk, []];
+                    }
+                    $also = $also + $a;
+                    $also['auto'] = 'undoes the automatic result after it';
+                    continue;
+                }
+                return ['A later match (' . $pairLabel($dm) . ') already has a result. Reset that match first (latest first).', []];
+            }
+            return ['', $also];
+        };
+
+        foreach ($rows as $id => $m) {
+            if ((string)$m['Result'] === '') {
+                continue;
+            }
+            $p1 = (int)$m['Participant1Id'];
+            $p2 = (int)$m['Participant2Id'];
+            $side = (string)$m['BracketSide'];
+            $r = (int)$m['Round'];
+            $block = '';
+            $also = [];
+            if ($method === 'ironman') {
+                $block = 'An ironman fight is taken back with Undo last fight on its ring.';
+            } elseif ($m['Voided'] === 1) {
+                $block = 'This match does not count (it was voided), so there is nothing to reset.';
+            } elseif ($p1 <= 0 || $p2 <= 0) {
+                $block = 'A bye has nothing to reset.';
+            } else {
+                $out1 = ($pstat[$p1] ?? 'active') !== 'active';
+                $out2 = ($pstat[$p2] ?? 'active') !== 'active';
+                $reopen = $finished ? 'reopen the bracket (Reopen bracket in its menu), then ' : '';
+                if ((int)$m['AutoResolved'] === 1) {
+                    [, $loser] = $this->resolveWinnerLoser((string)$m['Result'], $p1, $p2);
+                    $who = $loser > 0 && ($pstat[$loser] ?? 'active') !== 'active' ? $loser : ($out1 ? $p1 : ($out2 ? $p2 : 0));
+                    if ($who > 0) {
+                        $nm = $name($m, $who);
+                        $how = ($pstat[$who] ?? '') === 'disqualified' ? 'was disqualified' : 'withdrew';
+                        $block = "This result was automatic: $nm $how. To undo it, {$reopen}set $nm back to Active in this bracket's status menu.";
+                    } else {
+                        $block = "This result was automatic (a fighter withdrew or was disqualified). To undo it, {$reopen}set that fighter back to Active in this bracket's status menu.";
+                    }
+                } elseif ($out1 || $out2) {
+                    $who = $out1 ? $p1 : $p2;
+                    $nm  = $name($m, $who);
+                    $st  = ($pstat[$who] ?? '') === 'disqualified' ? 'disqualified' : 'withdrawn';
+                    $block = "$nm is $st, so this match cannot be fought again. To correct it, {$reopen}set $nm back to Active, reset and record this match, then set them " . ucfirst($st) . ' again.';
+                } elseif ($isElim) {
+                    [$block, $also] = $elimCheck($id, 0);
+                } elseif ($method === 'round-robin' || $method === 'swiss') {
+                    if ($side === 'tiebreaker') {
+                        foreach ($rows as $t) {
+                            if ($t['BracketSide'] === 'tiebreaker' && (int)$t['Round'] > $r && $decided($t) && $involves($t, [$p1, $p2])) {
+                                $block = 'A later tiebreaker match with these fighters has a result. Reset it first.';
+                            }
+                        }
+                    } else {
+                        $tbPlayed = false;
+                        $tbPending = false;
+                        foreach ($rows as $t) {
+                            if ($t['BracketSide'] === 'tiebreaker' && $t['Voided'] !== 1) {
+                                if ((string)$t['Result'] !== '') {
+                                    $tbPlayed = true;
+                                } else {
+                                    $tbPending = true;
+                                }
+                            }
+                        }
+                        if ($tbPlayed) {
+                            $block = 'A tiebreaker match has been played. Reset the tiebreaker first.';
+                        }
+                        if ($block === '' && $method === 'swiss') {
+                            $fought = 0;
+                            $later = [];
+                            foreach ($rows as $t) {
+                                $tr = (int)$t['Round'];
+                                if ($t['BracketSide'] !== 'winners' || $tr <= $r) {
+                                    continue;
+                                }
+                                if ($decided($t) && (int)$t['AutoResolved'] !== 1 && $t['Participant1Id'] > 0 && $t['Participant2Id'] > 0) {
+                                    $fought = max($fought, $tr);
+                                }
+                                if ($t['Participant1Id'] > 0 || $t['Participant2Id'] > 0) {
+                                    $later[$tr] = $tr;
+                                }
+                            }
+                            if ($fought > 0) {
+                                $block = "Round $fought already has results. Reset the later rounds first (latest round first), then this match.";
+                            } elseif ($later) {
+                                ksort($later);
+                                $lr = array_values($later);
+                                $last = array_pop($lr);
+                                $also['redraw'] = 'redraws the round ' . ($lr ? implode(', ', $lr) . ' and ' : '') . $last . ' pairings';
+                            }
+                        }
+                        if ($block === '' && $tbPending) {
+                            $also['tb'] = 'removes the pending tiebreaker';
+                        }
+                    }
+                }
+            }
+            $out[$id] = [
+                'block' => $block,
+                'also'  => ($block === '' && $also) ? 'also ' . implode(' and ', array_values($also)) : '',
+            ];
+        }
+        return $out;
     }
 
     /**
@@ -3192,9 +3538,11 @@ class Tournament extends Ork3
         // Seeding
         $seeding = $this->Bracket->seeding;
         $randomDraw = false; // Swiss round 1: seeded draws pair top half v bottom half
+        $seedLate = false;   // hand-ordered draw: late entrants get the next seed numbers
         if ($seeding === 'manual' || $seeding === 'glicko2-manual') {
             // Seeded entrants in seed order; a late entrant (seed 0) is drawn after them,
             // in the order they were added.
+            $seedLate = true;
             usort($participants, function ($a, $b) {
                 $sa = (int)$a['Seed'];
                 $sb = (int)$b['Seed'];
@@ -3223,6 +3571,7 @@ class Tournament extends Ork3
             // Random + Manual Adjust: once a reeve has dragged the roster into an order
             // (ReorderSeeds saves it to participant.seed and logs 'seeds_reordered'),
             // that order is the draw. Never adjusted: shuffle, as plain random does.
+            $seedLate = true;
             usort($participants, function ($a, $b) {
                 $sa = (int)$a['Seed'];
                 $sb = (int)$b['Seed'];
@@ -3240,7 +3589,7 @@ class Tournament extends Ork3
         $genMethod = (string)$this->Bracket->method;
         $genRings  = max(1, (int)$this->Bracket->rings);
         $genTeam   = ($this->Bracket->participants === 'team');
-        $out = $this->tnTransaction($tournament_id, function () use ($bracket_id, $tournament_id, $participants, $leftOut, $request, $genMethod, $genRings, $genTeam, $randomDraw, &$seq) {
+        $out = $this->tnTransaction($tournament_id, function () use ($bracket_id, $tournament_id, $participants, $leftOut, $request, $genMethod, $genRings, $genTeam, $randomDraw, $seedLate, &$seq) {
             // A new draw always uses the current losers-bracket drop mapping.
             $this->dropMapMemo[(int)$bracket_id] = 2;
             // Re-check status under a row lock INSIDE the transaction: the setup check above
@@ -3308,6 +3657,20 @@ class Tournament extends Ork3
 							     griffon_level = CASE participant_id$glCase ELSE griffon_level END
 							 WHERE participant_id IN (" . implode(',', $ids) . ")"
                         );
+                    }
+                }
+            }
+
+            // A late entrant in a hand-ordered draw (seed 0) is drawn after the seeded
+            // fighters: give them the next seed numbers so their seed shows as a number.
+            if ($seedLate) {
+                $nextSeed = 0;
+                foreach ($participants as $sp) {
+                    $nextSeed = max($nextSeed, (int)($sp['Seed'] ?? 0));
+                }
+                foreach ($participants as $sp) {
+                    if ((int)($sp['Seed'] ?? 0) <= 0 && (int)($sp['ParticipantId'] ?? 0) > 0) {
+                        $this->q("UPDATE " . DB_PREFIX . "participant SET seed = " . (++$nextSeed) . " WHERE participant_id = " . (int)$sp['ParticipantId'] . " AND bracket_id = $bracket_id");
                     }
                 }
             }
@@ -3966,56 +4329,79 @@ class Tournament extends Ork3
 
         // Swiss: when all real matches in this round are done, populate the next round's pairings
         if ($method === 'swiss') {
-            // Repair a bye whose win was cleared by an older reset (byes can no longer be reset).
-            $this->q("UPDATE " . DB_PREFIX . "match SET result = '1-wins' WHERE bracket_id = $bracket_id AND bracket_side = 'winners'
-				AND participant_1_id > 0 AND participant_2_id = 0 AND (result IS NULL OR result = '') AND voided = 0");
-            $unresolved_cur = $this->q("SELECT COUNT(*) AS cnt FROM " . DB_PREFIX . "match
-				WHERE bracket_id = $bracket_id AND round = $round AND voided = 0
-				  AND (result IS NULL OR result = '') AND participant_1_id > 0 AND participant_2_id > 0");
-            if ($unresolved_cur && $unresolved_cur->next() && (int)$unresolved_cur->cnt === 0) {
-                // The last configured round is the highest generated round (generate_swiss
-                // creates every round up front: rings, or ceil(log2 N) when rings <= 1).
-                // Once it is fully resolved the swiss bracket is complete. Tiebreaker rows sit
-                // above the last round and are not rounds to pair.
-                $maxR = $this->q("SELECT MAX(round + 0) AS mr FROM " . DB_PREFIX . "match WHERE bracket_id = $bracket_id AND bracket_side = 'winners'");
-                $lastRound = ($maxR && $maxR->next()) ? (int)$maxR->mr : 0;
-                // A freshly paired round can hold no real match (withdrawals leave only the
-                // bye's auto-win); no result entry would ever re-trigger this check, so keep
-                // advancing until a round needs play or the last round is resolved.
-                $cur = $round;
-                while (true) {
-                    if ($cur >= $lastRound) {
-                        // Complete only when no two-sided match is open in ANY round (an earlier
-                        // match reset and not yet re-recorded keeps the bracket live).
-                        $open = $this->q("SELECT COUNT(*) AS cnt FROM " . DB_PREFIX . "match
-							WHERE bracket_id = $bracket_id AND voided = 0 AND (result IS NULL OR result = '')
-							  AND participant_1_id > 0 AND participant_2_id > 0");
-                        if ($open && $open->next() && (int)$open->cnt === 0) {
-                            $this->q("UPDATE " . DB_PREFIX . "bracket SET status = 'complete' WHERE bracket_id = $bracket_id AND status != 'finalized'");
-                        }
-                        break;
-                    }
-                    // Pair the next round only once every earlier round is fully resolved.
-                    $openAny = $this->q("SELECT COUNT(*) AS cnt FROM " . DB_PREFIX . "match
-						WHERE bracket_id = $bracket_id AND voided = 0 AND (result IS NULL OR result = '')
-						  AND participant_1_id > 0 AND participant_2_id > 0 AND round + 0 <= $cur");
-                    if (!$openAny || !$openAny->next() || (int)$openAny->cnt > 0) {
-                        break;
-                    }
-                    $cur++;
-                    $this->populate_swiss_round($bracket_id, $tournament_id, $cur);
-                    $nr = $this->q("SELECT
-						SUM(CASE WHEN participant_1_id > 0 OR participant_2_id > 0 THEN 1 ELSE 0 END) AS filled,
-						SUM(CASE WHEN (result IS NULL OR result = '') AND participant_1_id > 0 AND participant_2_id > 0 THEN 1 ELSE 0 END) AS open
-						FROM " . DB_PREFIX . "match WHERE bracket_id = $bracket_id AND round = $cur");
-                    if (!($nr && $nr->next()) || (int)$nr->filled === 0 || (int)$nr->open > 0) {
-                        break;
-                    }
-                }
-            }
+            $this->swissAdvance((int)$bracket_id, (int)$tournament_id, $round);
         }
 
         return null;
+    }
+
+    /**
+     * Swiss: once every real match of $round (and before) is decided, pair the next round,
+     * and keep going while a freshly paired round holds nothing to fight; complete the
+     * bracket when the last round is resolved, or when fewer than two fighters are left to
+     * pair (populate_swiss_round then voids the rounds nobody can fight). Runs in the
+     * caller's transaction.
+     */
+    private function swissAdvance(int $bracket_id, int $tournament_id, int $round): void
+    {
+        // Repair a bye whose win was cleared by an older reset (byes can no longer be reset).
+        $this->q("UPDATE " . DB_PREFIX . "match SET result = '1-wins' WHERE bracket_id = $bracket_id AND bracket_side = 'winners'
+				AND participant_1_id > 0 AND participant_2_id = 0 AND (result IS NULL OR result = '') AND voided = 0");
+        $unresolved_cur = $this->q("SELECT COUNT(*) AS cnt FROM " . DB_PREFIX . "match
+				WHERE bracket_id = $bracket_id AND round = $round AND voided = 0
+				  AND (result IS NULL OR result = '') AND participant_1_id > 0 AND participant_2_id > 0");
+        if ($unresolved_cur && $unresolved_cur->next() && (int)$unresolved_cur->cnt === 0) {
+            // The last configured round is the highest generated round (generate_swiss
+            // creates every round up front: rings, or ceil(log2 N) when rings <= 1).
+            // Once it is fully resolved the swiss bracket is complete. Tiebreaker rows sit
+            // above the last round and are not rounds to pair.
+            $maxR = $this->q("SELECT MAX(round + 0) AS mr FROM " . DB_PREFIX . "match WHERE bracket_id = $bracket_id AND bracket_side = 'winners'");
+            $lastRound = ($maxR && $maxR->next()) ? (int)$maxR->mr : 0;
+            // A freshly paired round can hold no real match (withdrawals leave only the
+            // bye's auto-win); no result entry would ever re-trigger this check, so keep
+            // advancing until a round needs play or the last round is resolved.
+            $cur = $round;
+            while (true) {
+                if ($cur >= $lastRound) {
+                    // Complete only when no two-sided match is open in ANY round (an earlier
+                    // match reset and not yet re-recorded keeps the bracket live).
+                    $open = $this->q("SELECT COUNT(*) AS cnt FROM " . DB_PREFIX . "match
+							WHERE bracket_id = $bracket_id AND voided = 0 AND (result IS NULL OR result = '')
+							  AND participant_1_id > 0 AND participant_2_id > 0");
+                    if ($open && $open->next() && (int)$open->cnt === 0) {
+                        $this->q("UPDATE " . DB_PREFIX . "bracket SET status = 'complete' WHERE bracket_id = $bracket_id AND status != 'finalized'");
+                    }
+                    break;
+                }
+                // Pair the next round only once every earlier round is fully resolved.
+                $openAny = $this->q("SELECT COUNT(*) AS cnt FROM " . DB_PREFIX . "match
+						WHERE bracket_id = $bracket_id AND voided = 0 AND (result IS NULL OR result = '')
+						  AND participant_1_id > 0 AND participant_2_id > 0 AND round + 0 <= $cur");
+                if (!$openAny || !$openAny->next() || (int)$openAny->cnt > 0) {
+                    break;
+                }
+                $cur++;
+                $this->populate_swiss_round($bracket_id, $tournament_id, $cur);
+                $nr = $this->q("SELECT
+						SUM(CASE WHEN participant_1_id > 0 OR participant_2_id > 0 THEN 1 ELSE 0 END) AS filled,
+						SUM(CASE WHEN (result IS NULL OR result = '') AND participant_1_id > 0 AND participant_2_id > 0 THEN 1 ELSE 0 END) AS open
+						FROM " . DB_PREFIX . "match WHERE bracket_id = $bracket_id AND round = $cur");
+                if (!($nr && $nr->next()) || (int)$nr->open > 0) {
+                    break;
+                }
+                if ((int)$nr->filled === 0) {
+                    // Nobody could be paired (fewer than two fighters left): the rounds left
+                    // were voided, so the bracket is over once nothing else is open.
+                    $open = $this->q("SELECT COUNT(*) AS cnt FROM " . DB_PREFIX . "match
+							WHERE bracket_id = $bracket_id AND voided = 0 AND (result IS NULL OR result = '')
+							  AND participant_1_id > 0 AND participant_2_id > 0");
+                    if ($open && $open->next() && (int)$open->cnt === 0) {
+                        $this->q("UPDATE " . DB_PREFIX . "bracket SET status = 'complete' WHERE bracket_id = $bracket_id AND status = 'active'");
+                    }
+                    break;
+                }
+            }
+        }
     }
 
     /**
@@ -4217,6 +4603,12 @@ class Tournament extends Ork3
             $mSide      = (string)$mr->bracket_side;
             if ((string)$mr->result === '') {
                 return InvalidParameter('Match has no result to reset');
+            }
+            // The same rules GetMatches publishes as ResetBlock, so a refusal never surprises.
+            foreach (($this->GetMatches(['BracketId' => $bracket_id])['Detail'] ?? []) as $gm) {
+                if ((int)$gm['MatchId'] === $match_id && (string)($gm['ResetBlock'] ?? '') !== '') {
+                    return InvalidParameter((string)$gm['ResetBlock']);
+                }
             }
             if ($method === 'ironman') {
                 return InvalidParameter('An ironman fight is taken back with Undo last fight on its ring.');
@@ -5404,6 +5796,11 @@ class Tournament extends Ork3
             $rows[] = ['ParticipantId' => (int)$pr->participant_id, 'Seed' => (int)$pr->seed];
         }
         if (count($rows) < 2) {
+            // One fighter (or none) left: nobody can be paired in this round or any later
+            // one. Void the waiting rows so the bracket can finish; a reactivation clears
+            // them again (swissClearLaterRounds) and they are redrawn.
+            $this->q("UPDATE " . DB_PREFIX . "match SET voided = 1 WHERE bracket_id = $bracket_id AND bracket_side = 'winners'
+				AND round + 0 >= $target_round AND participant_1_id = 0 AND participant_2_id = 0 AND (result IS NULL OR result = '')");
             return 0;
         }
         $this->rankNonElim($rows, 'swiss', $table);
@@ -6102,6 +6499,11 @@ class Tournament extends Ork3
         // Do NOT clamp the ring here: clamping (min(8,…)) silently mis-attributes rings 9-20
         // to ring 8. Validate against the bracket's ACTUAL configured ring count below instead.
         $ring_number   = max(1, (int)($request['RingNumber']  ?? 1));
+        // The ring as the scorer saw it: the number of its latest fight (0 = no fight yet).
+        // Optional for older clients. A different latest fight means another scorer recorded
+        // this ring meanwhile, so this tap is refused as stale instead of saved twice.
+        $seenFight     = (isset($request['LastFightNum']) && $request['LastFightNum'] !== '' && $request['LastFightNum'] !== null)
+            ? max(0, (int)$request['LastFightNum']) : null;
 
         if (!valid_id($bracket_id)) {
             return InvalidParameter('BracketId required');
@@ -6157,7 +6559,7 @@ class Tournament extends Ork3
         $win_streak = 0;
         $dethroned = 0;
         $prev_king = 0;
-        $out = $this->tnTransaction($tournament_id, function () use ($bracket_id, $tournament_id, $winner_id, $loser_id, $ring_number, $actor_id, $action_id, &$seq, &$fight_num, &$win_total, &$win_streak, &$dethroned, &$prev_king) {
+        $out = $this->tnTransaction($tournament_id, function () use ($bracket_id, $tournament_id, $winner_id, $loser_id, $ring_number, $seenFight, $actor_id, $action_id, &$seq, &$fight_num, &$win_total, &$win_streak, &$dethroned, &$prev_king) {
             // Recording is only open while the bracket runs: never on a finished bracket (the
             // organizer reopens it first), and setup needs two fighters to fight.
             // A retried request (same ActionId, e.g. after a client timeout when the server had
@@ -6187,6 +6589,17 @@ class Tournament extends Ork3
             $pc = $this->q("SELECT COUNT(*) AS n FROM " . DB_PREFIX . "participant WHERE bracket_id = $bracket_id AND status IN ('active','')");
             if (!($pc && $pc->next() && (int)$pc->n >= 2)) {
                 return InvalidParameter('An ironman needs at least two active fighters.');
+            }
+            if ($seenFight !== null) {
+                $lf = $this->q("SELECT `order` AS ord FROM " . DB_PREFIX . "match
+						WHERE bracket_id = $bracket_id AND ring_number = $ring_number AND voided = 0 AND result IS NOT NULL AND result != ''
+						ORDER BY `order` DESC, match_id DESC LIMIT 1");
+                $latest = ($lf && $lf->next()) ? (int)$lf->ord : 0;
+                if ($latest !== $seenFight) {
+                    $st = $this->staleMatch('Another scorer just recorded ring ' . $ring_number . ' (fight #' . $latest . '). Check who holds it, then record again.');
+                    $st['RingFightNum'] = $latest;
+                    return $st;
+                }
             }
             // A fighter holding one ring cannot win a fight in another at the same time.
             $kings = $this->ironmanRingKings($bracket_id);
@@ -7081,6 +7494,14 @@ class Tournament extends Ork3
         return $out;
     }
 
+    /** Unfought, not void tiebreaker matches of a round robin / Swiss bracket. */
+    private function pendingTiebreakers(int $bracket_id): int
+    {
+        $r = $this->q("SELECT COUNT(*) AS n FROM " . DB_PREFIX . "match WHERE bracket_id = $bracket_id AND bracket_side = 'tiebreaker'
+				AND voided = 0 AND (result IS NULL OR result = '')");
+        return ($r && $r->next()) ? (int)$r->n : 0;
+    }
+
     /**
      * Returns the participant IDs currently tied at rank 1 in a Round Robin
      * bracket, considering every resolved match in the bracket (regular +
@@ -7161,7 +7582,11 @@ class Tournament extends Ork3
                 return InvalidParameter('A tiebreaker round is only for round robin and Swiss brackets.');
             }
             if ((int)$b->tiebreaker_declined === 1) {
-                return InvalidParameter('Joint winners were already accepted for this bracket. Reset a match to reopen it first.');
+                return $this->staleMatch('Joint winners were already accepted for this bracket. Reset a match to reopen it first.');
+            }
+            // Two reeves pressing "Run Tiebreaker" together: the second one is told the truth.
+            if ($this->pendingTiebreakers($bracket_id) > 0) {
+                return $this->staleMatch('A tiebreaker was already started (perhaps on another device). Play it from Run Tournament.');
             }
             if ((string)$b->status === 'finalized') {
                 return InvalidParameter('This bracket is finalized. Reopen it before running a tiebreaker.');
@@ -7252,6 +7677,9 @@ class Tournament extends Ork3
             }
             if (!in_array((string)$b->method, ['round-robin', 'swiss'], true)) {
                 return InvalidParameter('Joint winners are only for round robin and Swiss brackets.');
+            }
+            if ($this->pendingTiebreakers($bracket_id) > 0) {
+                return $this->staleMatch('A tiebreaker was already started (perhaps on another device), so joint winners cannot be accepted now. Play the tiebreaker, or reset a match to cancel it.');
             }
             if ((string)$b->status !== 'complete' && (string)$b->status !== 'finalized') {
                 return InvalidParameter('Finish every match first: joint winners can only be accepted at the end.');
@@ -7473,7 +7901,7 @@ class Tournament extends Ork3
     }
 
     /** Refusal for a status change that would rewrite a finished bracket's results. */
-    public const TN_FINISHED_STATUS = 'This bracket is finished, so its results are locked. To change them, reset a match from Run Tournament first (that reopens the bracket), then change the status.';
+    public const TN_FINISHED_STATUS = 'This bracket is finished, so its results are locked. Reopen the bracket first (Reopen bracket in its menu), then change the status.';
 
     /**
      * applyParticipantStatus(...)
@@ -7515,10 +7943,24 @@ class Tournament extends Ork3
         $isElim   = in_array($method, ['single', 'double'], true);
         $running  = !in_array($bstatus, ['setup', ''], true);
         $mode_sql = ($method === 'round-robin' && $mode !== '') ? "'" . $mode . "'" : 'NULL';
+        $note     = '';
+        // Standings change with any status change: a joint-winners decision is open again.
+        if ($running && ($method === 'round-robin' || $method === 'swiss')) {
+            $this->q("UPDATE " . DB_PREFIX . "bracket SET tiebreaker_declined = 0 WHERE bracket_id = $bracket_id");
+        }
 
         if ($status === 'active') {
+            // Left out of the draw (withdrawn or disqualified when it was generated)?
+            $inDraw = true;
+            if ($running && in_array($method, ['single', 'double', 'swiss', 'round-robin'], true)) {
+                $dr = $this->q("SELECT COUNT(*) AS n FROM " . DB_PREFIX . "match WHERE bracket_id = $bracket_id AND (participant_1_id = $participant_id OR participant_2_id = $participant_id)");
+                $inDraw = ($dr && $dr->next() && (int)$dr->n > 0);
+            }
             $this->q("UPDATE " . DB_PREFIX . "participant SET status = 'active', withdraw_mode = NULL, eliminated = 0 WHERE participant_id = $participant_id AND bracket_id = $bracket_id");
             if ($running && $method === 'round-robin') {
+                if (!$inDraw) {
+                    $note = $this->roundRobinAddLateFighter($bracket_id, $tournament_id, $participant_id);
+                }
                 $this->resolveRoundRobinWithdrawals($bracket_id, $tournament_id);
             } elseif ($running && ($isElim || $method === 'swiss')) {
                 $revErr = $this->reverseEliminationWithdrawal($bracket_id, $tournament_id, $participant_id, $request);
@@ -7528,6 +7970,11 @@ class Tournament extends Ork3
                 $wErr = $this->resolveEliminationWalkovers($bracket_id, $tournament_id);
                 if ($wErr !== null) {
                     return InvalidParameter($wErr);
+                }
+                if ($method === 'swiss') {
+                    $note = $this->swissRejoin($bracket_id, $tournament_id, $participant_id);
+                } elseif (!$inDraw) {
+                    $note = $this->participantName($participant_id) . ' was left out of the draw, so they have no matches in this bracket. An elimination draw cannot take a fighter late: to include them, Re-generate the draw (this erases its results).';
                 }
             }
         } else {
@@ -7551,8 +7998,120 @@ class Tournament extends Ork3
             'participant_id' => $participant_id,
             'status'         => $status,
             'mode'           => $mode,
+            'note'           => $note,
         ], $actor_id, $action_id);
-        return Success(['ParticipantId' => $participant_id, 'Status' => $status, 'Mode' => $mode, 'Seq' => $seq, 'Unchanged' => false]);
+        return Success(['ParticipantId' => $participant_id, 'Status' => $status, 'Mode' => $mode, 'Seq' => $seq, 'Unchanged' => false, 'Note' => $note]);
+    }
+
+    /** Display name of a participant: alias, else the linked player's persona. */
+    private function participantName(int $participant_id): string
+    {
+        $r = $this->q("SELECT COALESCE(NULLIF(p.alias, ''), (SELECT mnd.persona FROM " . DB_PREFIX . "participant_mundane pm
+					JOIN " . DB_PREFIX . "mundane mnd ON mnd.mundane_id = pm.mundane_id
+					WHERE pm.participant_id = p.participant_id ORDER BY pm.mundane_id LIMIT 1)) AS nm
+				FROM " . DB_PREFIX . "participant p WHERE p.participant_id = $participant_id");
+        $n = ($r && $r->next()) ? trim((string)$r->nm) : '';
+        return $n !== '' ? $n : 'This fighter';
+    }
+
+    /**
+     * A round-robin fighter set Active after the draw left them out gets their matches: in an
+     * odd field they take the bye seat of every round (one match against each fighter); in an
+     * even field one new round per opponent is added. An unfought pending tiebreaker is
+     * dropped (the table changes). Runs in the caller's transaction. Returns the note.
+     */
+    private function roundRobinAddLateFighter(int $bracket_id, int $tournament_id, int $participant_id): string
+    {
+        $r = $this->q("SELECT match_id, round + 0 AS rnd, `order` AS ord, participant_1_id AS a, participant_2_id AS b, result, voided
+				FROM " . DB_PREFIX . "match WHERE bracket_id = $bracket_id AND bracket_side = 'winners'");
+        $opp = [];
+        $byeRows = [];
+        $maxRound = 0;
+        $maxOrder = 0;
+        while ($r && $r->next()) {
+            $a = (int)$r->a;
+            $b = (int)$r->b;
+            $maxRound = max($maxRound, (int)$r->rnd);
+            $maxOrder = max($maxOrder, (int)$r->ord);
+            foreach ([$a, $b] as $x) {
+                if ($x > 0 && $x !== $participant_id) {
+                    $opp[$x] = true;
+                }
+            }
+            if ((($a > 0) xor ($b > 0)) && (string)$r->result === '' && (int)$r->voided === 0) {
+                $byeRows[(int)$r->match_id] = $a > 0 ? $a : $b;
+            }
+        }
+        $o = $this->q("SELECT MAX(`order`) AS mo FROM " . DB_PREFIX . "match WHERE bracket_id = $bracket_id");
+        if ($o && $o->next()) {
+            $maxOrder = max($maxOrder, (int)$o->mo);
+        }
+        $opp = array_keys($opp);
+        sort($opp);
+        if (!$opp) {
+            return '';
+        }
+        $byeFighters = array_values($byeRows);
+        sort($byeFighters);
+        if ($byeFighters === $opp) {
+            foreach ($byeRows as $mid => $holder) {
+                $this->q("UPDATE " . DB_PREFIX . "match SET participant_1_id = $holder, participant_2_id = $participant_id
+						WHERE match_id = $mid AND (result IS NULL OR result = '')");
+            }
+            $how = 'take the bye seat in every round';
+        } else {
+            foreach ($opp as $k => $x) {
+                $this->insert_match($bracket_id, $tournament_id, $maxRound + $k + 1, 1, $maxOrder + $k + 1, $x, $participant_id, 'winners');
+            }
+            $how = count($opp) === 1 ? 'get a new round ' . ($maxRound + 1) : 'get new rounds ' . ($maxRound + 1) . '-' . ($maxRound + count($opp));
+        }
+        $this->q("DELETE FROM " . DB_PREFIX . "match WHERE bracket_id = $bracket_id AND bracket_side = 'tiebreaker' AND (result IS NULL OR result = '')");
+        return $this->participantName($participant_id) . ' was left out of the draw and now joins it: they ' . $how . ', ' . count($opp) . ' match' . (count($opp) === 1 ? '' : 'es') . ' in all.';
+    }
+
+    /**
+     * A reactivated Swiss fighter with nothing left to fight rejoins at the first round with
+     * no fought result: unfought later pairings are redrawn with them in (once the round
+     * before is finished). Returns a note saying where they rejoin, or why they cannot.
+     * Runs in the caller's transaction, after the walkovers were undone.
+     */
+    private function swissRejoin(int $bracket_id, int $tournament_id, int $participant_id): string
+    {
+        $nm = $this->participantName($participant_id);
+        $open = $this->q("SELECT MIN(round + 0) AS r FROM " . DB_PREFIX . "match WHERE bracket_id = $bracket_id AND voided = 0
+				AND (result IS NULL OR result = '') AND participant_1_id > 0 AND participant_2_id > 0
+				AND (participant_1_id = $participant_id OR participant_2_id = $participant_id)");
+        $openRound = ($open && $open->next()) ? (int)$open->r : 0;
+        if ($openRound > 0) {
+            return "$nm is back in round $openRound.";
+        }
+        $f = $this->q("SELECT MAX(round + 0) AS r FROM " . DB_PREFIX . "match WHERE bracket_id = $bracket_id AND bracket_side = 'winners'
+				AND voided = 0 AND result IS NOT NULL AND result != '' AND auto_resolved = 0 AND participant_1_id > 0 AND participant_2_id > 0");
+        $lastFought = ($f && $f->next()) ? (int)$f->r : 0;
+        $l = $this->q("SELECT MAX(round + 0) AS r FROM " . DB_PREFIX . "match WHERE bracket_id = $bracket_id AND bracket_side = 'winners'");
+        $lastRound = ($l && $l->next()) ? (int)$l->r : 0;
+        if ($lastFought >= $lastRound) {
+            return "$nm is active again, but every round already has results, so they have no more matches in this bracket.";
+        }
+        // Round 1 is the draw itself: never redrawn here (Re-generate does that).
+        $from = max(1, $lastFought);
+        $paired = $this->q("SELECT COUNT(*) AS n FROM " . DB_PREFIX . "match WHERE bracket_id = $bracket_id AND bracket_side = 'winners'
+				AND round + 0 = " . ($from + 1) . " AND voided = 0 AND (participant_1_id = $participant_id OR participant_2_id = $participant_id)");
+        $already = ($paired && $paired->next() && (int)$paired->n > 0);
+        if (!$already) {
+            $cl = $this->swissClearLaterRounds($bracket_id, $from);
+            if (is_string($cl)) {
+                return "$nm is active again. $cl";
+            }
+            $this->swissAdvance($bracket_id, $tournament_id, $from);
+        }
+        $in = $this->q("SELECT MIN(round + 0) AS r FROM " . DB_PREFIX . "match WHERE bracket_id = $bracket_id AND bracket_side = 'winners'
+				AND round + 0 > $from AND voided = 0 AND (participant_1_id = $participant_id OR participant_2_id = $participant_id)");
+        $at = ($in && $in->next()) ? (int)$in->r : 0;
+        if ($at > 0) {
+            return "$nm rejoins in round $at.";
+        }
+        return "$nm rejoins from round " . ($from + 1) . ', paired once round ' . $from . ' is finished.';
     }
 
     /**
@@ -8214,7 +8773,18 @@ class Tournament extends Ork3
     {
         try {
             if (isset(Ork3::$Lib->ghettocache)) {
-                Ork3::$Lib->ghettocache->counterSet('tnseq.' . (int)$tournament_id, (int)$seq, 60);
+                // Never move the mirror backwards: two saves committed as seq N and N+1 can
+                // publish in the other order, which left the cursor at N and peers never
+                // fetched N+1 (a points cell saved at the same moment stayed stale). Publish
+                // the committed high-water mark, and only when it is ahead of the mirror.
+                $tid  = (int)$tournament_id;
+                $this->db->Clear();
+                $sr   = $this->db->query("SELECT last_seq FROM " . DB_PREFIX . "tournament_seq WHERE tournament_id = $tid");
+                $high = ($sr && $sr->next()) ? max((int)$seq, (int)$sr->last_seq) : (int)$seq;
+                $cur  = Ork3::$Lib->ghettocache->counterGet('tnseq.' . $tid);
+                if ($cur === false || $cur === null || (int)$cur < $high) {
+                    Ork3::$Lib->ghettocache->counterSet('tnseq.' . $tid, $high, 60);
+                }
             }
         } catch (\Throwable $e) { /* cache is an accelerator; DB is source of truth */
         }
@@ -8559,6 +9129,13 @@ class Tournament extends Ork3
 
         // Typed by hand: allow a decimal comma ("8,5"), spaces, ".5" and "5.".
         if ($rawPoints !== null && !is_array($rawPoints)) {
+            $typed = str_replace(' ', '', trim((string)$rawPoints));
+            if (str_starts_with($typed, '-') || str_starts_with($typed, "\u{2212}")) {
+                return InvalidParameter('Scores cannot be negative. Enter 0 or more.');
+            }
+            if (preg_match('/^[0-9.,]+$/', $typed) && substr_count($typed, ',') + substr_count($typed, '.') > 1) {
+                return InvalidParameter('Use one decimal point and no thousands separators, like 12.5.');
+            }
             $rawPoints = str_replace([',', ' '], ['.', ''], trim((string)$rawPoints));
             if ($rawPoints !== '' && $rawPoints[0] === '.') {
                 $rawPoints = '0' . $rawPoints;
@@ -8597,14 +9174,42 @@ class Tournament extends Ork3
         $action_id = $this->requestActionId($request);
         $tournament_id = (int)($request['TournamentId'] ?? 0);
 
+        // The value the scorer's screen showed in this cell before they typed (optional; ''
+        // = empty). If another device changed the cell since, the save is refused with both
+        // values so the scorer can choose; saving the value already stored is never refused.
+        $previous = null;
+        if (array_key_exists('Previous', $request) && $request['Previous'] !== null && !is_array($request['Previous'])) {
+            $pv = str_replace([',', ' '], ['.', ''], trim((string)$request['Previous']));
+            $previous = ($pv === '' || !is_numeric($pv)) ? '' : number_format((float)$pv, 2, '.', '');
+        }
+
         // Wrap the score write + its change-log emit in one transaction: tnEmitEvent's
         // increment-then-read of the seq cursor must be atomic with the mutation, or two
         // concurrent scorers can read the same seq (see SaveMatchResult/RecordIronmanWin).
         $seq = 0;
-        $txOut = $this->tnTransaction((int)$tournament_id, function () use ($tournament_id, $bracket_id, $participant_id, $round, $pointsClause, $pointsValue, $scoredByClause, $scoredBy, $action_id, &$seq) {
+        $txOut = $this->tnTransaction((int)$tournament_id, function () use ($tournament_id, $bracket_id, $participant_id, $round, $pointsClause, $pointsValue, $scoredByClause, $scoredBy, $action_id, $previous, &$seq) {
             // Re-checked under the tournament lock: a finalize may have landed meanwhile.
             if ($this->bracketStatusNow($bracket_id) === 'finalized') {
                 return InvalidParameter('Bracket is finalized.');
+            }
+            if ($previous !== null) {
+                $cur = $this->q("SELECT ps.points, ps.scored_by FROM " . DB_PREFIX . "point_score ps
+						WHERE ps.bracket_id = $bracket_id AND ps.participant_id = $participant_id AND ps.round = $round");
+                $stored = '';
+                $by = 0;
+                if ($cur && $cur->next() && $cur->points !== null && (string)$cur->points !== '') {
+                    $stored = number_format((float)$cur->points, 2, '.', '');
+                    $by = (int)$cur->scored_by;
+                }
+                $mine = $pointsValue ?? '';
+                if ($stored !== $previous && $stored !== $mine) {
+                    $who = $by > 0 ? $this->tnActorName($by) : '';
+                    $r = InvalidParameter('Another scorer changed this score to ' . ($stored === '' ? 'empty' : $stored)
+                        . ($who !== '' ? ' (' . $who . ')' : '') . ' while you were typing ' . ($mine === '' ? 'a blank' : $mine)
+                        . '. Keep theirs, or save yours again.');
+                    $r['Conflict'] = ['Current' => $stored === '' ? null : $stored, 'Yours' => $pointsValue, 'ScoredBy' => $who];
+                    return $r;
+                }
             }
             $this->db->Clear();
             $sql = "INSERT INTO " . DB_PREFIX . "point_score
