@@ -226,7 +226,7 @@ final class SpecWriter
 
     // ------------------------------------------------------------- access line
 
-    /** Appends the generated "Access: ..." line to every operation description. */
+    /** Appends the generated access table to every operation description. */
     private static function appendAccessLines(\stdClass $doc): void
     {
         foreach ((array) ($doc->paths ?? []) as $item) {
@@ -246,32 +246,39 @@ final class SpecWriter
         }
     }
 
-    /** e.g. "Access: scope `players:sensitive`; policy officer with edit authority over the player's home park; cost 1." */
+    /**
+     * The access summary as a small markdown table (RapiDoc renders it as a grid), e.g.
+     * "| Access | |\n|---|---|\n| Scope | `players:sensitive` |\n| Policy | officer with edit authority over the player's home park |\n| Cost | 1 |".
+     */
     public static function accessLine(array $op, string $method): string
     {
         $scope = $op['x-ork-scope'] ?? null;
-        $parts = [];
-        $parts[] = $scope === 'public' || $scope === null ? 'no scope (public)' : 'scope `' . $scope . '`';
-        $parts[] = 'policy ' . (isset($op['x-ork-policy']) && is_array($op['x-ork-policy']) ? self::policyText($op['x-ork-policy']) : 'undeclared');
-        $parts[] = 'cost ' . (int) ($op['x-ork-cost'] ?? 1);
+        $rows = [];
+        $rows[] = ['Scope', $scope === 'public' || $scope === null ? 'none (public)' : '`' . $scope . '`'];
+        $rows[] = ['Policy', isset($op['x-ork-policy']) && is_array($op['x-ork-policy']) ? self::policyText($op['x-ork-policy']) : 'undeclared'];
+        $rows[] = ['Cost', (string) (int) ($op['x-ork-cost'] ?? 1)];
         if (isset($op['x-ork-cache'])) {
             $private = ($op['x-ork-policy']['name'] ?? '') === 'key';
-            $parts[] = 'cached ' . (int) $op['x-ork-cache'] . ' s without a login' . ($private ? ' (private cache only)' : '');
+            $rows[] = ['Cache', (int) $op['x-ork-cache'] . ' s without a login' . ($private ? ' (private cache only)' : '')];
         }
         $idem = $op['x-ork-idempotent'] ?? null;
         if ($idem === 'required' || $idem === 'optional') {
-            $parts[] = '`Idempotency-Key` ' . $idem;
+            $rows[] = ['`Idempotency-Key`', $idem];
         }
         if (($op['x-ork-if-match'] ?? false) === true) {
-            $parts[] = '`If-Match` required';
+            $rows[] = ['`If-Match`', 'required'];
         }
         if (isset($op['x-ork-max-body'])) {
-            $parts[] = 'body at most ' . self::bytes((int) $op['x-ork-max-body']);
+            $rows[] = ['Body', 'at most ' . self::bytes((int) $op['x-ork-max-body'])];
         }
         if (($op['deprecated'] ?? false) === true) {
-            $parts[] = 'deprecated' . (isset($op['x-ork-sunset']) ? ', sunset ' . $op['x-ork-sunset'] : '');
+            $rows[] = ['Status', 'deprecated' . (isset($op['x-ork-sunset']) ? ', sunset ' . $op['x-ork-sunset'] : '')];
         }
-        return 'Access: ' . implode('; ', $parts) . '.';
+        $lines = ['| Access | |', '|---|---|'];
+        foreach ($rows as [$k, $v]) {
+            $lines[] = '| ' . $k . ' | ' . str_replace(['|', "\n"], ['\\|', ' '], $v) . ' |';
+        }
+        return implode("\n", $lines);
     }
 
     private static function bytes(int $n): string

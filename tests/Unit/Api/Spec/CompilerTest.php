@@ -748,25 +748,29 @@ final class CompilerTest extends TestCase
     {
         $paths = self::spec()['paths'];
         $last = static fn (array $op): string => substr($op['description'], (int) strrpos($op['description'], "\n\n") + 2);
+        $table = static fn (array $rows): string => implode("\n", array_merge(['| Access | |', '|---|---|'], array_map(static fn (array $r): string => '| ' . $r[0] . ' | ' . $r[1] . ' |', $rows)));
         $this->assertStringStartsWith('Returns one fixture player', $paths['/v2/fixture-players/{player_id}']['get']['description']);
         $this->assertSame(
-            'Access: no scope (public); policy public, no credentials needed; cost 1; cached 60 s without a login.',
+            $table([['Scope', 'none (public)'], ['Policy', 'public, no credentials needed'], ['Cost', '1'], ['Cache', '60 s without a login']]),
             $last($paths['/v2/fixture-players/{player_id}']['get'])
         );
         $this->assertSame(
-            'Access: scope `players:sensitive`; policy any of: the player themself (player `path.player_id`); or an ORK admin; cost 1; `Idempotency-Key` required; body at most 16 KiB.',
+            $table([['Scope', '`players:sensitive`'], ['Policy', 'any of: the player themself (player `path.player_id`); or an ORK admin'], ['Cost', '1'], ['`Idempotency-Key`', 'required'], ['Body', 'at most 16 KiB']]),
             $last($paths['/v2/fixture-players/{player_id}/notes']['post'])
         );
         $this->assertSame(
-            'Access: scope `players:sensitive`; policy the player themself, an officer with edit authority over the player\'s home park or kingdom, or an ORK admin '
-            . '(player note.player_id of `path.note_id`, which must match `path.player_id`); cost 1; `If-Match` required; deprecated, sunset 2027-06-01.',
+            $table([
+                ['Scope', '`players:sensitive`'],
+                ['Policy', "the player themself, an officer with edit authority over the player's home park or kingdom, or an ORK admin (player note.player_id of `path.note_id`, which must match `path.player_id`)"],
+                ['Cost', '1'], ['`If-Match`', 'required'], ['Status', 'deprecated, sunset 2027-06-01'],
+            ]),
             $last($paths['/v2/fixture-players/{player_id}/notes/{note_id}']['delete'])
         );
         $this->assertSame(
-            "Access: scope `players:sensitive`; policy officer with edit authority over the player's home park or its kingdom, or an ORK admin (player `path.player_id`); cost 1.",
+            $table([['Scope', '`players:sensitive`'], ['Policy', "officer with edit authority over the player's home park or its kingdom, or an ORK admin (player `path.player_id`)"], ['Cost', '1']]),
             SpecWriter::accessLine(['x-ork-scope' => 'players:sensitive', 'x-ork-policy' => ['name' => 'player.officer', 'player' => 'path.player_id', 'role' => 'edit'], 'x-ork-cost' => 1], 'get')
         );
-        $this->assertStringContainsString('cached 300 s without a login (private cache only)', SpecWriter::accessLine(['x-ork-scope' => 'public', 'x-ork-policy' => ['name' => 'key'], 'x-ork-cache' => 300], 'get'));
+        $this->assertStringContainsString('| Cache | 300 s without a login (private cache only) |', SpecWriter::accessLine(['x-ork-scope' => 'public', 'x-ork-policy' => ['name' => 'key'], 'x-ork-cache' => 300], 'get'));
     }
 
     public function testActorAddsTextIsAppendedToTheDescriptionBeforeTheAccessLine(): void
@@ -777,7 +781,7 @@ final class CompilerTest extends TestCase
         ]]]];
         $m = new \ReflectionMethod(SpecWriter::class, 'appendAccessLines');
         $m->invoke(null, $doc);
-        $this->assertStringStartsWith("Lists things.\n\nWith a Bearer token: draft things the caller manages\n\nAccess: ", $doc->paths->{'/v2/x'}->get->description);
+        $this->assertStringStartsWith("Lists things.\n\nWith a Bearer token: draft things the caller manages\n\n| Access | |", $doc->paths->{'/v2/x'}->get->description);
     }
 
     public function testEveryPolicyNameHasWording(): void
