@@ -238,7 +238,7 @@ New in v2: `scope_name`, `modified`.
 
 **Access:** scope `players:read`; policy any valid application key, no signed-in user needed (player `path.player_id`); cost 1.
 
-v1 returned the username, email and about fifty website presentation settings in one object. v2 returns the profile only. Real names and email follow the player's own opt-in and need a signed-in viewer; flags such as waiver, restriction and suspension detail are for the player, their officers and admins. A restricted player is still found: only their names and email are hidden.
+v1 returned the username, email and about fifty website presentation settings in one object. v2 returns the profile only. Real names and email follow the player's own opt-in and need a signed-in viewer; `waivered`, `restricted`, `other_name`, the suspension start and the suspension reason are for the player, their officers and admins (the `suspended` flag and the suspension end date are public, as on the website). A restricted player is still found: only their names and email are hidden.
 
 Response fields:
 
@@ -247,32 +247,39 @@ Response fields:
 | `MundaneId` | `player_id` | Any application key | Renamed |
 | `GivenName` | `given_name` | Signed-in viewer when the player opted in; always the player, their officers and admins | Renamed to snake_case |
 | `Surname` | `surname` | Signed-in viewer when the player opted in; always the player, their officers and admins | Same name |
-| `OtherName` | `other_name` | The player, their officers and admins | Renamed to snake_case |
+| `OtherName` | `other_name` | The player, their officers and admins | Renamed to snake_case; no opt-in lets another viewer see it |
 | `UserName` | removed | - | v2 never returns a username. The player, or an officer with authority over them, can change it through the credentials route. |
 | `PronounId`, `PronounCustom`, `PronounText`, `PronounCustomText` | `pronouns` | Any application key | Combined into one display string (for example `he[him]`). |
 | `Persona` | `persona` | Any application key | Same name |
-| `Suspended` | `suspended` | Any application key | Same name |
+| `Suspended` | `suspended` | Any application key | Same name; 0/1 in v1, a boolean in v2 |
 | `SuspendedAt` | `suspended_at` | The player, their officers and admins | Renamed to snake_case |
-| `SuspendedUntil` | `suspended_until` | Any application key | Renamed to snake_case |
-| `Suspension` | `suspension_reason` | The player, their officers and admins | Renamed |
-| `BasicFonts`, `DyslexiaFonts`, `Company` | removed | - | Not exposed in v2. |
-| `Email` | `email` | Signed-in viewer when the player opted in; always the player, their officers and admins | Same name |
+| `SuspendedUntil` | `suspended_until` | Any application key | Renamed to snake_case; public, as the website shows the end date to everyone |
+| `Suspension` | `suspension_reason` | The player, their officers and admins | Renamed; the free-text reason |
+| `BasicFonts`, `DyslexiaFonts` | removed | - | Per-player font display settings. A player still sets them with `PATCH` (`basic_fonts`, `dyslexia_fonts`), but the profile read does not return them. |
+| `Company` | removed | - | The player's units are not nested in the profile. List units with `GET /units` and members at `/units/{unit_id}/members`. |
+| `Email` | `email` | Signed-in viewer when the player opted in, is not restricted and is not a Legend; always the player, their officers and admins | Same name |
 | `ParkId` | `park_id` | Any application key | Renamed to snake_case |
 | `KingdomId` | `kingdom_id` | Any application key | Renamed to snake_case |
-| `Restricted` | `restricted` | The player, their officers and admins | Same name |
-| `Waivered` | `waivered` | The player, their officers and admins | Same name |
-| `Waiver`, `WaiverExt` | removed | - | The waiver image is never returned; `waivered` says whether one is on file. |
-| `DuesThrough`, `LastDuesThrough`, `DuesPaidList` | removed | - | Dues are a separate v2 resource (`GET /players/{player_id}/dues` and `/dues/standing`) for the player, their officers and admins. |
-| `ReeveQualified`, `ReeveQualifiedUntil`, `CorporaQualified`, `CorporaQualifiedUntil`, `PenaltyBox`, `IsNewPlayer` | removed | - | Derived or legacy flag; not carried into v2. |
-| `HasHeraldry`, `Heraldry`, `HasImage`, `Image`, `HasBanner`, `BannerShowLogo`, `BannerVignette`, `BannerOffsetX`, `BannerOffsetY` | removed | - | v2 returns `heraldry_url` or `image_url` (or null) instead of flags and offsets. |
-| `Active` | `active` | Any application key | Same name |
-| `IsLegend` | `is_legend` | Any application key | Renamed to snake_case |
+| `Restricted` | `restricted` | The player, their officers and admins | Same name; 0/1 in v1, a boolean in v2 |
+| `Waivered` | `waivered` | The player, their officers and admins | Same name; 0/1 in v1, a boolean in v2 |
+| `Waiver`, `WaiverExt` | removed | - | The waiver file (its address and extension) is never exposed. `waivered` says whether one is on file; the file is uploaded with `PUT /players/{player_id}/waiver`. |
+| `DuesThrough`, `LastDuesThrough`, `DuesPaidList` | removed | - | Dues are separate resources, `GET /players/{player_id}/dues` and `/players/{player_id}/dues/standing`, for the player, their officers and admins. |
+| `ReeveQualified`, `ReeveQualifiedUntil`, `CorporaQualified`, `CorporaQualifiedUntil` | removed | - | Not on the profile. `GET /reports/reeve-qualified` and `/reports/corpora-qualified` list who is currently qualified and until when (signed-in viewer); officers set them with `PATCH /players/{player_id}`. |
+| `PenaltyBox` | removed | - | The ban flag. It is not on the profile; v2 shows `banned` on player lists and rosters to officers and admins, and only an admin sets it (`PUT /players/{player_id}/ban`). |
+| `IsNewPlayer` | removed | - | v1 computed it (joined within 14 days with under 4 credits). v2 does not; use `park_member_since` and the credits on `/players/{player_id}/classes`. |
+| `HasHeraldry`, `Heraldry` | removed | - | Replaced by `heraldry_url` (a URL, or null when none was uploaded). |
+| `HasImage`, `Image` | removed | - | Replaced by `image_url` (a URL, or null when none was uploaded). |
+| `HasBanner`, `BannerShowLogo`, `BannerVignette`, `BannerOffsetX`, `BannerOffsetY` | removed | - | Banner settings are not on the profile read; they have their own routes (`/players/{player_id}/banner`). |
+| `Active` | `active` | Any application key | Same name; 0/1 in v1, a boolean in v2 |
+| `IsLegend` | `is_legend` | Any application key | Renamed to snake_case; 0/1 in v1, a boolean in v2 |
 | `LegendYear` | `legend_year` | Any application key | Renamed to snake_case |
-| `PasswordExpires` | removed | - | Credential detail is not returned in v2. |
+| `PasswordExpires` | removed | - | When the password expires. v2 never returns credential or password detail. |
 | `ParkMemberSince` | `park_member_since` | Any application key | Renamed to snake_case |
 | `AboutPersona` | `about_persona` | Any application key | Renamed to snake_case |
 | `AboutStory` | `about_story` | Any application key | Renamed to snake_case |
-| `ColorPrimary`, `ColorAccent`, `ColorSecondary`, `HeroGradient`, `HeroOverlay`, `NamePrefix`, `NameSuffix`, `SuffixComma`, `PhotoFocusX`, `PhotoFocusY`, `PhotoFocusSize`, `ShowBeltline`, `ShowFeastPrefs`, `PronunciationGuide`, `ShowMundaneFirst`, `ShowMundaneLast`, `ShowEmail`, `MilestoneConfig`, `NameFont`, `NameShadow`, `BeltDisplay` | removed | - | Website presentation setting; not part of the data API. |
+| `ShowMundaneFirst`, `ShowMundaneLast`, `ShowEmail` | removed | - | The player's opt-ins that decide whether `given_name`, `surname` and `email` are shown to other viewers. v2 applies them for you, so the flags are not repeated. |
+| `ShowBeltline`, `ShowFeastPrefs`, `MilestoneConfig` | removed | - | Profile visibility settings that the website applies to its own sections. The data they guard has its own routes (`/players/{player_id}/beltline`, `/dietary-preferences`, `/milestones`), which apply the setting. |
+| `ColorPrimary`, `ColorAccent`, `ColorSecondary`, `HeroGradient`, `HeroOverlay`, `NamePrefix`, `NameSuffix`, `SuffixComma`, `PhotoFocusX`, `PhotoFocusY`, `PhotoFocusSize`, `PronunciationGuide`, `NameFont`, `NameShadow`, `BeltDisplay` | removed | - | Website presentation setting (colours, banner look, name styling, photo crop, belt look). A player still sets them with `PATCH /players/{player_id}`, but the read does not return them. |
 
 New in v2: `heraldry_url`, `image_url`.
 
@@ -283,21 +290,21 @@ New in v2: `heraldry_url`, `image_url`.
 
 **Access:** scope `players:read`; policy any valid application key, no signed-in user needed (player `path.player_id`); cost 1; cached 60 s without a login (private cache only).
 
-v1 returned an object keyed by class id with the credit data under each. v2 returns an array of rows, each carrying `class_id`.
+v1 returned an object keyed by class id (`Classes`), with the credit data under each. v2 returns an array of rows, each carrying `class_id`.
 
 Response fields:
 
 | v1 field | v2 property | Needed to see it | Notes |
 |---|---|---|---|
 | `Classes` keyed by class id (`1`, `2`, ...) | `data` array | Any application key | One row per class instead of one key per class. |
-| `ClassId` | `class_id` | Any application key | Renamed to snake_case |
+| `ClassId` | `class_id` | Any application key | Renamed to snake_case; was also the key of each entry |
 | `ClassName` | `class_name` | Any application key | Renamed to snake_case |
 | `Weeks` | `weeks` | Any application key | Same name |
 | `Attendances` | `attendances` | Any application key | Same name |
-| `Credits` | `credits` | Any application key | Same name |
+| `Credits` | `credits` | Any application key | Same name; includes bonus credits, as in v1 |
 | `BonusCredits` | `bonus_credits` | Any application key | Renamed to snake_case |
-| `Reconciled` | `reconciled_credits` | Any application key | Renamed |
-| `ClassReconciliationId` | removed | - | Not exposed in v2. |
+| `Reconciled` | `reconciled_credits` | Any application key | Renamed; null when none |
+| `ClassReconciliationId` | removed | - | Internal id of the reconciliation row; v2 returns its value (`reconciled_credits`), not the row id. |
 
 
 ### Player/AttendanceForPlayer
@@ -306,18 +313,18 @@ Response fields:
 
 **Access:** scope `attendance:read`; policy any valid application key, no signed-in user needed (player `path.player_id`); cost 1.
 
-v2 is paginated (`limit`, `cursor`, follow `links.next`). v1 returned every row in one response.
+v2 is paginated (`limit`, `cursor`, follow `links.next`), newest first. v1 returned every row in one response. The sign-in note, who entered it and how are shown only to officers over the player's home park or kingdom and to admins.
 
 Response fields:
 
 | v1 field | v2 property | Needed to see it | Notes |
 |---|---|---|---|
 | `AttendanceId` | `attendance_id` | Any application key | Renamed to snake_case |
-| `EnteredById` | `entered_by_id` | An officer over the player's home park or kingdom, or an admin | Renamed to snake_case |
-| `EnteredBy` | `entered_by` | An officer over the player's home park or kingdom, or an admin | Renamed to snake_case |
-| `EnteredAt` | removed | - | Not exposed in v2. |
-| `EventParkId`, `EventKingdomId`, `EventParkName`, `EventKingdomName` | removed | - | For an event sign-in with no park or kingdom of its own, v2 `park_id`, `kingdom_id` and their names carry the event's. |
-| `EntryMethod` | `entry_method` | An officer over the player's home park or kingdom, or an admin | Renamed to snake_case |
+| `EnteredById` | `entered_by_id` | Officers over the player's home park or kingdom, and admins | Renamed to snake_case |
+| `EnteredBy` | `entered_by` | Officers over the player's home park or kingdom, and admins | Renamed to snake_case |
+| `EnteredAt` | removed | - | The moment the row was typed in; v2 returns the sign-in `date` only. |
+| `EventParkId`, `EventKingdomId`, `EventParkName`, `EventKingdomName` | removed | - | The event's own park and kingdom. v2 folds them in: `park_id`, `kingdom_id` and their names fall back to the event's when the sign-in has none. |
+| `EntryMethod` | `entry_method` | Officers over the player's home park or kingdom, and admins | Renamed to snake_case |
 | `MundaneId` | removed | - | Implied by the path or the signed-in player; not repeated in each row. |
 | `ClassId` | `class_id` | Any application key | Renamed to snake_case |
 | `Date` | `date` | Any application key | Same name |
@@ -331,9 +338,9 @@ Response fields:
 | `ParkName` | `park_name` | Any application key | Renamed to snake_case |
 | `KingdomName` | `kingdom_name` | Any application key | Renamed to snake_case |
 | `EventName` | `event_name` | Any application key | Renamed to snake_case |
-| `Online` | `online` | Any application key | Same name |
+| `Online` | `online` | Any application key | Same name; 0/1 in v1, a boolean in v2 |
 
-New in v2: `note` (an officer over the player's home park or kingdom, or an admin).
+New in v2: `note` (officers over the player's home park or kingdom, and admins).
 
 
 ### Player/AwardsForPlayer
@@ -360,9 +367,11 @@ Response fields:
 | `KingdomId` | `kingdom_id` | Any application key | Renamed to snake_case |
 | `EventId` | `event_id` | Any application key | Renamed to snake_case |
 | `Name` | `name` | Any application key | Same name |
-| `KingdomAwardName`, `CustomAwardName`, `IsPseudoLadder`, `AliasAwardId`, `AliasAwardName`, `AliasPeerage` | removed | - | Not exposed in v2. |
-| `IsLadder` | `is_ladder` | Any application key | Renamed to snake_case |
-| `IsTitle` | `is_title` | Any application key | Renamed to snake_case |
+| `KingdomAwardName`, `CustomAwardName` | removed | - | Folded into `name`, which is the custom name when one was set, else the kingdom's name for the award, else the catalogue name. |
+| `IsPseudoLadder` | removed | - | Folded into `is_ladder`, which is already true for a pseudo-ladder award. |
+| `AliasAwardId`, `AliasAwardName`, `AliasPeerage` | removed | - | The alias is resolved for you: `is_ladder`, `is_title`, `title_class`, `officer_role` and `peerage` already carry the aliased award's values. |
+| `IsLadder` | `is_ladder` | Any application key | Renamed to snake_case; 0/1 in v1, a boolean in v2 |
+| `IsTitle` | `is_title` | Any application key | Renamed to snake_case; 0/1 in v1, a boolean in v2 |
 | `TitleClass` | `title_class` | Any application key | Renamed to snake_case |
 | `OfficerRole` | `officer_role` | Any application key | Renamed to snake_case |
 | `Peerage` | `peerage` | Any application key | Same name |
@@ -373,6 +382,8 @@ Response fields:
 | `EnteredById` | `entered_by_id` | Any application key | Renamed to snake_case |
 | `EnteredBy` | `entered_by` | Any application key | Renamed to snake_case |
 
+The awards list is public, as on the website: the entered-by fields are shown to everyone.
+
 
 ### Player/UpdatePlayer
 
@@ -380,15 +391,15 @@ Response fields:
 
 **Access:** scope `players:write`; policy the player themself, an officer with edit authority over the player's home park or kingdom, or an ORK admin (player `path.player_id`); cost 1; body at most 64 KiB.
 
-v2 `PATCH /players/{player_id}` changes only the fields you send; the waiver has its own route (`PUT /players/{player_id}/waiver`). Writes need an `Idempotency-Key` header (retries replay the stored answer for 24 hours) and a key that acts for the player, or a key plus a Bearer token with authority. Changing another player's standing, username or password follows the officer-authority rules; a park officer cannot change a kingdom officer's account.
+v2 `PATCH /players/{player_id}` changes only the fields you send and returns the profile as `GET /players/{player_id}` shows it to the caller. The player changes persona, pronouns, the about texts and the profile design and visibility settings; an officer with edit authority changes real names, email, the park membership date and the Reeve and Corpora qualifications. The waiver (`PUT /players/{player_id}/waiver`), image, suspension, retirement (`PUT /players/{player_id}/active`) and ban have their own routes, and a player's own email changes only through `PUT /me/email`. Writes need an `Idempotency-Key` header (retries replay the stored answer for 24 hours) and a key that acts for the player, or a key plus a Bearer token with authority. Changing another player's standing, username or password follows the officer-authority rules; a park officer cannot change a kingdom officer's account.
 
-Request fields seen in v1 calls:
+Request fields seen in v1 calls (the "Needed to see it" column is not used for requests):
 
 | v1 field | v2 property | Needed to see it | Notes |
 |---|---|---|---|
 | `MundaneId` | path or query (see explorer) | - | Carried as a path or query parameter |
 | `Token` | `Authorization: Bearer` header | Signed-in player | The token moves to a header; never in the URL. |
-| `OtherName` | `other_name` | - | Same field, snake_case |
+| `OtherName` | `other_name` | - | Same field, snake_case; an officer (or admin) field, and an empty string clears it |
 
 
 ### Player/CreatePlayer
@@ -397,7 +408,7 @@ Request fields seen in v1 calls:
 
 **Access:** scope `players:write`; policy create authority over the park (id `body.park_id`); cost 1; `Idempotency-Key` required; body at most 8 KiB.
 
-v2 `POST /players` needs an `Idempotency-Key`. A duplicate username is `409` rather than a flat failure with text.
+v2 `POST /players` needs an `Idempotency-Key`. As in v1, a taken username gets a short suffix; the `201` response carries the new player (with the final `username`) and a `Location` header, where v1 returned the new id in `Detail`. The initial password is required (at least 10 characters) and never echoed.
 
 Request fields seen in v1 calls:
 
@@ -405,7 +416,8 @@ Request fields seen in v1 calls:
 |---|---|---|---|
 | `Token` | `Authorization: Bearer` header | Signed-in player | The token moves to a header; never in the URL. |
 | `ParkId` | `park_id` | - | Same field, snake_case |
-| `UserName` | `username` | - | Same field, snake_case |
+| `UserName` | `username` | - | Same field, snake_case; at least 4 characters |
+| `Password` | `password` | - | Required in v2 (at least 10 characters); the recorded v1 call did not send one |
 | `Persona` | `persona` | - | Same field, snake_case |
 | `GivenName` | `given_name` | - | Same field, snake_case |
 | `Surname` | `surname` | - | Same field, snake_case |
@@ -418,7 +430,7 @@ Request fields seen in v1 calls:
 
 **Access:** scope `media:write`; policy any of: the player themself (player `path.player_id`); or officer with edit authority over the player's home park or its kingdom, or an ORK admin (player `path.player_id`); cost 1; body at most 1016384 bytes.
 
-v2 `PUT /players/{player_id}/image` takes the image as the request body, not as a base64 request field.
+v2 `PUT /players/{player_id}/image` takes the photo as a `multipart/form-data` upload with one part named `file` (JPEG, PNG, GIF or WebP, at most 1,000,000 bytes), not as a base64 request field with a MIME type. The server checks the real type and re-encodes the image. It refuses a Legend's record.
 
 Request fields seen in v1 calls:
 
@@ -542,7 +554,7 @@ Response fields:
 
 **Access:** no scope (public); policy public, no credentials needed; cost 1; cached 60 s without a login.
 
-v1 returned every occurrence of an event in one response, with the start and end as server-local strings. v2 lists occurrences (`/events/{event_id}/occurrences`) with offset-free local start and end times.
+v1 returned every occurrence of an event in one response, with the start and end as server-local strings. v2 lists occurrences (`/events/{event_id}/occurrences`, latest start first, at most 1000) with offset-free local start and end times. v1's `Current` request filter is the `current` property. A draft event answers `404` unless the caller manages it.
 
 Response fields:
 
@@ -551,10 +563,10 @@ Response fields:
 | `EventCalendarDetailId` | `occurrence_id` | Public (a key is recommended) | Renamed |
 | `EventId` | `event_id` | Public (a key is recommended) | Renamed to snake_case |
 | `AtParkId` | `at_park_id` | Public (a key is recommended) | Renamed to snake_case |
-| `Current` | `current` | Public (a key is recommended) | Same name |
+| `Current` | `current` | Public (a key is recommended) | Same name; 0/1 in v1, a boolean in v2 |
 | `Price` | `price` | Public (a key is recommended) | Same name |
-| `EventStart` | `start` | Public (a key is recommended) | Renamed |
-| `EventEnd` | `end` | Public (a key is recommended) | Renamed |
+| `EventStart` | `start` | Public (a key is recommended) | Renamed; local wall-clock time at the event |
+| `EventEnd` | `end` | Public (a key is recommended) | Renamed; local wall-clock time at the event |
 | `Description` | `description` | Public (a key is recommended) | Same name |
 | `Url` | `url` | Public (a key is recommended) | Same name |
 | `UrlName` | `url_name` | Public (a key is recommended) | Renamed to snake_case |
@@ -563,11 +575,11 @@ Response fields:
 | `PostalCode` | `postal_code` | Public (a key is recommended) | Renamed to snake_case |
 | `City` | `city` | Public (a key is recommended) | Same name |
 | `Country` | `country` | Public (a key is recommended) | Same name |
-| `Geocode` | removed | - | Not exposed in v2. |
+| `Geocode` | removed | - | The raw Google geocode JSON for the address. v2 occurrences carry no coordinates; the address, `location` and `map_url` fields remain. |
 | `Location` | `location` | Public (a key is recommended) | Same name |
 | `MapURL` | `map_url` | Public (a key is recommended) | Renamed to snake_case |
 | `MapUrlName` | `map_url_name` | Public (a key is recommended) | Renamed to snake_case |
-| `Modified` | `modified` | Public (a key is recommended) | Same name |
+| `Modified` | `modified` | Public (a key is recommended) | Same name; a UTC time, `...Z` |
 
 New in v2: `event_type`.
 
@@ -648,7 +660,7 @@ Request fields seen in v1 calls:
 
 **Access:** scope `attendance:read`; policy any valid application key, no signed-in user needed; cost 1.
 
-v2 returns rows only, scoped to one park and one `date`, and is paginated. v1's kingdom, unit and class filters have no counterpart on this route.
+v2 returns rows only, scoped to one park (`/parks/{park_id}/attendance`) and one `date`, ordered by kingdom, park and persona, at most 1000 rows with `meta.count` for the full number. v1's kingdom, unit and class filters have no counterpart on this route. The sign-in `note`, `entered_by` and `entered_by_id` are shown only to officers over the player's home park or kingdom and to admins.
 
 Response fields:
 
@@ -663,7 +675,10 @@ Response fields:
 | `ParentKingdomId` | removed | - | Not carried into v2; a principality's parent is `parent_kingdom_id` on the kingdom resource. |
 | `FromParkId` | `home_park_id` | Any application key | Renamed |
 | `FromKingdomId` | `home_kingdom_id` | Any application key | Renamed |
-| `FromParentKingdomId`, `EventStart`, `EventEnd`, `UnitName`, `EnteredAt` | removed | - | Not exposed in v2. |
+| `FromParentKingdomId` | removed | - | Not carried into v2; the home kingdom's parent is `parent_kingdom_id` on the kingdom resource. |
+| `EventStart`, `EventEnd` | removed | - | The occurrence's own times; read them from `GET /events/{event_id}/occurrences`. |
+| `UnitName` | removed | - | Only filled when v1 was called with a unit filter, which v2 has no equivalent for. |
+| `EnteredAt` | removed | - | The moment the row was typed in; v2 returns the sign-in `date` only. |
 | `EventId` | `event_id` | Any application key | Renamed to snake_case |
 | `EventCalendarDetailId` | `occurrence_id` | Any application key | Renamed |
 | `EventName` | `event_name` | Any application key | Renamed to snake_case |
@@ -672,14 +687,14 @@ Response fields:
 | `ParkName` | `park_name` | Any application key | Renamed to snake_case |
 | `FromKingdomName` | `home_kingdom_name` | Any application key | Renamed |
 | `FromParkName` | `home_park_name` | Any application key | Renamed |
-| `EnteredBy` | `entered_by` | An officer over the player's home park or kingdom, or an admin | Renamed to snake_case |
-| `EnteredById` | `entered_by_id` | An officer over the player's home park or kingdom, or an admin | Renamed to snake_case |
+| `EnteredBy` | `entered_by` | Officers over the player's home park or kingdom, and admins | Renamed to snake_case |
+| `EnteredById` | `entered_by_id` | Officers over the player's home park or kingdom, and admins | Renamed to snake_case |
 | `Persona` | `persona` | Any application key | Same name |
 | `ClassName` | `class_name` | Any application key | Renamed to snake_case |
-| `AttendancePersona` | removed | - | The persona as written on the sign-in record; v2 `persona` is the player's persona (v1 `Persona`). |
-| `Note` | `note` | An officer over the player's home park or kingdom, or an admin | Same name |
+| `AttendancePersona` | removed | - | The persona copied onto the attendance row; v2 `persona` is the player's own current persona. |
+| `Note` | `note` | Officers over the player's home park or kingdom, and admins | Same name |
 | `Flavor` | `flavor` | Any application key | Same name |
-| `Online` | `online` | Any application key | Same name |
+| `Online` | `online` | Any application key | Same name; 0/1 in v1, a boolean in v2 |
 
 
 ### Report/AttendanceForEvent
@@ -688,15 +703,16 @@ Response fields:
 
 **Access:** scope `attendance:read`; policy any valid application key, no signed-in user needed; cost 1.
 
-v2 requires the event and occurrence in the path.
+v2 requires the event and occurrence in the path (v1 took `EventId` and `EventCalendarDetailId` as request fields). It lists at most 1000 sign-ins by persona, with `meta.count` for the full number. A draft event the caller may not manage, an unknown occurrence and an occurrence that is not the event's all answer `404`.
 
 Response fields:
 
 | v1 field | v2 property | Needed to see it | Notes |
 |---|---|---|---|
 | `AttendanceId` | `attendance_id` | Any application key | Renamed to snake_case |
-| `EnteredAt`, `UnitName` | removed | - | Not exposed in v2. |
-| `EnteredById` | `entered_by_id` | An officer over the player's home park or kingdom, or an admin | Renamed to snake_case |
+| `EnteredAt` | removed | - | The moment the row was typed in; v2 returns the sign-in `date` only. |
+| `UnitName` | removed | - | Only filled when v1 was called with a unit filter, which v2 has no equivalent for. |
+| `EnteredById` | `entered_by_id` | Officers over the player's home park or kingdom, and admins | Renamed to snake_case |
 | `MundaneId` | `player_id` | Any application key | Renamed |
 | `ClassId` | `class_id` | Any application key | Renamed to snake_case |
 | `Date` | `date` | Any application key | Same name |
@@ -706,12 +722,14 @@ Response fields:
 | `EventId` | `event_id` | Any application key | Renamed to snake_case |
 | `EventCalendarDetailId` | `occurrence_id` | Any application key | Renamed |
 | `Credits` | `credits` | Any application key | Same name |
-| `KAbbr`, `PAbbr` | removed | - | Use the park or kingdom resource for abbreviations. |
+| `KingdomName` | `kingdom_name` | Any application key | Renamed to snake_case |
+| `ParkName` | `park_name` | Any application key | Renamed to snake_case |
+| `KAbbr`, `PAbbr` | removed | - | The kingdom and park abbreviations. Read them from `GET /kingdoms/{kingdom_id}` and `GET /parks/{park_id}`. |
 | `Persona` | `persona` | Any application key | Same name |
 | `ClassName` | `class_name` | Any application key | Renamed to snake_case |
-| `Online` | `online` | Any application key | Same name |
+| `Online` | `online` | Any application key | Same name; 0/1 in v1, a boolean in v2 |
 
-New in v2: `flavor`, `home_park_id`, `home_park_name`, `home_kingdom_name`, `event_name`.
+New in v2: `flavor`, `home_park_id`, `home_park_name`, `home_kingdom_name`, `event_name`. The row shape also has `home_kingdom_id`, `note` and `entered_by`, but they are always null on this list.
 
 
 ### Report/RecentParkAttendees
@@ -720,7 +738,7 @@ New in v2: `flavor`, `home_park_id`, `home_park_name`, `home_kingdom_name`, `eve
 
 **Access:** scope `attendance:read`; policy any valid application key, no signed-in user needed; cost 1.
 
-v2 adds the last class each attendee played.
+v2 lists the players who signed in at the park in the last 90 days (at most 1000, Legends left out, as in v1), each with the class and date of their latest sign-in there. v1 returned the same latest class as `ClassId` and `ClassName`; v2 renames them.
 
 Response fields:
 
@@ -728,10 +746,9 @@ Response fields:
 |---|---|---|---|
 | `MundaneId` | `player_id` | Any application key | Renamed |
 | `Persona` | `persona` | Any application key | Same name |
-| `ClassId`, `ClassName` | removed | - | Not exposed in v2. |
+| `ClassId` | `last_class_id` | Any application key | Renamed |
+| `ClassName` | `last_class_name` | Any application key | Renamed |
 | `LastSignIn` | `last_sign_in` | Any application key | Renamed to snake_case |
-
-New in v2: `last_class_id`, `last_class_name`.
 
 
 ### Report/GetPlayerRoster
@@ -740,7 +757,7 @@ New in v2: `last_class_id`, `last_class_name`.
 
 **Access:** scope `reports:read`; policy any valid application key, no signed-in user needed; cost 1.
 
-v2 splits the roster in two routes (`/kingdoms/{kingdom_id}/players` and `/parks/{park_id}/players`) and paginates. v2 has no `Type` parameter; the scope is in the path. Real names follow the player's opt-in and need a signed-in viewer; `waivered` is for the player, their officers and admins; `banned` is for officers and admins.
+v2 splits the roster in two routes (`/kingdoms/{kingdom_id}/players` and `/parks/{park_id}/players`) and paginates. v2 has no `Type` parameter; the scope is in the path. Real names follow each player's own rules (an opt-in for a signed-in viewer; always for officers over the player's home park or kingdom and admins). `waivered` is for the player, those officers and admins (v1 showed it to everyone), and `banned` is for officers and admins only. `officer_roles` (the offices the player holds in the roster's own park or kingdom) is public. Unit and event rosters (v1 `Type` Unit or Event) are not here; unit members are at `/units/{unit_id}/members`. v1 returned names only to a caller with edit authority, and `Displayable` told you whether they were blanked; v2 returns `null` instead.
 
 Response fields:
 
@@ -749,22 +766,27 @@ Response fields:
 | `MundaneId` | `player_id` | Any application key | Renamed |
 | `GivenName` | `given_name` | Signed-in viewer when the player opted in; always the player, their officers and admins | Renamed to snake_case |
 | `Surname` | `surname` | Signed-in viewer when the player opted in; always the player, their officers and admins | Same name |
-| `OtherName`, `SuspendedAt`, `Suspendator`, `SuspendatorId`, `Suspension`, `SuspensionPropagates`, `Restricted`, `DuesPaid`, `UnitMundaneId`, `UnitRole`, `UnitTitle`, `Displayable` | removed | - | Not exposed in v2. |
+| `OtherName` | removed | - | Alternate name; shown only on the profile, to the player, their officers and admins. |
+| `SuspendedAt`, `Suspendator`, `SuspendatorId`, `Suspension`, `SuspensionPropagates` | removed | - | Suspension detail (when, by whom, the reason, whether it carries to other parks). The roster keeps only `suspended` and `suspended_until`; the start and reason are on the profile for the player, their officers and admins. |
+| `Restricted` | removed | - | The privacy flag. v2 applies it itself (names follow the rules above) instead of reporting it; it is on the profile for the player, their officers and admins. |
+| `DuesPaid` | removed | - | Dues are not on the roster. `GET /reports/rosters/dues-paid` lists paid players for officers over the park or kingdom. |
+| `UnitMundaneId`, `UnitRole`, `UnitTitle` | removed | - | Only filled for a v1 unit roster; v2 has no unit roster here. |
+| `Displayable` | removed | - | Told you whether names were blanked; v2 returns `null` names instead. |
 | `Persona` | `persona` | Any application key | Same name |
-| `Suspended` | `suspended` | Any application key | Same name |
+| `Suspended` | `suspended` | Any application key | Same name; 0/1 in v1, a boolean in v2 |
 | `SuspendedUntil` | `suspended_until` | Any application key | Renamed to snake_case |
 | `ParkId` | `park_id` | Any application key | Renamed to snake_case |
 | `KingdomId` | `kingdom_id` | Any application key | Renamed to snake_case |
-| `ParentKingdomId` | removed | - | Not carried into v2; a principality's parent is `parent_kingdom_id` on the kingdom resource. |
+| `ParentKingdomId` | removed | - | The home kingdom's parent (0 for a kingdom). v2 does not repeat it; read it from `GET /kingdoms/{kingdom_id}`. |
 | `ParkName` | `park_name` | Any application key | Renamed to snake_case |
 | `KingdomName` | `kingdom_name` | Any application key | Renamed to snake_case |
-| `Waivered` | `waivered` | The player, their officers and admins | Same name |
-| `DuesThrough` | removed | - | Dues are a separate v2 resource (`GET /players/{player_id}/dues` and `/dues/standing`) for the player, their officers and admins. |
-| `PenaltyBox` | removed | - | Derived or legacy flag; not carried into v2. |
-| `IsLegend` | `is_legend` | Any application key | Renamed to snake_case |
+| `Waivered` | `waivered` | The player, their officers and admins | Same name; 0/1 in v1, a boolean in v2 |
+| `DuesThrough` | removed | - | Dues are not on the roster (see `DuesPaid` above). |
+| `PenaltyBox` | `banned` | Officers over the player's home park or kingdom, and admins | Renamed; this is the ban flag; 0/1 in v1, a boolean in v2 |
+| `IsLegend` | `is_legend` | Any application key | Renamed to snake_case; 0/1 in v1, a boolean in v2 |
 | `LastSignIn` | `last_sign_in` | Any application key | Renamed to snake_case |
 
-New in v2: `active`, `officer_roles`, `banned` (officers and admins only).
+New in v2: `active`, `officer_roles`.
 
 
 ### Report/Guilds
@@ -773,7 +795,7 @@ New in v2: `active`, `officer_roles`, `banned` (officers and admins only).
 
 **Access:** scope `reports:read`; policy any signed-in user; cost 5.
 
-v2 states its scope explicitly instead of defaulting to everything.
+v2 needs a signed-in user (the list names players) and a `kingdom_id` or `park_id`. `months` and `min_attendance` set the window and threshold; rows are cut at 2000 (`meta.truncated`). v1 also accepted a single player and week-based periods; v2 does not.
 
 Response fields:
 
@@ -797,7 +819,7 @@ Response fields:
 
 **Access:** no scope (public); policy public, no credentials needed; cost 5; cached 600 s without a login.
 
-Same shape of change as `Report/Guilds`.
+v2 lists the largest units by roster size (at most `limit`, default 100), optionally for one kingdom or park and chosen kinds of unit; retired units are left out unless `include_retired`. It names no member other than the active captains and lords (`leader_names`).
 
 Response fields:
 
@@ -806,13 +828,15 @@ Response fields:
 | `UnitId` | `unit_id` | Public (a key is recommended) | Renamed to snake_case |
 | `Type` | `type` | Public (a key is recommended) | Same name |
 | `Name` | `name` | Public (a key is recommended) | Same name |
-| `HasHeraldry` | `has_heraldry` | Public (a key is recommended) | Renamed to snake_case |
-| `Persona`, `LastActivityDate`, `ActiveMemberCount`, `UnitMundaneId` | removed | - | Not exposed in v2. |
+| `HasHeraldry` | `has_heraldry` | Public (a key is recommended) | Renamed to snake_case; 0/1 in v1, a boolean in v2 |
+| `Persona`, `UnitMundaneId` | removed | - | Only filled when v1 was asked for one player's units (`MundaneId`): that player's persona and membership row. v2 has no per-player filter here. |
+| `LastActivityDate` | removed | - | Not returned. |
+| `ActiveMemberCount` | removed | - | Not on this list; `GET /units/activity` carries `active_member_count` (members with a sign-in in the last twelve months). |
 | `MemberCount` | `member_count` | Public (a key is recommended) | Renamed to snake_case |
 | `TotalMemberCount` | `total_member_count` | Public (a key is recommended) | Renamed to snake_case |
 | `LeaderNames` | `leader_names` | Public (a key is recommended) | Renamed to snake_case |
 | `Url` | `url` | Public (a key is recommended) | Same name |
-| `Active` | `active` | Public (a key is recommended) | Same name |
+| `Active` | `active` | Public (a key is recommended) | Same name; was the string `Active` or `Retired`, now a boolean |
 
 
 ### Report/ClassMasters
@@ -821,7 +845,7 @@ Response fields:
 
 **Access:** scope `reports:read`; policy any signed-in user; cost 5.
 
-Same shape of change as `Report/Guilds`.
+v2 needs a signed-in user (the list names players). The scope (`kingdom_id` or `park_id`) is optional; with none it lists every kingdom, cut at 2000 rows (`meta.truncated`).
 
 Response fields:
 
@@ -848,7 +872,7 @@ Response fields:
 
 **Access:** no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.
 
-v2 returns a plain list. v1's wrapper keys (`Ours`, `Shape`, `Details`) are gone.
+v2 returns a plain list, ordered by name, of active kingdoms and principalities (`active=false` lists the retired ones; `q` filters by name or abbreviation). v1 returned a `Kingdoms` object keyed by kingdom id, active ones only.
 
 Response fields:
 
@@ -857,9 +881,9 @@ Response fields:
 | `KingdomId` | `kingdom_id` | Public (a key is recommended) | Renamed to snake_case |
 | `KingdomName` | `name` | Public (a key is recommended) | Renamed |
 | `Abbreviation` | `abbreviation` | Public (a key is recommended) | Same name |
-| `KingdomColor` | removed | - | On the kingdom resource (`GET /kingdoms/{kingdom_id}`) as `configuration.atlas_color`. |
+| `KingdomColor` | removed | - | The kingdom's Atlas map colour (a configuration setting). It is in the public `configuration` of `GET /kingdoms/{kingdom_id}`. |
 | `ParentKingdomId` | `parent_kingdom_id` | Public (a key is recommended) | Renamed to snake_case |
-| `Active` | `active` | Public (a key is recommended) | Same name |
+| `Active` | `active` | Public (a key is recommended) | Same name; was the string `Active`, now a boolean |
 
 
 ### Kingdom/GetKingdomDetails
@@ -868,7 +892,7 @@ Response fields:
 
 **Access:** no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.
 
-v1 nested the kingdom under `KingdomInfo`; v2 returns it as `data`. `KingdomName` is `name`. `configuration` carries the public subset of the kingdom settings to anyone; the full list (`GET /kingdoms/{kingdom_id}/configuration`) is for officers with edit authority over the kingdom and admins.
+v1 nested the kingdom under `KingdomInfo`; v2 returns it as `data`. `KingdomName` is `name`. `configuration` carries the kingdom's public settings (attendance and dues periods, Atlas colour and four feature flags) to every caller; dues amounts and every other setting are for officers with edit authority over the kingdom and admins, through `GET /kingdoms/{kingdom_id}/configuration`. v1 also returned the park titles and the award list inside this response; v2 serves them from `GET /kingdoms/{kingdom_id}/park-titles` and `GET /kingdoms/{kingdom_id}/awards`.
 
 Response fields:
 
@@ -877,14 +901,14 @@ Response fields:
 | `KingdomId` | `kingdom_id` | Public (a key is recommended) | Renamed to snake_case |
 | `KingdomName` | `name` | Public (a key is recommended) | Renamed |
 | `Abbreviation` | `abbreviation` | Public (a key is recommended) | Same name |
-| `Active` | `active` | Public (a key is recommended) | Same name |
-| `IsPrincipality` | `is_principality` | Public (a key is recommended) | Renamed to snake_case |
+| `Active` | `active` | Public (a key is recommended) | Same name; was the string `Active`, now a boolean |
+| `IsPrincipality` | `is_principality` | Public (a key is recommended) | Renamed to snake_case; 0/1 in v1, a boolean in v2 |
 | `ParentKingdomId` | `parent_kingdom_id` | Public (a key is recommended) | Renamed to snake_case |
 | `Description` | `description` | Public (a key is recommended) | Same name |
 | `Url` | `url` | Public (a key is recommended) | Same name |
-| `KingdomConfiguration` | `configuration` | Public (a key is recommended) | The public settings only, as named properties. |
-| `ParkTitles` | removed | - | Use `GET /kingdoms/{kingdom_id}/park-titles`. |
-| `Awards` | removed | - | Use `GET /kingdoms/{kingdom_id}/awards`. |
+| `KingdomConfiguration` | `configuration` | Public (a key is recommended) | The public settings only, as named properties; the full list is on `GET /kingdoms/{kingdom_id}/configuration` |
+| `ParkTitles` | removed | - | Own route: `GET /kingdoms/{kingdom_id}/park-titles`. |
+| `Awards` | removed | - | Own route: `GET /kingdoms/{kingdom_id}/awards`. |
 
 New in v2: `heraldry_url`.
 
@@ -895,7 +919,7 @@ New in v2: `heraldry_url`.
 
 **Access:** no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.
 
-v2 adds `kingdom_name`. The park's title, location and texts are on the park resource (`GET /parks/{park_id}`).
+v2 lists the kingdom's parks, highest park title first and then by name, as a slim summary. Retired parks are left out unless `include_inactive=true` (v1 returned them with `Active`), and an empty kingdom is an empty list rather than a failure. Meeting-place and rank detail is on `GET /parks/{park_id}`.
 
 Response fields:
 
@@ -905,12 +929,11 @@ Response fields:
 | `KingdomId` | `kingdom_id` | Public (a key is recommended) | Renamed to snake_case |
 | `Name` | `name` | Public (a key is recommended) | Same name |
 | `Abbreviation` | `abbreviation` | Public (a key is recommended) | Same name |
-| `Url`, `Directions`, `Description`, `City`, `Province` | removed | - | On the park resource as `website_url`, `directions`, `description`, `city` and `province`. |
-| `Title` | removed | - | On the park resource as `park_title`. |
-| `Location` | removed | - | On the park resource as numeric `latitude` and `longitude`. |
-| `ParkTitleId`, `Class` | removed | - | Not on the park; the kingdom's titles and their class are listed by `GET /kingdoms/{kingdom_id}/park-titles`. |
-| `Active` | `active` | Public (a key is recommended) | Same name |
-| `HasHeraldry` | removed | - | v2 returns `heraldry_url` or `image_url` (or null) instead of flags and offsets. |
+| `Url`, `Directions`, `Description`, `City`, `Province` | removed | - | Park detail, not part of the summary. Read `website_url`, `directions` (plain text, where v1 sent HTML with line breaks), `description`, `city` and `province` from `GET /parks/{park_id}`. |
+| `Location` | removed | - | The park's geocode JSON string; v2 gives numeric `latitude` and `longitude` on `GET /parks/{park_id}`. |
+| `ParkTitleId`, `Title`, `Class` | removed | - | The park's rank title and its sort class. v2 orders the list by that rank itself and gives the title text as `park_title` on `GET /parks/{park_id}`; the kingdom's titles and their class are listed by `GET /kingdoms/{kingdom_id}/park-titles`. |
+| `Active` | `active` | Public (a key is recommended) | Same name; was the string `Active`, now a boolean |
+| `HasHeraldry` | removed | - | Not in the summary; `GET /parks/{park_id}` returns `heraldry_url` (or null). |
 
 New in v2: `kingdom_name`.
 
@@ -921,18 +944,20 @@ New in v2: `kingdom_name`.
 
 **Access:** no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.
 
-v1 returned each officer's username and real names. v2 never returns a username or an email, and real names appear only for officers with edit authority over the kingdom, and for admins.
+v1 returned each officer's username and real names. v2 never returns a username or an email, and real names appear only for officers with edit authority over the kingdom, and for admins (an opt-in does not show them to other viewers).
 
 Response fields:
 
 | v1 field | v2 property | Needed to see it | Notes |
 |---|---|---|---|
-| `AuthorizationId`, `ParkId`, `KingdomId`, `EventId`, `UnitId`, `ParkName`, `KingdomName`, `EventName`, `UnitName`, `Restricted`, `OfficerId` | removed | - | Not exposed in v2. |
+| `AuthorizationId`, `ParkId`, `KingdomId`, `EventId`, `UnitId`, `ParkName`, `KingdomName`, `EventName`, `UnitName` | removed | - | Columns of the officer's authorization grant (the permission record behind the office); mostly empty and never the office itself. v2 lists the office held. Grants are on `GET /kingdoms/{kingdom_id}/authorizations` (officers only). |
+| `Restricted` | removed | - | The player's privacy flag; v2 applies it to names instead of reporting it. |
+| `OfficerId` | removed | - | Internal id of the officer row; a seat is addressed by role (`/kingdoms/{kingdom_id}/officers/{role}`). |
 | `MundaneId` | `player_id` | Public (a key is recommended) | Renamed |
 | `Role` | removed | - | v1 `Role` is the authorization role (for example `create`); v2 `role` is the office held (v1 `OfficerRole`). |
 | `UserName` | removed | - | v2 never returns a username. The player, or an officer with authority over them, can change it through the credentials route. |
-| `GivenName` | `given_name` | An officer with edit authority over the kingdom, or an admin | Renamed to snake_case |
-| `Surname` | `surname` | An officer with edit authority over the kingdom, or an admin | Same name |
+| `GivenName` | `given_name` | Officers with edit authority over the kingdom, and admins | Renamed to snake_case |
+| `Surname` | `surname` | Officers with edit authority over the kingdom, and admins | Same name |
 | `Persona` | `persona` | Public (a key is recommended) | Same name |
 | `OfficerRole` | `role` | Public (a key is recommended) | Renamed |
 
@@ -943,18 +968,20 @@ Response fields:
 
 **Access:** no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.
 
-Same as `Kingdom/GetOfficers`, except that real names are shown to an officer with authority over the officer in question, and to admins. An unknown park is `404`.
+Same as `Kingdom/GetOfficers`, for the park's offices (a vacant park is an empty list; an unknown park is `404`). Real names appear only for officers with edit authority over the park, and for admins.
 
 Response fields:
 
 | v1 field | v2 property | Needed to see it | Notes |
 |---|---|---|---|
-| `AuthorizationId`, `ParkId`, `KingdomId`, `EventId`, `UnitId`, `ParkName`, `KingdomName`, `EventName`, `UnitName`, `Restricted`, `OfficerId` | removed | - | Not exposed in v2. |
+| `AuthorizationId`, `ParkId`, `KingdomId`, `EventId`, `UnitId`, `ParkName`, `KingdomName`, `EventName`, `UnitName` | removed | - | Columns of the officer's authorization grant (the permission record behind the office); mostly empty and never the office itself. v2 lists the office held. Grants are on `GET /parks/{park_id}/authorizations` (officers only). |
+| `Restricted` | removed | - | The player's privacy flag; v2 applies it to names instead of reporting it. |
+| `OfficerId` | removed | - | Internal id of the officer row; a seat is addressed by role (`/parks/{park_id}/officers/{role}`). |
 | `MundaneId` | `player_id` | Public (a key is recommended) | Renamed |
 | `Role` | removed | - | v1 `Role` is the authorization role (for example `create`); v2 `role` is the office held (v1 `OfficerRole`). |
 | `UserName` | removed | - | v2 never returns a username. The player, or an officer with authority over them, can change it through the credentials route. |
-| `GivenName` | `given_name` | A signed-in officer with authority over that player, or an admin | Renamed to snake_case |
-| `Surname` | `surname` | A signed-in officer with authority over that player, or an admin | Same name |
+| `GivenName` | `given_name` | Officers with edit authority over the park, and admins | Renamed to snake_case |
+| `Surname` | `surname` | Officers with edit authority over the park, and admins | Same name |
 | `Persona` | `persona` | Public (a key is recommended) | Same name |
 | `OfficerRole` | `role` | Public (a key is recommended) | Renamed |
 
@@ -965,24 +992,24 @@ Response fields:
 
 **Access:** no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.
 
-v1 `GetParkShortInfo` returned two objects, `ParkInfo` (the park) and `KingdomInfo` (its kingdom). v2 `GET /parks/{park_id}` returns the park itself with its kingdom's id and name; read the rest of the kingdom from `GET /kingdoms/{kingdom_id}`.
+v1 `GetParkShortInfo` returned two objects: `ParkInfo` (the park) and `KingdomInfo` (the park's kingdom, with its banner and parent data). v2 `GET /parks/{park_id}` returns the park itself with its kingdom's id and name; the rest of the kingdom is on `GET /kingdoms/{kingdom_id}`. v1's `Description` here was the kingdom's; the v2 `description` is the park's own.
 
 Response fields:
 
 | v1 field | v2 property | Needed to see it | Notes |
 |---|---|---|---|
+| `ParkInfo.KingdomId` | `kingdom_id` | Public (a key is recommended) | Renamed to snake_case |
 | `ParkInfo.ParkId` | `park_id` | Public (a key is recommended) | Renamed to snake_case |
 | `ParkInfo.ParkName` | `name` | Public (a key is recommended) | Renamed |
-| `ParkInfo.KingdomId` | `kingdom_id` | Public (a key is recommended) | Renamed to snake_case |
 | `ParkInfo.Abbreviation` | `abbreviation` | Public (a key is recommended) | Same name |
-| `ParkInfo.HasHeraldry` | removed | - | v2 returns `heraldry_url` (or null) instead of a flag. |
+| `ParkInfo.HasHeraldry` | removed | - | Replaced by `heraldry_url` (a URL, or null when none was uploaded). |
 | `ParkInfo.Url` | `website_url` | Public (a key is recommended) | Renamed |
-| `ParkInfo.Location` | `latitude`, `longitude` | Public (a key is recommended) | v1 returned a stored JSON string; v2 returns numbers. |
-| `ParkInfo.Active` | `active` | Public (a key is recommended) | Same name |
-| `KingdomInfo.KingdomId` | `kingdom_id` | Public (a key is recommended) | Renamed to snake_case |
-| `KingdomInfo.KingdomName` | `kingdom_name` | Public (a key is recommended) | Renamed |
-| `KingdomInfo.Abbreviation`, `KingdomInfo.IsPrincipality`, `KingdomInfo.ParentKingdomId`, `KingdomInfo.Active`, `KingdomInfo.Description`, `KingdomInfo.Url` | removed | - | On the kingdom resource (`GET /kingdoms/{kingdom_id}`). |
-| `KingdomInfo.HasHeraldry`, `KingdomInfo.HasBanner`, `KingdomInfo.BannerShowLogo`, `KingdomInfo.BannerVignette`, `KingdomInfo.BannerOffsetX`, `KingdomInfo.BannerOffsetY` | removed | - | The kingdom resource returns `heraldry_url` (or null) instead of flags and offsets. |
+| `ParkInfo.Location` | `latitude`, `longitude` | Public (a key is recommended) | v1 returned the park's geocode as a JSON string; v2 returns numbers. |
+| `ParkInfo.Active` | `active` | Public (a key is recommended) | Same name; was the string `Active`, now a boolean |
+| `KingdomInfo.KingdomName` | `kingdom_name` | Public (a key is recommended) | Renamed to snake_case |
+| `KingdomInfo.KingdomId` | `kingdom_id` | Public (a key is recommended) | Same value as `ParkInfo.KingdomId` |
+| `KingdomInfo.Abbreviation`, `KingdomInfo.IsPrincipality`, `KingdomInfo.ParentKingdomId`, `KingdomInfo.Active`, `KingdomInfo.Description`, `KingdomInfo.Url` | removed | - | These described the kingdom, not the park. Read them from `GET /kingdoms/{kingdom_id}`. |
+| `KingdomInfo.HasHeraldry`, `KingdomInfo.HasBanner`, `KingdomInfo.BannerShowLogo`, `KingdomInfo.BannerVignette`, `KingdomInfo.BannerOffsetX`, `KingdomInfo.BannerOffsetY` | removed | - | The kingdom's heraldry and banner settings. The kingdom resource returns `heraldry_url`; banners have their own routes. |
 
 New in v2: `park_title`, `heraldry_url`, `address`, `city`, `province`, `postal_code`, `map_url`, `directions`, `description`.
 
@@ -993,7 +1020,7 @@ New in v2: `park_title`, `heraldry_url`, `address`, `city`, `province`, `postal_
 
 **Access:** no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.
 
-`Location` and `GoogleGeocode` (JSON strings) are replaced by numeric `latitude` and `longitude`.
+`Location` and `GoogleGeocode` (JSON strings) are replaced by numeric `latitude` and `longitude`. `Directions` and `Description` were HTML with line breaks in v1; v2 returns plain text.
 
 Response fields:
 
@@ -1003,11 +1030,12 @@ Response fields:
 | `ParkId` | `park_id` | Public (a key is recommended) | Renamed to snake_case |
 | `ParkName` | `name` | Public (a key is recommended) | Renamed |
 | `Abbreviation` | `abbreviation` | Public (a key is recommended) | Same name |
-| `HasHeraldry`, `HasBanner`, `BannerShowLogo`, `BannerVignette`, `BannerOffsetX`, `BannerOffsetY` | removed | - | v2 returns `heraldry_url` (or null) instead of flags and offsets. |
-| `ParkTitleId` | removed | - | Not exposed on the park; the kingdom's titles are listed by `GET /kingdoms/{kingdom_id}/park-titles`. |
-| `GoogleGeocode`, `Location` | `latitude`, `longitude` | Public (a key is recommended) | v1 returned stored JSON strings; v2 returns numbers. |
+| `HasHeraldry` | removed | - | Replaced by `heraldry_url` (a URL, or null when none was uploaded). |
+| `HasBanner`, `BannerShowLogo`, `BannerVignette`, `BannerOffsetX`, `BannerOffsetY` | removed | - | Banner settings are not on the park read; they have their own routes (`/parks/{park_id}/banner`). |
+| `ParkTitleId` | removed | - | Internal id of the rank title; v2 returns the title text as `park_title`. |
+| `GoogleGeocode`, `Location` | `latitude`, `longitude` | Public (a key is recommended) | v1 returned stored geocode JSON strings; v2 returns numbers. |
 | `ParkTitle` | `park_title` | Public (a key is recommended) | Renamed to snake_case |
-| `Active` | `active` | Public (a key is recommended) | Same name |
+| `Active` | `active` | Public (a key is recommended) | Same name; was the string `Active`, now a boolean |
 | `Address` | `address` | Public (a key is recommended) | Same name |
 | `City` | `city` | Public (a key is recommended) | Same name |
 | `Province` | `province` | Public (a key is recommended) | Same name |
@@ -1050,15 +1078,15 @@ Response fields:
 | `Time` | `time` | Public (a key is recommended) | Same name |
 | `Purpose` | `purpose` | Public (a key is recommended) | Same name |
 | `Description` | `description` | Public (a key is recommended) | Same name |
-| `AlternateLocation` | `alternate_location` | Public (a key is recommended) | Renamed to snake_case |
+| `AlternateLocation` | `alternate_location` | Public (a key is recommended) | Renamed to snake_case; a boolean (0/1 in v1) saying the address fields apply |
 | `Address` | `address` | Public (a key is recommended) | Same name |
 | `City` | `city` | Public (a key is recommended) | Same name |
 | `Province` | `province` | Public (a key is recommended) | Same name |
 | `PostalCode` | `postal_code` | Public (a key is recommended) | Renamed to snake_case |
-| `GoogleGeocode`, `Location` | `latitude`, `longitude` | Public (a key is recommended) | Coordinates of the alternate location, as numbers. |
+| `GoogleGeocode`, `Location` | `latitude`, `longitude` | Public (a key is recommended) | Coordinates of the alternate location: v1 returned geocode JSON strings, v2 returns numbers (null when it has none). |
 | `MapUrl` | `map_url` | Public (a key is recommended) | Renamed to snake_case |
 | `LocationUrl` | `location_url` | Public (a key is recommended) | Renamed to snake_case |
-| `Online` | `online` | Public (a key is recommended) | Same name |
+| `Online` | `online` | Public (a key is recommended) | Same name; 0/1 in v1, a boolean in v2 |
 
 
 ### Search/Kingdom
@@ -1235,7 +1263,7 @@ Response fields:
 
 **Access:** no scope (public); policy public, no credentials needed; cost 5; cached 300 s without a login.
 
-v1 returned park days within a radius given in miles; v2 `GET /parks/nearby` takes `lat`, `lng` and `distance_km` and returns each upcoming meeting with its `date` and `distance_km`.
+v1 returned up to `limit` (default 12) park days of active parks within `distance` miles (default 25) of a point, between `start` and `end`, soonest first. v2 `GET /parks/nearby` takes `lat`, `lng`, `distance_km`, `from`, `to` and `limit`, and returns those days with the date of the meeting and `distance_km`, in kilometres (v1 `Distance` was in miles).
 
 Response fields:
 
@@ -1247,12 +1275,13 @@ Response fields:
 | `ParkName` | `park_name` | Public (a key is recommended) | Renamed to snake_case |
 | `KingdomName` | `kingdom_name` | Public (a key is recommended) | Renamed to snake_case |
 | `Recurrence` | `recurrence` | Public (a key is recommended) | Same name |
-| `WeekOfMonth`, `WeekDay`, `MonthDay`, `AlternateLocation`, `Address`, `City`, `Province`, `PostalCode`, `GoogleGeocode`, `Latitude`, `Longitude`, `Location`, `MapUrl`, `LocationUrl` | removed | - | Not exposed in v2. |
+| `WeekOfMonth`, `WeekDay`, `MonthDay` | removed | - | The recurrence rule. v2 returns the concrete `date` of the meeting; the rule is on `GET /parks/{park_id}/days`. |
+| `AlternateLocation`, `Address`, `City`, `Province`, `PostalCode`, `GoogleGeocode`, `Latitude`, `Longitude`, `Location`, `MapUrl`, `LocationUrl` | removed | - | Where the day meets. This feed is a lightweight list (only the distance is returned); the meeting place is on `GET /parks/{park_id}/days` and `GET /parks/{park_id}`. |
 | `Time` | `time` | Public (a key is recommended) | Same name |
 | `Purpose` | `purpose` | Public (a key is recommended) | Same name |
 | `Description` | `description` | Public (a key is recommended) | Same name |
-| `Distance` | `distance_km` | Public (a key is recommended) | Renamed; v1 was in miles, v2 is in kilometres. |
-| `NextDay` | `date` | Public (a key is recommended) | Renamed |
+| `Distance` | `distance_km` | Public (a key is recommended) | Renamed; kilometres, where v1 was miles |
+| `NextDay` | `date` | Public (a key is recommended) | Renamed; the date of the meeting |
 
 New in v2: `online`.
 
