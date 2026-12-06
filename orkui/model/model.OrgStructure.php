@@ -48,6 +48,16 @@ class Model_OrgStructure extends Model
         return $this->OrgManage->Forest((int)$actorId, $scope);
     }
 
+    public function bodies($actorId, array $scope = array('type' => 'global', 'id' => 0))
+    {
+        return $this->OrgManage->Bodies((int)$actorId, $scope);
+    }
+
+    public function officer_kingdoms($actorId)
+    {
+        return $this->OrgManage->OfficerKingdoms((int)$actorId);
+    }
+
     public function save_body($actorId, array $data)
     {
         return $this->OrgManage->SaveBody((int)$actorId, $data);

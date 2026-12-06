@@ -2535,11 +2535,32 @@ class Controller_Admin extends Controller
         }
         $scope = ['type' => 'global', 'id' => 0];
         return [
-            'page_title' => 'Org Structure',
-            'OrgIsAdmin' => (bool)$org->can_admin($uid),
-            'OrgScope'   => $scope,
-            'OrgForest'  => $org->forest($uid, $scope),
+            'page_title'  => 'Org Structure',
+            'OrgIsAdmin'  => (bool)$org->can_admin($uid),
+            'OrgScope'    => $scope,
+            'OrgForest'   => self::org_strip_emails($org->forest($uid, $scope)),
+            'OrgBodies'   => $org->bodies($uid, $scope),
+            'OrgKingdoms' => $org->officer_kingdoms($uid),
         ];
+    }
+
+    /**
+     * The admin tool never shows player emails, so they never reach the page
+     * or the org_forest JSON (Forest() includes them for admins).
+     */
+    private static function org_strip_emails(array $nodes): array
+    {
+        foreach ($nodes as $i => $n) {
+            foreach (['holders', 'history'] as $k) {
+                foreach (($n[$k] ?? []) as $j => $h) {
+                    unset($nodes[$i][$k][$j]['email']);
+                }
+            }
+            if (!empty($n['children'])) {
+                $nodes[$i]['children'] = self::org_strip_emails($n['children']);
+            }
+        }
+        return $nodes;
     }
 
     /** Actions that change data: POST + CSRF token required. */
@@ -2595,7 +2616,12 @@ class Controller_Admin extends Controller
 
         switch ($action) {
             case 'org_forest':
-                return ['ok' => true, 'admin' => (bool)$org->can_admin($uid), 'forest' => $org->forest($uid, $scope)];
+                return [
+                    'ok'     => true,
+                    'admin'  => (bool)$org->can_admin($uid),
+                    'forest' => self::org_strip_emails($org->forest($uid, $scope)),
+                    'bodies' => $org->bodies($uid, $scope),
+                ];
 
             case 'org_savebody':
                 $d = $pick(['body_id', 'name', 'slug', 'sort']);

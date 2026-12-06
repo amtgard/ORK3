@@ -303,6 +303,7 @@ function _cp_trend($cur, $prev, $fmt = 'number') {
 			<ul class="cp-report-list">
 				<li><a href="https://github.com/amtgard/ORK3" target="_blank"><i class="fab fa-github"></i><span>Source Code<span class="cp-report-list-desc">ORK3 on GitHub</span></span></a></li>
 				<li><a href="<?= UIR ?>Admin/permissions"><i class="fas fa-shield-alt"></i><span>Global Permissions<span class="cp-report-list-desc">System admins &amp; kingdom access</span></span></a></li>
+				<li><a href="<?= UIR ?>Admin/orgstructure"><i class="fas fa-sitemap"></i><span>Org Structure<span class="cp-report-list-desc">Bodies, seats &amp; who holds them</span></span></a></li>
 			</ul>
 		</div>
 

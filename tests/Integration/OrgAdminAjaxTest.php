@@ -189,6 +189,21 @@ final class OrgAdminAjaxTest extends TestCase
         );
     }
 
+    public function testBodiesAndKingdomsFollowTheActor(): void
+    {
+        $scope = $this->fixture->scope();
+        $ids = static fn (array $bodies): array => array_column($bodies, 'body_id');
+
+        $this->assertContains($this->body, $ids($this->org->bodies($this->admin, $scope)), 'admin sees every body');
+        $this->assertSame([$this->body], $ids($this->org->bodies($this->delegate, $scope)), 'delegate sees their seats\' bodies');
+        $this->assertSame([], $this->org->bodies($this->outsider, $scope));
+        $this->assertSame([], $this->org->officer_kingdoms($this->delegate), 'kingdom picker is admin-only');
+        $this->assertIsArray($this->org->officer_kingdoms($this->admin));
+
+        $forest = $this->ajax($this->delegate, 'org_forest', $this->scopePost());
+        $this->assertSame([$this->body], $ids($forest['bodies']));
+    }
+
     /* ------------------------------------------------------------- ajax */
 
     public function testOutsiderIsDeniedEveryAction(): void

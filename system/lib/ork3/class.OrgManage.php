@@ -638,6 +638,59 @@ class OrgManage
         return OrgTree::Build($rows);
     }
 
+    /**
+     * Bodies the actor may see in the admin tool: every body in the scope for
+     * an admin; for a delegate, only the bodies their visible seats belong to
+     * (the tree's body chips). Anyone else: [].
+     *
+     * @return array list of {body_id, scope_type, scope_id, name, slug, sort}
+     */
+    public function Bodies(int $actorId, array $scope): array
+    {
+        if ($actorId <= 0) {
+            return array();
+        }
+        $rights = $this->_rights($actorId);
+        if (!$rights['admin'] && empty($rights['attach'])) {
+            return array();
+        }
+        $bodies = $this->_store()->_ListBodies($scope);
+        if ($rights['admin']) {
+            return $bodies;
+        }
+        $used = array();
+        foreach ($this->_store()->_ListSeats($scope) as $s) {
+            if (isset($rights['attach'][$s['seat_id']])) {
+                $used[$s['body_id']] = true;
+            }
+        }
+        $out = array();
+        foreach ($bodies as $b) {
+            if (isset($used[$b['body_id']])) {
+                $out[] = $b;
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * Active top-level kingdoms for an admin's derived-seat kingdom picker,
+     * ordered by name; [] for anyone else (delegates cannot set officer fields).
+     *
+     * @return array list of {kingdom_id, name}
+     */
+    public function OfficerKingdoms(int $actorId): array
+    {
+        if (!$this->CanAdmin($actorId)) {
+            return array();
+        }
+        $out = array();
+        foreach ($this->_store()->_ActiveKingdoms() as $id => $name) {
+            $out[] = array('kingdom_id' => (int)$id, 'name' => (string)$name);
+        }
+        return $out;
+    }
+
     /* ------------------------------------------------------------------
      * Internals
      * ------------------------------------------------------------------ */
