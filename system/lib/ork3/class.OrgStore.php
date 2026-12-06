@@ -283,6 +283,25 @@ class OrgStore extends Ork3
         return $this->_GetSeat($id) === null;
     }
 
+    /**
+     * seat_id => parent_seat_id (0 = root) for EVERY seat, all scopes. Parents
+     * are always same-scope, so one map serves every scope's tree walk. Used
+     * by OrgManage to compute delegated rights per call.
+     *
+     * @return array<int,int>
+     */
+    public function _SeatParentMap()
+    {
+        $this->db->Clear();
+        $out = array();
+        foreach ($this->_eachRow($this->db->DataSet(
+            'SELECT seat_id, parent_seat_id FROM ' . DB_PREFIX . 'org_seat ORDER BY seat_id ASC'
+        )) as $r) {
+            $out[(int)$r['seat_id']] = $r['parent_seat_id'] === null ? 0 : (int)$r['parent_seat_id'];
+        }
+        return $out;
+    }
+
     public function _SeatHasChildren(int $id)
     {
         if ($id <= 0) {
@@ -340,6 +359,38 @@ class OrgStore extends Ork3
             );
         }
         return $out;
+    }
+
+    /**
+     * One holder row (no player join).
+     *
+     * @return array|null holder_id, seat_id, mundane_id, start_date, end_date,
+     *                    contact_mode, photo_url, bio; null when absent
+     */
+    public function _GetHolder(int $id)
+    {
+        if ($id <= 0) {
+            return null;
+        }
+        $this->db->Clear();
+        $this->db->holder_id = $id;
+        $r = $this->_firstRow($this->db->DataSet(
+            'SELECT holder_id, seat_id, mundane_id, start_date, end_date, contact_mode, photo_url, bio'
+            . ' FROM ' . DB_PREFIX . 'org_holder WHERE holder_id = :holder_id LIMIT 1'
+        ));
+        if ($r === null) {
+            return null;
+        }
+        return array(
+            'holder_id'    => (int)$r['holder_id'],
+            'seat_id'      => (int)$r['seat_id'],
+            'mundane_id'   => (int)$r['mundane_id'],
+            'start_date'   => (string)$r['start_date'],
+            'end_date'     => $r['end_date'] === null ? null : (string)$r['end_date'],
+            'contact_mode' => (string)$r['contact_mode'],
+            'photo_url'    => (string)$r['photo_url'],
+            'bio'          => $r['bio'] === null ? null : (string)$r['bio'],
+        );
     }
 
     /**
@@ -519,6 +570,26 @@ class OrgStore extends Ork3
                 'kingdom_id'   => $kid,
                 'kingdom_name' => (string)$r['kingdom_name'],
             );
+        }
+        return $out;
+    }
+
+    /**
+     * Every active, non-principality kingdom (the AICOM membership set), with
+     * its name, ordered by name. Same predicate as _ActiveKingdomMonarchs().
+     *
+     * @return array<int,string> kingdom_id => name
+     */
+    public function _ActiveKingdoms()
+    {
+        $this->db->Clear();
+        $out = array();
+        foreach ($this->_eachRow($this->db->DataSet(
+            'SELECT k.kingdom_id, k.name FROM ' . DB_PREFIX . 'kingdom k'
+            . " WHERE k.active = 'Active' AND k.parent_kingdom_id <= 0"
+            . ' ORDER BY k.name ASC, k.kingdom_id ASC'
+        )) as $r) {
+            $out[(int)$r['kingdom_id']] = (string)$r['name'];
         }
         return $out;
     }

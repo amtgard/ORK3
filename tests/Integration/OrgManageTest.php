@@ -1,0 +1,583 @@
+<?php
+
+declare(strict_types=1);
+
+use PHPUnit\Framework\TestCase;
+
+/**
+ * OrgManage: the only write path for org structure. Every mutator is gated in
+ * the lib (admin, or a current holder of a can_edit_subtree seat acting
+ * strictly below it), audited, and busts the org render cache.
+ *
+ * Tree used by most tests (all in the fixture's private scope):
+ *
+ *   Board (root, body board)
+ *     ├─ Treasurer              (sibling of ED)
+ *     └─ ED  [can_edit_subtree] (body ed-staff)
+ *          └─ AD
+ *               └─ Team
+ *   AICOM (root, body aicom)
+ *     └─ ExCom [can_edit_subtree]
+ *          └─ ExCom Member
+ */
+final class OrgManageTest extends TestCase
+{
+    private OrgFixture $fixture;
+
+    private OrgStore $store;
+
+    private OrgManage $manage;
+
+    private int $admin;
+
+    private int $delegate;
+
+    private int $outsider;
+
+    /** @var array<string, int> */
+    private array $body = [];
+
+    /** @var array<string, int> */
+    private array $seat = [];
+
+    protected function setUp(): void
+    {
+        if (!ork3_test_db_available()) {
+            $this->markTestSkipped('Test database is not available.');
+        }
+
+        $this->fixture = OrgFixture::create();
+        $this->store = new OrgStore();
+        $this->manage = new OrgManage();
+
+        $this->admin = $this->fixture->createAdmin('admin');
+        $this->delegate = $this->fixture->createPlayer('delegate');
+        $this->outsider = $this->fixture->createPlayer('outsider');
+
+        $this->body['board'] = $this->makeBody('board', 'Board of Directors');
+        $this->body['ed'] = $this->makeBody('ed-staff', 'Executive Director Staff');
+        $this->body['aicom'] = $this->makeBody('aicom', 'AICOM');
+
+        $this->seat['board'] = $this->makeSeat($this->body['board'], 'Board');
+        $this->seat['treasurer'] = $this->makeSeat($this->body['board'], 'Treasurer', $this->seat['board']);
+        $this->seat['ed'] = $this->makeSeat($this->body['ed'], 'Executive Director', $this->seat['board'], ['can_edit_subtree' => 1]);
+        $this->seat['ad'] = $this->makeSeat($this->body['ed'], 'Associate Director', $this->seat['ed']);
+        $this->seat['team'] = $this->makeSeat($this->body['ed'], 'Team', $this->seat['ad']);
+        $this->seat['aicom'] = $this->makeSeat($this->body['aicom'], 'AICOM');
+        $this->seat['excom'] = $this->makeSeat($this->body['aicom'], 'Executive Committee', $this->seat['aicom'], ['can_edit_subtree' => 1]);
+        $this->seat['excom_member'] = $this->makeSeat($this->body['aicom'], 'ExCom Member', $this->seat['excom']);
+
+        $this->hold($this->seat['ed'], $this->delegate);
+    }
+
+    protected function tearDown(): void
+    {
+        if (isset($this->fixture)) {
+            $this->fixture->cleanup();
+        }
+    }
+
+    /* ---------------------------------------------------------------- helpers */
+
+    private function makeBody(string $slug, string $name): int
+    {
+        $scope = $this->fixture->scope();
+        $id = $this->store->_SaveBody([
+            'scope_type' => $scope['type'],
+            'scope_id' => $scope['id'],
+            'name' => $name,
+            'slug' => $slug,
+        ]);
+        $this->assertGreaterThan(0, $id);
+
+        return $id;
+    }
+
+    private function makeSeat(int $bodyId, string $title, ?int $parentId = null, array $extra = []): int
+    {
+        $id = $this->store->_InsertSeat(array_merge([
+            'body_id' => $bodyId,
+            'parent_seat_id' => $parentId,
+            'title' => $title,
+        ], $extra));
+        $this->assertGreaterThan(0, $id);
+
+        return $id;
+    }
+
+    private function hold(int $seatId, int $mundaneId, string $start = '2020-01-01', ?string $end = null): int
+    {
+        $row = ['seat_id' => $seatId, 'mundane_id' => $mundaneId, 'start_date' => $start];
+        if ($end !== null) {
+            $row['end_date'] = $end;
+        }
+        $id = $this->store->_InsertHolder($row);
+        $this->assertGreaterThan(0, $id);
+
+        return $id;
+    }
+
+    private function title(int $seatId): string
+    {
+        $seat = $this->store->_GetSeat($seatId);
+        $this->assertNotNull($seat);
+
+        return $seat['title'];
+    }
+
+    private function assertDenied(array $result, string $why = ''): void
+    {
+        $this->assertFalse($result['ok'], 'expected denial ' . $why . ': ' . json_encode($result));
+        $this->assertNotSame('', (string) ($result['error'] ?? ''), 'denial must carry a message ' . $why);
+    }
+
+    private function assertOk(array $result, string $why = ''): void
+    {
+        $this->assertTrue($result['ok'], 'expected success ' . $why . ': ' . json_encode($result));
+    }
+
+    /** @return list<int> */
+    private function flatIds(array $forest): array
+    {
+        $out = [];
+        foreach ($forest as $node) {
+            $out[] = (int) $node['seat_id'];
+            $out = array_merge($out, $this->flatIds($node['children']));
+        }
+        sort($out);
+
+        return $out;
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    private function flatNodes(array $forest): array
+    {
+        $out = [];
+        foreach ($forest as $node) {
+            $out[(int) $node['seat_id']] = $node;
+            $out += $this->flatNodes($node['children']);
+        }
+
+        return $out;
+    }
+
+    /* ------------------------------------------------------------------ admin */
+
+    public function testRegisteredOnTheLibContainer(): void
+    {
+        $this->assertInstanceOf(OrgManage::class, Ork3::$Lib->orgmanage);
+    }
+
+    public function testAdminMayDoEverything(): void
+    {
+        $this->assertTrue($this->manage->CanAdmin($this->admin));
+        $this->assertFalse($this->manage->CanAdmin($this->delegate));
+        $this->assertFalse($this->manage->CanAdmin(0));
+
+        $editable = $this->manage->EditableSeatIds($this->admin);
+        foreach ($this->seat as $id) {
+            $this->assertContains($id, $editable);
+        }
+
+        $scope = $this->fixture->scope();
+        $body = $this->manage->SaveBody($this->admin, [
+            'scope_type' => $scope['type'], 'scope_id' => $scope['id'], 'name' => 'Teams', 'slug' => 'teams',
+        ]);
+        $this->assertOk($body);
+        $this->assertGreaterThan(0, $body['id']);
+
+        $root = $this->manage->SaveSeat($this->admin, ['body_id' => $body['id'], 'title' => 'New Root']);
+        $this->assertOk($root, 'admin creates a root');
+        $this->assertNull($this->store->_GetSeat($root['id'])['parent_seat_id']);
+
+        $flagged = $this->manage->SaveSeat($this->admin, [
+            'seat_id' => $this->seat['treasurer'], 'can_edit_subtree' => 1, 'public_office' => 1, 'title' => 'Treasurer!',
+        ]);
+        $this->assertOk($flagged, 'admin sets flags');
+        $t = $this->store->_GetSeat($this->seat['treasurer']);
+        $this->assertSame(1, $t['can_edit_subtree']);
+        $this->assertSame(1, $t['public_office']);
+        $this->assertSame('Treasurer!', $t['title']);
+
+        $holder = $this->manage->AssignHolder($this->admin, $this->seat['ed'], $this->outsider, '2024-01-01', ['contact_mode' => 'seat']);
+        $this->assertOk($holder, 'admin assigns on any seat');
+
+        $this->assertOk($this->manage->MoveSeat($this->admin, $this->seat['team'], $this->seat['board']));
+        $this->assertSame($this->seat['board'], $this->store->_GetSeat($this->seat['team'])['parent_seat_id']);
+
+        $this->assertOk($this->manage->DeleteSeat($this->admin, $root['id']));
+        $this->assertNull($this->store->_GetSeat($root['id']));
+    }
+
+    /* --------------------------------------------------------------- delegate */
+
+    public function testDelegateEditsDescendantsIncludingGrandchild(): void
+    {
+        $editable = $this->manage->EditableSeatIds($this->delegate);
+        sort($editable);
+        $expected = [$this->seat['ad'], $this->seat['team']];
+        sort($expected);
+        $this->assertSame($expected, $editable);
+
+        $this->assertOk($this->manage->SaveSeat($this->delegate, ['seat_id' => $this->seat['team'], 'title' => 'Tech Team', 'sort' => 3]));
+        $this->assertSame('Tech Team', $this->title($this->seat['team']));
+        $this->assertOk($this->manage->SaveSeat($this->delegate, ['seat_id' => $this->seat['ad'], 'title' => 'AD Tech']));
+
+        $h = $this->manage->AssignHolder($this->delegate, $this->seat['team'], $this->outsider, '2024-05-01', ['bio' => 'Hi']);
+        $this->assertOk($h, 'assign on grandchild');
+        $this->assertOk($this->manage->UpdateHolder($this->delegate, $h['id'], ['contact_mode' => 'seat', 'bio' => 'Hello']));
+        $this->assertOk($this->manage->VacateHolder($this->delegate, $h['id'], '2024-06-01'));
+
+        // Adding directly beneath the flagged seat is "adding a descendant".
+        $created = $this->manage->SaveSeat($this->delegate, ['parent_seat_id' => $this->seat['ed'], 'title' => 'AD Ops']);
+        $this->assertOk($created, 'delegate adds beneath own flagged seat');
+        $row = $this->store->_GetSeat($created['id']);
+        $this->assertSame($this->body['ed'], $row['body_id'], 'delegate-created seat inherits the parent body');
+        $this->assertSame('manual', $row['holder_mode']);
+        $this->assertSame(0, $row['can_edit_subtree']);
+
+        $deep = $this->manage->SaveSeat($this->delegate, ['parent_seat_id' => $this->seat['team'], 'title' => 'Volunteer']);
+        $this->assertOk($deep);
+
+        // Move within the subtree, then delete inside it.
+        $this->assertOk($this->manage->MoveSeat($this->delegate, $this->seat['team'], $this->seat['ed']));
+        $this->assertOk($this->manage->DeleteSeat($this->delegate, $deep['id']));
+    }
+
+    public function testDelegateCannotTouchOwnSeatParentOrSibling(): void
+    {
+        foreach (['ed', 'board', 'treasurer', 'aicom', 'excom', 'excom_member'] as $key) {
+            $this->assertDenied(
+                $this->manage->SaveSeat($this->delegate, ['seat_id' => $this->seat[$key], 'title' => 'Hacked']),
+                "rename $key"
+            );
+            $this->assertNotSame('Hacked', $this->title($this->seat[$key]));
+            $this->assertDenied($this->manage->DeleteSeat($this->delegate, $this->seat[$key]), "delete $key");
+            $this->assertDenied(
+                $this->manage->AssignHolder($this->delegate, $this->seat[$key], $this->outsider, '2024-01-01', []),
+                "assign on $key"
+            );
+        }
+
+        // Create a sibling of their own seat, or a new root.
+        $this->assertDenied($this->manage->SaveSeat($this->delegate, ['parent_seat_id' => $this->seat['board'], 'title' => 'X']));
+        $this->assertDenied($this->manage->SaveSeat($this->delegate, ['body_id' => $this->body['ed'], 'title' => 'Root']));
+
+        // Moving their own seat, or moving a subtree seat outside the subtree.
+        $this->assertDenied($this->manage->MoveSeat($this->delegate, $this->seat['ed'], $this->seat['treasurer']));
+        $this->assertDenied($this->manage->MoveSeat($this->delegate, $this->seat['ad'], $this->seat['board']));
+        $this->assertDenied($this->manage->MoveSeat($this->delegate, $this->seat['ad'], 0));
+        $this->assertDenied($this->manage->SaveSeat($this->delegate, ['seat_id' => $this->seat['ad'], 'parent_seat_id' => $this->seat['board']]));
+        $this->assertSame($this->seat['ed'], $this->store->_GetSeat($this->seat['ad'])['parent_seat_id']);
+
+        // Their own holder row is on their own seat: not theirs to vacate.
+        $own = $this->store->_ListHolders([$this->seat['ed']], true);
+        $this->assertDenied($this->manage->VacateHolder($this->delegate, $own[0]['holder_id'], '2024-01-01'));
+
+        // Bodies are admin-only.
+        $this->assertDenied($this->manage->SaveBody($this->delegate, ['body_id' => $this->body['ed'], 'name' => 'Mine', 'slug' => 'ed-staff']));
+    }
+
+    public function testDelegateCannotSendAdminOnlyFields(): void
+    {
+        $forbidden = [
+            'can_edit_subtree' => 1,
+            'holder_mode' => 'officer',
+            'public_office' => 1,
+            'body_id' => $this->body['board'],
+            'officer_role' => 'Monarch',
+            'officer_kingdom_id' => 1,
+            'scope_type' => 'global',
+        ];
+        foreach ($forbidden as $field => $value) {
+            $r = $this->manage->SaveSeat($this->delegate, ['seat_id' => $this->seat['ad'], 'title' => 'Changed', $field => $value]);
+            $this->assertDenied($r, "field $field");
+            $this->assertStringContainsString($field, $r['error']);
+
+            $c = $this->manage->SaveSeat($this->delegate, ['parent_seat_id' => $this->seat['ad'], 'title' => 'New', $field => $value]);
+            $this->assertDenied($c, "create with $field");
+        }
+        $ad = $this->store->_GetSeat($this->seat['ad']);
+        $this->assertSame('Associate Director', $ad['title'], 'a rejected save writes nothing');
+        $this->assertSame(0, $ad['can_edit_subtree']);
+        $this->assertSame('manual', $ad['holder_mode']);
+        $this->assertCount(count($this->seat), $this->store->_ListSeats($this->fixture->scope()), 'no rejected create landed');
+    }
+
+    public function testDelegateHoldingTwoFlaggedSeatsGetsTheUnion(): void
+    {
+        $this->hold($this->seat['excom'], $this->delegate);
+
+        $editable = $this->manage->EditableSeatIds($this->delegate);
+        sort($editable);
+        $expected = [$this->seat['ad'], $this->seat['team'], $this->seat['excom_member']];
+        sort($expected);
+        $this->assertSame($expected, $editable);
+
+        $this->assertOk($this->manage->SaveSeat($this->delegate, ['seat_id' => $this->seat['excom_member'], 'title' => 'Member']));
+        $this->assertDenied($this->manage->SaveSeat($this->delegate, ['seat_id' => $this->seat['aicom'], 'title' => 'Nope']));
+    }
+
+    public function testRightsFollowOnlyCurrentHolders(): void
+    {
+        $former = $this->fixture->createPlayer('former');
+        $this->hold($this->seat['ed'], $former, '2019-01-01', date('Y-m-d', strtotime('-1 day')));
+        $this->assertSame([], $this->manage->EditableSeatIds($former));
+        $this->assertDenied($this->manage->SaveSeat($former, ['seat_id' => $this->seat['team'], 'title' => 'Former']));
+
+        $outgoing = $this->fixture->createPlayer('outgoing');
+        $this->hold($this->seat['ed'], $outgoing, '2019-01-01', date('Y-m-d'));
+        $this->assertContains($this->seat['team'], $this->manage->EditableSeatIds($outgoing), 'end_date today is still current');
+
+        // Holding an unflagged seat grants nothing.
+        $plain = $this->fixture->createPlayer('plain');
+        $this->hold($this->seat['ad'], $plain);
+        $this->assertSame([], $this->manage->EditableSeatIds($plain));
+    }
+
+    public function testOutsiderIsDeniedEverything(): void
+    {
+        $o = $this->outsider;
+        $scope = $this->fixture->scope();
+        $holder = $this->hold($this->seat['team'], $this->delegate);
+
+        $this->assertSame([], $this->manage->EditableSeatIds($o));
+        $this->assertDenied($this->manage->SaveBody($o, ['scope_type' => $scope['type'], 'scope_id' => $scope['id'], 'name' => 'X', 'slug' => 'x']));
+        $this->assertDenied($this->manage->SaveSeat($o, ['seat_id' => $this->seat['team'], 'title' => 'X']));
+        $this->assertDenied($this->manage->SaveSeat($o, ['parent_seat_id' => $this->seat['team'], 'title' => 'X']));
+        $this->assertDenied($this->manage->MoveSeat($o, $this->seat['team'], $this->seat['ed']));
+        $this->assertDenied($this->manage->DeleteSeat($o, $this->seat['team']));
+        $this->assertDenied($this->manage->AssignHolder($o, $this->seat['team'], $o, '2024-01-01', []));
+        $this->assertDenied($this->manage->UpdateHolder($o, $holder, ['bio' => 'x']));
+        $this->assertDenied($this->manage->VacateHolder($o, $holder, '2024-01-01'));
+        $this->assertDenied($this->manage->SyncKingdomSeats($o, $scope));
+        $this->assertDenied($this->manage->SaveSeat(0, ['seat_id' => $this->seat['team'], 'title' => 'X']));
+        $this->assertSame([], $this->manage->Forest($o, $scope));
+        $this->assertSame('Team', $this->title($this->seat['team']));
+        $this->assertSame([], $this->fixture->auditRows(), 'denials write no audit rows');
+    }
+
+    /* ------------------------------------------------------------ tree rules */
+
+    public function testReparentUnderDescendantOrSelfIsRejected(): void
+    {
+        $this->assertDenied($this->manage->MoveSeat($this->admin, $this->seat['ed'], $this->seat['team']));
+        $this->assertDenied($this->manage->MoveSeat($this->admin, $this->seat['ed'], $this->seat['ed']));
+        $this->assertDenied($this->manage->SaveSeat($this->admin, ['seat_id' => $this->seat['ed'], 'parent_seat_id' => $this->seat['ad']]));
+        $this->assertDenied($this->manage->MoveSeat($this->admin, $this->seat['ed'], 999999999), 'missing parent');
+        $this->assertSame($this->seat['board'], $this->store->_GetSeat($this->seat['ed'])['parent_seat_id']);
+        $this->assertSame($this->seat['ed'], $this->store->_GetSeat($this->seat['ad'])['parent_seat_id']);
+
+        // Delegate: moving a seat under its own descendant is equally refused.
+        $this->assertDenied($this->manage->MoveSeat($this->delegate, $this->seat['ad'], $this->seat['team']));
+    }
+
+    public function testDeleteRefusedWithChildrenOrCurrentHolders(): void
+    {
+        $r = $this->manage->DeleteSeat($this->admin, $this->seat['ad']);
+        $this->assertDenied($r, 'has children');
+        $this->assertNotNull($this->store->_GetSeat($this->seat['ad']));
+
+        $this->hold($this->seat['team'], $this->outsider);
+        $this->assertDenied($this->manage->DeleteSeat($this->admin, $this->seat['team']), 'current holder');
+        $this->assertNotNull($this->store->_GetSeat($this->seat['team']));
+
+        // Only past holders: deletable.
+        $this->store->_EndHolder($this->store->_ListHolders([$this->seat['team']], true)[0]['holder_id'], '2021-01-01');
+        $this->assertOk($this->manage->DeleteSeat($this->delegate, $this->seat['team']));
+        $this->assertNull($this->store->_GetSeat($this->seat['team']));
+
+        $this->assertDenied($this->manage->DeleteSeat($this->admin, 999999999), 'missing seat');
+    }
+
+    public function testOfficerSeatsCannotCarryTheFlagOrManualHolders(): void
+    {
+        $k = $this->fixture->createKingdom('flagk');
+        $base = ['parent_seat_id' => $this->seat['aicom'], 'body_id' => $this->body['aicom'], 'title' => 'K Monarch',
+            'holder_mode' => 'officer', 'officer_role' => 'Monarch', 'officer_kingdom_id' => $k];
+
+        $this->assertDenied($this->manage->SaveSeat($this->admin, $base + ['can_edit_subtree' => 1]), 'flag on officer seat');
+        $officer = $this->manage->SaveSeat($this->admin, $base);
+        $this->assertOk($officer);
+        $this->assertDenied($this->manage->SaveSeat($this->admin, ['seat_id' => $officer['id'], 'can_edit_subtree' => 1]));
+        $this->assertDenied($this->manage->SaveSeat($this->admin, ['seat_id' => $this->seat['ed'], 'holder_mode' => 'officer',
+            'officer_role' => 'Monarch', 'officer_kingdom_id' => $k]), 'flagged seat cannot become officer');
+        $this->assertDenied($this->manage->AssignHolder($this->admin, $officer['id'], $this->outsider, '2024-01-01', []));
+        $this->assertDenied($this->manage->SaveSeat($this->admin, ['parent_seat_id' => $this->seat['aicom'], 'title' => 'Bad',
+            'holder_mode' => 'officer']), 'officer seat needs role and kingdom');
+    }
+
+    /* ---------------------------------------------------------------- consent */
+
+    public function testSetOwnConsentTargetsOnlyTheCaller(): void
+    {
+        $other = $this->fixture->createPlayer('other');
+        $this->assertOk($this->manage->SetOwnConsent($this->delegate, 1, 0));
+        $this->assertSame(['name_consent' => 1, 'email_consent' => 0], array_map('intval', $this->fixture->rawConsent($this->delegate)));
+        $this->assertNull($this->fixture->rawConsent($other));
+
+        $this->assertOk($this->manage->SetOwnConsent($this->delegate, null, null));
+        $this->assertDenied($this->manage->SetOwnConsent($this->delegate, 2, null));
+        $this->assertDenied($this->manage->SetOwnConsent(0, 1, 1));
+
+        // There is no actor/target split to abuse: the session user IS the target.
+        $params = (new ReflectionMethod(OrgManage::class, 'SetOwnConsent'))->getParameters();
+        $this->assertCount(3, $params);
+        $this->assertSame('mundaneId', $params[0]->getName());
+    }
+
+    /* ------------------------------------------------------------------ audit */
+
+    public function testEveryWriteIsAuditedWithoutEmailsOrTokens(): void
+    {
+        $scope = $this->fixture->scope();
+        $body = $this->manage->SaveBody($this->admin, ['scope_type' => $scope['type'], 'scope_id' => $scope['id'], 'name' => 'B', 'slug' => 'b']);
+        $seat = $this->manage->SaveSeat($this->delegate, ['parent_seat_id' => $this->seat['ad'], 'title' => 'S', 'contact_email' => 'role@example.test']);
+        $this->assertOk($this->manage->SaveSeat($this->delegate, ['seat_id' => $seat['id'], 'title' => 'S2', 'contact_email' => 'role2@example.test']));
+        $this->assertOk($this->manage->MoveSeat($this->delegate, $seat['id'], $this->seat['team']));
+        $h = $this->manage->AssignHolder($this->delegate, $seat['id'], $this->outsider, '2024-01-01', ['contact_mode' => 'personal']);
+        $this->assertOk($h);
+        $this->assertOk($this->manage->UpdateHolder($this->delegate, $h['id'], ['bio' => 'b']));
+        $this->assertOk($this->manage->VacateHolder($this->delegate, $h['id'], '2024-02-01'));
+        $this->assertOk($this->manage->DeleteSeat($this->delegate, $seat['id']));
+        $this->assertOk($this->manage->SetOwnConsent($this->delegate, 1, 1));
+
+        $expect = [
+            ['OrgManage::SaveBody', $body['id']],
+            ['OrgManage::SaveSeat', $seat['id']],
+            ['OrgManage::MoveSeat', $seat['id']],
+            ['OrgManage::AssignHolder', $h['id']],
+            ['OrgManage::UpdateHolder', $h['id']],
+            ['OrgManage::VacateHolder', $h['id']],
+            ['OrgManage::DeleteSeat', $seat['id']],
+            ['OrgManage::SetOwnConsent', $this->delegate],
+        ];
+        foreach ($expect as [$method, $id]) {
+            $this->assertNotEmpty($this->fixture->auditRows($method, $id), "audit row for $method #$id");
+        }
+        $this->assertCount(2, $this->fixture->auditRows('OrgManage::SaveSeat', $seat['id']), 'create + update');
+
+        foreach ($this->fixture->auditRows() as $row) {
+            $blob = $row['parameters'] . $row['prior_state'] . $row['post_state'];
+            $this->assertStringNotContainsString('@', $blob, 'no email in audit ' . $row['method_call']);
+            $this->assertStringNotContainsStringIgnoringCase('token', $blob);
+            $params = json_decode((string) $row['parameters'], true);
+            $this->assertArrayHasKey('ActorId', $params, $row['method_call']);
+        }
+    }
+
+    /* ------------------------------------------------------------------- sync */
+
+    public function testSyncKingdomSeatsWithoutAicomRootFails(): void
+    {
+        $r = $this->manage->SyncKingdomSeats($this->admin, $this->fixture->otherScope());
+        $this->assertDenied($r);
+        $this->assertStringContainsStringIgnoringCase('aicom', $r['error']);
+    }
+
+    public function testSyncKingdomSeatsIsIdempotentAndReportsOrphans(): void
+    {
+        $scope = $this->fixture->scope();
+        $active = $this->fixture->createKingdom('active');
+        $principality = $this->fixture->createKingdom('principality', $active);
+        $retiring = $this->fixture->createKingdom('retiring');
+        $retired = $this->fixture->createKingdom('retired', 0, 'Retired');
+
+        $first = $this->manage->SyncKingdomSeats($this->admin, $scope);
+        $this->assertOk($first);
+        $this->assertNotEmpty($first['created']);
+
+        $byKingdom = [];
+        foreach ($this->store->_ListSeats($scope) as $s) {
+            if ($s['holder_mode'] === 'officer') {
+                $byKingdom[$s['officer_kingdom_id']][] = $s;
+            }
+        }
+        $this->assertCount(1, $byKingdom[$active] ?? []);
+        $this->assertCount(1, $byKingdom[$retiring] ?? []);
+        $this->assertArrayNotHasKey($principality, $byKingdom);
+        $this->assertArrayNotHasKey($retired, $byKingdom);
+        $seat = $byKingdom[$active][0];
+        $this->assertSame('Monarch', $seat['officer_role']);
+        $this->assertSame($this->seat['aicom'], $seat['parent_seat_id']);
+        $this->assertSame($this->body['aicom'], $seat['body_id']);
+        $this->assertStringEndsWith('Monarch', $seat['title']);
+        $this->assertSame(0, $seat['can_edit_subtree']);
+        $this->assertNotEmpty($this->fixture->auditRows('OrgManage::SyncKingdomSeats'));
+
+        $this->fixture->pdo()->prepare('UPDATE ' . DB_PREFIX . "kingdom SET active = 'Retired' WHERE kingdom_id = ?")->execute([$retiring]);
+        $second = $this->manage->SyncKingdomSeats($this->admin, $scope);
+        $this->assertOk($second);
+        $this->assertSame([], $second['created'], 'idempotent');
+        $orphanKingdoms = array_column($second['orphaned'], 'officer_kingdom_id');
+        $this->assertContains($retiring, $orphanKingdoms);
+        $this->assertNotNull($this->store->_GetSeat($byKingdom[$retiring][0]['seat_id']), 'orphans are never deleted');
+    }
+
+    /* ----------------------------------------------------------------- forest */
+
+    public function testForestIsFilteredByActor(): void
+    {
+        $scope = $this->fixture->scope();
+        $this->hold($this->seat['team'], $this->outsider);
+
+        $adminForest = $this->manage->Forest($this->admin, $scope);
+        $ids = $this->seat;
+        sort($ids);
+        $this->assertSame(array_values($ids), $this->flatIds($adminForest));
+        $adminNodes = $this->flatNodes($adminForest);
+        foreach ($adminNodes as $node) {
+            $this->assertTrue($node['editable']);
+        }
+        $this->assertSame($this->outsider, $adminNodes[$this->seat['team']]['holders'][0]['mundane_id']);
+        $this->assertArrayHasKey('email', $adminNodes[$this->seat['team']]['holders'][0], 'admin tool sees emails');
+
+        $delegateForest = $this->manage->Forest($this->delegate, $scope);
+        $expected = [$this->seat['ed'], $this->seat['ad'], $this->seat['team']];
+        sort($expected);
+        $this->assertSame($expected, $this->flatIds($delegateForest));
+        $this->assertCount(1, $delegateForest, 'their flagged seat is the root of their view');
+        $nodes = $this->flatNodes($delegateForest);
+        $this->assertFalse($nodes[$this->seat['ed']]['editable'], 'own seat is context, not editable');
+        $this->assertTrue($nodes[$this->seat['ed']]['can_add_children']);
+        $this->assertTrue($nodes[$this->seat['ad']]['editable']);
+        $this->assertTrue($nodes[$this->seat['team']]['editable']);
+        $teamHolder = $nodes[$this->seat['team']]['holders'][0];
+        $this->assertSame($this->outsider, $teamHolder['mundane_id']);
+        $this->assertArrayNotHasKey('email', $teamHolder);
+        $this->assertStringNotContainsString('@', json_encode($delegateForest));
+
+        $this->assertSame([], $this->manage->Forest($this->outsider, $scope));
+    }
+
+    public function testForestResolvesDerivedSeatsReadOnly(): void
+    {
+        $scope = $this->fixture->scope();
+        $k = $this->fixture->createKingdom('forestk');
+        $monarch = $this->fixture->createPlayer('monarch');
+        $this->fixture->makeMonarch($k, $monarch);
+        $officer = $this->manage->SaveSeat($this->admin, ['parent_seat_id' => $this->seat['aicom'], 'body_id' => $this->body['aicom'],
+            'title' => 'K Monarch', 'holder_mode' => 'officer', 'officer_role' => 'Monarch', 'officer_kingdom_id' => $k]);
+        $this->assertOk($officer);
+
+        $nodes = $this->flatNodes($this->manage->Forest($this->admin, $scope));
+        $node = $nodes[$officer['id']];
+        $this->assertSame([], $node['holders']);
+        $this->assertSame($monarch, $node['monarch']['mundane_id']);
+        $this->assertSame('T3ORG monarch', $node['monarch']['persona']);
+    }
+
+    /* ---------------------------------------------------------- json exposure */
+
+    public function testOrgLibsAreNotWhitelistedInTheJsonService(): void
+    {
+        $src = (string) file_get_contents(ORK3_ROOT . '/orkservice/Json/index.php');
+        $this->assertSame(1, preg_match('/new JsonServer\(array\((.*?)\)\);/s', $src, $m), 'whitelist literal found');
+        preg_match_all("/'([A-Za-z]+)'/", $m[1], $names);
+        $this->assertNotEmpty($names[1]);
+        foreach (['OrgManage', 'OrgStore', 'OrgTree', 'OrgDisclosure', 'OrgPublic'] as $class) {
+            $this->assertNotContains($class, $names[1]);
+            $this->assertNotContains(strtolower($class), array_map('strtolower', $names[1]));
+        }
+    }
+}

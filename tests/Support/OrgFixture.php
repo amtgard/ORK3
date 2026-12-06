@@ -23,13 +23,60 @@ final class OrgFixture
     /** @var list<int> */
     private array $bodyIds = [];
 
+    /** @var list<int> */
+    private array $authIds = [];
+
     /** Private park-type scope id so list queries never see other rows. */
     private int $scopeId;
+
+    /** Highest danger_audit_id when the fixture was created (OrgManage audit rows after it are removed). */
+    private int $auditMark;
 
     public function __construct(
         private readonly PDO $pdo,
     ) {
         $this->scopeId = 900000000 + random_int(1, 99999999);
+        $this->auditMark = (int) $this->pdo->query(
+            'SELECT COALESCE(MAX(danger_audit_id), 0) FROM ' . DB_PREFIX . 'danger_audit'
+        )->fetchColumn();
+    }
+
+    /** A player holding a true (all-zero-scope) ORK admin grant. */
+    public function createAdmin(string $suffix = 'admin'): int
+    {
+        $id = $this->createPlayer($suffix);
+        $this->pdo->prepare(
+            'INSERT INTO ' . DB_PREFIX . 'authorization (mundane_id, park_id, kingdom_id, event_id, unit_id, role)
+             VALUES (?, 0, 0, 0, 0, ?)'
+        )->execute([$id, AUTH_ADMIN]);
+        $this->authIds[] = (int) $this->pdo->lastInsertId();
+
+        return $id;
+    }
+
+    /**
+     * OrgManage audit rows written since this fixture was created.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function auditRows(?string $methodCall = null, ?int $entityId = null): array
+    {
+        $sql = 'SELECT danger_audit_id, method_call, parameters, entity, entity_id, prior_state, post_state
+                FROM ' . DB_PREFIX . "danger_audit
+                WHERE danger_audit_id > ? AND method_call LIKE 'OrgManage::%'";
+        $args = [$this->auditMark];
+        if ($methodCall !== null) {
+            $sql .= ' AND method_call = ?';
+            $args[] = $methodCall;
+        }
+        if ($entityId !== null) {
+            $sql .= ' AND entity_id = ?';
+            $args[] = $entityId;
+        }
+        $stmt = $this->pdo->prepare($sql . ' ORDER BY danger_audit_id ASC');
+        $stmt->execute($args);
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
     public static function create(): self
@@ -200,6 +247,13 @@ final class OrgFixture
         );
         $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'org_seat WHERE ' . $seatWhere);
         $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'org_body WHERE body_id IN (' . $bodyIn . ')');
+
+        $this->pdo->prepare(
+            'DELETE FROM ' . DB_PREFIX . "danger_audit WHERE danger_audit_id > ? AND method_call LIKE 'OrgManage::%'"
+        )->execute([$this->auditMark]);
+        foreach ($this->authIds as $id) {
+            $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'authorization WHERE authorization_id = ' . (int) $id);
+        }
 
         foreach ($this->officerIds as $id) {
             $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'officer WHERE officer_id = ' . (int) $id);
