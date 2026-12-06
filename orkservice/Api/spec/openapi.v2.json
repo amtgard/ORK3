@@ -22,7 +22,7 @@
         },
         {
             "name": "Your account",
-            "description": "The signed-in player's own corner. [Get the signed-in player](#your-account--get-me) first: it names their home park and kingdom and the key's scopes. [List my grants](#your-account--list-my-authorizations) or [check one authority](#your-account--create-my-authorization-check) before showing officer tools. Players keep their [email address](#your-account--set-my-email) and [dietary preferences](#your-account--get-player-dietary-preferences) current here, see their [dues notice](#your-account--get-my-dues-notice) and read [their notifications](#your-account--list-my-notifications).\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+            "description": "The signed-in player's own corner. [Get the signed-in player](#your-account--get-me) first: it names their home park and kingdom and the key's scopes. [List my grants](#your-account--list-my-authorizations) or [check one authority](#your-account--create-my-authorization-check) before showing officer tools. Players keep their [email address](#your-account--set-my-email) and [dietary preferences](#your-account--get-player-dietary-preferences) current here, see their [dues notice](#your-account--get-my-dues-notice) and read [their notifications](#your-account--list-my-notifications), then [mark them all read](#your-account--mark-my-notifications-read) or dismiss [one](#your-account--delete-my-notification) or [all](#your-account--delete-my-notifications).\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
         },
         {
             "name": "Search and discovery",
@@ -1090,6 +1090,131 @@
                         "example": 3
                     }
                 },
+                "tags": [
+                    "Your account"
+                ]
+            },
+            "delete": {
+                "summary": "Dismiss all my notifications",
+                "description": "Dismisses every notification of the signed-in player that is not dismissed yet, read or unread, as the website's \"clear all\" does. Only the caller's own notifications change, and nothing is erased from anyone else's list. Calling it with nothing to dismiss succeeds.\n\nAccess: scope `account`; policy any signed-in user; cost 1.",
+                "operationId": "deleteMyNotifications",
+                "responses": {
+                    "204": {
+                        "description": "Every notification of the player is dismissed."
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "account",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 1,
+                "tags": [
+                    "Your account"
+                ]
+            }
+        },
+        "/v2/me/notifications/read": {
+            "post": {
+                "summary": "Mark all my notifications read",
+                "description": "Marks every unread notification of the signed-in player read. Notifications that are already read keep their original read time, and dismissed ones are left alone. Reading a notification through `GET /v2/me/notifications` never does this. Calling it again changes nothing. Nobody else's notifications are touched.\n\nAccess: scope `account`; policy any signed-in user; cost 1.",
+                "operationId": "markMyNotificationsRead",
+                "responses": {
+                    "204": {
+                        "description": "All of the player's notifications are read."
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "account",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 1,
+                "tags": [
+                    "Your account"
+                ]
+            }
+        },
+        "/v2/me/notifications/{notification_id}": {
+            "delete": {
+                "summary": "Dismiss one of my notifications",
+                "description": "Dismisses one notification of the signed-in player: it no longer appears in the list. Dismissing one that is already dismissed succeeds. A notification id that belongs to another player, or does not exist, is 404 and nothing changes.\n\nAccess: scope `account`; policy the player themself (player notification.player_id of `path.notification_id`); cost 1.",
+                "operationId": "deleteMyNotification",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/NotificationId"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The notification is dismissed."
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "account",
+                "x-ork-policy": {
+                    "name": "self",
+                    "player": {
+                        "fact": "notification",
+                        "id": "path.notification_id",
+                        "field": "player_id"
+                    }
+                },
+                "x-ork-cost": 1,
                 "tags": [
                     "Your account"
                 ]
