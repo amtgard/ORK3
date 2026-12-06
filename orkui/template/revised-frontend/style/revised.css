@@ -12047,9 +12047,12 @@ html[data-theme="dark"] .rc-btn:disabled { background: var(--ork-bg-tertiary); c
 .pn-recovery-expired-text { font-size: 16px; font-weight: 700; color: var(--ork-text); }
 .pn-recovery-loading { padding: 40px 0; color: var(--ork-text-muted); font-size: 14px; }
 #pn-acct-overlay .pn-modal-footer { flex-wrap: wrap; row-gap: 8px; }
+/* Account Helper + Move Player stay together on the left, Cancel + Save on the right. */
+#pn-acct-overlay .pn-acct-footer-left { display: flex; flex-wrap: nowrap; gap: 8px; margin-right: auto; }
 @media (max-width: 480px) {
     .pn-recovery-qr { padding: 8px; }
-    #pn-acct-overlay #pn-acct-recovery-btn { flex: 1 0 100%; margin-right: 0 !important; }
+    #pn-acct-overlay .pn-acct-footer-left { flex: 1 0 100%; flex-wrap: wrap; margin-right: 0; }
+    #pn-acct-overlay .pn-acct-footer-left .pn-btn { flex: 1 0 100%; }
 }
 html[data-theme="dark"] #pn-recovery-overlay .pn-recovery-qr { background: #fff; border-color: #fff; }
 html[data-theme="dark"] #pn-recovery-overlay .pn-recovery-error { background: #3b1f1f; color: #feb2b2; border-color: #742a2a; }

@@ -3234,8 +3234,12 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 		</div>
 
 		<div class="pn-modal-footer">
-			<?php if ($canIssueRecovery): ?><button class="pn-btn pn-btn-ghost" id="pn-acct-recovery-btn" style="<?= $canMovePlayer ? 'margin-right:8px;' : 'margin-right:auto;' ?>"><i class="fas fa-qrcode"></i> Account Helper</button><?php endif; ?>
-			<?php if ($canMovePlayer): ?><button class="pn-btn pn-btn-ghost" id="pn-acct-move-player-btn" style="margin-right:auto;color:#c53030;border-color:#feb2b2;"><i class="fas fa-arrows-alt"></i> Move Player</button><?php endif; ?>
+			<?php if ($canIssueRecovery || $canMovePlayer): ?>
+			<div class="pn-acct-footer-left">
+				<?php if ($canIssueRecovery): ?><button class="pn-btn pn-btn-ghost" id="pn-acct-recovery-btn"><i class="fas fa-qrcode"></i> Account Helper</button><?php endif; ?>
+				<?php if ($canMovePlayer): ?><button class="pn-btn pn-btn-ghost" id="pn-acct-move-player-btn" style="color:#c53030;border-color:#feb2b2;"><i class="fas fa-arrows-alt"></i> Move Player</button><?php endif; ?>
+			</div>
+			<?php endif; ?>
 			<button class="pn-btn pn-btn-secondary" id="pn-acct-cancel">Cancel</button>
 			<button class="pn-btn pn-btn-primary" id="pn-acct-save"><i class="fas fa-save"></i> Save Changes</button>
 		</div>
