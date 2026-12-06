@@ -67,7 +67,7 @@ final class RecommendationsReadResource extends RecommendationMapping
             'ork-policy' => ['name' => 'key'],
             'ork-cost' => 5,
             'ork-person-level' => true,
-            'ork-replaces' => ['Report/PlayerAwardRecommendations'],
+            'ork-replaces' => ['Report/PlayerAwardRecommendations', 'Report/PlayerAwardRecommendationsPage'],
         ]
     )]
     public function list(Request $request, Context $ctx): Result

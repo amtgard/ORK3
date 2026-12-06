@@ -22,15 +22,19 @@
         },
         {
             "name": "Your account",
-            "description": "The signed-in player's own corner. [Get the signed-in player](#your-account--get-me) first: it names their home park and kingdom and the key's scopes. [List my grants](#your-account--list-my-authorizations) or [check one authority](#your-account--create-my-authorization-check) before showing officer tools. Players keep their [email address](#your-account--set-my-email) and [dietary preferences](#your-account--get-player-dietary-preferences) current here, see their [dues notice](#your-account--get-my-dues-notice) and read [their notifications](#your-account--list-my-notifications).\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+            "description": "The signed-in player's own corner. [Get the signed-in player](#your-account--get-me) first: it names their home park and kingdom and the key's scopes. [List my grants](#your-account--list-my-authorizations) or [check one authority](#your-account--create-my-authorization-check) before showing officer tools. Players keep their [email address](#your-account--set-my-email) and [dietary preferences](#your-account--get-player-dietary-preferences) current here, see their [dues notice](#your-account--get-my-dues-notice) and read [their notifications](#your-account--list-my-notifications), then [mark them all read](#your-account--mark-my-notifications-read) or dismiss [one](#your-account--delete-my-notification) or [all](#your-account--delete-my-notifications).\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
         },
         {
             "name": "Search and discovery",
-            "description": "How people find their way in. [Search players, parks, kingdoms and units](#search-and-discovery--search-all) by name, or [search places](#search-and-discovery--search-locations) for a location picker. A newcomer's app [finds park days near a point](#search-and-discovery--list-parks-nearby), shows [every active park on a map](#search-and-discovery--list-map-parks) and lists [upcoming events nearby](#search-and-discovery--list-events-nearby). Officers compare neighbours with [the parks closest to a park](#search-and-discovery--list-reports-closest-parks) and [the distances between a kingdom's parks](#search-and-discovery--get-reports-park-distance-matrix).\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+            "description": "How people find their way in. [Search players, parks, kingdoms and units](#search-and-discovery--search-all) by name, or [search places](#search-and-discovery--search-locations) for a location picker. A newcomer's app [finds park days near a point](#search-and-discovery--list-parks-nearby), shows [every active park on a map](#search-and-discovery--list-map-parks) and lists [upcoming events nearby](#search-and-discovery--list-events-nearby). Officers compare neighbours with [the parks closest to a park](#search-and-discovery--list-reports-closest-parks) and [the distances between a kingdom's parks](#search-and-discovery--get-reports-park-distance-matrix). A location picker [finds the coordinates of an address](#search-and-discovery--get-geocode); lookups are rationed per player and cached.\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
         },
         {
             "name": "Reference data",
             "description": "Lists that change rarely, for pickers and labels. They are public and cached: fetch them once and keep them. [Attendance classes](#reference-data--list-attendance-classes) and [class level thresholds](#reference-data--list-class-levels) drive sign-ins and class displays; [pronouns](#reference-data--list-pronouns) and [pride flags](#reference-data--list-pride-flags) feed profile pickers. [Voting rules](#reference-data--list-voting-rules), [schedule categories](#reference-data--list-schedule-categories) and [survey question types](#reference-data--list-survey-question-types) serve the voting, event and survey tools.\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+        },
+        {
+            "name": "Self-registration",
+            "description": "New players joining the ORK. Before a sign-up or a username change, [check whether a username is free](#self-registration--get-username-availability); the check is rationed per address and per player, because it says whether an account exists. At a park day an officer [creates a self-registration link](#self-registration--create-park-self-registration-link) for the park and shows it, usually as a QR code; it lives 15 minutes and registers one player. The newcomer's app, with no account and no key needed, [reads which park the link joins](#self-registration--get-self-registration-link) and [creates the account](#self-registration--create-self-registration), then signs in with POST /v2/sessions.\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
         },
         {
             "name": "Player profiles",
@@ -118,7 +122,7 @@
         },
         {
             "name": "Bonus credits",
-            "description": "Credits a kingdom or park grants outside sign-ins, by category. [List the categories](#bonus-credits--list-bonus-credit-categories) an organisation offers, and see [which kingdoms adopted a category](#bonus-credits--list-bonus-credit-category-adoptions), [whether outside credits reach a kingdom](#bonus-credits--get-kingdom-bonus-credit-outside-setting) and [who may grant](#bonus-credits--list-kingdom-bonus-credit-granters). Before granting, check [a player's remaining allowance](#bonus-credits--get-bonus-credit-category-allowance); [a player's bonus credits](#bonus-credits--list-player-bonus-credits) and [who holds a category](#bonus-credits--list-bonus-credit-category-credits) show what was given.\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+            "description": "Credits a kingdom or park grants outside sign-ins, by category. [List the categories](#bonus-credits--list-bonus-credit-categories) an organisation offers; a kingdom's CREATE officers [define a category](#bonus-credits--create-bonus-credit-category) and [archive](#bonus-credits--archive-bonus-credit-category) or [restore](#bonus-credits--restore-bonus-credit-category) it. See [which kingdoms adopted a category](#bonus-credits--list-bonus-credit-category-adoptions); a kingdom [adopts](#bonus-credits--set-kingdom-bonus-credit-adoption) an Amtgard-wide category or [withdraws](#bonus-credits--delete-kingdom-bonus-credit-adoption) it, [chooses](#bonus-credits--set-kingdom-bonus-credit-outside-setting) [whether outside credits reach it](#bonus-credits--get-kingdom-bonus-credit-outside-setting), and [names](#bonus-credits--create-kingdom-bonus-credit-granter) or [removes](#bonus-credits--delete-kingdom-bonus-credit-granter) [the granters](#bonus-credits--list-kingdom-bonus-credit-granters) who may hand its credits out. Before granting, check [a player's remaining allowance](#bonus-credits--get-bonus-credit-category-allowance), then [grant the credit](#bonus-credits--create-player-bonus-credit) from the park or kingdom page it is given at. [A player's bonus credits](#bonus-credits--list-player-bonus-credits) and [who holds a category](#bonus-credits--list-bonus-credit-category-credits) show what was given; a credit's [class or amount can be changed](#bonus-credits--update-bonus-credit) and [it can be revoked](#bonus-credits--delete-bonus-credit) by the player's own officers, the defining kingdom's people or its giver.\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
         },
         {
             "name": "Survey building",
@@ -198,6 +202,7 @@
         {
             "name": "People",
             "tags": [
+                "Self-registration",
                 "Player profiles",
                 "Player accounts",
                 "Player conduct"
@@ -1093,6 +1098,131 @@
                 "tags": [
                     "Your account"
                 ]
+            },
+            "delete": {
+                "summary": "Dismiss all my notifications",
+                "description": "Dismisses every notification of the signed-in player that is not dismissed yet, read or unread, as the website's \"clear all\" does. Only the caller's own notifications change, and nothing is erased from anyone else's list. Calling it with nothing to dismiss succeeds.\n\nAccess: scope `account`; policy any signed-in user; cost 1.",
+                "operationId": "deleteMyNotifications",
+                "responses": {
+                    "204": {
+                        "description": "Every notification of the player is dismissed."
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "account",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 1,
+                "tags": [
+                    "Your account"
+                ]
+            }
+        },
+        "/v2/me/notifications/read": {
+            "post": {
+                "summary": "Mark all my notifications read",
+                "description": "Marks every unread notification of the signed-in player read. Notifications that are already read keep their original read time, and dismissed ones are left alone. Reading a notification through `GET /v2/me/notifications` never does this. Calling it again changes nothing. Nobody else's notifications are touched.\n\nAccess: scope `account`; policy any signed-in user; cost 1.",
+                "operationId": "markMyNotificationsRead",
+                "responses": {
+                    "204": {
+                        "description": "All of the player's notifications are read."
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "account",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 1,
+                "tags": [
+                    "Your account"
+                ]
+            }
+        },
+        "/v2/me/notifications/{notification_id}": {
+            "delete": {
+                "summary": "Dismiss one of my notifications",
+                "description": "Dismisses one notification of the signed-in player: it no longer appears in the list. Dismissing one that is already dismissed succeeds. A notification id that belongs to another player, or does not exist, is 404 and nothing changes.\n\nAccess: scope `account`; policy the player themself (player notification.player_id of `path.notification_id`); cost 1.",
+                "operationId": "deleteMyNotification",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/NotificationId"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The notification is dismissed."
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "account",
+                "x-ork-policy": {
+                    "name": "self",
+                    "player": {
+                        "fact": "notification",
+                        "id": "path.notification_id",
+                        "field": "player_id"
+                    }
+                },
+                "x-ork-cost": 1,
+                "tags": [
+                    "Your account"
+                ]
             }
         },
         "/v2/search": {
@@ -1602,6 +1732,9 @@
                     "name": "authenticated"
                 },
                 "x-ork-cost": 5,
+                "x-ork-replaces": [
+                    "Event/PlayAmtgard"
+                ],
                 "tags": [
                     "Search and discovery"
                 ]
@@ -1780,6 +1913,74 @@
                 ]
             }
         },
+        "/v2/geocode": {
+            "get": {
+                "summary": "Find the coordinates of an address",
+                "description": "Returns the place an address resolves to: coordinates, the formatted address, city, state or province and postal code, as a park or event location picker needs them. Each signed-in player may look up 20 addresses a day (429 after that), cached or not. Answers are cached by address (letter case and spacing ignored) for 30 days, and an address that matched nothing for a day; an uncached lookup also counts against a site-wide daily allowance of outside geocoding (503 when it is spent, or when the geocoder is unavailable). An address that matches nothing is 404. Charged 25.\n\nAccess: scope `account`; policy any signed-in user; cost 25.",
+                "operationId": "getGeocode",
+                "parameters": [
+                    {
+                        "name": "address",
+                        "in": "query",
+                        "description": "The address or place name to look up, 3 to 200 characters, no control characters.",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 200,
+                            "minLength": 3,
+                            "example": "1600 Pennsylvania Ave NW, Washington DC"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The place.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/GeocodePlaceEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "account",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 25,
+                "x-ork-replaces": [
+                    "Map/Geocode"
+                ],
+                "tags": [
+                    "Search and discovery"
+                ]
+            }
+        },
         "/v2/reference/attendance-classes": {
             "get": {
                 "summary": "List the classes a player can sign in as",
@@ -1905,6 +2106,9 @@
                 },
                 "x-ork-cost": 1,
                 "x-ork-cache": 86400,
+                "x-ork-replaces": [
+                    "Pronoun/GetPronounList"
+                ],
                 "tags": [
                     "Reference data"
                 ]
@@ -1979,6 +2183,9 @@
                 },
                 "x-ork-cost": 1,
                 "x-ork-cache": 3600,
+                "x-ork-replaces": [
+                    "Report/GetVotingRules"
+                ],
                 "tags": [
                     "Reference data"
                 ]
@@ -2016,6 +2223,9 @@
                 },
                 "x-ork-cost": 1,
                 "x-ork-cache": 86400,
+                "x-ork-replaces": [
+                    "EventPlanning/GetScheduleCategories"
+                ],
                 "tags": [
                     "Reference data"
                 ]
@@ -2055,6 +2265,272 @@
                 "x-ork-cache": 3600,
                 "tags": [
                     "Reference data"
+                ]
+            }
+        },
+        "/v2/usernames/{username}/availability": {
+            "get": {
+                "summary": "Check whether a username is free",
+                "description": "Says whether a username can still be taken, so a sign-up or a username change can warn before it is sent (a taken name is otherwise given a short suffix, or refused with 409 on a change). Names that differ only in letter case or trailing spaces are the same name; your own current username reads as available. The name is 4 to 200 characters with visible characters. Rationed because it reveals whether an account exists: 5 checks an hour per IP address and 30 an hour per player (429 after that), and 503 when the limit cannot be checked. Needs a signed-in player.\n\nAccess: scope `account`; policy any signed-in user; cost 1.",
+                "operationId": "getUsernameAvailability",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/Username"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Whether the name is free.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/UsernameAvailabilityEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "account",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Player/CheckUsernameAvailable"
+                ],
+                "tags": [
+                    "Self-registration"
+                ]
+            }
+        },
+        "/v2/parks/{park_id}/self-registration-links": {
+            "post": {
+                "summary": "Create a self-registration link for a park",
+                "description": "Returns a link newcomers use to create their own account in this park, usually shown as a QR code: its secret `link_token` (keep it private; it is never logged) and when it expires. A link registers one player and lives 15 minutes. When the park already has a live, unused link, the server may hand that one out again, as the website does. A retired park takes no link (409). Needs create authority over the park (a park or kingdom officer, or an ORK admin with a secret key holding `admin:write`). Not idempotency-stored, so a stored response never keeps the secret; a retry makes or returns a link.\n\nAccess: scope `players:write`; policy create authority over the park (id `path.park_id`); cost 1.",
+                "operationId": "createParkSelfRegistrationLink",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/ParkId"
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "The link.",
+                        "headers": {
+                            "Location": {
+                                "description": "Path of the park (the secret is never in a header).",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/SelfRegistrationLinkEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "players:write",
+                "x-ork-policy": {
+                    "name": "park",
+                    "id": "path.park_id",
+                    "role": "create"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Player/CreateSelfRegLink"
+                ],
+                "tags": [
+                    "Self-registration"
+                ]
+            }
+        },
+        "/v2/self-registration-links/{link_token}": {
+            "get": {
+                "summary": "Get the park a self-registration link signs players up to",
+                "description": "Returns the park and kingdom a self-registration link creates an account in, and when it expires, so a sign-up page can show them before the newcomer fills in the form. Possession of the token is the authorization; no account or key is needed and the token is never returned. A link that is unknown, already used, expired, or whose park was retired answers 404.\n\nAccess: no scope (public); policy holder of the link token in the path (token `path.link_token`); cost 1.",
+                "operationId": "getSelfRegistrationLink",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/LinkToken"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Where the link registers players.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/SelfRegistrationLinkInfoEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "link_token",
+                    "token": "path.link_token"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Player/ValidateSelfRegLink"
+                ],
+                "tags": [
+                    "Self-registration"
+                ]
+            }
+        },
+        "/v2/self-registration-links/{link_token}/registrations": {
+            "post": {
+                "summary": "Create your own account through a self-registration link",
+                "description": "Creates a new player in the link's park (and its kingdom) and returns their id and the username they sign in with: a taken username gets a short suffix, so show the returned one. No session is returned: the client signs in afterwards with POST /v2/sessions. No account or key is needed: possession of the token is the authorization, and the link then stops working. A signed-in caller is refused (409): self-registration is for people who have no account yet. The persona is at most 100 characters and must pass the word filter; the password needs at least 10 characters and is never echoed or logged; an email address that already has an account is 409. Nothing else can be chosen: the park, the kingdom and every account flag come from the link. Limited to 5 attempts an hour per IP address (429; 503 when the limit cannot be checked). A link that is unknown, used, expired, or whose park was retired answers 404. Send a random `Idempotency-Key`: callers without a key share one namespace, and a retry with the same key and body returns the first answer instead of a second account. Every attempt is recorded in the API audit log without its body.\n\nAccess: no scope (public); policy holder of the link token in the path (token `path.link_token`); cost 1; `Idempotency-Key` required; body at most 4 KiB.",
+                "operationId": "createSelfRegistration",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/LinkToken"
+                    },
+                    {
+                        "$ref": "#/components/parameters/IdempotencyKey"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SelfRegistrationInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "The account was created.",
+                        "headers": {
+                            "Location": {
+                                "description": "Path of the new player.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "Idempotent-Replayed": {
+                                "description": "The string `true`, present only when this response is a replay of an earlier request with the same Idempotency-Key.",
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "true"
+                                    ]
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/SelfRegistrationEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "link_token",
+                    "token": "path.link_token"
+                },
+                "x-ork-cost": 1,
+                "x-ork-idempotent": "required",
+                "x-ork-max-body": 4096,
+                "x-ork-replaces": [
+                    "Player/SelfRegister"
+                ],
+                "tags": [
+                    "Self-registration"
                 ]
             }
         },
@@ -4358,7 +4834,9 @@
                 "x-ork-cache": 300,
                 "x-ork-replaces": [
                     "Kingdom/GetKingdoms",
-                    "Search/Kingdom"
+                    "Search/Kingdom",
+                    "SearchService/Kingdom",
+                    "Kingdom/GetKingdomByAbbreviation"
                 ],
                 "tags": [
                     "Kingdoms"
@@ -4606,7 +5084,8 @@
                 "x-ork-cost": 1,
                 "x-ork-cache": 300,
                 "x-ork-replaces": [
-                    "Kingdom/GetPrincipalities"
+                    "Kingdom/GetPrincipalities",
+                    "Kingdom/GetFamilyKingdomIds"
                 ],
                 "tags": [
                     "Kingdoms"
@@ -5049,6 +5528,9 @@
                 },
                 "x-ork-cost": 1,
                 "x-ork-cache": 3600,
+                "x-ork-replaces": [
+                    "Report/GetVotingRules"
+                ],
                 "tags": [
                     "Kingdoms"
                 ]
@@ -5340,7 +5822,8 @@
                 "x-ork-cost": 1,
                 "x-ork-cache": 300,
                 "x-ork-replaces": [
-                    "Search/Park"
+                    "Search/Park",
+                    "SearchService/Park"
                 ],
                 "tags": [
                     "Parks"
@@ -6262,7 +6745,8 @@
                 "x-ork-cost": 1,
                 "x-ork-cache": 300,
                 "x-ork-replaces": [
-                    "Search/Unit"
+                    "Search/Unit",
+                    "SearchService/Unit"
                 ],
                 "tags": [
                     "Units"
@@ -10388,6 +10872,7 @@
                 "x-ork-cost": 1,
                 "x-ork-replaces": [
                     "SearchService/Event",
+                    "Search/Event",
                     "Event/GetEvents"
                 ],
                 "tags": [
@@ -12392,7 +12877,8 @@
                 },
                 "x-ork-cost": 1,
                 "x-ork-replaces": [
-                    "Event/GetRsvpList"
+                    "Event/GetRsvpList",
+                    "Event/GetRsvpStatus"
                 ],
                 "tags": [
                     "Event attendees"
@@ -12467,6 +12953,9 @@
                 "x-ork-cost": 1,
                 "x-ork-cache": 60,
                 "x-ork-actor-adds": "counts for occurrences of draft events the caller may manage (the response is then `private, no-store`)",
+                "x-ork-replaces": [
+                    "Event/GetRsvpCounts"
+                ],
                 "tags": [
                     "Event attendees"
                 ]
@@ -14409,7 +14898,9 @@
                 "x-ork-cost": 1,
                 "x-ork-cache": 3600,
                 "x-ork-replaces": [
-                    "Award/GetAwardList"
+                    "Award/GetAwardList",
+                    "Award/GetKnightAwardMap",
+                    "Award/GetParagonAwardIds"
                 ],
                 "tags": [
                     "Award catalogue"
@@ -15059,7 +15550,8 @@
                 "x-ork-cost": 5,
                 "x-ork-person-level": true,
                 "x-ork-replaces": [
-                    "Report/PlayerAwardRecommendations"
+                    "Report/PlayerAwardRecommendations",
+                    "Report/PlayerAwardRecommendationsPage"
                 ],
                 "tags": [
                     "Recommendations"
@@ -19745,6 +20237,231 @@
                 "tags": [
                     "Bonus credits"
                 ]
+            },
+            "post": {
+                "summary": "Create a bonus credit category",
+                "description": "Defines a bonus credit category for a kingdom (or principality), or an Amtgard-wide one. Needs CREATE on that kingdom (kingdom EDIT and granters are refused); an Amtgard-wide category needs an ORK admin, with a key that holds `admin:write`. Names are unique per scope: a live name is 409, and the name of an archived category brings that category back (200, `restored: true`) with the description, amount and repeatable flag sent, instead of making a new one (201). An archived category an automated source (a survey) owns is never brought back this way (409). A category made here is always `manual`: what a survey credits is set up by the survey's credit switch. Send an optional `Idempotency-Key` so a retry makes no second category.\n\nAccess: scope `credits:write`; policy a signed-in user; the domain method enforces its own rule; cost 1; `Idempotency-Key` optional; body at most 4 KiB.",
+                "operationId": "createBonusCreditCategory",
+                "parameters": [
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "description": "Optional client-chosen unique key (a UUID is ideal). A retry with the same key and body replays the stored response with `Idempotent-Replayed: true`; a different body under the same key is `422 idempotency_key_reuse`.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 128,
+                            "minLength": 8,
+                            "example": "6f1c2a5e-4b7d-4c1e-9a3f-2d8e7b6c5a41"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/BonusCreditCategoryInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "An archived category of this name was brought back.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BonusCreditCategoryResultEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "201": {
+                        "description": "The category was made.",
+                        "headers": {
+                            "Location": {
+                                "description": "The list of the scope's categories.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BonusCreditCategoryResultEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "credits:write",
+                "x-ork-policy": {
+                    "name": "domain"
+                },
+                "x-ork-cost": 1,
+                "x-ork-idempotent": "optional",
+                "x-ork-max-body": 4096,
+                "tags": [
+                    "Bonus credits"
+                ]
+            }
+        },
+        "/v2/bonus-credit-categories/{bonus_credit_category_id}/archive": {
+            "post": {
+                "summary": "Archive a bonus credit category",
+                "description": "Stops offering a bonus credit category: it can no longer be granted or adopted, and per-credit granter rows for it go dormant. Credits already granted for it stay. Needs CREATE on the defining kingdom, or an ORK admin (with `admin:write`) for an Amtgard-wide category. Archiving an archived category changes nothing. A category an automated source (a survey) owns is the source's to archive (409). Returns the category. An unknown id is 404.\n\nAccess: scope `credits:write`; policy a signed-in user; the domain method enforces its own rule; cost 1; `Idempotency-Key` optional.",
+                "operationId": "archiveBonusCreditCategory",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/BonusCreditCategoryId"
+                    },
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "description": "Optional client-chosen unique key (a UUID is ideal). A retry with the same key replays the stored response with `Idempotent-Replayed: true`.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 128,
+                            "minLength": 8,
+                            "example": "6f1c2a5e-4b7d-4c1e-9a3f-2d8e7b6c5a41"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The category, archived.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BonusCreditCategoryEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "credits:write",
+                "x-ork-policy": {
+                    "name": "domain"
+                },
+                "x-ork-cost": 1,
+                "x-ork-idempotent": "optional",
+                "tags": [
+                    "Bonus credits"
+                ]
+            }
+        },
+        "/v2/bonus-credit-categories/{bonus_credit_category_id}/restore": {
+            "post": {
+                "summary": "Restore an archived bonus credit category",
+                "description": "Offers an archived bonus credit category again, with its amount and rules as they were; dormant per-credit granter rows for it come back to life. Needs CREATE on the defining kingdom, or an ORK admin (with `admin:write`) for an Amtgard-wide category. Restoring a live category changes nothing. A category an automated source (a survey) owns is the source's to restore (409). Returns the category. An unknown id is 404.\n\nAccess: scope `credits:write`; policy a signed-in user; the domain method enforces its own rule; cost 1; `Idempotency-Key` optional.",
+                "operationId": "restoreBonusCreditCategory",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/BonusCreditCategoryId"
+                    },
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "description": "Optional client-chosen unique key (a UUID is ideal). A retry with the same key replays the stored response with `Idempotent-Replayed: true`.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 128,
+                            "minLength": 8,
+                            "example": "6f1c2a5e-4b7d-4c1e-9a3f-2d8e7b6c5a41"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The category, live again.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BonusCreditCategoryEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "credits:write",
+                "x-ork-policy": {
+                    "name": "domain"
+                },
+                "x-ork-cost": 1,
+                "x-ork-idempotent": "optional",
+                "tags": [
+                    "Bonus credits"
+                ]
             }
         },
         "/v2/bonus-credit-categories/{bonus_credit_category_id}/adoptions": {
@@ -19790,6 +20507,105 @@
                 "x-ork-scope": "credits:read",
                 "x-ork-policy": {
                     "name": "admin"
+                },
+                "x-ork-cost": 1,
+                "tags": [
+                    "Bonus credits"
+                ]
+            }
+        },
+        "/v2/kingdoms/{kingdom_id}/bonus-credit-adoptions/{bonus_credit_category_id}": {
+            "put": {
+                "summary": "Adopt an Amtgard-wide bonus credit for a kingdom",
+                "description": "Adopts an Amtgard-wide bonus credit category for a kingdom, so its pages (and its principalities' pages, and their parks') offer it and its players may receive it. Needs CREATE on the kingdom, or an ORK admin acting for it (with `admin:write`). Only an Amtgard-wide category can be adopted: a kingdom's own category, this one's or another's, is 404, like an unknown id. An archived category cannot be adopted (409). Adopting again changes nothing.\n\nAccess: scope `credits:write`; policy a signed-in user; the domain method enforces its own rule; cost 1.",
+                "operationId": "setKingdomBonusCreditAdoption",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/BonusCreditCategoryId"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The kingdom has adopted the category."
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "credits:write",
+                "x-ork-policy": {
+                    "name": "domain"
+                },
+                "x-ork-cost": 1,
+                "tags": [
+                    "Bonus credits"
+                ]
+            },
+            "delete": {
+                "summary": "Withdraw a kingdom's adoption of an Amtgard-wide credit",
+                "description": "Withdraws a kingdom's adoption of an Amtgard-wide bonus credit category: its pages stop offering it and its players stop receiving it. Credits already granted stay. Needs CREATE on the kingdom, or an ORK admin acting for it (with `admin:write`). Withdrawing an adoption that is not in force changes nothing; a category that is not Amtgard-wide, or unknown, is 404.\n\nAccess: scope `credits:write`; policy a signed-in user; the domain method enforces its own rule; cost 1.",
+                "operationId": "deleteKingdomBonusCreditAdoption",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/BonusCreditCategoryId"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The adoption is withdrawn."
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "credits:write",
+                "x-ork-policy": {
+                    "name": "domain"
                 },
                 "x-ork-cost": 1,
                 "tags": [
@@ -19845,6 +20661,71 @@
                 "tags": [
                     "Bonus credits"
                 ]
+            },
+            "put": {
+                "summary": "Set whether outside bonus credits reach a kingdom",
+                "description": "Says yes or no to other kingdoms' bonus credits reaching this kingdom's players; a principality without its own answer follows it. Turning it off stops new grants only: credits already given stay. Needs CREATE on the kingdom, or an ORK admin acting for it (with `admin:write`). Sending the answer that already applies (by default, by a parent's choice or by its own) changes nothing. Returns the setting as `GET` shows it.\n\nAccess: scope `credits:write`; policy a signed-in user; the domain method enforces its own rule; cost 1; body at most 1 KiB.",
+                "operationId": "setKingdomBonusCreditOutsideSetting",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/BonusOutsideSettingInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The setting.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BonusOutsideSettingEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "credits:write",
+                "x-ork-policy": {
+                    "name": "domain"
+                },
+                "x-ork-cost": 1,
+                "x-ork-max-body": 1024,
+                "tags": [
+                    "Bonus credits"
+                ]
             }
         },
         "/v2/kingdoms/{kingdom_id}/bonus-credit-granters": {
@@ -19890,6 +20771,158 @@
                 "x-ork-scope": "credits:read",
                 "x-ork-policy": {
                     "name": "domain"
+                },
+                "x-ork-cost": 1,
+                "tags": [
+                    "Bonus credits"
+                ]
+            },
+            "post": {
+                "summary": "Name a bonus credit granter for a kingdom",
+                "description": "Names a player who may hand out the kingdom's bonus credits, and revoke them, anywhere in the kingdom without holding a kingdom authorization: for every credit, or for one category (the kingdom's own, or an Amtgard-wide one it adopted; another kingdom's is 422; one an automated source such as a survey owns is 409). A granter cannot define, archive or restore credits, or name other granters. Needs CREATE on the kingdom (an ORK admin with `admin:write` passes). An officer cannot name themself (403): a granter row would outlast their office. A Legend is refused (403). Naming every credit replaces the player's per-category rows. An appointment that already applies changes nothing and returns the row that covers it (200). Send an optional `Idempotency-Key` so a retry is a replay.\n\nAccess: scope `credits:write`; policy a signed-in user; the domain method enforces its own rule; cost 1; `Idempotency-Key` optional; body at most 1 KiB.",
+                "operationId": "createKingdomBonusCreditGranter",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    },
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "description": "Optional client-chosen unique key (a UUID is ideal). A retry with the same key and body replays the stored response with `Idempotent-Replayed: true`; a different body under the same key is `422 idempotency_key_reuse`.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 128,
+                            "minLength": 8,
+                            "example": "6f1c2a5e-4b7d-4c1e-9a3f-2d8e7b6c5a41"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/BonusGranterInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The appointment already applied; the row that covers it.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BonusGranterEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "201": {
+                        "description": "The granter was named.",
+                        "headers": {
+                            "Location": {
+                                "description": "The kingdom's granter list.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BonusGranterEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "credits:write",
+                "x-ork-policy": {
+                    "name": "domain"
+                },
+                "x-ork-cost": 1,
+                "x-ork-idempotent": "optional",
+                "x-ork-max-body": 1024,
+                "tags": [
+                    "Bonus credits"
+                ]
+            }
+        },
+        "/v2/kingdoms/{kingdom_id}/bonus-credit-granters/{granter_id}": {
+            "delete": {
+                "summary": "Remove a kingdom's bonus credit granter",
+                "description": "Removes one granter row of a kingdom (as listed by `GET …/bonus-credit-granters`): the player can no longer hand out the credits it covered. Credits they already gave stay, and they may still change or revoke those (as the giver). Needs CREATE on the kingdom (an ORK admin with `admin:write` passes). A granter id that is not this kingdom's, or unknown, is 404.\n\nAccess: scope `credits:write`; policy create authority over the kingdom (id bonus_granter.kingdom_id of `path.granter_id`, which must match `path.kingdom_id`); cost 1.",
+                "operationId": "deleteKingdomBonusCreditGranter",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/GranterId"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The granter row is removed."
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "credits:write",
+                "x-ork-policy": {
+                    "name": "kingdom",
+                    "id": {
+                        "fact": "bonus_granter",
+                        "id": "path.granter_id",
+                        "field": "kingdom_id",
+                        "parent": "path.kingdom_id"
+                    },
+                    "role": "create"
                 },
                 "x-ork-cost": 1,
                 "tags": [
@@ -20078,6 +21111,229 @@
                         "example": false
                     }
                 },
+                "tags": [
+                    "Bonus credits"
+                ]
+            },
+            "post": {
+                "summary": "Grant a bonus credit to a player",
+                "description": "Grants a player a bonus credit for a category: class credit that is not attendance and counts toward their class levels. Name the page the grant is made from with `scope_type` and `scope_id` (as the website does), or neither for the player's home park. Whoever may sign players in there may grant the credits that page offers (EDIT on the park or kingdom; a kingdom's granters too), to a player of the category's kingdom family, whichever park they call home; a player of another kingdom only when that kingdom accepts outside credits (`PUT …/bonus-credit-outside-setting`); an Amtgard-wide credit only where the player's kingdom adopted it (403 otherwise). A once-only category caps the player's live total at its amount (409 when nothing is left; 422 for more than is left); a repeatable one caps each grant. The date is not in the future. Legends are refused. A category an automated source owns (a survey's) is granted only by that source (409). An officer may grant to themself, as on the website. The giver is the caller. `Idempotency-Key` is required: a retry with the same key replays the first answer and grants nothing more.\n\nAccess: scope `credits:write`; policy a signed-in user; the domain method enforces its own rule; cost 1; `Idempotency-Key` required; body at most 2 KiB.",
+                "operationId": "createPlayerBonusCredit",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/IdempotencyKey"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/BonusCreditGrantInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "The credit was granted.",
+                        "headers": {
+                            "Location": {
+                                "description": "The player's bonus credits.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "Idempotent-Replayed": {
+                                "description": "The string `true`, present only when this response is a replay of an earlier request with the same Idempotency-Key.",
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "true"
+                                    ]
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BonusCreditChangeEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "credits:write",
+                "x-ork-policy": {
+                    "name": "domain"
+                },
+                "x-ork-cost": 1,
+                "x-ork-idempotent": "required",
+                "x-ork-max-body": 2048,
+                "tags": [
+                    "Bonus credits"
+                ]
+            }
+        },
+        "/v2/bonus-credits/{bonus_credit_id}": {
+            "delete": {
+                "summary": "Revoke a bonus credit",
+                "description": "Revokes a bonus credit: it stops counting toward the player's class levels and frees its share of a once-only allowance. The row stays, with who revoked it, when and the `note`, in the officers' view of the player's credits. The same people who may change it may revoke it (the player's own park officers, a covering granter, the defining kingdom's people for a credit that crossed kingdoms, and the giver for as long as it lives). A Legend's credit only by those who may manage the Legend. Revoking a revoked credit changes nothing. A credit an automated source (a survey) gave may be revoked too, as an officer's correction.\n\nAccess: scope `credits:write`; policy a signed-in user; the domain method enforces its own rule; cost 1.",
+                "operationId": "deleteBonusCredit",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/BonusCreditId"
+                    },
+                    {
+                        "name": "note",
+                        "in": "query",
+                        "description": "Why it is revoked, kept with the credit.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 200,
+                            "example": "Entered twice."
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The credit is revoked."
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "credits:write",
+                "x-ork-policy": {
+                    "name": "domain"
+                },
+                "x-ork-cost": 1,
+                "tags": [
+                    "Bonus credits"
+                ]
+            },
+            "patch": {
+                "summary": "Change a bonus credit's class or amount",
+                "description": "Changes the class or the amount of a live bonus credit; its date, note, category and player stay (a credit for something else is a new grant). The officers over the player's own park (and their kingdom's), a kingdom granter whose row covers the category, the defining kingdom's people for a credit that went to another kingdom's player, and whoever gave it (for as long as it lives) may change it. The amount stays within the category's allowance with this credit's own amount not counted (422). A revoked credit is 409, so is a credit of a category an automated source (a survey) owns, and a raise of a credit whose category is archived (lowering it or changing its class is allowed). A caller without authority gets 403 whatever the credit's state. An absent property is unchanged; nothing new answers `changed: false`.\n\nAccess: scope `credits:write`; policy a signed-in user; the domain method enforces its own rule; cost 1; body at most 1 KiB.",
+                "operationId": "updateBonusCredit",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/BonusCreditId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/BonusCreditPatchInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The credit.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BonusCreditChangeEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "credits:write",
+                "x-ork-policy": {
+                    "name": "domain"
+                },
+                "x-ork-cost": 1,
+                "x-ork-max-body": 1024,
                 "tags": [
                     "Bonus credits"
                 ]
@@ -38890,6 +40146,98 @@
                 },
                 "type": "object"
             },
+            "BonusCreditCategoryEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `BonusCreditCategory`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/BonusCreditCategory"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "BonusCreditCategoryInput": {
+                "description": "A new bonus credit category: who defines it, its name, what it is worth and whether a player may have it more than once.",
+                "required": [
+                    "scope_type",
+                    "name"
+                ],
+                "properties": {
+                    "scope_type": {
+                        "description": "Who defines it: a kingdom (or principality), or `ork` for an Amtgard-wide category (ORK admins only).",
+                        "type": "string",
+                        "enum": [
+                            "kingdom",
+                            "ork"
+                        ],
+                        "example": "kingdom"
+                    },
+                    "scope_id": {
+                        "description": "The defining kingdom. Required for `kingdom`; not sent for `ork`.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 12
+                    },
+                    "name": {
+                        "description": "The name, unique within the scope among live and archived categories (runs of spaces become one). The name of an archived category brings that category back instead.",
+                        "type": "string",
+                        "maxLength": 100,
+                        "minLength": 1,
+                        "example": "Ran a novice class"
+                    },
+                    "description": {
+                        "description": "What the credit is for.",
+                        "type": "string",
+                        "maxLength": 500,
+                        "example": "For teaching a class at a park day."
+                    },
+                    "default_credits": {
+                        "description": "What one player may receive for it, in quarter steps (0.25 to 10). Default 1. For a repeatable category it is the most one grant may be.",
+                        "type": "number",
+                        "maximum": 10,
+                        "minimum": 0.25,
+                        "example": 1
+                    },
+                    "repeatable": {
+                        "description": "True when a player may receive it again and again; otherwise their live total is capped at `default_credits`. Default false.",
+                        "type": "boolean",
+                        "example": true
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "scope_type": "kingdom",
+                    "scope_id": 12,
+                    "name": "Ran a novice class",
+                    "description": "For teaching a class at a park day.",
+                    "default_credits": 1,
+                    "repeatable": true
+                },
+                "additionalProperties": false
+            },
             "BonusCreditCategoryListEnvelope": {
                 "type": "object",
                 "description": "Envelope of a list of `BonusCreditCategory`.",
@@ -38954,6 +40302,197 @@
                     }
                 }
             },
+            "BonusCreditCategoryResult": {
+                "description": "The category the create made, or the archived one of the same name it brought back.",
+                "properties": {
+                    "bonus_credit_category_id": {
+                        "description": "The category id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 41,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "restored": {
+                        "description": "True when an archived category of this name was brought back (200) rather than a new one made (201).",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "category": {
+                        "$ref": "#/components/schemas/BonusCreditCategory",
+                        "description": "The category as `GET /bonus-credit-categories` lists it.",
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "BonusCreditCategoryResultEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `BonusCreditCategoryResult`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/BonusCreditCategoryResult"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "BonusCreditChange": {
+                "description": "A bonus credit after a grant or a change, and the allowance left.",
+                "properties": {
+                    "bonus_credit_id": {
+                        "description": "The credit id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 88,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "changed": {
+                        "description": "False when a change asked for nothing new (the credit is as it was).",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "remaining": {
+                        "description": "What the player may still receive for a once-only category; null for a repeatable one.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 1,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "credit": {
+                        "$ref": "#/components/schemas/BonusCredit",
+                        "description": "The credit as `GET /players/{player_id}/bonus-credits` lists it.",
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "BonusCreditChangeEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `BonusCreditChange`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/BonusCreditChange"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "BonusCreditGrantInput": {
+                "description": "One bonus credit to grant: the category, the class it counts toward, how much, the day it counts for and a note.",
+                "required": [
+                    "bonus_credit_category_id",
+                    "class_id"
+                ],
+                "properties": {
+                    "bonus_credit_category_id": {
+                        "description": "The category it is granted for. It must be live and offered at the page the grant is made from.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 41
+                    },
+                    "class_id": {
+                        "description": "An active class the credit counts toward.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 5
+                    },
+                    "credits": {
+                        "description": "How much, in quarter steps. At most what the player has left of a once-only category's allowance, or the category's amount for a repeatable one. Leave it out for all that is left.",
+                        "type": "number",
+                        "maximum": 10,
+                        "minimum": 0.25,
+                        "example": 1
+                    },
+                    "date": {
+                        "description": "The day the credit counts for: not in the future (the ORK's local date) and not before 1983. Default today.",
+                        "type": "string",
+                        "format": "date",
+                        "example": "2026-11-28"
+                    },
+                    "note": {
+                        "description": "A note for the record.",
+                        "type": "string",
+                        "maxLength": 200,
+                        "example": "Taught the novice class."
+                    },
+                    "scope_type": {
+                        "description": "The page the grant is made from. Send with `scope_id`; leave both out to grant from the player's home park.",
+                        "type": "string",
+                        "enum": [
+                            "park",
+                            "kingdom"
+                        ],
+                        "example": "park"
+                    },
+                    "scope_id": {
+                        "description": "That park or kingdom. Send with `scope_type`.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 210
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "bonus_credit_category_id": 41,
+                    "class_id": 5,
+                    "credits": 1,
+                    "date": "2026-11-28",
+                    "note": "Taught the novice class.",
+                    "scope_type": "park",
+                    "scope_id": 210
+                },
+                "additionalProperties": false
+            },
             "BonusCreditListEnvelope": {
                 "type": "object",
                 "description": "Envelope of a list of `BonusCredit`.",
@@ -39017,6 +40556,32 @@
                         }
                     }
                 }
+            },
+            "BonusCreditPatchInput": {
+                "description": "The class or amount of a live bonus credit. An absent property is unchanged.",
+                "properties": {
+                    "class_id": {
+                        "description": "An active class the credit counts toward instead.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 8
+                    },
+                    "credits": {
+                        "description": "The new amount, in quarter steps, within the allowance with this credit's own amount not counted.",
+                        "type": "number",
+                        "maximum": 10,
+                        "minimum": 0.25,
+                        "example": 0.5
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "class_id": 8,
+                    "credits": 0.5
+                },
+                "additionalProperties": false
             },
             "BonusGranter": {
                 "description": "A bonus credit granter of a kingdom: a player who may hand out its credits without holding a kingdom authorization (GET /v2/kingdoms/{kingdom_id}/bonus-credit-granters). Only a caller who may appoint granters sees the list.",
@@ -39116,6 +40681,67 @@
                     }
                 },
                 "type": "object"
+            },
+            "BonusGranterEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `BonusGranter`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/BonusGranter"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "BonusGranterInput": {
+                "description": "The player to name as a granter, for every credit of the kingdom or for one category.",
+                "required": [
+                    "player_id"
+                ],
+                "properties": {
+                    "player_id": {
+                        "description": "The player to name. Any player but the caller; a Legend is refused.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 4021
+                    },
+                    "bonus_credit_category_id": {
+                        "description": "Limit the granter to this category: one of the kingdom's own, or an Amtgard-wide one it has adopted. Leave it out for every credit of the kingdom (which replaces the player's per-category rows).",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 41
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "player_id": 4021,
+                    "bonus_credit_category_id": 41
+                },
+                "additionalProperties": false
             },
             "BonusGranterListEnvelope": {
                 "type": "object",
@@ -39282,6 +40908,24 @@
                         }
                     }
                 }
+            },
+            "BonusOutsideSettingInput": {
+                "description": "Whether other kingdoms' bonus credits may reach this kingdom's players.",
+                "required": [
+                    "accepts_outside"
+                ],
+                "properties": {
+                    "accepts_outside": {
+                        "description": "True to let other kingdoms' credits reach this kingdom's players (and its principalities', unless they choose for themselves); false to stop new ones. Credits already given stay.",
+                        "type": "boolean",
+                        "example": false
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "accepts_outside": false
+                },
+                "additionalProperties": false
             },
             "CalendarEntry": {
                 "description": "One entry of a calendar listing: an event occurrence, a calendar item or a recurring park day. Times are wall-clock at the place, with no zone.",
@@ -46611,6 +48255,100 @@
                     "cost": 25
                 },
                 "additionalProperties": false
+            },
+            "GeocodePlace": {
+                "description": "The place an address resolves to: the geocoder's best match, with its coordinates and the parts of the address the ORK stores for a park.",
+                "properties": {
+                    "address": {
+                        "description": "The address as the geocoder formats it; null when it gives none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "1600 Pennsylvania Avenue NW, Washington, DC 20500, USA",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "latitude": {
+                        "description": "Latitude in degrees.",
+                        "type": "number",
+                        "example": 38.8976763,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "longitude": {
+                        "description": "Longitude in degrees.",
+                        "type": "number",
+                        "example": -77.0365298,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "location_type": {
+                        "description": "How exact the match is, in the geocoder's words, lower case: `rooftop` (an exact address), `range_interpolated`, `geometric_center` or `approximate` (a town or region). Clients must tolerate other values. Null when it gives none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "rooftop",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "city": {
+                        "description": "City or town; null when the match has none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Washington",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "province": {
+                        "description": "State or province; null when the match has none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "District of Columbia",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "postal_code": {
+                        "description": "Postal code; null when the match has none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "20500",
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "GeocodePlaceEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `GeocodePlace`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/GeocodePlace"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
             },
             "HeraldryInfo": {
                 "description": "The heraldry image of one player, park, kingdom, unit or event. `url` is a cache-busted address of the image file and is null when none has been uploaded.",
@@ -68023,6 +69761,270 @@
                     }
                 }
             },
+            "SelfRegistration": {
+                "description": "The account just created through a self-registration link, and the username to sign in with.",
+                "required": [
+                    "player_id",
+                    "username",
+                    "park_id",
+                    "kingdom_id"
+                ],
+                "properties": {
+                    "player_id": {
+                        "description": "Id of the new player.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 51234,
+                        "x-ork-visibility": "public"
+                    },
+                    "username": {
+                        "description": "The username to sign in with: the one sent, or that name with a short suffix when it was taken. Returned only here, once, to the person who registered.",
+                        "type": "string",
+                        "example": "newcomer-3f9a1",
+                        "x-ork-visibility": "public"
+                    },
+                    "park_id": {
+                        "description": "The new player's home park: the link's park.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_id": {
+                        "description": "The new player's home kingdom: the park's kingdom.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "SelfRegistrationEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `SelfRegistration`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/SelfRegistration"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "SelfRegistrationInput": {
+                "description": "The newcomer's own details. Nothing else can be set: the park and kingdom come from the link.",
+                "required": [
+                    "persona",
+                    "email",
+                    "username",
+                    "password"
+                ],
+                "properties": {
+                    "persona": {
+                        "description": "The name the player is known by in game, at most 100 characters; it must pass the word filter.",
+                        "type": "string",
+                        "maxLength": 100,
+                        "minLength": 1
+                    },
+                    "email": {
+                        "description": "Email address, also the password-reset address. An address that already has an account is refused (409).",
+                        "type": "string",
+                        "format": "email",
+                        "maxLength": 165
+                    },
+                    "username": {
+                        "description": "Login name, at least 4 characters, no surrounding spaces. If it is taken, a short suffix is added; the response carries the final name.",
+                        "type": "string",
+                        "maxLength": 190,
+                        "minLength": 4,
+                        "pattern": "^[^ \\t\\r\\n]([^\\t\\r\\n]*[^ \\t\\r\\n])?$"
+                    },
+                    "password": {
+                        "description": "Password, at least 10 characters (surrounding spaces are not counted and are not stored). Never echoed or logged.",
+                        "type": "string",
+                        "maxLength": 128,
+                        "minLength": 10
+                    },
+                    "given_name": {
+                        "description": "Real given name (optional).",
+                        "type": "string",
+                        "maxLength": 50
+                    },
+                    "surname": {
+                        "description": "Real surname (optional).",
+                        "type": "string",
+                        "maxLength": 50
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "persona": "Wren of the Hollow",
+                    "email": "wren@example.org",
+                    "username": "wren_hollow",
+                    "password": "correct horse battery",
+                    "given_name": "Jenny",
+                    "surname": "Wren"
+                },
+                "additionalProperties": false
+            },
+            "SelfRegistrationLink": {
+                "description": "A self-registration link of a park. The `link_token` is a secret: whoever holds it may create one account in the park until the link expires.",
+                "required": [
+                    "park_id",
+                    "expires_at"
+                ],
+                "properties": {
+                    "link_token": {
+                        "description": "The secret of the link: 48 hexadecimal characters, for the path of GET /v2/self-registration-links/{link_token} and its registrations. Returned only here; keep it out of logs and analytics.",
+                        "type": "string",
+                        "example": "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a6978",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "park_id": {
+                        "description": "The park new players join through the link.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "expires_at": {
+                        "description": "When the link stops working (UTC), 15 minutes after it was made.",
+                        "type": "string",
+                        "format": "date-time",
+                        "example": "2026-12-02T03:15:00Z",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "SelfRegistrationLinkEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `SelfRegistrationLink`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/SelfRegistrationLink"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "SelfRegistrationLinkInfo": {
+                "description": "The park and kingdom a self-registration link creates an account in, and when the link expires. Never carries the token itself.",
+                "required": [
+                    "park_id",
+                    "park_name",
+                    "kingdom_id",
+                    "kingdom_name",
+                    "expires_at"
+                ],
+                "properties": {
+                    "park_id": {
+                        "description": "The park the new player joins.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "park_name": {
+                        "description": "Name of that park.",
+                        "type": "string",
+                        "example": "Mists of Avalon",
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_id": {
+                        "description": "The park's kingdom, which becomes the new player's home kingdom.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_name": {
+                        "description": "Name of that kingdom.",
+                        "type": "string",
+                        "example": "Kingdom of the Wetlands",
+                        "x-ork-visibility": "public"
+                    },
+                    "expires_at": {
+                        "description": "When the link stops working (UTC).",
+                        "type": "string",
+                        "format": "date-time",
+                        "example": "2026-12-02T03:15:00Z",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "SelfRegistrationLinkInfoEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `SelfRegistrationLinkInfo`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/SelfRegistrationLinkInfo"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
             "Session": {
                 "description": "A session token, returned once in the body of the answer that creates or rotates it and never again. Send it as `Authorization: Bearer <token>`; never put it in a URL.",
                 "required": [
@@ -76231,6 +78233,49 @@
                                 ],
                                 "description": "Path of the next page; null on the last page.",
                                 "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "UsernameAvailability": {
+                "description": "Whether the username in the path can be taken. Names that differ only in letter case or trailing spaces are the same name. The name itself is not echoed.",
+                "properties": {
+                    "available": {
+                        "description": "True when no other player has this name. Your own current username counts as available to you.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "UsernameAvailabilityEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `UsernameAvailability`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/UsernameAvailability"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
                             }
                         }
                     }
