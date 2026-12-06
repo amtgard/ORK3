@@ -1,0 +1,34 @@
+{
+    "request": {
+        "Action": "EraPhoenice/GetDate",
+        "date": "2025-03-15"
+    },
+    "problems": [],
+    "payload": {
+        "ok": true,
+        "date": "2025-03-15",
+        "ep": {
+            "year": 43,
+            "month": "Marching",
+            "day": 32,
+            "formatted": "E.P. 43, 32nd of Marching"
+        },
+        "imperium": {
+            "year": 10,
+            "month": "Marching",
+            "day": 32,
+            "formatted": "Era Imperium 10, 32nd of Marching"
+        },
+        "holiday": null,
+        "last_holiday": {
+            "name": "Voluntarius",
+            "date": "2025-03-04",
+            "civil": "March 4th"
+        },
+        "next_holiday": {
+            "name": "The Festival of Great Julesmas",
+            "date": "2025-03-16",
+            "civil": "March 16th"
+        }
+    }
+}

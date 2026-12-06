@@ -1,0 +1,9 @@
+{
+    "request": {
+        "Action": "Weather/GetPlayForDate",
+        "Token": "",
+        "date": "2025-03-15"
+    },
+    "problems": [],
+    "payload": "<list>"
+}

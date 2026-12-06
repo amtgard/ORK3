@@ -1,0 +1,33 @@
+{
+    "request": {
+        "method": "GET",
+        "params": []
+    },
+    "response": [
+        "Administration",
+        "Attendance",
+        "Authorization",
+        "AuthorizationGate",
+        "Banner",
+        "Award",
+        "Calendar",
+        "DataSet",
+        "EraPhoeniceService",
+        "Event",
+        "Game",
+        "Heraldry",
+        "IdpIntegration",
+        "Kingdom",
+        "LiveService",
+        "Map",
+        "Park",
+        "Player",
+        "Principality",
+        "Report",
+        "SearchService",
+        "Tournament",
+        "Treasury",
+        "Unit",
+        "WeatherService"
+    ]
+}
