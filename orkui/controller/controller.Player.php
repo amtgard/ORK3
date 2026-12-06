@@ -526,6 +526,16 @@ class Controller_Player extends Controller
         $this->data['IsOwnProfile']    = $uid === (int)$id;
         $this->data['Player']['ParkName'] = $this->session->park_name;
 
+        // Org structure: the viewer's OWN public-staff-page sharing choices and
+        // the CSRF token for PlayerAjax/setorgconsent. Own profile only.
+        $this->load_model('OrgStructure');
+        $this->data = array_merge($this->data, self::org_consent_page_data(
+            $this->OrgStructure,
+            $uid,
+            (int)$id,
+            $uid > 0 && $uid === (int)$id ? $this->_csrfToken() : ''
+        ));
+
 
         // Beltline peers, associates, and title list (domain aggregate)
         $beltline = $this->Player->get_beltline_for_player($id, $uid);
@@ -630,6 +640,26 @@ class Controller_Player extends Controller
         }
     }
 
+
+    /**
+     * Profile page data for the "Public staff pages" consent controls.
+     * Present only when the signed-in viewer is looking at their own profile:
+     * the values always come from own_consent($uid) (the session user), never
+     * from the viewed id. Anyone else gets nulls and no token.
+     *
+     * @return array{OrgConsent:?array{name:?int,email:?int}, OrgConsentCsrf:string}
+     */
+    public static function org_consent_page_data($org, int $uid, int $profileId, string $csrf): array
+    {
+        if ($uid <= 0 || $uid !== $profileId || $csrf === '') {
+            return ['OrgConsent' => null, 'OrgConsentCsrf' => ''];
+        }
+        $c = $org->own_consent($uid);
+        return [
+            'OrgConsent'     => ['name' => $c['name'] ?? null, 'email' => $c['email'] ?? null],
+            'OrgConsentCsrf' => $csrf,
+        ];
+    }
 
     public function reconcile($id = null)
     {
