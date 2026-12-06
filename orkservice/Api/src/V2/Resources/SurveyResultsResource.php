@@ -21,7 +21,8 @@ use Ork\Api\V2\Support\SurveyResultsMapping;
  * Survey::resultsAccess and then SurveyReport::resultsFor with the access it returned (a manager's full view, or a
  * shared lens one org level down with small-cell suppression and no verbatim text); results never carry identity.
  * Respondent identity appears only on the survey.manage routes (rows, export) and only for responses whose stored
- * consent is `full`, for every caller, admins included; partial rows follow SurveyReport::partialVisibility.
+ * consent is `full` while the survey's data gate is on now (H03-1 ruling: a gate switched off after consent hides the
+ * respondent; the website still follows the stored consent alone), for every caller, admins included; partial rows follow SurveyReport::partialVisibility.
  *
  * Audit (P2-37): rows and export pass the Principal's actor to SurveyReport::rows / csvStream / analysisStream, which
  * write the survey's own `rows_view` / `export` activity row (any view that can carry identity or demographics); the
@@ -135,8 +136,9 @@ final class SurveyResultsResource
         operationId: 'listSurveyResponses',
         summary: 'List a survey\'s responses',
         description: 'Returns the survey\'s responses one page at a time, each with its answers as display text. A response shows who '
-            . 'answered, the exact time and the years played only when the respondent chose full ORK data, for every caller, admins '
-            . 'included; a partial response shows its kingdom and a years-played band only when at least 5 partial responses share '
+            . 'answered, the exact time and the years played only when the respondent chose full ORK data and the survey\'s data gate '
+            . 'is on now (a full response stored before a manager switched the gate off is shown like an anonymous one until the gate '
+            . 'is switched back on), for every caller, admins included; a partial response shows its kingdom and a years-played band only when at least 5 partial responses share '
             . 'them; an anonymous one shows neither. Rows come in a keyed order that does not follow submission order, and the '
             . 'database id is never shown. `meta.count` is the number of responses the filters match. For the survey\'s managers; '
             . 'every view that can carry identity is written to the survey\'s activity log. A caller who does not manage the survey gets 403 for an existing survey, drafts included, and 404 for an unknown id.',
@@ -184,8 +186,9 @@ final class SurveyResultsResource
             }
             $offset = $pos['o'];
         }
-        $page = $ctx->domain(\SurveyReport::class)->rows($surveyId, $filters, $offset, $limit, $ctx->actorId());
-        $items = array_map(SurveyResultsMapping::row(...), (array) $page['rows']);
+        $page = $ctx->domain(\SurveyReport::class)->rows($surveyId, $filters, $offset, $limit, $ctx->actorId(), true);
+        $gateOn = self::gateOn($ctx, $surveyId);
+        $items = array_map(static fn (array $r): array => SurveyResultsMapping::row($r, $gateOn), (array) $page['rows']);
         $total = (int) $page['total'];
         $after = $offset + count($items);
         $next = $items !== [] && $after < $total ? Cursor::encode(['o' => $after], 'listSurveyResponses', $key) : null;
@@ -199,7 +202,7 @@ final class SurveyResultsResource
         summary: 'Export a survey\'s responses as CSV',
         description: 'Streams the survey\'s responses as a UTF-8 CSV file (with a byte-order mark, CRLF lines). `format=raw` (default): '
             . 'one row per response with its answers as display text, the same masking as `/surveys/{survey_id}/responses` (identity '
-            . 'only for full consent). `format=analysis`: one coded column per datum, for statistics software. `format=codebook`: the '
+            . 'only for full consent while the data gate is on). `format=analysis`: one coded column per datum, for statistics software. `format=codebook`: the '
             . 'analysis columns explained (structure only, no responses). Cells a spreadsheet would read as a formula are prefixed '
             . 'with `\'`. For the survey\'s managers; every export that can carry identity is written to the survey\'s activity log '
             . 'and to the API audit. A caller who does not manage the survey gets 403 for an existing survey, drafts included, and 404 for an unknown id.',
@@ -246,15 +249,22 @@ final class SurveyResultsResource
                 if ($format === 'codebook') {
                     $emit($report->codebookCsv($surveyId));
                 } elseif ($format === 'analysis') {
-                    $report->analysisStream($surveyId, $filters, $emit, $actor);
+                    $report->analysisStream($surveyId, $filters, $emit, $actor, true);
                 } else {
-                    $report->csvStream($surveyId, $filters, $emit, $actor);
+                    $report->csvStream($surveyId, $filters, $emit, $actor, true);
                 }
             } catch (\Throwable $e) {
                 error_log('API survey export failed for survey ' . $surveyId . ': ' . $e->getMessage());
                 echo "\"ERROR - export incomplete. Re-run the export.\"\r\n";
             }
         }, $name);
+    }
+
+    /** Whether the survey's data gate is on now (H03-1: identity needs the stored consent AND the gate). */
+    private static function gateOn(Context $ctx, int $surveyId): bool
+    {
+        $row = $ctx->domain(\Survey::class)->getRow($surveyId);
+        return $row !== null && (int) ($row['data_gate_enabled'] ?? 0) === 1;
     }
 
     /**

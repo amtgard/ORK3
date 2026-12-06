@@ -46,6 +46,13 @@ final class PlayerAwardsWriteResource
         'player' => ['fact' => 'award_row', 'id' => 'path.player_award_id', 'field' => 'owner_id', 'parent' => 'path.player_id'],
         'role' => 'create',
     ];
+    /**
+     * RT-45 (H-13 R-1, accepted as website parity, W-03 ruling): ApiDataAwards revoke, revoke-all, delete and update do not
+     * call authority_covered, unlike the player edit and moderation writes.
+     */
+    private const RT45 = ' As on the website, the player\'s own grants and offices are not weighed here: a park officer may take away '
+        . 'or change the awards of a player with more authority than theirs (a Monarch homed in their park, for example), although '
+        . 'they may not edit or deactivate that player.';
     private const AWARD_EDIT = [
         'name' => 'player.officer',
         'player' => ['fact' => 'award_row', 'id' => 'path.player_award_id', 'field' => 'player_id', 'parent' => 'path.player_id'],
@@ -156,7 +163,7 @@ final class PlayerAwardsWriteResource
             . 'The place is one group: sending `park_id`, `kingdom_id` or `event_id` replaces the whole place with what was sent, and an '
             . 'award at an event keeps only the event. The award itself is not changed here. Only officers with create authority over the '
             . 'player\'s home park (or its kingdom) and ORK admins may call this; a Legend\'s awards only kingdom officers and admins (403). '
-            . 'An award id that is not this player\'s is 404. Two concurrent changes to the same record: the last one wins.',
+            . 'An award id that is not this player\'s is 404. Two concurrent changes to the same record: the last one wins.' . self::RT45,
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId'), new OA\Parameter(ref: '#/components/parameters/PlayerAwardId')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/AwardUpdateInput')),
@@ -188,7 +195,7 @@ final class PlayerAwardsWriteResource
         description: 'Deletes the award record outright (recorded in the ORK audit trail with its content). To take an award away from a '
             . 'player and keep the record, revoke it instead. Only officers with create authority over the player\'s home park (or its '
             . 'kingdom) and ORK admins may call this; a Legend\'s awards only kingdom officers and admins (403). An award id that is not '
-            . 'this player\'s is 404.',
+            . 'this player\'s is 404.' . self::RT45,
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId'), new OA\Parameter(ref: '#/components/parameters/PlayerAwardId')],
         responses: [
@@ -248,7 +255,7 @@ final class PlayerAwardsWriteResource
         description: 'Takes the award away from the player and keeps the record, with the reason, among the player\'s revoked awards '
             . '(GET /v2/players/{player_id}/awards/revoked). It no longer appears on the player\'s awards. Undo it with DELETE on the same '
             . 'path. Only officers with create authority over the player\'s home park (or its kingdom) and ORK admins may call this; a '
-            . 'Legend\'s awards only kingdom officers and admins (403). An award id that is not one this player holds is 404.',
+            . 'Legend\'s awards only kingdom officers and admins (403). An award id that is not one this player holds is 404.' . self::RT45,
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId'), new OA\Parameter(ref: '#/components/parameters/PlayerAwardId')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/AwardRevocationInput')),
@@ -308,7 +315,8 @@ final class PlayerAwardsWriteResource
         description: 'Takes every award and title the player holds away from them, all with the same reason, in one transaction; the '
             . 'records stay among the player\'s revoked awards. Returns how many were revoked (0 when the player held none). Because one '
             . 'call strips a whole record, `?confirm=true` is required (422 without it). Only officers with edit authority over the '
-            . 'player\'s home park (or its kingdom) and ORK admins may call this; a Legend\'s awards only kingdom officers and admins (403).',
+            . 'player\'s home park (or its kingdom) and ORK admins may call this; a Legend\'s awards only kingdom officers and admins (403).'
+            . self::RT45,
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId'), new OA\Parameter(ref: '#/components/parameters/Confirm')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/AwardRevocationInput')),

@@ -699,22 +699,20 @@ final class VisibilityTest extends ApiTestCase
     public function testSurveyRespondentIdentityFollowsStoredConsent(): void
     {
         [$findings, $manageSeen] = $this->surveyIdentityFindings();
-        // H03-1 (reported, awaiting a ruling): a response stored `full` before a manager switched the data gate off keeps its identity.
-        $findings = array_values(array_filter($findings, static fn (string $f) => !str_contains($f, "'legacyfull'")));
         $this->assertSame([], $findings);
         $this->assertTrue($manageSeen, 'the full-consent respondent was never shown to a manager: the control case did not run, so the zero-leak result above proves nothing');
     }
 
     /**
-     * H03-1. The catalog and the H-03 brief say that on a survey with the data gate off no respondent identity appears
-     * at any tier, admin included. The domain stores every NEW response of such a survey as anonymous, but the gate can be
-     * switched off after `full` responses exist (Survey::update has no guard), and SurveyResultsMapping::row() trusts the
-     * stored consent, so those rows still show player_id and persona to managers and admins on listSurveyResponses and
-     * getSurveyExportCsv. Unskip when the ruling is made (either the gate wins, or this case is deleted as website parity).
+     * H03-1 (ruled TIGHTEN, 2026-12-06). On a survey with the data gate off no respondent identity appears at any tier,
+     * admin included. The domain stores every NEW response of such a survey as anonymous, but the gate can be switched off
+     * after `full` responses exist (Survey::update has no guard); the API shows identity only when the stored consent AND
+     * the gate as it is now both allow it (SurveyReport's $identityNeedsGate path plus SurveyResultsMapping::row's
+     * $gateOn), so those rows stay hidden on listSurveyResponses and getSurveyExportCsv. The website still follows the
+     * stored consent alone.
      */
     public function testGateOffSurveyHidesIdentityOfResponsesStoredFullBeforeTheGateWasSwitchedOff(): void
     {
-        $this->markTestSkipped('H03-1: awaiting a ruling, see the docblock and the H-03 report.');
         [$findings] = $this->surveyIdentityFindings();
         $this->assertSame([], array_values(array_filter($findings, static fn (string $f) => str_contains($f, "'legacyfull'"))));
     }

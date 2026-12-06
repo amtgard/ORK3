@@ -156,6 +156,50 @@ final class SurveyResultsTest extends ApiTestCase
         $this->assertStringNotContainsString('RESPCANARY', (string) $r->body);
     }
 
+    /**
+     * H03-1 ruling (TIGHTEN): identity needs BOTH the response's stored consent AND the survey's data gate as it is now.
+     * A manager switching the gate off after a `full` response was stored hides that respondent from the API rows and
+     * every CSV format; switching it back on shows them again (the stored consent never changed). The website keeps
+     * showing identity per stored consent (SurveyReport's default path is unchanged; asserted last).
+     */
+    public function testGateTurnedOffAfterConsentHidesIdentityFromRowsAndExports(): void
+    {
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "survey SET data_gate_enabled = 0 WHERE survey_id = {$this->survey}");
+        foreach ([[$this->kOfficer, self::KEY], [$this->admin, self::ADMIN_KEY]] as [$actor, $key]) {
+            $body = $this->ok("/v2/surveys/{$this->survey}/responses", 'SurveyResponseRow', [], $actor, $key);
+            $by = array_column($body['data'], null, 'consent');
+            $this->assertSame('full', $by['full']['consent'], 'the stored consent is reported as stored');
+            $this->assertSame([null, null, null, null, null, true], [$by['full']['player_id'], $by['full']['persona'], $by['full']['tenure_years'], $by['full']['submitted_at'], $by['full']['duration_seconds'], $by['full']['time_withheld']], 'gate off: no identity, even for an admin');
+            $this->assertStringNotContainsString('RESPCANARY', json_encode($body));
+            foreach (['raw', 'analysis'] as $format) {
+                $csv = $this->csv(['format' => $format], $actor, $key);
+                $this->assertStringNotContainsString('RESPCANARY', $csv, "$format export, gate off");
+                $this->assertStringNotContainsString('"' . $this->resp . '"', $csv, "$format export, gate off: no player id");
+                $this->assertStringNotContainsString('14:30', $csv, "$format export, gate off: no exact time");
+            }
+        }
+
+        // the website path (SurveyReport's default arguments) still follows the stored consent alone
+        $site = (new SurveyReport())->rows($this->survey, [], 0, 50);
+        $this->assertContains($this->resp, array_column($site['rows'], 'mundane_id'), 'website parity: stored consent alone');
+        $this->assertStringContainsString($this->respPersona, (new SurveyReport())->csv($this->survey, []));
+
+        // gate back on: the stored `full` consent shows the respondent again
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "survey SET data_gate_enabled = 1 WHERE survey_id = {$this->survey}");
+        $body = $this->ok("/v2/surveys/{$this->survey}/responses", 'SurveyResponseRow', [], $this->kOfficer);
+        $this->assertSame($this->resp, array_column($body['data'], null, 'consent')['full']['player_id']);
+        $this->assertStringContainsString('"' . $this->respPersona . '","' . $this->resp . '"', $this->csv());
+    }
+
+    public function testMapperWithholdsIdentityWhenTheGateIsOff(): void
+    {
+        $r = ['response_id' => 1, 'consent' => 'full', 'is_test' => 0, 'mundane_id' => 42, 'persona' => 'P', 'kingdom_id' => 3, 'kingdom' => 'K', 'tenure_years' => 6, 'tenure_label' => '5-10', 'masked' => false, 'submitted_at' => '2026-11-10 14:30:00', 'duration_seconds' => 95, 'answers' => []];
+        $on = SurveyResultsMapping::row($r, true);
+        $this->assertSame([42, 'P', 6, 95, false], [$on['player_id'], $on['persona'], $on['tenure_years'], $on['duration_seconds'], $on['time_withheld']]);
+        $off = SurveyResultsMapping::row($r, false);
+        $this->assertSame(['full', null, null, null, null, null, true], [$off['consent'], $off['player_id'], $off['persona'], $off['tenure_years'], $off['submitted_at'], $off['duration_seconds'], $off['time_withheld']]);
+    }
+
     public function testResponseRowsPageAndRefuse(): void
     {
         $seen = [];

@@ -10,6 +10,7 @@ This file holds call counts and method names only. It names no players, keys or 
   - Production days run from 2026-09-25 to 2026-12-03.
   - Windows are computed on the database clock: 60 days means `day >= 2026-10-07`. The 90-day window starts before the first recorded day, so the 90-day count equals the all-time count.
 - **v2 side:** `orkservice/Api/generated/v1-map.json`, built from the operations' `x-ork-replaces`, plus catalog section 20 ("Not ported").
+- **Frozen v1 methods outside the tally:** `Authorization/AuthorizeIdp` has no tally rows (the website's IdP callback calls the domain directly), so it is not counted in section 2. V-12 F-9 found it had no successor and no section 20 row; the H-14 ruling added the row (section 3.5).
 - **JSONService actions:** `Search/*`, `Live/*`, `Weather/*` and `EraPhoenice/*` (the `orkservice/<Service>/<Service>Service.php` doors) are not tallied. They are checked statically against every registered action instead (section 4).
 
 ## 2. Totals
@@ -22,6 +23,7 @@ This file holds call counts and method names only. It names no players, keys or 
 | Not ported, explicit section 20 row | 9 | 43 | 43 |
 | Not v1 surface on `master` (unmerged branch; section 20 row) | 48 | 49 | 49 |
 | **Unexplained** | **0** | **0** | **0** |
+| Frozen v1 methods outside the tally with a section 20 row (section 3.5) | 1 | 0 | 0 |
 
 All 135 methods had calls in the last 60 days. Mapped methods carry 99.98% of all-time calls, and every method with production traffic is mapped or named in section 20.
 
@@ -155,6 +157,14 @@ Notes on the less obvious mappings:
 These methods exist only on the unmerged `feature/tournament-module` branch (`class.Tournament.php`, `class.TournamentExport.php`, `class.TournamentReport.php`), and all their calls are local (2026-12-05). A new section 20 row records them. The new module gets its own v2 rows when it merges.
 
 Tournament/ReevePresence, Tournament/AddPointsRound, Tournament/AddReeve, Tournament/AssignTeamToBracket, Tournament/AssignToBracket, Tournament/CheckAuth, Tournament/ClearBracketMatches, Tournament/CompleteBracket, Tournament/CreateConfirmationMatch, Tournament/CreateQuickBracket, Tournament/CreateRoundRobinTiebreaker, Tournament/CreateTiebreakerMatch, Tournament/DeclineRoundRobinTiebreaker, Tournament/DeleteBracket, Tournament/GenerateMatches, Tournament/GetChanges, Tournament/GetReeves, Tournament/GetRegistrants, Tournament/GetViewerAccess, Tournament/IronmanTimer, Tournament/PoolsToBracket, Tournament/PostMatchResult, Tournament/QuickPlace, Tournament/RecordIronmanWin, Tournament/RegisterParticipant, Tournament/RegisterTeam, Tournament/RemoveParticipant, Tournament/RemovePointsRound, Tournament/RemoveReeve, Tournament/RemoveRegisteredTeam, Tournament/RemoveRegistrant, Tournament/ReopenBracket, Tournament/ReorderSeeds, Tournament/ResetMatch, Tournament/SavePointScore, Tournament/SaveStandingsPoints, Tournament/StartQuickBracket, Tournament/UnassignFromBracket, Tournament/UnassignTeamFromBracket, Tournament/UndoIronmanFight, Tournament/UpdateAlias, Tournament/UpdateBracket, Tournament/UpdateParticipantStatus, Tournament/UpdateRegistrationStatus, Tournament/UpdateTeam, Tournament/UpdateTournament, TournamentExport/BuildWorkbook, TournamentReport/GetBracketPlacements
+
+### 3.5 Not ported, outside the tally (1)
+
+| v1 method | 60 d | 90 d | all time | Section 20 row |
+|---|---:|---:|---:|---|
+| Authorization/AuthorizeIdp | 0 | 0 | 0 | catalog 20: the IdP's sign-in handshake |
+
+v1 is deprecated without a retirement date (U2), so the IdP's sign-in handshake stays v1-only until the IdP client migrates. The IdP's claim flow is served by the W-24 IdP routes (`createIdpClaim`, `verifyIdpClaim`). H-14 ruling on V-12 F-9.
 
 ## 4. JSONService actions (static check)
 
