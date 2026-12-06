@@ -61,6 +61,7 @@ final class Linter
     public const RESPONSE_EXCEPTIONS = [
         'Session' => ['token' => 'the session token is the point of POST /v2/sessions and is returned exactly once'],
         'PlayerCreated' => ['username' => 'POST /v2/players returns the final (possibly suffixed) login name once, officer tier, to the creating officer (W-01, P3-23d); no read returns it'],
+        'SelfRegistration' => ['username' => 'POST /v2/self-registration-links/{link_token}/registrations returns the final (possibly suffixed) login name once, to the newcomer who registered (W-23, P3-46a); no read returns it'],
     ];
 
     /** SC-05: rendered by ErrorBoundary, not by the Presenter, so tier-driven `required` does not apply. */
