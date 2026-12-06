@@ -51,7 +51,10 @@ rapi-doc { display: block; width: 100%; height: calc(100vh - 190px); min-height:
 	var el = document.getElementById('ad-rapidoc');
 	if (!el) return;
 	// Try-it calls the page's own origin, never the production URL listed in the spec's servers.
+	// RapiDoc 12 uses server-url only when default-api-server names the same URL; without it the
+	// spec's own production server is selected and Try-it would call production (CSP then blocks it).
 	el.setAttribute('server-url', location.origin + '/api');
+	el.setAttribute('default-api-server', location.origin + '/api');
 	var root = document.documentElement;
 	function tok(name, fallback) {
 		var v = getComputedStyle(root).getPropertyValue(name).trim();
