@@ -10,12 +10,19 @@
  *     # /etc/cron.d/ork-api-maintenance
  *     15 3 * * * www-data /usr/bin/php /var/www/ORK3/bin/api-maintenance.php >> /var/log/ork-api-maintenance.log 2>&1
  *
- * The daily run does five things: ApiAudit::purge_expired() (flushes any burst aggregates
+ * The daily run does six things: ApiAudit::purge_expired() (flushes any burst aggregates
  * left in memcached, then applies the 400-day retention and the 90-day IP truncation, overview
  * 6.6); ApiKey::expire_pending_requests() (revokes acting-key requests the owner did not answer
  * in 7 days, writes the key.request_expired audit row and tells the owner); ApiIdempotency::
- * purge_expired(); the respondent purge below; and ApiActorSession::purge_stale() (the crash
- * backstop for actor sessions).
+ * purge_expired(); the respondent purge below; ApiActorSession::purge_stale() (the crash
+ * backstop for actor sessions); and the database clock check (CL-P3D): every "today" rule of the
+ * API reads the database clock as UTC, so the step fails (exit 1) when NOW() is more than a
+ * minute off UTC_TIMESTAMP(). Run it alone after a deploy or a database move:
+ *
+ *     php bin/api-maintenance.php --only=db-clock
+ *
+ * Nothing checks the clock at boot: a per-request query would cost every call, and a failing
+ * check there could only refuse requests.
  *
  * Two steps also have their own hourly lines. The actor-session backstop (F-15 ruling),
  * `--only=actor-sessions`; and the respondent purge (CL-P3C), `--only=respondent-idempotency`:
@@ -40,7 +47,26 @@ require_once dirname(__DIR__) . '/startup.php';
 require_once dirname(__DIR__) . '/orkservice/Api/autoload.php';
 
 /** The values `--only=` accepts. */
-const API_MAINTENANCE_ONLY = ['actor-sessions', 'respondent-idempotency'];
+const API_MAINTENANCE_ONLY = ['actor-sessions', 'respondent-idempotency', 'db-clock'];
+
+/** Largest gap, in seconds, between the database's NOW() and UTC that still counts as a UTC clock. */
+const API_MAINTENANCE_DB_CLOCK_TOLERANCE = 60;
+
+/**
+ * CL-P3D: every "today" rule of API v2 (no award dated after today, court finalize, the cluster cap) reads the DATABASE
+ * clock and assumes it is UTC (ApiDataAwards::db_today). Returns the offset in seconds (about 0 for a UTC clock); throws when the
+ * database's NOW() is more than a minute away from UTC, so the step fails and the run exits 1.
+ *
+ * @param callable|null $offset test seam: fn(): int seconds, replacing ApiDataAwards::db_clock_offset_seconds()
+ */
+function api_maintenance_check_db_clock(?callable $offset = null): int
+{
+    $seconds = $offset !== null ? (int)$offset() : (new ApiDataAwards())->db_clock_offset_seconds();
+    if (abs($seconds) > API_MAINTENANCE_DB_CLOCK_TOLERANCE) {
+        throw new \RuntimeException('the database clock is ' . $seconds . ' seconds off UTC; API v2 date rules need a UTC database (time_zone)');
+    }
+    return $seconds;
+}
 
 /**
  * The operation ids of the routes flagged `x-ork-audit: respondent` (compiled to `audit => 'respondent'`).
@@ -80,16 +106,18 @@ function api_maintenance_purge_respondent_idempotency(): int
 function api_maintenance_run(string $only = '', ?array $steps = null): array
 {
     $respondent = ['respondent idempotency rows purged' => fn () => api_maintenance_purge_respondent_idempotency()];
+    $clock = ['database clock offset seconds' => fn () => api_maintenance_check_db_clock()];
     $steps ??= match ($only) {
         'actor-sessions' => ['actor sessions purged' => fn () => (new ApiActorSession())->purge_stale()],
         'respondent-idempotency' => $respondent,
+        'db-clock' => $clock,
         default => [
             'audit rows purged' => fn () => (new ApiAudit())->purge_expired(),
             'pending key requests expired' => fn () => (new ApiKey())->expire_pending_requests(),
             'idempotency rows purged' => fn () => (new ApiIdempotency())->purge_expired(),
         ] + $respondent + [
             'actor sessions purged' => fn () => (new ApiActorSession())->purge_stale(),
-        ],
+        ] + $clock,
     };
     $parts = [];
     $failed = 0;

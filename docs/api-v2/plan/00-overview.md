@@ -485,6 +485,7 @@ These steps need access agents do not have. Each is tracked on the H-14 checklis
 | `ORK_API_IDEMPOTENCY_SECRET` (CL-IDEM, Phase 3): a production value of at least 32 bytes, not the dev default. Without it every request carrying an `Idempotency-Key` answers 503 | Whoever deploys | GA (and every Phase 3 deploy: idempotency-required writes are unusable without it) |
 | Migration `2026-12-02-api-v2-qual-open-attempts.sql` (W-21, `ork_qual_open_attempt`): deploy it **before** the code. Until it runs, the qualification-test take routes answer 500 and grant nothing | Whoever deploys | The Phase 3 deploy that carries W-21 |
 | Cron for `bin/api-maintenance.php`: the daily line, plus the hourly `--only=actor-sessions` and `--only=respondent-idempotency` lines (CL-P3C: survey respondent idempotency records are kept up to about an hour, purged hourly; the lines are in the script's docblock) | Whoever deploys | GA |
+| The production database clock is UTC (`@@time_zone` UTC or SYSTEM on a UTC host): every "today" rule of v2 (no award dated after today, court finalize, the cluster cap) reads `CURDATE()` as UTC (CL-P3D). Check after each deploy or database move with `php bin/api-maintenance.php --only=db-clock` (exit 1 when `NOW()` is more than a minute off UTC); the daily run repeats it. Nothing checks it at boot | Whoever deploys | GA |
 
 Related project, outside this plan: upgrade the containers to PHP 8.3 or 8.4 (U4). v2 is not waiting on it and stays 8.1-compatible; once it lands, D3's swagger-php pin and the `php81` CI job can be revisited.
 
