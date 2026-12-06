@@ -22722,7 +22722,7 @@ window.orkEnsureGoogleMaps = (function() {
         show('pn-recovery-live', false);
         show('pn-recovery-expired', false);
         show('pn-recovery-loading', true);
-        $.ajax({ url: PnConfig.uir + 'PlayerAjax/recovery_code/' + PnConfig.playerId, method: 'POST', dataType: 'json',
+        $.ajax({ url: PnConfig.uir + 'PlayerAjax/recovery_code/' + PnConfig.playerId, type: 'POST', dataType: 'json',
                  headers: { 'X-Requested-With': 'XMLHttpRequest' } })
             .done(function(r) {
                 if (mine !== gen) return;  // closed while in flight: drop the code
@@ -22759,7 +22759,9 @@ window.orkEnsureGoogleMaps = (function() {
         if (ov) { ov.classList.remove('pn-open'); document.body.style.overflow = ''; }
         // Back to Update Account, edits and all, if that is where we came from.
         var acctOv = gid('pn-acct-overlay');
-        if (reopenAcct && acctOv) { acctOv.classList.add('pn-open'); document.body.style.overflow = 'hidden'; }
+        // Deferred: on Escape, Update Account's own key handler runs after this
+        // one and would close what we just reopened.
+        if (reopenAcct && acctOv) setTimeout(function() { acctOv.classList.add('pn-open'); document.body.style.overflow = 'hidden'; }, 0);
         reopenAcct = false;
     }
     window.pnOpenRecoveryModal = function() {
