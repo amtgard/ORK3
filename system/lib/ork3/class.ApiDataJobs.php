@@ -32,9 +32,10 @@ class ApiDataJobs extends Ork3
      * produce a reminder, so leaving it out gives the same result as looping every kingdom and park, with far fewer queries.
      * Only active kingdoms and parks are included.
      *
+     * @param list<int>|null $only_kingdom_ids limit to these kingdoms (null = all); lets a caller run the job for a subset
      * @return list<array{kingdom_id:int, park_id:int}>
      */
-    public function court_reminder_scopes(): array
+    public function court_reminder_scopes(?array $only_kingdom_ids = null): array
     {
         $this->db->Clear();
         $rs = $this->db->DataSet(
@@ -50,6 +51,10 @@ class ApiDataJobs extends Ork3
         $out = [];
         while ($rs && $rs->Next()) {
             $out[] = ['kingdom_id' => (int)$rs->kingdom_id, 'park_id' => (int)$rs->park_id];
+        }
+        if ($only_kingdom_ids !== null) {
+            $keep = array_map('intval', $only_kingdom_ids);
+            $out = array_values(array_filter($out, fn($s) => in_array($s['kingdom_id'], $keep, true)));
         }
         return $out;
     }
@@ -69,12 +74,12 @@ class ApiDataJobs extends Ork3
      *
      * @return array{scopes:int, sent:int, failed:int}|null
      */
-    public function run_court_reminders(): ?array
+    public function run_court_reminders(?array $only_kingdom_ids = null): ?array
     {
-        return $this->locked(self::LOCK_COURTS, function (): array {
+        return $this->locked(self::LOCK_COURTS, function () use ($only_kingdom_ids): array {
             $sent = 0;
             $failed = 0;
-            $scopes = $this->court_reminder_scopes();
+            $scopes = $this->court_reminder_scopes($only_kingdom_ids);
             foreach ($scopes as $s) {
                 try {
                     $sent += $this->notify_court_scope($s['kingdom_id'], $s['park_id']);
@@ -88,12 +93,20 @@ class ApiDataJobs extends Ork3
     }
 
     /** Players whose suspension end date has passed and is not cleared yet (what Player::_ClearSuspensions will clear). */
-    public function expired_suspension_count(): int
+    public function expired_suspension_count(?array $only_player_ids = null): int
     {
+        $and = '';
+        if ($only_player_ids !== null) {
+            $ids = array_values(array_filter(array_map('intval', $only_player_ids), fn($i) => $i > 0));
+            if (!$ids) {
+                return 0;
+            }
+            $and = ' AND mundane_id IN (' . implode(',', $ids) . ')';
+        }
         $this->db->Clear();
         $rs = $this->db->DataSet(
             'SELECT COUNT(*) AS c FROM ' . DB_PREFIX . 'mundane WHERE suspended_until < CURDATE()'
-            . " AND suspended_until IS NOT NULL AND suspended_until != '0000-00-00'"
+            . " AND suspended_until IS NOT NULL AND suspended_until != '0000-00-00'" . $and
         );
         $this->assertOk($rs, 'expired_suspension_count');
         return ($rs && $rs->Next()) ? (int)$rs->c : 0;
@@ -103,14 +116,15 @@ class ApiDataJobs extends Ork3
      * The sweep the roster read used to run: Player::_ClearSuspensions, then report how many rows it cleared. Returns null
      * when another run holds the lock.
      *
+     * @param list<int>|null $only_player_ids limit the sweep to these players (null = everyone, the cron default)
      * @return array{cleared:int}|null
      */
-    public function run_clear_expired_suspensions(): ?array
+    public function run_clear_expired_suspensions(?array $only_player_ids = null): ?array
     {
-        return $this->locked(self::LOCK_SUSPENSIONS, function (): array {
-            $before = $this->expired_suspension_count();
-            (new \Player())->_ClearSuspensions();
-            return ['cleared' => max(0, $before - $this->expired_suspension_count())];
+        return $this->locked(self::LOCK_SUSPENSIONS, function () use ($only_player_ids): array {
+            $before = $this->expired_suspension_count($only_player_ids);
+            (new \Player())->_ClearSuspensions($only_player_ids);
+            return ['cleared' => max(0, $before - $this->expired_suspension_count($only_player_ids))];
         });
     }
 

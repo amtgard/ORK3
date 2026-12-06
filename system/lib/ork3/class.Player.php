@@ -2738,9 +2738,16 @@ class Player extends Ork3
         }
     }
 
-    public function _ClearSuspensions()
+    public function _ClearSuspensions(?array $only_player_ids = null)
     {
         $sql = "update " . DB_PREFIX . "mundane set suspended = 0, suspended_by_id = null, suspended_at = null, suspended_until = null, suspension = null, suspension_propagates = 1 where suspended_until < curdate() and suspended_until is not null and suspended_until != '0000-00-00'";
+        if ($only_player_ids !== null) {
+            $ids = array_values(array_filter(array_map('intval', $only_player_ids), fn($i) => $i > 0));
+            if (!$ids) {
+                return;
+            }
+            $sql .= ' and mundane_id in (' . implode(',', $ids) . ')';
+        }
         $this->db->query($sql);
     }
 

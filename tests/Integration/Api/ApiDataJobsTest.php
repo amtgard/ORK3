@@ -70,11 +70,13 @@ final class ApiDataJobsTest extends ApiTestCase
     public function testTheFullRunIsIdempotent(): void
     {
         $jobs = new ApiDataJobs();
-        $first = $jobs->run_court_reminders();
+        $only = [$this->kingdom, $this->otherKingdom];
+        $first = $jobs->run_court_reminders($only);
         $this->assertIsArray($first);
-        $this->assertSame(0, $first['failed']);
+        $this->assertSame(2, $first['scopes']);
+        $this->assertSame(2, $first['sent']);
         $this->assertSame([1, 1], [$this->courtNotices($this->w->me), $this->courtNotices($this->w->other)]);
-        $second = $jobs->run_court_reminders();
+        $second = $jobs->run_court_reminders($only);
         $this->assertSame(0, $second['sent'], 'nothing is sent twice');
         $this->assertSame([1, 1], [$this->courtNotices($this->w->me), $this->courtNotices($this->w->other)]);
     }
@@ -86,8 +88,9 @@ final class ApiDataJobsTest extends ApiTestCase
         $this->w->fx->updatePlayer($this->w->me, ['suspended' => 1, 'suspended_until' => $past, 'suspension' => 'lapsed']);
         $this->w->fx->updatePlayer($this->w->other, ['suspended' => 1, 'suspended_until' => $future, 'suspension' => 'still']);
 
-        $r = (new ApiDataJobs())->run_clear_expired_suspensions();
+        $r = (new ApiDataJobs())->run_clear_expired_suspensions([$this->w->me, $this->w->other]);
         $this->assertIsArray($r);
+        $this->assertSame(1, $r['cleared']);
         $st = $this->pdo->prepare('SELECT suspended, suspended_until, suspension FROM ' . DB_PREFIX . 'mundane WHERE mundane_id = ?');
         $st->execute([$this->w->me]);
         $me = $st->fetch(PDO::FETCH_ASSOC);
@@ -97,7 +100,7 @@ final class ApiDataJobsTest extends ApiTestCase
         $other = $st->fetch(PDO::FETCH_ASSOC);
         $this->assertSame([1, $future, 'still'], [(int) $other['suspended'], $other['suspended_until'], $other['suspension']]);
 
-        $again = (new ApiDataJobs())->run_clear_expired_suspensions();
+        $again = (new ApiDataJobs())->run_clear_expired_suspensions([$this->w->me, $this->w->other]);
         $this->assertSame(0, $again['cleared'] ?? -1, 'a second run clears nothing more');
     }
 
