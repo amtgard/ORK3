@@ -393,21 +393,39 @@ class OrgManage
      */
     public function SetOwnConsent(int $mundaneId, ?int $name, ?int $email): array
     {
+        return $this->SetOwnConsentFields($mundaneId, array('name' => $name, 'email' => $email));
+    }
+
+    /**
+     * Like SetOwnConsent() but writes only the choices given ('name' and/or
+     * 'email' => null|0|1); the other column is left exactly as stored, so a
+     * save of one choice can never overwrite the other with a stale read.
+     */
+    public function SetOwnConsentFields(int $mundaneId, array $fields): array
+    {
         if ($mundaneId <= 0) {
             return $this->_deny('You must be signed in.');
         }
+        $fields = array_intersect_key($fields, array('name' => 1, 'email' => 1));
+        if (empty($fields)) {
+            return $this->_deny('Choose a sharing setting to save.');
+        }
         $prior = $this->_store()->_GetConsent(array($mundaneId));
-        if (!$this->_store()->_SetConsent($mundaneId, $name, $email)) {
+        if (!$this->_store()->_SetConsentFields($mundaneId, $fields)) {
             return $this->_deny('Sharing choices must be unset, yes or no.');
         }
+        $params = array('mundane_id' => $mundaneId);
+        foreach ($fields as $k => $v) {
+            $params[$k . '_consent'] = $v;
+        }
         $this->_audit(
-            __FUNCTION__,
+            'SetOwnConsent',
             $mundaneId,
-            array('mundane_id' => $mundaneId, 'name_consent' => $name, 'email_consent' => $email),
+            $params,
             'Player',
             $mundaneId,
             $prior[$mundaneId] ?? null,
-            array('name' => $name, 'email' => $email)
+            $fields
         );
         // Consent applies wherever the player appears; v1 org data is global.
         $this->_bust('global', 0);

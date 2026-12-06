@@ -805,6 +805,8 @@ html[data-theme="dark"] .pn-hero-pride .pn-persona{text-shadow:0 0 2px rgba(0,0,
 .pn-orgc-status-busy{color:#718096}
 .pn-orgc-status-ok{color:#276749}
 .pn-orgc-status-err{color:#c53030}
+.pn-orgc-restricted{margin:0 0 12px;padding:8px 10px;font-size:12px;line-height:1.5;background:#fef5e7;border:1px solid #f6ad55;border-radius:6px;color:#7b341e}
+.pn-orgc-restricted i{margin-right:4px}
 @media(max-width:480px){
 	.pn-orgc-seg{display:flex;flex:1 1 100%}
 	.pn-orgc-status{flex:1 1 100%;min-height:1.4em}
@@ -981,6 +983,7 @@ html[data-theme="dark"] .pn-orgc-opt:hover span { background: rgba(255,255,255,0
 html[data-theme="dark"] .pn-orgc-opt input:checked + span { background: rgba(99,179,237,0.18); color: var(--ork-text); }
 html[data-theme="dark"] .pn-orgc-status-ok { color: #9ae6b4; }
 html[data-theme="dark"] .pn-orgc-status-err { color: #feb2b2; }
+html[data-theme="dark"] .pn-orgc-restricted { background: rgba(246,173,85,0.12); border-color: rgba(246,173,85,0.45); color: #fbd38d; }
 
 /* Design modal title icon + About→Beltline toggle */
 /* .pn-modal-title-icon already uses --pn-accent via the light rule; no dark override needed */
@@ -3673,7 +3676,7 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: #63b
 						</label>
 					</div>
 				</div>
-				<?php if ($isOwnProfile) { include __DIR__ . '/_pn_org_consent.tpl'; } ?>
+				<?php if ($isOwnProfile) { $OrgConsentRestricted = $_isRestricted; include __DIR__ . '/_pn_org_consent.tpl'; } ?>
 			</div>
 
 			<!-- Photo Focus Panel -->
@@ -4248,38 +4251,55 @@ var PnBannerConfig = {
 
 // ---- Org structure: "Public staff pages" sharing choices (own profile only) ----
 // Each choice saves on change: POST form-encoded to PlayerAjax/setorgconsent
-// with X-CSRF-Token. 'default' clears the choice (NULL). The radio flips
-// immediately and reverts if the save fails.
+// with X-CSRF-Token, sending only the changed field. 'default' clears the
+// choice (NULL). The radio flips immediately and reverts if the save fails.
+// One save at a time: the whole section is disabled while a save is in
+// flight, and a successful save re-syncs BOTH choices from the server.
 (function() {
 	if (!PnConfig.orgConsentEnabled) return;
-	var LABELS = { 'default': 'Default', '1': 'Share', '0': "Don't share" };
-	var fields = document.querySelectorAll('#pn-orgc .pn-orgc-field');
-	Array.prototype.forEach.call(fields, function(fs) {
-		var field  = fs.getAttribute('data-field');
+	var LABELS  = { 'default': 'Default', '1': 'Share', '0': "Don't share" };
+	var NETWORK = 'Your choice could not be saved. Check your connection and try again.';
+	var section = document.getElementById('pn-orgc');
+	if (!section) return;
+	var fieldsets = Array.prototype.slice.call(section.querySelectorAll('.pn-orgc-field'));
+	var byField = {};
+	var timers  = {};
+	var busy    = false;
+	fieldsets.forEach(function(fs) { byField[fs.getAttribute('data-field')] = fs; });
+	function toVal(v) { return (v === null || v === undefined) ? 'default' : String(v); }
+	function setStatus(fs, msg, kind) {
+		var f = fs.getAttribute('data-field');
 		var status = fs.querySelector('.pn-orgc-status');
-		var timer  = null;
-		function setStatus(msg, kind) {
-			clearTimeout(timer);
-			status.textContent = msg;
-			status.className = 'pn-orgc-status' + (kind ? ' pn-orgc-status-' + kind : '');
-			if (kind === 'ok') {
-				timer = setTimeout(function() { status.textContent = ''; status.className = 'pn-orgc-status'; }, 3000);
-			}
+		clearTimeout(timers[f]);
+		status.textContent = msg;
+		status.className = 'pn-orgc-status' + (kind ? ' pn-orgc-status-' + kind : '');
+		if (kind === 'ok') {
+			timers[f] = setTimeout(function() { status.textContent = ''; status.className = 'pn-orgc-status'; }, 3000);
 		}
-		function select(val) {
-			var r = fs.querySelector('input[type="radio"][value="' + val + '"]');
-			if (r) r.checked = true;
-			fs.setAttribute('data-current', val);
-		}
+	}
+	function select(fs, val) {
+		var r = fs.querySelector('input[type="radio"][value="' + val + '"]');
+		if (r) r.checked = true;
+		fs.setAttribute('data-current', val);
+	}
+	function setBusy(on) {
+		busy = on;
+		section.classList.toggle('pn-orgc-busy', on);
+		fieldsets.forEach(function(fs) { fs.disabled = on; });
+	}
+	function ServerError(msg) { this.serverMessage = msg; }
+	fieldsets.forEach(function(fs) {
+		var field = fs.getAttribute('data-field');
 		fs.addEventListener('change', function(e) {
 			var input = e.target;
 			if (!input || input.type !== 'radio') return;
 			var prev = fs.getAttribute('data-current') || 'default';
 			var next = input.value;
+			if (busy) { select(fs, prev); return; }
 			if (next === prev) return;
-			select(next);
-			fs.disabled = true;
-			setStatus('Saving…', 'busy');
+			select(fs, next);
+			setBusy(true);
+			setStatus(fs, 'Saving\u2026', 'busy');
 			var body = new URLSearchParams();
 			body.append(field, next);
 			fetch(PnConfig.uir + 'PlayerAjax/setorgconsent', {
@@ -4292,21 +4312,24 @@ var PnBannerConfig = {
 				body: body.toString()
 			})
 			.then(function(r) {
-				return r.json().catch(function() { throw new Error(''); });
+				return r.json().catch(function() { throw new ServerError(''); });
 			})
 			.then(function(d) {
-				if (!d || !d.ok) throw new Error((d && d.error) || '');
-				var saved = d.consent ? d.consent[field] : null;
-				var val = (saved === null || saved === undefined) ? 'default' : String(saved);
-				select(val);
-				setStatus('Saved: ' + (LABELS[val] || val) + '.', 'ok');
+				if (!d || !d.ok) throw new ServerError((d && d.error) || '');
+				var c = d.consent || {};
+				Object.keys(byField).forEach(function(f) {
+					if (Object.prototype.hasOwnProperty.call(c, f)) select(byField[f], toVal(c[f]));
+				});
+				var val = fs.getAttribute('data-current');
+				setStatus(fs, 'Saved: ' + (LABELS[val] || val) + '.', 'ok');
 			})
 			.catch(function(err) {
-				select(prev);
-				setStatus((err && err.message) || 'Your choice could not be saved. Check your connection and try again.', 'err');
+				select(fs, prev);
+				var msg = (err instanceof ServerError && err.serverMessage) ? err.serverMessage : NETWORK;
+				setStatus(fs, msg, 'err');
 			})
 			.then(function() {
-				fs.disabled = false;
+				setBusy(false);
 			});
 		});
 	});

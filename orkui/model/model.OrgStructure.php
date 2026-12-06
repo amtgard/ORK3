@@ -105,6 +105,11 @@ class Model_OrgStructure extends Model
         return $this->OrgManage->SetOwnConsent((int)$mundaneId, $name, $email);
     }
 
+    public function set_own_consent_fields($mundaneId, array $fields)
+    {
+        return $this->OrgManage->SetOwnConsentFields((int)$mundaneId, $fields);
+    }
+
     public function own_consent($mundaneId)
     {
         return $this->OrgManage->OwnConsent((int)$mundaneId);

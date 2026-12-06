@@ -6,6 +6,9 @@
  * Input: $OrgConsent = ['name' => ?int, 'email' => ?int] from
  * Controller_Player::org_consent_page_data() — null for anyone who is not
  * viewing their own profile, in which case nothing is rendered.
+ * $OrgConsentRestricted = the player's "Restrict Mundane Name Visibility"
+ * flag: restricted players are left off public staff pages entirely, so a
+ * notice says these choices only apply once the restriction is lifted.
  * Saved immediately by the pn-orgc script in Playernew_index.tpl, which posts
  * to PlayerAjax/setorgconsent ('default' = unset/NULL, '1' = share, '0' = don't).
  */
@@ -26,6 +29,12 @@ $_pnOrgcOptions = ['default' => 'Default', '1' => 'Share', '0' => "Don't share"]
 ?>
 <div class="pn-orgc" id="pn-orgc">
 	<div class="pn-section-heading">Public staff pages</div>
+	<?php if (!empty($OrgConsentRestricted)): ?>
+	<div class="pn-orgc-restricted" id="pn-orgc-restricted">
+		<i class="fas fa-lock"></i>
+		While your name visibility is restricted you won't appear on public staff pages at all; these choices take effect if you lift the restriction.
+	</div>
+	<?php endif; ?>
 	<div class="pn-design-hint pn-orgc-intro">If you hold a staff position, your persona is always shown on public staff pages. These choices decide whether your real name and email are shown there too. They save as soon as you pick one.</div>
 	<?php foreach ($_pnOrgcFields as $_f => $_meta):
 		$_v   = $OrgConsent[$_f] ?? null;

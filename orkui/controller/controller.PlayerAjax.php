@@ -812,11 +812,11 @@ class Controller_PlayerAjax extends Controller
         if (!$csrfOk) {
             return ['ok' => false, 'error' => 'Invalid or expired request token. Reload the page and try again.'];
         }
-        $current = $org->own_consent($uid);
-        $values  = [];
+        // Only the submitted choices are written (a per-column upsert), so a
+        // save of one can never put a stale value back into the other.
+        $values = [];
         foreach (['name', 'email'] as $k) {
             if (!array_key_exists($k, $post)) {
-                $values[$k] = $current[$k] ?? null;
                 continue;
             }
             $v = is_string($post[$k]) ? strtolower(trim($post[$k])) : $post[$k];
@@ -830,7 +830,10 @@ class Controller_PlayerAjax extends Controller
                 return ['ok' => false, 'error' => 'Sharing choices must be default, 1 (share) or 0 (do not share).'];
             }
         }
-        $r = $org->set_own_consent($uid, $values['name'], $values['email']);
+        if (empty($values)) {
+            return ['ok' => true, 'consent' => $org->own_consent($uid)];
+        }
+        $r = $org->set_own_consent_fields($uid, $values);
         if (empty($r['ok'])) {
             return ['ok' => false, 'error' => (string)($r['error'] ?? 'Your sharing choices could not be saved.')];
         }

@@ -536,25 +536,55 @@ class OrgStore extends Ork3
      */
     public function _SetConsent(int $mundaneId, ?int $name, ?int $email)
     {
-        if ($mundaneId <= 0 || !$this->_validConsent($name) || !$this->_validConsent($email)) {
+        return $this->_SetConsentFields($mundaneId, array('name' => $name, 'email' => $email));
+    }
+
+    /**
+     * Upsert only the consent columns given: $fields holds 'name' and/or
+     * 'email' => null (unset), 0 or 1. A column not given is never written
+     * (a new row leaves it NULL), so saving one choice can never overwrite the
+     * other with a stale value. Unknown keys or an empty set are rejected.
+     */
+    public function _SetConsentFields(int $mundaneId, array $fields)
+    {
+        $cols = array('name' => 'name_consent', 'email' => 'email_consent');
+        if ($mundaneId <= 0 || empty($fields) || array_diff_key($fields, $cols)) {
             return false;
+        }
+        foreach ($fields as $v) {
+            if (!$this->_validConsent($v)) {
+                return false;
+            }
         }
         if (!$this->_mundaneExists($mundaneId)) {
             return false;
         }
         $this->db->Clear();
-        $this->db->mundane_id    = $mundaneId;
-        $this->db->name_consent  = $name;
-        $this->db->email_consent = $email;
+        $this->db->mundane_id = $mundaneId;
+        $names = array('mundane_id');
+        $binds = array(':mundane_id');
+        $sets  = array();
+        foreach ($fields as $k => $v) {
+            $col = $cols[$k];
+            $this->db->$col = $v;
+            $names[] = $col;
+            $binds[] = ':' . $col;
+            $sets[]  = $col . ' = VALUES(' . $col . ')';
+        }
         if (!$this->db->ExecuteChecked(
-            'INSERT INTO ' . DB_PREFIX . 'org_consent (mundane_id, name_consent, email_consent)'
-            . ' VALUES (:mundane_id, :name_consent, :email_consent)'
-            . ' ON DUPLICATE KEY UPDATE name_consent = VALUES(name_consent), email_consent = VALUES(email_consent)'
+            'INSERT INTO ' . DB_PREFIX . 'org_consent (' . implode(', ', $names) . ')'
+            . ' VALUES (' . implode(', ', $binds) . ')'
+            . ' ON DUPLICATE KEY UPDATE ' . implode(', ', $sets)
         )) {
             return false;
         }
         $got = $this->_GetConsent(array($mundaneId));
-        return isset($got[$mundaneId]) && $got[$mundaneId]['name'] === $name && $got[$mundaneId]['email'] === $email;
+        foreach ($fields as $k => $v) {
+            if (!isset($got[$mundaneId]) || $got[$mundaneId][$k] !== $v) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /* ------------------------------------------------------------------

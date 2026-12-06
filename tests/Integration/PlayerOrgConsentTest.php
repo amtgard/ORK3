@@ -58,9 +58,10 @@ final class PlayerOrgConsentTest extends TestCase
         return Controller_PlayerAjax::org_consent_payload($this->org, $uid, $post, true, true);
     }
 
-    private function renderPartial(?array $consent): string
+    private function renderPartial(?array $consent, bool $restricted = false): string
     {
         $OrgConsent = $consent;
+        $OrgConsentRestricted = $restricted;
         ob_start();
         include DIR_TEMPLATE . 'revised-frontend/_pn_org_consent.tpl';
 
@@ -179,7 +180,7 @@ final class PlayerOrgConsentTest extends TestCase
     public function testProfileTemplateGatesSectionOnOwnProfile(): void
     {
         $tpl = (string) file_get_contents(DIR_TEMPLATE . 'revised-frontend/Playernew_index.tpl');
-        $this->assertStringContainsString("<?php if (\$isOwnProfile) { include __DIR__ . '/_pn_org_consent.tpl'; } ?>", $tpl);
+        $this->assertStringContainsString("<?php if (\$isOwnProfile) { \$OrgConsentRestricted = \$_isRestricted; include __DIR__ . '/_pn_org_consent.tpl'; } ?>", $tpl);
         $this->assertSame(1, substr_count($tpl, '_pn_org_consent.tpl'));
         $this->assertStringContainsString(
             "orgConsentEnabled: <?= (!empty(\$isOwnProfile) && is_array(\$OrgConsent ?? null) && !empty(\$OrgConsentCsrf)) ? 'true' : 'false' ?>",
@@ -190,5 +191,110 @@ final class PlayerOrgConsentTest extends TestCase
         $this->assertStringContainsString("'X-CSRF-Token': PnConfig.orgConsentCsrf", $tpl);
         $this->assertStringContainsString("'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8'", $tpl);
         $this->assertStringContainsString('html[data-theme="dark"] .pn-orgc-opt input:checked + span', $tpl);
+        $this->assertStringContainsString('html[data-theme="dark"] .pn-orgc-restricted', $tpl);
+        // One save at a time across BOTH fieldsets, and both re-synced from the server's answer.
+        $this->assertStringContainsString('fieldsets.forEach(function(fs) { fs.disabled = on; });', $tpl);
+        $this->assertStringContainsString('if (busy) { select(fs, prev); return; }', $tpl);
+        $this->assertStringContainsString('Object.keys(byField).forEach(function(f) {', $tpl);
+        // Raw browser errors ("Failed to fetch") never reach the user; only server-reported messages do.
+        $this->assertStringContainsString('(err instanceof ServerError && err.serverMessage) ? err.serverMessage : NETWORK', $tpl);
+    }
+
+    public function testRestrictedOwnProfileShowsNotice(): void
+    {
+        $html = $this->renderPartial(['name' => 1, 'email' => null], true);
+        $this->assertStringContainsString('id="pn-orgc-restricted"', $html);
+        $this->assertStringContainsString(
+            "While your name visibility is restricted you won't appear on public staff pages at all; these choices take effect if you lift the restriction.",
+            $html
+        );
+        $this->assertMatchesRegularExpression('/name="pn-orgc-name" value="1" checked \/>/', $html, 'controls stay enabled');
+        $this->assertStringNotContainsString('disabled', $html);
+
+        $this->assertStringNotContainsString('pn-orgc-restricted', $this->renderPartial(['name' => 1, 'email' => null], false));
+    }
+
+    /* ------------------------------------------ field isolation (lost update) */
+
+    public function testSavingOneChoiceNeverAltersTheOther(): void
+    {
+        $cases = [
+            // [start name, start email, field, sent, expected name, expected email]
+            ['1', '1', 'name', 'default', null, 1],
+            ['1', '0', 'name', 'default', null, 0],
+            ['0', '1', 'email', 'default', 0, null],
+            ['1', '0', 'email', 'default', 1, null],
+            ['default', '1', 'name', '0', 0, 1],
+            ['0', 'default', 'email', '1', 0, 1],
+            ['1', '1', 'email', '0', 1, 0],
+        ];
+        foreach ($cases as [$n0, $e0, $field, $sent, $n1, $e1]) {
+            $this->assertTrue($this->save($this->me, ['name' => $n0, 'email' => $e0])['ok']);
+            $r = $this->save($this->me, [$field => $sent]);
+            $this->assertTrue($r['ok'], json_encode($r));
+            $label = "start $n0/$e0, $field=$sent";
+            $this->assertSame(['name' => $n1, 'email' => $e1], $r['consent'], $label);
+            $raw = $this->fixture->rawConsent($this->me);
+            $this->assertSame($n1, $raw['name_consent'] === null ? null : (int) $raw['name_consent'], $label);
+            $this->assertSame($e1, $raw['email_consent'] === null ? null : (int) $raw['email_consent'], $label);
+        }
+    }
+
+    public function testFirstSaveOfOneChoiceLeavesTheOtherUnset(): void
+    {
+        $r = $this->save($this->me, ['email' => '0']);
+        $this->assertTrue($r['ok'], json_encode($r));
+        $raw = $this->fixture->rawConsent($this->me);
+        $this->assertNull($raw['name_consent']);
+        $this->assertSame(0, (int) $raw['email_consent']);
+    }
+
+    /**
+     * The reviewed race: request A (email -> 0) lands while request B
+     * (name -> 1) holds a stale read of email = 1. The stale value must never
+     * be written back: the endpoint writes only the submitted column.
+     */
+    public function testStaleReadOfTheOtherChoiceIsNeverWrittenBack(): void
+    {
+        $this->assertTrue($this->save($this->me, ['name' => 'default', 'email' => '1'])['ok']);
+        $real = $this->org;
+        $stale = new class ($real) {
+            public function __construct(private Model_OrgStructure $real)
+            {
+            }
+
+            public function own_consent($mid): array
+            {
+                return ['name' => null, 'email' => 1];
+            }
+
+            public function set_own_consent($mid, $name, $email): array
+            {
+                return $this->real->set_own_consent($mid, $name, $email);
+            }
+
+            public function set_own_consent_fields($mid, array $fields): array
+            {
+                return $this->real->set_own_consent_fields($mid, $fields);
+            }
+        };
+        $this->assertTrue($this->save($this->me, ['email' => '0'])['ok'], 'request A lands');
+        $r = Controller_PlayerAjax::org_consent_payload($stale, $this->me, ['name' => '1'], true, true);
+        $this->assertTrue($r['ok'], json_encode($r));
+        $this->assertSame(['name' => 1, 'email' => 0], $real->own_consent($this->me), "email stays Don't share");
+    }
+
+    public function testFieldWritesRejectBadInput(): void
+    {
+        $this->assertFalse($this->org->set_own_consent_fields($this->me, [])['ok']);
+        $this->assertFalse($this->org->set_own_consent_fields($this->me, ['name' => 2])['ok']);
+        $this->assertFalse($this->org->set_own_consent_fields(0, ['name' => 1])['ok']);
+        $store = new OrgStore();
+        $this->assertFalse($store->_SetConsentFields($this->me, ['bogus' => 1]));
+        $this->assertFalse($store->_SetConsentFields($this->me, []));
+        $this->assertNull($this->fixture->rawConsent($this->me), 'nothing written');
+        // The two-column form keeps working for its callers.
+        $this->assertTrue($this->org->set_own_consent($this->me, 1, null)['ok']);
+        $this->assertSame(['name' => 1, 'email' => null], $this->org->own_consent($this->me));
     }
 }
