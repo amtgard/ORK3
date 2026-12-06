@@ -152,6 +152,7 @@ final class EventOccurrencesResource
             'ork-cost' => 1,
             'ork-cache' => 60,
             'ork-actor-adds' => 'counts for occurrences of draft events the caller may manage (the response is then `private, no-store`)',
+            'ork-replaces' => ['Event/GetRsvpCounts'],
         ]
     )]
     public function rsvpCounts(Request $request, Context $ctx): Result
@@ -210,7 +211,7 @@ final class EventOccurrencesResource
             new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
-        x: ['ork-scope' => 'account', 'ork-policy' => ['name' => 'authenticated'], 'ork-cost' => 5]
+        x: ['ork-scope' => 'account', 'ork-policy' => ['name' => 'authenticated'], 'ork-cost' => 5, 'ork-replaces' => ['Event/PlayAmtgard']]
     )]
     public function nearby(Request $request, Context $ctx): Result
     {

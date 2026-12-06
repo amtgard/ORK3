@@ -61,7 +61,7 @@ final class EventRsvpsResource
                 ['name' => 'event.cap', 'event' => 'path.event_id', 'occurrence' => 'path.occurrence_id', 'cap' => 'attendance'],
             ]],
             'ork-cost' => 1,
-            'ork-replaces' => ['Event/GetRsvpList'],
+            'ork-replaces' => ['Event/GetRsvpList', 'Event/GetRsvpStatus'],
         ]
     )]
     public function listRsvps(Request $request, Context $ctx): Result

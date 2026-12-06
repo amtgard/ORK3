@@ -47,7 +47,7 @@ final class KingdomsResource
             'ork-policy' => ['name' => 'public'],
             'ork-cost' => 1,
             'ork-cache' => 300,
-            'ork-replaces' => ['Kingdom/GetKingdoms', 'Search/Kingdom'],
+            'ork-replaces' => ['Kingdom/GetKingdoms', 'Search/Kingdom', 'SearchService/Kingdom', 'Kingdom/GetKingdomByAbbreviation'],
         ]
     )]
     public function list(Request $request, Context $ctx): Result
@@ -138,7 +138,7 @@ final class KingdomsResource
             'ork-policy' => ['name' => 'public'],
             'ork-cost' => 1,
             'ork-cache' => 300,
-            'ork-replaces' => ['Kingdom/GetPrincipalities'],
+            'ork-replaces' => ['Kingdom/GetPrincipalities', 'Kingdom/GetFamilyKingdomIds'],
         ]
     )]
     public function listPrincipalities(Request $request, Context $ctx): Result

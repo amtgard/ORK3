@@ -1732,6 +1732,9 @@
                     "name": "authenticated"
                 },
                 "x-ork-cost": 5,
+                "x-ork-replaces": [
+                    "Event/PlayAmtgard"
+                ],
                 "tags": [
                     "Search and discovery"
                 ]
@@ -2103,6 +2106,9 @@
                 },
                 "x-ork-cost": 1,
                 "x-ork-cache": 86400,
+                "x-ork-replaces": [
+                    "Pronoun/GetPronounList"
+                ],
                 "tags": [
                     "Reference data"
                 ]
@@ -2177,6 +2183,9 @@
                 },
                 "x-ork-cost": 1,
                 "x-ork-cache": 3600,
+                "x-ork-replaces": [
+                    "Report/GetVotingRules"
+                ],
                 "tags": [
                     "Reference data"
                 ]
@@ -2214,6 +2223,9 @@
                 },
                 "x-ork-cost": 1,
                 "x-ork-cache": 86400,
+                "x-ork-replaces": [
+                    "EventPlanning/GetScheduleCategories"
+                ],
                 "tags": [
                     "Reference data"
                 ]
@@ -4822,7 +4834,9 @@
                 "x-ork-cache": 300,
                 "x-ork-replaces": [
                     "Kingdom/GetKingdoms",
-                    "Search/Kingdom"
+                    "Search/Kingdom",
+                    "SearchService/Kingdom",
+                    "Kingdom/GetKingdomByAbbreviation"
                 ],
                 "tags": [
                     "Kingdoms"
@@ -5070,7 +5084,8 @@
                 "x-ork-cost": 1,
                 "x-ork-cache": 300,
                 "x-ork-replaces": [
-                    "Kingdom/GetPrincipalities"
+                    "Kingdom/GetPrincipalities",
+                    "Kingdom/GetFamilyKingdomIds"
                 ],
                 "tags": [
                     "Kingdoms"
@@ -5513,6 +5528,9 @@
                 },
                 "x-ork-cost": 1,
                 "x-ork-cache": 3600,
+                "x-ork-replaces": [
+                    "Report/GetVotingRules"
+                ],
                 "tags": [
                     "Kingdoms"
                 ]
@@ -5804,7 +5822,8 @@
                 "x-ork-cost": 1,
                 "x-ork-cache": 300,
                 "x-ork-replaces": [
-                    "Search/Park"
+                    "Search/Park",
+                    "SearchService/Park"
                 ],
                 "tags": [
                     "Parks"
@@ -6726,7 +6745,8 @@
                 "x-ork-cost": 1,
                 "x-ork-cache": 300,
                 "x-ork-replaces": [
-                    "Search/Unit"
+                    "Search/Unit",
+                    "SearchService/Unit"
                 ],
                 "tags": [
                     "Units"
@@ -10852,6 +10872,7 @@
                 "x-ork-cost": 1,
                 "x-ork-replaces": [
                     "SearchService/Event",
+                    "Search/Event",
                     "Event/GetEvents"
                 ],
                 "tags": [
@@ -12856,7 +12877,8 @@
                 },
                 "x-ork-cost": 1,
                 "x-ork-replaces": [
-                    "Event/GetRsvpList"
+                    "Event/GetRsvpList",
+                    "Event/GetRsvpStatus"
                 ],
                 "tags": [
                     "Event attendees"
@@ -12931,6 +12953,9 @@
                 "x-ork-cost": 1,
                 "x-ork-cache": 60,
                 "x-ork-actor-adds": "counts for occurrences of draft events the caller may manage (the response is then `private, no-store`)",
+                "x-ork-replaces": [
+                    "Event/GetRsvpCounts"
+                ],
                 "tags": [
                     "Event attendees"
                 ]
@@ -14873,7 +14898,9 @@
                 "x-ork-cost": 1,
                 "x-ork-cache": 3600,
                 "x-ork-replaces": [
-                    "Award/GetAwardList"
+                    "Award/GetAwardList",
+                    "Award/GetKnightAwardMap",
+                    "Award/GetParagonAwardIds"
                 ],
                 "tags": [
                     "Award catalogue"
@@ -15523,7 +15550,8 @@
                 "x-ork-cost": 5,
                 "x-ork-person-level": true,
                 "x-ork-replaces": [
-                    "Report/PlayerAwardRecommendations"
+                    "Report/PlayerAwardRecommendations",
+                    "Report/PlayerAwardRecommendationsPage"
                 ],
                 "tags": [
                     "Recommendations"

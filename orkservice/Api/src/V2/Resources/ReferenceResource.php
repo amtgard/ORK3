@@ -85,7 +85,7 @@ final class ReferenceResource
             new OA\Response(response: 200, description: 'The pronoun sets.', content: new OA\JsonContent(ref: '#/components/schemas/PronounListEnvelope')),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
-        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 86400]
+        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 86400, 'ork-replaces' => ['Pronoun/GetPronounList']]
     )]
     public function listPronouns(Request $request, Context $ctx): Result
     {
@@ -137,7 +137,7 @@ final class ReferenceResource
             new OA\Response(response: 200, description: 'The categories, in display order.', content: new OA\JsonContent(ref: '#/components/schemas/ScheduleCategoryListEnvelope')),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
-        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 86400]
+        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 86400, 'ork-replaces' => ['EventPlanning/GetScheduleCategories']]
     )]
     public function listScheduleCategories(Request $request, Context $ctx): Result
     {
@@ -173,7 +173,7 @@ final class ReferenceResource
             new OA\Response(response: 200, description: 'One rule set per kingdom that has one.', content: new OA\JsonContent(ref: '#/components/schemas/VotingRuleSetListEnvelope')),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
-        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 3600]
+        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 3600, 'ork-replaces' => ['Report/GetVotingRules']]
     )]
     public function listVotingRules(Request $request, Context $ctx): Result
     {
@@ -199,7 +199,7 @@ final class ReferenceResource
             new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
-        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 3600]
+        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 3600, 'ork-replaces' => ['Report/GetVotingRules']]
     )]
     public function getKingdomVotingRules(Request $request, Context $ctx): Result
     {
@@ -259,7 +259,7 @@ final class ReferenceResource
             new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
-        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 3600, 'ork-replaces' => ['Award/GetAwardList']]
+        x: ['ork-scope' => 'public', 'ork-policy' => ['name' => 'public'], 'ork-cost' => 1, 'ork-cache' => 3600, 'ork-replaces' => ['Award/GetAwardList', 'Award/GetKnightAwardMap', 'Award/GetParagonAwardIds']]
     )]
     public function listAwards(Request $request, Context $ctx): Result
     {
