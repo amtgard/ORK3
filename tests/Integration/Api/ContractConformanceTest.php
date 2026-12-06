@@ -321,8 +321,8 @@ final class ContractConformanceTest extends ApiTestCase
                     $tiers['bridge']++;
                 } elseif ($this->sourceDefines($class, $method)) {
                     // Not on the JSON bridge: the replaced surface is a domain, model or website-ajax method. After V-06
-                    // the frozen list covers only bridge classes, so a bridge class must still be frozen.
-                    if ($frozen !== null && $isBridgeClass) {
+                    // the frozen list covers only bridge classes: a method the bridge can call today must still be frozen (a method of a bridge class that the bridge never exposed is a domain call, not a v1 endpoint).
+                    if ($frozen !== null && $isBridgeClass && in_array($key, $callable, true)) {
                         $missing[] = "$op: $entry (a bridge class, but the method is not in the frozen list)";
                     }
                     $tiers['source']++;
