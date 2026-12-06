@@ -59,6 +59,67 @@ class Controller_AdminApi extends Controller
         $this->data['KeyPageAjax'] = UIR . 'AdminApi/keysajax/';
     }
 
+    /** Route=AdminApi/usage: usage dashboards and the needs-attention panel (H-06, H-07). */
+    public function usage($p = null)
+    {
+        if (!$this->require_login('AdminApi/usage')) {
+            return;
+        }
+        $this->template = '../revised-frontend/AdminApi_usage.tpl';
+        $this->data['page_title'] = 'API Usage';
+        $this->data['suppress_third_party_scripts'] = true;
+        if (!headers_sent()) {
+            header('Cache-Control: no-store');
+            header("Content-Security-Policy: frame-ancestors 'none'; connect-src 'self'");
+        }
+        if (!$this->is_admin()) {
+            $this->data['UsageDenied'] = true;
+            $this->data['Error'] = 'Only ORK admins can view API usage.';
+            return;
+        }
+        $this->data['UsageDenied'] = false;
+        $this->data['UsageAjax'] = UIR . 'AdminApi/usageajax/';
+        $this->data['UsageKeysUrl'] = UIR . 'AdminApi/keys';
+    }
+
+    /** Route=AdminApi/usageajax/{overview|key/{id}|attention}?days=1|7|30|90 (GET, admin only). */
+    public function usageajax($p = null)
+    {
+        header('Content-Type: application/json');
+        header('Cache-Control: no-store');
+        echo json_encode($this->usage_dispatch((string)$p, strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET')), $this->read_input()));
+        exit;
+    }
+
+    /** The usageajax decision without exit(), for tests. Not routable (protected). */
+    protected function usage_dispatch(string $path, string $verb, array $input): array
+    {
+        $uid = (isset($this->session->user_id)) ? (int)$this->session->user_id : 0;
+        if ($uid <= 0) {
+            return ['status' => 5, 'error' => 'Not logged in.'];
+        }
+        if (!$this->is_admin()) {
+            return ['status' => 5, 'error' => 'Not authorized.'];
+        }
+        if ($verb !== 'GET') {
+            return ['status' => 1, 'error' => 'method_not_allowed', 'detail' => 'usage reads need GET'];
+        }
+        $parts = explode('/', trim($path, '/'), 2);
+        $action = strtolower($parts[0]);
+        $days = (int)($input['days'] ?? 7);
+        switch ($action) {
+            case 'overview':
+                return ['status' => 0] + $this->AdminApi->usage_overview($days);
+            case 'key':
+                $id = (int)($parts[1] ?? ($input['id'] ?? 0));
+                $r = $id > 0 ? $this->AdminApi->usage_key_detail($id, $days) : null;
+                return $r === null ? ['status' => 1, 'error' => 'not_found', 'detail' => 'No such key.'] : ['status' => 0] + $r;
+            case 'attention':
+                return ['status' => 0, 'items' => $this->AdminApi->attention_items()];
+        }
+        return ['status' => 1, 'error' => 'unknown_action'];
+    }
+
     // -----------------------------------------------------------------------
     // JSON actions
     // -----------------------------------------------------------------------
