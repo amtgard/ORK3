@@ -348,6 +348,12 @@
     "Heraldry/SetUnitHeraldry": [
         "setUnitHeraldry"
     ],
+    "IdpIntegration/BeginClaimOrkMail": [
+        "createIdpClaim"
+    ],
+    "IdpIntegration/ValidateClaimOrkCode": [
+        "verifyIdpClaim"
+    ],
     "Kingdom/CreateAward": [
         "createKingdomAward"
     ],

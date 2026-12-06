@@ -174,6 +174,6 @@ final class ContractTest extends TestCase
     {
         $this->assertSame('', constant(self::P . 'Policy::NAME'));
         $this->assertSame(['admin:read', 'admin:write', 'idp:integration'], constant(self::A . 'Scopes::PUBLISHABLE_FORBIDDEN'));
-        $this->assertSame(['admin:write'], constant(self::A . 'Scopes::ACTS_AS_OWNER_FORBIDDEN'));
+        $this->assertSame(['admin:write', 'idp:integration'], constant(self::A . 'Scopes::ACTS_AS_OWNER_FORBIDDEN'));
     }
 }

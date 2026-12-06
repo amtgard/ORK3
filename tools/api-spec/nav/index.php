@@ -103,4 +103,10 @@ return [
             'api-usage-and-audit',
         ],
     ],
+    [
+        'section' => 'Integrations',
+        'tags' => [
+            'identity-provider',
+        ],
+    ],
 ];

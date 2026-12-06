@@ -3818,6 +3818,69 @@ return [
             'deprecated',
         ],
     ],
+    'AwardCreateInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'minLength' => 1,
+                'maxLength' => 100,
+            ],
+            'is_ladder' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'default' => false,
+            ],
+            'is_title' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'default' => false,
+            ],
+            'title_class' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 1000,
+                'default' => 0,
+            ],
+            'peerage' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'none',
+                    'knight',
+                    'squire',
+                    'man_at_arms',
+                    'page',
+                    'lords_page',
+                    'master',
+                    'paragon',
+                    'apprentice',
+                    'kingdom_level_award',
+                ],
+                'default' => 'none',
+            ],
+            'officer_role' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'none',
+                    'kingdom',
+                    'park',
+                    'principality',
+                    'bod',
+                    'other_officer',
+                ],
+                'default' => 'none',
+            ],
+        ],
+        'required' => [
+            'name',
+        ],
+        'additionalProperties' => false,
+    ],
     'AwardGrantInput' => [
         'type' => 'object',
         'nullable' => false,
@@ -3893,6 +3956,57 @@ return [
             'kingdom_award_id',
             'given_by_id',
             'date',
+        ],
+        'additionalProperties' => false,
+    ],
+    'AwardPatch' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'minLength' => 1,
+                'maxLength' => 100,
+            ],
+            'title_class' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'minimum' => 0,
+                'maximum' => 1000,
+            ],
+            'peerage' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'none',
+                    'knight',
+                    'squire',
+                    'man_at_arms',
+                    'page',
+                    'lords_page',
+                    'master',
+                    'paragon',
+                    'apprentice',
+                    'kingdom_level_award',
+                ],
+            ],
+            'officer_role' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'none',
+                    'kingdom',
+                    'park',
+                    'principality',
+                    'bod',
+                    'other_officer',
+                ],
+            ],
+            'deprecated' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
         ],
         'additionalProperties' => false,
     ],
@@ -10641,6 +10755,75 @@ return [
             'has_heraldry',
             'url',
         ],
+    ],
+    'IdpClaimInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'send_nonce' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '^[!-~]+$',
+                'minLength' => 1,
+                'maxLength' => 512,
+            ],
+        ],
+        'required' => [
+            'send_nonce',
+        ],
+        'additionalProperties' => false,
+    ],
+    'IdpClaimVerification' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'player_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'idp_user_id' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'player_id',
+            'idp_user_id',
+        ],
+    ],
+    'IdpClaimVerificationInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'idp_user_id' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '^[!-~]+$',
+                'minLength' => 1,
+                'maxLength' => 64,
+            ],
+            'player_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 2147483647,
+            ],
+            'code' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '^[A-Za-z0-9]{16}$',
+            ],
+        ],
+        'required' => [
+            'idp_user_id',
+            'player_id',
+            'code',
+        ],
+        'additionalProperties' => false,
     ],
     'Kingdom' => [
         'type' => 'object',

@@ -94,7 +94,7 @@
         },
         {
             "name": "Award catalogue",
-            "description": "What can be given. [The global award catalogue](#award-catalogue--list-awards) lists every award; each kingdom keeps [its own catalogue](#award-catalogue--list-kingdom-awards) of the awards it gives. The Monarch and Prime Minister [add](#award-catalogue--create-kingdom-award), [remove](#award-catalogue--delete-kingdom-award) and [change](#award-catalogue--update-kingdom-award) kingdom awards. Award pickers use [the kingdom's awards, grouped](#award-catalogue--list-kingdom-award-options).\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+            "description": "What can be given. [The global award catalogue](#award-catalogue--list-awards) lists every award; each kingdom keeps [its own catalogue](#award-catalogue--list-kingdom-awards) of the awards it gives. The Monarch and Prime Minister [add](#award-catalogue--create-kingdom-award), [remove](#award-catalogue--delete-kingdom-award) and [change](#award-catalogue--update-kingdom-award) kingdom awards. The ORK administrators [add](#award-catalogue--create-award), [remove](#award-catalogue--delete-award) and [change](#award-catalogue--update-award) awards in the global catalogue. Award pickers use [the kingdom's awards, grouped](#award-catalogue--list-kingdom-award-options).\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
         },
         {
             "name": "Recommendations",
@@ -179,6 +179,10 @@
         {
             "name": "API usage and audit",
             "description": "For ORK admins watching the API. [Usage over a window](#api-usage-and-audit--get-admin-api-usage), [one key's usage](#api-usage-and-audit--get-admin-api-usage-key), [usage of the older JSON service](#api-usage-and-audit--get-admin-api-usage-v1) and [the community-app versions in use](#api-usage-and-audit--list-admin-app-versions) show who calls what. [The v2 API audit log](#api-usage-and-audit--list-admin-api-audit) and [the danger audit log](#api-usage-and-audit--list-admin-audit-log), filtered by [its methods](#api-usage-and-audit--list-admin-audit-log-methods), record sensitive actions.\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+        },
+        {
+            "name": "Identity provider",
+            "description": "For the Amtgard identity provider, with its own secret key (`idp:integration`) and no actor. A player links their sign-in account to their ORK record by proving their mailbox: [mail a claim code](#identity-provider--create-idp-claim) to the address on the player's record, then [check the code](#identity-provider--verify-idp-claim), which links the account to the player. Neither step tells whether a player, an address or a code exists.\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
         }
     ],
     "x-tagGroups": [
@@ -271,6 +275,12 @@
             "tags": [
                 "Admin dashboard",
                 "API usage and audit"
+            ]
+        },
+        {
+            "name": "Integrations",
+            "tags": [
+                "Identity provider"
             ]
         }
     ],
@@ -14401,6 +14411,186 @@
                 "x-ork-replaces": [
                     "Award/GetAwardList"
                 ],
+                "tags": [
+                    "Award catalogue"
+                ]
+            },
+            "post": {
+                "summary": "Add an award to the global catalogue",
+                "description": "Adds an award or title that kingdoms can then offer, and returns it. The name must not be used by another award (409). `is_ladder` and `is_title` are fixed now and cannot be changed later. Only ORK administrators may call this: the key must be a secret key that holds `admin:write` (an acting key never does), and the caller an ORK admin. An `Idempotency-Key` is required, so a retry never adds the award twice.\n\nAccess: scope `admin:write`; policy an ORK admin; cost 1; `Idempotency-Key` required.",
+                "operationId": "createAward",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/IdempotencyKey"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AwardCreateInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "The award was added.",
+                        "headers": {
+                            "Location": {
+                                "description": "Path of the new award.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AwardEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "admin:write",
+                "x-ork-policy": {
+                    "name": "admin"
+                },
+                "x-ork-cost": 1,
+                "x-ork-idempotent": "required",
+                "tags": [
+                    "Award catalogue"
+                ]
+            }
+        },
+        "/v2/awards/{award_id}": {
+            "delete": {
+                "summary": "Remove an award from the global catalogue",
+                "description": "Removes the award definition. It is refused with 409, and the counts of what still uses it, while any kingdom award, player award, court award or recommendation refers to it; nothing is ever removed with it. Retire an award that is in use by changing `deprecated` instead. Only ORK administrators may call this: the key must be a secret key that holds `admin:write`.\n\nAccess: scope `admin:write`; policy an ORK admin; cost 1.",
+                "operationId": "deleteAward",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/AwardId"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The award was removed."
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "admin:write",
+                "x-ork-policy": {
+                    "name": "admin"
+                },
+                "x-ork-cost": 1,
+                "tags": [
+                    "Award catalogue"
+                ]
+            },
+            "patch": {
+                "summary": "Change a catalogue award",
+                "description": "Changes the name, title class, peerage, office or deprecated flag that are sent and leaves the rest as they are; returns the award. `is_ladder` and `is_title` cannot be changed (422): flipping either would silently re-rank or re-label every award already given. A new name must not be used by another award (409). Once any kingdom or player holds the award its peerage and office cannot change (409). Only ORK administrators may call this: the key must be a secret key that holds `admin:write`.\n\nAccess: scope `admin:write`; policy an ORK admin; cost 1.",
+                "operationId": "updateAward",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/AwardId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AwardPatch"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The changed award.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AwardEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "admin:write",
+                "x-ork-policy": {
+                    "name": "admin"
+                },
+                "x-ork-cost": 1,
                 "tags": [
                     "Award catalogue"
                 ]
@@ -33256,6 +33446,136 @@
                     "API usage and audit"
                 ]
             }
+        },
+        "/v2/idp/claims": {
+            "post": {
+                "summary": "Mail a claim code to an ORK player",
+                "description": "For the Amtgard identity provider only. Send the send nonce the identity provider minted for one of its accounts and an ORK player; the ORK confirms the nonce with the identity provider, and mails a single-use 16-character code to the player's address on file. The code expires after 10 minutes and allows 8 tries; check it with `POST /idp/claims/verify`. The answer is 204 with no body whenever the nonce is accepted, whether or not a code was sent (no address on file, a suspended or Legend record, or too many codes to one address in the last hour), and takes about the same time either way, so it never tells whether a player or address exists. A nonce the identity provider does not vouch for is 422. Needs a secret key with `idp:integration`, without an actor: a key that acts as its owner, or a Bearer token, gets 403. 503 when outbound mail is not configured. An Idempotency-Key is optional and makes a retry mail once.\n\nAccess: scope `idp:integration`; policy any valid application key, no signed-in user needed; cost 5; `Idempotency-Key` optional.",
+                "operationId": "createIdpClaim",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/IdempotencyKey"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/IdpClaimInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "204": {
+                        "description": "The nonce was accepted; a code was mailed if the player can receive one."
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "idp:integration",
+                "x-ork-policy": {
+                    "name": "key"
+                },
+                "x-ork-person-level": false,
+                "x-ork-cost": 5,
+                "x-ork-idempotent": "optional",
+                "x-ork-replaces": [
+                    "IdpIntegration/BeginClaimOrkMail"
+                ],
+                "tags": [
+                    "Identity provider"
+                ]
+            }
+        },
+        "/v2/idp/claims/verify": {
+            "post": {
+                "summary": "Check a claim code and link the player",
+                "description": "For the Amtgard identity provider only. Send your account id, the ORK player and the code the player received; when it matches the newest live code mailed for that account and player, the ORK links the account to the player (the account can then sign in to the ORK as that player) and returns the pair. Letters are matched without regard to case. A code works once, for 10 minutes, and 8 wrong tries spend it. The account id is matched exactly, case included. Every refusal of a code (wrong, expired, spent, never sent, for another account or player, an unknown player, a Legend, a player suspended or banned since the code was sent) is the same 422, so the answer tells nothing about which players or codes exist. One identity provider account links one player: an account already linked to another player gets 409 and the code is not tried. A player has one link: proving the mailbox again from a new account moves that link to the new account, and the earlier account can no longer sign in as the player. Needs a secret key with `idp:integration`, without an actor: a key that acts as its owner, or a Bearer token, gets 403. An Idempotency-Key is optional and makes a retry answer as the first try did.\n\nAccess: scope `idp:integration`; policy any valid application key, no signed-in user needed; cost 1; `Idempotency-Key` optional.",
+                "operationId": "verifyIdpClaim",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/IdempotencyKey"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/IdpClaimVerificationInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The account is linked to the player.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/IdpClaimVerificationEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "idp:integration",
+                "x-ork-policy": {
+                    "name": "key"
+                },
+                "x-ork-person-level": false,
+                "x-ork-cost": 1,
+                "x-ork-idempotent": "optional",
+                "x-ork-replaces": [
+                    "IdpIntegration/ValidateClaimOrkCode"
+                ],
+                "tags": [
+                    "Identity provider"
+                ]
+            }
         }
     },
     "components": {
@@ -37389,6 +37709,110 @@
                 },
                 "type": "object"
             },
+            "AwardCreateInput": {
+                "description": "A new award or title for the global catalogue. `is_ladder` and `is_title` are fixed at creation: they cannot be changed afterwards.",
+                "required": [
+                    "name"
+                ],
+                "properties": {
+                    "name": {
+                        "description": "Award or title name; unique in the catalogue.",
+                        "type": "string",
+                        "maxLength": 100,
+                        "minLength": 1,
+                        "example": "Order of the Test"
+                    },
+                    "is_ladder": {
+                        "description": "True for a ladder award, given in ranks. Fixed once created.",
+                        "type": "boolean",
+                        "default": false,
+                        "example": true
+                    },
+                    "is_title": {
+                        "description": "True when the award is a title. Fixed once created.",
+                        "type": "boolean",
+                        "default": false,
+                        "example": false
+                    },
+                    "title_class": {
+                        "description": "Cosmetic ordering class of titles; higher sorts first.",
+                        "type": "integer",
+                        "default": 0,
+                        "maximum": 1000,
+                        "minimum": 0,
+                        "example": 0
+                    },
+                    "peerage": {
+                        "description": "The peerage the award belongs to, or none.",
+                        "type": "string",
+                        "default": "none",
+                        "enum": [
+                            "none",
+                            "knight",
+                            "squire",
+                            "man_at_arms",
+                            "page",
+                            "lords_page",
+                            "master",
+                            "paragon",
+                            "apprentice",
+                            "kingdom_level_award"
+                        ],
+                        "example": "none"
+                    },
+                    "officer_role": {
+                        "description": "The kind of office the award marks, or none.",
+                        "type": "string",
+                        "default": "none",
+                        "enum": [
+                            "none",
+                            "kingdom",
+                            "park",
+                            "principality",
+                            "bod",
+                            "other_officer"
+                        ],
+                        "example": "none"
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "name": "Order of the Test",
+                    "is_ladder": true
+                },
+                "additionalProperties": false
+            },
+            "AwardEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `Award`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/Award"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
             "AwardGrantInput": {
                 "description": "An award or title to grant to the player, optionally from a recommendation.",
                 "required": [
@@ -37542,6 +37966,65 @@
                         }
                     }
                 }
+            },
+            "AwardPatch": {
+                "description": "Changes to a catalogue award; absent properties are left unchanged. `is_ladder` and `is_title` cannot be changed.",
+                "properties": {
+                    "name": {
+                        "description": "Award or title name; unique in the catalogue.",
+                        "type": "string",
+                        "maxLength": 100,
+                        "minLength": 1,
+                        "example": "Order of the Test"
+                    },
+                    "title_class": {
+                        "description": "Cosmetic ordering class of titles; higher sorts first.",
+                        "type": "integer",
+                        "maximum": 1000,
+                        "minimum": 0,
+                        "example": 10
+                    },
+                    "peerage": {
+                        "description": "The peerage the award belongs to, or none. Refused (409) once any kingdom or player holds the award.",
+                        "type": "string",
+                        "enum": [
+                            "none",
+                            "knight",
+                            "squire",
+                            "man_at_arms",
+                            "page",
+                            "lords_page",
+                            "master",
+                            "paragon",
+                            "apprentice",
+                            "kingdom_level_award"
+                        ],
+                        "example": "none"
+                    },
+                    "officer_role": {
+                        "description": "The kind of office the award marks, or none. Refused (409) once any kingdom or player holds the award.",
+                        "type": "string",
+                        "enum": [
+                            "none",
+                            "kingdom",
+                            "park",
+                            "principality",
+                            "bod",
+                            "other_officer"
+                        ],
+                        "example": "none"
+                    },
+                    "deprecated": {
+                        "description": "True to stop offering the award for new grants; existing grants stay.",
+                        "type": "boolean",
+                        "example": true
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "deprecated": true
+                },
+                "additionalProperties": false
             },
             "AwardReconciliationInput": {
                 "description": "The corrected details of a historical award record; absent properties keep their stored value.",
@@ -46184,6 +46667,120 @@
                         }
                     }
                 }
+            },
+            "IdpClaimInput": {
+                "description": "The send nonce the identity provider minted for this claim.",
+                "required": [
+                    "send_nonce"
+                ],
+                "properties": {
+                    "send_nonce": {
+                        "description": "Opaque nonce from the identity provider; the ORK confirms it with the identity provider, which says which account and player it is for.",
+                        "type": "string",
+                        "maxLength": 512,
+                        "minLength": 1,
+                        "pattern": "^[!-~]+$",
+                        "example": "n_4f1c2a5e9b7d4c1e9a3f2d8e7b6c5a41"
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "send_nonce": "n_4f1c2a5e9b7d4c1e9a3f2d8e7b6c5a41"
+                },
+                "additionalProperties": false
+            },
+            "IdpClaimVerification": {
+                "description": "The identity provider account and the ORK player it is now linked to.",
+                "required": [
+                    "player_id",
+                    "idp_user_id"
+                ],
+                "properties": {
+                    "player_id": {
+                        "description": "The ORK player now linked.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 12345,
+                        "x-ork-visibility": "public"
+                    },
+                    "idp_user_id": {
+                        "description": "The identity provider account the player is linked to.",
+                        "type": "string",
+                        "example": "7f9c1d2e-3b4a-4c5d-8e6f-0a1b2c3d4e5f",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "IdpClaimVerificationEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `IdpClaimVerification`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/IdpClaimVerification"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "IdpClaimVerificationInput": {
+                "description": "A claim code the player received, with the account and player it was mailed for.",
+                "required": [
+                    "idp_user_id",
+                    "player_id",
+                    "code"
+                ],
+                "properties": {
+                    "idp_user_id": {
+                        "description": "The identity provider's id for its account.",
+                        "type": "string",
+                        "maxLength": 64,
+                        "minLength": 1,
+                        "pattern": "^[!-~]+$",
+                        "example": "7f9c1d2e-3b4a-4c5d-8e6f-0a1b2c3d4e5f"
+                    },
+                    "player_id": {
+                        "description": "The ORK player the code was mailed for.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 2147483647,
+                        "minimum": 1,
+                        "example": 12345
+                    },
+                    "code": {
+                        "description": "The 16-character code from the email; letters in either case.",
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9]{16}$",
+                        "example": "K7Q2M9X4B8N3T6W1"
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "idp_user_id": "7f9c1d2e-3b4a-4c5d-8e6f-0a1b2c3d4e5f",
+                    "player_id": 12345,
+                    "code": "K7Q2M9X4B8N3T6W1"
+                },
+                "additionalProperties": false
             },
             "Kingdom": {
                 "description": "A kingdom or principality: identity, parent, description, links and the public part of its configuration. Everything is what the kingdom page shows a logged-out visitor.",
