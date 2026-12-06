@@ -15,7 +15,7 @@ final class KeyControllerTemplatePathTest extends TestCase
     public static function controllers(): array
     {
         return [
-            'AdminApi' => ['controller.AdminApi.php', ['AdminApi_keys.tpl']],
+            'AdminApi' => ['controller.AdminApi.php', ['AdminApi_keys.tpl', 'AdminApi_v1.tpl']],
             'ApiKeyOwner' => ['controller.ApiKeyOwner.php', ['ApiKeyOwner_index.tpl']],
             'ApiDocs' => ['controller.ApiDocs.php', ['ApiDocs_index.tpl', 'ApiDocs_placeholder.tpl']],
         ];
@@ -28,9 +28,15 @@ final class KeyControllerTemplatePathTest extends TestCase
     public function testTemplatePathsResolveThroughView(string $file, array $names): void
     {
         $src = (string)file_get_contents(DIR_UI . 'controller/' . $file);
-        $this->assertSame(1, preg_match_all('/\$this->template\s*=\s*([^;]+);/', $src, $m), "$file sets one template");
-        $expr = $m[1][0];
+        $this->assertGreaterThanOrEqual(1, preg_match_all('/\$this->template\s*=\s*([^;]+);/', $src, $m), "$file sets a template");
         foreach ($names as $name) {
+            // One literal assignment per page (AdminApi: keys and v1); ApiDocs has a single composed one.
+            $expr = $m[1][0];
+            foreach ($m[1] as $candidate) {
+                if (str_contains($candidate, $name)) {
+                    $expr = $candidate;
+                }
+            }
             // ApiDocs composes the path from a parameter; substitute it.
             $path = str_contains($expr, '$template')
                 ? str_replace("' . \$template", $name . "'", $expr)
