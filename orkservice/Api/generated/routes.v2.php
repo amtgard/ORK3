@@ -4235,6 +4235,8 @@ return [
             ],
             'replaces' => [
                 'Award/GetAwardList',
+                'Award/GetKnightAwardMap',
+                'Award/GetParagonAwardIds',
             ],
             'deprecated' => false,
             'sunset' => null,
@@ -7832,6 +7834,7 @@ return [
             ],
             'replaces' => [
                 'SearchService/Event',
+                'Search/Event',
                 'Event/GetEvents',
             ],
             'deprecated' => false,
@@ -8110,7 +8113,9 @@ return [
                 'schema' => 'EventNearbyOccurrence',
                 'collection' => true,
             ],
-            'replaces' => [],
+            'replaces' => [
+                'Event/PlayAmtgard',
+            ],
             'deprecated' => false,
             'sunset' => null,
         ],
@@ -9961,6 +9966,7 @@ return [
             ],
             'replaces' => [
                 'Event/GetRsvpList',
+                'Event/GetRsvpStatus',
             ],
             'deprecated' => false,
             'sunset' => null,
@@ -11587,6 +11593,8 @@ return [
             'replaces' => [
                 'Kingdom/GetKingdoms',
                 'Search/Kingdom',
+                'SearchService/Kingdom',
+                'Kingdom/GetKingdomByAbbreviation',
             ],
             'deprecated' => false,
             'sunset' => null,
@@ -14353,6 +14361,7 @@ return [
             ],
             'replaces' => [
                 'Kingdom/GetPrincipalities',
+                'Kingdom/GetFamilyKingdomIds',
             ],
             'deprecated' => false,
             'sunset' => null,
@@ -15835,7 +15844,9 @@ return [
                 'schema' => 'VotingRuleSet',
                 'collection' => false,
             ],
-            'replaces' => [],
+            'replaces' => [
+                'Report/GetVotingRules',
+            ],
             'deprecated' => false,
             'sunset' => null,
         ],
@@ -16821,7 +16832,9 @@ return [
                 'schema' => 'EventRsvpCounts',
                 'collection' => true,
             ],
-            'replaces' => [],
+            'replaces' => [
+                'Event/GetRsvpCounts',
+            ],
             'deprecated' => false,
             'sunset' => null,
         ],
@@ -16969,6 +16982,7 @@ return [
             ],
             'replaces' => [
                 'Search/Park',
+                'SearchService/Park',
             ],
             'deprecated' => false,
             'sunset' => null,
@@ -25399,6 +25413,7 @@ return [
             ],
             'replaces' => [
                 'Report/PlayerAwardRecommendations',
+                'Report/PlayerAwardRecommendationsPage',
             ],
             'deprecated' => false,
             'sunset' => null,
@@ -26779,7 +26794,9 @@ return [
                 'schema' => 'Pronoun',
                 'collection' => true,
             ],
-            'replaces' => [],
+            'replaces' => [
+                'Pronoun/GetPronounList',
+            ],
             'deprecated' => false,
             'sunset' => null,
         ],
@@ -26814,7 +26831,9 @@ return [
                 'schema' => 'ScheduleCategory',
                 'collection' => true,
             ],
-            'replaces' => [],
+            'replaces' => [
+                'EventPlanning/GetScheduleCategories',
+            ],
             'deprecated' => false,
             'sunset' => null,
         ],
@@ -26884,7 +26903,9 @@ return [
                 'schema' => 'VotingRuleSet',
                 'collection' => true,
             ],
-            'replaces' => [],
+            'replaces' => [
+                'Report/GetVotingRules',
+            ],
             'deprecated' => false,
             'sunset' => null,
         ],
@@ -33025,6 +33046,7 @@ return [
             ],
             'replaces' => [
                 'Search/Unit',
+                'SearchService/Unit',
             ],
             'deprecated' => false,
             'sunset' => null,

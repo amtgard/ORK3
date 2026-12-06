@@ -85,6 +85,12 @@
     "Award/GetAwardOptionGroups": [
         "listKingdomAwardOptions"
     ],
+    "Award/GetKnightAwardMap": [
+        "listAwards"
+    ],
+    "Award/GetParagonAwardIds": [
+        "listAwards"
+    ],
     "Banner/CopyBanner": [
         "copyEventBanner",
         "copyKingdomBanner",
@@ -256,11 +262,20 @@
     "Event/GetEvents": [
         "listEvents"
     ],
+    "Event/GetRsvpCounts": [
+        "listOccurrencesRsvpCounts"
+    ],
     "Event/GetRsvpList": [
+        "listEventOccurrenceRsvps"
+    ],
+    "Event/GetRsvpStatus": [
         "listEventOccurrenceRsvps"
     ],
     "Event/GetUpcomingRsvps": [
         "listMyRsvps"
+    ],
+    "Event/PlayAmtgard": [
+        "listEventsNearby"
     ],
     "Event/RemoveRsvp": [
         "removeEventOccurrenceRsvp"
@@ -294,6 +309,9 @@
     ],
     "EventPlanning/CreateEventWithCopy": [
         "createEvent"
+    ],
+    "EventPlanning/GetScheduleCategories": [
+        "listScheduleCategories"
     ],
     "EventPlanning/ReconcilePastAttendance": [
         "createEventOccurrenceAttendanceReconciliation"
@@ -366,8 +384,14 @@
     "Kingdom/GetAwardList": [
         "listKingdomAwards"
     ],
+    "Kingdom/GetFamilyKingdomIds": [
+        "listKingdomPrincipalities"
+    ],
     "Kingdom/GetKingdomAuthorizations": [
         "listKingdomAuthorizations"
+    ],
+    "Kingdom/GetKingdomByAbbreviation": [
+        "listKingdoms"
     ],
     "Kingdom/GetKingdomDetails": [
         "getKingdom"
@@ -674,6 +698,9 @@
     "Player/WithdrawSecond": [
         "deleteRecommendationSecond"
     ],
+    "Pronoun/GetPronounList": [
+        "listPronouns"
+    ],
     "QualTest/addManager": [
         "setKingdomQualTestManager"
     ],
@@ -860,6 +887,10 @@
     "Report/GetVotingEligibleForPlayer": [
         "getPlayerVotingEligibility"
     ],
+    "Report/GetVotingRules": [
+        "getKingdomVotingRules",
+        "listVotingRules"
+    ],
     "Report/GetWeeklyActivePlayersSeries": [
         "getRecapTrend"
     ],
@@ -890,6 +921,9 @@
     "Report/PlayerAwardRecommendations": [
         "listRecommendations"
     ],
+    "Report/PlayerAwardRecommendationsPage": [
+        "listRecommendations"
+    ],
     "Report/PlayerAwards": [
         "listReportsPlayerAwards"
     ],
@@ -913,6 +947,9 @@
     ],
     "Search/CalendarDetail": [
         "getOccurrence"
+    ],
+    "Search/Event": [
+        "listEvents"
     ],
     "Search/Kingdom": [
         "listKingdoms"
@@ -938,14 +975,23 @@
     "SearchService/Event": [
         "listEvents"
     ],
+    "SearchService/Kingdom": [
+        "listKingdoms"
+    ],
     "SearchService/Location": [
         "searchLocations"
+    ],
+    "SearchService/Park": [
+        "listParks"
     ],
     "SearchService/Player": [
         "listPlayers"
     ],
     "SearchService/ScopedPlayerSearch": [
         "listPlayers"
+    ],
+    "SearchService/Unit": [
+        "listUnits"
     ],
     "SearchService/UniversalSearch": [
         "searchAll"
