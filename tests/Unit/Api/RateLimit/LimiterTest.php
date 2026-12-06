@@ -392,6 +392,24 @@ final class LimiterTest extends TestCase
         $this->assertNotNull($s->acquire('report', 1));
     }
 
+    public function testAnErrorRaisedAfterTheLimiterStillCarriesTheRateLimitHeaders(): void
+    {
+        $req = new Request('GET', '/v2/ping', [], [], '', [], '203.0.113.51', '01ARZ3NDEKTSV4RRFFQ69G5FAV');
+        $mw = new RateLimit($this->limiter());
+        try {
+            $mw->handle($req, function (Request $r): Response {
+                throw new Problem(403, 'forbidden', 'Forbidden', 'no', [], ['X-Keep' => '1']);
+            });
+            $this->fail('the Problem must pass through');
+        } catch (Problem $p) {
+            $this->assertSame(403, $p->status);
+            $this->assertSame('60', $p->headers['RateLimit-Limit']);
+            $this->assertArrayHasKey('RateLimit-Remaining', $p->headers);
+            $this->assertArrayHasKey('RateLimit-Reset', $p->headers);
+            $this->assertSame('1', $p->headers['X-Keep']);
+        }
+    }
+
     public function testRateLimitMiddlewareAddsHeadersAndAuthFailGuardCounts401(): void
     {
         $req = new Request('GET', '/v2/ping', [], [], '', [], '203.0.113.50', '01ARZ3NDEKTSV4RRFFQ69G5FAV');

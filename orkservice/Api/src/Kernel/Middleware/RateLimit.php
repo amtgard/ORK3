@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ork\Api\Kernel\Middleware;
 
 use Ork\Api\Kernel\Middleware;
+use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Response;
 use Ork\Api\RateLimit\Limiter;
@@ -29,7 +30,12 @@ final class RateLimit implements Middleware
         }
         $headers = $this->limiter->enforce($request->principal, $request->clientIp, $cost);
         $request->rateCharged = true;
-        $response = $next($request);
+        try {
+            $response = $next($request);
+        } catch (Problem $p) {
+            // An error raised after the charge (403, 409, 503 busy ...) still tells the caller where they stand.
+            throw new Problem($p->status, $p->errorCode, $p->getMessage(), $p->detail, $p->errors, $p->headers + $headers);
+        }
         foreach ($headers as $name => $value) {
             if (!isset($response->headers[$name])) {
                 $response->headers[$name] = $value;
