@@ -11966,6 +11966,11 @@ html[data-theme="dark"] .orn-online-switch[data-tip].is-flashing::after {
 .rc-btn:hover:not(:disabled) { background: #2a4365; color: #fff; }
 .rc-btn:disabled { background: #a0aec0; cursor: default; }
 .rc-btn.rc-btn-link { display: inline-block; width: auto; padding: 12px 24px; }
+/* An <a> button: beat orkui.css's global a / a:hover colour and underline. */
+.rc-btn.rc-btn-link,
+.rc-btn.rc-btn-link:visited,
+.rc-btn.rc-btn-link:hover,
+.rc-btn.rc-btn-link:focus { color: #fff; text-decoration: none; }
 .rc-state {
   text-align: center;
   padding: 16px 4px;
@@ -12015,5 +12020,12 @@ html[data-theme="dark"] .rc-state-ok .rc-state-icon { color: #68d391; }
 html[data-theme="dark"] .rc-field input:focus { box-shadow: 0 0 0 3px rgba(99,179,237,0.25); }
 html[data-theme="dark"] .rc-btn { background: #3182ce; }
 html[data-theme="dark"] .rc-btn:hover:not(:disabled) { background: #4299e1; }
+/* orkui.css colours every dark-mode link via #theme_container a (an ID), so
+   only an ID-qualified selector puts white text back on the button. */
+html[data-theme="dark"] .rc-btn.rc-btn-link,
+html[data-theme="dark"] #theme_container a.rc-btn.rc-btn-link,
+html[data-theme="dark"] #theme_container a.rc-btn.rc-btn-link:visited,
+html[data-theme="dark"] #theme_container a.rc-btn.rc-btn-link:hover,
+html[data-theme="dark"] #theme_container a.rc-btn.rc-btn-link:focus { color: #fff; text-decoration: none; }
 html[data-theme="dark"] .rc-btn:disabled { background: var(--ork-bg-tertiary); color: var(--ork-text-muted); }
 /* ===== end Account Helper recovery page (rc-) ===== */
