@@ -148,6 +148,7 @@ html[data-theme="dark"] .flatpickr-calendar.arrowTop:before, html[data-theme="da
         </div>
         <div class="rp-header-actions">
 <?php if (!$__ak_denied): ?>
+            <a class="rp-btn-ghost" id="ak-usage-link" href="<?= UIR ?>AdminApi/usage"><i class="fas fa-chart-line"></i> Usage</a>
             <button type="button" class="rp-btn-ghost" id="ak-new"><i class="fas fa-plus"></i> Issue key</button>
 <?php endif; ?>
         </div>

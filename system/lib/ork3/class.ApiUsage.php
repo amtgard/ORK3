@@ -123,6 +123,283 @@ class ApiUsage extends Ork3
         return $this->grouped('client', $filters, $limit);
     }
 
+    // ---- needs-attention panel (H-07) -------------------------------------
+
+    public const ATTN_ERROR_5XX_RATE = 0.02;
+    public const ATTN_ERROR_4XX_RATE = 0.30;
+    /** Rate rules ignore a key with fewer calls than this today (one 404 is not a 100% error rate). */
+    public const ATTN_MIN_CALLS = 20;
+    public const ATTN_QUOTA_FRACTION = 0.90;
+    public const ATTN_EXPIRY_DAYS = 14;
+    public const ATTN_UNUSED_DAYS = 90;
+    public const ATTN_PENDING_DAYS = 3;
+    public const ATTN_GRACE_HOURS = 48;
+    public const ATTN_SECRET_IN_BROWSER_DAYS = 30;
+    public const ATTN_DENIED_BURST_PER_HOUR = 20;
+    public const ATTN_SENSITIVE_MULTIPLE = 10;
+    public const ATTN_UPSTREAM_FRACTION = 0.80;
+
+    /**
+     * Everything an admin should look at today, one item per finding, most severe first.
+     * Item: rule, severity (high|medium|low), key_id (0 when not about a key), key_name,
+     * actor_id (0 when not about a player), message, at (UTC time of the cause, or '').
+     * "24 hours" for the usage rules is the current UTC day, the grain of ork_api_usage.
+     *
+     * @param int|null $now unix time (tests); default now
+     * @param array $deps test seams: store (get($key)), account_state (fn(int): ?array), is_admin (fn(int): bool)
+     * @return array<int,array>
+     */
+    public function attention_items(?int $now = null, array $deps = []): array
+    {
+        $now = $now ?? time();
+        $items = [];
+        $keys = $this->attention_keys();
+        $byId = [];
+        foreach ($keys as $k) {
+            $byId[(int)$k['api_key_id']] = $k;
+        }
+        $live = array_filter($keys, fn ($k) => in_array($k['status'], ['active', 'suspended'], true));
+        $add = function (string $rule, string $sev, int $key_id, int $actor_id, string $msg, string $at = '') use (&$items, $byId) {
+            $items[] = [
+                'rule' => $rule, 'severity' => $sev, 'key_id' => $key_id,
+                'key_name' => $key_id > 0 ? (string)($byId[$key_id]['name'] ?? ('key ' . $key_id)) : '',
+                'actor_id' => $actor_id, 'message' => $msg, 'at' => $at,
+            ];
+        };
+        $today = gmdate('Y-m-d', $now);
+        $since24 = gmdate('Y-m-d H:i:s', $now - 86400);
+        $ts = static fn ($s) => $s === null || $s === '' ? 0 : (int)strtotime($s . ' UTC');
+
+        // Today's usage per key: error rates and daily quota.
+        foreach ($this->usage_by_key(['from' => $today, 'to' => $today], 1000) as $u) {
+            $id = (int)$u['api_key_id'];
+            if ($id <= 0 || !isset($byId[$id]) || $byId[$id]['status'] === 'revoked') {
+                continue;
+            }
+            $calls = (int)$u['calls'];
+            if ($calls >= self::ATTN_MIN_CALLS) {
+                $r5 = $u['errors_5xx'] / $calls;
+                $r4 = $u['errors_4xx'] / $calls;
+                if ($r5 > self::ATTN_ERROR_5XX_RATE) {
+                    $add('error_rate_5xx', 'high', $id, 0, sprintf('%.1f%% of %d calls today were server errors (5xx); the line is 2%%.', $r5 * 100, $calls));
+                }
+                if ($r4 > self::ATTN_ERROR_4XX_RATE) {
+                    $add('error_rate_4xx', 'medium', $id, 0, sprintf('%.1f%% of %d calls today were client errors (4xx); the line is 30%%.', $r4 * 100, $calls));
+                }
+            }
+            $quota = $this->effective_quota($byId[$id]);
+            if ($quota > 0 && $calls >= $quota * self::ATTN_QUOTA_FRACTION) {
+                $add('quota_near', $calls >= $quota ? 'high' : 'medium', $id, 0, sprintf('%d of %d daily calls used (%.0f%%).', $calls, $quota, $calls / $quota * 100));
+            }
+        }
+
+        // Rotation grace first, so a key in grace is not also reported as expiring.
+        $successors = [];
+        foreach ($keys as $k) {
+            if ((int)$k['rotated_from_id'] > 0 && $k['status'] === 'active') {
+                $successors[(int)$k['rotated_from_id']] = true;
+            }
+        }
+        $inGrace = [];
+        foreach ($live as $k) {
+            $exp = $ts($k['expires_at']);
+            $id = (int)$k['api_key_id'];
+            if ($exp > $now && $exp <= $now + self::ATTN_GRACE_HOURS * 3600 && isset($successors[$id])) {
+                $inGrace[$id] = true;
+                $add('rotation_grace_ending', 'medium', $id, 0, 'The old key of a rotation stops working ' . $this->human($k['expires_at']) . '; move the integration to its successor.', $k['expires_at']);
+            }
+        }
+        foreach ($keys as $k) {
+            $id = (int)$k['api_key_id'];
+            if ($k['status'] === 'active') {
+                $exp = $ts($k['expires_at']);
+                if ($exp > $now && $exp <= $now + self::ATTN_EXPIRY_DAYS * 86400 && !isset($inGrace[$id])) {
+                    $add('expiring', 'medium', $id, 0, 'Expires ' . $this->human($k['expires_at']) . '.', $k['expires_at']);
+                }
+                $ref = $ts($k['last_used_at']) ?: $ts($k['created_at']);
+                if ($ref > 0 && $ref < $now - self::ATTN_UNUSED_DAYS * 86400) {
+                    $add('unused', 'low', $id, 0, $k['last_used_at'] ? 'Last used ' . $this->human($k['last_used_at']) . '.' : 'Never used since it was issued.', gmdate('Y-m-d H:i:s', $ref));
+                }
+            }
+            if ($k['status'] === 'pending' && $k['acts_as_owner'] && $ts($k['created_at']) < $now - self::ATTN_PENDING_DAYS * 86400) {
+                $add('acting_pending', 'medium', $id, (int)$k['owner_mundane_id'], 'Waiting for the owner to confirm since ' . $this->human($k['created_at']) . '; it lapses after 7 days.', $k['created_at']);
+            }
+        }
+
+        // Acting keys whose owner can no longer stand behind them.
+        $facts = null;
+        foreach ($live as $k) {
+            if (!$k['acts_as_owner']) {
+                continue;
+            }
+            $owner = (int)$k['owner_mundane_id'];
+            if (isset($deps['account_state'])) {
+                $st = ($deps['account_state'])($owner);
+            } else {
+                $facts ??= new ApiFacts();
+                $st = $facts->account_state($owner);
+            }
+            $why = '';
+            if ($st === null) {
+                $why = 'The owner account no longer exists.';
+            } elseif (!empty($st['restricted_now'])) {
+                $why = 'The owner is restricted (suspended, in the penalty box or a Legend).';
+            } elseif (empty($st['active'])) {
+                $why = 'The owner account is inactive.';
+            } else {
+                $adminScope = false;
+                foreach ($k['scopes'] as $sc) {
+                    if (strpos((string)$sc, 'admin:') === 0) {
+                        $adminScope = true;
+                    }
+                }
+                $isAdmin = isset($deps['is_admin']) ? (bool)($deps['is_admin'])($owner)
+                    : $owner > 0 && (new AuthorizationGate())->check($owner, AUTH_ADMIN, 0, AUTH_CREATE);
+                if ($adminScope && !$isAdmin) {
+                    $why = 'The key holds admin scopes but its owner is no longer an ORK admin.';
+                }
+            }
+            if ($why !== '') {
+                $add('owner_lost_authority', 'high', (int)$k['api_key_id'], $owner, $why);
+            }
+        }
+
+        // Audit-driven rules.
+        $d = fn (string $sql, array $p) => $this->rows($sql, $p);
+        foreach ($d('SELECT api_key_id, COUNT(*) AS n, COALESCE(SUM(GREATEST(1, CAST(COALESCE(JSON_VALUE(detail, \'$.count\'), 1) AS UNSIGNED))), 0) AS hits, MAX(created_at) AS at FROM ' . DB_PREFIX . 'api_audit '
+            . 'WHERE event = \'origin.denied\' AND created_at >= :since AND api_key_id > 0 GROUP BY api_key_id', ['since' => $since24]) as $r) {
+            $add('origin_denied', 'medium', (int)$r['api_key_id'], 0, (int)$r['hits'] . ' call(s) refused for a disallowed origin in the last 24 hours.', (string)$r['at']);
+        }
+        $cut = gmdate('Y-m-d H:i:s', $now - self::ATTN_SECRET_IN_BROWSER_DAYS * 86400);
+        foreach ($d('SELECT api_key_id, MAX(created_at) AS at FROM ' . DB_PREFIX . 'api_audit WHERE event = \'key.secret_in_browser\' AND created_at >= :since AND api_key_id > 0 GROUP BY api_key_id', ['since' => $cut]) as $r) {
+            $id = (int)$r['api_key_id'];
+            $rotated = false;
+            foreach ($keys as $k) {
+                if ((int)$k['rotated_from_id'] === $id && $k['status'] !== 'revoked' && $ts($k['created_at']) >= $ts((string)$r['at'])) {
+                    $rotated = true;
+                }
+            }
+            if (isset($byId[$id]) && in_array($byId[$id]['status'], ['active', 'suspended'], true) && !$rotated) {
+                $add('secret_in_browser', 'high', $id, 0, 'A secret key was used from a browser. Rotate it.', (string)$r['at']);
+            }
+        }
+        foreach ($d('SELECT api_key_id, detail, MAX(created_at) AS at FROM ' . DB_PREFIX . 'api_audit WHERE event = \'auth.login_failed\' AND created_at >= :since '
+            . 'AND detail LIKE \'%"threshold":%\' GROUP BY api_key_id, detail', ['since' => $since24]) as $r) {
+            $det = json_decode((string)$r['detail'], true);
+            $kind = is_array($det) ? (string)($det['threshold'] ?? '') : '';
+            if ($kind === 'key') {
+                $add('login_failures_key', 'high', (int)$r['api_key_id'], 0, 'Failed sign-ins through this key passed ' . (int)($det['limit'] ?? 0) . ' in an hour.', (string)$r['at']);
+            } elseif ($kind === 'site') {
+                $add('login_failures_site', 'high', 0, 0, 'Failed API sign-ins across the whole site passed ' . (int)($det['limit'] ?? 0) . ' in an hour.', (string)$r['at']);
+            }
+        }
+        foreach ($d('SELECT actor_mundane_id, DATE_FORMAT(created_at, \'%Y-%m-%d %H:00\') AS hr, SUM(GREATEST(1, CAST(COALESCE(JSON_VALUE(detail, \'$.count\'), 1) AS UNSIGNED))) AS n FROM ' . DB_PREFIX . 'api_audit '
+            . 'WHERE event = \'authz.denied_burst\' AND created_at >= :since AND actor_mundane_id > 0 GROUP BY actor_mundane_id, hr HAVING n > ' . self::ATTN_DENIED_BURST_PER_HOUR
+            . ' ORDER BY n DESC', ['since' => $since24]) as $r) {
+            $add('denied_burst', 'high', 0, (int)$r['actor_mundane_id'], (int)$r['n'] . ' permission refusals in the hour from ' . $this->human($r['hr']) . ' (id-walking, or a compromised account).', (string)$r['hr']);
+        }
+        $this->sensitive_reads($now, $since24, $add);
+
+        // Paid upstreams at 80% of the site-wide daily cap.
+        $store = $deps['store'] ?? $this->upstream_store();
+        if ($store !== null && class_exists('Ork\Api\RateLimit\Limits')) {
+            foreach (['geocode' => 'geocoding', 'weather_archive' => 'weather archive'] as $up => $label) {
+                $cap = \Ork\Api\RateLimit\Limits::upstreamDailyCap($up);
+                try {
+                    $used = (int)$store->get('rl:upstream:' . $up . ':d' . gmdate('Ymd', $now));
+                } catch (\Throwable $e) {
+                    $used = 0;
+                }
+                if ($cap > 0 && $used >= $cap * self::ATTN_UPSTREAM_FRACTION) {
+                    $add('upstream_cap', $used >= $cap ? 'high' : 'medium', 0, 0, sprintf('The %s upstream has used %d of %d calls today (%.0f%%).', $label, $used, $cap, $used / $cap * 100));
+                }
+            }
+        }
+
+        $rank = ['high' => 0, 'medium' => 1, 'low' => 2];
+        usort($items, fn ($a, $b) => [$rank[$a['severity']], $a['rule'], $a['key_id'], $a['actor_id']] <=> [$rank[$b['severity']], $b['rule'], $b['key_id'], $b['actor_id']]);
+        return $items;
+    }
+
+    /** Actors whose sensitive reads in 24 hours exceed ten times their 30-day daily median (median of days with activity, at least 1). */
+    private function sensitive_reads(int $now, string $since24, callable $add): void
+    {
+        $recent = $this->rows('SELECT actor_mundane_id, COUNT(*) AS n FROM ' . DB_PREFIX . 'api_audit WHERE event = \'request.read_sensitive\' AND created_at >= :since AND actor_mundane_id > 0 '
+            . 'GROUP BY actor_mundane_id HAVING n > ' . self::ATTN_SENSITIVE_MULTIPLE, ['since' => $since24]);
+        foreach ($recent as $r) {
+            $actor = (int)$r['actor_mundane_id'];
+            $days = $this->rows('SELECT DATE(created_at) AS d, COUNT(*) AS n FROM ' . DB_PREFIX . 'api_audit WHERE event = \'request.read_sensitive\' AND actor_mundane_id = :a '
+                . 'AND created_at >= :from AND created_at < :to GROUP BY d', ['a' => $actor, 'from' => gmdate('Y-m-d H:i:s', $now - 31 * 86400), 'to' => $since24]);
+            $counts = array_map(fn ($x) => (int)$x['n'], $days);
+            sort($counts);
+            $c = count($counts);
+            $median = $c === 0 ? 0.0 : ($c % 2 ? (float)$counts[intdiv($c, 2)] : ($counts[$c / 2 - 1] + $counts[$c / 2]) / 2);
+            $base = max(1.0, $median);
+            if ((int)$r['n'] > self::ATTN_SENSITIVE_MULTIPLE * $base) {
+                $add('sensitive_reads', 'high', 0, $actor, sprintf('%d sensitive reads in 24 hours; their usual daily median is %s.', (int)$r['n'], rtrim(rtrim(number_format($median, 1), '0'), '.') ?: '0'));
+            }
+        }
+    }
+
+    /** "Dec 15, 2026 8:10 PM UTC" from a UTC datetime string. */
+    private function human(string $utc): string
+    {
+        $t = strtotime($utc . ' UTC');
+        return $t === false ? $utc : gmdate('M j, Y g:i A', $t) . ' UTC';
+    }
+
+    private function effective_quota(array $key): int
+    {
+        if ((int)$key['quota_per_day'] > 0) {
+            return (int)$key['quota_per_day'];
+        }
+        if (!class_exists('Ork\Api\RateLimit\Limits')) {
+            return 0;
+        }
+        return \Ork\Api\RateLimit\Limits::forKeyType((string)$key['key_type'])['day'];
+    }
+
+    /** @return array<int,array> every key record (no secrets), paged through ApiKey::list_keys */
+    private function attention_keys(): array
+    {
+        $out = [];
+        $after = 0;
+        $domain = new ApiKey();
+        do {
+            $page = $domain->list_keys([], 500, $after);
+            foreach ($page as $k) {
+                $out[] = $k;
+                $after = max($after, (int)$k['api_key_id']);
+            }
+        } while (count($page) === 500);
+        return $out;
+    }
+
+    private function upstream_store()
+    {
+        $mc = (isset(Ork3::$Lib) && isset(Ork3::$Lib->ghettocache)) ? (Ork3::$Lib->ghettocache->memcache ?? null) : null;
+        return is_object($mc) && method_exists($mc, 'get') ? $mc : null;
+    }
+
+    /** @return array<int,array<string,mixed>> */
+    private function rows(string $sql, array $params): array
+    {
+        $this->db->Clear();
+        foreach ($params as $k => $v) {
+            $this->db->$k = $v;
+        }
+        $rs = $this->db->DataSet($sql);
+        $err = is_object($rs) && isset($rs->__ERROR[0]) ? $rs->__ERROR[0] : null;
+        if (is_array($err) && ($err[1] ?? '00000') !== '00000') {
+            throw new \RuntimeException('ApiUsage query failed: SQLSTATE ' . $err[1]);
+        }
+        $out = [];
+        while ($rs && $rs->Next()) {
+            $out[] = $rs->CurrentFieldSet();
+        }
+        return $out;
+    }
+
     private function aggregates(): string
     {
         return 'COALESCE(SUM(calls),0) AS calls, COALESCE(SUM(errors_4xx),0) AS errors_4xx, '
