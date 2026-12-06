@@ -461,7 +461,7 @@ Response fields:
 | `ParkId` | `park_id` | Any application key | Renamed to snake_case |
 | `KingdomName` | `kingdom_name` | Any application key | Renamed to snake_case |
 | `ParkName` | `park_name` | Any application key | Renamed to snake_case |
-| `PenaltyBox` | removed | - | Derived or legacy flag; not carried into v2. |
+| `PenaltyBox` | `banned` | Officers over the player's home park or kingdom, and admins | Renamed; the ban flag, a boolean in v2 |
 | `Active` | `active` | Any application key | Same name |
 | `Legend` | `is_legend` | Any application key | Renamed |
 | `KAbbr`, `PAbbr` | removed | - | Use the park or kingdom resource for abbreviations. |
@@ -491,7 +491,7 @@ Response fields:
 | `ParkId` | `park_id` | Any application key | Renamed to snake_case |
 | `KingdomName` | `kingdom_name` | Any application key | Renamed to snake_case |
 | `ParkName` | `park_name` | Any application key | Renamed to snake_case |
-| `PenaltyBox` | removed | - | Derived or legacy flag; not carried into v2. |
+| `PenaltyBox` | `banned` | Officers over the player's home park or kingdom, and admins | Renamed; the ban flag, a boolean in v2 |
 | `Active` | `active` | Any application key | Same name |
 | `Legend` | `is_legend` | Any application key | Renamed |
 | `KAbbr`, `PAbbr` | removed | - | Use the park or kingdom resource for abbreviations. |
