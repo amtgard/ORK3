@@ -18131,29 +18131,62 @@ window.recsExportPrint = function(dt, title) {
 // Attaches a "Did you mean …?" suggestion banner to an email input.
 // inputId:      id of the <input type="email"> element
 // suggestionId: id of the companion .esc-suggestion <div>
-window.initEmailSpellCheck = function(inputId, suggestionId) {
+window.initEmailSpellCheck = function(inputId, suggestionId, opts) {
     var input = document.getElementById(inputId);
     var box   = document.getElementById(suggestionId);
     if (!input || !box) return;
+    opts = opts || {};
 
     var useBtn     = box.querySelector('.esc-suggestion-use');
     var dismissBtn = box.querySelector('.esc-suggestion-dismiss');
     var suggText   = box.querySelector('.esc-suggestion strong');
+    var pressingSubmit = false;
+    var warned = false;
 
     function check() {
-        if (typeof window.EmailSpellChecker === 'undefined') return;
+        if (typeof window.EmailSpellChecker === 'undefined') return false;
         var val = (input.value || '').trim();
-        if (!val) { box.classList.remove('esc-visible'); return; }
+        if (!val) { box.classList.remove('esc-visible'); return false; }
         var result = window.EmailSpellChecker.run({ email: val });
         if (result && result.full && result.full !== val) {
             suggText.textContent = result.full;
             box.classList.add('esc-visible');
-        } else {
-            box.classList.remove('esc-visible');
+            return true;
         }
+        box.classList.remove('esc-visible');
+        return false;
     }
 
-    input.addEventListener('blur', check);
+    // The suggestion box changes the page height. When the blur comes from
+    // pressing Save, that shift moves the button out from under the finger and
+    // the tap is lost, so with confirmOnSubmit the check waits for the submit
+    // itself: a suggestion stops the first submit and the next one goes through.
+    var form = opts.confirmOnSubmit ? input.form : null;
+    if (form) {
+        var press = function(e) {
+            var t = e.target && e.target.closest ? e.target.closest('[type="submit"]') : null;
+            if (!t) return;
+            pressingSubmit = true;
+            setTimeout(function() { pressingSubmit = false; }, 600);
+        };
+        form.addEventListener('pointerdown', press);
+        form.addEventListener('touchstart', press, { passive: true });
+        form.addEventListener('submit', function(e) {
+            if (warned) return;
+            if (check()) {
+                warned = true;
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                box.scrollIntoView({ block: 'center' });
+            }
+        });
+        input.addEventListener('input', function() { warned = false; });
+    }
+
+    input.addEventListener('blur', function() {
+        if (pressingSubmit) return;
+        check();
+    });
 
     if (useBtn) useBtn.addEventListener('click', function() {
         input.value = suggText.textContent;
@@ -18163,6 +18196,7 @@ window.initEmailSpellCheck = function(inputId, suggestionId) {
 
     if (dismissBtn) dismissBtn.addEventListener('click', function() {
         box.classList.remove('esc-visible');
+        warned = true;
     });
 };
 
@@ -22652,6 +22686,11 @@ window.orkEnsureGoogleMaps = (function() {
     function gid(i) { return document.getElementById(i); }
     function show(id, on) { var e = gid(id); if (e) e.style.display = on ? '' : 'none'; }
     function stop() { if (timer) { clearInterval(timer); timer = null; } }
+    function expiredCopy(title, btn) {
+        var t = gid('pn-recovery-expired-text'), b = gid('pn-recovery-regen2');
+        if (t) t.textContent = title;
+        if (b) b.textContent = btn;
+    }
     function err(msg) {
         var e = gid('pn-recovery-error');
         if (!e) return;
@@ -22670,6 +22709,7 @@ window.orkEnsureGoogleMaps = (function() {
             var img = gid('pn-recovery-img');
             if (img) img.removeAttribute('src');
             show('pn-recovery-live', false);
+            expiredCopy('Code expired', 'Generate a new code');
             show('pn-recovery-expired', true);
         }
     }
@@ -22693,6 +22733,7 @@ window.orkEnsureGoogleMaps = (function() {
                     timer = setInterval(tick, 1000);
                 } else {
                     err((r && r.error) ? r.error : 'Could not generate a code. Please try again.');
+                    expiredCopy('No code was made', 'Try again');
                     show('pn-recovery-expired', true);
                 }
             })
@@ -22700,6 +22741,7 @@ window.orkEnsureGoogleMaps = (function() {
                 busy = false;
                 show('pn-recovery-loading', false);
                 err('Could not reach the server. Please try again.');
+                expiredCopy('No code was made', 'Try again');
                 show('pn-recovery-expired', true);
             });
     }
@@ -22726,5 +22768,9 @@ window.orkEnsureGoogleMaps = (function() {
     $(document).on('click', '#pn-recovery-close-btn, #pn-recovery-close', close);
     $(document).on('click', '#pn-recovery-overlay', function(e) {
         if (e.target === this) close();
+    });
+    document.addEventListener('keydown', function(e) {
+        var ov = gid('pn-recovery-overlay');
+        if ((e.key === 'Escape' || e.keyCode === 27) && ov && ov.classList.contains('pn-open')) close();
     });
 })();

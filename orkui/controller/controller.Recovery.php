@@ -57,7 +57,19 @@ class Controller_Recovery extends Controller
         $fieldErrors = [];
         $formError = '';
 
-        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        // Per-render form nonce (CSRF). The code is not in the URL any more, so
+        // without this a page on another site could POST to this endpoint and set
+        // the player's credentials while their code is live in the session.
+        $expectedNonce = isset($this->session->recovery_nonce) ? (string) $this->session->recovery_nonce : '';
+        $nonceOk = $expectedNonce !== ''
+            && hash_equals($expectedNonce, (string) ($_POST['Nonce'] ?? ''));
+        unset($this->session->recovery_nonce);
+
+        if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$nonceOk) {
+            $form['UserName'] = (string) ($_POST['UserName'] ?? '');
+            $form['Email'] = trim((string) ($_POST['Email'] ?? ''));
+            $formError = 'This page timed out. Please check your details and save again.';
+        } elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $form['UserName'] = (string) ($_POST['UserName'] ?? '');
             $form['Email'] = trim((string) ($_POST['Email'] ?? ''));
 
@@ -111,6 +123,9 @@ class Controller_Recovery extends Controller
             }
         }
 
+        $nonce = bin2hex(random_bytes(16));
+        $this->session->recovery_nonce = $nonce;
+        $this->data['nonce']             = $nonce;
         $this->data['persona']           = (string) $code['Persona'];
         $this->data['real_name']         = (string) $code['RealName'];
         $this->data['current_username']  = (string) $code['UserName'];

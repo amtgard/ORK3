@@ -7851,7 +7851,7 @@ function pnOpenTestChooser() {
 			</div>
 			<div class="pn-recovery-stage pn-recovery-expired" id="pn-recovery-expired" style="display:none">
 				<div class="pn-recovery-expired-icon"><i class="fas fa-hourglass-end"></i></div>
-				<div class="pn-recovery-expired-text">Code expired</div>
+				<div class="pn-recovery-expired-text" id="pn-recovery-expired-text">Code expired</div>
 				<button type="button" class="pn-btn pn-btn-primary" id="pn-recovery-regen2">Generate a new code</button>
 			</div>
 			<div class="pn-recovery-loading" id="pn-recovery-loading"><i class="fas fa-spinner fa-spin"></i> Generating code&hellip;</div>

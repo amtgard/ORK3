@@ -12,6 +12,7 @@
 	$form              = $form              ?? [];
 	$field_errors      = $field_errors      ?? [];
 	$form_error        = $form_error        ?? '';
+	$nonce             = $nonce             ?? '';
 
 	$rcErr = function ($field) use ($field_errors) {
 		return isset($field_errors[$field]) ? (string)$field_errors[$field] : '';
@@ -63,6 +64,7 @@
 		<?php endif; ?>
 
 		<form method="POST" action="<?= UIR ?>Recovery/index" id="acr-form" novalidate autocomplete="on">
+			<input type="hidden" name="Nonce" value="<?= htmlspecialchars($nonce) ?>">
 			<div class="acr-row">
 				<div class="acr-field">
 					<label for="acr-password">New password <span class="acr-req">*</span></label>
@@ -152,7 +154,7 @@
 		});
 	}
 	if (typeof window.initEmailSpellCheck === 'function') {
-		window.initEmailSpellCheck('acr-email', 'acr-email-suggestion');
+		window.initEmailSpellCheck('acr-email', 'acr-email-suggestion', { confirmOnSubmit: true });
 	}
 
 	// Clear a field's error as soon as the player edits it.
