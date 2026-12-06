@@ -539,6 +539,7 @@ All `admin` policy unless stated. Key lifecycle is deliberately absent (Admin UI
 | `Treasury` ledger, accounts, last-dues removal | Unfinished; dues are `ork_dues` (section 3) |
 | `Principality/*` | Folded into kingdoms |
 | Application registration (`RegisterApplication` family), `XSiteAuthorize` | Replaced by admin-issued keys |
+| The IdP's sign-in handshake (`Authorization/AuthorizeIdp`) | v1 is deprecated without a retirement date (U2), so the IdP's own sign-in handshake stays v1-only until the IdP client migrates; no v2 operation replaces it (H-14 ruling on V-12 F-9). The IdP's claim flow is served by the W-24 IdP routes (`createIdpClaim`, `verifyIdpClaim`; section 21) |
 | Session and credential helper methods on the auth class | Never endpoints; sessions go through section 2 |
 | Password reset (`Authorization/ResetPassword`) | Not in v2.0; website only until a token-based reset exists (decision U17; future item) |
 | Admin maintenance and server health (table optimisation, log purge, the process list, database status, weather health and the weather cache refresh) | Admin UI only (decision E2, 2026-11-24): a leaked admin key must not reach maintenance, by the same reasoning as D17 for key lifecycle |

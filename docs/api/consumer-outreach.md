@@ -260,9 +260,10 @@ IdpIntegration/ValidateClaimOrkCode 19; Attendance/CreateAttendanceLink 1.
 Key: **secret** key with `idp:integration` plus `players:read account` (that
 scope can never be held by a publishable key), IP allow-list on the IdP host;
 add `attendance:write` only if the IdP still creates attendance links (1 call
-in the window). `Authorization/AuthorizeIdp` has **no successor**: it has no
-entry in the final v1 map and no v2 operation replaces it. Decide with the
-project owner how the IdP signs players in on v2 before this message goes out.
+in the window). `Authorization/AuthorizeIdp` has **no successor** (H-14
+ruling): the IdP's sign-in handshake stays on v1, which is deprecated without a
+retirement date (U2), until the IdP client migrates; catalog section 20 records
+it as not ported. The claim flow above moves to v2 now.
 
 **IdP outreach note (V-11, include in the direct message).** The IdP's client
 (`OrkService.php:388` in the IdP codebase) must decide a login or claim result
@@ -311,8 +312,8 @@ website itself and search engines, not API consumers.
 
 1. Fill in contacts (all marked TBD) and decide sender and channel.
 2. The method comparison was re-run against the final `v1-map.json` (after
-   W-27). One gap remains: `Authorization/AuthorizeIdp` has no v2 successor
-   (section 3.5); settle the IdP sign-in path before the IdP message goes out.
+   W-27). `Authorization/AuthorizeIdp` has no v2 successor (section 3.5); the
+   H-14 ruling keeps it on v1 until the IdP client migrates (catalog section 20).
 3. Confirm `ApiDocs/migration` is live and the field-difference list (V-09)
    covers each method named here.
 4. Re-check the final text for dates: there must be none (U2).

@@ -30,7 +30,7 @@ use Ork\Api\Policy\PolicySupport;
  * The expectations live in two tables: POLICIES (policy name => who is refused, with what status, who passes) and
  * OPS (by operation id, for every route whose policy is `domain`, uses a fact reference or combines policies; and
  * for the RT-table rulings). A new policy name, or a new domain / fact / combinator route, with no entry fails the
- * suite, and so does an OPS row for an operation that is not compiled. The RT rulings of the plan (RT-1 to RT-44)
+ * suite, and so does an OPS row for an operation that is not compiled. The RT rulings of the plan (RT-1 to RT-45)
  * are asserted by operation id in the testRt* methods (the suite asserts the ruling; it does not "fix" it); the rows
  * that are a race or a limit, not a refusal, are recorded where they would be asserted, with the reason.
  *
@@ -544,7 +544,7 @@ final class AuthorizationMatrixTest extends ApiTestCase
 
 
     // ===================================================================================================== RT rulings
-    // The plan's refusal table (RT-1 .. RT-44): deliberate exceptions and ruled statuses, asserted by operation id.
+    // The plan's refusal table (RT-1 .. RT-45): deliberate exceptions and ruled statuses, asserted by operation id.
     // Documented only, each with its reason (a race or a limit is not a refusal this suite can provoke):
     //   RT-22, RT-31  two concurrent grants of a once-only credit may over-grant: closed for API-vs-API by a named lock
     //                 (BonusCreditsWriteTest), still open when the website grants concurrently (no lock in BonusCredit).
@@ -1080,6 +1080,60 @@ final class AuthorizationMatrixTest extends ApiTestCase
         $r = $this->api('PATCH', "/v2/recommendations/$rec", 'B.member', 'recommendations:write', ['body' => ['reason' => 'H02 changed']]);
         $this->assertSame([403, 'forbidden'], [$r->status, $this->json($r)['code'] ?? null], (string) $r->body);
         $this->assertSame(200, $this->api('PATCH', "/v2/recommendations/$rec", 'A.author', 'recommendations:write', ['body' => ['reason' => 'H02 changed']])->status);
+    }
+
+    /**
+     * RT-45 (H-13 R-1, accepted as website parity; W-03 ruling): the award writes (ApiDataAwards revoke, revoke-all,
+     * delete, update) do not call authority_covered, so a park officer may strip the awards of a Monarch homed in their
+     * park: an EDIT-level park officer revokes them all, a park officer with create revokes, changes and deletes single
+     * records. The same officers are refused editing (updatePlayer) and deactivating (setPlayerActive) that Monarch (403).
+     */
+    public function testRt45ParkOfficerRevokesTheAwardsOfAMonarchHomedInTheirPark(): void
+    {
+        $A = self::$world->sides['A'];
+        $home = ['kingdom_id' => $A['kingdom'], 'park_id' => $A['park']];
+        $monarch = self::$world->player($home, 'RT45 Monarch');
+        self::$world->grant($monarch, ['kingdom_id' => $A['kingdom']], 'create');
+        $editOfficer = self::$world->player($home, 'RT45 EditOfficer');
+        self::$world->grant($editOfficer, ['park_id' => $A['park']], 'edit');
+        $award = fn (): int => self::$world->fx->insert('awards', [
+            'mundane_id' => $monarch, 'kingdomaward_id' => $A['kingdom_award'], 'award_id' => self::$world->awardId, 'rank' => 1, 'date' => '2026-02-01',
+            'given_by_id' => $A['kingdomOfficer'], 'by_whom_id' => $A['kingdomOfficer'], 'note' => '', 'at_park_id' => $A['park'], 'at_kingdom_id' => $A['kingdom'],
+            'at_event_id' => 0, 'custom_name' => '', 'entered_at' => '2026-02-01 10:00:00', 'revoked' => 0, 'revocation' => '', 'revoked_by_id' => 0,
+            'park_id' => $A['park'], 'kingdom_id' => $A['kingdom'],
+        ]);
+        $revoked = fn (int $id): int => (int) self::$world->row('awards', 'awards_id', $id)['revoked'];
+
+        // both officers are refused editing and deactivating the Monarch (authority_covered, or park create for setPlayerActive)
+        foreach ([$editOfficer, $A['parkOfficer']] as $officer) {
+            $r = $this->api('PATCH', "/v2/players/$monarch", $officer, 'players:write', ['body' => ['persona' => 'RT45 renamed']]);
+            $this->assertSame([403, 'forbidden'], [$r->status, $this->json($r)['code'] ?? null], 'RT-45 updatePlayer: ' . $r->body);
+            $r = $this->api('PUT', "/v2/players/$monarch/active", $officer, 'players:write', ['body' => ['active' => false]]);
+            $this->assertSame([403, 'forbidden'], [$r->status, $this->json($r)['code'] ?? null], 'RT-45 setPlayerActive: ' . $r->body);
+        }
+        $row = self::$world->row('mundane', 'mundane_id', $monarch);
+        $this->assertSame(1, (int) $row['active'], 'RT-45: the Monarch stays active');
+        $this->assertStringNotContainsString('renamed', (string) $row['persona'], 'RT-45: the Monarch is unchanged');
+
+        // a park officer with create: single revoke, change and delete of the Monarch's records
+        $one = $award();
+        $r = $this->api('PUT', "/v2/players/$monarch/awards/$one/revocation", $A['parkOfficer'], 'awards:write', ['body' => ['revocation' => 'RT-45 single']]);
+        $this->assertSame(204, $r->status, 'RT-45 setPlayerAwardRevocation: ' . $r->body);
+        $this->assertSame(1, $revoked($one));
+        $two = $award();
+        $r = $this->api('PATCH', "/v2/players/$monarch/awards/$two", $A['parkOfficer'], 'awards:write', ['body' => ['note' => 'RT-45 note']]);
+        $this->assertSame(200, $r->status, 'RT-45 updatePlayerAward: ' . $r->body);
+        $this->assertSame('RT-45 note', self::$world->row('awards', 'awards_id', $two)['note']);
+        $r = $this->api('DELETE', "/v2/players/$monarch/awards/$two", $A['parkOfficer'], 'awards:write');
+        $this->assertSame(204, $r->status, 'RT-45 deletePlayerAward: ' . $r->body);
+        $this->assertSame(0, (int) $this->pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . "awards WHERE awards_id = $two")->fetchColumn());
+
+        // an EDIT-level park officer revokes every award the Monarch holds
+        $three = $award();
+        $four = $award();
+        $r = $this->api('POST', "/v2/players/$monarch/awards/revocations", $editOfficer, 'awards:write', ['query' => ['confirm' => 'true'], 'body' => ['revocation' => 'RT-45 all']]);
+        $this->assertSame(200, $r->status, 'RT-45 createPlayerAwardRevocations: ' . $r->body);
+        $this->assertSame([1, 1], [$revoked($three), $revoked($four)]);
     }
 
     /** RT-23: the recommendation's author or recipient may dismiss it; a stranger may not. */

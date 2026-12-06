@@ -19538,7 +19538,7 @@
         "/v2/players/{player_id}/awards/{player_award_id}": {
             "delete": {
                 "summary": "Delete an award record",
-                "description": "Deletes the award record outright (recorded in the ORK audit trail with its content). To take an award away from a player and keep the record, revoke it instead. Only officers with create authority over the player's home park (or its kingdom) and ORK admins may call this; a Legend's awards only kingdom officers and admins (403). An award id that is not this player's is 404.\n\nAccess: scope `awards:write`; policy officer with create authority over the player's home park or its kingdom, or an ORK admin (player award_row.player_id of `path.player_award_id`, which must match `path.player_id`); cost 1.",
+                "description": "Deletes the award record outright (recorded in the ORK audit trail with its content). To take an award away from a player and keep the record, revoke it instead. Only officers with create authority over the player's home park (or its kingdom) and ORK admins may call this; a Legend's awards only kingdom officers and admins (403). An award id that is not this player's is 404. As on the website, the player's own grants and offices are not weighed here: a park officer may take away or change the awards of a player with more authority than theirs (a Monarch homed in their park, for example), although they may not edit or deactivate that player.\n\nAccess: scope `awards:write`; policy officer with create authority over the player's home park or its kingdom, or an ORK admin (player award_row.player_id of `path.player_award_id`, which must match `path.player_id`); cost 1.",
                 "operationId": "deletePlayerAward",
                 "parameters": [
                     {
@@ -19592,7 +19592,7 @@
             },
             "patch": {
                 "summary": "Change an award record",
-                "description": "Changes the properties sent and leaves the others as they are (`note: null` clears the note); returns the record. The place is one group: sending `park_id`, `kingdom_id` or `event_id` replaces the whole place with what was sent, and an award at an event keeps only the event. The award itself is not changed here. Only officers with create authority over the player's home park (or its kingdom) and ORK admins may call this; a Legend's awards only kingdom officers and admins (403). An award id that is not this player's is 404. Two concurrent changes to the same record: the last one wins.\n\nAccess: scope `awards:write`; policy officer with create authority over the player's home park or its kingdom, or an ORK admin (player award_row.player_id of `path.player_award_id`, which must match `path.player_id`); cost 1.",
+                "description": "Changes the properties sent and leaves the others as they are (`note: null` clears the note); returns the record. The place is one group: sending `park_id`, `kingdom_id` or `event_id` replaces the whole place with what was sent, and an award at an event keeps only the event. The award itself is not changed here. Only officers with create authority over the player's home park (or its kingdom) and ORK admins may call this; a Legend's awards only kingdom officers and admins (403). An award id that is not this player's is 404. Two concurrent changes to the same record: the last one wins. As on the website, the player's own grants and offices are not weighed here: a park officer may take away or change the awards of a player with more authority than theirs (a Monarch homed in their park, for example), although they may not edit or deactivate that player.\n\nAccess: scope `awards:write`; policy officer with create authority over the player's home park or its kingdom, or an ORK admin (player award_row.player_id of `path.player_award_id`, which must match `path.player_id`); cost 1.",
                 "operationId": "updatePlayerAward",
                 "parameters": [
                     {
@@ -19668,7 +19668,7 @@
         "/v2/players/{player_id}/awards/{player_award_id}/revocation": {
             "put": {
                 "summary": "Revoke an award from a player",
-                "description": "Takes the award away from the player and keeps the record, with the reason, among the player's revoked awards (GET /v2/players/{player_id}/awards/revoked). It no longer appears on the player's awards. Undo it with DELETE on the same path. Only officers with create authority over the player's home park (or its kingdom) and ORK admins may call this; a Legend's awards only kingdom officers and admins (403). An award id that is not one this player holds is 404.\n\nAccess: scope `awards:write`; policy officer with create authority over the player's home park or its kingdom, or an ORK admin (player award_row.player_id of `path.player_award_id`, which must match `path.player_id`); cost 1.",
+                "description": "Takes the award away from the player and keeps the record, with the reason, among the player's revoked awards (GET /v2/players/{player_id}/awards/revoked). It no longer appears on the player's awards. Undo it with DELETE on the same path. Only officers with create authority over the player's home park (or its kingdom) and ORK admins may call this; a Legend's awards only kingdom officers and admins (403). An award id that is not one this player holds is 404. As on the website, the player's own grants and offices are not weighed here: a park officer may take away or change the awards of a player with more authority than theirs (a Monarch homed in their park, for example), although they may not edit or deactivate that player.\n\nAccess: scope `awards:write`; policy officer with create authority over the player's home park or its kingdom, or an ORK admin (player award_row.player_id of `path.player_award_id`, which must match `path.player_id`); cost 1.",
                 "operationId": "setPlayerAwardRevocation",
                 "parameters": [
                     {
@@ -19794,7 +19794,7 @@
         "/v2/players/{player_id}/awards/revocations": {
             "post": {
                 "summary": "Revoke every award a player holds",
-                "description": "Takes every award and title the player holds away from them, all with the same reason, in one transaction; the records stay among the player's revoked awards. Returns how many were revoked (0 when the player held none). Because one call strips a whole record, `?confirm=true` is required (422 without it). Only officers with edit authority over the player's home park (or its kingdom) and ORK admins may call this; a Legend's awards only kingdom officers and admins (403).\n\nAccess: scope `awards:write`; policy officer with edit authority over the player's home park or its kingdom, or an ORK admin (player `path.player_id`); cost 1.",
+                "description": "Takes every award and title the player holds away from them, all with the same reason, in one transaction; the records stay among the player's revoked awards. Returns how many were revoked (0 when the player held none). Because one call strips a whole record, `?confirm=true` is required (422 without it). Only officers with edit authority over the player's home park (or its kingdom) and ORK admins may call this; a Legend's awards only kingdom officers and admins (403). As on the website, the player's own grants and offices are not weighed here: a park officer may take away or change the awards of a player with more authority than theirs (a Monarch homed in their park, for example), although they may not edit or deactivate that player.\n\nAccess: scope `awards:write`; policy officer with edit authority over the player's home park or its kingdom, or an ORK admin (player `path.player_id`); cost 1.",
                 "operationId": "createPlayerAwardRevocations",
                 "parameters": [
                     {
@@ -23516,7 +23516,7 @@
         "/v2/surveys/{survey_id}/responses": {
             "get": {
                 "summary": "List a survey's responses",
-                "description": "Returns the survey's responses one page at a time, each with its answers as display text. A response shows who answered, the exact time and the years played only when the respondent chose full ORK data, for every caller, admins included; a partial response shows its kingdom and a years-played band only when at least 5 partial responses share them; an anonymous one shows neither. Rows come in a keyed order that does not follow submission order, and the database id is never shown. `meta.count` is the number of responses the filters match. For the survey's managers; every view that can carry identity is written to the survey's activity log. A caller who does not manage the survey gets 403 for an existing survey, drafts included, and 404 for an unknown id.\n\nAccess: scope `surveys:read`; policy a manager of the survey (survey `path.survey_id`); cost 5.",
+                "description": "Returns the survey's responses one page at a time, each with its answers as display text. A response shows who answered, the exact time and the years played only when the respondent chose full ORK data and the survey's data gate is on now (a full response stored before a manager switched the gate off is shown like an anonymous one until the gate is switched back on), for every caller, admins included; a partial response shows its kingdom and a years-played band only when at least 5 partial responses share them; an anonymous one shows neither. Rows come in a keyed order that does not follow submission order, and the database id is never shown. `meta.count` is the number of responses the filters match. For the survey's managers; every view that can carry identity is written to the survey's activity log. A caller who does not manage the survey gets 403 for an existing survey, drafts included, and 404 for an unknown id.\n\nAccess: scope `surveys:read`; policy a manager of the survey (survey `path.survey_id`); cost 5.",
                 "operationId": "listSurveyResponses",
                 "parameters": [
                     {
@@ -24230,7 +24230,7 @@
         "/v2/surveys/{survey_id}/export.csv": {
             "get": {
                 "summary": "Export a survey's responses as CSV",
-                "description": "Streams the survey's responses as a UTF-8 CSV file (with a byte-order mark, CRLF lines). `format=raw` (default): one row per response with its answers as display text, the same masking as `/surveys/{survey_id}/responses` (identity only for full consent). `format=analysis`: one coded column per datum, for statistics software. `format=codebook`: the analysis columns explained (structure only, no responses). Cells a spreadsheet would read as a formula are prefixed with `'`. For the survey's managers; every export that can carry identity is written to the survey's activity log and to the API audit. A caller who does not manage the survey gets 403 for an existing survey, drafts included, and 404 for an unknown id.\n\nAccess: scope `surveys:read`; policy a manager of the survey (survey `path.survey_id`); cost 25.",
+                "description": "Streams the survey's responses as a UTF-8 CSV file (with a byte-order mark, CRLF lines). `format=raw` (default): one row per response with its answers as display text, the same masking as `/surveys/{survey_id}/responses` (identity only for full consent while the data gate is on). `format=analysis`: one coded column per datum, for statistics software. `format=codebook`: the analysis columns explained (structure only, no responses). Cells a spreadsheet would read as a formula are prefixed with `'`. For the survey's managers; every export that can carry identity is written to the survey's activity log and to the API audit. A caller who does not manage the survey gets 403 for an existing survey, drafts included, and 404 for an unknown id.\n\nAccess: scope `surveys:read`; policy a manager of the survey (survey `path.survey_id`); cost 25.",
                 "operationId": "getSurveyExportCsv",
                 "parameters": [
                     {
@@ -75220,7 +75220,7 @@
                 "additionalProperties": false
             },
             "SurveyResponseRow": {
-                "description": "One response as its survey's managers may see it. Identity is present only when the respondent chose full ORK data.",
+                "description": "One response as its survey's managers may see it. Identity is present only when the respondent chose full ORK data and the survey's data gate is still on; a `full` response stored before the gate was switched off is shown like an anonymous one until it is switched back on.",
                 "properties": {
                     "ordinal": {
                         "description": "Place of the row in this filtered listing (not the database id).",
@@ -75246,7 +75246,7 @@
                         "x-ork-visibility": "authenticated"
                     },
                     "player_id": {
-                        "description": "The respondent; null unless consent is `full`.",
+                        "description": "The respondent; null unless consent is `full` and the data gate is on.",
                         "type": [
                             "integer",
                             "null"
@@ -75256,7 +75256,7 @@
                         "x-ork-visibility": "authenticated"
                     },
                     "persona": {
-                        "description": "The respondent's persona; null unless consent is `full`.",
+                        "description": "The respondent's persona; null unless consent is `full` and the data gate is on.",
                         "type": [
                             "string",
                             "null"
@@ -75284,7 +75284,7 @@
                         "x-ork-visibility": "authenticated"
                     },
                     "tenure_years": {
-                        "description": "Whole years played; null unless consent is `full`.",
+                        "description": "Whole years played; null unless consent is `full` and the data gate is on.",
                         "type": [
                             "integer",
                             "null"
@@ -75318,7 +75318,7 @@
                         "x-ork-visibility": "authenticated"
                     },
                     "submitted_at": {
-                        "description": "Exact submission time, local to the ORK; null unless consent is `full`.",
+                        "description": "Exact submission time, local to the ORK; null unless consent is `full` and the data gate is on.",
                         "type": [
                             "string",
                             "null"
@@ -75334,7 +75334,7 @@
                         "x-ork-visibility": "authenticated"
                     },
                     "duration_seconds": {
-                        "description": "Time taken to answer; null unless consent is `full`.",
+                        "description": "Time taken to answer; null unless consent is `full` and the data gate is on.",
                         "type": [
                             "integer",
                             "null"

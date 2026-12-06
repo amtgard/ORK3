@@ -8,9 +8,10 @@ namespace Ork\Api\V2\Support;
  * Surveys family (R-17.3): turns the validated results query into SurveyReport filters, and maps SurveyReport's
  * summary, per-type aggregates, cross-tabs and response rows to the v2 schemas. Pure.
  *
- * Identity (P2-26): a response row carries `player_id`, `persona`, exact times and exact tenure only when its STORED
- * consent is `full`. SurveyReport::responsePage already nulls them otherwise; this mapper enforces it again so a change
- * there cannot widen what the API emits. Aggregates never carry identity.
+ * Identity (P2-26, H03-1 ruling): a response row carries `player_id`, `persona`, exact times and exact tenure only when
+ * its STORED consent is `full` AND the survey's data gate is on now. SurveyReport::responsePage already nulls them
+ * otherwise (the API asks it to honour the gate); this mapper enforces it again so a change there cannot widen what the
+ * API emits. Aggregates never carry identity.
  */
 final class SurveyResultsMapping
 {
@@ -168,10 +169,13 @@ final class SurveyResultsMapping
         ];
     }
 
-    /** One SurveyReport::rows row for `SurveyResponseRow`; identity only for stored consent `full` (P2-26). */
-    public static function row(array $r): array
+    /**
+     * One SurveyReport::rows row for `SurveyResponseRow`; identity only for stored consent `full` (P2-26) while the
+     * survey's data gate is on ($gateOn, H03-1: a gate switched off after consent hides the respondent).
+     */
+    public static function row(array $r, bool $gateOn): array
     {
-        $full = (string) $r['consent'] === 'full';
+        $full = (string) $r['consent'] === 'full' && $gateOn;
         $answers = [];
         foreach ((array) ($r['answers'] ?? []) as $qid => $text) {
             $answers[] = ['survey_question_id' => (int) $qid, 'answer' => (string) $text];
