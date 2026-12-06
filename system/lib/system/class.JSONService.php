@@ -44,6 +44,19 @@ class JSONService {
 		}
 	}
 
+	/**
+	 * Seam for the v1 hooks (V-03 key check, V-06 frozen list): the first hook that returns an envelope
+	 * short-circuits the action; the envelope is sent as JSON and the action never runs. Never throws.
+	 */
+	private function before_dispatch($action) {
+		try {
+			$parts = explode('/', (string)$action, 2);
+			return V1Hooks::before($parts[0], $parts[1] ?? '');
+		} catch (Throwable $e) {
+			return null;
+		}
+	}
+
 	public function Service() {
 		$action = $_GET['Action'];
 		$c = null;
@@ -58,6 +71,11 @@ class JSONService {
 				echo json_encode(array("Success"=>false, "Detail"=>"Method does not exist or no method was specified: " . $_REQUEST['Method']));
 			}
 		} else if (array_key_exists($action, $this->calls)) {
+			$__short = $this->before_dispatch($action);
+			if ($__short !== null) {
+				echo json_encode($__short);
+				return;
+			}
 			$__t0 = microtime(true);
 			$param = array();
 			foreach ($this->calls[$action][2] as $k => $validator) {
