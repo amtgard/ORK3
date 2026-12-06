@@ -1,0 +1,769 @@
+<?php
+
+/*************************************************************************
+ * OrgStore — every SQL statement for the org-structure feature.
+ *
+ * Bodies (councils/committees), seats (a tree of positions per body),
+ * holders (who sits in a seat, with dates), per-player visibility consent,
+ * and the active-kingdom monarch map used by derived (officer) seats.
+ *
+ * All methods are `_`-prefixed: this class must never be whitelisted in the
+ * JSON service, and the prefix keeps them off any token-free dispatch anyway.
+ * Callers (OrgManage, OrgPublic) own authorization; this layer owns only
+ * correct, verified reads and writes.
+ *
+ * Extends Ork3, not CmsBase: CmsBase carries CMS-only machinery (render
+ * cache, scheduled publish, content versioning, soft delete) that org data
+ * does not use. Only its Next()-driven _firstRow/_eachRow idiom is needed,
+ * replicated below.
+ *
+ * DB rules followed throughout:
+ *   - Clear() before every bound DataSet/ExecuteChecked.
+ *   - Raw bound SQL for every write, so NULL binds as SQL NULL (YapoCore
+ *     drops null on save).
+ *   - Writes go through ExecuteChecked() and are then verified by reading
+ *     the row back; GetLastInsertId() is cross-checked, not trusted.
+ *   - Ints are cast, enums and dates validated; strings are bound params.
+ *
+ * "Current holder" = end_date IS NULL OR end_date >= CURDATE().
+ *************************************************************************/
+
+class OrgStore extends Ork3
+{
+    private const SCOPE_TYPES   = array('global', 'kingdom', 'park');
+    private const HOLDER_MODES  = array('manual', 'officer');
+    private const CONTACT_MODES = array('none', 'seat', 'personal');
+
+    private const CURRENT_SQL = '(h.end_date IS NULL OR h.end_date >= CURDATE())';
+
+    /** Seat columns a caller may write, with their type: int|?int|str|?str|scope|mode|bool. */
+    private const SEAT_COLUMNS = array(
+        'body_id'            => 'int',
+        'parent_seat_id'     => '?int',
+        'scope_type'         => 'scope',
+        'scope_id'           => 'int',
+        'title'              => 'str',
+        'sort'               => 'int',
+        'holder_mode'        => 'mode',
+        'officer_role'       => '?str',
+        'officer_kingdom_id' => '?int',
+        'can_edit_subtree'   => 'bool',
+        'public_office'      => 'bool',
+        'contact_email'      => '?str',
+    );
+
+    /** Holder columns writable by _UpdateHolder (seat/mundane are fixed per assignment). */
+    private const HOLDER_UPDATE_COLUMNS = array(
+        'start_date'   => 'date',
+        'end_date'     => '?date',
+        'contact_mode' => 'contact',
+        'photo_url'    => 'str',
+        'bio'          => '?str',
+    );
+
+    public function __construct()
+    {
+        parent::__construct();
+    }
+
+    /* ------------------------------------------------------------------
+     * Bodies
+     * ------------------------------------------------------------------ */
+
+    /**
+     * @param array $scope ['type' => 'global'|'kingdom'|'park', 'id' => int]
+     * @return array list of body rows ordered by sort, name
+     */
+    public function _ListBodies(array $scope)
+    {
+        list($type, $id) = $this->_scope($scope);
+        $this->db->Clear();
+        $this->db->scope_type = $type;
+        $this->db->scope_id   = $id;
+        $rows = $this->_eachRow($this->db->DataSet(
+            'SELECT body_id, scope_type, scope_id, name, slug, sort FROM ' . DB_PREFIX . 'org_body'
+            . ' WHERE scope_type = :scope_type AND scope_id = :scope_id ORDER BY sort ASC, name ASC, body_id ASC'
+        ));
+        return array_map(array($this, '_bodyRow'), $rows);
+    }
+
+    /**
+     * Insert (no/zero body_id) or update (body_id > 0) a body.
+     *
+     * @param array $row body_id?, scope_type, scope_id, name, slug, sort
+     * @return int body_id on success; 0 on failure (missing name/slug, slug
+     *             taken in the scope, unknown body_id, or a failed write)
+     */
+    public function _SaveBody(array $row)
+    {
+        $bodyId = isset($row['body_id']) ? (int)$row['body_id'] : 0;
+        list($type, $scopeId) = $this->_scope(array(
+            'type' => isset($row['scope_type']) ? $row['scope_type'] : 'global',
+            'id'   => isset($row['scope_id']) ? $row['scope_id'] : 0,
+        ));
+        $name = isset($row['name']) ? trim((string)$row['name']) : '';
+        $slug = isset($row['slug']) ? trim((string)$row['slug']) : '';
+        $sort = isset($row['sort']) ? (int)$row['sort'] : 0;
+        if ($name === '' || $slug === '') {
+            return 0;
+        }
+
+        $owner = $this->_bodyIdBySlug($type, $scopeId, $slug);
+        if ($owner > 0 && $owner !== $bodyId) {
+            return 0;   // slug already used by another body in this scope
+        }
+
+        if ($bodyId > 0 && !$this->_bodyExists($bodyId)) {
+            return 0;
+        }
+
+        $this->db->Clear();
+        $this->db->scope_type = $type;
+        $this->db->scope_id   = $scopeId;
+        $this->db->name       = $name;
+        $this->db->slug       = $slug;
+        $this->db->sort       = $sort;
+        if ($bodyId > 0) {
+            $this->db->body_id = $bodyId;
+            $ok = $this->db->ExecuteChecked(
+                'UPDATE ' . DB_PREFIX . 'org_body SET scope_type = :scope_type, scope_id = :scope_id,'
+                . ' name = :name, slug = :slug, sort = :sort WHERE body_id = :body_id'
+            );
+        } else {
+            $ok = $this->db->ExecuteChecked(
+                'INSERT INTO ' . DB_PREFIX . 'org_body (scope_type, scope_id, name, slug, sort)'
+                . ' VALUES (:scope_type, :scope_id, :name, :slug, :sort)'
+            );
+        }
+        if (!$ok) {
+            return 0;
+        }
+
+        // Authoritative read-back by the unique (scope_type, scope_id, slug) tuple.
+        $saved = $this->_bodyIdBySlug($type, $scopeId, $slug);
+        if ($bodyId > 0 && $saved !== $bodyId) {
+            return 0;
+        }
+        return $saved;
+    }
+
+    /* ------------------------------------------------------------------
+     * Seats
+     * ------------------------------------------------------------------ */
+
+    /**
+     * Every seat in the scope, flat (parent_seat_id null = root), ordered by sort, seat_id.
+     *
+     * @param array $scope ['type' => ..., 'id' => int]
+     * @return array list of seat rows
+     */
+    public function _ListSeats(array $scope)
+    {
+        list($type, $id) = $this->_scope($scope);
+        $this->db->Clear();
+        $this->db->scope_type = $type;
+        $this->db->scope_id   = $id;
+        $rows = $this->_eachRow($this->db->DataSet(
+            'SELECT ' . $this->_seatSelect() . ' FROM ' . DB_PREFIX . 'org_seat'
+            . ' WHERE scope_type = :scope_type AND scope_id = :scope_id ORDER BY sort ASC, seat_id ASC'
+        ));
+        return array_map(array($this, '_seatRow'), $rows);
+    }
+
+    /**
+     * @return array|null seat row, or null when absent
+     */
+    public function _GetSeat(int $id)
+    {
+        if ($id <= 0) {
+            return null;
+        }
+        $this->db->Clear();
+        $this->db->seat_id = $id;
+        $row = $this->_firstRow($this->db->DataSet(
+            'SELECT ' . $this->_seatSelect() . ' FROM ' . DB_PREFIX . 'org_seat WHERE seat_id = :seat_id LIMIT 1'
+        ));
+        return $row === null ? null : $this->_seatRow($row);
+    }
+
+    /**
+     * @param array $row SEAT_COLUMNS keys; body_id and title required
+     * @return int new seat_id, or 0 on failure
+     */
+    public function _InsertSeat(array $row)
+    {
+        $cols = $this->_filterColumns($row, self::SEAT_COLUMNS);
+        if ($cols === null || empty($cols['body_id']) || !isset($cols['title']) || $cols['title'] === '') {
+            return 0;
+        }
+        if (!$this->_bodyExists((int)$cols['body_id'])) {
+            return 0;
+        }
+        if (isset($cols['parent_seat_id']) && $cols['parent_seat_id'] !== null && $this->_GetSeat((int)$cols['parent_seat_id']) === null) {
+            return 0;
+        }
+
+        if (!$this->_insert('org_seat', $cols)) {
+            return 0;
+        }
+        return $this->_readBackInsert('org_seat', 'seat_id', $cols, array('body_id', 'title'));
+    }
+
+    /**
+     * Update any subset of SEAT_COLUMNS. Nullable columns accept null (stored as NULL).
+     *
+     * @return bool true when the seat exists and the write succeeded
+     */
+    public function _UpdateSeat(int $id, array $fields)
+    {
+        if ($id <= 0 || $this->_GetSeat($id) === null) {
+            return false;
+        }
+        $cols = $this->_filterColumns($fields, self::SEAT_COLUMNS);
+        if ($cols === null) {
+            return false;
+        }
+        if (isset($cols['title']) && $cols['title'] === '') {
+            return false;
+        }
+        if (array_key_exists('parent_seat_id', $cols) && $cols['parent_seat_id'] !== null) {
+            if ($cols['parent_seat_id'] === $id || $this->_GetSeat((int)$cols['parent_seat_id']) === null) {
+                return false;
+            }
+        }
+        if (isset($cols['body_id']) && !$this->_bodyExists((int)$cols['body_id'])) {
+            return false;
+        }
+        return $this->_update('org_seat', 'seat_id', $id, $cols);
+    }
+
+    /**
+     * Delete a seat (its holders cascade). Refused while it has child seats.
+     *
+     * @return bool true when the seat existed and is now gone
+     */
+    public function _DeleteSeat(int $id)
+    {
+        if ($id <= 0 || $this->_GetSeat($id) === null || $this->_SeatHasChildren($id)) {
+            return false;
+        }
+        $this->db->Clear();
+        $this->db->seat_id = $id;
+        if (!$this->db->ExecuteChecked('DELETE FROM ' . DB_PREFIX . 'org_seat WHERE seat_id = :seat_id')) {
+            return false;
+        }
+        return $this->_GetSeat($id) === null;
+    }
+
+    public function _SeatHasChildren(int $id)
+    {
+        if ($id <= 0) {
+            return false;
+        }
+        $this->db->Clear();
+        $this->db->seat_id = $id;
+        return $this->_firstRow($this->db->DataSet(
+            'SELECT seat_id FROM ' . DB_PREFIX . 'org_seat WHERE parent_seat_id = :seat_id LIMIT 1'
+        )) !== null;
+    }
+
+    /* ------------------------------------------------------------------
+     * Holders
+     * ------------------------------------------------------------------ */
+
+    /**
+     * Holders of the given seats joined to ork_mundane (persona, given_name,
+     * surname, restricted, email). Ordered by seat, start_date, holder_id.
+     *
+     * @param int[] $seatIds
+     * @param bool  $currentOnly only end_date IS NULL OR end_date >= CURDATE()
+     * @return array list of holder rows
+     */
+    public function _ListHolders(array $seatIds, bool $currentOnly)
+    {
+        $ids = $this->_intList($seatIds);
+        if (empty($ids)) {
+            return array();
+        }
+        $sql = 'SELECT h.holder_id, h.seat_id, h.mundane_id, h.start_date, h.end_date, h.contact_mode,'
+            . ' h.photo_url, h.bio, m.persona, m.given_name, m.surname, m.restricted, m.email'
+            . ' FROM ' . DB_PREFIX . 'org_holder h'
+            . ' JOIN ' . DB_PREFIX . 'mundane m ON m.mundane_id = h.mundane_id'
+            . ' WHERE h.seat_id IN (' . implode(',', $ids) . ')'
+            . ($currentOnly ? ' AND ' . self::CURRENT_SQL : '')
+            . ' ORDER BY h.seat_id ASC, h.start_date ASC, h.holder_id ASC';
+        $this->db->Clear();
+        $out = array();
+        foreach ($this->_eachRow($this->db->DataSet($sql)) as $r) {
+            $out[] = array(
+                'holder_id'    => (int)$r['holder_id'],
+                'seat_id'      => (int)$r['seat_id'],
+                'mundane_id'   => (int)$r['mundane_id'],
+                'start_date'   => (string)$r['start_date'],
+                'end_date'     => $r['end_date'] === null ? null : (string)$r['end_date'],
+                'contact_mode' => (string)$r['contact_mode'],
+                'photo_url'    => (string)$r['photo_url'],
+                'bio'          => $r['bio'] === null ? null : (string)$r['bio'],
+                'persona'      => (string)$r['persona'],
+                'given_name'   => (string)$r['given_name'],
+                'surname'      => (string)$r['surname'],
+                'restricted'   => (int)$r['restricted'],
+                'email'        => (string)$r['email'],
+            );
+        }
+        return $out;
+    }
+
+    /**
+     * @param array $row seat_id, mundane_id, start_date (Y-m-d) required;
+     *                   end_date?, contact_mode?, photo_url?, bio?
+     * @return int new holder_id, or 0 on failure
+     */
+    public function _InsertHolder(array $row)
+    {
+        $seatId    = isset($row['seat_id']) ? (int)$row['seat_id'] : 0;
+        $mundaneId = isset($row['mundane_id']) ? (int)$row['mundane_id'] : 0;
+        if ($seatId <= 0 || $mundaneId <= 0 || $this->_GetSeat($seatId) === null || !$this->_mundaneExists($mundaneId)) {
+            return 0;
+        }
+        $rest = $this->_filterColumns($row, self::HOLDER_UPDATE_COLUMNS);
+        if ($rest === null || !isset($rest['start_date'])) {
+            return 0;
+        }
+        $cols = array_merge(array('seat_id' => $seatId, 'mundane_id' => $mundaneId), $rest);
+
+        if (!$this->_insert('org_holder', $cols)) {
+            return 0;
+        }
+        return $this->_readBackInsert('org_holder', 'holder_id', $cols, array('seat_id', 'mundane_id', 'start_date'));
+    }
+
+    /**
+     * Update any subset of start_date, end_date (nullable), contact_mode, photo_url, bio (nullable).
+     */
+    public function _UpdateHolder(int $id, array $fields)
+    {
+        if ($id <= 0 || !$this->_holderExists($id)) {
+            return false;
+        }
+        $cols = $this->_filterColumns($fields, self::HOLDER_UPDATE_COLUMNS);
+        if ($cols === null) {
+            return false;
+        }
+        return $this->_update('org_holder', 'holder_id', $id, $cols);
+    }
+
+    /** Set a holder's end_date (Y-m-d). */
+    public function _EndHolder(int $id, string $endDate)
+    {
+        if (!$this->_validDate($endDate)) {
+            return false;
+        }
+        return $this->_UpdateHolder($id, array('end_date' => $endDate));
+    }
+
+    /**
+     * Distinct seat ids the player currently holds.
+     *
+     * @return int[]
+     */
+    public function _CurrentSeatIdsForPlayer(int $mundaneId)
+    {
+        if ($mundaneId <= 0) {
+            return array();
+        }
+        $this->db->Clear();
+        $this->db->mundane_id = $mundaneId;
+        $out = array();
+        foreach ($this->_eachRow($this->db->DataSet(
+            'SELECT DISTINCT h.seat_id FROM ' . DB_PREFIX . 'org_holder h'
+            . ' WHERE h.mundane_id = :mundane_id AND ' . self::CURRENT_SQL . ' ORDER BY h.seat_id ASC'
+        )) as $r) {
+            $out[] = (int)$r['seat_id'];
+        }
+        return $out;
+    }
+
+    /* ------------------------------------------------------------------
+     * Consent
+     * ------------------------------------------------------------------ */
+
+    /**
+     * Consent for each requested player. Players with no row get both null (unset).
+     *
+     * @param int[] $mundaneIds
+     * @return array mundane_id => ['name' => ?int, 'email' => ?int]
+     */
+    public function _GetConsent(array $mundaneIds)
+    {
+        $ids = $this->_intList($mundaneIds);
+        $out = array();
+        foreach ($ids as $id) {
+            $out[$id] = array('name' => null, 'email' => null);
+        }
+        if (empty($ids)) {
+            return $out;
+        }
+        $this->db->Clear();
+        foreach ($this->_eachRow($this->db->DataSet(
+            'SELECT mundane_id, name_consent, email_consent FROM ' . DB_PREFIX . 'org_consent'
+            . ' WHERE mundane_id IN (' . implode(',', $ids) . ')'
+        )) as $r) {
+            $out[(int)$r['mundane_id']] = array(
+                'name'  => $r['name_consent'] === null ? null : (int)$r['name_consent'],
+                'email' => $r['email_consent'] === null ? null : (int)$r['email_consent'],
+            );
+        }
+        return $out;
+    }
+
+    /**
+     * Upsert a player's consent. Each value is null (unset), 0 or 1; null persists as NULL.
+     */
+    public function _SetConsent(int $mundaneId, ?int $name, ?int $email)
+    {
+        if ($mundaneId <= 0 || !$this->_validConsent($name) || !$this->_validConsent($email)) {
+            return false;
+        }
+        if (!$this->_mundaneExists($mundaneId)) {
+            return false;
+        }
+        $this->db->Clear();
+        $this->db->mundane_id    = $mundaneId;
+        $this->db->name_consent  = $name;
+        $this->db->email_consent = $email;
+        if (!$this->db->ExecuteChecked(
+            'INSERT INTO ' . DB_PREFIX . 'org_consent (mundane_id, name_consent, email_consent)'
+            . ' VALUES (:mundane_id, :name_consent, :email_consent)'
+            . ' ON DUPLICATE KEY UPDATE name_consent = VALUES(name_consent), email_consent = VALUES(email_consent)'
+        )) {
+            return false;
+        }
+        $got = $this->_GetConsent(array($mundaneId));
+        return isset($got[$mundaneId]) && $got[$mundaneId]['name'] === $name && $got[$mundaneId]['email'] === $email;
+    }
+
+    /* ------------------------------------------------------------------
+     * Kingdom monarchs (derived seats)
+     * ------------------------------------------------------------------ */
+
+    /**
+     * Every active, non-principality kingdom mapped to its kingdom-level
+     * Monarch (ork_officer role 'Monarch', park_id 0), or null when the
+     * office has no player. Ordered by kingdom name.
+     *
+     * @return array kingdom_id => ['mundane_id','persona','given_name','surname',
+     *               'restricted','kingdom_id','kingdom_name'] | null
+     */
+    public function _ActiveKingdomMonarchs()
+    {
+        $this->db->Clear();
+        $rows = $this->_eachRow($this->db->DataSet(
+            'SELECT k.kingdom_id, k.name AS kingdom_name, m.mundane_id, m.persona, m.given_name, m.surname, m.restricted'
+            . ' FROM ' . DB_PREFIX . 'kingdom k'
+            . ' LEFT JOIN (' . DB_PREFIX . 'officer o JOIN ' . DB_PREFIX . 'mundane m ON m.mundane_id = o.mundane_id)'
+            . "   ON o.kingdom_id = k.kingdom_id AND o.park_id = 0 AND o.role = 'Monarch'"
+            . " WHERE k.active = 'Active' AND k.parent_kingdom_id <= 0"
+            . ' ORDER BY k.name ASC, k.kingdom_id ASC, o.officer_id ASC'
+        ));
+        $out = array();
+        foreach ($rows as $r) {
+            $kid = (int)$r['kingdom_id'];
+            if (array_key_exists($kid, $out) && $out[$kid] !== null) {
+                continue;   // first Monarch row wins
+            }
+            if ($r['mundane_id'] === null) {
+                $out[$kid] = null;
+                continue;
+            }
+            $out[$kid] = array(
+                'mundane_id'   => (int)$r['mundane_id'],
+                'persona'      => (string)$r['persona'],
+                'given_name'   => (string)$r['given_name'],
+                'surname'      => (string)$r['surname'],
+                'restricted'   => (int)$r['restricted'],
+                'kingdom_id'   => $kid,
+                'kingdom_name' => (string)$r['kingdom_name'],
+            );
+        }
+        return $out;
+    }
+
+    /* ------------------------------------------------------------------
+     * Internals
+     * ------------------------------------------------------------------ */
+
+    /**
+     * First row of a YapoDb result as an assoc array, or null. Driven off
+     * Next(), never Size() (same idiom as CmsBase).
+     */
+    protected function _firstRow($r)
+    {
+        foreach ($this->_eachRow($r) as $row) {
+            return $row;
+        }
+        return null;
+    }
+
+    /** Every row of a YapoDb result: the pre-fetched first row, then Next() until false. */
+    protected function _eachRow($r)
+    {
+        $rows = array();
+        if ($r === false || $r === null) {
+            return $rows;
+        }
+        $first = $r->CurrentFieldSet();
+        if (!empty($first)) {
+            $rows[] = $first;
+        }
+        while ($r->Next()) {
+            $row = $r->CurrentFieldSet();
+            if (!empty($row)) {
+                $rows[] = $row;
+            }
+        }
+        return $rows;
+    }
+
+    /** @return array{0:string,1:int} normalized [scope_type, scope_id] */
+    private function _scope(array $scope)
+    {
+        $type = isset($scope['type']) ? strtolower(trim((string)$scope['type'])) : 'global';
+        if (!in_array($type, self::SCOPE_TYPES, true)) {
+            $type = 'global';
+        }
+        $id = isset($scope['id']) ? (int)$scope['id'] : 0;
+        return array($type, $type === 'global' ? 0 : $id);
+    }
+
+    /** @return int[] positive, unique ints */
+    private function _intList(array $ids)
+    {
+        $out = array();
+        foreach ($ids as $id) {
+            $id = (int)$id;
+            if ($id > 0) {
+                $out[$id] = $id;
+            }
+        }
+        return array_values($out);
+    }
+
+    private function _validDate($v)
+    {
+        if (!is_string($v) || !preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $v, $m)) {
+            return false;
+        }
+        return checkdate((int)$m[2], (int)$m[3], (int)$m[1]);
+    }
+
+    private function _validConsent($v)
+    {
+        return $v === null || $v === 0 || $v === 1;
+    }
+
+    /**
+     * Keep only whitelisted columns, coerced/validated by type.
+     *
+     * @return array|null column => value, or null when any present value is invalid
+     */
+    private function _filterColumns(array $in, array $spec)
+    {
+        $out = array();
+        foreach ($spec as $col => $type) {
+            if (!array_key_exists($col, $in)) {
+                continue;
+            }
+            $v        = $in[$col];
+            $nullable = $type[0] === '?';
+            $base     = ltrim($type, '?');
+            if ($v === null || ($nullable && $v === '')) {
+                if (!$nullable) {
+                    return null;
+                }
+                $out[$col] = null;
+                continue;
+            }
+            switch ($base) {
+                case 'int':
+                    $out[$col] = (int)$v;
+                    break;
+                case 'bool':
+                    $out[$col] = ((int)$v) ? 1 : 0;
+                    break;
+                case 'str':
+                    $out[$col] = trim((string)$v);
+                    break;
+                case 'scope':
+                    if (!in_array((string)$v, self::SCOPE_TYPES, true)) {
+                        return null;
+                    }
+                    $out[$col] = (string)$v;
+                    break;
+                case 'mode':
+                    if (!in_array((string)$v, self::HOLDER_MODES, true)) {
+                        return null;
+                    }
+                    $out[$col] = (string)$v;
+                    break;
+                case 'contact':
+                    if (!in_array((string)$v, self::CONTACT_MODES, true)) {
+                        return null;
+                    }
+                    $out[$col] = (string)$v;
+                    break;
+                case 'date':
+                    if (!$this->_validDate($v)) {
+                        return null;
+                    }
+                    $out[$col] = (string)$v;
+                    break;
+                default:
+                    return null;
+            }
+        }
+        return $out;
+    }
+
+    /** Bound INSERT of a validated column map (column names come from the whitelist). */
+    private function _insert($table, array $cols)
+    {
+        $names = array_keys($cols);
+        $this->db->Clear();
+        foreach ($cols as $c => $v) {
+            $this->db->$c = $v;
+        }
+        return (bool)$this->db->ExecuteChecked(
+            'INSERT INTO ' . DB_PREFIX . $table . ' (`' . implode('`, `', $names) . '`)'
+            . ' VALUES (:' . implode(', :', $names) . ')'
+        );
+    }
+
+    /** Bound UPDATE of a validated column map; an empty map is a successful no-op. */
+    private function _update($table, $pk, $id, array $cols)
+    {
+        if (empty($cols)) {
+            return true;
+        }
+        $sets = array();
+        $this->db->Clear();
+        foreach ($cols as $c => $v) {
+            $sets[] = '`' . $c . '` = :' . $c;
+            $this->db->$c = $v;
+        }
+        $this->db->pk_id = (int)$id;
+        return (bool)$this->db->ExecuteChecked(
+            'UPDATE ' . DB_PREFIX . $table . ' SET ' . implode(', ', $sets) . ' WHERE ' . $pk . ' = :pk_id'
+        );
+    }
+
+    /**
+     * Confirm a just-inserted row and return its id. Org seats/holders have no
+     * natural unique key, so: take GetLastInsertId() and verify that row matches
+     * the identifying columns; if the id is 0 or does not match, fall back to the
+     * newest row matching them.
+     */
+    private function _readBackInsert($table, $pk, array $cols, array $matchCols)
+    {
+        $where = array();
+        $this->db->Clear();
+        foreach ($matchCols as $c) {
+            $where[] = '`' . $c . '` = :' . $c;
+            $this->db->$c = $cols[$c];
+        }
+        $id = (int)$this->db->GetLastInsertId();
+        $base = 'SELECT ' . $pk . ' AS id FROM ' . DB_PREFIX . $table . ' WHERE ' . implode(' AND ', $where);
+        if ($id > 0) {
+            $this->db->pk_id = $id;
+            $row = $this->_firstRow($this->db->DataSet($base . ' AND ' . $pk . ' = :pk_id LIMIT 1'));
+            if ($row !== null) {
+                return (int)$row['id'];
+            }
+            $this->db->Clear();
+            foreach ($matchCols as $c) {
+                $this->db->$c = $cols[$c];
+            }
+        }
+        $row = $this->_firstRow($this->db->DataSet($base . ' ORDER BY ' . $pk . ' DESC LIMIT 1'));
+        return $row === null ? 0 : (int)$row['id'];
+    }
+
+    private function _bodyIdBySlug($type, $scopeId, $slug)
+    {
+        $this->db->Clear();
+        $this->db->scope_type = $type;
+        $this->db->scope_id   = (int)$scopeId;
+        $this->db->slug       = (string)$slug;
+        $row = $this->_firstRow($this->db->DataSet(
+            'SELECT body_id FROM ' . DB_PREFIX . 'org_body'
+            . ' WHERE scope_type = :scope_type AND scope_id = :scope_id AND slug = :slug LIMIT 1'
+        ));
+        return $row === null ? 0 : (int)$row['body_id'];
+    }
+
+    private function _bodyExists($id)
+    {
+        return $this->_rowExists('org_body', 'body_id', $id);
+    }
+
+    private function _holderExists($id)
+    {
+        return $this->_rowExists('org_holder', 'holder_id', $id);
+    }
+
+    private function _mundaneExists($id)
+    {
+        return $this->_rowExists('mundane', 'mundane_id', $id);
+    }
+
+    /** $table and $pk are code literals, never caller input. */
+    private function _rowExists($table, $pk, $id)
+    {
+        $id = (int)$id;
+        if ($id <= 0) {
+            return false;
+        }
+        $this->db->Clear();
+        $this->db->pk_id = $id;
+        return $this->_firstRow($this->db->DataSet(
+            'SELECT ' . $pk . ' FROM ' . DB_PREFIX . $table . ' WHERE ' . $pk . ' = :pk_id LIMIT 1'
+        )) !== null;
+    }
+
+    private function _seatSelect()
+    {
+        return 'seat_id, body_id, parent_seat_id, scope_type, scope_id, title, sort, holder_mode,'
+            . ' officer_role, officer_kingdom_id, can_edit_subtree, public_office, contact_email';
+    }
+
+    private function _bodyRow(array $r)
+    {
+        return array(
+            'body_id'    => (int)$r['body_id'],
+            'scope_type' => (string)$r['scope_type'],
+            'scope_id'   => (int)$r['scope_id'],
+            'name'       => (string)$r['name'],
+            'slug'       => (string)$r['slug'],
+            'sort'       => (int)$r['sort'],
+        );
+    }
+
+    private function _seatRow(array $r)
+    {
+        return array(
+            'seat_id'            => (int)$r['seat_id'],
+            'body_id'            => (int)$r['body_id'],
+            'parent_seat_id'     => $r['parent_seat_id'] === null ? null : (int)$r['parent_seat_id'],
+            'scope_type'         => (string)$r['scope_type'],
+            'scope_id'           => (int)$r['scope_id'],
+            'title'              => (string)$r['title'],
+            'sort'               => (int)$r['sort'],
+            'holder_mode'        => (string)$r['holder_mode'],
+            'officer_role'       => $r['officer_role'] === null ? null : (string)$r['officer_role'],
+            'officer_kingdom_id' => $r['officer_kingdom_id'] === null ? null : (int)$r['officer_kingdom_id'],
+            'can_edit_subtree'   => (int)$r['can_edit_subtree'],
+            'public_office'      => (int)$r['public_office'],
+            'contact_email'      => $r['contact_email'] === null ? null : (string)$r['contact_email'],
+        );
+    }
+}

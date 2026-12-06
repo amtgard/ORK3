@@ -1,0 +1,318 @@
+<?php
+
+declare(strict_types=1);
+
+use PHPUnit\Framework\TestCase;
+
+/**
+ * OrgStore: the SQL layer for org-structure bodies, seats, holders, consent
+ * and the active-kingdom monarch map.
+ */
+final class OrgStoreTest extends TestCase
+{
+    private OrgFixture $fixture;
+
+    private OrgStore $store;
+
+    protected function setUp(): void
+    {
+        if (!ork3_test_db_available()) {
+            $this->markTestSkipped('Test database is not available.');
+        }
+
+        $this->fixture = OrgFixture::create();
+        $this->store = new OrgStore();
+    }
+
+    protected function tearDown(): void
+    {
+        if (isset($this->fixture)) {
+            $this->fixture->cleanup();
+        }
+    }
+
+    private function makeBody(string $slug = 'board', string $name = 'Board of Directors'): int
+    {
+        $scope = $this->fixture->scope();
+
+        return $this->store->_SaveBody([
+            'scope_type' => $scope['type'],
+            'scope_id' => $scope['id'],
+            'name' => $name,
+            'slug' => $slug,
+            'sort' => 2,
+        ]);
+    }
+
+    private function makeSeat(int $bodyId, string $title, ?int $parentId = null, array $extra = []): int
+    {
+        $scope = $this->fixture->scope();
+
+        return $this->store->_InsertSeat(array_merge([
+            'body_id' => $bodyId,
+            'parent_seat_id' => $parentId,
+            'scope_type' => $scope['type'],
+            'scope_id' => $scope['id'],
+            'title' => $title,
+        ], $extra));
+    }
+
+    public function testRegisteredOnTheLibContainer(): void
+    {
+        $this->assertInstanceOf(OrgStore::class, Ork3::$Lib->orgstore);
+    }
+
+    public function testBodyRoundTripInsertAndUpdate(): void
+    {
+        $bodyId = $this->makeBody();
+        $this->assertGreaterThan(0, $bodyId);
+
+        $bodies = $this->store->_ListBodies($this->fixture->scope());
+        $this->assertCount(1, $bodies);
+        $this->assertSame($bodyId, $bodies[0]['body_id']);
+        $this->assertSame('Board of Directors', $bodies[0]['name']);
+        $this->assertSame('board', $bodies[0]['slug']);
+        $this->assertSame(2, $bodies[0]['sort']);
+        $this->assertSame('park', $bodies[0]['scope_type']);
+
+        $scope = $this->fixture->scope();
+        $same = $this->store->_SaveBody([
+            'body_id' => $bodyId,
+            'scope_type' => $scope['type'],
+            'scope_id' => $scope['id'],
+            'name' => 'The Board',
+            'slug' => 'board',
+            'sort' => 5,
+        ]);
+        $this->assertSame($bodyId, $same);
+        $bodies = $this->store->_ListBodies($scope);
+        $this->assertCount(1, $bodies);
+        $this->assertSame('The Board', $bodies[0]['name']);
+        $this->assertSame(5, $bodies[0]['sort']);
+
+        // Other scopes do not see it.
+        $this->assertSame([], $this->store->_ListBodies(['type' => 'park', 'id' => $scope['id'] + 1]));
+    }
+
+    public function testDuplicateBodySlugInScopeIsRejected(): void
+    {
+        $this->assertGreaterThan(0, $this->makeBody('dup'));
+        $this->assertSame(0, $this->makeBody('dup', 'Another'));
+    }
+
+    public function testSeatRoundTripTreeAndUpdateToNull(): void
+    {
+        $bodyId = $this->makeBody();
+        $root = $this->makeSeat($bodyId, 'Board Root', null, ['sort' => 1, 'public_office' => 1]);
+        $child = $this->makeSeat($bodyId, 'Executive Director', $root, [
+            'sort' => 2,
+            'can_edit_subtree' => 1,
+            'contact_email' => 'ed@example.test',
+            'officer_role' => 'Monarch',
+            'officer_kingdom_id' => 42,
+        ]);
+        $this->assertGreaterThan(0, $root);
+        $this->assertGreaterThan(0, $child);
+
+        $seat = $this->store->_GetSeat($child);
+        $this->assertNotNull($seat);
+        $this->assertSame($child, $seat['seat_id']);
+        $this->assertSame($bodyId, $seat['body_id']);
+        $this->assertSame($root, $seat['parent_seat_id']);
+        $this->assertSame('Executive Director', $seat['title']);
+        $this->assertSame(1, $seat['can_edit_subtree']);
+        $this->assertSame(0, $seat['public_office']);
+        $this->assertSame('manual', $seat['holder_mode']);
+        $this->assertSame('ed@example.test', $seat['contact_email']);
+        $this->assertSame('Monarch', $seat['officer_role']);
+        $this->assertSame(42, $seat['officer_kingdom_id']);
+
+        $rootRow = $this->store->_GetSeat($root);
+        $this->assertNull($rootRow['parent_seat_id']);
+        $this->assertSame(1, $rootRow['public_office']);
+
+        $seats = $this->store->_ListSeats($this->fixture->scope());
+        $this->assertSame([$root, $child], array_column($seats, 'seat_id'));
+
+        $this->assertTrue($this->store->_SeatHasChildren($root));
+        $this->assertFalse($this->store->_SeatHasChildren($child));
+
+        // NULLable columns can be set back to NULL.
+        $this->assertTrue($this->store->_UpdateSeat($child, [
+            'title' => 'ED',
+            'contact_email' => null,
+            'officer_role' => null,
+            'officer_kingdom_id' => null,
+            'parent_seat_id' => null,
+        ]));
+        $seat = $this->store->_GetSeat($child);
+        $this->assertSame('ED', $seat['title']);
+        $this->assertNull($seat['contact_email']);
+        $this->assertNull($seat['officer_role']);
+        $this->assertNull($seat['officer_kingdom_id']);
+        $this->assertNull($seat['parent_seat_id']);
+        $this->assertFalse($this->store->_SeatHasChildren($root));
+
+        $this->assertNull($this->store->_GetSeat(0));
+        $this->assertFalse($this->store->_UpdateSeat(0, ['title' => 'x']));
+    }
+
+    public function testDeleteSeat(): void
+    {
+        $bodyId = $this->makeBody();
+        $root = $this->makeSeat($bodyId, 'Root');
+        $child = $this->makeSeat($bodyId, 'Child', $root);
+
+        // Parent with a child is refused by the FK (RESTRICT).
+        $this->assertFalse($this->store->_DeleteSeat($root));
+        $this->assertNotNull($this->store->_GetSeat($root));
+
+        $this->assertTrue($this->store->_DeleteSeat($child));
+        $this->assertNull($this->store->_GetSeat($child));
+        $this->assertFalse($this->store->_DeleteSeat($child));
+        $this->assertTrue($this->store->_DeleteSeat($root));
+    }
+
+    public function testHolderRoundTripAndTwoCurrentHoldersOnOneSeat(): void
+    {
+        $bodyId = $this->makeBody();
+        $seat = $this->makeSeat($bodyId, 'Board Member');
+        $a = $this->fixture->createPlayer('alpha');
+        $b = $this->fixture->createPlayer('beta', 1);
+
+        $ha = $this->store->_InsertHolder([
+            'seat_id' => $seat,
+            'mundane_id' => $a,
+            'start_date' => '2026-01-01',
+            'contact_mode' => 'seat',
+            'photo_url' => 'https://example.test/a.png',
+            'bio' => 'Hello',
+        ]);
+        $hb = $this->store->_InsertHolder([
+            'seat_id' => $seat,
+            'mundane_id' => $b,
+            'start_date' => '2026-02-01',
+        ]);
+        $this->assertGreaterThan(0, $ha);
+        $this->assertGreaterThan(0, $hb);
+        $this->assertNotSame($ha, $hb);
+
+        $holders = $this->store->_ListHolders([$seat], true);
+        $this->assertCount(2, $holders);
+        $byId = array_column($holders, null, 'holder_id');
+        $this->assertSame($seat, $byId[$ha]['seat_id']);
+        $this->assertSame($a, $byId[$ha]['mundane_id']);
+        $this->assertSame('2026-01-01', $byId[$ha]['start_date']);
+        $this->assertNull($byId[$ha]['end_date']);
+        $this->assertSame('seat', $byId[$ha]['contact_mode']);
+        $this->assertSame('https://example.test/a.png', $byId[$ha]['photo_url']);
+        $this->assertSame('Hello', $byId[$ha]['bio']);
+        $this->assertSame('T3ORG alpha', $byId[$ha]['persona']);
+        $this->assertSame('Givenalpha', $byId[$ha]['given_name']);
+        $this->assertSame('Suralpha', $byId[$ha]['surname']);
+        $this->assertSame(0, $byId[$ha]['restricted']);
+        $this->assertStringEndsWith('@example.test', $byId[$ha]['email']);
+        $this->assertSame(1, $byId[$hb]['restricted']);
+        $this->assertSame('none', $byId[$hb]['contact_mode']);
+
+        $this->assertTrue($this->store->_UpdateHolder($hb, ['contact_mode' => 'personal', 'bio' => null]));
+        $rows = array_column($this->store->_ListHolders([$seat], false), null, 'holder_id');
+        $this->assertSame('personal', $rows[$hb]['contact_mode']);
+        $this->assertNull($rows[$hb]['bio']);
+
+        $this->assertSame([$seat], $this->store->_CurrentSeatIdsForPlayer($a));
+        $this->assertSame([], $this->store->_ListHolders([], true));
+    }
+
+    public function testEndedHolderExcludedFromCurrentOnly(): void
+    {
+        $bodyId = $this->makeBody();
+        $seat = $this->makeSeat($bodyId, 'Treasurer');
+        $old = $this->fixture->createPlayer('old');
+        $new = $this->fixture->createPlayer('new');
+        $today = $this->fixture->createPlayer('today');
+
+        $hOld = $this->store->_InsertHolder(['seat_id' => $seat, 'mundane_id' => $old, 'start_date' => '2024-01-01']);
+        $hNew = $this->store->_InsertHolder(['seat_id' => $seat, 'mundane_id' => $new, 'start_date' => '2025-01-01']);
+        $hToday = $this->store->_InsertHolder(['seat_id' => $seat, 'mundane_id' => $today, 'start_date' => '2025-01-01']);
+
+        $this->assertTrue($this->store->_EndHolder($hOld, '2024-12-31'));
+        // Ending today still counts as current (end_date >= CURDATE()).
+        $this->assertTrue($this->store->_EndHolder($hToday, date('Y-m-d')));
+        $this->assertFalse($this->store->_EndHolder($hNew, 'not-a-date'));
+
+        $current = array_column($this->store->_ListHolders([$seat], true), 'holder_id');
+        sort($current);
+        $expected = [$hNew, $hToday];
+        sort($expected);
+        $this->assertSame($expected, $current);
+
+        $all = $this->store->_ListHolders([$seat], false);
+        $this->assertCount(3, $all);
+        $ended = array_column($all, null, 'holder_id')[$hOld];
+        $this->assertSame('2024-12-31', $ended['end_date']);
+
+        $this->assertSame([], $this->store->_CurrentSeatIdsForPlayer($old));
+        $this->assertSame([$seat], $this->store->_CurrentSeatIdsForPlayer($new));
+
+        // Reopen via update to NULL end_date.
+        $this->assertTrue($this->store->_UpdateHolder($hOld, ['end_date' => null]));
+        $this->assertSame([$seat], $this->store->_CurrentSeatIdsForPlayer($old));
+    }
+
+    public function testConsentNullPersistsAndReadsBackNull(): void
+    {
+        $p = $this->fixture->createPlayer('consent');
+        $other = $this->fixture->createPlayer('noconsent');
+
+        $this->assertTrue($this->store->_SetConsent($p, null, 1));
+        $raw = $this->fixture->rawConsent($p);
+        $this->assertNotNull($raw);
+        $this->assertNull($raw['name_consent']);
+        $this->assertSame(1, (int) $raw['email_consent']);
+
+        $got = $this->store->_GetConsent([$p, $other]);
+        $this->assertSame(['name' => null, 'email' => 1], $got[$p]);
+        // No row => both unset.
+        $this->assertSame(['name' => null, 'email' => null], $got[$other]);
+
+        // Overwrite, including back to NULL from a value.
+        $this->assertTrue($this->store->_SetConsent($p, 0, null));
+        $this->assertSame(['name' => 0, 'email' => null], $this->store->_GetConsent([$p])[$p]);
+
+        $this->assertFalse($this->store->_SetConsent($p, 2, null));
+        $this->assertSame([], $this->store->_GetConsent([]));
+    }
+
+    public function testActiveKingdomMonarchs(): void
+    {
+        $withMonarch = $this->fixture->createKingdom('crowned');
+        $vacant = $this->fixture->createKingdom('vacant');
+        $principality = $this->fixture->createKingdom('principality', $withMonarch);
+        $retired = $this->fixture->createKingdom('retired', 0, 'Retired');
+
+        $king = $this->fixture->createPlayer('king', 1);
+        $prince = $this->fixture->createPlayer('prince');
+        $old = $this->fixture->createPlayer('oldking');
+        $this->fixture->makeMonarch($withMonarch, $king);
+        $this->fixture->makeMonarch($principality, $prince);
+        $this->fixture->makeMonarch($retired, $old);
+
+        $map = $this->store->_ActiveKingdomMonarchs();
+
+        $this->assertArrayHasKey($withMonarch, $map);
+        $this->assertArrayHasKey($vacant, $map);
+        $this->assertNull($map[$vacant]);
+        $this->assertArrayNotHasKey($principality, $map);
+        $this->assertArrayNotHasKey($retired, $map);
+
+        $row = $map[$withMonarch];
+        $this->assertSame($king, $row['mundane_id']);
+        $this->assertSame('T3ORG king', $row['persona']);
+        $this->assertSame('Givenking', $row['given_name']);
+        $this->assertSame('Surking', $row['surname']);
+        $this->assertSame(1, $row['restricted']);
+        $this->assertSame($withMonarch, $row['kingdom_id']);
+        $this->assertStringStartsWith('T3ORG crowned', $row['kingdom_name']);
+    }
+}
