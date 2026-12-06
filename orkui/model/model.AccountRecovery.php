@@ -1,0 +1,28 @@
+<?php
+
+/**
+ * Thin pass-through to the AccountRecovery domain class
+ * (system/lib/ork3/class.AccountRecovery.php): Account Helper, in-person
+ * account recovery codes.
+ *
+ * No SQL and no business logic here; every method forwards unchanged. The
+ * domain takes the acting user's id, which the controller reads from the
+ * session.
+ */
+class Model_AccountRecovery extends Model
+{
+    public function may_issue(int $uid, int $mundaneId): bool
+    {
+        return AccountRecovery::mayIssue($uid, $mundaneId);
+    }
+
+    public function issue(int $uid, int $mundaneId): array
+    {
+        return AccountRecovery::issue($uid, $mundaneId);
+    }
+
+    public function describe(string $token): array
+    {
+        return AccountRecovery::describe($token);
+    }
+}
