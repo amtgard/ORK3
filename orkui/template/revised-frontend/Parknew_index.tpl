@@ -25,6 +25,10 @@
 	// already rejects update/config for inactive parks; this prevents the
 	// dead-end UX of opening the modal only to receive a server rejection).
 	$pkCanManageBanner = !empty($CanManagePark) && !$parkIsInactive;
+	// Avg / Week + Avg / Month attendance-type filter (In-Person / Online / All): park officers,
+	// officers of its kingdom, and ORK admins (park EDIT cascades). Informational only, default
+	// All; never the kingdom's Count Online Attendance setting.
+	$pkAvgFilter = !empty($CanManagePark);
 
 	$officerList    = $park_officers['Officers']          ?? [];
 	$parkDayList    = $park_days['ParkDays']              ?? [];
@@ -253,6 +257,7 @@
 
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/revised.css?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/style/revised.css') ?>">
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/rank-pill.css?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/style/rank-pill.css') ?>">
+<link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/rank-filter.css?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/style/rank-filter.css') ?>">
 <link rel="stylesheet" href="https://cdn.datatables.net/1.13.8/css/jquery.dataTables.min.css">
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/ork-datatables.css?v=<?= filemtime(__DIR__ . '/style/ork-datatables.css') ?>">
 
@@ -352,6 +357,11 @@
 						<i class="fas fa-clipboard-list"></i> Enter Attendance
 					</button>
 				<?php endif; ?>
+				<?php if (!empty($CanBonusCredits)): ?>
+					<button class="pk-btn pk-btn-outline" onclick="bcOpen()">
+						<i class="fas fa-star"></i> Bonus Credits
+					</button>
+				<?php endif; ?>
 				<?php if (!empty($CanAdminPark)): ?>
 					<button class="pk-btn pk-btn-outline" onclick="pkOpenAwardModal()">
 						<i class="fas fa-medal"></i> Enter Awards
@@ -384,8 +394,8 @@
 			<div class="pk-stat-value" style="font-size:1.1rem"><?= $_pdIsToday ? 'Today' : date('M j', strtotime($nextParkDayDate)) ?></div>
 			<div class="pk-stat-sub"><?= $_pdIsToday ? date('l, M j', strtotime($nextParkDayDate)) : date('l', strtotime($nextParkDayDate)) ?></div>
 			<?php if ($_pdIsToday && !empty($TodayAtField)): ?>
-				<div class="pk-stat-sub pk-field-count" title="Distinct players credited with attendance today. Parks using QR sign-in links update live; reeve-entered attendance appears when it's typed in.">
-					<i class="fas fa-users"></i> <?= (int)$TodayAtField ?> at field so far
+				<div class="pk-stat-sub pk-field-count" data-tip="Distinct players credited with in-person attendance today (online sign-ins are not counted). Parks using QR sign-in links update live; reeve-entered attendance appears when it's typed in.">
+					<i class="fas fa-users"></i> <?= (int)$TodayAtField ?> on the field today (in person)
 				</div>
 			<?php endif; ?>
 			<?php if ($nextPdForecast && $nextPdForecast['hi_f'] !== null):
@@ -425,17 +435,21 @@
 	<div class="pk-stat-card pk-stat-card-link" onclick="pkActivateTab('players')">
 		<div class="pk-stat-icon"><i class="fas fa-users"></i></div>
 		<div class="pk-stat-value"><?= $activePlayersYear ?></div>
-		<div class="pk-stat-label">Active Players</div>
+		<div class="pk-stat-label">Players, Last 6 Months <span class="pk-stat-tip" data-tip="Everyone who signed in at this park in the past 6 months. This is not the same as the Active Players report, which only counts players who meet the kingdom's attendance requirements, so that report's total is usually lower."><i class="fas fa-info-circle"></i></span></div>
 	</div>
-	<div class="pk-stat-card">
+	<div class="pk-stat-card<?= $pkAvgFilter ? ' orn-avgf-host' : '' ?>">
+		<?php if ($pkAvgFilter): ?><span class="orn-avgf-corner"><button type="button" class="orn-avgf-btn" aria-label="Filter averages by attendance type" data-tip="In-Person / Online / All"><i class="fas fa-filter"></i></button></span><?php endif; ?>
 		<div class="pk-stat-icon"><i class="fas fa-chart-bar"></i></div>
-		<div class="pk-stat-value"><?= $WeeklyAvg > 0 ? number_format($WeeklyAvg, 1) : '&mdash;' ?></div>
+		<div class="pk-stat-value" id="pk-stat-avgwk"><?= $WeeklyAvg > 0 ? number_format($WeeklyAvg, 1) : '&mdash;' ?></div>
 		<div class="pk-stat-label">Avg / Week <span class="pk-stat-tip"><i class="fas fa-info-circle"></i><span class="pk-stat-tip-text">Distinct players per week, averaged over the past 6 months. Each player counts once per week. This matches the Top Parks ranking formula.</span></span></div>
+		<?php if ($pkAvgFilter): ?><div class="orn-avgf-status" hidden></div><?php endif; ?>
 	</div>
-	<div class="pk-stat-card">
+	<div class="pk-stat-card<?= $pkAvgFilter ? ' orn-avgf-host' : '' ?>">
+		<?php if ($pkAvgFilter): ?><span class="orn-avgf-corner"><button type="button" class="orn-avgf-btn" aria-label="Filter averages by attendance type" data-tip="In-Person / Online / All"><i class="fas fa-filter"></i></button></span><?php endif; ?>
 		<div class="pk-stat-icon"><i class="fas fa-chart-line"></i></div>
-		<div class="pk-stat-value"><?= $MonthlyAvg > 0 ? number_format($MonthlyAvg, 1) : '&mdash;' ?></div>
+		<div class="pk-stat-value" id="pk-stat-avgmo"><?= $MonthlyAvg > 0 ? number_format($MonthlyAvg, 1) : '&mdash;' ?></div>
 		<div class="pk-stat-label">Avg / Month <span class="pk-stat-tip"><i class="fas fa-info-circle"></i><span class="pk-stat-tip-text">Distinct players per month, averaged over the past 12 months. Higher than Avg/Week because a monthly window captures players who don&rsquo;t attend every week.</span></span></div>
+		<?php if ($pkAvgFilter): ?><div class="orn-avgf-status" hidden></div><?php endif; ?>
 	</div>
 	<div class="pk-stat-card pk-stat-card-link" onclick="pkActivateTab('events')">
 		<div class="pk-stat-icon"><i class="fas fa-flag"></i></div>
@@ -534,6 +548,10 @@
 		<!-- Map Widget -->
 		<?php if (!is_null($parkLat)): ?>
 		<div class="pk-card" style="padding:0;overflow:hidden;border-radius:10px;">
+			<?php // Embed iframe, not a JS-API map: embeds are free, JS-API map loads
+			      // bill against the Dynamic Maps SKU once past 10,000 a month, and park
+			      // pages alone blew through that in late October 2026. Two-finger
+			      // panning on touch is the price until the nonprofit Maps credit is in place. ?>
 			<iframe
 				src="https://maps.google.com/maps?q=<?= $parkLat ?>,<?= $parkLng ?>&output=embed&z=11"
 				width="100%"
@@ -585,6 +603,17 @@
 			</ul>
 		</div>
 
+		<?php
+		// Available Surveys: this park's, its kingdom's and Amtgard-wide ones
+		// the viewer is eligible for (SurveyAvailable is empty when logged out).
+		$_svcRows = array_values(array_filter($SurveyAvailable ?? [], function ($s) use ($park_id, $kingdom_id) {
+			$t  = (string) ($s['scope_type'] ?? '');
+			$id = (int) ($s['scope_id'] ?? 0);
+			return $t === 'ork' || ($t === 'kingdom' && $id === (int) $kingdom_id) || ($t === 'park' && $id === (int) $park_id);
+		}));
+		if ($_svcRows) { $_svcWrap = 'pk-card'; $_svcHead = 'pk'; include __DIR__ . '/_survey_available_card.tpl'; }
+		?>
+
 	</aside>
 
 	<!-- ---- Tabbed Main ---- -->
@@ -621,7 +650,7 @@
 					<?php endif; ?>
 				</li>
 				<?php endif; ?>
-				<?php if (!empty($CanManagePark) || !empty($CanManageCourt)): ?>
+				<?php if (!empty($CanManagePark) || !empty($CanManageCourt) || !empty($CanIssueScrolls)): ?>
 				<li data-pktab="admin">
 					<i class="fas fa-cog"></i><span class="pk-tab-label"> Admin Tasks</span>
 				</li>
@@ -989,7 +1018,7 @@
 				<?php if (count($allPlayers) > 0): ?>
 					<div class="pk-players-toolbar">
 						<span class="pk-players-toolbar-left">
-							<?= count($playerList) ?> active member<?= count($playerList) != 1 ? 's' : '' ?> (past 6 months)<?php if (count($allPlayers) > count($playerList)): ?> &middot; <?= count($allPlayers) ?> total<?php endif; ?>
+							<?= count($playerList) ?> member<?= count($playerList) != 1 ? 's' : '' ?> with a sign-in in the past 6 months <span class="pk-stat-tip" data-tip="Anyone who signed in in the past 6 months. The Active Players report instead applies the kingdom's attendance requirements, so its total is usually lower."><i class="fas fa-info-circle"></i></span><?php if (count($allPlayers) > count($playerList)): ?> &middot; <?= count($allPlayers) ?> total<?php endif; ?>
 						</span>
 						<div class="pk-players-toolbar-right">
 							<div class="pk-player-search-wrap">
@@ -1247,6 +1276,7 @@
 							<li><a href="<?= UIR ?>Reports/player_status_reconciliation/Park&id=<?= $park_id ?>">Player Status Reconciliation</a></li>
 							<li><a href="<?= UIR ?>Reports/guilds&KingdomId=<?= $kingdom_id ?>&ParkId=<?= $park_id ?>">Park Guilds</a></li>
 							<li><a href="<?= UIR ?>Reports/closest_parks&ParkId=<?= $park_id ?>"><i class="fas fa-map-marker-alt"></i> Closest Parks</a></li>
+							<li><a href="<?= UIR ?>Reports/population_explorer&ParkId=<?= $park_id ?>"><i class="fas fa-users-viewfinder"></i> Population Explorer</a></li>
 							<?php endif; ?>
 						</ul>
 					</div>
@@ -1278,6 +1308,7 @@
 							<li><a href="<?= UIR ?>Reports/ladder_grid&KingdomId=<?= $kingdom_id ?>&ParkId=<?= $park_id ?>">Ladder Award Grid</a></li>
 							<li><a href="<?= UIR ?>Reports/custom_awards&KingdomId=<?= $kingdom_id ?>&ParkId=<?= $park_id ?>">Custom Awards</a></li>
 							<li><a href="<?= UIR ?>Reports/courts&KingdomId=<?= $kingdom_id ?>&ParkId=<?= $park_id ?>"><i class="fas fa-gavel"></i> Court Report</a></li>
+							<li><a href="<?= UIR ?>Reports/award_explorer&KingdomId=<?= $kingdom_id ?>&ParkId=<?= $park_id ?>"><i class="fas fa-award"></i> Award Explorer</a></li>
 						</ul>
 					</div>
 					<?php endif; ?>
@@ -1286,10 +1317,11 @@
 			</div>
 
 			<!-- Admin Tab (now also hosts Court Planner as a collapsible subsection) -->
-			<?php if (!empty($CanAdminPark) || !empty($CanManageCourt)): ?>
+			<?php if (!empty($CanAdminPark) || !empty($CanManageCourt) || !empty($CanIssueScrolls)): ?>
 			<div class="pk-tab-panel" id="pk-tab-admin" style="display:none">
-				<?php if (!empty($CanAdminPark)): ?>
+				<?php if (!empty($CanAdminPark) || !empty($CanIssueScrolls)): ?>
 				<div class="kn-report-cols">
+					<?php if (!empty($CanAdminPark)): ?>
 					<div class="kn-report-group">
 						<h5><i class="fas fa-users-cog"></i> Players</h5>
 						<ul>
@@ -1305,6 +1337,27 @@
 							<li><a href="<?= UIR ?>Admin/permissions/Park/<?= $park_id ?>">Roles &amp; Permissions</a></li>
 						</ul>
 					</div>
+					<?php endif; ?>
+					<?php /* Scrollery. Gated on CanIssueScrolls — Scrollery's own AUTH_EDIT
+					         issuing check, the one create/bulk enforce — not CanAdminPark's
+					         AUTH_CREATE, so an officer who may issue always sees the links. */ ?>
+					<?php if (!empty($CanIssueScrolls)): ?>
+					<div class="kn-report-group">
+						<h5><i class="fas fa-scroll"></i> Scrolls</h5>
+						<ul>
+							<li><a href="<?= UIR ?>Scrollery/create/park/<?= $park_id ?>">Print a Scroll</a></li>
+							<li><a href="<?= UIR ?>Scrollery/bulk/park/<?= $park_id ?>">Print Scrolls in Bulk</a></li>
+						</ul>
+					</div>
+					<?php endif; ?>
+					<?php if (!empty($CanAdminPark)): ?>
+					<div class="kn-report-group">
+						<h5><i class="fas fa-poll"></i> Surveys</h5>
+						<ul>
+							<li><a href="<?= UIR ?>Survey/index/Park/<?= $park_id ?>">Manage Surveys</a></li>
+						</ul>
+					</div>
+					<?php endif; ?>
 				</div>
 				<?php endif; ?>
 
@@ -1331,15 +1384,7 @@
 			.pk-cp-btn-link { background:none; border:1px solid #cbd5e0; color:#4a5568; padding:5px 12px; border-radius:5px; font-size:12px; cursor:pointer; text-decoration:none; display:inline-block; }
 			.pk-cp-btn-link:hover { background:#f7fafc; color:#2d3748; }
 			.pk-cp-empty { text-align:center; padding:48px 24px; color:#718096; font-size:15px; border:1px dashed #e2e8f0; border-radius:8px; }
-			.kn-rec-age-badge { font-size:11px; padding:1px 6px; border-radius:10px; font-weight:600; margin-left:4px; }
-			.kn-rec-age-green  { background:#c6f6d5; color:#22543d; }
-			.kn-rec-age-yellow { background:#fefcbf; color:#744210; }
-			.kn-rec-age-orange { background:#fed7aa; color:#7b341e; }
-			.kn-rec-age-red    { background:#fed7d7; color:#742a2a; }
-			.pk-rec-passlocal { display:inline-block; margin-left:6px; font-size:11px; color:#2c5f8b; border:1px solid rgba(44,95,139,.4); border-radius:3px; padding:0 5px; white-space:nowrap; }
-			html[data-theme="dark"] .pk-rec-passlocal { color:#6fb0e6; border-color:rgba(111,176,230,.4); }
-			.pk-rec-passlocal[data-tip] { position:relative; }
-			.pk-rec-passlocal[data-tip]:hover::after { content:attr(data-tip); position:absolute; left:0; top:calc(100% + 4px); white-space:normal; width:220px; background:#1a202c; color:#fff; font-size:11px; padding:6px 8px; border-radius:4px; z-index:50; }
+			/* .kn-rec-age-* and .pk-rec-passlocal live in revised.css: this block only renders for court managers. */
 			/* Delegated-by-the-Kingdom pinned section (officer-only, to-schedule list) */
 			.pk-delegated { border:1px solid rgba(44,95,139,.4); background:rgba(44,95,139,.07); border-radius:8px; padding:12px 16px; margin-bottom:16px; }
 			.pk-delegated-head { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
@@ -1431,9 +1476,12 @@
 			</style>
 			<div class="pk-cp-toolbar">
 				<span style="font-size:13px;color:#718096"><?= count($CourtList ?? []) ?> court<?= count($CourtList ?? []) !== 1 ? 's' : '' ?> planned</span>
-				<button class="pk-btn pk-btn-primary" onclick="pkCpOpenNewCourt()">
-					<i class="fas fa-plus"></i> Plan a Court
-				</button>
+				<span style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+					<a class="pk-cp-btn-link" href="<?= UIR ?>Reports/ladder_grid&KingdomId=<?= $kingdom_id ?>&ParkId=<?= $park_id ?>&SmartCourt=1"><i class="fas fa-th"></i> Plan Court from Smart Grid</a>
+					<button class="pk-btn pk-btn-primary" onclick="pkCpOpenNewCourt()">
+						<i class="fas fa-plus"></i> Plan a Court
+					</button>
+				</span>
 			</div>
 			<?php
 				$_cpStatusLabel = ['draft' => 'Draft', 'published' => 'Published', 'complete' => 'Complete'];
@@ -1680,6 +1728,7 @@
 
 			<!-- Recommendations Tab -->
 			<?php if (!empty($ShowRecsTab)): ?>
+			<?php include_once __DIR__ . '/_monarchy_only_badge.tpl'; ?>
 			<div class="pk-tab-panel" id="pk-tab-recommendations" style="display:none">
 				<?php if (!empty($CanAdminPark)):
 					$pkDelegated = array_values(array_filter($AwardRecommendations ?? [], function ($r) {
@@ -1702,7 +1751,7 @@
 						<li class="pk-delegated-item">
 							<a href="<?= UIR ?>Player/profile/<?= (int)$dr['MundaneId'] ?>"><?= htmlspecialchars($dr['Persona']) ?></a>
 							<span class="pk-delegated-sep">&middot;</span>
-							<span class="pk-delegated-award"><?= htmlspecialchars(preg_replace('/^Order of(?:\s+the)?\s+/i', '', $dr['AwardName'])) ?></span>
+							<span class="pk-delegated-award"><?= htmlspecialchars(preg_replace('/^Order of(?:\s+the)?\s+/i', '', $dr['AwardName'])) ?></span><?= ork_monarchy_only_badge((int)($dr['MonarchyOnlyLevel'] ?? 0)) ?>
 							<?php if ((int)$dr['Rank'] > 0): ?><span class="pk-delegated-rank">Rank <?= (int)$dr['Rank'] ?></span><?php endif; ?>
 							<?php if (!empty($dr['PassedToLocalAt'])): ?><span class="pk-delegated-approved">Approved on: <?= htmlspecialchars(date('F j, Y', strtotime($dr['PassedToLocalAt']))) ?></span><?php endif; ?>
 						</li>
@@ -1722,7 +1771,10 @@
 					<?php endif; ?>
 				</div>
 				<?php endif; ?>
-				<?php if (empty($AwardRecommendations)): ?>
+				<?php include __DIR__ . '/_recs_hidden_notice.tpl'; ?>
+				<?php if (empty($AwardRecommendations) && !empty($RecsHiddenBySetting)): ?>
+				<div class="pk-recs-empty"><?= htmlspecialchars(ork_recs_hidden_notice(!empty($IsLoggedIn))) ?></div>
+				<?php elseif (empty($AwardRecommendations)): ?>
 				<div class="pk-recs-empty">There are no open award recommendations for <?= htmlspecialchars($park_name) ?>.</div>
 				<?php else: ?>
 				<?php if (!empty($CanAdminPark) || !empty($ViewerHasCircle)): ?>
@@ -1736,6 +1788,10 @@
 					<button class="kn-rec-filter-btn" data-filter="mycircles"><i class="fas fa-users"></i> My Circles</button>
 					<?php endif; ?>
 					<button class="kn-rec-filter-btn" data-filter="snoozed">Snoozed</button>
+					<?php if (!empty($CanAdminPark)) { /* officers only; the partial also hides itself when no ladder recs */
+						$rkfRecs = $AwardRecommendations; $rkfTable = 'pk-rec-table'; $rkfCol = 2; $rkfManage = '.pk-manage-recs';
+						include __DIR__ . '/_recs_rank_filter.tpl';
+					} ?>
 					<span class="kn-rec-filter-info">
 						<button class="kn-rec-filter-info-btn" type="button" aria-label="Filter help"><i class="fas fa-question-circle"></i></button>
 						<div class="kn-rec-filter-popover">
@@ -1746,9 +1802,9 @@
 								<dt>Below Rec'd</dt>
 								<dd>Players who haven&rsquo;t yet reached the recommended rank. The core action list &mdash; Grant these.</dd>
 								<dt>Non-Ladder</dt>
-								<dd>Includes titles such as Master, Noble, or Knight, custom awards, and other non-ranked options. Grant or Delete as appropriate.</dd>
+								<dd>Includes titles such as Master, Noble, or Knight, custom awards, and other non-ranked options. Grant or Dismiss as appropriate.</dd>
 								<dt>At or Above Rec'd</dt>
-								<dd>Players who already hold this award at or above the recommended rank. The rec has been fulfilled &mdash; Delete these to keep the list tidy.</dd>
+								<dd>Players who already hold this award at or above the recommended rank. The rec has been fulfilled &mdash; Dismiss these to keep the list tidy.</dd>
 								<dt>All</dt>
 								<dd>Every recommendation regardless of status. Use for a full audit.</dd>
 								<?php if (!empty($ViewerHasCircle)): ?>
@@ -1783,10 +1839,10 @@
 							data-rec-id="<?= (int)$rec['RecommendationsId'] ?>" data-award-id="<?= (int)$rec['AwardId'] ?>"
 							data-snoozed="<?= !empty($rec['IsSnoozed']) ? '1' : '0' ?>"
 							data-passlocal="<?= !empty($rec['PassedToLocal']) ? '1' : '0' ?>"
-							data-filter="<?= !empty($rec['AlreadyHas']) ? 'already' : ((int)$rec['Rank'] > 0 ? 'below' : 'nonladder') ?>">
+							data-filter="<?= !empty($rec['AlreadyHas']) ? 'already' : ((array_key_exists('IsLadder', $rec) ? !empty($rec['IsLadder']) : (int)$rec['Rank'] > 0) ? 'below' : 'nonladder') ?>">
 							<td><a href="<?= UIR ?>Player/profile/<?= (int)$rec['MundaneId'] ?>"><?= htmlspecialchars($rec['Persona']) ?></a></td>
-							<td><?= htmlspecialchars(preg_replace('/^Order of(?:\\s+the)?\\s+/i', '', $rec['AwardName'])) ?><?php if (!empty($rec['PassedToLocal'])): ?> <span class="pk-rec-passlocal" data-tip="The kingdom delegated this to the local park to award."><i class="fas fa-arrow-down"></i> passed to local</span><?php endif; ?></td>
-							<td style="white-space:nowrap">
+							<td><?= htmlspecialchars(preg_replace('/^Order of(?:\\s+the)?\\s+/i', '', $rec['AwardName'])) ?><?php if (!empty($rec['PassedToLocal'])): ?> <span class="pk-rec-passlocal" data-tip="The kingdom delegated this to the local park to award."><i class="fas fa-arrow-down"></i> passed to local</span><?php endif; ?><?= ork_monarchy_only_badge((int)($rec['MonarchyOnlyLevel'] ?? 0)) ?></td>
+							<td style="white-space:nowrap" data-order="<?= max(0, (int)$rec['Rank']) ?>" data-ladder="<?= (array_key_exists('IsLadder', $rec) ? !empty($rec['IsLadder']) : (int)$rec['Rank'] > 0) ? '1' : '0' ?>" data-master="<?= !empty($rec['IsMaster']) ? '1' : '0' ?>">
 								<?php if ((int)$rec['Rank'] > 0): ?><span class="ladder-rank" data-lvl="<?= min((int)$rec['Rank'], 10) ?>"><?= (int)$rec['Rank'] ?></span><?php else: ?>&mdash;<?php endif; ?>
 								<?php if (!empty($rec['AlreadyHas'])): ?>
 								<span class="pk-rec-has-tip"
@@ -1805,7 +1861,10 @@
 										<a href="<?= UIR ?>Player/profile/<?= (int)$rec['RecommendedById'] ?>"><?= htmlspecialchars($rec['RecommendedByName']) ?></a>
 									<?php else: ?>&mdash;<?php endif; ?>
 								</td>
-							<td><?= htmlspecialchars($rec['DateRecommended']) ?>
+							<?php /* data-order: DataTables sorts this column by the attribute, not the cell text.
+							   The cell also holds the age badge, and the built-in 'date' sorter ran Date.parse()
+							   over that markup, got NaN for every row and so never reordered anything. */ ?>
+							<td data-order="<?= (int)strtotime((string)$rec['DateRecommended']) ?>"><?= htmlspecialchars($rec['DateRecommended']) ?>
 <?php
 $_d = (int)($rec['AgeDays'] ?? 0);
 if ($_d < 1)        { $_al = 'today'; $_ac = 'kn-rec-age-green'; }
@@ -1849,12 +1908,18 @@ else                { $_y  = round($_d/365); $_al = $_y.'y+'; $_ac = 'kn-rec-age
 				<div class="pk-deleted-recs" id="pk-deleted-recs" data-loaded="0">
 					<button type="button" class="pk-deleted-recs-toggle" id="pk-deleted-recs-toggle" aria-expanded="false">
 						<span class="pk-deleted-recs-caret">&#9654;</span>
-						<span class="pk-deleted-recs-toggle-label">Show Deleted Recommendations</span>
+						<span class="pk-deleted-recs-toggle-label">Show Granted &amp; Dismissed Recommendations</span>
 						<span class="pk-deleted-recs-count" id="pk-deleted-recs-count" style="display:none">0</span>
 					</button>
 					<div class="pk-deleted-recs-body" id="pk-deleted-recs-body" style="display:none">
 						<div class="pk-deleted-recs-loading" id="pk-deleted-recs-loading">Loading&hellip;</div>
-						<div class="pk-deleted-recs-empty" id="pk-deleted-recs-empty" style="display:none">No deleted recommendations.</div>
+						<div class="pk-deleted-recs-empty" id="pk-deleted-recs-empty" style="display:none">No granted or dismissed recommendations yet.</div>
+						<div class="pk-deleted-recs-msg" role="alert" style="display:none"></div>
+						<div class="pk-closed-filter" role="group" aria-label="Show" style="display:none">
+							<button type="button" class="pk-closed-filter-btn pk-closed-filter-on" data-filter="all" aria-pressed="true">All <span class="pk-closed-filter-n" data-n="all"></span></button>
+							<button type="button" class="pk-closed-filter-btn" data-filter="granted" aria-pressed="false">Granted <span class="pk-closed-filter-n" data-n="granted"></span></button>
+							<button type="button" class="pk-closed-filter-btn" data-filter="dismissed" aria-pressed="false">Dismissed <span class="pk-closed-filter-n" data-n="dismissed"></span></button>
+						</div>
 						<div class="pk-deleted-recs-table-wrap" id="pk-deleted-recs-table-wrap" style="display:none">
 							<table class="pk-deleted-recs-table">
 								<thead>
@@ -1865,8 +1930,9 @@ else                { $_y  = round($_d/365); $_al = $_y.'y+'; $_ac = 'kn-rec-age
 										<th>Notes</th>
 										<th>Date Rec.</th>
 										<th>Recommended By</th>
-										<th>Deleted At</th>
-										<th>Deleted By</th>
+										<th>Status</th>
+										<th>Closed</th>
+										<th>Closed By</th>
 										<th class="no-export"></th>
 									</tr>
 								</thead>
@@ -1888,6 +1954,7 @@ else                { $_y  = round($_d/365); $_al = $_y.'y+'; $_ac = 'kn-rec-age
      JavaScript
      ============================================= -->
 <script>
+window.tnPseudoLadderInfo = <?= json_encode(is_array($PseudoLadderSiblings ?? null) ? $PseudoLadderSiblings : (object)[]) ?>;
 var PkConfig = {
 	uir:            '<?= UIR ?>',
 	httpService:    '<?= HTTP_SERVICE ?>',
@@ -1897,6 +1964,7 @@ var PkConfig = {
 	canManage:      <?= !empty($CanManagePark) ? 'true' : 'false' ?>,
 	canAdmin:       <?= !empty($CanAdminPark)  ? 'true' : 'false' ?>,
 	loggedIn:       <?= !empty($IsLoggedIn) ? 'true' : 'false' ?>,
+	viewerId:       <?= (int)($CurrentUserId ?? 0) ?>,
 	calEvents:      <?= json_encode(array_values($pkCalEvents ?? []), JSON_HEX_TAG | JSON_HEX_AMP) ?>,
 	calParkDays:    <?= json_encode(array_values($pkCalParkDays ?? []), JSON_HEX_TAG | JSON_HEX_AMP) ?>,
 	preloadOfficers:<?= json_encode($PreloadOfficers ?? []) ?>,
@@ -1922,6 +1990,42 @@ window.pkEventMapLocations  = <?= json_encode(array_values($pkEventMapLocations 
 window.pkEventMapNoLocCount = <?= (int)($pkEventMapNoLocCount ?? 0) ?>;
 </script>
 <script>
+/* Hero Avg / Week + Avg / Month: the corner filter (officers only) refetches the two figures
+   as In-Person / Online / All. */
+(function () {
+	var btns = document.querySelectorAll('.pk-stats-row .orn-avgf-btn');
+	if (!btns.length || typeof window.ornAvgFilter !== 'function' || !PkConfig.parkId) return;
+	var seq = 0;
+	function fmt(n) {
+		n = Number(n) || 0;
+		return n > 0 ? n.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : '\u2014';
+	}
+	window.ornAvgFilter({
+		buttons: btns,
+		value: 'all',
+		onChange: function (type) {
+			var mine = ++seq;
+			var wk = document.getElementById('pk-stat-avgwk');
+			var mo = document.getElementById('pk-stat-avgmo');
+			[wk, mo].forEach(function (n) { if (n) n.classList.add('pk-avg-loading'); });
+			var qs = type !== 'all' ? '&AttendanceType=' + encodeURIComponent(type) : '';
+			fetch(PkConfig.uir + 'Park/attendance_averages_json/' + PkConfig.parkId + qs)
+				.then(function (r) { return r.json(); })
+				.then(function (d) {
+					if (mine !== seq) return;
+					if (wk) wk.textContent = fmt(d.WeeklyAvg);
+					if (mo) mo.textContent = fmt(d.MonthlyAvg);
+				})
+				.catch(function (err) { console.error('Park attendance_averages_json failed:', err); })
+				.then(function () {
+					if (mine !== seq) return;
+					[wk, mo].forEach(function (n) { if (n) n.classList.remove('pk-avg-loading'); });
+				});
+		}
+	});
+})();
+</script>
+<script>
 var PkBannerConfig = {
 	uir:            '<?= UIR ?>',
 	canManage:      <?= $pkCanManageBanner ? 'true' : 'false' ?>,
@@ -1945,6 +2049,10 @@ var PkBannerConfig = {
 			<div class="pk-award-success" id="pk-award-success" style="display:none">
 				<i class="fas fa-check-circle"></i> Award saved!
 			</div>
+			<?php /* Not on the success banner's timer: the court note and the print run stay
+			         put while the modal is open (revised.js pkDoSave / pkNotePrintable). */ ?>
+			<div class="ork-award-court-note" id="pk-award-court-note" role="status" style="display:none"></div>
+			<div class="ork-award-print-run" id="pk-award-print-run" style="display:none"></div>
 			<div class="pk-form-error" id="pk-award-error"></div>
 
 			<!-- Award Type Toggle -->
@@ -2012,8 +2120,16 @@ var PkBannerConfig = {
 
 			<!-- Rank Picker -->
 			<div class="pk-acct-field" id="pk-award-rank-row" style="display:none">
-				<label>Rank <span id="pk-rank-hint" style="color:#a0aec0;font-weight:400;font-size:11px">— Select a rank of the award to recommend. Green ranks have already been awarded. You can suggest a rank higher than their next if you believe they have achieved it.</span></label>
-				<div class="pk-rank-pills-wrap" id="pk-rank-pills"></div>
+				<label><span id="pk-rank-label">Rank</span> <span id="pk-rank-hint" style="color:#a0aec0;font-weight:400;font-size:11px">— Select the rank that was given. Green ranks have already been awarded.</span></label>
+				<?php /* `for` cannot point at a <div> — it is only valid on a labelable element,
+				         so this bare <label> named nothing and the pill group had no accessible
+				         name: a screen reader met a row of ten (twelve, on zodiac) unrelated toggle buttons. role="group" named
+				         through aria-labelledby is the shape that works, with aria-describedby
+				         carrying the hint. Same pattern as #sc-rank-pills in Scrollery_create.tpl.
+				         The label text is split into its own span so the hint is a DESCRIPTION and
+				         not swallowed into the group's NAME. */ ?>
+				<div class="pk-rank-pills-wrap" id="pk-rank-pills" role="group"
+				     aria-labelledby="pk-rank-label" aria-describedby="pk-rank-hint"></div>
 				<input type="hidden" id="pk-award-rank-val" value="" />
 			</div>
 
@@ -2045,7 +2161,7 @@ var PkBannerConfig = {
 
 			<!-- Given At -->
 			<div class="pk-acct-field">
-				<label>Given At <span style="color:#a0aec0;font-weight:400;font-size:11px">(optional)</span></label>
+				<label>Given At <span style="color:#e53e3e">*</span></label>
 				<input type="text" id="pk-award-givenat-text"
 				       placeholder="Search park, kingdom, or event..."
 				       autocomplete="off"
@@ -2065,6 +2181,15 @@ var PkBannerConfig = {
 		</div>
 		<div class="pk-modal-footer award-save-footer">
 			<div class="award-save-heading">Save this award and&hellip;</div>
+			<?php /* Scrollery: the last printable award granted in this sitting, as on the
+			         profile's Add Award modal. Shown only when the server said THIS officer
+			         may print it (X-Ork-Printable), so it is never a dead link. */ ?>
+			<a href="#" id="pk-award-print-link" class="pn-award-print-icon" style="display:none"
+			   target="_blank" rel="noopener"
+			   data-tip="Print the scroll for the award you just granted"
+			   aria-label="Print the scroll for the award you just granted">
+				<i class="fas fa-print"></i>
+			</a>
 			<div class="award-save-grid">
 				<button class="pk-btn pk-btn-secondary" id="pk-award-save-rank" disabled>
 					<i class="fas fa-save"></i> Add Next Rank
@@ -2105,6 +2230,8 @@ var PkBannerConfig = {
 					<span id="pk-att-date-label"></span>
 				</button>
 				<input type="hidden" id="pk-att-date">
+				<span id="pk-att-online-switch"></span>
+				<span class="orn-online-hint" id="pk-att-online-hint" style="display:none"></span>
 			</div>
 			<div class="pk-att-cal" id="pk-att-cal" style="display:none">
 				<div class="pk-att-cal-hdr">
@@ -2211,6 +2338,7 @@ var PkBannerConfig = {
 							</button>
 						</div>
 					</div>
+					<div class="pk-att-link-online-row" id="pk-att-link-online-switch"></div>
 					<div id="pk-att-link-result" style="display:none;margin-top:12px">
 						<div class="pk-att-link-url-row" style="display:flex;gap:8px;align-items:center">
 							<input type="text" id="pk-att-link-url" readonly
@@ -2322,8 +2450,16 @@ var PkBannerConfig = {
 				<div id="pk-rec-award-desc" class="pn-rec-award-desc" style="display:none"></div>
 			</div>
 			<div class="pk-acct-field" id="pk-rec-rank-row" style="display:none">
-				<label>Rank <span id="pk-rec-rank-hint" style="color:#a0aec0;font-weight:400;font-size:11px">(optional)</span></label>
-				<div class="pk-rank-pills-wrap" id="pk-rec-rank-pills"></div>
+				<label><span id="pk-rec-rank-label">Rank</span> <span id="pk-rec-rank-hint" style="color:#a0aec0;font-weight:400;font-size:11px">(optional)</span></label>
+				<?php /* `for` cannot point at a <div> — it is only valid on a labelable element,
+				         so this bare <label> named nothing and the pill group had no accessible
+				         name: a screen reader met a row of ten (twelve, on zodiac) unrelated toggle buttons. role="group" named
+				         through aria-labelledby is the shape that works, with aria-describedby
+				         carrying the hint. Same pattern as #sc-rank-pills in Scrollery_create.tpl.
+				         The label text is split into its own span so the hint is a DESCRIPTION and
+				         not swallowed into the group's NAME. */ ?>
+				<div class="pk-rank-pills-wrap" id="pk-rec-rank-pills" role="group"
+				     aria-labelledby="pk-rec-rank-label" aria-describedby="pk-rec-rank-hint"></div>
 				<input type="hidden" id="pk-rec-rank-val" value="" />
 			</div>
 			<div class="pk-acct-field">
@@ -2338,6 +2474,15 @@ var PkBannerConfig = {
 				</label>
 				<div style="font-size:11px;color:#718096;margin-top:3px;padding-left:24px">Your name will not be visible to others on this recommendation</div>
 			</div>
+			<?php if (!empty($CanMonarchyOnlyRec)): ?>
+			<div class="pk-acct-field" style="margin-top:12px">
+				<label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:normal">
+					<input type="checkbox" id="pk-rec-monarchy" value="1" style="width:16px;height:16px;cursor:pointer">
+					<span>Monarchy Only</span>
+				</label>
+				<div class="mo-check-hint">Only officers will see this recommendation; the player will not.</div>
+			</div>
+			<?php endif; ?>
 		</div>
 		<div class="pk-modal-footer">
 			<button class="pk-btn-ghost" id="pk-rec-cancel">Cancel</button>
@@ -2888,7 +3033,7 @@ tr:hover .pk-copy-link { opacity: 1; }
 		</div>
 		<div class="pk-modal-body">
 			<div id="pk-editoff-feedback" class="pk-editoff-feedback" style="display:none"></div>
-			<p class="pk-editoff-hint">Search for a player to assign to each role, or click Vacate to remove the current officer.</p>
+			<p class="pk-editoff-hint">Search for a player to assign to each role; picking someone for an occupied role replaces the current officer when you save, so there is no need to vacate first. <strong>Vacate</strong> empties the role immediately and ends that officer's access, including your own if it is your role.</p>
 			<div id="pk-editoff-rows"></div>
 		</div>
 		<div class="pk-modal-footer">
@@ -3714,7 +3859,8 @@ function pkCopyEventLink(el) {
 		setTimeout(function() { el.classList.remove('pk-copied'); }, 1500);
 	});
 }
-window.pkRecActiveFilter = 'open';
+// Only default to 'open' when the viewer can see the pill bar to change it; otherwise show everything.
+window.pkRecActiveFilter = '<?= (!empty($CanAdminPark) || !empty($ViewerHasCircle)) ? 'open' : 'all' ?>';
 window.pkRecCircleAwardIds = <?= json_encode($ViewerCircleAwardIds ?? array()) ?>;
 $.fn.dataTable.ext.search.push(function(settings, data, dataIndex) {
 	if (settings.nTable.id !== 'pk-rec-table') return true;
@@ -3735,7 +3881,8 @@ $(function() {
 		window.pkRecDT = $('#pk-rec-table').DataTable({
 			order: [[4, 'desc']],
 			columnDefs: [
-				{ targets: [4], type: 'date' },
+				// Column 4 (Date) sorts on its numeric data-order attribute; see the <td>.
+				{ targets: [4], type: 'num' },
 				<?php if (!empty($CanAdminPark)): ?>
 				{ targets: [-1], orderable: false, searchable: false },
 				<?php endif; ?>
@@ -3781,4 +3928,19 @@ window.OrkRsCfg = {
 };
 </script>
 <?php include __DIR__ . '/_recommendation_seconds_assets.tpl'; ?>
+<?php include __DIR__ . '/_monarchy_only_assets.tpl'; ?>
 <?php endif; ?>
+<?php if (!empty($CanBonusCredits)): ?>
+<script>
+window.OrkBcCfg = {
+	uir:       '<?= UIR ?>',
+	scopeType: 'park',
+	scopeId:   <?= (int)($park_id ?? 0) ?>,
+	scopeName: <?= json_encode($park_name ?? '') ?>,
+	kingdomId: <?= (int)($kingdom_id ?? 0) ?>
+};
+</script>
+<?php include __DIR__ . '/_bonus_credit_assets.tpl'; ?>
+<?php endif; ?>
+<?php /* Award Info modal for the closed-recs panel's granted rows ((i) button). */ ?>
+<?php include __DIR__ . '/_award_info_modal.tpl'; ?>

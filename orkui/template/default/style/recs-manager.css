@@ -75,6 +75,10 @@ html[data-theme="dark"] .rm-modal-overlay {
 .rm-search::placeholder { color: var(--rm-muted); }
 .rm-fcheck { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--rm-fg); cursor: pointer; }
 .rm-fcheck input { margin: 0; }
+/* Status view (Open / Granted / Dismissed / All closed); the label only carries the tip. */
+.rm-fstatus { display: inline-flex; }
+/* Eligibility is ignored in the closed views, so it reads as off there. */
+.rm-fsel:disabled { opacity: 0.55; cursor: not-allowed; }
 /* Export button — right-aligned in the filter bar. */
 .rm-fbtn {
     margin-left: auto;
@@ -207,7 +211,7 @@ html[data-theme="dark"] .rm-badge-below { color: #f0a0a0; background: rgba(224, 
 html[data-theme="dark"] .rm-badge-retired { color: #c9b0f0; background: rgba(201, 176, 240, 0.14); border-color: rgba(201, 176, 240, 0.35); }
 .rm-badge-passlocal { color: #2c5f8b; background: rgba(44, 95, 139, 0.12); border-color: rgba(44, 95, 139, 0.4); }
 html[data-theme="dark"] .rm-badge-passlocal { color: #6fb0e6; }
-.rm-act-passlocal.rm-act-active { background: var(--rm-accent); color: #fff; border-color: var(--rm-accent); }
+.rm-act-passlocal.rm-act-active, .rm-act-monarchy.rm-act-active { background: var(--rm-accent); color: #fff; border-color: var(--rm-accent); }
 .rm-row[data-passlocal="1"] { box-shadow: inset 3px 0 0 var(--rm-accent); }
 /* A dismissed cluster is history, not a candidate: muted, with a neutral grey
    rule that cannot be confused with the blue pass-to-local one above. */
@@ -215,6 +219,12 @@ html[data-theme="dark"] .rm-badge-passlocal { color: #6fb0e6; }
 .rm-row[data-dismissed="1"]:hover { opacity: 1; }
 .rm-badge-dismissed { color: #5a6472; background: rgba(90, 100, 114, 0.12); border-color: rgba(90, 100, 114, 0.4); }
 html[data-theme="dark"] .rm-badge-dismissed { color: #b7bec9; background: rgba(183, 190, 201, 0.14); border-color: rgba(183, 190, 201, 0.35); }
+/* A granted cluster is closed too, but because the award was given — green, so a
+   grant never reads as a dismissal. Same muted row, green rule instead of grey. */
+.rm-row[data-granted="1"] { box-shadow: inset 3px 0 0 #2f855a; }
+.rm-badge-granted { color: #276749; background: rgba(47, 133, 90, 0.12); border-color: rgba(47, 133, 90, 0.4); }
+html[data-theme="dark"] .rm-row[data-granted="1"] { box-shadow: inset 3px 0 0 #68d391; }
+html[data-theme="dark"] .rm-badge-granted { color: #9ae6b4; background: rgba(154, 230, 180, 0.14); border-color: rgba(154, 230, 180, 0.35); }
 /* Two classes, not one: the base .rm-act rule below also sets color at (0,1,0)
    and comes later in source order, so a bare .rm-act-undelete silently loses. */
 .rm-act.rm-act-undelete { color: #2f855a; }
@@ -290,6 +300,24 @@ html[data-theme="dark"] .rm-passlocal-tip, html[data-theme="dark"] .rm-snooze-ti
 }
 .rm-courtbadge:hover { opacity: 0.9; }
 .rm-courtmore { font-weight: 700; }
+/* Scroll/regalia progress of the rec's court line (rmCourtTracking): worst state
+   wins. Ringed so each hue reads against the steel-blue badge in both themes. */
+.rm-trk-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 5px;
+    border-radius: 50%;
+    vertical-align: middle;
+    box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.85);
+}
+.rm-trk-pending { background: #f6ad55; }
+.rm-trk-working { background: #faf089; }
+.rm-trk-done    { background: #68d391; }
+html[data-theme="dark"] .rm-trk-dot { box-shadow: 0 0 0 1.5px rgba(16, 22, 29, 0.7); }
+html[data-theme="dark"] .rm-trk-pending { background: #ed8936; }
+html[data-theme="dark"] .rm-trk-working { background: #ecc94b; }
+html[data-theme="dark"] .rm-trk-done    { background: #48bb78; }
 
 /* Action buttons */
 .rm-act {
@@ -305,6 +333,9 @@ html[data-theme="dark"] .rm-passlocal-tip, html[data-theme="dark"] .rm-snooze-ti
 }
 .rm-act:hover { border-color: var(--rm-accent); background: var(--rm-bg2); }
 .rm-act-dismiss:hover { border-color: var(--rm-danger); }
+/* Granted rows' profile / scroll links wear the button look; two classes beat the
+   app's global link colour. */
+.rm-col-act a.rm-act { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; color: var(--rm-fg); }
 
 .rm-loading { text-align:center; padding:14px; color:var(--rm-muted); font-size:13px; }
 
@@ -453,6 +484,19 @@ html[data-theme="dark"] .rm-bulkbar { background: #23557f; border-color: #16344d
 .rm-toast-out { opacity: 0; }
 html[data-theme="dark"] .rm-toast { background: #2a2f37; }
 html[data-theme="dark"] .rm-toast-err { background: #3a2424; }
+/* A toast's action link (Print scroll after a grant). The region is click-through
+   (pointer-events:none), so the link opts back in. The toast is dark in both themes,
+   hence one light colour; !important beats the global dark `a` tint. */
+.rm-toast-link,
+.rm-toast-link:link,
+.rm-toast-link:visited {
+    pointer-events: auto;
+    color: #bee3f8 !important;
+    font-weight: 600;
+    text-decoration: underline;
+    white-space: nowrap;
+}
+.rm-toast-link:hover { color: #fff !important; }
 
 .rm-error {
     padding: 16px;
@@ -572,6 +616,20 @@ html[data-theme="dark"] .rm-modal-title {
 }
 .rm-btn-primary:hover { opacity: 0.92; }
 .rm-btn-primary:disabled { opacity: 0.55; cursor: default; }
+/* Award Info modal (_award_info_modal.tpl, $aiShell = 'rm'): this page's modal shell
+   around the shared .pn-ai-* body (award-info.css). Wider than the form modals, and
+   the body scrolls so the actions stay on screen. */
+.rm-modal.pn-ai-box { max-width: 560px; max-height: calc(100vh - 40px); display: flex; flex-direction: column; }
+.rm-ai-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.rm-ai-close { flex: 0 0 auto; width: 32px; height: 32px; border: 0; border-radius: 4px; background: transparent; color: var(--rm-muted); font-size: 22px; line-height: 1; cursor: pointer; }
+.rm-ai-close:hover { background: var(--rm-bg2); color: var(--rm-fg); }
+.rm-ai-body { overflow-y: auto; min-height: 0; }
+.rm-ai-overlay .rm-modal-actions { margin-top: 16px; flex-wrap: wrap; }
+/* The View/Print links are <a> buttons: beat the global link colour and underline
+   (default.theme tints links in dark mode). */
+.rm-ai-overlay a.rm-btn { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+.rm-ai-overlay a.rm-btn-ghost, .rm-ai-overlay a.rm-btn-ghost:hover { color: var(--rm-fg) !important; }
+.rm-ai-overlay a.rm-btn-primary, .rm-ai-overlay a.rm-btn-primary:hover { color: #fff !important; }
 /* Grant Award modal fields */
 .rm-field { margin-bottom: 12px; }
 .rm-field > label { display: block; font-size: 12px; font-weight: 600; color: var(--rm-fg); margin-bottom: 4px; }
@@ -700,6 +758,7 @@ html[data-theme="dark"] .rm-rank-pill.rm-rank-held { background: #38a169; border
 
   .rm-filterbar { flex-wrap: wrap; gap: 8px; }
   .rm-filterbar .rm-fsel, .rm-filterbar .rm-search { flex: 1 1 100%; min-height: 44px; }
+  .rm-filterbar .rm-fstatus { flex: 1 1 100%; }
   .rm-bulkbar { position: fixed; left: 0; right: 0; bottom: 0; border-radius: 0; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); flex-wrap: wrap; }
   .rm-bulkbar .rm-bulk { min-height: 44px; }
 
@@ -716,4 +775,89 @@ html[data-theme="dark"] .rm-rank-pill.rm-rank-held { background: #38a169; border
 }
 @media (max-width: 1250px) {
   html[data-theme="dark"] .rm-grid tr.rm-row { background: var(--rm-bg2); }
+}
+
+/* Rank-range filter: icon in the Rank <th> (desktop table) or a filter-bar button
+   (card layout, where the thead is hidden), both opening one fixed popover. */
+.rm-rankf-btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    margin-left: 6px; width: 22px; height: 22px; padding: 0;
+    vertical-align: middle; cursor: pointer;
+    border: 1px solid transparent; border-radius: 4px;
+    background: transparent; color: var(--rm-muted); font-size: 11px;
+}
+.rm-rankf-btn:hover { color: var(--rm-accent); border-color: var(--rm-line); }
+.rm-rankf-btn.is-active,
+.rm-rankf-mbtn.is-active { color: #fff; background: var(--rm-accent); border-color: var(--rm-accent); }
+.rm-rankf-btn:focus-visible,
+.rm-rankf-mbtn:focus-visible { outline: 2px solid var(--rm-accent); outline-offset: 2px; }
+.rm-rankf-sum {
+    margin-left: 6px; padding: 0 6px; border-radius: 9px;
+    font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums;
+    color: var(--rm-accent); border: 1px solid var(--rm-accent);
+}
+.rm-rankf-sum[hidden] { display: none; }
+.rm-rankf-mbtn { display: none; margin-left: 0; }
+.rm-rankf-pop {
+    position: fixed; z-index: 60;
+    width: 340px; max-width: calc(100vw - 16px); box-sizing: border-box;
+    padding: 12px; border: 1px solid var(--rm-line); border-radius: 8px;
+    background: var(--rm-bg); color: var(--rm-fg);
+    box-shadow: var(--ork-shadow-dropdown);
+    font-size: 13px; font-weight: 400;
+}
+.rm-rankf-pop[hidden] { display: none; }
+.rm-rankf-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.rm-rankf-title { font-weight: 700; }
+.rm-rankf-status { color: var(--rm-muted); font-size: 12px; text-align: right; }
+/* The scale is a rounded track; the selected range is ONE capsule laid behind
+   the numbers (.rm-rankf-pill, sized in JS) in one uniform fill. M joins the track after a thin tick, which the capsule covers
+   whenever the range crosses it, so a selection never reads as broken. */
+.rm-rankf-stops {
+    position: relative; display: flex;
+    border-radius: 999px; background: var(--rm-bg2);
+    box-shadow: inset 0 0 0 1px var(--rm-line);
+}
+.rm-rankf-div {
+    position: absolute; top: 9px; bottom: 9px; left: calc(100% * 10 / 11);
+    width: 1px; background: var(--rm-muted); opacity: .6;
+}
+.rm-rankf-pill {
+    position: absolute; top: 50%; height: 30px; margin-top: -15px;
+    border-radius: 999px; background: var(--rm-accent);
+    transition: left .12s ease, width .12s ease;
+}
+.rm-rankf-pill[hidden] { display: none; }
+.rm-rankf-stop {
+    position: relative; z-index: 1;
+    flex: 1 1 0; min-width: 0; min-height: 34px; padding: 0;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; border: 0; border-radius: 999px; background: transparent;
+    color: var(--rm-fg); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums;
+}
+.rm-rankf-num {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 26px; height: 26px; border-radius: 999px;
+}
+.rm-rankf-stop:hover .rm-rankf-num { box-shadow: inset 0 0 0 1px currentColor; }
+/* One uniform fill: every stop inside the capsule gets the same on-accent text;
+   the two ends are marked only by a faint inner ring, never a different fill. */
+.rm-rankf-stop.is-in .rm-rankf-num { color: #fff; }
+.rm-rankf-stop.is-end .rm-rankf-num,
+.rm-rankf-stop.is-anchor .rm-rankf-num { box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.55); }
+.rm-rankf-stop:focus-visible { outline: none; }
+.rm-rankf-stop:focus-visible .rm-rankf-num { box-shadow: 0 0 0 2px var(--rm-bg), 0 0 0 4px var(--rm-accent); }
+.rm-rankf-hint { margin: 8px 0 10px; font-size: 12px; color: var(--rm-muted); }
+.rm-rankf-nl { display: flex; flex-wrap: wrap; }
+.rm-rankf-sub { color: var(--rm-muted); font-size: 12px; }
+.rm-rankf-foot { display: flex; justify-content: space-between; gap: 8px; margin-top: 12px; }
+html[data-theme="dark"] .rm-rankf-btn.is-active,
+html[data-theme="dark"] .rm-rankf-mbtn.is-active,
+html[data-theme="dark"] .rm-rankf-stop.is-in .rm-rankf-num { color: #10161d; }
+html[data-theme="dark"] .rm-rankf-stop.is-end .rm-rankf-num,
+html[data-theme="dark"] .rm-rankf-stop.is-anchor .rm-rankf-num { box-shadow: inset 0 0 0 1.5px rgba(16, 22, 29, 0.45); }
+@media (max-width: 1250px) {
+  .rm-rankf-mbtn { display: inline-flex; }
+  .rm-rankf-stop { min-height: 44px; }
+  .rm-rankf-foot .rm-btn { min-height: 44px; }
 }

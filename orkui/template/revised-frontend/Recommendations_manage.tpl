@@ -9,6 +9,7 @@
      default/style/recs-manager.css (cacheable, parsed once, and visible to the
      CSS boundary tooling). -->
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>default/style/recs-manager.css?v=<?= filemtime(DIR_TEMPLATE . 'default/style/recs-manager.css') ?>">
+<?php include_once __DIR__ . '/_monarchy_only_assets.tpl'; ?>
 
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>default/style/reports.css?v=<?= filemtime(DIR_TEMPLATE . 'default/style/reports.css') ?>">
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/rank-pill.css?v=<?= filemtime(DIR_TEMPLATE . 'revised-frontend/style/rank-pill.css') ?>">
@@ -74,9 +75,44 @@
     </select>
     <?php } ?>
     <label class="rm-fcheck"><input type="checkbox" id="rm-filter-passlocal"> Passed to local</label>
-    <label class="rm-fcheck" data-tip="Dismissed recommendations are kept, not deleted. Turn this on to see them and undelete any that were retired by mistake."><input type="checkbox" id="rm-filter-dismissed"> Show dismissed</label>
+    <?php /* Open vs closed is a server-side filter (?status=), so paging and the total
+             stay exact. Closed recs are kept, not deleted: granted (the award was given)
+             and dismissed (restorable). */ ?>
+    <label class="rm-fstatus" data-tip="Closed recommendations are kept, not deleted: Granted ones (the award was given) and Dismissed ones, which you can restore.">
+      <select id="rm-filter-status" class="rm-fsel" aria-label="Recommendation status">
+        <option value="open" selected>Open</option>
+        <option value="granted">Granted</option>
+        <option value="dismissed">Dismissed</option>
+        <option value="closed">All closed</option>
+      </select>
+    </label>
+    <!-- The table header (and its Rank filter icon) is hidden below 1250px, where
+         rows render as cards — this button opens the same popover there. -->
+    <button type="button" class="rm-fbtn rm-rankf-mbtn" id="rm-rankf-mbtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="rm-rankf-pop"><i class="fas fa-filter" aria-hidden="true"></i> Rank: <span id="rm-rankf-msum">All</span></button>
     <div id="rm-chips" class="rm-chips"></div>
     <button type="button" id="rm-export" class="rm-fbtn" data-tip="Download the full current filtered list as a CSV file"><i class="fas fa-download"></i> Export CSV</button>
+  </div>
+
+  <div class="rm-rankf-pop" id="rm-rankf-pop" role="dialog" aria-label="Filter by rank" hidden>
+    <div class="rm-rankf-head">
+      <span class="rm-rankf-title">Show ranks</span>
+      <span class="rm-rankf-status" id="rm-rankf-status">All ranks</span>
+    </div>
+    <div class="rm-rankf-stops" id="rm-rankf-stops" role="group" aria-label="Rank range: pick a start, then an end">
+      <!-- One capsule behind the numbers spans the whole selected range (sized in
+           rmRankPaint); the tick marks where the ladder scale ends and M begins. -->
+      <span class="rm-rankf-div" aria-hidden="true"></span>
+      <span class="rm-rankf-pill" id="rm-rankf-pill" aria-hidden="true" hidden></span>
+      <?php for ($st = 1; $st <= 11; $st++) { ?>
+        <button type="button" class="rm-rankf-stop" data-stop="<?= $st ?>" tabindex="<?= $st === 1 ? '0' : '-1' ?>"<?= $st === 11 ? ' aria-label="M (Master award)" data-tip="Master award (e.g. Master Rose)"' : ($st === 10 ? ' aria-label="10 and above"' : '') ?>><span class="rm-rankf-num"><?= $st === 11 ? 'M' : $st ?></span></button>
+      <?php } ?>
+    </div>
+    <p class="rm-rankf-hint" id="rm-rankf-hint" aria-live="polite">Tap a start rank, then an end rank.</p>
+    <label class="rm-fcheck rm-rankf-nl"><input type="checkbox" id="rm-rankf-nl" checked> Include non-ladder <span class="rm-rankf-sub">(knighthoods, titles&hellip;)</span></label>
+    <div class="rm-rankf-foot">
+      <button type="button" class="rm-btn rm-btn-ghost" id="rm-rankf-reset">Reset</button>
+      <button type="button" class="rm-btn rm-btn-primary" id="rm-rankf-done">Done</button>
+    </div>
   </div>
 
   <div class="rm-gridwrap">
@@ -89,7 +125,7 @@
         <th class="rm-col-recip rm-sortable" data-sort="recip">Recipient</th>
         <th class="rm-col-park">Park</th>
         <th class="rm-col-award rm-sortable" data-sort="award">Award</th>
-        <th class="rm-col-rank rm-sortable" data-sort="rank">Rank</th>
+        <th class="rm-col-rank rm-sortable" data-sort="rank">Rank<span class="rm-rankf-sum" id="rm-rankf-sum" hidden></span><button type="button" class="rm-rankf-btn" id="rm-rankf-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="rm-rankf-pop" aria-label="Filter by rank: all ranks" data-tip="Filter by rank"><i class="fas fa-filter" aria-hidden="true"></i></button></th>
         <th class="rm-col-rec rm-sortable" data-sort="date">Recommended</th>
         <th class="rm-col-reason">Reason</th>
         <th class="rm-col-supp rm-sortable" data-sort="supp">Support</th>
@@ -115,8 +151,10 @@
     <button type="button" class="rm-bulk rm-bulk-court">Add to Court</button>
     <button type="button" class="rm-bulk rm-bulk-snooze">Snooze</button>
     <?php if (($Context ?? '') === 'kingdom') { ?><button type="button" class="rm-bulk rm-bulk-passlocal" data-tip="For recommendations at a higher level than the park can provide, you are granting authority for that park to award at this level.">Pass down</button><?php } ?>
+    <button type="button" class="rm-bulk rm-bulk-monarchy" data-tip="Hide the selected recommendations from everyone but officers.">Monarchy Only</button>
+    <button type="button" class="rm-bulk rm-bulk-unmonarchy" data-tip="Make the selected recommendations visible again.">Unhide</button>
     <button type="button" class="rm-bulk rm-bulk-dismiss" data-tip="Already given out previously? No plans to award this? You can dismiss this rec.">Dismiss</button>
-    <button type="button" class="rm-bulk rm-bulk-undelete"><i class="fas fa-trash-can-arrow-up"></i> Undelete</button>
+    <button type="button" class="rm-bulk rm-bulk-undelete"><i class="fas fa-undo"></i> Restore</button>
     <button type="button" class="rm-bulk rm-bulk-clear">Clear</button>
   </div>
 
@@ -186,7 +224,7 @@
         <div class="rm-field-hint">Defaults to you. For an association (e.g. a Knight taking a Squire), set the granter here.</div>
       </div>
       <div class="rm-field">
-        <label for="rm-grant-givenat">Given at <span class="rm-field-hint-inline">(optional)</span></label>
+        <label for="rm-grant-givenat">Given at</label>
         <div class="rm-ac-wrap">
           <input type="text" id="rm-grant-givenat" class="rm-input" autocomplete="off" placeholder="Search park, kingdom, or event&hellip;">
           <div class="rm-ac-results" id="rm-grant-givenat-results"></div>
@@ -213,6 +251,10 @@
 </div>
 </div>
 
+<?php // Award Info modal for the Granted rows' (i), in this page's own modal shell.
+$aiShell = 'rm';
+include __DIR__ . '/_award_info_modal.tpl'; ?>
+
 <script>
 window.RmConfig = {
   uir: '<?= UIR ?>',
@@ -227,6 +269,8 @@ window.RmConfig = {
   bulkUrl:    '<?= UIR ?>Recommendations/bulk/<?= $Context ?>/<?= $Context === 'park' ? (int)$ParkId : (int)$KingdomId ?>',
   exportUrl:  '<?= UIR ?>Recommendations/export/<?= $Context ?>/<?= $Context === 'park' ? (int)$ParkId : (int)$KingdomId ?>',
   total:      <?= (int)($Total ?? 0) ?>,
+  // Rank range the page opened with (carried from the Kingdom/Park panels' Rank filter).
+  rankInit:   <?= json_encode($RankInit ?? ['min' => 1, 'max' => 11, 'nl' => true]) ?>,
   hasMore:    <?= !empty($HasMore) ? 'true' : 'false' ?>,
   nextOffset: <?= (int)($NextOffset ?? 0) ?>
 };
@@ -302,7 +346,7 @@ document.getElementById('rm-tbody').addEventListener('click', function (e) {
     var members = []; try { members = JSON.parse(tr.getAttribute('data-membersfull') || '[]'); } catch (x) {}
     var html = '<ul class="rm-seclist">';
     members.forEach(function (m) {
-        var who = m.By ? rmEsc(m.By) : '(unknown)';
+        var who = (m.By ? rmEsc(m.By) : '(unknown)') + (window.orkMonarchyOnlyBadge ? orkMonarchyOnlyBadge(m.MonarchyOnlyLevel) : '');
         var when = m.Date ? ' <span class="rm-age">' + rmEsc(m.Date) + '</span>' : '';
         html += '<li><strong>' + who + '</strong>' + when +
                 (m.Reason ? '<div class="rm-reason-full">' + rmEsc(m.Reason) + '</div>' : '');
@@ -324,6 +368,11 @@ var RM = { rows: function () { return Array.from(document.querySelectorAll('#rm-
 
 var rmState = {
 	search: '', elig: 'open', court: 'all', park: 'all', passlocal: false,
+	// Server-side status view: open | granted | dismissed | closed (#rm-filter-status).
+	status: 'open',
+	// Rank range: stops 1..10 are ladder ranks, 11 = "M" (Master award); nl = include non-ladder.
+	rmin: (RmConfig.rankInit || {}).min || 1, rmax: (RmConfig.rankInit || {}).max || 11,
+	nl: (RmConfig.rankInit || {}).nl !== false,
 	sort: 'date', dir: 'desc',
 	offset: RmConfig.nextOffset || 0, total: RmConfig.total || 0,
 	hasMore: !!RmConfig.hasMore, loading: false, seen: {},
@@ -341,7 +390,12 @@ function rmReadFilters() {
 	rmState.court  = document.getElementById('rm-filter-court').value;
 	var pk = document.getElementById('rm-filter-park'); rmState.park = pk ? pk.value : 'all';
 	rmState.passlocal = document.getElementById('rm-filter-passlocal').checked;
-	rmState.dismissed = document.getElementById('rm-filter-dismissed').checked;
+	var stEl = document.getElementById('rm-filter-status');
+	rmState.status = stEl ? stEl.value : 'open';
+	// Eligibility is a triage question about open recs; the server ignores it for the
+	// closed views, so the control says so instead of looking like it applies.
+	var eligEl = document.getElementById('rm-filter-elig');
+	if (eligEl) eligEl.disabled = rmState.status !== 'open';
 }
 function rmRowKey(tr) { return tr.getAttribute('data-rec-cluster') || tr.getAttribute('data-rec-id'); }
 /* Empty / error state. A completed fetch that matched nothing used to leave the
@@ -393,20 +447,26 @@ function rmClearFilters() {
     var ct = document.getElementById('rm-filter-court'); if (ct) ct.value = 'all';
     var pk = document.getElementById('rm-filter-park'); if (pk) pk.value = 'all';
     var plc = document.getElementById('rm-filter-passlocal'); if (plc) plc.checked = false;
-    var dis = document.getElementById('rm-filter-dismissed'); if (dis) dis.checked = false;
+    var st = document.getElementById('rm-filter-status'); if (st) st.value = 'open';
+    rmState.rmin = 1; rmState.rmax = 11; rmState.nl = true;
+    if (typeof rmRankMarkApplied === 'function') { rmRankMarkApplied(); rmRankPaint(); }
     rmReadFilters();
     rmFetch(true);
 }
 function rmIndexSeen() { rmState.seen = {}; RM.rows().forEach(function (tr) { rmState.seen[rmRowKey(tr)] = true; }); }
 function rmFetch(reset) {
-	if (rmState.loading) return;
+	// A filter change made while a batch is in flight (infinite scroll, or a
+	// previous filter change) used to be dropped here. Queue one re-query instead;
+	// it runs as soon as the in-flight request settles.
+	if (rmState.loading) { if (reset) rmState.queuedReset = true; return; }
 	rmState.loading = true;
 	if (reset) { rmState.offset = 0; }
 	var q = new URLSearchParams({
 		search: rmState.search, elig: rmState.elig, court: rmState.court,
 		park: rmState.park, passlocal: rmState.passlocal ? '1' : '',
-		dismissed: rmState.dismissed ? '1' : '', sort: rmState.sort,
-		dir: rmState.dir, offset: String(rmState.offset)
+		status: rmState.status || 'open', sort: rmState.sort,
+		dir: rmState.dir, offset: String(rmState.offset),
+		rmin: String(rmState.rmin), rmax: String(rmState.rmax), nl: rmState.nl ? '1' : '0'
 	});
 	var tbody = document.getElementById('rm-tbody');
 	rmClearStateRow();
@@ -446,6 +506,7 @@ function rmFetch(reset) {
 		.finally(function () {
 			rmState.loading = false;
 			document.getElementById('rm-loading').style.display = 'none';
+			if (rmState.queuedReset) { rmState.queuedReset = false; rmFetch(true); }
 		});
 }
 // serverGone: did the row leave the SERVER's result set, or only this client-side
@@ -469,7 +530,7 @@ rmIndexSeen();
 if (!RM.rows().length) rmShowStateRow('empty');
 // filter inputs (debounced search) -> reset fetch
 var rmDeb;
-['rm-search', 'rm-filter-elig', 'rm-filter-court', 'rm-filter-park', 'rm-filter-dismissed'].forEach(function (idv) {
+['rm-search', 'rm-filter-elig', 'rm-filter-court', 'rm-filter-park', 'rm-filter-status'].forEach(function (idv) {
 	var el = document.getElementById(idv); if (!el) return;
 	el.addEventListener('input', function () { rmReadFilters(); clearTimeout(rmDeb); rmDeb = setTimeout(function () { rmFetch(true); }, 250); });
 	el.addEventListener('change', function () { rmReadFilters(); clearTimeout(rmDeb); rmFetch(true); });
@@ -493,8 +554,9 @@ if (rmExportBtn) rmExportBtn.addEventListener('click', function () {
 	var q = new URLSearchParams({
 		search: rmState.search, elig: rmState.elig, court: rmState.court,
 		park: rmState.park, passlocal: rmState.passlocal ? '1' : '',
-		dismissed: rmState.dismissed ? '1' : '',
-		sort: rmState.sort, dir: rmState.dir
+		status: rmState.status || 'open',
+		sort: rmState.sort, dir: rmState.dir,
+		rmin: String(rmState.rmin), rmax: String(rmState.rmax), nl: rmState.nl ? '1' : '0'
 	});
 	// brief disabled state — a large scope can take a moment to assemble server-side
 	var label = rmExportBtn.innerHTML;
@@ -503,6 +565,167 @@ if (rmExportBtn) rmExportBtn.addEventListener('click', function () {
 	setTimeout(function () { rmExportBtn.disabled = false; rmExportBtn.innerHTML = label; }, 4000);
 	window.location = RmConfig.exportUrl + (RmConfig.exportUrl.indexOf('?') >= 0 ? '&' : '?') + q.toString();
 });
+/* ---------- Rank-range filter (Rank header popover) ----------
+   Stops 1..10 are ladder ranks (10 = rank 10 and above, as the pill clamps), 11 is
+   "M" (a Master award). The range is contiguous: the first tap sets the start, the
+   second the end (tap the same stop twice for a single rank). Filtering is
+   server-side (rows/export carry rmin/rmax/nl), so Total and paging stay exact. */
+(function () {
+	var pop = document.getElementById('rm-rankf-pop');
+	if (!pop) return;
+	var TOP = 11;
+	var stops = Array.prototype.slice.call(pop.querySelectorAll('.rm-rankf-stop'));
+	var nlBox = document.getElementById('rm-rankf-nl');
+	var hint = document.getElementById('rm-rankf-hint');
+	var btn = document.getElementById('rm-rankf-btn');
+	var mbtn = document.getElementById('rm-rankf-mbtn');
+	var opener = null, anchor = null;
+	var applied = { rmin: rmState.rmin, rmax: rmState.rmax, nl: rmState.nl };
+	function lab(n) { return n === TOP ? 'M' : String(n); }
+	function rangeText() {
+		return rmState.rmin === rmState.rmax ? lab(rmState.rmin) : lab(rmState.rmin) + '–' + lab(rmState.rmax);
+	}
+	function isDefault() { return rmState.rmin === 1 && rmState.rmax === TOP && rmState.nl; }
+	function describe() {
+		if (isDefault()) return 'All ranks';
+		var r = (rmState.rmin === 1 && rmState.rmax === TOP) ? 'All ladder ranks and M' : 'Ranks ' + rangeText();
+		return r + (rmState.nl ? ', plus non-ladder' : ', no non-ladder');
+	}
+	window.rmRankPaint = function () {
+		var lo = rmState.rmin, hi = rmState.rmax;
+		var pending = anchor !== null;
+		stops.forEach(function (b) {
+			var n = +b.getAttribute('data-stop');
+			var inR = pending ? n === anchor : (n >= lo && n <= hi);
+			b.classList.toggle('is-in', inR);
+			b.classList.toggle('is-end', !pending && (n === lo || n === hi));
+			b.classList.toggle('is-anchor', pending && n === anchor);
+			b.setAttribute('aria-pressed', inR ? 'true' : 'false');
+		});
+		// The capsule runs from the start stop's centre to the end stop's centre,
+		// padded by half a cap on each side so the round ends wrap the end numbers.
+		var pill = document.getElementById('rm-rankf-pill');
+		var a = pending ? anchor : lo, z = pending ? anchor : hi;
+		var sa = stops[a - 1], sz = stops[z - 1];
+		if (sa && sz && sa.offsetWidth) {
+			var CAP = 15;
+			var c1 = sa.offsetLeft + sa.offsetWidth / 2, c2 = sz.offsetLeft + sz.offsetWidth / 2;
+			pill.style.left = (c1 - CAP) + 'px';
+			pill.style.width = (c2 - c1 + 2 * CAP) + 'px';
+			pill.hidden = false;
+		}
+		nlBox.checked = rmState.nl;
+		var active = !isDefault();
+		var d = describe();
+		document.getElementById('rm-rankf-status').textContent = d;
+		var sum = document.getElementById('rm-rankf-sum');
+		sum.hidden = !active;
+		sum.textContent = active ? rangeText() : '';
+		document.getElementById('rm-rankf-msum').textContent = active ? rangeText() + (rmState.nl ? '' : ' (ladder only)') : 'All';
+		[btn, mbtn].forEach(function (b) {
+			if (!b) return;
+			b.classList.toggle('is-active', active);
+			b.setAttribute('aria-label', 'Filter by rank: ' + d);
+		});
+		if (btn) btn.setAttribute('data-tip', active ? 'Rank filter: ' + d : 'Filter by rank');
+		hint.textContent = anchor !== null
+			? 'Start ' + lab(anchor) + ' — now tap the end rank (or the same one again).'
+			: 'Tap a start rank, then an end rank.';
+	};
+	function apply() {
+		if (applied.rmin === rmState.rmin && applied.rmax === rmState.rmax && applied.nl === rmState.nl) return;
+		applied = { rmin: rmState.rmin, rmax: rmState.rmax, nl: rmState.nl };
+		rmFetch(true);
+	}
+	function commitAnchor() {
+		// Closing mid-pick keeps the single stop that was tapped.
+		if (anchor === null) return;
+		rmState.rmin = rmState.rmax = anchor;
+		anchor = null;
+	}
+	function place() {
+		if (pop.hidden || !opener) return;
+		var r = opener.getBoundingClientRect();
+		var vw = document.documentElement.clientWidth, vh = window.innerHeight;
+		var w = pop.offsetWidth, h = pop.offsetHeight;
+		var left = Math.min(Math.max(8, r.right - w), Math.max(8, vw - w - 8));
+		var top = r.bottom + 6;
+		if (top + h > vh - 8 && r.top - h - 6 > 8) top = r.top - h - 6;
+		pop.style.left = left + 'px';
+		pop.style.top = Math.max(8, top) + 'px';
+	}
+	function open(from) {
+		opener = from;
+		anchor = null;
+		pop.hidden = false;
+		from.setAttribute('aria-expanded', 'true');
+		rmRankPaint();
+		place();
+		var first = pop.querySelector('.rm-rankf-stop.is-end') || stops[0];
+		stops.forEach(function (b) { b.tabIndex = (b === first) ? 0 : -1; });
+		first.focus();
+	}
+	function close(returnFocus) {
+		if (pop.hidden) return;
+		commitAnchor();
+		pop.hidden = true;
+		if (opener) opener.setAttribute('aria-expanded', 'false');
+		rmRankPaint();
+		apply();
+		if (returnFocus && opener) opener.focus();
+		opener = null;
+	}
+	[btn, mbtn].forEach(function (b) {
+		if (!b) return;
+		b.addEventListener('click', function (e) {
+			// The icon sits inside the sortable Rank <th>: never let it sort.
+			e.stopPropagation();
+			if (!pop.hidden && opener === b) close(true); else { if (!pop.hidden) close(false); open(b); }
+		});
+	});
+	stops.forEach(function (b, i) {
+		b.addEventListener('click', function () {
+			var n = +b.getAttribute('data-stop');
+			if (anchor === null) { anchor = n; rmRankPaint(); return; }
+			rmState.rmin = Math.min(anchor, n); rmState.rmax = Math.max(anchor, n);
+			anchor = null;
+			rmRankPaint();
+			apply();
+		});
+		// Roving tabindex: one Tab stop for the whole scale, arrows move along it.
+		b.addEventListener('keydown', function (e) {
+			var j = null;
+			if (e.key === 'ArrowRight' || e.key === 'ArrowUp') j = Math.min(stops.length - 1, i + 1);
+			else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') j = Math.max(0, i - 1);
+			else if (e.key === 'Home') j = 0;
+			else if (e.key === 'End') j = stops.length - 1;
+			if (j === null) return;
+			e.preventDefault();
+			stops.forEach(function (s) { s.tabIndex = -1; });
+			stops[j].tabIndex = 0; stops[j].focus();
+		});
+	});
+	nlBox.addEventListener('change', function () { rmState.nl = nlBox.checked; commitAnchor(); rmRankPaint(); apply(); });
+	document.getElementById('rm-rankf-reset').addEventListener('click', function () {
+		anchor = null; rmState.rmin = 1; rmState.rmax = TOP; rmState.nl = true;
+		rmRankPaint(); apply();
+	});
+	document.getElementById('rm-rankf-done').addEventListener('click', function () { close(true); });
+	document.addEventListener('pointerdown', function (e) {
+		if (pop.hidden) return;
+		if (pop.contains(e.target) || (opener && opener.contains(e.target))) return;
+		close(false);
+	}, true);
+	document.addEventListener('keydown', function (e) {
+		if (e.key === 'Escape' && !pop.hidden) { e.stopPropagation(); close(true); }
+	});
+	window.addEventListener('resize', function () { if (!pop.hidden) { rmRankPaint(); place(); } });
+	window.addEventListener('scroll', place, true);
+	// Clear filters re-fetches on its own: record that state as applied so the
+	// popover does not fetch it a second time.
+	window.rmRankMarkApplied = function () { anchor = null; applied = { rmin: rmState.rmin, rmax: rmState.rmax, nl: rmState.nl }; };
+	rmRankPaint();
+})();
 // infinite scroll
 if ('IntersectionObserver' in window) {
 	var rmObs = new IntersectionObserver(function (entries) {
@@ -523,7 +746,9 @@ function rmSelected() { return RM.rows().filter(function (tr) { return tr.queryS
 // exact. Every place that checks/unchecks a row programmatically must go through it.
 function rmSetRowChecked(tr, on) {
     var cb = tr && tr.querySelector('.rm-rowsel');
-    if (!cb || cb.checked === !!on) return;
+    // A granted row renders a disabled box: there is nothing to act on, so
+    // select-all and shift-ranges pass over it.
+    if (!cb || cb.disabled || cb.checked === !!on) return;
     cb.checked = !!on;
     rmState.selCount += on ? 1 : -1;
     if (rmState.selCount < 0) rmState.selCount = 0;
@@ -621,12 +846,28 @@ function rmToastRegion() {
     return r;
 }
 rmToastRegion();
-function rmToast(msg, isErr) {
+// link = { href, text } adds one action link (Print scroll after a grant). A toast
+// with a link stays up longer: 2.6s is enough to read, not to reach for it.
+function rmToast(msg, isErr, link) {
     var t = document.createElement('div');
     t.className = 'rm-toast' + (isErr ? ' rm-toast-err' : '');
     t.textContent = msg;
+    if (link && link.href) {
+        var a = document.createElement('a');
+        a.className = 'rm-toast-link';
+        a.href = link.href;
+        a.target = '_blank';
+        a.rel = 'noopener';
+        var ic = document.createElement('i');
+        ic.className = 'fas fa-print';
+        ic.setAttribute('aria-hidden', 'true');
+        a.appendChild(ic);
+        a.appendChild(document.createTextNode(' ' + (link.text || 'Open')));
+        t.appendChild(document.createTextNode(' '));
+        t.appendChild(a);
+    }
     rmToastRegion().appendChild(t);
-    setTimeout(function () { t.classList.add('rm-toast-out'); setTimeout(function () { t.remove(); }, 400); }, 2600);
+    setTimeout(function () { t.classList.add('rm-toast-out'); setTimeout(function () { t.remove(); }, 400); }, link && link.href ? 9000 : 2600);
 }
 // Build the snooze/dismiss endpoint base for the current scope.
 function rmRecAjaxBase(action) {
@@ -685,6 +926,34 @@ function rmSetPasslocalBadge(tr, passed) {
     }
 }
 
+// Add/remove the Award-cell Monarchy Only badge and sync the row button (idempotent).
+// The new level is unknown client-side, so a freshly-hidden row is badged level 2 in
+// kingdom scope and level 1 in park scope; the server's GREATEST rule may keep a higher
+// stored level, and the next fetch corrects the badge tip.
+function rmSetMonarchyRow(tr, hidden) {
+    tr.setAttribute('data-monarchyall', hidden ? '1' : '0');
+    tr.setAttribute('data-monarchy', hidden ? (RmConfig.context === 'kingdom' ? '2' : '1') : '0');
+    var btn = tr.querySelector('.rm-act-monarchy');
+    if (btn) {
+        btn.classList.toggle('rm-act-active', hidden);
+        btn.setAttribute('aria-label', hidden ? 'Remove Monarchy Only' : 'Mark Monarchy Only');
+        btn.setAttribute('data-tip', hidden ? 'Make visible \u2014 remove Monarchy Only' : 'Monarchy Only \u2014 hide from everyone but officers');
+        var ico = btn.querySelector('i');
+        if (ico) ico.className = 'fas ' + (hidden ? 'fa-eye' : 'fa-eye-slash');
+    }
+    var awardCell = tr.querySelector('.rm-col-award');
+    if (!awardCell) return;
+    var existing = awardCell.querySelector('.mo-badge');
+    if (existing) existing.remove();
+    if (hidden && window.orkMonarchyOnlyBadge) {
+        var tmp = document.createElement('div');
+        tmp.innerHTML = orkMonarchyOnlyBadge(RmConfig.context === 'kingdom' ? 2 : 1);
+        var badge = tmp.firstChild;
+        var pl = awardCell.querySelector('.rm-badge-passlocal');
+        if (pl && pl.parentNode) pl.parentNode.insertBefore(badge, pl.nextSibling); else awardCell.appendChild(badge);
+    }
+}
+
 // Remove a row (and any open detail row) then re-sync filters/counts.
 // serverGone defaults to true (the dismiss/grant case). Pass false when the row is
 // only leaving the current filter bucket, e.g. a snooze under the 'open' filter.
@@ -717,11 +986,12 @@ function rmRecLabel(tr) {
     return who + ' (' + what + (rank > 0 ? ', rank ' + rank : '') + ')';
 }
 // Both dismiss paths say the same thing about what dismissal is.
-var RM_DISMISS_KEPT = 'Dismissed recommendations are kept, not deleted — turn on “Show dismissed” to see them and undelete any retired by mistake.';
-// The first reason in the cluster (the row no longer duplicates it in data-rec).
-function rmFirstReason(tr) {
+var RM_DISMISS_KEPT = 'Dismissed recommendations are kept, not deleted — switch the status filter to “Dismissed” to see them and restore any dismissed by mistake.';
+// The first member of the cluster — its reason is the one a grant would offer as
+// the public note (the row no longer duplicates it in data-rec).
+function rmFirstMember(tr) {
     var m = []; try { m = JSON.parse(tr.getAttribute('data-membersfull') || '[]'); } catch (x) {}
-    return (m[0] && m[0].Reason) ? m[0].Reason : '';
+    return m[0] || null;
 }
 
 // Repaint a snooze button for its new state. Both the icon AND the rich tooltip
@@ -825,16 +1095,16 @@ document.getElementById('rm-tbody').addEventListener('click', function (e) {
         var okN = ids.filter(function (id) { return map[String(id)] === true; }).length;
         if (okN !== ids.length) {
             ud.disabled = false;
-            rmToast(okN ? 'Undeleted ' + okN + ', ' + (ids.length - okN) + ' failed.' : 'Failed.', true);
+            rmToast(okN ? 'Restored ' + okN + ', ' + (ids.length - okN) + ' failed.' : 'Failed.', true);
             return;
         }
-        // serverGone=false: with "Show dismissed" on, the row was already part of the
-        // current result set — it changes category, it does not leave the set.
-        rmRemoveRow(tr, false);
-        rmToast('Undeleted.');
+        // Restore only renders in the Dismissed / All closed views; the row is open
+        // again, so it leaves this server-side result set (total and offset move).
+        rmRemoveRow(tr);
+        rmToast('Restored.');
     }).catch(function () {
         ud.disabled = false;
-        rmToast('Undelete was interrupted — refresh to confirm what landed.', true);
+        rmToast('Restore was interrupted — refresh to confirm what landed.', true);
     });
 });
 
@@ -870,6 +1140,24 @@ document.getElementById('rm-tbody').addEventListener('click', function (e) {
     }).catch(function () { rmToast('Update failed.', true); });
 });
 
+// Per-row Monarchy Only toggle (hide/unhide for every filing in the cluster).
+document.getElementById('rm-tbody').addEventListener('click', function (e) {
+    var mo = e.target.closest('.rm-act-monarchy'); if (!mo) return;
+    var tr = mo.closest('tr');
+    var hidden = tr.getAttribute('data-monarchyall') === '1';
+    var ids = rmMemberIds(tr);
+    if (!ids.length) { rmToast('No recommendations found.', true); return; }
+    rmBulkRequest(hidden ? 'unmonarchyonly' : 'monarchyonly', ids).then(function (map) {
+        var okN = ids.filter(function (id) { return map[String(id)] === true; }).length;
+        if (okN !== ids.length) {
+            rmToast(map._firstError || (okN ? 'Updated ' + okN + ', ' + (ids.length - okN) + ' failed.' : 'Update failed.'), true);
+            return;
+        }
+        rmSetMonarchyRow(tr, !hidden);
+        rmToast(hidden ? 'Recommendation is visible again.' : 'Marked Monarchy Only.');
+    }).catch(function () { rmToast('Update failed.', true); });
+});
+
 // Bulk: ONE request for the whole action.
 //
 // This used to fan out N x M POSTs — one per member rec id of every selected row —
@@ -877,7 +1165,7 @@ document.getElementById('rm-tbody').addEventListener('click', function (e) {
 // takes every id at once and answers with a per-id results array, which is also what
 // lets us give each row an individual verdict instead of an all-or-nothing one.
 //
-// Contract: POST RmConfig.bulkUrl with Action (dismiss|snooze|unsnooze|passlocal),
+// Contract: POST RmConfig.bulkUrl with Action (dismiss|snooze|unsnooze|passlocal|monarchyonly|unmonarchyonly),
 // Ids (comma-separated) and, for passlocal only, Passed (0|1). Response:
 // { status:0, ok:N, failed:N, results:[{id, ok, error}, ...] }; 403 on a scope failure.
 function rmBulkRequest(action, ids, passed) {
@@ -994,6 +1282,21 @@ document.querySelector('.rm-bulk-snooze').addEventListener('click', function () 
         msg: function (ok, fail) { return 'Snoozed ' + ok + (fail ? ', ' + fail + ' failed' : '') + '.'; }
     });
 });
+// Bulk Monarchy Only / Unhide.
+(function () {
+    function wire(sel, action, hide) {
+        var btn = document.querySelector(sel); if (!btn) return;
+        btn.addEventListener('click', function () {
+            var rows = rmSelectedLive();
+            rmBulkRun(action, rows, {
+                apply: function (tr) { rmSetMonarchyRow(tr, hide); },
+                msg: function (ok, fail) { return (hide ? 'Marked ' : 'Unhid ') + ok + (hide ? ' Monarchy Only' : '') + (fail ? ', ' + fail + ' failed' : '') + '.'; }
+            });
+        });
+    }
+    wire('.rm-bulk-monarchy', 'monarchyonly', true);
+    wire('.rm-bulk-unmonarchy', 'unmonarchyonly', false);
+})();
 // Bulk Pass down (kingdom scope only; button absent in park scope).
 (function () {
     var btn = document.querySelector('.rm-bulk-passlocal'); if (!btn) return;
@@ -1065,6 +1368,7 @@ function rmTodayYMD() {
 function rmDoGrant(rec, tr, opts) {
     opts = opts || {};
     var granted = false;
+    var printLink = null; // { href, text } once a printable award has landed
     // Rebuildable: a confirmed duplicate is re-POSTed with ConfirmDuplicate=1, and a
     // FormData that has already been sent cannot be reused safely.
     function rmGrantForm(confirmDuplicate) {
@@ -1075,7 +1379,7 @@ function rmDoGrant(rec, tr, opts) {
         fd.append('ParkId', opts.parkId != null ? opts.parkId : (RmConfig.parkId || '0'));
         fd.append('KingdomId', opts.kingdomId != null ? opts.kingdomId : (RmConfig.kingdomId || '0'));
         fd.append('EventId', opts.eventId != null ? opts.eventId : '0');
-        fd.append('Note', opts.note != null ? opts.note : (rec.Reason || ''));
+        fd.append('Note', opts.note != null ? opts.note : (rec.ReasonMonarchyOnly ? '' : (rec.Reason || '')));
         fd.append('Rank', opts.rank != null ? opts.rank : (rec.Rank || 0));
         // Thread the granted recommendation id so the server can reconcile the matching
         // court line and a later court finalize can't double-grant it.
@@ -1115,21 +1419,32 @@ function rmDoGrant(rec, tr, opts) {
         .then(function (j) {
             if (!rmJsonOk(j)) { var e = new Error(j && j.error ? j.error : 'Could not grant the award.'); e.granted = false; throw e; }
             granted = true;
+            // Scrollery: printable is the server's call for THIS officer, so the
+            // toast never offers a link the render route would refuse.
+            if (j.printable && j.awardsId) {
+                printLink = { href: RmConfig.uir + 'Scrollery/render&awards=' + (parseInt(j.awardsId, 10) || 0) + '&print=1', text: 'Print scroll' };
+            }
             // Advisory shape: if the server instead lets the grant through and reports
             // the duplicate as a warning, surface it rather than blocking anything.
             if (j.duplicateWarning) { rmToast(j.duplicateWarning, true); }
             else if (j.duplicate && j.duplicateDate) { rmToast('Note: this honor was already recorded on ' + rmNiceDateJS(j.duplicateDate) + '.', true); }
+            // The server's Monarchy Only gate blanked a note that was a hidden rec's reason.
+            if (j.noteWithheld) { rmToast(j.noteWithheldMessage || "The note matched a Monarchy Only recommendation's reason and was not saved.", true); }
             var fd2 = new FormData();
             fd2.append('MundaneId', rec.MundaneId);
             fd2.append('KingdomAwardId', rec.KingdomAwardId);
             fd2.append('Rank', rec.Rank || 0);
             return rmPost(rmRecAjaxBase('resolverecommendationcluster'), fd2);
         }).then(function (j) {
-            if (!rmJsonOk(j)) { var e = new Error('resolve cluster failed'); e.granted = true; throw e; }
+            // The lib leaves a rec open when the award just given does not back it
+            // (say a lower rank than the rec asked for); j.error says so.
+            if (!rmJsonOk(j)) { var e = new Error('resolve cluster failed'); e.granted = true; e.recError = (j && j.error) ? String(j.error) : ''; throw e; }
             rmRemoveRow(tr);
-            rmToast('Granted.');
+            rmToast('Granted.', false, printLink);
         }).catch(function (err) {
             err.granted = (typeof err.granted === 'boolean') ? err.granted : granted;
+            // The award stands even when the rec could not be cleared; keep its print link.
+            if (err.granted && printLink) err.printLink = printLink;
             throw err;
         });
 }
@@ -1164,6 +1479,10 @@ function rmSetGrantDate(ymd) {
     if (rmGrantFp) { rmGrantFp.setDate(ymd, false); return; }
     rmGid('rm-grant-date').value = ymd;
 }
+function rmGrantHasGivenAt() {
+    return (parseInt(rmGid('rm-grant-park-id').value, 10) > 0)
+        || (parseInt(rmGid('rm-grant-kingdom-id').value, 10) > 0);
+}
 function rmGrantErr(msg) {
     var box = rmGid('rm-grant-error');
     if (!msg) { box.hidden = true; box.textContent = ''; return; }
@@ -1176,12 +1495,14 @@ function rmOpenGrantModal(rec, tr, courts) {
     // just the row badge the officer scrolled past. Memorial honors are legitimate —
     // this states the fact, it does not block.
     rmGid('rm-grant-sub').textContent = 'Grant ' + (rec.AwardName || 'this award') + rankTxt + ' to “' + (rec.Persona || '') + '”.'
-        + (rec.IsRetired ? ' This recipient is retired or deceased in the ORK — confirm this is an intended memorial honor.' : '');
+        + (rec.IsLegend ? ' This recipient is a Legend of Amtgard, so this honor would be posthumous — confirm that is intended.'
+            : (rec.IsRetired ? ' This recipient is retired or deceased in the ORK — confirm this is an intended memorial honor.' : ''));
     rmGrantErr('');
     rmSetGrantDate(rmTodayYMD());
     rmGid('rm-grant-givenby').value = RmConfig.userName || '';
     rmGid('rm-grant-givenby-id').value = RmConfig.userId || '';
-    rmGid('rm-grant-note').value = rec.Reason || '';
+    rmGid('rm-grant-note').value = rec.ReasonMonarchyOnly ? '' : (rec.Reason || '');
+    if (window.orkMonarchyOnlyNoteHint) orkMonarchyOnlyNoteHint(rmGid('rm-grant-note'), !!rec.ReasonMonarchyOnly);
     rmBuildRankPills(rec);
     var chipsEl = rmGid('rm-grant-officer-chips');
     if (chipsEl) chipsEl.querySelectorAll('.rm-officer-chip').forEach(function (c) { c.classList.remove('rm-selected'); });
@@ -1231,8 +1552,11 @@ document.getElementById('rm-tbody').addEventListener('click', function (e) {
     var tr = g.closest('tr');
     var rec = rmRecOf(tr);
     // The reason is no longer duplicated into data-rec (it is already in
-    // data-membersfull on every row); read it at click time instead.
-    rec.Reason = rmFirstReason(tr);
+    // data-membersfull on every row); read it at click time instead. A Monarchy Only
+    // member's reason is officer-only and is never offered as the public note.
+    var first = rmFirstMember(tr);
+    rec.ReasonMonarchyOnly = !!(first && (parseInt(first.MonarchyOnlyLevel, 10) || 0) !== 0);
+    rec.Reason = (first && !rec.ReasonMonarchyOnly && first.Reason) ? first.Reason : '';
     var courts = []; try { courts = JSON.parse(tr.getAttribute('data-courts') || '[]'); } catch (x) {}
     rmOpenGrantModal(rec, tr, courts);
 });
@@ -1246,6 +1570,14 @@ rmGid('rm-grant-submit').addEventListener('click', function () {
     var note = rmGid('rm-grant-note').value;
     if (!date) { rmGrantErr('Please choose a date.'); return; }
     if (!givenById) { rmGrantErr('Please choose who granted this award (pick from the search).'); return; }
+    // "Given at" is required: Player::AddAward refuses a grant with no park or
+    // kingdom. Typing in the field zeroes both ids until a result is picked, so free
+    // text never passes (the same rule as knHasGivenAt on the kingdom profile).
+    if (!rmGrantHasGivenAt()) {
+        rmGrantErr('Where was this award given? Choose a location from the list.');
+        var gaEl = rmGid('rm-grant-givenat'); if (gaEl) gaEl.focus();
+        return;
+    }
     rmGrantErr('');
     var submitBtn = rmGid('rm-grant-submit');
     submitBtn.disabled = true;
@@ -1278,7 +1610,9 @@ rmGid('rm-grant-submit').addEventListener('click', function () {
                 // rather than leaving a live Grant button on an already-granted rec.
                 rmRemoveRow(ctx.tr);
                 rmCloseGrantModal();
-                rmToast('Granted — but the recommendation could not be cleared. Refresh to confirm; do not grant it again.', true);
+                rmToast(err.recError && err.recError.indexOf('left open') !== -1
+                    ? 'Granted. ' + err.recError.replace(/^[^:]*:\s*(?=The recommendation)/, '') + ' Refresh to see it.'
+                    : 'Granted — but the recommendation could not be cleared. Refresh to confirm; do not grant it again.', true, err.printLink);
             } else {
                 submitBtn.disabled = false;
                 rmGrantErr((err && err.message) ? err.message : 'Grant failed.');
@@ -1300,7 +1634,11 @@ function rmBuildRankPills(rec) {
     var wrap = rmGid('rm-grant-rank-pills'), row = rmGid('rm-grant-rank-wrap'), input = rmGid('rm-grant-rank-val');
     wrap.innerHTML = ''; input.value = '';
     var recRank = parseInt(rec.Rank, 10) || 0;
-    if (recRank <= 0) { row.hidden = true; return; } // non-ladder award → no rank selector
+    // Gate on whether the AWARD is a ladder, not on whether this rec already has a
+    // rank. The old `recRank <= 0` test meant a rank-less ladder rec could never be
+    // given a rank: the only control for setting one was hidden by the absence of one.
+    var isLadder = (rec.IsLadder != null) ? !!Number(rec.IsLadder) : (recRank > 0);
+    if (!isLadder) { row.hidden = true; return; }   // genuinely not a ladder → no rank selector
     row.hidden = false;
     var maxRank = /zodiac/i.test(rec.AwardName || '') ? 12 : 10;
     var held = parseInt(rec.HeldRank, 10) || 0;
@@ -1340,12 +1678,22 @@ rmGid('rm-grant-rank-pills').addEventListener('click', function (e) {
     var input = rmGid('rm-grant-givenat'), results = rmGid('rm-grant-givenat-results');
     if (!input || !results || !RmConfig.httpService) return;
     var timer = null;
+    // Changing the date changes which events match, so search again -- but only
+    // while nothing is picked, or the input handler would clear the choice.
+    if (rmGid('rm-grant-date')) rmGid('rm-grant-date').addEventListener('change', function () {
+        var picked = ['rm-grant-park-id', 'rm-grant-kingdom-id', 'rm-grant-event-id'].some(function (id) {
+            return parseInt(rmGid(id).value, 10) > 0;
+        });
+        if (input.value.trim().length >= 2 && !picked) input.dispatchEvent(new Event('input'));
+    });
     input.addEventListener('input', function () {
         rmGid('rm-grant-park-id').value = '0'; rmGid('rm-grant-kingdom-id').value = '0'; rmGid('rm-grant-event-id').value = '0';
         var term = input.value.trim(); clearTimeout(timer);
         if (term.length < 2) { results.classList.remove('rm-ac-open'); results.innerHTML = ''; return; }
         timer = setTimeout(function () {
-            var today = new Date().toISOString().slice(0, 10);
+            // Events are matched on the AWARD's date, not today's: an award is usually
+            // entered after the event has ended. Blank date falls back to local today.
+            var today = (rmGid('rm-grant-date') && rmGid('rm-grant-date').value) || new Date().toLocaleDateString('en-CA');
             var url = RmConfig.httpService + 'Search/SearchService.php?Action=Search%2FLocation&name=' + encodeURIComponent(term) + '&date=' + today + '&limit=8';
             fetch(url, { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (data) {
                 if (!data || !data.length) { results.innerHTML = '<div class="rm-ac-none">No locations found</div>'; results.classList.add('rm-ac-open'); return; }
@@ -1381,14 +1729,15 @@ rmGid('rm-grant-rank-pills').addEventListener('click', function (e) {
         clearTimeout(timer);
         if (term.length < 2) { results.classList.remove('rm-ac-open'); results.innerHTML = ''; return; }
         timer = setTimeout(function () {
-            var url = RmConfig.uir + 'KingdomAjax/playersearch/' + (RmConfig.kingdomId || 0) + '&scope=all&include_inactive=1&include_suspended=1&q=' + encodeURIComponent(term);
+            var url = RmConfig.uir + 'KingdomAjax/playersearch/' + (RmConfig.kingdomId || 0) + '&scope=all&include_inactive=1&include_suspended=1&include_legend=1&q=' + encodeURIComponent(term);
             fetch(url, { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (data) {
                 if (!data || !data.length) { results.innerHTML = '<div class="rm-ac-none">No players found</div>'; results.classList.add('rm-ac-open'); return; }
                 results.innerHTML = data.map(function (pl) {
                     return '<div class="rm-ac-item" tabindex="-1" data-id="' + pl.MundaneId + '" data-name="' + encodeURIComponent(pl.Persona || '') + '">' +
                         rmEsc(pl.Persona || '') +
                         ' <span style="color:var(--rm-muted);font-size:11px">(' + rmEsc(pl.KAbbr || '') + ':' + rmEsc(pl.PAbbr || '') + ')</span>' +
-                        (pl.Suspended ? ' <span style="color:var(--rm-danger);font-size:10px;font-weight:600">(Banned)</span>' : '') +
+                        (pl.Legend ? ' <span class="legend-pill">Legend</span>' : '') +
+                        (pl.Suspended && !pl.Legend ? ' <span style="color:var(--rm-danger);font-size:10px;font-weight:600">(Banned)</span>' : '') +
                         '</div>';
                 }).join('');
                 results.classList.add('rm-ac-open');
@@ -1444,13 +1793,18 @@ function rmOpenCourtModal(targets) {
     rmCourtTargets = targets;
     // Same retired signal as the Grant modal: staging a memorial honor on a live
     // court agenda is legitimate, but the officer must be told at the moment of it.
-    var retired = targets.filter(function (t) { return t && t.IsRetired; });
+    var legends = targets.filter(function (t) { return t && t.IsLegend; });
+    var retired = targets.filter(function (t) { return t && t.IsRetired && !t.IsLegend; });
+    var legTxt = !legends.length ? ''
+        : (legends.length === 1
+            ? ' “' + (legends[0].Persona || 'One recipient') + '” is a Legend of Amtgard, so this honor would be posthumous — confirm that is intended.'
+            : ' ' + legends.length + ' of these recipients are Legends of Amtgard, so these honors would be posthumous — confirm that is intended.');
     var retTxt = !retired.length ? ''
         : (retired.length === 1
             ? ' “' + (retired[0].Persona || 'One recipient') + '” is retired or deceased in the ORK — confirm this is an intended memorial honor.'
             : ' ' + retired.length + ' of these recipients are retired or deceased in the ORK — confirm these are intended memorial honors.');
     document.getElementById('rm-court-sub').textContent = (targets.length === 1
-        ? 'Adding 1 recommendation.' : 'Adding ' + targets.length + ' recommendations.') + retTxt;
+        ? 'Adding 1 recommendation.' : 'Adding ' + targets.length + ' recommendations.') + legTxt + retTxt;
     document.getElementById('rm-court-overlay').hidden = false;
     // Same shared trap as the Grant modal: Escape, Tab wrapping, focus restore.
     rmCourtRelease = rmDialogTrap(document.getElementById('rm-court-overlay'), { onEscape: rmCloseCourtModal });
@@ -1493,10 +1847,10 @@ document.getElementById('rm-tbody').addEventListener('click', function (e) {
 document.querySelector('.rm-bulk-undelete').addEventListener('click', function () {
     var rows = rmSelectedDismissed();
     rmBulkRun('undelete', rows, {
-        // The row rejoins the live list. serverGone=false: with "Show dismissed" on
-        // it was already inside the current result set, so total must not move.
-        apply: function (tr) { rmRemoveRow(tr, false); },
-        msg: function (ok, fail) { return 'Undeleted ' + ok + (fail ? ', ' + fail + ' failed' : '') + '.'; }
+        // The row rejoins the live list, so it leaves the closed view it was listed
+        // in: total and offset move with it.
+        apply: function (tr) { rmRemoveRow(tr); },
+        msg: function (ok, fail) { return 'Restored ' + ok + (fail ? ', ' + fail + ' failed' : '') + '.'; }
     });
 });
 // Bulk opener.
@@ -1529,6 +1883,39 @@ function rmUpdateCourtBadge(tr, courts) {
     td.innerHTML = '<a class="rm-courtbadge" href="' + RmConfig.uir + 'Court/detail/' + courts[0].CourtId + '">' + rmEsc(courts[0].Name) + more + '</a>';
 }
 
+// A court created from this modal joins the page's two court lists at once: the
+// "Existing court" select (and becomes its selection, with the mode switched back
+// to Existing) and the status filter. Without this the new court was not offered
+// for the next add, so the officer had to reload the page to put a second
+// recommendation on the court they had just made.
+function rmRegisterCourt(courtId, name, ymd) {
+    var sel = document.getElementById('rm-court-select');
+    var filt = document.getElementById('rm-filter-court');
+    var o;
+    if (sel && !sel.querySelector('option[value="' + courtId + '"]')) {
+        o = document.createElement('option');
+        o.value = String(courtId);
+        o.dataset.name = name;
+        o.textContent = name + (ymd ? ' \u2014 ' + rmNiceDateJS(ymd) : '') + ' (draft)';
+        sel.insertBefore(o, sel.firstChild);
+        var empty = sel.parentNode.querySelector('.rm-empty');
+        if (empty) empty.remove();
+    }
+    if (sel) sel.value = String(courtId);
+    if (filt && !filt.querySelector('option[value="court:' + courtId + '"]')) {
+        o = document.createElement('option');
+        o.value = 'court:' + courtId;
+        o.textContent = 'On: ' + name;
+        filt.appendChild(o);
+    }
+    var existing = document.querySelector('input[name="rm-court-mode"][value="existing"]');
+    if (existing) { existing.checked = true; existing.dispatchEvent(new Event('change', { bubbles: true })); }
+    var nameEl = document.getElementById('rm-court-name');
+    var dateEl = document.getElementById('rm-court-date');
+    if (nameEl) nameEl.value = '';
+    if (dateEl) { if (dateEl._flatpickr) dateEl._flatpickr.clear(); else dateEl.value = ''; }
+}
+
 // Submit: resolve a court id (create new, or use selected existing), then add_award per target.
 document.getElementById('rm-court-submit').addEventListener('click', function () {
     var mode = document.querySelector('input[name="rm-court-mode"]:checked').value;
@@ -1537,14 +1924,15 @@ document.getElementById('rm-court-submit').addEventListener('click', function ()
         if (mode === 'new') {
             var name = (document.getElementById('rm-court-name').value || '').trim();
             if (!name) { rmToast('Enter a court name.', true); btn.disabled = false; return; }
+            var ymd = (document.getElementById('rm-court-date').value || '').trim();
             var fd = new FormData();
             fd.append('KingdomId', RmConfig.kingdomId);
             fd.append('ParkId', RmConfig.parkId || '0');
             fd.append('Name', name);
-            fd.append('CourtDate', (document.getElementById('rm-court-date').value || '').trim());
+            fd.append('CourtDate', ymd);
             fd.append('EventCalendarDetailId', '0');
             rmPost(RmConfig.uir + 'CourtAjax/create_court', fd).then(function (j) {
-                if (j.status === 0 && j.court_id) cb(j.court_id, j.name);
+                if (j.status === 0 && j.court_id) { rmRegisterCourt(j.court_id, j.name, ymd); cb(j.court_id, j.name); }
                 else { rmToast(j.error || 'Could not create court.', true); btn.disabled = false; }
             }).catch(function () { rmToast('Could not create court.', true); btn.disabled = false; });
         } else {
@@ -1611,11 +1999,23 @@ function rmSyncReasonExpanders() {
 (function () {
     var params = new URLSearchParams(window.location.search);
     var pl = document.getElementById('rm-filter-passlocal');
+    var st = document.getElementById('rm-filter-status');
     rmReadFilters();
+    var refetch = false;
     if (params.get('passlocal') === '1' && pl) {
         pl.checked = true;
+        refetch = true;
+    }
+    // ?status=granted|dismissed|closed opens a closed view (e.g. linked from the
+    // Kingdom/Park closed-recs panels); ?dismissed=1 is the old checkbox's link.
+    var stParam = params.get('status') || (params.get('dismissed') === '1' ? 'closed' : '');
+    if (st && ['granted', 'dismissed', 'closed'].indexOf(stParam) !== -1) {
+        st.value = stParam;
+        refetch = true;
+    }
+    if (refetch) {
         rmReadFilters();
-        rmFetch(true); // re-query server-side with the pass-to-local filter applied
+        rmFetch(true); // re-query server-side with the handed-over filters applied
     }
 })();
 rmSyncReasonExpanders();

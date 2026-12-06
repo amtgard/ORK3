@@ -6,8 +6,17 @@
      held < r <= selected   -> forward (blue  + → watermark; each step
                                forward of the chosen rank)
      r === selected         -> selected (pops up)
-   `prefix` is the class namespace ('pn' | 'kn' | 'pk'). The number is
+   `prefix` is the class namespace ('pn' | 'kn' | 'pk' | 'sc'). The number is
    wrapped in a .<prefix>-rank-num span so the watermark sits behind it.
+
+   Those three states used to be carried by colour alone -- green, blue, a
+   border -- on a control whose only accessible name was "Rank 3" (WCAG 1.4.1
+   and 4.1.2). Each pill now also says which state it is in, and reports its
+   selected-ness as aria-pressed. This is the permanent home for that: the
+   painter is shared by the Add Award, Recommend, Edit Award, Reconcile and
+   Scrollery composer surfaces, so the labelling cannot drift between them.
+   `data-rank-label` lets a surface override the base name; nothing sets it
+   today and everything falls back to "Rank N".
    ============================================================ */
 function tnRankPaint(wrap, prefix, held, selected) {
     if (!wrap) return;
@@ -20,6 +29,10 @@ function tnRankPaint(wrap, prefix, held, selected) {
         if (r <= held)          pill.classList.add(prefix + '-rank-held');
         else if (r <= selected) pill.classList.add(prefix + '-rank-forward');
         if (r === selected)     pill.classList.add(prefix + '-rank-selected');
+        pill.setAttribute('aria-pressed', r === selected ? 'true' : 'false');
+        var base = pill.dataset.rankLabel || ('Rank ' + r);
+        pill.setAttribute('aria-label',
+            base + (r <= held ? ', already earned' : (r <= selected ? ', being awarded' : '')));
     });
 }
 /* Build the inner markup for a single pill (number wrapped for the watermark). */
@@ -41,6 +54,154 @@ function tnHeldRank(ranks, opt, baseAwardId) {
 if (typeof window !== 'undefined') { window.tnHeldRank = tnHeldRank; }
 
 /* ============================================================
+   Scrollery print-after-grant — shared by the player (pn), kingdom (kn) and
+   park (pk) Add Award modals. Printability is always the server's call
+   (Model_Scrollery::award_is_printable for the granting officer), so these
+   only ever link an awards id the server said this officer may print.
+   ============================================================ */
+function orkScrollPrintUrl(uir, awardsIds) {
+    return uir + 'Scrollery/render&awards=' + [].concat(awardsIds).join(',') + '&print=1';
+}
+/* The single footer print icon. printUrl null hides it (the award just granted has
+   no certificate art): a still-visible icon would point at an EARLIER award while
+   appearing to belong to the one just granted. */
+function orkSetAwardPrintLink(linkEl, printUrl) {
+    if (!linkEl) return;
+    if (printUrl) {
+        linkEl.href = printUrl;
+        linkEl.style.display = '';
+    } else {
+        linkEl.removeAttribute('href');
+        linkEl.style.display = 'none';
+    }
+}
+/* "Print these N scrolls": every printable award granted while the modal was open
+   (an Add and Next run spans many). A print tab holds at most Scroll::PRINT_CHUNK
+   plates (the server sends it as X-Ork-Print-Chunk), so a longer run is offered as
+   one link per window rather than one tab that the print rasteriser gives up on.
+   Hidden below two: a single award is the footer icon's job. */
+function orkSetAwardPrintRun(wrapEl, uir, awardsIds, chunk) {
+    if (!wrapEl) return;
+    wrapEl.textContent = '';
+    var n = awardsIds ? awardsIds.length : 0;
+    if (n < 2) { wrapEl.style.display = 'none'; return; }
+    chunk = Math.max(1, parseInt(chunk, 10) || 25);
+    var lead = document.createElement('span');
+    lead.textContent = 'Granted ' + n + ' awards with scrolls. ';
+    wrapEl.appendChild(lead);
+    for (var i = 0; i < n; i += chunk) {
+        var part = awardsIds.slice(i, i + chunk);
+        var a = document.createElement('a');
+        a.className = 'ork-award-print-run-link';
+        a.href = orkScrollPrintUrl(uir, part);
+        a.target = '_blank';
+        a.rel = 'noopener';
+        var icon = document.createElement('i');
+        icon.className = 'fas fa-print';
+        icon.setAttribute('aria-hidden', 'true');
+        a.appendChild(icon);
+        a.appendChild(document.createTextNode(n <= chunk
+            ? ' Print these ' + n + ' scrolls'
+            : ' Print scrolls ' + (i + 1) + '–' + (i + part.length)));
+        wrapEl.appendChild(a);
+    }
+    wrapEl.style.display = '';
+}
+/* What Admin/player/<id>/addaward reports in headers after a successful grant (its
+   body is a whole rendered page). courtLines is null when no rec was closed. */
+function orkAwardGrantHeaders(resp) {
+    var lines = resp.headers.get('X-Ork-Court-Lines');
+    return {
+        awardsId:   parseInt(resp.headers.get('X-Ork-Awards-Id'), 10) || 0,
+        printable:  resp.headers.get('X-Ork-Printable') === '1',
+        printChunk: parseInt(resp.headers.get('X-Ork-Print-Chunk'), 10) || 0,
+        courtLines: lines === null ? null : (parseInt(lines, 10) || 0)
+    };
+}
+/* The non-blocking "also on a court" line under the success banner. */
+function orkSetAwardCourtNote(noteEl, who, courtLines) {
+    if (!noteEl) return;
+    if (!courtLines) { noteEl.textContent = ''; noteEl.style.display = 'none'; return; }
+    noteEl.textContent = (who ? who + ': also' : 'Also') + ' on ' + courtLines
+        + ' court' + (courtLines === 1 ? '' : 's') + '; marked given.';
+    noteEl.style.display = '';
+}
+if (typeof window !== 'undefined') {
+    window.orkScrollPrintUrl     = orkScrollPrintUrl;
+    window.orkSetAwardPrintLink  = orkSetAwardPrintLink;
+    window.orkSetAwardPrintRun   = orkSetAwardPrintRun;
+    window.orkAwardGrantHeaders  = orkAwardGrantHeaders;
+    window.orkSetAwardCourtNote  = orkSetAwardCourtNote;
+}
+
+/* The top of a ladder is rank 10 (12 for Zodiac) and nothing above it can be
+   recommended or granted. When the player already holds that rank the rank
+   row cannot lead anywhere, so say so under it and point at the only way
+   forward: a different award. `verb` is 'recommend' or 'grant'. Returns true
+   when the note was shown, so callers can word their own messages to match. */
+function tnTopRankHint(hint, held, maxRank, verb) {
+    if (!hint || !(held >= maxRank)) return false;
+    hint.textContent = '\u2014 This player already holds rank ' + maxRank + ', the highest this award goes. Consider ' + (verb === 'grant' ? 'granting' : 'recommending') + ' a different award instead.';
+    return true;
+}
+function tnTopRankMessage(maxRank, verb) {
+    return 'This player already holds rank ' + maxRank + ', the highest this award goes. Please pick a different award to ' + (verb === 'grant' ? 'grant' : 'recommend') + '.';
+}
+if (typeof window !== 'undefined') { window.tnTopRankHint = tnTopRankHint; window.tnTopRankMessage = tnTopRankMessage; }
+
+/* Note the player's rank on the SAME ladder in another kingdom.
+
+   Held ranks for kingdom-original ladders are keyed "k<kingdomaward_id>", so a
+   principality's row of a ladder and its parent kingdom's row never see each
+   other -- Painted Skies' "Hunter" and Northern Lights' "Order of the Hunter"
+   are separate buckets. The State of Amtgard grid DOES merge them by slug
+   ("a principality that splits off keeps running the parent's ladder").
+
+   This does not merge the buckets: on production only 2 of the 5 multi-kingdom
+   slug groups are parent/child and only 9 players are affected, so merging would
+   move suggested ranks far more widely than the problem warrants. It states the
+   fact under the pills and leaves every default alone.
+
+   tnPseudoLadderInfo is kaid -> {Slug, Name, Kingdom}, emitted per page. Absent
+   (older page, or none configured) -> renders nothing. The note element is
+   created on demand right after `wrap`, so no template needs a placeholder. */
+function tnSiblingLadderNote(wrap, ranks, kaid, prefix) {
+    if (!wrap || !wrap.parentNode) return;
+    var id   = prefix + '-ladder-peers';
+    var box  = document.getElementById(id);
+    if (!box) {
+        box = document.createElement('div');
+        box.id = id;
+        box.className = 'tn-ladder-peers';
+        wrap.parentNode.insertBefore(box, wrap.nextSibling);
+    }
+    box.style.display = 'none';
+    box.textContent   = '';
+    var info = (typeof window !== 'undefined') ? window.tnPseudoLadderInfo : null;
+    if (!info || !ranks) return;
+    var self = info[String(kaid)];
+    if (!self || !self.Slug) return;              // not a kingdom-original ladder
+    var found = [];
+    for (var k in info) {
+        if (!Object.prototype.hasOwnProperty.call(info, k)) continue;
+        if (String(k) === String(kaid)) continue;
+        if (!info[k] || info[k].Slug !== self.Slug) continue;
+        var r = parseInt(ranks['k' + k], 10) || 0;
+        if (r > 0) found.push({ name: info[k].Name, kingdom: info[k].Kingdom, rank: r });
+    }
+    if (!found.length) return;
+    found.sort(function(a, b) { return b.rank - a.rank; });
+    var esc = function(x) {
+        return String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    };
+    box.innerHTML = 'Also holds ' + found.map(function(f) {
+        return esc(f.name) + (f.kingdom ? ' (' + esc(f.kingdom) + ')' : '') + ' at rank ' + f.rank;
+    }).join('; ') + '. That is a separate ladder in the ORK \u2014 shown in case the ranks should continue.';
+    box.style.display = '';
+}
+if (typeof window !== 'undefined') { window.tnSiblingLadderNote = tnSiblingLadderNote; }
+
+/* ============================================================
    Viewport-safe positioner for position:fixed autocomplete dropdowns.
    Anchors `el` to `inputEl`, but (a) clamps width + left so the list
    never overflows the right/left edge, (b) flips the list ABOVE the
@@ -54,26 +215,45 @@ function tnPositionAcFixed(inputEl, el, opts) {
     opts = opts || {};
     var rect   = inputEl.getBoundingClientRect();
     var vw     = window.innerWidth;
-    var vh     = window.innerHeight;
+    var frame  = tnFixedFrame(el);
     var w      = Math.min(rect.width || opts.width || 300, vw - 16);
     el.style.width = w + 'px';
-    el.style.left  = Math.max(8, Math.min(rect.left, vw - w - 8)) + 'px';
+    el.style.left  = (Math.max(8, Math.min(rect.left, vw - w - 8)) - frame.left) + 'px';
     el.style.right = 'auto';
 
-    var spaceBelow = vh - rect.bottom;
-    var spaceAbove = rect.top;
+    // An on-screen keyboard shrinks the visual viewport but not innerHeight, so
+    // measure the room against what is actually showing.
+    var vv         = window.visualViewport;
+    var viewTop    = vv ? vv.offsetTop : 0;
+    var viewBottom = vv ? vv.offsetTop + vv.height : window.innerHeight;
+    var spaceBelow = viewBottom - rect.bottom;
+    var spaceAbove = rect.top - viewTop;
     var flipAbove  = spaceBelow < 200 && spaceAbove > spaceBelow;
     var avail      = flipAbove ? spaceAbove : spaceBelow;
 
     if (flipAbove) {
         el.style.top    = 'auto';
-        el.style.bottom = (vh - rect.top + 2) + 'px';
+        el.style.bottom = (frame.bottom - rect.top + 2) + 'px';
     } else {
         el.style.bottom = 'auto';
-        el.style.top    = (rect.bottom + 2) + 'px';
+        el.style.top    = (rect.bottom + 2 - frame.top) + 'px';
     }
     el.style.maxHeight = Math.max(140, avail - 12) + 'px';
     el.style.overflowY = 'auto';
+}
+/* The box a position:fixed element is really measured from. That is the
+   viewport unless an ancestor has a transform (or filter/perspective), which
+   makes that ancestor the containing block instead -- .pn-modal-box keeps its
+   open-state transform, so fixed coordinates inside it start at the box. */
+function tnFixedFrame(el) {
+    for (var p = el.parentElement; p; p = p.parentElement) {
+        var cs = window.getComputedStyle(p);
+        if (cs.transform !== 'none' || cs.perspective !== 'none' || cs.filter !== 'none') {
+            var r = p.getBoundingClientRect();
+            return { left: r.left + p.clientLeft, top: r.top + p.clientTop, bottom: r.top + p.clientTop + p.clientHeight };
+        }
+    }
+    return { left: 0, top: 0, bottom: window.innerHeight };
 }
 if (typeof window !== 'undefined') { window.tnPositionAcFixed = tnPositionAcFixed; }
 
@@ -92,11 +272,11 @@ if (typeof window !== 'undefined') { window.tnPositionAcFixed = tnPositionAcFixe
 (function () {
     if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;
 
-    var AC_SELECTOR = '.pk-ac-results, .kn-ac-results';
+    var AC_SELECTOR = '.pk-ac-results, .kn-ac-results, .pn-ac-results';
     var open = [];
 
     function isOpen(el) {
-        return el.classList.contains('pk-ac-open') || el.classList.contains('kn-ac-open');
+        return el.classList.contains('pk-ac-open') || el.classList.contains('kn-ac-open') || el.classList.contains('pn-ac-open');
     }
 
     /* Nearest preceding text input, else the first one in the same field. */
@@ -142,6 +322,8 @@ if (typeof window !== 'undefined') { window.tnPositionAcFixed = tnPositionAcFixe
         Array.prototype.forEach.call(document.querySelectorAll(AC_SELECTOR), watch);
         window.addEventListener('scroll', sync, true); // capture: inner scrolls do not bubble
         window.addEventListener('resize', sync);
+        // The keyboard sliding in or out resizes the visual viewport only.
+        if (window.visualViewport) window.visualViewport.addEventListener('resize', sync);
     });
 })();
 
@@ -298,7 +480,12 @@ var AWARD_DESCRIPTIONS = {
 function orkInitTheme() {
     if (orkInitTheme._done) return;
     orkInitTheme._done = true;
-    var stored = localStorage.getItem('ork_theme');
+    // localStorage can THROW, not merely return null: blocked site data, a
+    // private window, some privacy extensions. Unguarded, the exception escaped
+    // before data-theme was set and the page fell through to the OS preference,
+    // showing dark to someone who had chosen light.
+    var stored = null;
+    try { stored = localStorage.getItem('ork_theme'); } catch (e) { /* treat as unset */ }
     if (stored === 'dark') {
         document.documentElement.setAttribute('data-theme', 'dark');
     } else if (stored === 'light') {
@@ -311,19 +498,20 @@ function orkInitTheme() {
     var btn = document.getElementById('ork-theme-toggle');
     if (btn) {
         btn.addEventListener('click', function() {
-            var stored = localStorage.getItem('ork_theme');
+            var stored = null;
+            try { stored = localStorage.getItem('ork_theme'); } catch (e) { /* treat as unset */ }
             // Cycle: auto → dark → light → auto (keyed off stored pref, not data-theme)
             if (!stored) {
                 // auto → dark
                 document.documentElement.setAttribute('data-theme', 'dark');
-                localStorage.setItem('ork_theme', 'dark');
+                try { localStorage.setItem('ork_theme', 'dark'); } catch (e) { /* preference is not persisted */ }
             } else if (stored === 'dark') {
                 // dark → light
                 document.documentElement.setAttribute('data-theme', 'light');
-                localStorage.setItem('ork_theme', 'light');
+                try { localStorage.setItem('ork_theme', 'light'); } catch (e) { /* preference is not persisted */ }
             } else {
                 // light → auto: remove pref, re-apply OS preference live
-                localStorage.removeItem('ork_theme');
+                try { localStorage.removeItem('ork_theme'); } catch (e) { /* nothing to clear */ }
                 if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
                     document.documentElement.setAttribute('data-theme', 'dark');
                 } else {
@@ -348,7 +536,10 @@ function orkInitTheme() {
     // Live OS preference listener — only fires when user is in auto mode (no stored pref)
     if (window.matchMedia) {
         window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function(e) {
-            if (localStorage.getItem('ork_theme')) return; // user has a manual pref, ignore
+            var manual = null;
+            try { manual = null;
+ try { manual = localStorage.getItem('ork_theme'); } catch (e) { /* treat as unset */ } } catch (e) { /* treat as unset */ }
+            if (manual) return; // user has a manual pref, ignore
             if (e.matches) {
                 document.documentElement.setAttribute('data-theme', 'dark');
             } else {
@@ -369,7 +560,8 @@ function orkInitTheme() {
 function orkUpdateThemeIcon() {
     var btn = document.getElementById('ork-theme-toggle');
     if (!btn) return;
-    var stored = localStorage.getItem('ork_theme');
+    var stored = null;
+    try { stored = localStorage.getItem('ork_theme'); } catch (e) { /* treat as unset */ }
     // Sun icon (light mode)
     var sunSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3a9 9 0 1 0 9 9A9.01 9.01 0 0 0 12 3zm0 16a7 7 0 1 1 7-7 7.008 7.008 0 0 1-7 7z"/><path d="M12 7a5 5 0 1 0 5 5 5.006 5.006 0 0 0-5-5z"/></svg>';
     // Moon icon (dark mode)
@@ -391,7 +583,8 @@ function orkUpdateThemeIcon() {
 // Run theme init on DOMContentLoaded to ensure button is in DOM
 // Theme attr is applied immediately via stored value in case it was already set server-side
 (function() {
-    var stored = localStorage.getItem('ork_theme');
+    var stored = null;
+    try { stored = localStorage.getItem('ork_theme'); } catch (e) { /* treat as unset */ }
     if (stored === 'dark') {
         document.documentElement.setAttribute('data-theme', 'dark');
     } else if (stored === 'light') {
@@ -513,7 +706,33 @@ function acKeyNav(inputEl, resultsEl, openClass, itemSel) {
             var item = e.target.closest('.aw-pick-item');
             if (!item) return;
             if (!activeSelect) return;
-            activeSelect.value = item.getAttribute('data-value');
+            var val = item.getAttribute('data-value');
+
+            // A multiple select toggles and STAYS OPEN: closing after each pick
+            // would make choosing three awards three trips through the list.
+            if (activeSelect.multiple) {
+                var opt = null, i;
+                for (i = 0; i < activeSelect.options.length; i++) {
+                    if (activeSelect.options[i].value === val) { opt = activeSelect.options[i]; break; }
+                }
+                if (!opt) return;
+                opt.selected = !opt.selected;
+                item.classList.toggle('aw-active', opt.selected);
+                activeSelect.dispatchEvent(new Event('change', { bubbles: true }));
+                syncTrigger(activeSelect);
+                return;
+            }
+
+            // By position, not by value. Two options may carry the same value (the
+            // Scrollery composer lists a kingdom's own named awards, which all share
+            // the Custom Award id), and setting .value picks the FIRST of them, so
+            // choosing the fourth silently selected the first.
+            var idx = parseInt(item.getAttribute('data-index'), 10);
+            if (idx >= 0 && activeSelect.options[idx] && activeSelect.options[idx].value === val) {
+                activeSelect.selectedIndex = idx;
+            } else {
+                activeSelect.value = val;
+            }
             activeSelect.dispatchEvent(new Event('change', { bubbles: true }));
             syncTrigger(activeSelect);
             closeDropdown();
@@ -544,37 +763,46 @@ function acKeyNav(inputEl, resultsEl, openClass, itemSel) {
     }
 
     function buildHTML(sel) {
+        var multi = !!sel.multiple;
         var html = '', cur = sel.value, ch = sel.children;
         for (var i = 0; i < ch.length; i++) {
             if (ch[i].tagName === 'OPTGROUP') {
                 html += '<div class="aw-pick-group"><div class="aw-pick-group-label">' + escHtml(ch[i].label) + '</div>';
-                for (var j = 0; j < ch[i].children.length; j++) html += itemHTML(ch[i].children[j], cur);
+                for (var j = 0; j < ch[i].children.length; j++) html += itemHTML(ch[i].children[j], cur, multi);
                 html += '</div>';
             } else if (ch[i].tagName === 'OPTION' && ch[i].value) {
-                html += '<div class="aw-pick-standalone">' + itemHTML(ch[i], cur) + '</div>';
+                html += '<div class="aw-pick-standalone">' + itemHTML(ch[i], cur, multi) + '</div>';
             }
         }
         return html;
     }
 
-    function itemHTML(opt, cur) {
+    function itemHTML(opt, cur, multi) {
         var aid = parseInt(opt.getAttribute('data-award-id')) || 0;
         var isL = opt.getAttribute('data-is-ladder') === '1';
         var desc = isL && typeof AWARD_DESCRIPTIONS !== 'undefined' ? (AWARD_DESCRIPTIONS[aid] || '') : '';
-        var cls = 'aw-pick-item' + (opt.value === cur && cur ? ' aw-active' : '');
-        var h = '<div class="' + cls + '" data-value="' + opt.value + '" tabindex="0">';
+        // A multiple select has many chosen values, so "active" follows the
+        // option's own selected state rather than one current value.
+        // The single-select case asks the option too, not the value: options that
+        // share a value would otherwise all light up as the current one.
+        var cls = 'aw-pick-item' + ((multi ? opt.selected : (opt.selected && opt.value === cur && cur)) ? ' aw-active' : '');
+        var h = '<div class="' + cls + '" data-value="' + opt.value + '" data-index="' + opt.index + '" tabindex="0">';
         h += '<span class="aw-pick-name">' + escHtml(opt.textContent) + '</span>';
         if (desc) h += '<span class="aw-pick-desc">' + escHtml(desc) + '</span>';
         return h + '</div>';
     }
 
-    function openDropdown(sel, trigger) {
-        ensureDOM();
-        if (activeSelect === sel && dropdown.classList.contains('aw-open')) { closeDropdown(); return; }
-        activeSelect = sel; activeTrigger = trigger;
-        body.innerHTML = buildHTML(sel);
-        var empty = body.querySelector('.aw-pick-empty'); if (empty) empty.remove();
-        searchInput.value = '';
+    /**
+     * Place the dropdown against its trigger.
+     *
+     * Split out of openDropdown so it can be re-run: the dropdown is
+     * position:fixed and was measured once at open, so any scroll afterwards left
+     * it floating away from the control it belongs to. That never showed on the
+     * modal pages, where there is nothing behind to scroll, but a full-page report
+     * scrolls freely.
+     */
+    function positionDropdown(trigger) {
+        if (!dropdown || !trigger) { return; }
         var rect = trigger.getBoundingClientRect();
         var vw = window.innerWidth, vh = window.innerHeight;
         var mobile = vw <= 600;
@@ -613,11 +841,42 @@ function acKeyNav(inputEl, resultsEl, openClass, itemSel) {
             dropdown.style.maxHeight = maxH + 'px';
             dropdown.style.borderRadius = '6px';
         }
+    }
+
+    function openDropdown(sel, trigger) {
+        ensureDOM();
+        if (activeSelect === sel && dropdown.classList.contains('aw-open')) { closeDropdown(); return; }
+        activeSelect = sel; activeTrigger = trigger;
+        body.innerHTML = buildHTML(sel);
+        var empty = body.querySelector('.aw-pick-empty'); if (empty) empty.remove();
+        searchInput.value = '';
+        positionDropdown(trigger);
         dropdown.classList.add('aw-open');
         searchInput.focus();
         var active = body.querySelector('.aw-active');
         if (active) active.scrollIntoView({ block: 'center' });
     }
+
+    /**
+     * Follow the trigger while open. Capture phase, because the page may scroll
+     * inside a container rather than the window, and those events do not bubble.
+     * Scrolling the dropdown's OWN list must not move it, or the list jumps as you
+     * read it. If the trigger has scrolled out of sight entirely the dropdown
+     * closes, rather than clinging to the edge of the viewport.
+     */
+    function trackTrigger(e) {
+        if (!dropdown || !dropdown.classList.contains('aw-open') || !activeTrigger) { return; }
+        if (e && e.target && e.target.nodeType === 1 && dropdown.contains(e.target)) { return; }
+        // On a phone the dropdown is fullscreen and owes nothing to the trigger's
+        // position, so it must not close just because the trigger scrolled away.
+        if (window.innerWidth > 600) {
+            var rect = activeTrigger.getBoundingClientRect();
+            if (rect.bottom < 0 || rect.top > window.innerHeight) { closeDropdown(); return; }
+        }
+        positionDropdown(activeTrigger);
+    }
+    window.addEventListener('scroll', trackTrigger, true);
+    window.addEventListener('resize', trackTrigger);
 
     function closeDropdown() {
         if (!dropdown) return;
@@ -626,11 +885,43 @@ function acKeyNav(inputEl, resultsEl, openClass, itemSel) {
         activeSelect = null; activeTrigger = null;
     }
 
+    /**
+     * The trigger's empty-state wording. The widget started life as the award
+     * chooser and said so; it works on any select, so the caller can name what
+     * is being chosen with data-aw-placeholder. Defaults to the award wording so
+     * every existing call site reads exactly as before.
+     */
+    function placeholderFor(sel, plural) {
+        var custom = sel.getAttribute('data-aw-placeholder');
+        if (custom) { return custom; }
+        return plural ? 'Select awards\u2026' : 'Select award\u2026';
+    }
+
     function syncTrigger(sel) {
         var btn = sel._awTrigger; if (!btn) return;
+        if (sel.multiple) {
+            var chosen = [], i;
+            for (i = 0; i < sel.options.length; i++) {
+                if (sel.options[i].selected && sel.options[i].value) { chosen.push(sel.options[i].text); }
+            }
+            // Name them while they fit. A bare "2 selected" hides WHAT is selected,
+            // which matters most on a shared link: the person opening it has to be
+            // able to read the filter, not just see that one exists.
+            var label;
+            if (chosen.length === 0) {
+                label = placeholderFor(sel, true);
+            } else {
+                var joined = chosen.join(', ');
+                label = joined.length <= 60 ? joined : chosen.length + ' selected';
+            }
+            btn.querySelector('.aw-trigger-label').textContent = label;
+            btn.classList.toggle('aw-has-value', chosen.length > 0);
+            btn.title = chosen.join(', ');
+            return;
+        }
         var opt = sel.options[sel.selectedIndex];
         var hasVal = opt && opt.value;
-        btn.querySelector('.aw-trigger-label').textContent = hasVal ? opt.text : 'Select award\u2026';
+        btn.querySelector('.aw-trigger-label').textContent = hasVal ? opt.text : placeholderFor(sel, false);
         btn.classList.toggle('aw-has-value', !!hasVal);
     }
 
@@ -638,13 +929,13 @@ function acKeyNav(inputEl, resultsEl, openClass, itemSel) {
         sel.style.display = 'none';
         var btn = document.createElement('button');
         btn.type = 'button'; btn.className = 'aw-picker-trigger';
-        var opt = sel.options[sel.selectedIndex];
-        var hasVal = opt && opt.value;
-        btn.innerHTML = '<span class="aw-trigger-label">' + (hasVal ? escHtml(opt.text) : 'Select award\u2026') + '</span>' +
+        btn.innerHTML = '<span class="aw-trigger-label"></span>' +
             '<i class="fas fa-chevron-down" style="color:#a0aec0;font-size:11px"></i>';
-        if (hasVal) btn.classList.add('aw-has-value');
         sel.parentNode.insertBefore(btn, sel.nextSibling);
         sel._awTrigger = btn;
+        // One place decides the label, so a multiple select does not start out
+        // saying "Select award..." in the singular.
+        syncTrigger(sel);
         btn.addEventListener('click', function() { openDropdown(sel, btn); });
 
         var desc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
@@ -722,11 +1013,99 @@ function acKeyNav(inputEl, resultsEl, openClass, itemSel) {
 })();
 
 
+// Online badge (wifi icon) for attendance rows signed in online. Same markup as
+// ork_online_badge() in system/lib/ork3/common.php; styled in orkui.css.
+function ornOnlineBadge() {
+    return '<span class="orn-online-badge" role="img" aria-label="Signed in online" data-tip="Signed in online">'
+        + '<i class="fa-solid fa-wifi" aria-hidden="true"></i></span>';
+}
+
+// "Online?" switch for attendance-entry forms. Builds (once per container) a
+// role="switch" button with a >=44px hit area plus an optional hint line.
+// opts: { initial:bool, hintEl?:Element, input?:HTMLInputElement,
+// onChange?:function(bool) }. `input` (e.g. a hidden name="Online") is kept at
+// "1"/"0" so FormData-based forms post it. onChange fires only on a user flip,
+// so callers can let a manual choice win over a derived default.
+// Returns { get():bool, set(bool, reason?:string), el }.
+function ornOnlineSwitch(container, opts) {
+    if (!container) return null;
+    if (container._ornOnlineSwitch) return container._ornOnlineSwitch;
+    opts = opts || {};
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'orn-online-switch';
+    btn.setAttribute('role', 'switch');
+    btn.innerHTML = '<span class="orn-online-switch-track" aria-hidden="true"><span class="orn-online-switch-thumb"></span></span>'
+        + '<span class="orn-online-switch-label">Online?</span>';
+    container.appendChild(btn);
+    var hintEl = opts.hintEl || null;
+    var on = false;
+    function render() {
+        btn.setAttribute('aria-checked', on ? 'true' : 'false');
+        if (opts.input) opts.input.value = on ? '1' : '0';
+    }
+    function setHint(reason) {
+        if (!hintEl) return;
+        hintEl.textContent = reason || '';
+        hintEl.style.display = reason ? '' : 'none';
+    }
+    btn.addEventListener('click', function() {
+        on = !on;
+        render();
+        // A manual flip clears the derived hint; it returns only when the rule
+        // re-derives (date change / reopen) via set(val, reason).
+        setHint('');
+        if (typeof opts.onChange === 'function') opts.onChange(on);
+    });
+    var api = {
+        el: btn,
+        get: function() { return on; },
+        set: function(val, reason) { on = !!val; render(); setHint(reason); }
+    };
+    api.set(!!opts.initial);
+    container._ornOnlineSwitch = api;
+    return api;
+}
+
+// Force an element's data-tip tooltip visible for `ms` (default 4s) via the
+// .is-flashing class (revised.css); re-callable, each call restarts the timer.
+function ornFlashTip(el, ms) {
+    if (!el) return;
+    clearTimeout(el._ornFlashTimer);
+    el.classList.remove('is-flashing');
+    void el.offsetWidth; // restart the pulse animation
+    el.classList.add('is-flashing');
+    el._ornFlashTimer = setTimeout(function() { el.classList.remove('is-flashing'); }, ms || 4000);
+}
+
+// Apply a park-day-type lookup (AttendanceAjax/park/{id}/daytype) to an
+// ornOnlineSwitch: online-only day -> on; online + in-person -> off with a
+// hint; anything else (incl. errors) -> off.
+function ornApplyParkDayType(sw, r) {
+    if (!sw) return;
+    if (r && r.status === 0 && r.online && !r.inPerson) {
+        sw.set(true, 'Online park day');
+    } else if (r && r.status === 0 && r.online && r.inPerson) {
+        sw.set(false, 'This park has an online and an in-person park day on this date.');
+    } else {
+        sw.set(false);
+    }
+}
+
+// Drop ornOnlineBadge() markup from exported cell HTML (CSV carries a separate Online column).
+function ornStripOnlineBadge(html) {
+    if (typeof html !== 'string' || html.indexOf('orn-online-badge') < 0) return html;
+    var $d = jQuery('<div>').html(html);
+    $d.find('.orn-online-badge').remove();
+    return $d.html();
+}
+
 // ---- Unified DataTables initializer for player-profile data tables ----
 // Gives every profile grid the same feature set: click-sort, "Show N" length
 // menu, pagination, a search box, and CSV export. Header cells:
 //   - data-sorttype="date" -> that column sorts as a date
 //   - class="pn-nosort"     -> action-button column (no sort/search/export)
+//   - class="pn-export-only" -> hidden on screen, still in the CSV export
 // opts: { order: [[col,'desc']], filename: 'Awards', pageLength: 25 }
 function pnInitDataTable(selector, opts) {
     opts = opts || {};
@@ -736,10 +1115,14 @@ function pnInitDataTable(selector, opts) {
     if ($.fn.DataTable.isDataTable($table)) { $table.DataTable().destroy(); }
 
     var colDefs = [];
-    var hasAction = false;
+    // Export columns: every data column; <th class="pn-export-only"> columns are
+    // hidden on screen but still exported (e.g. the attendance Online column).
+    var exportCols = [];
     $table.find('thead th').each(function(i) {
         var $th = $(this);
-        if ($th.hasClass('pn-nosort')) { hasAction = true; colDefs.push({ targets: i, orderable: false, searchable: false }); }
+        if ($th.hasClass('pn-nosort')) colDefs.push({ targets: i, orderable: false, searchable: false });
+        else exportCols.push(i);
+        if ($th.hasClass('pn-export-only')) colDefs.push({ targets: i, visible: false, searchable: false });
         if ($th.data('sorttype') === 'date') colDefs.push({ targets: i, type: 'date' });
     });
 
@@ -750,7 +1133,10 @@ function pnInitDataTable(selector, opts) {
             className: 'pn-dt-csv-btn',
             text: '<i class="fas fa-download"></i> CSV',
             filename: opts.filename || 'Export',
-            exportOptions: { columns: hasAction ? ':not(.pn-nosort)' : ':visible' }
+            exportOptions: {
+                columns: exportCols,
+                format: { body: function(d) { return jQuery.fn.dataTable.Buttons.stripData(ornStripOnlineBadge(d)); } }
+            }
         }],
         columnDefs: colDefs,
         order: opts.order || [],
@@ -761,6 +1147,53 @@ function pnInitDataTable(selector, opts) {
         language: { search: '', searchPlaceholder: 'Search…' }
     });
 }
+
+// data-tip inside a DataTables scrollX body: the scroll body clips the CSS ::after tip
+// (suppressed in revised.css), so show it in one position:fixed node on <body>, placed
+// above the trigger (below if there's no room) and clamped to the viewport. Global on
+// purpose — every scrollX DataTable has the same clip — and guarded against a double load.
+(function ornScrollTip() {
+    if (window.ornScrollTipBound) return;
+    window.ornScrollTipBound = true;
+    var node = null, current = null, GAP = 6, PAD = 8;
+    function trigger(el) {
+        return el && el.closest ? el.closest('.dataTables_scrollBody [data-tip]') : null;
+    }
+    function hide() {
+        if (node) node.classList.remove('is-visible');
+        current = null;
+    }
+    function show(el) {
+        var text = el.getAttribute('data-tip');
+        if (!text) { hide(); return; }
+        if (!node) {
+            node = document.createElement('div');
+            node.className = 'orn-fixed-tip';
+            node.setAttribute('role', 'tooltip');
+            document.body.appendChild(node);
+        }
+        node.textContent = text;
+        var r = el.getBoundingClientRect(), t = node.getBoundingClientRect();
+        var top = r.top - t.height - GAP;
+        if (top < PAD) top = r.bottom + GAP;
+        var maxLeft = document.documentElement.clientWidth - t.width - PAD;
+        var left = Math.max(PAD, Math.min(r.left + r.width / 2 - t.width / 2, maxLeft));
+        node.style.top = top + 'px';
+        node.style.left = left + 'px';
+        node.classList.add('is-visible');
+        current = el;
+    }
+    function onEnter(e) {
+        var el = trigger(e.target);
+        if (el === current) return;
+        if (el) show(el); else hide();
+    }
+    document.addEventListener('mouseover', onEnter);
+    document.addEventListener('focusin', onEnter);
+    document.addEventListener('focusout', hide);
+    document.addEventListener('click', hide, true);
+    window.addEventListener('scroll', hide, true);
+})();
 
 function pnActivateTab(tab) {
     $('.pn-tab-nav li').removeClass('pn-tab-active');
@@ -798,12 +1231,52 @@ $(document).ready(function() {
     });
 
     // ---- Ladder tile → filter awards ----
-    $('.pn-ladder-item[data-ladname]').on('click', function() {
-        var name = $(this).data('ladname');
-        pnActivateTab('awards');
-        if ($.fn.DataTable && $.fn.DataTable.isDataTable('#pn-awards-table')) {
-            $('#pn-awards-table').DataTable().search(name).draw();
+    // Filters to the exact award rows the tile counted (by award row id), not a
+    // text search: "Dragon" must not match a Garber whose note says Dragonmaster,
+    // and "Rose" must not match every award given by Queen Rose. The search box
+    // stays free and narrows within the tile's rows.
+    var pnAwardTileFilter = null; // { ids: {awardsId: true}, $tile } while active
+    if ($.fn.dataTable) {
+        $.fn.dataTable.ext.search.push(function(settings, data, dataIndex, rowData, counter) {
+            if (!pnAwardTileFilter || settings.nTable.id !== 'pn-awards-table') return true;
+            var node = settings.aoData[dataIndex] && settings.aoData[dataIndex].nTr;
+            return !!(node && pnAwardTileFilter.ids[node.getAttribute('data-awards-id')]);
+        });
+    }
+    function pnSetAwardTileFilter($tile) {
+        if (!$.fn.DataTable || !$.fn.DataTable.isDataTable('#pn-awards-table')) return;
+        $('.pn-ladder-item[aria-pressed="true"]').attr('aria-pressed', 'false');
+        var $bar = $('#pn-award-filter');
+        if ($tile) {
+            var ids = {};
+            String($tile.attr('data-awards-ids') || '').split(',').forEach(function(id) {
+                if (id) ids[id] = true;
+            });
+            pnAwardTileFilter = { ids: ids, $tile: $tile };
+            $tile.attr('aria-pressed', 'true');
+            $bar.find('.pn-award-filter-name').text($tile.attr('data-ladname') || '');
+            $bar.prop('hidden', false);
+        } else {
+            pnAwardTileFilter = null;
+            $bar.prop('hidden', true);
         }
+        $('#pn-awards-table').DataTable().draw();
+    }
+    $('.pn-ladder-item[data-awards-ids]').on('click', function() {
+        var $tile = $(this);
+        pnActivateTab('awards');
+        var isActive = pnAwardTileFilter && pnAwardTileFilter.$tile.is($tile);
+        pnSetAwardTileFilter(isActive ? null : $tile);
+    }).on('keydown', function(e) {
+        if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            $(this).trigger('click');
+        }
+    });
+    $('#pn-award-filter .pn-award-filter-clear').on('click', function() {
+        var $tile = pnAwardTileFilter && pnAwardTileFilter.$tile;
+        pnSetAwardTileFilter(null);
+        if ($tile) $tile.trigger('focus');
     });
 
     // ---- Class Level Calculation (thresholds from ClassLevel via PnConfig) ----
@@ -817,17 +1290,20 @@ $(document).ready(function() {
         $(this).find('.pn-level').text(level);
 
         var maxCredits = thresholds.length ? thresholds[thresholds.length - 1] : null;
-        var nearThresholds = thresholds.length > 1 ? thresholds.slice(0, -1) : [];
         var badge = '';
         if (maxCredits !== null && credits >= maxCredits) {
             badge = 'max';
         } else {
-            for (var i = 0; i < nearThresholds.length; i++) {
-                var t = nearThresholds[i];
+            // Every threshold counts for "soon", the last one included. Reaching
+            // the last one is caught above and shows the Level 6 badge instead.
+            for (var i = 0; i < thresholds.length; i++) {
+                var t = thresholds[i];
                 if (credits === t) { badge = 'leveled'; break; }
-                else if (credits === t - 1 || credits === t - 2) { badge = 'soon'; break; }
+                else if (credits >= t - 2 && credits < t) { badge = 'soon'; break; }
             }
         }
+        // A Legend's levels are history: no prompts about levelling up.
+        if (PnConfig.isLegend && badge !== 'max') badge = '';
         var $nameCell = $(this).find('td:first');
         $nameCell.find('.pn-level-badge').remove();
         if (badge === 'max') {
@@ -837,6 +1313,9 @@ $(document).ready(function() {
         } else if (badge === 'soon') {
             $nameCell.append('<span class="pn-level-badge pn-level-badge-soon"><i class="fas fa-hourglass-half"></i> Soon to Level!</span>');
         }
+        // The bonus-credit badge is server-rendered, so it would sit ahead of the
+        // level badges just appended; keep it last in the cell.
+        $nameCell.find('.pn-bonus-badge').appendTo($nameCell);
     });
 
     // Profile data tables use DataTables for sorting/paging/search/CSV — see pnInitDataTable().
@@ -905,7 +1384,8 @@ if (PnConfig.recError) {
             var held = pnRecHeldRankForSelected();
             var chosen = parseInt(($('#pn-rec-rank-val').val() || '0'), 10);
             if (held > 0 && chosen > 0 && chosen <= held) {
-                pnRecShowWarn('The player already has this award at or above the rank selected. Please select rank ' + (held + 1) + ' or higher to continue.');
+                var top = /zodiac/i.test(opt.textContent) ? 12 : 10;
+                pnRecShowWarn(held >= top ? tnTopRankMessage(top, 'recommend') : 'The player already has this award at or above the rank selected. Please select rank ' + (held + 1) + ' or higher to continue.');
             } else {
                 pnRecHideWarn();
             }
@@ -938,7 +1418,8 @@ if (PnConfig.recError) {
             var held = pnRecHeldRankForSelected();
             var chosen = parseInt(($('#pn-rec-rank-val').val() || '0'), 10);
             if (held > 0 && chosen > 0 && chosen <= held) {
-                pnRecShowWarn('The player already has this award at or above the rank selected. Please select rank ' + (held + 1) + ' or higher to continue.');
+                var top = /zodiac/i.test(opt.textContent) ? 12 : 10;
+                pnRecShowWarn(held >= top ? tnTopRankMessage(top, 'recommend') : 'The player already has this award at or above the rank selected. Please select rank ' + (held + 1) + ' or higher to continue.');
                 return;
             }
         }
@@ -976,9 +1457,19 @@ if (PnConfig.recError) {
         var maxRank   = /zodiac/i.test(opt.textContent) ? 12 : 10;
         var held      = tnHeldRank(pnAwardRanks, opt, baseAwardId);
         var suggested = Math.min(held + 1, maxRank);
+        // Informational only: never changes the suggested rank above.
+        tnSiblingLadderNote(wrap, pnAwardRanks, opt.value, 'pn-rec');
         wrap.dataset.rankHeld = held;
+        tnTopRankHint(hint, held, maxRank, 'recommend');
         for (var r = 1; r <= maxRank; r++) {
-            var pill = document.createElement('div');
+            // A <button>, not a <div>: tnRankPaint() writes aria-pressed/aria-label,
+            // which a generic element does not expose, and a div pill could not be
+            // reached by keyboard at all. The Edit Award and Reconcile pill builders
+            // below already emit buttons on this same .pn-rank-pill class, so the
+            // styling is unchanged. The click handler is delegated on the wrapper and
+            // keeps working.
+            var pill = document.createElement('button');
+            pill.type      = 'button';
             pill.className = 'pn-rank-pill';
             pill.innerHTML  = tnRankPillInner('pn', r);
             pill.dataset.rank = r;
@@ -1125,11 +1616,11 @@ if (PnConfig.recError) {
         if (!dimBtn) return;
         if (!dimBtn.dataset.confirm) {
             dimBtn.dataset.confirm = '1';
-            dimBtn.textContent = 'Confirm Delete?';
+            dimBtn.textContent = 'Confirm Dismiss?';
             dimBtn.classList.add('pk-rec-dismiss-confirm');
             dimBtn._confirmTimer = setTimeout(function() {
                 dimBtn.dataset.confirm = '';
-                dimBtn.innerHTML = '<i class="fas fa-times"></i> Delete';
+                dimBtn.innerHTML = '<i class="fas fa-times"></i> Dismiss';
                 dimBtn.classList.remove('pk-rec-dismiss-confirm');
             }, 3000);
             return;
@@ -1560,7 +2051,8 @@ if (PnConfig.recError) {
                 gid('pn-acct-persona').focus();
                 return;
             }
-            if (!username) {
+            // A Legend's username is hidden and can't change, so a blank one must not stop a save.
+            if (!username && !PnConfig.isLegend) {
                 errEl.textContent = 'Username is required.';
                 errEl.style.display = 'block';
                 gid('pn-acct-username').focus();
@@ -1639,19 +2131,96 @@ if (PnConfig.recError) {
             }
             return helpBubble;
         }
+        var helpTipOpenEl = null;
+        function hideHelp() { helpTipOpenEl = null; if (helpBubble) helpBubble.style.display = 'none'; }
+        function showHelp(el) {
+            var b = ensureBubble();
+            b.textContent = el.getAttribute('data-tip');
+            var r = el.getBoundingClientRect();
+            b.style.display = 'block';
+            b.style.top  = (r.bottom + 6) + 'px';
+            b.style.left = Math.max(6, Math.min(r.left, window.innerWidth - 286)) + 'px';
+            helpTipOpenEl = el;
+        }
         gid('pn-acct-overlay').querySelectorAll('.pn-acct-help-tip[data-tip]').forEach(function(el) {
-            el.addEventListener('mouseenter', function() {
-                var b = ensureBubble();
-                b.textContent = el.getAttribute('data-tip');
-                var r = el.getBoundingClientRect();
-                b.style.display = 'block';
-                b.style.top  = (r.bottom + 6) + 'px';
-                b.style.left = Math.max(6, Math.min(r.left, window.innerWidth - 286)) + 'px';
-            });
-            el.addEventListener('mouseleave', function() {
-                if (helpBubble) helpBubble.style.display = 'none';
+            el.addEventListener('mouseenter', function() { showHelp(el); el._tapShown = false; });
+            el.addEventListener('mouseleave', hideHelp);
+            // The tip sits inside a <label>; don't let a click toggle the checkbox. Tap toggles the bubble (touch).
+            el.addEventListener('click', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                if (helpTipOpenEl === el && el._tapShown) { hideHelp(); return; }
+                showHelp(el); el._tapShown = true;
             });
         });
+        // Hide on scroll of any ancestor (capture), tap elsewhere, Escape, and modal close
+        window.addEventListener('scroll', hideHelp, true);
+        document.addEventListener('click', function(e) {
+            if (helpTipOpenEl && !(e.target.closest && e.target.closest('.pn-acct-help-tip'))) hideHelp();
+        }, true);
+        document.addEventListener('keydown', function(e) { if (e.key === 'Escape') hideHelp(); });
+        if (window.MutationObserver) {
+            new MutationObserver(function() {
+                if (!gid('pn-acct-overlay').classList.contains('pn-open')) hideHelp();
+            }).observe(gid('pn-acct-overlay'), { attributes: true, attributeFilter: ['class', 'style'] });
+        }
+    })();
+
+    // ---- Persona Display Controls tooltips (fixed-position so the scrolling modal can't clip them) ----
+    (function() {
+        var triggers = document.querySelectorAll('.pn-tooltip-trigger');
+        if (!triggers.length) return;
+        var bubble = null;
+        function show(t) {
+            var txt = t.querySelector('.pn-tooltip-text');
+            if (!txt) return;
+            if (!bubble) {
+                bubble = document.createElement('div');
+                bubble.className = 'pn-acct-help-bubble';
+                bubble.style.display = 'none';
+                document.body.appendChild(bubble);
+            }
+            bubble.textContent = txt.textContent;
+            bubble.style.display = 'block';
+            var r = t.getBoundingClientRect();
+            var w = bubble.offsetWidth, h = bubble.offsetHeight;
+            var left = Math.max(6, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 6));
+            var top = r.bottom + 6;
+            if (top + h > window.innerHeight - 6) top = Math.max(6, r.top - h - 6);
+            bubble.style.left = left + 'px';
+            bubble.style.top = top + 'px';
+        }
+        var openTrigger = null;
+        function hide() { openTrigger = null; if (bubble) bubble.style.display = 'none'; }
+        triggers.forEach(function(t) {
+            t.addEventListener('mouseenter', function() { show(t); openTrigger = t; t._tapShown = false; });
+            t.addEventListener('mouseleave', hide);
+            t.addEventListener('focus', function() { show(t); openTrigger = t; });
+            t.addEventListener('blur', hide);
+            // Tap/click toggles (touch); never let the tap reach an enclosing <label>/checkbox
+            t.addEventListener('click', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                if (openTrigger === t && t._tapShown) { hide(); return; }
+                show(t); openTrigger = t; t._tapShown = true;
+            });
+        });
+        window.addEventListener('scroll', hide, true);
+        document.addEventListener('click', function(e) {
+            if (openTrigger && !(e.target.closest && e.target.closest('.pn-tooltip-trigger'))) hide();
+        }, true);
+        document.addEventListener('keydown', function(e) { if (e.key === 'Escape') hide(); });
+        if (window.MutationObserver) {
+            var seenOv = [];
+            triggers.forEach(function(t) {
+                var ov = t.closest('.pn-overlay, [id$="-overlay"]');
+                if (!ov || seenOv.indexOf(ov) !== -1) return;
+                seenOv.push(ov);
+                new MutationObserver(function() {
+                    if (!ov.classList.contains('pn-open')) hide();
+                }).observe(ov, { attributes: true, attributeFilter: ['class', 'style'] });
+            });
+        }
     })();
 
     // ---- Add Dues Modal ----
@@ -1811,6 +2380,11 @@ if (PnConfig.recError) {
         });
     })();
 
+    // ---- Award Info Modal: the (i) at the end of every Awards/Titles row ----
+    // Moved to script/award-info-modal.js (loaded by _award_info_modal.tpl) so the
+    // Kingdom/Park closed-recs panels and the Recommendations Manager (which does not
+    // load revised.js) open the same modal from their granted rows. Edit it there.
+
     // ---- Edit Qualifications Modal ----
     (function() {
         if (!PnConfig.canEditAdmin) return;
@@ -1905,7 +2479,10 @@ if (PnConfig.recError) {
     // ---- Add Award / Add Title Modal ----
     (function() {
         if (!PnConfig.canManageAwards) return;
-        var AWARD_URL = PnConfig.uir + 'Admin/player/' + PnConfig.playerId + '/addaward';
+        // PlayerAjax (not Admin/player) so the JSON response carries back the
+        // new row's AwardsId + whether it has certificate art to print —
+        // Admin/player's addaward re-renders the whole admin page instead.
+        var AWARD_URL = PnConfig.uir + 'PlayerAjax/player/' + PnConfig.playerId + '/addaward';
         var SEARCH_URL = PnConfig.httpService + 'Search/SearchService.php';
         var KINGDOM_ID = PnConfig.kingdomId;
         // Player's held award ranks: canonical AwardId => max rank
@@ -2006,7 +2583,10 @@ if (PnConfig.recError) {
         if (gid('pn-award-select')) awInitPicker(gid('pn-award-select'));
 
         // ---- Award Select Change ----
-        var pnNoBadgeAwards = ['griffon', 'griffin', 'hydra', 'jovious', 'jovius', 'mask', 'zodiac', 'walker'];
+        // Ladders that get no "Ladder Award" badge, by award id (not by name, which
+        // kingdoms rename): Jovius 28, Mask 29, Zodiac 30, Walker of the Middle 31,
+        // Hydra 32, Griffin 33.
+        var pnNoBadgeAwardIds = [28, 29, 30, 31, 32, 33];
         gid('pn-award-select').addEventListener('change', function() {
             var opt      = this.options[this.selectedIndex];
             var isLadder = (opt.getAttribute('data-is-ladder') == '1');
@@ -2014,8 +2594,7 @@ if (PnConfig.recError) {
             var isCustomAward = opt.getAttribute('data-custom-award') === '1' || opt.text === 'Custom Award';
             var isCustomTitle = opt.getAttribute('data-custom-title') === '1' || opt.text === 'Custom Title';
             var needsCustomName = isCustomAward || isCustomTitle;
-            var optName  = opt.text.toLowerCase();
-            var showBadge = isLadder && !pnNoBadgeAwards.some(function(n) { return optName.indexOf(n) !== -1; });
+            var showBadge = isLadder && pnNoBadgeAwardIds.indexOf(awardId) === -1;
 
             gid('pn-award-custom-row').style.display  = needsCustomName ? '' : 'none';
             var labelEl = gid('pn-award-custom-label');
@@ -2053,14 +2632,24 @@ if (PnConfig.recError) {
             var maxRank  = /zodiac/i.test(opt ? opt.textContent : '') ? 12 : 10;
             var held      = tnHeldRank(playerRanks, opt, awardId);
             var suggested = Math.min(held + 1, maxRank);
+            // Opened from a rec: the rec's rank is what is being granted, not the
+            // player's next rank.
+            if (pnGrantRank && opt && String(pnGrantRank.awardId) === String(opt.value)) {
+                suggested = Math.min(pnGrantRank.rank, maxRank);
+            }
+            // Informational only: never changes the suggested rank above.
+            tnSiblingLadderNote(gid('pn-rank-pills'), playerRanks, opt ? opt.value : 0, 'pn-add');
             var hint = gid('pn-rank-hint');
-            if (hint) hint.textContent = '— Select a rank of the award to recommend. Green ranks have already been awarded. You can suggest a rank higher than their next if you believe they have achieved it.';
+            if (hint) hint.textContent = '— Select the rank that was given. Green ranks have already been awarded.';
             var html = '';
             for (var i = 1; i <= maxRank; i++) {
-                html += '<div class="pn-rank-pill" data-rank="' + i + '">' + tnRankPillInner('pn', i) + '</div>';
+                // <button>, not <div> — see the Recommend pill builder above.
+                html += '<button type="button" class="pn-rank-pill" data-rank="' + i + '">'
+                     + tnRankPillInner('pn', i) + '</button>';
             }
             var pills = gid('pn-rank-pills');
             pills.dataset.rankHeld = held;
+            tnTopRankHint(hint, held, maxRank, 'grant');
             pills.innerHTML = html;
             selectRankPill(suggested, pills);
         }
@@ -2099,7 +2688,7 @@ if (PnConfig.recError) {
             var term = this.value.trim();
             if (term.length < 2) { gid('pn-award-givenby-results').classList.remove('pn-ac-open'); return; }
             givenByTimer = setTimeout(function() {
-                var url = PnConfig.uir + 'KingdomAjax/playersearch/' + KINGDOM_ID + '&scope=all&include_inactive=1&include_suspended=1&q=' + encodeURIComponent(term);
+                var url = PnConfig.uir + 'KingdomAjax/playersearch/' + KINGDOM_ID + '&scope=all&include_inactive=1&include_suspended=1&include_legend=1&q=' + encodeURIComponent(term);
                 fetch(url).then(function(r) { return r.json(); }).then(function(data) {
                     var results = gid('pn-award-givenby-results');
                     if (!data || !data.length) {
@@ -2109,8 +2698,9 @@ if (PnConfig.recError) {
                             return '<div class="pn-ac-item" tabindex="-1" data-id="' + p.MundaneId + '" data-name="' + encodeURIComponent(p.Persona) + '">'
                                 + escHtml(p.Persona)
                                 + ' <span style="color:#a0aec0;font-size:11px">(' + escHtml(p.KAbbr || '') + ':' + escHtml(p.PAbbr || '') + ')</span>'
-                                + (p.Active === 0 ? ' <span style="color:#c53030;font-size:10px;font-weight:600">(Inactive)</span>' : '')
-                                + (p.Suspended   ? ' <span style="color:#c53030;font-size:10px;font-weight:600">(Banned)</span>'   : '')
+                                + (p.Legend ? ' <span class="legend-pill">Legend</span>' : '')
+                                + (p.Active === 0 && !p.Legend ? ' <span style="color:#c53030;font-size:10px;font-weight:600">(Inactive)</span>' : '')
+                                + (p.Suspended && !p.Legend ? ' <span style="color:#c53030;font-size:10px;font-weight:600">(Banned)</span>'   : '')
                                 + '</div>';
                         }).join('');
                     }
@@ -2130,6 +2720,12 @@ if (PnConfig.recError) {
 
         // ---- Given At: location autocomplete ----
         var givenAtTimer;
+        // Changing the date changes which events match, so search again -- but only
+        // while nothing is picked, or the input handler would clear the choice.
+        if (gid('pn-award-date')) gid('pn-award-date').addEventListener('change', function() {
+            var t = gid('pn-award-givenat-text');
+            if (t && t.value.trim().length >= 2 && !pnHasGivenAt()) t.dispatchEvent(new Event('input'));
+        });
         gid('pn-award-givenat-text').addEventListener('input', function() {
             clearTimeout(givenAtTimer);
             gid('pn-award-park-id').value    = '0';
@@ -2138,7 +2734,9 @@ if (PnConfig.recError) {
             var term = this.value.trim();
             if (term.length < 2) { gid('pn-award-givenat-results').classList.remove('pn-ac-open'); return; }
             givenAtTimer = setTimeout(function() {
-                var today = new Date().toISOString().slice(0, 10);
+                // Events are matched on the AWARD's date, not today's: an award is usually
+                // entered after the event has ended. Blank date falls back to local today.
+                var today = (gid('pn-award-date') && gid('pn-award-date').value) || new Date().toLocaleDateString('en-CA');
                 var url = SEARCH_URL + '?Action=Search%2FLocation&name=' + encodeURIComponent(term) + '&date=' + today + '&limit=8';
                 fetch(url).then(function(r) { return r.json(); }).then(function(data) {
                     var results = gid('pn-award-givenat-results');
@@ -2192,30 +2790,52 @@ if (PnConfig.recError) {
             el.classList.toggle('pn-char-warn', rem < 50);
         });
 
+        // "Given At" defaults to the officer's own scope (PnConfig.awardScope, stamped
+        // by Playernew_index.tpl behind the same $canManageAwards authority check that
+        // draws the Add Award button) and is blank when there is none to offer. One
+        // triple, so the name shown can never disagree with the ids submitted.
+        function pnResetGivenAt() {
+            var scope = PnConfig.awardScope || { parkId: 0, kingdomId: 0, name: '' };
+            gid('pn-award-givenat-text').value = scope.name || '';
+            gid('pn-award-park-id').value      = String(scope.parkId || 0);
+            gid('pn-award-kingdom-id').value   = String(scope.kingdomId || 0);
+        }
+        function pnHasGivenAt() {
+            return (parseInt(gid('pn-award-park-id').value, 10) > 0)
+                || (parseInt(gid('pn-award-kingdom-id').value, 10) > 0);
+        }
+
         // ---- Required field check ----
         function checkRequired() {
-            var ok = !!gid('pn-award-select').value && !!gid('pn-award-givenby-id').value && !!gid('pn-award-date').value;
+            var ok = !!gid('pn-award-select').value && !!gid('pn-award-givenby-id').value
+                && !!gid('pn-award-date').value && pnHasGivenAt();
             gid('pn-award-save-same').disabled = !ok;
         }
+        // Typing in Given At zeroes the ids until a suggestion is picked, so the button
+        // has to re-evaluate on every keystroke or an unmatched location submits 0/0.
+        gid('pn-award-givenat-text').addEventListener('input', checkRequired);
+        gid('pn-award-givenat-results').addEventListener('click', function() { setTimeout(checkRequired, 0); });
         gid('pn-award-select').addEventListener('change', checkRequired);
         gid('pn-award-date').addEventListener('change',   checkRequired);
         gid('pn-award-date').addEventListener('input',    checkRequired);
 
         // ---- Open / Close ----
         window.pnOpenAwardModal = function(type) {
+            pnActiveRecId = null; // set again by pnGiveFromRec when opened from a rec
+            pnGrantRank = null;
             // Reset
             gid('pn-award-error').style.display   = 'none';
             gid('pn-award-error').textContent      = '';
             gid('pn-award-success').style.display  = 'none';
+            orkSetAwardPrintLink(gid('pn-award-print-link'), null);
             gid('pn-award-note').value            = '';
+            if (window.orkMonarchyOnlyNoteHint) orkMonarchyOnlyNoteHint(gid('pn-award-note'), false);
             gid('pn-award-char-count').textContent = '400 characters remaining';
             gid('pn-award-char-count').classList.remove('pn-char-warn');
             gid('pn-award-givenby-text').value    = '';
             gid('pn-award-givenby-id').value      = '';
             gid('pn-award-givenby-results').classList.remove('pn-ac-open');
-            gid('pn-award-givenat-text').value = PnConfig.parkName;
-            gid('pn-award-park-id').value = String(PnConfig.parkId);
-            gid('pn-award-kingdom-id').value      = String(PnConfig.kingdomId || 0);
+            pnResetGivenAt();
             gid('pn-award-event-id').value        = '0';
             gid('pn-award-givenat-results').classList.remove('pn-ac-open');
             gid('pn-award-custom-name').value     = '';
@@ -2239,21 +2859,30 @@ if (PnConfig.recError) {
         };
         var pnAwardsDirty = false;
         window.pnCloseAwardModal = function() {
+            pnActiveRecId = null;
             gid('pn-award-overlay').classList.remove('pn-open');
             document.body.style.overflow = '';
             if (pnAwardsDirty) { pnAwardsDirty = false; window.location.reload(); }
         };
 
+        // The rec a "Give from rec" opened this modal from: sent with the save so the
+        // server's Monarchy Only gate can check the note (cleared on every other open).
+        var pnActiveRecId = null;
+        // { awardId, rank } of that rec, so the rank pills preselect the rec's rank.
+        var pnGrantRank = null;
         // Pre-populate the award modal from a recommendation row
         window.pnGiveFromRec = function(rec) {
             pnOpenAwardModal('awards');
+            pnActiveRecId = rec.RecommendationsId || null;
+            var recRank = parseInt(rec.Rank, 10) || 0;
+            pnGrantRank = (rec.KingdomAwardId && recRank > 0) ? { awardId: rec.KingdomAwardId, rank: recRank } : null;
             var sel = gid('pn-award-select');
             sel.value = String(rec.KingdomAwardId || '');
             sel.dispatchEvent(new Event('change'));
-            if (rec.Rank) {
-                setTimeout(function() { selectRankPill(parseInt(rec.Rank)); }, 0);
-            }
-            if (rec.Reason) {
+            // Monarchy Only: the reason is officer-only and never becomes the public note.
+            var recMo = (parseInt(rec.MonarchyOnlyLevel, 10) || 0) !== 0;
+            if (window.orkMonarchyOnlyNoteHint) orkMonarchyOnlyNoteHint(gid('pn-award-note'), recMo);
+            if (rec.Reason && !recMo) {
                 var noteEl = gid('pn-award-note');
                 noteEl.value = rec.Reason;
                 var rem = AWARD_NOTE_MAX_CHARS - rec.Reason.length;
@@ -2283,11 +2912,19 @@ if (PnConfig.recError) {
 
         // ---- Save helpers ----
         var pnSuccessTimer = null;
+        // The success banner is transient by design — "Add Award" keeps the modal open
+        // to grant another, and the banner resets each time. The print icon lives in the
+        // footer instead and is NOT on this timer: it stays for as long as the modal is
+        // open, pointing at the last printable award granted in this session.
         function pnShowSuccess() {
             var el = gid('pn-award-success');
             el.style.display = '';
             clearTimeout(pnSuccessTimer);
             pnSuccessTimer = setTimeout(function() { el.style.display = 'none'; }, 3000);
+        }
+        // Shared with the kingdom/park Enter Awards modals -- see orkSetAwardPrintLink.
+        function pnSetPrintLink(printUrl) {
+            orkSetAwardPrintLink(gid('pn-award-print-link'), printUrl);
         }
         function pnClearAward() {
             gid('pn-award-select').value             = '';
@@ -2295,6 +2932,7 @@ if (PnConfig.recError) {
             gid('pn-award-rank-row').style.display   = 'none';
             gid('pn-rank-pills').innerHTML           = '';
             gid('pn-award-note').value               = '';
+            if (window.orkMonarchyOnlyNoteHint) orkMonarchyOnlyNoteHint(gid('pn-award-note'), false);
             gid('pn-award-char-count').textContent   = '400 characters remaining';
             gid('pn-award-char-count').classList.remove('pn-char-warn');
             gid('pn-award-info-line').innerHTML      = '';
@@ -2302,9 +2940,7 @@ if (PnConfig.recError) {
             gid('pn-award-custom-row').style.display = 'none';
             if (gid('pn-award-alias')) gid('pn-award-alias').value = '0';
             if (gid('pn-award-alias-row')) gid('pn-award-alias-row').style.display = 'none';
-            gid('pn-award-givenat-text').value       = PnConfig.parkName;
-            gid('pn-award-park-id').value            = String(PnConfig.parkId);
-            gid('pn-award-kingdom-id').value         = String(PnConfig.kingdomId || 0);
+            pnResetGivenAt();
             gid('pn-award-event-id').value           = '0';
             gid('pn-award-givenat-results').classList.remove('pn-ac-open');
             checkRequired();
@@ -2321,6 +2957,14 @@ if (PnConfig.recError) {
             if (!awardId) { errEl.textContent = 'Please select an award.';            errEl.style.display = 'block'; return; }
             if (!giverId) { errEl.textContent = 'Please select who gave this award.'; errEl.style.display = 'block'; return; }
             if (!date)    { errEl.textContent = 'Please enter the award date.';       errEl.style.display = 'block'; return; }
+            // "Where given" is required. Blank used to be posted as at_park_id 0 /
+            // at_kingdom_id 0, which is what 30.7% of ork_awards rows carry -- printable
+            // and reportable by nobody but the recipient.
+            if (!pnHasGivenAt()) {
+                errEl.textContent = 'Please choose where this award was given, from the list.';
+                errEl.style.display = 'block';
+                return;
+            }
 
             var fd = new FormData();
             fd.append('KingdomAwardId', awardId);
@@ -2330,6 +2974,7 @@ if (PnConfig.recError) {
             fd.append('KingdomId',      gid('pn-award-kingdom-id').value || '0');
             fd.append('EventId',        gid('pn-award-event-id').value   || '0');
             fd.append('Note',           gid('pn-award-note').value       || '');
+            if (pnActiveRecId) fd.append('RecommendationsId', String(pnActiveRecId));
             var rank = gid('pn-award-rank-val').value;
             if (rank) fd.append('Rank', rank);
             var customName = gid('pn-award-custom-name').value.trim();
@@ -2345,7 +2990,22 @@ if (PnConfig.recError) {
             fetch(AWARD_URL, { method: 'POST', body: fd })
                 .then(function(resp) {
                     if (!resp.ok) throw new Error('Server returned ' + resp.status);
-                    onSuccess();
+                    if (window.orkMonarchyOnlyCheckWithheld) orkMonarchyOnlyCheckWithheld(resp);
+                    return resp.json();
+                })
+                .then(function(data) {
+                    if (!data || data.status !== 0) {
+                        throw new Error((data && data.error) || 'Save failed.');
+                    }
+                    pnActiveRecId = null;
+                    pnGrantRank = null;
+                    onSuccess(data);
+                    // Opened from a rec: the server closes it as granted after the
+                    // award saves. If that part failed, say so inline (the award stands).
+                    if (data.recError) {
+                        errEl.textContent = data.recError;
+                        errEl.style.display = 'block';
+                    }
                 })
                 .catch(function(err) {
                     errEl.textContent = 'Save failed: ' + err.message;
@@ -2358,7 +3018,15 @@ if (PnConfig.recError) {
         }
         // Save: add award and stay in modal for another
         gid('pn-award-save-same').addEventListener('click', function() {
-            pnDoSave(function() { pnAwardsDirty = true; pnShowSuccess(); pnClearAward(); });
+            pnDoSave(function(data) {
+                pnAwardsDirty = true;
+                var printUrl = (data && data.printable && data.awardsId)
+                    ? orkScrollPrintUrl(PnConfig.uir, data.awardsId)
+                    : null;
+                pnShowSuccess();
+                pnSetPrintLink(printUrl);
+                pnClearAward();
+            });
         });
     })();
 
@@ -2366,6 +3034,7 @@ if (PnConfig.recError) {
     pnInitDataTable('#pn-awards-table',         { order: [[2, 'desc'], [1, 'desc']], filename: 'Awards' });
     pnInitDataTable('#pn-titles-table',         { order: [[2, 'desc'], [1, 'desc']], filename: 'Titles' });
     pnInitDataTable('#pn-classes-table',        { order: [[2, 'desc']],              filename: 'Class Levels' });
+    pnInitDataTable('#pn-bonus-table',          { order: [[4, 'desc']],              filename: 'Bonus Credits', pageLength: 10 });
     pnInitDataTable('#pn-revoked-awards-table', { order: [[3, 'desc']],              filename: 'Revoked Awards' });
     pnInitDataTable('#pn-revoked-titles-table', { order: [[3, 'desc']],              filename: 'Revoked Titles' });
 
@@ -2595,6 +3264,7 @@ window.knInitMap = async function() {
     var map = new google.maps.Map(document.getElementById('kn-map'), {
         center: {lat: 0, lng: 0},
         zoom: 2,
+        gestureHandling: orkMapGestureHandling(),
         mapId: 'ORK3_MAP_ID'
     });
 
@@ -2823,14 +3493,19 @@ function knPageRange(current, total) {
 
 function knPaginate($table, page) {
     var pageSize = 25;
-    var $rows = $table.find('tbody tr').filter(function() { return $(this).css('display') !== 'none'; });
+    // Paging hides rows with a class and the type filters with inline display,
+    // so clearing the class first leaves only filtered-out rows reading as
+    // hidden. Sharing inline display dropped every row past page 1 from the
+    // list the next time this ran.
+    var $rows = $table.find('tbody tr').removeClass('kn-page-hidden')
+        .filter(function() { return $(this).css('display') !== 'none'; });
     var total = $rows.length;
     if (total === 0) { $table.next('.kn-pagination').empty().hide(); return; }
     var totalPages = Math.max(1, Math.ceil(total / pageSize));
     page = Math.max(1, Math.min(page, totalPages));
     $table.data('kn-page', page);
     $rows.each(function(i) {
-        $(this).toggle(i >= (page - 1) * pageSize && i < page * pageSize);
+        $(this).toggleClass('kn-page-hidden', i < (page - 1) * pageSize || i >= page * pageSize);
     });
     var $pg = $table.next('.kn-pagination');
     if ($pg.length === 0) $pg = $('<div class="kn-pagination"></div>').insertAfter($table);
@@ -2917,6 +3592,53 @@ window.orkConfirm = function(message, onConfirm, opts) {
     document.body.style.overflow = 'hidden';
     setTimeout(function() { okBtn.focus(); }, 30);
 };
+
+// ---- Slow-link guard ----
+// A link carrying data-slow-confirm="<message>" asks before it navigates, then
+// shows a waiting notice while the next page builds, so a slow report is neither
+// started by accident nor clicked a second time. Optional data-slow-title and
+// data-slow-busy override the dialog title and the waiting text. Clicks that open
+// a new tab (modifier keys, middle button) are left alone.
+window.orkBusyNotice = function(message, title) {
+    var overlay = document.getElementById('ork-busy-overlay');
+    if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.id = 'ork-busy-overlay';
+        overlay.className = 'ork-confirm-overlay';
+        overlay.innerHTML =
+            '<div class="ork-confirm-box" role="status" aria-live="polite">' +
+                '<div class="ork-confirm-title"><i class="fas fa-spinner fa-spin" aria-hidden="true"></i> <span id="ork-busy-title"></span></div>' +
+                '<div class="ork-confirm-msg" id="ork-busy-msg" style="margin-bottom:4px"></div>' +
+            '</div>';
+        document.body.appendChild(overlay);
+    }
+    overlay.querySelector('#ork-busy-title').textContent = title || 'Working on it';
+    overlay.querySelector('#ork-busy-msg').textContent = message || '';
+    overlay.classList.add('ork-confirm-open');
+};
+// Coming back with the browser's Back button restores the page as it was left,
+// notice included; take it down.
+window.addEventListener('pageshow', function() {
+    var overlay = document.getElementById('ork-busy-overlay');
+    if (overlay) overlay.classList.remove('ork-confirm-open');
+});
+document.addEventListener('click', function(e) {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    var link = (e.target && e.target.closest) ? e.target.closest('a[data-slow-confirm]') : null;
+    if (!link || !link.href) return;
+    e.preventDefault();
+    window.orkConfirm(link.getAttribute('data-slow-confirm'), function() {
+        window.orkBusyNotice(
+            link.getAttribute('data-slow-busy') || 'This can take up to a minute. Please leave this page open.',
+            'Building the report'
+        );
+        window.location.href = link.href;
+    }, {
+        title: link.getAttribute('data-slow-title') || 'This may take a while',
+        okLabel: 'Continue',
+        danger: false
+    });
+});
 
 // Drop-in styled replacement for window.alert. Same visual as orkConfirm,
 // but one button, no Cancel. Opts: { title, okLabel }.
@@ -3125,8 +3847,12 @@ $(document).ready(function() {
                 $(this).toggle(persona.indexOf(q) !== -1 || mn.indexOf(q) !== -1);
             });
             $root.find('.kn-year-section').each(function() {
-                var hasVisible =
-                    $(this).find('.kn-player-card:visible, .kn-year-table tbody tr:visible').length > 0;
+                // Own display state, not :visible, for the same reason as the park
+                // filter (pkApplyPlayerFilters): a section hidden by a no-match query
+                // would otherwise never come back until the box was emptied.
+                var hasVisible = $(this).find('.kn-player-card, .kn-year-table tbody tr').filter(function() {
+                    return this.style.display !== 'none';
+                }).length > 0;
                 $(this).toggle(hasVisible);
                 if (hasVisible) this.open = true;
             });
@@ -3215,14 +3941,26 @@ $(document).ready(function() {
     var currentType = 'awards';
     var givenByTimer, givenAtTimer, playerTimer;
     var knPlayerRanks = {};
+    var knGrantRank = null; // { awardId, rank } while the modal was opened from a rec
 
     function gid(id) { return document.getElementById(id); }
+
+    // "Where given" is required. Blank used to be posted as at_park_id 0 /
+    // at_kingdom_id 0, which is what 30.7% of ork_awards rows carry -- printable and
+    // reportable by nobody but the recipient. The field defaults to this kingdom
+    // (knOpenAwardModal), which is the scope CanManageKingdom already authorised, but
+    // typing over it clears the ids, so the check has to be live.
+    function knHasGivenAt() {
+        return (parseInt(gid('kn-award-park-id').value, 10) > 0)
+            || (parseInt(gid('kn-award-kingdom-id').value, 10) > 0);
+    }
 
     function checkRequired() {
         var ok = !!gid('kn-award-player-id').value
               && !!gid('kn-award-select').value
               && !!gid('kn-award-givenby-id').value
-              && !!gid('kn-award-date').value;
+              && !!gid('kn-award-date').value
+              && knHasGivenAt();
         gid('kn-award-save-new').disabled   = !ok;
         gid('kn-award-save-same').disabled  = !ok;
         gid('kn-award-save-close').disabled = !ok;
@@ -3288,12 +4026,21 @@ $(document).ready(function() {
         row.style.display = '';
         var baseAwardId = parseInt(opt.getAttribute('data-award-id')) || 0;
         var hint = gid('kn-rank-hint');
-        if (hint) hint.textContent = '— Select a rank of the award to recommend. Green ranks have already been awarded. You can suggest a rank higher than their next if you believe they have achieved it.';
+        if (hint) hint.textContent = '— Select the rank that was given. Green ranks have already been awarded.';
         var maxRank   = /zodiac/i.test(opt.textContent) ? 12 : 10;
         var held      = tnHeldRank(knPlayerRanks, opt, baseAwardId);
+        // Informational only: never changes the suggested rank above.
+        tnSiblingLadderNote(wrap, knPlayerRanks, opt.value, 'kn-add');
         var suggested = Math.min(held + 1, maxRank);
+        // Opened from a rec: the rec's rank is what is being granted, not the
+        // player's next rank. Re-applied on every rebuild because the player's
+        // ranks arrive async and rebuild the pills after the rec prefill ran.
+        if (knGrantRank && String(knGrantRank.awardId) === String(awardId)) {
+            suggested = Math.min(knGrantRank.rank, maxRank);
+        }
         wrap.dataset.rankHeld = held;
         wrap.dataset.rankMax  = maxRank;
+        tnTopRankHint(hint, held, maxRank, 'grant');
         for (var r = 1; r <= maxRank; r++) {
             var pill = document.createElement('button');
             pill.type      = 'button';
@@ -3346,14 +4093,15 @@ $(document).ready(function() {
         if (term.length < 2) { gid('kn-award-player-results').classList.remove('kn-ac-open'); return; }
         clearTimeout(playerTimer);
         playerTimer = setTimeout(function() {
-            var url = UIR_JS + 'KingdomAjax/playersearch/' + KINGDOM_ID + '&include_inactive=1&q=' + encodeURIComponent(term);
+            var url = UIR_JS + 'KingdomAjax/playersearch/' + KINGDOM_ID + '&include_inactive=1&include_legend=1&q=' + encodeURIComponent(term);
             fetch(url).then(function(r) { return r.json(); }).then(function(data) {
                 var el = gid('kn-award-player-results');
                 el.innerHTML = (data && data.length)
                     ? data.map(function(p) {
                         return '<div class="kn-ac-item" tabindex="-1" data-id="' + p.MundaneId + '" data-name="' + encodeURIComponent(p.Persona) + '">'
                             + escHtml(p.Persona) + ' <span style="color:#a0aec0;font-size:11px">(' + escHtml(p.KAbbr||'') + ':' + escHtml(p.PAbbr||'') + ')</span>'
-                            + (p.Active === 0 ? ' <span style="color:#c53030;font-size:10px;font-weight:600">(Inactive)</span>' : '') + '</div>';
+                            + (p.Legend ? ' <span class="legend-pill">Legend</span>' : '')
+                            + (p.Active === 0 && !p.Legend ? ' <span style="color:#c53030;font-size:10px;font-weight:600">(Inactive)</span>' : '') + '</div>';
                     }).join('')
                     : '<div class="kn-ac-item" style="color:#a0aec0;cursor:default">No players found</div>';
                 el.classList.add('kn-ac-open');
@@ -3399,15 +4147,16 @@ $(document).ready(function() {
         if (term.length < 2) { gid('kn-award-givenby-results').classList.remove('kn-ac-open'); return; }
         clearTimeout(givenByTimer);
         givenByTimer = setTimeout(function() {
-            var url = UIR_JS + 'KingdomAjax/playersearch/' + KINGDOM_ID + '&scope=all&include_inactive=1&include_suspended=1&q=' + encodeURIComponent(term);
+            var url = UIR_JS + 'KingdomAjax/playersearch/' + KINGDOM_ID + '&scope=all&include_inactive=1&include_suspended=1&include_legend=1&q=' + encodeURIComponent(term);
             fetch(url).then(function(r) { return r.json(); }).then(function(data) {
                 var el = gid('kn-award-givenby-results');
                 el.innerHTML = (data && data.length)
                     ? data.map(function(p) {
                         return '<div class="kn-ac-item" tabindex="-1" data-id="' + p.MundaneId + '" data-name="' + encodeURIComponent(p.Persona) + '">'
                             + escHtml(p.Persona) + ' <span style="color:#a0aec0;font-size:11px">(' + escHtml(p.KAbbr||'') + ':' + escHtml(p.PAbbr||'') + ')</span>'
-                            + (p.Active === 0 ? ' <span style="color:#c53030;font-size:10px;font-weight:600">(Inactive)</span>' : '')
-                            + (p.Suspended   ? ' <span style="color:#c53030;font-size:10px;font-weight:600">(Banned)</span>'   : '') + '</div>';
+                            + (p.Legend ? ' <span class="legend-pill">Legend</span>' : '')
+                            + (p.Active === 0 && !p.Legend ? ' <span style="color:#c53030;font-size:10px;font-weight:600">(Inactive)</span>' : '')
+                            + (p.Suspended && !p.Legend ? ' <span style="color:#c53030;font-size:10px;font-weight:600">(Banned)</span>'   : '') + '</div>';
                     }).join('')
                     : '<div class="kn-ac-item" style="color:#a0aec0;cursor:default">No results</div>';
                 el.classList.add('kn-ac-open');
@@ -3424,15 +4173,27 @@ $(document).ready(function() {
     });
 
     // Given At — location search
+    // Changing the date changes which events match, so search again -- but only
+    // while nothing is picked, or the input handler would clear the choice.
+    if (gid('kn-award-date')) gid('kn-award-date').addEventListener('change', function() {
+        var t = gid('kn-award-givenat-text');
+        if (t && t.value.trim().length >= 2 && !knHasGivenAt()) t.dispatchEvent(new Event('input'));
+    });
     gid('kn-award-givenat-text').addEventListener('input', function() {
         var term = this.value.trim();
-        if (term.length < 2) { gid('kn-award-givenat-results').classList.remove('kn-ac-open'); return; }
         clearTimeout(givenAtTimer);
+        // Cleared unconditionally, before the length guard: deleting the text back to
+        // one character or none used to leave the previous location's ids attached to
+        // a box that no longer named it.
         gid('kn-award-park-id').value    = '0';
         gid('kn-award-kingdom-id').value = '0';
         gid('kn-award-event-id').value   = '0';
+        checkRequired();
+        if (term.length < 2) { gid('kn-award-givenat-results').classList.remove('kn-ac-open'); return; }
         givenAtTimer = setTimeout(function() {
-            var today = new Date().toISOString().slice(0, 10);
+            // Events are matched on the AWARD's date, not today's: an award is usually
+            // entered after the event has ended. Blank date falls back to local today.
+            var today = (gid('kn-award-date') && gid('kn-award-date').value) || new Date().toLocaleDateString('en-CA');
             var url = SEARCH_URL + '?Action=Search%2FLocation&name=' + encodeURIComponent(term) + '&date=' + today + '&limit=6';
             fetch(url).then(function(r) { return r.json(); }).then(function(data) {
                 var el = gid('kn-award-givenat-results');
@@ -3454,6 +4215,7 @@ $(document).ready(function() {
         gid('kn-award-kingdom-id').value      = item.dataset.kid || '0';
         gid('kn-award-event-id').value        = item.dataset.eid || '0';
         this.classList.remove('kn-ac-open');
+        checkRequired();
     });
 
     // Keyboard navigation for givenBy and givenAt autocompletes
@@ -3476,13 +4238,16 @@ $(document).ready(function() {
     window.knOpenAwardModal = function() {
         var today = new Date();
         knPlayerRanks = {};
+        knGrantRank = null;
         gid('kn-award-error').style.display      = 'none';
         gid('kn-award-error').textContent        = '';
         gid('kn-award-success').style.display    = 'none';
+        orkSetAwardCourtNote(gid('kn-award-court-note'), '', 0);
         gid('kn-award-player-text').value        = '';
         gid('kn-award-player-id').value          = '';
         gid('kn-award-player-results').classList.remove('kn-ac-open');
         gid('kn-award-note').value               = '';
+        if (window.orkMonarchyOnlyNoteHint) orkMonarchyOnlyNoteHint(gid('kn-award-note'), false);
         gid('kn-award-char-count').textContent   = '400 characters remaining';
         gid('kn-award-char-count').classList.remove('kn-char-warn');
         gid('kn-award-givenby-text').value       = '';
@@ -3514,7 +4279,31 @@ $(document).ready(function() {
         knActiveRecId = null;
         knBulkGrantCallback = null;
         knSetBulkMode(false);
+        // The print run belongs to one sitting of the modal; knOpenAwardModal runs
+        // for every item of an Add and Next run, so it is reset here, not there.
+        knPrintIds = [];
+        orkSetAwardPrintLink(gid('kn-award-print-link'), null);
+        orkSetAwardPrintRun(gid('kn-award-print-run'), UIR_JS, [], 0);
+        // knBulkAdvance may have reworded the banner to finish a run in place.
+        if (knSuccessDefault !== null) { gid('kn-award-success').innerHTML = knSuccessDefault; knSuccessDefault = null; }
     };
+
+    // Scrollery print-after-grant: awards ids of every printable award saved while
+    // the modal has been open, oldest first, and the print-tab size the server sent.
+    var knPrintIds   = [];
+    var knPrintChunk = 0;
+    var knSuccessDefault = null;
+    // Called from knDoSave once a grant has saved, with its addaward headers -- BEFORE
+    // the save callback, so knBulkAdvance already sees this award in the run.
+    function knNotePrintable(info) {
+        if (info.printable && info.awardsId) {
+            knPrintIds.push(info.awardsId);
+            if (info.printChunk) knPrintChunk = info.printChunk;
+        }
+        orkSetAwardPrintLink(gid('kn-award-print-link'),
+            (info.printable && info.awardsId) ? orkScrollPrintUrl(UIR_JS, info.awardsId) : null);
+        orkSetAwardPrintRun(gid('kn-award-print-run'), UIR_JS, knPrintIds, knPrintChunk);
+    }
 
     // Track the recommendation that triggered the current award modal open
     var knActiveRecId = null;
@@ -3523,11 +4312,19 @@ $(document).ready(function() {
     var knBulkGrantCallback = null;
     var knBulkQueuePos = 0;
     var knBulkQueueTotal = 0;
+    // Bulk "Add and Next": the rec on screen, the recs whose award saved but which
+    // the server left open (shown, never skipped), and whether the modal is parked
+    // on such an item waiting for the officer to read the reason and move on.
+    var knBulkCurrentRec = null;
+    var knBulkLeftOpen   = [];
+    var knBulkPaused     = false;
     function knSetBulkMode(isBulk) {
         var normal = gid('kn-award-footer-normal');
         var next   = gid('kn-award-save-next');
-        if (normal) normal.style.display = isBulk ? 'none' : '';
+        // 'flex', not '': clearing the inline display would drop the row's flex + gap.
+        if (normal) normal.style.display = isBulk ? 'none' : 'flex';
         if (next)   next.style.display   = isBulk ? ''     : 'none';
+        if (!isBulk) knBulkPaused = false;
         var title = gid('kn-award-modal-title');
         if (title && isBulk && knBulkQueueTotal > 1) {
             var icon = title.querySelector('i') ? title.querySelector('i').outerHTML : '';
@@ -3538,9 +4335,21 @@ $(document).ready(function() {
         knBulkGrantCallback = onAfter || null;
         knBulkQueuePos   = queuePos   || 0;
         knBulkQueueTotal = queueTotal || 0;
+        if (knBulkQueuePos <= 1) knBulkLeftOpen = [];
+        knBulkCurrentRec = rec;
+        knBulkPaused     = false;
         gtag('event', 'recommendation_give');
         knOpenAwardModal();
-        knSetBulkMode(!!onAfter);
+        // The last item of a bulk run stays in bulk mode (no callback left, but it
+        // is still "N of N" and its save must finish the run, not reset the form).
+        var inBulk = !!onAfter || knBulkQueueTotal > 1;
+        knSetBulkMode(inBulk);
+        var nextBtn = gid('kn-award-save-next');
+        if (nextBtn && inBulk) {
+            nextBtn.innerHTML = onAfter
+                ? '<i class="fas fa-arrow-right"></i> Add and Next'
+                : '<i class="fas fa-check"></i> Add and Finish';
+        }
         if (rec.Persona || rec.MundaneId) {
             gid('kn-award-player-text').value = rec.Persona || '';
             gid('kn-award-player-id').value   = String(rec.MundaneId || '');
@@ -3555,18 +4364,17 @@ $(document).ready(function() {
                     if (curAward) buildRankPills(curAward);
                 }).catch(function(err) { if (err.name !== 'AbortError') console.warn('[revised.js] fetch failed:', err); });
         }
+        var recRank = parseInt(rec.Rank, 10) || 0;
+        knGrantRank = (rec.KingdomAwardId && recRank > 0) ? { awardId: rec.KingdomAwardId, rank: recRank } : null;
         if (rec.KingdomAwardId) {
             var sel = gid('kn-award-select');
             sel.value = String(rec.KingdomAwardId);
             sel.dispatchEvent(new Event('change'));
         }
-        if (rec.Rank) {
-            setTimeout(function() {
-                var pill = document.querySelector('#kn-rank-pills .kn-rank-pill[data-rank="' + rec.Rank + '"]');
-                if (pill) pill.click();
-            }, 0);
-        }
-        if (rec.Reason) {
+        // Monarchy Only: the reason is officer-only and never becomes the public note.
+        var recMo = (parseInt(rec.MonarchyOnlyLevel, 10) || 0) !== 0;
+        if (window.orkMonarchyOnlyNoteHint) orkMonarchyOnlyNoteHint(gid('kn-award-note'), recMo);
+        if (rec.Reason && !recMo) {
             var noteEl = gid('kn-award-note');
             noteEl.value = rec.Reason;
             var rem = AWARD_NOTE_MAX_CHARS - rec.Reason.length;
@@ -3577,19 +4385,33 @@ $(document).ready(function() {
         knActiveRecId = rec.RecommendationsId || null;
     };
 
+    // The rec outcome of the last save, read from Admin/player addaward's headers
+    // (knDoSave). The server closes the rec as GRANTED itself, and only when the
+    // award just saved backs it; the client never claims a grant.
+    var knLastRecResult = null;
+
+    // Runs only after the award from "Give from rec" saved. Nothing is posted: the
+    // save already closed the rec (or left it open, with the reason in the header).
     function knAutoDismissRec() {
         var id = knActiveRecId;
+        var res = knLastRecResult;
         knActiveRecId = null;
+        knGrantRank = null;
+        knLastRecResult = null;
         if (!id) return;
         var row = document.querySelector('#kn-recs-tbody .pk-rec-row[data-rec-id="' + id + '"]');
-        var fd = new FormData();
-        fd.append('RecommendationsId', id);
-        fetch(KnConfig.uir + 'KingdomAjax/kingdom/' + KnConfig.kingdomId + '/dismissrecommendation', { method: 'POST', body: fd })
-            .then(function(r) { return r.json(); })
-            .then(function(d) {
-                if (d.status === 0 && row) { row.classList.add('pk-rec-dismissed'); setTimeout(function() { row.remove(); }, 600); }
-            })
-            .catch(function(err) { if (err.name !== 'AbortError') console.warn('[revised.js] autoDismissRec failed:', err); });
+        if (res && res.closed) {
+            if (row) { row.classList.add('pk-rec-dismissed'); setTimeout(function() { row.remove(); }, 600); }
+            return;
+        }
+        if (res && res.error) {
+            // Inline, after the save callbacks have reset the modal (no native dialog).
+            var msg = 'Award saved. The recommendation was left open: ' + res.error + '.';
+            setTimeout(function() {
+                var errEl = gid('kn-award-error');
+                if (errEl) { errEl.textContent = msg; errEl.style.display = 'block'; }
+            }, 0);
+        }
     }
 
     // Recommendations tab: grant + dismiss
@@ -3603,11 +4425,11 @@ $(document).ready(function() {
         if (dimBtn && dimBtn.closest('#kn-tab-recommendations')) {
             if (!dimBtn.dataset.confirm) {
                 dimBtn.dataset.confirm = '1';
-                dimBtn.textContent = 'Confirm Delete?';
+                dimBtn.textContent = 'Confirm Dismiss?';
                 dimBtn.classList.add('pk-rec-dismiss-confirm');
                 dimBtn._confirmTimer = setTimeout(function() {
                     dimBtn.dataset.confirm = '';
-                    dimBtn.textContent = 'Delete';
+                    dimBtn.textContent = 'Dismiss';
                     dimBtn.classList.remove('pk-rec-dismiss-confirm');
                 }, 3000);
                 return;
@@ -3624,7 +4446,7 @@ $(document).ready(function() {
                     if (d.status === 0) {
                         if (row) { row.classList.add('pk-rec-dismissed'); setTimeout(function() { row.remove(); }, 600); }
                     } else {
-                        alert(d.error || 'Failed to delete recommendation.');
+                        alert(d.error || 'Failed to dismiss recommendation.');
                     }
                 })
                 .catch(function() { alert('Network error.'); });
@@ -3965,6 +4787,7 @@ $(document).ready(function() {
         gid('kn-award-rank-row').style.display   = 'none';
         gid('kn-rank-pills').innerHTML           = '';
         gid('kn-award-note').value               = '';
+        if (window.orkMonarchyOnlyNoteHint) orkMonarchyOnlyNoteHint(gid('kn-award-note'), false);
         gid('kn-award-char-count').textContent   = '400 characters remaining';
         gid('kn-award-char-count').classList.remove('kn-char-warn');
         gid('kn-award-info-line').innerHTML      = '';
@@ -4003,6 +4826,11 @@ $(document).ready(function() {
         if (!awardId)  { errEl.textContent = 'Please select an award.';             errEl.style.display = 'block'; return; }
         if (!giverId)  { errEl.textContent = 'Please select who gave this award.';  errEl.style.display = 'block'; return; }
         if (!date)     { errEl.textContent = 'Please enter the award date.';        errEl.style.display = 'block'; return; }
+        if (!knHasGivenAt()) {
+            errEl.textContent = 'Please choose where this award was given, from the list.';
+            errEl.style.display = 'block';
+            return;
+        }
 
         var fd = new FormData();
         fd.append('KingdomAwardId', awardId);
@@ -4012,6 +4840,7 @@ $(document).ready(function() {
         fd.append('KingdomId',      gid('kn-award-kingdom-id').value || '0');
         fd.append('EventId',        gid('kn-award-event-id').value   || '0');
         fd.append('Note',           gid('kn-award-note').value       || '');
+        if (knActiveRecId) fd.append('RecommendationsId', String(knActiveRecId));
         var rank = gid('kn-award-rank-val').value;
         if (rank) fd.append('Rank', rank);
         var customName = gid('kn-award-custom-name') ? gid('kn-award-custom-name').value.trim() : '';
@@ -4024,11 +4853,30 @@ $(document).ready(function() {
         var btnHTML = btn.innerHTML;
         btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
 
+        var who = gid('kn-award-player-text').value.trim();
+        orkSetAwardCourtNote(gid('kn-award-court-note'), '', 0);
+
         var saveUrl = UIR_JS + 'Admin/player/' + playerId + '/addaward';
         fetch(saveUrl, { method: 'POST', body: fd })
             .then(function(resp) {
                 if (!resp.ok) throw new Error('Server returned ' + resp.status);
+                if (window.orkMonarchyOnlyCheckWithheld) orkMonarchyOnlyCheckWithheld(resp);
+                // Admin/player answers with a whole rendered admin page, so there is no
+                // body worth parsing -- a server-side refusal used to be reported here as
+                // a successful grant. Controller_Admin::reject_award_grant() echoes the
+                // message in a header for exactly this.
+                var refused = resp.headers.get('X-Award-Error');
+                if (refused) throw new Error(refused);
+                var recClosed = resp.headers.get('X-Ork-Rec-Closed');
+                knLastRecResult = recClosed === null ? null
+                    : { closed: recClosed === '1', error: resp.headers.get('X-Ork-Rec-Error') || '' };
+                var info = orkAwardGrantHeaders(resp);
+                knNotePrintable(info);
                 onSuccess();
+                // Set after the callback: an Add and Next advance re-opens the modal for
+                // the next rec, and opening clears this line. Named, since by then the
+                // form may already show a different player.
+                orkSetAwardCourtNote(gid('kn-award-court-note'), who, info.courtLines);
             })
             .catch(function(err) {
                 errEl.textContent = 'Save failed: ' + err.message;
@@ -4074,13 +4922,78 @@ $(document).ready(function() {
             gid('kn-award-select').focus();
         });
     });
-    // "Add and Next" — bulk mode: save, dismiss rec, advance to next in queue
+    // "Add and Next" — bulk mode: save, close the rec, advance to next in queue.
+    // When the award saved but the rec stayed open, the modal stays on that item
+    // with the reason inline and the button becomes Continue/Finish; nothing is
+    // re-saved. Finishing a run that left any rec open lists them all in the modal
+    // instead of closing it, so no error is lost behind a closed modal.
+    function knBulkAdvance() {
+        var btnNext = gid('kn-award-save-next');
+        knBulkPaused = false;
+        var cb = knBulkGrantCallback;
+        knBulkGrantCallback = null;
+        if (cb) { cb(); return; }
+        if (!knBulkLeftOpen.length) {
+            if (!knPrintIds.length) { knCloseAwardModal(); return; }
+            // The run granted scrolls this officer can print: closing now would take
+            // the print links with it, so finish in place and let Close end it.
+            var okEl = gid('kn-award-success');
+            if (okEl) {
+                clearTimeout(knSuccessTimer);
+                if (knSuccessDefault === null) knSuccessDefault = okEl.innerHTML;
+                okEl.textContent = '';
+                var ok = document.createElement('i');
+                ok.className = 'fas fa-check-circle';
+                okEl.appendChild(ok);
+                okEl.appendChild(document.createTextNode(' All awards saved. Print the scrolls below, or close.'));
+                okEl.style.display = '';
+            }
+            if (btnNext) btnNext.style.display = 'none';
+            return;
+        }
+        var errEl = gid('kn-award-error');
+        var n = knBulkLeftOpen.length;
+        errEl.textContent = '';
+        errEl.appendChild(document.createTextNode('Awards saved, but ' + n + ' recommendation'
+            + (n === 1 ? ' was' : 's were') + ' left open:'));
+        var ul = document.createElement('ul');
+        ul.className = 'kn-bulk-leftopen-list';
+        knBulkLeftOpen.forEach(function(item) {
+            var li = document.createElement('li');
+            li.textContent = item.label + ' \u2014 ' + item.error;
+            ul.appendChild(li);
+        });
+        errEl.appendChild(ul);
+        errEl.style.display = 'block';
+        knBulkLeftOpen = [];
+        if (btnNext) btnNext.style.display = 'none';
+    }
     gid('kn-award-save-next').addEventListener('click', function() {
+        if (knBulkPaused) { knBulkAdvance(); return; }
+        var rec = knBulkCurrentRec || {};
+        var sel = gid('kn-award-select');
+        var opt = sel && sel.options[sel.selectedIndex];
+        var rank = gid('kn-award-rank-val').value;
+        var label = (rec.Persona || 'Player') + ': ' + (opt ? opt.text.trim() : 'award')
+            + (rank ? ' (rank ' + rank + ')' : '');
         knDoSave(this, function() {
+            var res = knLastRecResult;
             knAutoDismissRec(); knShowSuccess();
-            var cb = knBulkGrantCallback;
-            knBulkGrantCallback = null;
-            if (cb) { cb(); } else { knCloseAwardModal(); }
+            if (res && !res.closed) {
+                knBulkLeftOpen.push({ label: label, error: res.error || 'not closed' });
+                knBulkPaused = true;
+                // After knDoSave's finally has reset the button label.
+                setTimeout(function() {
+                    var b = gid('kn-award-save-next');
+                    if (!b) return;
+                    b.disabled = false;
+                    b.innerHTML = knBulkGrantCallback
+                        ? '<i class="fas fa-arrow-right"></i> Continue to Next'
+                        : '<i class="fas fa-check"></i> Finish';
+                }, 0);
+                return;
+            }
+            knBulkAdvance();
         });
     });
 })();
@@ -4117,8 +5030,11 @@ $(document).ready(function() {
         if (hint) hint.textContent = '— Select a rank of the award to recommend. Green ranks have already been awarded. You can suggest a rank higher than their next if you believe they have achieved it.';
         var maxRank   = /zodiac/i.test(opt.textContent) ? 12 : 10;
         var held      = tnHeldRank(knRecRanks, opt, baseAwardId);
+        // Informational only: never changes the suggested rank above.
+        tnSiblingLadderNote(wrap, knRecRanks, opt.value, 'kn-rec');
         var suggested = Math.min(held + 1, maxRank);
         wrap.dataset.rankHeld = held;
+        tnTopRankHint(hint, held, maxRank, 'recommend');
         for (var r = 1; r <= maxRank; r++) {
             var pill = document.createElement('button');
             pill.type = 'button';
@@ -4150,8 +5066,15 @@ $(document).ready(function() {
         });
     }
 
+    // Monarchy Only eligibility follows the PICKED recipient, not the page.
+    function knMoRecheck(recipientId) {
+        if (window.orkMonarchyOnlyRecheck) {
+            window.orkMonarchyOnlyRecheck(gid('kn-rec-monarchy'), UIR_JS + 'KingdomAjax/kingdom/' + KINGDOM_ID + '/monarchyonlyeligible', recipientId);
+        }
+    }
     gid('kn-rec-player-text').addEventListener('input', function() {
         gid('kn-rec-player-id').value = '';
+        knMoRecheck(0);
         checkRequired();
         var term = this.value.trim();
         clearTimeout(playerTimer);
@@ -4177,6 +5100,7 @@ $(document).ready(function() {
         gid('kn-rec-player-text').value = decodeURIComponent(item.dataset.name);
         gid('kn-rec-player-id').value   = item.dataset.id;
         this.classList.remove('pk-ac-open');
+        knMoRecheck(item.dataset.id);
         knRecRanks = {};
         fetch(UIR_JS + 'PlayerAjax/player/' + item.dataset.id + '/awardranks')
             .then(function(r) { return r.json(); })
@@ -4208,6 +5132,8 @@ $(document).ready(function() {
         gid('kn-rec-reason').value          = '';
         gid('kn-rec-char-count').textContent = '400 characters remaining';
         var knAnonEl = gid('kn-rec-anon'); if (knAnonEl) knAnonEl.checked = false;
+        var knMoEl = gid('kn-rec-monarchy'); if (knMoEl) knMoEl.checked = false;
+        knMoRecheck(0);
         knRecRanks = {};
         checkRequired();
         gid('kn-rec-overlay').classList.add('kn-open');
@@ -4235,6 +5161,7 @@ $(document).ready(function() {
         if (rank) fd.append('Rank', rank);
         var anonEl = gid('kn-rec-anon');
         if (anonEl && anonEl.checked) fd.append('Anonymous', 1);
+        var moEl = gid('kn-rec-monarchy'); if (moEl && moEl.checked) fd.append('MonarchyOnly', '1');
         btn.disabled = true;
         btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
         fetch(UIR_JS + 'KingdomAjax/kingdom/' + KINGDOM_ID + '/addrecommendation', { method: 'POST', body: fd })
@@ -4251,6 +5178,8 @@ $(document).ready(function() {
                     gid('kn-rec-reason').value = '';
                     gid('kn-rec-char-count').textContent = '400 characters remaining';
                     var knAnonElS = gid('kn-rec-anon'); if (knAnonElS) knAnonElS.checked = false;
+                    var knMoElS = gid('kn-rec-monarchy'); if (knMoElS) knMoElS.checked = false;
+                    knMoRecheck(0);
                     knRecRanks = {};
                     setTimeout(function() { gid('kn-rec-success').style.display = 'none'; }, 3000);
                 } else {
@@ -4516,6 +5445,8 @@ $(document).ready(function() {
         row.className = 'kn-row-link' + (officerOnly ? ' kn-officer-only' : '') + (localsOnly ? ' kn-locals-only' : '');
         row.innerHTML = knCiRowCellsHtml(name, parkName, startVal, officerOnly, localsOnly, color);
         if (typeof knFilters !== 'undefined' && knFilters['calendar-item'] === false) row.style.display = 'none';
+        // Replacing className dropped the paging class, so put the current page back.
+        if (window.jQuery) knPaginate(jQuery('#kn-events-table'), jQuery('#kn-events-table').data('kn-page') || 1);
         return true;
     }
 
@@ -5090,10 +6021,16 @@ $(document).ready(function() {
             vacateBtn.style.display     = occupied ? '' : 'none';
             (function(r, btn, ni, hi) {
                 btn.addEventListener('click', function() {
+                    var holder  = buildOfficerMap()[r] || {};
+                    var isSelf  = holder.MundaneId > 0 && holder.MundaneId === KnConfig.viewerId;
+                    var who     = holder.Persona ? holder.Persona : 'the current ' + r;
+                    var msg = isSelf
+                        ? 'You are the current ' + r + '. Vacating takes effect the moment you confirm: the office becomes empty and you lose the access it gives you right away, including this screen.\n\nTo hand the office to someone else, close this instead and search for their name. You do not need to vacate first.'
+                        : 'This removes ' + who + ' as ' + r + ' immediately and leaves the office empty. Any access they have through this office ends right away.\n\nTo hand the office to someone else, just pick the new person and save. You do not need to vacate first.';
                     pnConfirm({
-                        title: 'Vacate Position?',
-                        message: 'Remove the current ' + r + '?',
-                        confirmText: 'Vacate',
+                        title: isSelf ? 'Vacate Your Own Position?' : 'Vacate Position?',
+                        message: msg,
+                        confirmText: isSelf ? 'Vacate my position' : 'Vacate',
                         danger: true
                     }, function() {
                         btn.disabled    = true;
@@ -5108,6 +6045,11 @@ $(document).ready(function() {
                                 (KnConfig.officerList || []).forEach(function(off) {
                                     if (off.OfficerRole === r) { off.MundaneId = 0; off.Persona = ''; }
                                 });
+                                if (isSelf) {
+                                    showFeedback('You have vacated ' + r + '. Your access has ended; reloading\u2026', true);
+                                    setTimeout(function() { location.reload(); }, 1800);
+                                    return;
+                                }
                                 showFeedback(r + ' vacated.', true);
                             } else {
                                 btn.disabled    = false;
@@ -5417,6 +6359,7 @@ $(document).ready(function() {
             var keyLabels = {
                 'AwardRecsPublic': 'Award Recommendations Visibility',
                 'IncludePrincipalityInStatistics': 'Include Principality in Statistics',
+                'CountOnlineAttendance': 'Count Online Attendance',
                 'QualTestReeveEnabled': "Reeve's Test",
                 'QualTestCorporaEnabled': 'Corpora Test'
             };
@@ -5427,6 +6370,7 @@ $(document).ready(function() {
                 'AttendanceCreditMinimum': 'Minimum total credits earned in the last 6 months. Leave blank to not require this.',
                 'MonthlyCreditMaximum':    'Cap on credits counted per calendar month (excess is discarded). Leave blank for no cap.',
                 'IncludePrincipalityInStatistics': 'When looking at statistics, graphs, and reports, include relevant metrics from Principality(ies) such as attendance and player counts.',
+                'CountOnlineAttendance': 'When off, sign-ins marked Online are not counted toward Voting Eligibility for this Kingdom. Class credits, active status, player records, other reports and attendance history are not affected.',
             };
             if (keyHints[cfg.Key]) {
                 var hint = document.createElement('span');
@@ -5484,7 +6428,7 @@ $(document).ready(function() {
                     else optPrivate.selected = true;
                     inp.appendChild(optPublic);
                     inp.appendChild(optPrivate);
-                } else if (cfg.Key === 'IncludePrincipalityInStatistics') {
+                } else if (cfg.Key === 'IncludePrincipalityInStatistics' || cfg.Key === 'CountOnlineAttendance') {
                     inp = document.createElement('input');
                     inp.type = 'checkbox';
                     inp.className = 'kn-admin-config-input';
@@ -6944,6 +7888,7 @@ function pkToggleFilter(btn, type) {
     var isOn = pkFilters[type];
     $(btn).toggleClass('pk-filter-on', isOn);
     $('#pk-events-table').find('tr[data-type="' + type + '"]').css('display', isOn ? '' : 'none');
+    pkPaginate($('#pk-events-table'), 1);
     if (pkCalendar) pkCalendar.refetchEvents();
 }
 
@@ -7064,11 +8009,15 @@ function pkRenderPagination($table, current, total, containerId) {
 
 function pkPaginate($table, page) {
     var perPage = 10;
-    var $rows = $table.find('tbody tr');
-    var total = Math.ceil($rows.length / perPage);
-    if (total <= 1) return;
-    $rows.hide();
-    $rows.slice((page-1)*perPage, page*perPage).show();
+    // Paging hides rows with a class and the type filters with inline display,
+    // so a page turn neither reveals a filtered-out row nor counts it.
+    var $rows = $table.find('tbody tr').removeClass('pk-page-hidden')
+        .filter(function() { return $(this).css('display') !== 'none'; });
+    var total = Math.max(1, Math.ceil($rows.length / perPage));
+    page = Math.max(1, Math.min(page, total));
+    $rows.each(function(i) {
+        $(this).toggleClass('pk-page-hidden', i < (page - 1) * perPage || i >= page * perPage);
+    });
     var containerId = $table.attr('id') + '-pages';
     pkRenderPagination($table, page, total, containerId);
     $table.data('pk-page', page);
@@ -7228,8 +8177,17 @@ $(document).ready(function() {
             });
             $root.find('.pk-year-section').each(function() {
                 if (!filtering) { $(this).show(); return; }
-                var hasVisible =
-                    $(this).find('.pk-player-card:visible, .pk-year-table tbody tr:visible').length > 0;
+                // Count matches by each card's/row's OWN display state, not jQuery's
+                // :visible. :visible is false for anything inside a hidden ancestor,
+                // so once this section had been hidden for a query with no matches
+                // ("Macrus"), the cards un-hidden by the next keystroke still read as
+                // invisible, the section stayed hidden, and no later query could bring
+                // it back until the box was emptied. (Reported 2026-10-26, park 277.)
+                // Same reason not to rely on :visible with content-visibility:auto,
+                // which gives off-screen children no boxes either.
+                var hasVisible = $(this).find('.pk-player-card, .pk-year-table tbody tr').filter(function() {
+                    return this.style.display !== 'none';
+                }).length > 0;
                 $(this).toggle(hasVisible);
                 if (hasVisible) this.open = true;
             });
@@ -7319,6 +8277,7 @@ $(document).ready(function() {
     var currentType = 'awards';
     var givenByTimer, givenAtTimer, playerTimer;
     var pkPlayerRanks = {};
+    var pkGrantRank = null; // { awardId, rank } while the modal was opened from a rec
 
     function gid(id) { return document.getElementById(id); }
 
@@ -7326,11 +8285,20 @@ $(document).ready(function() {
         tnPositionAcFixed(inputEl, dropdownEl);
     }
 
+    // "Where given" is required -- see knHasGivenAt() for why. The field defaults to
+    // this park (pkOpenAwardModal), the scope CanManagePark already authorised, but
+    // typing over it clears the ids, so the check has to be live.
+    function pkHasGivenAt() {
+        return (parseInt(gid('pk-award-park-id').value, 10) > 0)
+            || (parseInt(gid('pk-award-kingdom-id').value, 10) > 0);
+    }
+
     function checkRequired() {
         var ok = !!gid('pk-award-player-id').value
               && !!gid('pk-award-select').value
               && !!gid('pk-award-givenby-id').value
-              && !!gid('pk-award-date').value;
+              && !!gid('pk-award-date').value
+              && pkHasGivenAt();
         gid('pk-award-save-new').disabled   = !ok;
         gid('pk-award-save-same').disabled  = !ok;
         gid('pk-award-save-close').disabled = !ok;
@@ -7395,12 +8363,21 @@ $(document).ready(function() {
         row.style.display = '';
         var baseAwardId = parseInt(opt.getAttribute('data-award-id')) || 0;
         var hint = gid('pk-rank-hint');
-        if (hint) hint.textContent = '— Select a rank of the award to recommend. Green ranks have already been awarded. You can suggest a rank higher than their next if you believe they have achieved it.';
+        if (hint) hint.textContent = '— Select the rank that was given. Green ranks have already been awarded.';
         var maxRank   = /zodiac/i.test(opt.textContent) ? 12 : 10;
         var held      = tnHeldRank(pkPlayerRanks, opt, baseAwardId);
+        // Informational only: never changes the suggested rank above.
+        tnSiblingLadderNote(wrap, pkPlayerRanks, opt.value, 'pk-add');
         var suggested = Math.min(held + 1, maxRank);
+        // Opened from a rec: the rec's rank is what is being granted, not the
+        // player's next rank. Re-applied on every rebuild because the player's
+        // ranks arrive async and rebuild the pills after the rec prefill ran.
+        if (pkGrantRank && String(pkGrantRank.awardId) === String(awardId)) {
+            suggested = Math.min(pkGrantRank.rank, maxRank);
+        }
         wrap.dataset.rankHeld = held;
         wrap.dataset.rankMax  = maxRank;
+        tnTopRankHint(hint, held, maxRank, 'grant');
         for (var r = 1; r <= maxRank; r++) {
             var pill = document.createElement('button');
             pill.type      = 'button';
@@ -7454,14 +8431,15 @@ $(document).ready(function() {
         if (term.length < 2) { gid('pk-award-player-results').classList.remove('pk-ac-open'); return; }
         clearTimeout(playerTimer);
         playerTimer = setTimeout(function() {
-            var url = UIR_JS + 'ParkAjax/park/' + PARK_ID + '/playersearch&scope=all&prioritize=1&include_inactive=1&q=' + encodeURIComponent(term);
+            var url = UIR_JS + 'ParkAjax/park/' + PARK_ID + '/playersearch&scope=all&prioritize=1&include_inactive=1&include_legend=1&q=' + encodeURIComponent(term);
             fetch(url).then(function(r) { return r.json(); }).then(function(data) {
                 var el = gid('pk-award-player-results');
                 el.innerHTML = (data && data.length)
                     ? data.map(function(p) {
                         return '<div class="pk-ac-item" tabindex="-1" data-id="' + p.MundaneId + '" data-name="' + encodeURIComponent(p.Persona) + '">'
                             + escHtml(p.Persona) + ' <span style="color:#a0aec0;font-size:11px">(' + escHtml(p.KAbbr||'') + ':' + escHtml(p.PAbbr||'') + ')</span>'
-                            + (p.Active === 0 ? ' <span style="color:#c53030;font-size:10px;font-weight:600">(Inactive)</span>' : '') + '</div>';
+                            + (p.Legend ? ' <span class="legend-pill">Legend</span>' : '')
+                            + (p.Active === 0 && !p.Legend ? ' <span style="color:#c53030;font-size:10px;font-weight:600">(Inactive)</span>' : '') + '</div>';
                     }).join('')
                     : '<div class="pk-ac-item" style="color:#a0aec0;cursor:default">No players found</div>';
                 pkFixedAcPosition(gid('pk-award-player-text'), el);
@@ -7509,15 +8487,16 @@ $(document).ready(function() {
         if (term.length < 2) { gid('pk-award-givenby-results').classList.remove('pk-ac-open'); return; }
         clearTimeout(givenByTimer);
         givenByTimer = setTimeout(function() {
-            var url = UIR_JS + 'ParkAjax/park/' + PkConfig.parkId + '/playersearch&scope=all&prioritize=1&include_inactive=1&include_suspended=1&q=' + encodeURIComponent(term);
+            var url = UIR_JS + 'ParkAjax/park/' + PkConfig.parkId + '/playersearch&scope=all&prioritize=1&include_inactive=1&include_suspended=1&include_legend=1&q=' + encodeURIComponent(term);
             fetch(url).then(function(r) { return r.json(); }).then(function(data) {
                 var el = gid('pk-award-givenby-results');
                 el.innerHTML = (data && data.length)
                     ? data.map(function(p) {
                         return '<div class="pk-ac-item" tabindex="-1" data-id="' + p.MundaneId + '" data-name="' + encodeURIComponent(p.Persona) + '">'
                             + escHtml(p.Persona) + ' <span style="color:#a0aec0;font-size:11px">(' + escHtml(p.KAbbr||'') + ':' + escHtml(p.PAbbr||'') + ')</span>'
-                            + (p.Active === 0 ? ' <span style="color:#c53030;font-size:10px;font-weight:600">(Inactive)</span>' : '')
-                            + (p.Suspended   ? ' <span style="color:#c53030;font-size:10px;font-weight:600">(Banned)</span>'   : '') + '</div>';
+                            + (p.Legend ? ' <span class="legend-pill">Legend</span>' : '')
+                            + (p.Active === 0 && !p.Legend ? ' <span style="color:#c53030;font-size:10px;font-weight:600">(Inactive)</span>' : '')
+                            + (p.Suspended && !p.Legend ? ' <span style="color:#c53030;font-size:10px;font-weight:600">(Banned)</span>'   : '') + '</div>';
                     }).join('')
                     : '<div class="pk-ac-item" style="color:#a0aec0;cursor:default">No results</div>';
                 pkFixedAcPosition(gid('pk-award-givenby-text'), el);
@@ -7535,15 +8514,24 @@ $(document).ready(function() {
     });
 
     // Given At — location search
+    // Changing the date changes which events match, so search again -- but only
+    // while nothing is picked, or the input handler would clear the choice.
+    if (gid('pk-award-date')) gid('pk-award-date').addEventListener('change', function() {
+        var t = gid('pk-award-givenat-text');
+        if (t && t.value.trim().length >= 2 && !pkHasGivenAt()) t.dispatchEvent(new Event('input'));
+    });
     gid('pk-award-givenat-text').addEventListener('input', function() {
         var term = this.value.trim();
-        if (term.length < 2) { gid('pk-award-givenat-results').classList.remove('pk-ac-open'); return; }
         clearTimeout(givenAtTimer);
         gid('pk-award-park-id').value    = '0';
         gid('pk-award-kingdom-id').value = '0';
         gid('pk-award-event-id').value   = '0';
+        checkRequired();
+        if (term.length < 2) { gid('pk-award-givenat-results').classList.remove('pk-ac-open'); return; }
         givenAtTimer = setTimeout(function() {
-            var today = new Date().toISOString().slice(0, 10);
+            // Events are matched on the AWARD's date, not today's: an award is usually
+            // entered after the event has ended. Blank date falls back to local today.
+            var today = (gid('pk-award-date') && gid('pk-award-date').value) || new Date().toLocaleDateString('en-CA');
             var url = SEARCH_URL + '?Action=Search%2FLocation&name=' + encodeURIComponent(term) + '&date=' + today + '&limit=6';
             fetch(url).then(function(r) { return r.json(); }).then(function(data) {
                 var el = gid('pk-award-givenat-results');
@@ -7565,6 +8553,7 @@ $(document).ready(function() {
         gid('pk-award-park-id').value         = item.dataset.pid || '0';
         gid('pk-award-kingdom-id').value      = item.dataset.kid || '0';
         gid('pk-award-event-id').value        = item.dataset.eid || '0';
+        checkRequired();
         this.classList.remove('pk-ac-open');
     });
 
@@ -7588,13 +8577,16 @@ $(document).ready(function() {
     window.pkOpenAwardModal = function() {
         var today = new Date();
         pkPlayerRanks = {};
+        pkGrantRank = null;
         gid('pk-award-error').style.display      = 'none';
         gid('pk-award-error').textContent        = '';
         gid('pk-award-success').style.display    = 'none';
+        orkSetAwardCourtNote(gid('pk-award-court-note'), '', 0);
         gid('pk-award-player-text').value        = '';
         gid('pk-award-player-id').value          = '';
         gid('pk-award-player-results').classList.remove('pk-ac-open');
         gid('pk-award-note').value               = '';
+        if (window.orkMonarchyOnlyNoteHint) orkMonarchyOnlyNoteHint(gid('pk-award-note'), false);
         gid('pk-award-char-count').textContent   = '400 characters remaining';
         gid('pk-award-char-count').classList.remove('pk-char-warn');
         gid('pk-award-givenby-text').value       = '';
@@ -7624,7 +8616,25 @@ $(document).ready(function() {
         gid('pk-award-overlay').classList.remove('pk-open');
         document.body.style.overflow = '';
         pkActiveRecId = null;
+        // The print run belongs to one sitting of the modal.
+        pkPrintIds = [];
+        orkSetAwardPrintLink(gid('pk-award-print-link'), null);
+        orkSetAwardPrintRun(gid('pk-award-print-run'), UIR_JS, [], 0);
     };
+
+    // Scrollery print-after-grant: awards ids of every printable award saved while
+    // the modal has been open, oldest first, and the print-tab size the server sent.
+    var pkPrintIds   = [];
+    var pkPrintChunk = 0;
+    function pkNotePrintable(info) {
+        if (info.printable && info.awardsId) {
+            pkPrintIds.push(info.awardsId);
+            if (info.printChunk) pkPrintChunk = info.printChunk;
+        }
+        orkSetAwardPrintLink(gid('pk-award-print-link'),
+            (info.printable && info.awardsId) ? orkScrollPrintUrl(UIR_JS, info.awardsId) : null);
+        orkSetAwardPrintRun(gid('pk-award-print-run'), UIR_JS, pkPrintIds, pkPrintChunk);
+    }
 
     // Track the recommendation that triggered the current award modal open
     var pkActiveRecId = null;
@@ -7646,18 +8656,17 @@ $(document).ready(function() {
                     if (curAward) buildRankPills(curAward);
                 }).catch(function(err) { if (err.name !== 'AbortError') console.warn('[revised.js] fetch failed:', err); });
         }
+        var recRank = parseInt(rec.Rank, 10) || 0;
+        pkGrantRank = (rec.KingdomAwardId && recRank > 0) ? { awardId: rec.KingdomAwardId, rank: recRank } : null;
         if (rec.KingdomAwardId) {
             var sel = gid('pk-award-select');
             sel.value = String(rec.KingdomAwardId);
             sel.dispatchEvent(new Event('change'));
         }
-        if (rec.Rank) {
-            setTimeout(function() {
-                var pill = document.querySelector('#pk-rank-pills .pk-rank-pill[data-rank="' + rec.Rank + '"]');
-                if (pill) pill.click();
-            }, 0);
-        }
-        if (rec.Reason) {
+        // Monarchy Only: the reason is officer-only and never becomes the public note.
+        var recMo = (parseInt(rec.MonarchyOnlyLevel, 10) || 0) !== 0;
+        if (window.orkMonarchyOnlyNoteHint) orkMonarchyOnlyNoteHint(gid('pk-award-note'), recMo);
+        if (rec.Reason && !recMo) {
             var noteEl = gid('pk-award-note');
             noteEl.value = rec.Reason;
             var rem = AWARD_NOTE_MAX_CHARS - rec.Reason.length;
@@ -7668,19 +8677,33 @@ $(document).ready(function() {
         pkActiveRecId = rec.RecommendationsId || null;
     };
 
+    // The rec outcome of the last save, read from Admin/player addaward's headers
+    // (pkDoSave). The server closes the rec as GRANTED itself, and only when the
+    // award just saved backs it; the client never claims a grant.
+    var pkLastRecResult = null;
+
+    // Runs only after the award from "Give from rec" saved. Nothing is posted: the
+    // save already closed the rec (or left it open, with the reason in the header).
     function pkAutoDismissRec() {
         var id = pkActiveRecId;
+        var res = pkLastRecResult;
         pkActiveRecId = null;
+        pkGrantRank = null;
+        pkLastRecResult = null;
         if (!id) return;
         var row = document.querySelector('#pk-recs-tbody .pk-rec-row[data-rec-id="' + id + '"]');
-        var fd = new FormData();
-        fd.append('RecommendationsId', id);
-        fetch(PkConfig.uir + 'ParkAjax/park/' + PkConfig.parkId + '/dismissrecommendation', { method: 'POST', body: fd })
-            .then(function(r) { return r.json(); })
-            .then(function(d) {
-                if (d.status === 0 && row) { row.classList.add('pk-rec-dismissed'); setTimeout(function() { row.remove(); }, 600); }
-            })
-            .catch(function(err) { if (err.name !== 'AbortError') console.warn('[revised.js] autoDismissRec failed:', err); });
+        if (res && res.closed) {
+            if (row) { row.classList.add('pk-rec-dismissed'); setTimeout(function() { row.remove(); }, 600); }
+            return;
+        }
+        if (res && res.error) {
+            // Inline, after the save callbacks have reset the modal (no native dialog).
+            var msg = 'Award saved. The recommendation was left open: ' + res.error + '.';
+            setTimeout(function() {
+                var errEl = gid('pk-award-error');
+                if (errEl) { errEl.textContent = msg; errEl.style.display = 'block'; }
+            }, 0);
+        }
     }
 
     // Recommendations tab: grant + dismiss
@@ -7694,11 +8717,11 @@ $(document).ready(function() {
         if (dimBtn && dimBtn.closest('#pk-tab-recommendations')) {
             if (!dimBtn.dataset.confirm) {
                 dimBtn.dataset.confirm = '1';
-                dimBtn.textContent = 'Confirm Delete?';
+                dimBtn.textContent = 'Confirm Dismiss?';
                 dimBtn.classList.add('pk-rec-dismiss-confirm');
                 dimBtn._confirmTimer = setTimeout(function() {
                     dimBtn.dataset.confirm = '';
-                    dimBtn.textContent = 'Delete';
+                    dimBtn.textContent = 'Dismiss';
                     dimBtn.classList.remove('pk-rec-dismiss-confirm');
                 }, 3000);
                 return;
@@ -7715,7 +8738,7 @@ $(document).ready(function() {
                     if (d.status === 0) {
                         if (row) { row.classList.add('pk-rec-dismissed'); setTimeout(function() { row.remove(); }, 600); }
                     } else {
-                        alert(d.error || 'Failed to delete recommendation.');
+                        alert(d.error || 'Failed to dismiss recommendation.');
                     }
                 })
                 .catch(function() { alert('Network error.'); });
@@ -7780,6 +8803,7 @@ $(document).ready(function() {
         gid('pk-award-rank-row').style.display   = 'none';
         gid('pk-rank-pills').innerHTML           = '';
         gid('pk-award-note').value               = '';
+        if (window.orkMonarchyOnlyNoteHint) orkMonarchyOnlyNoteHint(gid('pk-award-note'), false);
         gid('pk-award-char-count').textContent   = '400 characters remaining';
         gid('pk-award-char-count').classList.remove('pk-char-warn');
         gid('pk-award-info-line').innerHTML      = '';
@@ -7818,6 +8842,11 @@ $(document).ready(function() {
         if (!awardId)  { errEl.textContent = 'Please select an award.';             errEl.style.display = 'block'; return; }
         if (!giverId)  { errEl.textContent = 'Please select who gave this award.';  errEl.style.display = 'block'; return; }
         if (!date)     { errEl.textContent = 'Please enter the award date.';        errEl.style.display = 'block'; return; }
+        if (!pkHasGivenAt()) {
+            errEl.textContent = 'Please choose where this award was given, from the list.';
+            errEl.style.display = 'block';
+            return;
+        }
 
         var fd = new FormData();
         fd.append('KingdomAwardId', awardId);
@@ -7827,6 +8856,7 @@ $(document).ready(function() {
         fd.append('KingdomId',      gid('pk-award-kingdom-id').value || '0');
         fd.append('EventId',        gid('pk-award-event-id').value   || '0');
         fd.append('Note',           gid('pk-award-note').value       || '');
+        if (pkActiveRecId) fd.append('RecommendationsId', String(pkActiveRecId));
         var rank = gid('pk-award-rank-val').value;
         if (rank) fd.append('Rank', rank);
         var customName = gid('pk-award-custom-name') ? gid('pk-award-custom-name').value.trim() : '';
@@ -7839,11 +8869,28 @@ $(document).ready(function() {
         var btnHTML = btn.innerHTML;
         btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
 
+        var who = gid('pk-award-player-text').value.trim();
+        orkSetAwardCourtNote(gid('pk-award-court-note'), '', 0);
+
         var saveUrl = UIR_JS + 'Admin/player/' + playerId + '/addaward';
         fetch(saveUrl, { method: 'POST', body: fd })
             .then(function(resp) {
                 if (!resp.ok) throw new Error('Server returned ' + resp.status);
+                if (window.orkMonarchyOnlyCheckWithheld) orkMonarchyOnlyCheckWithheld(resp);
+                // Admin/player answers with a whole rendered admin page, so there is no
+                // body worth parsing -- a server-side refusal used to be reported here as
+                // a successful grant. Controller_Admin::reject_award_grant() echoes the
+                // message in a header for exactly this.
+                var refused = resp.headers.get('X-Award-Error');
+                if (refused) throw new Error(refused);
+                var recClosed = resp.headers.get('X-Ork-Rec-Closed');
+                pkLastRecResult = recClosed === null ? null
+                    : { closed: recClosed === '1', error: resp.headers.get('X-Ork-Rec-Error') || '' };
+                var info = orkAwardGrantHeaders(resp);
+                pkNotePrintable(info);
                 onSuccess();
+                // Named: "Add + New Player" has already cleared the player by now.
+                orkSetAwardCourtNote(gid('pk-award-court-note'), who, info.courtLines);
             })
             .catch(function(err) {
                 errEl.textContent = 'Save failed: ' + err.message;
@@ -7939,8 +8986,11 @@ $(document).ready(function() {
         if (hint) hint.textContent = '— Select a rank of the award to recommend. Green ranks have already been awarded. You can suggest a rank higher than their next if you believe they have achieved it.';
         var maxRank  = /zodiac/i.test(opt.textContent) ? 12 : 10;
         var held     = tnHeldRank(pkRecRanks, opt, baseAwardId);
+        // Informational only: never changes the suggested rank above.
+        tnSiblingLadderNote(wrap, pkRecRanks, opt.value, 'pk-rec');
         var suggested = Math.min(held + 1, maxRank);
         wrap.dataset.rankHeld = held;
+        tnTopRankHint(hint, held, maxRank, 'recommend');
         for (var r = 1; r <= maxRank; r++) {
             var pill = document.createElement('button');
             pill.type = 'button';
@@ -7973,8 +9023,16 @@ $(document).ready(function() {
     }
 
     // Player search
+    // Monarchy Only eligibility follows the PICKED recipient (this search is
+    // kingdom-wide, so the recipient need not be of this park).
+    function pkMoRecheck(recipientId) {
+        if (window.orkMonarchyOnlyRecheck) {
+            window.orkMonarchyOnlyRecheck(gid('pk-rec-monarchy'), UIR_JS + 'ParkAjax/park/' + PkConfig.parkId + '/monarchyonlyeligible', recipientId);
+        }
+    }
     gid('pk-rec-player-text').addEventListener('input', function() {
         gid('pk-rec-player-id').value = '';
+        pkMoRecheck(0);
         checkRequired();
         var term = this.value.trim();
         clearTimeout(playerTimer);
@@ -8000,6 +9058,7 @@ $(document).ready(function() {
         gid('pk-rec-player-text').value = decodeURIComponent(item.dataset.name);
         gid('pk-rec-player-id').value   = item.dataset.id;
         this.classList.remove('pk-ac-open');
+        pkMoRecheck(item.dataset.id);
         pkRecRanks = {};
         fetch(UIR_JS + 'PlayerAjax/player/' + item.dataset.id + '/awardranks')
             .then(function(r) { return r.json(); })
@@ -8031,6 +9090,8 @@ $(document).ready(function() {
         gid('pk-rec-reason').value          = '';
         gid('pk-rec-char-count').textContent = '400 characters remaining';
         var pkAnonEl = gid('pk-rec-anon'); if (pkAnonEl) pkAnonEl.checked = false;
+        var pkMoEl = gid('pk-rec-monarchy'); if (pkMoEl) pkMoEl.checked = false;
+        pkMoRecheck(0);
         pkRecRanks = {};
         checkRequired();
         gid('pk-rec-overlay').classList.add('pk-open');
@@ -8068,6 +9129,7 @@ $(document).ready(function() {
             if (rank) fd.append('Rank', rank);
             var anonEl = gid('pk-rec-anon');
             if (anonEl && anonEl.checked) fd.append('Anonymous', 1);
+            var moEl = gid('pk-rec-monarchy'); if (moEl && moEl.checked) fd.append('MonarchyOnly', '1');
             btn.disabled = true;
             btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
             if (warnEl) warnEl.style.display = 'none';
@@ -8085,6 +9147,9 @@ $(document).ready(function() {
                         gid('pk-rec-rank-pills').innerHTML = '';
                         gid('pk-rec-reason').value = '';
                         gid('pk-rec-char-count').textContent = '400 characters remaining';
+                        var pkAnonElS = gid('pk-rec-anon'); if (pkAnonElS) pkAnonElS.checked = false;
+                        var pkMoElS = gid('pk-rec-monarchy'); if (pkMoElS) pkMoElS.checked = false;
+                        pkMoRecheck(0);
                         pkRecRanks = {};
                         setTimeout(function() { gid('pk-rec-success').style.display = 'none'; }, 3000);
                     } else {
@@ -8395,6 +9460,8 @@ $(document).ready(function() {
         row.className = pkCiClassName(officerOnly, localsOnly);
         row.innerHTML = pkCiRowCellsHtml(name, startVal, officerOnly, localsOnly, color);
         if (typeof pkFilters !== 'undefined' && pkFilters['calendar-item'] === false) row.style.display = 'none';
+        // Replacing className dropped the paging class, so put the current page back.
+        if (window.jQuery) pkPaginate(jQuery('#pk-events-table'), jQuery('#pk-events-table').data('pk-page') || 1);
         return true;
     }
 
@@ -8634,8 +9701,12 @@ $(document).ready(function() {
 
         function evAttendedIds() {
             var ids = {};
-            document.querySelectorAll('#ev-attendance-table tbody tr[data-mundane-id]').forEach(function(tr) {
-                ids[parseInt(tr.dataset.mundaneId, 10)] = true;
+            // DataTables only keeps the current page in the DOM — ask it for every row.
+            var trs = window._evAttDt
+                ? window._evAttDt.rows().nodes().toArray()
+                : document.querySelectorAll('#ev-attendance-table tbody tr[data-mundane-id]');
+            Array.prototype.forEach.call(trs, function(tr) {
+                if (tr.dataset.mundaneId) ids[parseInt(tr.dataset.mundaneId, 10)] = true;
             });
             return ids;
         }
@@ -8881,6 +9952,9 @@ $(document).ready(function() {
         if (_evEditSaveBtn) _evEditSaveBtn.disabled = true;
     };
     window.evCloseEditModal = function() {
+        // Escape anywhere on the page calls this; a closed modal has nothing to discard.
+        var editOverlay = document.getElementById('ev-edit-modal');
+        if (!editOverlay || !editOverlay.classList.contains('ev-modal-open')) return;
         if (_evEditSaveBtn && !_evEditSaveBtn.disabled) {
             pnConfirm({ title: 'Unsaved Changes', message: 'You have unsaved changes. Discard them?', confirmText: 'Discard', danger: true }, function() {
                 evRestoreEditForm();
@@ -8916,7 +9990,13 @@ $(document).ready(function() {
         var n = parseFloat(val);
         if (n > 0) localStorage.setItem('ev_credits_default', n);
     }
+    // "Online?" switches on the event add forms: default off, no park-day lookup.
+    var evAddOnline = ornOnlineSwitch(document.getElementById('ev-att-online-switch'),
+        { initial: false, input: document.getElementById('ev-att-online') });
+    var evCheckinOnline = ornOnlineSwitch(document.getElementById('ev-checkin-online-switch'),
+        { initial: false, input: document.getElementById('ev-checkin-online') });
     window.evOpenCheckinModal = function(mundaneId, personaName, classId) {
+        if (evCheckinOnline) evCheckinOnline.set(false);
         document.getElementById('ev-checkin-mundane-id').value = mundaneId;
         document.getElementById('ev-checkin-name').textContent = personaName;
         var creditsInput = document.querySelector('#ev-checkin-form [name="Credits"]');
@@ -8946,6 +10026,8 @@ $(document).ready(function() {
         fd.append('ClassId', classId);
         fd.append('Credits', evGetSavedCredits());
         fd.append('AttendanceDate', new Date().toISOString().slice(0, 10));
+        // Honour the add form's Online? switch.
+        fd.append('Online', evAddOnline && evAddOnline.get() ? '1' : '0');
         fetch(EvConfig.uir + 'EventAjax/add_attendance/' + EvConfig.eventId + '/' + EvConfig.detailId, { method: 'POST', body: fd })
         .then(function(r) { return r.json(); })
         .then(function(data) {
@@ -8975,8 +10057,9 @@ $(document).ready(function() {
         var delUrl = EvConfig.uir + 'AttendanceAjax/attendance/' + att.AttendanceId + '/delete';
         var kingCell = att.KingdomId ? '<a href="' + EvConfig.uir + 'Kingdom/profile/' + att.KingdomId + '">' + escHtml(att.KingdomName || '') + '</a>' : escHtml(att.KingdomName || '');
         var parkCell = att.ParkId    ? '<a href="' + EvConfig.uir + 'Park/profile/'    + att.ParkId    + '">' + escHtml(att.ParkName    || '') + '</a>' : escHtml(att.ParkName    || '');
-        var newRow = '<tr data-att-id="' + att.AttendanceId + '" data-mundane-id="' + att.MundaneId + '" data-att-class="' + (att.ClassId || '') + '" data-att-date="' + escHtml(att.Date || '') + '">' +
-            '<td><a href="' + EvConfig.uir + 'Player/profile/' + att.MundaneId + '">' + escHtml(att.Persona || '') + '</a></td>' +
+        var isOnline = parseInt(att.Online, 10) === 1;
+        var newRow = '<tr data-att-id="' + att.AttendanceId + '" data-mundane-id="' + att.MundaneId + '" data-att-class="' + (att.ClassId || '') + '" data-att-date="' + escHtml(att.Date || '') + '" data-online="' + (isOnline ? 1 : 0) + '">' +
+            '<td><a href="' + EvConfig.uir + 'Player/profile/' + att.MundaneId + '">' + escHtml(att.Persona || '') + '</a>' + (isOnline ? ' ' + ornOnlineBadge() : '') + '</td>' +
             '<td>' + kingCell + '</td>' +
             '<td>' + parkCell + '</td>' +
             '<td class="ev-class-cell">' + escHtml(att.ClassName || '') + '</td>' +
@@ -9111,9 +10194,7 @@ $(document).ready(function() {
                 if (creditsField) creditsField.value = evGetSavedCredits();
                 $('#ev-PlayerName').val('');
                 $('#ev-MundaneId').val('');
-
-                var tabCount = document.querySelector('[data-tab="ev-tab-attendance"] .ev-tab-count');
-                if (tabCount) { tabCount.textContent = '(' + ((parseInt(tabCount.textContent.replace(/[^0-9]/g, '')) || 0) + 1) + ')'; }
+                // Tab badge is bumped once, inside evAppendAttendanceRow().
             } else {
                 var errorDiv = document.querySelector('.ev-att-form .ev-error') || document.createElement('div');
                 errorDiv.className = 'ev-error';
@@ -9133,6 +10214,52 @@ $(document).ready(function() {
             submitBtn.disabled = !(pid && parseInt(pid.value, 10) > 0 && cls && cls.value && cred && parseFloat(cred.value) > 0);
         });
     };
+
+    // ---- Staff changes ----
+    // evOnStaffChanged(fn) registers fn to run after every staff save or removal
+    // with the fresh staff list [{MundaneId, Persona, RoleName, LeadCategories}],
+    // read from the staff table; EvConfig.staffList is replaced with that list.
+    var evStaffChangedFns = [];
+    window.evOnStaffChanged = function(fn) {
+        if (typeof fn === 'function') evStaffChangedFns.push(fn);
+    };
+    function evStaffRowLeads(row) {
+        try {
+            var cats = JSON.parse(row.getAttribute('data-lead-categories') || '[]');
+            return Array.isArray(cats) ? cats : [];
+        } catch (e) { return []; }
+    }
+    function evNotifyStaffChanged() {
+        var list = [];
+        document.querySelectorAll('#ev-staff-tbody tr[id^="ev-staff-row-"]').forEach(function(row) {
+            list.push({
+                MundaneId:      parseInt(row.getAttribute('data-mundane-id'), 10) || 0,
+                Persona:        row.getAttribute('data-persona') || '',
+                RoleName:       row.getAttribute('data-role') || '',
+                LeadCategories: evStaffRowLeads(row)
+            });
+        });
+        EvConfig.staffList = list;
+        evStaffChangedFns.forEach(function(fn) {
+            try { fn(list); } catch (e) { if (window.console) console.error(e); }
+        });
+    }
+    // "Added as lead on 2 items. Removed as lead from 1 item." (empty when nothing changed).
+    function evStaffLeadNote(added, removed) {
+        var el = document.getElementById('ev-staff-lead-note');
+        if (!el) return;
+        var items = function(n) { return n + (n === 1 ? ' item' : ' items'); };
+        var parts = [];
+        if (added > 0)   parts.push('Added as lead on ' + items(added) + '.');
+        if (removed > 0) parts.push('Removed as lead from ' + items(removed) + '.');
+        el.textContent = parts.join(' ');
+        // The Schedule views re-read the page through evOnStaffChanged (evb-view.js).
+    }
+    // A message under the Staff table (no native dialogs).
+    function evStaffNoteText(msg) {
+        var el = document.getElementById('ev-staff-lead-note');
+        if (el) el.textContent = msg;
+    }
 
     // ---- Staff Modal ----
     if (EvConfig.canManageStaff || EvConfig.canManageSchedule || EvConfig.canManageFeast) {
@@ -9160,6 +10287,11 @@ $(document).ready(function() {
             gid('ev-staff-can-attendance').checked = editing ? !!prefill.canAttendance : false;
             if (gid('ev-staff-can-schedule')) gid('ev-staff-can-schedule').checked = editing ? !!prefill.canSchedule : false;
             if (gid('ev-staff-can-feast'))    gid('ev-staff-can-feast').checked    = editing ? !!prefill.canFeast    : false;
+            var leads = (editing && prefill.leadCategories) || [];
+            modal.querySelectorAll('#ev-staff-lead-cats .evb-cat-toggle').forEach(function(t) {
+                t.setAttribute('aria-pressed', leads.indexOf(t.getAttribute('data-category')) !== -1 ? 'true' : 'false');
+            });
+            if (gid('ev-staff-lead-note')) gid('ev-staff-lead-note').textContent = '';
             gid('ev-staff-error').style.display = 'none';
             gid('ev-staff-ac').classList.remove('kn-ac-open');
             // Title + submit-button copy switch on mode.
@@ -9185,9 +10317,30 @@ $(document).ready(function() {
                 canManage:     row.getAttribute('data-manage')     === '1',
                 canAttendance: row.getAttribute('data-attendance') === '1',
                 canSchedule:   row.getAttribute('data-schedule')   === '1',
-                canFeast:      row.getAttribute('data-feast')      === '1'
+                canFeast:      row.getAttribute('data-feast')      === '1',
+                leadCategories: evStaffRowLeads(row)
             });
         };
+
+        var leadCatsEl = gid('ev-staff-lead-cats');
+        if (leadCatsEl) {
+            leadCatsEl.addEventListener('click', function(e) {
+                var t = e.target.closest('.evb-cat-toggle');
+                if (!t) return;
+                t.setAttribute('aria-pressed', t.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
+            });
+        }
+
+        // The "Leads" cell, matching the PHP-rendered one in the staff table.
+        function evStaffLeadsCell(cats) {
+            if (!cats || !cats.length) return '<td class="evb-staff-leads"><span class="evb-staff-none">&mdash;</span></td>';
+            var byName = {};
+            (EvConfig.scheduleCategories || []).forEach(function(c) { byName[c.name] = c; });
+            return '<td class="evb-staff-leads">' + cats.map(function(name) {
+                var bold = (byName[name] && byName[name].bold) || '#616161';
+                return '<span class="evb-cat-chip" data-category="' + escHtmlSt(name) + '" style="--evb-cat:' + escHtmlSt(bold) + '">' + escHtmlSt(name) + '</span>';
+            }).join('') + '</td>';
+        }
 
         window.evCloseStaffModal = function() {
             var modal = gid('ev-staff-modal');
@@ -9360,6 +10513,14 @@ $(document).ready(function() {
             fd.append('CanAttendance', canAtt);
             fd.append('CanSchedule',   canSched);
             fd.append('CanFeast',      canFeast);
+            // Always sent (possibly empty), so the save sets exactly the pressed set.
+            if (leadCatsEl) {
+                var leadCats = [];
+                leadCatsEl.querySelectorAll('.evb-cat-toggle[aria-pressed="true"]').forEach(function(t) {
+                    leadCats.push(t.getAttribute('data-category'));
+                });
+                fd.append('LeadCategories', JSON.stringify(leadCats));
+            }
             // Editing? Send the staff row id so the backend does an UPDATE
             // instead of an INSERT. ork_event_staff has no UNIQUE constraint
             // on (detail_id, mundane_id) yet, so a bare insert-upsert makes
@@ -9384,9 +10545,11 @@ $(document).ready(function() {
                         + ' data-manage="'     + (s.CanManage     ? 1 : 0) + '"'
                         + ' data-attendance="' + (s.CanAttendance ? 1 : 0) + '"'
                         + ' data-schedule="'   + (s.CanSchedule   ? 1 : 0) + '"'
-                        + ' data-feast="'      + (s.CanFeast      ? 1 : 0) + '">' +
+                        + ' data-feast="'      + (s.CanFeast      ? 1 : 0) + '"'
+                        + ' data-lead-categories="' + escHtmlSt(JSON.stringify(s.LeadCategories || [])) + '">' +
                         '<td><a href="' + EvConfig.uir + 'Player/profile/' + s.MundaneId + '">' + escHtmlSt(s.Persona || '') + '</a></td>' +
                         '<td>' + escHtmlSt(s.RoleName || '') + '</td>' +
+                        evStaffLeadsCell(s.LeadCategories) +
                         '<td>' + (s.CanManage ? chk : x) + '</td>' +
                         '<td>' + (s.CanAttendance ? chk : x) + '</td>' +
                         '<td>' + (s.CanSchedule ? chk : x) + '</td>' +
@@ -9423,6 +10586,8 @@ $(document).ready(function() {
                             }
                         });
                     }
+                    evStaffLeadNote(data.leadsAdded || 0, data.leadsRemoved || 0);
+                    evNotifyStaffChanged();
                 } else {
                     errEl.textContent = data.error || 'An error occurred.';
                     errEl.style.display = 'block';
@@ -9444,6 +10609,9 @@ $(document).ready(function() {
         window.evShowScheduleSaveButtons = function(mode) {
             var secondaries = document.querySelectorAll('#ev-schedule-modal .ev-sched-save-secondary');
             secondaries.forEach(function(b) { b.style.display = (mode === 'add') ? '' : 'none'; });
+            // Delete exists only for an item that is already saved.
+            var del = gid('ev-sched-delete-btn');
+            if (del) del.style.display = (mode === 'edit') ? '' : 'none';
         };
 
         window.evRemoveStaff = function(btn, staffId) {
@@ -9488,19 +10656,53 @@ $(document).ready(function() {
                             }
                         }
                     });
+                    evStaffLeadNote(0, data.leadsRemoved || 0);
+                    evNotifyStaffChanged();
                 } else {
-                    alert(data.error || 'Could not remove staff member.');
+                    evStaffNoteText(data.error || 'Could not remove staff member.');
                 }
             })
-            .catch(function(err) { alert('Request failed: ' + err.message); });
+            .catch(function(err) { evStaffNoteText('Request failed: ' + err.message); });
             }, { title: 'Remove Staff Member', okLabel: 'Remove' });
         };
 
         // ---- Schedule modal ----
 
         // --- Schedule leads state & helpers ---
+        // [{MundaneId, Persona, Auto}]: Auto marks a lead filled in from its
+        // category; every save posts it back so the server keeps it.
         var evSchedLeads = [];
         var evSchedLeadAcTimer = null;
+        // MundaneIds of auto-filled leads removed by hand while adding an item: the
+        // category does not fill them in again (the quick line's rule).
+        var evSchedRemovedAuto = {};
+
+        // Add a lead by hand; someone already filled in from the category becomes hand-picked.
+        function evAddSchedLead(mundaneId, persona) {
+            var have = evSchedLeads.filter(function(l) { return l.MundaneId === mundaneId; })[0];
+            if (have) have.Auto = false;
+            else evSchedLeads.push({ MundaneId: mundaneId, Persona: persona, Auto: false });
+            evRenderSchedLeads();
+            evRefreshStaffQuickAdd();
+        }
+
+        // The primary category's leads, the rule on every entry path: the leads
+        // picked by hand stay, and the auto-filled ones are the category's
+        // (EvBoardCore.swapAutoLeads). Adding an item, an auto lead removed by
+        // hand is not filled in again.
+        window.evSchedApplyCategoryLeads = function() {
+            var mode = gid('ev-sched-mode'), cat = gid('ev-sched-category');
+            if (!mode || !cat || !window.EvBoardCore) return;
+            if (mode.value !== 'edit' && mode.value !== 'add') return;
+            var staff = EvConfig.staffList || [], name = cat.value || 'Other';
+            evSchedLeads = EvBoardCore.swapAutoLeads(evSchedLeads, staff, name);
+            if (mode.value === 'add') {
+                evSchedLeads = evSchedLeads.filter(function(l) { return !(l.Auto && evSchedRemovedAuto[+l.MundaneId]); });
+            }
+            evRenderSchedLeads();
+            evRefreshStaffQuickAdd();
+        };
+        if (gid('ev-sched-category')) gid('ev-sched-category').addEventListener('change', window.evSchedApplyCategoryLeads);
 
         function evSchedLeadsCell(leads) {
             if (!leads || !leads.length) return '';
@@ -9519,12 +10721,14 @@ $(document).ready(function() {
             list.innerHTML = evSchedLeads.map(function(l) {
                 return '<span style="display:inline-flex;align-items:center;gap:4px;background:#e2e8f0;color:#2d3748;border-radius:4px;padding:3px 8px;font-size:12px">' +
                     escHtmlSt(l.Persona) +
+                    (l.Auto ? '<span style="font-size:10px;color:#718096" data-tip="Leads this category">auto</span>' : '') +
                     '<button type="button" onclick="evRemoveSchedLead(' + l.MundaneId + ')" style="background:none;border:none;cursor:pointer;color:#718096;font-size:13px;padding:0;margin-left:2px;line-height:1">&times;</button>' +
                     '</span>';
             }).join('');
         }
 
         window.evRemoveSchedLead = function(mundaneId) {
+            evSchedLeads.forEach(function(l) { if (l.MundaneId === mundaneId && l.Auto) evSchedRemovedAuto[+mundaneId] = true; });
             evSchedLeads = evSchedLeads.filter(function(l) { return l.MundaneId !== mundaneId; });
             evRenderSchedLeads();
             evRefreshStaffQuickAdd();
@@ -9536,6 +10740,7 @@ $(document).ready(function() {
         // so feast items opened for edit showed no leads.
         window.evSetSchedLeads = function(leads) {
             evSchedLeads = Array.isArray(leads) ? leads : [];
+            evSchedRemovedAuto = {};
             evRenderSchedLeads();
         };
 
@@ -9567,12 +10772,7 @@ $(document).ready(function() {
         };
 
         window.evStaffQuickAddLead = function(mundaneId, encodedName) {
-            var name = decodeURIComponent(encodedName);
-            if (!evSchedLeads.some(function(l) { return l.MundaneId === mundaneId; })) {
-                evSchedLeads.push({ MundaneId: mundaneId, Persona: name });
-                evRenderSchedLeads();
-                evRefreshStaffQuickAdd();
-            }
+            evAddSchedLead(mundaneId, decodeURIComponent(encodedName));
         };
 
         // Lead player autocomplete
@@ -9642,9 +10842,8 @@ $(document).ready(function() {
                 var name = decodeURIComponent(item.dataset.name);
                 leadAcEl.classList.remove(OPEN_CLASS);
                 leadInputEl.value = '';
-                if (!mid || evSchedLeads.some(function(l) { return l.MundaneId === mid; })) return;
-                evSchedLeads.push({ MundaneId: mid, Persona: name });
-                evRenderSchedLeads();
+                if (!mid) return;
+                evAddSchedLead(mid, name);
             });
 
             leadInputEl.addEventListener('blur', function() {
@@ -9671,23 +10870,21 @@ $(document).ready(function() {
         }
 
 
-        var EV_CATEGORIES = {
-            'Administrative':    { icon: 'fa-clipboard-list', color: '#546e7a', bg: '#eceff1' },
-            'Tournament':        { icon: 'fa-trophy',          color: '#b8860b', bg: '#fffde7' },
-            'Battlegame':        { icon: 'fa-shield-alt',      color: '#c0392b', bg: '#fdecea' },
-            'Arts and Sciences': { icon: 'fa-palette',         color: '#7b1fa2', bg: '#f3e5f5' },
-            'Class':             { icon: 'fa-graduation-cap',  color: '#1565c0', bg: '#e3f2fd' },
-            'Feast and Food':    { icon: 'fa-utensils',        color: '#e65100', bg: '#fff3e0' },
-            'Court':             { icon: 'fa-crown',           color: '#4e342e', bg: '#efebe9' },
-            'Meeting':           { icon: 'fa-users',           color: '#276749', bg: '#f0fff4' },
-            'Other':             { icon: 'fa-star',            color: '#757575', bg: '#fafafa' }
-        };
+        // Category name -> {name, key, icon, color, bg, colorDark, bgDark, bold}, built from the
+        // one PHP source (EventPlanning::ScheduleCategories via EvConfig.scheduleCategories).
+        var EV_CATEGORY_ORDER = [];
+        var EV_CATEGORIES = {};
+        (EvConfig.scheduleCategories || []).forEach(function(c) {
+            EV_CATEGORY_ORDER.push(c.name);
+            EV_CATEGORIES[c.name] = c;
+        });
 
         window.evOpenScheduleModal = function() {
             var modal = gid('ev-schedule-modal');
             if (!modal) return;
             gid('ev-sched-mode').value         = 'add';
             gid('ev-sched-id').value           = '';
+            if (gid('ev-sched-seen')) gid('ev-sched-seen').value = '';
             gid('ev-sched-modal-title').textContent = 'Add Schedule Item';
             gid('ev-sched-save-label').textContent  = 'Save and Close';
             if (typeof evShowScheduleSaveButtons === 'function') evShowScheduleSaveButtons('add');
@@ -9698,7 +10895,9 @@ $(document).ready(function() {
             gid('ev-sched-description').value  = '';
             gid('ev-sched-error').style.display = 'none';
             evSchedLeads = [];
+            evSchedRemovedAuto = {};
             evRenderSchedLeads();
+            window.evSchedApplyCategoryLeads();
             // Collapse staff quick-add and refresh
             var qaList = gid('ev-sched-staff-qa-list');
             var qaChevron = gid('ev-sched-staff-qa-chevron');
@@ -9815,6 +11014,9 @@ $(document).ready(function() {
             var row = btn.closest('tr');
             gid('ev-sched-mode').value         = 'edit';
             gid('ev-sched-id').value           = scheduleId;
+            // The item's version as this page has it: the save sends it as Seen, and the
+            // server refuses the save if someone else has changed the item since.
+            if (gid('ev-sched-seen')) gid('ev-sched-seen').value = row.getAttribute('data-modified') || '';
             gid('ev-sched-modal-title').textContent = 'Edit Schedule Item';
             gid('ev-sched-save-label').textContent  = 'Save Changes';
             if (typeof evShowScheduleSaveButtons === 'function') evShowScheduleSaveButtons('edit');
@@ -9825,6 +11027,8 @@ $(document).ready(function() {
             gid('ev-sched-description').value  = row.getAttribute('data-description') || '';
             gid('ev-sched-error').style.display = 'none';
             try { evSchedLeads = JSON.parse(row.getAttribute('data-leads') || '[]'); } catch(e) { evSchedLeads = []; }
+            if (!Array.isArray(evSchedLeads)) evSchedLeads = [];
+            evSchedRemovedAuto = {};
             evRenderSchedLeads();
             // Collapse staff quick-add and refresh
             var qaList = gid('ev-sched-staff-qa-list');
@@ -9842,6 +11046,35 @@ $(document).ready(function() {
             document.body.style.overflow = 'hidden';
             setTimeout(function() { gid('ev-sched-title').focus(); }, 50);
         };
+
+        // The legacy update's refusal of a stale Seen (EventPlanning's
+        // SCHEDULE_CHANGED_ELSEWHERE). Its reply has no status or code of its own
+        // (status 1, like any invalid parameter), so it is known by this text, kept here only.
+        var EV_SCHED_CHANGED_ELSEWHERE = 'Someone else changed this item. Close this form and open it again to see their version.';
+
+        // After that refusal, re-read the page's copy in the background while the form
+        // stays open, so the item is current when the person closes and reopens it.
+        // In Edit mode the store re-reads the schedule (and says the schedule was
+        // updated); otherwise the list rows, feast cards and board take a fresh page,
+        // as leaving Edit mode does. If the read fails, everything stays as it is.
+        function evRereadAfterChangedElsewhere() {
+            var edit = window.EvBoardEdit, view = window.EvBoardView;
+            var editing = function() { return !!(edit && typeof edit.isEditing === 'function' && edit.isEditing()); };
+            if (editing()) {
+                if (typeof edit.refresh === 'function') edit.refresh();
+                return;
+            }
+            if (!view || typeof view.swapFromPage !== 'function') return;
+            fetch(location.href, { headers: { 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' })
+                .then(function(r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+                .then(function(html) {
+                    // Edit mode opened meanwhile: its store read the schedule itself and owns the board.
+                    if (editing()) return;
+                    var items = view.swapFromPage(html);
+                    if (items && typeof view.setItems === 'function') view.setItems(items);
+                })
+                .catch(function() { /* the page stays as it is */ });
+        }
 
         window.evSubmitSchedule = function(postAction) {
             postAction = postAction || 'close';
@@ -9888,7 +11121,10 @@ $(document).ready(function() {
             fd.append('EndTime',     end.replace('T', ' '));
             fd.append('Location',    loc);
             fd.append('Description', desc);
-            fd.append('Leads',       JSON.stringify(evSchedLeads));
+            // Each lead keeps its Auto flag; one added here by hand is false.
+            fd.append('Leads',       JSON.stringify(evSchedLeads.map(function(l) {
+                return { MundaneId: l.MundaneId, Persona: l.Persona, Auto: !!l.Auto };
+            })));
 
             var isEdit = gid('ev-sched-mode').value === 'edit';
             var schedId = gid('ev-sched-id').value;
@@ -9896,6 +11132,8 @@ $(document).ready(function() {
                 ? EvConfig.uir + 'EventAjax/update_schedule/' + EvConfig.eventId + '/' + EvConfig.detailId
                 : EvConfig.uir + 'EventAjax/add_schedule/' + EvConfig.eventId + '/' + EvConfig.detailId;
             if (isEdit) fd.append('ScheduleId', schedId);
+            var seenEl = gid('ev-sched-seen');
+            if (isEdit && seenEl && seenEl.value) fd.append('Seen', seenEl.value);
 
             fetch(url, {
                 method: 'POST', body: fd,
@@ -9926,18 +11164,32 @@ $(document).ready(function() {
                         '<button class="ev-edit-link" data-tip="Edit" onclick="evOpenScheduleEditModal(' + s.EventScheduleId + ',this)" style="background:none;border:none;cursor:pointer;color:#666;font-size:13px;padding:0 5px 0 0"><i class="fas fa-pencil-alt"></i></button>' +
                         '<button class="ev-del-link" data-tip="Remove" onclick="evRemoveSchedule(this,' + s.EventScheduleId + ')" style="background:none;border:none;cursor:pointer;color:#e53e3e;font-size:16px;padding:0">&times;</button>' +
                         '</td>';
+                    // The form, if it stays open, now holds the saved version.
+                    if (seenEl) seenEl.value = s.Modified || '';
                     if (isEdit) {
+                        // Every row of the item (a multi-day item has one per day it covers)
+                        // opens the form with what was just saved, its version included, so
+                        // a second save from any of them is not refused as someone else's change.
+                        var sid = parseInt(s.EventScheduleId, 10) || 0;
+                        document.querySelectorAll('tr[data-schedule-id="' + sid + '"]').forEach(function(r) {
+                            r.setAttribute('data-title',       s.Title);
+                            r.setAttribute('data-start',       (s.StartTime || '').replace(' ', 'T').substring(0, 16));
+                            r.setAttribute('data-end',         (s.EndTime || '').replace(' ', 'T').substring(0, 16));
+                            r.setAttribute('data-location',    s.Location);
+                            r.setAttribute('data-description', s.Description);
+                            r.setAttribute('data-category',           s.Category);
+                            r.setAttribute('data-secondary-category', s.SecondaryCategory || '');
+                            r.setAttribute('data-leads',              JSON.stringify(s.Leads || []));
+                            r.setAttribute('data-menu',      s.Menu == null ? '' : String(s.Menu));
+                            r.setAttribute('data-cost',      s.Cost == null ? '' : String(s.Cost));
+                            r.setAttribute('data-dietary',   s.Dietary == null ? '' : String(s.Dietary));
+                            r.setAttribute('data-allergens', s.Allergens == null ? '' : String(s.Allergens));
+                            r.setAttribute('data-modified',           s.Modified || '');
+                        });
                         var row = gid('ev-schedule-row-' + s.EventScheduleId);
                         if (row) {
-                            row.setAttribute('data-title',       s.Title);
-                            row.setAttribute('data-start',       (s.StartTime || '').replace(' ', 'T').substring(0, 16));
-                            row.setAttribute('data-end',         (s.EndTime || '').replace(' ', 'T').substring(0, 16));
-                            row.setAttribute('data-location',    s.Location);
-                            row.setAttribute('data-description', s.Description);
-                            row.setAttribute('data-category',           s.Category);
-                            row.setAttribute('data-secondary-category', s.SecondaryCategory || '');
-                            row.setAttribute('data-leads',              JSON.stringify(s.Leads || []));
-                            row.style.background = catCfg.bg;
+                            row.style.setProperty('--evb-soft', catCfg.bg);
+                            row.style.setProperty('--evb-soft-dark', catCfg.bgDark);
                             row.cells[0].innerHTML = startCell;
                             row.cells[1].innerHTML = endCell;
                             row.cells[2].innerHTML = glyphHtml + escHtmlSch(s.Title);
@@ -9957,7 +11209,13 @@ $(document).ready(function() {
                             ' data-category="' + escHtmlSch(s.Category) + '"' +
                             ' data-secondary-category="' + escHtmlSch(s.SecondaryCategory || '') + '"' +
                             ' data-leads="' + JSON.stringify(s.Leads || []).replace(/"/g,'&quot;') + '"' +
-                            ' style="background:' + catCfg.bg + '">' +
+                            // The meal fields too, so the row's own edit button opens the form with them.
+                            ' data-menu="'      + escHtmlSch(s.Menu == null ? '' : s.Menu) + '"' +
+                            ' data-cost="'      + escHtmlSch(s.Cost == null ? '' : s.Cost) + '"' +
+                            ' data-dietary="'   + escHtmlSch(s.Dietary == null ? '' : s.Dietary) + '"' +
+                            ' data-allergens="' + escHtmlSch(s.Allergens == null ? '' : s.Allergens) + '"' +
+                            ' data-modified="' + escHtmlSch(s.Modified || '') + '"' +
+                            ' style="--evb-soft:' + catCfg.bg + ';--evb-soft-dark:' + catCfg.bgDark + '">' +
                             '<td style="white-space:nowrap">' + startCell + '</td>' +
                             '<td style="white-space:nowrap">' + endCell + '</td>' +
                             '<td>' + glyphHtml + escHtmlSch(s.Title) + '</td>' +
@@ -9972,8 +11230,10 @@ $(document).ready(function() {
                             // Build a new day section and insert in chronological order
                             var dateStr = s.StartTime.substring(0, 10);
                             var dayLabel = evFmtDayHeader(dateStr);
-                            var delTh = EvConfig.canManageSchedule ? '<th class="ev-del-cell"></th>' : '';
-                            var delCol = EvConfig.canManageSchedule ? '<col style="width:56px">' : '';
+                            // The actions column, as the page renders it (a feast editor's too).
+                            var hasActions = EvConfig.canManageSchedule || EvConfig.canManageFeast;
+                            var delTh = hasActions ? '<th class="ev-del-cell"></th>' : '';
+                            var delCol = hasActions ? '<col style="width:56px">' : '';
                             var newSection = '<div class="ev-sched-day-section" data-date="' + dateStr + '">' +
                                 '<div class="ev-sched-day-header">' + dayLabel + '</div>' +
                                 '<table class="ev-table ev-sched-table" id="ev-schedule-table-' + dateKey + '">' +
@@ -10010,11 +11270,17 @@ $(document).ready(function() {
                         });
                         evBuildScheduleFilters();
                     }
-                    // Keep the server-rendered grid in sync with this list mutation.
-                    if (typeof window.evRefreshScheduleGrid === 'function') window.evRefreshScheduleGrid();
+                    // In Edit mode the board's store takes the saved row now, so an edit made
+                    // before the re-read below is checked against this save, not the one before.
+                    if (window.EvBoardEdit && typeof window.EvBoardEdit.noteSaved === 'function') window.EvBoardEdit.noteSaved(s);
+                    // Keep the board in sync with this list mutation: the reply's row is the
+                    // item as saved (leads, auto leads and Modified included), so no re-read.
+                    if (typeof window.evRefreshScheduleGrid === 'function') window.evRefreshScheduleGrid({ saved: s });
                 } else {
                     errEl.textContent = data.error || 'An error occurred.';
                     errEl.style.display = 'block';
+                    // Their version is fetched now, so reopening the form shows it and can save.
+                    if (isEdit && data.error === EV_SCHED_CHANGED_ELSEWHERE) evRereadAfterChangedElsewhere();
                 }
             })
             .catch(function(err) {
@@ -10043,7 +11309,7 @@ $(document).ready(function() {
                 var sec = row.getAttribute('data-secondary-category') || '';
                 if (sec) present[sec] = true;
             });
-            var order = ['Administrative','Tournament','Battlegame','Arts and Sciences','Class','Feast and Food','Court','Meeting','Other'];
+            var order = EV_CATEGORY_ORDER;
             container.innerHTML = '';
             var count = 0;
             order.forEach(function(cat) {
@@ -10091,37 +11357,55 @@ $(document).ready(function() {
                 var secActive  = secPill  ? secPill.classList.contains('ev-sched-pill-active')  : false;
                 row.style.display = (primActive || secActive) ? '' : 'none';
             });
-            // Grid view shares these pills: hide/show the toggled category's column too.
-            evApplyGridFilter();
+            // These pills filter the list only; the board's legend is its own filter.
         };
 
-        // Grid filter: hide the column (header + body) of any category whose pill is
-        // inactive, then reflow --ev-grid-cols so the remaining columns fill the width.
-        // Categories with no pill (not present that day) stay visible.
-        window.evApplyGridFilter = function() {
-            var pills = document.querySelectorAll('#ev-sched-filters .ev-sched-pill');
-            if (!pills.length) return;
-            var active = {};
-            pills.forEach(function(p) {
-                active[p.getAttribute('data-cat')] = p.classList.contains('ev-sched-pill-active');
-            });
-            document.querySelectorAll('.ev-grid-day').forEach(function(day) {
-                var visible = 0;
-                day.querySelectorAll('.ev-grid-cat-head[data-category]').forEach(function(head) {
-                    var show = active[head.getAttribute('data-category')] !== false;
-                    head.style.display = show ? '' : 'none';
-                    if (show) visible++;
-                });
-                day.querySelectorAll('.ev-grid-col[data-category]').forEach(function(col) {
-                    col.style.display = (active[col.getAttribute('data-category')] !== false) ? '' : 'none';
-                });
-                var inner = day.querySelector('.ev-grid-inner');
-                if (inner) inner.style.setProperty('--ev-grid-cols', Math.max(1, visible));
-            });
-        };
+        // A failed remove says so in the item's own row, under its buttons.
+        function evScheduleRowError(btn, message) {
+            var cell = btn && btn.closest('td');
+            if (!cell) return;
+            var el = cell.querySelector('.evb-row-error');
+            if (!el) {
+                el = document.createElement('div');
+                el.className = 'evb-row-error';
+                el.setAttribute('role', 'alert');
+                cell.appendChild(el);
+            }
+            el.textContent = message;
+        }
 
         window.evRemoveSchedule = function(btn, scheduleId) {
-            if (!confirm('Remove this schedule item?')) return;
+            orkConfirm('Remove this schedule item?', function() { evRemoveScheduleNow(btn, scheduleId); },
+                { title: 'Remove item', okLabel: 'Remove', danger: true });
+        };
+
+        // The edit form's Delete button: the same remove as the list row's trash icon.
+        // Errors show in the form (which stays open); on success the form closes and
+        // the list, the board and the tab count update as they do for the row's icon.
+        window.evDeleteScheduleFromModal = function() {
+            var scheduleId = parseInt(gid('ev-sched-id') ? gid('ev-sched-id').value : '', 10);
+            if (!scheduleId) return;
+            orkConfirm('Remove this schedule item?', function() {
+                var rowBtn = document.querySelector('tr[data-schedule-id="' + scheduleId + '"] .ev-del-link');
+                evRemoveScheduleNow(rowBtn, scheduleId, {
+                    onDone: function() { if (typeof window.evCloseScheduleModal === 'function') window.evCloseScheduleModal(true); },
+                    onError: function(message) {
+                        var errEl = gid('ev-sched-error');
+                        if (!errEl) return;
+                        errEl.innerHTML = '<i class="fas fa-exclamation-circle"></i>' + message;
+                        errEl.style.display = 'block';
+                    }
+                });
+            }, { title: 'Remove item', okLabel: 'Remove', danger: true });
+        };
+
+        // cb (optional): { onDone, onError(message) }; without onError a failure is
+        // written under the row's buttons.
+        function evRemoveScheduleNow(btn, scheduleId, cb) {
+            cb = cb || {};
+            var fail = function(message) { if (cb.onError) cb.onError(message); else evScheduleRowError(btn, message); };
+            var old = btn && btn.closest('td') && btn.closest('td').querySelector('.evb-row-error');
+            if (old) old.remove();
             var fd = new FormData();
             fd.append('ScheduleId', scheduleId);
             fetch(EvConfig.uir + 'EventAjax/remove_schedule/' + EvConfig.eventId + '/' + EvConfig.detailId, {
@@ -10163,14 +11447,20 @@ $(document).ready(function() {
                         }
                     });
                     evBuildScheduleFilters();
-                    // Keep the server-rendered grid in sync with this removal.
-                    if (typeof window.evRefreshScheduleGrid === 'function') window.evRefreshScheduleGrid();
+                    // A feast item's card goes too (evSyncFeastCard drops the card of an
+                    // item that is no longer a feast item).
+                    if (typeof window.evSyncFeastCard === 'function') {
+                        window.evSyncFeastCard({ EventScheduleId: scheduleId, Category: '', SecondaryCategory: '' });
+                    }
+                    // Keep the board in sync with this removal.
+                    if (typeof window.evRefreshScheduleGrid === 'function') window.evRefreshScheduleGrid({ removed: scheduleId });
+                    if (cb.onDone) cb.onDone();
                 } else {
-                    alert(data.error || 'Could not remove schedule item.');
+                    fail(data.error || 'Could not remove schedule item.');
                 }
             })
-            .catch(function(err) { alert('Request failed: ' + err.message); });
-        };
+            .catch(function(err) { fail('Request failed: ' + err.message); });
+        }
         // Initialize schedule filters on page load
         evBuildScheduleFilters();
     }
@@ -10488,7 +11778,30 @@ $(document).ready(function() {
 
     var ADD_URL    = PkConfig.uir + 'AttendanceAjax/park/' + PkConfig.parkId + '/add';
     var GETDAY_URL = PkConfig.uir + 'AttendanceAjax/park/' + PkConfig.parkId + '/getday';
+    var DAYTYPE_URL = PkConfig.uir + 'AttendanceAjax/park/' + PkConfig.parkId + '/daytype';
     var SEARCH_URL = PkConfig.httpService + 'Search/SearchService.php';
+
+    // "Online?" switch: derived from the park-day rule for the modal's chosen
+    // (browser-local) date; a manual flip wins until the date changes, and the
+    // whole thing resets on reopen.
+    var pkOnlineManual = false, pkOnlineDate = null, pkOnlineReq = 0;
+    var pkOnline = ornOnlineSwitch(document.getElementById('pk-att-online-switch'), {
+        initial: false,
+        hintEl: document.getElementById('pk-att-online-hint'),
+        onChange: function() { pkOnlineManual = true; }
+    });
+    function pkOnlineVal() { return (pkOnline && pkOnline.get()) ? 1 : 0; }
+    function pkDeriveOnline(date) {
+        if (!pkOnline || date === pkOnlineDate) return;
+        pkOnlineDate = date;
+        pkOnlineManual = false;
+        pkOnline.set(false);
+        var req = ++pkOnlineReq;
+        $.getJSON(DAYTYPE_URL, { date: date }, function(r) {
+            if (req !== pkOnlineReq || pkOnlineManual) return;
+            ornApplyParkDayType(pkOnline, r);
+        });
+    }
 
     // MundaneIds already entered for the selected date
     var pkAttEntered = {};
@@ -10513,6 +11826,7 @@ $(document).ready(function() {
         tr.dataset.mundaneId    = entry.MundaneId || 0;
         tr.dataset.classId      = entry.ClassId || 0;
         tr.dataset.credits      = entry.Credits || 1;
+        tr.dataset.online       = parseInt(entry.Online, 10) === 1 ? 1 : 0;
         var td1 = document.createElement('td');
         var td1Link = document.createElement('a');
         td1Link.href = PkConfig.uir + 'Player/profile/' + (entry.MundaneId || 0);
@@ -10524,6 +11838,7 @@ $(document).ready(function() {
         td1Icon.style.cssText = 'margin-left:5px;font-size:10px;color:#a0aec0;vertical-align:middle';
         td1Link.appendChild(td1Icon);
         td1.appendChild(td1Link);
+        if (parseInt(entry.Online, 10) === 1) td1.insertAdjacentHTML('beforeend', ' ' + ornOnlineBadge());
         var td2 = document.createElement('td'); td2.className = 'pk-att-class-cell';  td2.textContent = className;
         var td3 = document.createElement('td'); td3.className = 'pk-att-credits-cell'; td3.textContent = entry.Credits || 1;
         var td4 = document.createElement('td'); td4.className = 'pk-att-actions-cell';
@@ -10554,6 +11869,7 @@ $(document).ready(function() {
 
         var origClass   = tr.dataset.classId;
         var origCredits = tr.dataset.credits;
+        var origOnline  = tr.dataset.online === '1';
 
         // Replace class cell with select
         var sel = document.createElement('select');
@@ -10571,6 +11887,13 @@ $(document).ready(function() {
         inp.type = 'number'; inp.min = '0.5'; inp.step = '0.5';
         inp.value = origCredits; inp.className = 'pk-att-inline-credits';
         td3.innerHTML = ''; td3.appendChild(inp);
+        var onlineLbl = document.createElement('label');
+        onlineLbl.className = 'orn-online-check';
+        var onlineChk = document.createElement('input');
+        onlineChk.type = 'checkbox'; onlineChk.checked = origOnline;
+        onlineLbl.appendChild(onlineChk);
+        onlineLbl.appendChild(document.createTextNode('Online?'));
+        td3.appendChild(onlineLbl);
 
         // Replace action buttons with save/cancel
         td4.innerHTML = '';
@@ -10604,13 +11927,19 @@ $(document).ready(function() {
             var aid        = tr.dataset.attendanceId;
             var mid        = tr.dataset.mundaneId;
             var date       = gid('pk-att-date').value;
+            var newOnline  = onlineChk.checked ? 1 : 0;
             saveBtn.disabled = true;
             $.post(PkConfig.uir + 'AttendanceAjax/attendance/' + aid + '/edit',
-                { Date: date, Credits: newCredits, ClassId: newClass, MundaneId: mid },
+                { Date: date, Credits: newCredits, ClassId: newClass, MundaneId: mid, Online: newOnline },
                 function(r) {
                     if (r && r.status === 0) {
                         tr.dataset.classId = newClass;
                         tr.dataset.credits = newCredits;
+                        tr.dataset.online  = newOnline;
+                        var nameCell = tr.cells[0];
+                        var oldBadge = nameCell && nameCell.querySelector('.orn-online-badge');
+                        if (oldBadge) oldBadge.remove();
+                        if (newOnline && nameCell) nameCell.insertAdjacentHTML('beforeend', ' ' + ornOnlineBadge());
                         tr.classList.remove('pk-att-editing');
                         td2.innerHTML = ''; td2.textContent = pkClassNames[newClass] || '';
                         td3.innerHTML = ''; td3.textContent = newCredits;
@@ -10849,6 +12178,7 @@ $(document).ready(function() {
             pkBuildQuickAddRows();
         }
         pkUpdateEventNudge(val);
+        pkDeriveOnline(val);
         pkFetchDayEntered(val, cb);
     }
 
@@ -10878,6 +12208,7 @@ $(document).ready(function() {
         if (qaTbody) { qaTbody.innerHTML = ''; delete qaTbody.dataset.built; }
         gid('pk-att-overlay').classList.add('pk-att-open');
         document.body.style.overflow = 'hidden';
+        pkOnlineDate = null; // reopen resets any manual flip; re-derived for the date below
         pkSetDate(today);
         // Drop any stale "no active links" cache so every modal open reflects
         // current DB state. The reset helper lives in the sign-in-link IIFE
@@ -10958,13 +12289,13 @@ $(document).ready(function() {
         if (!classId) { pkAttShowFeedback('Select a class for ' + attendee.Persona + '.', false); return; }
         btn.disabled = true; btn.textContent = '\u2026';
         pkSubmit(
-            { AttendanceDate: gid('pk-att-date').value, MundaneId: attendee.MundaneId, ClassId: classId, Credits: credits },
-            function(ok, err, aid) {
+            { AttendanceDate: gid('pk-att-date').value, MundaneId: attendee.MundaneId, ClassId: classId, Credits: credits, Online: pkOnlineVal() },
+            function(ok, err, aid, reactivated, online) {
                 if (ok) {
                     pkAttEntered[attendee.MundaneId] = true;
                     tr.classList.add('pk-att-done');
                     btn.disabled = true; btn.textContent = '\u2713'; btn.classList.add('pk-att-qa-added');
-                    pkAttRecorded({ AttendanceId: aid, MundaneId: attendee.MundaneId, Persona: attendee.Persona, ClassId: classId, Credits: credits });
+                    pkAttRecorded({ AttendanceId: aid, MundaneId: attendee.MundaneId, Persona: attendee.Persona, ClassId: classId, Credits: credits, Online: online });
                     pkAttHideFeedback();
                 } else {
                     btn.disabled = false; btn.textContent = '+';
@@ -10996,8 +12327,8 @@ $(document).ready(function() {
         btn.disabled = true;
         var wasInactive = pkAttSelectedInactive;
         pkSubmit(
-            { AttendanceDate: gid('pk-att-date').value, MundaneId: pid, ClassId: cls, Credits: cred },
-            function(ok, err, aid, reactivated) {
+            { AttendanceDate: gid('pk-att-date').value, MundaneId: pid, ClassId: cls, Credits: cred, Online: pkOnlineVal() },
+            function(ok, err, aid, reactivated, online) {
                 if (ok) {
                     var midInt = parseInt(pid, 10);
                     pkAttEntered[midInt] = true;
@@ -11007,7 +12338,7 @@ $(document).ready(function() {
                     } else {
                         pkAttHideFeedback();
                     }
-                    pkAttRecorded({ AttendanceId: aid, MundaneId: midInt, Persona: name, ClassId: cls, Credits: cred });
+                    pkAttRecorded({ AttendanceId: aid, MundaneId: midInt, Persona: name, ClassId: cls, Credits: cred, Online: online });
                     gid('pk-att-player-name').value = '';
                     gid('pk-att-player-id').value   = '';
                     pkAttSelectedInactive = false;
@@ -11023,9 +12354,9 @@ $(document).ready(function() {
     // --- Core AJAX ---
     function pkSubmit(data, cb) {
         $.post(ADD_URL, data, function(r) {
-            if (r && r.status === 0) {  cb(true, null, r.attendanceId || 0, !!r.reactivated); }
-            else                     cb(false, (r && r.error) ? r.error : 'Submission failed.', 0, false);
-        }, 'json').fail(function() { cb(false, 'Request failed. Please try again.', 0, false); });
+            if (r && r.status === 0) {  cb(true, null, r.attendanceId || 0, !!r.reactivated, parseInt(r.online, 10) === 1 ? 1 : 0); }
+            else                     cb(false, (r && r.error) ? r.error : 'Submission failed.', 0, false, 0);
+        }, 'json').fail(function() { cb(false, 'Request failed. Please try again.', 0, false, 0); });
     }
 
     // --- Feedback helpers ---
@@ -11515,6 +12846,15 @@ $(document).ready(function() {
 
     window.pkCloseQrModal = function() { orkCloseQrModal('pk-qr-overlay'); };
 
+    // Online? switch: park links default to online; flash the tooltip each time
+    // the Sign-in Link tab is opened so officers notice the default.
+    var pkLinkOnline = ornOnlineSwitch(document.getElementById('pk-att-link-online-switch'), { initial: true });
+    if (pkLinkOnline) pkLinkOnline.el.setAttribute('data-tip', 'Not for an online event? Disable this.');
+    var pkLinkTab = document.getElementById('pk-att-tab-link');
+    if (pkLinkTab && pkLinkOnline) {
+        pkLinkTab.addEventListener('click', function() { ornFlashTip(pkLinkOnline.el); });
+    }
+
     genBtn.addEventListener('click', function() {
         var hours   = Math.max(1, Math.min(96, parseInt(document.getElementById('pk-att-link-hours').value, 10) || 3));
         var credits = Math.max(0.5, Math.min(10, parseFloat(document.getElementById('pk-att-link-credits').value) || 1));
@@ -11522,7 +12862,7 @@ $(document).ready(function() {
         genBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Generating\u2026';
         document.getElementById('pk-att-link-result').style.display = 'none';
         $.post(PkConfig.uir + 'AttendanceAjax/link/park/' + PkConfig.parkId + '/create',
-            { Hours: hours, Credits: credits },
+            { Hours: hours, Credits: credits, Online: (pkLinkOnline && pkLinkOnline.get()) ? 1 : 0 },
             function(r) {
                 genBtn.disabled = false;
                 genBtn.innerHTML = '<i class="fas fa-link"></i> Generate';
@@ -11643,7 +12983,7 @@ $(document).ready(function() {
                 var tr = document.createElement('tr');
                 tr.dataset.linkId = lnk.LinkId;
                 tr.innerHTML =
-                    '<td style="padding:4px 6px">' + expStr + '</td>' +
+                    '<td style="padding:4px 6px">' + expStr + (parseInt(lnk.Online, 10) === 1 ? ' ' + ornOnlineBadge() : '') + '</td>' +
                     '<td style="padding:4px 6px">' + lnk.Credits + '</td>' +
                     '<td style="padding:4px 6px;text-align:right;white-space:nowrap">' +
                         '<button class="pk-btn pk-links-copy" data-url="' + lnk.Url + '" style="font-size:11px;padding:2px 8px;margin-right:4px;background:#edf2f7;border:1px solid #cbd5e0;color:#4a5568"><i class="fas fa-copy"></i> Copy</button>' +
@@ -11777,6 +13117,9 @@ $(document).ready(function() {
     creditsEl.addEventListener('input', evSyncGenBtn);
     evSyncGenBtn();
 
+    // Online? switch: event links default to in-person (off), no flash.
+    var evLinkOnline = ornOnlineSwitch(document.getElementById('ev-signin-online-switch'), { initial: false });
+
     // Styled in-modal feedback replaces native alert() so server errors
     // ("This event has already ended", etc.) render inline with the same
     // visual treatment as the rest of the modal.
@@ -11801,7 +13144,7 @@ $(document).ready(function() {
         document.getElementById('ev-signin-link-result').style.display = 'none';
         evSigninFeedbackClear();
         $.post(EvConfig.uir + 'AttendanceAjax/link/event/' + EvConfig.eventId + '/create',
-            { Credits: credits, EventCalendarDetailId: EvConfig.detailId },
+            { Credits: credits, EventCalendarDetailId: EvConfig.detailId, Online: (evLinkOnline && evLinkOnline.get()) ? 1 : 0 },
             function(r) {
                 genBtn.innerHTML = origHtml;
                 evSyncGenBtn();
@@ -11885,7 +13228,7 @@ $(document).ready(function() {
                 var tr = document.createElement('tr');
                 tr.dataset.linkId = lnk.LinkId;
                 tr.innerHTML =
-                    '<td style="padding:4px 6px">' + expStr + '</td>' +
+                    '<td style="padding:4px 6px">' + expStr + (parseInt(lnk.Online, 10) === 1 ? ' ' + ornOnlineBadge() : '') + '</td>' +
                     '<td style="padding:4px 6px">' + lnk.Credits + '</td>' +
                     '<td style="padding:4px 6px;text-align:right;white-space:nowrap">' +
                         '<button type="button" class="ev-icon-btn ev-signin-links-copy" data-url="' + lnk.Url + '" style="font-size:11px;padding:2px 8px;margin-right:4px"><i class="fas fa-copy"></i> Copy</button>' +
@@ -11970,6 +13313,9 @@ $(document).ready(function() {
 
     window.knCloseQrModal = function() { orkCloseQrModal('kn-qr-overlay'); };
 
+    var knLinkOnline = ornOnlineSwitch(document.getElementById('kn-signinlink-online-switch'), { initial: true });
+    if (knLinkOnline) knLinkOnline.el.setAttribute('data-tip', 'Not for an online event? Disable this.');
+
     var copyBtn = document.getElementById('kn-signinlink-copy-btn');
 
     // Park autocomplete
@@ -12034,7 +13380,9 @@ $(document).ready(function() {
         btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Generating\u2026';
         errEl.style.display = 'none';
         document.getElementById('kn-signinlink-result').style.display = 'none';
-        $.post(postUrl, { Hours: hours, Credits: credits }, function(r) {
+        // The kingdom-modal generator markup was removed (Kingdomnew_index.tpl,
+        // 2026-08-21), so no switch renders; keep the park-link default (online).
+        $.post(postUrl, { Hours: hours, Credits: credits, Online: knLinkOnline ? (knLinkOnline.get() ? 1 : 0) : 1 }, function(r) {
             btn.disabled = false;
             btn.innerHTML = '<i class="fas fa-link"></i> Generate';
             if (r && r.status === 0) {
@@ -12114,7 +13462,7 @@ $(document).ready(function() {
                 var tr = document.createElement('tr');
                 tr.innerHTML =
                     '<td style="padding:4px 6px;color:#4a5568;font-size:11px">' + scope + '</td>' +
-                    '<td style="padding:4px 6px;color:#4a5568">' + expStr + '</td>' +
+                    '<td style="padding:4px 6px;color:#4a5568">' + expStr + (parseInt(lnk.Online, 10) === 1 ? ' ' + ornOnlineBadge() : '') + '</td>' +
                     '<td style="padding:4px 6px;color:#4a5568">' + lnk.Credits + '</td>' +
                     '<td style="padding:4px 6px;text-align:right;white-space:nowrap">' +
                         '<button class="kn-btn kn-links-copy" data-url="' + lnk.Url + '" style="font-size:11px;padding:2px 8px;margin-right:4px;background:#edf2f7;border:1px solid #cbd5e0;color:#4a5568"><i class="fas fa-copy"></i> Copy</button>' +
@@ -12705,6 +14053,47 @@ function setupPronounPicker(cfg) {
         gid('pn-edit-rank-val') && (gid('pn-edit-rank-val').value = currentRank || '');
     }
 
+    /* Match by identity, never by a substring of the name ("Rose" is also in
+       "Master Rose"; one kingdom lists two different "Walker of the Middle"s).
+       In order: the row's own kingdom award; an option for the same award (the
+       dropdown lists the EDITOR's kingdom, which may not be the player's), with
+       an exact name breaking ties; an exact name. Otherwise nothing, and the
+       editor picks. */
+    // Edit Award: "where given" is required, so Save is live only while a park,
+    // kingdom or event is actually picked (typing over the field clears the ids).
+    function pnEditHasGivenAt() {
+        return ['pn-edit-park-id', 'pn-edit-kingdom-id', 'pn-edit-event-id'].some(function(id) {
+            return gid(id) && parseInt(gid(id).value, 10) > 0;
+        });
+    }
+    function pnEditSyncSave() {
+        var btn = gid('pn-edit-award-save');
+        if (btn) btn.disabled = !pnEditHasGivenAt();
+    }
+
+    function pnFindReconcileOption(select, data) {
+        var opts = [];
+        for (var i = 0; i < select.options.length; i++) {
+            if (select.options[i].value) opts.push(select.options[i]);
+        }
+        /* strip parenthetical suffix e.g. "Warrior (2nd)" → "Warrior" */
+        var name = (data.displayName || data.Name || '').replace(/\s*\(.*\)/, '').trim().toLowerCase();
+        var sameName = function(o) { return name !== '' && o.textContent.trim().toLowerCase() === name; };
+        var kaid = parseInt(data.KingdomAwardId, 10) || 0;
+        var aid  = parseInt(data.AwardId, 10) || 0;
+        var j;
+        if (kaid) {
+            for (j = 0; j < opts.length; j++) if (parseInt(opts[j].value, 10) === kaid) return opts[j];
+        }
+        if (aid) {
+            var sameAward = opts.filter(function(o) { return parseInt(o.getAttribute('data-award-id'), 10) === aid; });
+            for (j = 0; j < sameAward.length; j++) if (sameName(sameAward[j])) return sameAward[j];
+            if (sameAward.length) return sameAward[0];
+        }
+        for (j = 0; j < opts.length; j++) if (sameName(opts[j])) return opts[j];
+        return null;
+    }
+
     window.pnOpenAwardEditModal = function(awardsId, data) {
         console.log('[EditAward] Opening modal — awardsId:', awardsId, 'data:', data);
         currentAwardsId = awardsId;
@@ -12727,19 +14116,10 @@ function setupPronounPicker(cfg) {
         if (rcRankPills) { rcRankPills.innerHTML = ''; }
         if (rcRankVal)   { rcRankVal.value = ''; }
 
-        /* auto-match historical award name to reconcile dropdown */
+        /* pre-select the reconcile target for a historical award */
         if (currentAwardIsHistorical && rcSelect) {
-            /* strip parenthetical suffix e.g. "Warrior (2nd)" → "Warrior" */
-            var histName = (data.displayName || data.Name || '').replace(/\s*\(.*\)/, '').trim();
-            if (histName) {
-                var histLower = histName.toLowerCase();
-                for (var _i = 0; _i < rcSelect.options.length; _i++) {
-                    if (rcSelect.options[_i].textContent.toLowerCase().indexOf(histLower) !== -1) {
-                        rcSelect.value = rcSelect.options[_i].value;
-                        break;
-                    }
-                }
-            }
+            var rcPick = pnFindReconcileOption(rcSelect, data);
+            if (rcPick) rcSelect.value = rcPick.value;
         }
 
         var nameEl = gid('pn-edit-award-name');
@@ -12761,6 +14141,7 @@ function setupPronounPicker(cfg) {
         if (gaPark) gaPark.value = data.EventId > 0 ? 0 : (data.ParkId    || 0);
         if (gaKing) gaKing.value = data.EventId > 0 ? 0 : (data.KingdomId || 0);
         if (gaEvt)  gaEvt.value  = data.EventId || 0;
+        pnEditSyncSave();
         var noteEl  = gid('pn-edit-award-note');
         var countEl = gid('pn-edit-award-char-count');
         if (noteEl) {
@@ -12830,13 +14211,13 @@ function setupPronounPicker(cfg) {
                     // awards to a now-banned officer during reconciliation.
                     // Award giver is intentionally global (cross-kingdom): a noble from another kingdom
                     // can grant an award, so do not scope the giver search by kingdom.
-                    var url = SEARCH_URL + '?Action=Search%2FPlayer&type=all&search=' + encodeURIComponent(term) + '&limit=15';
+                    var url = SEARCH_URL + '?Action=Search%2FPlayer&type=all&search=' + encodeURIComponent(term) + '&limit=15&IncludeLegend=1';
                     fetch(url).then(function(r) { return r.json(); }).then(function(data) {
                         if (!data || !data.length) {
                             editGbResults.innerHTML = '<div class="pn-ac-no-results">No players found</div>';
                         } else {
                             function rank(p) {
-                                var banned   = !!(parseInt(p.Suspended, 10) || parseInt(p.PenaltyBox, 10));
+                                var banned   = !parseInt(p.Legend, 10) && !!(parseInt(p.Suspended, 10) || parseInt(p.PenaltyBox, 10));
                                 var inactive = parseInt(p.Active, 10) === 0;
                                 if (banned)   return 2;
                                 if (inactive) return 1;
@@ -12848,11 +14229,12 @@ function setupPronounPicker(cfg) {
                                 return (a.Persona || '').localeCompare(b.Persona || '');
                             });
                             editGbResults.innerHTML = data.map(function(p) {
-                                var inactive = parseInt(p.Active, 10) === 0;
-                                var banned   = !!(parseInt(p.Suspended, 10) || parseInt(p.PenaltyBox, 10));
+                                var inactive = parseInt(p.Active, 10) === 0 && !parseInt(p.Legend, 10);
+                                var banned   = !parseInt(p.Legend, 10) && !!(parseInt(p.Suspended, 10) || parseInt(p.PenaltyBox, 10));
                                 return '<div class="pn-ac-item" tabindex="-1" data-id="' + p.MundaneId + '" data-name="' + encodeURIComponent(p.Persona) + '">'
                                     + escHtml(p.Persona)
                                     + ' <span style="color:#a0aec0;font-size:11px">(' + escHtml(p.KAbbr || '') + ':' + escHtml(p.PAbbr || '') + ')</span>'
+                                    + (parseInt(p.Legend, 10) ? ' <span class="legend-pill">Legend</span>' : '')
                                     + (inactive ? ' <span style="color:#c53030;font-size:10px;font-weight:600">(Inactive)</span>' : '')
                                     + (banned   ? ' <span style="color:#c53030;font-size:10px;font-weight:600">(Banned)</span>'   : '')
                                     + '</div>';
@@ -12881,15 +14263,24 @@ function setupPronounPicker(cfg) {
         var editGaResults = gid('pn-edit-givenat-results');
         if (editGaText && editGaResults) {
             var editGaTimer;
+            // Changing the date changes which events match, so search again -- but only
+            // while nothing is picked, or the input handler would clear the choice.
+            if (gid('pn-edit-award-date')) gid('pn-edit-award-date').addEventListener('change', function() {
+                var t = gid('pn-edit-givenat-text');
+                if (t && t.value.trim().length >= 2 && !pnEditHasGivenAt()) t.dispatchEvent(new Event('input'));
+            });
             editGaText.addEventListener('input', function() {
                 clearTimeout(editGaTimer);
                 if (editGaPark) editGaPark.value = '0';
                 if (editGaKing) editGaKing.value = '0';
                 if (editGaEvt)  editGaEvt.value  = '0';
+                pnEditSyncSave();
                 var term = this.value.trim();
                 if (term.length < 2) { editGaResults.classList.remove('pn-ac-open'); return; }
                 editGaTimer = setTimeout(function() {
-                    var today = new Date().toISOString().slice(0, 10);
+                    // Events are matched on the AWARD's date, not today's: an award is usually
+                    // entered after the event has ended. Blank date falls back to local today.
+                    var today = (gid('pn-edit-award-date') && gid('pn-edit-award-date').value) || new Date().toLocaleDateString('en-CA');
                     var url = SEARCH_URL + '?Action=Search%2FLocation&name=' + encodeURIComponent(term) + '&date=' + today + '&limit=8';
                     fetch(url).then(function(r) { return r.json(); }).then(function(data) {
                         if (!data || !data.length) {
@@ -12915,6 +14306,7 @@ function setupPronounPicker(cfg) {
                 if (editGaPark) editGaPark.value = item.dataset.park    || '0';
                 if (editGaKing) editGaKing.value = item.dataset.kingdom || '0';
                 if (editGaEvt)  editGaEvt.value  = item.dataset.event   || '0';
+                pnEditSyncSave();
                 editGaResults.classList.remove('pn-ac-open');
             });
             acKeyNav(editGaText, editGaResults, 'pn-ac-open', '.pn-ac-item');
@@ -13047,6 +14439,13 @@ function setupPronounPicker(cfg) {
                     return;
                 }
 
+                // "Where given" is required. Typing over the field clears the ids until
+                // a suggestion is picked, so a blank or half-typed location stops here.
+                if (!pnEditHasGivenAt()) {
+                    showFb('Please choose where this award was given, from the list.', 'pn-form-error');
+                    return;
+                }
+
                 saveBtn.disabled = true;
                 var fd = new FormData();
                 console.log('[EditAward] Save clicked — currentAwardsId:', currentAwardsId,
@@ -13097,8 +14496,13 @@ function setupPronounPicker(cfg) {
                     console.log('[EditAward] Response — status:', r.status, 'ok:', r.ok, 'url:', r.url);
                     return r.clone().text().then(function(body) {
                         console.log('[EditAward] Response body (first 500 chars):', body.substring(0, 500));
-                        saveBtn.disabled = false;
-                        if (r.ok) {
+                        pnEditSyncSave();
+                        // The route renders a whole page and answers 200 even when it
+                        // refuses; a refusal comes back in this header.
+                        var refused = r.headers.get('X-Award-Error');
+                        if (refused) {
+                            showFb(refused, 'pn-form-error');
+                        } else if (r.ok) {
                             var msg = doReconcile ? 'Award reconciled!' : 'Award updated!';
                             showFb(msg, 'pn-award-edit-success');
                             setTimeout(function() { location.reload(); }, 1500);
@@ -13107,7 +14511,7 @@ function setupPronounPicker(cfg) {
                         }
                     });
                 }).catch(function() {
-                    saveBtn.disabled = false;
+                    pnEditSyncSave();
                     showFb('Request failed.', 'pn-form-error');
                 });
             });
@@ -13309,10 +14713,16 @@ function setupPronounPicker(cfg) {
             vacateBtn.style.display = occupied ? '' : 'none';
             (function(r, btn, ni, hi) {
                 btn.addEventListener('click', function() {
+                    var holder  = buildOfficerMap()[r] || {};
+                    var isSelf  = holder.MundaneId > 0 && holder.MundaneId === PkConfig.viewerId;
+                    var who     = holder.Persona ? holder.Persona : 'the current ' + r;
+                    var msg = isSelf
+                        ? 'You are the current ' + r + '. Vacating takes effect the moment you confirm: the office becomes empty and you lose the access it gives you right away, including this screen.\n\nTo hand the office to someone else, close this instead and search for their name. You do not need to vacate first.'
+                        : 'This removes ' + who + ' as ' + r + ' immediately and leaves the office empty. Any access they have through this office ends right away.\n\nTo hand the office to someone else, just pick the new person and save. You do not need to vacate first.';
                     pnConfirm({
-                        title: 'Vacate Position?',
-                        message: 'Remove the current ' + r + '?',
-                        confirmText: 'Vacate',
+                        title: isSelf ? 'Vacate Your Own Position?' : 'Vacate Position?',
+                        message: msg,
+                        confirmText: isSelf ? 'Vacate my position' : 'Vacate',
                         danger: true
                     }, function() {
                         btn.disabled    = true;
@@ -13326,6 +14736,11 @@ function setupPronounPicker(cfg) {
                                 (PkConfig.officerList || []).forEach(function(off) {
                                     if (off.OfficerRole === r) { off.MundaneId = 0; off.Persona = ''; }
                                 });
+                                if (isSelf) {
+                                    showFeedback('You have vacated ' + r + '. Your access has ended; reloading\u2026', true);
+                                    setTimeout(function() { location.reload(); }, 1800);
+                                    return;
+                                }
                                 showFeedback(r + ' vacated.', true);
                             } else {
                                 btn.disabled    = false;
@@ -15049,8 +16464,8 @@ window.pnCloseUnitCreateModal = function() {
             if (term.length < 2) { results.classList.remove('kn-ac-open'); return; }
             clearTimeout(timer);
             timer = setTimeout(function() {
-                var scopedReq = $.getJSON(SEARCH_URL, { Action: 'Search/Player', type: 'all', search: term, limit: 10, kingdom_id: KnConfig.kingdomId });
-                var globalReq = $.getJSON(SEARCH_URL, { Action: 'Search/Player', type: 'all', search: term, limit: 10 });
+                var scopedReq = $.getJSON(SEARCH_URL, { Action: 'Search/Player', type: 'all', search: term, limit: 10, kingdom_id: KnConfig.kingdomId, IncludeLegend: 1 });
+                var globalReq = $.getJSON(SEARCH_URL, { Action: 'Search/Player', type: 'all', search: term, limit: 10, IncludeLegend: 1 });
                 $.when(scopedReq, globalReq).done(function(sr, gr) {
                     var local  = sr[0] || [];
                     var global = gr[0] || [];
@@ -15073,7 +16488,7 @@ window.pnCloseUnitCreateModal = function() {
                                 + (same ? '' : ' data-id="' + pl.MundaneId + '" tabindex="-1"')
                                 + ' data-name="' + encodeURIComponent(pl.Persona) + '"'
                                 + (same ? ' style="opacity:0.4;cursor:not-allowed" title="Already selected"' : '')
-                                + '>' + escHtml(pl.Persona) + sub + '</div>';
+                                + '>' + escHtml(pl.Persona) + (pl.Legend ? ' <span class="legend-pill">Legend</span>' : '') + sub + '</div>';
                         }).join('')
                         : '<div class="kn-ac-item" style="color:#a0aec0;cursor:default">No players found</div>';
                     results.classList.add('kn-ac-open');
@@ -15775,6 +17190,8 @@ window.pnCloseUnitCreateModal = function() {
         var credits  = btn.dataset.credits;
         var classId  = parseInt(btn.dataset.classId, 10);
         var mundaneId = btn.dataset.mundaneId;
+        var onlineChk = gid('pn-att-edit-online');
+        if (onlineChk) onlineChk.checked = btn.dataset.online === '1';
         gid('pn-att-edit-id').value        = attId;
         gid('pn-att-edit-mundane-id').value = mundaneId;
         gid('pn-att-edit-date').value      = date;
@@ -15812,6 +17229,7 @@ window.pnCloseUnitCreateModal = function() {
             var classId   = gid('pn-att-edit-class').value;
             var credits   = gid('pn-att-edit-credits').value;
             var mundaneId = gid('pn-att-edit-mundane-id').value;
+            var onlineChk = gid('pn-att-edit-online');
             var fb        = gid('pn-att-edit-feedback');
             fb.style.display = 'none';
             if (!date)    { fb.textContent = 'Date is required.';         fb.style.display = ''; return; }
@@ -15819,9 +17237,9 @@ window.pnCloseUnitCreateModal = function() {
             var btn = this;
             btn.disabled = true;
             btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
-            $.post(BASE_URL + attId + '/edit', {
-                Date: date, Credits: credits, ClassId: classId, MundaneId: mundaneId
-            }, function(r) {
+            var payload = { Date: date, Credits: credits, ClassId: classId, MundaneId: mundaneId };
+            if (onlineChk) payload.Online = onlineChk.checked ? 1 : 0;
+            $.post(BASE_URL + attId + '/edit', payload, function(r) {
                 btn.disabled = false;
                 btn.innerHTML = '<i class="fas fa-save"></i> Save';
                 if (r && r.status === 0) {
@@ -15878,6 +17296,27 @@ window.pnCloseUnitCreateModal = function() {
 
     function gid(id) { return document.getElementById(id); }
 
+    // "Online?" switch: once both park and date are chosen, derive it from the
+    // park-day rule; a manual flip wins until the park or date changes, and it
+    // resets on reopen.
+    var pnOnline = null, pnOnlineManual = false, pnOnlineKey = null, pnOnlineReq = 0;
+    function pnDeriveOnline() {
+        if (!pnOnline) return;
+        var parkId = gid('pn-player-att-park-id').value;
+        var date   = gid('pn-player-att-date').value;
+        var key    = parkId + '|' + date;
+        if (key === pnOnlineKey) return;
+        pnOnlineKey = key;
+        pnOnlineManual = false;
+        pnOnline.set(false);
+        if (!(parseInt(parkId, 10) > 0) || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+        var req = ++pnOnlineReq;
+        $.getJSON(ADD_URL + parseInt(parkId, 10) + '/daytype', { date: date }, function(r) {
+            if (req !== pnOnlineReq || pnOnlineManual) return;
+            ornApplyParkDayType(pnOnline, r);
+        });
+    }
+
     function showFb(msg, ok) {
         var el = gid('pn-player-att-feedback');
         el.textContent = msg;
@@ -15905,7 +17344,8 @@ window.pnCloseUnitCreateModal = function() {
     window.pnOpenPlayerAttModal = function() {
         var ov = gid('pn-player-att-overlay');
         if (!ov) return;
-        var today = new Date().toISOString().slice(0, 10);
+        var _n = new Date();
+        var today = _n.getFullYear() + '-' + String(_n.getMonth() + 1).padStart(2, '0') + '-' + String(_n.getDate()).padStart(2, '0');
         gid('pn-player-att-date').value    = today;
         gid('pn-player-att-credits').value = '1';
         gid('pn-player-att-feedback').style.display = 'none';
@@ -15913,6 +17353,8 @@ window.pnCloseUnitCreateModal = function() {
         if (_dw) _dw.style.display = (PnConfig.attendanceDates || []).indexOf(today) !== -1 ? '' : 'none';
         gid('pn-player-att-park-results').classList.remove('pn-ac-open');
         buildClassOptions(PnConfig.lastClassId || 0);
+        pnOnlineKey = null;
+        pnDeriveOnline();
         ov.classList.add('pn-open');
         document.body.style.overflow = 'hidden';
         setTimeout(function() { gid('pn-player-att-date').focus(); }, 50);
@@ -15924,6 +17366,11 @@ window.pnCloseUnitCreateModal = function() {
 
         var parkInput   = gid('pn-player-att-park-name');
         var parkResults = gid('pn-player-att-park-results');
+        pnOnline = ornOnlineSwitch(gid('pn-player-att-online-switch'), {
+            initial: false,
+            hintEl: gid('pn-player-att-online-hint'),
+            onChange: function() { pnOnlineManual = true; }
+        });
 
         parkInput.addEventListener('input', function() {
             gid('pn-player-att-park-id').value = '';
@@ -15950,6 +17397,7 @@ window.pnCloseUnitCreateModal = function() {
             parkInput.value = decodeURIComponent(item.dataset.name);
             gid('pn-player-att-park-id').value = item.dataset.id;
             parkResults.classList.remove('pn-ac-open');
+            pnDeriveOnline();
         });
 
         document.addEventListener('click', function(e) {
@@ -15965,6 +17413,8 @@ window.pnCloseUnitCreateModal = function() {
         }
         gid('pn-player-att-date').addEventListener('change', checkAttDate);
         gid('pn-player-att-date').addEventListener('input',  checkAttDate);
+        gid('pn-player-att-date').addEventListener('change', pnDeriveOnline);
+        gid('pn-player-att-date').addEventListener('input',  pnDeriveOnline);
 
         gid('pn-player-att-close').addEventListener('click', closeModal);
         gid('pn-player-att-cancel').addEventListener('click', closeModal);
@@ -15989,7 +17439,8 @@ window.pnCloseUnitCreateModal = function() {
                 AttendanceDate: date,
                 MundaneId:      PnConfig.playerId,
                 ClassId:        classId,
-                Credits:        credits
+                Credits:        credits,
+                Online:         (pnOnline && pnOnline.get()) ? 1 : 0
             }, function(r) {
                 btn.disabled = false;
                 if (r && r.status === 0) {
@@ -16487,6 +17938,215 @@ window.recsExportPrint = function(dt, title) {
     });
 })();
 
+// ---- Rank-range filter on the Kingdom/Park Recommendations panels ----
+// Mirrors the Recs Manager's Rank popover (Recommendations_manage.tpl), but filters
+// client-side: the panels hold the whole list in a DataTable. Stops 1..10 are ladder
+// ranks (10 = 10 and above), 11 = "M" (Master award). The predicate reads the Rank
+// cell's data-order (rank) / data-ladder / data-master, so non-ladder rows pass
+// through when "Include non-ladder" is on, exactly like the server-side predicate
+// (Report::sqlRankRangePredicate). Markup: _recs_rank_filter.tpl. The panel is
+// lazy-loaded, so wiring is delegated and each .rkf-root initialises on first use.
+(function() {
+    var TOP = 11;
+    var registered = false;
+    // tableId -> initialised .rkf-root. The ext.search predicate runs once per row on
+    // every draw of EVERY table (each search keystroke over ~5k kingdom rows), so it
+    // must not query the DOM; a root re-injected by the lazy panel loader is ignored
+    // once detached, until its replacement initialises.
+    var roots = {};
+
+    function rootFor(tableId) {
+        var r = roots[tableId];
+        return (r && r.isConnected) ? r : null;
+    }
+    function isDefault(st) { return st.rmin === 1 && st.rmax === TOP && st.nl; }
+    function lab(n) { return n === TOP ? 'M' : String(n); }
+    function rangeText(st) { return st.rmin === st.rmax ? lab(st.rmin) : lab(st.rmin) + '–' + lab(st.rmax); }
+
+    // Same truth table as Report::sqlRankRangePredicate.
+    function rowMatches(st, rank, ladder, master) {
+        if (isDefault(st)) return true;
+        if (master) return st.rmax === TOP;
+        if (ladder) {
+            if (st.rmin > 10) return false;
+            if (st.rmin > 1 && rank < st.rmin) return false;
+            if (st.rmax < 10 && rank > st.rmax) return false;
+            return true;
+        }
+        return st.nl;
+    }
+
+    function register() {
+        if (registered || !(window.jQuery && jQuery.fn.dataTable)) return;
+        registered = true;
+        jQuery.fn.dataTable.ext.search.push(function(settings, data, dataIndex) {
+            var root = rootFor(settings.nTable.id);
+            var st = root && root.__rkf;
+            if (!st || isDefault(st)) return true;
+            var col = parseInt(root.getAttribute('data-rkf-col'), 10);
+            // anCells is indexed by column regardless of visibility; nTr.cells is the fallback.
+            var ad = settings.aoData[dataIndex];
+            var td = ad && ((ad.anCells && ad.anCells[col]) || (ad.nTr && ad.nTr.cells && ad.nTr.cells[col]));
+            if (!td) return true;
+            return rowMatches(st,
+                parseInt(td.getAttribute('data-order') || '0', 10) || 0,
+                td.getAttribute('data-ladder') === '1',
+                td.getAttribute('data-master') === '1');
+        });
+    }
+
+    function init(root) {
+        if (root.__rkf) return root.__rkf;
+        register();
+        var st = root.__rkf = { rmin: 1, rmax: TOP, nl: true };
+        roots[root.getAttribute('data-rkf-table')] = root;
+        var pop = root.querySelector('.rkf-pop');
+        var btn = root.querySelector('.rkf-btn');
+        var stops = [].slice.call(pop.querySelectorAll('.rkf-stop'));
+        var nlBox = pop.querySelector('.rkf-nl-box');
+        var hint = pop.querySelector('.rkf-hint');
+        var pill = pop.querySelector('.rkf-pill');
+        var anchor = null;
+        var applied = { rmin: 1, rmax: TOP, nl: true };
+
+        function describe() {
+            if (isDefault(st)) return 'All ranks';
+            var r = (st.rmin === 1 && st.rmax === TOP) ? 'All ladder ranks and M' : 'Ranks ' + rangeText(st);
+            return r + (st.nl ? ', plus non-ladder' : ', no non-ladder');
+        }
+        function paint() {
+            var pending = anchor !== null;
+            stops.forEach(function(b) {
+                var n = +b.getAttribute('data-stop');
+                var inR = pending ? n === anchor : (n >= st.rmin && n <= st.rmax);
+                b.classList.toggle('is-in', inR);
+                b.classList.toggle('is-end', !pending && (n === st.rmin || n === st.rmax));
+                b.classList.toggle('is-anchor', pending && n === anchor);
+                b.setAttribute('aria-pressed', inR ? 'true' : 'false');
+            });
+            // One capsule behind the numbers, from the start stop's centre to the end's.
+            var a = pending ? anchor : st.rmin, z = pending ? anchor : st.rmax;
+            var sa = stops[a - 1], sz = stops[z - 1];
+            if (sa && sz && sa.offsetWidth) {
+                var CAP = 15;
+                var c1 = sa.offsetLeft + sa.offsetWidth / 2, c2 = sz.offsetLeft + sz.offsetWidth / 2;
+                pill.style.left = (c1 - CAP) + 'px';
+                pill.style.width = (c2 - c1 + 2 * CAP) + 'px';
+                pill.hidden = false;
+            }
+            nlBox.checked = st.nl;
+            var active = !isDefault(st), d = describe();
+            pop.querySelector('.rkf-status').textContent = d;
+            root.querySelector('.rkf-msum').textContent = active ? rangeText(st) + (st.nl ? '' : ' (ladder only)') : 'All';
+            btn.classList.toggle('is-active', active);
+            btn.setAttribute('aria-label', 'Filter by rank: ' + d);
+            hint.textContent = pending
+                ? 'Start ' + lab(anchor) + ' — now tap the end rank (or the same one again).'
+                : 'Tap a start rank, then an end rank.';
+        }
+        // The Manage Recs link carries the range so the Recs Manager opens already filtered.
+        function syncManageLink() {
+            var a = document.querySelector(root.getAttribute('data-rkf-manage'));
+            if (!a) return;
+            var base = a.getAttribute('data-rkf-base');
+            if (base === null) { base = a.getAttribute('href') || ''; a.setAttribute('data-rkf-base', base); }
+            a.setAttribute('href', isDefault(st) ? base
+                : base + (base.indexOf('?') >= 0 ? '&' : '?') + 'rmin=' + st.rmin + '&rmax=' + st.rmax + '&nl=' + (st.nl ? '1' : '0'));
+        }
+        function apply() {
+            if (applied.rmin === st.rmin && applied.rmax === st.rmax && applied.nl === st.nl) return;
+            applied = { rmin: st.rmin, rmax: st.rmax, nl: st.nl };
+            syncManageLink();
+            var tid = root.getAttribute('data-rkf-table');
+            if (window.jQuery && jQuery.fn.DataTable && jQuery.fn.DataTable.isDataTable('#' + tid)) jQuery('#' + tid).DataTable().draw();
+        }
+        function commitAnchor() {
+            if (anchor === null) return;
+            st.rmin = st.rmax = anchor;
+            anchor = null;
+        }
+        function place() {
+            if (pop.hidden) return;
+            var r = btn.getBoundingClientRect();
+            var vw = document.documentElement.clientWidth, vh = window.innerHeight;
+            var w = pop.offsetWidth, h = pop.offsetHeight;
+            var left = Math.min(Math.max(8, r.left), Math.max(8, vw - w - 8));
+            var top = r.bottom + 6;
+            if (top + h > vh - 8 && r.top - h - 6 > 8) top = r.top - h - 6;
+            pop.style.left = left + 'px';
+            pop.style.top = Math.max(8, top) + 'px';
+        }
+        function open() {
+            anchor = null;
+            pop.hidden = false;
+            btn.setAttribute('aria-expanded', 'true');
+            paint();
+            place();
+            var first = pop.querySelector('.rkf-stop.is-end') || stops[0];
+            stops.forEach(function(b) { b.tabIndex = (b === first) ? 0 : -1; });
+            first.focus();
+        }
+        function close(returnFocus) {
+            if (pop.hidden) return;
+            commitAnchor();
+            pop.hidden = true;
+            btn.setAttribute('aria-expanded', 'false');
+            paint();
+            apply();
+            if (returnFocus) btn.focus();
+        }
+        btn.addEventListener('click', function() { if (pop.hidden) open(); else close(true); });
+        stops.forEach(function(b, i) {
+            b.addEventListener('click', function() {
+                var n = +b.getAttribute('data-stop');
+                if (anchor === null) { anchor = n; paint(); return; }
+                st.rmin = Math.min(anchor, n); st.rmax = Math.max(anchor, n);
+                anchor = null;
+                paint(); apply();
+            });
+            // Roving tabindex: one Tab stop for the whole scale, arrows move along it.
+            b.addEventListener('keydown', function(e) {
+                var j = null;
+                if (e.key === 'ArrowRight' || e.key === 'ArrowUp') j = Math.min(stops.length - 1, i + 1);
+                else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') j = Math.max(0, i - 1);
+                else if (e.key === 'Home') j = 0;
+                else if (e.key === 'End') j = stops.length - 1;
+                if (j === null) return;
+                e.preventDefault();
+                stops.forEach(function(s) { s.tabIndex = -1; });
+                stops[j].tabIndex = 0; stops[j].focus();
+            });
+        });
+        nlBox.addEventListener('change', function() { st.nl = nlBox.checked; commitAnchor(); paint(); apply(); });
+        pop.querySelector('.rkf-reset').addEventListener('click', function() {
+            anchor = null; st.rmin = 1; st.rmax = TOP; st.nl = true;
+            paint(); apply();
+        });
+        pop.querySelector('.rkf-done').addEventListener('click', function() { close(true); });
+        document.addEventListener('pointerdown', function(e) {
+            if (!pop.hidden && !pop.contains(e.target) && !btn.contains(e.target)) close(false);
+        }, true);
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape' && !pop.hidden) { e.stopPropagation(); close(true); }
+        });
+        window.addEventListener('resize', function() { if (!pop.hidden) { paint(); place(); } });
+        window.addEventListener('scroll', place, true);
+        paint();
+        return st;
+    }
+
+    // Delegated: the panel HTML arrives after page load (Kingdom lazy tab), so each
+    // root initialises on its first click. That first click found no handler on the
+    // button yet; re-fire it so it opens the popover (the re-fire returns early above).
+    document.addEventListener('click', function(e) {
+        var btn = e.target.closest ? e.target.closest('.rkf-btn') : null;
+        if (!btn || !btn.closest('.rkf-root') || btn.closest('.rkf-root').__rkf) return;
+        var root = btn.closest('.rkf-root');
+        init(root);
+        btn.click();
+    }, false);
+})();
+
 // ---- Snooze-aware filter + dropdown-close (Park page) ----
 // ---- Recommendations tab filter bar (Kingdomnew + Parknew) ----
 (function() {
@@ -16695,7 +18355,10 @@ window.initUsernameAvailabilityCheck = function(opts) {
 };
 
 /* ===========================================================
- * Deleted Recommendations panel (Park + Kingdom Recs tabs)
+ * Closed (granted + dismissed) Recommendations panel
+ * (Park + Kingdom Recs tabs). A granted rec and a dismissed rec are both
+ * soft deletes; r.Resolution says which. Granted rows are history (the award
+ * was given) and never offer Restore; the server refuses it too.
  * =========================================================== */
 (function () {
     function escHtml(s) {
@@ -16710,35 +18373,111 @@ window.initUsernameAvailabilityCheck = function(opts) {
     function uirBase() {
         if (typeof PkConfig !== 'undefined' && PkConfig.uir) return PkConfig.uir;
         if (typeof KnConfig !== 'undefined' && KnConfig.uir) return KnConfig.uir;
+        if (typeof PnConfig !== 'undefined' && PnConfig.uir) return PnConfig.uir;
         return '/orkui/';
     }
+    // A granted row is history, not a dead end: the recipient's profile (where a
+    // grant is undone), the award it was granted as (the shared Award Info modal,
+    // award-info-modal.js) and, when the server says this viewer may print it
+    // (r.Printable), its scroll.
+    function grantedActions(r) {
+        var mid = parseInt(r.MundaneId, 10) || 0;
+        var aid = parseInt(r.GrantedAwardsId, 10) || 0;
+        var html = '<a class="pk-closed-act" href="' + uirBase() + 'Player/profile/' + mid + '" data-tip="Open the player\'s profile. To undo a grant, revoke or delete the award there." aria-label="Open ' + escHtml(r.Persona || 'the player') + '\'s profile"><i class="fas fa-user"></i></a>';
+        if (aid > 0) {
+            html += '<button type="button" class="pk-closed-act pn-award-info-btn" data-awards-id="' + aid + '" data-award-name="' + escHtml(r.AwardName || '') + '" data-tip="Award details" aria-label="Award details"><i class="fas fa-info-circle"></i></button>';
+            if (r.Printable) {
+                var base = uirBase() + 'Scrollery/render&awards=' + aid;
+                html += '<a class="pk-closed-act" href="' + base + '" target="_blank" rel="noopener" data-tip="View scroll" aria-label="View scroll"><i class="fas fa-eye"></i></a>'
+                    + '<a class="pk-closed-act" href="' + base + '&print=1" target="_blank" rel="noopener" data-tip="Print scroll" aria-label="Print scroll"><i class="fas fa-print"></i></a>';
+            }
+        }
+        return html;
+    }
+    // Column index of the Status cell; the filter searches it by data-search.
+    var STATUS_COL = 6;
+    var RESTORE_HTML = '<i class="fas fa-undo"></i> Restore';
 
     function renderRows(tbody, recs) {
         var html = '';
         for (var i = 0; i < recs.length; i++) {
             var r = recs[i];
             var rid = parseInt(r.RecommendationsId, 10) || 0;
+            var granted = r.Resolution === 'granted';
             var rank = parseInt(r.Rank, 10) > 0 ? parseInt(r.Rank, 10) : '&mdash;';
             var notes = r.Reason ? escHtml(r.Reason) : '&mdash;';
             var recBy = r.RecommendedById
                 ? '<a href="' + uirBase() + 'Player/profile/' + parseInt(r.RecommendedById, 10) + '">' + escHtml(r.RecommendedByName || '') + '</a>'
                 : '&mdash;';
-            var delBy = r.DeletedById
-                ? '<a href="' + uirBase() + 'Player/profile/' + parseInt(r.DeletedById, 10) + '">' + escHtml(r.DeletedByName || '') + '</a>'
+            var verb = granted ? 'Granted' : 'Dismissed';
+            var closedBy = r.DeletedById
+                ? '<span class="pk-closed-verb">' + verb + ' by</span> <a href="' + uirBase() + 'Player/profile/' + parseInt(r.DeletedById, 10) + '">' + escHtml(r.DeletedByName || '') + '</a>'
                 : '&mdash;';
-            html += '<tr data-rec-id="' + rid + '">'
+            var status = '<span class="pk-closed-pill pk-closed-pill-' + (granted ? 'granted' : 'dismissed') + '">' + verb + '</span>';
+            var action = granted
+                ? grantedActions(r)
+                : '<button type="button" class="pk-deleted-restore-btn" data-rec-id="' + rid + '">' + RESTORE_HTML + '</button>';
+            html += '<tr data-rec-id="' + rid + '" data-resolution="' + (granted ? 'granted' : 'dismissed') + '">'
                 + '<td><a href="' + uirBase() + 'Player/profile/' + parseInt(r.MundaneId, 10) + '">' + escHtml(r.Persona || '') + '</a></td>'
                 + '<td>' + escHtml(r.AwardName || '') + '</td>'
                 + '<td data-order="' + (parseInt(r.Rank, 10) || 0) + '">' + rank + '</td>'
                 + '<td>' + notes + '</td>'
                 + '<td data-order="' + (Date.parse(r.DateRecommended) || 0) + '">' + escHtml(r.DateRecommended || '') + '</td>'
                 + '<td>' + recBy + '</td>'
+                + '<td data-search="' + (granted ? 'granted' : 'dismissed') + '">' + status + '</td>'
                 + '<td data-order="' + (Date.parse(r.DeletedAt) || 0) + '">' + escHtml(fmtDt(r.DeletedAt)) + '</td>'
-                + '<td>' + delBy + '</td>'
-                + '<td style="text-align:right;white-space:nowrap"><button type="button" class="pk-deleted-restore-btn" data-rec-id="' + rid + '"><i class="fas fa-undo"></i> Restore</button></td>'
+                + '<td>' + closedBy + '</td>'
+                + '<td style="text-align:right;white-space:nowrap">' + action + '</td>'
                 + '</tr>';
         }
         tbody.innerHTML = html;
+    }
+
+    function showMsg(panel, text) {
+        var el = panel.querySelector('.pk-deleted-recs-msg');
+        if (!el) return;
+        el.textContent = text || '';
+        el.style.display = text ? '' : 'none';
+    }
+
+    // Header badge + filter counts, from the rows the table holds right now.
+    function updateCounts(panel) {
+        var n = { all: 0, granted: 0, dismissed: 0 };
+        if (panel.__dt) {
+            panel.__dt.rows().every(function () {
+                var res = this.node().getAttribute('data-resolution');
+                n.all++;
+                if (n[res] !== undefined) n[res]++;
+            });
+        }
+        var countEl = panel.querySelector('.pk-deleted-recs-count');
+        if (countEl) {
+            countEl.textContent = n.all;
+            countEl.style.display = n.all > 0 ? '' : 'none';
+        }
+        panel.querySelectorAll('.pk-closed-filter-n').forEach(function (el) {
+            el.textContent = n[el.getAttribute('data-n')] || 0;
+        });
+        var filter = panel.querySelector('.pk-closed-filter');
+        if (filter) filter.style.display = n.all > 0 ? '' : 'none';
+        if (n.all === 0) {
+            var wrap = panel.querySelector('.pk-deleted-recs-table-wrap');
+            var emptyEl = panel.querySelector('.pk-deleted-recs-empty');
+            if (wrap)    wrap.style.display = 'none';
+            if (emptyEl) emptyEl.style.display = '';
+        }
+    }
+
+    function applyFilter(panel, which) {
+        panel.querySelectorAll('.pk-closed-filter-btn').forEach(function (b) {
+            var on = b.getAttribute('data-filter') === which;
+            b.classList.toggle('pk-closed-filter-on', on);
+            b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        if (!panel.__dt) return;
+        panel.__dt.column(STATUS_COL)
+            .search(which === 'all' ? '' : '^' + which + '$', true, false)
+            .draw();
     }
 
     function loadDeleted(panel, fetchUrl, onRendered) {
@@ -16746,11 +18485,11 @@ window.initUsernameAvailabilityCheck = function(opts) {
         var emptyEl = panel.querySelector('.pk-deleted-recs-empty');
         var wrap    = panel.querySelector('.pk-deleted-recs-table-wrap');
         var tbody   = panel.querySelector('tbody');
-        var countEl = panel.querySelector('.pk-deleted-recs-count');
 
         if (loading) loading.style.display = '';
         if (emptyEl) emptyEl.style.display = 'none';
         if (wrap)    wrap.style.display = 'none';
+        showMsg(panel, '');
 
         fetch(fetchUrl, { credentials: 'same-origin' })
             .then(function (r) { return r.json(); })
@@ -16761,23 +18500,20 @@ window.initUsernameAvailabilityCheck = function(opts) {
                     return;
                 }
                 var recs = Array.isArray(d.recommendations) ? d.recommendations : [];
-                if (countEl) {
-                    countEl.textContent = recs.length;
-                    countEl.style.display = recs.length > 0 ? '' : 'none';
-                }
                 if (recs.length === 0) {
-                    if (emptyEl) emptyEl.style.display = '';
+                    updateCounts(panel);
                     return;
                 }
                 renderRows(tbody, recs);
                 if (wrap) wrap.style.display = '';
                 var $delTable = $(panel).find('.pk-deleted-recs-table');
                 panel.__dt = window.orkInitDataTable($delTable, {
-                    order: [[6, 'desc']],   // Deleted At, newest first
-                    csvName: (panel.id === 'kn-deleted-recs' ? 'Kingdom' : 'Park') + ' Deleted Recommendations',
-                    columnDefs: [{ targets: 8, orderable: false, searchable: false }]
+                    order: [[7, 'desc']],   // Closed, newest first
+                    csvName: panel.getAttribute('data-csv-name') || ((panel.id === 'kn-deleted-recs' ? 'Kingdom' : 'Park') + ' Granted and Dismissed Recommendations'),
+                    columnDefs: [{ targets: 9, orderable: false, searchable: false }]
                 });
                 window.orkAdjustDataTables($(panel));
+                updateCounts(panel);
                 panel.dataset.loaded = '1';
                 if (onRendered) onRendered();
             })
@@ -16785,6 +18521,13 @@ window.initUsernameAvailabilityCheck = function(opts) {
                 if (loading) loading.style.display = 'none';
                 if (emptyEl) { emptyEl.textContent = 'Network error.'; emptyEl.style.display = ''; }
             });
+    }
+
+    function resetRestoreBtn(btn) {
+        btn.disabled = false;
+        btn.dataset.confirm = '';
+        btn.innerHTML = RESTORE_HTML;
+        btn.classList.remove('pk-deleted-restore-confirm');
     }
 
     function wirePanel(panelId, listUrl, restoreUrl) {
@@ -16804,7 +18547,7 @@ window.initUsernameAvailabilityCheck = function(opts) {
             var open = panel.classList.toggle('pk-deleted-open');
             toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
             var lbl = toggle.querySelector('.pk-deleted-recs-toggle-label');
-            if (lbl) lbl.textContent = open ? 'Hide Deleted Recommendations' : 'Show Deleted Recommendations';
+            if (lbl) lbl.textContent = open ? 'Hide Granted & Dismissed Recommendations' : 'Show Granted & Dismissed Recommendations';
             body.style.display = open ? '' : 'none';
             if (open && panel.dataset.loaded !== '1') {
                 loadDeleted(panel, listUrl);
@@ -16812,24 +18555,24 @@ window.initUsernameAvailabilityCheck = function(opts) {
         });
 
         panel.addEventListener('click', function (e) {
+            var fbtn = e.target.closest ? e.target.closest('.pk-closed-filter-btn') : null;
+            if (fbtn && panel.contains(fbtn)) {
+                applyFilter(panel, fbtn.getAttribute('data-filter') || 'all');
+                return;
+            }
             var btn = e.target.closest ? e.target.closest('.pk-deleted-restore-btn') : null;
             if (!btn || !panel.contains(btn)) return;
             if (!btn.dataset.confirm) {
                 btn.dataset.confirm = '1';
-                var origHtml = btn.innerHTML;
-                btn._origHtml = origHtml;
                 btn.innerHTML = 'Click again to confirm';
                 btn.classList.add('pk-deleted-restore-confirm');
-                btn._confirmTimer = setTimeout(function () {
-                    btn.dataset.confirm = '';
-                    btn.innerHTML = btn._origHtml || '<i class="fas fa-undo"></i> Restore';
-                    btn.classList.remove('pk-deleted-restore-confirm');
-                }, 4000);
+                btn._confirmTimer = setTimeout(function () { resetRestoreBtn(btn); }, 4000);
                 return;
             }
             clearTimeout(btn._confirmTimer);
             btn.dataset.confirm = '';
             btn.disabled = true;
+            showMsg(panel, '');
             var recId = btn.getAttribute('data-rec-id');
             var fd = new FormData();
             fd.append('RecommendationsId', recId);
@@ -16837,40 +18580,26 @@ window.initUsernameAvailabilityCheck = function(opts) {
                 .then(function (r) { return r.json(); })
                 .then(function (d) {
                     if (d.status !== 0) {
-                        alert(d.error || 'Failed to restore.');
-                        btn.disabled = false;
-                        btn.innerHTML = btn._origHtml || '<i class="fas fa-undo"></i> Restore';
-                        btn.classList.remove('pk-deleted-restore-confirm');
+                        showMsg(panel, d.error || 'Failed to restore.');
+                        resetRestoreBtn(btn);
                         return;
                     }
                     var row = btn.closest('tr');
                     if (row) row.classList.add('pk-deleted-restored');
-                    var recIdDone = btn.getAttribute('data-rec-id');
+                    // Lets a host page refresh its live recs list (the player profile).
+                    panel.dispatchEvent(new CustomEvent('pk:rec-restored', { bubbles: true, detail: { recId: recId } }));
                     setTimeout(function () {
                         if (panel.__dt) {
                             panel.__dt.rows(function (i, data, node) {
-                                return node.getAttribute('data-rec-id') === recIdDone;
+                                return node.getAttribute('data-rec-id') === recId;
                             }).remove().draw(false);
                         }
-                        var remaining = panel.__dt ? panel.__dt.rows().count() : 0;
-                        var countEl = panel.querySelector('.pk-deleted-recs-count');
-                        if (countEl) {
-                            countEl.textContent = remaining;
-                            countEl.style.display = remaining > 0 ? '' : 'none';
-                        }
-                        if (remaining === 0) {
-                            var wrap = panel.querySelector('.pk-deleted-recs-table-wrap');
-                            var emptyEl = panel.querySelector('.pk-deleted-recs-empty');
-                            if (wrap)    wrap.style.display = 'none';
-                            if (emptyEl) emptyEl.style.display = '';
-                        }
+                        updateCounts(panel);
                     }, 500);
                 })
                 .catch(function () {
-                    alert('Network error.');
-                    btn.disabled = false;
-                    btn.innerHTML = btn._origHtml || '<i class="fas fa-undo"></i> Restore';
-                    btn.classList.remove('pk-deleted-restore-confirm');
+                    showMsg(panel, 'Network error. The recommendation was not restored.');
+                    resetRestoreBtn(btn);
                 });
         });
     }
@@ -16895,6 +18624,15 @@ window.initUsernameAvailabilityCheck = function(opts) {
             document.addEventListener('kn:recs-loaded', function () {
                 wirePanel('kn-deleted-recs', knListUrl, knRestoreUrl);
             });
+        }
+        // Player profile Recs tab; the markup renders only for officers who may
+        // restore this player's recs (never the recipient), so presence is the gate.
+        if (typeof PnConfig !== 'undefined' && PnConfig.playerId && PnConfig.canDeleteRec) {
+            wirePanel(
+                'pn-deleted-recs',
+                PnConfig.uir + 'PlayerAjax/player/' + PnConfig.playerId + '/deletedrecommendations',
+                PnConfig.uir + 'PlayerAjax/player/' + PnConfig.playerId + '/restorerecommendation'
+            );
         }
     });
 })();
@@ -17840,6 +19578,39 @@ window.evSetEventStatus = function(eventId, status, btn) {
 };
 
 // =============================================================================
+// Google Maps — shared touch gestures and loader
+// =============================================================================
+// Touch devices pan the map with ONE finger ('greedy') instead of Google's
+// default two-finger 'cooperative' mode. Mouse pointers keep 'auto' so the
+// desktop scroll wheel still scrolls the page rather than zooming the map.
+window.orkMapGestureHandling = function() {
+    return (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ? 'greedy' : 'auto';
+};
+
+// One Maps JS API load per page, however many maps ask for it.
+window.orkEnsureGoogleMaps = (function() {
+    var loading = false;
+    return function(cb) {
+        if (typeof google !== 'undefined' && google.maps && google.maps.Map) return cb();
+        window.addEventListener('orkGmapsReady', cb, { once: true });
+        if (loading) return;
+        loading = true;
+        window.__orkGmapsCb = function() { window.dispatchEvent(new Event('orkGmapsReady')); };
+        var s = document.createElement('script');
+        // key and region pinned, as in knInitMap's loader.
+        s.src = 'https://maps.googleapis.com/maps/api/js?key=AIzaSyB_hIughnMCuRdutIvw_M_uwQUCREhHuI8&callback=__orkGmapsCb&v=weekly&region=CA';
+        s.async = true; s.defer = true;
+        document.head.appendChild(s);
+    };
+})();
+
+// The single-pin ".ork-pin-map" builder that used to live here (Park sidebar
+// and Event Map tab) was retired on 2026-11-13: every JS-API map load counts
+// against the Dynamic Maps SKU, free only up to 10,000 a month, and the pin maps
+// alone ran ~900 a day. Those surfaces are embed iframes again, which are free.
+// Bring it back from git history once the nonprofit Maps credit is attached.
+
+// =============================================================================
 // Calendar Enhancements R2: RSVP dropdowns, Map view
 // Works on both Kingdomnew (kn-*) and Parknew (pk-*) surfaces.
 // =============================================================================
@@ -18018,28 +19789,9 @@ window.evSetEventStatus = function(eventId, status, btn) {
     });
 
     // ---- Events Map view (lazy Google Maps) ----
-    var GMAPS_API_KEY = 'AIzaSyB_hIughnMCuRdutIvw_M_uwQUCREhHuI8'; // mirrors knInitMap's key
-    var gmapsLoading  = false;
-    var gmapsReady    = (typeof google !== 'undefined' && google.maps && google.maps.Map);
-
-    function ensureGoogleMaps(cb) {
-        if (gmapsReady) return cb();
-        if (gmapsLoading) {
-            window.addEventListener('orkGmapsReady', cb, { once: true });
-            return;
-        }
-        gmapsLoading = true;
-        window.__orkGmapsCb = function() {
-            gmapsReady = true;
-            window.dispatchEvent(new Event('orkGmapsReady'));
-            cb();
-        };
-        var s = document.createElement('script');
-        // region pinned, as in knInitMap's loader.
-        s.src = 'https://maps.googleapis.com/maps/api/js?key=' + GMAPS_API_KEY + '&callback=__orkGmapsCb&v=weekly&region=CA';
-        s.async = true; s.defer = true;
-        document.head.appendChild(s);
-    }
+    // Shared loader, so a Park page's events map and its sidebar pin map
+    // never pull the API in twice.
+    var ensureGoogleMaps = window.orkEnsureGoogleMaps;
 
     function popoverHtml(loc) {
         // Pre-render the RSVP button's inner HTML rather than leaving the wrap span
@@ -18113,6 +19865,7 @@ window.evSetEventStatus = function(eventId, status, btn) {
         var bounds = new google.maps.LatLngBounds();
         var map = new google.maps.Map(el, {
             zoom: 4, center: { lat: locations[0].lat, lng: locations[0].lng },
+            gestureHandling: orkMapGestureHandling(),
             mapTypeControl: false, streetViewControl: false, fullscreenControl: false
         });
         var infow = new google.maps.InfoWindow();
@@ -20518,3 +22271,434 @@ window.evSetEventStatus = function(eventId, status, btn) {
     }, true);
 })();
 
+
+// ---- Playernew: Legend status (Mark as Legend, Remove Legend Status, year) and the Memory Wall ----
+// Names, labels and memories can hold anything, so everything from the server goes in as text.
+(function() {
+    if (typeof PnConfig === 'undefined' || !(PnConfig.isLegend || PnConfig.canManageLegend)) return;
+
+    var SERVER_ERROR = 'Something went wrong and nothing was changed. Please try again.';
+    function gid(id) { return document.getElementById(id); }
+
+    // A database failure can answer with a page rather than JSON; that counts as a failure, not a hang.
+    function legendRead(resp) {
+        return resp.text().then(function(text) {
+            var data;
+            try { data = JSON.parse(text); } catch (e) { throw new Error(SERVER_ERROR); }
+            if (!data || typeof data.status !== 'number') throw new Error(SERVER_ERROR);
+            if (data.status !== 0) throw new Error(data.error || SERVER_ERROR);
+            return data;
+        });
+    }
+    function legendGet(route, id) {
+        return fetch(PnConfig.uir + 'LegendAjax/' + route + '/' + id, { credentials: 'same-origin' })
+            .then(legendRead, function() { throw new Error(SERVER_ERROR); });
+    }
+    function legendPost(route, id, fields) {
+        return fetch(PnConfig.uir + 'LegendAjax/' + route + '/' + id, {
+            method: 'POST',
+            credentials: 'same-origin',
+            body: new URLSearchParams(fields || {})
+        }).then(legendRead, function() { throw new Error(SERVER_ERROR); });
+    }
+    function showError(el, message) {
+        el.textContent = message;
+        el.style.display = 'block';
+    }
+
+    // ---- Officer modal ----
+    (function() {
+        var overlay = gid('pn-legend-overlay');
+        if (!overlay) return;
+        var titleEl = gid('pn-legend-title'), introEl = gid('pn-legend-intro'), errEl = gid('pn-legend-error'),
+            yearRow = gid('pn-legend-year-row'), yearEl = gid('pn-legend-year'), detailEl = gid('pn-legend-detail'),
+            cancelBtn = gid('pn-legend-cancel'), confirmBtn = gid('pn-legend-confirm'), closeBtn = gid('pn-legend-close-btn'),
+            copyBtn = gid('pn-legend-copy'), yearWarnEl = gid('pn-legend-year-warn'),
+            wallRow = gid('pn-legend-wall-row'), wallEl = gid('pn-legend-wall');
+        var onConfirm = null, reloadOnClose = false, previewRun = 0, busy = false, release = null, playerFacts = null;
+
+        function open(opts) {
+            previewRun++;
+            onConfirm = opts.onConfirm;
+            reloadOnClose = false;
+            playerFacts = null;
+            yearWarnEl.textContent = '';
+            titleEl.textContent = opts.title;
+            introEl.textContent = opts.intro;
+            errEl.style.display = 'none';
+            detailEl.textContent = '';
+            yearRow.style.display = opts.year ? '' : 'none';
+            yearEl.value = opts.yearValue || '';
+            // Mark as Legend only: the wall is on unless the officer unticks it.
+            wallRow.style.display = opts.wall ? '' : 'none';
+            wallEl.checked = true;
+            // Mark as Legend only: this is for a person who has died, not a character.
+            var cautionEl = gid('pn-legend-caution');
+            if (cautionEl) cautionEl.style.display = opts.wall ? '' : 'none';
+            cancelBtn.style.display = '';
+            confirmBtn.textContent = opts.confirmText;
+            confirmBtn.className = 'pn-btn ' + (opts.danger ? 'btn-danger-confirm' : 'pn-btn-primary');
+            confirmBtn.style.display = '';
+            confirmBtn.disabled = !!opts.startDisabled;
+            overlay.classList.add('pn-open');
+            document.body.style.overflow = 'hidden';
+            // A phone's keyboard would cover the list and the confirm button.
+            var coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+            // Once a result is up, only a button dismisses the list: a stray Escape must not lose it.
+            if (window.orkDialogTrap) release = window.orkDialogTrap(overlay, {
+                onEscape: function() { if (!reloadOnClose) close(); },
+                initialFocus: opts.year && !coarse ? yearEl : closeBtn
+            });
+        }
+        function close() {
+            if (busy) return;
+            previewRun++;
+            if (reloadOnClose) { window.location.reload(); return; }
+            overlay.classList.remove('pn-open');
+            document.body.style.overflow = '';
+            if (release) release();
+            release = null;
+        }
+        function appendList(heading, labels, className) {
+            var h = document.createElement('div');
+            h.className = 'pn-legend-list-title';
+            h.textContent = heading;
+            var ul = document.createElement('ul');
+            ul.className = 'pn-legend-list' + (className ? ' ' + className : '');
+            labels.forEach(function(label) {
+                var li = document.createElement('li');
+                li.textContent = label;
+                ul.appendChild(li);
+            });
+            detailEl.appendChild(h);
+            detailEl.appendChild(ul);
+        }
+        function appendNote(text) {
+            var p = document.createElement('p');
+            p.className = 'pn-legend-note';
+            p.textContent = text;
+            detailEl.appendChild(p);
+        }
+        function labelsOf(items) {
+            return (items || []).map(function(item) { return item.Label; });
+        }
+        function humanDate(iso) {
+            return new Date(iso + 'T00:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+        }
+        function markIntro(who) {
+            return 'This marks ' + who + ' as having passed away. Their login stops working, and their profile becomes a memorial.';
+        }
+        // A year earlier than the record shows is often a typo. It warns; it doesn't block.
+        function warnYear() {
+            var raw = yearEl.value.trim(), lines = [];
+            if (playerFacts && /^\d{4}$/.test(raw)) {
+                var attended = parseInt(playerFacts.LastAttendance, 10), awarded = parseInt(playerFacts.LatestAward, 10);
+                if (attended > +raw) lines.push('Attended in ' + attended + ', after the year entered.');
+                if (awarded > +raw) lines.push('Received an award in ' + awarded + ', after the year entered.');
+            }
+            yearWarnEl.textContent = lines.join(' ');
+        }
+        function readYear() {
+            var raw = yearEl.value.trim();
+            if (!/^\d{4}$/.test(raw) || +raw < +yearEl.min || +raw > +yearEl.max) {
+                showError(errEl, 'Enter a year from ' + yearEl.min + ' through ' + yearEl.max + '.');
+                yearEl.focus();
+                return '';
+            }
+            return raw;
+        }
+        // A request in flight can't be walked away from: nothing closes the modal until it answers.
+        function setBusy(on) {
+            busy = on;
+            cancelBtn.disabled = closeBtn.disabled = confirmBtn.disabled = on;
+        }
+        function run(request, done) {
+            errEl.style.display = 'none';
+            setBusy(true);
+            request().then(done).catch(function(err) {
+                setBusy(false);
+                confirmBtn.focus();
+                showError(errEl, err.message);
+            });
+        }
+        function reload() { window.location.reload(); }
+        // The list stays up: it is the officer's to-do list, gone once they reload.
+        function showResult(message, render) {
+            setBusy(false);
+            reloadOnClose = true;
+            introEl.textContent = message;
+            yearRow.style.display = 'none';
+            wallRow.style.display = 'none';
+            detailEl.textContent = '';
+            render();
+            copyBtn.style.display = detailEl.querySelector('li') ? '' : 'none';
+            cancelBtn.style.display = 'none';
+            confirmBtn.className = 'pn-btn pn-btn-primary';
+            confirmBtn.textContent = 'Done';
+            onConfirm = close;
+            confirmBtn.focus();
+        }
+        // Shows what a read-only route reports. Confirm stays off until it has, so nobody confirms blind.
+        function loadDetail(loadingText, route, render) {
+            appendNote(loadingText);
+            var thisRun = previewRun;
+            legendGet(route, PnConfig.playerId).then(function(r) {
+                if (thisRun !== previewRun) return;
+                detailEl.textContent = '';
+                render(r);
+                confirmBtn.disabled = false;
+            }).catch(function(err) {
+                if (thisRun !== previewRun) return;
+                detailEl.textContent = '';
+                // A refusal is the end of it: nothing here to fill in or confirm.
+                if (document.activeElement === yearEl || !overlay.contains(document.activeElement)) closeBtn.focus();
+                yearRow.style.display = 'none';
+                confirmBtn.style.display = 'none';
+                showError(errEl, err.message);
+            });
+        }
+        function appendWhatWasCleared(r) {
+            if (r.clearedOn) appendNote('Cleared on ' + humanDate(r.clearedOn));
+            if (r.cleared && r.cleared.length) {
+                appendList('Cleared at conversion, to restore by hand if needed', labelsOf(r.cleared));
+            } else {
+                appendNote('Nothing was cleared at conversion.');
+            }
+            if (r.warnings && r.warnings.length) appendList('Flagged at conversion', r.warnings, 'pn-legend-warnings');
+        }
+
+        var markBtn = gid('pn-legend-mark-btn');
+        if (markBtn) markBtn.addEventListener('click', function() {
+            open({
+                title: 'Mark as Legend',
+                intro: markIntro(PnConfig.playerPersona),
+                year: true,
+                wall: true,
+                confirmText: 'Mark as Legend',
+                danger: true,
+                startDisabled: true,
+                onConfirm: function() {
+                    var year = readYear();
+                    if (!year) return;
+                    var wall = wallEl.checked ? '1' : '0';
+                    run(function() { return legendPost('convert', PnConfig.playerId, { Year: year, Wall: wall }); }, function(r) {
+                        showResult(PnConfig.playerPersona + ' is now a Legend.', function() {
+                            if (r.cleared && r.cleared.length) {
+                                appendList('Cleared', labelsOf(r.cleared));
+                            } else {
+                                appendNote('Nothing needed to be cleared.');
+                            }
+                            if (r.warnings && r.warnings.length) appendList('Needs filling', r.warnings, 'pn-legend-warnings');
+                        });
+                    });
+                }
+            });
+            loadDetail('Checking what will be cleared…', 'preview', function(r) {
+                playerFacts = r.player || null;
+                if (playerFacts) {
+                    var home = [playerFacts.ParkName, playerFacts.KingdomName].filter(Boolean).join(', ');
+                    introEl.textContent = markIntro(PnConfig.playerPersona + (home ? ' (' + home + ')' : ''));
+                }
+                warnYear();
+                if (r.warnings && r.warnings.length) appendList('Please review', r.warnings, 'pn-legend-warnings');
+                if (r.items && r.items.length) {
+                    appendList('These will be cleared', labelsOf(r.items));
+                    appendNote('Removing Legend status later does not bring these back; they must be restored by hand.');
+                    confirmBtn.textContent = 'Mark as Legend and clear ' + r.items.length + (r.items.length === 1 ? ' item' : ' items');
+                } else {
+                    appendNote('Nothing needs to be cleared.');
+                }
+            });
+        });
+
+        var undoBtn = gid('pn-legend-undo-btn');
+        if (undoBtn) undoBtn.addEventListener('click', function() {
+            open({
+                title: 'Remove Legend Status',
+                intro: 'This returns ' + PnConfig.playerPersona + ' to a regular profile. Login, search and normal editing come back. The Memory Wall is hidden, not deleted. What was cleared at conversion does not return automatically.',
+                confirmText: 'Remove Legend Status',
+                startDisabled: true,
+                onConfirm: function() {
+                    run(function() { return legendPost('undo', PnConfig.playerId); }, function(r) {
+                        showResult('Legend status was removed.', function() { appendWhatWasCleared(r); });
+                    });
+                }
+            });
+            loadDetail('Checking what was cleared…', 'cleared', appendWhatWasCleared);
+        });
+
+        var wallBtn = gid('pn-legend-wall-btn');
+        if (wallBtn) wallBtn.addEventListener('click', function() {
+            var turnOn = !PnConfig.legendWallOpen;
+            open({
+                title: turnOn ? 'Turn On Memory Wall' : 'Turn Off Memory Wall',
+                intro: turnOn
+                    ? 'This opens a Memory Wall on ' + PnConfig.playerPersona + "'s memorial, where members can leave memories. Any memories left before come back."
+                    : 'This takes the Memory Wall off ' + PnConfig.playerPersona + "'s memorial. The memories on it are hidden, not deleted, and come back if the wall is turned on again.",
+                confirmText: turnOn ? 'Turn On Memory Wall' : 'Turn Off Memory Wall',
+                onConfirm: function() {
+                    run(function() { return legendPost('wall', PnConfig.playerId, { Open: turnOn ? '1' : '0' }); }, reload);
+                }
+            });
+        });
+
+        var yearBtn = gid('pn-legend-year-btn');
+        if (yearBtn) yearBtn.addEventListener('click', function() {
+            open({
+                title: 'Edit Year of Passing',
+                intro: 'Correct the year shown on ' + PnConfig.playerPersona + "'s memorial.",
+                year: true,
+                yearValue: PnConfig.legendYear || '',
+                confirmText: 'Save Year',
+                onConfirm: function() {
+                    var year = readYear();
+                    if (!year) return;
+                    run(function() { return legendPost('year', PnConfig.playerId, { Year: year }); }, reload);
+                }
+            });
+        });
+
+        confirmBtn.addEventListener('click', function() { if (onConfirm) onConfirm(); });
+        cancelBtn.addEventListener('click', close);
+        closeBtn.addEventListener('click', close);
+        copyBtn.addEventListener('click', function() {
+            orkCopyToClipboard(introEl.textContent + '\n\n' + detailEl.innerText, copyBtn, 'Copied', 'Copy list');
+            copyBtn.focus();
+        });
+        yearEl.addEventListener('input', warnYear);
+        yearEl.addEventListener('keydown', function(e) {
+            if (e.key !== 'Enter') return;
+            e.preventDefault();
+            if (!confirmBtn.disabled && onConfirm) onConfirm();
+        });
+        // Once a result is up, only a button dismisses the list: a stray click must not lose it.
+        overlay.addEventListener('click', function(e) { if (e.target === overlay && !reloadOnClose) close(); });
+    })();
+
+    // ---- Memory Wall ----
+    var panel = gid('pn-tab-memories');
+    if (!panel) return;
+
+    var form = gid('pn-lg-form');
+    if (form) {
+        var bodyEl = gid('pn-lg-body'), countEl = gid('pn-lg-count'), errEl = gid('pn-lg-error'),
+            shareBtn = gid('pn-lg-share-btn'), postBtn = gid('pn-lg-post');
+        shareBtn.addEventListener('click', function() {
+            var opening = form.style.display === 'none';
+            form.style.display = opening ? '' : 'none';
+            shareBtn.setAttribute('aria-expanded', opening ? 'true' : 'false');
+            if (opening) bodyEl.focus(); else shareBtn.focus();
+        });
+        bodyEl.addEventListener('input', function() {
+            var left = bodyEl.maxLength - bodyEl.value.length;
+            countEl.textContent = left + (left === 1 ? ' character remaining' : ' characters remaining');
+        });
+        postBtn.addEventListener('click', function() {
+            var body = bodyEl.value.trim();
+            if (!body) {
+                showError(errEl, 'Please write a memory first.');
+                bodyEl.focus();
+                return;
+            }
+            errEl.style.display = 'none';
+            postBtn.disabled = true;
+            legendPost('add', PnConfig.playerId, { Body: body }).then(function() {
+                window.location.reload();
+            }).catch(function(err) {
+                showError(errEl, err.message);
+                postBtn.disabled = false;
+            });
+        });
+    }
+
+    // Show more: the next page, built from the same row the server renders (the wall's
+    // <template>), which holds the officer controls only if the viewer may use them.
+    var moreBtn = gid('pn-lg-more');
+    if (moreBtn) {
+        var moreList = gid('pn-lg-list'), moreError = gid('pn-lg-more-error'), rowTpl = gid('pn-lg-row'),
+            moreOffset = moreList.children.length;
+        var memoryRow = function(m) {
+            var row = rowTpl.content.firstElementChild.cloneNode(true),
+                author = row.querySelector('.pn-lg-author'), box = row.querySelector('.pn-lg-remove');
+            row.setAttribute('data-id', m.MemoryId);
+            row.querySelector('p').textContent = m.Body;
+            if (m.AuthorPersona) {
+                author.setAttribute('href', PnConfig.uir + 'Player/profile/' + encodeURIComponent(m.AuthorId));
+                author.querySelector('b').textContent = m.AuthorPersona;
+            } else {
+                var nobody = document.createElement('b');
+                nobody.textContent = 'a community member';
+                author.parentNode.replaceChild(nobody, author);
+            }
+            row.querySelector('.pn-lg-home').textContent = m.AuthorHome ? ' (' + m.AuthorHome + ')' : '';
+            row.querySelector('.pn-lg-date').textContent = m.CreatedOn;
+            if (box) {
+                box.setAttribute('data-id', m.MemoryId);
+                box.setAttribute('data-author', m.AuthorId);
+                box.setAttribute('data-count', m.AuthorMemoryCount);
+            }
+            return row;
+        };
+        moreBtn.addEventListener('click', function() {
+            moreBtn.disabled = true;
+            moreError.style.display = 'none';
+            legendGet('memories', PnConfig.playerId + '&offset=' + moreOffset).then(function(data) {
+                data.memories.forEach(function(m) {
+                    // A memory posted since the page loaded shifts the pages by one.
+                    if (!moreList.querySelector('.pn-lg-memory[data-id="' + Number(m.MemoryId) + '"]')) moreList.appendChild(memoryRow(m));
+                });
+                moreOffset += data.memories.length;
+                moreBtn.disabled = false;
+                if (!data.memories.length || moreOffset >= data.total) moreBtn.style.display = 'none';
+            }).catch(function(err) {
+                moreBtn.disabled = false;
+                showError(moreError, err.message);
+            });
+        });
+    }
+
+    // Inline remove confirmation with its required reason, officers only: one memory, or all by one author.
+    panel.addEventListener('click', function(e) {
+        var box = e.target.closest ? e.target.closest('.pn-lg-remove') : null;
+        if (!box) return;
+        var links = box.querySelector('.pn-lg-remove-links'), confirmEl = box.querySelector('.pn-lg-remove-confirm'),
+            errorEl = box.querySelector('.pn-lg-remove-error'), reasonEl = box.querySelector('.pn-lg-remove-reason');
+        if (e.target.closest('.pn-lg-remove-link, .pn-lg-remove-all-link')) {
+            var all = !!e.target.closest('.pn-lg-remove-all-link'), count = parseInt(box.getAttribute('data-count'), 10) || 0;
+            box.setAttribute('data-all', all ? '1' : '');
+            box.querySelector('.pn-lg-remove-message').textContent = (!all ? 'Remove permanently?'
+                : count === 1 ? 'Remove the 1 memory by this author permanently?'
+                : 'Remove all ' + count + ' memories by this author permanently?') + " This can't be restored.";
+            links.style.display = 'none';
+            confirmEl.style.display = '';
+            box.classList.add('pn-lg-remove-open');
+            reasonEl.focus();
+        } else if (e.target.closest('.pn-lg-remove-no')) {
+            confirmEl.style.display = 'none';
+            errorEl.style.display = 'none';
+            reasonEl.value = '';
+            box.classList.remove('pn-lg-remove-open');
+            links.style.display = '';
+            box.querySelector(box.getAttribute('data-all') ? '.pn-lg-remove-all-link' : '.pn-lg-remove-link').focus();
+        } else if (e.target.closest('.pn-lg-remove-yes')) {
+            var yes = e.target.closest('.pn-lg-remove-yes'), reason = reasonEl.value.trim();
+            if (!reason) {
+                showError(errorEl, 'Please give a reason for the removal.');
+                reasonEl.focus();
+                return;
+            }
+            yes.disabled = true;
+            errorEl.style.display = 'none';
+            (box.getAttribute('data-all')
+                ? legendPost('removeauthor', PnConfig.playerId, { AuthorId: box.getAttribute('data-author'), Reason: reason })
+                : legendPost('remove', box.getAttribute('data-id'), { Reason: reason })
+            ).then(function() {
+                window.location.reload();
+            }).catch(function(err) {
+                yes.disabled = false;
+                yes.focus();
+                showError(errorEl, err.message);
+            });
+        }
+    });
+})();
