@@ -55,6 +55,22 @@ class ApiDataAwards extends Ork3
     }
 
     /**
+     * The database server's clock as Unix seconds (UNIX_TIMESTAMP(), independent of time_zone). `bin/api-maintenance.php`
+     * compares it with PHP's time() (Phase 3 gate F-5): PHP writes times (an `expires_at`) that the database compares with
+     * NOW(), so the two hosts must agree.
+     */
+    public function db_unix_time(): int
+    {
+        $this->db->Clear();
+        $rs = $this->db->DataSet('SELECT UNIX_TIMESTAMP() AS t');
+        $this->assertOk($rs, 'db_unix_time');
+        if (!$rs || !$rs->Next()) {
+            throw new \RuntimeException('ApiDataAwards::db_unix_time: no row');
+        }
+        return (int)$rs->CurrentFieldSet()['t'];
+    }
+
+    /**
      * One award row in the shape of ApiDataPlayerRecords::awards_page (PlayerAwardMapping::mapAward reads it), whoever
      * holds it now, plus `mundane_id`, `stripped_from` and `revoked`. Read through a bound query, never a cached getter
      * (P3-14), so a write's read-back sees the write. Null when the row does not exist.

@@ -138,10 +138,39 @@ final class AuthenticatorsTest extends TestCase
         $this->assertSame(['players:read', 'admin:read', 'admin:write'], $p->scopes);
     }
 
+    /**
+     * Phase 3 gate F-4: a respondent route (`x-ork-audit: respondent`) never touches the key's last_used_at or client label,
+     * which would date a player's answering to the minute; every other route still does.
+     */
+    public function testRespondentRoutesDoNotTouchTheKey(): void
+    {
+        $req = $this->req(['x-ork-key' => self::SK, 'x-ork-client' => 'app']);
+        $req->route = ['id' => 'createSurveyResponse', 'audit' => 'respondent'];
+        $p = $this->keyAuth($this->key())->authenticate($req);
+        $this->assertTrue($p->hasKey());
+        $this->assertSame([], $this->touched);
+        $other = $this->req(['x-ork-key' => self::SK]);
+        $other->route = ['id' => 'getSurvey'];
+        $this->keyAuth($this->key())->authenticate($other);
+        $this->assertSame([7], $this->touched);
+    }
+
     public function testAdminScopesDroppedWhenOwnerNotAdmin(): void
     {
         $p = $this->keyAuth($this->key(), ['admin' => static fn () => false])->authenticate($this->req(['x-ork-key' => self::SK]));
         $this->assertSame(['players:read'], $p->scopes);
+    }
+
+    /** Phase 3 gate F-1: idp:integration is held like admin:* at request time, not only when the key is written. */
+    public function testIdpIntegrationDroppedWhenOwnerNotAdmin(): void
+    {
+        $k = $this->key(['scopes' => ['players:read', 'idp:integration'], 'allowed_ips' => ['203.0.113.0/24']]);
+        $p = $this->keyAuth($k, ['admin' => static fn () => false])->authenticate($this->req(['x-ork-key' => self::SK]));
+        $this->assertSame(['players:read'], $p->scopes);
+        $p = $this->keyAuth($k)->authenticate($this->req(['x-ork-key' => self::SK]));
+        $this->assertSame(['players:read', 'idp:integration'], $p->scopes);
+        $this->assertTrue(PrincipalFactory::hasAdminScope(['scopes' => ['idp:integration']]));
+        $this->assertSame([], PrincipalFactory::effectiveScopes(['scopes' => ['idp:integration']], false));
     }
 
     public function testOwnerRestrictedOrMissingRefusedForActingAndAdminKeys(): void
@@ -149,6 +178,7 @@ final class AuthenticatorsTest extends TestCase
         $cases = [
             'acting' => $this->acting(['scopes' => ['players:read']]),
             'admin scope' => $this->key(['scopes' => ['admin:read']]),
+            'idp scope' => $this->key(['scopes' => ['idp:integration'], 'allowed_ips' => ['203.0.113.0/24']]),
         ];
         foreach ($cases as $name => $k) {
             foreach ([['restricted_now' => true], null] as $state) {
