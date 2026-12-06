@@ -103,7 +103,11 @@ final class KeyAuthenticator
             $ownerIsAdmin = $hasAdminScope && ($this->isAdmin)($owner);
         }
 
-        ($this->touch)($keyId, substr((string) ($request->headers['x-ork-client'] ?? ''), 0, 40));
+        // Phase 3 gate F-4: a respondent route (RouteMatch runs first) leaves no minute-precise last_used_at or client label on
+        // the key row, which would date a player's answering; every other route records the key's use.
+        if (($request->route['audit'] ?? null) !== 'respondent') {
+            ($this->touch)($keyId, substr((string) ($request->headers['x-ork-client'] ?? ''), 0, 40));
+        }
         return PrincipalFactory::forKey($key, $ownerIsAdmin);
     }
 

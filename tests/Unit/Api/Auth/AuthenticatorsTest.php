@@ -138,6 +138,23 @@ final class AuthenticatorsTest extends TestCase
         $this->assertSame(['players:read', 'admin:read', 'admin:write'], $p->scopes);
     }
 
+    /**
+     * Phase 3 gate F-4: a respondent route (`x-ork-audit: respondent`) never touches the key's last_used_at or client label,
+     * which would date a player's answering to the minute; every other route still does.
+     */
+    public function testRespondentRoutesDoNotTouchTheKey(): void
+    {
+        $req = $this->req(['x-ork-key' => self::SK, 'x-ork-client' => 'app']);
+        $req->route = ['id' => 'createSurveyResponse', 'audit' => 'respondent'];
+        $p = $this->keyAuth($this->key())->authenticate($req);
+        $this->assertTrue($p->hasKey());
+        $this->assertSame([], $this->touched);
+        $other = $this->req(['x-ork-key' => self::SK]);
+        $other->route = ['id' => 'getSurvey'];
+        $this->keyAuth($this->key())->authenticate($other);
+        $this->assertSame([7], $this->touched);
+    }
+
     public function testAdminScopesDroppedWhenOwnerNotAdmin(): void
     {
         $p = $this->keyAuth($this->key(), ['admin' => static fn () => false])->authenticate($this->req(['x-ork-key' => self::SK]));

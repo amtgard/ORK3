@@ -49,7 +49,7 @@ final class SurveyRespondResource
 {
     /** Said on every respondent route (CL-P3C round 2): what answering leaves behind, and the quota exemption. */
     private const RESPONDENT_DOC = 'Answering leaves no trail tied to the player: a success writes no audit row, the usage counters record the call '
-        . 'under no key and no client, and an Idempotency-Key record keeps no body (a refusal only its problem type), key, player or survey and is purged within about an hour. '
+        . 'under no key and no client, the key\'s last-used time and client label are not updated, and an Idempotency-Key record keeps no body (a refusal only its problem type), key, player or survey and is purged within about an hour. '
         . 'So answering does not count toward a key\'s daily quota (the per-minute limits still apply).';
 
     /** The answers text may reach SurveyResponse::MAX_DRAFT_BYTES, and JSON escaping can double it in the body. */

@@ -705,6 +705,14 @@ final class SurveyRespondWriteTest extends ApiTestCase
         $this->assertSame(200, $this->req('POST', "/v2/surveys/$sid/starts", null, $w->resp)->status);
         $this->assertSame(201, $this->submit($sid, $this->full($s), $w->resp)->status);
         $this->assertSame(200, $this->req('GET', "/v2/surveys/$sid/responses/mine", null, $w->resp)->status);
+        // Phase 3 gate F-4: no respondent call dated the key row (last_used_at, last_client).
+        $respondentKeys = array_keys($this->usedKeyIds);
+        $this->assertNotSame([], $respondentKeys);
+        foreach ($respondentKeys as $kid) {
+            $key = $w->rows('SELECT last_used_at, last_client FROM ' . DB_PREFIX . 'api_key WHERE api_key_id = ?', [$kid])[0];
+            $this->assertNull($key['last_used_at'], "key $kid");
+            $this->assertSame("", (string) $key["last_client"], "key $kid");
+        }
         // A manager's read of the survey is not a respondent route: counted under its key and client.
         $this->req('GET', "/v2/surveys/$sid", null, $w->kOfficer, ['key_type' => 'secret', 'scopes' => ['surveys:read']]);
 
@@ -714,6 +722,8 @@ final class SurveyRespondWriteTest extends ApiTestCase
             $this->assertNotContains($respondent, $endpoints);
         }
         $this->assertContains('getSurvey', $endpoints);
+        $managerKey = (int) $this->lastRequest->principal->keyId();
+        $this->assertNotNull($w->rows('SELECT last_used_at FROM ' . DB_PREFIX . 'api_key WHERE api_key_id = ?', [$managerKey])[0]['last_used_at'], 'other routes still touch the key');
         foreach ($rows as $row) {
             $this->assertGreaterThan(0, (int) $row['api_key_id'], 'a non-respondent route keeps its key');
         }
