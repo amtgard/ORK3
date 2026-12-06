@@ -15,7 +15,9 @@ use Ork\Api\Kernel\Result;
  * The identity provider's claim flow (catalog section 2, task W-24, ruling P3-47): the Amtgard IdP links one of its accounts
  * to an ORK player by proving the player's mailbox. Server to server: policy `key`, scope `idp:integration`, which a
  * publishable key never holds (`Scopes::PUBLISHABLE_FORBIDDEN`), and which only a key owned by an ORK admin and limited to
- * allowed IP ranges may hold (`ApiKey::IDP_SCOPE`, CL-P3D). Both bodies' one-time secrets (`send_nonce`, `code`) are listed in
+ * allowed IP ranges (each /16 or narrower for IPv4, /48 or narrower for IPv6) may hold (`ApiKey::IDP_SCOPE`, CL-P3D, Phase 3
+ * gate F-1). At request time the scope works only while the owner is still an admin and not restricted, like `admin:*`
+ * (`PrincipalFactory::isAdminHeld`). Both bodies' one-time secrets (`send_nonce`, `code`) are listed in
  * `x-ork-redact`, so the idempotency request hash digests them.
  *
  * W-24 ruling, actors: a link lets the IdP account sign in as the player, so the flow is the IdP's own act and never a

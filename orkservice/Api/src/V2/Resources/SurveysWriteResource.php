@@ -25,7 +25,8 @@ use Ork\Api\V2\Support\WriteSupport;
  *   DELETE /surveys/{id}            Survey::delete(id)                                        -> 1 "only a draft", "has responses" -> 409
  *   POST   /surveys/{id}/clone      Survey::cloneSurvey(id, actor)                            -> 0 + SurveyId
  *   PUT    /surveys/{id}/status     Survey::setStatus(id, status)                             -> a refused move 409; an opening that fails the
- *                                                                                                definition check 422 with errors[] per question
+ *                                                                                                definition check 422 with errors[] per question;
+ *                                                                                                the status lock held 503 busy (gate F-3)
  * `survey.create` on the body's scope (create) and `survey.manage` on the path survey are the whole authorization; the domain
  * checks no authority on the writers (P3-41a). The lifecycle status and the bonus credit category are NOT reachable through
  * PATCH: they have their own routes (status here, credit in W-19).
@@ -246,7 +247,7 @@ final class SurveysWriteResource
         operationId: 'setSurveyStatus',
         summary: 'Set a survey\'s status',
         description: 'Moves the survey along its lifecycle and returns it: draft to open or archived, open to closed or archived, closed to open or archived, archived to open. '
-            . 'Setting the status it already has changes nothing and returns the survey (200), so a retried request is safe. A move the lifecycle does not allow is 409, and so is a change made while another change of this survey\'s status is still running (try again). Opening checks the whole definition first: every answerable survey needs at least '
+            . 'Setting the status it already has changes nothing and returns the survey (200), so a retried request is safe. A move the lifecycle does not allow is 409. A change made while another change of this survey\'s status is still running is 503 `busy` with `Retry-After`: send the same request again. Opening checks the whole definition first: every answerable survey needs at least '
             . 'one question that records an answer, each question its prompt, settings and enough options, and each show-if condition a valid earlier source; a survey that fails is 422 with one `errors[]` '
             . 'entry per problem, `survey_questions.<id>` or `survey_pages.<id>`. The first opening locks the structure for good. Opening past a close date that has already passed is 409. '
             . 'Leaving `open` deletes the saved half-finished answers and the respondents\' edit links; archiving archives the survey\'s bonus credit category (credit already given stays). For the survey\'s managers.',
@@ -262,6 +263,7 @@ final class SurveysWriteResource
             new OA\Response(response: 409, ref: '#/components/responses/Problem409'),
             new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
+            new OA\Response(response: 503, ref: '#/components/responses/Problem503'),
         ],
         x: ['ork-scope' => 'surveys:write', 'ork-policy' => SurveyWriteSupport::MANAGE_SURVEY, 'ork-cost' => 1]
     )]

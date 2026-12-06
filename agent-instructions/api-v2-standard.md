@@ -84,8 +84,11 @@ Request schemas may use only the keywords the kernel validator supports (see `or
   wrapper returns a `Busy` flag and the handler answers **503 `busy` with `Retry-After`** (the wrapper's
   `BUSY_RETRY_AFTER`), declaring `Problem503`. Never 409 for a lock wait: 409 means the request conflicts with the
   data and retrying unchanged will fail again, while `busy` means retry the same request shortly (wave 3D review
-  minor 4, ruled 2026-12-06). Older exceptions still answering 409 for a lock wait, to align in Phase 4:
-  `ApiDataQualAttempts` (check and open-attempt locks) and `ApiDataQualTests` (test change lock).
+  minor 4, ruled 2026-12-06). A 503 is never stored under an Idempotency-Key (a 409 is, and would replay), so the same
+  request retried with the same key runs again. `ApiDataSurveys` (status and respond locks) follows the rule since the
+  Phase 3 gate fix (F-3). Older exceptions still answering 409 for a lock wait, to align in Phase 4:
+  `ApiDataQualAttempts` (check and open-attempt locks) and `ApiDataQualTests` (test change lock, including publish and
+  remove-question since CL-P3D).
 - Detail text you write for a 409 or 422 must not contain "from <word>" (or "select", "insert", "update", "where"
   followed by a space): `DomainResult::sanitise` drops it as possible SQL and the client gets the generic text.
 - No server-side fetch of a caller-supplied URL. No credentials in URLs.

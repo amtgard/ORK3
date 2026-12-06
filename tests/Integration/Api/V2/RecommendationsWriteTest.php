@@ -365,6 +365,40 @@ final class RecommendationsWriteTest extends ApiTestCase
         $this->assertSame(200, $this->as('POST', "/v2/recommendations/$rec/restore", $w->parkOfficer)->status);
     }
 
+    /**
+     * Phase 3 gate F-2: a recorded granted close reopens only when a grant that fulfilled it has since been revoked. A close that
+     * left no matching grant (a court line that committed a lower rank or another award, an undated legacy grant, a grant of a
+     * different kingdom award) stays closed: nothing was revoked, so there is nothing to undo.
+     */
+    public function testARecordedGrantedCloseWithNoRevokedFulfillingGrantStaysClosed(): void
+    {
+        $w = $this->w;
+        $close = function (int $rec, string $method) use ($w): void {
+            $this->pdo->prepare('INSERT INTO ' . DB_PREFIX . "danger_audit (entity, entity_id, method_call, parameters, prior_state, post_state, by_whom_id, modified_at) VALUES ('Player', ?, ?, ?, '', '', ?, NOW())")
+                ->execute([$w->recipient, $method, json_encode(['RecommendationsId' => $rec, 'Granted' => 1]), $w->parkOfficer]);
+        };
+        // A court line committed rank 4 against a rank 5 recommendation; nothing revoked.
+        $court = $w->recommendation($w->recipient, $w->ladder, 5, $w->author, ['deleted_at' => '2026-03-10 10:00:00', 'deleted_by' => $w->parkOfficer]);
+        $close($court, 'Player::resolve_court_line_recommendation');
+        $w->award($w->recipient, $w->ladder, 4, ['date' => '2026-03-10']);
+        $this->assertProblem($this->as('POST', "/v2/recommendations/$court/restore", $w->parkOfficer), 409, 'conflict');
+        $this->assertSame($w->parkOfficer, (int) $w->rec($court)['deleted_by']);
+        // A revoked grant below the recommended rank fulfilled nothing, so it reopens nothing.
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'awards SET revoked = 1 WHERE mundane_id = ? AND kingdomaward_id = ?')->execute([$w->recipient, $w->ladder]);
+        $this->assertProblem($this->as('POST', "/v2/recommendations/$court/restore", $w->parkOfficer), 409, 'conflict');
+
+        // Closed as granted by an undated legacy grant: no dated grant stands, none was revoked.
+        $legacy = $w->recommendation($w->recipient, $w->custom, 0, $w->author, ['deleted_at' => '2026-03-11 10:00:00', 'deleted_by' => $w->parkOfficer]);
+        $close($legacy, 'Player::DeleteAwardRecommendation');
+        $w->award($w->recipient, $w->custom, 0, ['award_id' => $w->customAwardId, 'date' => '0000-00-00']);
+        $this->assertProblem($this->as('POST', "/v2/recommendations/$legacy/restore", $w->parkOfficer), 409, 'conflict');
+
+        // Closed as granted with no grant at all (a W-03 grant naming another award): stays closed.
+        $none = $w->recommendation($w->recipient, $w->ladder, 9, $w->author, ['deleted_at' => '2026-03-12 10:00:00', 'deleted_by' => $w->parkOfficer]);
+        $close($none, 'Player::close_recommendation_as_granted');
+        $this->assertProblem($this->as('POST', "/v2/recommendations/$none/restore", $w->parkOfficer), 409, 'conflict');
+    }
+
     /** A dismissal of a recommendation whose honour has been given since (the legacy close wrote no Granted flag) is a grant. */
     public function testRestoreRefusesADismissalTheHonourHasSinceFulfilled(): void
     {
