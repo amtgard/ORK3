@@ -47,7 +47,7 @@ final class SurveyRespondResource
 {
     /** Said on every respondent route (CL-P3C round 2): what answering leaves behind, and the quota exemption. */
     private const RESPONDENT_DOC = 'Answering leaves no trail tied to the player: a success writes no audit row, the usage counters record the call '
-        . 'under no key and no client, and an Idempotency-Key record keeps no body, key, player or survey and is purged within about an hour. '
+        . 'under no key and no client, and an Idempotency-Key record keeps no body (a refusal only its problem type), key, player or survey and is purged within about an hour. '
         . 'So answering does not count toward a key\'s daily quota (the per-minute limits still apply).';
 
     /** The answers text may reach SurveyResponse::MAX_DRAFT_BYTES, and JSON escaping can double it in the body. */
@@ -193,7 +193,7 @@ final class SurveyRespondResource
         description: 'Returns the answers the caller sent and the consent stored with them, to prefill a change. Only while the caller may still change the '
             . 'response: the survey allows editing and is open, and the response was sent while editing was on. Otherwise, or when the caller has not '
             . 'answered, 404. The response is found by the caller alone; there is no way to name another player\'s. Closing the survey ends editing and '
-            . 'removes the kept answers. Only a signed-in player reads it: a key that acts as its owner is 403.',
+            . 'removes the kept answers. Only a signed-in player reads it: a key that acts as its owner is 403. Like answering, this read is counted under no key and no client and not toward a key\'s daily quota, so usage rows never date the caller\'s answering.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/SurveyId')],
         responses: [
@@ -203,7 +203,7 @@ final class SurveyRespondResource
             new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
-        x: ['ork-scope' => 'surveys:respond', 'ork-policy' => ['name' => 'authenticated'], 'ork-cost' => 1]
+        x: ['ork-scope' => 'surveys:respond', 'ork-policy' => ['name' => 'authenticated'], 'ork-cost' => 1, 'ork-audit' => 'respondent']
     )]
     public function getSurveyResponsesMine(Request $request, Context $ctx): Result
     {

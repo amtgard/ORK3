@@ -59,7 +59,7 @@ final class IdpResource
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
             new OA\Response(response: 503, ref: '#/components/responses/Problem503'),
         ],
-        x: ['ork-scope' => 'idp:integration', 'ork-policy' => ['name' => 'key'], 'ork-person-level' => false, 'ork-cost' => 5, 'ork-idempotent' => 'optional', 'ork-replaces' => ['IdpIntegration/BeginClaimOrkMail']]
+        x: ['ork-scope' => 'idp:integration', 'ork-policy' => ['name' => 'key'], 'ork-person-level' => false, 'ork-cost' => 5, 'ork-idempotent' => 'optional', 'ork-redact' => ['send_nonce'], 'ork-replaces' => ['IdpIntegration/BeginClaimOrkMail']]
     )]
     public function claim(Request $request, Context $ctx): Result
     {
@@ -92,7 +92,7 @@ final class IdpResource
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
             new OA\Response(response: 503, ref: '#/components/responses/Problem503'),
         ],
-        x: ['ork-scope' => 'idp:integration', 'ork-policy' => ['name' => 'key'], 'ork-person-level' => false, 'ork-cost' => 1, 'ork-idempotent' => 'optional', 'ork-replaces' => ['IdpIntegration/ValidateClaimOrkCode']]
+        x: ['ork-scope' => 'idp:integration', 'ork-policy' => ['name' => 'key'], 'ork-person-level' => false, 'ork-cost' => 1, 'ork-idempotent' => 'optional', 'ork-redact' => ['code'], 'ork-replaces' => ['IdpIntegration/ValidateClaimOrkCode']]
     )]
     public function verify(Request $request, Context $ctx): Result
     {

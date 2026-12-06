@@ -17,7 +17,8 @@ use Ork\Api\Kernel\Response;
  * (subject kind player) whose presented tier set held officer or admin (Present records that on the response).
  * Detail carries method and reason only: never a body, query, header, token or path string. A replayed response
  * is not audited again. A route compiled with `audit => respondent` (survey respondent writes, W-19 fix rounds 1 and 2)
- * writes a `request.write` row only for a 403 or a 5xx. Never throws.
+ * writes a `request.write` row only for a 403 or a 5xx, and neither names the survey (no `target`); a 5xx row, which may
+ * follow a stored answer, names no player, key or address either (CL-P3D). Never throws.
  */
 final class WriteAudit implements Middleware
 {
@@ -106,8 +107,7 @@ final class WriteAudit implements Middleware
         if ($reason !== null) {
             $detail['reason'] = $reason;
         }
-        $this->audit ??= new \ApiAudit();
-        $this->audit->write_event($event, [
+        $row = [
             'api_key_id' => $p !== null ? $p->keyId() : 0,
             'actor_mundane_id' => $p !== null ? $p->actorId : 0,
             'operation' => (string) ($route['id'] ?? ''),
@@ -116,7 +116,21 @@ final class WriteAudit implements Middleware
             'request_id' => $request->requestId,
             'ip' => $request->clientIp,
             'detail' => $detail,
-        ]);
+        ];
+        if (!$read && ($route['audit'] ?? null) === 'respondent') {
+            // CL-P3D (wave 3C review Minor 8): the row's exact time beside the survey id would date an attempt at that survey.
+            // A 403 is refused before anything is stored, so it keeps who and which key (the abuse trail) but not the survey.
+            // A 5xx may come after the answer was stored: it keeps only the operation, status and request id (which ties it to
+            // the error log), and names no player, key, address or survey.
+            $row['target'] = '';
+            if ($status >= 500) {
+                $row['api_key_id'] = 0;
+                $row['actor_mundane_id'] = 0;
+                $row['ip'] = '';
+            }
+        }
+        $this->audit ??= new \ApiAudit();
+        $this->audit->write_event($event, $row);
     }
 
     private function sensitiveReason(array $route, Response $response): ?string

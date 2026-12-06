@@ -173,6 +173,18 @@ final class LinterTest extends TestCase
         $this->assertSame('', Linter::format(Linter::lint(self::baseline(), self::handlers())));
     }
 
+    /** OP-18 and OP-19 (CL-P3D): a flagged surveys:respond route and a redact list naming body properties lint clean. */
+    public function testRespondentAndRedactDeclarationsAreClean(): void
+    {
+        $d = self::baseline();
+        $note = &$d['paths']['/v2/things/{player_id}/notes']['post'];
+        $note['x-ork-scope'] = 'surveys:respond';
+        $note['x-ork-audit'] = 'respondent';
+        $note['x-ork-redact'] = ['name'];
+        unset($note);
+        $this->assertSame('', Linter::format(Linter::lint($d, self::handlers())));
+    }
+
     /** @return array<string, array{0: string, 1: callable}> */
     public static function failing(): array
     {
@@ -273,6 +285,16 @@ final class LinterTest extends TestCase
             }],
             'OP-16 flag on a public route' => ['OP-16', $op($set('x-ork-person-level', false))],
             'OP-16 flag on a user-policy route' => ['OP-16', $op($set('x-ork-person-level', true), '/v2/things/{player_id}', 'patch')],
+            'OP-18 a surveys:respond route without the respondent flag' => ['OP-18', $op($set('x-ork-scope', 'surveys:respond'), $post, 'post')],
+            'OP-18 the respondent flag on another scope' => ['OP-18', $op($set('x-ork-audit', 'respondent'), $post, 'post')],
+            'OP-18 an unknown audit mode' => ['OP-18', $op(static function (array $o): array {
+                $o['x-ork-scope'] = 'surveys:respond';
+                $o['x-ork-audit'] = 'quiet';
+                return $o;
+            }, $post, 'post')],
+            'OP-19 redact names a property the body lacks' => ['OP-19', $op($set('x-ork-redact', ['code']), $post, 'post')],
+            'OP-19 redact is not a list' => ['OP-19', $op($set('x-ork-redact', 'name'), $post, 'post')],
+            'OP-19 redact is empty' => ['OP-19', $op($set('x-ork-redact', []), $post, 'post')],
             'OP-13 flag is not a boolean' => ['OP-13', static function (array $d): array {
                 $d['paths']['/v2/things.csv']['get']['x-ork-person-level'] = 'yes';
                 return $d;

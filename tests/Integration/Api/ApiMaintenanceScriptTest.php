@@ -82,7 +82,8 @@ final class ApiMaintenanceScriptTest extends TestCase
         require_once dirname(__DIR__, 3) . '/bin/api-maintenance.php';
         $ops = api_maintenance_respondent_operations();
         sort($ops);
-        $this->assertSame(['createSurveyResponse', 'createSurveyStart', 'replaceSurveyResponsesMine', 'setSurveyDraft'], $ops);
+        // CL-P3D: the respondent reads are flagged too (their usage rows); a purge finds none of their records, which is harmless.
+        $this->assertSame(['createSurveyResponse', 'createSurveyStart', 'getSurveyDefinition', 'getSurveyEligibility', 'getSurveyResponsesMine', 'listMySurveysAvailable', 'replaceSurveyResponsesMine', 'setSurveyDraft'], $ops);
         $this->assertSame(['a'], api_maintenance_respondent_operations(['ops' => [['id' => 'a', 'audit' => 'respondent'], ['id' => 'b'], ['id' => 'c', 'audit' => 'other']]]));
     }
 

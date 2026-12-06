@@ -20,7 +20,8 @@
  * Two steps also have their own hourly lines. The actor-session backstop (F-15 ruling),
  * `--only=actor-sessions`; and the respondent purge (CL-P3C), `--only=respondent-idempotency`:
  * the idempotency records of the survey-answering operations (routes flagged
- * `x-ork-audit: respondent`, read from the compiled route table) older than the kernel's
+ * `x-ork-audit: respondent`, read from the compiled route table; the flagged reads keep no
+ * records, so they purge nothing) older than the kernel's
  * RESPONDENT_RETENTION_SECONDS (ten minutes). Run hourly, a record lives up to about an hour (it
  * holds no body, key, player or survey; only its time). It may run every 10 minutes to tighten
  * that; it is cheap (ix_created).
