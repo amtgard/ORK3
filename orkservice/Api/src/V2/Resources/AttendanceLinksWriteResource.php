@@ -197,6 +197,7 @@ final class AttendanceLinksWriteResource
             . 'an active one. Possession of the token is what authorises this, the player is always the caller, and a Legend cannot sign in '
             . '(403). A link that is unknown, expired or revoked answers 404; signing in twice for the same link scope (the same event '
             . 'occurrence, or the same park and day) is 409, and the first sign-in\'s class is changed with PATCH /me/attendance/{attendance_id}. '
+            . 'One player\'s sign-ins run one at a time: while another is in progress this answers 503 `busy`; retry. '
             . 'The token is never returned.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/LinkToken')],
@@ -214,6 +215,7 @@ final class AttendanceLinksWriteResource
             new OA\Response(response: 409, ref: '#/components/responses/Problem409'),
             new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
+            new OA\Response(response: 503, ref: '#/components/responses/Problem503'),
         ],
         x: ['ork-scope' => 'attendance:write', 'ork-policy' => ['name' => 'authenticated'], 'ork-cost' => 1, 'ork-replaces' => ['Attendance/UseAttendanceLink']]
     )]
@@ -232,25 +234,33 @@ final class AttendanceLinksWriteResource
         // A link to a legacy player- or unit-owned event is refused even when it was made before that rule existed.
         EventMapping::requireOrgOwned($ctx, (int) ($info['EventId'] ?? 0));
         M::requireActiveClass($ctx, $classId);
-        // Already signed in for this link's scope (the domain's own duplicate check says the same, in text that is dropped): 409.
-        if (is_array($ctx->domain(\Attendance::class)->GetExistingSignin($actor, $info))) {
-            throw new Problem(409, ErrorCodes::CONFLICT, 'Conflict', 'You have already signed in for this link.');
-        }
 
-        try {
-            // Attendance::UseAttendanceLink: FLAT status, the new id in `Detail`. The player is the token's actor, never a request value.
-            $created = DomainResult::flat($ctx->domain(\Attendance::class)->UseAttendanceLink([
-                'Token' => $ctx->token(),
-                'LinkToken' => $token,
-                'ClassId' => $classId,
-            ]))->orThrow();
-        } catch (Problem $e) {
-            // The link and the class were just checked, so a 422 now is the link expiring or the duplicate check racing: a state conflict.
-            if ($e->status === 422) {
-                throw new Problem(409, ErrorCodes::CONFLICT, 'Conflict', 'The sign-in could not be recorded: you may already be signed in, or the link just expired.');
+        // H-13 F-5: the duplicate check and the domain's own check-then-insert run under the player's sign-in lock, so two
+        // simultaneous sign-ins (with different classes, which the unique key allows) cannot both pass.
+        $locked = $ctx->domain(\ApiDataAttendance::class)->under_signin_lock($actor, static function () use ($ctx, $actor, $info, $token, $classId): DomainResult {
+            // Already signed in for this link's scope (the domain's own duplicate check says the same, in text that is dropped): 409.
+            if (is_array($ctx->domain(\Attendance::class)->GetExistingSignin($actor, $info))) {
+                throw new Problem(409, ErrorCodes::CONFLICT, 'Conflict', 'You have already signed in for this link.');
             }
-            throw $e;
+            try {
+                // Attendance::UseAttendanceLink: FLAT status, the new id in `Detail`. The player is the token's actor, never a request value.
+                return DomainResult::flat($ctx->domain(\Attendance::class)->UseAttendanceLink([
+                    'Token' => $ctx->token(),
+                    'LinkToken' => $token,
+                    'ClassId' => $classId,
+                ]))->orThrow();
+            } catch (Problem $e) {
+                // The link and the class were just checked, so a 422 now is the link expiring or the duplicate check racing: a state conflict.
+                if ($e->status === 422) {
+                    throw new Problem(409, ErrorCodes::CONFLICT, 'Conflict', 'The sign-in could not be recorded: you may already be signed in, or the link just expired.');
+                }
+                throw $e;
+            }
+        });
+        if ($locked['busy']) {
+            throw new Problem(503, ErrorCodes::BUSY, 'Busy', 'Another sign-in of yours is in progress; retry shortly.', [], ['Retry-After' => '2']);
         }
+        $created = $locked['result'];
 
         $row = $ctx->domain(\ApiDataAttendance::class)->attendance_row((int) $created->detail());
         if ($row === null) {

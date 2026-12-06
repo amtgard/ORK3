@@ -16,9 +16,40 @@
  */
 class ApiDataAttendance extends Ork3
 {
+    /** Seconds a link sign-in waits for the same player's other sign-in (H-13 F-5). */
+    public const SIGNIN_LOCK_WAIT = 3;
+
     public function __construct()
     {
         parent::__construct();
+    }
+
+    /** The named lock that serialises one player's link sign-ins. */
+    public static function signin_lock_name(int $player_id): string
+    {
+        return ApiNamedLock::lock_name('attsignin:' . $player_id);
+    }
+
+    /**
+     * Runs $work under the player's sign-in lock (H-13 F-5): `Attendance::UseAttendanceLink` checks for an earlier sign-in
+     * and then inserts, with no lock, and the unique key includes class_id, so two simultaneous sign-ins with different
+     * classes both passed. The API has no PHP session to queue one player's requests, as the website's has.
+     *
+     * @param callable(): mixed $work
+     * @return array{busy: bool, result: mixed} busy when the lock was not granted in time ($work did not run)
+     */
+    public function under_signin_lock(int $player_id, callable $work): array
+    {
+        $name = self::signin_lock_name($player_id);
+        $locks = new ApiNamedLock();
+        if (!$locks->acquire_lock($name, self::SIGNIN_LOCK_WAIT)) {
+            return ['busy' => true, 'result' => null];
+        }
+        try {
+            return ['busy' => false, 'result' => $work()];
+        } finally {
+            $locks->release_all([$name]);
+        }
     }
 
     /** The database's calendar date, `Y-m-d`. */

@@ -247,6 +247,77 @@ final class V1KeyCheckTest extends TestCase
         $this->assertSame($k['row']['api_key_id'], V1Hooks::context('key_id'));
     }
 
+    private function callFrom(?string $key, string $ip): array
+    {
+        $server = ['HTTP_X_ORK_CLIENT' => $this->client, 'REMOTE_ADDR' => $ip];
+        if ($key !== null) {
+            $server['HTTP_X_ORK_KEY'] = $key;
+        }
+        return V1Harness::bridge(['call' => 'V1KeyProbe/Ok'], ['server' => $server] + $this->opts);
+    }
+
+    /**
+     * H-13 F-3: v1 honoured a key from any address, so a leaked IP-restricted key still worked (and could spend the real
+     * integration's minute bucket) from anywhere. Outside its allow-list it is refused like any invalid key.
+     */
+    public function testKeyIsRefusedOutsideItsIpAllowList(): void
+    {
+        $k = $this->kf->seedApiKey(['allowed_ips' => ['10.0.0.0/24']]);
+        $r = $this->callFrom($k['key'], '203.0.113.5');
+        $this->assertRefused($r, 7, 'Invalid API key');
+        $this->assertSame(401, http_response_code());
+        http_response_code(200);
+        $this->assertSame(0, $this->usage($k['row']['api_key_id'])['calls']);
+
+        V1KeyProbe::$ran = 0;
+        $ok = $this->callFrom($k['key'], '10.0.0.7');
+        $this->assertSame(1, V1KeyProbe::$ran);
+        $this->assertSame(42, $ok['json']['Result']['Answer']);
+    }
+
+    /**
+     * H-13 F-3: v1 charged only the key-wide minute bucket, so one address holding a publishable key (public by design)
+     * could take the whole bucket, which v2 shares, and lock the key's real users out. v1 now applies the same limits as
+     * v2: the per-address sub-limit inside a publishable key, with the refund.
+     */
+    public function testPublishableKeyPerAddressSubLimitAppliesOnV1(): void
+    {
+        $k = $this->kf->seedApiKey(['key_type' => 'publishable', 'rate_per_minute' => 1000]);
+        $id = (int)$k['row']['api_key_id'];
+        $store = new \Ork\Api\RateLimit\ArrayStore();
+        $limiter = new \Ork\Api\RateLimit\Limiter($store);
+        $check = new V1KeyCheck(null, $limiter);
+        $_SERVER['HTTP_X_ORK_KEY'] = $k['key'];
+        $_SERVER['REMOTE_ADDR'] = '203.0.113.5';
+        try {
+            for ($i = 0; $i < \Ork\Api\RateLimit\Limits::PUBLISHABLE_IP_PER_MINUTE; $i++) {
+                $this->assertNull($check->before_dispatch('Kingdom', 'GetKingdoms'), 'call ' . $i);
+            }
+            $refused = $check->before_dispatch('Kingdom', 'GetKingdoms');
+            $this->assertIsArray($refused, 'the address is over its sub-limit');
+            $this->assertSame(8, $refused['ClassCode']);
+            http_response_code(200);
+            // Another address on the same key is unaffected.
+            $_SERVER['REMOTE_ADDR'] = '198.51.100.9';
+            $this->assertNull($check->before_dispatch('Kingdom', 'GetKingdoms'));
+        } finally {
+            unset($_SERVER['REMOTE_ADDR']);
+        }
+        $this->assertGreaterThan(0, $id);
+    }
+
+    /** H-13 F-3: v1 never checked the daily quota (its calls count toward it, but it never refused on it). */
+    public function testDailyQuotaAppliesOnV1(): void
+    {
+        $k = $this->kf->seedApiKey(['quota_per_day' => 1]);
+        $id = (int)$k['row']['api_key_id'];
+        (new ApiUsage())->record_call(2, $id, $this->client, 'h13QuotaProbe', 200, 1);
+        $r = $this->call($k['key']);
+        $this->assertRefused($r, 8, 'API key rate limit exceeded');
+        $this->assertSame(429, http_response_code());
+        http_response_code(200);
+    }
+
     public function testVerificationFailureFailsOpenAsAnUnkeyedCall(): void
     {
         V1Hooks::setHooks([new V1KeyCheck(static function (string $k): ?array {

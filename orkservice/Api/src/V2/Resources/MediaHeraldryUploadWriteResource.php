@@ -139,15 +139,18 @@ final class MediaHeraldryUploadWriteResource
     {
         [$entity, $id] = MediaWriteSupport::target($request);
         MediaWriteSupport::guard($ctx, $entity, $id);
-        $upload = UploadReader::read($request, UploadReader::HERALDRY);
-        $keys = ['Token' => $ctx->token(), 'Heraldry' => $upload['base64'], 'HeraldryMimeType' => $upload['mime'], 'HeraldryUrl' => ''];
-        $r = match ($entity) {
-            'player' => $ctx->domain(\Player::class)->SetHeraldry($keys + ['MundaneId' => $id]),
-            'park' => $ctx->domain(\Heraldry::class)->SetParkHeraldry($keys + ['ParkId' => $id]),
-            'kingdom' => $ctx->domain(\Heraldry::class)->SetKingdomHeraldry($keys + ['KingdomId' => $id]),
-            'unit' => $ctx->domain(\Heraldry::class)->SetUnitHeraldry($keys + ['UnitId' => $id]),
-            'event' => $ctx->domain(\Heraldry::class)->SetEventHeraldry($keys + ['EventId' => $id]),
-        };
+        // One upload slot for the read and the domain's own decode (H-13 F-6).
+        $r = UploadReader::withSlot(static function () use ($request, $ctx, $entity, $id): mixed {
+            $upload = UploadReader::read($request, UploadReader::HERALDRY);
+            $keys = ['Token' => $ctx->token(), 'Heraldry' => $upload['base64'], 'HeraldryMimeType' => $upload['mime'], 'HeraldryUrl' => ''];
+            return match ($entity) {
+                'player' => $ctx->domain(\Player::class)->SetHeraldry($keys + ['MundaneId' => $id]),
+                'park' => $ctx->domain(\Heraldry::class)->SetParkHeraldry($keys + ['ParkId' => $id]),
+                'kingdom' => $ctx->domain(\Heraldry::class)->SetKingdomHeraldry($keys + ['KingdomId' => $id]),
+                'unit' => $ctx->domain(\Heraldry::class)->SetUnitHeraldry($keys + ['UnitId' => $id]),
+                'event' => $ctx->domain(\Heraldry::class)->SetEventHeraldry($keys + ['EventId' => $id]),
+            };
+        });
         DomainResult::flat($r)->orThrow();
         // Success does not prove a file was stored (P3-37b): read the flag and the file back.
         if (!MediaWriteSupport::state($ctx, $entity, $id)['heraldry_stored']) {

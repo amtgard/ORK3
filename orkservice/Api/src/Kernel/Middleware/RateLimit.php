@@ -28,6 +28,7 @@ final class RateLimit implements Middleware
             $cost = (int) ($this->costFor)($request, $cost);
         }
         $headers = $this->limiter->enforce($request->principal, $request->clientIp, $cost);
+        $request->rateCharged = true;
         $response = $next($request);
         foreach ($headers as $name => $value) {
             if (!isset($response->headers[$name])) {

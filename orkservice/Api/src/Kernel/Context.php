@@ -60,6 +60,12 @@ final class Context
      * Site-wide concurrency slots for report and explorer routes. Handlers use only
      * `$ctx->semaphore()->guard('report', Limits::REPORT_CONCURRENCY, fn () => ...)`, which answers 503 busy and always releases.
      */
+    /** The wired semaphore for static helpers with no Context (UploadReader); null in a kernel built by hand. */
+    public static function sharedSemaphore(): ?\Ork\Api\RateLimit\Semaphore
+    {
+        return self::$semaphore;
+    }
+
     public function semaphore(): \Ork\Api\RateLimit\Semaphore
     {
         return self::$semaphore ?? throw new \LogicException('no semaphore is wired: build the kernel with KernelFactory');

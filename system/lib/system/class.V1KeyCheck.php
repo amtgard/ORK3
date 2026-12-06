@@ -8,14 +8,16 @@
  * presented ork_ key is verified with ApiKey::verify_key:
  *
  *   valid            the key id goes into V1Hooks context 'key_id' (so the usage
- *                    hook attributes the call, a limited one included) and the
- *                    key's per-minute limit is applied, in the same bucket the
- *                    v2 API uses;
+ *                    hook attributes the call, a limited one included) and v2's
+ *                    limits are applied (Limiter::enforce, H-13 F-3): the key-wide
+ *                    minute bucket the v2 API shares, the per-address sub-limits
+ *                    of a publishable key, and the daily quota;
  *   not valid        HTTP 401 and a bridge error envelope, ClassCode 7
  *                    'Invalid API key' (unknown, malformed, wrong secret,
- *                    pending, revoked, suspended and expired alike, so the
+ *                    pending, revoked, suspended and expired alike, and a
+ *                    call from outside the key's IP allow-list, so the
  *                    response does not say which);
- *   over the limit   HTTP 429 and ClassCode 8 'API key rate limit exceeded'.
+ *   over a limit     HTTP 429 and ClassCode 8 'API key rate limit exceeded'.
  *
  * A refusal puts its HTTP status in V1Hooks context 'http_status', so usage
  * rows count it as a 401 or a 429.
@@ -61,9 +63,13 @@ class V1KeyCheck
         if ($id <= 0) {
             return $this->refuse(401, self::CLASS_CODE_INVALID, self::MESSAGE_INVALID);
         }
+        // H-13 F-3: the key's IP allow-list holds on v1 too (refused like any invalid key, so v1 is no validity oracle).
+        if (!self::ipAllowed($key, (string)($_SERVER['REMOTE_ADDR'] ?? ''))) {
+            return $this->refuse(401, self::CLASS_CODE_INVALID, self::MESSAGE_INVALID);
+        }
         // A valid key's calls are its own, the limited ones included (as on v2).
         V1Hooks::setContext('key_id', $id);
-        $retry = $this->overLimit($key, $id);
+        $retry = $this->overLimit($key);
         if ($retry !== null) {
             return $this->refuse(429, self::CLASS_CODE_LIMITED, self::MESSAGE_LIMITED, $retry);
         }
@@ -84,32 +90,70 @@ class V1KeyCheck
         return (new ApiKey())->verify_key($presented);
     }
 
-    /** Seconds until the window resets when the key is over its per-minute limit, else null. Fails open. */
-    private function overLimit(array $key, int $id): ?int
+    /**
+     * Seconds to wait when a limit refuses the call, else null. The same limits as v2 (`Limiter::enforce`, H-13 F-3): the
+     * key-wide minute bucket v2 shares, the per-address sub-limits inside a publishable key (with the refund, so one
+     * address cannot drain the shared bucket) and the key's daily quota. Fails open.
+     */
+    private function overLimit(array $key): ?int
     {
         try {
-            $limiter = $this->limiter();
-            $type = (string)($key['key_type'] ?? 'publishable');
-            $defaults = \Ork\Api\RateLimit\Limits::forKeyType($type);
-            $perMinute = (int)($key['rate_per_minute'] ?? 0) ?: $defaults['minute'];
-            $hit = $limiter->hitMinute('key', (string)$id, $perMinute, 1);
-            return $hit['allowed'] ? null : max(1, (int)$hit['reset']);
+            $this->limiter()->enforce(
+                \Ork\Api\Auth\PrincipalFactory::forKey($key, false),
+                (string)($_SERVER['REMOTE_ADDR'] ?? '')
+            );
+            return null;
+        } catch (\Ork\Api\Kernel\Problem $p) {
+            if ($p->status !== 429) {
+                return null;
+            }
+            return max(1, (int)($p->headers['Retry-After'] ?? 60));
         } catch (Throwable $e) {
             return null;
         }
     }
 
+    /** The key's IP allow-list (as KeyAuthenticator::checkIp): empty allows any address, an unreadable list none. */
+    private static function ipAllowed(array $key, string $ip): bool
+    {
+        $ranges = $key['allowed_ips'] ?? [];
+        if (is_string($ranges)) {
+            $ranges = json_decode($ranges, true);
+        }
+        if (!is_array($ranges)) {
+            return false;
+        }
+        if ($ranges === []) {
+            return true;
+        }
+        self::loadApi();
+        foreach ($ranges as $cidr) {
+            if (is_string($cidr) && \Ork\Api\Auth\KeyAuthenticator::ipInCidr($ip, $cidr)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static function loadApi(): void
+    {
+        require_once dirname(__DIR__, 3) . '/orkservice/Api/autoload.php';
+    }
+
     private function limiter(): object
     {
+        self::loadApi();
         if ($this->limiter !== null) {
             return $this->limiter;
         }
         if (self::$sharedLimiter === null) {
-            require_once dirname(__DIR__, 3) . '/orkservice/Api/autoload.php';
             $store = \Ork\Api\Kernel\Env::name() === 'TEST'
                 ? new \Ork\Api\RateLimit\ArrayStore()
                 : new \Ork\Api\RateLimit\MemcachedStore(\Ork3::$Lib->ghettocache->memcache);
-            self::$sharedLimiter = new \Ork\Api\RateLimit\Limiter($store);
+            self::$sharedLimiter = new \Ork\Api\RateLimit\Limiter(
+                $store,
+                static fn (int $keyId): int => (new \ApiUsage())->calls_today($keyId)
+            );
         }
         return self::$sharedLimiter;
     }

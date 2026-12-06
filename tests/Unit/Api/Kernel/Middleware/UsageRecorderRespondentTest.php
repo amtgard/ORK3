@@ -30,10 +30,11 @@ final class RecordingUsageCalls
  */
 final class UsageRecorderRespondentTest extends TestCase
 {
-    private function request(array $route): Request
+    private function request(array $route, bool $charged = true): Request
     {
         $r = new Request('POST', '/v2/x', [], ['x-ork-client' => 'jsork'], '{}', [], '127.0.0.1', '01HZZZZZZZZZZZZZZZZZZZZZZZ');
         $r->route = $route;
+        $r->rateCharged = $charged; // RateLimit sets it; the label is kept only then (H-13 F-2)
         $r->principal = new Principal(['api_key_id' => 41], 9, 'session', null, []);
         return $r;
     }
@@ -58,5 +59,19 @@ final class UsageRecorderRespondentTest extends TestCase
             ['key' => 41, 'client' => 'jsork', 'endpoint' => 'getSurvey', 'status' => 200],
             ['key' => 41, 'client' => 'jsork', 'endpoint' => 'updateSurvey', 'status' => 200],
         ], $usage->calls);
+    }
+
+    /** H-13 F-2: a request the rate limiter did not charge (refused before it, or a 429) keeps its key but not its label. */
+    public function testAnUnchargedRequestIsCountedWithoutItsLabel(): void
+    {
+        $usage = new RecordingUsageCalls();
+        $mw = new UsageRecorder($usage);
+        try {
+            $mw->handle($this->request(['id' => 'getSurvey'], false), static function (): Response {
+                throw new Problem(429, 'rate_limited', 'Too many requests');
+            });
+        } catch (Problem $e) {
+        }
+        $this->assertSame([['key' => 41, 'client' => '', 'endpoint' => 'getSurvey', 'status' => 429]], $usage->calls);
     }
 }
