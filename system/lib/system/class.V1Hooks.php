@@ -45,6 +45,7 @@ class V1Hooks
     private static function defaults(): array
     {
         return [
+            new V1KeyCheck(),
             new V1UsageHook(),
         ];
     }
