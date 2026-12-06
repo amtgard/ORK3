@@ -13,6 +13,7 @@
 	$field_errors      = $field_errors      ?? [];
 	$form_error        = $form_error        ?? '';
 	$nonce             = $nonce             ?? '';
+	$rules             = $rules             ?? [];
 
 	$rcErr = function ($field) use ($field_errors) {
 		return isset($field_errors[$field]) ? (string)$field_errors[$field] : '';
@@ -68,7 +69,7 @@
 			<div class="acr-row">
 				<div class="acr-field">
 					<label for="acr-password">New password <span class="acr-req">*</span></label>
-					<input type="password" name="Password" id="acr-password" required minlength="<?= (int)AccountRecovery::MIN_PASSWORD ?>"
+					<input type="password" name="Password" id="acr-password" required minlength="<?= (int)$rules['MinPassword'] ?>"
 					       autocomplete="new-password" aria-describedby="acr-password-error">
 				</div>
 				<div class="acr-field">
@@ -77,7 +78,7 @@
 					       autocomplete="new-password" aria-describedby="acr-password-error">
 				</div>
 			</div>
-			<div class="acr-hint">At least <?= (int)AccountRecovery::MIN_PASSWORD ?> characters.</div>
+			<div class="acr-hint">At least <?= (int)$rules['MinPassword'] ?> characters.</div>
 			<div class="acr-field-error" id="acr-password-error" role="alert"<?= $rcErr('Password') === '' ? ' hidden' : '' ?>><?= htmlspecialchars($rcErr('Password')) ?></div>
 
 			<div class="acr-field">
@@ -115,14 +116,14 @@
 <script>
 (function() {
 	var MSG = <?= json_encode([
-		'passwordShort'    => AccountRecovery::PASSWORD_SHORT,
-		'passwordMismatch' => AccountRecovery::PASSWORD_MISMATCH,
-		'usernameShort'    => AccountRecovery::USERNAME_SHORT,
-		'email'            => AccountRecovery::EMAIL_REQUIRED,
+		'passwordShort'    => $rules['PasswordShort'],
+		'passwordMismatch' => $rules['PasswordMismatch'],
+		'usernameShort'    => $rules['UsernameShort'],
+		'email'            => $rules['EmailRequired'],
 		'expired'          => 'This code has expired. ' . $askOfficer,
 	], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
-	var MIN_PASSWORD = <?= (int)AccountRecovery::MIN_PASSWORD ?>;
-	var MIN_USERNAME = <?= (int)AccountRecovery::MIN_USERNAME ?>;
+	var MIN_PASSWORD = <?= (int)$rules['MinPassword'] ?>;
+	var MIN_USERNAME = <?= (int)$rules['MinUsername'] ?>;
 	var CURRENT_USERNAME = <?= json_encode($current_username, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
 
 	var formEl    = document.getElementById('acr-form');

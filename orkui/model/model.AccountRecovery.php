@@ -11,6 +11,24 @@
  */
 class Model_AccountRecovery extends Model
 {
+    /**
+     * The limits and messages the recovery page shows, so the controller and
+     * template read them here rather than from the domain class.
+     */
+    public function rules(): array
+    {
+        return [
+            'MinPassword'      => AccountRecovery::MIN_PASSWORD,
+            'MinUsername'      => AccountRecovery::MIN_USERNAME,
+            'Invalid'          => AccountRecovery::INVALID,
+            'SaveFailed'       => AccountRecovery::SAVE_FAILED,
+            'PasswordShort'    => AccountRecovery::PASSWORD_SHORT,
+            'PasswordMismatch' => AccountRecovery::PASSWORD_MISMATCH,
+            'UsernameShort'    => AccountRecovery::USERNAME_SHORT,
+            'EmailRequired'    => AccountRecovery::EMAIL_REQUIRED,
+        ];
+    }
+
     public function may_issue(int $uid, int $mundaneId): bool
     {
         return AccountRecovery::mayIssue($uid, $mundaneId);

@@ -563,6 +563,21 @@ final class AccountRecoveryTest extends TestCase
         }
     }
 
+    public function testIssueClearsThisPlayersCodesThatDiedMoreThanADayAgo(): void
+    {
+        $old = $this->insertCode($this->player, $this->officer);
+        $recent = $this->insertCode($this->player, $this->officer);
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'account_recovery SET created_at = ?, expires_at = ?, used_at = ? WHERE token_hash = ?')
+            ->execute([date('Y-m-d H:i:s', time() - 3 * 86400), date('Y-m-d H:i:s', time() - 3 * 86400 + 900), date('Y-m-d H:i:s', time() - 3 * 86400 + 60), hash('sha256', $old)]);
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'account_recovery SET created_at = ?, expires_at = ?, used_at = ? WHERE token_hash = ?')
+            ->execute([date('Y-m-d H:i:s', time() - 3600), date('Y-m-d H:i:s', time() - 3600 + 900), date('Y-m-d H:i:s', time() - 3000), hash('sha256', $recent)]);
+
+        $this->issue();
+
+        $this->assertNull($this->codeRow($old), 'a spent code from days ago is cleared');
+        $this->assertNotNull($this->codeRow($recent), 'a spent code from the last day stays as a record');
+    }
+
     private function issue(): string
     {
         $r = AccountRecovery::issue($this->officer, $this->player);

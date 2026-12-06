@@ -23,7 +23,9 @@ class Controller_PlayerAjax extends Controller
 
     // In-person account recovery: issue a one-time code for $p (mundane id) and
     // return it as a QR PNG. POST only -- issuing invalidates any earlier code.
-    // The token appears nowhere except the "url" field of the success response.
+    // The token is in the "url" field of the success response, and in the QR's
+    // link: that link reaches the server once, in the access log, when the player
+    // scans it, and is moved into their session by an immediate redirect.
     public function recovery_code($p = null)
     {
         while (ob_get_level()) {
@@ -32,6 +34,12 @@ class Controller_PlayerAjax extends Controller
         header('Content-Type: application/json');
         if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
             echo json_encode(['status' => 1, 'error' => 'POST required']);
+            exit;
+        }
+        // Cross-site forms cannot set this header, so a page on another site
+        // cannot make an officer's browser replace the code on screen.
+        if (($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') !== 'XMLHttpRequest') {
+            echo json_encode(['status' => 1, 'error' => 'Bad request']);
             exit;
         }
         if (!isset($this->session->user_id) || (int)$this->session->user_id <= 0) {
@@ -64,10 +72,12 @@ class Controller_PlayerAjax extends Controller
         $url = HTTP_UI_REMOTE . 'index.php?Route=Recovery/index/' . $r['Token'];
 
         require_once(DIR_LIB . 'phpqrcode/phpqrcode.php');
-        $tmpfile = tempnam(sys_get_temp_dir(), 'ork_qr_') . '.png';
+        $base = tempnam(sys_get_temp_dir(), 'ork_qr_');
+        $tmpfile = $base . '.png';
         QRcode::png($url, $tmpfile, QR_ECLEVEL_M, 6, 2);
         $png = (file_exists($tmpfile) && filesize($tmpfile) > 0) ? file_get_contents($tmpfile) : false;
         @unlink($tmpfile);
+        @unlink($base);
         while (ob_get_level()) {
             ob_end_clean();
         }

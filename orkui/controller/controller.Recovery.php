@@ -36,17 +36,19 @@ class Controller_Recovery extends Controller
 
         $this->template = '../revised-frontend/Recovery_index.tpl';
         $this->load_model('AccountRecovery');
+        $rules = $this->AccountRecovery->rules();
+        $this->data['rules'] = $rules;
         $token = self::sessionToken($this->session);
         if ($token === '') {
             unset($this->session->recovery_token);
-            $this->data['dead_code'] = AccountRecovery::INVALID;
+            $this->data['dead_code'] = $rules['Invalid'];
             return;
         }
 
         $code = $this->AccountRecovery->describe($token);
         if ((int) $code['Status'] !== 0) {
             unset($this->session->recovery_token);
-            $this->data['dead_code'] = (string) ($code['Error'] ?? AccountRecovery::INVALID);
+            $this->data['dead_code'] = (string) ($code['Error'] ?? $rules['Invalid']);
             return;
         }
 
@@ -60,10 +62,14 @@ class Controller_Recovery extends Controller
         // Per-render form nonce (CSRF). The code is not in the URL any more, so
         // without this a page on another site could POST to this endpoint and set
         // the player's credentials while their code is live in the session.
+        // It survives a reload or a second tab; only a POST uses it up.
         $expectedNonce = isset($this->session->recovery_nonce) ? (string) $this->session->recovery_nonce : '';
         $nonceOk = $expectedNonce !== ''
             && hash_equals($expectedNonce, (string) ($_POST['Nonce'] ?? ''));
-        unset($this->session->recovery_nonce);
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            unset($this->session->recovery_nonce);
+            $expectedNonce = '';
+        }
 
         if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$nonceOk) {
             $form['UserName'] = (string) ($_POST['UserName'] ?? '');
@@ -109,7 +115,7 @@ class Controller_Recovery extends Controller
             }
 
             $field = (string) ($r['Field'] ?? '');
-            $error = (string) ($r['Error'] ?? AccountRecovery::SAVE_FAILED);
+            $error = (string) ($r['Error'] ?? $rules['SaveFailed']);
             if ($field === 'Token') {
                 // The code died while the form was open (expired, used, revoked).
                 unset($this->session->recovery_token);
@@ -123,7 +129,7 @@ class Controller_Recovery extends Controller
             }
         }
 
-        $nonce = bin2hex(random_bytes(16));
+        $nonce = $expectedNonce !== '' ? $expectedNonce : bin2hex(random_bytes(16));
         $this->session->recovery_nonce = $nonce;
         $this->data['nonce']             = $nonce;
         $this->data['persona']           = (string) $code['Persona'];

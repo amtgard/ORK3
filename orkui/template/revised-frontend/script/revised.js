@@ -22682,7 +22682,7 @@ window.orkEnsureGoogleMaps = (function() {
 
 // ---- Account Helper: recovery code dialog (Playernew) ----
 (function() {
-    var timer = null, deadline = 0, busy = false;
+    var timer = null, deadline = 0, busy = false, gen = 0, reopenAcct = false;
     function gid(i) { return document.getElementById(i); }
     function show(id, on) { var e = gid(id); if (e) e.style.display = on ? '' : 'none'; }
     function stop() { if (timer) { clearInterval(timer); timer = null; } }
@@ -22716,13 +22716,16 @@ window.orkEnsureGoogleMaps = (function() {
     function generate() {
         if (busy) return;
         busy = true;
+        var mine = ++gen;
         stop();
         err('');
         show('pn-recovery-live', false);
         show('pn-recovery-expired', false);
         show('pn-recovery-loading', true);
-        $.post(PnConfig.uir + 'PlayerAjax/recovery_code/' + PnConfig.playerId, {}, null, 'json')
+        $.ajax({ url: PnConfig.uir + 'PlayerAjax/recovery_code/' + PnConfig.playerId, method: 'POST', dataType: 'json',
+                 headers: { 'X-Requested-With': 'XMLHttpRequest' } })
             .done(function(r) {
+                if (mine !== gen) return;  // closed while in flight: drop the code
                 busy = false;
                 show('pn-recovery-loading', false);
                 if (r && r.status === 0 && r.data) {
@@ -22738,6 +22741,7 @@ window.orkEnsureGoogleMaps = (function() {
                 }
             })
             .fail(function() {
+                if (mine !== gen) return;
                 busy = false;
                 show('pn-recovery-loading', false);
                 err('Could not reach the server. Please try again.');
@@ -22747,10 +22751,16 @@ window.orkEnsureGoogleMaps = (function() {
     }
     function close() {
         stop();
+        gen++; busy = false;
+        show('pn-recovery-loading', false);
         var img = gid('pn-recovery-img');
         if (img) img.removeAttribute('src');
         var ov = gid('pn-recovery-overlay');
         if (ov) { ov.classList.remove('pn-open'); document.body.style.overflow = ''; }
+        // Back to Update Account, edits and all, if that is where we came from.
+        var acctOv = gid('pn-acct-overlay');
+        if (reopenAcct && acctOv) { acctOv.classList.add('pn-open'); document.body.style.overflow = 'hidden'; }
+        reopenAcct = false;
     }
     window.pnOpenRecoveryModal = function() {
         var ov = gid('pn-recovery-overlay');
@@ -22761,6 +22771,7 @@ window.orkEnsureGoogleMaps = (function() {
     };
     $(document).on('click', '#pn-acct-recovery-btn', function() {
         var acctOv = gid('pn-acct-overlay');
+        reopenAcct = !!(acctOv && acctOv.classList.contains('pn-open'));
         if (acctOv) acctOv.classList.remove('pn-open');
         pnOpenRecoveryModal();
     });

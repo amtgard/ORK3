@@ -50,6 +50,8 @@ class AccountRecovery
     public const SAVE_FAILED = 'Your account could not be updated. Please try again, or ask the officer for a new code.';
     public const RESTRICTED = "Your access to the ORK has been restricted. If you believe this is a mistake, contact your kingdom's officers.";
 
+    public const SIGN_IN_FAILED = 'Your changes are saved, but we could not sign you in. Please sign in with your new password.';
+
     /** Minimum lengths, as in Update Account and SelfReg. */
     public const MIN_PASSWORD = 8;
     public const MIN_USERNAME = 4;
@@ -102,6 +104,14 @@ class AccountRecovery
             . ' AND used_at IS NULL AND expires_at > :now')) {
             return ['Status' => 2, 'Error' => 'Could not create an account recovery code.'];
         }
+
+        // Housekeeping: this player's spent and expired codes after a day. Only
+        // the hashes of dead codes go; a failure here never blocks issuing.
+        $DB->Clear();
+        $DB->now = $nowSql;
+        $DB->cutoff = date('Y-m-d H:i:s', $now - 86400);
+        $DB->ExecuteChecked('DELETE FROM ' . DB_PREFIX . 'account_recovery WHERE mundane_id = ' . $mundaneId
+            . ' AND created_at < :cutoff AND (used_at IS NOT NULL OR expires_at <= :now)');
 
         $DB->Clear();
         $DB->token_hash = hash('sha256', $token);
@@ -273,22 +283,35 @@ class AccountRecovery
         $DB->Clear();
         $DB->Execute('COMMIT');
 
-        Legend::purgeSessions($mundaneId);
+        // The credentials are committed and the code is spent. Nothing after this
+        // may turn the save into an error page: if signing the phone in fails,
+        // the player is told to sign in with the new password instead.
         $restricted = $player['restricted'] === '1';
         $sessionToken = '';
-        if (!$restricted) {
-            // As SelfRegister: a device session, and the vestigial mundane.token pointer.
-            $sessionToken = (string) Ork3::$Lib->authorization->CreateSession($mundaneId);
-            if ($sessionToken !== '') {
-                $DB->Clear();
-                $DB->token = $sessionToken;
-                $DB->token_expires = date('Y-m-d H:i:s', time() + LOGIN_TIMEOUT);
-                $DB->Execute('UPDATE ' . DB_PREFIX . 'mundane SET token = :token, token_expires = :token_expires'
-                    . ' WHERE mundane_id = ' . $mundaneId);
+        $signInFailed = false;
+        try {
+            Legend::purgeSessions($mundaneId);
+            if (!$restricted) {
+                // As SelfRegister: a device session, and the vestigial mundane.token pointer.
+                $sessionToken = (string) Ork3::$Lib->authorization->CreateSession($mundaneId);
+                if ($sessionToken !== '') {
+                    $DB->Clear();
+                    $DB->token = $sessionToken;
+                    $DB->token_expires = date('Y-m-d H:i:s', time() + LOGIN_TIMEOUT);
+                    $DB->Execute('UPDATE ' . DB_PREFIX . 'mundane SET token = :token, token_expires = :token_expires'
+                        . ' WHERE mundane_id = ' . $mundaneId);
+                }
             }
+        } catch (\Throwable $e) {
+            $sessionToken = '';
+            $signInFailed = !$restricted;
         }
 
-        self::auditRedeem($row, $player, $username, $email, $sessionToken !== '');
+        try {
+            self::auditRedeem($row, $player, $username, $email, $sessionToken !== '');
+        } catch (\Throwable $e) {
+            // The audit row is a record, not part of the save.
+        }
 
         $place = self::place((int) $player['park_id']);
         return [
@@ -301,7 +324,7 @@ class AccountRecovery
             'ParkName'     => $place['ParkName'],
             'KingdomId'    => $place['KingdomId'],
             'KingdomName'  => $place['KingdomName'],
-            'Notice'       => $restricted ? self::RESTRICTED : '',
+            'Notice'       => $restricted ? self::RESTRICTED : ($signInFailed ? self::SIGN_IN_FAILED : ''),
         ];
     }
 
