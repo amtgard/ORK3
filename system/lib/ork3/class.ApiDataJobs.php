@@ -104,6 +104,7 @@ class ApiDataJobs extends Ork3
             $and = ' AND mundane_id IN (' . implode(',', $ids) . ')';
         }
         $this->db->Clear();
+        // sql-gate: ok - $and is a comma list of integers built by intval() above (or empty)
         $rs = $this->db->DataSet(
             'SELECT COUNT(*) AS c FROM ' . DB_PREFIX . 'mundane WHERE suspended_until < CURDATE()'
             . " AND suspended_until IS NOT NULL AND suspended_until != '0000-00-00'" . $and
