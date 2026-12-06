@@ -53,7 +53,7 @@ final class AwardCatalogWriteResource
             . self::RESERVED_RULE . ' '
             . '`is_ladder` and `is_title` are fixed now and cannot be changed later. Only ORK administrators may call this: the key must be a '
             . 'secret key that holds `admin:write` (an acting key never does), and the caller an ORK admin. An `Idempotency-Key` is required, '
-            . 'so a retry never adds the award twice.' . self::BUSY_TEXT,
+            . 'so a retry never adds the award twice.' . self::BUSY_TEXT . ' Website option lists may show the old catalogue for up to 20 minutes, and `GET /awards` responses may be cached for up to an hour.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/IdempotencyKey')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/AwardCreateInput')),
@@ -100,7 +100,7 @@ final class AwardCatalogWriteResource
             . 'keeps its name, peerage and office (409). Once any kingdom or player holds the award, or a custom title names it, its peerage '
             . 'and office cannot change (409). `deprecated` only marks the award in the catalogue list (`GET /awards`): nothing refuses a '
             . 'deprecated award, so kingdoms that offer it keep offering it and it can still be granted. Only ORK administrators may call '
-            . 'this: the key must be a secret key that holds `admin:write`.' . self::BUSY_TEXT,
+            . 'this: the key must be a secret key that holds `admin:write`.' . self::BUSY_TEXT . ' Website option lists may show the old catalogue for up to 20 minutes, and `GET /awards` responses may be cached for up to an hour.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/AwardId')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/AwardPatch')),
@@ -139,7 +139,7 @@ final class AwardCatalogWriteResource
             . 'award, custom title (a player\'s custom title that names it), court award or recommendation refers to it; nothing is ever '
             . 'removed with it. An award that holds one of the reserved names (' . self::RESERVED_TEXT . ') is never removed (409). To mark an '
             . 'award that is in use as retired, set `deprecated`; that only labels it in the catalogue list. Only ORK administrators may call '
-            . 'this: the key must be a secret key that holds `admin:write`.' . self::BUSY_TEXT,
+            . 'this: the key must be a secret key that holds `admin:write`.' . self::BUSY_TEXT . ' Website option lists may show the old catalogue for up to 20 minutes, and `GET /awards` responses may be cached for up to an hour.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/AwardId')],
         responses: [

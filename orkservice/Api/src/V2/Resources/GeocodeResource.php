@@ -34,7 +34,7 @@ final class GeocodeResource
             . 'Answers are cached by address (letter case and spacing ignored) for 30 days, and an address that matched nothing for a day; '
             . 'an uncached lookup also counts against a site-wide daily allowance of outside geocoding (503 when it is spent, or when the '
             . 'geocoder is unavailable). An address that matches nothing is 404. A server with no geocoder configured answers 503 and counts '
-            . 'nothing against the allowance. Charged 25.',
+            . 'nothing against the allowance. Charged 25. When the rate store is unavailable the per-player allowance is not enforced (it fails open).',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(name: 'address', in: 'query', required: true, description: 'The address or place name to look up, 3 to 200 characters, no control characters.', schema: new OA\Schema(type: 'string', minLength: 3, maxLength: 200, example: '1600 Pennsylvania Ave NW, Washington DC')),

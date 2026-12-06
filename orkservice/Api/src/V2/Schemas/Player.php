@@ -51,7 +51,7 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'waivered', type: 'boolean', description: 'True when a waiver is on file. Self, officer or admin only; the waiver image itself is never exposed.', example: true, x: ['ork-visibility' => 'player.self_or_officer']),
         new OA\Property(property: 'restricted', type: 'boolean', description: 'True when the player restricted the visibility of their real name and email. Self, officer or admin only.', example: false, x: ['ork-visibility' => 'player.self_or_officer']),
         new OA\Property(property: 'suspended_at', type: ['string', 'null'], format: 'date', description: 'Start of the current suspension; null when none. Self, officer or admin only.', example: null, x: ['ork-visibility' => 'player.self_or_officer']),
-        new OA\Property(property: 'suspended_until', type: ['string', 'null'], format: 'date', description: 'End of the current suspension; null when none or indefinite. Public (the website shows it to everyone; rule J-5).', example: null, x: ['ork-visibility' => 'public']),
+        new OA\Property(property: 'suspended_until', type: ['string', 'null'], format: 'date', description: 'End of the current suspension; null when none or indefinite. Public (the website shows it to everyone).', example: null, x: ['ork-visibility' => 'public']),
         new OA\Property(property: 'suspension_reason', type: ['string', 'null'], description: 'Reason recorded for the suspension; null when none. Self, officer or admin only.', example: null, x: ['ork-visibility' => 'player.self_or_officer']),
     ]
 )]

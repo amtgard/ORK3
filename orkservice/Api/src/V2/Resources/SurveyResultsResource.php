@@ -139,7 +139,7 @@ final class SurveyResultsResource
             . 'included; a partial response shows its kingdom and a years-played band only when at least 5 partial responses share '
             . 'them; an anonymous one shows neither. Rows come in a keyed order that does not follow submission order, and the '
             . 'database id is never shown. `meta.count` is the number of responses the filters match. For the survey\'s managers; '
-            . 'every view that can carry identity is written to the survey\'s activity log.',
+            . 'every view that can carry identity is written to the survey\'s activity log. A caller who does not manage the survey gets 403 for an existing survey, drafts included, and 404 for an unknown id.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/SurveyId'),
@@ -202,7 +202,7 @@ final class SurveyResultsResource
             . 'only for full consent). `format=analysis`: one coded column per datum, for statistics software. `format=codebook`: the '
             . 'analysis columns explained (structure only, no responses). Cells a spreadsheet would read as a formula are prefixed '
             . 'with `\'`. For the survey\'s managers; every export that can carry identity is written to the survey\'s activity log '
-            . 'and to the API audit.',
+            . 'and to the API audit. A caller who does not manage the survey gets 403 for an existing survey, drafts included, and 404 for an unknown id.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/SurveyId'),

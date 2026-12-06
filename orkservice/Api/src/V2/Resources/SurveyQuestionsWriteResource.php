@@ -37,7 +37,7 @@ final class SurveyQuestionsWriteResource
             . 'change them with `PATCH /survey-questions/{survey_question_id}` and `PUT /survey-questions/{survey_question_id}/options/{option_role}`. The structure of a survey that has been opened is locked (409). '
             . 'A page of a survey the caller does not manage answers 404. An Idempotency-Key is optional: without one, a retried request adds a second question. The Location header names the new question. For the survey\'s managers.',
         security: [['orkKey' => [], 'bearer' => []]],
-        parameters: [new OA\Parameter(ref: '#/components/parameters/SurveyPageId'), new OA\Parameter(ref: '#/components/parameters/IdempotencyKey')],
+        parameters: [new OA\Parameter(ref: '#/components/parameters/SurveyPageId'), new OA\Parameter(ref: '#/components/parameters/IdempotencyKeyOptional')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/SurveyQuestionInput')),
         responses: [
             new OA\Response(
@@ -199,7 +199,7 @@ final class SurveyQuestionsWriteResource
         description: 'Copies the question (prompt, help text, image, settings, show-if condition and every option) into the slot right after it on the same page and returns the copy. '
             . 'The structure of a survey that has been opened is locked (409). A question of a survey the caller does not manage answers 404. An Idempotency-Key is optional: without one, a retried request makes a second copy. The Location header names the copy. For the survey\'s managers.',
         security: [['orkKey' => [], 'bearer' => []]],
-        parameters: [new OA\Parameter(ref: '#/components/parameters/SurveyQuestionId'), new OA\Parameter(ref: '#/components/parameters/IdempotencyKey')],
+        parameters: [new OA\Parameter(ref: '#/components/parameters/SurveyQuestionId'), new OA\Parameter(ref: '#/components/parameters/IdempotencyKeyOptional')],
         responses: [
             new OA\Response(
                 response: 201,

@@ -74,7 +74,7 @@ final class CourtLinesWriteResource
             . 'added twice: that live line comes back unchanged with 200, and that 200 ignores the request\'s notes, public comment, pass-to-local and rank. A deleted recommendation is refused like a hidden one. A complete court takes no new lines (409). Allowed for whoever manages courts '
             . 'there; anyone else gets 403 and an unknown court 404. An Idempotency-Key is optional: without one, a retried walk-on adds a second line.',
         security: [['orkKey' => [], 'bearer' => []]],
-        parameters: [new OA\Parameter(ref: '#/components/parameters/CourtId'), new OA\Parameter(ref: '#/components/parameters/IdempotencyKey')],
+        parameters: [new OA\Parameter(ref: '#/components/parameters/CourtId'), new OA\Parameter(ref: '#/components/parameters/IdempotencyKeyOptional')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/CourtLineInput')),
         responses: [
             new OA\Response(
@@ -128,7 +128,7 @@ final class CourtLinesWriteResource
     #[OA\Patch(
         path: '/v2/courts/{court_id}/lines/{line_id}',
         operationId: 'updateCourtLine',
-        summary: 'Update a court line',
+        summary: 'Change a court line',
         description: 'Changes a line\'s notes, citation, pass-to-local flag or scroll and regalia makers and returns it with its new `etag`; only the '
             . 'properties you send change (`null` clears a maker). `If-Match` is required and carries the line\'s `etag` from its body or an earlier '
             . 'write: when someone else changed the line since, nothing is changed and the answer is 412. The line\'s status and giver are not '

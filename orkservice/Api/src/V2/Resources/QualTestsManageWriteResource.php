@@ -34,8 +34,8 @@ final class QualTestsManageWriteResource
 {
     private const POLICY = ['name' => 'qualtest.manage', 'kingdom' => 'path.kingdom_id'];
 
-    private const MANAGE_DOC = 'Only managers of the kingdom may call it: kingdom editors, its Monarch, Regent, Prime Minister and GMR, '
-        . 'players named as test managers, and ORK admins.';
+    private const MANAGE_DOC = 'A kingdom\'s test managers are its editors, its Monarch, Regent, Prime Minister and GMR, the players named as '
+        . 'test managers, and ORK admins; only they may call it.';
 
     #[OA\Put(
         path: '/v2/kingdoms/{kingdom_id}/qual-tests/{type}/config',

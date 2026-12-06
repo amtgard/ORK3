@@ -49,7 +49,7 @@ final class BonusCreditsWriteResource extends BonusCreditsMapping
             . 'an Amtgard-wide credit only where the player\'s kingdom adopted it (403 otherwise). A once-only category caps the player\'s live total at its amount '
             . '(409 when nothing is left; 422 for more than is left); a repeatable one caps each grant. The date is not in the future. Legends are refused. '
             . 'A category an automated source owns (a survey\'s) is granted only by that source (409). An officer may grant to themself, as on the website. '
-            . 'The giver is the caller. `Idempotency-Key` is required: a retry with the same key replays the first answer and grants nothing more.',
+            . 'The giver is the caller. `Idempotency-Key` is required: a retry with the same key replays the first answer and grants nothing more. Authority is checked before the kingdom, park or player named is looked up: a caller without authority gets 403 even for one that does not exist, and an ORK admin gets 404. Two API grants of one category to one player are serialised, but a grant made on the website at the same moment can still over-grant a once-only category.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId'), new OA\Parameter(ref: '#/components/parameters/IdempotencyKey')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/BonusCreditGrantInput')),
@@ -102,7 +102,7 @@ final class BonusCreditsWriteResource extends BonusCreditsMapping
             . 'The officers over the player\'s own park (and their kingdom\'s), a kingdom granter whose row covers the category, the defining kingdom\'s people for a '
             . 'credit that went to another kingdom\'s player, and whoever gave it (for as long as it lives) may change it. The amount stays within the category\'s '
             . 'allowance with this credit\'s own amount not counted (422). A revoked credit is 409, so is a credit of a category an automated source (a survey) owns, and a raise of a credit whose category is archived (lowering it or changing its class is allowed). '
-            . 'A caller without authority gets 403 whatever the credit\'s state. An absent property is unchanged; nothing new answers `changed: false`.',
+            . 'A caller without authority gets 403 whatever the credit\'s state. An absent property is unchanged; nothing new answers `changed: false`. Authority is checked before the kingdom, park or player named is looked up: a caller without authority gets 403 even for one that does not exist, and an ORK admin gets 404. Moving a credit to another class changes the player\'s class levels, and with them award and voting eligibility; the giver may do this for as long as the credit lives. A change made on the website at the same moment can still take a once-only category past its allowance.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/BonusCreditId')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/BonusCreditPatchInput')),
@@ -138,7 +138,7 @@ final class BonusCreditsWriteResource extends BonusCreditsMapping
         description: 'Revokes a bonus credit: it stops counting toward the player\'s class levels and frees its share of a once-only allowance. The row stays, with who '
             . 'revoked it, when and the `note`, in the officers\' view of the player\'s credits. The same people who may change it may revoke it (the player\'s own park '
             . 'officers, a covering granter, the defining kingdom\'s people for a credit that crossed kingdoms, and the giver for as long as it lives). A Legend\'s '
-            . 'credit only by those who may manage the Legend. Revoking a revoked credit changes nothing. A credit an automated source (a survey) gave may be revoked too, as an officer\'s correction.',
+            . 'credit only by those who may manage the Legend. Revoking a revoked credit changes nothing. A credit an automated source (a survey) gave may be revoked too, as an officer\'s correction. Authority is checked before the kingdom, park or player named is looked up: a caller without authority gets 403 even for one that does not exist, and an ORK admin gets 404.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/BonusCreditId'),

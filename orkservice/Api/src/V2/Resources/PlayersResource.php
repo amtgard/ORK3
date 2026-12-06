@@ -44,7 +44,7 @@ final class PlayersResource
             . 'viewers (always to the player, an officer over their home park or kingdom, and admins); other name, waiver flag, '
             . 'restriction and suspension detail are for the player, those officers and admins only. A restricted player is not '
             . 'hidden: only their names and email are. Awards, classes and attendance are separate operations. '
-            . 'Any application key may call it; send a session token as well to see what that player may see.',
+            . 'Any application key may call it; send a session token as well to see what that player may see. A suspension whose last day has passed may still show until the nightly job clears it.',
         security: [['orkKey' => []], ['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId')],
         responses: [

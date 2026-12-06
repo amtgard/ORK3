@@ -183,7 +183,7 @@ final class BonusCreditsKingdomWriteResource extends BonusCreditsMapping
         summary: 'Remove a kingdom\'s bonus credit granter',
         description: 'Removes one granter row of a kingdom (as listed by `GET …/bonus-credit-granters`): the player can no longer hand out the credits it covered. Credits '
             . 'they already gave stay, and they may still change or revoke those (as the giver). Needs CREATE on the kingdom (an ORK admin with `admin:write` passes). '
-            . 'A granter id that is not this kingdom\'s, or unknown, is 404.',
+            . 'A granter id that is not this kingdom\'s, or unknown, is 404. An ORK admin whose key lacks `admin:write` gets 403 `insufficient_scope`. An existing granter of this kingdom that the caller may not remove is 403, so granter ids can be enumerated.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/KingdomId'), new OA\Parameter(ref: '#/components/parameters/GranterId')],
         responses: [

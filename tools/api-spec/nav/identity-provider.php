@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 // Navigation manifest tag (DOC-IA). Operations in workflow order: find, create, read, update, lifecycle, remove.
 // The explorer shows one path's methods together, in the order GET, PUT, POST, DELETE, PATCH (lint NAV-04).
+// H-15: 2 operations, below the usual 5 on purpose: the only integration-only surface (its own secret key scope,
+// `idp:integration`, no actor), read by one integrator; it does not belong in any player-facing tag.
 
 return [
     'name' => 'Identity provider',

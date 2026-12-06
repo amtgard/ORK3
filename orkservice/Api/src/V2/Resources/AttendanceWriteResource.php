@@ -59,7 +59,7 @@ final class AttendanceWriteResource
             . 'The class must be an active one, credits are above 0 and at most 99.99, and the date is never after today by the server\'s database clock '
             . '(an occurrence sign-in takes the occurrence\'s own date). The player must exist and must not be a Legend. Like the website, an inactive '
             . 'player is reactivated by the sign-in. Recording the identical sign-in twice (same player, day, scope, class, note and persona) is 409. The row is attributed to the caller. Requires an Idempotency-Key, because clients retry on a lost response. '
-            . 'The Location header names the player\'s attendance list: a single sign-in has no route of its own.',
+            . 'The Location header names the player\'s attendance list: a single sign-in has no route of its own. One call records one player: there is no batch sign-in, so loop over the players with a fresh `Idempotency-Key` for each.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/IdempotencyKey')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/AttendanceInput')),
@@ -262,7 +262,7 @@ final class AttendanceWriteResource
         path: '/v2/me/attendance/{attendance_id}',
         operationId: 'updateMyAttendance',
         summary: 'Change the class on one of my own sign-ins',
-        description: 'Lets a player change the class on any sign-in recorded for them (RT-24): a self sign-in through a link, or one an officer '
+        description: 'Lets a player change the class on any sign-in recorded for them: a self sign-in through a link, or one an officer '
             . 'entered. Credits, date and scope never change here. A row that is not the caller\'s, and an unknown row, answer 404. A Legend '
             . 'cannot change their own sign-ins (403). The change is audited with the prior and new class.',
         security: [['orkKey' => [], 'bearer' => []]],

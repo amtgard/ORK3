@@ -39,8 +39,8 @@ final class QualSetsWriteResource
     private const KINGDOM_POLICY = ['name' => 'qualtest.manage', 'kingdom' => 'path.kingdom_id'];
     private const SET_POLICY = ['name' => 'qualtest.manage', 'kingdom' => ['fact' => 'qual_set', 'id' => 'path.qual_set_id', 'field' => 'kingdom_id']];
 
-    private const MANAGE_DOC = 'Only managers of the kingdom may call it: kingdom editors, its Monarch, Regent, Prime Minister and GMR, '
-        . 'players named as test managers, and ORK admins.';
+    private const MANAGE_DOC = 'A kingdom\'s test managers are its editors, its Monarch, Regent, Prime Minister and GMR, the players named as '
+        . 'test managers, and ORK admins; only they may call it.';
 
     #[OA\Post(
         path: '/v2/kingdoms/{kingdom_id}/qual-tests/{type}/sets',
@@ -53,7 +53,7 @@ final class QualSetsWriteResource
             . 'a retried request fails with 409 once the draft exists. The Location header names the kingdom\'s version list (`GET …/qual-tests/{type}/sets`, '
             . 'which lists the new draft by its `qual_set_id`): a single version has no read of its own. ' . self::MANAGE_DOC,
         security: [['orkKey' => [], 'bearer' => []]],
-        parameters: [new OA\Parameter(ref: '#/components/parameters/KingdomId'), new OA\Parameter(ref: '#/components/parameters/Type'), new OA\Parameter(ref: '#/components/parameters/IdempotencyKey')],
+        parameters: [new OA\Parameter(ref: '#/components/parameters/KingdomId'), new OA\Parameter(ref: '#/components/parameters/Type'), new OA\Parameter(ref: '#/components/parameters/IdempotencyKeyOptional')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/QualSetInput')),
         responses: [
             new OA\Response(

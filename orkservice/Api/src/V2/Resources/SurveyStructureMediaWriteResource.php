@@ -87,7 +87,7 @@ final class SurveyStructureMediaWriteResource
         description: 'Adds an illustration to the survey and returns it. Send `multipart/form-data` with one part named `file`: a JPEG or PNG of at most 2,000,000 bytes (a larger file is 413, any other type, SVG included, is 415). '
             . 'The server checks the real type, re-encodes the picture (EXIF and GPS metadata are dropped and the longest edge is clamped to 1600 pixels) and writes a phone-sized copy beside it; the API takes no image address, only an uploaded file. '
             . 'Use the returned `survey_image_id` as a question\'s `survey_image_id`, or as the survey\'s `welcome_image_id` or `thanks_image_id`, or write its `url` in Markdown. A survey holds at most 40 images and 40 MB of images (409), '
-            . 'and images nothing uses are swept when it is full. Images can be added after the survey has opened. For the survey\'s managers.',
+            . 'and images nothing uses are swept when it is full. Images can be added after the survey has opened. For the survey\'s managers. A caller who does not manage the survey gets 403 for an existing survey, drafts included, and 404 for an unknown id.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/SurveyId')],
         requestBody: new OA\RequestBody(required: true, content: new OA\MediaType(mediaType: 'multipart/form-data', schema: new OA\Schema(type: 'object', required: ['file'], additionalProperties: false, properties: [

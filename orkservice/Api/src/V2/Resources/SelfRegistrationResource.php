@@ -43,7 +43,7 @@ final class SelfRegistrationResource
             . '`link_token` (keep it private; it is never logged) and when it expires. A link registers one player and lives 15 minutes. '
             . 'When the park already has a live, unused link, the server may hand that one out again, as the website does. A retired park '
             . 'takes no link (409). Needs create authority over the park (a park or kingdom officer, or an ORK admin with a secret key '
-            . 'holding `admin:write`). Not idempotency-stored, so a stored response never keeps the secret; a retry makes or returns a link.',
+            . 'holding `admin:write`). Not idempotency-stored, so a stored response never keeps the secret; a retry makes or returns a link. The API returns only the token: the QR code carries your app\'s link with the token in it, or the website\'s own sign-up page for it, `index.php?Route=SelfReg/form/{link_token}` on the ORK website.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/ParkId')],
         responses: [
@@ -82,7 +82,7 @@ final class SelfRegistrationResource
         summary: 'Get the park a self-registration link signs players up to',
         description: 'Returns the park and kingdom a self-registration link creates an account in, and when it expires, so a sign-up page can '
             . 'show them before the newcomer fills in the form. Possession of the token is the authorization; no account or key is needed '
-            . 'and the token is never returned. A link that is unknown, already used, expired, or whose park was retired answers 404.',
+            . 'and the token is never returned. A link that is unknown, already used, expired, or whose park was retired answers 404. The security list shows a key, but none is needed: a call without `X-Ork-Key` is accepted.',
         security: [['orkKey' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/LinkToken')],
         responses: [
@@ -108,18 +108,17 @@ final class SelfRegistrationResource
     #[OA\Post(
         path: '/v2/self-registration-links/{link_token}/registrations',
         operationId: 'createSelfRegistration',
-        summary: 'Create your own account through a self-registration link',
+        summary: 'Create my own account through a self-registration link',
         description: 'Creates a new player in the link\'s park (and its kingdom) and returns their id and the username they sign in with: a '
             . 'taken username gets a short suffix, so show the returned one. No session is returned: the client signs in afterwards with '
             . 'POST /v2/sessions. No account or key is needed: possession of the token is the authorization, and the link then stops working. '
             . 'A signed-in caller is refused (409): self-registration is for people who have no account yet. The persona is at most 100 '
-            . 'characters and must pass the word filter; the password needs at least 10 characters and is never echoed or logged; an email '
-            . 'address that already has an account is 409. Nothing else can be chosen: the park, the kingdom and every account flag come from '
+            . 'characters and must pass the word filter; the password needs at least 10 characters and is never echoed or logged; an email address that already has an account is 409 and leaves the link usable, so for its 15 minutes a link holder can learn whether an address has an account (as on the website). Nothing else can be chosen: the park, the kingdom and every account flag come from '
             . 'the link. Limited to 5 attempts an hour per IP address (429; 503 when the limit cannot be checked); every device behind one '
             . 'public address counts together, so a park\'s shared Wi-Fi or a carrier gateway signs up at most 5 an hour. A link that is unknown, '
             . 'used, expired, or whose park was retired answers 404. Send a random `Idempotency-Key`: callers without a key share one '
             . 'namespace, and a retry with the same key and body returns the first answer instead of a second account. '
-            . 'Every attempt is recorded in the API audit log without its body.',
+            . 'Every attempt is recorded in the API audit log without its body. The security list shows a key, but none is needed: a call without `X-Ork-Key` is accepted.',
         security: [['orkKey' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/LinkToken'), new OA\Parameter(ref: '#/components/parameters/IdempotencyKey')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/SelfRegistrationInput')),

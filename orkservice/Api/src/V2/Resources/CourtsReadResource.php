@@ -117,7 +117,7 @@ final class CourtsReadResource
         path: '/v2/courts/stalled',
         operationId: 'listStalledCourts',
         summary: 'List courts with grants marked but never finalized',
-        description: 'Returns the scope\'s draft or published courts that have lines marked given (staged) but never finalized, '
+        description: 'Returns the scope\'s draft or published courts that have lines staged but never finalized, '
             . 'once the three-day grace period after the court date has passed: those honors are not on anyone\'s record yet. '
             . self::LIST_PARAMS_DOC . ' A pure read: it sends no notifications.',
         security: [['orkKey' => [], 'bearer' => []]],

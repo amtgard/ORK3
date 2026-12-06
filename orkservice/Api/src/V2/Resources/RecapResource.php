@@ -62,7 +62,7 @@ final class RecapResource
         summary: 'Get the stored recap of one week',
         description: 'Returns the stored "Amtgard Week in Review" for the week starting on `week_start` (a Monday): the knighthoods, masterhoods and '
             . 'paragons given, the best-attended events and parks, first-time and returning players, milestone events and the traffic figures the '
-            . 'weekly job stored. Nothing is computed for the request. Answers 404 when no recap was stored for that date. Anyone may call it.',
+            . 'weekly job stored. Nothing is computed for the request. Answers 404 when no recap was stored for that date. Anyone may call it. Event names are shown as the weekly job stored them, draft events included, as on the public Recap page.',
         security: [[], ['orkKey' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/WeekStart')],
         responses: [
@@ -123,7 +123,7 @@ final class RecapResource
         description: 'Returns the week\'s recap scoped to one kingdom (and its counted principalities): peerages, top events and parks, new and '
             . 'returning players and milestone events of that kingdom. The traffic figures and visitor count are the whole site\'s. The first read '
             . 'of a kingdom and week is computed from the database over that one stored week and then kept; answers 404 when no recap was stored for '
-            . 'the week or the kingdom is not an active kingdom or principality. Anyone may call it.',
+            . 'the week or the kingdom is not an active kingdom or principality. Anyone may call it. Event names are shown as the weekly job stored them, draft events included, as on the public Recap page.',
         security: [[], ['orkKey' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/WeekStart'), new OA\Parameter(ref: '#/components/parameters/KingdomId')],
         responses: [

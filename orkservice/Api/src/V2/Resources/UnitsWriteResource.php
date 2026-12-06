@@ -111,8 +111,7 @@ final class UnitsWriteResource
         summary: 'Change a unit\'s details',
         description: 'Changes the properties sent and leaves the others as they are (`null` clears the description, history or link); returns the unit. '
             . 'The kind is changed with `PUT /units/{unit_id}/type`, a unit is retired with `PUT /units/{unit_id}/retirement`, and the heraldry is a '
-            . 'separate upload. A retired unit is 409 (restore it first). Needs manager authority over the unit. Without `If-Match` the change is read, merged and written in one request, so two '
-            . 'simultaneous changes to the same unit can overwrite each other.',
+            . 'separate upload. A retired unit is 409 (restore it first). Needs manager authority over the unit. There is no If-Match: two simultaneous changes of one unit can overwrite one another.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/UnitId')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/UnitPatch')),

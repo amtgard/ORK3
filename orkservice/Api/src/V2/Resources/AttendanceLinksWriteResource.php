@@ -73,7 +73,7 @@ final class AttendanceLinksWriteResource
             . 'capped. Allowed for officers with edit authority over the park or kingdom, and for event officers with create authority and '
             . 'staff of that occurrence who hold the attendance flag; this is stricter than the website for event officers who only hold edit '
             . 'authority. A refused caller of the park or kingdom form gets 404, of a published event 403, and of a draft event they may not see 404 '
-            . '(as does an occurrence that is not the event\'s); naming neither form, or half of one, is 404 from the policy. Not idempotency-stored: a retry after a lost response creates a second link, which you can revoke.',
+            . '(as does an occurrence that is not the event\'s); naming neither form, or half of one, is 404 from the policy. Not idempotency-stored: a retry after a lost response creates a second link, which you can revoke. The QR code carries your app\'s link with the token in it, or the website\'s own sign-in page for it, `index.php?Route=SignIn/index/{link_token}` on the ORK website.',
         security: [['orkKey' => [], 'bearer' => []]],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/AttendanceLinkInput')),
         responses: [
@@ -189,7 +189,7 @@ final class AttendanceLinksWriteResource
     #[OA\Post(
         path: '/v2/attendance-links/by-token/{link_token}/sign-ins',
         operationId: 'createAttendanceLinkSignIn',
-        summary: 'Sign the caller in through an attendance link',
+        summary: 'Sign me in through an attendance link',
         description: 'Records the signed-in player\'s own attendance through the link and returns the sign-in. A link to an event owned by a player or a unit (an old record) is refused with 409, even if it was made earlier: manage that event on the website. The link decides the scope, '
             . 'date and credits. The date of an event link\'s sign-in is the day its occurrence starts, which can be tomorrow: an event link '
             . 'opens a day before the event, and a sign-in then is dated the event day, as on the website. A park or kingdom link\'s sign-in is '

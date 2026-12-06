@@ -34,7 +34,7 @@ final class RecommendationsItemResource extends RecommendationMapping
             . 'anonymous, except for admins) and its state. Answers 404 when the recommendation does not exist, is dismissed, or the '
             . 'caller may not see it: Monarchy Only recommendations are for the officers they are meant for and their author, and a '
             . 'kingdom that keeps its recommendations private shows them only to its officers with create authority, admins and the author. '
-            . 'Needs a signed-in caller.',
+            . 'Needs a signed-in caller. A recommendation closed as granted is no longer live and answers 404 too; the grant\'s response (`recommendations_resolved`) says which recommendations it closed.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/RecommendationId')],
         responses: [

@@ -31,8 +31,8 @@ final class QualTestsReadResource
     /** The domain library reader's own LIMIT (QualTest::getLibraryQuestions). */
     private const LIBRARY_CAP = 500;
 
-    private const MANAGE_DOC = 'Only managers of the kingdom may call it: kingdom editors, its Monarch, Regent, Prime Minister and GMR, '
-        . 'players named as test managers, and ORK admins.';
+    private const MANAGE_DOC = 'A kingdom\'s test managers are its editors, its Monarch, Regent, Prime Minister and GMR, the players named as '
+        . 'test managers, and ORK admins; only they may call it.';
 
     #[OA\Get(
         path: '/v2/kingdoms/{kingdom_id}/qual-tests/{type}/config',

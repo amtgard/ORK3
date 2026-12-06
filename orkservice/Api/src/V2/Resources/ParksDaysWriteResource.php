@@ -89,9 +89,7 @@ final class ParksDaysWriteResource
         operationId: 'updateParkDay',
         summary: 'Change a recurring park day',
         description: 'Changes the properties sent and leaves the others as they are (`null` clears a nullable one); returns the day. The day '
-            . 'as changed must still be valid for its recurrence: changing the recurrence needs the properties the new rule uses. Without '
-            . '`If-Match` the change is read, merged and written in one request, so two simultaneous changes to the same day can overwrite '
-            . 'each other. A day that does not belong to this park is 404; two days of a park may not share weekday, month day, purpose and '
+            . 'as changed must still be valid for its recurrence: changing the recurrence needs the properties the new rule uses. There is no If-Match: two simultaneous changes of one day can overwrite one another. A day that does not belong to this park is 404; two days of a park may not share weekday, month day, purpose and '
             . 'description (409). Needs edit authority over the park.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/ParkId'), new OA\Parameter(ref: '#/components/parameters/ParkDayId')],
