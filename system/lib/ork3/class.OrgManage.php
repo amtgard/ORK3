@@ -53,6 +53,9 @@ class OrgManage
 
     private const AICOM_SLUG = 'aicom';
 
+    /** Free-text fields recorded in the audit only as a "[set:length]" marker. */
+    private const AUDIT_FREE_TEXT = array('bio', 'photo_url');
+
     /** @var OrgStore|null */
     private $_store = null;
 
@@ -110,7 +113,13 @@ class OrgManage
                 $post = $b;
             }
         }
-        $this->_audit(__FUNCTION__, $actorId, $d, 'OrgBody', $id, null, $post);
+        $applied = array();
+        foreach (array('body_id', 'scope_type', 'scope_id', 'name', 'slug', 'sort') as $f) {
+            if (array_key_exists($f, $d)) {
+                $applied[$f] = $d[$f];
+            }
+        }
+        $this->_audit(__FUNCTION__, $actorId, $applied, 'OrgBody', $id, null, $post);
         $this->_bust($post !== null ? $post['scope_type'] : 'global', $post !== null ? $post['scope_id'] : 0);
         return array('ok' => true, 'id' => $id);
     }
@@ -153,8 +162,8 @@ class OrgManage
         }
 
         return $seatId > 0
-            ? $this->_updateSeat($rights, $actorId, $seatId, $fields, $d)
-            : $this->_createSeat($rights, $actorId, $fields, $d);
+            ? $this->_updateSeat($rights, $actorId, $seatId, $fields)
+            : $this->_createSeat($rights, $actorId, $fields);
     }
 
     /** Reparent a seat. $newParentId 0 = make it a root (admin only). */
@@ -191,7 +200,11 @@ class OrgManage
         return array('ok' => true, 'id' => $seatId);
     }
 
-    /** Delete a seat. Refused while it has child seats or current holders. */
+    /**
+     * Delete a seat. Refused while it has child seats or current holders;
+     * refused for non-admins while it has ANY (past) holder rows, since the
+     * delete cascades to that history.
+     */
     public function DeleteSeat(int $actorId, int $seatId): array
     {
         if ($actorId <= 0) {
@@ -211,10 +224,28 @@ class OrgManage
         if (!empty($this->_store()->_ListHolders(array($seatId), true))) {
             return $this->_deny('This seat has current holders. Vacate them first.');
         }
+        // Deleting a seat cascades to ALL its holder rows, so past holders
+        // (Goal 5: history is retained) would be erased. Only an admin may do
+        // that, and the erased history goes into the audit prior-state.
+        $history = $this->_store()->_ListHolders(array($seatId), false);
+        if (!empty($history) && !$rights['admin']) {
+            return $this->_deny('This seat has past holders, and their history must be kept. Ask an ORK administrator to remove it.');
+        }
         if (!$this->_store()->_DeleteSeat($seatId)) {
             return $this->_deny('The seat could not be deleted.');
         }
-        $this->_audit(__FUNCTION__, $actorId, array('seat_id' => $seatId), 'OrgSeat', $seatId, $seat, null);
+        $prior = $seat;
+        $prior['holders'] = array();
+        foreach ($history as $h) {
+            $prior['holders'][] = array(
+                'holder_id'    => $h['holder_id'],
+                'mundane_id'   => $h['mundane_id'],
+                'start_date'   => $h['start_date'],
+                'end_date'     => $h['end_date'],
+                'contact_mode' => $h['contact_mode'],
+            );
+        }
+        $this->_audit(__FUNCTION__, $actorId, array('seat_id' => $seatId), 'OrgSeat', $seatId, $prior, null);
         $this->_bust($seat['scope_type'], $seat['scope_id']);
         return array('ok' => true, 'id' => $seatId);
     }
@@ -629,7 +660,7 @@ class OrgManage
         return null;
     }
 
-    private function _createSeat(array $rights, int $actorId, array $fields, array $d): array
+    private function _createSeat(array $rights, int $actorId, array $fields): array
     {
         $admin    = $rights['admin'];
         $parentId = isset($fields['parent_seat_id']) ? (int)$fields['parent_seat_id'] : 0;
@@ -669,12 +700,12 @@ class OrgManage
             return $this->_deny('The seat could not be saved. Its parent must be in the same scope as its body.');
         }
         $post = $this->_store()->_GetSeat($id);
-        $this->_audit('SaveSeat', $actorId, $d, 'OrgSeat', $id, null, $post);
+        $this->_audit('SaveSeat', $actorId, $fields, 'OrgSeat', $id, null, $post);
         $this->_bust($post['scope_type'], $post['scope_id']);
         return array('ok' => true, 'id' => $id);
     }
 
-    private function _updateSeat(array $rights, int $actorId, int $seatId, array $fields, array $d): array
+    private function _updateSeat(array $rights, int $actorId, int $seatId, array $fields): array
     {
         $seat = $this->_store()->_GetSeat($seatId);
         if ($seat === null) {
@@ -712,7 +743,7 @@ class OrgManage
             return $this->_deny('The seat could not be saved. A seat with child seats cannot change body, and its parent must share its scope.');
         }
         $post = $this->_store()->_GetSeat($seatId);
-        $this->_audit('SaveSeat', $actorId, $d, 'OrgSeat', $seatId, $seat, $post);
+        $this->_audit('SaveSeat', $actorId, array_merge(array('seat_id' => $seatId), $fields), 'OrgSeat', $seatId, $seat, $post);
         $this->_bust($seat['scope_type'], $seat['scope_id']);
         if ($post !== null && ($post['scope_type'] !== $seat['scope_type'] || $post['scope_id'] !== $seat['scope_id'])) {
             $this->_bust($post['scope_type'], $post['scope_id']);
@@ -780,9 +811,11 @@ class OrgManage
             if (strpos($key, 'token') !== false || strpos($key, 'password') !== false) {
                 continue;
             }
-            // Address values only: email_consent and friends are ints and pass through.
-            if (strpos($key, 'email') !== false && is_string($v)) {
-                $out[$k] = $v === '' ? '' : '[set]';
+            // Addresses and free text never go in verbatim (an email typed into a
+            // bio would otherwise be stored): record only that a value is set
+            // and its length. email_consent and friends are ints and pass through.
+            if (is_string($v) && (strpos($key, 'email') !== false || in_array($key, self::AUDIT_FREE_TEXT, true))) {
+                $out[$k] = $v === '' ? '' : '[set:' . strlen($v) . ']';
                 continue;
             }
             $out[$k] = $this->_auditSafe($v, $depth + 1);

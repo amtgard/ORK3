@@ -382,10 +382,19 @@ final class OrgManageTest extends TestCase
         $this->assertDenied($this->manage->DeleteSeat($this->admin, $this->seat['team']), 'current holder');
         $this->assertNotNull($this->store->_GetSeat($this->seat['team']));
 
-        // Only past holders: deletable.
+        // Only past holders: a delegate may NOT erase that history (the delete cascades).
         $this->store->_EndHolder($this->store->_ListHolders([$this->seat['team']], true)[0]['holder_id'], '2021-01-01');
-        $this->assertOk($this->manage->DeleteSeat($this->delegate, $this->seat['team']));
-        $this->assertNull($this->store->_GetSeat($this->seat['team']));
+        $r = $this->manage->DeleteSeat($this->delegate, $this->seat['team']);
+        $this->assertDenied($r, 'past holders, delegate');
+        $this->assertStringContainsString('administrator', $r['error']);
+        $this->assertNotNull($this->store->_GetSeat($this->seat['team']));
+        $this->assertCount(1, $this->store->_ListHolders([$this->seat['team']], false), 'history intact');
+        $this->assertSame([], $this->fixture->auditRows('OrgManage::DeleteSeat'));
+
+        // A seat that never had holders is still deletable by a delegate.
+        $empty = $this->manage->SaveSeat($this->delegate, ['parent_seat_id' => $this->seat['team'], 'title' => 'Empty']);
+        $this->assertOk($empty);
+        $this->assertOk($this->manage->DeleteSeat($this->delegate, $empty['id']));
 
         $this->assertDenied($this->manage->DeleteSeat($this->admin, 999999999), 'missing seat');
     }
@@ -405,6 +414,109 @@ final class OrgManageTest extends TestCase
         $this->assertDenied($this->manage->AssignHolder($this->admin, $officer['id'], $this->outsider, '2024-01-01', []));
         $this->assertDenied($this->manage->SaveSeat($this->admin, ['parent_seat_id' => $this->seat['aicom'], 'title' => 'Bad',
             'holder_mode' => 'officer']), 'officer seat needs role and kingdom');
+    }
+
+    public function testAdminDeleteOfSeatWithPastHoldersAuditsTheHistory(): void
+    {
+        $past = $this->hold($this->seat['team'], $this->outsider, '2019-01-01', '2020-12-31');
+        $this->store->_UpdateHolder($past, ['bio' => 'secret bio', 'contact_mode' => 'seat']);
+
+        $this->assertOk($this->manage->DeleteSeat($this->admin, $this->seat['team']));
+        $this->assertNull($this->store->_GetSeat($this->seat['team']));
+
+        $rows = $this->fixture->auditRows('OrgManage::DeleteSeat', $this->seat['team']);
+        $this->assertCount(1, $rows);
+        $prior = json_decode((string) $rows[0]['prior_state'], true);
+        $this->assertSame('Team', $prior['title']);
+        $this->assertCount(1, $prior['holders']);
+        $h = $prior['holders'][0];
+        $this->assertSame($this->outsider, $h['mundane_id']);
+        $this->assertSame('2019-01-01', $h['start_date']);
+        $this->assertSame('2020-12-31', $h['end_date']);
+        $this->assertSame('seat', $h['contact_mode']);
+        $this->assertArrayNotHasKey('bio', $h);
+        $this->assertArrayNotHasKey('email', $h);
+        $this->assertStringNotContainsString('secret bio', (string) $rows[0]['prior_state']);
+        $this->assertStringNotContainsString('@', (string) $rows[0]['prior_state']);
+    }
+
+    public function testDelegateCannotTouchHoldersOutsideTheirSubtree(): void
+    {
+        $sibling = $this->hold($this->seat['treasurer'], $this->outsider, '2020-01-01');
+        $aicomSide = $this->hold($this->seat['excom_member'], $this->outsider, '2020-01-01');
+
+        foreach ([$sibling, $aicomSide] as $holderId) {
+            $before = $this->store->_GetHolder($holderId);
+            $this->assertDenied($this->manage->UpdateHolder($this->delegate, $holderId, ['bio' => 'hijack', 'end_date' => '2024-01-01']));
+            $this->assertDenied($this->manage->VacateHolder($this->delegate, $holderId, '2024-01-01'));
+            $this->assertSame($before, $this->store->_GetHolder($holderId), 'nothing written');
+        }
+        $this->assertSame([], $this->fixture->auditRows());
+    }
+
+    public function testAliasedFlagKeysAreNotApplied(): void
+    {
+        foreach (['Can_Edit_Subtree', 'CAN_EDIT_SUBTREE', 'can-edit-subtree', 'canEditSubtree', 'Holder_Mode'] as $alias) {
+            $value = $alias === 'Holder_Mode' ? 'officer' : 1;
+            $this->manage->SaveSeat($this->delegate, ['seat_id' => $this->seat['ad'], 'title' => 'AD ' . $alias, $alias => $value]);
+            $created = $this->manage->SaveSeat($this->delegate, ['parent_seat_id' => $this->seat['ad'], 'title' => 'New ' . $alias, $alias => $value]);
+
+            $ad = $this->store->_GetSeat($this->seat['ad']);
+            $this->assertSame(0, $ad['can_edit_subtree'], "$alias on update");
+            $this->assertSame('manual', $ad['holder_mode'], "$alias on update");
+            if ($created['ok']) {
+                $row = $this->store->_GetSeat($created['id']);
+                $this->assertSame(0, $row['can_edit_subtree'], "$alias on create");
+                $this->assertSame('manual', $row['holder_mode'], "$alias on create");
+            }
+        }
+        // No alias handed the delegate rights over AD's children's parent.
+        $this->assertNotContains($this->seat['ed'], $this->manage->EditableSeatIds($this->delegate));
+    }
+
+    public function testSuccessfulWritesBumpTheOrgCacheStamp(): void
+    {
+        $saved = Ork3::$Lib->ghettocache ?? null;
+        Ork3::$Lib->ghettocache = new class () {
+            /** @var array<string, mixed> */
+            public array $store = [];
+
+            public function get($call, $key, $lifetime)
+            {
+                return $this->store["$call.$key"] ?? false;
+            }
+
+            public function cache($call, $key, $content)
+            {
+                $this->store["$call.$key"] = $content;
+
+                return $content;
+            }
+
+            public function bust($call, $key)
+            {
+                unset($this->store["$call.$key"]);
+            }
+        };
+        try {
+            $scope = $this->fixture->scope();
+            $v0 = CmsRenderCache::OrgVersion($scope['type'], $scope['id']);
+            $this->assertNotNull($v0);
+
+            $this->assertDenied($this->manage->SaveSeat($this->outsider, ['seat_id' => $this->seat['team'], 'title' => 'X']));
+            $this->assertSame($v0, CmsRenderCache::OrgVersion($scope['type'], $scope['id']), 'a denial does not bust');
+
+            usleep(1000);
+            $this->assertOk($this->manage->SaveSeat($this->delegate, ['seat_id' => $this->seat['team'], 'title' => 'Team 2']));
+            $v1 = CmsRenderCache::OrgVersion($scope['type'], $scope['id']);
+            $this->assertNotSame($v0, $v1, 'SaveSeat busts the stamp');
+
+            $this->assertOk($this->manage->AssignHolder($this->delegate, $this->seat['team'], $this->outsider, '2024-01-01', []));
+            $v2 = CmsRenderCache::OrgVersion($scope['type'], $scope['id']);
+            $this->assertNotSame($v1, $v2, 'AssignHolder busts the stamp');
+        } finally {
+            Ork3::$Lib->ghettocache = $saved;
+        }
     }
 
     /* ---------------------------------------------------------------- consent */
@@ -432,14 +544,21 @@ final class OrgManageTest extends TestCase
     {
         $scope = $this->fixture->scope();
         $body = $this->manage->SaveBody($this->admin, ['scope_type' => $scope['type'], 'scope_id' => $scope['id'], 'name' => 'B', 'slug' => 'b']);
-        $seat = $this->manage->SaveSeat($this->delegate, ['parent_seat_id' => $this->seat['ad'], 'title' => 'S', 'contact_email' => 'role@example.test']);
+        $seat = $this->manage->SaveSeat($this->delegate, ['parent_seat_id' => $this->seat['ad'], 'title' => 'S',
+            'contact_email' => 'role@example.test', 'junk_key' => 'junk-value', 'Token' => 'abc']);
         $this->assertOk($this->manage->SaveSeat($this->delegate, ['seat_id' => $seat['id'], 'title' => 'S2', 'contact_email' => 'role2@example.test']));
         $this->assertOk($this->manage->MoveSeat($this->delegate, $seat['id'], $this->seat['team']));
-        $h = $this->manage->AssignHolder($this->delegate, $seat['id'], $this->outsider, '2024-01-01', ['contact_mode' => 'personal']);
+        $h = $this->manage->AssignHolder(
+            $this->delegate,
+            $seat['id'],
+            $this->outsider,
+            '2024-01-01',
+            ['contact_mode' => 'personal', 'bio' => 'mail me at me@example.test', 'photo_url' => 'https://x.test/@me.jpg']
+        );
         $this->assertOk($h);
-        $this->assertOk($this->manage->UpdateHolder($this->delegate, $h['id'], ['bio' => 'b']));
+        $this->assertOk($this->manage->UpdateHolder($this->delegate, $h['id'], ['bio' => 'still me@example.test']));
         $this->assertOk($this->manage->VacateHolder($this->delegate, $h['id'], '2024-02-01'));
-        $this->assertOk($this->manage->DeleteSeat($this->delegate, $seat['id']));
+        $this->assertOk($this->manage->DeleteSeat($this->admin, $seat['id']), 'past holders: admin only');
         $this->assertOk($this->manage->SetOwnConsent($this->delegate, 1, 1));
 
         $expect = [
@@ -461,6 +580,8 @@ final class OrgManageTest extends TestCase
             $blob = $row['parameters'] . $row['prior_state'] . $row['post_state'];
             $this->assertStringNotContainsString('@', $blob, 'no email in audit ' . $row['method_call']);
             $this->assertStringNotContainsStringIgnoringCase('token', $blob);
+            $this->assertStringNotContainsString('junk', $blob, 'only applied fields are audited');
+            $this->assertStringNotContainsString('mail me', $blob, 'free text is never audited verbatim');
             $params = json_decode((string) $row['parameters'], true);
             $this->assertArrayHasKey('ActorId', $params, $row['method_call']);
         }
