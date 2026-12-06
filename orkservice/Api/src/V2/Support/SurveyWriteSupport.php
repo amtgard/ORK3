@@ -56,12 +56,18 @@ final class SurveyWriteSupport
      * A write wrapper's standard flat result as its payload; the refusal as a Problem. A 4 that names a body `Field`, or the
      * `Errors` of an opening, becomes a 422 with `errors[]`; every other status goes through DomainResult::orThrow (the
      * wrapper has already turned the Survey domain's own vocabulary, where 3 means "not authorized", into the standard one).
+     * `Busy` (a survey lock not granted in time) is 503 `busy` with Retry-After, the API's one answer to lock contention.
      *
      * @param array<string,mixed> $r
      * @return array<string,mixed> the domain's success payload (`SurveyId`, `Page`, `Count`, ...)
      */
     public static function done(array $r): array
     {
+        if (!empty($r['Busy'])) {
+            throw new Problem(503, ErrorCodes::BUSY, 'Busy', DomainResult::sanitise((string) ($r['Detail'] ?? '')) . ' Retry shortly.', [], [
+                'Retry-After' => (string) \ApiDataSurveys::BUSY_RETRY_AFTER,
+            ]);
+        }
         $res = DomainResult::flat($r);
         if (!$res->isOk() && (int) ($r['Status'] ?? 0) === 4) {
             $errors = [];

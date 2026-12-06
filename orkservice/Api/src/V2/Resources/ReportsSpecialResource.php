@@ -29,7 +29,7 @@ final class ReportsSpecialResource
         summary: 'Get the beltline explorer data of a kingdom',
         description: 'Returns every squire, page, man-at-arms and woman-at-arms award that is not revoked (across all kingdoms, by recipient persona, cut at 3000 rows: `truncated`), '
             . 'the knights of the given kingdom (and its counted principalities), and the kinds of knighthood every knight of the order holds. This is the data behind the Beltline Explorer. '
-            . 'Names individual players, so a signed-in caller is required. Charged 5; cached on the server for 10 minutes.',
+            . 'Names individual players, so a signed-in caller is required. Charged 5; cached on the server for 10 minutes. Any signed-in caller may read any kingdom\'s beltline here, whatever their own kingdom, while one player\'s beltline (`GET /v2/players/{player_id}/beltline`) is only for that player and their officers.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(name: 'kingdom_id', in: 'query', required: true, description: 'The kingdom whose knights are listed.', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 3)),

@@ -14,6 +14,8 @@ $__ak_rp_css = HTTP_TEMPLATE . 'default/style/reports.css?v=' . (int)@filemtime(
    overrides below only where orkui.css global control rules would win. */
 .ak-root { margin-top: 3px; }
 .ak-root .rp-header-title { font-size: 20px; }
+/* default.theme repaints dark-mode anchors #63b3ed (3.8:1 on the header); the ghost link keeps the header text colour. */
+html[data-theme="dark"] #theme_container a.rp-btn-ghost { color: rgba(255,255,255,.92); }
 .ak-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
 .ak-toolbar label { font-size: 12px; color: var(--ork-text-secondary); font-weight: 600; }
 .ak-toolbar select { margin-left: 4px; }
@@ -44,7 +46,7 @@ html[data-theme="dark"] .ak-btn-primary { color: #1a202c; }
 .ak-pill-pending   { background: var(--ork-badge-purple-bg); color: var(--ork-badge-purple-text); }
 .ak-chip { display: inline-block; padding: 1px 7px; border-radius: 4px; font-size: 11px; background: var(--ork-badge-blue-bg); color: var(--ork-badge-blue-text); margin-right: 4px; }
 .ak-chip-acts { background: var(--ork-badge-purple-bg); color: var(--ork-badge-purple-text); }
-.ak-prefix { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; color: var(--ork-text-muted); }
+.ak-prefix { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; color: var(--ork-text-secondary); }
 
 /* grid */
 .ak-table-area { padding-top: 22px; }
@@ -66,14 +68,30 @@ html[data-theme="dark"] .ak-btn-primary { color: #1a202c; }
 #ak-table_wrapper .dataTables_filter input, #ak-table_wrapper .dataTables_length select {
     background: var(--ork-input-bg); color: var(--ork-text); border: 1px solid var(--ork-input-border); border-radius: 6px; padding: 4px 8px; }
 #ak-table_wrapper .dataTables_paginate .paginate_button { color: var(--ork-text-secondary) !important; }
+#ak-table_wrapper .dataTables_paginate .paginate_button.disabled, #ak-table_wrapper .dataTables_paginate .paginate_button.disabled:hover { color: var(--ork-text-secondary) !important; opacity: .5; background: transparent !important; }
 #ak-table_wrapper .dataTables_paginate .paginate_button.current { background: var(--ork-bg-tertiary) !important; border-color: var(--ork-border) !important; color: var(--ork-text) !important; }
 table.dataTable.no-footer { border-bottom-color: var(--ork-border); }
 table.dataTable thead th, table.dataTable thead td { border-bottom-color: var(--ork-border); color: var(--ork-text-secondary); }
 table.dataTable tbody tr { background: transparent; }
 table.dataTable.stripe tbody tr.odd, table.dataTable.display tbody tr.odd { background: transparent; }
 table.dataTable.display tbody td, table.dataTable.stripe tbody td { border-top-color: var(--ork-divider); }
+table.dataTable.display tbody tr > .sorting_1, table.dataTable.display tbody tr > .sorting_2, table.dataTable.display tbody tr > .sorting_3, table.dataTable.stripe tbody tr.odd > .sorting_1 { background-color: transparent; }
+table.dataTable tbody tr > .sorting_1, table.dataTable tbody tr > .sorting_2, table.dataTable tbody tr > .sorting_3 { box-shadow: none !important; }
 table.dataTable.hover tbody tr:hover, table.dataTable.display tbody tr:hover { background: var(--ork-bg-secondary); }
-.ak-empty { text-align: center; color: var(--ork-text-muted); padding: 24px; }
+/* Phone width: the grid keeps Key (with its owner), Status and Actions; type, scopes, dates and counts
+   are one tap away in the details dialog. Tap targets reach 36px; Actions may wrap. */
+.ak-m-only { display: none; }
+@media (max-width: 700px) {
+    .ak-m-only { display: block; }
+    #ak-table .ak-col-owner, #ak-table .ak-col-type, #ak-table .ak-col-scopes, #ak-table .ak-col-expires,
+    #ak-table .ak-col-last, #ak-table .ak-col-calls { display: none; }
+    .ak-col-actions { white-space: normal; min-width: 120px; }
+    .ak-pill { white-space: normal; text-align: center; }
+    .ak-act { min-width: 36px; min-height: 36px; }
+    #ak-table_wrapper .dataTables_paginate .paginate_button { padding: 8px 12px; }
+    .ak-btn, .ak-toolbar select { min-height: 36px; }
+}
+.ak-empty { text-align: center; color: var(--ork-text-secondary); padding: 24px; }
 
 /* banners */
 .ak-banner { display: none; border-radius: 6px; padding: 10px 14px; margin-bottom: 12px; font-size: 13px; border: 1px solid; }
@@ -91,19 +109,20 @@ table.dataTable.hover tbody tr:hover, table.dataTable.display tbody tr:hover { b
 .ak-modal-sm { max-width: 460px; }
 .ak-modal-hd { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid var(--ork-divider); }
 .ak-modal-title { font-size: 16px; font-weight: 700; color: var(--ork-text); margin: 0; background: transparent; border: none; padding: 0; text-shadow: none; border-radius: 0; }
-.ak-x { background: none; border: none; font-size: 22px; line-height: 1; cursor: pointer; color: var(--ork-text-muted); }
+.ak-x { background: none; border: none; font-size: 22px; line-height: 1; cursor: pointer; color: var(--ork-text-secondary); }
 .ak-modal-bd { padding: 16px 18px; max-height: calc(100vh - 170px); overflow-y: auto; }
 .ak-modal-ft { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--ork-divider); }
 .ak-field { margin-bottom: 12px; position: relative; }
 .ak-field > label, .ak-lbl { display: block; font-size: 12px; font-weight: 700; color: var(--ork-text-secondary); margin-bottom: 4px; }
-.ak-hint { font-size: 11px; color: var(--ork-text-muted); margin-top: 3px; }
+.ak-hint { font-size: 11px; color: var(--ork-text-secondary); margin-top: 3px; }
+.ak-modal p { text-align: left; }
 .ak-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 @media (max-width: 600px) { .ak-row { grid-template-columns: 1fr; } }
 .ak-err { color: var(--ork-red-danger); font-size: 12px; margin-top: 4px; min-height: 0; }
 html[data-theme="dark"] .ak-err { color: #fc8181; }
 .ak-scopes { border: 1px solid var(--ork-border); border-radius: 6px; padding: 8px 10px; }
 .ak-scope-group { margin-bottom: 8px; }
-.ak-scope-group-name { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--ork-text-muted); margin-bottom: 3px; }
+.ak-scope-group-name { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--ork-text-secondary); margin-bottom: 3px; }
 .ak-scope { display: inline-flex; align-items: center; gap: 5px; margin: 2px 12px 2px 0; font-size: 12px; color: var(--ork-text); }
 .ak-scope.ak-hidden { display: none; }
 .ak-acts-box { border: 1px solid var(--ork-alert-warning-border); background: var(--ork-alert-warning-bg); color: var(--ork-alert-warning-text); border-radius: 6px; padding: 8px 10px; font-size: 12px; margin-top: 8px; display: none; line-height: 1.45; }
@@ -113,18 +132,18 @@ html[data-theme="dark"] .ak-err { color: #fc8181; }
 .ak-ac-results.kn-ac-open { display: block; }
 .ak-ac-item { padding: 7px 10px; font-size: 13px; cursor: pointer; color: var(--ork-text); }
 .ak-ac-item:hover, .ak-ac-item.kn-ac-focused { background: var(--ork-bg-tertiary); }
-.ak-ac-none { padding: 7px 10px; font-size: 12px; color: var(--ork-text-muted); }
+.ak-ac-none { padding: 7px 10px; font-size: 12px; color: var(--ork-text-secondary); }
 .ak-owner-chosen { font-size: 12px; margin-top: 4px; color: var(--ork-text); }
 .ak-secret { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; word-break: break-all; user-select: all;
     background: var(--ork-bg-inset); color: var(--ork-text); border: 1px dashed var(--ork-border-dark); border-radius: 6px; padding: 12px; margin: 10px 0; }
-.ak-detail h4 { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--ork-text-muted); background: transparent; border: none; text-shadow: none; padding: 0; margin: 14px 0 6px; }
+.ak-detail h4 { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--ork-text-secondary); background: transparent; border: none; text-shadow: none; padding: 0; margin: 14px 0 6px; }
 .ak-detail table { width: 100%; border-collapse: collapse; font-size: 12px; }
 .ak-detail td, .ak-detail th { padding: 4px 6px; border-bottom: 1px solid var(--ork-divider); text-align: left; color: var(--ork-text); }
 .ak-detail th { color: var(--ork-text-secondary); }
 .ak-kv { display: grid; grid-template-columns: 150px 1fr; gap: 3px 10px; font-size: 13px; }
-.ak-kv dt { color: var(--ork-text-muted); } .ak-kv dd { margin: 0; color: var(--ork-text); word-break: break-word; }
+.ak-kv dt { color: var(--ork-text-secondary); } .ak-kv dd { margin: 0; color: var(--ork-text); word-break: break-word; }
 .ak-overlay.ak-reveal:not([hidden]) { display: flex; z-index: var(--z-modal-top, 10200); }
-.ak-copy-msg { font-size: 12px; color: var(--ork-text-muted); margin-left: 8px; }
+.ak-copy-msg { font-size: 12px; color: var(--ork-text-secondary); margin-left: 8px; }
 .flatpickr-calendar { z-index: var(--z-modal-top, 10200) !important; }
 html[data-theme="dark"] .flatpickr-calendar { background: var(--ork-card-bg); color: var(--ork-text); border-color: var(--ork-border); box-shadow: var(--ork-shadow-dropdown); }
 html[data-theme="dark"] .flatpickr-day, html[data-theme="dark"] .flatpickr-month, html[data-theme="dark"] .flatpickr-current-month input.cur-year,
@@ -148,6 +167,7 @@ html[data-theme="dark"] .flatpickr-calendar.arrowTop:before, html[data-theme="da
         </div>
         <div class="rp-header-actions">
 <?php if (!$__ak_denied): ?>
+            <a class="rp-btn-ghost" id="ak-usage-link" href="<?= UIR ?>AdminApi/usage"><i class="fas fa-chart-line"></i> Usage</a>
             <button type="button" class="rp-btn-ghost" id="ak-new"><i class="fas fa-plus"></i> Issue key</button>
 <?php endif; ?>
         </div>
@@ -494,7 +514,7 @@ function initTable() {
         columns: [
             { data: null, className: 'ak-col-key', render: function (d, t, k) {
                 if (t !== 'display') return k.name + ' ' + k.key_prefix;
-                return '<div><strong>' + esc(k.name) + '</strong></div><div class="ak-prefix">' + esc(k.key_prefix) + '</div>';
+                return '<div><strong>' + esc(k.name) + '</strong></div><div class="ak-prefix">' + esc(k.key_prefix) + '</div><div class="ak-prefix ak-m-only">' + ownerLabel(k) + '</div>';
             } },
             { data: null, className: 'ak-col-owner', render: function (d, t, k) { return t === 'display' ? ownerLabel(k) : (k.owner_persona || ''); } },
             { data: null, className: 'ak-col-type', render: function (d, t, k) {

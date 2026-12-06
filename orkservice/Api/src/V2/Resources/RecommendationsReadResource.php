@@ -67,7 +67,7 @@ final class RecommendationsReadResource extends RecommendationMapping
             'ork-policy' => ['name' => 'key'],
             'ork-cost' => 5,
             'ork-person-level' => true,
-            'ork-replaces' => ['Report/PlayerAwardRecommendations'],
+            'ork-replaces' => ['Report/PlayerAwardRecommendations', 'Report/PlayerAwardRecommendationsPage'],
         ]
     )]
     public function list(Request $request, Context $ctx): Result
@@ -241,7 +241,7 @@ final class RecommendationsReadResource extends RecommendationMapping
         description: 'Returns up to five live recommendations other players already made for this player, award and rank (the caller\'s own '
             . 'are left out), so a client can warn before a duplicate is filed, as the website\'s recommend form does. Anonymous '
             . 'recommenders are not named, and Monarchy Only recommendations are listed only to the officers they are meant for. Needs a '
-            . 'signed-in caller.',
+            . 'signed-in caller. It answers in a kingdom that keeps its recommendations private too, as the website\'s recommend form does.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(name: 'player_id', in: 'query', required: true, description: 'The recommended player.', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 12)),

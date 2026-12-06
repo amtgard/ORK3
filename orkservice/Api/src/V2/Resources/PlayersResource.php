@@ -13,6 +13,7 @@ use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
+use Ork\Api\V2\Support\EventVisibility;
 use Ork\Api\V2\Support\PlayerMapping;
 
 /**
@@ -44,7 +45,7 @@ final class PlayersResource
             . 'viewers (always to the player, an officer over their home park or kingdom, and admins); other name, waiver flag, '
             . 'restriction and suspension detail are for the player, those officers and admins only. A restricted player is not '
             . 'hidden: only their names and email are. Awards, classes and attendance are separate operations. '
-            . 'Any application key may call it; send a session token as well to see what that player may see.',
+            . 'Any application key may call it; send a session token as well to see what that player may see. A suspension whose last day has passed may still show until the nightly job clears it.',
         security: [['orkKey' => []], ['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId')],
         responses: [
@@ -136,8 +137,32 @@ final class PlayersResource
         $page = $ctx->domain(\ApiDataPlayers::class)->attendance_page($playerId, $limit, $after);
         $next = $page['next'] === null ? null : Cursor::encode($page['next'], 'listPlayerAttendance', $filters);
 
+        // Drafts (P2-28, H-13 F-4): a sign-in at an event the caller may not see keeps its row, without the event.
+        $hidden = [];
+        $occEvent = [];
+        $items = [];
+        foreach ($page['rows'] as $row) {
+            $item = self::mapAttendance($row);
+            $eventId = (int) ($item['event_id'] ?? 0);
+            $occId = (int) ($item['occurrence_id'] ?? 0);
+            if ($eventId === 0 && $occId > 0) {
+                // a legacy row naming only the occurrence: its event decides
+                $occEvent[$occId] ??= (int) ($ctx->domain(\ApiFacts::class)->occurrence_scope($occId)['event_id'] ?? 0);
+                $eventId = $occEvent[$occId];
+            }
+            if ($eventId > 0) {
+                $hidden[$eventId] ??= !EventVisibility::canView($ctx, $eventId);
+                if ($hidden[$eventId]) {
+                    $item['event_id'] = null;
+                    $item['event_name'] = null;
+                    $item['occurrence_id'] = null;
+                }
+            }
+            $items[] = $item;
+        }
+
         return Result::collection(
-            array_map(self::mapAttendance(...), $page['rows']),
+            $items,
             'PlayerAttendanceEntry',
             $next,
             // Every item is about this player: the officer-tier fields are decided against their home park.

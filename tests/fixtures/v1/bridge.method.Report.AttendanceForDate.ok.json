@@ -1,0 +1,55 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "call": "Report/AttendanceForDate",
+            "request": {
+                "ParkId": "{int:park}",
+                "Date": "2025-03-15"
+            }
+        }
+    },
+    "response": {
+        "Attendance": [
+            {
+                "AttendanceId": "{int:attendance}",
+                "MundaneId": "{int:member}",
+                "ClassId": 1,
+                "Date": "2025-03-15",
+                "ParkId": "{int:park}",
+                "KingdomId": "{int:kingdom}",
+                "ParentKingdomId": null,
+                "FromParkId": "{int:park}",
+                "FromKingdomId": "{int:kingdom}",
+                "FromParentKingdomId": null,
+                "EventId": null,
+                "EventCalendarDetailId": null,
+                "EventName": null,
+                "EventStart": null,
+                "EventEnd": null,
+                "Credits": 1,
+                "KingdomName": "{TAG} Kingdom",
+                "ParkName": "{TAG} Park",
+                "FromKingdomName": "{TAG} Kingdom",
+                "FromParkName": "{TAG} Park",
+                "UnitName": null,
+                "EnteredBy": "{TAG} Officer",
+                "EnteredById": "{int:officer}",
+                "EnteredAt": "{volatile}",
+                "Persona": "{TAG} Member",
+                "ClassName": "Anti-Paladin",
+                "AttendancePersona": "",
+                "Note": "",
+                "Flavor": "",
+                "Online": 0
+            }
+        ],
+        "Status": {
+            "Status": 0,
+            "Error": "Success",
+            "Detail": "select a.*, a.persona as attendance_persona,\n\t\t\t\t\tk.name as kingdom_name, k.parent_kingdom_id, mk.kingdom_id as from_kingdom_id, mk.name as from_kingdom_name, mk.parent_kingdom_id as from_parent_kingdom_id,\n\t\t\t\t\tp.name as park_name, p.park_id as park_id, mp.name as from_park_name, mp.park_id as from_park_id,\n\t\t\t\t\tm.persona, bwm.mundane_id as by_whom_id, bwm.persona as by_whom_persona,\n\t\t\t\t\t c.name as class_name, e.event_id, d.event_calendardetail_id, e.name as event_name, d.event_start, d.event_end\n\t\t\t\t\tfrom ork_attendance a\n\t\t\t\t\t\tLEFT JOIN ork_mundane m on a.mundane_id = m.mundane_id\n\t\t\t\t\t\tLEFT JOIN ork_mundane bwm on a.by_whom_id = bwm.mundane_id\n\t\t\t\t\t\t\tLEFT JOIN ork_kingdom mk on m.kingdom_id = mk.kingdom_id\n\t\t\t\t\t\t\tLEFT JOIN ork_park mp on m.park_id = mp.park_id\n\t\t\t\t\t\tLEFT JOIN ork_kingdom k on a.kingdom_id = k.kingdom_id\n\t\t\t\t\t\tLEFT JOIN ork_park p on a.park_id = p.park_id\n\t\t\t\t\t\tLEFT JOIN ork_class c on a.class_id = c.class_id\n\t\t\t\t\t\tLEFT JOIN ork_event e on a.event_id = e.event_id\n\t\t\t\t\t\tLEFT JOIN ork_event_calendardetail d on a.event_calendardetail_id = d.event_calendardetail_id\n\t\t\t\t\t\t\n\t\t\t\t\twhere a.date = '2025-03-15'\n\t\t\t\t and a.park_id = {id:park} order by kingdom_name, park_name, m.persona"
+        },
+        "Code": 0,
+        "Details": "The status indicated failure but no code was returned."
+    }
+}

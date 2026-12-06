@@ -60,7 +60,7 @@ final class CourtsWriteResource
             . 'gets 403. ORK admins need a secret key with `admin:write` when their authority rests only on the global grant. An '
             . 'Idempotency-Key is optional: without one, a retried request creates a second court. The Location header names the new court.',
         security: [['orkKey' => [], 'bearer' => []]],
-        parameters: [new OA\Parameter(ref: '#/components/parameters/IdempotencyKey')],
+        parameters: [new OA\Parameter(ref: '#/components/parameters/IdempotencyKeyOptional')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/CourtInput')),
         responses: [
             new OA\Response(
@@ -114,7 +114,7 @@ final class CourtsWriteResource
     #[OA\Patch(
         path: '/v2/courts/{court_id}',
         operationId: 'updateCourt',
-        summary: 'Update a court',
+        summary: 'Change a court\'s details',
         description: 'Changes a court\'s name, date, event occurrence or recorder and returns it; only the properties you send change (`null` clears the '
             . 'date, the occurrence or the recorder). Status, mode and the print stamp have their own routes and are not accepted here, and the '
             . 'court\'s kingdom and park never change. A new `recorder_id` must be a player who can manage courts of this kingdom or park and '
@@ -258,7 +258,7 @@ final class CourtsWriteResource
     #[OA\Put(
         path: '/v2/courts/{court_id}/presence',
         operationId: 'touchCourtPresence',
-        summary: 'Announce that you are viewing a court',
+        summary: 'Announce that I am viewing a court',
         description: 'Records the caller on the court\'s roster of managers who are looking at it right now and returns the whole roster. Call it about '
             . 'every 15 seconds while a court is open: a manager who has not called for 45 seconds drops off. It shares the roster the website\'s '
             . 'court planner keeps, so API clients and website users see each other. The roster is best-effort and is held in a cache: it is empty '

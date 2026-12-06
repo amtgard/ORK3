@@ -249,13 +249,86 @@ final class KernelTest extends ApiTestCase
 
     public function testUnauthenticated401IsRecorded(): void
     {
+        // key_required comes from ScopeCheck, after the anonymous per-IP bucket charged the request: it keeps its label.
         $r = $this->call('GET', '/v2/_t/keyed');
         $this->assertProblem($r, 401, 'key_required');
         $this->assertSame(['calls' => 1, 'errors_4xx' => 1, 'errors_5xx' => 0, 'limited_429' => 0], $this->usage('fxKeyed'));
 
+        // invalid_key comes from KeyAuth, before any limiter: counted, but without its client label (H-13 F-2).
+        $before = $this->unlabelledUsage('fxKeyed');
         $bad = $this->call('GET', '/v2/_t/keyed', ['key' => 'ork_pk_live_nosuchkey_' . str_repeat('a', 40)]);
         $this->assertProblem($bad, 401, 'invalid_key');
-        $this->assertSame(2, $this->usage('fxKeyed')['calls']);
+        $this->assertSame(['calls' => 1, 'errors_4xx' => 1, 'errors_5xx' => 0, 'limited_429' => 0], $this->delta($before, $this->unlabelledUsage('fxKeyed')));
+        $this->assertSame(1, $this->usage('fxKeyed')['calls']);
+    }
+
+    /** Usage of the unlabelled, keyless bucket for a fixture endpoint (shared rows: compare before and after). */
+    private function unlabelledUsage(string $endpoint, int $keyId = 0): array
+    {
+        $st = $this->pdo->prepare(
+            'SELECT COALESCE(SUM(calls),0) calls, COALESCE(SUM(errors_4xx),0) errors_4xx, COALESCE(SUM(errors_5xx),0) errors_5xx, '
+            . 'COALESCE(SUM(limited_429),0) limited_429 FROM ' . DB_PREFIX . "api_usage WHERE client = ? AND endpoint = ? AND api_key_id = ? AND day = ?"
+        );
+        $st->execute([(string) ork_session_client_label(''), $endpoint, $keyId, gmdate('Y-m-d')]);
+        return array_map('intval', (array) $st->fetch(PDO::FETCH_ASSOC));
+    }
+
+    private function delta(array $before, array $after): array
+    {
+        $out = [];
+        foreach ($after as $k => $v) {
+            $out[$k] = $v - ($before[$k] ?? 0);
+        }
+        return $out;
+    }
+
+    /**
+     * H-13 F-2: the client label is part of the usage row's primary key, so a label on a request no limiter bounds (an
+     * unmatched path, a refusal before the rate limiter, a 429) let one address add a usage row per request.
+     */
+    public function testClientLabelIsRecordedOnlyForRequestsTheLimiterCharged(): void
+    {
+        $prefix = 'h13lbl-' . bin2hex(random_bytes(4)) . '-';
+        try {
+            for ($i = 0; $i < 5; $i++) {
+                $this->assertProblem($this->call('GET', '/v2/_t/missing-' . $i, ['headers' => ['X-ORK-Client' => $prefix . $i]]), 404, 'not_found');
+                $this->assertProblem($this->call('GET', '/v2/_t/keyed', [
+                    'key' => 'ork_pk_live_nosuchkey_' . str_repeat('a', 40),
+                    'headers' => ['X-ORK-Client' => $prefix . 'k' . $i],
+                ]), 401, 'invalid_key');
+            }
+            $key = $this->key(['rate_per_minute' => 1]);
+            $this->assertSame(200, $this->call('GET', '/v2/_t/keyed', ['key' => $key])->status);
+            for ($i = 0; $i < 5; $i++) {
+                $this->assertProblem($this->call('GET', '/v2/_t/keyed', ['key' => $key, 'headers' => ['X-ORK-Client' => $prefix . 'r' . $i]]), 429, 'rate_limited');
+            }
+            $st = $this->pdo->prepare('SELECT COUNT(*) FROM ' . DB_PREFIX . 'api_usage WHERE client LIKE ?');
+            $st->execute([$prefix . '%']);
+            $this->assertSame(0, (int) $st->fetchColumn(), 'no usage row may carry a label from an uncharged request: '
+                . json_encode($this->pdo->query('SELECT client, endpoint, calls FROM ' . DB_PREFIX . "api_usage WHERE client LIKE 'h13lbl-%'")->fetchAll(PDO::FETCH_ASSOC)));
+            // A charged request keeps its label.
+            $this->assertSame(['calls' => 1, 'errors_4xx' => 0, 'errors_5xx' => 0, 'limited_429' => 0], $this->usage('fxKeyed'));
+        } finally {
+            $this->pdo->prepare('DELETE FROM ' . DB_PREFIX . 'api_usage WHERE client LIKE ?')->execute([$prefix . '%']);
+        }
+    }
+
+    /**
+     * H-13 F-1: a request the rate limiter refused (429) must not spend the key's daily quota, or one address that keeps
+     * hammering a published key (a publishable key is public) turns its own refusals into a lockout of every user of
+     * that key until midnight UTC.
+     */
+    public function testRateLimitedRequestsDoNotSpendTheDailyQuota(): void
+    {
+        $key = $this->key(['rate_per_minute' => 1, 'quota_per_day' => 3]);
+        $this->assertSame(200, $this->call('GET', '/v2/_t/keyed', ['key' => $key])->status);
+        for ($i = 0; $i < 4; $i++) {
+            $this->assertProblem($this->call('GET', '/v2/_t/keyed', ['key' => $key]), 429, 'rate_limited');
+        }
+        // Next minute (a fresh store: the minute bucket and the 60 s quota cache are gone): one call was served, so the quota stands.
+        $this->store = new ArrayStore();
+        $r = $this->call('GET', '/v2/_t/keyed', ['key' => $key]);
+        $this->assertSame(200, $r->status, (string) $r->body);
     }
 
     public function testInsufficientScope403(): void
@@ -271,7 +344,8 @@ final class KernelTest extends ApiTestCase
         $r = $this->call('DELETE', '/v2/_t/ping');
         $this->assertProblem($r, 405, 'method_not_allowed');
         $this->assertStringContainsString('GET', $this->header($r, 'Allow'));
-        $this->assertSame(['calls' => 2, 'errors_4xx' => 2, 'errors_5xx' => 0, 'limited_429' => 0], $this->usage('unmatched'));
+        // H-13 F-2: unmatched requests are counted, but never under the caller's label.
+        $this->assertSame(['calls' => 0, 'errors_4xx' => 0, 'errors_5xx' => 0, 'limited_429' => 0], $this->usage('unmatched'));
     }
 
     public function testValidationFailure422(): void
@@ -290,8 +364,10 @@ final class KernelTest extends ApiTestCase
         $r = $this->call('GET', '/v2/_t/keyed', ['key' => $key]);
         $this->assertProblem($r, 429, 'rate_limited');
         $this->assertNotSame('', $this->header($r, 'Retry-After'));
-        $u = $this->usage('fxKeyed');
-        $this->assertSame(['calls' => 2, 'errors_4xx' => 0, 'errors_5xx' => 0, 'limited_429' => 1], $u);
+        // The 429 is counted on the key, without the client label (H-13 F-2).
+        $keyId = (int) $this->pdo->query('SELECT api_key_id FROM ' . DB_PREFIX . 'api_usage WHERE client = ' . $this->pdo->quote($this->client) . " AND endpoint = 'fxKeyed'")->fetchColumn();
+        $this->assertSame(['calls' => 1, 'errors_4xx' => 0, 'errors_5xx' => 0, 'limited_429' => 0], $this->usage('fxKeyed'));
+        $this->assertSame(['calls' => 1, 'errors_4xx' => 0, 'errors_5xx' => 0, 'limited_429' => 1], $this->unlabelledUsage('fxKeyed', $keyId));
     }
 
     public function testHandlerException500IsRenderedRecordedAndHidesDetail(): void

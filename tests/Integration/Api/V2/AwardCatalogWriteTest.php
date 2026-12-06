@@ -329,6 +329,126 @@ final class AwardCatalogWriteTest extends ApiTestCase
         $this->assertSame(200, $this->send('PATCH', "/v2/awards/$id", $this->admin, ['title_class' => 2])->status);
     }
 
+    /** award_id => row for every award holding a reserved name (the real system rows of the shared database). @return array<int,array<string,mixed>> */
+    private function reservedRows(): array
+    {
+        $in = implode(',', array_fill(0, count(ApiDataAwardCatalog::RESERVED_NAMES), '?'));
+        $st = $this->pdo->prepare('SELECT * FROM ' . DB_PREFIX . "award WHERE name IN ($in) ORDER BY award_id");
+        $st->execute(ApiDataAwardCatalog::RESERVED_NAMES);
+        $out = [];
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            $out[(int) $r['award_id']] = $r;
+        }
+        return $out;
+    }
+
+    /** Puts a reserved row back if a refusal under test failed to refuse, so a red run cannot break the shared catalogue. */
+    private function restore(array $before): void
+    {
+        foreach ($before as $id => $r) {
+            if ($this->row($id) !== $r) {
+                $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'award SET name = ?, peerage = ?, officer_role = ?, title_class = ?, deprecate = ? WHERE award_id = ?')
+                    ->execute([$r['name'], $r['peerage'], $r['officer_role'], $r['title_class'], $r['deprecate'], $id]);
+            }
+        }
+    }
+
+    public function testNoAwardIsCreatedUnderAReservedNameInAnyCaseOrSpacing(): void
+    {
+        $before = $this->reservedRows();
+        foreach (['Custom Title', 'custom title', '  CUSTOM   TITLE ', "Custom\u{00A0}Award", 'defender', 'MASTER', 'Weaponmaster', 'apprentice', 'Esquire'] as $name) {
+            $r = $this->send('POST', '/v2/awards', $this->admin, ['name' => $name], null, $this->idem());
+            $this->assertProblem($r, 409, 'conflict');
+            $this->assertStringContainsString('reserved', (string) $this->json($r)['detail'], $name);
+        }
+        $this->assertSame($before, $this->reservedRows(), 'no row was added or changed');
+        // a name that only contains a reserved one is free
+        $this->assertSame(201, $this->send('POST', '/v2/awards', $this->admin, ['name' => "AC{$this->tag} Master of Tests"], null, $this->idem())->status);
+    }
+
+    public function testNoAwardIsRenamedToAReservedName(): void
+    {
+        $id = $this->newAward(['name' => "AC{$this->tag} plain"]);
+        $before = $this->reservedRows();
+        foreach (['Custom Title', 'custom  award', ' defender ', 'WEAPONMASTER', 'Esquire'] as $name) {
+            $this->assertProblem($this->send('PATCH', "/v2/awards/$id", $this->admin, ['name' => $name]), 409, 'conflict');
+        }
+        $this->assertSame("AC{$this->tag} plain", $this->row($id)['name']);
+        $this->assertSame($before, $this->reservedRows());
+    }
+
+    public function testAReservedAwardKeepsItsNameStandingAndRow(): void
+    {
+        $before = $this->reservedRows();
+        $this->assertNotEmpty($before, 'the shared database carries the system awards');
+        try {
+            foreach ($before as $id => $r) {
+                foreach ([$r['name'] . ' (free text)', strtolower($r['name']), strtoupper($r['name']), "AC{$this->tag} renamed"] as $name) {
+                    $this->assertProblem($this->send('PATCH', "/v2/awards/$id", $this->admin, ['name' => $name]), 409, 'conflict');
+                }
+                $this->assertProblem($this->send('PATCH', "/v2/awards/$id", $this->admin, ['officer_role' => $r['officer_role'] === 'none' ? 'kingdom' : 'none']), 409, 'conflict');
+                $this->assertProblem($this->send('PATCH', "/v2/awards/$id", $this->admin, ['peerage' => $r['peerage'] === 'Knight' ? 'none' : 'knight']), 409, 'conflict');
+                $this->assertProblem($this->send('DELETE', "/v2/awards/$id", $this->admin), 409, 'conflict');
+                // sending its own name unchanged is not a rename
+                $this->assertSame(200, $this->send('PATCH', "/v2/awards/$id", $this->admin, ['name' => $r['name']])->status);
+            }
+            $this->assertSame($before, $this->reservedRows(), 'no reserved row changed');
+        } finally {
+            $this->restore($before);
+        }
+    }
+
+    public function testTheRouteDescriptionsNameEveryReservedName(): void
+    {
+        $routes = json_decode((string) file_get_contents(dirname(__DIR__, 4) . '/orkservice/Api/spec/openapi.v2.json'), true)['paths'];
+        $texts = [$routes['/v2/awards']['post']['description'], $routes['/v2/awards/{award_id}']['patch']['description'], $routes['/v2/awards/{award_id}']['delete']['description']];
+        foreach (ApiDataAwardCatalog::RESERVED_NAMES as $name) {
+            foreach ($texts as $text) {
+                $this->assertStringContainsString("`$name`", $text);
+            }
+        }
+        preg_match_all('/`([A-Z][a-z]+(?: [A-Z][a-z]+)?)`/', $texts[2], $m);
+        $this->assertEqualsCanonicalizing(ApiDataAwardCatalog::RESERVED_NAMES, array_values(array_unique($m[1])), 'the delete text lists exactly the reserved names');
+    }
+
+    /**
+     * Minors 2 and 4 of the wave 3D review: a catalogue write and a kingdom-award create both wait on the one catalogue
+     * lock, and a wait that runs out is 503 `busy` with Retry-After (not 409), with nothing written.
+     */
+    public function testTheCatalogueLockSerialisesKingdomAwardCreatesAndContentionIs503Busy(): void
+    {
+        $id = $this->newAward(['name' => "AC{$this->tag} locked"]);
+        $name = ApiNamedLock::lock_name('awardcatalog');
+        $this->assertSame(1, (int) $this->pdo->query("SELECT GET_LOCK('$name', 0)")->fetchColumn());
+        try {
+            $patch = $this->send('PATCH', "/v2/awards/$id", $this->admin, ['title_class' => 4]);
+            $ka = $this->send('POST', "/v2/kingdoms/{$this->kingdom}/awards", $this->admin, ['name' => "AC{$this->tag} ka", 'award_id' => $id], ['key_type' => 'secret', 'scopes' => ['admin:write', 'org:write'], 'owner_mundane_id' => $this->admin]);
+        } finally {
+            $this->pdo->query("SELECT RELEASE_LOCK('$name')")->fetchColumn();
+        }
+        $this->assertProblem($patch, 503, 'busy');
+        $this->assertSame((string) ApiDataAwardCatalog::BUSY_RETRY_AFTER, $this->header($patch, 'Retry-After'));
+        $this->assertProblem($ka, 503, 'busy');
+        $this->assertSame(0, (int) $this->row($id)['title_class']);
+        $this->assertSame(0, (int) $this->pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . "kingdomaward WHERE award_id = $id")->fetchColumn());
+        // free again once released
+        $this->assertSame(200, $this->send('PATCH', "/v2/awards/$id", $this->admin, ['title_class' => 4])->status);
+    }
+
+    /** Minor 1 of the wave 3D review, ruled informational: a deprecated award can still be offered by a kingdom. */
+    public function testDeprecatedIsInformationalAndAKingdomMayStillOfferTheAward(): void
+    {
+        $id = $this->newAward(['name' => "AC{$this->tag} old"]);
+        $this->assertSame(200, $this->send('PATCH', "/v2/awards/$id", $this->admin, ['deprecated' => true])->status);
+        $this->assertSame('1', (string) $this->row($id)['deprecate']);
+        try {
+            $r = $this->send('POST', "/v2/kingdoms/{$this->kingdom}/awards", $this->admin, ['name' => "AC{$this->tag} ka", 'award_id' => $id], ['key_type' => 'secret', 'scopes' => ['admin:write', 'org:write'], 'owner_mundane_id' => $this->admin]);
+            $this->assertSame(201, $r->status, (string) $r->body);
+        } finally {
+            $this->pdo->prepare('DELETE FROM ' . DB_PREFIX . 'kingdomaward WHERE award_id = ?')->execute([$id]);
+        }
+    }
+
     public function testEveryWriteLeavesAnAuditRowAndNoMemcachedFlushIsReachable(): void
     {
         $r = $this->send('POST', '/v2/awards', $this->admin, ['name' => "AC{$this->tag} audited"], null, $this->idem());

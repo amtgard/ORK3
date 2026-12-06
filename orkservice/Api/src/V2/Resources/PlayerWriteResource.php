@@ -177,7 +177,7 @@ final class PlayerWriteResource
             . 'officer grant they hold, and a key that acts as its owner may not change it. Sending '
             . 'a property above your tier is 403 naming it, and nothing is changed. Only an ORK admin may change another ORK admin. An admin acting only '
             . 'through the admin grant needs a secret key with `admin:write`. Username and password are changed through PUT …/credentials. '
-            . 'Free text is checked for offensive words (422 on the field).',
+            . 'Free text is checked for offensive words (422 on the field). As on the website, an officer may move an ordinary player into their own park (`POST …/moves`) and then change that player\'s email.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/PlayerProfileInput')),

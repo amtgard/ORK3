@@ -60,6 +60,12 @@ final class Context
      * Site-wide concurrency slots for report and explorer routes. Handlers use only
      * `$ctx->semaphore()->guard('report', Limits::REPORT_CONCURRENCY, fn () => ...)`, which answers 503 busy and always releases.
      */
+    /** The wired semaphore for static helpers with no Context (UploadReader); null in a kernel built by hand. */
+    public static function sharedSemaphore(): ?\Ork\Api\RateLimit\Semaphore
+    {
+        return self::$semaphore;
+    }
+
     public function semaphore(): \Ork\Api\RateLimit\Semaphore
     {
         return self::$semaphore ?? throw new \LogicException('no semaphore is wired: build the kernel with KernelFactory');
@@ -166,6 +172,32 @@ final class Context
     }
 
     /** ApiFacts::player_scope for the player, memoised for the request. */
+    /**
+     * Reads the scope of every listed player not yet known to this context in one batch (H-08), so a collection
+     * of N players costs one query instead of N. Same values as playerScope() per id; a facts object without
+     * `player_scopes` (a test fake) is left to the per-id reads.
+     *
+     * @param int[] $playerIds
+     */
+    public function primePlayerScopes(array $playerIds): void
+    {
+        $missing = [];
+        foreach ($playerIds as $id) {
+            if ($id > 0 && !array_key_exists($id, $this->playerScopes)) {
+                $missing[$id] = true;
+            }
+        }
+        $facts = PolicySupport::facts();
+        if (count($missing) < 2 || !method_exists($facts, 'player_scopes')) {
+            return;
+        }
+        $ids = array_keys($missing);
+        $scopes = $facts->player_scopes($ids);
+        foreach ($ids as $id) {
+            $this->playerScopes[$id] = $scopes[$id] ?? null;
+        }
+    }
+
     public function playerScope(int $playerId): ?array
     {
         if (!array_key_exists($playerId, $this->playerScopes)) {

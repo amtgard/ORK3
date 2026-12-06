@@ -222,7 +222,14 @@ final class EventOccurrencesTest extends ApiTestCase
 
     public function testNearbyListsPublishedOccurrencesOnly(): void
     {
-        $query = ['lat' => 30.27, 'lng' => -97.74, 'distance_km' => 5, 'from' => '2026-12-01', 'to' => '2027-01-31', 'limit' => 100];
+        // CL-P3D item 7: every EventsReadFixture occurrence sits at one shared point, so other tests' rows there could push this
+        // test's past the 100-row limit. Move this fixture's four to a point of their own, in the open ocean, and search there.
+        $lat = -50 - random_int(0, 99999) / 10000;
+        $lng = -140 - random_int(0, 99999) / 10000;
+        $ids = [$this->w->publishedOcc, $this->w->kingdomOcc, $this->w->farOcc, $this->w->draftOcc];
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'event_calendardetail SET latitude = ?, longitude = ? WHERE event_calendardetail_id IN (' . implode(',', array_map('intval', $ids)) . ')')
+            ->execute([$lat, $lng]);
+        $query = ['lat' => $lat, 'lng' => $lng, 'distance_km' => 5, 'from' => '2026-12-01', 'to' => '2027-01-31', 'limit' => 100];
         foreach ([$this->w->stranger, $this->w->creator] as $actor) {
             $r = $this->call('GET', '/v2/events/nearby', ['key' => self::ACCOUNT_KEY, 'actor' => $actor, 'query' => $query]);
             $this->assertSame(200, $r->status, (string) $r->body);

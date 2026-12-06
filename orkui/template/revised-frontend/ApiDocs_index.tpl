@@ -51,7 +51,10 @@ rapi-doc { display: block; width: 100%; height: calc(100vh - 190px); min-height:
 	var el = document.getElementById('ad-rapidoc');
 	if (!el) return;
 	// Try-it calls the page's own origin, never the production URL listed in the spec's servers.
+	// RapiDoc 12 uses server-url only when default-api-server names the same URL; without it the
+	// spec's own production server is selected and Try-it would call production (CSP then blocks it).
 	el.setAttribute('server-url', location.origin + '/api');
+	el.setAttribute('default-api-server', location.origin + '/api');
 	var root = document.documentElement;
 	function tok(name, fallback) {
 		var v = getComputedStyle(root).getPropertyValue(name).trim();
@@ -65,7 +68,7 @@ rapi-doc { display: block; width: 100%; height: calc(100vh - 190px); min-height:
 			'--card': tok('--ork-bg-inset', dark ? '#2d3748' : '#f3f5f8'),
 			'--card-foreground': tok('--ork-text', '#2d3748'),
 			'--muted': tok('--ork-bg-secondary', '#f3f5f8'),
-			'--muted-foreground': tok('--ork-text-muted', '#718096'),
+			'--muted-foreground': tok('--ork-text-secondary', '#4a5568'),
 			'--border': tok('--ork-border', '#d3dae3'),
 			'--input': tok('--ork-input-border', '#c3ccd7'),
 			'--primary': tok('--ork-link', '#2b6cb0'),

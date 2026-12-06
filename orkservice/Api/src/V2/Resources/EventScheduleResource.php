@@ -65,7 +65,7 @@ final class EventScheduleResource
         description: 'Returns the occurrences whose schedule may be copied into this one (at most 25): first the event\'s other '
             . 'occurrences with a schedule, newest first, then the latest past occurrence of each published event of the same '
             . 'kingdom or park. Only callers who may edit this occurrence\'s schedule (event officers, staff with the schedule '
-            . 'flag, admins) may call it.',
+            . 'flag, admins) may call it. An occurrence that is not this event\'s is 404, even for a caller who would be refused, and so is a draft event the caller may not see.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/EventId'), new OA\Parameter(ref: '#/components/parameters/OccurrenceId')],
         responses: [

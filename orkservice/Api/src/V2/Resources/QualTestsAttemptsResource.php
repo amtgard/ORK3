@@ -36,8 +36,8 @@ final class QualTestsAttemptsResource
     /** Seconds the manager report is reused: the figures are identical for every manager and cost a six-month attendance count. */
     private const REPORT_TTL = 60;
 
-    private const MANAGE_DOC = 'Only managers of the kingdom may call it: kingdom editors, its Monarch, Regent, Prime Minister and GMR, '
-        . 'players named as test managers, and ORK admins.';
+    private const MANAGE_DOC = 'A kingdom\'s test managers are its editors, its Monarch, Regent, Prime Minister and GMR, the players named as '
+        . 'test managers, and ORK admins; only they may call it.';
 
     private const PLAYER_POLICY = ['any' => [
         ['name' => 'self', 'player' => 'path.player_id'],
@@ -114,7 +114,7 @@ final class QualTestsAttemptsResource
         description: 'Returns, per test type, the player\'s current passing result in the kingdom named by `kingdom_id` (score, when they passed, '
             . 'when it lapses, whether it has) and the retakes they have used. A test type the player has only retakes for appears with no '
             . 'result and `expired` true; one they have never touched is absent. The player themself, and managers of that kingdom, may call it; '
-            . 'anyone else gets 403.',
+            . 'anyone else gets 403 (or 404, when `kingdom_id` names no kingdom).',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/PlayerId'),
@@ -160,7 +160,7 @@ final class QualTestsAttemptsResource
         summary: 'List a player\'s test attempts in a kingdom',
         description: 'Returns the player\'s attempts at the kingdom\'s tests, newest first (at most 500; `meta.truncated` says whether the history '
             . 'was cut): the header of each, without the questions (read one attempt for those). Optionally only one test type. The player '
-            . 'themself, and managers of that kingdom, may call it; anyone else gets 403.',
+            . 'themself, and managers of that kingdom, may call it; anyone else gets 403 (or 404, when `kingdom_id` names no kingdom).',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/PlayerId'),

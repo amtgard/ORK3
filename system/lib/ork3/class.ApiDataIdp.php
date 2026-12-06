@@ -11,7 +11,8 @@
  * What the wrappers add to the domain:
  * - begin: refuses (Unavailable) unless the IdP and outbound mail are configured, so no environment without mail ever
  *   mints a code nobody can receive (and no test reaches `Mail`); an accepted nonce answers no sooner than
- *   MIN_ACCEPTED_SECONDS after the call began, whatever the domain did (mailed, skipped, throttled).
+ *   MIN_ACCEPTED_SECONDS after the call began, whatever the domain did (mailed, skipped, throttled); one that took longer
+ *   than that is logged (CL-P3D), since its time is then not padded.
  * - verify: one named lock per player and per IdP account, so the attempt count and the one-account-one-player rule are
  *   decided under the lock; every refusal is the same status 4 and costs about one hash check; an IdP account already
  *   linked to another player is status 3 before the code is tried (the link table's unique key would otherwise make the
@@ -56,9 +57,14 @@ class ApiDataIdp extends Ork3
         $r = $this->integration()->BeginClaimOrkMail(['SendNonce' => $send_nonce]);
         $status = is_array($r) && isset($r['Status']) && !is_array($r['Status']) ? (int)$r['Status'] : 1;
         if ($status === 0) {
-            $left = $this->accepted_floor() - (microtime(true) - $start);
-            if ($left > 0) {
-                usleep((int)ceil($left * 1000000));
+            $floor = $this->accepted_floor();
+            $took = microtime(true) - $start;
+            if ($took < $floor) {
+                usleep((int)ceil(($floor - $took) * 1000000));
+            } else {
+                // The domain's work outlasted the floor, so this answer's time is not padded and may tell a mailed player from a
+                // skipped one (CL-P3D, W-24 gate note): log it so a floor too low for production shows up. Names nothing.
+                error_log(sprintf('ApiDataIdp::begin_claim: an accepted claim took %.3f s, over the %.3f s floor', $took, $floor));
             }
             return ['Status' => 0, 'Error' => '', 'Detail' => null];
         }

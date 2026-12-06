@@ -53,14 +53,17 @@ final class MediaImageWriteResource
     {
         $playerId = $request->params['player_id'];
         MediaWriteSupport::guard($ctx, 'player', $playerId);
-        $upload = UploadReader::read($request, UploadReader::PLAYER_IMAGE);
-        $r = $ctx->domain(\Player::class)->SetImage([
-            'Token' => $ctx->token(),
-            'MundaneId' => $playerId,
-            'Image' => $upload['base64'],
-            'ImageMimeType' => $upload['mime'],
-            'ImageUrl' => '',
-        ]);
+        // One upload slot for the read and the domain's own decode (H-13 F-6).
+        $r = UploadReader::withSlot(static function () use ($request, $ctx, $playerId): mixed {
+            $upload = UploadReader::read($request, UploadReader::PLAYER_IMAGE);
+            return $ctx->domain(\Player::class)->SetImage([
+                'Token' => $ctx->token(),
+                'MundaneId' => $playerId,
+                'Image' => $upload['base64'],
+                'ImageMimeType' => $upload['mime'],
+                'ImageUrl' => '',
+            ]);
+        });
         DomainResult::flat($ctx->domain(\ApiDataMedia::class)->server_fault($r))->orThrow(); // 3 (could not write) is a server fault
         if (!MediaWriteSupport::state($ctx, 'player', $playerId)['has_image']) {
             throw new Problem(500, ErrorCodes::INTERNAL_ERROR, 'Internal error');

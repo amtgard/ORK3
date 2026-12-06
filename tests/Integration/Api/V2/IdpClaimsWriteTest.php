@@ -531,4 +531,26 @@ final class IdpClaimsWriteTest extends ApiTestCase
         $bad = $this->stubbed(NoAuthorization(), 0.25);
         $this->assertSame(4, $bad->begin_claim('n-' . $this->tag)['Status']);
     }
+
+    /**
+     * CL-P3D item 4 (W-24 gate note): an accepted claim that took longer than the floor is logged, since its time may then tell
+     * a mailed player from a skipped one; the line names neither the nonce nor a player. One within the floor logs nothing.
+     */
+    public function testAClaimThatOverrunsTheFloorIsLogged(): void
+    {
+        $log = tempnam(sys_get_temp_dir(), 'idplog');
+        $was = ini_set('error_log', $log);
+        try {
+            $this->assertSame(0, $this->stubbed(Success(), 0.2)->begin_claim('n-' . $this->tag . '-in')['Status']);
+            $this->assertSame('', (string) file_get_contents($log), 'within the floor: nothing logged');
+            $this->assertSame(0, $this->stubbed(Success(), 0.0)->begin_claim('n-' . $this->tag . '-over')['Status']);
+            $line = (string) file_get_contents($log);
+            $this->assertStringContainsString('ApiDataIdp::begin_claim', $line);
+            $this->assertStringContainsString('floor', $line);
+            $this->assertStringNotContainsString('n-' . $this->tag, $line, 'the nonce is never logged');
+        } finally {
+            ini_set('error_log', $was === false ? '' : $was);
+            @unlink($log);
+        }
+    }
 }

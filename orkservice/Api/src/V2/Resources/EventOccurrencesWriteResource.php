@@ -69,7 +69,7 @@ final class EventOccurrencesWriteResource
             . 'coordinates; the lookup is not guaranteed, and a failed one leaves the coordinates empty. Needs create authority over the '
             . 'event. An event owned by a player or a unit (an old record) is 409: manage it on the website. A draft the caller may not see is 404. An `Idempotency-Key` makes a retry safe.',
         security: [['orkKey' => [], 'bearer' => []]],
-        parameters: [new OA\Parameter(ref: '#/components/parameters/EventId'), new OA\Parameter(ref: '#/components/parameters/IdempotencyKey')],
+        parameters: [new OA\Parameter(ref: '#/components/parameters/EventId'), new OA\Parameter(ref: '#/components/parameters/IdempotencyKeyOptional')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/OccurrenceInput')),
         responses: [
             new OA\Response(

@@ -185,21 +185,24 @@ final class MediaBannerUploadWriteResource
     {
         [$entity, $id] = MediaWriteSupport::target($request);
         MediaWriteSupport::guard($ctx, $entity, $id);
-        $upload = UploadReader::read($request, UploadReader::BANNER, ['show_logo', 'vignette', 'offset_x', 'offset_y']);
-        $settings = MediaWriteSupport::bannerFields($upload['fields']);
-        MediaWriteSupport::refuseRetiredPark($entity, MediaWriteSupport::state($ctx, $entity, $id));
+        // One upload slot for the read and the domain's own decode (H-13 F-6).
+        $r = UploadReader::withSlot(static function () use ($request, $ctx, $entity, $id): mixed {
+            $upload = UploadReader::read($request, UploadReader::BANNER, ['show_logo', 'vignette', 'offset_x', 'offset_y']);
+            $settings = MediaWriteSupport::bannerFields($upload['fields']);
+            MediaWriteSupport::refuseRetiredPark($entity, MediaWriteSupport::state($ctx, $entity, $id));
 
-        $r = $ctx->domain(\Banner::class)->SetBanner([
-            'Token' => $ctx->token(),
-            'Type' => MediaWriteSupport::type($entity),
-            'Id' => $id,
-            'Banner' => $upload['base64'],
-            'BannerMimeType' => $upload['mime'],
-            'ShowLogo' => $settings['show_logo'] ? 1 : 0,
-            'Vignette' => $settings['vignette'] ? 1 : 0,
-            'OffsetX' => $settings['offset_x'],
-            'OffsetY' => $settings['offset_y'],
-        ]);
+            return $ctx->domain(\Banner::class)->SetBanner([
+                'Token' => $ctx->token(),
+                'Type' => MediaWriteSupport::type($entity),
+                'Id' => $id,
+                'Banner' => $upload['base64'],
+                'BannerMimeType' => $upload['mime'],
+                'ShowLogo' => $settings['show_logo'] ? 1 : 0,
+                'Vignette' => $settings['vignette'] ? 1 : 0,
+                'OffsetX' => $settings['offset_x'],
+                'OffsetY' => $settings['offset_y'],
+            ]);
+        });
         DomainResult::flat($ctx->domain(\ApiDataMedia::class)->server_fault($r))->orThrow(); // 3 (could not save) is a server fault
         $after = MediaWriteSupport::state($ctx, $entity, $id);
         if (!$after['has_banner']) {

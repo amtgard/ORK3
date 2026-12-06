@@ -59,7 +59,7 @@ final class EventScheduleWriteResource
             . 'Food`), else 403. At most 500 items per occurrence (422). Needs the schedule or feast capability on the occurrence. A draft the '
             . 'caller may not see is 404. An `Idempotency-Key` makes a retry safe; without one a retried request adds a second item.',
         security: [['orkKey' => [], 'bearer' => []]],
-        parameters: [new OA\Parameter(ref: '#/components/parameters/EventId'), new OA\Parameter(ref: '#/components/parameters/OccurrenceId'), new OA\Parameter(ref: '#/components/parameters/IdempotencyKey')],
+        parameters: [new OA\Parameter(ref: '#/components/parameters/EventId'), new OA\Parameter(ref: '#/components/parameters/OccurrenceId'), new OA\Parameter(ref: '#/components/parameters/IdempotencyKeyOptional')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/ScheduleItemInput')),
         responses: [
             new OA\Response(

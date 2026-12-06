@@ -110,6 +110,29 @@ final class ApiFactsTest extends TestCase
         $this->assertNull($this->facts->player_scope(self::MISS));
     }
 
+    /** H-08: the batch read answers exactly what player_scope answers per id, and primes its memo. */
+    public function testPlayerScopesBatchMatchesPlayerScope(): void
+    {
+        $designed = $this->player(['restricted' => 1]);
+        $this->fx->insert('mundane_design', ['mundane_id' => $designed, 'show_mundane_last' => 1, 'show_email' => 1]);
+        $plain = $this->player();
+        $legend = $this->player(['is_legend' => 1]);
+        $ids = [$designed, $plain, $legend, self::MISS, $plain, 0, -4];
+
+        $batch = $this->facts->player_scopes($ids);
+        $this->assertSame([$designed, $plain, $legend, self::MISS], array_keys($batch));
+        $fresh = new ApiFacts();
+        foreach ([$designed, $plain, $legend, self::MISS] as $id) {
+            $this->assertSame($fresh->player_scope($id), $batch[$id], "player $id");
+        }
+        $this->assertSame([], $this->facts->player_scopes([]));
+
+        // The batch primed the per-id memo: a later change is not seen within the request.
+        $this->fx->updatePlayer($plain, ['restricted' => 1]);
+        $this->assertFalse($this->facts->player_scope($plain)['restricted']);
+        $this->assertTrue((new ApiFacts())->player_scope($plain)['restricted']);
+    }
+
     public function testParkAndKingdomScope(): void
     {
         $this->assertSame(['kingdom_id' => $this->kingdom, 'active' => true], $this->facts->park_scope($this->park));

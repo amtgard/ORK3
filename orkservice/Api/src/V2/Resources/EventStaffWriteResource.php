@@ -49,7 +49,7 @@ final class EventStaffWriteResource
         path: '/v2/events/{event_id}/occurrences/{occurrence_id}/staff',
         operationId: 'createEventOccurrenceStaff',
         summary: 'Add a staff member to an occurrence',
-        description: 'Makes a player a staff member of the occurrence, with a role title and the capabilities `can_manage`, `can_attendance`, '
+        description: 'Makes a player a staff member of the occurrence, with a role title (a free-text label shown with their name; it grants nothing) and the capabilities `can_manage`, `can_attendance`, '
             . '`can_schedule` and `can_feast` (all default false) and, optionally, the schedule categories they lead. A player who is already on '
             . 'the staff has their entry replaced by this one and the answer is 200 instead of 201 (an absent `lead_categories` keeps their '
             . 'categories). The capabilities confer real power over the occurrence, and staff with `can_manage` may grant `can_manage` too; each '

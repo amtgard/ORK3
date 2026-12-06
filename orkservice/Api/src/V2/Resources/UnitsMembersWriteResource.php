@@ -51,7 +51,7 @@ final class UnitsMembersWriteResource
         description: 'Adds a player to the unit\'s roster with a role and an optional title and returns the membership as the member list shows it. '
             . 'A player who left the unit earlier is taken back (their old membership is revived with the new role and title). The player must '
             . 'exist and must not be a Legend (422 naming `body.player_id`); a player who is already an active member is 409. Adding a member does '
-            . 'not make them a manager. A retired unit is 409. Needs manager authority over the unit; members cannot add themselves or leave through the API yet.',
+            . 'not make them a manager. A retired unit is 409. Needs manager authority over the unit; members cannot add themselves or leave through the API.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/UnitId')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/UnitMemberInput')),
@@ -113,7 +113,7 @@ final class UnitsMembersWriteResource
         description: 'Deletes the roster row of the membership (a hard delete, so the player\'s time in the unit leaves no history; to keep it, retire the member '
             . 'with `PATCH` and `active: false`) and removes the player\'s manager grant on the unit. Removing the last manager leaves the unit with none, '
             . 'which lets a remaining leader claim it. A Legend\'s membership cannot be removed (403). A membership that belongs to another unit is 404. '
-            . 'Needs manager authority over the unit; a member cannot leave a unit through the API yet. A retired unit is 409.',
+            . 'Needs manager authority over the unit; a member cannot leave a unit through the API. A retired unit is 409.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/UnitId'), new OA\Parameter(ref: '#/components/parameters/UnitMemberId')],
         responses: [
@@ -151,8 +151,8 @@ final class UnitsMembersWriteResource
         description: 'Changes the role or title sent and leaves the other as it is (`null` clears the title); `active: false` retires the membership instead, '
             . 'which also removes the player\'s manager grant on the unit and keeps the roster row as history (a retired player is added again with `POST`). '
             . 'Both may be sent together: the member is retired first. Changing the role or title of a retired membership is 409. A Legend\'s membership can '
-            . 'change role and title but cannot be retired (403). A membership that belongs to another unit is 404. Needs manager authority over the unit (a member cannot retire themselves through the API yet); a retired unit is 409. '
-            . 'Without `If-Match` the change is read, merged and written in one request, so two simultaneous changes can overwrite each other.',
+            . 'change role and title but cannot be retired (403). A membership that belongs to another unit is 404. Needs manager authority over the unit (a member cannot retire themselves through the API); a retired unit is 409. '
+            . 'There is no If-Match: two simultaneous changes of one membership can overwrite one another.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/UnitId'), new OA\Parameter(ref: '#/components/parameters/UnitMemberId')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/UnitMemberPatch')),

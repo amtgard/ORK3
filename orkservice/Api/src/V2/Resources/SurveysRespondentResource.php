@@ -82,7 +82,7 @@ final class SurveysRespondentResource
             . 'audience, already answered, banned, ...), only the title, who runs it and the reason. The draft is returned only to a signed-in '
             . 'player (a key that acts as its owner gets `draft: null`). A pure read: opening the runner '
             . 'is recorded by `POST /surveys/{survey_id}/starts`. `preview=true` lets a manager see it as a respondent would, whatever '
-            . 'the audience rules. A draft survey is 404 for anyone who does not manage it.',
+            . 'the audience rules. A draft survey is 404 for anyone who does not manage it. Like answering, this read is counted under no key and no client and not toward a key\'s daily quota, so usage rows never date the caller\'s answering. With `preview=true`, a caller who does not manage the survey gets 403 for an existing survey, draft included, and 404 for an unknown one.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/SurveyId'),
@@ -100,6 +100,7 @@ final class SurveysRespondentResource
             'ork-scope' => 'surveys:respond',
             'ork-policy' => ['name' => 'authenticated'],
             'ork-cost' => 1,
+            'ork-audit' => 'respondent',
         ]
     )]
     public function getSurveyDefinition(Request $request, Context $ctx): Result
@@ -138,11 +139,11 @@ final class SurveysRespondentResource
     #[OA\Get(
         path: '/v2/surveys/{survey_id}/eligibility',
         operationId: 'getSurveyEligibility',
-        summary: 'Check whether the caller may answer a survey',
+        summary: 'Check whether I may answer a survey',
         description: 'Returns whether the caller may answer the survey now and, if not, why: `closed`, `not_open_yet`, `scope` '
             . '(outside its audience), `inactive`, `event_attendance`, `recent_attendance`, `tenure`, `completed` or `banned`. '
             . '`editing` is true when they already answered and may still change that response. A draft survey is 404 for anyone '
-            . 'who does not manage it.',
+            . 'who does not manage it. Like answering, this read is counted under no key and no client and not toward a key\'s daily quota, so usage rows never date the caller\'s answering.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/SurveyId')],
         responses: [
@@ -156,6 +157,7 @@ final class SurveysRespondentResource
             'ork-scope' => 'surveys:respond',
             'ork-policy' => ['name' => 'authenticated'],
             'ork-cost' => 1,
+            'ork-audit' => 'respondent',
         ]
     )]
     public function getSurveyEligibility(Request $request, Context $ctx): Result
@@ -176,11 +178,11 @@ final class SurveysRespondentResource
     #[OA\Get(
         path: '/v2/me/surveys/available',
         operationId: 'listMySurveysAvailable',
-        summary: 'List the open surveys the caller may answer',
+        summary: 'List the open surveys I may answer',
         description: 'Returns the open surveys the caller may answer now, soonest close first (undated last): those that reach their '
             . 'home park, kingdom or an event they attended and whose audience rules they meet, plus ones they answered and may '
             . 'still change (`editable`). Each says whether they have a draft and whether a full-data response would earn a bonus '
-            . 'credit. At most 200; `meta.truncated` says when the list was cut.',
+            . 'credit. At most 200; `meta.truncated` says when the list was cut. Like answering, this read is counted under no key and no client and not toward a key\'s daily quota, so usage rows never date the caller\'s answering.',
         security: [['orkKey' => [], 'bearer' => []]],
         responses: [
             new OA\Response(response: 200, description: 'The available surveys.', content: new OA\JsonContent(ref: '#/components/schemas/SurveyAvailableListEnvelope')),
@@ -192,6 +194,7 @@ final class SurveysRespondentResource
             'ork-scope' => 'surveys:respond',
             'ork-policy' => ['name' => 'authenticated'],
             'ork-cost' => 1,
+            'ork-audit' => 'respondent',
             'ork-list-meta' => ['truncated' => ['type' => 'boolean', 'description' => 'True when the list was cut at 200 surveys.', 'example' => false]],
         ]
     )]
@@ -222,7 +225,7 @@ final class SurveysRespondentResource
             . 'and held. A manager of the survey sees every switch. An officer with create authority over a kingdom or park the survey '
             . 'reaches names it with `grantor_type` and `grantor_id` and sees, while the survey is open or closed, the switches related '
             . 'to that org, plus `mine`: its own switch, whether they may turn it on or off, and a dry run of turning it on. '
-            . 'Anyone else is refused (403).',
+            . 'Anyone else is refused (403). An unknown survey is 404; an existing one, drafts included, is 403 to anyone else.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/SurveyId'),

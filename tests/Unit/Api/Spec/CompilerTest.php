@@ -538,6 +538,20 @@ final class CompilerTest extends TestCase
         $this->assertStringContainsString('x-ork-idempotent', self::routeError(['x-ork-idempotent' => 'always']));
         $this->assertStringContainsString('is neither an operationId nor a path', self::routeError(['x-ork-successor' => 'noSuchOperation']));
         $this->assertStringContainsString('x-ork-successor must be an operationId or a path', self::routeError(['x-ork-successor' => 7]));
+        // CL-P3D: x-ork-redact is a non-empty list of names.
+        foreach (['code', [], ['code' => 'x'], [''], [3]] as $bad) {
+            $this->assertStringContainsString('x-ork-redact must be a non-empty list', self::routeError(['x-ork-redact' => $bad]), json_encode($bad));
+        }
+        $this->assertSame('', self::routeError(['x-ork-redact' => ['code', 'send_nonce']]));
+    }
+
+    /** CL-P3D: x-ork-redact compiles to `redact`, only where declared; the IdP claim routes (real table) declare their one-time secrets. */
+    public function testRedactCompilesOnlyWhereDeclared(): void
+    {
+        $ops = array_column((require self::ROOT . '/orkservice/Api/generated/routes.v2.php')['ops'], null, 'id');
+        $this->assertSame(['send_nonce'], $ops['createIdpClaim']['redact'] ?? null);
+        $this->assertSame(['code'], $ops['verifyIdpClaim']['redact'] ?? null);
+        $this->assertSame(['createIdpClaim', 'verifyIdpClaim'], array_keys(array_filter($ops, static fn (array $o): bool => isset($o['redact']))));
     }
 
     // ------------------------------------------------------- F-16.2: envelopes
@@ -683,8 +697,10 @@ final class CompilerTest extends TestCase
         $params = self::spec()['components']['parameters'];
         $byName = [];
         foreach ($params as $component => $p) {
-            if ($component === 'ConfirmOptional') {
-                continue; // W-00.2 fix round 2: the one allowed twin, the optional form of Confirm; a route uses one or the other
+            if ($component === 'ConfirmOptional' || $component === 'IdempotencyKeyOptional') {
+                // The allowed twins: the optional forms of Confirm (W-00.2 fix round 2) and of IdempotencyKey (H-15, for
+                // `x-ork-idempotent: optional` routes); a route uses one or the other.
+                continue;
             }
             $this->assertArrayNotHasKey($p['in'] . ':' . $p['name'], $byName, "$component duplicates a name");
             $byName[$p['in'] . ':' . $p['name']] = $component;

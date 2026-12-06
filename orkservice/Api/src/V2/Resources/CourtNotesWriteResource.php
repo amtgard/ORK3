@@ -52,7 +52,7 @@ final class CourtNotesWriteResource
             . 'manages courts there; anyone else gets 403 and an unknown court 404. An Idempotency-Key is optional: without one, a retried request adds a '
             . 'second note. The Location header names the new note.',
         security: [['orkKey' => [], 'bearer' => []]],
-        parameters: [new OA\Parameter(ref: '#/components/parameters/CourtId'), new OA\Parameter(ref: '#/components/parameters/IdempotencyKey')],
+        parameters: [new OA\Parameter(ref: '#/components/parameters/CourtId'), new OA\Parameter(ref: '#/components/parameters/IdempotencyKeyOptional')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/CourtNoteInput')),
         responses: [
             new OA\Response(
@@ -87,7 +87,7 @@ final class CourtNotesWriteResource
     #[OA\Patch(
         path: '/v2/courts/{court_id}/notes/{court_note_id}',
         operationId: 'updateCourtNote',
-        summary: 'Update a court note',
+        summary: 'Change a court note',
         description: 'Changes a note\'s title or details and returns it; only the properties you send change. The title cannot be emptied (422). A note\'s '
             . 'place in the running order changes through the reorder route. There is no If-Match: two simultaneous changes of one note, each changing '
             . 'other properties, can overwrite one another. A complete court cannot be changed (409). Allowed for whoever manages courts there; anyone else '

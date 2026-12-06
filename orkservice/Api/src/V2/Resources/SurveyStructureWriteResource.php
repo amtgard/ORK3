@@ -37,9 +37,9 @@ final class SurveyStructureWriteResource
         operationId: 'createSurveyPage',
         summary: 'Add a page to a survey',
         description: 'Appends an empty page after the survey\'s last page and returns it. The structure of a survey that has been opened is locked (409). '
-            . 'An Idempotency-Key is optional: without one, a retried request adds a second page. The Location header names the new page. For the survey\'s managers.',
+            . 'An Idempotency-Key is optional: without one, a retried request adds a second page. The Location header names the new page. For the survey\'s managers. A caller who does not manage the survey gets 403 for an existing survey, drafts included, and 404 for an unknown id.',
         security: [['orkKey' => [], 'bearer' => []]],
-        parameters: [new OA\Parameter(ref: '#/components/parameters/SurveyId'), new OA\Parameter(ref: '#/components/parameters/IdempotencyKey')],
+        parameters: [new OA\Parameter(ref: '#/components/parameters/SurveyId'), new OA\Parameter(ref: '#/components/parameters/IdempotencyKeyOptional')],
         responses: [
             new OA\Response(
                 response: 201,
@@ -77,7 +77,7 @@ final class SurveyStructureWriteResource
         operationId: 'setSurveyPageOrder',
         summary: 'Reorder a survey\'s pages',
         description: 'Sets the order of the survey\'s pages and returns them, with their questions, in the new order. The list must hold every page of the survey exactly once '
-            . '(a missing, repeated or foreign page id is 422 naming `body.survey_page_ids`). The structure of a survey that has been opened is locked (409). For the survey\'s managers.',
+            . '(a missing, repeated or foreign page id is 422 naming `body.survey_page_ids`). The structure of a survey that has been opened is locked (409). For the survey\'s managers. A caller who does not manage the survey gets 403 for an existing survey, drafts included, and 404 for an unknown id.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/SurveyId')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/SurveyPageOrder')),

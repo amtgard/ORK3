@@ -1,0 +1,21 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "call": "Player/UpdatePlayer",
+            "request": {
+                "MundaneId": "{int:subject}",
+                "Token": "{token:clerk}",
+                "OtherName": "Characterized"
+            }
+        }
+    },
+    "response": {
+        "Status": 0,
+        "Error": "Success",
+        "Detail": "",
+        "Code": 1,
+        "Details": "The status indicated failure but no code was returned.",
+        "Trace": ""
+    }
+}

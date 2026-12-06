@@ -29,7 +29,7 @@ final class BonusCreditsOrgReadResource extends BonusCreditsMapping
         operationId: 'listBonusCreditCategoryAdoptions',
         summary: 'List the kingdoms that adopted a category',
         description: 'Lists the kingdoms that currently hold an adoption of an Amtgard-wide bonus credit category, by kingdom name; withdrawn adoptions are left out. '
-            . 'Only an ORK admin may call it. The id must name an existing category.',
+            . 'Only an ORK admin may call it; the key needs `credits:read`, not `admin:read`, as on the website. The id must name an existing category.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/BonusCreditCategoryId')],
         responses: [
@@ -105,7 +105,7 @@ final class BonusCreditsOrgReadResource extends BonusCreditsMapping
         summary: 'List a player\'s bonus credits',
         description: 'Lists the bonus credits a player holds (class credits that are not attendance), newest first (at most 500). Only the player themself, or an officer '
             . 'with edit authority over the player\'s home park or kingdom who may also grant credits there, may call it; a granter who holds no officer authorization is refused here though the website shows them. '
-            . 'Revoked credits are an officer\'s view: `include_revoked` is refused (403) for the player themself.',
+            . 'Revoked credits are an officer\'s view: `include_revoked` is refused (403) for the player themself. The list covers every category, also for a caller whose granter row covers only one, as on the website.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/PlayerId'),

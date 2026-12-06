@@ -85,7 +85,7 @@ use OpenApi\Attributes as OA;
 #[OA\Parameter(parameter: 'BonusCreditId', name: 'bonus_credit_id', in: 'path', required: true, description: 'Bonus credit id.', schema: new OA\Schema(type: 'integer', format: 'int64', minimum: 1, maximum: 4294967295, example: 12))]
 #[OA\Parameter(parameter: 'LinkToken', name: 'link_token', in: 'path', required: true, description: 'Capability token of a self-registration or attendance link. Possession is the authorization; it is not a credential and never identifies a player.', schema: new OA\Schema(type: 'string', minLength: 8, maxLength: 128, pattern: '^[A-Za-z0-9_-]{8,128}$', example: 'k3J9x0QmZr7Tq2Lw'))]
 #[OA\Parameter(parameter: 'Role', name: 'role', in: 'path', required: true, description: 'Officer role of a kingdom or park.', schema: new OA\Schema(type: 'string', enum: ['monarch', 'regent', 'prime_minister', 'champion', 'gmr'], example: 'monarch'))]
-#[OA\Parameter(parameter: 'OptionRole', name: 'option_role', in: 'path', required: true, description: 'Role of a survey question\'s option list (matrix questions have rows and columns). Declared for the survey option routes, whose catalog path still says `{role}`, which names the officer role everywhere else.', schema: new OA\Schema(type: 'string', enum: ['choice', 'row', 'column'], example: 'choice'))]
+#[OA\Parameter(parameter: 'OptionRole', name: 'option_role', in: 'path', required: true, description: 'Role of a survey question\'s option list (matrix questions have rows and columns). `choice` for the options of single, multi, dropdown, yes/no, ranking and pairwise questions; `row` or `column` for a matrix question.', schema: new OA\Schema(type: 'string', enum: ['choice', 'row', 'column'], example: 'choice'))]
 #[OA\Parameter(parameter: 'Type', name: 'type', in: 'path', required: true, description: 'Qualification test type.', schema: new OA\Schema(type: 'string', enum: ['reeve', 'corpora'], example: 'reeve'))]
 #[OA\Parameter(parameter: 'Kind', name: 'kind', in: 'path', required: true, description: 'Court line tracking kind.', schema: new OA\Schema(type: 'string', enum: ['scroll', 'regalia'], example: 'scroll'))]
 #[OA\Parameter(parameter: 'Section', name: 'section', in: 'path', required: true, description: 'Section of the State of Amtgard report.', schema: new OA\Schema(type: 'string', enum: ['kingdoms', 'classes', 'parks', 'players', 'cohorts', 'longevity', 'retention', 'awards'], example: 'kingdoms'))]
@@ -98,7 +98,8 @@ use OpenApi\Attributes as OA;
 // Shared query and header parameters.
 #[OA\Parameter(parameter: 'Limit', name: 'limit', in: 'query', required: false, description: 'Page size.', schema: new OA\Schema(type: 'integer', minimum: 1, maximum: 200, default: 50, example: 50))]
 #[OA\Parameter(parameter: 'Cursor', name: 'cursor', in: 'query', required: false, description: 'Opaque cursor from `meta.next_cursor` of the previous page. Bound to the operation and its filters; reusing it elsewhere is `400 invalid_cursor`.', schema: new OA\Schema(type: 'string', maxLength: 1024, example: 'eyJwIjpbMTJdfQ.c2ln'))]
-#[OA\Parameter(parameter: 'IdempotencyKey', name: 'Idempotency-Key', in: 'header', required: true, description: 'Client-chosen unique key for this write (a UUID is ideal). A retry with the same key and body replays the stored response with `Idempotent-Replayed: true`; a different body is `422 idempotency_key_reuse`. Records are kept 24 hours, except a survey answer\'s (the respondent routes): kept up to about an hour (purged hourly), with no body, key, player or survey stored, so only its time remains.', schema: new OA\Schema(type: 'string', minLength: 8, maxLength: 128, example: '6f1c2a5e-4b7d-4c1e-9a3f-2d8e7b6c5a41'))]
+#[OA\Parameter(parameter: 'IdempotencyKey', name: 'Idempotency-Key', in: 'header', required: true, description: 'Client-chosen unique key for this write (a UUID is ideal). A retry with the same key and body replays the stored response with `Idempotent-Replayed: true`; a different body is `422 idempotency_key_reuse`. Records are kept 24 hours, except a survey answer\'s (the respondent routes): kept up to about an hour (purged hourly), with no body, key, player or survey stored (a refusal replays its status and problem type only), so only its time remains.', schema: new OA\Schema(type: 'string', minLength: 8, maxLength: 128, example: '6f1c2a5e-4b7d-4c1e-9a3f-2d8e7b6c5a41'))]
+#[OA\Parameter(parameter: 'IdempotencyKeyOptional', name: 'Idempotency-Key', in: 'header', required: false, description: 'Optional on this write: without it, a retried call may write twice. Client-chosen unique key for this write (a UUID is ideal). A retry with the same key and body replays the stored response with `Idempotent-Replayed: true`; a different body is `422 idempotency_key_reuse`. Records are kept 24 hours, except a survey answer\'s (the respondent routes): kept up to about an hour (purged hourly), with no body, key, player or survey stored (a refusal replays its status and problem type only), so only its time remains.', schema: new OA\Schema(type: 'string', minLength: 8, maxLength: 128, example: '6f1c2a5e-4b7d-4c1e-9a3f-2d8e7b6c5a41'))]
 #[OA\Parameter(parameter: 'IfMatch', name: 'If-Match', in: 'header', required: true, description: 'The resource\'s current `etag` (from its body or `ETag` header). Missing is `428`, stale is `412`.', schema: new OA\Schema(type: 'string', maxLength: 255, example: '"rv-42"'))]
 #[OA\Parameter(parameter: 'Confirm', name: 'confirm', in: 'query', required: true, description: 'Must be `true`: this operation changes or removes many records at once. Anything else is `422`.', schema: new OA\Schema(type: 'boolean', example: true))]
 #[OA\Parameter(parameter: 'ConfirmOptional', name: 'confirm', in: 'query', required: false, description: 'Send `true` to carry out a change that affects many records; without it the operation only reports what it would do (a dry run).', schema: new OA\Schema(type: 'boolean', default: false, example: true))]
@@ -184,14 +185,52 @@ final class OpenApi
     public const TOLERANCE = ' Clients must tolerate unknown properties and unknown enum values: adding either is not a breaking change.';
 
     public const DESCRIPTION = "The ORK REST API, version 2.\n\n"
-        . "**Credentials.** Every call that is not public sends an application key in `X-Ork-Key`. Calls made for a signed-in player also send "
-        . "`Authorization: Bearer <session token>`. Credentials are never accepted in the query string (`400 credentials_in_query`).\n\n"
+        . "**Keys.** Every call that is not public sends an application key in `X-Ork-Key`. ORK administrators issue keys on the website's API "
+        . "key pages; the API itself cannot create, list or revoke keys. A key is publishable (`ork_pk_…`, for browsers and mobile apps, locked "
+        . "to the origins it lists) or secret (`ork_sk_…`, for servers only; a secret key sent from a browser is refused). Each key holds scopes, "
+        . "and every operation's `Access:` line names the one it needs: a key without it gets `403 insufficient_scope`. Ask the administrator for "
+        . "the scopes your app's operations name. A publishable key never holds `admin:read`, `admin:write` or `idp:integration`. Credentials "
+        . "are never accepted in the query string (`400 credentials_in_query`).\n\n"
+        . "**Signed-in players.** Calls made for a player also send `Authorization: Bearer <token>`, the token from `POST /v2/sessions`. "
+        . "An *acting key* (also called \"a key that acts as its owner\", or a service key: `acting_via: service_key` in `GET /v2/me`) is a secret key "
+        . "that acts as one player without a token. An ORK administrator requests it on the website, and it works only after that player "
+        . "confirms it there with their password and sees it once; the administrator never sees it. It is locked to IP ranges, expires within "
+        . "a year and never holds `admin:write` or `idp:integration`. Operations that refuse an acting key say so (answering surveys, changing "
+        . "credentials or email, for example). It is sent in `X-Ork-Key` alone, with no Bearer token.\n\n"
+        . "**Scopes.** `account` (the signed-in player's own account, sessions and notifications); `players:read`, `players:write`, "
+        . "`players:sensitive` (profiles, accounts, notes and other officer-only player data); `attendance:read`, `attendance:write` (sign-ins "
+        . "and sign-in links); `awards:write` (awards on player records); `recommendations:read`, `recommendations:write`; `courts:read`, "
+        . "`courts:write`; `org:write` (kingdoms, parks, units, officers, grants and award catalogues); `events:write` (events, schedules, staff, "
+        . "calendar); `rsvps:write` (the player's own RSVPs); `media:write` (heraldry, banners, photos); `reports:read`; `explorers:run`; "
+        . "`surveys:read`, `surveys:write`, `surveys:respond`; `qualtests:manage`, `qualtests:take`; `credits:read`, `credits:write` (bonus "
+        . "credits); `dues:write`; `admin:read`, `admin:write` (ORK administrators); `idp:integration` (the Amtgard identity provider only).\n\n"
+        . "**Who may call.** Authority comes from grants over a kingdom, park, event or unit: `edit` (\"edit authority\": sign players in, "
+        . "keep records) and `create` (\"create authority\": everything `edit` allows, plus officer-level changes). Seating a Monarch, Regent or "
+        . "Prime Minister gives that office's `create` grant; \"officer\" in these descriptions means a holder of such a grant, and a unit's "
+        . "\"managers\" hold `create` over it. `GET /v2/me/authorizations` lists the caller's own. When the `Access:` line says \"a signed-in "
+        . "user\" and the description names an authority, the route checks that authority itself. An ORK admin passes every rule, but admin "
+        . "reads need `admin:read`, and a write that rests only on the admin grant needs a secret key with `admin:write`. Something the caller "
+        . "may not see usually answers 404 rather than 403; descriptions name the exceptions.\n\n"
+        . "**Public operations.** An `Access:` line reading `no scope (public)` needs no credentials; a key, when sent, raises the rate limit. "
+        . "The self-registration and sign-in link routes that take a `link_token` also work with no key, although their security list shows one.\n\n"
         . "**Client label.** Send `X-ORK-Client: <App>/<version> (<platform>)` on every call, so usage can be attributed and problems traced to a client version.\n\n"
         . "**Responses.** Success bodies are an envelope: `{data, meta?, links: {self}}` for one resource and "
         . "`{data: [...], meta: {next_cursor, count?}, links: {self, next}}` for a list (`links` are paths from the server root). "
-        . "Errors are RFC 9457 `application/problem+json` with a stable `code`. Every operation's description ends with an `Access:` line "
-        . "stating the scope, policy, cost and caching the server enforces.\n\n"
-        . "**Pagination.** `?limit=&cursor=`; follow `links.next` until it is null.\n\n"
+        . "Errors are RFC 9457 `application/problem+json` with a stable `code` (the `Problem` schema lists them). Every operation's description "
+        . "ends with an `Access:` line stating the scope, policy, cost and caching the server enforces.\n\n"
+        . "**Pagination.** `?limit=&cursor=`; follow `links.next` until it is null. A list whose description says \"at most N\" comes in one "
+        . "response, with `meta.count` or `meta.truncated` saying whether it was cut.\n\n"
+        . "**Limits.** Each call is charged its cost (1, 5 or 25, in the `Access:` line) against the key's per-minute and daily allowances; calls "
+        . "with no key are limited per address. Responses carry `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`; a `429` "
+        . "carries `Retry-After`, and so does a `503 busy`.\n\n"
+        . "**Retries.** Where the `Access:` line says `Idempotency-Key` required, send a fresh random key (a UUID) per write: a retry with the "
+        . "same key and body replays the first answer instead of writing twice, and a call without one is refused (`idempotency_key_required`). "
+        . "Where it says optional, a key makes a retry safe; without one, a retried call may write twice.\n\n"
+        . "**Concurrent changes.** Resources that carry an `etag` take it back in `If-Match` on the writes that declare that header: a missing "
+        . "one is `428`, a stale one `412` (someone else changed it first; read it again). Writes without it say \"There is no If-Match\".\n\n"
+        . "**Times.** Instants (`format: date-time`) are UTC, with `Z`. Times people entered for a place (event, occurrence and schedule times, "
+        . "park days) are `format: local-date-time`, `YYYY-MM-DDTHH:MM:SS` with no offset, local to that place and never converted. Dates "
+        . "are `YYYY-MM-DD`. \"Today\" in a write's date checks is the server's UTC date, so early in the day a client east of UTC may see its own today refused as a future date.\n\n"
         . "**Compatibility.** Within v2 changes are additive only. Clients must tolerate unknown properties and unknown enum values.";
 
     /**

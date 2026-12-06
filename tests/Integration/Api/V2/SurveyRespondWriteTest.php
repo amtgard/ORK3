@@ -318,6 +318,47 @@ final class SurveyRespondWriteTest extends ApiTestCase
         }
     }
 
+    /**
+     * Phase 3 gate F-3: a submit or an edit that waits out another submission's lock is 503 `busy` with Retry-After, never
+     * 409, and nothing about it is stored under the Idempotency-Key: the same key retried after the lock is free sends the
+     * response.
+     */
+    public function testRespondLockContentionIs503BusyAndIsNotStored(): void
+    {
+        $w = $this->w;
+        $s = $w->openSurvey(['allow_edit' => 1]);
+        $sid = $s['survey'];
+        $other = new PDO(sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8', DB_HOSTNAME, DB_PORT, DB_DATABASE), DB_USERNAME, DB_PASSWORD, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+        $name = ApiDataSurveys::respond_lock_name($sid, $w->resp);
+        $h = $this->idem();
+        $this->assertSame(1, (int) $other->query('SELECT GET_LOCK(' . $other->quote($name) . ', 0)')->fetchColumn());
+        try {
+            $busy = $this->req('POST', "/v2/surveys/$sid/responses", $this->full($s), $w->resp, self::KEY, $h);
+            $this->assertProblem($busy, 503, 'busy');
+            $this->assertSame((string) ApiDataSurveys::BUSY_RETRY_AFTER, $this->header($busy, 'Retry-After'));
+            $this->assertSame([], $this->idemRows($h['Idempotency-Key'], $w->resp), 'a busy answer is never stored');
+            foreach ($this->writeAudit() as $a) {
+                // A respondent 5xx row names no player, key, address or survey (CL-P3D R1).
+                $this->assertSame([0, 0, '', ''], [(int) $a['actor_mundane_id'], (int) $a['api_key_id'], (string) $a['ip'], (string) $a['target']]);
+            }
+            $this->assertCount(0, $this->responses($sid));
+        } finally {
+            $other->query('SELECT RELEASE_LOCK(' . $other->quote($name) . ')');
+        }
+        $ok = $this->req('POST', "/v2/surveys/$sid/responses", $this->full($s), $w->resp, self::KEY, $h);
+        $this->assertSame(201, $ok->status, (string) $ok->body);
+        $this->assertSame('', $this->header($ok, 'Idempotent-Replayed'), 'the retry ran; it was not a replay');
+        $this->assertCount(1, $this->responses($sid));
+
+        $this->assertSame(1, (int) $other->query('SELECT GET_LOCK(' . $other->quote($name) . ', 0)')->fetchColumn());
+        try {
+            $edit = $this->req('PUT', "/v2/surveys/$sid/responses/mine", ['answers_json' => self::answers([$s['single'] => $s['no']])], $w->resp);
+            $this->assertProblem($edit, 503, 'busy');
+        } finally {
+            $other->query('SELECT RELEASE_LOCK(' . $other->quote($name) . ')');
+        }
+    }
+
     public function testRefusedSubmitsStoreNothing(): void
     {
         $w = $this->w;
@@ -564,6 +605,42 @@ final class SurveyRespondWriteTest extends ApiTestCase
         $this->assertCount(1, $this->idemRows($fresh['Idempotency-Key'], $w->resp2));
     }
 
+    /**
+     * CL-P3D item 1: a replayed respondent refusal (409 already answered, the domain's 422) keeps its status and problem type,
+     * so a retrying client can tell "already answered" from another conflict; the stored body is the bare problem (type,
+     * title, status, code): no detail, no field errors (which name the survey's questions), no request id.
+     */
+    public function testAReplayedRespondentRefusalKeepsItsProblemType(): void
+    {
+        $w = $this->w;
+        $s = $w->openSurvey();
+        $sid = $s['survey'];
+        $this->assertSame(201, $this->submit($sid, $this->full($s), $w->resp)->status);
+        $h = $this->idem();
+        $first = $this->req('POST', "/v2/surveys/$sid/responses", $this->full($s), $w->resp, self::KEY, $h);
+        $this->assertProblem($first, 409, 'conflict');
+        $again = $this->req('POST', "/v2/surveys/$sid/responses", $this->full($s), $w->resp, self::KEY, $h);
+        $this->assertProblem($again, 409, 'conflict');
+        $this->assertSame('true', $this->header($again, 'Idempotent-Replayed'));
+        $body = $this->json($again);
+        $this->assertSame(['type', 'title', 'status', 'code', 'request_id'], array_keys($body));
+        $this->assertSame((string) $this->lastRequest->requestId, $body['request_id'], 'the replay names its own request');
+        [$rec] = $this->idemRows($h['Idempotency-Key'], $w->resp);
+        $this->assertSame(['type', 'title', 'status', 'code'], array_keys(json_decode((string) $rec['response_body'], true)));
+        $this->assertSame(['0', '0'], [(string) $rec['actor_mundane_id'], (string) $rec['api_key_id']]);
+
+        // The domain's 422 names the survey's question in its field errors: the replay keeps only the type.
+        $fresh = $w->openSurvey();
+        $bad = ['answers_json' => self::answers([$fresh['text'] => 'TEXTCANARY x']), 'consent' => 'anonymous'];
+        $h2 = $this->idem();
+        $this->assertProblem($this->req('POST', "/v2/surveys/{$fresh['survey']}/responses", $bad, $w->resp, self::KEY, $h2), 422, 'validation_failed');
+        $replay = $this->req('POST', "/v2/surveys/{$fresh['survey']}/responses", $bad, $w->resp, self::KEY, $h2);
+        $this->assertProblem($replay, 422, 'validation_failed');
+        $this->assertSame('true', $this->header($replay, 'Idempotent-Replayed'));
+        $this->assertArrayNotHasKey('errors', $this->json($replay));
+        $this->assertStringNotContainsString((string) $fresh['single'], (string) $this->idemRows($h2['Idempotency-Key'], $w->resp)[0]['response_body']);
+    }
+
     /** CL-P3C item 4: one app key, one Idempotency-Key, two players: each has their own record; neither replays the other's. */
     public function testTwoPlayersUnderOneKeyNeverShareARespondentRecord(): void
     {
@@ -615,22 +692,38 @@ final class SurveyRespondWriteTest extends ApiTestCase
 
     /**
      * CL-P3C item 5: the respondent routes' usage rows carry no key and no client label (the no-key, unknown-client bucket),
-     * so neither a key's daily rows nor an app's own label dates its user's answer. A non-respondent read keeps both.
+     * so neither a key's daily rows nor an app's own label dates its user's answer. CL-P3D item 1: the respondent reads too
+     * (every `surveys:respond` route is flagged, lint OP-18). A non-respondent read keeps both.
      */
     public function testRespondentUsageRowsCarryNoKeyOrClient(): void
     {
         $w = $this->w;
-        $s = $w->openSurvey();
+        $s = $w->openSurvey(['allow_edit' => 1]);
         $sid = $s['survey'];
+        $this->assertSame(200, $this->req('GET', "/v2/surveys/$sid/eligibility", null, $w->resp)->status);
+        $this->assertSame(200, $this->req('GET', "/v2/surveys/$sid/definition", null, $w->resp)->status);
         $this->assertSame(200, $this->req('POST', "/v2/surveys/$sid/starts", null, $w->resp)->status);
         $this->assertSame(201, $this->submit($sid, $this->full($s), $w->resp)->status);
-        $this->req('GET', "/v2/surveys/$sid/responses/mine", null, $w->resp); // a read (200 or 404): counted under its key and client
+        $this->assertSame(200, $this->req('GET', "/v2/surveys/$sid/responses/mine", null, $w->resp)->status);
+        // Phase 3 gate F-4: no respondent call dated the key row (last_used_at, last_client).
+        $respondentKeys = array_keys($this->usedKeyIds);
+        $this->assertNotSame([], $respondentKeys);
+        foreach ($respondentKeys as $kid) {
+            $key = $w->rows('SELECT last_used_at, last_client FROM ' . DB_PREFIX . 'api_key WHERE api_key_id = ?', [$kid])[0];
+            $this->assertNull($key['last_used_at'], "key $kid");
+            $this->assertSame("", (string) $key["last_client"], "key $kid");
+        }
+        // A manager's read of the survey is not a respondent route: counted under its key and client.
+        $this->req('GET', "/v2/surveys/$sid", null, $w->kOfficer, ['key_type' => 'secret', 'scopes' => ['surveys:read']]);
 
         $rows = $w->rows('SELECT endpoint, api_key_id, SUM(calls) AS calls FROM ' . DB_PREFIX . 'api_usage WHERE client = ? GROUP BY endpoint, api_key_id', [$this->client]);
         $endpoints = array_column($rows, 'endpoint');
-        $this->assertNotContains('createSurveyStart', $endpoints);
-        $this->assertNotContains('createSurveyResponse', $endpoints);
-        $this->assertContains('getSurveyResponsesMine', $endpoints);
+        foreach (['getSurveyEligibility', 'getSurveyDefinition', 'createSurveyStart', 'createSurveyResponse', 'getSurveyResponsesMine'] as $respondent) {
+            $this->assertNotContains($respondent, $endpoints);
+        }
+        $this->assertContains('getSurvey', $endpoints);
+        $managerKey = (int) $this->lastRequest->principal->keyId();
+        $this->assertNotNull($w->rows('SELECT last_used_at FROM ' . DB_PREFIX . 'api_key WHERE api_key_id = ?', [$managerKey])[0]['last_used_at'], 'other routes still touch the key');
         foreach ($rows as $row) {
             $this->assertGreaterThan(0, (int) $row['api_key_id'], 'a non-respondent route keeps its key');
         }

@@ -182,7 +182,7 @@ final class PlayerPrivateResource
         operationId: 'listPlayerOfficerRoles',
         summary: 'List the offices a player holds',
         description: 'Returns the park and kingdom offices the player currently holds, with the name of the park or kingdom, in the order the profile page shows '
-            . 'them. Only the player themself, officers with edit authority over their home park or kingdom, and ORK admins may call it.',
+            . 'them. Only the player themself, officers with edit authority over their home park or kingdom, and ORK admins may call it. The offices themselves are public in the officer lists (`GET /v2/kingdoms/{kingdom_id}/officers`, `GET /v2/parks/{park_id}/officers`) and the officer directory, which show the office and the persona to anyone.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/PlayerId')],
         responses: [

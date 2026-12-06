@@ -102,12 +102,12 @@ When the derivation is awkward the task proposes an id in its PR; the orchestrat
 | GET `/openapi.json` | account | authenticated | The committed spec file, for any logged-in player (decision U9: a speed bump against drive-by scanning, not a security control; the spec is assumed public knowledge). ETag, never shared-cached, `X-Robots-Tag: noindex`. The explorer loads the same file through the session-gated `Route=ApiDocs/spec` |
 | GET `/reference/attendance-classes` | - | public | `Attendance::GetClasses`. cache 3600. ← Attendance/GetClasses |
 | GET `/reference/class-levels` | - | public | `ClassLevel` thresholds. cache 86400 |
-| GET `/reference/pronouns` | - | public | new query (int-cast ids). cache 86400 |
+| GET `/reference/pronouns` | - | public | new query (int-cast ids). cache 86400. ← Pronoun/GetPronounList |
 | GET `/reference/pride-flags` | - | public | `pride_gradients.php`. cache 86400 |
-| GET `/reference/schedule-categories` | - | public | `EventPlanning::ScheduleCategories`. cache 86400 |
-| GET `/reference/voting-rules` | - | public | `VotingRules::allRules`. cache 3600 |
+| GET `/reference/schedule-categories` | - | public | `EventPlanning::ScheduleCategories`. cache 86400. ← EventPlanning/GetScheduleCategories |
+| GET `/reference/voting-rules` | - | public | `VotingRules::allRules`. cache 3600. ← Report/GetVotingRules (the rule list) |
 | GET `/reference/survey-question-types` | - | public | `SurveyTypes` catalogue. cache 3600 |
-| GET `/awards` | - | public | Global award catalogue; new query (legacy list query is broken). cache 3600. ← Award/GetAwardList |
+| GET `/awards` | - | public | Global award catalogue; new query (legacy list query is broken). cache 3600. ← Award/GetAwardList, Award/GetKnightAwardMap, Award/GetParagonAwardIds (filter on `peerage` `knight` / `paragon`; W-27) |
 
 ## 2. Sessions and the current player — tasks F-24, R-22, W-23, W-25
 
@@ -124,7 +124,7 @@ When the derivation is awkward the task proposes an id in its PR; the orchestrat
 | PUT `/me/email` | account | authenticated | `Player::SaveOwnEmail`. Body requires `current_password`, verified with `ApiDataAccount::verify_password` and counted in the login throttle bucket, as the credentials route (P3-24, U-P3-3: the email is the password-reset target). Busts the profile caches |
 | GET `/me/notifications` | account | authenticated | pg. `Notification::GetForUser`, `CountUnread` in `meta.unread`. Pure read |
 | POST `/me/notifications/read` | account | authenticated | `MarkAllRead` (explicit, never on GET) |
-| DELETE `/me/notifications/{notification_id}` | account | authenticated | `Dismiss` (owner-filtered) |
+| DELETE `/me/notifications/{notification_id}` | account | self over the `notification` fact (`player_id`); another player's notification is 404 | `Dismiss` (owner-filtered) |
 | DELETE `/me/notifications` | account | authenticated | `DismissAll` |
 | GET `/me/rsvps` | account | authenticated | `Event::GetUpcomingRsvps` for the actor. ← Event/GetUpcomingRsvps |
 | GET `/me/attendance/last-class` | account | authenticated | `Attendance::GetPlayerLastClass` for the actor |
@@ -132,7 +132,7 @@ When the derivation is awkward the task proposes an id in its PR; the orchestrat
 | GET `/me/surveys/available` | surveys:respond | authenticated | `SurveyResponse::availableFor`. Operation id `listMySurveysAvailable` (J-9; shipped as `listMeSurveysAvailable` and renamed in the Phase 2 gate cleanup). Capped at 200, `meta.truncated` |
 | ~~POST `/password-resets`~~ | - | - | **Not in v2.0** (decision U17, 2026-11-24; security review). The legacy reset is weak (short temporary password emailed inside a link, sessions left alive); clients send players to the website's reset page. A token-based reset can be added later as a new operation. Listed in section 20 |
 | GET `/usernames/{username}/availability` | account | authenticated | `Player::CheckUsernameAvailable`. 30/hour per actor |
-| POST `/idp/claims` | idp:integration | key (secret) | `IdpIntegration::BeginClaimOrkMail` |
+| POST `/idp/claims` | idp:integration | key (secret) | `IdpIntegration::BeginClaimOrkMail`. **204** with no body for every player outcome, after a fixed floor duration (no enumeration; W-24 deviation 1, ruled in `progress.md`) |
 | POST `/idp/claims/verify` | idp:integration | key (secret) | `IdpIntegration::ValidateClaimOrkCode` |
 | GET `/geocode` | account | authenticated | `?address=`. cost 25, 20/day per actor, cached. ← Map/Geocode |
 
@@ -182,8 +182,8 @@ When the derivation is awkward the task proposes an id in its PR; the orchestrat
 | GET `/players/{player_id}/dietary-preferences` | players:sensitive | self(player_id) | `GetDietaryPreferences` |
 | PUT `/players/{player_id}/dietary-preferences` | players:write | self(player_id) | `SaveDietaryPreferences` with the actor's id |
 | POST `/parks/{park_id}/self-registration-links` | players:write | park(create) | `CreateSelfRegLink` |
-| GET `/self-registration-links/{token}` | - | link_token | `ValidateSelfRegLink` |
-| POST `/self-registration-links/{token}/registrations` | - | link_token | `SelfRegister`. 5/hour per IP. Idempotency required. Does not return a session; the client logs in |
+| GET `/self-registration-links/{link_token}` | - | link_token | `ValidateSelfRegLink` |
+| POST `/self-registration-links/{link_token}/registrations` | - | link_token | `SelfRegister`. 5/hour per IP. Idempotency required. Does not return a session; the client logs in |
 
 ## 4. Kingdoms and principalities — tasks R-02, W-06, W-08
 
@@ -191,7 +191,7 @@ A principality is a kingdom with `parent_kingdom_id`. There is no separate resou
 
 | Method and path | Scope | Policy | Notes |
 |---|---|---|---|
-| GET `/kingdoms` | - | public | `?q=&active=`. new query (`kingdom_list`, bound; `Kingdom::GetKingdoms` is active-only and has no `q`, P2-12, P2-39). cache 300. ← Kingdom/GetKingdoms, Search/Kingdom |
+| GET `/kingdoms` | - | public | `?q=&active=`. new query (`kingdom_list`, bound; `Kingdom::GetKingdoms` is active-only and has no `q`, P2-12, P2-39). cache 300. ← Kingdom/GetKingdoms, Search/Kingdom, SearchService/Kingdom, Kingdom/GetKingdomByAbbreviation (`q` matches the abbreviation; W-27) |
 | POST `/kingdoms` | admin:write | admin | `CreateKingdom`; `parent_kingdom_id` makes a principality (parent set checked) |
 | GET `/kingdoms/{kingdom_id}` | - | public | Short info + details. Configuration limited to an allow-list of public keys (`AveragePeriod`, `DuesPeriod`, `AtlasColor`, `CountOnlineAttendance`, `AwardRecsPublic`, `QualTestReeveEnabled`, `QualTestCorporaEnabled`; P2-39). cache 300. ← Kingdom/GetKingdomShortInfo, GetKingdomDetails |
 | PATCH `/kingdoms/{kingdom_id}` | org:write | kingdom(edit) | `SetKingdomDetails` |
@@ -199,7 +199,7 @@ A principality is a kingdom with `parent_kingdom_id`. There is no separate resou
 | PUT `/kingdoms/{kingdom_id}/active` | admin:write | admin | Body `active: bool`. `RetireKingdom` / `RestoreKingdom` |
 | GET `/kingdoms/{kingdom_id}/configuration` | org:write | kingdom(edit) | Full configuration (`KingdomConfiguration` schema, P2-39) |
 | PATCH `/kingdoms/{kingdom_id}/configuration` | org:write | kingdom(edit) | Body keyed by configuration *key name* from a documented allow-list; no client-supplied row ids. Busts only that kingdom's cache keys, through `ApiDataKingdoms::set_configuration`, never the domain's memcached flush (P3-09). Writable keys: `AveragePeriod`, `AttendanceWeeklyMinimum`, `AttendanceDailyMinimum`, `AttendanceCreditMinimum`, `MonthlyCreditMaximum`, `DuesPeriod`, `DuesAmount`, `KingdomDuesTake`, `AtlasColor`, `AwardRecsPublic`, `IncludePrincipalityInStatistics`, `CountOnlineAttendance`, `QualTestReeveEnabled`, `QualTestCorporaEnabled`, `OrgUnitTerm` (only if the key exists at dispatch: no code on `bd3f095ac` reads it); never `AccountPointers` (P3-28a) |
-| GET `/kingdoms/{kingdom_id}/principalities` | - | public | `GetPrincipalities`. cache 300. ← Kingdom/GetPrincipalities |
+| GET `/kingdoms/{kingdom_id}/principalities` | - | public | `GetPrincipalities`. cache 300. ← Kingdom/GetPrincipalities, Kingdom/GetFamilyKingdomIds (the family is the kingdom plus these ids; W-27) |
 | GET `/kingdoms/{kingdom_id}/parks` | - | public | `GetParks`. `?include_inactive=` (default false: the website hides retired parks). cache 300. ← Kingdom/GetParks |
 | GET/PUT `/kingdoms/{kingdom_id}/park-titles` | - / org:write | public / kingdom(edit) | `GetKingdomParkTitles` / `SetKingdomParkTitles`. GET cache 300 |
 | GET `/kingdoms/{kingdom_id}/officers` | - | public | Vis P: role, player id, persona. O: given name, surname, judged on `Subject::kingdom` (J-2). No email (`GetOfficers` returns none; P2-09). Never username. Roles through the shared allow-list of five `Officer.role` values (unknown roles dropped; J-2). cache 300. ← Kingdom/GetOfficers |
@@ -213,7 +213,7 @@ A principality is a kingdom with `parent_kingdom_id`. There is no separate resou
 | GET `/kingdoms/{kingdom_id}/events` | - | public | pg by window. Published only unless the actor can manage |
 | GET `/kingdoms/{kingdom_id}/calendar` | - | public | `?from=&to=`. Events + calendar items; item visibility from the actor. `GetKingdomCalendarFeed` with Principal-derived arguments |
 | GET `/kingdoms/{kingdom_id}/events.ics` | - | public | `text/calendar`, published only (new query), ETag, cache 900 |
-| GET `/kingdoms/{kingdom_id}/voting-rules` | - | public | `VotingRules::rulesForKingdom`. Built by R-01 with `VotingRuleSet` (P2-19). 404 for a kingdom with no stored rules. cache 3600 |
+| GET `/kingdoms/{kingdom_id}/voting-rules` | - | public | `VotingRules::rulesForKingdom`. Built by R-01 with `VotingRuleSet` (P2-19). 404 for a kingdom with no stored rules. cache 3600. ← Report/GetVotingRules (the `KingdomRules` part) |
 | GET `/kingdoms/{kingdom_id}/event-templates` | events:write | authenticated | pg. Keyset query `template_page` replaces `GetEventTemplatesForKingdom` (which returns every event of the kingdom, 8,145 rows for one kingdom in production; P2-33, R-05). Hidden drafts are dropped after the query, so a page may hold fewer than `limit` items; the cursor holds only the last returned id (1.2a) |
 | PUT `/kingdoms/{kingdom_id}/recommendation-visibility` | org:write | kingdom(edit) | `SetAwardRecsPublic` |
 | POST `/kingdoms/{kingdom_id}/waiver-resets` | players:write | kingdom(edit) | `Player::ResetWaivers` with the kingdom id only. Requires `?confirm=true` (P3-17) |
@@ -222,7 +222,7 @@ A principality is a kingdom with `parent_kingdom_id`. There is no separate resou
 
 | Method and path | Scope | Policy | Notes |
 |---|---|---|---|
-| GET `/parks` | - | public | `?q=&kingdom_id=&exclude_kingdom_id=`. new query (bound; `SearchService::Park` has prefix-colliding cache keys and no limit cap, P2-12). cache 300. ← Search/Park |
+| GET `/parks` | - | public | `?q=&kingdom_id=&exclude_kingdom_id=`. new query (bound; `SearchService::Park` has prefix-colliding cache keys and no limit cap, P2-12). cache 300. ← Search/Park, SearchService/Park |
 | GET `/parks/nearby` | - | public | `?lat=&lng=&distance_km=&from=&to=`. new query, server cache 300. cost 5, cache 300. ← Park/PlayAmtgard |
 | GET `/map/parks` | - | public | `?kingdom_id=`. `Map::GetParkLocations`. cache 300 |
 | POST `/parks` | admin:write | admin | `CreatePark` (global-admin only in the domain, P3-29a). Idempotency required |
@@ -245,7 +245,7 @@ A principality is a kingdom with `parent_kingdom_id`. There is no separate resou
 
 | Method and path | Scope | Policy | Notes |
 |---|---|---|---|
-| GET `/units` | - | public | pg. `?q=&kingdom_id=&park_id=`. new query (bound keyset `unit_page`, P2-12, P2-40). Active units only (`Search/Unit` parity); the kingdom and park filters mean "has an active member living there". cache 300. ← Search/Unit |
+| GET `/units` | - | public | pg. `?q=&kingdom_id=&park_id=`. new query (bound keyset `unit_page`, P2-12, P2-40). Active units only (`Search/Unit` parity); the kingdom and park filters mean "has an active member living there". cache 300. ← Search/Unit, SearchService/Unit |
 | GET `/units/activity` | - | public | `?ids=` (≤ 25). new bound query `ApiDataUnits::unit_activity_counts` (same figure as `GetUnitActivityCounts`, which is not called; R-04 deviation, accepted). Unknown ids omitted. cache 300, server cache 300 |
 | POST `/units` | org:write | authenticated | `CreateUnit`. Any signed-in player (website parity); the creator becomes manager (P3-31a) |
 | GET `/units/{unit_id}` | - | public | `GetUnit`. A retired unit is readable by id. cache 300. ← Unit/GetUnit |
@@ -267,8 +267,8 @@ A principality is a kingdom with `parent_kingdom_id`. There is no separate resou
 
 | Method and path | Scope | Policy | Notes |
 |---|---|---|---|
-| GET `/events` | - | public | pg. `?q=&kingdom_id=&park_id=&unit_id=&from=&to=`. new query. Drafts only for actors who can manage them; there is no draft flag. ← SearchService/Event, Event/GetEvents |
-| GET `/events/nearby` | account | authenticated | `Event::PlayAmtgard`. cost 5. Scope `account` because lint OP-07 allows scope public only with policy `public` or `link_token` (P2-05) |
+| GET `/events` | - | public | pg. `?q=&kingdom_id=&park_id=&unit_id=&from=&to=`. new query. Drafts only for actors who can manage them; there is no draft flag. ← SearchService/Event, Search/Event, Event/GetEvents |
+| GET `/events/nearby` | account | authenticated | `Event::PlayAmtgard`. cost 5. Scope `account` because lint OP-07 allows scope public only with policy `public` or `link_token` (P2-05). ← Event/PlayAmtgard |
 | GET `/events/copy-sources` | events:write | org(scope from query, create) | `ListCopySourceEvents`, drafts filtered |
 | POST `/events` | events:write | authenticated, then the handler authorizes the one chosen owner scope: kingdom(create) or park(create). **User decision 2026-12-02: events are for officers; exactly one of `kingdom_id` or `park_id` is required, so there are no personal or unit events (422)** | `CreateEvent`, or `CreateEventWithCopy` when `copy_from` is present (the source must be visible to the actor and kingdom- or park-owned). Idempotency required |
 | GET `/events/{event_id}` | - | public | Draft → 404 unless manager. Seeing drafts is an officer-tier power: an ORK admin whose key lacks `admin:read` still sees them (R-05 ruling, P2-28). Creator id is O. ← Event/GetEvent |
@@ -291,8 +291,8 @@ A principality is a kingdom with `parent_kingdom_id`. There is no separate resou
 | GET `/events/{event_id}/embed` | - | public | `EventEmbed::GetPublishedScheduleEmbed`. `Access-Control-Allow-Origin: *`. cache 300 |
 | GET `…/occurrences/{occ}/staff` | - | public | Role and persona P; flags O |
 | POST `…/staff`, DELETE `…/staff/{staff_id}` | events:write | event.cap(create) | `AddEventStaff` / `RemoveEventStaff` |
-| GET `/occurrences/rsvp-counts` | - | public | `?ids=` (≤ 100). `GetRsvpCountsBatch`. cache 60 |
-| GET `…/occurrences/{occ}/rsvps` | events:write | event.cap(manage or attendance) | Named list incl. waiver flag. `GetRsvpList` |
+| GET `/occurrences/rsvp-counts` | - | public | `?ids=` (≤ 100). `GetRsvpCountsBatch`. cache 60. ← Event/GetRsvpCounts |
+| GET `…/occurrences/{occ}/rsvps` | events:write | event.cap(manage or attendance) | Named list incl. waiver flag. `GetRsvpList`. ← Event/GetRsvpList, Event/GetRsvpStatus (another player's status is officer-only in v2; W-27) |
 | PUT/DELETE `…/occurrences/{occ}/rsvps/me` | rsvps:write | authenticated | `SetRsvp` / `WithdrawRsvp` for the actor. The response includes the actor's status and counts |
 | DELETE `…/occurrences/{occ}/rsvps/{player_id}` | events:write | event.cap(manage or attendance) | `RemoveRsvp` |
 | GET `…/occurrences/{occ}/dietary-summary` | events:write | event.cap(feast) | `GetDietarySummaryForOccurrence`, behind the website's `CanManageFeast` set (schedule-only staff are refused; R-05 ruling). Rows flagged anonymous are not listed: they are collapsed into a `meta` aggregate, so persona sort order cannot re-identify them. Allergens are `[{name, severity}]` with severity `none`, `mild` or `severe` (R-05 rulings). One row per person (P2-16) |
@@ -338,7 +338,7 @@ Viewer is always the Principal. `RecommendationVisibility` filters every list an
 
 | Method and path | Scope | Policy | Notes |
 |---|---|---|---|
-| GET `/recommendations` | recommendations:read | key | `x-ork-person-level: true`. pg. Exactly one of `?kingdom_id=\|park_id=\|player_id=` (422 otherwise) `&include_dismissed=`. When the scope kingdom's `AwardRecsPublic` is off, the handler requires `kingdom(create)` through `Context::authorize` (401 without an actor, 403 otherwise). `PlayerAwardRecommendationsPage` with `Token` and `RequestedBy` from the Principal, never `Search`; the cursor carries the domain offset (P2-13). `include_dismissed=true` needs `kingdom(create)`. A kingdom whose statistics rollup (`IncludePrincipalityInStatistics`) includes any private principality is officer-only (`kingdom(create)` on the parent) for its kingdom scope (R-15 ruling; stricter than the website). cost 5. ← Report/PlayerAwardRecommendations |
+| GET `/recommendations` | recommendations:read | key | `x-ork-person-level: true`. pg. Exactly one of `?kingdom_id=\|park_id=\|player_id=` (422 otherwise) `&include_dismissed=`. When the scope kingdom's `AwardRecsPublic` is off, the handler requires `kingdom(create)` through `Context::authorize` (401 without an actor, 403 otherwise). `PlayerAwardRecommendationsPage` with `Token` and `RequestedBy` from the Principal, never `Search`; the cursor carries the domain offset (P2-13). `include_dismissed=true` needs `kingdom(create)`. A kingdom whose statistics rollup (`IncludePrincipalityInStatistics`) includes any private principality is officer-only (`kingdom(create)` on the parent) for its kingdom scope (R-15 ruling; stricter than the website). cost 5. ← Report/PlayerAwardRecommendations, Report/PlayerAwardRecommendationsPage |
 | GET `/recommendations/count` | recommendations:read | authenticated | `PlayerAwardRecommendationsCount`. On a private kingdom a non-officer gets their own count (`mine_only: true`), as the website does |
 | GET `/recommendations/deleted` | recommendations:read | org(scope, create) | `DeletedAwardRecommendations` |
 | GET `/recommendations/peers` | recommendations:read | authenticated | `GetPeerAwardRecommendations`. Not gated by `AwardRecsPublic` (website parity, R-15 ruling; H-02 lists it) |
@@ -500,10 +500,11 @@ The per-question answer check is not ported as an open oracle. `POST /qual-open-
 |---|---|---|
 | GET `/bonus-credit-categories` (`?scope_type=&scope_id=&archived=`; `scope_type` is `kingdom` or `park`, as the controller's options), POST `/bonus-credit-categories`, POST `/bonus-credit-categories/{id}/archive`, `/restore` | credits:read / credits:write | domain |
 | GET `/bonus-credit-categories/{id}/credits` (`?park_id=` or `?kingdom_id=`: the host page; a park wins when both are given, R19-3 open), `/allowance` (required `?player_id=` plus `?scope_type=&scope_id=` for the host page), `/adoptions` | credits:read | domain (`adoptions`: admin; an ORK admin passes without `admin:read`, website parity) |
-| PUT/DELETE `/kingdoms/{kingdom_id}/bonus-credit-adoptions/{category_id}` | credits:write | domain |
+| PUT/DELETE `/kingdoms/{kingdom_id}/bonus-credit-adoptions/{bonus_credit_category_id}` | credits:write | domain. Path parameter renamed from the planned `{category_id}` (W-22 deviation 2, ruling 13) |
 | GET/PUT `/kingdoms/{kingdom_id}/bonus-credit-outside-setting` | credits:read / credits:write | domain |
 | GET `/kingdoms/{kingdom_id}/bonus-credit-granters` | credits:read | domain. A caller the wrapper refuses gets 403 where the website sends an empty list (stricter, R-19) |
-| POST/DELETE `/kingdoms/{kingdom_id}/bonus-credit-granters[/{granter_id}]` | credits:write | domain |
+| POST `/kingdoms/{kingdom_id}/bonus-credit-granters` | credits:write | domain |
+| DELETE `/kingdoms/{kingdom_id}/bonus-credit-granters/{granter_id}` | credits:write | kingdom(create) over the `bonus_granter` fact (parent `path.kingdom_id`), not `domain` (W-22 deviation 1, ruling 12; P3-45d). A masked admin without `admin:write` gets 403 `insufficient_scope` here and `forbidden` on the `domain` routes (RT-33) |
 | GET `/players/{player_id}/bonus-credits` | credits:read | self_or_officer (P2-07); the wrapper then also requires that an officer caller may grant at the player's home park or kingdom (`canGrant`), so the two intersect and a non-officer granter whom the website allows is refused (stricter). `include_revoked` needs player.officer(edit), checked through `Context::authorize`; the player themself asking for it is 403 (the website ignores the flag). Capped at 500 |
 | POST `/players/{player_id}/bonus-credits` | credits:write | domain. Idempotency required |
 | PATCH/DELETE `/bonus-credits/{id}` | credits:write | domain |
@@ -526,21 +527,24 @@ All `admin` policy unless stated. Key lifecycle is deliberately absent (Admin UI
 | GET `/admin/reports/inactive-kingdoms`, `/inactive-parks`, `/park-activity`, `/new-player-attendance-by-kingdom` | admin:read | cost 5, server cache 600. Operation ids shipped as `listAdminReport…`; renaming to the mechanical `listAdminReports…` (and `include_retired` to `include_inactive` on park-activity) is open before publishing (R21-1, R21-2) |
 | GET `/admin/global-admins` | admin:read | Shared grants handler (W-08); `admin:read`, like the other admin reads, now that the row has no write (U-P3-1). ~~POST/DELETE `/admin/global-admins[/{authorization_id}]`~~: granting and revoking global admin is Admin UI only (U-P3-1, 2026-12-01; section 20) |
 | GET `/admin/permissions` | admin:read | `?scope_type=&scope_id=`. Admin only; kingdom, park, event and unit officers use the scoped `…/authorizations` lists (one scope per operation) |
-| POST/PATCH/DELETE `/awards[/{award_id}]` | admin:write | Global catalogue; new domain methods (the legacy edit never persists) |
+| POST/PATCH/DELETE `/awards[/{award_id}]` | admin:write | Global catalogue; own bound SQL in `ApiDataAwardCatalog` (the legacy edit never persists). POST: **Idempotency required** (`x-ork-idempotent: required`; a retry with a fresh key is a 409 anyway, the name being unique). The names the domain finds awards by (`ApiDataAwardCatalog::RESERVED_NAMES`: Custom Title, Custom Award, Defender, Master, Weaponmaster, Apprentice, Esquire) cannot be taken by a create or rename (409, case and spacing ignored), and an award holding one keeps its name, peerage and office and is never deleted (409; wave 3D review I-1). `deprecated` is informational only (nothing refuses a deprecated award). DELETE is 409 while any kingdom award, player award, custom title, court award or recommendation refers to it. The writes, and the kingdom-award create's existence check, run under one named lock; a lock wait that runs out is 503 `busy` |
 
 ## 20. Not ported
 
 | v1 surface | Why |
 |---|---|
 | `Game/*`, `Tournament/*` writes, `DataSet` | Legacy or broken; deprecated module |
+| Legacy `Tournament/*` reads (`GetBrackets`, `GetMatches`, `GetParticipants`) | The legacy tournament module is deprecated, reads included (W-27). A finished tournament's placings are on GET `/reports/tournaments` (← Report/TournamentReport). No production calls in the tally window |
+| Methods that exist only on unmerged branches (the new tournament module's `Tournament/*`, `TournamentExport/*`, `TournamentReport/*`) | Not v1 surface on `master`; the tally rows come from local development servers that share the tally table (W-27). The new module gets its own v2 rows when it merges |
 | `Treasury` ledger, accounts, last-dues removal | Unfinished; dues are `ork_dues` (section 3) |
 | `Principality/*` | Folded into kingdoms |
 | Application registration (`RegisterApplication` family), `XSiteAuthorize` | Replaced by admin-issued keys |
+| The IdP's sign-in handshake (`Authorization/AuthorizeIdp`) | v1 is deprecated without a retirement date (U2), so the IdP's own sign-in handshake stays v1-only until the IdP client migrates; no v2 operation replaces it (H-14 ruling on V-12 F-9). The IdP's claim flow is served by the W-24 IdP routes (`createIdpClaim`, `verifyIdpClaim`; section 21) |
 | Session and credential helper methods on the auth class | Never endpoints; sessions go through section 2 |
 | Password reset (`Authorization/ResetPassword`) | Not in v2.0; website only until a token-based reset exists (decision U17; future item) |
 | Admin maintenance and server health (table optimisation, log purge, the process list, database status, weather health and the weather cache refresh) | Admin UI only (decision E2, 2026-11-24): a leaked admin key must not reach maintenance, by the same reasoning as D17 for key lifecycle |
 | Granting and revoking global admin (`POST`/`DELETE /admin/global-admins`) | Admin UI only (user decision U-P3-1, 2026-12-01): a leaked admin secret key could otherwise mint new global admins, a foothold that survives rotating the key. The read lists stay (section 19) |
-| Static and helper methods exposed by accident (maps, id lists, text folding, SQL fragment builders, cache busters) | Not API |
+| Static and helper methods exposed by accident (maps, id lists, text folding, SQL fragment builders, cache busters), among them `Award/GetMasterAwardIds` and `Award/GetClassParagonMap` | Not API. They return fixed game-rule constants. `Award/GetKnightAwardMap` and `Award/GetParagonAwardIds` have a data equivalent (`GET /awards`, `peerage`) and are mapped there; the master and class-to-paragon sets have none, because five master awards carry no `master` peerage and awards carry no class (W-27) |
 | `GetAwardOptionListHtml`, HTML row and panel actions | Presentation; data equivalents exist |
 | Face lookup and enrolment | Third-party biometric call; out of scope |
 | Recap store and replace, analytics fetch | Job-only (`bin/compute-weekly-recap.php`) |
@@ -584,7 +588,7 @@ Derived from `ork_api_tally` (2026-09-25 onward) for the named consumers. After 
 | Kingdom/GetOfficers, Park/GetOfficers | BlackspireWaiver | GET `/kingdoms/{id}/officers`, `/parks/{id}/officers` |
 | Park/GetParkShortInfo, Park/GetParkDetails | mORK, Listmancer | GET `/parks/{id}` |
 | Park/GetParkDays | mORK, felfrost.ca | GET `/parks/{id}/days` |
-| Search/Kingdom, Search/Park, Search/Unit, Search/Location | web UI | GET `/kingdoms?q=`, `/parks?q=`, `/units?q=`, `/search/locations` |
+| Search/Kingdom, Search/Park, Search/Unit, Search/Location (and SearchService/Kingdom, Park, Unit) | web UI | GET `/kingdoms?q=`, `/parks?q=`, `/units?q=`, `/search/locations` |
 | Map/Geocode | browser clients | GET `/geocode` (login required) |
 | Park/PlayAmtgard | browser clients | GET `/parks/nearby` |
 | Heraldry/GetHeraldryUrl | browser clients | GET `/{entity}/{id}/heraldry` |

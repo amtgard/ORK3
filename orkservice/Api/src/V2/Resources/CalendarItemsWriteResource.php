@@ -52,7 +52,7 @@ final class CalendarItemsWriteResource
             . 'when their authority rests only on the global grant. An Idempotency-Key is optional: without one, a retried request creates a second item. '
             . 'The Location header names the new item.',
         security: [['orkKey' => [], 'bearer' => []]],
-        parameters: [new OA\Parameter(ref: '#/components/parameters/IdempotencyKey')],
+        parameters: [new OA\Parameter(ref: '#/components/parameters/IdempotencyKeyOptional')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/CalendarItemInput')),
         responses: [
             new OA\Response(
@@ -108,7 +108,7 @@ final class CalendarItemsWriteResource
     #[OA\Patch(
         path: '/v2/calendar-items/{calendar_item_id}',
         operationId: 'updateCalendarItem',
-        summary: 'Update a calendar item',
+        summary: 'Change a calendar item',
         description: 'Changes a calendar item and returns it; only the properties you send change, and the park and kingdom never do (`description: null` clears it). '
             . 'Allowed for whoever may create items at the item\'s own park or kingdom (see POST /calendar-items); anyone else gets 403 and an unknown item 404. '
             . 'The merged end must not be before the merged start (422). There is no If-Match: two simultaneous changes of one item, each changing other properties, can overwrite one another.',

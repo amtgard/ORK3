@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+// The compiled spec outgrew the 128M CLI default (json_encode of the full document); the build is a dev tool.
+ini_set('memory_limit', '1G');
+
 /**
  * Builds the v2 API spec and compiled tables from the OpenAPI attributes in
  * orkservice/Api/src/V2 (the spec is the router: no attribute, no route).

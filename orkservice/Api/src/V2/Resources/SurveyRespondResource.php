@@ -29,7 +29,9 @@ use Ork\Api\V2\Support\Values;
  *   PUT  /surveys/{id}/responses/mine      SurveyResponse::submit on its edit path (submitEdit)              -> 200 SurveySubmission
  * Statuses: an ineligible caller is 409 when the survey's state is the reason (closed, not open yet, already answered)
  * and 403 otherwise (outside the audience, banned, ...); a draft is 404 to anyone who does not manage it (the respondent
- * reads' rule); unknown survey 404; answers the survey cannot take 422 with one `errors[]` entry per question.
+ * reads' rule); unknown survey 404; answers the survey cannot take 422 with one `errors[]` entry per question; a submit or
+ * an edit that waits out the respondent's own other submission (the per-respondent lock) 503 `busy` with Retry-After, never
+ * stored under the Idempotency-Key (Phase 3 gate F-3).
  *
  * Ruling (W-19): answering is the player's own act, like sitting a qualification test, so a key that acts as its owner
  * may not start, draft, send, read back or change a response (403). Only a Bearer session answers.
@@ -47,7 +49,7 @@ final class SurveyRespondResource
 {
     /** Said on every respondent route (CL-P3C round 2): what answering leaves behind, and the quota exemption. */
     private const RESPONDENT_DOC = 'Answering leaves no trail tied to the player: a success writes no audit row, the usage counters record the call '
-        . 'under no key and no client, and an Idempotency-Key record keeps no body, key, player or survey and is purged within about an hour. '
+        . 'under no key and no client, the key\'s last-used time and client label are not updated, and an Idempotency-Key record keeps no body (a refusal only its problem type), key, player or survey and is purged within about an hour. '
         . 'So answering does not count toward a key\'s daily quota (the per-minute limits still apply).';
 
     /** The answers text may reach SurveyResponse::MAX_DRAFT_BYTES, and JSON escaping can double it in the body. */
@@ -56,7 +58,7 @@ final class SurveyRespondResource
     #[OA\Post(
         path: '/v2/surveys/{survey_id}/starts',
         operationId: 'createSurveyStart',
-        summary: 'Record that the caller started a survey',
+        summary: 'Record that I started a survey',
         description: 'Records that the caller opened the survey to answer it, as the website does when its runner loads: the completion rate counts '
             . 'these starts. Call it once before showing the questions; a repeat records nothing more. Returns the caller\'s eligibility. '
             . 'Refusals: 409 when the survey is closed, not open yet or already answered; 403 when the caller is outside its audience; '
@@ -86,7 +88,7 @@ final class SurveyRespondResource
     #[OA\Put(
         path: '/v2/surveys/{survey_id}/draft',
         operationId: 'setSurveyDraft',
-        summary: 'Save the caller\'s unsent answers',
+        summary: 'Save my unsent answers',
         description: 'Saves the caller\'s answers so far and the page they are on, replacing their earlier draft, so they can resume later; returns the draft '
             . 'as stored. The answers are checked only on submit. A survey that does not keep drafts stores nothing and answers `saved: false`. '
             . 'While changing a response already sent, send `editing: true`. Refusals: 409 when the survey is closed or not open yet, '
@@ -135,7 +137,7 @@ final class SurveyRespondResource
     #[OA\Post(
         path: '/v2/surveys/{survey_id}/responses',
         operationId: 'createSurveyResponse',
-        summary: 'Send the caller\'s response to a survey',
+        summary: 'Send my response to a survey',
         description: 'Sends the caller\'s answers. The respondent is always the caller; nobody answers for anyone else. `consent` is the data-gate choice and decides what '
             . 'is stored with the answers: `full` links them to the caller\'s ORK record, `partial` keeps only their kingdom and a years-played band, `anonymous` '
             . 'neither, and with the survey\'s data gate off every response is anonymous; the response says what was stored and never carries an id that could '
@@ -143,7 +145,8 @@ final class SurveyRespondResource
             . 'line before the choice). The saved draft is removed. One response per player: a caller who already answered gets 409 (to change answers where '
             . 'the survey allows it, use `PUT /surveys/{survey_id}/responses/mine`). Other refusals: 409 when the survey is closed or not open yet, 403 outside '
             . 'its audience, 422 with one `errors[]` entry per question for answers the survey cannot take; a draft survey is 404 to anyone who does not manage it. '
-            . 'An `Idempotency-Key` is required, so a retry never sends twice. Only a signed-in player answers: a key that acts as its owner is 403. '
+            . 'An `Idempotency-Key` is required, so a retry never sends twice. While another submission of the caller\'s to this survey is still running, '
+            . '503 `busy` with `Retry-After`: send the same request with the same key again (a busy answer is never stored for the key). Only a signed-in player answers: a key that acts as its owner is 403. '
             . 'The Location header names the caller\'s own response, readable while it may still be changed.' . ' ' . self::RESPONDENT_DOC,
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/SurveyId'), new OA\Parameter(ref: '#/components/parameters/IdempotencyKey')],
@@ -166,6 +169,7 @@ final class SurveyRespondResource
             new OA\Response(response: 413, ref: '#/components/responses/Problem413'),
             new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
+            new OA\Response(response: 503, ref: '#/components/responses/Problem503'),
         ],
         x: ['ork-scope' => 'surveys:respond', 'ork-policy' => ['name' => 'authenticated'], 'ork-cost' => 1, 'ork-idempotent' => 'required', 'ork-max-body' => self::MAX_BODY, 'ork-audit' => 'respondent']
     )]
@@ -189,11 +193,11 @@ final class SurveyRespondResource
     #[OA\Get(
         path: '/v2/surveys/{survey_id}/responses/mine',
         operationId: 'getSurveyResponsesMine',
-        summary: 'Get the caller\'s own sent answers',
+        summary: 'Get my sent answers',
         description: 'Returns the answers the caller sent and the consent stored with them, to prefill a change. Only while the caller may still change the '
             . 'response: the survey allows editing and is open, and the response was sent while editing was on. Otherwise, or when the caller has not '
             . 'answered, 404. The response is found by the caller alone; there is no way to name another player\'s. Closing the survey ends editing and '
-            . 'removes the kept answers. Only a signed-in player reads it: a key that acts as its owner is 403.',
+            . 'removes the kept answers. Only a signed-in player reads it: a key that acts as its owner is 403. Like answering, this read is counted under no key and no client and not toward a key\'s daily quota, so usage rows never date the caller\'s answering.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/SurveyId')],
         responses: [
@@ -203,7 +207,7 @@ final class SurveyRespondResource
             new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
-        x: ['ork-scope' => 'surveys:respond', 'ork-policy' => ['name' => 'authenticated'], 'ork-cost' => 1]
+        x: ['ork-scope' => 'surveys:respond', 'ork-policy' => ['name' => 'authenticated'], 'ork-cost' => 1, 'ork-audit' => 'respondent']
     )]
     public function getSurveyResponsesMine(Request $request, Context $ctx): Result
     {
@@ -221,11 +225,12 @@ final class SurveyRespondResource
     #[OA\Put(
         path: '/v2/surveys/{survey_id}/responses/mine',
         operationId: 'replaceSurveyResponsesMine',
-        summary: 'Change the caller\'s sent answers',
+        summary: 'Change my sent answers',
         description: 'Replaces every answer of the caller\'s response with the new set, where the survey allows changing answers, until it closes. The consent, '
             . 'what is stored about the caller and the time first sent stay as they were, and a change never earns a bonus credit. 409 when the caller has no '
             . 'response they may still change (never answered, sent before editing was on, or the survey has closed): a change never creates a first response. '
-            . '422 with one `errors[]` entry per question for answers the survey cannot take; a draft survey is 404 to anyone who does not manage it. Only a signed-in '
+            . '422 with one `errors[]` entry per question for answers the survey cannot take; a draft survey is 404 to anyone who does not manage it. While another '
+            . 'submission of the caller\'s to this survey is still running, 503 `busy` with `Retry-After`. Only a signed-in '
             . 'player answers: a key that acts as its owner is 403.' . ' ' . self::RESPONDENT_DOC,
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/SurveyId')],
@@ -240,6 +245,7 @@ final class SurveyRespondResource
             new OA\Response(response: 413, ref: '#/components/responses/Problem413'),
             new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
+            new OA\Response(response: 503, ref: '#/components/responses/Problem503'),
         ],
         x: ['ork-scope' => 'surveys:respond', 'ork-policy' => ['name' => 'authenticated'], 'ork-cost' => 1, 'ork-max-body' => self::MAX_BODY, 'ork-audit' => 'respondent']
     )]

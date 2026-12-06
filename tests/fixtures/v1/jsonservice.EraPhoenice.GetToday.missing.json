@@ -1,0 +1,15 @@
+{
+    "request": {
+        "Action": "EraPhoenice/GetToday"
+    },
+    "problems": [],
+    "payload": {
+        "ok": "<bool>",
+        "date": "<string>",
+        "ep": "<object>",
+        "imperium": "<object>",
+        "holiday": "<null>",
+        "last_holiday": "<object>",
+        "next_holiday": "<object>"
+    }
+}

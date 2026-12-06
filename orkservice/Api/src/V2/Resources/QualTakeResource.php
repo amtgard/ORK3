@@ -114,7 +114,7 @@ final class QualTakeResource
     #[OA\Post(
         path: '/v2/qual-open-attempts/{qual_open_attempt_id}/answers',
         operationId: 'createQualOpenAttemptAnswer',
-        summary: 'Submit your answers to a test',
+        summary: 'Submit my answers to a test',
         description: 'Grades your open attempt and records it. Send one entry for every question the attempt served, and no other, picking only that question\'s '
             . 'served options (exactly one for `single`, one or more for `multi`, all or nothing), and for a question you checked exactly the options you checked '
             . '(a check locks the answer in); anything else is 422 and spends nothing. Submitting spends one of '
@@ -225,7 +225,7 @@ final class QualTakeResource
             . 'filed under your name and shown to the managers; it is not shown back to you. Any signed-in player may report; a key that acts as its owner files it '
             . 'as the owner. An Idempotency-Key is optional and makes a retry file once.',
         security: [['orkKey' => [], 'bearer' => []]],
-        parameters: [new OA\Parameter(ref: '#/components/parameters/QualQuestionId'), new OA\Parameter(ref: '#/components/parameters/IdempotencyKey')],
+        parameters: [new OA\Parameter(ref: '#/components/parameters/QualQuestionId'), new OA\Parameter(ref: '#/components/parameters/IdempotencyKeyOptional')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/QualQuestionReportInput')),
         responses: [
             new OA\Response(response: 204, description: 'The report was filed.'),

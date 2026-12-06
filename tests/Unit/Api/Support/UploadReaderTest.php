@@ -518,6 +518,38 @@ final class UploadReaderTest extends TestCase
         UploadReader::validateOnly(self::putFile(self::image('png')), UploadReader::SURVEY_IMAGE);
     }
 
+    /**
+     * H-13 F-6: GD decodes with the system libgd allocate outside PHP's memory accounting (memory_limit never sees them),
+     * so concurrent large uploads were bounded only by the FPM worker count. Decoding and re-encoding now hold a slot of
+     * the site-wide upload semaphore: with every slot taken, an upload is 503 busy before GD allocates anything.
+     */
+    public function testDecodingHoldsAnUploadSlotAndIsBusyWhenNoneIsFree(): void
+    {
+        $store = new \Ork\Api\RateLimit\ArrayStore();
+        \Ork\Api\Kernel\Context::useShared(new \Ork\Api\RateLimit\Semaphore($store), null, null);
+        try {
+            for ($i = 0; $i < \Ork\Api\RateLimit\Limits::UPLOAD_CONCURRENCY; $i++) {
+                $this->assertTrue($store->add('sem:upload:' . $i, 'other', 30));
+            }
+            $p = $this->problem(503, fn () => UploadReader::read(self::putFile(self::image('png')), UploadReader::HERALDRY));
+            $this->assertSame('busy', $p->errorCode);
+            $this->problem(503, fn () => UploadReader::validateOnly(self::post(['file' => $this->phpFile(self::image('png'))]), UploadReader::SURVEY_IMAGE));
+            // A free slot: the upload runs and gives the slot back.
+            $store->delete('sem:upload:0');
+            $this->assertSame('image/png', UploadReader::read(self::putFile(self::image('png')), UploadReader::HERALDRY)['mime']);
+            $this->assertNull($store->get('sem:upload:0'));
+            // A route wraps the read and the domain's own decode in one slot: the read inside takes no second one.
+            $mime = UploadReader::withSlot(function () use ($store): string {
+                $this->assertNotNull($store->get('sem:upload:0'), 'the route holds the one free slot');
+                return UploadReader::read(self::putFile(self::image('png')), UploadReader::HERALDRY)['mime'];
+            });
+            $this->assertSame('image/png', $mime);
+            $this->assertNull($store->get('sem:upload:0'));
+        } finally {
+            \Ork\Api\Kernel\Context::useShared(null, null, null);
+        }
+    }
+
     public function testReaderCreatesNoTempFiles(): void
     {
         // PHP's own temp files (tmpfile, tempnam, php://temp spill-over) are named php*; other processes share the dir

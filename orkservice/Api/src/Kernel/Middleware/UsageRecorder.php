@@ -14,11 +14,15 @@ use Ork\Api\Kernel\Response;
  * 401 from KeyAuth, a 429 and the 500 ErrorBoundary renders are all counted. A 429 is counted in
  * limited_429 only (never also in errors_4xx): error-rate maths adds the columns. Never throws.
  *
- * A route flagged `x-ork-audit: respondent` (survey answering) is counted in the no-key bucket, api_key_id 0, with no client
+ * A route flagged `x-ork-audit: respondent` (survey answering, and since CL-P3D the respondent reads: every `surveys:respond`
+ * route, lint OP-18) is counted in the no-key bucket, api_key_id 0, with no client
  * label (CL-P3C, W-19 follow-up): a personal key's rows are per key and UTC day, and a small app's own `X-Ork-Client` label
  * names it as well as its key does, so either would date its user's anonymous answer to the day. The call is still counted
  * once, so endpoint and day totals are unchanged; it no longer counts toward that key's daily quota (`ApiUsage::calls_today`),
  * which the minute limits still cover.
+ *
+ * The `X-Ork-Client` label is recorded only once RateLimit has charged the request (H-13 F-2); anything refused or
+ * unmatched before that is counted under the empty label, so no unthrottled request can create a new usage row.
  */
 final class UsageRecorder implements Middleware
 {
@@ -57,10 +61,13 @@ final class UsageRecorder implements Middleware
             $this->usage ??= new \ApiUsage();
             $endpoint = is_array($request->route) && isset($request->route['id']) ? (string) $request->route['id'] : 'unmatched';
             $respondent = is_array($request->route) && ($request->route['audit'] ?? null) === 'respondent';
+            // H-13 F-2: the label is part of the row's key, so it is kept only for a request the rate limiter charged; an
+            // unmatched path, a refusal before the limiter (401, 413, ...) or a 429 would otherwise add a row per request.
+            $labelled = !$respondent && $request->rateCharged;
             $this->usage->record_call(
                 self::API_VERSION,
                 $request->principal !== null && !$respondent ? $request->principal->keyId() : 0,
-                $respondent ? '' : (string) ($request->header('x-ork-client') ?? ''),
+                $labelled ? (string) ($request->header('x-ork-client') ?? '') : '',
                 $endpoint,
                 $status,
                 $ms

@@ -86,16 +86,29 @@ final class ApiIdempotencyTest extends TestCase
         $this->assertSame(['ETag' => '"e"'], $r['headers']);
     }
 
+    /**
+     * Scoped to this test's rows: `purge_expired` is global, and parallel suites on the shared database run it too, so
+     * another run may already have removed the aged row (wave 3D review T-1). What is asserted is that the aged row is
+     * gone and the fresh one is kept; the exact count is asserted through `purge_operation` on a unique operation, which
+     * no other run can touch.
+     */
     public function testPurgeExpired(): void
     {
         $a = $this->store->begin_request($this->keyId, 0, 'op', 'key-purge-01', 'h');
-        global $DB;
-        $DB->Clear();
-        $DB->id = $a['id'];
-        $DB->old = date('Y-m-d H:i:s', time() - 30 * 3600);
-        $DB->Execute('UPDATE ' . DB_PREFIX . 'api_idempotency SET created_at = :old WHERE api_idempotency_id = :id');
-        $this->assertGreaterThanOrEqual(1, $this->store->purge_expired(24));
-        $this->assertSame([], $this->row('op', 'key-purge-01'));
+        $young = $this->store->begin_request($this->keyId, 0, 'op', 'key-purge-02', 'h');
+        $this->ageRecord($a['id'], 30 * 3600);
+        $this->assertGreaterThanOrEqual(0, $this->store->purge_expired(24));
+        $this->assertSame([], $this->row('op', 'key-purge-01'), 'the aged row is gone');
+        $this->assertNotSame([], $this->row('op', 'key-purge-02'), 'the fresh row is kept');
+        $this->assertGreaterThan(0, $young['id']);
+
+        $op = 'purge-' . $this->keyId;
+        $old = $this->store->begin_request($this->keyId, 0, $op, 'key-purge-03', 'h');
+        $this->store->begin_request($this->keyId, 0, $op, 'key-purge-04', 'h');
+        $this->ageRecord($old['id'], 2 * 3600); // younger than the 24 h global purge, older than this purge's hour
+        $this->assertSame(1, $this->store->purge_operation($op, 3600));
+        $this->assertSame([], $this->row($op, 'key-purge-03'));
+        $this->assertNotSame([], $this->row($op, 'key-purge-04'));
     }
 
     private function ageRecord(int $id, int $seconds): void

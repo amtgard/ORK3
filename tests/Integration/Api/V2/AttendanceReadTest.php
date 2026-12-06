@@ -127,6 +127,41 @@ final class AttendanceReadTest extends ApiTestCase
         $this->assertArrayNotHasKey('note', $cby[$this->att['stranger']]);
     }
 
+    /**
+     * H-13 F-4: a player's attendance list named a draft event (id, name and occurrence) to any key holder, while every
+     * other list hides drafts (P2-28). Hidden unless the caller may see the draft; published events are unchanged.
+     */
+    public function testPlayerAttendanceHidesADraftEventFromThoseWhoMayNotSeeIt(): void
+    {
+        $w = $this->w;
+        // A legacy row naming only the draft's occurrence (event_id 0) must not show it either.
+        $occOnly = $this->attend($w->eventOfficer, '2026-10-03', $w->park, $w->kingdom, ['class_id' => 4, 'event_calendardetail_id' => $w->draftOcc]);
+        $r = $this->get("/v2/players/{$w->eventOfficer}/attendance", ['key' => self::READ_KEY]);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $by = array_column($this->json($r)['data'], null, 'attendance_id');
+        $this->assertNull($by[$occOnly]['occurrence_id']);
+        $this->assertArrayHasKey($this->att['draft'], $by);
+        $this->assertNull($by[$this->att['draft']]['event_id']);
+        $this->assertNull($by[$this->att['draft']]['event_name']);
+        $this->assertNull($by[$this->att['draft']]['occurrence_id']);
+        $draftName = (string) $this->pdo->query('SELECT name FROM ' . DB_PREFIX . 'event WHERE event_id = ' . (int) $w->draft)->fetchColumn();
+        $this->assertNotSame('', $draftName);
+        $this->assertStringNotContainsString($draftName, (string) $r->body);
+
+        // A published event still shows.
+        $s = $this->get("/v2/players/{$w->stranger}/attendance", ['key' => self::READ_KEY]);
+        $sby = array_column($this->json($s)['data'], null, 'attendance_id');
+        $this->assertSame($w->published, $sby[$this->att['evt']]['event_id']);
+        $this->assertSame($w->publishedOcc, $sby[$this->att['evt']]['occurrence_id']);
+        $this->assertNotNull($sby[$this->att['evt']]['event_name']);
+
+        // The draft's creator may see it, so they still get it.
+        $c = $this->get("/v2/players/{$w->eventOfficer}/attendance", ['key' => self::READ_KEY, 'actor' => $w->creator]);
+        $cby = array_column($this->json($c)['data'], null, 'attendance_id');
+        $this->assertSame($w->draft, $cby[$this->att['draft']]['event_id']);
+        $this->assertSame($draftName, $cby[$this->att['draft']]['event_name']);
+    }
+
     public function testParkAttendanceEmptyDateUnknownParkAndBadDate(): void
     {
         $w = $this->w;

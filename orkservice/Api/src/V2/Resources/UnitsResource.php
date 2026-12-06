@@ -55,7 +55,7 @@ final class UnitsResource
             'ork-policy' => ['name' => 'public'],
             'ork-cost' => 1,
             'ork-cache' => 300,
-            'ork-replaces' => ['Search/Unit'],
+            'ork-replaces' => ['Search/Unit', 'SearchService/Unit'],
         ]
     )]
     public function list(Request $request, Context $ctx): Result

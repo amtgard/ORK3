@@ -34,7 +34,7 @@ final class MeExtrasResource
         description: 'Returns the signed-in player\'s notifications that have not been dismissed, newest first, one page at a time. '
             . '`meta.unread` is the number of unread notifications in total, not only on this page. Reading never marks a notification '
             . 'read: use `POST /v2/me/notifications/read` for that. Pages are stable: notifications arriving while a client pages '
-            . 'through never repeat or shift a row.',
+            . 'through never repeat or shift a row. Dismissed notifications are never counted. There is no route to mark a single notification read: mark them all read, or dismiss one.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/Limit'), new OA\Parameter(ref: '#/components/parameters/Cursor')],
         responses: [
