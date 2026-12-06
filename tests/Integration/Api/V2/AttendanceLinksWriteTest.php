@@ -303,7 +303,10 @@ final class AttendanceLinksWriteTest extends ApiTestCase
             $this->pdo->query('SELECT RELEASE_LOCK(' . $this->pdo->quote($name) . ')')->fetchColumn();
         }
         $this->assertSame(201, $this->signIn($token, ['class_id' => $w->classA], $w->attendee)->status);
+        // Released after the sign-in (seen from another connection; GET_LOCK is re-entrant on the kernel's own).
+        $this->assertSame(1, (int) $this->pdo->query('SELECT IS_FREE_LOCK(' . $this->pdo->quote($name) . ')')->fetchColumn());
         $this->assertProblem($this->signIn($token, ['class_id' => $w->classB], $w->attendee), 409, 'conflict');
+        $this->assertSame(1, (int) $this->pdo->query('SELECT IS_FREE_LOCK(' . $this->pdo->quote($name) . ')')->fetchColumn(), 'released after a refusal too');
         $this->assertCount(1, $this->rowsOf($w->attendee));
     }
 

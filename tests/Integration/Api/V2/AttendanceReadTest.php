@@ -134,9 +134,12 @@ final class AttendanceReadTest extends ApiTestCase
     public function testPlayerAttendanceHidesADraftEventFromThoseWhoMayNotSeeIt(): void
     {
         $w = $this->w;
+        // A legacy row naming only the draft's occurrence (event_id 0) must not show it either.
+        $occOnly = $this->attend($w->eventOfficer, '2026-10-03', $w->park, $w->kingdom, ['class_id' => 4, 'event_calendardetail_id' => $w->draftOcc]);
         $r = $this->get("/v2/players/{$w->eventOfficer}/attendance", ['key' => self::READ_KEY]);
         $this->assertSame(200, $r->status, (string) $r->body);
         $by = array_column($this->json($r)['data'], null, 'attendance_id');
+        $this->assertNull($by[$occOnly]['occurrence_id']);
         $this->assertArrayHasKey($this->att['draft'], $by);
         $this->assertNull($by[$this->att['draft']]['event_id']);
         $this->assertNull($by[$this->att['draft']]['event_name']);

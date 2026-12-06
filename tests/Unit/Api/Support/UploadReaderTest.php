@@ -538,6 +538,13 @@ final class UploadReaderTest extends TestCase
             $store->delete('sem:upload:0');
             $this->assertSame('image/png', UploadReader::read(self::putFile(self::image('png')), UploadReader::HERALDRY)['mime']);
             $this->assertNull($store->get('sem:upload:0'));
+            // A route wraps the read and the domain's own decode in one slot: the read inside takes no second one.
+            $mime = UploadReader::withSlot(function () use ($store): string {
+                $this->assertNotNull($store->get('sem:upload:0'), 'the route holds the one free slot');
+                return UploadReader::read(self::putFile(self::image('png')), UploadReader::HERALDRY)['mime'];
+            });
+            $this->assertSame('image/png', $mime);
+            $this->assertNull($store->get('sem:upload:0'));
         } finally {
             \Ork\Api\Kernel\Context::useShared(null, null, null);
         }

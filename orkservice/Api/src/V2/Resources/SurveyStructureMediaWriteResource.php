@@ -115,9 +115,12 @@ final class SurveyStructureMediaWriteResource
     public function createImage(Request $request, Context $ctx): Result
     {
         $surveyId = (int) $request->params['survey_id'];
-        $upload = UploadReader::validateOnly($request, UploadReader::SURVEY_IMAGE);
         $data = $ctx->domain(\ApiDataSurveys::class);
-        $r = SurveyWriteSupport::done($data->add_image($ctx->actorId(), $surveyId, $upload['path']));
+        // One upload slot for the checks and the domain's re-encode (H-13 F-6).
+        $r = UploadReader::withSlot(static function () use ($request, $ctx, $data, $surveyId): array {
+            $upload = UploadReader::validateOnly($request, UploadReader::SURVEY_IMAGE);
+            return SurveyWriteSupport::done($data->add_image($ctx->actorId(), $surveyId, $upload['path']));
+        });
         $id = (int) ($r['ImageId'] ?? 0);
         $row = $id > 0 ? $data->image_row($id) : null;
         if ($row === null) {

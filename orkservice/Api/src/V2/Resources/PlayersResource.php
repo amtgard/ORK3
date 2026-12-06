@@ -139,10 +139,17 @@ final class PlayersResource
 
         // Drafts (P2-28, H-13 F-4): a sign-in at an event the caller may not see keeps its row, without the event.
         $hidden = [];
+        $occEvent = [];
         $items = [];
         foreach ($page['rows'] as $row) {
             $item = self::mapAttendance($row);
             $eventId = (int) ($item['event_id'] ?? 0);
+            $occId = (int) ($item['occurrence_id'] ?? 0);
+            if ($eventId === 0 && $occId > 0) {
+                // a legacy row naming only the occurrence: its event decides
+                $occEvent[$occId] ??= (int) ($ctx->domain(\ApiFacts::class)->occurrence_scope($occId)['event_id'] ?? 0);
+                $eventId = $occEvent[$occId];
+            }
             if ($eventId > 0) {
                 $hidden[$eventId] ??= !EventVisibility::canView($ctx, $eventId);
                 if ($hidden[$eventId]) {

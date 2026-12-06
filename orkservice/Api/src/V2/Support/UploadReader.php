@@ -383,11 +383,34 @@ final class UploadReader
         return $mime;
     }
 
-    /** Runs image work holding an `upload` semaphore slot (503 busy when none is free); unguarded with no kernel wired. */
+    /** Nesting depth of slot(): an inner call runs inside the slot its caller already holds. */
+    private static int $slotDepth = 0;
+
+    /**
+     * Runs $work holding one `upload` semaphore slot (503 busy when none is free; unguarded with no kernel wired). Upload
+     * routes wrap the read AND the domain call that decodes the image again (SetImage, SetHeraldry, SetBanner, the survey
+     * image re-encode), so the slot bounds every GD buffer of the request; read() and validateOnly() inside it take no
+     * second slot.
+     */
+    public static function withSlot(callable $work): mixed
+    {
+        return self::slot($work);
+    }
+
     private static function slot(callable $work): mixed
     {
         $semaphore = \Ork\Api\Kernel\Context::sharedSemaphore();
-        return $semaphore === null ? $work() : $semaphore->guard('upload', \Ork\Api\RateLimit\Limits::UPLOAD_CONCURRENCY, $work);
+        if ($semaphore === null || self::$slotDepth > 0) {
+            return $work();
+        }
+        return $semaphore->guard('upload', \Ork\Api\RateLimit\Limits::UPLOAD_CONCURRENCY, static function () use ($work): mixed {
+            self::$slotDepth++;
+            try {
+                return $work();
+            } finally {
+                self::$slotDepth--;
+            }
+        });
     }
 
     /** Decodes after checking the declared dimensions; 415 when GD cannot, 413 when it is too big to try. */
