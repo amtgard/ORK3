@@ -778,6 +778,65 @@ class Controller_PlayerAjax extends Controller
         exit;
     }
 
+    // ---- Org structure: the caller's own name/email sharing consent ----
+    //
+    // POST name / email, each 'default' or '' (unset = NULL), '1' (share) or
+    // '0' (do not share); a missing key keeps its stored value. Only ever the
+    // session user's own row: any mundane_id/user_id in the request is ignored.
+    // POST + CSRF (X-CSRF-Token header or csrf_token field, the per-session
+    // token from Controller::_csrfToken()).
+    public function setorgconsent($p = null)
+    {
+        header('Content-Type: application/json');
+        if (!isset($this->session->user_id)) {
+            echo json_encode(['ok' => false, 'error' => 'Not logged in']);
+            exit;
+        }
+        $this->load_model('OrgStructure');
+        $isPost = (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST');
+        $sent   = (string)($_SERVER['HTTP_X_CSRF_TOKEN'] ?? ($_POST['csrf_token'] ?? ''));
+        $csrfOk = $sent !== '' && hash_equals($this->_csrfToken(), $sent);
+        echo json_encode(self::org_consent_payload($this->OrgStructure, (int)$this->session->user_id, $_POST, $isPost, $csrfOk));
+        exit;
+    }
+
+    /** @return array{ok:bool, error?:string, consent?:array{name:?int,email:?int}} */
+    public static function org_consent_payload($org, int $uid, array $post, bool $isPost, bool $csrfOk): array
+    {
+        if ($uid <= 0) {
+            return ['ok' => false, 'error' => 'You must be signed in.'];
+        }
+        if (!$isPost) {
+            return ['ok' => false, 'error' => 'This action must be requested with POST.'];
+        }
+        if (!$csrfOk) {
+            return ['ok' => false, 'error' => 'Invalid or expired request token. Reload the page and try again.'];
+        }
+        $current = $org->own_consent($uid);
+        $values  = [];
+        foreach (['name', 'email'] as $k) {
+            if (!array_key_exists($k, $post)) {
+                $values[$k] = $current[$k] ?? null;
+                continue;
+            }
+            $v = is_string($post[$k]) ? strtolower(trim($post[$k])) : $post[$k];
+            if ($v === null || $v === '' || $v === 'default') {
+                $values[$k] = null;
+            } elseif ($v === '1' || $v === 1) {
+                $values[$k] = 1;
+            } elseif ($v === '0' || $v === 0) {
+                $values[$k] = 0;
+            } else {
+                return ['ok' => false, 'error' => 'Sharing choices must be default, 1 (share) or 0 (do not share).'];
+            }
+        }
+        $r = $org->set_own_consent($uid, $values['name'], $values['email']);
+        if (empty($r['ok'])) {
+            return ['ok' => false, 'error' => (string)($r['error'] ?? 'Your sharing choices could not be saved.')];
+        }
+        return ['ok' => true, 'consent' => $org->own_consent($uid)];
+    }
+
     // ---- Recommendation seconds ----
 
     public function add_second($p = null)

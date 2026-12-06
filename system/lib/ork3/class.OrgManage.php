@@ -53,6 +53,9 @@ class OrgManage
 
     private const AICOM_SLUG = 'aicom';
 
+    /** Ended terms per seat returned as Forest() history. */
+    private const HISTORY_PER_SEAT = 10;
+
     /** Free-text fields recorded in the audit only as a "[set:length]" marker. */
     private const AUDIT_FREE_TEXT = array('bio', 'photo_url');
 
@@ -87,6 +90,19 @@ class OrgManage
         $ids = array_keys($this->_rights($actorId)['edit']);
         sort($ids);
         return $ids;
+    }
+
+    /**
+     * Whether the actor may open the admin tool at all: an ORK admin, or a
+     * current holder of a flagged manual seat. That is every actor with an
+     * editable seat, plus a delegate whose flagged seat has no descendants
+     * yet (they still need the tool to add the first seat beneath it).
+     */
+    public function HasToolAccess(int $actorId): bool
+    {
+        $rights = $this->_rights($actorId);
+        // An admin has access even before any seat exists.
+        return $rights['admin'] || !empty($rights['attach']);
     }
 
     /* ------------------------------------------------------------------
@@ -272,9 +288,18 @@ class OrgManage
         if ($mundaneId <= 0) {
             return $this->_deny('Choose a player.');
         }
-        foreach ($this->_store()->_ListHolders(array($seatId), true) as $h) {
-            if ($h['mundane_id'] === $mundaneId) {
-                return $this->_deny('That player already holds this seat.');
+        if (!self::_isDate($startDate)) {
+            return $this->_deny('The start date must be a valid date (YYYY-MM-DD).');
+        }
+        // The new term is open-ended from $startDate, so it overlaps any row
+        // for this player on this seat that has no end, or ends on/after it:
+        // that covers a current term and a scheduled (upcoming) one. A term
+        // that ended before $startDate does not block re-assignment.
+        foreach ($this->_store()->_ListHolders(array($seatId), false) as $h) {
+            if ($h['mundane_id'] === $mundaneId && ($h['end_date'] === null || $h['end_date'] >= $startDate)) {
+                return $this->_deny($h['start_date'] > date('Y-m-d')
+                    ? 'That player is already scheduled to hold this seat.'
+                    : 'That player already holds this seat for those dates. End the current term first.');
             }
         }
         $row = array_merge($opts, array('seat_id' => $seatId, 'mundane_id' => $mundaneId, 'start_date' => $startDate));
@@ -387,6 +412,21 @@ class OrgManage
         // Consent applies wherever the player appears; v1 org data is global.
         $this->_bust('global', 0);
         return array('ok' => true, 'id' => $mundaneId);
+    }
+
+    /**
+     * The CALLER's own consent, for their settings form. Like SetOwnConsent()
+     * there is no target parameter: pass the session user.
+     *
+     * @return array{name:?int, email:?int} null = unset
+     */
+    public function OwnConsent(int $mundaneId): array
+    {
+        if ($mundaneId <= 0) {
+            return array('name' => null, 'email' => null);
+        }
+        $got = $this->_store()->_GetConsent(array($mundaneId));
+        return $got[$mundaneId] ?? array('name' => null, 'email' => null);
     }
 
     /* ------------------------------------------------------------------
@@ -503,9 +543,11 @@ class OrgManage
      * (editable=true). Anyone else: [].
      *
      * Each node: the seat row plus editable, can_add_children, holders
-     * (current, manual seats), monarch (officer seats: the resolved Monarch,
-     * read-only, or null when vacant) and children. Holder email and real
-     * names are included for admins only.
+     * (manual seats: current holders, then scheduled ones whose start_date is
+     * still ahead; each row carries `scheduled` bool), history (manual seats:
+     * up to HISTORY_PER_SEAT ended terms, most recently ended first), monarch
+     * (officer seats: the resolved Monarch, read-only, or null when vacant)
+     * and children. Holder email and real names are included for admins only.
      */
     public function Forest(int $actorId, array $scope): array
     {
@@ -533,12 +575,39 @@ class OrgManage
                 $hasOfficer = true;
             }
         }
-        $holders = array();
+        // "Current" comes from the store (its CURDATE rule); every other row is
+        // either scheduled (not started yet) or ended. A non-current row with
+        // no end date, or one starting after today, can only be scheduled.
+        $currentIds = array();
         foreach ($this->_store()->_ListHolders($manualIds, true) as $h) {
+            $currentIds[$h['holder_id']] = true;
+        }
+        $today     = date('Y-m-d');
+        $holders   = array();
+        $scheduled = array();
+        $history   = array();
+        foreach ($this->_store()->_ListHolders($manualIds, false) as $h) {
             if (!$admin) {
                 unset($h['email'], $h['given_name'], $h['surname']);
             }
-            $holders[$h['seat_id']][] = $h;
+            if (isset($currentIds[$h['holder_id']])) {
+                $h['scheduled'] = false;
+                $holders[$h['seat_id']][] = $h;
+            } elseif ($h['end_date'] === null || $h['start_date'] > $today) {
+                $h['scheduled'] = true;
+                $scheduled[$h['seat_id']][] = $h;
+            } else {
+                $history[$h['seat_id']][] = $h;
+            }
+        }
+        foreach ($scheduled as $sid => $list) {
+            $holders[$sid] = array_merge($holders[$sid] ?? array(), $list);
+        }
+        foreach ($history as $sid => $list) {
+            usort($list, function ($a, $b) {
+                return array($b['end_date'], $b['holder_id']) <=> array($a['end_date'], $a['holder_id']);
+            });
+            $history[$sid] = array_slice($list, 0, self::HISTORY_PER_SEAT);
         }
         $monarchs = $hasOfficer ? $this->_store()->_ActiveKingdomMonarchs() : array();
 
@@ -550,6 +619,7 @@ class OrgManage
             $s['editable']         = isset($rights['edit'][$id]);
             $s['can_add_children'] = $s['holder_mode'] === 'manual' && isset($rights['attach'][$id]);
             $s['holders']          = $holders[$id] ?? array();
+            $s['history']          = $history[$id] ?? array();
             $s['monarch']          = null;
             if ($s['holder_mode'] === 'officer') {
                 $m = $s['officer_kingdom_id'] !== null ? ($monarchs[$s['officer_kingdom_id']] ?? null) : null;
@@ -774,6 +844,11 @@ class OrgManage
             return array('error' => 'A derived (officer) seat takes its holder from ORK officer data.');
         }
         return array('seat' => $seat);
+    }
+
+    private static function _isDate(string $v): bool
+    {
+        return (bool)preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $v, $m) && checkdate((int)$m[2], (int)$m[3], (int)$m[1]);
     }
 
     private function _deny(string $message): array

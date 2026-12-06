@@ -712,6 +712,125 @@ final class OrgManageTest extends TestCase
         $this->assertSame('T3ORG monarch', $node['monarch']['persona']);
     }
 
+    public function testForestShowsScheduledHoldersAndRecentHistory(): void
+    {
+        $scope = $this->fixture->scope();
+        $current = $this->fixture->createPlayer('fcurrent');
+        $incoming = $this->fixture->createPlayer('fincoming');
+        $past = $this->fixture->createPlayer('fpast');
+        $tomorrow = date('Y-m-d', strtotime('+1 day'));
+        $yesterday = date('Y-m-d', strtotime('-1 day'));
+
+        $curId = $this->hold($this->seat['team'], $current, '2020-01-01');
+        $incId = $this->hold($this->seat['team'], $incoming, $tomorrow);
+        // 12 ended terms: only the 10 most recent come back, newest first.
+        $ended = [];
+        for ($i = 1; $i <= 12; $i++) {
+            $y = 2000 + $i;
+            $ended[$y] = $this->hold($this->seat['team'], $past, $y . '-01-01', $y . '-06-30');
+        }
+        $lastEnded = $this->hold($this->seat['team'], $this->outsider, '2024-01-01', $yesterday);
+
+        $nodes = $this->flatNodes($this->manage->Forest($this->admin, $scope));
+        $team = $nodes[$this->seat['team']];
+        $byId = [];
+        foreach ($team['holders'] as $h) {
+            $byId[$h['holder_id']] = $h;
+        }
+        $this->assertSame([$curId, $incId], array_keys($byId), 'current then scheduled, no ended rows');
+        $this->assertFalse($byId[$curId]['scheduled']);
+        $this->assertTrue($byId[$incId]['scheduled']);
+
+        $history = array_column($team['history'], 'holder_id');
+        $this->assertCount(10, $history, 'history is capped per seat');
+        $this->assertSame($lastEnded, $history[0], 'most recently ended first');
+        $this->assertSame($ended[2012], $history[1]);
+        $this->assertNotContains($ended[2001], $history);
+        $this->assertNotContains($ended[2002], $history);
+        $this->assertSame([], $nodes[$this->seat['ad']]['history']);
+        $this->assertArrayHasKey('email', $team['history'][0], 'admins see full rows');
+
+        // Delegate view: same shape, no emails or real names anywhere.
+        $dNodes = $this->flatNodes($this->manage->Forest($this->delegate, $scope));
+        $dTeam = $dNodes[$this->seat['team']];
+        $this->assertCount(2, $dTeam['holders']);
+        $this->assertCount(10, $dTeam['history']);
+        $this->assertArrayNotHasKey('email', $dTeam['history'][0]);
+        $this->assertArrayNotHasKey('given_name', $dTeam['history'][0]);
+        $this->assertArrayNotHasKey('surname', $dTeam['holders'][1]);
+        $this->assertStringNotContainsString('@', json_encode($dNodes));
+    }
+
+    public function testAssignHolderRejectsDuplicateCurrentOrUpcomingAssignment(): void
+    {
+        $p = $this->fixture->createPlayer('dup');
+        $today = date('Y-m-d');
+        $future = date('Y-m-d', strtotime('+30 days'));
+
+        $this->assertOk($this->manage->AssignHolder($this->admin, $this->seat['team'], $p, $today, []));
+        $this->assertDenied($this->manage->AssignHolder($this->admin, $this->seat['team'], $p, $today, []), 'same seat, current');
+        $this->assertDenied($this->manage->AssignHolder($this->delegate, $this->seat['team'], $p, $future, []), 'open-ended current row overlaps');
+
+        // Upcoming (scheduled) row blocks a second assignment too.
+        $q = $this->fixture->createPlayer('dupnext');
+        $this->assertOk($this->manage->AssignHolder($this->admin, $this->seat['ad'], $q, $future, []));
+        $this->assertDenied($this->manage->AssignHolder($this->admin, $this->seat['ad'], $q, $today, []), 'upcoming row');
+        $this->assertDenied($this->manage->AssignHolder($this->admin, $this->seat['ad'], $q, date('Y-m-d', strtotime('+60 days')), []));
+
+        // An ended earlier term does not block re-assignment.
+        $r = $this->fixture->createPlayer('dupback');
+        $this->hold($this->seat['team'], $r, '2019-01-01', '2019-12-31');
+        $this->assertOk($this->manage->AssignHolder($this->admin, $this->seat['team'], $r, $today, []), 'earlier term ended');
+
+        // A current term with a set end date may be followed by a new term after it.
+        $s = $this->fixture->createPlayer('dupnextterm');
+        $this->hold($this->seat['team'], $s, '2020-01-01', $future);
+        $this->assertDenied($this->manage->AssignHolder($this->admin, $this->seat['team'], $s, $today, []), 'overlaps the running term');
+        $this->assertOk($this->manage->AssignHolder($this->admin, $this->seat['team'], $s, date('Y-m-d', strtotime('+31 days')), []));
+
+        // The same player on a DIFFERENT seat is fine.
+        $this->assertOk($this->manage->AssignHolder($this->admin, $this->seat['treasurer'], $p, $today, []));
+
+        $this->assertDenied($this->manage->AssignHolder($this->admin, $this->seat['team'], $this->outsider, 'not-a-date', []));
+    }
+
+    public function testOwnConsentReadsOnlyTheCaller(): void
+    {
+        $this->assertSame(['name' => null, 'email' => null], $this->manage->OwnConsent($this->delegate));
+        $this->assertOk($this->manage->SetOwnConsent($this->delegate, 1, 0));
+        $this->assertSame(['name' => 1, 'email' => 0], $this->manage->OwnConsent($this->delegate));
+        $this->assertSame(['name' => null, 'email' => null], $this->manage->OwnConsent($this->outsider));
+        $this->assertSame(['name' => null, 'email' => null], $this->manage->OwnConsent(0));
+
+        $params = (new ReflectionMethod(OrgManage::class, 'OwnConsent'))->getParameters();
+        $this->assertCount(1, $params, 'self only: no target parameter');
+    }
+
+    public function testToolAccessAdmitsAdminsAndDelegatesOnly(): void
+    {
+        $this->assertTrue($this->manage->HasToolAccess($this->admin));
+        $this->assertTrue($this->manage->HasToolAccess($this->delegate));
+        $this->assertFalse($this->manage->HasToolAccess($this->outsider));
+        $this->assertFalse($this->manage->HasToolAccess(0));
+
+        // A freshly flagged seat with no descendants yet: its holder must still
+        // reach the tool to add the first seat beneath it.
+        $leafHolder = $this->fixture->createPlayer('leafholder');
+        $leaf = $this->manage->SaveSeat($this->admin, ['parent_seat_id' => $this->seat['board'], 'title' => 'Leaf', 'can_edit_subtree' => 1]);
+        $this->assertOk($leaf);
+        $this->hold($leaf['id'], $leafHolder);
+        $this->assertSame([], $this->manage->EditableSeatIds($leafHolder));
+        $this->assertTrue($this->manage->HasToolAccess($leafHolder));
+
+        // An ended or plain holder gets nothing.
+        $former = $this->fixture->createPlayer('formertool');
+        $this->hold($this->seat['ed'], $former, '2019-01-01', '2019-12-31');
+        $this->assertFalse($this->manage->HasToolAccess($former));
+        $plain = $this->fixture->createPlayer('plaintool');
+        $this->hold($this->seat['ad'], $plain);
+        $this->assertFalse($this->manage->HasToolAccess($plain));
+    }
+
     /* ---------------------------------------------------------- json exposure */
 
     public function testOrgLibsAreNotWhitelistedInTheJsonService(): void
