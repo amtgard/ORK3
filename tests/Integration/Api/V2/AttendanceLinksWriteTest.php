@@ -284,6 +284,30 @@ final class AttendanceLinksWriteTest extends ApiTestCase
     }
 
     /**
+     * H-13 F-5: the duplicate check and the insert ran with no lock between them, and the API has no PHP session to queue
+     * one player's requests, so two simultaneous sign-ins with different classes both passed the check and recorded two
+     * credited rows (the unique key includes class_id). A player's sign-ins are now serialised under a named lock: while
+     * another sign-in of theirs holds it, this one is 503 busy and writes nothing.
+     */
+    public function testASignInWaitsForThePlayersOtherSignIn(): void
+    {
+        $w = $this->w;
+        [, $token] = $this->parkLink();
+        $name = ApiDataAttendance::signin_lock_name($w->attendee);
+        $this->assertSame(1, (int) $this->pdo->query('SELECT GET_LOCK(' . $this->pdo->quote($name) . ', 0)')->fetchColumn());
+        try {
+            $r = $this->signIn($token, ['class_id' => $w->classA], $w->attendee);
+            $this->assertProblem($r, 503, 'busy');
+            $this->assertCount(0, $this->rowsOf($w->attendee));
+        } finally {
+            $this->pdo->query('SELECT RELEASE_LOCK(' . $this->pdo->quote($name) . ')')->fetchColumn();
+        }
+        $this->assertSame(201, $this->signIn($token, ['class_id' => $w->classA], $w->attendee)->status);
+        $this->assertProblem($this->signIn($token, ['class_id' => $w->classB], $w->attendee), 409, 'conflict');
+        $this->assertCount(1, $this->rowsOf($w->attendee));
+    }
+
+    /**
      * CL-P3A: a kingdom link has no park, so the existing-sign-in read (park or occurrence) finds nothing and the domain's own
      * duplicate check (date, park 0, kingdom) refuses the second sign-in: still 409, one row.
      */
