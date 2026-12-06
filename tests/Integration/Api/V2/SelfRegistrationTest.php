@@ -127,6 +127,31 @@ final class SelfRegistrationTest extends ApiTestCase
         $this->assertSame([], $this->w->canaryRows($token), 'the secret reached an audit or idempotency row');
     }
 
+    /**
+     * CL-P3D (W-23 review minor 4): on a database whose clock runs behind PHP's, the domain's reuse check (`expires_at > NOW()`)
+     * hands back a link PHP already counts as expired. The wrapper retires that stale link (never one PHP counts as live) and
+     * asks once more, so the officer gets a fresh link instead of a 500.
+     */
+    public function testALinkExpiredOnPhpsClockIsNeverHandedOutAgain(): void
+    {
+        global $DB;
+        $stale = $this->w->link($this->w->park, $this->w->creator, date('Y-m-d H:i:s', time() - 3600));
+        $DB->Clear();
+        $DB->Execute("SET time_zone = '-12:00'"); // twelve hours behind UTC: well behind PHP's America/Chicago
+        try {
+            $r = $this->createLink($this->w->park, $this->w->creator);
+        } finally {
+            $DB->Clear();
+            $DB->Execute("SET time_zone = 'SYSTEM'");
+        }
+        $this->assertSame(201, $r->status, (string) $r->body);
+        $token = (string) $this->json($r)['data']['link_token'];
+        $this->assertNotSame($stale, $token, 'the stale link is not handed out');
+        $this->assertGreaterThan(14 * 60, strtotime((string) $this->json($r)['data']['expires_at']) - time());
+        $this->assertNull($this->w->linkRow($stale)['used_by'], 'the stale link is retired, not spent');
+        $this->assertLessThan(time(), strtotime((string) $this->w->linkRow($stale)['expires_at']));
+    }
+
     public function testOfficersWithoutCreateAuthorityOverTheParkAreRefusedAndNothingIsMade(): void
     {
         $this->assertProblem($this->createLink($this->w->park, $this->w->farCreator), 403, 'forbidden');

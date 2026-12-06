@@ -30,11 +30,13 @@ final class AccountFlowsResource
         path: '/v2/usernames/{username}/availability',
         operationId: 'getUsernameAvailability',
         summary: 'Check whether a username is free',
-        description: 'Says whether a username can still be taken, so a sign-up or a username change can warn before it is sent (a taken name '
-            . 'is otherwise given a short suffix, or refused with 409 on a change). Names that differ only in letter case or trailing spaces '
+        description: 'Says whether a username can still be taken, so a signed-in player\'s username change can warn before it is sent (a change '
+            . 'to a taken name is refused with 409). A newcomer signing up has no session, so cannot call it: self-registration gives a taken '
+            . 'name a short suffix instead. Names that differ only in letter case or trailing spaces '
             . 'are the same name; your own current username reads as available. The name is 4 to 200 characters with visible characters. '
             . 'Rationed because it reveals whether an account exists: 5 checks an hour per IP address and 30 an hour per player (429 after '
-            . 'that), and 503 when the limit cannot be checked. Needs a signed-in player.',
+            . 'that), and 503 when the limit cannot be checked. The address limit counts every device behind one public address together '
+            . '(shared Wi-Fi, a carrier gateway). Needs a signed-in player.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/Username')],
         responses: [

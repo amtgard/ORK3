@@ -349,10 +349,12 @@ Additional visibility rules:
 | Publishable key | 300/min, 100,000/day | plus 120/min per IP within the key |
 | Secret key | 600/min, 250,000/day | |
 | Login | 10/min per IP, 5 per 15 min per username (a fixed 15-minute window: once spent, the username is refused until the window ends; no exponential back-off, H-05) | independent of the key bucket; also 200 failures/hour per key and a site-wide failure threshold, each raising an alert (5.3) |
-| Self-registration, username availability | 5/hour per IP | username availability also 30/hour per actor |
+| Self-registration, username availability | 5/hour per IP | username availability also 30/hour per actor. Every device behind one public address shares the IP buckets (a park's Wi-Fi, a carrier gateway), so a busy park day signs up at most 5 an hour per network (CL-P3D) |
 | Failed authentication (bad key or token) | 30/min per IP | checked before key and token lookup, so guessing costs no database work |
 
 Each route has a cost class (`x-ork-cost`: 1, 5 or 25). Explorer queries, distance matrices, geocoding and weather archive fetches cost 25 and have their own hard daily caps per actor. Explorer runs keep the existing per-player single-flight lock, 10 second statement timeout and 5,000 row cap, surfaced as `429` with `Retry-After` and `503`.
+
+The client IP of every per-IP bucket (and of the audit rows) is PHP's `REMOTE_ADDR` (`Request::fromGlobals`); the API trusts no forwarding header itself. In the shipped nginx configuration (`nginx.ork3.config`) the `realip` module rewrites it from `CF-Connecting-IP` when the connection comes from a Cloudflare range or the Docker bridge (172.16.0.0/12, the host-side proxy). A proxy that does not pass `CF-Connecting-IP`, or a deployment without those `set_real_ip_from` lines, makes every client share the proxy's address, and with it each per-IP bucket (CL-P3D, W-23 review).
 
 Responses carry `RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Reset`; `429` adds `Retry-After`. If memcached is unreachable the limiter fails open and logs, except the login, self-registration and username-availability buckets, which fail closed; the failed-authentication bucket fails open like the others (ruling I3). Authentication itself always fails closed.
 
