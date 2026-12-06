@@ -36,7 +36,7 @@ final class BonusCreditsCategoriesWriteResource extends BonusCreditsMapping
             . 'refused); an Amtgard-wide category needs an ORK admin, with a key that holds `admin:write`. Names are unique per scope: a live name is 409, and the name of an '
             . 'archived category brings that category back (200, `restored: true`) with the description, amount and repeatable flag sent, instead of making a new one (201). '
             . 'An archived category an automated source (a survey) owns is never brought back this way (409). A category made here is always `manual`: what a survey '
-            . 'credits is set up by the survey\'s credit switch. Send an optional `Idempotency-Key` so a retry makes no second category.',
+            . 'credits is set up by the survey\'s credit switch. Send an optional `Idempotency-Key` so a retry makes no second category. Authority is checked before the kingdom, park or player named is looked up: a caller without authority gets 403 even for one that does not exist, and an ORK admin gets 404.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(

@@ -31,7 +31,7 @@ final class AttendanceLinksResource
         description: 'Returns the unexpired, unrevoked sign-in links (at most 20, latest expiry first) of one park, kingdom or event: '
             . 'pass `scope_type` with `scope_id` for a park or kingdom, or `event_id` for an event (never both). Event staff who hold the '
             . 'attendance flag must also pass the `occurrence_id` they hold it on. Each link\'s secret is `link_token`, shown to '
-            . 'callers the route admits (managers and attendance staff); the response is never cached.',
+            . 'callers the route admits (managers and attendance staff); the response is never cached. A caller with no authority there gets 404 rather than 403, even for a park or kingdom that exists; for event links the route is stricter than the website.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(name: 'scope_type', in: 'query', required: false, description: 'Whether `scope_id` is a park or a kingdom. Give both or neither.', schema: new OA\Schema(type: 'string', enum: ['park', 'kingdom'], example: 'park')),
@@ -106,7 +106,7 @@ final class AttendanceLinksResource
         summary: 'Get what an attendance link is for',
         description: 'Returns where a sign-in link signs players in (park, kingdom or event), its credits and expiry, so a sign-in page '
             . 'can show them before the player signs in. Possession of the token is the authorization; the token is never returned. '
-            . 'A link that is unknown, expired or revoked answers 404.',
+            . 'A link that is unknown, expired or revoked answers 404. The security list shows a key, but none is needed: a call without `X-Ork-Key` is accepted.',
         security: [['orkKey' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/LinkToken')],
         responses: [

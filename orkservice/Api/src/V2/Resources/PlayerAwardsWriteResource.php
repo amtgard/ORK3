@@ -72,7 +72,7 @@ final class PlayerAwardsWriteResource
             . 'has the same ladder award or title at the same rank on the same date the grant is still saved and `duplicate_warning` says so. '
             . 'Only officers with create authority over the player\'s home park (or its kingdom) and ORK admins may call this; a Legend\'s '
             . 'awards only kingdom officers and admins (403). Idempotency-Key is required: a retry with the same key replays the first '
-            . 'response and never grants twice.',
+            . 'response and never grants twice. Pass any `recommendation_id` of a group that `GET /v2/recommendations` returns: the group\'s other recommendations for that award and rank are closed with it. `given_by_id` is the player who conferred the award, usually the Monarch (`GET /v2/kingdoms/{kingdom_id}/officers`).',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/PlayerId'),

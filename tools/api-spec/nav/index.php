@@ -64,7 +64,6 @@ return [
             'recommendations',
             'courts',
             'court-lines',
-            'court-records',
             'player-awards',
             'bonus-credits',
         ],

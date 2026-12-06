@@ -58,7 +58,7 @@ final class SurveyRespondResource
     #[OA\Post(
         path: '/v2/surveys/{survey_id}/starts',
         operationId: 'createSurveyStart',
-        summary: 'Record that the caller started a survey',
+        summary: 'Record that I started a survey',
         description: 'Records that the caller opened the survey to answer it, as the website does when its runner loads: the completion rate counts '
             . 'these starts. Call it once before showing the questions; a repeat records nothing more. Returns the caller\'s eligibility. '
             . 'Refusals: 409 when the survey is closed, not open yet or already answered; 403 when the caller is outside its audience; '
@@ -88,7 +88,7 @@ final class SurveyRespondResource
     #[OA\Put(
         path: '/v2/surveys/{survey_id}/draft',
         operationId: 'setSurveyDraft',
-        summary: 'Save the caller\'s unsent answers',
+        summary: 'Save my unsent answers',
         description: 'Saves the caller\'s answers so far and the page they are on, replacing their earlier draft, so they can resume later; returns the draft '
             . 'as stored. The answers are checked only on submit. A survey that does not keep drafts stores nothing and answers `saved: false`. '
             . 'While changing a response already sent, send `editing: true`. Refusals: 409 when the survey is closed or not open yet, '
@@ -137,7 +137,7 @@ final class SurveyRespondResource
     #[OA\Post(
         path: '/v2/surveys/{survey_id}/responses',
         operationId: 'createSurveyResponse',
-        summary: 'Send the caller\'s response to a survey',
+        summary: 'Send my response to a survey',
         description: 'Sends the caller\'s answers. The respondent is always the caller; nobody answers for anyone else. `consent` is the data-gate choice and decides what '
             . 'is stored with the answers: `full` links them to the caller\'s ORK record, `partial` keeps only their kingdom and a years-played band, `anonymous` '
             . 'neither, and with the survey\'s data gate off every response is anonymous; the response says what was stored and never carries an id that could '
@@ -193,7 +193,7 @@ final class SurveyRespondResource
     #[OA\Get(
         path: '/v2/surveys/{survey_id}/responses/mine',
         operationId: 'getSurveyResponsesMine',
-        summary: 'Get the caller\'s own sent answers',
+        summary: 'Get my sent answers',
         description: 'Returns the answers the caller sent and the consent stored with them, to prefill a change. Only while the caller may still change the '
             . 'response: the survey allows editing and is open, and the response was sent while editing was on. Otherwise, or when the caller has not '
             . 'answered, 404. The response is found by the caller alone; there is no way to name another player\'s. Closing the survey ends editing and '
@@ -225,7 +225,7 @@ final class SurveyRespondResource
     #[OA\Put(
         path: '/v2/surveys/{survey_id}/responses/mine',
         operationId: 'replaceSurveyResponsesMine',
-        summary: 'Change the caller\'s sent answers',
+        summary: 'Change my sent answers',
         description: 'Replaces every answer of the caller\'s response with the new set, where the survey allows changing answers, until it closes. The consent, '
             . 'what is stored about the caller and the time first sent stay as they were, and a change never earns a bonus credit. 409 when the caller has no '
             . 'response they may still change (never answered, sent before editing was on, or the survey has closed): a change never creates a first response. '

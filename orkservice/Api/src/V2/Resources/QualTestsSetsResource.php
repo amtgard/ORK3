@@ -26,8 +26,8 @@ final class QualTestsSetsResource
     /** A question rarely has more than a handful of reports; the domain reader has no LIMIT. */
     private const MAX_REPORTERS = 500;
 
-    private const MANAGE_DOC = 'Only managers of the kingdom may call it: kingdom editors, its Monarch, Regent, Prime Minister and GMR, '
-        . 'players named as test managers, and ORK admins.';
+    private const MANAGE_DOC = 'A kingdom\'s test managers are its editors, its Monarch, Regent, Prime Minister and GMR, the players named as '
+        . 'test managers, and ORK admins; only they may call it.';
 
     private const QUESTION_KINGDOM = ['fact' => 'qual_question', 'id' => 'path.qual_question_id', 'field' => 'kingdom_id'];
 

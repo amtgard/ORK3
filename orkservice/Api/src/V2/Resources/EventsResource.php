@@ -77,7 +77,7 @@ final class EventsResource
         summary: 'Get an event',
         description: 'Returns one event: its name, host kingdom, park and unit, and heraldry. Occurrences (the dated '
             . 'instances) are a separate operation. A draft event answers 404 unless the caller may manage it (the creator, '
-            . 'event officers and staff, admins). No credentials are needed for a published event.',
+            . 'event officers and staff, admins). No credentials are needed for a published event. An ORK admin sees drafts even on a key without `admin:read`.',
         security: [[], ['orkKey' => []], ['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/EventId')],
         responses: [

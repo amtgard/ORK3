@@ -33,7 +33,7 @@ final class SurveysReadResource
     #[OA\Get(
         path: '/v2/surveys',
         operationId: 'listSurveys',
-        summary: 'List the surveys the caller manages or is shared',
+        summary: 'List the surveys I manage or that are shared with me',
         description: 'Without a scope: every survey the caller may manage (their kingdoms\', their principalities\' and their parks\'; '
             . 'every survey for an ORK admin), newest first. With `scope_type` and `scope_id`: the survey list of that kingdom or park page, '
             . 'which also holds the Amtgard-wide and kingdom surveys that reach it (open or closed ones only), marked `access: shared`, '
@@ -106,7 +106,7 @@ final class SurveysReadResource
         summary: 'Get a survey as its managers see it',
         description: 'Returns one survey with every setting (schedule, audience rules, privacy, sharing, runner options), its pages in '
             . 'order with their questions, options and type settings, and its images. Markdown fields come with their rendered HTML. '
-            . 'For the survey\'s managers: officers with create authority over its kingdom or park, and ORK admins. No response data.',
+            . 'For the survey\'s managers: officers with create authority over its kingdom or park, and ORK admins. No response data. A caller who does not manage the survey gets 403 for an existing survey, drafts included, and 404 for an unknown id.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/SurveyId')],
         responses: [
@@ -138,7 +138,7 @@ final class SurveysReadResource
     #[OA\Get(
         path: '/v2/survey-scopes',
         operationId: 'listSurveyScopes',
-        summary: 'List the scopes the caller may create surveys for',
+        summary: 'List the scopes I may create surveys for',
         description: 'Returns every scope the caller may create a survey for: all of Amtgard (ORK admins), each kingdom or '
             . 'principality where they hold create authority, and each park under those or held directly, parks with their kingdom. '
             . 'Empty for a caller who is no such officer. Any signed-in caller may ask. At most 2000 rows; `meta.truncated` says when '
@@ -182,7 +182,7 @@ final class SurveysReadResource
         description: 'Returns the published event occurrences in the survey\'s scope (any event for an Amtgard-wide survey; the '
             . 'kingdom\'s and its principalities\' events; the park\'s events) that start between 12 months ago and 6 months ahead, '
             . 'newest first, at most 100, plus the occurrence the survey is already limited to. Draft events are never offered. '
-            . 'For the survey\'s managers.',
+            . 'For the survey\'s managers. A caller who does not manage the survey gets 403 for an existing survey, drafts included, and 404 for an unknown id.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/SurveyId')],
         responses: [
@@ -217,7 +217,7 @@ final class SurveysReadResource
         description: 'Returns the survey\'s activity log, newest first, one page at a time: who created, edited, opened or closed, '
             . 'cloned, viewed the response rows of, exported, cleared or changed the bonus credits of the survey, and when, with the '
             . 'changed fields or the filters as JSON text. Repeated edits and row views by the same person within 15 minutes are one '
-            . 'entry. For the survey\'s managers.',
+            . 'entry. For the survey\'s managers. A caller who does not manage the survey gets 403 for an existing survey, drafts included, and 404 for an unknown id.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/SurveyId'),

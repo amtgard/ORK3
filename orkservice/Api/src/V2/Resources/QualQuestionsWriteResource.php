@@ -40,8 +40,8 @@ final class QualQuestionsWriteResource
     private const KINGDOM_POLICY = ['name' => 'qualtest.manage', 'kingdom' => 'path.kingdom_id'];
     private const QUESTION_POLICY = ['name' => 'qualtest.manage', 'kingdom' => ['fact' => 'qual_question', 'id' => 'path.qual_question_id', 'field' => 'kingdom_id']];
 
-    private const MANAGE_DOC = 'Only managers of the kingdom may call it: kingdom editors, its Monarch, Regent, Prime Minister and GMR, '
-        . 'players named as test managers, and ORK admins.';
+    private const MANAGE_DOC = 'A kingdom\'s test managers are its editors, its Monarch, Regent, Prime Minister and GMR, the players named as '
+        . 'test managers, and ORK admins; only they may call it.';
 
     #[OA\Post(
         path: '/v2/kingdoms/{kingdom_id}/qual-tests/{type}/questions',
@@ -53,7 +53,7 @@ final class QualQuestionsWriteResource
             . 'and a retired one 409. Give at least two answers, all with different text, at least one correct (exactly one for `single`). '
             . 'An Idempotency-Key is optional: without one, a retried request writes the question twice. The Location header names the question. ' . self::MANAGE_DOC,
         security: [['orkKey' => [], 'bearer' => []]],
-        parameters: [new OA\Parameter(ref: '#/components/parameters/KingdomId'), new OA\Parameter(ref: '#/components/parameters/Type'), new OA\Parameter(ref: '#/components/parameters/IdempotencyKey')],
+        parameters: [new OA\Parameter(ref: '#/components/parameters/KingdomId'), new OA\Parameter(ref: '#/components/parameters/Type'), new OA\Parameter(ref: '#/components/parameters/IdempotencyKeyOptional')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/QualQuestionCreateInput')),
         responses: [
             new OA\Response(
@@ -97,7 +97,7 @@ final class QualQuestionsWriteResource
     #[OA\Patch(
         path: '/v2/qual-questions/{qual_question_id}',
         operationId: 'updateQualQuestion',
-        summary: 'Edit a test question',
+        summary: 'Change a test question',
         description: 'Changes a question and returns it with its answer key; only the properties you send change. Sending `answers` replaces the whole option list, '
             . 'and the result must still be a valid question (at least two distinct answers, a correct one, exactly one for `single`). Sending only the text or '
             . 'the mode keeps the existing options. An edit applies wherever the question already lives, including the live test. The question\'s kingdom, '

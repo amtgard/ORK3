@@ -53,7 +53,7 @@ final class IdpResource
             . 'A nonce the identity provider does not vouch for is 422. Needs a secret key with `idp:integration`, without an actor: a key that acts as its owner, '
             . 'or a Bearer token, gets 403. 503 when outbound mail is not configured. An Idempotency-Key is optional and makes a retry mail once.',
         security: [['orkKey' => []]],
-        parameters: [new OA\Parameter(ref: '#/components/parameters/IdempotencyKey')],
+        parameters: [new OA\Parameter(ref: '#/components/parameters/IdempotencyKeyOptional')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/IdpClaimInput')),
         responses: [
             new OA\Response(response: 204, description: 'The nonce was accepted; a code was mailed if the player can receive one.'),
@@ -85,7 +85,7 @@ final class IdpResource
             . 'Needs a secret key with `idp:integration`, without an actor: a key that acts as its owner, or a Bearer token, gets 403. '
             . 'An Idempotency-Key is optional and makes a retry answer as the first try did.',
         security: [['orkKey' => []]],
-        parameters: [new OA\Parameter(ref: '#/components/parameters/IdempotencyKey')],
+        parameters: [new OA\Parameter(ref: '#/components/parameters/IdempotencyKeyOptional')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/IdpClaimVerificationInput')),
         responses: [
             new OA\Response(response: 200, description: 'The account is linked to the player.', content: new OA\JsonContent(ref: '#/components/schemas/IdpClaimVerificationEnvelope')),

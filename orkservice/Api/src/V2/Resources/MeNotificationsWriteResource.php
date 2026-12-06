@@ -82,7 +82,7 @@ final class MeNotificationsWriteResource
         operationId: 'deleteMyNotifications',
         summary: 'Dismiss all my notifications',
         description: 'Dismisses every notification of the signed-in player that is not dismissed yet, read or unread, as the website\'s "clear all" does. '
-            . 'Only the caller\'s own notifications change, and nothing is erased from anyone else\'s list. Calling it with nothing to dismiss succeeds.',
+            . 'Only the caller\'s own notifications change, and nothing is erased from anyone else\'s list. Calling it with nothing to dismiss succeeds. Unlike other bulk deletes it needs no `?confirm=true`: it dismisses only the caller\'s own notifications, and they can be read again on the website.',
         security: [['orkKey' => [], 'bearer' => []]],
         responses: [
             new OA\Response(response: 204, description: 'Every notification of the player is dismissed.'),

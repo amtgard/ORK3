@@ -69,9 +69,9 @@ final class SurveysWriteResource
             . 'The caller becomes its creator. Needs create authority over the named org: all of Amtgard (ORK admins), a kingdom or principality, or a park; '
             . '`GET /survey-scopes` lists them. A missing `scope_id` for a kingdom or park is 422 (`required`); an unknown one is 404. Everything else (copy, schedule, audience) is set '
             . 'afterwards with `PATCH`, the questions with the page and question routes, and the survey opens with `PUT /surveys/{survey_id}/status`. '
-            . 'An Idempotency-Key is optional: without one, a retried request creates a second survey. The Location header names the new survey.',
+            . 'An Idempotency-Key is optional: without one, a retried request creates a second survey. The Location header names the new survey. The new survey already has its first page (`pages[0]`): add questions to it straight away.',
         security: [['orkKey' => [], 'bearer' => []]],
-        parameters: [new OA\Parameter(ref: '#/components/parameters/IdempotencyKey')],
+        parameters: [new OA\Parameter(ref: '#/components/parameters/IdempotencyKeyOptional')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/SurveyInput')),
         responses: [
             new OA\Response(
@@ -122,7 +122,7 @@ final class SurveysWriteResource
             . 'Copy and options stay editable after the survey has opened; the structure does not (see the page and question routes). The lifecycle status is `PUT /surveys/{survey_id}/status` and the '
             . 'bonus credit is its own route, so neither is a property here. Refusals: 422 for a value the survey cannot hold (an image or event that is not the survey\'s, a close before the open, '
             . 'sharing on a park survey); 409 when the survey\'s state forbids it (moving an opened survey to another org, turning off the ORK-data choice while the survey gives credit, turning on '
-            . 'answer editing on an ORK without the edit secret). For the survey\'s managers.',
+            . 'answer editing on an ORK without the edit secret). For the survey\'s managers. A caller who does not manage the survey gets 403 for an existing survey, drafts included, and 404 for an unknown id.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/SurveyId')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/SurveyPatch')),
@@ -183,7 +183,7 @@ final class SurveysWriteResource
         summary: 'Delete a draft survey',
         description: 'Deletes a survey that is still a draft and has collected no real responses, with its pages, questions, options, images and bonus credit switches; the builder\'s own test '
             . 'responses go with it. The activity log stays as the record that the survey existed. A survey that has been opened, or has a response, is 409: archive it instead '
-            . '(`PUT /surveys/{survey_id}/status`). For the survey\'s managers.',
+            . '(`PUT /surveys/{survey_id}/status`). For the survey\'s managers. A caller who does not manage the survey gets 403 for an existing survey, drafts included, and 404 for an unknown id.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/SurveyId')],
         responses: [
@@ -209,9 +209,9 @@ final class SurveysWriteResource
         summary: 'Clone a survey into a new draft',
         description: 'Copies the survey\'s definition (settings, pages, questions, options and images) into a new draft owned by the caller, titled "Copy of ...", and returns the copy. '
             . 'No response, draft or credit setting is copied. The copy is a separate survey: later changes to either do not reach the other. For the original\'s managers. '
-            . 'An Idempotency-Key is optional: without one, a retried request makes a second copy. The Location header names the new survey.',
+            . 'An Idempotency-Key is optional: without one, a retried request makes a second copy. The Location header names the new survey. A caller who does not manage the survey gets 403 for an existing survey, drafts included, and 404 for an unknown id.',
         security: [['orkKey' => [], 'bearer' => []]],
-        parameters: [new OA\Parameter(ref: '#/components/parameters/SurveyId'), new OA\Parameter(ref: '#/components/parameters/IdempotencyKey')],
+        parameters: [new OA\Parameter(ref: '#/components/parameters/SurveyId'), new OA\Parameter(ref: '#/components/parameters/IdempotencyKeyOptional')],
         responses: [
             new OA\Response(
                 response: 201,
@@ -250,7 +250,7 @@ final class SurveysWriteResource
             . 'Setting the status it already has changes nothing and returns the survey (200), so a retried request is safe. A move the lifecycle does not allow is 409. A change made while another change of this survey\'s status is still running is 503 `busy` with `Retry-After`: send the same request again. Opening checks the whole definition first: every answerable survey needs at least '
             . 'one question that records an answer, each question its prompt, settings and enough options, and each show-if condition a valid earlier source; a survey that fails is 422 with one `errors[]` '
             . 'entry per problem, `survey_questions.<id>` or `survey_pages.<id>`. The first opening locks the structure for good. Opening past a close date that has already passed is 409. '
-            . 'Leaving `open` deletes the saved half-finished answers and the respondents\' edit links; archiving archives the survey\'s bonus credit category (credit already given stays). For the survey\'s managers.',
+            . 'Leaving `open` deletes the saved half-finished answers and the respondents\' edit links; archiving archives the survey\'s bonus credit category (credit already given stays). For the survey\'s managers. A caller who does not manage the survey gets 403 for an existing survey, drafts included, and 404 for an unknown id.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/SurveyId')],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/SurveyStatusInput')),
@@ -282,7 +282,7 @@ final class SurveysWriteResource
         description: 'Permanently deletes every response to the survey (the builder\'s test responses too) with its answers, completion markers, start markers and saved drafts, resets the response count and returns how many were deleted. '
             . 'It cannot be undone and changes a whole survey\'s results at once, so it needs `?confirm=true` (422 without it); `?dry_run=true` counts what would be deleted and deletes nothing. '
             . 'Credit survives the clear: bonus credit already given for a response stays, and so does its ledger entry, so a respondent who answers again cannot earn it twice '
-            . '(the credit panel still counts it as granted, with no response left behind it). The structure stays locked. The response never names a respondent. For the survey\'s managers; the activity log records who cleared the results.',
+            . '(the credit panel still counts it as granted, with no response left behind it). The structure stays locked. The response never names a respondent. For the survey\'s managers; the activity log records who cleared the results. A caller who does not manage the survey gets 403 for an existing survey, drafts included, and 404 for an unknown id.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/SurveyId'),
