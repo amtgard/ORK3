@@ -20,6 +20,16 @@ final class AccountRecoveryTest extends TestCase
     private int $player = 0;
     /** @var list<int> */
     private array $players = [];
+    /** @var list<string> credential keys this test created */
+    private array $credentialKeys = [];
+    /** @var list<int> authorization rows this test inserted */
+    private array $authIds = [];
+
+    private const OLD_PASSWORD = 'OldPassw0rd!';
+    private const NEW_PASSWORD = 'NewPassw0rd!';
+    private const NEW_EMAIL = 'recovered@example.test';
+    private const EMAIL_ERROR = 'To complete account recovery, you are required to provide a valid email address.';
+    private const RESTRICTED_NOTICE = "Your access to the ORK has been restricted. If you believe this is a mistake, contact your kingdom's officers.";
 
     protected function setUp(): void
     {
@@ -46,6 +56,7 @@ final class AccountRecoveryTest extends TestCase
         $this->otherOfficer = $this->fixture->createParkOfficer($this->otherPark, 'arother')['mundane_id'];
         $this->player = $this->fixture->createPlayer($this->park, 'arplayer')['mundane_id'];
         $this->players = [$this->officer, $this->otherOfficer, $this->player];
+        $this->setPassword($this->player, self::OLD_PASSWORD);
     }
 
     protected function tearDown(): void
@@ -53,6 +64,14 @@ final class AccountRecoveryTest extends TestCase
         if (isset($this->fixture)) {
             $ids = implode(',', array_map('intval', $this->players ?: [0]));
             $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'account_recovery WHERE mundane_id IN (' . $ids . ') OR created_by IN (' . $ids . ')');
+            $this->pdo->exec('DELETE FROM ' . DB_PREFIX . "danger_audit WHERE method_call = 'AccountRecovery::Redeem' AND entity_id IN (" . $ids . ')');
+            foreach ($this->authIds as $authId) {
+                $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'authorization WHERE authorization_id = ' . (int) $authId);
+            }
+            $del = $this->pdo->prepare('DELETE FROM ' . DB_PREFIX . 'credential WHERE `key` = ?');
+            foreach ($this->credentialKeys as $key) {
+                $del->execute([$key]);
+            }
             Legend::clearMemo();
             $this->fixture->cleanup();
         }
@@ -186,6 +205,399 @@ final class AccountRecoveryTest extends TestCase
         $this->assertFalse(AccountRecovery::mayIssue($this->officer, $this->player));
         $this->assertSame(3, AccountRecovery::issue($this->officer, $this->player)['Status']);
         $this->assertSame(1, AccountRecovery::describe($token)['Status']);
+    }
+
+    public function testDescribeAcceptsOnlyNewestOpenCode(): void
+    {
+        $older = AccountRecovery::issue($this->officer, $this->player)['Token'];
+        // A concurrent issue that slipped past the other's DELETE: two open rows.
+        $newer = $this->insertCode($this->player, $this->officer);
+        $this->assertSame(1, AccountRecovery::describe($older)['Status']);
+        $this->assertSame(0, AccountRecovery::describe($newer)['Status']);
+
+        $r = AccountRecovery::redeem($this->request($older));
+        $this->assertSame(1, $r['Status']);
+        $this->assertSame('Token', $r['Field']);
+        $this->assertTrue($this->credentialsWork($this->player, self::OLD_PASSWORD));
+
+        $this->assertSame(0, AccountRecovery::redeem($this->request($newer))['Status']);
+        $this->trackCredential($this->player, self::NEW_PASSWORD);
+    }
+
+    public function testOnlyOrkAdminMayIssueForOrkAdmin(): void
+    {
+        $this->grantOrkAdmin($this->player);
+        $this->assertFalse(AccountRecovery::mayIssue($this->officer, $this->player));
+        $this->assertSame(3, AccountRecovery::issue($this->officer, $this->player)['Status']);
+
+        $this->grantOrkAdmin($this->otherOfficer);
+        $this->assertTrue(AccountRecovery::mayIssue($this->otherOfficer, $this->player));
+        $this->assertSame(0, AccountRecovery::issue($this->otherOfficer, $this->player)['Status']);
+    }
+
+    public function testRedeemSetsPasswordUsernameEmail(): void
+    {
+        $token = $this->issue();
+        $newUser = 'arrecovered' . substr(bin2hex(random_bytes(4)), 0, 6);
+        $r = (new Model_AccountRecovery())->redeem($this->request($token, ['UserName' => '  ' . $newUser . ' ']));
+        $this->trackCredential($this->player, self::NEW_PASSWORD);
+        $this->assertSame(0, $r['Status'], json_encode($r));
+        $this->assertSame($this->player, $r['MundaneId']);
+        $this->assertSame($newUser, $r['UserName']);
+
+        $m = $this->mundane($this->player);
+        $this->assertSame($newUser, $m['username']);
+        $this->assertSame(self::NEW_EMAIL, $m['email']);
+        $this->assertTrue(Authorization::KeyExists($m['password_salt'], strtoupper($newUser) . self::NEW_PASSWORD));
+        $this->assertFalse($this->credentialsWork($this->player, self::OLD_PASSWORD));
+        $this->assertGreaterThan(time() + 86400 * 700, strtotime($m['password_expires']));
+        $this->assertNotNull($this->codeRow($token)['used_at']);
+    }
+
+    public function testRedeemRejectsShortPassword(): void
+    {
+        $token = $this->issue();
+        $r = AccountRecovery::redeem($this->request($token, ['Password' => 'Short7!', 'PasswordAgain' => 'Short7!']));
+        $this->assertRefusedUntouched($r, 'Password', $token);
+        $r = AccountRecovery::redeem($this->request($token, ['Password' => '          ', 'PasswordAgain' => '          ']));
+        $this->assertRefusedUntouched($r, 'Password', $token);
+    }
+
+    public function testRedeemRejectsMismatchedPasswords(): void
+    {
+        $token = $this->issue();
+        $r = AccountRecovery::redeem($this->request($token, ['PasswordAgain' => self::NEW_PASSWORD . 'x']));
+        $this->assertRefusedUntouched($r, 'Password', $token);
+    }
+
+    public function testRedeemRejectsMissingEmail(): void
+    {
+        $token = $this->issue();
+        $r = AccountRecovery::redeem($this->request($token, ['Email' => '']));
+        $this->assertRefusedUntouched($r, 'Email', $token);
+        $this->assertSame(self::EMAIL_ERROR, $r['Error']);
+        $request = $this->request($token);
+        unset($request['Email']);
+        $this->assertSame(self::EMAIL_ERROR, AccountRecovery::redeem($request)['Error']);
+    }
+
+    public function testRedeemRejectsMalformedEmail(): void
+    {
+        $token = $this->issue();
+        foreach (['not-an-email', 'a@', '@example.test', 'a b@example.test'] as $bad) {
+            $r = AccountRecovery::redeem($this->request($token, ['Email' => $bad]));
+            $this->assertRefusedUntouched($r, 'Email', $token);
+            $this->assertSame(self::EMAIL_ERROR, $r['Error'], $bad);
+        }
+    }
+
+    public function testRedeemRejectsWhitespaceEmail(): void
+    {
+        $token = $this->issue();
+        $r = AccountRecovery::redeem($this->request($token, ['Email' => "   \t "]));
+        $this->assertRefusedUntouched($r, 'Email', $token);
+        $this->assertSame(self::EMAIL_ERROR, $r['Error']);
+    }
+
+    public function testValidationReportsFirstFailureInOrder(): void
+    {
+        $token = $this->issue();
+        $officerName = $this->mundane($this->officer)['username'];
+        $r = AccountRecovery::redeem($this->request($token, ['Password' => 'x', 'PasswordAgain' => 'x', 'UserName' => $officerName, 'Email' => '']));
+        $this->assertSame('Password', $r['Field']);
+        $r = AccountRecovery::redeem($this->request($token, ['UserName' => $officerName, 'Email' => '']));
+        $this->assertSame('UserName', $r['Field']);
+        $r = AccountRecovery::redeem($this->request($token, ['Email' => '']));
+        $this->assertSame('Email', $r['Field']);
+        $this->assertNull($this->codeRow($token)['used_at']);
+    }
+
+    public function testRedeemKeepsOwnUsernameWhenUnchangedOrCaseChanged(): void
+    {
+        $own = $this->mundane($this->player)['username'];
+        $variant = '  ' . strtoupper($own) . "\t";
+
+        $token = $this->issue();
+        $check = (new Model_AccountRecovery())->check_username($token, $variant);
+        $this->assertSame(0, $check['status']);
+        $this->assertTrue($check['available']);
+
+        $r = AccountRecovery::redeem($this->request($token, ['UserName' => $variant]));
+        $this->trackCredential($this->player, self::NEW_PASSWORD);
+        $this->assertSame(0, $r['Status'], json_encode($r));
+        $this->assertSame($own, $r['UserName']);
+        $this->assertSame($own, $this->mundane($this->player)['username']);
+        $this->assertTrue($this->credentialsWork($this->player, self::NEW_PASSWORD));
+
+        // Unchanged, but stored with stray whitespace: kept, and stored trimmed.
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'mundane SET username = ? WHERE mundane_id = ?')
+            ->execute([' ' . $own . ' ', $this->player]);
+        $token = $this->issue();
+        $r = AccountRecovery::redeem($this->request($token, ['UserName' => $own, 'Password' => 'Another1!', 'PasswordAgain' => 'Another1!']));
+        $this->trackCredential($this->player, 'Another1!');
+        $this->assertSame(0, $r['Status'], json_encode($r));
+        $this->assertSame($own, $this->mundane($this->player)['username']);
+        $this->assertTrue($this->credentialsWork($this->player, 'Another1!'));
+    }
+
+    public function testRedeemRejectsUsernameInUse(): void
+    {
+        $officerName = $this->mundane($this->officer)['username'];
+        $token = $this->issue();
+        $check = AccountRecovery::checkUsername($token, strtoupper($officerName));
+        $this->assertSame(0, $check['status']);
+        $this->assertFalse($check['available']);
+
+        $r = AccountRecovery::redeem($this->request($token, ['UserName' => ' ' . strtoupper($officerName)]));
+        $this->assertRefusedUntouched($r, 'UserName', $token);
+        $this->assertNotEmpty($r['Error']);
+    }
+
+    public function testRedeemRejectsShortChangedUsername(): void
+    {
+        $token = $this->issue();
+        $check = AccountRecovery::checkUsername($token, ' abc ');
+        $this->assertFalse($check['available']);
+        $this->assertSame('too-short', $check['reason']);
+
+        $r = AccountRecovery::redeem($this->request($token, ['UserName' => 'abc']));
+        $this->assertRefusedUntouched($r, 'UserName', $token);
+        $r = AccountRecovery::redeem($this->request($token, ['UserName' => '   ']));
+        $this->assertRefusedUntouched($r, 'UserName', $token);
+    }
+
+    public function testCheckUsernameRefusesDeadToken(): void
+    {
+        $check = AccountRecovery::checkUsername(str_repeat('a', 48), 'freshname');
+        $this->assertNotSame(0, $check['status']);
+        $this->assertFalse($check['available']);
+    }
+
+    public function testSecondRedeemRefused(): void
+    {
+        $token = $this->issue();
+        $this->assertSame(0, AccountRecovery::redeem($this->request($token))['Status']);
+        $this->trackCredential($this->player, self::NEW_PASSWORD);
+
+        $r = AccountRecovery::redeem($this->request($token, ['Password' => 'Second22!', 'PasswordAgain' => 'Second22!', 'Email' => 'second@example.test']));
+        $this->assertSame(1, $r['Status']);
+        $this->assertSame('Token', $r['Field']);
+        $this->assertTrue($this->credentialsWork($this->player, self::NEW_PASSWORD));
+        $this->assertFalse($this->credentialsWork($this->player, 'Second22!'));
+        $this->assertSame(self::NEW_EMAIL, $this->mundane($this->player)['email']);
+    }
+
+    public function testRedeemRefusedWhenIssuerLostAuthority(): void
+    {
+        $token = $this->issue();
+        $this->pdo->prepare('DELETE FROM ' . DB_PREFIX . 'authorization WHERE mundane_id = ?')->execute([$this->officer]);
+        $r = AccountRecovery::redeem($this->request($token));
+        $this->assertRefusedUntouched($r, 'Token', $token);
+    }
+
+    public function testRedeemRefusedWhenExpired(): void
+    {
+        $token = $this->issue();
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'account_recovery SET expires_at = ? WHERE token_hash = ?')
+            ->execute([date('Y-m-d H:i:s', time() - 1), hash('sha256', $token)]);
+        $r = AccountRecovery::redeem($this->request($token));
+        $this->assertRefusedUntouched($r, 'Token', $token);
+    }
+
+    public function testRedeemRefusedForGarbageToken(): void
+    {
+        $r = AccountRecovery::redeem($this->request('nope'));
+        $this->assertSame(1, $r['Status']);
+        $this->assertSame('Token', $r['Field']);
+    }
+
+    public function testRedeemPurgesOtherSessions(): void
+    {
+        $this->pdo->prepare('INSERT INTO ' . DB_PREFIX . 'session (mundane_id, token, created, last_seen, expires)'
+            . ' VALUES (?, ?, NOW(), NOW(), DATE_ADD(NOW(), INTERVAL 72 HOUR))')
+            ->execute([$this->player, md5('arsession' . random_bytes(8))]);
+        $this->assertGreaterThanOrEqual(2, $this->sessionCount($this->player));
+
+        $r = AccountRecovery::redeem($this->request($this->issue()));
+        $this->trackCredential($this->player, self::NEW_PASSWORD);
+        $this->assertSame(0, $r['Status'], json_encode($r));
+        $this->assertSame(1, $this->sessionCount($this->player));
+        $stmt = $this->pdo->prepare('SELECT token FROM ' . DB_PREFIX . 'session WHERE mundane_id = ?');
+        $stmt->execute([$this->player]);
+        $this->assertSame($r['SessionToken'], $stmt->fetchColumn());
+    }
+
+    public function testRedeemReturnsSessionForNormalPlayer(): void
+    {
+        $r = AccountRecovery::redeem($this->request($this->issue()));
+        $this->trackCredential($this->player, self::NEW_PASSWORD);
+        $this->assertSame(0, $r['Status'], json_encode($r));
+        $this->assertTrue($r['LoggedIn']);
+        $this->assertNotSame('', $r['SessionToken']);
+        $this->assertSame('', $r['Notice']);
+        $this->assertSame($r['SessionToken'], $this->mundane($this->player)['token']);
+        $this->assertSame($this->park, $r['ParkId']);
+        $this->assertNotSame('', $r['ParkName']);
+        $this->assertSame($this->fixture->kingdomIdForPark($this->park), $r['KingdomId']);
+        $this->assertNotSame('', $r['KingdomName']);
+    }
+
+    public function testRedeemWithholdsSessionForSuspendedPlayer(): void
+    {
+        $this->assertSessionWithheld('suspended');
+    }
+
+    public function testRedeemWithholdsSessionForPenaltyBoxPlayer(): void
+    {
+        $this->assertSessionWithheld('penalty_box');
+    }
+
+    public function testRedeemWritesAuditWithoutPassword(): void
+    {
+        $newUser = 'araudit' . substr(bin2hex(random_bytes(4)), 0, 6);
+        $r = AccountRecovery::redeem($this->request($this->issue(), ['UserName' => $newUser]));
+        $this->trackCredential($this->player, self::NEW_PASSWORD);
+        $this->assertSame(0, $r['Status'], json_encode($r));
+
+        $stmt = $this->pdo->prepare('SELECT * FROM ' . DB_PREFIX . "danger_audit WHERE method_call = 'AccountRecovery::Redeem'"
+            . " AND entity = 'Player' AND entity_id = ? ORDER BY danger_audit_id DESC LIMIT 1");
+        $stmt->execute([$this->player]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        $this->assertNotFalse($row, 'no audit row');
+        $this->assertSame($this->officer, (int) $row['by_whom_id']);
+        $blob = json_encode($row);
+        $this->assertStringNotContainsString(self::NEW_PASSWORD, $blob);
+        $this->assertStringNotContainsString(self::OLD_PASSWORD, $blob);
+        $params = json_decode($row['parameters'], true);
+        $this->assertSame(1, $params['PasswordChanged']);
+        $this->assertSame(1, $params['UsernameChanged']);
+        $this->assertSame(1, $params['EmailChanged']);
+        $this->assertArrayHasKey('RemoteAddr', $params);
+    }
+
+    // ------------------------------------------------------------------
+
+    private function assertSessionWithheld(string $column): void
+    {
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'mundane SET ' . $column . ' = 1 WHERE mundane_id = ?')
+            ->execute([$this->player]);
+        $r = AccountRecovery::redeem($this->request($this->issue()));
+        $this->trackCredential($this->player, self::NEW_PASSWORD);
+        $this->assertSame(0, $r['Status'], json_encode($r));
+        $this->assertFalse($r['LoggedIn']);
+        $this->assertSame('', $r['SessionToken']);
+        $this->assertSame(self::RESTRICTED_NOTICE, $r['Notice']);
+        $this->assertTrue($this->credentialsWork($this->player, self::NEW_PASSWORD));
+        $this->assertSame(self::NEW_EMAIL, $this->mundane($this->player)['email']);
+        $this->assertSame(0, $this->sessionCount($this->player));
+    }
+
+    /** A refusal that changed nothing: same credentials, username, email; code still open. */
+    private function assertRefusedUntouched(array $r, string $field, string $token): void
+    {
+        $this->assertSame(1, $r['Status'], json_encode($r));
+        $this->assertSame($field, $r['Field'], json_encode($r));
+        $this->assertNotEmpty($r['Error']);
+        $this->assertStringNotContainsString(self::NEW_PASSWORD, json_encode($r));
+        $m = $this->mundane($this->player);
+        $this->assertStringEndsWith('@example.test', $m['email']);
+        $this->assertNotSame(self::NEW_EMAIL, $m['email']);
+        $this->assertTrue($this->credentialsWork($this->player, self::OLD_PASSWORD));
+        $this->assertFalse($this->credentialsWork($this->player, self::NEW_PASSWORD));
+        $row = $this->codeRow($token);
+        if ($row !== null) {
+            $this->assertNull($row['used_at']);
+        }
+    }
+
+    private function issue(): string
+    {
+        $r = AccountRecovery::issue($this->officer, $this->player);
+        $this->assertSame(0, $r['Status']);
+
+        return $r['Token'];
+    }
+
+    /** @return array<string, string> */
+    private function request(string $token, array $overrides = []): array
+    {
+        return array_merge([
+            'Token'         => $token,
+            'Password'      => self::NEW_PASSWORD,
+            'PasswordAgain' => self::NEW_PASSWORD,
+            'UserName'      => $this->mundane($this->player)['username'],
+            'Email'         => self::NEW_EMAIL,
+        ], $overrides);
+    }
+
+    private function insertCode(int $mundaneId, int $createdBy): string
+    {
+        $token = bin2hex(random_bytes(24));
+        $this->pdo->prepare('INSERT INTO ' . DB_PREFIX . 'account_recovery'
+            . ' (mundane_id, token_hash, created_by, created_at, expires_at, used_at) VALUES (?, ?, ?, ?, ?, NULL)')
+            ->execute([$mundaneId, hash('sha256', $token), $createdBy, date('Y-m-d H:i:s'), date('Y-m-d H:i:s', time() + 900)]);
+
+        return $token;
+    }
+
+    private function grantOrkAdmin(int $mundaneId): void
+    {
+        $this->pdo->prepare('INSERT INTO ' . DB_PREFIX . 'authorization (mundane_id, park_id, kingdom_id, event_id, unit_id, role)'
+            . ' VALUES (?, 0, 0, 0, 0, ?)')->execute([$mundaneId, AUTH_ADMIN]);
+        $this->authIds[] = (int) $this->pdo->lastInsertId();
+    }
+
+    /** @return array<string, string>|null */
+    private function codeRow(string $token): ?array
+    {
+        $stmt = $this->pdo->prepare('SELECT * FROM ' . DB_PREFIX . 'account_recovery WHERE token_hash = ?');
+        $stmt->execute([hash('sha256', $token)]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        return $row === false ? null : $row;
+    }
+
+    /** @return array<string, string> */
+    private function mundane(int $mundaneId): array
+    {
+        $stmt = $this->pdo->prepare('SELECT username, email, password_salt, password_expires, token FROM '
+            . DB_PREFIX . 'mundane WHERE mundane_id = ?');
+        $stmt->execute([$mundaneId]);
+
+        return $stmt->fetch(PDO::FETCH_ASSOC);
+    }
+
+    private function sessionCount(int $mundaneId): int
+    {
+        $stmt = $this->pdo->prepare('SELECT COUNT(*) FROM ' . DB_PREFIX . 'session WHERE mundane_id = ?');
+        $stmt->execute([$mundaneId]);
+
+        return (int) $stmt->fetchColumn();
+    }
+
+    /** Give the player a password the way UpdatePlayer does, on their current salt. */
+    private function setPassword(int $mundaneId, string $password): void
+    {
+        $m = $this->mundane($mundaneId);
+        Authorization::SaltPassword($m['password_salt'], strtoupper(trim($m['username'])) . $password, time() + 86400 * 730);
+        $this->trackCredential($mundaneId, $password);
+    }
+
+    private function credentialsWork(int $mundaneId, string $password): bool
+    {
+        $m = $this->mundane($mundaneId);
+
+        return Authorization::KeyExists($m['password_salt'], strtoupper(trim($m['username'])) . $password);
+    }
+
+    /** Remember the credential key for the player's current salt and username, for tearDown. */
+    private function trackCredential(int $mundaneId, string $password): void
+    {
+        $m = $this->mundane($mundaneId);
+        $this->credentialKeys[] = Authorization::CryptStrip512(
+            trim($m['password_salt']) . strtoupper(trim($m['username'])) . $password,
+            $m['password_salt']
+        );
     }
 
     private function rowCount(int $mundaneId): int

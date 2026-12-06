@@ -25,4 +25,14 @@ class Model_AccountRecovery extends Model
     {
         return AccountRecovery::describe($token);
     }
+
+    public function redeem(array $request): array
+    {
+        return AccountRecovery::redeem($request);
+    }
+
+    public function check_username(string $token, string $candidate): array
+    {
+        return AccountRecovery::checkUsername($token, $candidate);
+    }
 }
