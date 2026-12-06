@@ -200,13 +200,20 @@ final class V1Harness
                 $env[$k] = (string)getenv($k);
             }
         }
+        // V1_OUTPUT_BUFFERING is an ini override, not an environment value: 0
+        // makes the first echo send the headers, as on a server without php.ini's 4096.
+        $ini = ['-d', 'display_errors=stderr', '-d', 'auto_prepend_file=' . $prepend];
+        if (isset($extraEnv['V1_OUTPUT_BUFFERING'])) {
+            $ini = [...$ini, '-d', 'output_buffering=' . (int)$extraEnv['V1_OUTPUT_BUFFERING']];
+            unset($extraEnv['V1_OUTPUT_BUFFERING']);
+        }
         $env = $extraEnv + $env;
         if ($method !== 'GET') {
             $env['CONTENT_TYPE'] = 'application/x-www-form-urlencoded';
             $env['CONTENT_LENGTH'] = (string)strlen($body);
         }
         $proc = proc_open(
-            [$bin, '-d', 'display_errors=stderr', '-d', 'auto_prepend_file=' . $prepend],
+            [$bin, ...$ini],
             [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'a']],
             $pipes,
             dirname($script),

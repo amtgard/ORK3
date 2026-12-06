@@ -202,7 +202,7 @@ New in v2: `persona`, `park_id`, `park_name`, `kingdom_id`, `kingdom_name`, `act
 
 **Access:** scope `account`; policy any signed-in user; cost 1.
 
-v1 returned `null` for both a real logout and a malformed token. v2 answers `204` when the session is ended and a problem document when it is not.
+v1 returned `null`. v2 answers `204` when the session is ended and a problem document when it is not.
 
 Request fields seen in v1 calls:
 
@@ -227,7 +227,7 @@ Response fields:
 | `Type` | `scope_type` | Signed-in player | Renamed |
 | `Id` | `scope_id` | Signed-in player | Renamed |
 | `Role` | `role` | Signed-in player | Same name |
-| `Detail` | removed | - | Replaced by the v2 envelope and HTTP status codes. |
+| `Detail` | removed | - | Carried no data in v1. |
 
 New in v2: `scope_name`, `modified`.
 
@@ -247,20 +247,22 @@ Response fields:
 | `MundaneId` | `player_id` | Any application key | Renamed |
 | `GivenName` | `given_name` | Signed-in viewer when the player opted in; always the player, their officers and admins | Renamed to snake_case |
 | `Surname` | `surname` | Signed-in viewer when the player opted in; always the player, their officers and admins | Same name |
-| `OtherName` | `other_name` | Signed-in viewer when the player opted in; always the player, their officers and admins | Renamed to snake_case |
+| `OtherName` | `other_name` | The player, their officers and admins | Renamed to snake_case |
 | `UserName` | removed | - | v2 never returns a username. The player, or an officer with authority over them, can change it through the credentials route. |
-| `PronounId`, `PronounCustom`, `PronounText`, `PronounCustomText` | removed | - | Folded into `pronouns` (free text). |
+| `PronounId`, `PronounCustom`, `PronounText`, `PronounCustomText` | `pronouns` | Any application key | Combined into one display string (for example `he[him]`). |
 | `Persona` | `persona` | Any application key | Same name |
 | `Suspended` | `suspended` | Any application key | Same name |
 | `SuspendedAt` | `suspended_at` | The player, their officers and admins | Renamed to snake_case |
-| `SuspendedUntil` | `suspended_until` | The player, their officers and admins | Renamed to snake_case |
-| `Suspension`, `BasicFonts`, `DyslexiaFonts`, `Company` | removed | - | Not exposed in v2. |
+| `SuspendedUntil` | `suspended_until` | Any application key | Renamed to snake_case |
+| `Suspension` | `suspension_reason` | The player, their officers and admins | Renamed |
+| `BasicFonts`, `DyslexiaFonts`, `Company` | removed | - | Not exposed in v2. |
 | `Email` | `email` | Signed-in viewer when the player opted in; always the player, their officers and admins | Same name |
 | `ParkId` | `park_id` | Any application key | Renamed to snake_case |
 | `KingdomId` | `kingdom_id` | Any application key | Renamed to snake_case |
 | `Restricted` | `restricted` | The player, their officers and admins | Same name |
 | `Waivered` | `waivered` | The player, their officers and admins | Same name |
-| `Waiver`, `WaiverExt`, `DuesThrough`, `LastDuesThrough`, `DuesPaidList` | removed | - | Waiver files and dues are separate v2 resources; they need a signed-in officer or the player. |
+| `Waiver`, `WaiverExt` | removed | - | The waiver image is never returned; `waivered` says whether one is on file. |
+| `DuesThrough`, `LastDuesThrough`, `DuesPaidList` | removed | - | Dues are a separate v2 resource (`GET /players/{player_id}/dues` and `/dues/standing`) for the player, their officers and admins. |
 | `ReeveQualified`, `ReeveQualifiedUntil`, `CorporaQualified`, `CorporaQualifiedUntil`, `PenaltyBox`, `IsNewPlayer` | removed | - | Derived or legacy flag; not carried into v2. |
 | `HasHeraldry`, `Heraldry`, `HasImage`, `Image`, `HasBanner`, `BannerShowLogo`, `BannerVignette`, `BannerOffsetX`, `BannerOffsetY` | removed | - | v2 returns `heraldry_url` or `image_url` (or null) instead of flags and offsets. |
 | `Active` | `active` | Any application key | Same name |
@@ -272,7 +274,7 @@ Response fields:
 | `AboutStory` | `about_story` | Any application key | Renamed to snake_case |
 | `ColorPrimary`, `ColorAccent`, `ColorSecondary`, `HeroGradient`, `HeroOverlay`, `NamePrefix`, `NameSuffix`, `SuffixComma`, `PhotoFocusX`, `PhotoFocusY`, `PhotoFocusSize`, `ShowBeltline`, `ShowFeastPrefs`, `PronunciationGuide`, `ShowMundaneFirst`, `ShowMundaneLast`, `ShowEmail`, `MilestoneConfig`, `NameFont`, `NameShadow`, `BeltDisplay` | removed | - | Website presentation setting; not part of the data API. |
 
-New in v2: `pronouns`, `heraldry_url`, `image_url`, `suspension_reason`.
+New in v2: `heraldry_url`, `image_url`.
 
 
 ### Player/GetPlayerClasses
@@ -287,9 +289,15 @@ Response fields:
 
 | v1 field | v2 property | Needed to see it | Notes |
 |---|---|---|---|
-| `1`, `2`, `3`, `4`, `5`, `6`, `7`, `8`, `9`, `10`, `11`, `12`, `14`, `15`, `16`, `17` | removed | - | Not exposed in v2. |
-
-New in v2: `class_id`, `class_name`, `weeks`, `attendances`, `credits`, `bonus_credits`, `reconciled_credits`.
+| `Classes` keyed by class id (`1`, `2`, ...) | `data` array | Any application key | One row per class instead of one key per class. |
+| `ClassId` | `class_id` | Any application key | Renamed to snake_case |
+| `ClassName` | `class_name` | Any application key | Renamed to snake_case |
+| `Weeks` | `weeks` | Any application key | Same name |
+| `Attendances` | `attendances` | Any application key | Same name |
+| `Credits` | `credits` | Any application key | Same name |
+| `BonusCredits` | `bonus_credits` | Any application key | Renamed to snake_case |
+| `Reconciled` | `reconciled_credits` | Any application key | Renamed |
+| `ClassReconciliationId` | removed | - | Not exposed in v2. |
 
 
 ### Player/AttendanceForPlayer
@@ -305,10 +313,11 @@ Response fields:
 | v1 field | v2 property | Needed to see it | Notes |
 |---|---|---|---|
 | `AttendanceId` | `attendance_id` | Any application key | Renamed to snake_case |
-| `EnteredById` | `entered_by_id` | Any application key | Renamed to snake_case |
-| `EnteredBy` | `entered_by` | Any application key | Renamed to snake_case |
-| `EnteredAt`, `EventParkId`, `EventKingdomId`, `EventParkName`, `EventKingdomName` | removed | - | Not exposed in v2. |
-| `EntryMethod` | `entry_method` | Any application key | Renamed to snake_case |
+| `EnteredById` | `entered_by_id` | An officer over the player's home park or kingdom, or an admin | Renamed to snake_case |
+| `EnteredBy` | `entered_by` | An officer over the player's home park or kingdom, or an admin | Renamed to snake_case |
+| `EnteredAt` | removed | - | Not exposed in v2. |
+| `EventParkId`, `EventKingdomId`, `EventParkName`, `EventKingdomName` | removed | - | For an event sign-in with no park or kingdom of its own, v2 `park_id`, `kingdom_id` and their names carry the event's. |
+| `EntryMethod` | `entry_method` | An officer over the player's home park or kingdom, or an admin | Renamed to snake_case |
 | `MundaneId` | removed | - | Implied by the path or the signed-in player; not repeated in each row. |
 | `ClassId` | `class_id` | Any application key | Renamed to snake_case |
 | `Date` | `date` | Any application key | Same name |
@@ -324,7 +333,7 @@ Response fields:
 | `EventName` | `event_name` | Any application key | Renamed to snake_case |
 | `Online` | `online` | Any application key | Same name |
 
-New in v2: `note`.
+New in v2: `note` (an officer over the player's home park or kingdom, or an admin).
 
 
 ### Player/AwardsForPlayer
@@ -425,7 +434,7 @@ Request fields seen in v1 calls:
 
 **Access:** scope `players:read`; policy any valid application key, no signed-in user needed; cost 1.
 
-v1 returned the username and real names in each result. v2 summaries never include a username, email or real name, and need a key. Suspended and retired players are left out unless you ask for them and are allowed to see them.
+v1 returned the username and real names in each result. v2 summaries never include a username, email or real name, and need a key. Retired players, suspended players and Legends are left out unless you ask for them (`include_inactive`, `include_suspended`, `include_legends`). The list is capped at 50 and has no cursor.
 
 Response fields:
 
@@ -446,7 +455,7 @@ Response fields:
 | `KAbbr`, `PAbbr` | removed | - | Use the park or kingdom resource for abbreviations. |
 | `Suspended` | `suspended` | Any application key | Same name |
 
-New in v2: `banned`.
+New in v2: `banned` (officers and admins only).
 
 
 ### Search/Player
@@ -476,7 +485,7 @@ Response fields:
 | `KAbbr`, `PAbbr` | removed | - | Use the park or kingdom resource for abbreviations. |
 | `Suspended` | `suspended` | Any application key | Same name |
 
-New in v2: `banned`.
+New in v2: `banned` (officers and admins only).
 
 
 ### SearchService/Event
@@ -485,7 +494,7 @@ New in v2: `banned`.
 
 **Access:** no scope (public); policy public, no credentials needed; cost 1.
 
-v2 `GET /events?q=` returns events with the next occurrence's id and dates as UTC instants or offset-free local times as described under Time.
+v2 `GET /events?q=` returns a short summary of each published event (id, name, host kingdom and park) and is paginated. Dates are not in the summary: read them from `GET /events/{event_id}/occurrences`, as offset-free local times. Filter by date with `from` and `to`.
 
 Response fields:
 
@@ -497,7 +506,9 @@ Response fields:
 | `KingdomName` | `kingdom_name` | Public (a key is recommended) | Renamed to snake_case |
 | `ParkId` | `park_id` | Public (a key is recommended) | Renamed to snake_case |
 | `ParkName` | `park_name` | Public (a key is recommended) | Renamed to snake_case |
-| `Persona`, `UnitName`, `NextDate`, `NextDetailId`, `ShortDescription`, `RsvpGoing`, `RsvpInterested`, `RsvpTotal`, `EventType` | removed | - | Not exposed in v2. |
+| `NextDate`, `NextDetailId` | removed | - | Read the occurrences (`occurrence_id`, `start`) from `GET /events/{event_id}/occurrences`. |
+| `EventType` | removed | - | On each occurrence as `event_type`. |
+| `Persona`, `UnitName`, `ShortDescription`, `RsvpGoing`, `RsvpInterested`, `RsvpTotal` | removed | - | Not exposed in v2. |
 | `HasHeraldry`, `HasBanner`, `BannerShowLogo`, `BannerVignette`, `BannerOffsetX`, `BannerOffsetY` | removed | - | v2 returns `heraldry_url` or `image_url` (or null) instead of flags and offsets. |
 
 
@@ -519,7 +530,9 @@ Response fields:
 | `KingdomName` | `kingdom_name` | Public (a key is recommended) | Renamed to snake_case |
 | `ParkId` | `park_id` | Public (a key is recommended) | Renamed to snake_case |
 | `ParkName` | `park_name` | Public (a key is recommended) | Renamed to snake_case |
-| `Persona`, `UnitName`, `NextDate`, `NextDetailId`, `ShortDescription`, `RsvpGoing`, `RsvpInterested`, `RsvpTotal`, `EventType` | removed | - | Not exposed in v2. |
+| `NextDate`, `NextDetailId` | removed | - | Read the occurrences (`occurrence_id`, `start`) from `GET /events/{event_id}/occurrences`. |
+| `EventType` | removed | - | On each occurrence as `event_type`. |
+| `Persona`, `UnitName`, `ShortDescription`, `RsvpGoing`, `RsvpInterested`, `RsvpTotal` | removed | - | Not exposed in v2. |
 | `HasHeraldry`, `HasBanner`, `BannerShowLogo`, `BannerVignette`, `BannerOffsetX`, `BannerOffsetY` | removed | - | v2 returns `heraldry_url` or `image_url` (or null) instead of flags and offsets. |
 
 
@@ -565,7 +578,7 @@ New in v2: `event_type`.
 
 **Access:** no scope (public); policy public, no credentials needed; cost 1.
 
-v1 returned `Description` percent-encoded (`%20`) on the bridge variant. v2 returns plain text.
+v1 returned `Description` percent-encoded (`%20`). v2 returns it as entered.
 
 Response fields:
 
@@ -635,7 +648,7 @@ Request fields seen in v1 calls:
 
 **Access:** scope `attendance:read`; policy any valid application key, no signed-in user needed; cost 1.
 
-v2 returns rows only, scoped to one park and one `date`, and is paginated.
+v2 returns rows only, scoped to one park and one `date`, and is paginated. v1's kingdom, unit and class filters have no counterpart on this route.
 
 Response fields:
 
@@ -647,7 +660,7 @@ Response fields:
 | `Date` | `date` | Any application key | Same name |
 | `ParkId` | `park_id` | Any application key | Renamed to snake_case |
 | `KingdomId` | `kingdom_id` | Any application key | Renamed to snake_case |
-| `ParentKingdomId` | removed | - | Always null in v1 reports; not carried into v2. |
+| `ParentKingdomId` | removed | - | Not carried into v2; a principality's parent is `parent_kingdom_id` on the kingdom resource. |
 | `FromParkId` | `home_park_id` | Any application key | Renamed |
 | `FromKingdomId` | `home_kingdom_id` | Any application key | Renamed |
 | `FromParentKingdomId`, `EventStart`, `EventEnd`, `UnitName`, `EnteredAt` | removed | - | Not exposed in v2. |
@@ -659,12 +672,12 @@ Response fields:
 | `ParkName` | `park_name` | Any application key | Renamed to snake_case |
 | `FromKingdomName` | `home_kingdom_name` | Any application key | Renamed |
 | `FromParkName` | `home_park_name` | Any application key | Renamed |
-| `EnteredBy` | `entered_by` | Any application key | Renamed to snake_case |
-| `EnteredById` | `entered_by_id` | Any application key | Renamed to snake_case |
+| `EnteredBy` | `entered_by` | An officer over the player's home park or kingdom, or an admin | Renamed to snake_case |
+| `EnteredById` | `entered_by_id` | An officer over the player's home park or kingdom, or an admin | Renamed to snake_case |
 | `Persona` | `persona` | Any application key | Same name |
 | `ClassName` | `class_name` | Any application key | Renamed to snake_case |
-| `AttendancePersona` | `persona` | Any application key | Renamed |
-| `Note` | `note` | Any application key | Same name |
+| `AttendancePersona` | removed | - | The persona as written on the sign-in record; v2 `persona` is the player's persona (v1 `Persona`). |
+| `Note` | `note` | An officer over the player's home park or kingdom, or an admin | Same name |
 | `Flavor` | `flavor` | Any application key | Same name |
 | `Online` | `online` | Any application key | Same name |
 
@@ -683,24 +696,22 @@ Response fields:
 |---|---|---|---|
 | `AttendanceId` | `attendance_id` | Any application key | Renamed to snake_case |
 | `EnteredAt`, `UnitName` | removed | - | Not exposed in v2. |
-| `EnteredById` | `entered_by_id` | Any application key | Renamed to snake_case |
+| `EnteredById` | `entered_by_id` | An officer over the player's home park or kingdom, or an admin | Renamed to snake_case |
 | `MundaneId` | `player_id` | Any application key | Renamed |
 | `ClassId` | `class_id` | Any application key | Renamed to snake_case |
 | `Date` | `date` | Any application key | Same name |
-| `ParkId` | `park_id` | Any application key | Renamed to snake_case |
+| `ParkId`, `ParkName`, `KingdomName` | removed | - | Not carried on the occurrence list (`park_id`, `park_name` and `kingdom_name` are null here). |
 | `KingdomId` | `kingdom_id` | Any application key | Renamed to snake_case |
-| `ParentKingdomId` | removed | - | Always null in v1 reports; not carried into v2. |
+| `ParentKingdomId` | removed | - | Not carried into v2; a principality's parent is `parent_kingdom_id` on the kingdom resource. |
 | `EventId` | `event_id` | Any application key | Renamed to snake_case |
 | `EventCalendarDetailId` | `occurrence_id` | Any application key | Renamed |
 | `Credits` | `credits` | Any application key | Same name |
-| `KingdomName` | `kingdom_name` | Any application key | Renamed to snake_case |
-| `ParkName` | `park_name` | Any application key | Renamed to snake_case |
 | `KAbbr`, `PAbbr` | removed | - | Use the park or kingdom resource for abbreviations. |
 | `Persona` | `persona` | Any application key | Same name |
 | `ClassName` | `class_name` | Any application key | Renamed to snake_case |
 | `Online` | `online` | Any application key | Same name |
 
-New in v2: `flavor`, `home_park_id`, `home_park_name`, `home_kingdom_id`, `home_kingdom_name`, `event_name`, `note`, `entered_by`.
+New in v2: `flavor`, `home_park_id`, `home_park_name`, `home_kingdom_name`, `event_name`.
 
 
 ### Report/RecentParkAttendees
@@ -729,7 +740,7 @@ New in v2: `last_class_id`, `last_class_name`.
 
 **Access:** scope `reports:read`; policy any valid application key, no signed-in user needed; cost 1.
 
-v2 splits the roster in two routes (`/kingdoms/{kingdom_id}/players` and `/parks/{park_id}/players`) and paginates. v2 has no `Type` parameter; the scope is in the path. Real names, `waivered`, `banned` and `officer_roles` need a signed-in officer.
+v2 splits the roster in two routes (`/kingdoms/{kingdom_id}/players` and `/parks/{park_id}/players`) and paginates. v2 has no `Type` parameter; the scope is in the path. Real names follow the player's opt-in and need a signed-in viewer; `waivered` is for the player, their officers and admins; `banned` is for officers and admins.
 
 Response fields:
 
@@ -741,19 +752,19 @@ Response fields:
 | `OtherName`, `SuspendedAt`, `Suspendator`, `SuspendatorId`, `Suspension`, `SuspensionPropagates`, `Restricted`, `DuesPaid`, `UnitMundaneId`, `UnitRole`, `UnitTitle`, `Displayable` | removed | - | Not exposed in v2. |
 | `Persona` | `persona` | Any application key | Same name |
 | `Suspended` | `suspended` | Any application key | Same name |
-| `SuspendedUntil` | `suspended_until` | The player, their officers and admins | Renamed to snake_case |
+| `SuspendedUntil` | `suspended_until` | Any application key | Renamed to snake_case |
 | `ParkId` | `park_id` | Any application key | Renamed to snake_case |
 | `KingdomId` | `kingdom_id` | Any application key | Renamed to snake_case |
-| `ParentKingdomId` | removed | - | Always null in v1 reports; not carried into v2. |
+| `ParentKingdomId` | removed | - | Not carried into v2; a principality's parent is `parent_kingdom_id` on the kingdom resource. |
 | `ParkName` | `park_name` | Any application key | Renamed to snake_case |
 | `KingdomName` | `kingdom_name` | Any application key | Renamed to snake_case |
 | `Waivered` | `waivered` | The player, their officers and admins | Same name |
-| `DuesThrough` | removed | - | Waiver files and dues are separate v2 resources; they need a signed-in officer or the player. |
+| `DuesThrough` | removed | - | Dues are a separate v2 resource (`GET /players/{player_id}/dues` and `/dues/standing`) for the player, their officers and admins. |
 | `PenaltyBox` | removed | - | Derived or legacy flag; not carried into v2. |
 | `IsLegend` | `is_legend` | Any application key | Renamed to snake_case |
 | `LastSignIn` | `last_sign_in` | Any application key | Renamed to snake_case |
 
-New in v2: `active`, `officer_roles`, `banned`.
+New in v2: `active`, `officer_roles`, `banned` (officers and admins only).
 
 
 ### Report/Guilds
@@ -776,7 +787,7 @@ Response fields:
 | `ParkId` | `park_id` | Signed-in player | Renamed to snake_case |
 | `ParkName` | `park_name` | Signed-in player | Renamed to snake_case |
 | `KingdomId` | `kingdom_id` | Signed-in player | Renamed to snake_case |
-| `ParentKingdomId` | removed | - | Always null in v1 reports; not carried into v2. |
+| `ParentKingdomId` | removed | - | Not carried into v2; a principality's parent is `parent_kingdom_id` on the kingdom resource. |
 | `KingdomName` | `kingdom_name` | Signed-in player | Renamed to snake_case |
 
 
@@ -821,7 +832,7 @@ Response fields:
 | `Date` | `date` | Signed-in player | Same name |
 | `ParkId` | `park_id` | Signed-in player | Renamed to snake_case |
 | `KingdomId` | `kingdom_id` | Signed-in player | Renamed to snake_case |
-| `ParentKingdomId` | removed | - | Always null in v1 reports; not carried into v2. |
+| `ParentKingdomId` | removed | - | Not carried into v2; a principality's parent is `parent_kingdom_id` on the kingdom resource. |
 | `ParkName` | `park_name` | Signed-in player | Renamed to snake_case |
 | `KingdomName` | `kingdom_name` | Signed-in player | Renamed to snake_case |
 | `Rank` | `rank` | Signed-in player | Same name |
@@ -837,7 +848,7 @@ Response fields:
 
 **Access:** no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.
 
-v2 returns a plain list. v1's wrapper keys (`Ours`, `Shape`, `Details`) are gone. `ParentKingdomId` is now reported from the right column.
+v2 returns a plain list. v1's wrapper keys (`Ours`, `Shape`, `Details`) are gone.
 
 Response fields:
 
@@ -846,7 +857,7 @@ Response fields:
 | `KingdomId` | `kingdom_id` | Public (a key is recommended) | Renamed to snake_case |
 | `KingdomName` | `name` | Public (a key is recommended) | Renamed |
 | `Abbreviation` | `abbreviation` | Public (a key is recommended) | Same name |
-| `KingdomColor` | removed | - | Not exposed in v2. |
+| `KingdomColor` | removed | - | On the kingdom resource (`GET /kingdoms/{kingdom_id}`) as `configuration.atlas_color`. |
 | `ParentKingdomId` | `parent_kingdom_id` | Public (a key is recommended) | Renamed to snake_case |
 | `Active` | `active` | Public (a key is recommended) | Same name |
 
@@ -857,7 +868,7 @@ Response fields:
 
 **Access:** no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.
 
-`KingdomName` is `name`. `configuration` carries the kingdom settings a client needs, and only for signed-in viewers allowed to see them.
+v1 nested the kingdom under `KingdomInfo`; v2 returns it as `data`. `KingdomName` is `name`. `configuration` carries the public subset of the kingdom settings to anyone; the full list (`GET /kingdoms/{kingdom_id}/configuration`) is for officers with edit authority over the kingdom and admins.
 
 Response fields:
 
@@ -871,8 +882,11 @@ Response fields:
 | `ParentKingdomId` | `parent_kingdom_id` | Public (a key is recommended) | Renamed to snake_case |
 | `Description` | `description` | Public (a key is recommended) | Same name |
 | `Url` | `url` | Public (a key is recommended) | Same name |
+| `KingdomConfiguration` | `configuration` | Public (a key is recommended) | The public settings only, as named properties. |
+| `ParkTitles` | removed | - | Use `GET /kingdoms/{kingdom_id}/park-titles`. |
+| `Awards` | removed | - | Use `GET /kingdoms/{kingdom_id}/awards`. |
 
-New in v2: `heraldry_url`, `configuration`.
+New in v2: `heraldry_url`.
 
 
 ### Kingdom/GetParks
@@ -881,7 +895,7 @@ New in v2: `heraldry_url`, `configuration`.
 
 **Access:** no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.
 
-v2 reports the park's own kingdom. Park titles and class are on the park resource.
+v2 adds `kingdom_name`. The park's title, location and texts are on the park resource (`GET /parks/{park_id}`).
 
 Response fields:
 
@@ -891,7 +905,10 @@ Response fields:
 | `KingdomId` | `kingdom_id` | Public (a key is recommended) | Renamed to snake_case |
 | `Name` | `name` | Public (a key is recommended) | Same name |
 | `Abbreviation` | `abbreviation` | Public (a key is recommended) | Same name |
-| `Location`, `Url`, `Directions`, `Description`, `ParkTitleId`, `Title`, `Class`, `City`, `Province` | removed | - | Not exposed in v2. |
+| `Url`, `Directions`, `Description`, `City`, `Province` | removed | - | On the park resource as `website_url`, `directions`, `description`, `city` and `province`. |
+| `Title` | removed | - | On the park resource as `park_title`. |
+| `Location` | removed | - | On the park resource as numeric `latitude` and `longitude`. |
+| `ParkTitleId`, `Class` | removed | - | Not on the park; the kingdom's titles and their class are listed by `GET /kingdoms/{kingdom_id}/park-titles`. |
 | `Active` | `active` | Public (a key is recommended) | Same name |
 | `HasHeraldry` | removed | - | v2 returns `heraldry_url` or `image_url` (or null) instead of flags and offsets. |
 
@@ -914,8 +931,8 @@ Response fields:
 | `MundaneId` | `player_id` | Public (a key is recommended) | Renamed |
 | `Role` | removed | - | v1 `Role` is the authorization role (for example `create`); v2 `role` is the office held (v1 `OfficerRole`). |
 | `UserName` | removed | - | v2 never returns a username. The player, or an officer with authority over them, can change it through the credentials route. |
-| `GivenName` | `given_name` | Signed-in viewer when the player opted in; always the player, their officers and admins | Renamed to snake_case |
-| `Surname` | `surname` | Signed-in viewer when the player opted in; always the player, their officers and admins | Same name |
+| `GivenName` | `given_name` | An officer with edit authority over the kingdom, or an admin | Renamed to snake_case |
+| `Surname` | `surname` | An officer with edit authority over the kingdom, or an admin | Same name |
 | `Persona` | `persona` | Public (a key is recommended) | Same name |
 | `OfficerRole` | `role` | Public (a key is recommended) | Renamed |
 
@@ -926,7 +943,7 @@ Response fields:
 
 **Access:** no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.
 
-Same as `Kingdom/GetOfficers`. v2 requires a real park.
+Same as `Kingdom/GetOfficers`, except that real names are shown to an officer with authority over the officer in question, and to admins. An unknown park is `404`.
 
 Response fields:
 
@@ -936,8 +953,8 @@ Response fields:
 | `MundaneId` | `player_id` | Public (a key is recommended) | Renamed |
 | `Role` | removed | - | v1 `Role` is the authorization role (for example `create`); v2 `role` is the office held (v1 `OfficerRole`). |
 | `UserName` | removed | - | v2 never returns a username. The player, or an officer with authority over them, can change it through the credentials route. |
-| `GivenName` | `given_name` | Signed-in viewer when the player opted in; always the player, their officers and admins | Renamed to snake_case |
-| `Surname` | `surname` | Signed-in viewer when the player opted in; always the player, their officers and admins | Same name |
+| `GivenName` | `given_name` | A signed-in officer with authority over that player, or an admin | Renamed to snake_case |
+| `Surname` | `surname` | A signed-in officer with authority over that player, or an admin | Same name |
 | `Persona` | `persona` | Public (a key is recommended) | Same name |
 | `OfficerRole` | `role` | Public (a key is recommended) | Renamed |
 
@@ -948,21 +965,26 @@ Response fields:
 
 **Access:** no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.
 
-v1 `GetParkShortInfo` mostly returned kingdom data under a park id (an odd v1 shape). v2 `GET /parks/{park_id}` returns the park itself with its kingdom's id and name.
+v1 `GetParkShortInfo` returned two objects, `ParkInfo` (the park) and `KingdomInfo` (its kingdom). v2 `GET /parks/{park_id}` returns the park itself with its kingdom's id and name; read the rest of the kingdom from `GET /kingdoms/{kingdom_id}`.
 
 Response fields:
 
 | v1 field | v2 property | Needed to see it | Notes |
 |---|---|---|---|
-| `KingdomId` | `kingdom_id` | Public (a key is recommended) | Renamed to snake_case |
-| `KingdomName` | `kingdom_name` | Public (a key is recommended) | Renamed to snake_case |
-| `Abbreviation` | `abbreviation` | Public (a key is recommended) | Same name |
-| `HasHeraldry`, `HasBanner`, `BannerShowLogo`, `BannerVignette`, `BannerOffsetX`, `BannerOffsetY` | removed | - | v2 returns `heraldry_url` or `image_url` (or null) instead of flags and offsets. |
-| `IsPrincipality`, `ParentKingdomId`, `Url` | removed | - | Not exposed in v2. |
-| `Active` | `active` | Public (a key is recommended) | Same name |
-| `Description` | `description` | Public (a key is recommended) | Same name |
+| `ParkInfo.ParkId` | `park_id` | Public (a key is recommended) | Renamed to snake_case |
+| `ParkInfo.ParkName` | `name` | Public (a key is recommended) | Renamed |
+| `ParkInfo.KingdomId` | `kingdom_id` | Public (a key is recommended) | Renamed to snake_case |
+| `ParkInfo.Abbreviation` | `abbreviation` | Public (a key is recommended) | Same name |
+| `ParkInfo.HasHeraldry` | removed | - | v2 returns `heraldry_url` (or null) instead of a flag. |
+| `ParkInfo.Url` | `website_url` | Public (a key is recommended) | Renamed |
+| `ParkInfo.Location` | `latitude`, `longitude` | Public (a key is recommended) | v1 returned a stored JSON string; v2 returns numbers. |
+| `ParkInfo.Active` | `active` | Public (a key is recommended) | Same name |
+| `KingdomInfo.KingdomId` | `kingdom_id` | Public (a key is recommended) | Renamed to snake_case |
+| `KingdomInfo.KingdomName` | `kingdom_name` | Public (a key is recommended) | Renamed |
+| `KingdomInfo.Abbreviation`, `KingdomInfo.IsPrincipality`, `KingdomInfo.ParentKingdomId`, `KingdomInfo.Active`, `KingdomInfo.Description`, `KingdomInfo.Url` | removed | - | On the kingdom resource (`GET /kingdoms/{kingdom_id}`). |
+| `KingdomInfo.HasHeraldry`, `KingdomInfo.HasBanner`, `KingdomInfo.BannerShowLogo`, `KingdomInfo.BannerVignette`, `KingdomInfo.BannerOffsetX`, `KingdomInfo.BannerOffsetY` | removed | - | The kingdom resource returns `heraldry_url` (or null) instead of flags and offsets. |
 
-New in v2: `park_id`, `name`, `park_title`, `heraldry_url`, `website_url`, `address`, `city`, `province`, `postal_code`, `map_url`, `latitude`, `longitude`, `directions`.
+New in v2: `park_title`, `heraldry_url`, `address`, `city`, `province`, `postal_code`, `map_url`, `directions`, `description`.
 
 
 ### Park/GetParkDetails
@@ -981,8 +1003,9 @@ Response fields:
 | `ParkId` | `park_id` | Public (a key is recommended) | Renamed to snake_case |
 | `ParkName` | `name` | Public (a key is recommended) | Renamed |
 | `Abbreviation` | `abbreviation` | Public (a key is recommended) | Same name |
-| `HasHeraldry`, `HasBanner`, `BannerShowLogo`, `BannerVignette`, `BannerOffsetX`, `BannerOffsetY` | removed | - | v2 returns `heraldry_url` or `image_url` (or null) instead of flags and offsets. |
-| `ParkTitleId`, `GoogleGeocode`, `Location` | removed | - | Not exposed in v2. |
+| `HasHeraldry`, `HasBanner`, `BannerShowLogo`, `BannerVignette`, `BannerOffsetX`, `BannerOffsetY` | removed | - | v2 returns `heraldry_url` (or null) instead of flags and offsets. |
+| `ParkTitleId` | removed | - | Not exposed on the park; the kingdom's titles are listed by `GET /kingdoms/{kingdom_id}/park-titles`. |
+| `GoogleGeocode`, `Location` | `latitude`, `longitude` | Public (a key is recommended) | v1 returned stored JSON strings; v2 returns numbers. |
 | `ParkTitle` | `park_title` | Public (a key is recommended) | Renamed to snake_case |
 | `Active` | `active` | Public (a key is recommended) | Same name |
 | `Address` | `address` | Public (a key is recommended) | Same name |
@@ -991,11 +1014,11 @@ Response fields:
 | `PostalCode` | `postal_code` | Public (a key is recommended) | Renamed to snake_case |
 | `Url` | `website_url` | Public (a key is recommended) | Renamed |
 | `MapUrl` | `map_url` | Public (a key is recommended) | Renamed to snake_case |
-| `Directions` | `directions` | Public (a key is recommended) | Same name |
-| `Description` | `description` | Public (a key is recommended) | Same name |
+| `Directions` | `directions` | Public (a key is recommended) | Same name; v1 added `<br />` line breaks, v2 returns plain text. |
+| `Description` | `description` | Public (a key is recommended) | Same name; v1 added `<br />` line breaks, v2 returns plain text. |
 | `Details` | removed | - | Replaced by the v2 envelope and HTTP status codes. |
 
-New in v2: `kingdom_name`, `heraldry_url`, `latitude`, `longitude`.
+New in v2: `kingdom_name`, `heraldry_url`.
 
 
 ### Park/GetParkDays
@@ -1004,7 +1027,7 @@ New in v2: `kingdom_name`, `heraldry_url`, `latitude`, `longitude`.
 
 **Access:** no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.
 
-v1 returned `Time` as a server-local string; v2 returns an offset-free local time of day in the park's own time zone. `Online` is `online`.
+v2 returns `time` as 24-hour `HH:MM`, the wall-clock time at the park, never converted to another time zone. `alternate_location` and `online` are booleans.
 
 Request fields seen in v1 calls:
 
@@ -1032,12 +1055,10 @@ Response fields:
 | `City` | `city` | Public (a key is recommended) | Same name |
 | `Province` | `province` | Public (a key is recommended) | Same name |
 | `PostalCode` | `postal_code` | Public (a key is recommended) | Renamed to snake_case |
-| `GoogleGeocode`, `Location` | removed | - | Not exposed in v2. |
+| `GoogleGeocode`, `Location` | `latitude`, `longitude` | Public (a key is recommended) | Coordinates of the alternate location, as numbers. |
 | `MapUrl` | `map_url` | Public (a key is recommended) | Renamed to snake_case |
 | `LocationUrl` | `location_url` | Public (a key is recommended) | Renamed to snake_case |
 | `Online` | `online` | Public (a key is recommended) | Same name |
-
-New in v2: `latitude`, `longitude`.
 
 
 ### Search/Kingdom
@@ -1162,7 +1183,7 @@ Response fields:
 
 **Access:** no scope (public); policy public, no credentials needed; cost 1.
 
-v2 `GET /search/locations` is bounded.
+v2 `GET /search/locations` returns at most 4 kingdoms, 4 parks and 4 events; events are those with an occurrence on `date` (today when omitted).
 
 Response fields:
 
@@ -1175,28 +1196,37 @@ Response fields:
 | `EventId` | `event_id` | Public (a key is recommended) | Renamed to snake_case |
 | `EventName` | `event_name` | Public (a key is recommended) | Renamed to snake_case |
 | `EventCalendarDetailId` | `occurrence_id` | Public (a key is recommended) | Renamed |
-| `LocationName`, `ShortName`, `Type` | removed | - | Not exposed in v2. |
+| `LocationName` | `label` | Public (a key is recommended) | Renamed |
+| `ShortName` | `name` | Public (a key is recommended) | Renamed |
+| `Type` | `kind` | Public (a key is recommended) | Renamed; lower case (`kingdom`, `park`, `event`). |
 
-New in v2: `kind`, `name`, `label`, `active`.
+New in v2: `active`.
 
 
 ### Map/Geocode
 
-**v2:** see the v2 explorer; this call has no operation in the current map yet.
+**v2:** `GET /geocode`.
 
-v1 used only `address`. v2 `GET /geocode` needs a signed-in player.
+**Access:** scope `account`; policy any signed-in user; cost 25.
+
+v2 `GET /geocode` needs a signed-in player, and each player has a daily allowance of lookups. An address that matches nothing is `404`.
 
 Request fields:
 
 | v1 field | v2 property | Needed to see it | Notes |
 |---|---|---|---|
-| `address` | query parameter `address` | Signed-in player | The only field v1 actually used. v2 `GET /geocode` is not in the generated map yet: its exact parameters and response are published in the explorer when the route ships. |
+| `address` | query parameter `address` | Signed-in player | Same name; 3 to 200 characters. |
 
 Response fields:
 
 | v1 field | v2 property | Needed to see it | Notes |
 |---|---|---|---|
-| `Geocode`, `Location` | the geocoded position in `data`, as numeric `latitude` and `longitude` | Signed-in player | v1 returned two JSON documents decoded from stored strings; v2 returns numbers. |
+| `Address` | `address` | Signed-in player | Same name |
+| `City` | `city` | Signed-in player | Same name |
+| `Province` | `province` | Signed-in player | Same name |
+| `PostalCode` | `postal_code` | Signed-in player | Renamed to snake_case |
+| `Location` | `latitude`, `longitude`, `location_type` | Signed-in player | v1 returned the geocoder's geometry object; v2 returns numeric coordinates and how exact the match is. |
+| `Geocode` | removed | - | The geocoder's full answer is not returned in v2. |
 
 
 ### Park/PlayAmtgard
@@ -1205,7 +1235,7 @@ Response fields:
 
 **Access:** no scope (public); policy public, no credentials needed; cost 5; cached 300 s without a login.
 
-v1 returned every park day with a distance; v2 `GET /parks/nearby` returns upcoming days with `distance_km` and the next `date`.
+v1 returned park days within a radius given in miles; v2 `GET /parks/nearby` takes `lat`, `lng` and `distance_km` and returns each upcoming meeting with its `date` and `distance_km`.
 
 Response fields:
 
@@ -1221,7 +1251,7 @@ Response fields:
 | `Time` | `time` | Public (a key is recommended) | Same name |
 | `Purpose` | `purpose` | Public (a key is recommended) | Same name |
 | `Description` | `description` | Public (a key is recommended) | Same name |
-| `Distance` | `distance_km` | Public (a key is recommended) | Renamed |
+| `Distance` | `distance_km` | Public (a key is recommended) | Renamed; v1 was in miles, v2 is in kilometres. |
 | `NextDay` | `date` | Public (a key is recommended) | Renamed |
 
 New in v2: `online`.
@@ -1288,7 +1318,7 @@ Response fields:
 | v1 field | v2 property | Needed to see it | Notes |
 |---|---|---|---|
 | The JSONService action's bare payload keys | The same information in `data`, in the property names listed in the explorer | Public (a key is recommended) | v1 returned the payload with no envelope. Keys that were not lower case become snake_case. |
-| `Error`, `Detail`, or `Success: false` documents | A problem document with the matching HTTP status | - | v1 answered HTTP 200 with the error text, and a missing parameter produced several JSON documents back to back before the payload. v2 returns exactly one response. |
+| `Error`, `Detail`, or `Success: false` documents | A problem document with the matching HTTP status | - | v1 answered HTTP 200 with the error text. |
 
 
 ### EraPhoenice/GetHolidays
@@ -1302,7 +1332,7 @@ Response fields:
 | v1 field | v2 property | Needed to see it | Notes |
 |---|---|---|---|
 | The JSONService action's bare payload keys | The same information in `data`, in the property names listed in the explorer | Public (a key is recommended) | v1 returned the payload with no envelope. Keys that were not lower case become snake_case. |
-| `Error`, `Detail`, or `Success: false` documents | A problem document with the matching HTTP status | - | v1 answered HTTP 200 with the error text, and a missing parameter produced several JSON documents back to back before the payload. v2 returns exactly one response. |
+| `Error`, `Detail`, or `Success: false` documents | A problem document with the matching HTTP status | - | v1 answered HTTP 200 with the error text. |
 
 
 ### EraPhoenice/GetToday
@@ -1316,7 +1346,7 @@ Response fields:
 | v1 field | v2 property | Needed to see it | Notes |
 |---|---|---|---|
 | The JSONService action's bare payload keys | The same information in `data`, in the property names listed in the explorer | Public (a key is recommended) | v1 returned the payload with no envelope. Keys that were not lower case become snake_case. |
-| `Error`, `Detail`, or `Success: false` documents | A problem document with the matching HTTP status | - | v1 answered HTTP 200 with the error text, and a missing parameter produced several JSON documents back to back before the payload. v2 returns exactly one response. |
+| `Error`, `Detail`, or `Success: false` documents | A problem document with the matching HTTP status | - | v1 answered HTTP 200 with the error text. |
 
 
 ### Live/GetRecent
@@ -1330,7 +1360,7 @@ Response fields:
 | v1 field | v2 property | Needed to see it | Notes |
 |---|---|---|---|
 | The JSONService action's bare payload keys | The same information in `data`, in the property names listed in the explorer | Public (a key is recommended) | v1 returned the payload with no envelope. Keys that were not lower case become snake_case. |
-| `Error`, `Detail`, or `Success: false` documents | A problem document with the matching HTTP status | - | v1 answered HTTP 200 with the error text, and a missing parameter produced several JSON documents back to back before the payload. v2 returns exactly one response. |
+| `Error`, `Detail`, or `Success: false` documents | A problem document with the matching HTTP status | - | v1 answered HTTP 200 with the error text. |
 
 
 ### Live/GetStats
@@ -1344,7 +1374,7 @@ Response fields:
 | v1 field | v2 property | Needed to see it | Notes |
 |---|---|---|---|
 | The JSONService action's bare payload keys | The same information in `data`, in the property names listed in the explorer | Public (a key is recommended) | v1 returned the payload with no envelope. Keys that were not lower case become snake_case. |
-| `Error`, `Detail`, or `Success: false` documents | A problem document with the matching HTTP status | - | v1 answered HTTP 200 with the error text, and a missing parameter produced several JSON documents back to back before the payload. v2 returns exactly one response. |
+| `Error`, `Detail`, or `Success: false` documents | A problem document with the matching HTTP status | - | v1 answered HTTP 200 with the error text. |
 
 
 ### Weather/GetArchiveForCoords
@@ -1358,7 +1388,7 @@ Response fields:
 | v1 field | v2 property | Needed to see it | Notes |
 |---|---|---|---|
 | The JSONService action's bare payload keys | The same information in `data`, in the property names listed in the explorer | Public (a key is recommended) | v1 returned the payload with no envelope. Keys that were not lower case become snake_case. |
-| `Error`, `Detail`, or `Success: false` documents | A problem document with the matching HTTP status | - | v1 answered HTTP 200 with the error text, and a missing parameter produced several JSON documents back to back before the payload. v2 returns exactly one response. |
+| `Error`, `Detail`, or `Success: false` documents | A problem document with the matching HTTP status | - | v1 answered HTTP 200 with the error text. |
 
 
 ### Weather/GetArchiveForPark
@@ -1372,7 +1402,7 @@ Response fields:
 | v1 field | v2 property | Needed to see it | Notes |
 |---|---|---|---|
 | The JSONService action's bare payload keys | The same information in `data`, in the property names listed in the explorer | Public (a key is recommended) | v1 returned the payload with no envelope. Keys that were not lower case become snake_case. |
-| `Error`, `Detail`, or `Success: false` documents | A problem document with the matching HTTP status | - | v1 answered HTTP 200 with the error text, and a missing parameter produced several JSON documents back to back before the payload. v2 returns exactly one response. |
+| `Error`, `Detail`, or `Success: false` documents | A problem document with the matching HTTP status | - | v1 answered HTTP 200 with the error text. |
 
 
 ### Weather/GetDailySummary
@@ -1386,7 +1416,7 @@ Response fields:
 | v1 field | v2 property | Needed to see it | Notes |
 |---|---|---|---|
 | The JSONService action's bare payload keys | The same information in `data`, in the property names listed in the explorer | Public (a key is recommended) | v1 returned the payload with no envelope. Keys that were not lower case become snake_case. |
-| `Error`, `Detail`, or `Success: false` documents | A problem document with the matching HTTP status | - | v1 answered HTTP 200 with the error text, and a missing parameter produced several JSON documents back to back before the payload. v2 returns exactly one response. |
+| `Error`, `Detail`, or `Success: false` documents | A problem document with the matching HTTP status | - | v1 answered HTTP 200 with the error text. |
 
 
 ### Weather/GetForecastForPark
@@ -1400,7 +1430,7 @@ Response fields:
 | v1 field | v2 property | Needed to see it | Notes |
 |---|---|---|---|
 | The JSONService action's bare payload keys | The same information in `data`, in the property names listed in the explorer | Public (a key is recommended) | v1 returned the payload with no envelope. Keys that were not lower case become snake_case. |
-| `Error`, `Detail`, or `Success: false` documents | A problem document with the matching HTTP status | - | v1 answered HTTP 200 with the error text, and a missing parameter produced several JSON documents back to back before the payload. v2 returns exactly one response. |
+| `Error`, `Detail`, or `Success: false` documents | A problem document with the matching HTTP status | - | v1 answered HTTP 200 with the error text. |
 
 
 ### Weather/GetFreshnessPhrase
@@ -1414,7 +1444,7 @@ Response fields:
 | v1 field | v2 property | Needed to see it | Notes |
 |---|---|---|---|
 | The JSONService action's bare payload keys | The same information in `data`, in the property names listed in the explorer | Public (a key is recommended) | v1 returned the payload with no envelope. Keys that were not lower case become snake_case. |
-| `Error`, `Detail`, or `Success: false` documents | A problem document with the matching HTTP status | - | v1 answered HTTP 200 with the error text, and a missing parameter produced several JSON documents back to back before the payload. v2 returns exactly one response. |
+| `Error`, `Detail`, or `Success: false` documents | A problem document with the matching HTTP status | - | v1 answered HTTP 200 with the error text. |
 
 
 ### Weather/GetPlayForDate
@@ -1428,7 +1458,7 @@ Response fields:
 | v1 field | v2 property | Needed to see it | Notes |
 |---|---|---|---|
 | The JSONService action's bare payload keys | The same information in `data`, in the property names listed in the explorer | Public (a key is recommended) | v1 returned the payload with no envelope. Keys that were not lower case become snake_case. |
-| `Error`, `Detail`, or `Success: false` documents | A problem document with the matching HTTP status | - | v1 answered HTTP 200 with the error text, and a missing parameter produced several JSON documents back to back before the payload. v2 returns exactly one response. |
+| `Error`, `Detail`, or `Success: false` documents | A problem document with the matching HTTP status | - | v1 answered HTTP 200 with the error text. |
 
 
 ### Weather/GetStripSeverities
@@ -1442,7 +1472,7 @@ Response fields:
 | v1 field | v2 property | Needed to see it | Notes |
 |---|---|---|---|
 | The JSONService action's bare payload keys | The same information in `data`, in the property names listed in the explorer | Public (a key is recommended) | v1 returned the payload with no envelope. Keys that were not lower case become snake_case. |
-| `Error`, `Detail`, or `Success: false` documents | A problem document with the matching HTTP status | - | v1 answered HTTP 200 with the error text, and a missing parameter produced several JSON documents back to back before the payload. v2 returns exactly one response. |
+| `Error`, `Detail`, or `Success: false` documents | A problem document with the matching HTTP status | - | v1 answered HTTP 200 with the error text. |
 
 
 ### Weather/GetUpcomingEventsWithForecast
@@ -1456,5 +1486,5 @@ Response fields:
 | v1 field | v2 property | Needed to see it | Notes |
 |---|---|---|---|
 | The JSONService action's bare payload keys | The same information in `data`, in the property names listed in the explorer | Public (a key is recommended) | v1 returned the payload with no envelope. Keys that were not lower case become snake_case. |
-| `Error`, `Detail`, or `Success: false` documents | A problem document with the matching HTTP status | - | v1 answered HTTP 200 with the error text, and a missing parameter produced several JSON documents back to back before the payload. v2 returns exactly one response. |
+| `Error`, `Detail`, or `Success: false` documents | A problem document with the matching HTTP status | - | v1 answered HTTP 200 with the error text. |
 

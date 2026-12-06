@@ -323,8 +323,9 @@ class JsonServer
         if (method_exists($c, $method_c)) {
             $short = $this->before_dispatch($class, $method_c);
             if ($short !== null) {
-                echo JsonServer::Encode($short);
+                // After-hooks first: header-sending hooks must run before the body goes out.
                 $this->after_dispatch($class, $method_c, 0.0, V1Hooks::ERROR);
+                echo JsonServer::Encode($short);
                 return;
             }
             ob_start();

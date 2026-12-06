@@ -72,6 +72,9 @@ class V1Deprecation
         if ($links !== []) {
             header('Link: ' . implode(', ', $links), false);
         }
+        // Cross-origin browser clients (mORK's WebView) can read only exposed
+        // headers; nginx answers preflights but adds nothing to PHP responses.
+        header('Access-Control-Expose-Headers: Deprecation, Link');
     }
 
     /**

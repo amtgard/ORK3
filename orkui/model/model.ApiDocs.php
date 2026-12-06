@@ -5,8 +5,9 @@
  * those pages reach the frozen method list, the generated v1 map and route table, the usage
  * tables and GuideDoc; no SQL here (the recorded-traffic read is ApiUsage::v1_traffic_endpoints).
  *
- * What a page may list is deliberately narrow: a v1 method appears only when it has a v2
- * successor in the generated map or recorded traffic, and the pages never carry parameter or
+ * What a page may list is deliberately narrow: a v1 method appears only when it is a v1 endpoint
+ * (frozen bridge method or JSONService action) and has a v2 successor in the generated map or
+ * recorded traffic, and the pages never carry parameter or
  * field detail for a method without a successor. Methods whose every successor is an admin
  * route are left out, so the pages describe nothing an ordinary developer has no use for.
  */
@@ -96,7 +97,9 @@ class Model_ApiDocs extends Model
         $frozen = $this->frozen();
         $seen = [];
         foreach (array_keys($map) as $name) {
-            $seen[strtolower($name)] = $name;
+            if ($this->callable_in_v1((string)$name, $frozen)) {
+                $seen[strtolower($name)] = $name;
+            }
         }
         $trafficKeys = [];
         foreach ($traffic as $name) {
@@ -126,7 +129,7 @@ class Model_ApiDocs extends Model
     }
 
     /**
-     * Every v1 method with a successor, for the migration guide's full mapping table. One row
+     * Every v1 endpoint with a successor, for the migration guide's full mapping table. One row
      * per method; the successors list one entry per v2 operation.
      *
      * @param list<string> $anchors ids of the guide's own sections
@@ -135,7 +138,11 @@ class Model_ApiDocs extends Model
     public function mapping_rows(array $anchors = []): array
     {
         $rows = [];
+        $frozen = $this->frozen();
         foreach ($this->v1_map() as $name => $ops) {
+            if (!$this->callable_in_v1((string)$name, $frozen)) {
+                continue;
+            }
             $succ = $this->successors($ops);
             if ($succ === []) {
                 continue;
@@ -195,8 +202,16 @@ class Model_ApiDocs extends Model
     }
 
     /** True for a JSONService action or a method in the frozen bridge list. */
+    /**
+     * Whether a name is a v1 endpoint: a JSONService action or a frozen bridge method. The map
+     * also names domain, model and AJAX methods (x-ork-replaces) that never were. With no frozen
+     * list to check against, every name passes.
+     */
     private function callable_in_v1(string $name, array $frozen): bool
     {
+        if ($frozen === []) {
+            return true;
+        }
         $lc = strtolower($name);
         $class = explode('/', $lc)[0];
         return in_array($class, self::SERVICE_CLASSES, true) || isset($frozen[$lc]);
