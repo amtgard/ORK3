@@ -11802,10 +11802,10 @@ html[data-theme="dark"] .orn-online-switch[data-tip].is-flashing::after {
 }
 
 /* =====================================================
-   Account Helper — public recovery page (rc-)
+   Account Helper — public recovery page (acr-)
    Recovery_index.tpl. Logged-out, phone-first.
    ===================================================== */
-.rc-wrap {
+.acr-wrap {
   max-width: 520px;
   margin: 32px auto;
   background: var(--ork-card-bg);
@@ -11814,13 +11814,13 @@ html[data-theme="dark"] .orn-online-switch[data-tip].is-flashing::after {
   box-shadow: 0 4px 24px rgba(0,0,0,0.12);
   overflow: hidden;
 }
-.rc-header {
+.acr-header {
   background: linear-gradient(135deg, #2c5282 0%, #1a365d 100%);
   padding: 28px 32px 24px;
   color: #fff;
   text-align: center;
 }
-.rc-eyebrow {
+.acr-eyebrow {
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.12em;
@@ -11828,7 +11828,7 @@ html[data-theme="dark"] .orn-online-switch[data-tip].is-flashing::after {
   opacity: 0.8;
   margin-bottom: 6px;
 }
-.rc-header .rc-title {
+.acr-header .acr-title {
   margin: 0;
   padding: 0;
   font-size: 26px;
@@ -11840,14 +11840,14 @@ html[data-theme="dark"] .orn-online-switch[data-tip].is-flashing::after {
   border-radius: 0;
   text-shadow: 0 2px 6px rgba(0,0,0,0.25);
 }
-.rc-header .rc-title i { margin-right: 6px; }
-.rc-body {
+.acr-header .acr-title i { margin-right: 6px; }
+.acr-body {
   padding: 24px 32px 32px;
 }
-.rc-body p {
+.acr-body p {
   text-align: left;
 }
-.rc-tied {
+.acr-tied {
   background: var(--ork-alert-info-bg);
   border: 1px solid var(--ork-alert-info-border);
   border-left: 4px solid #2c5282;
@@ -11858,7 +11858,7 @@ html[data-theme="dark"] .orn-online-switch[data-tip].is-flashing::after {
   font-size: 14px;
   line-height: 1.5;
 }
-.rc-timer {
+.acr-timer {
   text-align: center;
   padding: 8px 14px;
   margin-bottom: 18px;
@@ -11868,16 +11868,16 @@ html[data-theme="dark"] .orn-online-switch[data-tip].is-flashing::after {
   background: var(--ork-bg-tertiary);
   border-radius: 6px;
 }
-.rc-timer.rc-timer-warning {
+.acr-timer.acr-timer-warning {
   background: var(--ork-alert-warning-bg);
   color: var(--ork-alert-warning-text);
 }
-.rc-timer.rc-timer-expired {
+.acr-timer.acr-timer-expired {
   background: var(--ork-alert-danger-bg);
   color: var(--ork-alert-danger-text);
 }
-.rc-error,
-.rc-notice {
+.acr-error,
+.acr-notice {
   background: var(--ork-alert-danger-bg);
   border: 1px solid var(--ork-alert-danger-border);
   color: var(--ork-alert-danger-text);
@@ -11888,16 +11888,16 @@ html[data-theme="dark"] .orn-online-switch[data-tip].is-flashing::after {
   line-height: 1.45;
   text-align: left;
 }
-.rc-row {
+.acr-row {
   display: flex;
   gap: 12px;
 }
-.rc-row .rc-field { flex: 1; min-width: 0; }
-.rc-field {
+.acr-row .acr-field { flex: 1; min-width: 0; }
+.acr-field {
   margin-bottom: 16px;
 }
-.rc-row .rc-field { margin-bottom: 4px; }
-.rc-field label {
+.acr-row .acr-field { margin-bottom: 4px; }
+.acr-field label {
   display: block;
   font-size: 12px;
   font-weight: 700;
@@ -11906,10 +11906,10 @@ html[data-theme="dark"] .orn-online-switch[data-tip].is-flashing::after {
   letter-spacing: 0.04em;
   margin-bottom: 4px;
 }
-.rc-req { color: #c53030; }
-.rc-field input[type=text],
-.rc-field input[type=email],
-.rc-field input[type=password] {
+.acr-req { color: #c53030; }
+.acr-field input[type=text],
+.acr-field input[type=email],
+.acr-field input[type=password] {
   width: 100%;
   box-sizing: border-box;
   padding: 10px 12px;
@@ -11921,30 +11921,30 @@ html[data-theme="dark"] .orn-online-switch[data-tip].is-flashing::after {
   border-radius: 6px;
   transition: border-color 0.15s;
 }
-.rc-field input:focus {
+.acr-field input:focus {
   outline: none;
   background: var(--ork-card-bg);
   border-color: var(--ork-link);
   box-shadow: 0 0 0 3px rgba(43,108,176,0.15);
 }
-.rc-hint {
+.acr-hint {
   font-size: 12px;
   color: var(--ork-text-muted);
   margin-top: 4px;
   line-height: 1.4;
 }
-.rc-field + .rc-hint,
-.rc-row + .rc-hint { margin-top: 0; }
-.rc-field-error {
+.acr-field + .acr-hint,
+.acr-row + .acr-hint { margin-top: 0; }
+.acr-field-error {
   font-size: 13px;
   font-weight: 600;
   color: #c53030;
   margin-top: 6px;
   line-height: 1.4;
 }
-.rc-row ~ .rc-field-error { margin-bottom: 16px; }
-.rc-field-error[hidden] { display: none; }
-.rc-btn {
+.acr-row ~ .acr-field-error { margin-bottom: 16px; }
+.acr-field-error[hidden] { display: none; }
+.acr-btn {
   display: block;
   width: 100%;
   min-height: 48px;
@@ -11963,31 +11963,31 @@ html[data-theme="dark"] .orn-online-switch[data-tip].is-flashing::after {
   box-sizing: border-box;
   transition: background 0.15s;
 }
-.rc-btn:hover:not(:disabled) { background: #2a4365; color: #fff; }
-.rc-btn:disabled { background: #a0aec0; cursor: default; }
-.rc-btn.rc-btn-link { display: inline-block; width: auto; padding: 12px 24px; }
+.acr-btn:hover:not(:disabled) { background: #2a4365; color: #fff; }
+.acr-btn:disabled { background: #a0aec0; cursor: default; }
+.acr-btn.acr-btn-link { display: inline-block; width: auto; padding: 12px 24px; }
 /* An <a> button: beat orkui.css's global a / a:hover colour and underline. */
-.rc-btn.rc-btn-link,
-.rc-btn.rc-btn-link:visited,
-.rc-btn.rc-btn-link:hover,
-.rc-btn.rc-btn-link:focus { color: #fff; text-decoration: none; }
-.rc-state {
+.acr-btn.acr-btn-link,
+.acr-btn.acr-btn-link:visited,
+.acr-btn.acr-btn-link:hover,
+.acr-btn.acr-btn-link:focus { color: #fff; text-decoration: none; }
+.acr-state {
   text-align: center;
   padding: 16px 4px;
 }
-.rc-state p {
+.acr-state p {
   text-align: center;
   color: var(--ork-text-secondary);
   font-size: 15px;
   line-height: 1.5;
 }
-.rc-state-icon {
+.acr-state-icon {
   font-size: 48px;
   margin-bottom: 8px;
 }
-.rc-state-bad .rc-state-icon { color: #c53030; }
-.rc-state-ok .rc-state-icon { color: #2f855a; }
-.rc-state .rc-state-title {
+.acr-state-bad .acr-state-icon { color: #c53030; }
+.acr-state-ok .acr-state-icon { color: #2f855a; }
+.acr-state .acr-state-title {
   margin: 8px 0 10px;
   padding: 0;
   font-size: 19px;
@@ -11997,38 +11997,38 @@ html[data-theme="dark"] .orn-online-switch[data-tip].is-flashing::after {
   border-radius: 0;
   text-shadow: none;
 }
-.rc-state .rc-state-action {
+.acr-state .acr-state-action {
   font-weight: 700;
   color: var(--ork-text);
 }
 @media (max-width: 560px) {
-  .rc-wrap { margin: 0; border-radius: 0; box-shadow: none; min-height: 100vh; }
-  .rc-header { padding: 20px 20px 16px; }
-  .rc-header .rc-title { font-size: 22px; }
-  .rc-body { padding: 20px 16px 28px; }
-  .rc-row { flex-direction: column; gap: 0; }
-  .rc-row .rc-field { margin-bottom: 12px; }
+  .acr-wrap { margin: 0; border-radius: 0; box-shadow: none; min-height: 100vh; }
+  .acr-header { padding: 20px 20px 16px; }
+  .acr-header .acr-title { font-size: 22px; }
+  .acr-body { padding: 20px 16px 28px; }
+  .acr-row { flex-direction: column; gap: 0; }
+  .acr-row .acr-field { margin-bottom: 12px; }
 }
 
-html[data-theme="dark"] .rc-wrap { box-shadow: 0 4px 24px rgba(0,0,0,0.4); }
-html[data-theme="dark"] .rc-header { background: linear-gradient(135deg, #2a4365 0%, #1a2a44 100%); }
-html[data-theme="dark"] .rc-tied { border-left-color: #63b3ed; }
-html[data-theme="dark"] .rc-req,
-html[data-theme="dark"] .rc-field-error,
-html[data-theme="dark"] .rc-state-bad .rc-state-icon { color: #fc8181; }
-html[data-theme="dark"] .rc-state-ok .rc-state-icon { color: #68d391; }
-html[data-theme="dark"] .rc-field input:focus { box-shadow: 0 0 0 3px rgba(99,179,237,0.25); }
-html[data-theme="dark"] .rc-btn { background: #3182ce; }
-html[data-theme="dark"] .rc-btn:hover:not(:disabled) { background: #4299e1; }
+html[data-theme="dark"] .acr-wrap { box-shadow: 0 4px 24px rgba(0,0,0,0.4); }
+html[data-theme="dark"] .acr-header { background: linear-gradient(135deg, #2a4365 0%, #1a2a44 100%); }
+html[data-theme="dark"] .acr-tied { border-left-color: #63b3ed; }
+html[data-theme="dark"] .acr-req,
+html[data-theme="dark"] .acr-field-error,
+html[data-theme="dark"] .acr-state-bad .acr-state-icon { color: #fc8181; }
+html[data-theme="dark"] .acr-state-ok .acr-state-icon { color: #68d391; }
+html[data-theme="dark"] .acr-field input:focus { box-shadow: 0 0 0 3px rgba(99,179,237,0.25); }
+html[data-theme="dark"] .acr-btn { background: #3182ce; }
+html[data-theme="dark"] .acr-btn:hover:not(:disabled) { background: #4299e1; }
 /* orkui.css colours every dark-mode link via #theme_container a (an ID), so
    only an ID-qualified selector puts white text back on the button. */
-html[data-theme="dark"] .rc-btn.rc-btn-link,
-html[data-theme="dark"] #theme_container a.rc-btn.rc-btn-link,
-html[data-theme="dark"] #theme_container a.rc-btn.rc-btn-link:visited,
-html[data-theme="dark"] #theme_container a.rc-btn.rc-btn-link:hover,
-html[data-theme="dark"] #theme_container a.rc-btn.rc-btn-link:focus { color: #fff; text-decoration: none; }
-html[data-theme="dark"] .rc-btn:disabled { background: var(--ork-bg-tertiary); color: var(--ork-text-muted); }
-/* ===== end Account Helper recovery page (rc-) ===== */
+html[data-theme="dark"] .acr-btn.acr-btn-link,
+html[data-theme="dark"] #theme_container a.acr-btn.acr-btn-link,
+html[data-theme="dark"] #theme_container a.acr-btn.acr-btn-link:visited,
+html[data-theme="dark"] #theme_container a.acr-btn.acr-btn-link:hover,
+html[data-theme="dark"] #theme_container a.acr-btn.acr-btn-link:focus { color: #fff; text-decoration: none; }
+html[data-theme="dark"] .acr-btn:disabled { background: var(--ork-bg-tertiary); color: var(--ork-text-muted); }
+/* ===== end Account Helper recovery page (acr-) ===== */
 
 /* ===== Account Helper officer dialog (pn-recovery-) ===== */
 #pn-recovery-overlay .pn-modal-box.pn-recovery-box { width: 400px; max-width: calc(100vw - 40px); }
