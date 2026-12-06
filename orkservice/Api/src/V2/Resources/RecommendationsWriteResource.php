@@ -155,7 +155,8 @@ final class RecommendationsWriteResource extends RecommendationMapping
             . 'dismissed recommendation anyone else gets 404, as for one that does not exist; for a live one they can see, 403. Only a '
             . 'dismissal can be undone: a recommendation closed as granted (by a grant, a finalized court line or a cluster resolution), or '
             . 'one whose award and rank the player has been given on or after the day it was made, is 409 and stays closed. A recommendation '
-            . 'closed as granted reopens once every grant of that award at its rank or higher has been revoked.',
+            . 'closed as granted reopens only when a grant of that award at its rank or higher was revoked and none stands; one '
+            . 'closed by a grant of a lower rank or another award, or by an undated grant, stays closed.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/RecommendationId')],
         responses: [
