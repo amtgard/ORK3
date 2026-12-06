@@ -348,7 +348,7 @@ Additional visibility rules:
 | Anonymous, per IP | 60 requests/min, 2,000/day | `public` policy only |
 | Publishable key | 300/min, 100,000/day | plus 120/min per IP within the key |
 | Secret key | 600/min, 250,000/day | |
-| Login | 10/min per IP, 5 per 15 min per username, then exponential back-off capped at 15 min | independent of the key bucket; also 200 failures/hour per key and a site-wide failure threshold, each raising an alert (5.3) |
+| Login | 10/min per IP, 5 per 15 min per username (a fixed 15-minute window: once spent, the username is refused until the window ends; no exponential back-off, H-05) | independent of the key bucket; also 200 failures/hour per key and a site-wide failure threshold, each raising an alert (5.3) |
 | Self-registration, username availability | 5/hour per IP | username availability also 30/hour per actor |
 | Failed authentication (bad key or token) | 30/min per IP | checked before key and token lookup, so guessing costs no database work |
 
