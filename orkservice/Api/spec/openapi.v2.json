@@ -36818,7 +36818,7 @@
                         "items": {
                             "$ref": "#/components/schemas/AdminReleaseLink"
                         },
-                        "maxItems": 500,
+                        "maxItems": 5000,
                         "example": [],
                         "x-ork-visibility": "admin"
                     }

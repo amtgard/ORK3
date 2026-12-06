@@ -2067,7 +2067,7 @@ return [
                                     'items' => [
                                         'type' => 'array',
                                         'nullable' => false,
-                                        'maxItems' => 500,
+                                        'maxItems' => 5000,
                                         'items' => [
                                             'type' => 'object',
                                             'nullable' => false,
@@ -2363,7 +2363,7 @@ return [
                         'items' => [
                             'type' => 'array',
                             'nullable' => false,
-                            'maxItems' => 500,
+                            'maxItems' => 5000,
                             'items' => [
                                 'type' => 'object',
                                 'nullable' => false,
@@ -2484,7 +2484,7 @@ return [
             'items' => [
                 'type' => 'array',
                 'nullable' => false,
-                'maxItems' => 500,
+                'maxItems' => 5000,
                 'items' => [
                     'type' => 'object',
                     'nullable' => false,
@@ -2775,7 +2775,7 @@ return [
                                                 'items' => [
                                                     'type' => 'array',
                                                     'nullable' => false,
-                                                    'maxItems' => 500,
+                                                    'maxItems' => 5000,
                                                     'items' => [
                                                         'type' => 'object',
                                                         'nullable' => false,
