@@ -113,8 +113,15 @@ class OrgStore extends Ork3
             return 0;   // slug already used by another body in this scope
         }
 
-        if ($bodyId > 0 && !$this->_bodyExists($bodyId)) {
-            return 0;
+        if ($bodyId > 0) {
+            $current = $this->_bodyScope($bodyId);
+            if ($current === null) {
+                return 0;
+            }
+            // A body's seats carry its scope; moving a body with seats would strand them.
+            if ($current !== array($type, $scopeId) && $this->_bodyHasSeats($bodyId)) {
+                return 0;
+            }
         }
 
         $this->db->Clear();
@@ -187,6 +194,11 @@ class OrgStore extends Ork3
     }
 
     /**
+     * Scope rules (insert and update): a seat's scope_type/scope_id always
+     * equal its body's; an explicit mismatch is rejected. A parent seat must
+     * be in the same SCOPE but may belong to a different body (e.g. the
+     * Executive Committee seat sits under the AICOM root seat).
+     *
      * @param array $row SEAT_COLUMNS keys; body_id and title required
      * @return int new seat_id, or 0 on failure
      */
@@ -196,10 +208,13 @@ class OrgStore extends Ork3
         if ($cols === null || empty($cols['body_id']) || !isset($cols['title']) || $cols['title'] === '') {
             return 0;
         }
-        if (!$this->_bodyExists((int)$cols['body_id'])) {
+        $scope = $this->_bodyScope((int)$cols['body_id']);
+        if ($scope === null || !$this->_scopeMatches($cols, $scope)) {
             return 0;
         }
-        if (isset($cols['parent_seat_id']) && $cols['parent_seat_id'] !== null && $this->_GetSeat((int)$cols['parent_seat_id']) === null) {
+        $cols['scope_type'] = $scope[0];
+        $cols['scope_id']   = $scope[1];
+        if (isset($cols['parent_seat_id']) && !$this->_parentInScope((int)$cols['parent_seat_id'], $scope)) {
             return 0;
         }
 
@@ -216,7 +231,8 @@ class OrgStore extends Ork3
      */
     public function _UpdateSeat(int $id, array $fields)
     {
-        if ($id <= 0 || $this->_GetSeat($id) === null) {
+        $seat = $id > 0 ? $this->_GetSeat($id) : null;
+        if ($seat === null) {
             return false;
         }
         $cols = $this->_filterColumns($fields, self::SEAT_COLUMNS);
@@ -226,12 +242,24 @@ class OrgStore extends Ork3
         if (isset($cols['title']) && $cols['title'] === '') {
             return false;
         }
-        if (array_key_exists('parent_seat_id', $cols) && $cols['parent_seat_id'] !== null) {
-            if ($cols['parent_seat_id'] === $id || $this->_GetSeat((int)$cols['parent_seat_id']) === null) {
-                return false;
-            }
+
+        // Scope follows the (possibly new) body; an explicit mismatch is rejected.
+        $bodyId = isset($cols['body_id']) ? (int)$cols['body_id'] : $seat['body_id'];
+        $scope  = $this->_bodyScope($bodyId);
+        if ($scope === null || !$this->_scopeMatches($cols, $scope)) {
+            return false;
         }
-        if (isset($cols['body_id']) && !$this->_bodyExists((int)$cols['body_id'])) {
+        $moved = $bodyId !== $seat['body_id'] || $scope !== array($seat['scope_type'], $seat['scope_id']);
+        if ($moved && $this->_SeatHasChildren($id)) {
+            return false;   // children would be left behind in the old body/scope
+        }
+        if (isset($cols['body_id']) || isset($cols['scope_type']) || isset($cols['scope_id'])) {
+            $cols['scope_type'] = $scope[0];
+            $cols['scope_id']   = $scope[1];
+        }
+
+        $parentId = array_key_exists('parent_seat_id', $cols) ? $cols['parent_seat_id'] : $seat['parent_seat_id'];
+        if ($parentId !== null && ($parentId === $id || !$this->_parentInScope((int)$parentId, $scope))) {
             return false;
         }
         return $this->_update('org_seat', 'seat_id', $id, $cols);
@@ -450,7 +478,12 @@ class OrgStore extends Ork3
     /**
      * Every active, non-principality kingdom mapped to its kingdom-level
      * Monarch (ork_officer role 'Monarch', park_id 0), or null when the
-     * office has no player. Ordered by kingdom name.
+     * office has no player (no row, a row with mundane_id 0, or a row whose
+     * player no longer exists). Ordered by kingdom name.
+     *
+     * ork_officer's UNIQUE (kingdom_id, park_id, role) means one Monarch row
+     * per kingdom today; should that ever loosen, the NEWEST row decides
+     * (officer_id DESC), matching KingdomProfile/Player/Report.
      *
      * @return array kingdom_id => ['mundane_id','persona','given_name','surname',
      *               'restricted','kingdom_id','kingdom_name'] | null
@@ -461,16 +494,17 @@ class OrgStore extends Ork3
         $rows = $this->_eachRow($this->db->DataSet(
             'SELECT k.kingdom_id, k.name AS kingdom_name, m.mundane_id, m.persona, m.given_name, m.surname, m.restricted'
             . ' FROM ' . DB_PREFIX . 'kingdom k'
-            . ' LEFT JOIN (' . DB_PREFIX . 'officer o JOIN ' . DB_PREFIX . 'mundane m ON m.mundane_id = o.mundane_id)'
+            . ' LEFT JOIN ' . DB_PREFIX . 'officer o'
             . "   ON o.kingdom_id = k.kingdom_id AND o.park_id = 0 AND o.role = 'Monarch'"
+            . ' LEFT JOIN ' . DB_PREFIX . 'mundane m ON m.mundane_id = o.mundane_id AND o.mundane_id > 0'
             . " WHERE k.active = 'Active' AND k.parent_kingdom_id <= 0"
-            . ' ORDER BY k.name ASC, k.kingdom_id ASC, o.officer_id ASC'
+            . ' ORDER BY k.name ASC, k.kingdom_id ASC, o.officer_id DESC'
         ));
         $out = array();
         foreach ($rows as $r) {
             $kid = (int)$r['kingdom_id'];
-            if (array_key_exists($kid, $out) && $out[$kid] !== null) {
-                continue;   // first Monarch row wins
+            if (array_key_exists($kid, $out)) {
+                continue;   // newest Monarch row decides, vacant or not
             }
             if ($r['mundane_id'] === null) {
                 $out[$kid] = null;
@@ -622,6 +656,10 @@ class OrgStore extends Ork3
                     return null;
             }
         }
+        // Global scope has no owner: scope_id is always 0 (as _scope() does).
+        if (isset($out['scope_type']) && $out['scope_type'] === 'global') {
+            $out['scope_id'] = 0;
+        }
         return $out;
     }
 
@@ -701,9 +739,47 @@ class OrgStore extends Ork3
         return $row === null ? 0 : (int)$row['body_id'];
     }
 
-    private function _bodyExists($id)
+    /** @return array{0:string,1:int}|null the body's [scope_type, scope_id], or null when absent */
+    private function _bodyScope($id)
     {
-        return $this->_rowExists('org_body', 'body_id', $id);
+        $id = (int)$id;
+        if ($id <= 0) {
+            return null;
+        }
+        $this->db->Clear();
+        $this->db->body_id = $id;
+        $row = $this->_firstRow($this->db->DataSet(
+            'SELECT scope_type, scope_id FROM ' . DB_PREFIX . 'org_body WHERE body_id = :body_id LIMIT 1'
+        ));
+        return $row === null ? null : array((string)$row['scope_type'], (int)$row['scope_id']);
+    }
+
+    private function _bodyHasSeats($id)
+    {
+        $this->db->Clear();
+        $this->db->body_id = (int)$id;
+        return $this->_firstRow($this->db->DataSet(
+            'SELECT seat_id FROM ' . DB_PREFIX . 'org_seat WHERE body_id = :body_id LIMIT 1'
+        )) !== null;
+    }
+
+    /** Explicit scope_type/scope_id in a filtered column map, if present, must equal $scope. */
+    private function _scopeMatches(array $cols, array $scope)
+    {
+        if (isset($cols['scope_type']) && $cols['scope_type'] !== $scope[0]) {
+            return false;
+        }
+        if (isset($cols['scope_id']) && (int)$cols['scope_id'] !== $scope[1]) {
+            return false;
+        }
+        return true;
+    }
+
+    /** The parent seat exists and lives in $scope (its body may differ). */
+    private function _parentInScope($parentId, array $scope)
+    {
+        $parent = $this->_GetSeat((int)$parentId);
+        return $parent !== null && array($parent['scope_type'], $parent['scope_id']) === $scope;
     }
 
     private function _holderExists($id)

@@ -20,6 +20,9 @@ final class OrgFixture
     /** @var list<int> */
     private array $officerIds = [];
 
+    /** @var list<int> */
+    private array $bodyIds = [];
+
     /** Private park-type scope id so list queries never see other rows. */
     private int $scopeId;
 
@@ -59,6 +62,22 @@ final class OrgFixture
     public function scope(): array
     {
         return ['type' => 'park', 'id' => $this->scopeId];
+    }
+
+    /**
+     * A second private scope, for cross-scope tests.
+     *
+     * @return array{type: string, id: int}
+     */
+    public function otherScope(): array
+    {
+        return ['type' => 'park', 'id' => $this->scopeId + 1];
+    }
+
+    /** Register a body created outside the private scopes (e.g. global) for cleanup. */
+    public function trackBody(int $bodyId): void
+    {
+        $this->bodyIds[] = $bodyId;
     }
 
     public function createPlayer(string $suffix = 'player', int $restricted = 0): int
@@ -137,6 +156,7 @@ final class OrgFixture
         return $id;
     }
 
+    /** $mundaneId 0 records a vacant office (officer row with no player). */
     public function makeMonarch(int $kingdomId, int $mundaneId): int
     {
         $this->pdo->prepare(
@@ -164,16 +184,22 @@ final class OrgFixture
     public function cleanup(): void
     {
         $sid = (int) $this->scopeId;
+        $scopeWhere = "scope_type = 'park' AND scope_id IN ($sid, " . ($sid + 1) . ')';
+        // Seats are found by their own scope AND by owning body, so a seat
+        // written with a wrong scope (a store bug) is still removed.
+        $bodyIds = array_map('intval', $this->pdo->query(
+            'SELECT body_id FROM ' . DB_PREFIX . 'org_body WHERE ' . $scopeWhere
+        )->fetchAll(PDO::FETCH_COLUMN));
+        $bodyIn = implode(',', array_merge([0], $bodyIds, array_map('intval', $this->bodyIds)));
+        $seatWhere = "($scopeWhere) OR body_id IN ($bodyIn)";
         // Detach seat parents first: the self-referential FK is ON DELETE RESTRICT.
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . 'org_seat SET parent_seat_id = NULL WHERE ' . $seatWhere);
         $this->pdo->exec(
-            'UPDATE ' . DB_PREFIX . 'org_seat SET parent_seat_id = NULL WHERE scope_type = \'park\' AND scope_id = ' . $sid
+            'DELETE FROM ' . DB_PREFIX . 'org_holder WHERE seat_id IN (SELECT seat_id FROM '
+            . DB_PREFIX . 'org_seat WHERE ' . $seatWhere . ')'
         );
-        $this->pdo->exec(
-            'DELETE h FROM ' . DB_PREFIX . 'org_holder h JOIN ' . DB_PREFIX . 'org_seat s ON s.seat_id = h.seat_id'
-            . ' WHERE s.scope_type = \'park\' AND s.scope_id = ' . $sid
-        );
-        $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'org_seat WHERE scope_type = \'park\' AND scope_id = ' . $sid);
-        $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'org_body WHERE scope_type = \'park\' AND scope_id = ' . $sid);
+        $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'org_seat WHERE ' . $seatWhere);
+        $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'org_body WHERE body_id IN (' . $bodyIn . ')');
 
         foreach ($this->officerIds as $id) {
             $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'officer WHERE officer_id = ' . (int) $id);

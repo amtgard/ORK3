@@ -315,4 +315,161 @@ final class OrgStoreTest extends TestCase
         $this->assertSame($withMonarch, $row['kingdom_id']);
         $this->assertStringStartsWith('T3ORG crowned', $row['kingdom_name']);
     }
+
+    private function makeBodyIn(array $scope, string $slug): int
+    {
+        return $this->store->_SaveBody([
+            'scope_type' => $scope['type'],
+            'scope_id' => $scope['id'],
+            'name' => 'Body ' . $slug,
+            'slug' => $slug,
+        ]);
+    }
+
+    public function testSeatScopeIsDerivedFromItsBody(): void
+    {
+        $scope = $this->fixture->scope();
+        $bodyId = $this->makeBody();
+
+        // Omitted scope: taken from the body, not the column default global/0.
+        $seat = $this->store->_InsertSeat(['body_id' => $bodyId, 'title' => 'No scope given']);
+        $this->assertGreaterThan(0, $seat);
+        $row = $this->store->_GetSeat($seat);
+        $this->assertSame($scope['type'], $row['scope_type']);
+        $this->assertSame($scope['id'], $row['scope_id']);
+
+        // Explicit mismatch is rejected.
+        $other = $this->fixture->otherScope();
+        $this->assertSame(0, $this->store->_InsertSeat([
+            'body_id' => $bodyId, 'title' => 'Wrong id', 'scope_type' => 'park', 'scope_id' => $other['id'],
+        ]));
+        $this->assertSame(0, $this->store->_InsertSeat([
+            'body_id' => $bodyId, 'title' => 'Wrong type', 'scope_type' => 'global',
+        ]));
+        // An update cannot move a seat's scope away from its body either.
+        $this->assertFalse($this->store->_UpdateSeat($seat, ['scope_type' => 'park', 'scope_id' => $other['id']]));
+        $this->assertSame($scope['id'], $this->store->_GetSeat($seat)['scope_id']);
+    }
+
+    public function testParentSeatMustShareScopeButMayBeInAnotherBody(): void
+    {
+        $bodyA = $this->makeBody('aicom', 'AICOM');
+        $bodyB = $this->makeBody('exec', 'Executive Committee');
+        $bodyFar = $this->makeBodyIn($this->fixture->otherScope(), 'far');
+        $this->assertGreaterThan(0, $bodyFar);
+
+        $root = $this->makeSeat($bodyA, 'Circle of Monarchs');
+        $farRoot = $this->store->_InsertSeat(['body_id' => $bodyFar, 'title' => 'Far root']);
+        $this->assertGreaterThan(0, $farRoot);
+
+        // Same scope, different body: allowed (Executive Committee under the AICOM root).
+        $exec = $this->store->_InsertSeat(['body_id' => $bodyB, 'parent_seat_id' => $root, 'title' => 'Executive Committee']);
+        $this->assertGreaterThan(0, $exec);
+
+        // Parent in another scope: refused on insert and on reparent.
+        $this->assertSame(0, $this->store->_InsertSeat(['body_id' => $bodyB, 'parent_seat_id' => $farRoot, 'title' => 'Cross']));
+        $this->assertFalse($this->store->_UpdateSeat($exec, ['parent_seat_id' => $farRoot]));
+        $this->assertSame($root, $this->store->_GetSeat($exec)['parent_seat_id']);
+        // Self-parent refused.
+        $this->assertFalse($this->store->_UpdateSeat($exec, ['parent_seat_id' => $exec]));
+    }
+
+    public function testBodyOrScopeMoveRefusedForSeatWithChildren(): void
+    {
+        $scope = $this->fixture->scope();
+        $other = $this->fixture->otherScope();
+        $bodyA = $this->makeBody('a', 'A');
+        $bodyB = $this->makeBody('b', 'B');
+        $bodyFar = $this->makeBodyIn($other, 'far');
+
+        $root = $this->makeSeat($bodyA, 'Root');
+        $child = $this->makeSeat($bodyA, 'Child', $root, ['sort' => 1]);
+        $lone = $this->makeSeat($bodyA, 'Lone', null, ['sort' => 2]);
+
+        $this->assertFalse($this->store->_UpdateSeat($root, ['body_id' => $bodyB]));
+        $this->assertFalse($this->store->_UpdateSeat($root, ['body_id' => $bodyFar]));
+        $this->assertSame($bodyA, $this->store->_GetSeat($root)['body_id']);
+
+        // A leaf may change body within its scope.
+        $this->assertTrue($this->store->_UpdateSeat($child, ['body_id' => $bodyB]));
+        $this->assertSame($bodyB, $this->store->_GetSeat($child)['body_id']);
+        // But not to another scope while its parent stays behind.
+        $this->assertFalse($this->store->_UpdateSeat($child, ['body_id' => $bodyFar]));
+
+        // A parentless leaf moving body follows the new body's scope.
+        $this->assertTrue($this->store->_UpdateSeat($lone, ['body_id' => $bodyFar]));
+        $this->assertSame($other['id'], $this->store->_GetSeat($lone)['scope_id']);
+        $this->assertSame([$root, $child], array_column($this->store->_ListSeats($scope), 'seat_id'));
+    }
+
+    public function testBodyScopeChangeRefusedWhenItHasSeats(): void
+    {
+        $scope = $this->fixture->scope();
+        $other = $this->fixture->otherScope();
+        $withSeats = $this->makeBody('busy', 'Busy');
+        $this->makeSeat($withSeats, 'Seat');
+        $empty = $this->makeBody('empty', 'Empty');
+
+        $this->assertSame(0, $this->store->_SaveBody([
+            'body_id' => $withSeats, 'scope_type' => $other['type'], 'scope_id' => $other['id'],
+            'name' => 'Busy', 'slug' => 'busy',
+        ]));
+        $this->assertCount(2, $this->store->_ListBodies($scope));
+
+        // Same-scope edits still work; an empty body may move.
+        $this->assertSame($withSeats, $this->store->_SaveBody([
+            'body_id' => $withSeats, 'scope_type' => $scope['type'], 'scope_id' => $scope['id'],
+            'name' => 'Busier', 'slug' => 'busy',
+        ]));
+        $this->assertSame($empty, $this->store->_SaveBody([
+            'body_id' => $empty, 'scope_type' => $other['type'], 'scope_id' => $other['id'],
+            'name' => 'Empty', 'slug' => 'empty',
+        ]));
+    }
+
+    public function testGlobalScopeForcesScopeIdZero(): void
+    {
+        $slug = 't3org-global-' . bin2hex(random_bytes(4));
+        $bodyId = $this->store->_SaveBody(['scope_type' => 'global', 'scope_id' => 7, 'name' => 'G', 'slug' => $slug]);
+        $this->assertGreaterThan(0, $bodyId);
+        $this->fixture->trackBody($bodyId);
+
+        $seat = $this->store->_InsertSeat([
+            'body_id' => $bodyId, 'title' => 'Global seat', 'scope_type' => 'global', 'scope_id' => 7,
+        ]);
+        $this->assertGreaterThan(0, $seat);
+        $row = $this->store->_GetSeat($seat);
+        $this->assertSame('global', $row['scope_type']);
+        $this->assertSame(0, $row['scope_id']);
+        $this->assertTrue($this->store->_UpdateSeat($seat, ['scope_type' => 'global', 'scope_id' => 9]));
+        $this->assertSame(0, $this->store->_GetSeat($seat)['scope_id']);
+    }
+
+    /**
+     * A Monarch office recorded with mundane_id 0 is vacant. (A newest-row
+     * tie-break cannot be exercised: ork_officer's UNIQUE (kingdom_id,
+     * park_id, role) allows one kingdom-level Monarch row per kingdom.)
+     */
+    public function testZeroMundaneMonarchIsVacant(): void
+    {
+        $vacated = $this->fixture->createKingdom('vacated');
+        $crowned = $this->fixture->createKingdom('crowned2');
+        $king = $this->fixture->createPlayer('king2');
+        $this->fixture->makeMonarch($vacated, 0);
+        $this->fixture->makeMonarch($crowned, $king);
+
+        $map = $this->store->_ActiveKingdomMonarchs();
+
+        $this->assertArrayHasKey($vacated, $map);
+        $this->assertNull($map[$vacated]);
+        $this->assertSame($king, $map[$crowned]['mundane_id']);
+    }
+
+    public function testOfficerTableAllowsOneKingdomMonarchRow(): void
+    {
+        $kid = $this->fixture->createKingdom('onlyone');
+        $this->fixture->makeMonarch($kid, $this->fixture->createPlayer('first'));
+        $this->expectException(PDOException::class);
+        $this->fixture->makeMonarch($kid, $this->fixture->createPlayer('second'));
+    }
 }
