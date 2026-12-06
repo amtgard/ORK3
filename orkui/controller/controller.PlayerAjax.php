@@ -21,6 +21,63 @@ class Controller_PlayerAjax extends Controller
         exit;
     }
 
+    // In-person account recovery: issue a one-time code for $p (mundane id) and
+    // return it as a QR PNG. POST only -- issuing invalidates any earlier code.
+    // The token appears nowhere except the "url" field of the success response.
+    public function recovery_code($p = null)
+    {
+        while (ob_get_level()) {
+            ob_end_clean();
+        }
+        header('Content-Type: application/json');
+        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+            echo json_encode(['status' => 1, 'error' => 'POST required']);
+            exit;
+        }
+        if (!isset($this->session->user_id) || (int)$this->session->user_id <= 0) {
+            echo json_encode(['status' => 5, 'error' => 'Not logged in']);
+            exit;
+        }
+        $mundaneId = (int)$p;
+        if ($mundaneId <= 0) {
+            echo json_encode(['status' => 1, 'error' => 'Invalid player']);
+            exit;
+        }
+        $this->load_model('AccountRecovery');
+        $r = $this->AccountRecovery->issue((int)$this->session->user_id, $mundaneId);
+        $st = (int)($r['Status'] ?? 1);
+        if ($st === 3) {
+            echo json_encode(['status' => 3, 'error' => $r['Error'] ?? 'Not authorized']);
+            exit;
+        }
+        if ($st !== 0 || empty($r['Token'])) {
+            echo json_encode(['status' => 1, 'error' => 'Could not issue a recovery code']);
+            exit;
+        }
+        $url = HTTP_UI_REMOTE . 'index.php?Route=Recovery/index/' . $r['Token'];
+
+        require_once(DIR_LIB . 'phpqrcode/phpqrcode.php');
+        $tmpfile = tempnam(sys_get_temp_dir(), 'ork_qr_') . '.png';
+        QRcode::png($url, $tmpfile, QR_ECLEVEL_M, 6, 2);
+        $png = (file_exists($tmpfile) && filesize($tmpfile) > 0) ? file_get_contents($tmpfile) : false;
+        @unlink($tmpfile);
+        while (ob_get_level()) {
+            ob_end_clean();
+        }
+        if (!$png) {
+            echo json_encode(['status' => 1, 'error' => 'QR generation failed']);
+            exit;
+        }
+        echo json_encode([
+            'status'            => 0,
+            'data'              => base64_encode($png),
+            'url'               => $url,
+            'expires_at'        => $r['ExpiresAt'] ?? '',
+            'seconds_remaining' => (int)($r['SecondsRemaining'] ?? 0),
+        ]);
+        exit;
+    }
+
     // Shared helper — used by check_username() above AND by
     // Controller_SelfReg::check_username(). Same JSON contract so the JS
     // helper (initUsernameAvailabilityCheck in revised.js) works with both.
