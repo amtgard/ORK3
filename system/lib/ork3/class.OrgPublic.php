@@ -21,6 +21,19 @@
  *   - Output never carries mundane_id, raw email, given/surname (other than
  *     through ResolveName), restricted flags, consent values or tokens.
  *
+ * TEMPLATE CONTRACT (escaping):
+ *   - `contact` (seat and holder) is ALREADY entity-encoded
+ *     (OrgDisclosure::EncodeEmail): emit it as-is; re-escaping it would print
+ *     the literal "&#64;" sequences.
+ *   - `bio`, `primary`, `secondary`, `title`, body `name`/`slug`, `photo`
+ *     and `profile_url` are RAW text: templates must escape them.
+ *   - `show_contact` is a template option, not an OrgPublic one: Roster
+ *     always returns contact, and when show_contact is off the template must
+ *     not emit it anywhere (no HTML, no data-* attribute, no inline JSON).
+ *
+ * "Current" holders follow OrgStore: started (start_date <= today) and not
+ * ended; a holder scheduled for the future is not public yet.
+ *
  * profile_url is the APP-RELATIVE route 'Player/profile/{id}' (no UIR
  * prefix): the template prefixes UIR, as the front-door blocks do for every
  * other ORK link. Keeping it relative keeps cached payloads host-agnostic.
@@ -342,7 +355,11 @@ class OrgPublic
     private function _safeUrl(string $url): string
     {
         $url = trim($url);
-        if ($url === '' || strpos($url, '//') === 0) {
+        // Backslashes ("/\evil.example" is protocol-relative to browsers) and
+        // control characters ("java\tscript:" survives naive scheme checks) are
+        // never legitimate in a media URL: refuse the whole value.
+        if ($url === '' || strpos($url, '//') === 0 || strpos($url, '\\') !== false
+            || preg_match('/[\x00-\x1F\x7F]/', $url)) {
             return '';
         }
         if (preg_match('#^[a-z][a-z0-9+.-]*:#i', $url)) {

@@ -7,7 +7,7 @@
  * AUTHORIZATION (enforced here, never only in the UI)
  *   - ORK super-admin (HasAuthority(uid, AUTH_ADMIN, 0, AUTH_ADMIN)) may do
  *     everything.
- *   - A CURRENT holder (end_date NULL or >= today) of a manual seat flagged
+ *   - A CURRENT holder (start_date <= today, end_date NULL or >= today) of a manual seat flagged
  *     can_edit_subtree is a delegate over that seat's STRICT descendants:
  *     rename/reorder/move-within/delete those seats and assign/update/vacate
  *     their holders, and add seats beneath the flagged seat or any of its

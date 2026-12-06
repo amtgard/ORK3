@@ -424,6 +424,86 @@ final class OrgPublicTest extends TestCase
         $this->assertStringNotContainsString('T3ORG oldchair', $this->dump($this->roster()));
     }
 
+    public function testFutureStartHolderIsNotPublicYetAndTodayIs(): void
+    {
+        $body = $this->makeBody('sched', 'Scheduled');
+        $seat = $this->makeSeat($body, 'Herald');
+        $soon = $this->makeSeat($body, 'Soon Seat');
+        $future = $this->fixture->createPlayer('futureherald');
+        $today = $this->fixture->createPlayer('todayherald');
+        $this->hold($seat, $future, [], date('Y-m-d', strtotime('+1 day')));
+        $this->hold($soon, $future, [], date('Y-m-d', strtotime('+30 days')));
+        $this->hold($seat, $today, [], date('Y-m-d'));
+
+        $seats = $this->seatsByTitle($this->roster());
+        $this->assertSame(['T3ORG todayherald'], array_column($seats['Herald']['holders'], 'primary'), 'start today is current');
+        $this->assertArrayNotHasKey('Soon Seat', $seats, 'only a scheduled holder: vacant, hidden');
+
+        $dump = $this->dump($this->roster(['show_vacant' => true])) . $this->dump($this->chart(['show_vacant' => true]));
+        $this->assertStringNotContainsString('T3ORG futureherald', $dump);
+        $this->assertStringNotContainsString('Player/profile/' . $future . '"', $dump);
+        $this->assertSame([], $this->public->SeatsForPlayer($future));
+        $this->assertSame([['body' => 'Scheduled', 'title' => 'Herald']], $this->public->SeatsForPlayer($today));
+    }
+
+    public function testPublicOfficeDoesNotTurnOnPersonalEmail(): void
+    {
+        $body = $this->makeBody('board', 'Board of Directors');
+        $seat = $this->makeSeat($body, 'Director', null, ['public_office' => 1]);
+        $p = $this->fixture->createPlayer('director');   // email consent left unset
+        $this->hold($seat, $p, ['contact_mode' => 'personal']);
+
+        $roster = $this->roster();
+        $h = $this->seatsByTitle($roster)['Director']['holders'][0];
+        $this->assertSame('Givendirector Surdirector', $h['secondary'], 'public_office shares the name');
+        $this->assertSame('', $h['contact'], 'but never the personal address');
+
+        $email = $this->fixture->playerEmail($p);
+        $dump = $this->dump($roster) . $this->dump($this->chart()) . $this->dump($this->public->SeatsForPlayer($p));
+        $this->assertStringNotContainsString($email, $dump);
+        $this->assertStringNotContainsString(OrgDisclosure::EncodeEmail($email), $dump);
+        $this->assertStringNotContainsString('@', $dump);
+    }
+
+    public function testPhotoUrlsAreRestrictedToSafeForms(): void
+    {
+        $body = $this->makeBody('photos', 'Photos');
+        $cases = [
+            '/media/a.png' => '/media/a.png',
+            'media/b.png' => 'media/b.png',
+            'https://cdn.example.test/c.png' => 'https://cdn.example.test/c.png',
+            'HTTP://cdn.example.test/d.png' => 'HTTP://cdn.example.test/d.png',
+            '//evil.example/x.png' => '',
+            '/\\evil.example/x.png' => '',
+            '\\\\evil.example\\x.png' => '',
+            "java\tscript:alert(1)" => '',
+            "/media/a.png\nX" => '',
+            "/media/\x00a.png" => '',
+            "/media/\x7Fa.png" => '',
+            'javascript:alert(1)' => '',
+            'data:image/png;base64,AAAA' => '',
+            'JaVaScRiPt:alert(1)' => '',
+        ];
+        $i = 0;
+        $expect = [];
+        foreach ($cases as $url => $want) {
+            $seat = $this->makeSeat($body, sprintf('Photo %02d', $i));
+            $pid = $this->fixture->createPlayer('photo' . $i);
+            $this->hold($seat, $pid);
+            // Raw write: the store trims, and control characters must reach the projection intact.
+            $this->fixture->pdo()->prepare(
+                'UPDATE ' . DB_PREFIX . 'org_holder SET photo_url = ? WHERE seat_id = ?'
+            )->execute([$url, $seat]);
+            $expect[sprintf('Photo %02d', $i)] = [$url, $want];
+            $i++;
+        }
+
+        $seats = $this->seatsByTitle($this->roster());
+        foreach ($expect as $title => [$url, $want]) {
+            $this->assertSame($want, $seats[$title]['holders'][0]['photo'], 'photo ' . json_encode($url));
+        }
+    }
+
     /* ------------------------------------------------------------------ chart */
 
     public function testChartIsAPrunedForestOfPublicNodes(): void
@@ -494,27 +574,49 @@ final class OrgPublicTest extends TestCase
 
     /* ------------------------------------------------------- query bound */
 
-    public function testQueryCountDoesNotGrowWithHolders(): void
+    public function testQueryCountDoesNotGrowWithBodiesSeatsOrHolders(): void
     {
-        $body = $this->makeBody('bulk', 'Bulk');
         $aicom = $this->makeBody('aicom', 'AICOM');
-        $k = $this->fixture->createKingdom('Bulk');
-        $m = $this->fixture->createPlayer('bulkmonarch');
-        $this->fixture->makeMonarch($k, $m);
-        $this->monarchSeat($aicom, 'Bulk Monarch', $k);
-
         $seats = [];
-        for ($i = 0; $i < 3; $i++) {
-            $seats[] = $this->makeSeat($body, 'Bulk ' . $i);
-        }
-        $add = function (int $n) use ($seats): void {
+        $kingdoms = 0;
+        // Grow every dimension a per-row query could hide behind: bodies,
+        // manual seats (nested), derived seats, and holders.
+        $grow = function (int $bodies, int $seatsPerBody, int $monarchSeats) use ($aicom, &$seats, &$kingdoms): void {
+            for ($b = 0; $b < $bodies; $b++) {
+                $tag = count($seats) . '-' . $b;
+                $body = $this->makeBody('bulk-' . $tag, 'Bulk ' . $tag, count($seats) + $b);
+                $parent = null;
+                for ($s = 0; $s < $seatsPerBody; $s++) {
+                    $parent = $this->makeSeat($body, 'Bulk ' . $tag . ' seat ' . $s, $parent);
+                    $seats[] = $parent;
+                }
+            }
+            for ($i = 0; $i < $monarchSeats; $i++) {
+                $k = $this->fixture->createKingdom('Bulk' . $kingdoms);
+                $m = $this->fixture->createPlayer('bulkmonarch' . $kingdoms);
+                $this->fixture->makeMonarch($k, $m);
+                $this->monarchSeat($aicom, 'Bulk Monarch ' . $kingdoms, $k);
+                $kingdoms++;
+            }
+        };
+        $add = function (int $n) use (&$seats): void {
             for ($i = 0; $i < $n; $i++) {
                 $pid = $this->fixture->createPlayer('bulk' . $i . '_' . bin2hex(random_bytes(2)));
                 if ($i % 2 === 0) {
                     $this->assertTrue($this->store->_SetConsent($pid, 1, 1));
                 }
-                $this->hold($seats[$i % 3], $pid, ['contact_mode' => 'personal']);
+                $this->hold($seats[$i % count($seats)], $pid, ['contact_mode' => 'personal']);
             }
+        };
+        $countHolders = function (array $roster): int {
+            $n = 0;
+            foreach ($roster as $g) {
+                foreach ($g['seats'] as $s) {
+                    $n += count($s['holders']);
+                }
+            }
+
+            return $n;
         };
 
         $measure = function (callable $fn): int {
@@ -524,19 +626,25 @@ final class OrgPublicTest extends TestCase
             return $this->store->questions() - $before - 1;
         };
 
+        $grow(1, 2, 1);
         $add(3);
         $rosterSmall = $measure(fn () => $this->roster());
         $chartSmall = $measure(fn () => $this->chart());
-        $this->assertCount(1, $this->seatsByTitle($this->roster())['Bulk 0']['holders']);
+        $small = $this->roster();
+        $this->assertCount(2, $small, 'AICOM + 1 bulk body');
+        $this->assertSame(4, $countHolders($small), '3 holders + 1 monarch');
 
-        $add(30);
+        $grow(5, 4, 4);
+        $add(40);
         $rosterBig = $measure(fn () => $this->roster());
         $chartBig = $measure(fn () => $this->chart());
-        $this->assertGreaterThanOrEqual(11, count($this->seatsByTitle($this->roster())['Bulk 0']['holders']));
+        $big = $this->roster();
+        $this->assertCount(7, $big, 'AICOM + 6 bulk bodies');
+        $this->assertSame(48, $countHolders($big), '43 holders + 5 monarchs');
 
         $this->assertGreaterThan(0, $rosterSmall);
-        $this->assertSame($rosterSmall, $rosterBig, 'Roster statement count is independent of holder count');
-        $this->assertSame($chartSmall, $chartBig, 'Chart statement count is independent of holder count');
+        $this->assertSame($rosterSmall, $rosterBig, 'Roster statement count is independent of bodies/seats/holders');
+        $this->assertSame($chartSmall, $chartBig, 'Chart statement count is independent of bodies/seats/holders');
         $this->assertLessThanOrEqual(5, $rosterBig, 'bodies, seats, holders, monarchs, consent');
 
         $p = $this->fixture->createPlayer('bulkpill');

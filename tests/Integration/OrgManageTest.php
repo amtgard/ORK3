@@ -335,6 +335,30 @@ final class OrgManageTest extends TestCase
         $this->assertSame([], $this->manage->EditableSeatIds($plain));
     }
 
+    public function testFutureStartHolderIsNotCurrentButIsHistory(): void
+    {
+        $incoming = $this->fixture->createPlayer('incoming');
+        $this->hold($this->seat['ed'], $incoming, date('Y-m-d', strtotime('+7 days')));
+        $this->assertSame([], $this->manage->EditableSeatIds($incoming), 'scheduled holder has no rights yet');
+        $this->assertDenied($this->manage->SaveSeat($incoming, ['seat_id' => $this->seat['team'], 'title' => 'Early']));
+        $this->assertSame('Team', $this->title($this->seat['team']));
+
+        $today = $this->fixture->createPlayer('today');
+        $this->hold($this->seat['ed'], $today, date('Y-m-d'));
+        $this->assertContains($this->seat['team'], $this->manage->EditableSeatIds($today), 'start_date today is current');
+
+        // A seat whose only holder is scheduled: not "current", but its holder row
+        // is history a delegate may not erase.
+        $scheduled = $this->manage->SaveSeat($this->delegate, ['parent_seat_id' => $this->seat['team'], 'title' => 'Scheduled']);
+        $this->assertOk($scheduled);
+        $this->hold($scheduled['id'], $this->outsider, date('Y-m-d', strtotime('+7 days')));
+        $this->assertSame([], $this->store->_ListHolders([$scheduled['id']], true));
+        $r = $this->manage->DeleteSeat($this->delegate, $scheduled['id']);
+        $this->assertDenied($r, 'scheduled holder row');
+        $this->assertStringContainsString('administrator', $r['error']);
+        $this->assertNotNull($this->store->_GetSeat($scheduled['id']));
+    }
+
     public function testOutsiderIsDeniedEverything(): void
     {
         $o = $this->outsider;

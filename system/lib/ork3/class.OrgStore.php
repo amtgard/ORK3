@@ -25,7 +25,8 @@
  *     the row back; GetLastInsertId() is cross-checked, not trusted.
  *   - Ints are cast, enums and dates validated; strings are bound params.
  *
- * "Current holder" = end_date IS NULL OR end_date >= CURDATE().
+ * "Current holder" = start_date <= CURDATE() AND (end_date IS NULL OR end_date >= CURDATE()):
+ * a holder scheduled to start in the future is NOT current (not public, no rights).
  *************************************************************************/
 
 class OrgStore extends Ork3
@@ -34,7 +35,7 @@ class OrgStore extends Ork3
     private const HOLDER_MODES  = array('manual', 'officer');
     private const CONTACT_MODES = array('none', 'seat', 'personal');
 
-    private const CURRENT_SQL = '(h.end_date IS NULL OR h.end_date >= CURDATE())';
+    private const CURRENT_SQL = '(h.start_date <= CURDATE() AND (h.end_date IS NULL OR h.end_date >= CURDATE()))';
 
     /** Seat columns a caller may write, with their type: int|?int|str|?str|scope|mode|bool. */
     private const SEAT_COLUMNS = array(
@@ -323,7 +324,7 @@ class OrgStore extends Ork3
      * surname, restricted, email). Ordered by seat, start_date, holder_id.
      *
      * @param int[] $seatIds
-     * @param bool  $currentOnly only end_date IS NULL OR end_date >= CURDATE()
+     * @param bool  $currentOnly only current holders (see CURRENT_SQL: started, not ended)
      * @return array list of holder rows
      */
     public function _ListHolders(array $seatIds, bool $currentOnly)
