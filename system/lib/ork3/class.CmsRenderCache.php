@@ -32,6 +32,7 @@
  *   frontdoor/blocks/park_hero.tpl
  *   frontdoor/blocks/kingdoms_teaser.tpl
  *   frontdoor/_park_strip.tpl                 every page of an org site, not just home
+ *   OrgManage (writes) / OrgPublic (reads)    org_roster + org_chart, versioned keys
  *   Controller_CmsAjax::clearrendercache      the enumeration/flush loop
  *
  * EMPTY IS NOT FAILED — BUT ONLY $storeIf CAN SAY SO
@@ -96,6 +97,16 @@ class CmsRenderCache
     public const NS_KINGDOMS_TEASER   = 'frontdoor.kingdoms_teaser';
     public const NS_PARK_HERO         = 'frontdoor.park_hero';
     public const NS_PARK_STRIP        = 'frontdoor.park_strip';
+    public const NS_ORG_ROSTER        = 'frontdoor.org_roster';
+    public const NS_ORG_CHART         = 'frontdoor.org_chart';
+    /** Per-scope org content-version stamp (see the ORG STRUCTURE note below). */
+    public const NS_ORG_VERSION       = 'frontdoor.org_version';
+
+    /** Seconds an org version stamp lives (eviction is safe: a reseed is a fresh stamp). */
+    public const ORG_VERSION_TTL = 86400;
+
+    /** At most this many body slugs feed an org options signature (the rest are ignored). */
+    public const ORG_BODY_SLUGS_MAX = 50;
 
     /* ---- org-id key prefixes ---- */
     public const PREFIX_KINGDOM = 'k';
@@ -177,6 +188,152 @@ class CmsRenderCache
     }
 
     /* ------------------------------------------------------------------ *
+     * ORG STRUCTURE (org_roster / org_chart) — versioned, not enumerated
+     *
+     * These blocks key on a FREE option list (body_slugs: any subset of any
+     * bodies, in any order), so unlike the blocks above their payload keys
+     * cannot be enumerated — clamping would only make the space finite in
+     * name, and absurdly large. Instead every payload key embeds the scope's
+     * current org VERSION STAMP (the CmsBase content-version pattern), and the
+     * stamp key is the single org key a scope's enumeration lists. Busting it
+     * makes every payload written under the old stamp unreachable; those
+     * entries simply expire on their own TTL. So "enumeration = flush" stays
+     * literally true: flushing the enumerated keys guarantees no stale org
+     * payload is served afterwards.
+     *
+     * Reader contract (OrgPublic / the block partials): read OrgVersion()
+     * BEFORE reading the data it versions. A reader that took the stamp first
+     * can only ever store a fresh build under a stale (unreachable) key, never
+     * a stale build under the current key. A null version (no cache) means
+     * "do not cache" — Remember() then degrades to a plain build anyway.
+     *
+     * Writers: OrgManage calls BustOrg() after every successful write.
+     * ------------------------------------------------------------------ */
+
+    /** 'g0' / 'k17' / 'p42' — the scope part of every org key. */
+    public static function OrgScopeKey($scopeType, $scopeId)
+    {
+        $scopeType = (string)$scopeType;
+        if ($scopeType === 'kingdom' && (int)$scopeId > 0) {
+            return self::PREFIX_KINGDOM . (int)$scopeId;
+        }
+        if ($scopeType === 'park' && (int)$scopeId > 0) {
+            return self::PREFIX_PARK . (int)$scopeId;
+        }
+        return 'g0';
+    }
+
+    /** Key of a scope's org version stamp within NS_ORG_VERSION. */
+    public static function OrgVersionKey($scopeType, $scopeId)
+    {
+        return self::OrgScopeKey($scopeType, $scopeId);
+    }
+
+    /**
+     * Normalized, bounded signature of an org block's options:
+     * 'b{all|sha1-16}.v{0|1}.c{0|1}'. body_slugs are trimmed, lowercased,
+     * reduced to [a-z0-9_-], de-duplicated, sorted and clamped to
+     * ORG_BODY_SLUGS_MAX, so equivalent option sets share one key and the key
+     * length never depends on the input.
+     */
+    public static function OrgOptionsSig(array $opts)
+    {
+        $slugs = array();
+        if (isset($opts['body_slugs']) && is_array($opts['body_slugs'])) {
+            foreach ($opts['body_slugs'] as $s) {
+                $s = preg_replace('/[^a-z0-9_-]/', '', strtolower(trim((string)$s)));
+                if ($s !== '') {
+                    $slugs[$s] = true;
+                }
+            }
+        }
+        $slugs = array_keys($slugs);
+        sort($slugs, SORT_STRING);
+        $slugs = array_slice($slugs, 0, self::ORG_BODY_SLUGS_MAX);
+        $b = empty($slugs) ? 'all' : substr(sha1(implode(',', $slugs)), 0, 16);
+        return 'b' . $b
+            . '.v' . (empty($opts['show_vacant']) ? 0 : 1)
+            . '.c' . (empty($opts['show_contact']) ? 0 : 1);
+    }
+
+    /** org_roster payload: 'g0.{version}.{sig}'. */
+    public static function OrgRosterKey($scopeType, $scopeId, $version, array $opts)
+    {
+        return self::OrgScopeKey($scopeType, $scopeId) . '.' . self::_versionToken($version) . '.' . self::OrgOptionsSig($opts);
+    }
+
+    /** org_chart payload: 'g0.{version}.{sig}' (same shape, its own namespace). */
+    public static function OrgChartKey($scopeType, $scopeId, $version, array $opts)
+    {
+        return self::OrgScopeKey($scopeType, $scopeId) . '.' . self::_versionToken($version) . '.' . self::OrgOptionsSig($opts);
+    }
+
+    /** Version stamps are '<epoch>-<rand>'; keep only key-safe characters. */
+    private static function _versionToken($version)
+    {
+        $v = preg_replace('/[^0-9a-z-]/', '', strtolower((string)$version));
+        return $v === '' ? '0' : $v;
+    }
+
+    /**
+     * The scope's current org version stamp, seeding a fresh one when cold.
+     *
+     * @return string|null null only when no cache is configured
+     */
+    public static function OrgVersion($scopeType = 'global', $scopeId = 0)
+    {
+        $cache = self::Handle();
+        if ($cache === null) {
+            return null;
+        }
+        $key = self::OrgVersionKey($scopeType, $scopeId);
+        $v = $cache->get(self::NS_ORG_VERSION, $key, self::ORG_VERSION_TTL);
+        if ((!is_string($v) && !is_int($v)) || (string)$v === '') {
+            $v = (string)time() . '-' . (string)mt_rand(0, 999999);
+            $cache->cache(self::NS_ORG_VERSION, $key, $v);
+        }
+        return (string)$v;
+    }
+
+    /**
+     * Every org key a scope's enumeration lists: just its version stamp.
+     *
+     * @return array<int,array{ns:string,key:string}>
+     */
+    public static function OrgKeys($scopeType = 'global', $scopeId = 0)
+    {
+        return array(array(
+            'ns'  => self::NS_ORG_VERSION,
+            'key' => self::OrgVersionKey($scopeType, $scopeId),
+        ));
+    }
+
+    /**
+     * Invalidate every cached org_roster/org_chart payload of a scope by
+     * busting the keys OrgKeys() enumerates — the same entries BustScope()
+     * flushes for that scope. Best-effort: never throws.
+     *
+     * @return int number of keys busted (0 when no cache is configured)
+     */
+    public static function BustOrg($scopeType = 'global', $scopeId = 0)
+    {
+        $cache = self::Handle();
+        if ($cache === null) {
+            return 0;
+        }
+        $cleared = 0;
+        foreach (self::OrgKeys($scopeType, $scopeId) as $entry) {
+            try {
+                $cache->bust($entry['ns'], $entry['key']);
+                $cleared++;
+            } catch (\Throwable $e) {
+                // A cache failure must never fail the write that triggered it.
+            }
+        }
+        return $cleared;
+    }
+
+    /* ------------------------------------------------------------------ *
      * enumerations — every key a scope could hold, for the flush loop
      * ------------------------------------------------------------------ */
 
@@ -220,7 +377,9 @@ class CmsRenderCache
             'ns'  => self::NS_KINGDOM_PARKS_MAP,
             'key' => self::ParksMapKey($kingdomId),
         );
-        return $out;
+        // Org structure is global-only in v1; the kingdom stamp is listed so a
+        // future kingdom-scope org chart is flushable from day one.
+        return array_merge($out, self::OrgKeys('kingdom', $kingdomId));
     }
 
     /**
@@ -260,7 +419,7 @@ class CmsRenderCache
             'ns'  => self::NS_PARK_STRIP,
             'key' => self::ParkStripKey($parkId),
         );
-        return $out;
+        return array_merge($out, self::OrgKeys('park', $parkId));
     }
 
     /**
@@ -285,7 +444,8 @@ class CmsRenderCache
                 );
             }
         }
-        return $out;
+        // org_roster / org_chart: one version stamp, which orphans every payload key.
+        return array_merge($out, self::OrgKeys('global', 0));
     }
 
     /* ------------------------------------------------------------------ *
