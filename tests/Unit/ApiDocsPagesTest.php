@@ -33,6 +33,10 @@ final class ApiDocsPagesTest extends TestCase
                 continue;
             }
             $cell = trim(explode('|', $line)[1]);
+            // "(and SearchService/Kingdom, Park, Unit)": the parenthetical lists more calls of the same row.
+            if (preg_match('/\(and ([^)]*)\)/', $cell, $pm)) {
+                $cell = trim(str_replace($pm[0], '', $cell)) . ', ' . $pm[1];
+            }
             $base = '';
             foreach (explode(',', $cell) as $c) {
                 $c = trim($c);

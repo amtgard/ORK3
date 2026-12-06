@@ -135,7 +135,7 @@ Each call links to its field-by-field comparison further down. Paths are relativ
 | [Kingdom/GetOfficers](#kingdom-getofficers), [Park/GetOfficers](#park-getofficers) | BlackspireWaiver | GET `/kingdoms/{id}/officers`, `/parks/{id}/officers` |
 | [Park/GetParkShortInfo](#park-getparkshortinfo), [Park/GetParkDetails](#park-getparkdetails) | mORK, Listmancer | GET `/parks/{id}` |
 | [Park/GetParkDays](#park-getparkdays) | mORK, felfrost.ca | GET `/parks/{id}/days` |
-| [Search/Kingdom](#search-kingdom), [Search/Park](#search-park), [Search/Unit](#search-unit), [Search/Location](#search-location) | web UI | GET `/kingdoms?q=`, `/parks?q=`, `/units?q=`, `/search/locations` |
+| [Search/Kingdom](#search-kingdom), [Search/Park](#search-park), [Search/Unit](#search-unit), [Search/Location](#search-location), [SearchService/Kingdom](#searchservice-kingdom), [SearchService/Park](#searchservice-park), [SearchService/Unit](#searchservice-unit) | web UI | GET `/kingdoms?q=`, `/parks?q=`, `/units?q=`, `/search/locations` |
 | [Map/Geocode](#map-geocode) | browser clients | GET `/geocode` (login required) |
 | [Park/PlayAmtgard](#park-playamtgard) | browser clients | GET `/parks/nearby` |
 | [Heraldry/GetHeraldryUrl](#heraldry-getheraldryurl) | browser clients | GET `/{entity}/{id}/heraldry` |
@@ -1097,6 +1097,64 @@ Response fields:
 | `HasHeraldry` | removed | - | v2 returns `heraldry_url` or `image_url` (or null) instead of flags and offsets. |
 | `Url` | removed | - | Not exposed in v2. |
 
+
+
+### SearchService/Kingdom
+
+**v2:** `GET /kingdoms`.
+
+**Access:** no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.
+
+The web search service (`orkservice/Search/SearchService.php`) shape, same data as `Search/Kingdom`; v2 `GET /kingdoms?q=` shares the list resource.
+
+Response fields:
+
+| v1 field | v2 property | Needed to see it | Notes |
+|---|---|---|---|
+| `KingdomId` | `kingdom_id` | Public (a key is recommended) | Renamed to snake_case |
+| `Name` | `name` | Public (a key is recommended) | Same name |
+
+New in v2: `abbreviation`, `parent_kingdom_id`, `active`.
+
+
+### SearchService/Park
+
+**v2:** `GET /parks`.
+
+**Access:** no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.
+
+The web search service (`orkservice/Search/SearchService.php`) shape, same data as `Search/Park`; v2 `GET /parks?q=`.
+
+Response fields:
+
+| v1 field | v2 property | Needed to see it | Notes |
+|---|---|---|---|
+| `ParkId` | `park_id` | Public (a key is recommended) | Renamed to snake_case |
+| `KingdomId` | `kingdom_id` | Public (a key is recommended) | Renamed to snake_case |
+| `Name` | `name` | Public (a key is recommended) | Same name |
+| `KingdomName` | `kingdom_name` | Public (a key is recommended) | Renamed to snake_case |
+| `Active` | `active` | Public (a key is recommended) | Same name |
+
+New in v2: `abbreviation`.
+
+
+### SearchService/Unit
+
+**v2:** `GET /units`.
+
+**Access:** no scope (public); policy public, no credentials needed; cost 1; cached 300 s without a login.
+
+The web search service (`orkservice/Search/SearchService.php`) shape, same data as `Search/Unit`; v2 `GET /units?q=`.
+
+Response fields:
+
+| v1 field | v2 property | Needed to see it | Notes |
+|---|---|---|---|
+| `UnitId` | `unit_id` | Public (a key is recommended) | Renamed to snake_case |
+| `Type` | `type` | Public (a key is recommended) | Same name |
+| `Name` | `name` | Public (a key is recommended) | Same name |
+| `HasHeraldry` | removed | - | v2 returns `heraldry_url` or `image_url` (or null) instead of flags and offsets. |
+| `Url` | removed | - | Not exposed in v2. |
 
 ### Search/Location
 
