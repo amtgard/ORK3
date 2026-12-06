@@ -122,7 +122,7 @@
         },
         {
             "name": "Bonus credits",
-            "description": "Credits a kingdom or park grants outside sign-ins, by category. [List the categories](#bonus-credits--list-bonus-credit-categories) an organisation offers, and see [which kingdoms adopted a category](#bonus-credits--list-bonus-credit-category-adoptions), [whether outside credits reach a kingdom](#bonus-credits--get-kingdom-bonus-credit-outside-setting) and [who may grant](#bonus-credits--list-kingdom-bonus-credit-granters). Before granting, check [a player's remaining allowance](#bonus-credits--get-bonus-credit-category-allowance); [a player's bonus credits](#bonus-credits--list-player-bonus-credits) and [who holds a category](#bonus-credits--list-bonus-credit-category-credits) show what was given.\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+            "description": "Credits a kingdom or park grants outside sign-ins, by category. [List the categories](#bonus-credits--list-bonus-credit-categories) an organisation offers; a kingdom's CREATE officers [define a category](#bonus-credits--create-bonus-credit-category) and [archive](#bonus-credits--archive-bonus-credit-category) or [restore](#bonus-credits--restore-bonus-credit-category) it. See [which kingdoms adopted a category](#bonus-credits--list-bonus-credit-category-adoptions); a kingdom [adopts](#bonus-credits--set-kingdom-bonus-credit-adoption) an Amtgard-wide category or [withdraws](#bonus-credits--delete-kingdom-bonus-credit-adoption) it, [chooses](#bonus-credits--set-kingdom-bonus-credit-outside-setting) [whether outside credits reach it](#bonus-credits--get-kingdom-bonus-credit-outside-setting), and [names](#bonus-credits--create-kingdom-bonus-credit-granter) or [removes](#bonus-credits--delete-kingdom-bonus-credit-granter) [the granters](#bonus-credits--list-kingdom-bonus-credit-granters) who may hand its credits out. Before granting, check [a player's remaining allowance](#bonus-credits--get-bonus-credit-category-allowance), then [grant the credit](#bonus-credits--create-player-bonus-credit) from the park or kingdom page it is given at. [A player's bonus credits](#bonus-credits--list-player-bonus-credits) and [who holds a category](#bonus-credits--list-bonus-credit-category-credits) show what was given; a credit's [class or amount can be changed](#bonus-credits--update-bonus-credit) and [it can be revoked](#bonus-credits--delete-bonus-credit) by the player's own officers, the defining kingdom's people or its giver.\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
         },
         {
             "name": "Survey building",
@@ -20209,6 +20209,231 @@
                 "tags": [
                     "Bonus credits"
                 ]
+            },
+            "post": {
+                "summary": "Create a bonus credit category",
+                "description": "Defines a bonus credit category for a kingdom (or principality), or an Amtgard-wide one. Needs CREATE on that kingdom (kingdom EDIT and granters are refused); an Amtgard-wide category needs an ORK admin, with a key that holds `admin:write`. Names are unique per scope: a live name is 409, and the name of an archived category brings that category back (200, `restored: true`) with the description, amount and repeatable flag sent, instead of making a new one (201). An archived category an automated source (a survey) owns is never brought back this way (409). A category made here is always `manual`: what a survey credits is set up by the survey's credit switch. Send an optional `Idempotency-Key` so a retry makes no second category.\n\nAccess: scope `credits:write`; policy a signed-in user; the domain method enforces its own rule; cost 1; `Idempotency-Key` optional; body at most 4 KiB.",
+                "operationId": "createBonusCreditCategory",
+                "parameters": [
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "description": "Optional client-chosen unique key (a UUID is ideal). A retry with the same key and body replays the stored response with `Idempotent-Replayed: true`; a different body under the same key is `422 idempotency_key_reuse`.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 128,
+                            "minLength": 8,
+                            "example": "6f1c2a5e-4b7d-4c1e-9a3f-2d8e7b6c5a41"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/BonusCreditCategoryInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "An archived category of this name was brought back.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BonusCreditCategoryResultEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "201": {
+                        "description": "The category was made.",
+                        "headers": {
+                            "Location": {
+                                "description": "The list of the scope's categories.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BonusCreditCategoryResultEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "credits:write",
+                "x-ork-policy": {
+                    "name": "domain"
+                },
+                "x-ork-cost": 1,
+                "x-ork-idempotent": "optional",
+                "x-ork-max-body": 4096,
+                "tags": [
+                    "Bonus credits"
+                ]
+            }
+        },
+        "/v2/bonus-credit-categories/{bonus_credit_category_id}/archive": {
+            "post": {
+                "summary": "Archive a bonus credit category",
+                "description": "Stops offering a bonus credit category: it can no longer be granted or adopted, and per-credit granter rows for it go dormant. Credits already granted for it stay. Needs CREATE on the defining kingdom, or an ORK admin (with `admin:write`) for an Amtgard-wide category. Archiving an archived category changes nothing. A category an automated source (a survey) owns is the source's to archive (409). Returns the category. An unknown id is 404.\n\nAccess: scope `credits:write`; policy a signed-in user; the domain method enforces its own rule; cost 1; `Idempotency-Key` optional.",
+                "operationId": "archiveBonusCreditCategory",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/BonusCreditCategoryId"
+                    },
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "description": "Optional client-chosen unique key (a UUID is ideal). A retry with the same key replays the stored response with `Idempotent-Replayed: true`.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 128,
+                            "minLength": 8,
+                            "example": "6f1c2a5e-4b7d-4c1e-9a3f-2d8e7b6c5a41"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The category, archived.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BonusCreditCategoryEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "credits:write",
+                "x-ork-policy": {
+                    "name": "domain"
+                },
+                "x-ork-cost": 1,
+                "x-ork-idempotent": "optional",
+                "tags": [
+                    "Bonus credits"
+                ]
+            }
+        },
+        "/v2/bonus-credit-categories/{bonus_credit_category_id}/restore": {
+            "post": {
+                "summary": "Restore an archived bonus credit category",
+                "description": "Offers an archived bonus credit category again, with its amount and rules as they were; dormant per-credit granter rows for it come back to life. Needs CREATE on the defining kingdom, or an ORK admin (with `admin:write`) for an Amtgard-wide category. Restoring a live category changes nothing. A category an automated source (a survey) owns is the source's to restore (409). Returns the category. An unknown id is 404.\n\nAccess: scope `credits:write`; policy a signed-in user; the domain method enforces its own rule; cost 1; `Idempotency-Key` optional.",
+                "operationId": "restoreBonusCreditCategory",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/BonusCreditCategoryId"
+                    },
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "description": "Optional client-chosen unique key (a UUID is ideal). A retry with the same key replays the stored response with `Idempotent-Replayed: true`.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 128,
+                            "minLength": 8,
+                            "example": "6f1c2a5e-4b7d-4c1e-9a3f-2d8e7b6c5a41"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The category, live again.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BonusCreditCategoryEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "credits:write",
+                "x-ork-policy": {
+                    "name": "domain"
+                },
+                "x-ork-cost": 1,
+                "x-ork-idempotent": "optional",
+                "tags": [
+                    "Bonus credits"
+                ]
             }
         },
         "/v2/bonus-credit-categories/{bonus_credit_category_id}/adoptions": {
@@ -20254,6 +20479,105 @@
                 "x-ork-scope": "credits:read",
                 "x-ork-policy": {
                     "name": "admin"
+                },
+                "x-ork-cost": 1,
+                "tags": [
+                    "Bonus credits"
+                ]
+            }
+        },
+        "/v2/kingdoms/{kingdom_id}/bonus-credit-adoptions/{bonus_credit_category_id}": {
+            "put": {
+                "summary": "Adopt an Amtgard-wide bonus credit for a kingdom",
+                "description": "Adopts an Amtgard-wide bonus credit category for a kingdom, so its pages (and its principalities' pages, and their parks') offer it and its players may receive it. Needs CREATE on the kingdom, or an ORK admin acting for it (with `admin:write`). Only an Amtgard-wide category can be adopted: a kingdom's own category, this one's or another's, is 404, like an unknown id. An archived category cannot be adopted (409). Adopting again changes nothing.\n\nAccess: scope `credits:write`; policy a signed-in user; the domain method enforces its own rule; cost 1.",
+                "operationId": "setKingdomBonusCreditAdoption",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/BonusCreditCategoryId"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The kingdom has adopted the category."
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "credits:write",
+                "x-ork-policy": {
+                    "name": "domain"
+                },
+                "x-ork-cost": 1,
+                "tags": [
+                    "Bonus credits"
+                ]
+            },
+            "delete": {
+                "summary": "Withdraw a kingdom's adoption of an Amtgard-wide credit",
+                "description": "Withdraws a kingdom's adoption of an Amtgard-wide bonus credit category: its pages stop offering it and its players stop receiving it. Credits already granted stay. Needs CREATE on the kingdom, or an ORK admin acting for it (with `admin:write`). Withdrawing an adoption that is not in force changes nothing; a category that is not Amtgard-wide, or unknown, is 404.\n\nAccess: scope `credits:write`; policy a signed-in user; the domain method enforces its own rule; cost 1.",
+                "operationId": "deleteKingdomBonusCreditAdoption",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/BonusCreditCategoryId"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The adoption is withdrawn."
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "credits:write",
+                "x-ork-policy": {
+                    "name": "domain"
                 },
                 "x-ork-cost": 1,
                 "tags": [
@@ -20309,6 +20633,71 @@
                 "tags": [
                     "Bonus credits"
                 ]
+            },
+            "put": {
+                "summary": "Set whether outside bonus credits reach a kingdom",
+                "description": "Says yes or no to other kingdoms' bonus credits reaching this kingdom's players; a principality without its own answer follows it. Turning it off stops new grants only: credits already given stay. Needs CREATE on the kingdom, or an ORK admin acting for it (with `admin:write`). Sending the answer that already applies (by default, by a parent's choice or by its own) changes nothing. Returns the setting as `GET` shows it.\n\nAccess: scope `credits:write`; policy a signed-in user; the domain method enforces its own rule; cost 1; body at most 1 KiB.",
+                "operationId": "setKingdomBonusCreditOutsideSetting",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/BonusOutsideSettingInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The setting.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BonusOutsideSettingEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "credits:write",
+                "x-ork-policy": {
+                    "name": "domain"
+                },
+                "x-ork-cost": 1,
+                "x-ork-max-body": 1024,
+                "tags": [
+                    "Bonus credits"
+                ]
             }
         },
         "/v2/kingdoms/{kingdom_id}/bonus-credit-granters": {
@@ -20354,6 +20743,158 @@
                 "x-ork-scope": "credits:read",
                 "x-ork-policy": {
                     "name": "domain"
+                },
+                "x-ork-cost": 1,
+                "tags": [
+                    "Bonus credits"
+                ]
+            },
+            "post": {
+                "summary": "Name a bonus credit granter for a kingdom",
+                "description": "Names a player who may hand out the kingdom's bonus credits, and revoke them, anywhere in the kingdom without holding a kingdom authorization: for every credit, or for one category (the kingdom's own, or an Amtgard-wide one it adopted; another kingdom's is 422; one an automated source such as a survey owns is 409). A granter cannot define, archive or restore credits, or name other granters. Needs CREATE on the kingdom (an ORK admin with `admin:write` passes). An officer cannot name themself (403): a granter row would outlast their office. A Legend is refused (403). Naming every credit replaces the player's per-category rows. An appointment that already applies changes nothing and returns the row that covers it (200). Send an optional `Idempotency-Key` so a retry is a replay.\n\nAccess: scope `credits:write`; policy a signed-in user; the domain method enforces its own rule; cost 1; `Idempotency-Key` optional; body at most 1 KiB.",
+                "operationId": "createKingdomBonusCreditGranter",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    },
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "description": "Optional client-chosen unique key (a UUID is ideal). A retry with the same key and body replays the stored response with `Idempotent-Replayed: true`; a different body under the same key is `422 idempotency_key_reuse`.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 128,
+                            "minLength": 8,
+                            "example": "6f1c2a5e-4b7d-4c1e-9a3f-2d8e7b6c5a41"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/BonusGranterInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The appointment already applied; the row that covers it.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BonusGranterEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "201": {
+                        "description": "The granter was named.",
+                        "headers": {
+                            "Location": {
+                                "description": "The kingdom's granter list.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BonusGranterEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "credits:write",
+                "x-ork-policy": {
+                    "name": "domain"
+                },
+                "x-ork-cost": 1,
+                "x-ork-idempotent": "optional",
+                "x-ork-max-body": 1024,
+                "tags": [
+                    "Bonus credits"
+                ]
+            }
+        },
+        "/v2/kingdoms/{kingdom_id}/bonus-credit-granters/{granter_id}": {
+            "delete": {
+                "summary": "Remove a kingdom's bonus credit granter",
+                "description": "Removes one granter row of a kingdom (as listed by `GET …/bonus-credit-granters`): the player can no longer hand out the credits it covered. Credits they already gave stay, and they may still change or revoke those (as the giver). Needs CREATE on the kingdom (an ORK admin with `admin:write` passes). A granter id that is not this kingdom's, or unknown, is 404.\n\nAccess: scope `credits:write`; policy create authority over the kingdom (id bonus_granter.kingdom_id of `path.granter_id`, which must match `path.kingdom_id`); cost 1.",
+                "operationId": "deleteKingdomBonusCreditGranter",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/KingdomId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/GranterId"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The granter row is removed."
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "credits:write",
+                "x-ork-policy": {
+                    "name": "kingdom",
+                    "id": {
+                        "fact": "bonus_granter",
+                        "id": "path.granter_id",
+                        "field": "kingdom_id",
+                        "parent": "path.kingdom_id"
+                    },
+                    "role": "create"
                 },
                 "x-ork-cost": 1,
                 "tags": [
@@ -20542,6 +21083,229 @@
                         "example": false
                     }
                 },
+                "tags": [
+                    "Bonus credits"
+                ]
+            },
+            "post": {
+                "summary": "Grant a bonus credit to a player",
+                "description": "Grants a player a bonus credit for a category: class credit that is not attendance and counts toward their class levels. Name the page the grant is made from with `scope_type` and `scope_id` (as the website does), or neither for the player's home park. Whoever may sign players in there may grant the credits that page offers (EDIT on the park or kingdom; a kingdom's granters too), to a player of the category's kingdom family, whichever park they call home; a player of another kingdom only when that kingdom accepts outside credits (`PUT …/bonus-credit-outside-setting`); an Amtgard-wide credit only where the player's kingdom adopted it (403 otherwise). A once-only category caps the player's live total at its amount (409 when nothing is left; 422 for more than is left); a repeatable one caps each grant. The date is not in the future. Legends are refused. A category an automated source owns (a survey's) is granted only by that source (409). An officer may grant to themself, as on the website. The giver is the caller. `Idempotency-Key` is required: a retry with the same key replays the first answer and grants nothing more.\n\nAccess: scope `credits:write`; policy a signed-in user; the domain method enforces its own rule; cost 1; `Idempotency-Key` required; body at most 2 KiB.",
+                "operationId": "createPlayerBonusCredit",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/PlayerId"
+                    },
+                    {
+                        "$ref": "#/components/parameters/IdempotencyKey"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/BonusCreditGrantInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "The credit was granted.",
+                        "headers": {
+                            "Location": {
+                                "description": "The player's bonus credits.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "Idempotent-Replayed": {
+                                "description": "The string `true`, present only when this response is a replay of an earlier request with the same Idempotency-Key.",
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "true"
+                                    ]
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BonusCreditChangeEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "credits:write",
+                "x-ork-policy": {
+                    "name": "domain"
+                },
+                "x-ork-cost": 1,
+                "x-ork-idempotent": "required",
+                "x-ork-max-body": 2048,
+                "tags": [
+                    "Bonus credits"
+                ]
+            }
+        },
+        "/v2/bonus-credits/{bonus_credit_id}": {
+            "delete": {
+                "summary": "Revoke a bonus credit",
+                "description": "Revokes a bonus credit: it stops counting toward the player's class levels and frees its share of a once-only allowance. The row stays, with who revoked it, when and the `note`, in the officers' view of the player's credits. The same people who may change it may revoke it (the player's own park officers, a covering granter, the defining kingdom's people for a credit that crossed kingdoms, and the giver for as long as it lives). A Legend's credit only by those who may manage the Legend. Revoking a revoked credit changes nothing. A credit an automated source (a survey) gave may be revoked too, as an officer's correction.\n\nAccess: scope `credits:write`; policy a signed-in user; the domain method enforces its own rule; cost 1.",
+                "operationId": "deleteBonusCredit",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/BonusCreditId"
+                    },
+                    {
+                        "name": "note",
+                        "in": "query",
+                        "description": "Why it is revoked, kept with the credit.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 200,
+                            "example": "Entered twice."
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "The credit is revoked."
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "credits:write",
+                "x-ork-policy": {
+                    "name": "domain"
+                },
+                "x-ork-cost": 1,
+                "tags": [
+                    "Bonus credits"
+                ]
+            },
+            "patch": {
+                "summary": "Change a bonus credit's class or amount",
+                "description": "Changes the class or the amount of a live bonus credit; its date, note, category and player stay (a credit for something else is a new grant). The officers over the player's own park (and their kingdom's), a kingdom granter whose row covers the category, the defining kingdom's people for a credit that went to another kingdom's player, and whoever gave it (for as long as it lives) may change it. The amount stays within the category's allowance with this credit's own amount not counted (422). A revoked credit is 409, so is a credit of a category an automated source (a survey) owns, and a raise of a credit whose category is archived (lowering it or changing its class is allowed). A caller without authority gets 403 whatever the credit's state. An absent property is unchanged; nothing new answers `changed: false`.\n\nAccess: scope `credits:write`; policy a signed-in user; the domain method enforces its own rule; cost 1; body at most 1 KiB.",
+                "operationId": "updateBonusCredit",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/BonusCreditId"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/BonusCreditPatchInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The credit.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BonusCreditChangeEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "credits:write",
+                "x-ork-policy": {
+                    "name": "domain"
+                },
+                "x-ork-cost": 1,
+                "x-ork-max-body": 1024,
                 "tags": [
                     "Bonus credits"
                 ]
@@ -39354,6 +40118,98 @@
                 },
                 "type": "object"
             },
+            "BonusCreditCategoryEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `BonusCreditCategory`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/BonusCreditCategory"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "BonusCreditCategoryInput": {
+                "description": "A new bonus credit category: who defines it, its name, what it is worth and whether a player may have it more than once.",
+                "required": [
+                    "scope_type",
+                    "name"
+                ],
+                "properties": {
+                    "scope_type": {
+                        "description": "Who defines it: a kingdom (or principality), or `ork` for an Amtgard-wide category (ORK admins only).",
+                        "type": "string",
+                        "enum": [
+                            "kingdom",
+                            "ork"
+                        ],
+                        "example": "kingdom"
+                    },
+                    "scope_id": {
+                        "description": "The defining kingdom. Required for `kingdom`; not sent for `ork`.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 12
+                    },
+                    "name": {
+                        "description": "The name, unique within the scope among live and archived categories (runs of spaces become one). The name of an archived category brings that category back instead.",
+                        "type": "string",
+                        "maxLength": 100,
+                        "minLength": 1,
+                        "example": "Ran a novice class"
+                    },
+                    "description": {
+                        "description": "What the credit is for.",
+                        "type": "string",
+                        "maxLength": 500,
+                        "example": "For teaching a class at a park day."
+                    },
+                    "default_credits": {
+                        "description": "What one player may receive for it, in quarter steps (0.25 to 10). Default 1. For a repeatable category it is the most one grant may be.",
+                        "type": "number",
+                        "maximum": 10,
+                        "minimum": 0.25,
+                        "example": 1
+                    },
+                    "repeatable": {
+                        "description": "True when a player may receive it again and again; otherwise their live total is capped at `default_credits`. Default false.",
+                        "type": "boolean",
+                        "example": true
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "scope_type": "kingdom",
+                    "scope_id": 12,
+                    "name": "Ran a novice class",
+                    "description": "For teaching a class at a park day.",
+                    "default_credits": 1,
+                    "repeatable": true
+                },
+                "additionalProperties": false
+            },
             "BonusCreditCategoryListEnvelope": {
                 "type": "object",
                 "description": "Envelope of a list of `BonusCreditCategory`.",
@@ -39418,6 +40274,197 @@
                     }
                 }
             },
+            "BonusCreditCategoryResult": {
+                "description": "The category the create made, or the archived one of the same name it brought back.",
+                "properties": {
+                    "bonus_credit_category_id": {
+                        "description": "The category id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 41,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "restored": {
+                        "description": "True when an archived category of this name was brought back (200) rather than a new one made (201).",
+                        "type": "boolean",
+                        "example": false,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "category": {
+                        "$ref": "#/components/schemas/BonusCreditCategory",
+                        "description": "The category as `GET /bonus-credit-categories` lists it.",
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "BonusCreditCategoryResultEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `BonusCreditCategoryResult`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/BonusCreditCategoryResult"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "BonusCreditChange": {
+                "description": "A bonus credit after a grant or a change, and the allowance left.",
+                "properties": {
+                    "bonus_credit_id": {
+                        "description": "The credit id.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 88,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "changed": {
+                        "description": "False when a change asked for nothing new (the credit is as it was).",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "remaining": {
+                        "description": "What the player may still receive for a once-only category; null for a repeatable one.",
+                        "type": [
+                            "number",
+                            "null"
+                        ],
+                        "example": 1,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "credit": {
+                        "$ref": "#/components/schemas/BonusCredit",
+                        "description": "The credit as `GET /players/{player_id}/bonus-credits` lists it.",
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "BonusCreditChangeEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `BonusCreditChange`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/BonusCreditChange"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "BonusCreditGrantInput": {
+                "description": "One bonus credit to grant: the category, the class it counts toward, how much, the day it counts for and a note.",
+                "required": [
+                    "bonus_credit_category_id",
+                    "class_id"
+                ],
+                "properties": {
+                    "bonus_credit_category_id": {
+                        "description": "The category it is granted for. It must be live and offered at the page the grant is made from.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 41
+                    },
+                    "class_id": {
+                        "description": "An active class the credit counts toward.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 5
+                    },
+                    "credits": {
+                        "description": "How much, in quarter steps. At most what the player has left of a once-only category's allowance, or the category's amount for a repeatable one. Leave it out for all that is left.",
+                        "type": "number",
+                        "maximum": 10,
+                        "minimum": 0.25,
+                        "example": 1
+                    },
+                    "date": {
+                        "description": "The day the credit counts for: not in the future (the ORK's local date) and not before 1983. Default today.",
+                        "type": "string",
+                        "format": "date",
+                        "example": "2026-11-28"
+                    },
+                    "note": {
+                        "description": "A note for the record.",
+                        "type": "string",
+                        "maxLength": 200,
+                        "example": "Taught the novice class."
+                    },
+                    "scope_type": {
+                        "description": "The page the grant is made from. Send with `scope_id`; leave both out to grant from the player's home park.",
+                        "type": "string",
+                        "enum": [
+                            "park",
+                            "kingdom"
+                        ],
+                        "example": "park"
+                    },
+                    "scope_id": {
+                        "description": "That park or kingdom. Send with `scope_type`.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 210
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "bonus_credit_category_id": 41,
+                    "class_id": 5,
+                    "credits": 1,
+                    "date": "2026-11-28",
+                    "note": "Taught the novice class.",
+                    "scope_type": "park",
+                    "scope_id": 210
+                },
+                "additionalProperties": false
+            },
             "BonusCreditListEnvelope": {
                 "type": "object",
                 "description": "Envelope of a list of `BonusCredit`.",
@@ -39481,6 +40528,32 @@
                         }
                     }
                 }
+            },
+            "BonusCreditPatchInput": {
+                "description": "The class or amount of a live bonus credit. An absent property is unchanged.",
+                "properties": {
+                    "class_id": {
+                        "description": "An active class the credit counts toward instead.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 8
+                    },
+                    "credits": {
+                        "description": "The new amount, in quarter steps, within the allowance with this credit's own amount not counted.",
+                        "type": "number",
+                        "maximum": 10,
+                        "minimum": 0.25,
+                        "example": 0.5
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "class_id": 8,
+                    "credits": 0.5
+                },
+                "additionalProperties": false
             },
             "BonusGranter": {
                 "description": "A bonus credit granter of a kingdom: a player who may hand out its credits without holding a kingdom authorization (GET /v2/kingdoms/{kingdom_id}/bonus-credit-granters). Only a caller who may appoint granters sees the list.",
@@ -39580,6 +40653,67 @@
                     }
                 },
                 "type": "object"
+            },
+            "BonusGranterEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `BonusGranter`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/BonusGranter"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "BonusGranterInput": {
+                "description": "The player to name as a granter, for every credit of the kingdom or for one category.",
+                "required": [
+                    "player_id"
+                ],
+                "properties": {
+                    "player_id": {
+                        "description": "The player to name. Any player but the caller; a Legend is refused.",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 4021
+                    },
+                    "bonus_credit_category_id": {
+                        "description": "Limit the granter to this category: one of the kingdom's own, or an Amtgard-wide one it has adopted. Leave it out for every credit of the kingdom (which replaces the player's per-category rows).",
+                        "type": "integer",
+                        "format": "int64",
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "example": 41
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "player_id": 4021,
+                    "bonus_credit_category_id": 41
+                },
+                "additionalProperties": false
             },
             "BonusGranterListEnvelope": {
                 "type": "object",
@@ -39746,6 +40880,24 @@
                         }
                     }
                 }
+            },
+            "BonusOutsideSettingInput": {
+                "description": "Whether other kingdoms' bonus credits may reach this kingdom's players.",
+                "required": [
+                    "accepts_outside"
+                ],
+                "properties": {
+                    "accepts_outside": {
+                        "description": "True to let other kingdoms' credits reach this kingdom's players (and its principalities', unless they choose for themselves); false to stop new ones. Credits already given stay.",
+                        "type": "boolean",
+                        "example": false
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "accepts_outside": false
+                },
+                "additionalProperties": false
             },
             "CalendarEntry": {
                 "description": "One entry of a calendar listing: an event occurrence, a calendar item or a recurring park day. Times are wall-clock at the place, with no zone.",

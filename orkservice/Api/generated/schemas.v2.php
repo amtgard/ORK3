@@ -4546,6 +4546,410 @@ return [
         ],
         'required' => [],
     ],
+    'BonusCreditCategoryInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'scope_type' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'kingdom',
+                    'ork',
+                ],
+            ],
+            'scope_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'minLength' => 1,
+                'maxLength' => 100,
+            ],
+            'description' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 500,
+            ],
+            'default_credits' => [
+                'type' => 'number',
+                'nullable' => false,
+                'minimum' => 0.25,
+                'maximum' => 10,
+            ],
+            'repeatable' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+        ],
+        'required' => [
+            'scope_type',
+            'name',
+        ],
+        'additionalProperties' => false,
+    ],
+    'BonusCreditCategoryResult' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'bonus_credit_category_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'restored' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'category' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'bonus_credit_category_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'authenticated',
+                    ],
+                    'scope_type' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'ork',
+                            'kingdom',
+                        ],
+                        'visibility' => 'authenticated',
+                    ],
+                    'scope_id' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'format' => 'int64',
+                        'visibility' => 'authenticated',
+                    ],
+                    'scope_name' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                    'name' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                    'description' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                    'default_credits' => [
+                        'type' => 'number',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                    'repeatable' => [
+                        'type' => 'boolean',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                    'source_type' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                    'source_id' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'format' => 'int64',
+                        'visibility' => 'authenticated',
+                    ],
+                    'granted_count' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                    'adoption_count' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                    'created_by' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'format' => 'int64',
+                        'visibility' => 'authenticated',
+                    ],
+                    'created_at' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'format' => 'local-date-time',
+                        'visibility' => 'authenticated',
+                    ],
+                    'archived_at' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'format' => 'local-date-time',
+                        'visibility' => 'authenticated',
+                    ],
+                ],
+                'required' => [],
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'BonusCreditChange' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'bonus_credit_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'authenticated',
+            ],
+            'changed' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'remaining' => [
+                'type' => 'number',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'credit' => [
+                'type' => 'object',
+                'nullable' => false,
+                'properties' => [
+                    'bonus_credit_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'authenticated',
+                    ],
+                    'player_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'authenticated',
+                    ],
+                    'persona' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'player_kingdom_id' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'format' => 'int64',
+                        'visibility' => 'authenticated',
+                    ],
+                    'player_kingdom_name' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'player_kingdom_abbr' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'class_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'authenticated',
+                    ],
+                    'class_name' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'credits' => [
+                        'type' => 'number',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                    'date' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'format' => 'date',
+                        'visibility' => 'authenticated',
+                    ],
+                    'bonus_credit_category_id' => [
+                        'type' => 'integer',
+                        'nullable' => false,
+                        'format' => 'int64',
+                        'visibility' => 'authenticated',
+                    ],
+                    'category_name' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                    'scope_type' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'enum' => [
+                            'ork',
+                            'kingdom',
+                        ],
+                        'visibility' => 'authenticated',
+                    ],
+                    'scope_id' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'format' => 'int64',
+                        'visibility' => 'authenticated',
+                    ],
+                    'scope_name' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                    'source_type' => [
+                        'type' => 'string',
+                        'nullable' => false,
+                        'visibility' => 'authenticated',
+                    ],
+                    'source_id' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'format' => 'int64',
+                        'visibility' => 'authenticated',
+                    ],
+                    'note' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'granted_by' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'format' => 'int64',
+                        'visibility' => 'authenticated',
+                    ],
+                    'granted_by_persona' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'granted_at' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'format' => 'local-date-time',
+                        'visibility' => 'authenticated',
+                    ],
+                    'revoked_by' => [
+                        'type' => 'integer',
+                        'nullable' => true,
+                        'format' => 'int64',
+                        'visibility' => 'authenticated',
+                    ],
+                    'revoked_by_persona' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                    'revoked_at' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'format' => 'local-date-time',
+                        'visibility' => 'authenticated',
+                    ],
+                    'revoke_note' => [
+                        'type' => 'string',
+                        'nullable' => true,
+                        'visibility' => 'authenticated',
+                    ],
+                ],
+                'required' => [],
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
+    'BonusCreditGrantInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'bonus_credit_category_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'class_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'credits' => [
+                'type' => 'number',
+                'nullable' => false,
+                'minimum' => 0.25,
+                'maximum' => 10,
+            ],
+            'date' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'date',
+            ],
+            'note' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 200,
+            ],
+            'scope_type' => [
+                'type' => 'string',
+                'nullable' => false,
+                'enum' => [
+                    'park',
+                    'kingdom',
+                ],
+            ],
+            'scope_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'required' => [
+            'bonus_credit_category_id',
+            'class_id',
+        ],
+        'additionalProperties' => false,
+    ],
+    'BonusCreditPatchInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'class_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'credits' => [
+                'type' => 'number',
+                'nullable' => false,
+                'minimum' => 0.25,
+                'maximum' => 10,
+            ],
+        ],
+        'additionalProperties' => false,
+    ],
     'BonusGranter' => [
         'type' => 'object',
         'nullable' => false,
@@ -4613,6 +5017,30 @@ return [
         ],
         'required' => [],
     ],
+    'BonusGranterInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'player_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+            'bonus_credit_category_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'minimum' => 1,
+                'maximum' => 4294967295,
+            ],
+        ],
+        'required' => [
+            'player_id',
+        ],
+        'additionalProperties' => false,
+    ],
     'BonusOutsideSetting' => [
         'type' => 'object',
         'nullable' => false,
@@ -4661,6 +5089,20 @@ return [
             ],
         ],
         'required' => [],
+    ],
+    'BonusOutsideSettingInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'accepts_outside' => [
+                'type' => 'boolean',
+                'nullable' => false,
+            ],
+        ],
+        'required' => [
+            'accepts_outside',
+        ],
+        'additionalProperties' => false,
     ],
     'CalendarEntry' => [
         'type' => 'object',
