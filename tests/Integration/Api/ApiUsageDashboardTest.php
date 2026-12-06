@@ -73,9 +73,10 @@ final class ApiUsageDashboardTest extends TestCase
         $this->assertSame(15, $d7['summary']['errors_4xx']);
         $this->assertSame(2, $d7['summary']['errors_5xx']);
         $this->assertSame(1, $d7['summary']['limited_429']);
-        $this->assertSame(140, $d7['quota']['calls_today']);
+        // today's 140 calls less the one rate-limited (H-13 F-1: a 429 does not spend the quota)
+        $this->assertSame(139, $d7['quota']['calls_today']);
         $this->assertSame(200, $d7['quota']['per_day']);
-        $this->assertSame(70.0, $d7['quota']['percent']);
+        $this->assertSame(69.5, $d7['quota']['percent']);
         $this->assertSame('jsork/1', $d7['key']['last_client']);
         $this->assertSame('/v2/players', $d7['by_endpoint'][0]['endpoint']);
         $this->assertSame(125, $d7['by_endpoint'][0]['calls']);

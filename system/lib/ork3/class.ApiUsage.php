@@ -69,14 +69,18 @@ class ApiUsage extends Ork3
         }
     }
 
-    /** Calls recorded for the key since 00:00 UTC today (all versions, clients and endpoints). */
+    /**
+     * Calls recorded for the key since 00:00 UTC today (all versions, clients and endpoints), less the ones a rate
+     * limiter refused (H-13 F-1): a 429 was never served, and counting it would let one address that keeps hammering a
+     * published key turn its own refusals into a lockout of the key's every user until midnight UTC.
+     */
     public function calls_today(int $key_id): int
     {
         $this->db->Clear();
         $this->db->day = gmdate('Y-m-d');
         $this->db->api_key_id = max(0, $key_id);
         $rs = $this->db->DataSet(
-            'SELECT COALESCE(SUM(calls), 0) AS n FROM ' . DB_PREFIX . 'api_usage WHERE day = :day AND api_key_id = :api_key_id'
+            'SELECT COALESCE(SUM(calls), 0) - COALESCE(SUM(limited_429), 0) AS n FROM ' . DB_PREFIX . 'api_usage WHERE day = :day AND api_key_id = :api_key_id'
         );
         return ($rs && $rs->Next()) ? (int)$rs->n : 0;
     }
@@ -188,8 +192,9 @@ class ApiUsage extends Ork3
                 }
             }
             $quota = $this->effective_quota($byId[$id]);
-            if ($quota > 0 && $calls >= $quota * self::ATTN_QUOTA_FRACTION) {
-                $add('quota_near', $calls >= $quota ? 'high' : 'medium', $id, 0, sprintf('%d of %d daily calls used (%.0f%%).', $calls, $quota, $calls / $quota * 100));
+            $served = max(0, $calls - (int)$u['limited_429']); // what the quota counts (calls_today, H-13 F-1)
+            if ($quota > 0 && $served >= $quota * self::ATTN_QUOTA_FRACTION) {
+                $add('quota_near', $served >= $quota ? 'high' : 'medium', $id, 0, sprintf('%d of %d daily calls used (%.0f%%).', $served, $quota, $served / $quota * 100));
             }
         }
 

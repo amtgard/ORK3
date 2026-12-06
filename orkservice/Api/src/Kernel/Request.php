@@ -16,6 +16,8 @@ final class Request
     public ?\Ork\Api\Auth\Principal $principal = null;
     /** Set by PolicyCheck when the request reaches it with a matched route (WriteAudit, G-07). */
     public bool $policyReached = false;
+    /** Set by RateLimit once the limiter charged the request (UsageRecorder keeps the client label only then, H-13 F-2). */
+    public bool $rateCharged = false;
     /** Parsed, unvalidated JSON body (BodyLimits, F-10); InputValidation validates it into $input['body']. */
     public mixed $body = null;
     /** Credential-like query names fromGlobals found; CredentialsInQuery throws the 400. */
