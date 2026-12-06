@@ -49,6 +49,11 @@ if (!class_exists('Memcached', false)) {
             return true;
         }
 
+        public function flush(): bool
+        {
+            return true;
+        }
+
         /** @var array<string, int|string> counters and add()-created keys (increment/decrement/add only) */
         private array $counters = [];
 
