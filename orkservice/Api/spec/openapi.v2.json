@@ -20539,7 +20539,7 @@
             },
             "delete": {
                 "summary": "Withdraw a kingdom's adoption of an Amtgard-wide credit",
-                "description": "Withdraws a kingdom's adoption of an Amtgard-wide bonus credit category: its pages stop offering it and its players stop receiving it. Credits already granted stay. Needs CREATE on the kingdom, or an ORK admin acting for it (with `admin:write`). Withdrawing an adoption that is not in force changes nothing; a category that is not Amtgard-wide, or unknown, is 404.\n\nAccess: scope `credits:write`; policy a signed-in user; the domain method enforces its own rule; cost 1.",
+                "description": "Withdraws a kingdom's adoption of an Amtgard-wide bonus credit category: its pages stop offering it and its players stop receiving it. Credits already granted stay. Needs CREATE on the kingdom, or an ORK admin acting for it (with `admin:write`). Withdrawing an adoption that is not in force changes nothing; a category that is not Amtgard-wide, or unknown, is 404. A survey's category cannot be withdrawn while that survey's credit is switched on in the kingdom or one of its parks (409): switch it off on the survey first, or the survey would show credit on and grant nothing.\n\nAccess: scope `credits:write`; policy a signed-in user; the domain method enforces its own rule; cost 1.",
                 "operationId": "deleteKingdomBonusCreditAdoption",
                 "parameters": [
                     {
@@ -20564,6 +20564,9 @@
                     },
                     "404": {
                         "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
                     },
                     "429": {
                         "$ref": "#/components/responses/Problem429"

@@ -312,6 +312,12 @@ class ApiDataBonusCredits extends Ork3
      */
     public const SOURCE_OWNED = 'This credit belongs to an automated source (a survey), which alone grants and changes it.';
 
+    /**
+     * The wrapper's own refusal to withdraw a kingdom's adoption of a survey's Amtgard-wide category while the survey's credit
+     * is switched on in that kingdom (CL-P3D, W-22 review 2 finding 1): the survey would show credit on and grant nothing.
+     */
+    public const SOURCE_ADOPTION_IN_USE = 'A survey\'s credit is switched on in this kingdom; switch it off on the survey before withdrawing this credit.';
+
     /** The wrapper's own refusal of a raise on a credit whose category is archived (fix round 1, M-2). */
     public const ARCHIVED_RAISE = 'This credit\'s category is archived; its amount can be lowered but not raised.';
 
@@ -502,7 +508,33 @@ class ApiDataBonusCredits extends Ork3
         if (!$this->may_speak_for($bc, $actor, $kingdom_id)) {
             return self::refuse();
         }
+        if (!$adopt) {
+            $category = $bc->category($category_id);
+            if ($category !== null && $category['ScopeType'] === 'ork' && self::source_owned($category) && $this->survey_credit_on_in($category_id, $kingdom_id)) {
+                return ['Status' => 3, 'Error' => self::SOURCE_ADOPTION_IN_USE, 'Detail' => self::SOURCE_ADOPTION_IN_USE];
+            }
+        }
         return $this->write_std($adopt ? $bc->adopt($actor, $category_id, $kingdom_id) : $bc->withdraw($actor, $category_id, $kingdom_id));
+    }
+
+    /**
+     * Is the credit of the survey that owns this category switched on in the kingdom: the kingdom's own switch, or one of its
+     * parks' (whose switch needs the kingdom's adoption)? A switch is on while `disabled_at` is empty (SurveyCredit::isOn).
+     */
+    private function survey_credit_on_in(int $category_id, int $kingdom_id): bool
+    {
+        $this->db->Clear();
+        $this->db->cat = $category_id;
+        $this->db->k = $kingdom_id;
+        $this->db->k2 = $kingdom_id;
+        $rs = $this->db->DataSet(
+            'SELECT c.credit_id FROM ' . DB_PREFIX . 'survey s JOIN ' . DB_PREFIX . 'survey_credit c ON c.survey_id = s.survey_id'
+            . ' LEFT JOIN ' . DB_PREFIX . "park p ON c.grantor_type = 'park' AND p.park_id = c.grantor_id"
+            . " WHERE s.bonus_category_id = :cat AND (c.disabled_at IS NULL OR c.disabled_at = '0000-00-00 00:00:00')"
+            . " AND ((c.grantor_type = 'kingdom' AND c.grantor_id = :k) OR (c.grantor_type = 'park' AND p.kingdom_id = :k2)) LIMIT 1"
+        );
+        $this->check($rs, 'survey_credit_on_in');
+        return (bool)($rs && $rs->Next());
     }
 
     /**
@@ -596,26 +628,16 @@ class ApiDataBonusCredits extends Ork3
     }
 
     /**
-     * BonusCredit::mayChange itself, the one rule revoke() and update() apply (the giver, an officer or covering granter
+     * BonusCredit::mayChangeCredit, the one rule revoke() and update() apply (the giver, an officer or covering granter
      * over the player's own park, or the defining kingdom's people for a credit that crossed kingdoms), asked before
-     * the domain tells a revoked or archived state (M-1). The domain keeps it private, so it is called in the domain's
-     * own scope rather than copied (wave 3C lesson: one rule, one path). The category falls back to the credit's own
-     * scope when it is gone, as revoke() does.
+     * the domain tells a revoked or archived state (M-1). One rule, one path: the domain's own public predicate (CL-P3D;
+     * it replaced a closure bound into the private mayChange).
      *
      * @param array<string,mixed> $row BonusCredit::credit()
      */
     private function may_change(BonusCredit $bc, int $actor, array $row): bool
     {
-        if ($actor <= 0) {
-            return false;
-        }
-        $category = $bc->category((int)$row['CategoryId'])
-            ?? ['ScopeType' => $row['ScopeType'], 'ScopeId' => $row['ScopeId'], 'CategoryId' => $row['CategoryId']];
-        $ask = \Closure::bind(function (int $uid, array $row, array $category): bool {
-            $player = $this->playerRow((int)$row['MundaneId']);
-            return $player !== null && $this->mayChange($uid, $row, $player, $category);
-        }, $bc, BonusCredit::class);
-        return (bool)$ask($actor, $row, $category);
+        return $actor > 0 && $bc->mayChangeCredit($actor, $row);
     }
 
     /** Seconds to wait for the credit lock. A seam: tests shorten it. */
@@ -663,10 +685,29 @@ class ApiDataBonusCredits extends Ork3
             return self::refuse();
         }
         $bc = $this->write_domain();
+        $req = ['MundaneId' => $player_id, 'ClassId' => $class_id, 'CategoryId' => $category_id, 'Note' => $note];
+        if ($credits !== null) {
+            $req['Credits'] = $credits;
+        }
+        if ($date !== null) {
+            $req['Date'] = $date;
+        }
+        if ($host_type !== '') {
+            $req['HostType'] = $host_type;
+            $req['HostId'] = $host_id;
+        }
+        if (Legend::isLegend($player_id)) {
+            // The domain refuses a Legend first, for everyone (403, Legend::REFUSED; the flag is public): let it, so the
+            // pre-gate below never answers a Legend with a source's 409 (CL-P3D, W-22 review 2 finding 3). Nothing is written.
+            return $this->write_std($bc->grant($actor, $req));
+        }
         $category = $bc->category($category_id);
         if ($category !== null) {
             // Authority first, with the domain's own predicates (offeredAt + canGrantFrom on the host page, the player's
             // home park when none is named), so a caller without it gets 403 whatever the category's state (M-1).
+            // The host default repeats BonusCredit::grant's (a named park or kingdom page, else the player's home park). The two
+            // agree only because the route's schema already refuses the domain's invalid-host fallback (`scope_type` is an enum
+            // of park|kingdom and `scope_id` has minimum 1): change one, change both.
             $hostType = $host_type;
             $hostId = $host_id;
             if ($hostType === '') {
@@ -684,17 +725,6 @@ class ApiDataBonusCredits extends Ork3
             if (self::source_owned($category)) {
                 return self::source_conflict();
             }
-        }
-        $req = ['MundaneId' => $player_id, 'ClassId' => $class_id, 'CategoryId' => $category_id, 'Note' => $note];
-        if ($credits !== null) {
-            $req['Credits'] = $credits;
-        }
-        if ($date !== null) {
-            $req['Date'] = $date;
-        }
-        if ($host_type !== '') {
-            $req['HostType'] = $host_type;
-            $req['HostId'] = $host_id;
         }
         return $this->under_credit_lock($category_id, $player_id, fn (): array => $this->write_std($bc->grant($actor, $req)));
     }
