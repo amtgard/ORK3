@@ -166,6 +166,32 @@ final class Context
     }
 
     /** ApiFacts::player_scope for the player, memoised for the request. */
+    /**
+     * Reads the scope of every listed player not yet known to this context in one batch (H-08), so a collection
+     * of N players costs one query instead of N. Same values as playerScope() per id; a facts object without
+     * `player_scopes` (a test fake) is left to the per-id reads.
+     *
+     * @param int[] $playerIds
+     */
+    public function primePlayerScopes(array $playerIds): void
+    {
+        $missing = [];
+        foreach ($playerIds as $id) {
+            if ($id > 0 && !array_key_exists($id, $this->playerScopes)) {
+                $missing[$id] = true;
+            }
+        }
+        $facts = PolicySupport::facts();
+        if (count($missing) < 2 || !method_exists($facts, 'player_scopes')) {
+            return;
+        }
+        $ids = array_keys($missing);
+        $scopes = $facts->player_scopes($ids);
+        foreach ($ids as $id) {
+            $this->playerScopes[$id] = $scopes[$id] ?? null;
+        }
+    }
+
     public function playerScope(int $playerId): ?array
     {
         if (!array_key_exists($playerId, $this->playerScopes)) {

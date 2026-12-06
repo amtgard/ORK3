@@ -58,9 +58,20 @@ final class Present implements Middleware
                 return Response::stream((string) $result->contentType, $result->emit, $headers);
             case 'collection':
                 $this->assertMetaDeclared($request, $result);
-                $items = [];
+                $rows = [];
+                $playerIds = [];
                 foreach ($result->data ?? [] as $item) {
-                    $items[] = $this->item($ctx, (array) $item, (string) $result->schema, $this->subjectOfItem($result, $item), $note);
+                    $subject = $this->subjectOfItem($result, $item);
+                    $rows[] = [$item, $subject];
+                    if ($subject->kind === 'player') {
+                        $playerIds[] = $subject->id;
+                    }
+                }
+                // H-08: one facts query for the whole page, not one per item.
+                $ctx->primePlayerScopes($playerIds);
+                $items = [];
+                foreach ($rows as [$item, $subject]) {
+                    $items[] = $this->item($ctx, (array) $item, (string) $result->schema, $subject, $note);
                 }
                 $self = $this->selfLink($request, null);
                 $body = [
