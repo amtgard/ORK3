@@ -272,7 +272,7 @@ button.cp-btn-primary.cp-row-save.is-saved { background: #2f855a; border-color: 
    the placeholder on the same empty field, so the two rendered on top of each
    other. The hint is the more useful of the two -- it is the actual wording
    being offered -- so the generic placeholder stands down while it is shown. */
-.cp-rec-hint { position: absolute; top: 1px; left: 1px; right: 1px; padding: 7px 10px; font-size: 13px; line-height: 1.35; color: #718096; font-style: italic; white-space: normal; overflow: hidden; pointer-events: none; box-sizing: border-box; max-height: calc(100% - 2px); }
+.cp-rec-hint { position: absolute; top: 1px; left: 1px; right: 1px; padding: 7px 38px 7px 10px; font-size: 13px; line-height: 1.35; color: #718096; font-style: italic; white-space: normal; overflow: hidden; pointer-events: none; box-sizing: border-box; max-height: calc(100% - 2px); }
 /* Item 4: a DELIBERATELY cleared citation must not look like an untouched one — an
    untouched row still shows the rec text as a ghost hint, a cleared row shows this. */
 .cp-pc-cleared { margin-top: 6px; font-size: 11px; line-height: 1.4; color: #744210; background: #fffbeb; border: 1px solid #f6e05e; border-radius: 5px; padding: 6px 8px; }
@@ -2550,9 +2550,12 @@ $_stat_html = function ($type) use ($_track_counts) {
                                  reason is withheld by RecMonarchyOnly, never by forcing this flag:
                                  a forced 1 outlived an unhide and stopped the line inheriting. */ ?>
                         <div class="cp-pubcomment-wrap" id="cp-pcwrap-<?= $pcCaid ?>" data-rec-engaged="1" data-rec-cleared="<?= !empty($aw['PublicCommentCleared']) ? '1' : '0' ?>" data-rec-monarchy="1">
-                            <textarea class="cp-notes-area" id="cp-pubcomment-<?= $pcCaid ?>"
-                                      aria-label="Public comment (shown on the Court Report)"
-                                      placeholder="Shown on the public Court Report…"><?= htmlspecialchars($pcSaved) ?></textarea>
+                            <div class="cp-fieldbox cp-fieldbox-public">
+                                <textarea class="cp-notes-area" id="cp-pubcomment-<?= $pcCaid ?>"
+                                          aria-label="Public comment (shown on the Court Report)"
+                                          placeholder="Shown on the public Court Report…"><?= htmlspecialchars($pcSaved) ?></textarea>
+                                <i class="fas fa-bullhorn cp-fieldbox-icon" aria-hidden="true"></i>
+                            </div>
                             <div class="cp-pc-monarchy" id="cp-pc-monarchy-<?= $pcCaid ?>"><i class="fas fa-eye-slash" aria-hidden="true"></i> Monarchy Only recommendation &mdash; its reason is never published. Type a public comment above if you want one.<?php if ($pcRecReason !== ''): ?><div class="cp-pc-monarchy-reason">Officers only: <?= htmlspecialchars($pcRecReason) ?></div><?php else: ?><div class="cp-pc-monarchy-reason">Its reason is visible only to officers at the recommendation&rsquo;s level.</div><?php endif; ?></div>
                         </div>
                         <?php else: ?>
@@ -2569,9 +2572,12 @@ $_stat_html = function ($type) use ($_track_counts) {
                              <?= $pcCleared ? 'data-rec-text="' . htmlspecialchars($pcRecReason) . '"' : '' ?>>
                             <?php /* see the .cp-rec-hint note in the stylesheet: the ghost text and
                                      the placeholder both paint on an empty textarea, so only one is emitted */ ?>
-                            <textarea class="cp-notes-area" id="cp-pubcomment-<?= $pcCaid ?>"
-                                      aria-label="Public comment (shown on the Court Report)"
-                                      <?= ($pcTriggered && !$pcCleared) ? '' : 'placeholder="Shown on the public Court Report…"' ?><?= ($pcTriggered && !$pcCleared) ? ' onfocus="cpRecHintFocus(' . $pcCaid . ')"' : '' ?>><?= htmlspecialchars($pcSaved) ?></textarea>
+                            <div class="cp-fieldbox cp-fieldbox-public">
+                                <textarea class="cp-notes-area" id="cp-pubcomment-<?= $pcCaid ?>"
+                                          aria-label="Public comment (shown on the Court Report)"
+                                          <?= ($pcTriggered && !$pcCleared) ? '' : 'placeholder="Shown on the public Court Report…"' ?><?= ($pcTriggered && !$pcCleared) ? ' onfocus="cpRecHintFocus(' . $pcCaid . ')"' : '' ?>><?= htmlspecialchars($pcSaved) ?></textarea>
+                                <i class="fas fa-bullhorn cp-fieldbox-icon" aria-hidden="true"></i>
+                            </div>
                             <?php if ($pcTriggered): ?>
                             <div class="cp-rec-hint" id="cp-rec-hint-<?= $pcCaid ?>"<?= $pcCleared ? ' style="display:none"' : '' ?>><?= htmlspecialchars($pcRecReason) ?></div>
                             <?php endif; ?>
@@ -2583,9 +2589,12 @@ $_stat_html = function ($type) use ($_track_counts) {
                     </div>
                     <div>
                         <div class="cp-expand-label">Internal Notes</div>
-                        <textarea class="cp-notes-area cp-notes-internal" id="cp-notes-<?= (int)$aw['CourtAwardId'] ?>"
-                                  aria-label="Internal notes (not public)"
-                                  placeholder="Monarchy notes (not public)…"><?= htmlspecialchars($aw['Notes']) ?></textarea>
+                        <div class="cp-fieldbox cp-fieldbox-internal">
+                            <textarea class="cp-notes-area cp-notes-internal" id="cp-notes-<?= (int)$aw['CourtAwardId'] ?>"
+                                      aria-label="Internal notes (not public)"
+                                      placeholder="Monarchy notes (not public)…"><?= htmlspecialchars($aw['Notes']) ?></textarea>
+                            <i class="fas fa-eye-slash cp-fieldbox-icon" aria-hidden="true"></i>
+                        </div>
                     </div>
                 </div>
                 <?php if (empty($court['IsKingdomCourt']) || $aw['RecommendationsId']): ?>
@@ -2923,12 +2932,18 @@ $_stat_html = function ($type) use ($_track_counts) {
                 <input type="hidden" id="cp-adhoc-rank-val" value="">
             </div>
             <div class="cp-field">
-                <label for="cp-adhoc-notes">Internal Notes</label>
-                <textarea id="cp-adhoc-notes" rows="3" placeholder="Monarchy notes (not public)…" style="width:100%;padding:8px 10px;border:1px solid #cbd5e0;border-radius:5px;resize:vertical;box-sizing:border-box"></textarea>
+                <label for="cp-adhoc-pubcomment">Public Comment</label>
+                <div class="cp-fieldbox cp-fieldbox-public">
+                    <textarea id="cp-adhoc-pubcomment" rows="3" placeholder="Shown on the public Court Report…" style="width:100%;border:1px solid #cbd5e0;border-radius:5px;resize:vertical;box-sizing:border-box"></textarea>
+                    <i class="fas fa-bullhorn cp-fieldbox-icon" aria-hidden="true"></i>
+                </div>
             </div>
             <div class="cp-field">
-                <label for="cp-adhoc-pubcomment">Public Comment</label>
-                <textarea id="cp-adhoc-pubcomment" rows="3" placeholder="Shown on the public Court Report…" style="width:100%;padding:8px 10px;border:1px solid #cbd5e0;border-radius:5px;resize:vertical;box-sizing:border-box"></textarea>
+                <label for="cp-adhoc-notes">Internal Notes</label>
+                <div class="cp-fieldbox cp-fieldbox-internal">
+                    <textarea id="cp-adhoc-notes" rows="3" placeholder="Monarchy notes (not public)…" style="width:100%;border:1px solid #cbd5e0;border-radius:5px;resize:vertical;box-sizing:border-box"></textarea>
+                    <i class="fas fa-eye-slash cp-fieldbox-icon" aria-hidden="true"></i>
+                </div>
             </div>
             <label class="cp-ptl-label" style="font-size:13px;color:#4a5568;margin-bottom:12px">
                 <input type="checkbox" class="cp-ptl-check" id="cp-adhoc-ptl">
@@ -3122,7 +3137,10 @@ $_stat_html = function ($type) use ($_track_counts) {
             </div>
             <div class="cp-field">
                 <label for="cp-grant-reason">Reason / Citation</label>
-                <textarea id="cp-grant-reason" rows="3" placeholder="Citation shown on the public Court Report…" style="width:100%;padding:8px 10px;border:1px solid #cbd5e0;border-radius:5px;resize:vertical;box-sizing:border-box"></textarea>
+                <div class="cp-fieldbox cp-fieldbox-public">
+                    <textarea id="cp-grant-reason" rows="3" placeholder="Citation shown on the public Court Report…" style="width:100%;border:1px solid #cbd5e0;border-radius:5px;resize:vertical;box-sizing:border-box"></textarea>
+                    <i class="fas fa-bullhorn cp-fieldbox-icon" aria-hidden="true"></i>
+                </div>
             </div>
             <div class="cp-error" id="cp-grant-error"></div>
         </div>
@@ -4899,6 +4917,12 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         return recReason ? 'Officers only: ' + recReason : 'Its reason is visible only to officers at the recommendation\u2019s level.';
     }
 
+    // Corner-iconed box marking a textarea as public or internal (court-planner.css).
+    function cpFieldBoxHtml(kind, textareaHtml) {
+        return '<div class="cp-fieldbox cp-fieldbox-' + kind + '">' + textareaHtml +
+            '<i class="fas ' + (kind === 'public' ? 'fa-bullhorn' : 'fa-eye-slash') + ' cp-fieldbox-icon" aria-hidden="true"></i></div>';
+    }
+
     function cpPubCommentFieldHtml(caid, recReason, publicComment, cleared, recMonarchyOnly) {
         recReason     = recReason || '';
         publicComment = publicComment || '';
@@ -4908,7 +4932,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
             // the hidden reason is withheld by RecMonarchyOnly, not by forcing it to 1.
             return label + '</div>' +
                 '<div class="cp-pubcomment-wrap" id="cp-pcwrap-' + caid + '" data-rec-engaged="1" data-rec-cleared="' + (cleared ? '1' : '0') + '" data-rec-monarchy="1">' +
-                '<textarea class="cp-notes-area" id="cp-pubcomment-' + caid + '" aria-label="Public comment (shown on the Court Report)" placeholder="Shown on the public Court Report…">' + esc(publicComment) + '</textarea>' +
+                cpFieldBoxHtml('public', '<textarea class="cp-notes-area" id="cp-pubcomment-' + caid + '" aria-label="Public comment (shown on the Court Report)" placeholder="Shown on the public Court Report…">' + esc(publicComment) + '</textarea>') +
                 '<div class="cp-pc-monarchy" id="cp-pc-monarchy-' + caid + '"><i class="fas fa-eye-slash" aria-hidden="true"></i> Monarchy Only recommendation \u2014 its reason is never published. Type a public comment above if you want one.' +
                 '<div class="cp-pc-monarchy-reason">' + esc(cpMonarchyReasonText(recReason)) + '</div>' +
                 '</div></div>';
@@ -4918,7 +4942,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
         if (isCleared) {
             return label + '</div>' +
                 '<div class="cp-pubcomment-wrap" id="cp-pcwrap-' + caid + '" data-rec-engaged="1" data-rec-cleared="1" data-rec-text="' + esc(recReason) + '">' +
-                '<textarea class="cp-notes-area" id="cp-pubcomment-' + caid + '" placeholder="Shown on the public Court Report…"></textarea>' +
+                cpFieldBoxHtml('public', '<textarea class="cp-notes-area" id="cp-pubcomment-' + caid + '" placeholder="Shown on the public Court Report…"></textarea>') +
                 '<div class="cp-rec-hint" id="cp-rec-hint-' + caid + '" style="display:none">' + esc(recReason) + '</div>' +
                 '<div class="cp-pc-cleared" id="cp-pc-cleared-' + caid + '"><i class="fas fa-eye-slash"></i> Marked as cleared \u2014 this row is ' +
                 'flagged not to inherit the recommendation\u2019s wording. ' +
@@ -4937,7 +4961,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
             // predicate and the reconcile sync both read dataset.recCleared, and an
             // absent attribute reads as undefined rather than '0'.
             '<div class="cp-pubcomment-wrap" id="cp-pcwrap-' + caid + '" data-rec-engaged="0" data-rec-cleared="0">' +
-            '<textarea class="cp-notes-area" id="cp-pubcomment-' + caid + '"' + (triggered ? '' : ' placeholder="Shown on the public Court Report…"') + taFocus + '>' + esc(publicComment) + '</textarea>' +
+            cpFieldBoxHtml('public', '<textarea class="cp-notes-area" id="cp-pubcomment-' + caid + '"' + (triggered ? '' : ' placeholder="Shown on the public Court Report…"') + taFocus + '>' + esc(publicComment) + '</textarea>') +
             hint + '</div>';
     }
 
@@ -6195,7 +6219,7 @@ window.CP_TRACK_DEF = <?= json_encode(cp_track_def(), JSON_HEX_TAG | JSON_HEX_AM
             '<div class="cp-award-row-expand" id="cp-aw-expand-' + aw.CourtAwardId + '">' +
             '<div class="cp-expand-grid">' +
             '<div>' + cpPubCommentFieldHtml(aw.CourtAwardId, aw.RecReason, aw.PublicComment, aw.PublicCommentCleared, aw.RecMonarchyOnly) + '</div>' +
-            '<div><div class="cp-expand-label">Internal Notes</div><textarea class="cp-notes-area cp-notes-internal" id="cp-notes-' + aw.CourtAwardId + '" placeholder="Monarchy notes…">' + esc(aw.Notes || '') + '</textarea></div>' +
+            '<div><div class="cp-expand-label">Internal Notes</div>' + cpFieldBoxHtml('internal', '<textarea class="cp-notes-area cp-notes-internal" id="cp-notes-' + aw.CourtAwardId + '" placeholder="Monarchy notes…">' + esc(aw.Notes || '') + '</textarea>') + '</div>' +
             '</div>' +
             cpPtlBlockHtml(aw.CourtAwardId, aw.RecommendationsId, aw.PassToLocal) +
             '<div class="cp-expand-grid" style="margin-top:8px">' +

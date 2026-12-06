@@ -24,7 +24,7 @@ $multi     = count($scopes) > 1;
 /* A global admin: no office of their own to draw a door for, but entitled everywhere. */
 $isOrkAdmin = !empty($IsOrkAdmin);
 
-/* One scope: the whole card is the link, as before. More than one: the card
+/* One scope: the card's button goes straight there. More than one: the card
    carries a chooser, because picking for the officer is what caused the bug. */
 $doorPath = static function (string $route, array $scope): string {
     return UIR . 'Scrollery/' . $route . '/' . $scope['Type'] . '/' . (int) $scope['Id'];
@@ -36,13 +36,23 @@ $doorPath = static function (string $route, array $scope): string {
 .sc-wrap      { max-width: 1100px; margin: 0 auto 60px; }
 /* .rp-context supplies the surface, border, size and colour; this only adds the
    gap before the doors and the reading width the shell has no opinion about. */
-.sc-lede      { margin-bottom: 16px; border-radius: 0 0 8px 8px; }
+.sc-lede      { margin-bottom: 16px; border-radius: 0 0 8px 8px; flex-direction: column; gap: 0; }
+.sc-lede p    { margin: 0 0 8px; text-align: left; }
+.sc-lede p:last-child { margin-bottom: 0; }
 .sc-doors     { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 16px; }
 /* The doors are .rp-filter-card so they carry the shell's own card surface,
    border and dark mode; only the link behaviour and inner rhythm are local. */
-.sc-door      { display: flex; flex-direction: column; padding: 20px; text-decoration: none;
-                color: inherit; margin-bottom: 0; transition: border-color .15s, box-shadow .15s; }
-.sc-door:hover { border-color: var(--rp-accent); box-shadow: 0 3px 10px rgba(0,0,0,0.08); }
+/* A door is a plain card and its button is the only link. The card itself used to be
+   the link as well, with a button drawn inside it: two things that looked clickable,
+   one target. Every door now works the way the multi-scope chooser always has. */
+.sc-door      { display: flex; flex-direction: column; padding: 20px; margin-bottom: 0; }
+/* The theme underlines links on hover; a button's label should not be. */
+#theme_container .sc-door a.adm-btn,
+#theme_container .sc-door a.adm-btn:hover,
+#theme_container .sc-admin a.adm-btn:hover { text-decoration: none; }
+/* The theme's dark link tint is an id selector and would turn the label blue. */
+html[data-theme="dark"] #theme_container .sc-door a.adm-btn-primary,
+html[data-theme="dark"] #theme_container .sc-door a.adm-btn-primary:hover { color: #fff; }
 .sc-door h2   { font-size: 15px; margin: 0 0 6px; background: none; border: 0; padding: 0;
                 color: var(--rp-text); }
 .sc-door p    { font-size: 12.5px; color: var(--rp-text-muted); line-height: 1.5; margin: 0 0 16px;
@@ -108,32 +118,35 @@ html[data-theme="dark"] .sc-door h2 { color: var(--ork-text); background: none;
              Flame is one of the ladders, and the two custom entries print as well.
              The exclusions are named because the alternative is a knight looking for
              a Print button that policy removed and concluding the tool is broken. */ ?>
-    <?php /* One <span> around the lot: .rp-context is a flex row (icon + text), and
-             bare text with <strong>s in it becomes one flex item per run, which set
-             this paragraph in ragged columns. */ ?>
+    <?php /* Three short paragraphs, as on Print My Scrolls: what it does, what it
+             prints, what it leaves out. It was one run of eleven lines, which a player
+             reported as hard to read beside that page. .sc-lede stacks them, because
+             .rp-context is a flex row (icon + text). */ ?>
     <div class="rp-context sc-lede">
-        <span>
-        Print award scrolls straight from the record — the recipient, rank, date,
-        giver and issuing park all come from the award itself, so nothing is typed twice.
-        Scrollery prints the <strong>ladder orders</strong> — Battle, Crown, Dragon, Flame,
-        Garber, Griffin, Hydra, Jovius, Lion, Mask, Owl, Rose, Smith, Warrior, Zodiac and
-        archery — and a kingdom's own <strong>Custom Award</strong> and
-        <strong>Custom Title</strong>, which take a composed scroll you design here.
-        Nothing else prints. Knighthoods, masterhoods, paragons, associate titles and every
-        noble title are deliberately left out: those are documents for a scribe, not a
-        generated scroll. Officer positions are jobs somebody held rather than honours
-        they were given, so they are out too. An award with no Print button is one of those,
-        not a fault.
-        </span>
+        <p>
+            Print award scrolls straight from the record. The recipient, rank, date,
+            giver and issuing park all come from the award itself, so nothing is typed twice.
+        </p>
+        <p>
+            Scrollery prints the <strong>ladder orders</strong> — Battle, Crown, Dragon, Flame,
+            Garber, Griffin, Hydra, Jovius, Lion, Mask, Owl, Rose, Smith, Warrior, Zodiac and
+            archery — and a kingdom's own <strong>Custom Award</strong> and
+            <strong>Custom Title</strong>, which take a composed scroll you design here.
+        </p>
+        <p>
+            Nothing else prints. Knighthoods, masterhoods, paragons, associate titles and
+            noble titles are deliberately left to a scribe, and officer positions are jobs
+            rather than honours. An award with no Print button is one of those, not a fault.
+        </p>
     </div>
 
     <div class="sc-doors">
-        <a class="rp-filter-card sc-door" href="<?= UIR ?>Scrollery/mine">
+        <div class="rp-filter-card sc-door">
             <div class="sc-door-icon"><i class="fa-solid fa-scroll"></i></div>
             <h2>Print My Scrolls</h2>
             <p>Print a scroll for any award on your own record.</p>
-            <span class="adm-btn adm-btn-primary">My Scrolls</span>
-        </a>
+            <a class="adm-btn adm-btn-primary" href="<?= UIR ?>Scrollery/mine">My Scrolls</a>
+        </div>
 
         <?php if ($isOfficer): ?>
             <?php
@@ -146,12 +159,12 @@ html[data-theme="dark"] .sc-door h2 { color: var(--ork-text); background: none;
             foreach ($officerDoors as [$route, $icon, $heading, $blurb, $cta]):
                 ?>
                 <?php if (!$multi): ?>
-                    <a class="rp-filter-card sc-door" href="<?= $doorPath($route, $scopes[0]) ?>">
+                    <div class="rp-filter-card sc-door">
                         <div class="sc-door-icon"><i class="fa-solid <?= $icon ?>"></i></div>
                         <h2><?= $heading ?></h2>
                         <p><?= $blurb ?></p>
-                        <span class="adm-btn adm-btn-ghost"><?= $cta ?></span>
-                    </a>
+                        <a class="adm-btn adm-btn-ghost" href="<?= $doorPath($route, $scopes[0]) ?>"><?= $cta ?></a>
+                    </div>
                 <?php else: ?>
                     <?php /* A chooser, not a guess: the viewer holds both, and which one a
                              certificate is issued under is a real decision — the issuing

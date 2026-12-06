@@ -16,8 +16,8 @@
  *   doc-comment block.)
  *
  * Each run refreshes only the parks that are due: hourly for a park that meets
- * today, every 3 hours for tomorrow, every 6 hours for 2-4 days out, twice a
- * day otherwise (Weather::refresh_interval_minutes). Up to 150 parks a run.
+ * today, every 90 minutes for every other active park
+ * (Weather::refresh_interval_minutes). Up to 150 parks a run.
  */
 
 require_once dirname(__DIR__) . '/startup.php';

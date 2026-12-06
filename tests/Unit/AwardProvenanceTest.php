@@ -85,6 +85,28 @@ final class AwardProvenanceTest extends TestCase
         $this->assertSame('Known', $rec['RecommendedBy']);
     }
 
+    /** The court line's internal note goes only to the conferring court's managers, trimmed. */
+    public function testInternalNoteForManagerIsTrimmed(): void
+    {
+        $this->assertSame('Regent objects', AwardProvenance::internalNoteFor('  Regent objects  ', true));
+    }
+
+    public function testInternalNoteWithheldFromNonManager(): void
+    {
+        $this->assertNull(AwardProvenance::internalNoteFor('Regent objects', false));
+    }
+
+    public function testBlankInternalNoteIsNull(): void
+    {
+        $this->assertNull(AwardProvenance::internalNoteFor('   ', true));
+        $this->assertNull(AwardProvenance::internalNoteFor('', true));
+    }
+
+    public function testInternalNoteKeepsInnerLineBreaksAndMarkup(): void
+    {
+        $this->assertSame("<b>a</b>\nb", AwardProvenance::internalNoteFor("\n<b>a</b>\nb\n", true));
+    }
+
     /** Not reachable from the public JSON service: not whitelisted, and underscored. */
     public function testReaderIsNotJsonCallable(): void
     {
