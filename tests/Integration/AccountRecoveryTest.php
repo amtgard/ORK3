@@ -454,6 +454,32 @@ final class AccountRecoveryTest extends TestCase
         $this->assertSame($r['SessionToken'], $stmt->fetchColumn());
     }
 
+    public function testSessionUidResolvesOnlyLiveSessionTokens(): void
+    {
+        $model = new Model_AccountRecovery();
+        $this->assertSame(0, $model->session_uid(''));
+        $this->assertSame(0, $model->session_uid('not-a-token'));
+        $this->assertSame(0, $model->session_uid(md5('arnosuchsession' . random_bytes(8))));
+
+        $insert = $this->pdo->prepare('INSERT INTO ' . DB_PREFIX . 'session (mundane_id, token, created, last_seen, expires)'
+            . ' VALUES (?, ?, NOW(), NOW(), DATE_ADD(NOW(), INTERVAL 72 HOUR))');
+        $live = md5('arlive' . random_bytes(8));
+        $insert->execute([$this->officer, $live]);
+        $this->assertSame($this->officer, $model->session_uid($live));
+
+        // A revoked session (row gone) no longer resolves.
+        $revoked = md5('arrevoked' . random_bytes(8));
+        $insert->execute([$this->officer, $revoked]);
+        $this->pdo->prepare('DELETE FROM ' . DB_PREFIX . 'session WHERE token = ?')->execute([$revoked]);
+        $this->assertSame(0, $model->session_uid($revoked));
+
+        // An expired session no longer resolves.
+        $expired = md5('arexpired' . random_bytes(8));
+        $this->pdo->prepare('INSERT INTO ' . DB_PREFIX . 'session (mundane_id, token, created, last_seen, expires)'
+            . ' VALUES (?, ?, NOW(), NOW(), DATE_SUB(NOW(), INTERVAL 1 HOUR))')->execute([$this->officer, $expired]);
+        $this->assertSame(0, $model->session_uid($expired));
+    }
+
     public function testRedeemReturnsSessionForNormalPlayer(): void
     {
         $r = AccountRecovery::redeem($this->request($this->issue()));

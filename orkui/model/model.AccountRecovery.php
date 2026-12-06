@@ -35,4 +35,14 @@ class Model_AccountRecovery extends Model
     {
         return AccountRecovery::checkUsername($token, $candidate);
     }
+
+    /**
+     * The player a session token belongs to, or 0 when it is missing, expired,
+     * revoked, or its player is restricted. For Ajax controllers that skip the
+     * per-request token check.
+     */
+    public function session_uid(string $token): int
+    {
+        return (int) Ork3::$Lib->authorization->IsAuthorized($token);
+    }
 }

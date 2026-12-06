@@ -2,7 +2,7 @@
 	// Account Helper recovery page (Controller_Recovery::index). Three states:
 	// a dead code ($dead_code), saved without a session ($saved), or the form.
 	// Styles: the .rc-* block in revised.css. Passwords are never echoed back.
-	$token             = preg_replace('/[^a-f0-9]/', '', (string)($token ?? ''));
+	// The code lives only in the PHP session: never render it into this page.
 	$dead_code         = $dead_code         ?? '';
 	$saved             = $saved             ?? null;
 	$persona           = $persona           ?? '';
@@ -62,7 +62,7 @@
 		<div class="rc-error" role="alert"><?= htmlspecialchars($form_error) ?></div>
 		<?php endif; ?>
 
-		<form method="POST" action="<?= UIR ?>Recovery/index/<?= htmlspecialchars($token) ?>" id="rc-form" novalidate autocomplete="on">
+		<form method="POST" action="<?= UIR ?>Recovery/index" id="rc-form" novalidate autocomplete="on">
 			<div class="rc-row">
 				<div class="rc-field">
 					<label for="rc-password">New password <span class="rc-req">*</span></label>
@@ -146,7 +146,7 @@
 			inputId:      'rc-username',
 			statusId:     'rc-username-status',
 			submitBtnId:  'rc-submit',
-			endpointUrl:  <?= json_encode(UIR . 'Recovery/check_username/' . $token) ?>,
+			endpointUrl:  <?= json_encode(UIR . 'Recovery/check_username') ?>,
 			currentValue: CURRENT_USERNAME,
 			gateMode:     'soft'
 		});

@@ -9,7 +9,8 @@
  *
  * Every rule lives in AccountRecovery (system/lib/ork3), reached through
  * Model_AccountRecovery. The token is the only credential, so it is reduced to
- * hex before it goes anywhere, and the page is never cached or referred.
+ * hex, moved from the QR URL into the session by an immediate redirect, never
+ * rendered into the page, and the page is never cached or referred.
  */
 class Controller_Recovery extends Controller
 {
@@ -21,16 +22,30 @@ class Controller_Recovery extends Controller
 
     public function index($token = null)
     {
-        $this->template = '../revised-frontend/Recovery_index.tpl';
-        $token = self::cleanToken($token);
         header('Cache-Control: no-store, max-age=0');
         header('Referrer-Policy: no-referrer');
 
+        // The QR link carries the code in the URL. Move it into the session and
+        // redirect to the bare page before anything renders, so the analytics in
+        // the layout never see a live code in location or history.
+        if ($token !== null && (string) $token !== '') {
+            $this->session->recovery_token = self::cleanToken($token);
+            header('Location: ' . UIR . 'Recovery/index');
+            exit;
+        }
+
+        $this->template = '../revised-frontend/Recovery_index.tpl';
         $this->load_model('AccountRecovery');
-        $this->data['token'] = $token;
+        $token = self::sessionToken($this->session);
+        if ($token === '') {
+            unset($this->session->recovery_token);
+            $this->data['dead_code'] = AccountRecovery::INVALID;
+            return;
+        }
 
         $code = $this->AccountRecovery->describe($token);
         if ((int) $code['Status'] !== 0) {
+            unset($this->session->recovery_token);
             $this->data['dead_code'] = (string) ($code['Error'] ?? AccountRecovery::INVALID);
             return;
         }
@@ -55,7 +70,11 @@ class Controller_Recovery extends Controller
             ]);
 
             if ((int) $r['Status'] === 0) {
+                unset($this->session->recovery_token);
                 if (!empty($r['LoggedIn'])) {
+                    // As Authorization::Authorize does on a normal login, so
+                    // DangerAudit cannot stamp a previous user as the actor.
+                    unset($_SESSION['is_authorized_mundane_id']);
                     $this->session->user_id      = (int) $r['MundaneId'];
                     $this->session->user_name    = (string) $r['UserName'];
                     $this->session->token        = (string) $r['SessionToken'];
@@ -81,6 +100,7 @@ class Controller_Recovery extends Controller
             $error = (string) ($r['Error'] ?? AccountRecovery::SAVE_FAILED);
             if ($field === 'Token') {
                 // The code died while the form was open (expired, used, revoked).
+                unset($this->session->recovery_token);
                 $this->data['dead_code'] = $error;
                 return;
             }
@@ -102,19 +122,25 @@ class Controller_Recovery extends Controller
 
     /**
      * Live username check for the recovery form (POST UserName). Gated by the
-     * code, so it is not an open enumeration oracle; the same JSON contract as
-     * SelfReg::check_username, with the player's own username reported free.
+     * code held in the session (never the URL), so it is not an open
+     * enumeration oracle; the same JSON contract as SelfReg::check_username,
+     * with the player's own username reported free.
      */
-    public function check_username($token = null)
+    public function check_username($unused = null)
     {
         header('Content-Type: application/json');
         header('Cache-Control: no-store, max-age=0');
         $this->load_model('AccountRecovery');
         echo json_encode($this->AccountRecovery->check_username(
-            self::cleanToken($token),
+            self::sessionToken($this->session),
             (string) ($_POST['UserName'] ?? '')
         ));
         exit;
+    }
+
+    private static function sessionToken($session): string
+    {
+        return isset($session->recovery_token) ? self::cleanToken($session->recovery_token) : '';
     }
 
     private static function cleanToken($token): string

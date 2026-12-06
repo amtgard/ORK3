@@ -44,7 +44,14 @@ class Controller_PlayerAjax extends Controller
             exit;
         }
         $this->load_model('AccountRecovery');
-        $r = $this->AccountRecovery->issue((int)$this->session->user_id, $mundaneId);
+        // PlayerAjax skips the per-request token check, so confirm the session
+        // token is still live (not revoked or expired) before minting a code.
+        $uid = $this->AccountRecovery->session_uid((string)($this->session->token ?? ''));
+        if ($uid <= 0 || $uid !== (int)$this->session->user_id) {
+            echo json_encode(['status' => 5, 'error' => 'Not logged in']);
+            exit;
+        }
+        $r = $this->AccountRecovery->issue($uid, $mundaneId);
         $st = (int)($r['Status'] ?? 1);
         if ($st === 3) {
             echo json_encode(['status' => 3, 'error' => $r['Error'] ?? 'Not authorized']);
