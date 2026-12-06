@@ -542,8 +542,15 @@ class ApiDataBonusCredits extends Ork3
         if ($player_id === $actor) {
             return ['Status' => 5, 'Error' => self::SELF_GRANTER];
         }
-        if ($category_id > 0 && self::source_owned($bc->category($category_id))) {
-            return self::source_conflict();
+        if ($category_id > 0) {
+            // Only a category the domain would accept here (the kingdom's own, or an adopted Amtgard-wide one) is told
+            // apart as a source's; any other keeps the domain's 422, so another kingdom's survey stays untold.
+            $category = $bc->category($category_id);
+            $own = $category !== null && $category['ScopeType'] === 'kingdom' && (int)$category['ScopeId'] === $kingdom_id;
+            $adopted = $category !== null && $category['ScopeType'] === 'ork' && $bc->isAdoptedIn($category_id, $bc->kingdomAncestry($kingdom_id));
+            if (($own || $adopted) && self::source_owned($category)) {
+                return self::source_conflict();
+            }
         }
         $before = array_column($bc->granters($kingdom_id), 'GranterId');
         $r = $this->write_std($bc->addGranter($actor, $kingdom_id, $player_id, $category_id), ['Player not found.' => [4, 'body.player_id']]);
@@ -589,9 +596,11 @@ class ApiDataBonusCredits extends Ork3
     }
 
     /**
-     * BonusCredit::mayChange through its public parts: the giver, an officer or covering granter over the player's own
-     * park (canGrantCategory), or the defining kingdom's people for a credit that crossed into another kingdom
-     * (canGrantForDefiningKingdom). The category falls back to the credit's own scope when it is gone, as revoke() does.
+     * BonusCredit::mayChange itself, the one rule revoke() and update() apply (the giver, an officer or covering granter
+     * over the player's own park, or the defining kingdom's people for a credit that crossed kingdoms), asked before
+     * the domain tells a revoked or archived state (M-1). The domain keeps it private, so it is called in the domain's
+     * own scope rather than copied (wave 3C lesson: one rule, one path). The category falls back to the credit's own
+     * scope when it is gone, as revoke() does.
      *
      * @param array<string,mixed> $row BonusCredit::credit()
      */
@@ -600,21 +609,13 @@ class ApiDataBonusCredits extends Ork3
         if ($actor <= 0) {
             return false;
         }
-        if ((int)$row['GrantedBy'] === $actor) {
-            return true;
-        }
         $category = $bc->category((int)$row['CategoryId'])
             ?? ['ScopeType' => $row['ScopeType'], 'ScopeId' => $row['ScopeId'], 'CategoryId' => $row['CategoryId']];
-        $scope = (new ApiFacts())->player_scope((int)$row['MundaneId']);
-        if ($scope === null) {
-            return false;
-        }
-        if ($bc->canGrantCategory($actor, (int)$scope['park_id'], $category)) {
-            return true;
-        }
-        $crossed = ($category['ScopeType'] ?? '') === 'kingdom'
-            && !BonusCredit::covers('kingdom', (int)$category['ScopeId'], $scope, $bc->kingdomFamily((int)$category['ScopeId']));
-        return $crossed && $bc->canGrantForDefiningKingdom($actor, $category);
+        $ask = \Closure::bind(function (int $uid, array $row, array $category): bool {
+            $player = $this->playerRow((int)$row['MundaneId']);
+            return $player !== null && $this->mayChange($uid, $row, $player, $category);
+        }, $bc, BonusCredit::class);
+        return (bool)$ask($actor, $row, $category);
     }
 
     /** Seconds to wait for the credit lock. A seam: tests shorten it. */
@@ -673,11 +674,12 @@ class ApiDataBonusCredits extends Ork3
                 $hostType = 'park';
                 $hostId = $scope === null ? 0 : (int)$scope['park_id'];
             }
-            if ($hostId > 0) {
-                $hostKingdom = $hostType === 'park' ? $bc->parkKingdom($hostId) : $hostId;
-                if (!$bc->offeredAt($hostKingdom, $category) || !$bc->canGrantFrom($actor, $hostType, $hostId, $category)) {
-                    return self::refuse();
-                }
+            if ($hostId <= 0) {
+                return self::refuse(); // no page and no home park: the domain refuses this too (403)
+            }
+            $hostKingdom = $hostType === 'park' ? $bc->parkKingdom($hostId) : $hostId;
+            if (!$bc->offeredAt($hostKingdom, $category) || !$bc->canGrantFrom($actor, $hostType, $hostId, $category)) {
+                return self::refuse();
             }
             if (self::source_owned($category)) {
                 return self::source_conflict();

@@ -87,6 +87,23 @@ final class BonusCreditSourceGuardTest extends ApiTestCase
         }
     }
 
+    public function testAPlayerWithNoHomeParkIsRefusedBeforeTheSourceIsTold(): void
+    {
+        $w = $this->w;
+        // No page named and no home park: the domain refuses (403) before it looks at authority, so the source stays untold.
+        $this->assertProblem($this->grant($w->stranger, ['bonus_credit_category_id' => $this->catSurveyLive], $w->definer), 403, 'forbidden');
+        $this->assertSame([], $this->snapshot());
+    }
+
+    public function testAnotherKingdomsSurveyCategoryIsNotOneOfThisKingdoms(): void
+    {
+        $w = $this->w;
+        $farSurvey = $w->category(['name' => $w->tag . 'FarSurvey', 'scope_id' => $w->far, 'source_type' => 'survey', 'source_id' => 2147000003, 'created_by' => $w->farDefiner]);
+        $r = $this->req('POST', "/v2/kingdoms/{$w->k}/bonus-credit-granters", ['player_id' => $w->target, 'bonus_credit_category_id' => $farSurvey], $w->definer);
+        $this->assertProblem($r, 422, 'validation_failed');
+        $this->assertSame(0, (int) $w->value('SELECT COUNT(*) FROM ' . DB_PREFIX . 'bonus_credit_granter WHERE kingdom_id = ? AND mundane_id = ?', [$w->k, $w->target]));
+    }
+
     public function testASurveyCategoryIsNeverArchivedOrRestoredByHand(): void
     {
         $w = $this->w;
