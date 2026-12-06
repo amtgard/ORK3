@@ -29,6 +29,8 @@ final class Limits
 
     public const REPORT_CONCURRENCY = 4;
     public const EXPLORER_CONCURRENCY = 4;
+    /** Site-wide image decodes at once (H-13 F-6): GD's buffers sit outside memory_limit, about 10 bytes a pixel each. */
+    public const UPLOAD_CONCURRENCY = 4;
     public const SEMAPHORE_LEASE = 30;
     /** An explorer run is up to three statements of 10 s each plus PHP time; the slot must outlive the worst case. */
     public const EXPLORER_LEASE = 45;

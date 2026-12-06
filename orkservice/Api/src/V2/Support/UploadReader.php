@@ -37,7 +37,10 @@ use Ork\Api\Kernel\Request;
  * Images are decoded with GD and re-encoded (PNG stays PNG, as does a GIF or WebP with transparency; everything
  * else becomes JPEG), which strips EXIF/GPS and every trailing or embedded payload (polyglots). A JPEG's EXIF
  * orientation is applied before the EXIF is dropped. Declared dimensions are checked against the kind's MAX_PIXELS
- * and MAX_SIDE before decoding, so a small file cannot expand into gigabytes of pixels.
+ * and MAX_SIDE before decoding, so a small file cannot expand into gigabytes of pixels. GD (the system libgd in the
+ * images) allocates its pixel buffers with malloc, outside PHP's memory accounting, so `memory_limit` does not bound
+ * a decode: every decode and re-encode holds a slot of the site-wide `upload` semaphore (Limits::UPLOAD_CONCURRENCY,
+ * 503 `busy` when none is free; H-13 F-6), which bounds that memory across workers.
  *
  * Caps (CAPS, decoded bytes; the domain limits are in base64 characters) apply to the input and to the
  * re-encoded output: an output over the cap is 413 "too large after re-encoding" and never reaches the domain.
@@ -155,7 +158,7 @@ final class UploadReader
         if ($mime === 'application/pdf') {
             return ['bytes' => $bytes, 'mime' => $mime, 'base64' => base64_encode($bytes), 'fields' => $values];
         }
-        [$out, $outMime] = self::reencode($bytes, $mime, $kind);
+        [$out, $outMime] = self::slot(static fn (): array => self::reencode($bytes, $mime, $kind));
         unset($bytes);
         if (strlen($out) > $cap) {
             throw new Problem(413, ErrorCodes::PAYLOAD_TOO_LARGE, 'Payload too large', 'too large after re-encoding');
@@ -187,7 +190,9 @@ final class UploadReader
         $bytes = self::readUpload($path, $cap);
         $mime = self::sniff($bytes, $kind);
         if ($mime !== 'application/pdf') {
-            self::decode($bytes, $mime, $kind);
+            self::slot(static function () use ($bytes, $mime, $kind): void {
+                self::decode($bytes, $mime, $kind);
+            });
         }
         return ['path' => $path, 'mime' => $mime, 'size' => strlen($bytes), 'fields' => $values];
     }
@@ -376,6 +381,13 @@ final class UploadReader
                 . ($list === [] ? '' : implode(', ', $list) . ' or ') . $last . '.');
         }
         return $mime;
+    }
+
+    /** Runs image work holding an `upload` semaphore slot (503 busy when none is free); unguarded with no kernel wired. */
+    private static function slot(callable $work): mixed
+    {
+        $semaphore = \Ork\Api\Kernel\Context::sharedSemaphore();
+        return $semaphore === null ? $work() : $semaphore->guard('upload', \Ork\Api\RateLimit\Limits::UPLOAD_CONCURRENCY, $work);
     }
 
     /** Decodes after checking the declared dimensions; 415 when GD cannot, 413 when it is too big to try. */
