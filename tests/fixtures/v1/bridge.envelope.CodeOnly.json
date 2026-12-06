@@ -1,0 +1,12 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "call": "V1EnvelopeProbe/CodeOnly"
+        }
+    },
+    "response": {
+        "Code": 0,
+        "Status": true
+    }
+}

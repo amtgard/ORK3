@@ -1,0 +1,17 @@
+{
+    "request": {
+        "Action": "Reflection/Parameters",
+        "Method": "Search/Kingdom"
+    },
+    "problems": [],
+    "payload": [
+        [
+            "name",
+            "string"
+        ],
+        [
+            "limit",
+            "int"
+        ]
+    ]
+}

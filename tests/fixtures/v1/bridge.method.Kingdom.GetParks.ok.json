@@ -1,0 +1,39 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "call": "Kingdom/GetParks",
+            "request": {
+                "KingdomId": "{int:kingdom}"
+            }
+        }
+    },
+    "response": {
+        "Status": {
+            "Status": 0,
+            "Error": "Success",
+            "Detail": null
+        },
+        "Parks": [
+            {
+                "ParkId": "{int:park}",
+                "KingdomId": 1,
+                "Name": "{TAG} Park",
+                "Abbreviation": "VP",
+                "Location": "",
+                "Url": "",
+                "Directions": "",
+                "Description": "",
+                "ParkTitleId": 1,
+                "Active": "Active",
+                "Title": "Outpost",
+                "Class": 10,
+                "HasHeraldry": 0,
+                "City": "Fixtureville",
+                "Province": "Testshire"
+            }
+        ],
+        "Code": 0,
+        "Details": "The status indicated failure but no code was returned."
+    }
+}

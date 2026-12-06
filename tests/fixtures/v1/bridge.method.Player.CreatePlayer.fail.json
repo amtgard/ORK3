@@ -1,0 +1,21 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "call": "Player/CreatePlayer",
+            "request": {
+                "Token": "00000000000000000000000000000000",
+                "ParkId": "{int:writePark}",
+                "UserName": "{tag}refused",
+                "Persona": "{TAG} Refused"
+            }
+        }
+    },
+    "response": {
+        "Status": 5,
+        "Error": "You do not have privileges to perform this action.",
+        "Detail": null,
+        "Code": 0,
+        "Details": "The status indicated failure but no code was returned."
+    }
+}

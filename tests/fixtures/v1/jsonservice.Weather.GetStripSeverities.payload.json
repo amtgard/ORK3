@@ -1,0 +1,11 @@
+{
+    "request": {
+        "Action": "Weather/GetStripSeverities",
+        "Token": "",
+        "dates": "[\"2025-03-15\"]"
+    },
+    "problems": [],
+    "payload": {
+        "2025-03-15": "<string>"
+    }
+}
