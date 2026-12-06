@@ -1,0 +1,46 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "call": "Park/GetParkShortInfo",
+            "request": {
+                "ParkId": "{int:park}"
+            }
+        }
+    },
+    "response": {
+        "Status": {
+            "Status": 0,
+            "Error": "Success",
+            "Detail": null
+        },
+        "ParkInfo": {
+            "KingdomId": "{int:kingdom}",
+            "ParkId": "{int:park}",
+            "ParkName": "{TAG} Park",
+            "Abbreviation": "VP",
+            "HasHeraldry": 0,
+            "Url": "",
+            "Location": "",
+            "Active": "Active"
+        },
+        "KingdomInfo": {
+            "KingdomId": "{int:kingdom}",
+            "KingdomName": "{TAG} Kingdom",
+            "Abbreviation": "VK",
+            "HasHeraldry": 0,
+            "HasBanner": 0,
+            "BannerShowLogo": 1,
+            "BannerVignette": 1,
+            "BannerOffsetX": 50,
+            "BannerOffsetY": 50,
+            "IsPrincipality": 0,
+            "ParentKingdomId": 0,
+            "Active": "Active",
+            "Description": "",
+            "Url": ""
+        },
+        "Code": 0,
+        "Details": "The status indicated failure but no code was returned."
+    }
+}

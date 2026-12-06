@@ -1,0 +1,8 @@
+{
+    "request": {
+        "Action": "Weather/GetFreshnessPhrase",
+        "Token": ""
+    },
+    "problems": [],
+    "payload": "<string>"
+}

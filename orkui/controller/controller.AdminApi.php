@@ -380,4 +380,59 @@ class Controller_AdminApi extends Controller
         }
         return $in;
     }
+
+    // -----------------------------------------------------------------------
+    // v1 usage and readiness dashboard (V-10)
+    // -----------------------------------------------------------------------
+
+    /** Route=AdminApi/v1: how much v1 is still used and where the Phase 7 numbers stand. Measures only. */
+    public function v1($p = null)
+    {
+        if (!$this->require_login('AdminApi/v1')) {
+            return;
+        }
+        $this->template = '../revised-frontend/AdminApi_v1.tpl';
+        $this->data['page_title'] = 'API v1 Readiness';
+        $this->data['suppress_third_party_scripts'] = true;
+        if (!headers_sent()) {
+            header('Cache-Control: no-store');
+            header("Content-Security-Policy: frame-ancestors 'none'; connect-src 'self'");
+        }
+        if (!$this->is_admin()) {
+            $this->data['V1Denied'] = true;
+            $this->data['Error'] = 'Only ORK admins can view v1 usage.';
+            return;
+        }
+        $this->data['V1Denied'] = false;
+        $this->data['V1Ajax'] = UIR . 'AdminApi/v1ajax/';
+        $this->data['V1KeysUrl'] = UIR . 'AdminApi/keys';
+    }
+
+    /** Route=AdminApi/v1ajax/readiness (GET, admin only). */
+    public function v1ajax($p = null)
+    {
+        header('Content-Type: application/json');
+        header('Cache-Control: no-store');
+        echo json_encode($this->v1_dispatch((string)$p, strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET'))));
+        exit;
+    }
+
+    /** The v1ajax decision without exit(), for tests. Not routable (protected). */
+    protected function v1_dispatch(string $path, string $verb): array
+    {
+        $uid = (isset($this->session->user_id)) ? (int)$this->session->user_id : 0;
+        if ($uid <= 0) {
+            return ['status' => 5, 'error' => 'Not logged in.'];
+        }
+        if (!$this->is_admin()) {
+            return ['status' => 5, 'error' => 'Not authorized.'];
+        }
+        if ($verb !== 'GET') {
+            return ['status' => 1, 'error' => 'method_not_allowed', 'detail' => 'v1 reads need GET'];
+        }
+        if (strtolower(trim($path, '/')) !== 'readiness') {
+            return ['status' => 1, 'error' => 'unknown_action'];
+        }
+        return ['status' => 0] + $this->AdminApi->v1_dashboard();
+    }
 }

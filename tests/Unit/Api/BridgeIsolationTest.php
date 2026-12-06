@@ -89,6 +89,25 @@ final class BridgeIsolationTest extends TestCase
         }
     }
 
+    /**
+     * V-06: the frozen v1 method list is generated once and never again. A
+     * changed hash means it was regenerated or hand-edited; that is a Phase 6/7
+     * decision (removing entries), so it requires editing this pin on purpose.
+     */
+    private const FROZEN_V1_METHODS_SHA256 = 'f53cd2e8e8232d4712cce3154733290a45d9d25350316ccfb73f346586d78db2';
+
+    public function testFrozenV1MethodListIsPinned(): void
+    {
+        $file = self::root() . '/orkservice/Json/v1-methods.frozen.php';
+        $this->assertFileExists($file);
+        $this->assertSame(
+            self::FROZEN_V1_METHODS_SHA256,
+            hash_file('sha256', $file),
+            'orkservice/Json/v1-methods.frozen.php changed. It must not be regenerated (new public methods are not v1 endpoints); '
+            . 'if entries were removed deliberately (Phase 6/7), update FROZEN_V1_METHODS_SHA256.'
+        );
+    }
+
     public function testNegativeFixtureIsRejected(): void
     {
         $file = self::root() . '/tests/fixtures/api-bridge/class.ApiBadExample.php';

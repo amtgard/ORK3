@@ -287,6 +287,31 @@ class JsonServer
         }
     }
 
+    /**
+     * Seam for V1Hooks (key check, frozen list): a returned envelope is sent
+     * instead of dispatching the call. Never throws.
+     */
+    private function before_dispatch(string $class, string $method): ?array
+    {
+        try {
+            return V1Hooks::before($class, $method);
+        } catch (Throwable $e) {
+            return null;
+        }
+    }
+
+    /**
+     * Seam for V1Hooks (usage recording, deprecation headers). Never throws.
+     */
+    private function after_dispatch(string $class, string $method, float $seconds, int $outcome): void
+    {
+        try {
+            V1Hooks::after($class, $method, $seconds, $outcome);
+        } catch (Throwable $e) {
+            // Hooks must never cost a caller their response.
+        }
+    }
+
     private function call_endpoint($class, $method)
     {
         $c = new $class();
@@ -296,10 +321,18 @@ class JsonServer
             return;
         }
         if (method_exists($c, $method_c)) {
+            $short = $this->before_dispatch($class, $method_c);
+            if ($short !== null) {
+                echo JsonServer::Encode($short);
+                $this->after_dispatch($class, $method_c, 0.0, V1Hooks::ERROR);
+                return;
+            }
             ob_start();
             $__t0 = microtime(true);
             $output = $this->run_call($class, $method_c, $this->wrangle_parameters($this->get_call_definition($class, $method), substr($method, -1) == '0'));
-            $this->tally_call($class, $method_c, microtime(true) - $__t0);
+            $__dt = microtime(true) - $__t0;
+            $this->tally_call($class, $method_c, $__dt);
+            $this->after_dispatch($class, $method_c, $__dt, V1Hooks::outcomeOf($output));
             $trace = ob_get_contents();
             ob_end_clean();
             switch ($this->TRACE) {

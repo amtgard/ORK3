@@ -413,4 +413,41 @@ class Model_AdminApi extends Model
         }
         return is_string($value) ? $value : (is_scalar($value) ? (string)$value : $value);
     }
+
+    // ---- v1 usage and readiness dashboard (V-10) -------------------------------------------
+
+    /** Windows shown side by side on the v1 page, in days. */
+    public const V1_WINDOWS = [30, 90];
+
+    /**
+     * v1 traffic over 30 and 90 days plus every Phase 7 criterion with its current number.
+     * Measurements only: nothing here schedules a retirement stage (decision U2).
+     *
+     * @return array{windows:array<int,array>,criteria:array,consumers_note:string}
+     */
+    public function v1_dashboard(?int $now = null): array
+    {
+        $u = new ApiUsage();
+        $windows = [];
+        $names = [];
+        foreach (self::V1_WINDOWS as $d) {
+            $w = $u->v1_readiness($d, null, $now);
+            foreach ($w['by_key'] as &$k) {
+                $id = (int)$k['api_key_id'];
+                if ($id > 0 && !isset($names[$id])) {
+                    $rec = $this->find_key($id);
+                    $names[$id] = $rec === null ? ['name' => 'key ' . $id, 'key_prefix' => ''] : ['name' => (string)$rec['name'], 'key_prefix' => (string)$rec['key_prefix']];
+                }
+                $k['key_name'] = $id > 0 ? $names[$id]['name'] : '';
+                $k['key_prefix'] = $id > 0 ? $names[$id]['key_prefix'] : '';
+            }
+            unset($k);
+            $windows[$d] = $w;
+        }
+        return [
+            'windows' => $windows,
+            'criteria' => $u->v1_criteria(null, $now),
+            'consumers_note' => 'Consumers are matched by the client label a call carries. A v2 call that sends no X-ORK-Client header is not attributed to anyone.',
+        ];
+    }
 }

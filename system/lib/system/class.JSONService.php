@@ -30,6 +30,33 @@ class JSONService {
 		$this->calls[$call[0]] = $call;
 	}
 	
+	/**
+	 * Hook seam (V1Hooks). The action 'Search/Player' is recorded as class
+	 * 'Search', method 'Player'. Only completed calls are reported; the
+	 * outcome is always 200 because these endpoints have no common error
+	 * envelope. Never throws, never writes output.
+	 */
+	private function after_dispatch($action, $seconds) {
+		try {
+			$parts = explode('/', (string)$action, 2);
+			V1Hooks::after($parts[0], $parts[1] ?? '', (float)$seconds, V1Hooks::OK);
+		} catch (Throwable $e) {
+		}
+	}
+
+	/**
+	 * Seam for the v1 hooks (V-03 key check, V-06 frozen list): the first hook that returns an envelope
+	 * short-circuits the action; the envelope is sent as JSON and the action never runs. Never throws.
+	 */
+	private function before_dispatch($action) {
+		try {
+			$parts = explode('/', (string)$action, 2);
+			return V1Hooks::before($parts[0], $parts[1] ?? '');
+		} catch (Throwable $e) {
+			return null;
+		}
+	}
+
 	public function Service() {
 		$action = $_GET['Action'];
 		$c = null;
@@ -44,6 +71,12 @@ class JSONService {
 				echo json_encode(array("Success"=>false, "Detail"=>"Method does not exist or no method was specified: " . $_REQUEST['Method']));
 			}
 		} else if (array_key_exists($action, $this->calls)) {
+			$__short = $this->before_dispatch($action);
+			if ($__short !== null) {
+				echo json_encode($__short);
+				return;
+			}
+			$__t0 = microtime(true);
 			$param = array();
 			foreach ($this->calls[$action][2] as $k => $validator) {
 				switch (strtoupper($validator[1])) {
@@ -90,6 +123,7 @@ class JSONService {
 					echo json_encode(array("Success"=>false, "Detail"=>"Could not find matching class for signature. $action:$class"));
 				}
 			}
+			$this->after_dispatch($action, microtime(true) - $__t0);
 		} else {
 			echo json_encode(array("Success"=>false, "Detail"=>"Action does not exist. $action"));
 		}

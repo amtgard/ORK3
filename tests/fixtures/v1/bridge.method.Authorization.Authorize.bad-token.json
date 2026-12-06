@@ -1,0 +1,20 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "call": "Authorization/Authorize",
+            "request": {
+                "Token": "00000000000000000000000000000000"
+            }
+        }
+    },
+    "response": {
+        "Status": {
+            "Status": 4,
+            "Error": "Token could not be found or has expired.",
+            "Detail": "Local Authorization Attempt: 00000000000000000000000000000000"
+        },
+        "Code": 0,
+        "Details": "The status indicated failure but no code was returned."
+    }
+}

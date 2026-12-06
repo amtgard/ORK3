@@ -1,0 +1,21 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "call": "Kingdom/GetOfficers",
+            "request": {
+                "KingdomId": 0
+            }
+        }
+    },
+    "response": {
+        "Officers": [],
+        "Status": {
+            "Status": 4,
+            "Error": "You have set a parameter incorrectly.",
+            "Detail": null
+        },
+        "Code": 0,
+        "Details": "The status indicated failure but no code was returned."
+    }
+}

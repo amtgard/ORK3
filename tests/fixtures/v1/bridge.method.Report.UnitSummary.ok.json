@@ -1,0 +1,38 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "call": "Report/UnitSummary",
+            "request": {
+                "KingdomId": "{int:kingdom}",
+                "IncludeCompanies": 1
+            }
+        }
+    },
+    "response": {
+        "Status": {
+            "Status": 0,
+            "Error": "Success",
+            "Detail": null
+        },
+        "Units": [
+            {
+                "UnitId": "{int:unit}",
+                "Type": "Company",
+                "Name": "{TAG} Unit",
+                "HasHeraldry": 0,
+                "Persona": "{TAG} Member",
+                "MemberCount": 1,
+                "TotalMemberCount": 1,
+                "LastActivityDate": "2025-03-16",
+                "ActiveMemberCount": 0,
+                "LeaderNames": "{TAG} Member",
+                "Url": "",
+                "UnitMundaneId": "{int:unitMember}",
+                "Active": "Active"
+            }
+        ],
+        "Code": 0,
+        "Details": "The status indicated failure but no code was returned."
+    }
+}

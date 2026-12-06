@@ -15,9 +15,9 @@ final class KeyControllerTemplatePathTest extends TestCase
     public static function controllers(): array
     {
         return [
-            'AdminApi' => ['controller.AdminApi.php', ['AdminApi_keys.tpl', 'AdminApi_usage.tpl']],
+            'AdminApi' => ['controller.AdminApi.php', ['AdminApi_keys.tpl', 'AdminApi_usage.tpl', 'AdminApi_v1.tpl']],
             'ApiKeyOwner' => ['controller.ApiKeyOwner.php', ['ApiKeyOwner_index.tpl']],
-            'ApiDocs' => ['controller.ApiDocs.php', ['ApiDocs_index.tpl', 'ApiDocs_placeholder.tpl']],
+            'ApiDocs' => ['controller.ApiDocs.php', ['ApiDocs_index.tpl', 'ApiDocs_legacy.tpl', 'ApiDocs_migration.tpl']],
         ];
     }
 
@@ -30,7 +30,7 @@ final class KeyControllerTemplatePathTest extends TestCase
         $src = (string)file_get_contents(DIR_UI . 'controller/' . $file);
         $this->assertGreaterThanOrEqual(1, preg_match_all('/\$this->template\s*=\s*([^;]+);/', $src, $m), "$file sets a template");
         foreach ($names as $name) {
-            // One literal assignment per page (AdminApi: keys and usage); ApiDocs has a single composed one.
+            // One literal assignment per page (AdminApi: keys, usage and v1); ApiDocs has a single composed one.
             $expr = $m[1][0];
             foreach ($m[1] as $candidate) {
                 if (str_contains($candidate, $name)) {
