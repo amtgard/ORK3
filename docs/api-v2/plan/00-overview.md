@@ -348,11 +348,13 @@ Additional visibility rules:
 | Anonymous, per IP | 60 requests/min, 2,000/day | `public` policy only |
 | Publishable key | 300/min, 100,000/day | plus 120/min per IP within the key |
 | Secret key | 600/min, 250,000/day | |
-| Login | 10/min per IP, 5 per 15 min per username, then exponential back-off capped at 15 min | independent of the key bucket; also 200 failures/hour per key and a site-wide failure threshold, each raising an alert (5.3) |
-| Self-registration, username availability | 5/hour per IP | username availability also 30/hour per actor |
+| Login | 10/min per IP, 5 per 15 min per username (a fixed 15-minute window: once spent, the username is refused until the window ends; no exponential back-off, H-05) | independent of the key bucket; also 200 failures/hour per key and a site-wide failure threshold, each raising an alert (5.3) |
+| Self-registration, username availability | 5/hour per IP | username availability also 30/hour per actor. Every device behind one public address shares the IP buckets (a park's Wi-Fi, a carrier gateway), so a busy park day signs up at most 5 an hour per network (CL-P3D) |
 | Failed authentication (bad key or token) | 30/min per IP | checked before key and token lookup, so guessing costs no database work |
 
 Each route has a cost class (`x-ork-cost`: 1, 5 or 25). Explorer queries, distance matrices, geocoding and weather archive fetches cost 25 and have their own hard daily caps per actor. Explorer runs keep the existing per-player single-flight lock, 10 second statement timeout and 5,000 row cap, surfaced as `429` with `Retry-After` and `503`.
+
+The client IP of every per-IP bucket (and of the audit rows) is PHP's `REMOTE_ADDR` (`Request::fromGlobals`); the API trusts no forwarding header itself. In the shipped nginx configuration (`nginx.ork3.config`) the `realip` module rewrites it from `CF-Connecting-IP` when the connection comes from a Cloudflare range or the Docker bridge (172.16.0.0/12, the host-side proxy). A proxy that does not pass `CF-Connecting-IP`, or a deployment without those `set_real_ip_from` lines, makes every client share the proxy's address, and with it each per-IP bucket (CL-P3D, W-23 review).
 
 Responses carry `RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Reset`; `429` adds `Retry-After`. If memcached is unreachable the limiter fails open and logs, except the login, self-registration and username-availability buckets, which fail closed; the failed-authentication bucket fails open like the others (ruling I3). Authentication itself always fails closed.
 
@@ -486,6 +488,7 @@ These steps need access agents do not have. Each is tracked on the H-14 checklis
 | Migration `2026-12-02-api-v2-qual-open-attempts.sql` (W-21, `ork_qual_open_attempt`): deploy it **before** the code. Until it runs, the qualification-test take routes answer 500 and grant nothing | Whoever deploys | The Phase 3 deploy that carries W-21 |
 | Migration `2026-10-05-ork-idp-mailbox-challenge.sql` (`ork_idp_mailbox_challenge`; predates v2, used by the website's IdP mailbox claim and by W-24): it must exist **before** the W-24 code deploys. Check production first (`SHOW TABLES LIKE 'ork_idp_mailbox_challenge'`); the file is `CREATE TABLE IF NOT EXISTS`, so running it again is harmless. Until it exists, `POST /idp/claims` and `/idp/claims/verify` answer 500 and write no link (fail closed) | Whoever deploys | The Phase 3 deploy that carries W-24 |
 | Cron for `bin/api-maintenance.php`: the daily line, plus the hourly `--only=actor-sessions` and `--only=respondent-idempotency` lines (CL-P3C: survey respondent idempotency records are kept up to about an hour, purged hourly; the lines are in the script's docblock) | Whoever deploys | GA |
+| The production database clock is UTC (`@@time_zone` UTC or SYSTEM on a UTC host): every "today" rule of v2 (no award dated after today, court finalize, the cluster cap) reads `CURDATE()` as UTC (CL-P3D). Check after each deploy or database move with `php bin/api-maintenance.php --only=db-clock` (exit 1 when `NOW()` is more than a minute off UTC); the daily run repeats it. Nothing checks it at boot | Whoever deploys | GA |
 
 Related project, outside this plan: upgrade the containers to PHP 8.3 or 8.4 (U4). v2 is not waiting on it and stays 8.1-compatible; once it lands, D3's swagger-php pin and the `php81` CI job can be revisited.
 

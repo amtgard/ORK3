@@ -270,6 +270,46 @@ final class QualSetsWriteTest extends ApiTestCase
         $this->assertSame(204, $this->send('DELETE', "/v2/qual-sets/{$w->draft}/questions/{$w->q1}", $w->mgr)->status);
     }
 
+    /**
+     * CL-P3D (wave 3C re-review): the live-draw guard counts only questions the draw can serve. A legacy question with fewer
+     * than two answers or no correct one is dropped by the draw (QualTest::getQuestionsForTest), so it never makes up the count.
+     */
+    public function testTheLiveDrawGuardCountsOnlyQuestionsTheDrawCanServe(): void
+    {
+        $w = $this->w;
+        $oneAnswer = $w->question($w->k, 'reeve', "ONE {$w->tag}", 'single', 'active', ["ONEKEY {$w->tag}" => true]);
+        $noKey = $w->question($w->k, 'reeve', "NOKEY {$w->tag}", 'single', 'active', ["NK1 {$w->tag}" => false, "NK2 {$w->tag}" => false]);
+        foreach ([$oneAnswer, $noKey] as $q) {
+            $w->fx->insert('qual_set_question', ['qual_question_set_id' => $w->live, 'qual_question_id' => $q]);
+        }
+        // Live: q1, q2 and two broken questions; the test draws 2. Only q1 and q2 can be drawn, so neither may leave.
+        $this->assertProblem($this->send('DELETE', "/v2/qual-sets/{$w->live}/questions/{$w->q1}", $w->mgr), 409, 'conflict');
+        $this->assertProblem($this->send('PATCH', $this->base() . '/questions/status', $w->mgr, ['qual_question_ids' => [$w->q2], 'status' => 'archived']), 409, 'conflict');
+        $this->assertSame('active', $w->questionRow($w->q2)['status']);
+        // The broken ones leave freely.
+        $this->assertSame(204, $this->send('DELETE', "/v2/qual-sets/{$w->live}/questions/$oneAnswer", $w->mgr)->status);
+        $this->assertSame([$w->q1, $w->q2, $noKey], $w->members($w->live));
+    }
+
+    /** CL-P3D: publishing runs under the kingdom test's `qual-live` lock, like every write that changes the live draw. */
+    public function testPublishWaitsForTheLiveTestLock(): void
+    {
+        $w = $this->w;
+        $w->fx->insert('qual_set_question', ['qual_question_set_id' => $w->draft, 'qual_question_id' => $w->q2]); // enough for the draw of 2
+        $other = new PDO(sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8', DB_HOSTNAME, DB_PORT, DB_DATABASE), DB_USERNAME, DB_PASSWORD, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+        $name = ApiNamedLock::lock_name('qual-live:' . $w->k . ':reeve');
+        $this->assertSame(1, (int) $other->query('SELECT GET_LOCK(' . $other->quote($name) . ', 0)')->fetchColumn());
+        try {
+            $r = $this->send('POST', "/v2/qual-sets/{$w->draft}/publish", $w->mgr);
+            $this->assertProblem($r, 409, 'conflict');
+            $this->assertSame('draft', $this->setRow($w->draft)['status'], 'nothing published while another change holds the test');
+            $this->assertSame('published', $this->setRow($w->live)['status']);
+        } finally {
+            $other->query('SELECT RELEASE_LOCK(' . $other->quote($name) . ')');
+        }
+        $this->assertSame(200, $this->send('POST', "/v2/qual-sets/{$w->draft}/publish", $w->mgr)->status);
+    }
+
     public function testMembershipStaysInsideTheVersionsKingdomAndTest(): void
     {
         $w = $this->w;

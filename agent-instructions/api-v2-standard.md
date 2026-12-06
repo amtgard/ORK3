@@ -37,6 +37,8 @@ Never read identity or privilege from the request: the actor is `$ctx->actorId()
    - `x-ork-max-body`: the route's request body cap in bytes (default 65536); upload routes set it explicitly and never above 6 MiB (6291456, RB-03).
    - `x-ork-stream`: `true` on operations whose success body is not a JSON envelope.
    - `x-ork-sunset`: an RFC 3339 date, only together with `deprecated: true`; the kernel then sends `Deprecation`, `Sunset` and a `Link rel="successor-version"` header on that operation.
+   - `x-ork-audit: respondent`: required on every `surveys:respond` operation and allowed nowhere else (OP-18). Such a route leaves no trail tied to the player: no audit row below 500 except 403 (and neither names the survey; a 5xx names nobody), an idempotency record with no key, player, survey or body (a refusal keeps its bare problem type), and usage rows with no key and no client.
+   - `x-ork-redact`: a list of top-level request body property names whose values are one-time secrets no name rule recognises (the IdP claim's `code`, `send_nonce`); the idempotency request hash digests them as it does credential-named fields (OP-19).
 
 ## 3. Every response schema property declares
 

@@ -115,7 +115,8 @@ final class SelfRegistrationResource
             . 'A signed-in caller is refused (409): self-registration is for people who have no account yet. The persona is at most 100 '
             . 'characters and must pass the word filter; the password needs at least 10 characters and is never echoed or logged; an email '
             . 'address that already has an account is 409. Nothing else can be chosen: the park, the kingdom and every account flag come from '
-            . 'the link. Limited to 5 attempts an hour per IP address (429; 503 when the limit cannot be checked). A link that is unknown, '
+            . 'the link. Limited to 5 attempts an hour per IP address (429; 503 when the limit cannot be checked); every device behind one '
+            . 'public address counts together, so a park\'s shared Wi-Fi or a carrier gateway signs up at most 5 an hour. A link that is unknown, '
             . 'used, expired, or whose park was retired answers 404. Send a random `Idempotency-Key`: callers without a key share one '
             . 'namespace, and a retry with the same key and body returns the first answer instead of a second account. '
             . 'Every attempt is recorded in the API audit log without its body.',

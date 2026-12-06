@@ -76,13 +76,35 @@ final class ApiMaintenanceScriptTest extends TestCase
         }
     }
 
+    /**
+     * CL-P3D item 3: every "today" rule of API v2 reads the database clock as UTC (ApiDataAwards::db_today). The daily run and
+     * `--only=db-clock` (a deploy check) fail the step, and so exit 1, when the database clock is not UTC; nothing checks it at boot.
+     */
+    public function testTheDatabaseClockCheckFailsUnlessTheClockIsUtc(): void
+    {
+        require_once dirname(__DIR__, 3) . '/bin/api-maintenance.php';
+        $this->assertSame(0, api_maintenance_check_db_clock(static fn (): int => 0));
+        $this->assertSame(-30, api_maintenance_check_db_clock(static fn (): int => -30), 'within a minute is the same clock');
+        try {
+            api_maintenance_check_db_clock(static fn (): int => -21600);
+            $this->fail('a database six hours behind UTC must fail the check');
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString('-21600', $e->getMessage());
+        }
+        $run = api_maintenance_run('db-clock', null);
+        $this->assertSame(0, $run['failed'], $run['line']);
+        $this->assertStringStartsWith('database clock offset seconds 0', $run['line'], 'the test database runs on UTC');
+        $this->assertContains('db-clock', API_MAINTENANCE_ONLY);
+    }
+
     /** CL-P3C item 4: the operations flagged `x-ork-audit: respondent` are read from the compiled route table. */
     public function testRespondentOperationsComeFromTheRouteTable(): void
     {
         require_once dirname(__DIR__, 3) . '/bin/api-maintenance.php';
         $ops = api_maintenance_respondent_operations();
         sort($ops);
-        $this->assertSame(['createSurveyResponse', 'createSurveyStart', 'replaceSurveyResponsesMine', 'setSurveyDraft'], $ops);
+        // CL-P3D: the respondent reads are flagged too (their usage rows); a purge finds none of their records, which is harmless.
+        $this->assertSame(['createSurveyResponse', 'createSurveyStart', 'getSurveyDefinition', 'getSurveyEligibility', 'getSurveyResponsesMine', 'listMySurveysAvailable', 'replaceSurveyResponsesMine', 'setSurveyDraft'], $ops);
         $this->assertSame(['a'], api_maintenance_respondent_operations(['ops' => [['id' => 'a', 'audit' => 'respondent'], ['id' => 'b'], ['id' => 'c', 'audit' => 'other']]]));
     }
 

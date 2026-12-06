@@ -34,7 +34,7 @@
         },
         {
             "name": "Self-registration",
-            "description": "New players joining the ORK. Before a sign-up or a username change, [check whether a username is free](#self-registration--get-username-availability); the check is rationed per address and per player, because it says whether an account exists. At a park day an officer [creates a self-registration link](#self-registration--create-park-self-registration-link) for the park and shows it, usually as a QR code; it lives 15 minutes and registers one player. The newcomer's app, with no account and no key needed, [reads which park the link joins](#self-registration--get-self-registration-link) and [creates the account](#self-registration--create-self-registration), then signs in with POST /v2/sessions.\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+            "description": "New players joining the ORK. At a park day an officer [creates a self-registration link](#self-registration--create-park-self-registration-link) for the park and shows it, usually as a QR code; it lives 15 minutes and registers one player. The newcomer's app, with no account and no key needed, [reads which park the link joins](#self-registration--get-self-registration-link) and [creates the account](#self-registration--create-self-registration), then signs in with POST /v2/sessions. A newcomer cannot check a username first: a taken name gets a short suffix, so show the username the sign-up returns. A signed-in player changing their username can [check whether a name is free](#self-registration--get-username-availability) beforehand; the check is rationed per address and per player, because it says whether an account exists. Both per-address limits count every device behind one public address together (a park's shared Wi-Fi or a phone carrier's gateway): at a busy park day, sign newcomers up from more than one network, or spread them over the hour.\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
         },
         {
             "name": "Player profiles",
@@ -1916,7 +1916,7 @@
         "/v2/geocode": {
             "get": {
                 "summary": "Find the coordinates of an address",
-                "description": "Returns the place an address resolves to: coordinates, the formatted address, city, state or province and postal code, as a park or event location picker needs them. Each signed-in player may look up 20 addresses a day (429 after that), cached or not. Answers are cached by address (letter case and spacing ignored) for 30 days, and an address that matched nothing for a day; an uncached lookup also counts against a site-wide daily allowance of outside geocoding (503 when it is spent, or when the geocoder is unavailable). An address that matches nothing is 404. Charged 25.\n\nAccess: scope `account`; policy any signed-in user; cost 25.",
+                "description": "Returns the place an address resolves to: coordinates, the formatted address, city, state or province and postal code, as a park or event location picker needs them. Each signed-in player may look up 20 addresses a day (429 after that), cached or not. Answers are cached by address (letter case and spacing ignored) for 30 days, and an address that matched nothing for a day; an uncached lookup also counts against a site-wide daily allowance of outside geocoding (503 when it is spent, or when the geocoder is unavailable). An address that matches nothing is 404. A server with no geocoder configured answers 503 and counts nothing against the allowance. Charged 25.\n\nAccess: scope `account`; policy any signed-in user; cost 25.",
                 "operationId": "getGeocode",
                 "parameters": [
                     {
@@ -2271,7 +2271,7 @@
         "/v2/usernames/{username}/availability": {
             "get": {
                 "summary": "Check whether a username is free",
-                "description": "Says whether a username can still be taken, so a sign-up or a username change can warn before it is sent (a taken name is otherwise given a short suffix, or refused with 409 on a change). Names that differ only in letter case or trailing spaces are the same name; your own current username reads as available. The name is 4 to 200 characters with visible characters. Rationed because it reveals whether an account exists: 5 checks an hour per IP address and 30 an hour per player (429 after that), and 503 when the limit cannot be checked. Needs a signed-in player.\n\nAccess: scope `account`; policy any signed-in user; cost 1.",
+                "description": "Says whether a username can still be taken, so a signed-in player's username change can warn before it is sent (a change to a taken name is refused with 409). A newcomer signing up has no session, so cannot call it: self-registration gives a taken name a short suffix instead. Names that differ only in letter case or trailing spaces are the same name; your own current username reads as available. The name is 4 to 200 characters with visible characters. Rationed because it reveals whether an account exists: 5 checks an hour per IP address and 30 an hour per player (429 after that), and 503 when the limit cannot be checked. The address limit counts every device behind one public address together (shared Wi-Fi, a carrier gateway). Needs a signed-in player.\n\nAccess: scope `account`; policy any signed-in user; cost 1.",
                 "operationId": "getUsernameAvailability",
                 "parameters": [
                     {
@@ -2446,7 +2446,7 @@
         "/v2/self-registration-links/{link_token}/registrations": {
             "post": {
                 "summary": "Create your own account through a self-registration link",
-                "description": "Creates a new player in the link's park (and its kingdom) and returns their id and the username they sign in with: a taken username gets a short suffix, so show the returned one. No session is returned: the client signs in afterwards with POST /v2/sessions. No account or key is needed: possession of the token is the authorization, and the link then stops working. A signed-in caller is refused (409): self-registration is for people who have no account yet. The persona is at most 100 characters and must pass the word filter; the password needs at least 10 characters and is never echoed or logged; an email address that already has an account is 409. Nothing else can be chosen: the park, the kingdom and every account flag come from the link. Limited to 5 attempts an hour per IP address (429; 503 when the limit cannot be checked). A link that is unknown, used, expired, or whose park was retired answers 404. Send a random `Idempotency-Key`: callers without a key share one namespace, and a retry with the same key and body returns the first answer instead of a second account. Every attempt is recorded in the API audit log without its body.\n\nAccess: no scope (public); policy holder of the link token in the path (token `path.link_token`); cost 1; `Idempotency-Key` required; body at most 4 KiB.",
+                "description": "Creates a new player in the link's park (and its kingdom) and returns their id and the username they sign in with: a taken username gets a short suffix, so show the returned one. No session is returned: the client signs in afterwards with POST /v2/sessions. No account or key is needed: possession of the token is the authorization, and the link then stops working. A signed-in caller is refused (409): self-registration is for people who have no account yet. The persona is at most 100 characters and must pass the word filter; the password needs at least 10 characters and is never echoed or logged; an email address that already has an account is 409. Nothing else can be chosen: the park, the kingdom and every account flag come from the link. Limited to 5 attempts an hour per IP address (429; 503 when the limit cannot be checked); every device behind one public address counts together, so a park's shared Wi-Fi or a carrier gateway signs up at most 5 an hour. A link that is unknown, used, expired, or whose park was retired answers 404. Send a random `Idempotency-Key`: callers without a key share one namespace, and a retry with the same key and body returns the first answer instead of a second account. Every attempt is recorded in the API audit log without its body.\n\nAccess: no scope (public); policy holder of the link token in the path (token `path.link_token`); cost 1; `Idempotency-Key` required; body at most 4 KiB.",
                 "operationId": "createSelfRegistration",
                 "parameters": [
                     {
@@ -16615,7 +16615,7 @@
         "/v2/recommendations/{recommendation_id}/restore": {
             "post": {
                 "summary": "Restore a dismissed recommendation",
-                "description": "Makes a dismissed recommendation live again, with the seconds that were withdrawn together with it, and returns it. Officers with create authority over the recommended player's park may. A live recommendation is returned unchanged. For a dismissed recommendation anyone else gets 404, as for one that does not exist; for a live one they can see, 403. Only a dismissal can be undone: a recommendation closed as granted (by a grant, a finalized court line or a cluster resolution), or one whose award and rank the player has been given on or after the day it was made, is 409 and stays closed.\n\nAccess: scope `recommendations:write`; policy a signed-in user; the domain method enforces its own rule; cost 1.",
+                "description": "Makes a dismissed recommendation live again, with the seconds that were withdrawn together with it, and returns it. Officers with create authority over the recommended player's park may. A live recommendation is returned unchanged. For a dismissed recommendation anyone else gets 404, as for one that does not exist; for a live one they can see, 403. Only a dismissal can be undone: a recommendation closed as granted (by a grant, a finalized court line or a cluster resolution), or one whose award and rank the player has been given on or after the day it was made, is 409 and stays closed. A recommendation closed as granted reopens once every grant of that award at its rank or higher has been revoked.\n\nAccess: scope `recommendations:write`; policy a signed-in user; the domain method enforces its own rule; cost 1.",
                 "operationId": "restoreRecommendation",
                 "parameters": [
                     {
@@ -20579,7 +20579,7 @@
             },
             "delete": {
                 "summary": "Withdraw a kingdom's adoption of an Amtgard-wide credit",
-                "description": "Withdraws a kingdom's adoption of an Amtgard-wide bonus credit category: its pages stop offering it and its players stop receiving it. Credits already granted stay. Needs CREATE on the kingdom, or an ORK admin acting for it (with `admin:write`). Withdrawing an adoption that is not in force changes nothing; a category that is not Amtgard-wide, or unknown, is 404.\n\nAccess: scope `credits:write`; policy a signed-in user; the domain method enforces its own rule; cost 1.",
+                "description": "Withdraws a kingdom's adoption of an Amtgard-wide bonus credit category: its pages stop offering it and its players stop receiving it. Credits already granted stay. Needs CREATE on the kingdom, or an ORK admin acting for it (with `admin:write`). Withdrawing an adoption that is not in force changes nothing; a category that is not Amtgard-wide, or unknown, is 404. A survey's category cannot be withdrawn while that survey's credit is switched on in the kingdom or one of its parks (409): switch it off on the survey first, or the survey would show credit on and grant nothing.\n\nAccess: scope `credits:write`; policy a signed-in user; the domain method enforces its own rule; cost 1.",
                 "operationId": "deleteKingdomBonusCreditAdoption",
                 "parameters": [
                     {
@@ -20604,6 +20604,9 @@
                     },
                     "404": {
                         "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
                     },
                     "429": {
                         "$ref": "#/components/responses/Problem429"
@@ -22075,7 +22078,7 @@
         "/v2/surveys/{survey_id}/status": {
             "put": {
                 "summary": "Set a survey's status",
-                "description": "Moves the survey along its lifecycle and returns it: draft to open or archived, open to closed or archived, closed to open or archived, archived to open. Setting the status it already has changes nothing and returns the survey (200), so a retried request is safe. A move the lifecycle does not allow is 409. Opening checks the whole definition first: every answerable survey needs at least one question that records an answer, each question its prompt, settings and enough options, and each show-if condition a valid earlier source; a survey that fails is 422 with one `errors[]` entry per problem, `survey_questions.<id>` or `survey_pages.<id>`. The first opening locks the structure for good. Opening past a close date that has already passed is 409. Leaving `open` deletes the saved half-finished answers and the respondents' edit links; archiving archives the survey's bonus credit category (credit already given stays). For the survey's managers.\n\nAccess: scope `surveys:write`; policy a manager of the survey (survey `path.survey_id`); cost 1.",
+                "description": "Moves the survey along its lifecycle and returns it: draft to open or archived, open to closed or archived, closed to open or archived, archived to open. Setting the status it already has changes nothing and returns the survey (200), so a retried request is safe. A move the lifecycle does not allow is 409, and so is a change made while another change of this survey's status is still running (try again). Opening checks the whole definition first: every answerable survey needs at least one question that records an answer, each question its prompt, settings and enough options, and each show-if condition a valid earlier source; a survey that fails is 422 with one `errors[]` entry per problem, `survey_questions.<id>` or `survey_pages.<id>`. The first opening locks the structure for good. Opening past a close date that has already passed is 409. Leaving `open` deletes the saved half-finished answers and the respondents' edit links; archiving archives the survey's bonus credit category (credit already given stays). For the survey's managers.\n\nAccess: scope `surveys:write`; policy a manager of the survey (survey `path.survey_id`); cost 1.",
                 "operationId": "setSurveyStatus",
                 "parameters": [
                     {
@@ -23149,7 +23152,7 @@
         "/v2/me/surveys/available": {
             "get": {
                 "summary": "List the open surveys the caller may answer",
-                "description": "Returns the open surveys the caller may answer now, soonest close first (undated last): those that reach their home park, kingdom or an event they attended and whose audience rules they meet, plus ones they answered and may still change (`editable`). Each says whether they have a draft and whether a full-data response would earn a bonus credit. At most 200; `meta.truncated` says when the list was cut.\n\nAccess: scope `surveys:respond`; policy any signed-in user; cost 1.",
+                "description": "Returns the open surveys the caller may answer now, soonest close first (undated last): those that reach their home park, kingdom or an event they attended and whose audience rules they meet, plus ones they answered and may still change (`editable`). Each says whether they have a draft and whether a full-data response would earn a bonus credit. At most 200; `meta.truncated` says when the list was cut. Like answering, this read is counted under no key and no client and not toward a key's daily quota, so usage rows never date the caller's answering.\n\nAccess: scope `surveys:respond`; policy any signed-in user; cost 1.",
                 "operationId": "listMySurveysAvailable",
                 "responses": {
                     "200": {
@@ -23204,6 +23207,7 @@
                     "name": "authenticated"
                 },
                 "x-ork-cost": 1,
+                "x-ork-audit": "respondent",
                 "x-ork-list-meta": {
                     "truncated": {
                         "type": "boolean",
@@ -23264,7 +23268,7 @@
         "/v2/surveys/{survey_id}/eligibility": {
             "get": {
                 "summary": "Check whether the caller may answer a survey",
-                "description": "Returns whether the caller may answer the survey now and, if not, why: `closed`, `not_open_yet`, `scope` (outside its audience), `inactive`, `event_attendance`, `recent_attendance`, `tenure`, `completed` or `banned`. `editing` is true when they already answered and may still change that response. A draft survey is 404 for anyone who does not manage it.\n\nAccess: scope `surveys:respond`; policy any signed-in user; cost 1.",
+                "description": "Returns whether the caller may answer the survey now and, if not, why: `closed`, `not_open_yet`, `scope` (outside its audience), `inactive`, `event_attendance`, `recent_attendance`, `tenure`, `completed` or `banned`. `editing` is true when they already answered and may still change that response. A draft survey is 404 for anyone who does not manage it. Like answering, this read is counted under no key and no client and not toward a key's daily quota, so usage rows never date the caller's answering.\n\nAccess: scope `surveys:respond`; policy any signed-in user; cost 1.",
                 "operationId": "getSurveyEligibility",
                 "parameters": [
                     {
@@ -23306,6 +23310,7 @@
                     "name": "authenticated"
                 },
                 "x-ork-cost": 1,
+                "x-ork-audit": "respondent",
                 "tags": [
                     "Taking surveys"
                 ]
@@ -23314,7 +23319,7 @@
         "/v2/surveys/{survey_id}/definition": {
             "get": {
                 "summary": "Get a survey for answering",
-                "description": "Returns whether the caller may answer the survey now and, when they may, its pages, questions and options (choices of a question set to randomize in the caller's own stable order), the copy and runner options, whether a full-data response would earn them a bonus credit, and their saved draft. When they may not (closed, not open yet, outside the audience, already answered, banned, ...), only the title, who runs it and the reason. The draft is returned only to a signed-in player (a key that acts as its owner gets `draft: null`). A pure read: opening the runner is recorded by `POST /surveys/{survey_id}/starts`. `preview=true` lets a manager see it as a respondent would, whatever the audience rules. A draft survey is 404 for anyone who does not manage it.\n\nAccess: scope `surveys:respond`; policy any signed-in user; cost 1.",
+                "description": "Returns whether the caller may answer the survey now and, when they may, its pages, questions and options (choices of a question set to randomize in the caller's own stable order), the copy and runner options, whether a full-data response would earn them a bonus credit, and their saved draft. When they may not (closed, not open yet, outside the audience, already answered, banned, ...), only the title, who runs it and the reason. The draft is returned only to a signed-in player (a key that acts as its owner gets `draft: null`). A pure read: opening the runner is recorded by `POST /surveys/{survey_id}/starts`. `preview=true` lets a manager see it as a respondent would, whatever the audience rules. A draft survey is 404 for anyone who does not manage it. Like answering, this read is counted under no key and no client and not toward a key's daily quota, so usage rows never date the caller's answering.\n\nAccess: scope `surveys:respond`; policy any signed-in user; cost 1.",
                 "operationId": "getSurveyDefinition",
                 "parameters": [
                     {
@@ -23370,6 +23375,7 @@
                     "name": "authenticated"
                 },
                 "x-ork-cost": 1,
+                "x-ork-audit": "respondent",
                 "tags": [
                     "Taking surveys"
                 ]
@@ -23378,7 +23384,7 @@
         "/v2/surveys/{survey_id}/starts": {
             "post": {
                 "summary": "Record that the caller started a survey",
-                "description": "Records that the caller opened the survey to answer it, as the website does when its runner loads: the completion rate counts these starts. Call it once before showing the questions; a repeat records nothing more. Returns the caller's eligibility. Refusals: 409 when the survey is closed, not open yet or already answered; 403 when the caller is outside its audience; a draft survey is 404 to anyone who does not manage it. Only a signed-in player answers: a key that acts as its owner is 403. Answering leaves no trail tied to the player: a success writes no audit row, the usage counters record the call under no key and no client, and an Idempotency-Key record keeps no body, key, player or survey and is purged within about an hour. So answering does not count toward a key's daily quota (the per-minute limits still apply).\n\nAccess: scope `surveys:respond`; policy any signed-in user; cost 1.",
+                "description": "Records that the caller opened the survey to answer it, as the website does when its runner loads: the completion rate counts these starts. Call it once before showing the questions; a repeat records nothing more. Returns the caller's eligibility. Refusals: 409 when the survey is closed, not open yet or already answered; 403 when the caller is outside its audience; a draft survey is 404 to anyone who does not manage it. Only a signed-in player answers: a key that acts as its owner is 403. Answering leaves no trail tied to the player: a success writes no audit row, the usage counters record the call under no key and no client, and an Idempotency-Key record keeps no body (a refusal only its problem type), key, player or survey and is purged within about an hour. So answering does not count toward a key's daily quota (the per-minute limits still apply).\n\nAccess: scope `surveys:respond`; policy any signed-in user; cost 1.",
                 "operationId": "createSurveyStart",
                 "parameters": [
                     {
@@ -23435,7 +23441,7 @@
         "/v2/surveys/{survey_id}/draft": {
             "put": {
                 "summary": "Save the caller's unsent answers",
-                "description": "Saves the caller's answers so far and the page they are on, replacing their earlier draft, so they can resume later; returns the draft as stored. The answers are checked only on submit. A survey that does not keep drafts stores nothing and answers `saved: false`. While changing a response already sent, send `editing: true`. Refusals: 409 when the survey is closed or not open yet, 403 when the caller is outside its audience, 422 for answers that are not a JSON object of the survey's question ids; a draft survey is 404 to anyone who does not manage it. Only a signed-in player answers: a key that acts as its owner is 403. Answering leaves no trail tied to the player: a success writes no audit row, the usage counters record the call under no key and no client, and an Idempotency-Key record keeps no body, key, player or survey and is purged within about an hour. So answering does not count toward a key's daily quota (the per-minute limits still apply).\n\nAccess: scope `surveys:respond`; policy any signed-in user; cost 1; body at most 600000 bytes.",
+                "description": "Saves the caller's answers so far and the page they are on, replacing their earlier draft, so they can resume later; returns the draft as stored. The answers are checked only on submit. A survey that does not keep drafts stores nothing and answers `saved: false`. While changing a response already sent, send `editing: true`. Refusals: 409 when the survey is closed or not open yet, 403 when the caller is outside its audience, 422 for answers that are not a JSON object of the survey's question ids; a draft survey is 404 to anyone who does not manage it. Only a signed-in player answers: a key that acts as its owner is 403. Answering leaves no trail tied to the player: a success writes no audit row, the usage counters record the call under no key and no client, and an Idempotency-Key record keeps no body (a refusal only its problem type), key, player or survey and is purged within about an hour. So answering does not count toward a key's daily quota (the per-minute limits still apply).\n\nAccess: scope `surveys:respond`; policy any signed-in user; cost 1; body at most 600000 bytes.",
                 "operationId": "setSurveyDraft",
                 "parameters": [
                     {
@@ -23671,7 +23677,7 @@
             },
             "post": {
                 "summary": "Send the caller's response to a survey",
-                "description": "Sends the caller's answers. The respondent is always the caller; nobody answers for anyone else. `consent` is the data-gate choice and decides what is stored with the answers: `full` links them to the caller's ORK record, `partial` keeps only their kingdom and a years-played band, `anonymous` neither, and with the survey's data gate off every response is anonymous; the response says what was stored and never carries an id that could tie the answers to the caller. A bonus credit is given only for a `full` response sent with `credit_notice_acknowledged` (the client showed the credit line before the choice). The saved draft is removed. One response per player: a caller who already answered gets 409 (to change answers where the survey allows it, use `PUT /surveys/{survey_id}/responses/mine`). Other refusals: 409 when the survey is closed or not open yet, 403 outside its audience, 422 with one `errors[]` entry per question for answers the survey cannot take; a draft survey is 404 to anyone who does not manage it. An `Idempotency-Key` is required, so a retry never sends twice. Only a signed-in player answers: a key that acts as its owner is 403. The Location header names the caller's own response, readable while it may still be changed. Answering leaves no trail tied to the player: a success writes no audit row, the usage counters record the call under no key and no client, and an Idempotency-Key record keeps no body, key, player or survey and is purged within about an hour. So answering does not count toward a key's daily quota (the per-minute limits still apply).\n\nAccess: scope `surveys:respond`; policy any signed-in user; cost 1; `Idempotency-Key` required; body at most 600000 bytes.",
+                "description": "Sends the caller's answers. The respondent is always the caller; nobody answers for anyone else. `consent` is the data-gate choice and decides what is stored with the answers: `full` links them to the caller's ORK record, `partial` keeps only their kingdom and a years-played band, `anonymous` neither, and with the survey's data gate off every response is anonymous; the response says what was stored and never carries an id that could tie the answers to the caller. A bonus credit is given only for a `full` response sent with `credit_notice_acknowledged` (the client showed the credit line before the choice). The saved draft is removed. One response per player: a caller who already answered gets 409 (to change answers where the survey allows it, use `PUT /surveys/{survey_id}/responses/mine`). Other refusals: 409 when the survey is closed or not open yet, 403 outside its audience, 422 with one `errors[]` entry per question for answers the survey cannot take; a draft survey is 404 to anyone who does not manage it. An `Idempotency-Key` is required, so a retry never sends twice. Only a signed-in player answers: a key that acts as its owner is 403. The Location header names the caller's own response, readable while it may still be changed. Answering leaves no trail tied to the player: a success writes no audit row, the usage counters record the call under no key and no client, and an Idempotency-Key record keeps no body (a refusal only its problem type), key, player or survey and is purged within about an hour. So answering does not count toward a key's daily quota (the per-minute limits still apply).\n\nAccess: scope `surveys:respond`; policy any signed-in user; cost 1; `Idempotency-Key` required; body at most 600000 bytes.",
                 "operationId": "createSurveyResponse",
                 "parameters": [
                     {
@@ -23842,7 +23848,7 @@
         "/v2/surveys/{survey_id}/responses/mine": {
             "get": {
                 "summary": "Get the caller's own sent answers",
-                "description": "Returns the answers the caller sent and the consent stored with them, to prefill a change. Only while the caller may still change the response: the survey allows editing and is open, and the response was sent while editing was on. Otherwise, or when the caller has not answered, 404. The response is found by the caller alone; there is no way to name another player's. Closing the survey ends editing and removes the kept answers. Only a signed-in player reads it: a key that acts as its owner is 403.\n\nAccess: scope `surveys:respond`; policy any signed-in user; cost 1.",
+                "description": "Returns the answers the caller sent and the consent stored with them, to prefill a change. Only while the caller may still change the response: the survey allows editing and is open, and the response was sent while editing was on. Otherwise, or when the caller has not answered, 404. The response is found by the caller alone; there is no way to name another player's. Closing the survey ends editing and removes the kept answers. Only a signed-in player reads it: a key that acts as its owner is 403. Like answering, this read is counted under no key and no client and not toward a key's daily quota, so usage rows never date the caller's answering.\n\nAccess: scope `surveys:respond`; policy any signed-in user; cost 1.",
                 "operationId": "getSurveyResponsesMine",
                 "parameters": [
                     {
@@ -23884,13 +23890,14 @@
                     "name": "authenticated"
                 },
                 "x-ork-cost": 1,
+                "x-ork-audit": "respondent",
                 "tags": [
                     "Taking surveys"
                 ]
             },
             "put": {
                 "summary": "Change the caller's sent answers",
-                "description": "Replaces every answer of the caller's response with the new set, where the survey allows changing answers, until it closes. The consent, what is stored about the caller and the time first sent stay as they were, and a change never earns a bonus credit. 409 when the caller has no response they may still change (never answered, sent before editing was on, or the survey has closed): a change never creates a first response. 422 with one `errors[]` entry per question for answers the survey cannot take; a draft survey is 404 to anyone who does not manage it. Only a signed-in player answers: a key that acts as its owner is 403. Answering leaves no trail tied to the player: a success writes no audit row, the usage counters record the call under no key and no client, and an Idempotency-Key record keeps no body, key, player or survey and is purged within about an hour. So answering does not count toward a key's daily quota (the per-minute limits still apply).\n\nAccess: scope `surveys:respond`; policy any signed-in user; cost 1; body at most 600000 bytes.",
+                "description": "Replaces every answer of the caller's response with the new set, where the survey allows changing answers, until it closes. The consent, what is stored about the caller and the time first sent stay as they were, and a change never earns a bonus credit. 409 when the caller has no response they may still change (never answered, sent before editing was on, or the survey has closed): a change never creates a first response. 422 with one `errors[]` entry per question for answers the survey cannot take; a draft survey is 404 to anyone who does not manage it. Only a signed-in player answers: a key that acts as its owner is 403. Answering leaves no trail tied to the player: a success writes no audit row, the usage counters record the call under no key and no client, and an Idempotency-Key record keeps no body (a refusal only its problem type), key, player or survey and is purged within about an hour. So answering does not count toward a key's daily quota (the per-minute limits still apply).\n\nAccess: scope `surveys:respond`; policy any signed-in user; cost 1; body at most 600000 bytes.",
                 "operationId": "replaceSurveyResponsesMine",
                 "parameters": [
                     {
@@ -34767,6 +34774,9 @@
                 "x-ork-person-level": false,
                 "x-ork-cost": 5,
                 "x-ork-idempotent": "optional",
+                "x-ork-redact": [
+                    "send_nonce"
+                ],
                 "x-ork-replaces": [
                     "IdpIntegration/BeginClaimOrkMail"
                 ],
@@ -34837,6 +34847,9 @@
                 "x-ork-person-level": false,
                 "x-ork-cost": 1,
                 "x-ork-idempotent": "optional",
+                "x-ork-redact": [
+                    "code"
+                ],
                 "x-ork-replaces": [
                     "IdpIntegration/ValidateClaimOrkCode"
                 ],
@@ -80272,7 +80285,7 @@
             "IdempotencyKey": {
                 "name": "Idempotency-Key",
                 "in": "header",
-                "description": "Client-chosen unique key for this write (a UUID is ideal). A retry with the same key and body replays the stored response with `Idempotent-Replayed: true`; a different body is `422 idempotency_key_reuse`. Records are kept 24 hours, except a survey answer's (the respondent routes): kept up to about an hour (purged hourly), with no body, key, player or survey stored, so only its time remains.",
+                "description": "Client-chosen unique key for this write (a UUID is ideal). A retry with the same key and body replays the stored response with `Idempotent-Replayed: true`; a different body is `422 idempotency_key_reuse`. Records are kept 24 hours, except a survey answer's (the respondent routes): kept up to about an hour (purged hourly), with no body, key, player or survey stored (a refusal replays its status and problem type only), so only its time remains.",
                 "required": true,
                 "schema": {
                     "type": "string",

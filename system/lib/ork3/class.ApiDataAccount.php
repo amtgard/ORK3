@@ -253,19 +253,55 @@ class ApiDataAccount extends Ork3
         if ((string)$rs->active !== 'Active') {
             return ['Status' => 3, 'Error' => 'Conflict', 'Detail' => 'A retired park takes no new players.'];
         }
-        $r = (new Player())->CreateSelfRegLink(['Token' => $token, 'ParkId' => $park_id]);
-        if (!is_array($r) || !isset($r['Status']) || is_array($r['Status'])) {
-            throw new \RuntimeException('ApiDataAccount: unexpected domain answer');
+        for ($try = 0; ; $try++) {
+            $r = (new Player())->CreateSelfRegLink(['Token' => $token, 'ParkId' => $park_id]);
+            if (!is_array($r) || !isset($r['Status']) || is_array($r['Status'])) {
+                throw new \RuntimeException('ApiDataAccount: unexpected domain answer');
+            }
+            if ((int)$r['Status'] !== 0) {
+                // NoAuthorization (5) or InvalidParameter (4, the row did not save), unchanged.
+                return $r;
+            }
+            $link = $this->live_selfreg_link((string)($r['Detail']['token'] ?? ''));
+            if ($link !== null && $link['park_id'] === $park_id) {
+                return Success(['token' => (string)$r['Detail']['token'], 'park_id' => $park_id, 'expires_at' => $link['expires_at']]);
+            }
+            // The domain's reuse check compares `expires_at` (written on PHP's clock) with the database's NOW(). On a database
+            // whose clock runs behind PHP's it can hand back a link PHP already counts as expired (W-23 review minor 4). Retire
+            // the park's unused links that PHP counts as expired, never one it counts as live, and ask once more (CL-P3D).
+            if ($try >= 1 || $this->retire_stale_selfreg_links($park_id) === 0) {
+                throw new \RuntimeException('ApiDataAccount::create_selfreg_link: the new link did not read back');
+            }
         }
-        if ((int)$r['Status'] !== 0) {
-            // NoAuthorization (5) or InvalidParameter (4, the row did not save), unchanged.
-            return $r;
+    }
+
+    /**
+     * Moves the expiry of the park's unused links that are expired on PHP's clock to before the database's NOW() as well, so
+     * the domain's reuse check passes them over. Returns how many changed. A link live on PHP's clock is never touched.
+     */
+    private function retire_stale_selfreg_links(int $park_id): int
+    {
+        $this->db->Clear();
+        $this->db->pid = $park_id;
+        $this->db->php_now = date('Y-m-d H:i:s');
+        $rs = $this->db->DataSet(
+            'SELECT selfreg_id FROM ' . DB_PREFIX . 'selfreg_link WHERE park_id = :pid AND used_by IS NULL AND expires_at <= :php_now AND expires_at > NOW()'
+        );
+        $this->fail_if_error($rs, 'retire_stale_selfreg_links');
+        $ids = [];
+        while ($rs && $rs->Next()) {
+            $ids[] = (int)$rs->selfreg_id;
         }
-        $link = $this->live_selfreg_link((string)($r['Detail']['token'] ?? ''));
-        if ($link === null || $link['park_id'] !== $park_id) {
-            throw new \RuntimeException('ApiDataAccount::create_selfreg_link: the new link did not read back');
+        foreach ($ids as $id) {
+            $this->db->Clear();
+            $this->db->sid = $id;
+            $this->db->php_now = date('Y-m-d H:i:s');
+            $this->db->Execute(
+                'UPDATE ' . DB_PREFIX . 'selfreg_link SET expires_at = NOW() - INTERVAL 1 SECOND'
+                . ' WHERE selfreg_id = :sid AND used_by IS NULL AND expires_at <= :php_now'
+            );
         }
-        return Success(['token' => (string)$r['Detail']['token'], 'park_id' => $park_id, 'expires_at' => $link['expires_at']]);
+        return count($ids);
     }
 
     /** True when any player already uses this email address (compared as the database compares it). */

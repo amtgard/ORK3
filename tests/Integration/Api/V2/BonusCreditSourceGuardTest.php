@@ -145,6 +145,86 @@ final class BonusCreditSourceGuardTest extends ApiTestCase
         }
     }
 
+    // ---- CL-P3D item 6 (W-22 review 2, findings 1 to 3): Amtgard-wide survey categories -------------------------------
+
+    /** An Amtgard-wide survey-owned category, adopted in $k (as switching the survey's credit on for $k records it). */
+    private function adoptedOrkSurveyCategory(): int
+    {
+        $w = $this->w;
+        $cat = $w->category(['name' => $w->tag . 'OrkSurvey', 'scope_type' => 'ork', 'scope_id' => 0, 'source_type' => 'survey', 'source_id' => 2147000004, 'created_by' => $w->admin]);
+        $w->fx->insert('bonus_credit_adoption', ['category_id' => $cat, 'kingdom_id' => $w->k, 'adopted_by' => $w->definer, 'adopted_at' => '2026-11-01 00:00:00']);
+        return $cat;
+    }
+
+    public function testAnAdoptedAmtgardWideSurveyCategoryIsSystemOnlyToo(): void
+    {
+        $w = $this->w;
+        $cat = $this->adoptedOrkSurveyCategory();
+        $before = $this->cat($cat);
+        // Grant: the park officer may grant adopted Amtgard-wide credits at the park, but not this one.
+        $this->assertConflict($this->grant($w->target, ['bonus_credit_category_id' => $cat], $w->parkOfficer), ApiDataBonusCredits::SOURCE_OWNED);
+        $this->assertProblem($this->grant($w->target, ['bonus_credit_category_id' => $cat], $w->farOfficer), 403, 'forbidden');
+        $this->assertSame([], $this->snapshot());
+        // add_granter's adopted branch.
+        $this->assertConflict($this->req('POST', "/v2/kingdoms/{$w->k}/bonus-credit-granters", ['player_id' => $w->target, 'bonus_credit_category_id' => $cat], $w->definer), ApiDataBonusCredits::SOURCE_OWNED);
+        $this->assertSame(0, (int) $w->value('SELECT COUNT(*) FROM ' . DB_PREFIX . 'bonus_credit_granter WHERE kingdom_id = ? AND mundane_id = ?', [$w->k, $w->target]));
+        // Archive and restore: the ORK admin (who may define Amtgard-wide categories) gets 409; a kingdom's definer 403.
+        $admin = ['key' => ['key_type' => 'secret', 'scopes' => ['credits:write', 'admin:write']], 'actor' => $w->admin];
+        foreach (['archive', 'restore'] as $try) {
+            $this->assertConflict($this->call('POST', "/v2/bonus-credit-categories/$cat/$try", $admin), ApiDataBonusCredits::SOURCE_OWNED);
+            $this->assertProblem($this->req('POST', "/v2/bonus-credit-categories/$cat/$try", null, $w->definer), 403, 'forbidden');
+        }
+        // PATCH of one of its credits.
+        $c = $w->credit($w->target, $cat, ['granted_by' => 0]);
+        $credit = $w->row('bonus_credit', 'bonus_credit_id', $c);
+        $this->assertConflict($this->req('PATCH', "/v2/bonus-credits/$c", ['credits' => 0.5], $w->definer), ApiDataBonusCredits::SOURCE_OWNED);
+        $this->assertProblem($this->req('PATCH', "/v2/bonus-credits/$c", ['credits' => 0.5], $w->farOfficer), 403, 'forbidden');
+        $this->assertSame($credit, $w->row('bonus_credit', 'bonus_credit_id', $c));
+        $this->assertSame($before, $this->cat($cat));
+    }
+
+    /**
+     * Finding 1, ruled safer: withdrawing the adoption of a survey's Amtgard-wide category while the survey's credit is on in
+     * that kingdom (its own switch, or one of its parks') is 409, since the survey would then show credit on and grant nothing.
+     * Once the switches are off, the withdrawal goes ahead; a refused caller still gets 403 first.
+     */
+    public function testASurveysAdoptionIsNotWithdrawnWhileItsCreditIsOnThere(): void
+    {
+        $w = $this->w;
+        $cat = $this->adoptedOrkSurveyCategory();
+        $sid = $w->fx->insert('survey', ['scope_type' => 'ork', 'scope_id' => 0, 'title' => $w->tag . ' survey', 'slug' => strtolower($w->tag) . '-survey',
+            'status' => 'open', 'created_by' => $w->admin, 'created_at' => '2026-11-01 00:00:00', 'updated_at' => '2026-11-01 00:00:00', 'bonus_category_id' => $cat]);
+        $on = ['survey_id' => $sid, 'enabled_by' => $w->definer, 'enabled_at' => '2026-11-01 00:00:00'];
+        $kingdomSwitch = $w->fx->insert('survey_credit', $on + ['grantor_type' => 'kingdom', 'grantor_id' => $w->k]);
+        $path = "/v2/kingdoms/{$w->k}/bonus-credit-adoptions/$cat";
+        $adopted = fn (): int => (int) $w->value('SELECT COUNT(*) FROM ' . DB_PREFIX . 'bonus_credit_adoption WHERE category_id = ? AND kingdom_id = ? AND withdrawn_at IS NULL', [$cat, $w->k]);
+
+        $this->assertProblem($this->req('DELETE', $path, null, $w->farDefiner), 403, 'forbidden');
+        $this->assertConflict($this->req('DELETE', $path, null, $w->definer), ApiDataBonusCredits::SOURCE_ADOPTION_IN_USE);
+        $this->assertSame(1, $adopted());
+        // A park's switch in the kingdom holds it too.
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'survey_credit SET disabled_at = ?, disabled_by = ? WHERE credit_id = ?')->execute(['2026-11-05 00:00:00', $w->definer, $kingdomSwitch]);
+        $parkSwitch = $w->fx->insert('survey_credit', $on + ['grantor_type' => 'park', 'grantor_id' => $w->park2]);
+        $this->assertConflict($this->req('DELETE', $path, null, $w->definer), ApiDataBonusCredits::SOURCE_ADOPTION_IN_USE);
+        // Another kingdom's switch does not.
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'survey_credit SET grantor_type = \'kingdom\', grantor_id = ? WHERE credit_id = ?')->execute([$w->far, $parkSwitch]);
+        $this->assertSame(204, $this->req('DELETE', $path, null, $w->definer)->status);
+        $this->assertSame(0, $adopted());
+        // Adopting again stays open.
+        $this->assertSame(204, $this->req('PUT', $path, null, $w->definer)->status);
+        $this->assertSame(1, $adopted());
+    }
+
+    /** Finding 3: a Legend is refused (403, the domain's own answer) before the category's source is told. */
+    public function testALegendIsRefusedBeforeTheSourceIsTold(): void
+    {
+        $w = $this->w;
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'mundane SET is_legend = 1, legend_year = 2020 WHERE mundane_id = ?')->execute([$w->target]);
+        $r = $this->grant($w->target, ['bonus_credit_category_id' => $this->catSurveyLive], $w->definer);
+        $this->assertProblem($r, 403, 'forbidden');
+        $this->assertSame([], $this->snapshot());
+    }
+
     // ---- M-1 -------------------------------------------------------------------------------------------------------
 
     public function testAuthorityIsCheckedBeforeTheTargetsState(): void

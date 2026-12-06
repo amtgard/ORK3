@@ -173,6 +173,8 @@ final class GeocodeTest extends ApiTestCase
         $this->assertSame('', (string) GOOGLE_MAPS_ACCESS_API_KEY, 'the test configuration has no Maps key');
         $this->assertProblem($this->geocode('1 Test Way'), 503, 'unavailable');
         $this->assertSame(0, $this->counter('upstream', 'geocode'));
+        // CL-P3D (W-23 review minor 2): nor the caller's own daily allowance, so turning the key on later finds it untouched.
+        $this->assertSame(0, $this->counter('geocode', (string) $this->w->stranger));
     }
 
     public function testInvalidAddressesAreRefusedAndCostNothing(): void

@@ -18,7 +18,7 @@ use Ork\Api\V2\Support\BonusCreditWriteSupport as B;
  * (P3-06 vocabulary):
  *
  *   PUT    /kingdoms/{k}/bonus-credit-adoptions/{c}   set_adoption(actor, k, c, true)    canAppoint || isOrkAdmin -> 204
- *   DELETE /kingdoms/{k}/bonus-credit-adoptions/{c}   set_adoption(actor, k, c, false)   canAppoint || isOrkAdmin -> 204
+ *   DELETE /kingdoms/{k}/bonus-credit-adoptions/{c}   set_adoption(actor, k, c, false)   canAppoint || isOrkAdmin -> 204; 409 while its survey's credit is on there (CL-P3D)
  *   PUT    /kingdoms/{k}/bonus-credit-outside-setting set_outside_setting(actor, k, b)   canAppoint || isOrkAdmin -> 200
  *   POST   /kingdoms/{k}/bonus-credit-granters        add_granter(actor, k, player, c)   canAppoint -> 201 (200 when it already applied)
  *   DELETE /kingdoms/{k}/bonus-credit-granters/{g}    remove_granter(actor, k, g)        canAppoint -> 204
@@ -61,7 +61,8 @@ final class BonusCreditsKingdomWriteResource extends BonusCreditsMapping
         summary: 'Withdraw a kingdom\'s adoption of an Amtgard-wide credit',
         description: 'Withdraws a kingdom\'s adoption of an Amtgard-wide bonus credit category: its pages stop offering it and its players stop receiving it. Credits '
             . 'already granted stay. Needs CREATE on the kingdom, or an ORK admin acting for it (with `admin:write`). Withdrawing an adoption that is not in force '
-            . 'changes nothing; a category that is not Amtgard-wide, or unknown, is 404.',
+            . 'changes nothing; a category that is not Amtgard-wide, or unknown, is 404. A survey\'s category cannot be withdrawn while that survey\'s credit is '
+            . 'switched on in the kingdom or one of its parks (409): switch it off on the survey first, or the survey would show credit on and grant nothing.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/KingdomId'), new OA\Parameter(ref: '#/components/parameters/BonusCreditCategoryId')],
         responses: [
@@ -70,6 +71,7 @@ final class BonusCreditsKingdomWriteResource extends BonusCreditsMapping
             new OA\Response(response: 401, ref: '#/components/responses/Problem401'),
             new OA\Response(response: 403, ref: '#/components/responses/Problem403'),
             new OA\Response(response: 404, ref: '#/components/responses/Problem404'),
+            new OA\Response(response: 409, ref: '#/components/responses/Problem409'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
         ],
         x: ['ork-scope' => 'credits:write', 'ork-policy' => ['name' => 'domain'], 'ork-cost' => 1]

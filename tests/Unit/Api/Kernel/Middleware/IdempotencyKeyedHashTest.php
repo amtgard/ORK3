@@ -163,6 +163,40 @@ final class IdempotencyKeyedHashTest extends TestCase
         $this->assertStringContainsString('Sir Test', $input, 'ordinary fields are hashed as before');
     }
 
+    /**
+     * CL-P3D: a route's `redact` list (x-ork-redact) digests one-time secrets no name rule knows. The IdP claim routes, read
+     * from the compiled table, declare `send_nonce` and `code`; neither value reaches the signed text, and two values still differ.
+     */
+    public function testARoutesRedactListKeepsItsSecretsOutOfTheHash(): void
+    {
+        $routes = require dirname(__DIR__, 5) . '/orkservice/Api/generated/routes.v2.php';
+        $byId = array_column($routes['ops'], null, 'id');
+        $cases = [
+            'createIdpClaim' => ['send_nonce' => 'NONCE-PLAINTEXT-42'],
+            'verifyIdpClaim' => ['idp_user_id' => 'idp-user-1', 'player_id' => 12, 'code' => 'CODEPLAINTEXT987'],
+        ];
+        foreach ($cases as $op => $body) {
+            $this->assertArrayHasKey('redact', $byId[$op], "$op declares x-ork-redact");
+            $r = self::req($body, 'idem-key-0003', '/v2/idp/claims');
+            $r->route = $byId[$op];
+            $mw = new Idempotency();
+            $input = $mw->hashInput($r);
+            foreach ($byId[$op]['redact'] as $name) {
+                $this->assertStringNotContainsString((string) $body[$name], $input, "$op $name");
+                $this->assertStringNotContainsString(hash('sha256', (string) $body[$name]), $input);
+            }
+            if ($op === 'verifyIdpClaim') {
+                $this->assertStringContainsString('idp-user-1', $input, 'fields off the list are hashed as before');
+            }
+            $other = self::req(array_map(static fn ($v) => is_string($v) ? $v . 'X' : $v, $body), 'idem-key-0003', '/v2/idp/claims');
+            $other->route = $byId[$op];
+            $this->assertNotSame($mw->requestHash($r), $mw->requestHash($other), 'a different secret is still a different request');
+        }
+        // A route without the list hashes the same field name in the plain, as before (no name rule matches `code`).
+        $plain = self::req(['code' => 'CODEPLAINTEXT987']);
+        $this->assertStringContainsString('CODEPLAINTEXT987', (new Idempotency())->hashInput($plain));
+    }
+
     public function testMultipartSensitiveFieldsAreRedactedToo(): void
     {
         $r = new Request('POST', '/v2/up', [], ['content-type' => 'multipart/form-data; boundary=x', 'idempotency-key' => 'idem-key-0002'], '', [], '127.0.0.1', '01HZZZZZZZZZZZZZZZZZZZZZZZ', ['password' => self::PASSWORD, 'name' => 'n']);

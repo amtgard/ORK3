@@ -283,24 +283,44 @@ class ApiDataSurveys extends Ork3
     /**
      * Survey::setStatus. The status the survey already has is a 0 with nothing written or logged (CL-P3C: a retried PUT is
      * safe); a move the transition table refuses is a 3 (409) before any write; an opening the definition check refuses is a
-     * 4 with `Errors` (survey_question_id or `page_<id>` => message).
+     * 4 with `Errors` (survey_question_id or `page_<id>` => message). The whole check and write run under the survey's named
+     * lock (CL-P3D), with the row read under it, so two moves (an open racing a close, two opens) never both pass the transition
+     * check on one early read; a held lock is a 3 "try again". The website's own status changes take no lock.
      *
      * @return array<string,mixed>
      */
     public function set_status(int $actor, int $survey_id, string $status): array
     {
-        $row = $this->survey_row($survey_id);
-        if ($row === null) {
-            return ['Status' => -1, 'Error' => 'Survey not found.'];
+        $locks = new ApiNamedLock();
+        $name = self::status_lock_name($survey_id);
+        if (!$locks->acquire_lock($name, self::RESPOND_LOCK_WAIT)) {
+            return ['Status' => 3, 'Error' => self::STATUS_BUSY, 'Detail' => self::STATUS_BUSY];
         }
-        if ((string)($row['status'] ?? '') === $status) {
-            return ['Status' => 0, 'Error' => '', 'Detail' => null];
+        try {
+            $row = $this->survey_row($survey_id);
+            if ($row === null) {
+                return ['Status' => -1, 'Error' => 'Survey not found.'];
+            }
+            if ((string)($row['status'] ?? '') === $status) {
+                return ['Status' => 0, 'Error' => '', 'Detail' => null];
+            }
+            $refused = Survey::statusTransitionError($row, $status);
+            if ($refused !== null) {
+                return ['Status' => 3, 'Error' => $refused, 'Detail' => $refused];
+            }
+            return $this->std($this->survey_domain($actor)->setStatus($survey_id, $status));
+        } finally {
+            $locks->release_all([$name]);
         }
-        $refused = Survey::statusTransitionError($row, $status);
-        if ($refused !== null) {
-            return ['Status' => 3, 'Error' => $refused, 'Detail' => $refused];
-        }
-        return $this->std($this->survey_domain($actor)->setStatus($survey_id, $status));
+    }
+
+    /** Answered while another status change of the survey holds its lock. */
+    public const STATUS_BUSY = 'Another change to this survey\'s status is in progress. Try again.';
+
+    /** The named lock a survey's status changes run under (CL-P3D). */
+    public static function status_lock_name(int $survey_id): string
+    {
+        return ApiNamedLock::lock_name('survey-status:' . $survey_id);
     }
 
     /** Survey::cloneSurvey into a new draft owned by the actor. Success carries `SurveyId`. @return array<string,mixed> */

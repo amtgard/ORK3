@@ -33,7 +33,7 @@ if (!class_exists(TestCase::class)) {
  *
  * A subclass that overrides tearDown() must call parent::tearDown() (it releases the fixtures' connections).
  * Everything the test seeds, the usage rows of its client label and the audit rows of its requests are removed
- * in tearDown.
+ * in tearDown; its respondent calls, counted with no key and no client, are taken back from that shared bucket.
  */
 abstract class ApiTestCase extends TestCase
 {
@@ -52,6 +52,13 @@ abstract class ApiTestCase extends TestCase
     private array $keyIds = [];
     /** @var array<string,array{key:string,row:array}> */
     private array $seededKeys = [];
+    /**
+     * Respondent calls (`audit => respondent`) this test made: they are counted in the shared no-key, unknown-client usage
+     * bucket, which tearDown cannot delete by client, so it takes back exactly these counts (CL-P3D).
+     *
+     * @var list<array{day:string,endpoint:string,status:int}>
+     */
+    private array $respondentCalls = [];
 
     protected function setUp(): void
     {
@@ -74,6 +81,7 @@ abstract class ApiTestCase extends TestCase
         $this->requestIds = [];
         $this->keyIds = [];
         $this->seededKeys = [];
+        $this->respondentCalls = [];
         $this->lastRequest = null;
         KillSwitch::force(null);
     }
@@ -90,6 +98,7 @@ abstract class ApiTestCase extends TestCase
             foreach ($this->requestIds as $rid) {
                 $this->pdo->prepare('DELETE FROM ' . DB_PREFIX . 'api_audit WHERE request_id = ?')->execute([$rid]);
             }
+            $this->takeBackRespondentUsage();
         }
         if (isset($this->sessions)) {
             $this->sessions->cleanup();
@@ -160,7 +169,39 @@ abstract class ApiTestCase extends TestCase
         }
         $this->lastRequest = $request;
         $this->requestIds[] = $request->requestId;
-        return $this->kernel()->handle($request);
+        $response = $this->kernel()->handle($request);
+        if (($request->route['audit'] ?? null) === 'respondent') {
+            $this->respondentCalls[] = ['day' => gmdate('Y-m-d'), 'endpoint' => (string) $request->route['id'], 'status' => $response->status];
+        }
+        return $response;
+    }
+
+    /**
+     * Subtracts this test's respondent calls from the shared no-key, unknown-client usage rows (UsageRecorder records them
+     * there with no key and no client), then drops a row left at zero calls. Only counts are taken back, never another
+     * test's rows; the latency columns cannot be, and do not matter in the sandbox.
+     */
+    private function takeBackRespondentUsage(): void
+    {
+        $sum = [];
+        foreach ($this->respondentCalls as $c) {
+            $k = $c['day'] . '|' . $c['endpoint'];
+            $sum[$k] ??= ['day' => $c['day'], 'endpoint' => $c['endpoint'], 'calls' => 0, 'e4' => 0, 'e5' => 0, 'l429' => 0];
+            $sum[$k]['calls']++;
+            $sum[$k]['l429'] += $c['status'] === 429 ? 1 : 0;
+            $sum[$k]['e4'] += $c['status'] >= 400 && $c['status'] < 500 && $c['status'] !== 429 ? 1 : 0;
+            $sum[$k]['e5'] += $c['status'] >= 500 ? 1 : 0;
+        }
+        $label = (string) ork_session_client_label('');
+        foreach ($sum as $u) {
+            $where = ' WHERE day = ? AND api_version = 2 AND api_key_id = 0 AND client = ? AND endpoint = ?';
+            $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'api_usage SET calls = GREATEST(0, CAST(calls AS SIGNED) - ?), '
+                . 'errors_4xx = GREATEST(0, CAST(errors_4xx AS SIGNED) - ?), errors_5xx = GREATEST(0, CAST(errors_5xx AS SIGNED) - ?), '
+                . 'limited_429 = GREATEST(0, CAST(limited_429 AS SIGNED) - ?)' . $where)
+                ->execute([$u['calls'], $u['e4'], $u['e5'], $u['l429'], $u['day'], $label, $u['endpoint']]);
+            $this->pdo->prepare('DELETE FROM ' . DB_PREFIX . 'api_usage' . $where . ' AND calls = 0')->execute([$u['day'], $label, $u['endpoint']]);
+        }
+        $this->respondentCalls = [];
     }
 
     /** Decoded JSON body of a response. */
