@@ -506,7 +506,8 @@ final class SurveysWriteTest extends ApiTestCase
 
     /**
      * CL-P3D: a status change (opening, the survey's publish) runs under the survey's named lock with the row read again
-     * under it, so two moves never both pass the transition check on one early read. A held lock is 409 "try again".
+     * under it, so two moves never both pass the transition check on one early read. A held lock is 503 `busy` with
+     * Retry-After (Phase 3 gate F-3: the API's one answer to lock contention).
      */
     public function testAStatusChangeWaitsForTheSurveysLock(): void
     {
@@ -516,7 +517,9 @@ final class SurveysWriteTest extends ApiTestCase
         $name = ApiDataSurveys::status_lock_name($sid);
         $this->assertSame(1, (int) $other->query('SELECT GET_LOCK(' . $other->quote($name) . ', 0)')->fetchColumn());
         try {
-            $this->assertProblem($this->req('PUT', "/v2/surveys/$sid/status", ['status' => 'open'], $w->kOfficer), 409, 'conflict');
+            $busy = $this->req('PUT', "/v2/surveys/$sid/status", ['status' => 'open'], $w->kOfficer);
+            $this->assertProblem($busy, 503, 'busy');
+            $this->assertSame((string) ApiDataSurveys::BUSY_RETRY_AFTER, $this->header($busy, 'Retry-After'));
             $this->assertSame('draft', $w->row('survey', 'survey_id', $sid)['status']);
         } finally {
             $other->query('SELECT RELEASE_LOCK(' . $other->quote($name) . ')');

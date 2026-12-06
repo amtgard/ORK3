@@ -285,7 +285,8 @@ class ApiDataSurveys extends Ork3
      * safe); a move the transition table refuses is a 3 (409) before any write; an opening the definition check refuses is a
      * 4 with `Errors` (survey_question_id or `page_<id>` => message). The whole check and write run under the survey's named
      * lock (CL-P3D), with the row read under it, so two moves (an open racing a close, two opens) never both pass the transition
-     * check on one early read; a held lock is a 3 "try again". The website's own status changes take no lock.
+     * check on one early read; a lock not granted in time is `Busy` (503 `busy` with Retry-After BUSY_RETRY_AFTER, Phase 3 gate
+     * F-3). The website's own status changes take no lock.
      *
      * @return array<string,mixed>
      */
@@ -294,7 +295,7 @@ class ApiDataSurveys extends Ork3
         $locks = new ApiNamedLock();
         $name = self::status_lock_name($survey_id);
         if (!$locks->acquire_lock($name, self::RESPOND_LOCK_WAIT)) {
-            return ['Status' => 3, 'Error' => self::STATUS_BUSY, 'Detail' => self::STATUS_BUSY];
+            return self::busy(self::STATUS_BUSY);
         }
         try {
             $row = $this->survey_row($survey_id);
@@ -315,7 +316,22 @@ class ApiDataSurveys extends Ork3
     }
 
     /** Answered while another status change of the survey holds its lock. */
-    public const STATUS_BUSY = 'Another change to this survey\'s status is in progress. Try again.';
+    public const STATUS_BUSY = 'Another change to this survey\'s status is in progress.';
+
+    /** Seconds a caller should wait after a `Busy` answer (a survey's status or respond lock was not granted in time). */
+    public const BUSY_RETRY_AFTER = 2;
+
+    /**
+     * A lock wait that ran out: the handler answers 503 `busy` with Retry-After BUSY_RETRY_AFTER, the API's one answer to lock
+     * contention (Phase 3 gate F-3). Never a 409: a 409 on an idempotency-required route is stored and replayed for its key,
+     * while a 503 is never stored, so the same request retried with the same key runs again.
+     *
+     * @return array{Status:int,Error:string,Detail:string,Busy:bool}
+     */
+    private static function busy(string $text): array
+    {
+        return ['Status' => 1, 'Error' => $text, 'Detail' => $text, 'Busy' => true];
+    }
 
     /** The named lock a survey's status changes run under (CL-P3D). */
     public static function status_lock_name(int $survey_id): string
@@ -768,6 +784,12 @@ class ApiDataSurveys extends Ork3
     /** How long a respondent write waits for the same respondent's other write on the same survey (seconds). */
     private const RESPOND_LOCK_WAIT = 5;
 
+    /** The named lock one respondent's submit and edit of one survey run under; not granted in time is `Busy` (503). */
+    public static function respond_lock_name(int $survey_id, int $actor): string
+    {
+        return ApiNamedLock::lock_name('survey-respond:' . $survey_id . ':' . $actor);
+    }
+
     /** A fresh respondent domain object. A seam: tests override it to make a domain call fail. */
     protected function response_domain(): SurveyResponse
     {
@@ -1005,9 +1027,9 @@ class ApiDataSurveys extends Ork3
             return $refused;
         }
         $locks = new ApiNamedLock();
-        $name = ApiNamedLock::lock_name('survey-respond:' . $survey_id . ':' . $actor);
+        $name = self::respond_lock_name($survey_id, $actor);
         if (!$locks->acquire_lock($name, self::RESPOND_LOCK_WAIT)) {
-            return ['Status' => 3, 'Error' => 'Another submission of yours to this survey is in progress.', 'Detail' => 'Another submission of yours to this survey is in progress.'];
+            return self::busy('Another submission of yours to this survey is in progress.');
         }
         try {
             $row = $this->survey_row($survey_id); // re-read under the lock
