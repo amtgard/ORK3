@@ -151,21 +151,28 @@ two versions old no longer verifies.
 ### Scheduled jobs
 
 There is no shared job runner; each `bin/*.php` carries its own cron line. For
-`bin/api-maintenance.php` (copied from its header; run at most hourly, daily is enough):
+`bin/api-maintenance.php` (copied from its header). `HTTP_HOST` must be the public site host:
+the site config builds its URL constants from it, and the notice sent when an acting-key
+request expires links to the owner page through them.
 
 ```
 # /etc/cron.d/ork-api-maintenance
-15 3 * * * www-data /usr/bin/php /var/www/ORK3/bin/api-maintenance.php >> /var/log/ork-api-maintenance.log 2>&1
+15 3 * * * www-data HTTP_HOST=ork.amtgard.com /usr/bin/php /var/www/ORK3/bin/api-maintenance.php >> /var/log/ork-api-maintenance.log 2>&1
 ```
 
 The daily run purges audit rows, expires unanswered acting-key requests (7 days), purges
-expired idempotency rows and stale actor sessions. The actor-session backstop for crashed
-requests also runs hourly, on its own line:
+expired idempotency rows, the survey-respondent idempotency rows and stale actor sessions, and
+checks the database clock. Two steps also run hourly, on their own lines: the actor-session
+backstop for crashed requests, and the respondent purge (CL-P3C; may run every 10 minutes):
 
 ```
 # /etc/cron.d/ork-api-maintenance-hourly
-5 * * * * www-data /usr/bin/php /var/www/ORK3/bin/api-maintenance.php --only=actor-sessions >> /var/log/ork-api-maintenance.log 2>&1
+5 * * * * www-data HTTP_HOST=ork.amtgard.com /usr/bin/php /var/www/ORK3/bin/api-maintenance.php --only=actor-sessions >> /var/log/ork-api-maintenance.log 2>&1
+7 * * * * www-data HTTP_HOST=ork.amtgard.com /usr/bin/php /var/www/ORK3/bin/api-maintenance.php --only=respondent-idempotency >> /var/log/ork-api-maintenance.log 2>&1
 ```
+
+After every deploy or database move, run the clock check alone and treat a non-zero exit as a
+failed deploy: `php bin/api-maintenance.php --only=db-clock`.
 
 ### Staging
 

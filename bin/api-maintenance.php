@@ -5,10 +5,12 @@
  * Daily maintenance for the v2 API. CLI only.
  *
  * Host cron line (the repository has no shared job runner; F-25's runbook
- * schedules this):
+ * schedules this). HTTP_HOST must be the public site host, as for every bin/ job: the site config builds
+ * its URL constants from it, and the owner notice of an expired acting-key request links to the owner page
+ * through them (without it the CLI also logs "Undefined array key HTTP_HOST" warnings):
  *
  *     # /etc/cron.d/ork-api-maintenance
- *     15 3 * * * www-data /usr/bin/php /var/www/ORK3/bin/api-maintenance.php >> /var/log/ork-api-maintenance.log 2>&1
+ *     15 3 * * * www-data HTTP_HOST=ork.amtgard.com /usr/bin/php /var/www/ORK3/bin/api-maintenance.php >> /var/log/ork-api-maintenance.log 2>&1
  *
  * The daily run does six things: ApiAudit::purge_expired() (flushes any burst aggregates
  * left in memcached, then applies the 400-day retention and the 90-day IP truncation, overview
@@ -43,8 +45,8 @@
  * that; it is cheap (ix_created).
  *
  *     # /etc/cron.d/ork-api-maintenance-hourly
- *     5 * * * * www-data /usr/bin/php /var/www/ORK3/bin/api-maintenance.php --only=actor-sessions >> /var/log/ork-api-maintenance.log 2>&1
- *     7 * * * * www-data /usr/bin/php /var/www/ORK3/bin/api-maintenance.php --only=respondent-idempotency >> /var/log/ork-api-maintenance.log 2>&1
+ *     5 * * * * www-data HTTP_HOST=ork.amtgard.com /usr/bin/php /var/www/ORK3/bin/api-maintenance.php --only=actor-sessions >> /var/log/ork-api-maintenance.log 2>&1
+ *     7 * * * * www-data HTTP_HOST=ork.amtgard.com /usr/bin/php /var/www/ORK3/bin/api-maintenance.php --only=respondent-idempotency >> /var/log/ork-api-maintenance.log 2>&1
  */
 
 if (PHP_SAPI !== 'cli') {
