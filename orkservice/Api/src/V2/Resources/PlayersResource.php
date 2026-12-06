@@ -13,6 +13,7 @@ use Ork\Api\Kernel\Problem;
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Result;
 use Ork\Api\Kernel\Subject;
+use Ork\Api\V2\Support\EventVisibility;
 use Ork\Api\V2\Support\PlayerMapping;
 
 /**
@@ -136,8 +137,25 @@ final class PlayersResource
         $page = $ctx->domain(\ApiDataPlayers::class)->attendance_page($playerId, $limit, $after);
         $next = $page['next'] === null ? null : Cursor::encode($page['next'], 'listPlayerAttendance', $filters);
 
+        // Drafts (P2-28, H-13 F-4): a sign-in at an event the caller may not see keeps its row, without the event.
+        $hidden = [];
+        $items = [];
+        foreach ($page['rows'] as $row) {
+            $item = self::mapAttendance($row);
+            $eventId = (int) ($item['event_id'] ?? 0);
+            if ($eventId > 0) {
+                $hidden[$eventId] ??= !EventVisibility::canView($ctx, $eventId);
+                if ($hidden[$eventId]) {
+                    $item['event_id'] = null;
+                    $item['event_name'] = null;
+                    $item['occurrence_id'] = null;
+                }
+            }
+            $items[] = $item;
+        }
+
         return Result::collection(
-            array_map(self::mapAttendance(...), $page['rows']),
+            $items,
             'PlayerAttendanceEntry',
             $next,
             // Every item is about this player: the officer-tier fields are decided against their home park.
