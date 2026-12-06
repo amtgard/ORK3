@@ -96,6 +96,14 @@ final class ApiDocsControllerTest extends TestCase
         $this->assertStringNotContainsString('__session', $tpl);
     }
 
+    /** RapiDoc 12 honours server-url only when default-api-server names the same URL (H-11 found Try-it calling production). */
+    public function testTemplatePointsTryItAtTheServingOrigin(): void
+    {
+        $tpl = (string)file_get_contents(self::TPL);
+        $this->assertStringContainsString("el.setAttribute('server-url', location.origin + '/api')", $tpl);
+        $this->assertStringContainsString("el.setAttribute('default-api-server', location.origin + '/api')", $tpl);
+    }
+
     public function testV1TrafficEndpointsReturnsNamesOfRecordedV1CallsOnly(): void
     {
         global $DB;
