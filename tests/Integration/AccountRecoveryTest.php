@@ -62,6 +62,7 @@ final class AccountRecoveryTest extends TestCase
     protected function tearDown(): void
     {
         if (isset($this->fixture)) {
+            $this->pdo->exec('DROP TRIGGER IF EXISTS ar_test_block_credential');
             $ids = implode(',', array_map('intval', $this->players ?: [0]));
             $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'account_recovery WHERE mundane_id IN (' . $ids . ') OR created_by IN (' . $ids . ')');
             $this->pdo->exec('DELETE FROM ' . DB_PREFIX . "danger_audit WHERE method_call = 'AccountRecovery::Redeem' AND entity_id IN (" . $ids . ')');
@@ -252,6 +253,32 @@ final class AccountRecoveryTest extends TestCase
         $this->assertFalse($this->credentialsWork($this->player, self::OLD_PASSWORD));
         $this->assertGreaterThan(time() + 86400 * 700, strtotime($m['password_expires']));
         $this->assertNotNull($this->codeRow($token)['used_at']);
+    }
+
+    public function testRedeemRollsBackWhenPasswordCannotBeSaved(): void
+    {
+        $token = $this->issue();
+        $username = $this->mundane($this->player)['username'];
+        // Make every credential insert fail, as a broken SaltPassword would.
+        $this->pdo->exec('DROP TRIGGER IF EXISTS ar_test_block_credential');
+        $this->pdo->exec('CREATE TRIGGER ar_test_block_credential BEFORE INSERT ON ' . DB_PREFIX . 'credential'
+            . " FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'blocked by AccountRecoveryTest'");
+        try {
+            $r = AccountRecovery::redeem($this->request($token, ['UserName' => $username . 'x']));
+        } finally {
+            $this->pdo->exec('DROP TRIGGER IF EXISTS ar_test_block_credential');
+        }
+        $this->assertSame(2, $r['Status'], json_encode($r));
+        $this->assertSame(AccountRecovery::SAVE_FAILED, $r['Error']);
+        $this->assertSame($username, $this->mundane($this->player)['username']);
+        $this->assertTrue($this->credentialsWork($this->player, self::OLD_PASSWORD));
+        $this->assertNull($this->codeRow($token)['used_at']);
+
+        // The code still works once the database does.
+        $r = AccountRecovery::redeem($this->request($token));
+        $this->trackCredential($this->player, self::NEW_PASSWORD);
+        $this->assertSame(0, $r['Status'], json_encode($r));
+        $this->assertTrue($this->credentialsWork($this->player, self::NEW_PASSWORD));
     }
 
     public function testRedeemRejectsShortPassword(): void

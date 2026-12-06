@@ -253,6 +253,13 @@ class AccountRecovery
         // As UpdatePlayer: the key is the upper-cased username plus the password.
         $DB->Clear();
         Authorization::SaltPassword($salt, strtoupper($username) . $password, $expires);
+        // SaltPassword reports nothing, and the new salt already kills the old
+        // password: without a credential row for the new one the player would be
+        // locked out with the code burned. Read it back before committing.
+        if (!Authorization::KeyExists($salt, strtoupper($username) . $password)) {
+            $rollback();
+            return ['Status' => 2, 'Error' => self::SAVE_FAILED];
+        }
 
         $DB->Clear();
         $DB->used_at = $now;
