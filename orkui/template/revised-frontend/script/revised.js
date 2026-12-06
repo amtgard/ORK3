@@ -1148,7 +1148,8 @@ function pnInitDataTable(selector, opts) {
     });
 }
 
-// data-tip inside a DataTables scrollX body: the scroll body clips the CSS ::after tip
+// data-tip inside a DataTables scrollX body (or any sideways scroller marked .orn-scroll-x):
+// the scroller clips the CSS ::after tip
 // (suppressed in revised.css), so show it in one position:fixed node on <body>, placed
 // above the trigger (below if there's no room) and clamped to the viewport. Global on
 // purpose — every scrollX DataTable has the same clip — and guarded against a double load.
@@ -1157,7 +1158,7 @@ function pnInitDataTable(selector, opts) {
     window.ornScrollTipBound = true;
     var node = null, current = null, GAP = 6, PAD = 8;
     function trigger(el) {
-        return el && el.closest ? el.closest('.dataTables_scrollBody [data-tip]') : null;
+        return el && el.closest ? el.closest('.dataTables_scrollBody [data-tip], .orn-scroll-x [data-tip]') : null;
     }
     function hide() {
         if (node) node.classList.remove('is-visible');

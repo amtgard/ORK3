@@ -176,46 +176,29 @@ class Controller_Tournament extends Controller
             $this->data['tournament_event_label'] = $_elr['Detail'] ?? ($tournament['EventName'] ?? '');
         }
 
-        // Load standings points config (bypasses TournamentReport cache)
-        $_spr = $this->Tournament->get_standings_points($tournament_id);
-        $this->data['standings_points'] = $_spr['Detail'] ?? [5,4,3,2,1,0,0,0];
-
-        // Auth: kingdom > park level edit
-        $_uid      = isset($this->session->user_id) ? (int)$this->session->user_id : 0;
-        $canManage = false;
-        if ($_uid > 0) {
-            if (valid_id($tournament['KingdomId'])) {
-                $canManage = $this->Authorization->has_authority($_uid, AUTH_KINGDOM, (int)$tournament['KingdomId'], AUTH_EDIT);
-            }
-            if (!$canManage && valid_id($tournament['ParkId'])) {
-                $canManage = $this->Authorization->has_authority($_uid, AUTH_PARK, (int)$tournament['ParkId'], AUTH_EDIT);
-            }
-            // The auth gate shares the global DB connection — clear it before the
-            // action's own queries run.
-            $this->Authorization->clear_db_after_auth_checks();
-        }
-        // Resolve this user's tournament-scoped reeve role (organizer / bracket_runner / null)
-        $isOrganizerReeve = false;
-        $isBracketRunner  = false;
+        // The viewer's permissions come from the domain, so the page offers exactly what
+        // the manage and result-entry endpoints will accept.
+        $_uid    = isset($this->session->user_id) ? (int)$this->session->user_id : 0;
+        $_access = [];
         if ($_uid > 0 && isset($this->session->token)) {
-            $_rr   = $this->Tournament->get_reeve_role([
+            $_va     = $this->Tournament->get_viewer_access([
                 'Token'        => $this->session->token,
                 'TournamentId' => $tournament_id,
             ]);
-            $_role = $_rr['Detail']['Role'] ?? null;
-            $isOrganizerReeve = ($_role === 'organizer');
-            $isBracketRunner  = ($_role === 'bracket_runner');
+            $_access = $_va['Detail'] ?? [];
         }
-
-        // Organizer reeves get full manage rights so existing manage UI lights up.
-        if ($isOrganizerReeve) {
-            $canManage = true;
-        }
+        $canManage        = !empty($_access['CanManage']);
+        $canRecordResult  = !empty($_access['CanRecordResult']);
+        $isOrganizerReeve = (($_access['Role'] ?? null) === 'organizer');
+        $isBracketRunner  = (($_access['Role'] ?? null) === 'bracket_runner');
 
         $this->data['CanManageTournament'] = $canManage;
         $this->data['IsOrganizerReeve']    = $isOrganizerReeve;
         $this->data['IsBracketRunner']     = $isBracketRunner;
-        $this->data['CanManageReeves']     = $canManage; // edit-auth OR organizer reeve (folded into $canManage above)
+        $this->data['CanManageReeves']     = $canManage; // edit-auth OR organizer reeve
+        $this->data['CanDeleteTournament'] = !empty($_access['CanDelete']); // kingdom/park/event edit only
+        $this->data['CanRecordResult']     = $canRecordResult;
+        $this->data['CanRecommend']        = !empty($_access['CanRecommend']);
         $this->data['LoggedIn']            = isset($this->session->user_id);
 
         // Reeve list for initial server render (only meaningful for managers)
@@ -234,7 +217,7 @@ class Controller_Tournament extends Controller
         $this->data['brackets'] = $brackets;
 
         // Spectator state: any bracket currently 'active'; a spectator is a non-staff
-        // viewer of a live tournament (not manager, not bracket runner, has an active bracket).
+        // viewer of a live tournament (cannot record results, has an active bracket).
         $hasActiveBracket = false;
         foreach ($brackets as $_b) {
             if (($_b['Status'] ?? '') === 'active') {
@@ -243,7 +226,7 @@ class Controller_Tournament extends Controller
             }
         }
         $this->data['HasActiveBracket'] = $hasActiveBracket;
-        $this->data['Spectator']        = (!$canManage && !$isBracketRunner && $hasActiveBracket);
+        $this->data['Spectator']        = (!$canRecordResult && $hasActiveBracket);
 
         // Load all participants and matches for the tournament in one query each,
         // then partition by bracket_id in PHP (avoids 2N per-bracket round-trips).
@@ -279,18 +262,6 @@ class Controller_Tournament extends Controller
             ];
             $totalMatches += count($mList);
         }
-        // Compute distinct participant count (by MundaneId/alias for individual brackets,
-        // or by ParticipantId for team brackets — a team counts as one participant)
-        $_seen = [];
-        foreach ($bracketData as $_bd) {
-            $_isTeam = (($_bd['Bracket']['Participants'] ?? 'individual') === 'team');
-            foreach ($_bd['Participants'] as $_p) {
-                $_key = $_isTeam
-                    ? 'pid:' . (int)$_p['ParticipantId']
-                    : ((int)$_p['MundaneId'] > 0 ? 'mid:' . (int)$_p['MundaneId'] : 'alias:' . strtolower(trim($_p['Alias'])));
-                $_seen[$_key] = true;
-            }
-        }
         // Hydrate PointStandings for Points-method brackets (must run BEFORE
         // bracketData is copied into $this->data — PHP arrays are by-value).
         foreach ($brackets as $b) {
@@ -301,25 +272,33 @@ class Controller_Tournament extends Controller
             }
         }
         $this->data['bracket_data']      = $bracketData;
+        $this->data['draw_seed_orders']  = $this->Tournament->get_seed_orders()['Detail'] ?? [];
         $this->data['TotalBrackets']     = count($brackets);
-        // Distinct count of bracket-ASSIGNED entrants (kept for any per-bracket use).
-        $this->data['TotalBracketAssigned'] = count($_seen);
         $this->data['TotalMatches']      = $totalMatches;
 
-        // Load standings per bracket (only meaningful when matches exist)
-        $standingsData = [];
-        foreach ($brackets as $b) {
-            $bid = (int)$b['BracketId'];
-            // Points brackets have no matches (scores live in point_score), so include
-            // them once they are underway regardless of match count.
-            $isLivePoints = ($b['Method'] ?? '') === 'points'
-                && in_array($b['Status'] ?? '', ['active', 'complete', 'finalized'], true);
-            if (!empty($bracketData[$bid]['Matches']) || $isLivePoints) {
-                $sr = $this->Tournament->get_standings($bid);
-                $standingsData[$bid] = $sr['Detail'] ?? [];
-            }
-        }
-        $this->data['standings_data'] = $standingsData;
+        // Tournament-level registrants (roster: registered, with their bracket assignments)
+        $_regs = $this->Tournament->get_registrants(['TournamentId' => $tournament_id]);
+        $this->data['registrants'] = ($_regs['Status'] == 0) ? ($_regs['Detail'] ?? []) : [];
+
+        // Standings, points config (bypasses TournamentReport cache), leaderboard and
+        // distinct-people counts, built from the rows already loaded above.
+        $_ts = $this->Tournament->get_tournament_standings([
+            'TournamentId' => $tournament_id,
+            'Brackets'     => $brackets,
+            'Matches'      => $allMtchs['Detail'] ?? [],
+            'Participants' => $allParts['Detail'] ?? [],
+            'Registrants'  => $this->data['registrants'],
+            'WithCounts'   => true,
+        ]);
+        $_standings    = ($_ts['Status'] == 0) ? $_ts['Detail'] : [];
+        $standingsData = $_standings['Standings'] ?? [];
+        $this->data['standings_data']   = $standingsData;
+        $this->data['standings_points'] = $_standings['Points'] ?? [5,4,3,2,1,0,0,0];
+        $this->data['leaderboard']      = $_standings['Leaderboard'] ?? null;
+        // Header stat + Participants tab label reflect the registered roster; the
+        // bracket-ASSIGNED count is kept for any per-bracket use.
+        $this->data['TotalParticipants']    = $_standings['ParticipantCount'] ?? 0;
+        $this->data['TotalBracketAssigned'] = $_standings['BracketAssignedCount'] ?? 0;
 
         // Elimination placements (same resolver as the Tournament Report podium) for
         // completed single/double brackets — standings Points/Losses can't tell the
@@ -334,23 +313,6 @@ class Controller_Tournament extends Controller
             }
         }
         $this->data['placements_data'] = $placementsData;
-
-        // Tournament-level registrants (roster: registered, with their bracket assignments)
-        $_regs = $this->Tournament->get_registrants(['TournamentId' => $tournament_id]);
-        $this->data['registrants'] = ($_regs['Status'] == 0) ? ($_regs['Detail'] ?? []) : [];
-
-        // Header stat + Participants tab label reflect the registered roster (the same
-        // rows the Participants→Individuals tab renders), NOT just bracket-assigned
-        // entrants. GetRegistrants returns one row per registered individual; count
-        // distinct people (by MundaneId, falling back to alias for alias-only entries).
-        $_regSeen = [];
-        foreach ($this->data['registrants'] as $_rg) {
-            $_key = ((int)($_rg['MundaneId'] ?? 0) > 0)
-                ? 'mid:' . (int)$_rg['MundaneId']
-                : 'alias:' . strtolower(trim($_rg['Alias'] ?? ''));
-            $_regSeen[$_key] = true;
-        }
-        $this->data['TotalParticipants'] = count($_regSeen);
 
         // Tournament-level registered teams (Teams sub-tab roster)
         $_rt = $this->Tournament->get_registered_teams(['TournamentId' => $tournament_id]);

@@ -19,171 +19,169 @@
 -- the only real backstop for the number-allocation race. The lib layer is being updated
 -- to catch the resulting duplicate-key errors and retry.
 --
--- Idempotent: dedupe passes are no-ops once clean; all index/column adds use IF NOT EXISTS.
+-- PRE-FLIGHT, THEN REFUSE OR APPLY (no deletes):
+-- An earlier version of this file DELETEd "duplicate" rows before adding the indexes. That
+-- could remove a real registrant (two different players who raced to the same number look
+-- like duplicates), and it aborted half-way through on legacy data, after some deletes had
+-- already run. This version deletes nothing. It first counts every row that would violate
+-- one of the five unique keys below, using exactly the key each index enforces:
+--   A  ork_point_score        (bracket_id, participant_id, round)                uq_cell
+--   B  ork_participant        (tournament_id, bracket_id, participant_number)    entrant rows
+--                             (bracket_id NOT NULL, participant_number > 0)
+--   C  ork_participant        (tournament_id, participant_number)                registration rows
+--                             (bracket_id IS NULL, participant_number > 0)
+--   D  ork_participant_teams  (tournament_id, bracket_id, team_number)          bracket team rows
+--                             (bracket_id NOT NULL; team_number 0 counts too: the index does)
+--   E  ork_participant_teams  (tournament_id, team_number)                      registration teams
+--                             (bracket_id IS NULL, team_number > 0)
+-- If any exist it prints them (one row per offending row, with whether anything references
+-- it) and stops with SIGNAL before changing ANYTHING. Fix those rows by hand (see
+-- docs/tournament-readiness/release-runbook.md, "If the unique-constraints pre-flight
+-- refuses"), then run the file again. If none exist, the ALTERs below cannot hit a
+-- duplicate key, so the file cannot stop half-way.
+--
+-- Expected on production: zero. The module never ran there, so ork_point_score and
+-- ork_participant_teams are new and empty, there are no registration rows (bracket_id IS
+-- NULL is new), and 2026-03-18-participant-number.sql numbers a player's second entry in
+-- the same legacy bracket separately.
+--
+-- Idempotent: once the indexes exist no duplicates can exist, the pre-flight passes and
+-- every column/index add is IF NOT EXISTS.
 
 -- =====================================================================================
--- ork_point_score — enforce one score cell per (bracket, participant, round)  [#40]
--- (The CREATE TABLE already declares uq_cell; this repairs any table created without it.)
+-- PRE-FLIGHT (read-only)
 -- =====================================================================================
-DELETE ps FROM ork_point_score ps
-  JOIN (
-    SELECT point_score_id FROM (
-      SELECT point_score_id,
-             ROW_NUMBER() OVER (PARTITION BY bracket_id, participant_id, round
-                                ORDER BY point_score_id) AS rn
-      FROM ork_point_score
-    ) z WHERE z.rn > 1
-  ) d ON d.point_score_id = ps.point_score_id;
-
-ALTER TABLE ork_point_score
-  ADD UNIQUE INDEX IF NOT EXISTS uq_cell (bracket_id, participant_id, round);
-
--- =====================================================================================
--- ork_participant — per-bracket entrant uniqueness  [#100]
---   UNIQUE(tournament_id, bracket_id, participant_number); NULL bracket_id (registration)
---   rows are excluded automatically.
--- =====================================================================================
--- SAFETY (#43): the dedup below hard-DELETEs duplicate participant rows. A duplicate may
--- already be referenced by ork_match (participant_1_id / participant_2_id), ork_seed, or
--- ork_point_score. Two protections:
---   1. KEEP the referenced duplicate (ORDER BY has-refs first), so its match/seed/score
---      linkage survives and only the unreferenced twin is removed.
---   2. PRE-FLIGHT orphan scan: if a single (tournament, bracket, number) partition has
---      TWO OR MORE referenced duplicates, collapsing it would necessarily orphan one set
---      of references. That cannot be auto-resolved, so ABORT with a clear message rather
---      than blind-deleting. Resolve those by hand (repoint refs / merge) then re-run.
--- The ork_participant and ork_participant_teams passes are coordinated: individual entrant
--- rows (participant_number > 0) are deduped here; team identity rows carry
--- participant_number = 0 and are uniqued via ork_participant_teams below, so the two passes
--- never delete the same identity.
-SET @orphan := (
-  SELECT COUNT(*) FROM (
-    SELECT 1
-    FROM ork_participant p
-    JOIN (
-      SELECT DISTINCT pid FROM (
-        SELECT participant_1_id AS pid FROM ork_match
-        UNION SELECT participant_2_id FROM ork_match
-        UNION SELECT participant_id   FROM ork_seed
-        UNION SELECT participant_id   FROM ork_point_score
-      ) u
-    ) r ON r.pid = p.participant_id
-    WHERE p.participant_number > 0
-    GROUP BY p.tournament_id, p.bracket_id, p.participant_number
-    HAVING COUNT(*) > 1
-  ) x
+DROP TEMPORARY TABLE IF EXISTS _uq_offenders;
+CREATE TEMPORARY TABLE _uq_offenders (
+  check_name  VARCHAR(40) NOT NULL,
+  table_name  VARCHAR(40) NOT NULL,
+  row_id      INT         NOT NULL,
+  tournament_id INT       NULL,
+  bracket_id  INT         NULL,
+  dup_key     VARCHAR(80) NOT NULL,
+  referenced  VARCHAR(60) NOT NULL
 );
-SET @sql := IF(@orphan > 0,
-  'SIGNAL SQLSTATE ''45000'' SET MESSAGE_TEXT = ''#43 ABORT: duplicate ork_participant rows share a (tournament, bracket, participant_number) partition and MORE THAN ONE is referenced by ork_match/ork_seed/ork_point_score. Deduping would orphan match/seed/score rows. Resolve manually (repoint or merge references) before applying.''',
-  'SELECT ''participant dedup pre-flight OK — no orphaning'' AS note'
+
+-- A: duplicate point-score cells
+INSERT INTO _uq_offenders
+SELECT 'A point_score cell', 'ork_point_score', ps.point_score_id, NULL, ps.bracket_id,
+       CONCAT('participant ', ps.participant_id, ', round ', ps.round), '-'
+FROM ork_point_score ps
+JOIN (
+  SELECT bracket_id, participant_id, round
+  FROM ork_point_score
+  GROUP BY bracket_id, participant_id, round
+  HAVING COUNT(*) > 1
+) d ON d.bracket_id = ps.bracket_id AND d.participant_id = ps.participant_id AND d.round = ps.round;
+
+-- B: two bracket entrants with the same number in one bracket
+INSERT INTO _uq_offenders
+SELECT 'B bracket entrant number', 'ork_participant', p.participant_id, p.tournament_id, p.bracket_id,
+       CONCAT('participant_number ', p.participant_number),
+       IF(EXISTS (SELECT 1 FROM ork_match WHERE participant_1_id = p.participant_id OR participant_2_id = p.participant_id)
+          OR EXISTS (SELECT 1 FROM ork_seed WHERE participant_id = p.participant_id)
+          OR EXISTS (SELECT 1 FROM ork_point_score WHERE participant_id = p.participant_id),
+          'yes (match/seed/score)', 'no')
+FROM ork_participant p
+JOIN (
+  SELECT tournament_id, bracket_id, participant_number
+  FROM ork_participant
+  WHERE bracket_id IS NOT NULL AND participant_number > 0
+  GROUP BY tournament_id, bracket_id, participant_number
+  HAVING COUNT(*) > 1
+) d ON d.tournament_id = p.tournament_id AND d.bracket_id = p.bracket_id
+   AND d.participant_number = p.participant_number;
+
+-- C: two tournament registrations with the same number
+INSERT INTO _uq_offenders
+SELECT 'C registration number', 'ork_participant', p.participant_id, p.tournament_id, NULL,
+       CONCAT('participant_number ', p.participant_number),
+       IF(EXISTS (SELECT 1 FROM ork_match WHERE participant_1_id = p.participant_id OR participant_2_id = p.participant_id)
+          OR EXISTS (SELECT 1 FROM ork_seed WHERE participant_id = p.participant_id)
+          OR EXISTS (SELECT 1 FROM ork_point_score WHERE participant_id = p.participant_id),
+          'yes (match/seed/score)', 'no')
+FROM ork_participant p
+JOIN (
+  SELECT tournament_id, participant_number
+  FROM ork_participant
+  WHERE bracket_id IS NULL AND participant_number > 0
+  GROUP BY tournament_id, participant_number
+  HAVING COUNT(*) > 1
+) d ON d.tournament_id = p.tournament_id AND d.participant_number = p.participant_number
+WHERE p.bracket_id IS NULL;
+
+-- D: two teams with the same team_number in one bracket
+INSERT INTO _uq_offenders
+SELECT 'D bracket team number', 'ork_participant_teams', t.team_id, t.tournament_id, t.bracket_id,
+       CONCAT('team_number ', t.team_number),
+       IF(EXISTS (SELECT 1 FROM ork_participant_team_members WHERE team_id = t.team_id),
+          'yes (roster members)', 'no')
+FROM ork_participant_teams t
+JOIN (
+  SELECT tournament_id, bracket_id, team_number
+  FROM ork_participant_teams
+  WHERE bracket_id IS NOT NULL
+  GROUP BY tournament_id, bracket_id, team_number
+  HAVING COUNT(*) > 1
+) d ON d.tournament_id = t.tournament_id AND d.bracket_id = t.bracket_id
+   AND d.team_number = t.team_number;
+
+-- E: two registration teams with the same team_number
+INSERT INTO _uq_offenders
+SELECT 'E registration team number', 'ork_participant_teams', t.team_id, t.tournament_id, NULL,
+       CONCAT('team_number ', t.team_number),
+       IF(EXISTS (SELECT 1 FROM ork_participant_team_members WHERE team_id = t.team_id),
+          'yes (roster members)', 'no')
+FROM ork_participant_teams t
+JOIN (
+  SELECT tournament_id, team_number
+  FROM ork_participant_teams
+  WHERE bracket_id IS NULL AND team_number > 0
+  GROUP BY tournament_id, team_number
+  HAVING COUNT(*) > 1
+) d ON d.tournament_id = t.tournament_id AND d.team_number = t.team_number
+WHERE t.bracket_id IS NULL;
+
+SET @uq_offenders := (SELECT COUNT(*) FROM _uq_offenders);
+
+-- Report (prints only when something is wrong).
+SELECT check_name, table_name, row_id, tournament_id, bracket_id, dup_key, referenced
+FROM _uq_offenders
+ORDER BY check_name, tournament_id, bracket_id, dup_key, row_id;
+
+SET @sql := IF(@uq_offenders > 0,
+  -- Kept under 128 characters (MESSAGE_TEXT limit); the rows are in the report above.
+  CONCAT('SIGNAL SQLSTATE ''45000'' SET MESSAGE_TEXT = ''REFUSED, NOTHING CHANGED: ', @uq_offenders,
+         ' duplicate row(s) listed above. Fix them (release-runbook.md), then re-run.'''),
+  'SELECT ''unique-constraints pre-flight OK: no duplicate rows, applying indexes'' AS note'
 );
 PREPARE stmt FROM @sql;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
--- Dedupe duplicate entrant rows (same number twice in one bracket) — race artifacts.
--- KEEP the referenced row (r.pid IS NOT NULL first), delete the unreferenced twin.
-DELETE pm FROM ork_participant_mundane pm
-  WHERE pm.participant_id IN (
-    SELECT participant_id FROM (
-      SELECT participant_id FROM (
-        SELECT p.participant_id,
-               ROW_NUMBER() OVER (PARTITION BY p.tournament_id, p.bracket_id, p.participant_number
-                                  ORDER BY (r.pid IS NOT NULL) DESC, p.participant_id) AS rn
-        FROM ork_participant p
-        LEFT JOIN (
-          SELECT DISTINCT pid FROM (
-            SELECT participant_1_id AS pid FROM ork_match
-            UNION SELECT participant_2_id FROM ork_match
-            UNION SELECT participant_id   FROM ork_seed
-            UNION SELECT participant_id   FROM ork_point_score
-          ) u
-        ) r ON r.pid = p.participant_id
-        WHERE p.bracket_id IS NOT NULL AND p.participant_number > 0
-      ) z WHERE z.rn > 1
-    ) d
-  );
+DROP TEMPORARY TABLE IF EXISTS _uq_offenders;
 
-DELETE FROM ork_participant
-  WHERE participant_id IN (
-    SELECT participant_id FROM (
-      SELECT participant_id FROM (
-        SELECT p.participant_id,
-               ROW_NUMBER() OVER (PARTITION BY p.tournament_id, p.bracket_id, p.participant_number
-                                  ORDER BY (r.pid IS NOT NULL) DESC, p.participant_id) AS rn
-        FROM ork_participant p
-        LEFT JOIN (
-          SELECT DISTINCT pid FROM (
-            SELECT participant_1_id AS pid FROM ork_match
-            UNION SELECT participant_2_id FROM ork_match
-            UNION SELECT participant_id   FROM ork_seed
-            UNION SELECT participant_id   FROM ork_point_score
-          ) u
-        ) r ON r.pid = p.participant_id
-        WHERE p.bracket_id IS NOT NULL AND p.participant_number > 0
-      ) z WHERE z.rn > 1
-    ) d
-  );
+-- =====================================================================================
+-- ork_point_score — one score cell per (bracket, participant, round)  [#40]
+-- (The CREATE TABLE already declares uq_cell; this repairs any table created without it.)
+-- =====================================================================================
+ALTER TABLE ork_point_score
+  ADD UNIQUE INDEX IF NOT EXISTS uq_cell (bracket_id, participant_id, round);
 
--- NOTE: team brackets store one ork_participant identity row per team with
--- participant_number = 0 (teams are uniqued separately via ork_participant_teams.team_number),
--- so the entrant index must exclude number = 0 rows (as well as bracket_id-IS-NULL
--- registration rows) or multiple teams in one bracket would collide. A generated column
--- narrows enforcement to real individual entrants (bracket_id NOT NULL AND number > 0).
--- (The entrant_number_uk column + its unique index are added together with the
--- registration-scoped ones below, in a SINGLE ALTER, so this large table is rewritten once.)
-
--- ork_participant — registration-scoped number uniqueness  [#99]
--- Generated column is NULL except on registration rows (bracket_id IS NULL, number > 0),
--- so the UNIQUE index enforces one registration per number per tournament only.
--- Dedupe duplicate registration rows first. KEEP the referenced row (see #43 pre-flight above).
-DELETE pm FROM ork_participant_mundane pm
-  WHERE pm.participant_id IN (
-    SELECT participant_id FROM (
-      SELECT participant_id FROM (
-        SELECT p.participant_id,
-               ROW_NUMBER() OVER (PARTITION BY p.tournament_id, p.participant_number
-                                  ORDER BY (r.pid IS NOT NULL) DESC, p.participant_id) AS rn
-        FROM ork_participant p
-        LEFT JOIN (
-          SELECT DISTINCT pid FROM (
-            SELECT participant_1_id AS pid FROM ork_match
-            UNION SELECT participant_2_id FROM ork_match
-            UNION SELECT participant_id   FROM ork_seed
-            UNION SELECT participant_id   FROM ork_point_score
-          ) u
-        ) r ON r.pid = p.participant_id
-        WHERE p.bracket_id IS NULL AND p.participant_number > 0
-      ) z WHERE z.rn > 1
-    ) d
-  );
-
-DELETE FROM ork_participant
-  WHERE participant_id IN (
-    SELECT participant_id FROM (
-      SELECT participant_id FROM (
-        SELECT p.participant_id,
-               ROW_NUMBER() OVER (PARTITION BY p.tournament_id, p.participant_number
-                                  ORDER BY (r.pid IS NOT NULL) DESC, p.participant_id) AS rn
-        FROM ork_participant p
-        LEFT JOIN (
-          SELECT DISTINCT pid FROM (
-            SELECT participant_1_id AS pid FROM ork_match
-            UNION SELECT participant_2_id FROM ork_match
-            UNION SELECT participant_id   FROM ork_seed
-            UNION SELECT participant_id   FROM ork_point_score
-          ) u
-        ) r ON r.pid = p.participant_id
-        WHERE p.bracket_id IS NULL AND p.participant_number > 0
-      ) z WHERE z.rn > 1
-    ) d
-  );
-
+-- =====================================================================================
+-- ork_participant — per-bracket entrant uniqueness [#100] + registration-scoped [#99]
+-- =====================================================================================
+-- Team brackets store one ork_participant identity row per team with participant_number = 0
+-- (teams are uniqued via ork_participant_teams.team_number), so the entrant index must
+-- exclude number = 0 rows as well as bracket_id-IS-NULL registration rows. A generated
+-- column narrows enforcement to real individual entrants (bracket_id NOT NULL AND number > 0).
+-- The registration-scoped generated column is NULL except on registration rows
+-- (bracket_id IS NULL, number > 0), so its UNIQUE index enforces one registration per number
+-- per tournament only.
 -- Both generated columns and both unique indexes are added in a SINGLE ALTER so the large
--- ork_participant table is rewritten only ONCE: entrant-scoped [#100] + registration-scoped
--- [#99]. MariaDB applies the ADD COLUMNs before the ADD INDEXes within one statement, so the
--- indexes can reference the generated columns created in the same ALTER. All adds are guarded
--- with IF NOT EXISTS, so a re-run (columns/indexes already present) is a no-op.
+-- ork_participant table is rewritten only ONCE. MariaDB applies the ADD COLUMNs before the
+-- ADD INDEXes within one statement, so the indexes can reference the generated columns
+-- created in the same ALTER. All adds are guarded with IF NOT EXISTS, so a re-run is a no-op.
 ALTER TABLE ork_participant
   ADD COLUMN IF NOT EXISTS entrant_number_uk INT
     AS (IF(bracket_id IS NOT NULL AND participant_number > 0, participant_number, NULL)) PERSISTENT,
@@ -196,91 +194,6 @@ ALTER TABLE ork_participant
 -- =====================================================================================
 -- ork_participant_teams — per-bracket entrant + registration-scoped uniqueness  [#99/#100]
 -- =====================================================================================
--- SAFETY (#43): a team row carries its identity via its ork_participant_team_members
--- roster. KEEP the team that actually has members so team identity is not lost, and
--- PRE-FLIGHT abort if a single (tournament, bracket, team_number) partition has TWO OR
--- MORE teams that each carry members (ambiguous merge — resolve by hand, then re-run).
-SET @team_orphan := (
-  SELECT COUNT(*) FROM (
-    SELECT 1
-    FROM ork_participant_teams t
-    JOIN (SELECT DISTINCT team_id FROM ork_participant_team_members) r ON r.team_id = t.team_id
-    WHERE t.team_number > 0
-    GROUP BY t.tournament_id, t.bracket_id, t.team_number
-    HAVING COUNT(*) > 1
-  ) x
-);
-SET @sql := IF(@team_orphan > 0,
-  'SIGNAL SQLSTATE ''45000'' SET MESSAGE_TEXT = ''#43 ABORT: duplicate ork_participant_teams rows share a (tournament, bracket, team_number) partition and MORE THAN ONE carries roster members. Deduping would lose team identity. Resolve manually before applying.''',
-  'SELECT ''team dedup pre-flight OK — no lost identity'' AS note'
-);
-PREPARE stmt FROM @sql;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
-
--- Dedupe duplicate team entrant rows (same team_number twice in one bracket).
--- KEEP the team that carries roster members (r.team_id IS NOT NULL first).
-DELETE ptm FROM ork_participant_team_members ptm
-  WHERE ptm.team_id IN (
-    SELECT team_id FROM (
-      SELECT team_id FROM (
-        SELECT t.team_id,
-               ROW_NUMBER() OVER (PARTITION BY t.tournament_id, t.bracket_id, t.team_number
-                                  ORDER BY (r.team_id IS NOT NULL) DESC, t.team_id) AS rn
-        FROM ork_participant_teams t
-        LEFT JOIN (SELECT DISTINCT team_id FROM ork_participant_team_members) r ON r.team_id = t.team_id
-        WHERE t.bracket_id IS NOT NULL AND t.team_number > 0
-      ) z WHERE z.rn > 1
-    ) d
-  );
-
-DELETE FROM ork_participant_teams
-  WHERE team_id IN (
-    SELECT team_id FROM (
-      SELECT team_id FROM (
-        SELECT t.team_id,
-               ROW_NUMBER() OVER (PARTITION BY t.tournament_id, t.bracket_id, t.team_number
-                                  ORDER BY (r.team_id IS NOT NULL) DESC, t.team_id) AS rn
-        FROM ork_participant_teams t
-        LEFT JOIN (SELECT DISTINCT team_id FROM ork_participant_team_members) r ON r.team_id = t.team_id
-        WHERE t.bracket_id IS NOT NULL AND t.team_number > 0
-      ) z WHERE z.rn > 1
-    ) d
-  );
-
--- (The per-bracket unique index is added together with the registration-scoped column +
--- index below, in a SINGLE ALTER, so ork_participant_teams is rewritten once.)
-
--- Registration-scoped: one registration team per team_number per tournament.
--- KEEP the team that carries roster members (see #43 pre-flight above).
-DELETE ptm FROM ork_participant_team_members ptm
-  WHERE ptm.team_id IN (
-    SELECT team_id FROM (
-      SELECT team_id FROM (
-        SELECT t.team_id,
-               ROW_NUMBER() OVER (PARTITION BY t.tournament_id, t.team_number
-                                  ORDER BY (r.team_id IS NOT NULL) DESC, t.team_id) AS rn
-        FROM ork_participant_teams t
-        LEFT JOIN (SELECT DISTINCT team_id FROM ork_participant_team_members) r ON r.team_id = t.team_id
-        WHERE t.bracket_id IS NULL AND t.team_number > 0
-      ) z WHERE z.rn > 1
-    ) d
-  );
-
-DELETE FROM ork_participant_teams
-  WHERE team_id IN (
-    SELECT team_id FROM (
-      SELECT team_id FROM (
-        SELECT t.team_id,
-               ROW_NUMBER() OVER (PARTITION BY t.tournament_id, t.team_number
-                                  ORDER BY (r.team_id IS NOT NULL) DESC, t.team_id) AS rn
-        FROM ork_participant_teams t
-        LEFT JOIN (SELECT DISTINCT team_id FROM ork_participant_team_members) r ON r.team_id = t.team_id
-        WHERE t.bracket_id IS NULL AND t.team_number > 0
-      ) z WHERE z.rn > 1
-    ) d
-  );
-
 -- Per-bracket index [#100] + registration-scoped column and index [#99] are added in a
 -- SINGLE ALTER so ork_participant_teams is rewritten only ONCE. IF NOT EXISTS on every add
 -- keeps a re-run a no-op.

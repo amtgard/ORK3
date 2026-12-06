@@ -9764,13 +9764,16 @@ html[data-theme="dark"] [data-tip]:not(.kn-officer-pill):not(.pk-officer-pill):n
     background: #f7fafc; color: #1a202c;
 }
 
-/* data-tip inside a DataTables scrollX body. .dataTables_scrollBody is overflow:auto on
+/* data-tip inside a DataTables scrollX body (or any sideways scroller marked .orn-scroll-x).
+   .dataTables_scrollBody is overflow:auto on
    both axes, so a pseudo-element tip is clipped above the first row and below the last,
    and no offset can fix both. The pseudo is suppressed here and revised.js
    (ornScrollTip) shows the text in one position:fixed node on <body> instead. content:none
    !important beats every scoped rule, none of which marks content !important. */
 .dataTables_scrollBody [data-tip]::after,
-.dataTables_scrollBody [data-tip]::before { content: none !important; }
+.dataTables_scrollBody [data-tip]::before,
+.orn-scroll-x [data-tip]::after,
+.orn-scroll-x [data-tip]::before { content: none !important; }
 .orn-fixed-tip {
     position: fixed; top: 0; left: 0;
     background: #1a202c; color: #fff; font-size: 11px; line-height: 1.4; text-align: left;
@@ -11754,9 +11757,3 @@ html[data-theme="dark"] .orn-online-switch[data-tip].is-flashing::after {
   background: #f7fafc;
   color: #1a202c;
 }
-
-/* ---- Playtest note (Add Tournament modals) ---- */
-.ork-playtest-note { display:flex; align-items:flex-start; gap:8px; margin-bottom:14px; padding:8px 11px; background:#fffaf0; border:1px solid #fbd38d; border-left:4px solid #dd6b20; border-radius:6px; color:#7b341e; font-size:12px; line-height:1.45; }
-.ork-playtest-note i { color:#dd6b20; margin-top:2px; }
-html[data-theme="dark"] .ork-playtest-note { background:rgba(221,107,32,0.15); border-color:rgba(221,107,32,0.5); border-left-color:#dd6b20; color:#fbd38d; }
-html[data-theme="dark"] .ork-playtest-note i { color:#f6ad55; }

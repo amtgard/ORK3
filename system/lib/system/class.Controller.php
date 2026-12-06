@@ -317,7 +317,6 @@ class Controller
         unset($this->session->park_id);
         unset($this->session->kingdom_name);
         unset($this->session->park_name);
-        $this->data[ 'Tournaments' ] = $this->Report->TournamentReport([ 'Limit' => 15 ]);
         $this->data[ 'ActiveKingdomSummary' ] = $this->Report->GetActiveKingdomsSummary();
         $this->load_model('Recap');
         $this->data[ 'week_recap' ] = $this->Recap->get();

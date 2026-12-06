@@ -2244,12 +2244,8 @@ html[data-theme="dark"] .apexcharts-tooltip-text-y-value {
 .rp-header .tnr-date::placeholder { color:rgba(255,255,255,0.6); }
 .rp-header .tnr-date:focus { background:rgba(255,255,255,0.18); }
 
-/* Playtest notice */
-.tnr-playtest { display:flex; align-items:flex-start; gap:8px; margin-top:12px; padding:10px 14px; background:#fffaf0; border:1px solid #fbd38d; border-left:4px solid #dd6b20; border-radius:8px; color:#7b341e; font-size:13px; line-height:1.45; }
-.tnr-playtest i { color:#dd6b20; margin-top:2px; }
-.tnr-playtest strong { color:inherit; }
-html[data-theme="dark"] .tnr-playtest { background:rgba(221,107,32,0.15); border-color:rgba(221,107,32,0.5); border-left-color:#dd6b20; color:#fbd38d; }
-html[data-theme="dark"] .tnr-playtest i { color:#f6ad55; }
+/* Playtest notice (shared .ork-playtest-note, orkui.css): spacing under the context strip */
+.rp-root .ork-playtest-note { margin-top:12px; }
 
 /* Tabs */
 .tnr-tabs { display:flex; gap:4px; border-bottom:1px solid var(--rp-border); margin:18px 0 14px; flex-wrap:wrap; }

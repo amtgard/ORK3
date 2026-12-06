@@ -408,13 +408,38 @@ final class TournamentServer2Test extends TestCase
         $this->assertContains($p[1], $in, 'F1 is paired in round 3');
     }
 
-    public function test_swiss_with_every_round_fought_says_why_the_fighter_cannot_rejoin(): void
+    public function test_swiss_fighter_back_while_the_last_round_is_under_way_meets_someone_in_its_unfought_part(): void
     {
         [$b, $p] = $this->bracket('swiss', 5, ['Rings' => 2]);
         $this->ok('UpdateParticipantStatus', ['BracketId' => $b, 'ParticipantId' => $p[5], 'Status' => 'withdrawn', 'Mode' => '']);
         $this->playOut($b, fn ($m) => (int) $m['Round'] === 2 && in_array($p[1], [(int) $m['Participant1Id'], (int) $m['Participant2Id']], true));
         $res = $this->ok('UpdateParticipantStatus', ['BracketId' => $b, 'ParticipantId' => $p[5], 'Status' => 'active', 'Mode' => '']);
-        $this->assertStringContainsString('no more', (string) ($res['Detail']['Note'] ?? ''));
+        // The last round still has F1's match unfought: the unfought part is paired again with
+        // F5 in (results already recorded stand), and the note says where they are.
+        $this->assertStringContainsString('back in round 2', (string) ($res['Detail']['Note'] ?? ''));
+        $this->assertSame(1, $this->fixture->count('match', "bracket_id = $b AND round = 2 AND voided = 0 AND (participant_1_id = {$p[5]} OR participant_2_id = {$p[5]})"));
+    }
+
+    public function test_swiss_fighter_back_after_every_match_of_the_round_was_fought_sits_it_out(): void
+    {
+        // F5 is withdrawn before anything is fought; every round is then played out, so the
+        // last round (3) is fully fought and the Swiss finishes. Reopen, then Active again:
+        // round 3 has nothing left to pair, so F5 sits it out (no points for it) and, as it is
+        // the last round, has no more matches. No free bye in a round everyone else fought.
+        [$b, $p] = $this->bracket('swiss', 5, ['Rings' => 3]);
+        $this->ok('UpdateParticipantStatus', ['BracketId' => $b, 'ParticipantId' => $p[5], 'Status' => 'withdrawn', 'Mode' => '']);
+        $this->playOut($b);
+        $this->assertSame('complete', $this->bracketStatus($b));
+        $pointsBefore = (int) array_column($this->lib()->GetStandings(['BracketId' => $b])['Detail'], 'Points', 'ParticipantId')[$p[5]];
+        $this->refused('UpdateParticipantStatus', ['BracketId' => $b, 'ParticipantId' => $p[5], 'Status' => 'active', 'Mode' => ''], 'Reopen');
+
+        $this->ok('ReopenBracket', ['BracketId' => $b]);
+        $res = $this->ok('UpdateParticipantStatus', ['BracketId' => $b, 'ParticipantId' => $p[5], 'Status' => 'active', 'Mode' => '']);
+        $note = (string) ($res['Detail']['Note'] ?? '');
+        $this->assertMatchesRegularExpression('/sits out round 3|no more matches/', $note, 'the note says F5 sits the fought round out: ' . $note);
+        $this->assertSame(0, $this->fixture->count('match', "bracket_id = $b AND round = 3 AND voided = 0 AND (participant_1_id = {$p[5]} OR participant_2_id = {$p[5]})"), 'no row for F5 in a round everyone else fought');
+        $after = array_column($this->lib()->GetStandings(['BracketId' => $b])['Detail'], 'Points', 'ParticipantId');
+        $this->assertSame($pointsBefore, (int) $after[$p[5]], 'no points for a round F5 did not fight');
     }
 
     public function test_round_robin_late_return_gets_matches(): void

@@ -443,7 +443,8 @@ final class TournamentFormatsTest extends TestCase
         $this->refused('AddBracket', ['Style' => 'Single Sword', 'StyleNote' => '', 'Method' => 'ironman', 'Rings' => 12,
             'Participants' => 'individual', 'Seeding' => 'manual', 'DurationMinutes' => 0, 'BestOf' => 1], 'at most 8 rings');
         [$b, $p] = $this->bracket('ironman', 3, ['Rings' => 2]);
-        $this->refused('RecordIronmanWin', ['BracketId' => $b, 'WinnerId' => $p[1], 'LoserId' => $p[1], 'RingNumber' => 1], 'cannot beat themselves');
+        // No loser is recorded in an ironman: a LoserId from an older screen is ignored.
+        $this->ok('RecordIronmanWin', ['BracketId' => $b, 'WinnerId' => $p[1], 'LoserId' => $p[1], 'RingNumber' => 1]);
         $this->ok('RecordIronmanWin', ['BracketId' => $b, 'WinnerId' => $p[1], 'RingNumber' => 1]);
         $this->refused('RecordIronmanWin', ['BracketId' => $b, 'WinnerId' => $p[1], 'RingNumber' => 2], 'holding ring 1');
     }

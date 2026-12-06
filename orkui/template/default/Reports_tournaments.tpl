@@ -73,7 +73,7 @@
 		<span>Tournament results<?php if ($scopeNoun !== 'scope'): ?> for this <?=$scopeNoun?><?php endif; ?><?php if ($periodLbl): ?> over the selected date range<?php endif; ?>. Championships and podiums count finished brackets; everyone sharing a place gets it. Wins include byes and walkovers, but not tiebreaker fights. Win % leaves out Ironman fights, which record no loser. <strong>Warrior level</strong> (0–12) reflects each fighter's Order of the Warrior ranking. Upsets are wins over opponents ranked 3+ Warrior levels higher.</span>
 	</div>
 
-	<div class="tnr-playtest" role="note">
+	<div class="ork-playtest-note" role="note">
 		<i class="fas fa-flask" aria-hidden="true"></i>
 		<span><strong>Playtest results.</strong> The Tournament module is in open playtesting, so records and standings shown here may be incomplete or wrong. Check them before relying on or sharing them.</span>
 	</div>

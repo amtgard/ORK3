@@ -21,6 +21,12 @@ class Model_Tournament extends Model
         return $this->Tournament->CreateTournament($request);
     }
 
+    public function can_create_tournament($request)
+    {
+        $r = $this->Tournament->CanCreateTournament($request);
+        return ($r['Status'] ?? 1) == 0 && !empty($r['Detail']);
+    }
+
     public function delete_tournament($request)
     {
         return $this->Tournament->DeleteTournament($request);
@@ -71,6 +77,16 @@ class Model_Tournament extends Model
         return $this->Tournament->GetParticipants($request);
     }
 
+    public function get_draw_plan($request)
+    {
+        return $this->Tournament->GetDrawPlan($request);
+    }
+
+    public function get_seed_orders()
+    {
+        return $this->Tournament->GetSeedOrders([]);
+    }
+
     public function get_matches($request)
     {
         return $this->Tournament->GetMatches($request);
@@ -109,6 +125,11 @@ class Model_Tournament extends Model
     public function remove_registrant($request)
     {
         return $this->Tournament->RemoveRegistrant($request);
+    }
+
+    public function link_registrant($request)
+    {
+        return $this->Tournament->LinkRegistrant($request);
     }
 
     public function register_team($request)
@@ -171,6 +192,11 @@ class Model_Tournament extends Model
         return $this->Tournament->CreateRoundRobinTiebreaker($request);
     }
 
+    public function end_swiss_after_round($request)
+    {
+        return $this->Tournament->EndSwissAfterRound($request);
+    }
+
     public function decline_round_robin_tiebreaker($request)
     {
         return $this->Tournament->DeclineRoundRobinTiebreaker($request);
@@ -189,6 +215,11 @@ class Model_Tournament extends Model
     public function undo_ironman_fight($request)
     {
         return $this->Tournament->UndoIronmanFight($request);
+    }
+
+    public function correct_ironman_fight($request)
+    {
+        return $this->Tournament->CorrectIronmanFight($request);
     }
 
     public function complete_bracket($request)
@@ -219,6 +250,11 @@ class Model_Tournament extends Model
     public function auth_check($request)
     {
         return $this->Tournament->CheckAuth($request);
+    }
+
+    public function get_viewer_access($request)
+    {
+        return $this->Tournament->GetViewerAccess($request);
     }
 
     public function save_standings_points($request)
@@ -290,14 +326,9 @@ class Model_Tournament extends Model
         return $this->Tournament->GetTournamentEventLabel($tournament_id);
     }
 
-    public function get_standings_points($tournament_id)
+    public function get_tournament_standings($request)
     {
-        return $this->Tournament->GetStandingsPoints($tournament_id);
-    }
-
-    public function get_standings($bracket_id)
-    {
-        return $this->Tournament->GetStandings(['BracketId' => $bracket_id]);
+        return $this->Tournament->GetTournamentStandings($request);
     }
 
     public function get_bracket_placements($bracket_id)

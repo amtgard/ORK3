@@ -159,47 +159,48 @@
         if (text !== undefined) n.textContent = text;
         return n;
     }
-    function nextPow2(n) { var p = 1; while (p < n) p *= 2; return p; }
-    function drawSlots(eff) { return Math.max(4, nextPow2(eff)); }   // slots drawn for a draft of extent eff
-    function byPid(a, b) { return (parseInt(a.ParticipantId, 10) || 0) - (parseInt(b.ParticipantId, 10) || 0); }
+    // Draw sizes and seed orders come from the server (Tournament::GetSeedOrders):
+    // slots → seeds, consumed two at a time as round-1 pairings.
+    function fitSlots(n) {
+        return Object.keys(TnConfig.seedOrders || {}).map(Number).sort(function (a, b) { return a - b; })
+            .filter(function (s) { return s >= n; })[0] || 0;
+    }
+    function drawSlots(eff) { return fitSlots(Math.max(4, eff)); }   // slots drawn for a draft of extent eff
 
-    // JS port of Tournament::bracket_seed_order — standard order (8 → [1,8,4,5,2,7,3,6]),
-    // consumed two at a time as round-1 pairings. Must stay identical to the PHP.
-    function seedOrder(slots) {
-        var rounds = Math.round(Math.log(Math.max(1, slots)) / Math.LN2), seeds = [1];
-        for (var r = 0; r < rounds; r++) {
-            var next = [], sum = seeds.length * 2 + 1;
-            seeds.forEach(function (s) { next.push(s); next.push(sum - s); });
-            seeds = next;
-        }
-        return seeds;
+    // seat → participant, from the server's DraftSeat (Tournament::GetParticipants); own
+    // optimistic writes set it on the rows they touch.
+    function seatMap(participants) {
+        var seats = {};
+        participants.forEach(function (p) {
+            var s = parseInt(p.DraftSeat, 10) || 0;
+            if (s > 0) seats[s] = p;
+        });
+        return seats;
     }
 
-    // seed → participant. Mirrors Tournament::quick_seed_order (before gaps close): seeded
-    // entrants keep their seat (duplicate → lower ParticipantId wins), seed-0 entrants take the
-    // lowest empty seats by ParticipantId.
-    function seatEntrants(participants) {
-        var seats = {}, unseeded = [];
-        participants.slice().sort(byPid).forEach(function (p) {
-            var s = parseInt(p.Seed, 10) || 0;
-            if (s > 0 && !seats[s]) seats[s] = p; else unseeded.push(p);
-        });
-        var s = 1;
-        unseeded.forEach(function (p) { while (seats[s]) s++; seats[s] = p; });
-        return seats;
+    // Rows patched in by other add paths carry no DraftSeat yet: refetch, once per set of rows.
+    var _seatAsked = {};     // bracketId → ids already asked for
+    function fetchMissingSeats(bid, parts) {
+        var ids = parts.filter(function (p) { return !(parseInt(p.DraftSeat, 10) > 0); })
+            .map(function (p) { return p.ParticipantId; }).join(',');
+        if (!ids || _seatAsked[bid] === ids) return;
+        _seatAsked[bid] = ids;
+        window.tnRefreshAndRender(bid, true, true);   // forced: an open editor reopens on the new seats
     }
 
     function lowestEmptySeat() {
         for (var s = 1; s <= _ctx.eff; s++) if (!_ctx.seats[s]) return s;
-        return 0;
+        return _ctx.extra || 0;   // a full draw: the one-more seat below the tree
     }
+    // A seat that can be filled: one inside the draw, or the one-more seat of a full draw.
+    function seatOpen(seed) { return seed <= _ctx.eff || (!!_ctx.extra && seed === _ctx.extra); }
 
     function isDraft(bd) {
         return isQuickSetup(bd && bd.Bracket) && Array.isArray(bd.Matches) && bd.Matches.length === 0;
     }
 
     function draftMatches(bracketId, slots) {
-        var order = seedOrder(slots), ms = [], o = 1;
+        var order = (TnConfig.seedOrders || {})[slots] || [], ms = [], o = 1;
         var rounds = Math.round(Math.log(slots) / Math.LN2);
         for (var i = 0; i < order.length; i += 2) {
             ms.push({ MatchId: 'qb-' + bracketId + '-1-' + (i / 2 + 1), BracketId: bracketId, Round: 1, Match: i / 2 + 1, Order: o++,
@@ -222,8 +223,9 @@
         if (_ed) closeEditor(true);
         delete _held[bracketId];   // this paint is the one a held repaint was waiting for
         var b = bd.Bracket, parts = (bd.Participants || []).slice();
-        var seats = seatEntrants(parts);
-        _ctx = { bracketId: bracketId, bd: bd, seats: seats, eff: drawExtent(b, parts, seats), placed: parts.length,
+        var seats = seatMap(parts);
+        var ext = draftExtent(b, parts, seats);
+        _ctx = { bracketId: bracketId, bd: bd, seats: seats, eff: ext.eff, full: ext.full, extra: ext.extra, placed: parts.length,
             canEdit: !!TnConfig.canManage, method: b.Method, container: container };
 
         container.appendChild(buildToolbar(b, bracketId));
@@ -231,7 +233,9 @@
         var pMap = {};
         parts.forEach(function (p) { pMap[p.ParticipantId] = p; });
         renderTree(container, draftMatches(bracketId, drawSlots(_ctx.eff)), pMap);
+        if (_ctx.extra) container.appendChild(buildExtraSeat());
         if (_ctx.canEdit) afterRender(container, bracketId);
+        fetchMissingSeats(bracketId, parts);
     }
 
     function maxSeatOf(seats) {
@@ -240,9 +244,31 @@
         return m;
     }
     function drawExtent(b, parts, seats) { return Math.max(parseInt(b.DrawSize, 10) || 0, parts.length, maxSeatOf(seats)); }
+    // The draw keeps its real size (eff). Once it is full, one more seat (extra = eff + 1) is
+    // offered BELOW the tree so a walk-up can be added right here; the server takes the seat
+    // after the last, and Start sizes the draw to everyone placed. It never resizes the tree.
+    function draftExtent(b, parts, seats) {
+        var eff = drawExtent(b, parts, seats);
+        var full = !!TnConfig.canManage && eff > 0 && parts.length >= eff;
+        return { eff: eff, full: full, extra: full ? eff + 1 : 0 };
+    }
+    // Pure layout of a draft (tests): the tree's slot count, its first-round seed pairs, the one-more seat.
+    function draftLayout(b, parts) {
+        var ext = draftExtent(b, parts, seatMap(parts)), slots = drawSlots(ext.eff);
+        var round1 = draftMatches(0, slots).filter(function (m) { return m.Round === 1; }).map(function (m) { return m._qbSeeds; });
+        return { eff: ext.eff, full: ext.full, extra: ext.extra, slots: slots, round1: round1 };
+    }
+    function buildExtraSeat() {
+        var box = el('div', 'tn-qb-extra');
+        box.appendChild(el('p', 'tn-qb-note', 'The draw is full. One more fighter can go in seat ' + _ctx.extra + '; Start then sizes the draw to everyone placed.'));
+        var hit = el('div', 'tn-bv-match tn-qb-match');
+        hit.appendChild(buildSeatLine(_ctx.extra));
+        box.appendChild(hit);
+        return box;
+    }
 
     // What Start will actually run when it differs from the drawn seats (spec "close gaps").
-    // Start compacts the N placed fighters into nextPow2(N) slots with byes to the top seeds.
+    // Start compacts the N placed fighters into the smallest draw that fits them with byes to the top seeds.
     // Shown when that slot count differs from the drawn one (e.g. 3 in an 8 shows seeds 2 and 3
     // facing byes, but Start gives seed 1 the bye and pairs 2 v 3), or when seats 1..N have a gap.
     function runNote() {
@@ -250,7 +276,7 @@
         if (n < (_ctx.method === 'double' ? 3 : 2)) return '';
         var gap = false;
         for (var s = 1; s <= n; s++) if (!_ctx.seats[s]) { gap = true; break; }
-        var slots = nextPow2(Math.max(n, 2)), byes = slots - n;
+        var slots = fitSlots(Math.max(n, 2)), byes = slots - n;
         if (!gap && slots === drawSlots(_ctx.eff)) return '';
         return 'Start seats ' + n + ' fighters in ' + (slots === 8 ? 'an ' : 'a ') + slots + '-slot draw'
             + (byes === 1 ? ' \u2014 bye to seed 1' : byes > 1 ? ' \u2014 byes to seeds 1\u2013' + byes : '');
@@ -262,7 +288,8 @@
         badge.innerHTML = '<i class="fas fa-bolt"></i> Quick Bracket';
         bar.appendChild(badge);
         var method = (TnConfig.methodLabels || {})[b.Method] || b.Method;
-        bar.appendChild(el('span', 'tn-qb-count', method + ' · ' + _ctx.placed + ' of ' + _ctx.eff + ' placed'));
+        bar.appendChild(el('span', 'tn-qb-count', method + ' · ' + _ctx.placed + ' of ' + _ctx.eff + ' placed'
+            + (_ctx.full ? ' · draw full, room for one more below' : '')));
         if (!_ctx.canEdit) return bar;
 
         var shuffleBtn = el('button', 'tn-btn tn-btn-outline tn-btn-sm');
@@ -310,7 +337,7 @@
         var c = _ctx, line = el('div', 'tn-bv-slot tn-qb-line');
         line.dataset.seed = seed;
         line.appendChild(seedChip(seed));
-        if (seed > c.eff) {
+        if (seed > c.eff && seed !== c.extra) {
             line.classList.add('tn-bv-bye', 'tn-qb-fixed-bye');
             line.appendChild(el('span', '', 'Bye'));
             return line;
@@ -340,7 +367,7 @@
         var hint = '';
         if (!c.canEdit) line.classList.add('tn-qb-ro');   // spectator: no prompt, no pointer
         else if (c.placed === 0 && seed === 1) hint = 'Type to search for player';
-        else if (c.placed >= 2) hint = 'Leave empty for a bye, or type a name';
+        else if (c.placed >= 2) hint = 'Type a name, or leave empty (byes go to the top seeds)';
         line.appendChild(el('span', 'tn-qb-hint', hint));
         if (c.canEdit) {
             line.tabIndex = 0;
@@ -444,9 +471,10 @@
     function patchDraw(bid) {
         var c = _ctx;
         if (!c || c.bracketId !== bid || !c.container || !c.container.isConnected) { _held[bid] = true; return; }
-        var parts = c.bd.Participants || [], seats = seatEntrants(parts), eff = drawExtent(c.bd.Bracket, parts, seats);
-        if (drawSlots(eff) !== drawSlots(c.eff)) { _held[bid] = true; return; }   // draw resized: repaint on close
-        c.seats = seats; c.eff = eff; c.placed = parts.length;
+        var parts = c.bd.Participants || [], seats = seatMap(parts), ext = draftExtent(c.bd.Bracket, parts, seats), eff = ext.eff;
+        // Draw resized, or the one-more seat appears/goes: repaint on close.
+        if (drawSlots(eff) !== drawSlots(c.eff) || ext.extra !== c.extra) { _held[bid] = true; return; }
+        c.seats = seats; c.eff = eff; c.full = ext.full; c.extra = ext.extra; c.placed = parts.length;
         var bar = c.container.querySelector('.tn-qb-toolbar');
         if (bar) bar.parentNode.replaceChild(buildToolbar(c.bd.Bracket, bid), bar);
         c.container.querySelectorAll('.tn-qb-line').forEach(function (line) {
@@ -680,7 +708,7 @@
         delete _dirty[bid];
         delete _held[bid];
         closeEditor();
-        var temp = { ParticipantId: -seed, Seed: seed, Alias: item.Alias, Persona: item.kind === 'player' ? item.label : '',
+        var temp = { ParticipantId: -seed, Seed: seed, DraftSeat: seed, Alias: item.Alias, Persona: item.kind === 'player' ? item.label : '',
             MundaneId: item.MundaneId || 0, _pending: true };
         bd.Participants = (bd.Participants || []).concat([temp]);
         _focusNext[bid] = true;
@@ -704,7 +732,7 @@
             var have = (bd.Participants || []).some(function (p) { return (parseInt(p.ParticipantId, 10) || 0) === pid; });
             if (pid && !have) {
                 bd.Participants = (bd.Participants || []).concat([{ ParticipantId: pid, ParticipantNumber: d.participantNumber,
-                    Seed: seed, Alias: item.Alias, Persona: temp.Persona, MundaneId: temp.MundaneId }]);
+                    Seed: seed, DraftSeat: seed, Alias: item.Alias, Persona: temp.Persona, MundaneId: temp.MundaneId }]);
             }
             settle(bid);
         });
@@ -715,7 +743,7 @@
         // An editor that was open when the draw re-rendered (own placement, peer change, refresh).
         if (_restore && _restore.bracketId === bracketId) {
             var r = _restore;
-            if (!_ctx.seats[r.seed] && r.seed <= _ctx.eff) {
+            if (!_ctx.seats[r.seed] && seatOpen(r.seed)) {
                 var same = container.querySelector('.tn-qb-empty[data-seed="' + r.seed + '"]');
                 if (same) { openEditor(same, r.seed, r.value, r); return; }
             } else {
@@ -762,7 +790,7 @@
         var order = [];
         for (var s = 1; s <= max; s++) order.push(seatToPid[s] || 0);
         (bd.Participants || []).forEach(function (p) {   // optimistic
-            for (var k = 1; k <= max; k++) if (seatToPid[k] === p.ParticipantId) p.Seed = k;
+            for (var k = 1; k <= max; k++) if (seatToPid[k] === p.ParticipantId) p.Seed = p.DraftSeat = k;
         });
         window.tnRenderBracketViz(bid);
         post('TournamentAjax/bracket/' + bid + '/reorder', { TournamentId: TnConfig.tournamentId, Order: JSON.stringify(order) })
@@ -868,8 +896,6 @@
         renderDraft: renderDraft,
         buildDraftBox: buildDraftBox,
         _post: post,
-        _seatEntrants: seatEntrants,
-        _seedOrder: seedOrder,
         teardown: teardown,
         isEditing: isEditing,
         holdRepaint: holdRepaint,
@@ -885,6 +911,7 @@
             getHeld: function () { return _held; },
             pick: pick,
             runNote: runNote,
+            draftLayout: draftLayout,
             getSwapSrc: function () { return _swapSrc; },
             setSwapSrc: function (v) { _swapSrc = v; }
         }

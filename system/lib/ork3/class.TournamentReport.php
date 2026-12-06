@@ -439,8 +439,8 @@ class TournamentReport extends Ork3
 		           COUNT(DISTINCT p.bracket_id)    AS brackets_entered,
 		           SUM((m.participant_1_id=p.participant_id AND m.result IN ($p1w))
 		             OR (m.participant_2_id=p.participant_id AND m.result IN ($p2w))) AS wins,
-		           SUM((m.participant_1_id=p.participant_id AND m.result IN ($p2w))
-		           OR (m.participant_2_id=p.participant_id AND m.result IN ($p1w))) AS losses,
+		           SUM(b.method <> 'ironman' AND ((m.participant_1_id=p.participant_id AND m.result IN ($p2w))
+		           OR (m.participant_2_id=p.participant_id AND m.result IN ($p1w)))) AS losses,
 		           SUM(b.method <> 'ironman' AND ((m.participant_1_id=p.participant_id AND m.result IN ($p1w))
 		             OR (m.participant_2_id=p.participant_id AND m.result IN ($p2w)))) AS rated_wins,
 		           SUM(b.method <> 'ironman' AND ((m.participant_1_id=p.participant_id AND m.result IN ($p2w))
@@ -505,10 +505,11 @@ FROM " . DB_PREFIX . "participant p
 
         // Upset wins: won a match where opponent's snapshot warrior_level >= mine + 3.
         // A 0/absent snapshot is "unknown" (see #91): require both levels > 0 so an
-        // unknown baseline never fires a phantom upset.
+        // unknown baseline never fires a phantom upset. Ironman fights are left out, as
+        // they are from wins and losses (their loser is recorded only some of the time).
         $usql = "SELECT pm.mundane_id, COUNT(*) AS upsets
 		         FROM " . DB_PREFIX . "match m
-		           JOIN " . DB_PREFIX . "bracket b ON b.bracket_id=m.bracket_id AND b.participants='individual'
+		           JOIN " . DB_PREFIX . "bracket b ON b.bracket_id=m.bracket_id AND b.participants='individual' AND b.method <> 'ironman'
 		           JOIN " . DB_PREFIX . "tournament t ON t.tournament_id=b.tournament_id
 		           JOIN " . DB_PREFIX . "participant pw ON pw.participant_id = (CASE WHEN m.result IN ($p1w) THEN m.participant_1_id WHEN m.result IN ($p2w) THEN m.participant_2_id END)
 		           JOIN " . DB_PREFIX . "participant pl ON pl.participant_id = (CASE WHEN m.result IN ($p1w) THEN m.participant_2_id WHEN m.result IN ($p2w) THEN m.participant_1_id END)
@@ -933,8 +934,8 @@ FROM " . DB_PREFIX . "tournament t
 		                  pm.mundane_id, mn.persona, MAX(p.warrior_level) AS wl,
 		                  SUM((m.participant_1_id=p.participant_id AND m.result IN ($p1w))
 		                    OR (m.participant_2_id=p.participant_id AND m.result IN ($p2w))) AS wins,
-		                  SUM((m.participant_1_id=p.participant_id AND m.result IN ($p2w))
-		                    OR (m.participant_2_id=p.participant_id AND m.result IN ($p1w))) AS losses,
+		                  SUM(b.method <> 'ironman' AND ((m.participant_1_id=p.participant_id AND m.result IN ($p2w))
+		                    OR (m.participant_2_id=p.participant_id AND m.result IN ($p1w)))) AS losses,
 		                  SUM(b.method <> 'ironman' AND ((m.participant_1_id=p.participant_id AND m.result IN ($p1w))
 		                    OR (m.participant_2_id=p.participant_id AND m.result IN ($p2w)))) AS rated_wins,
 		                  SUM(b.method <> 'ironman' AND ((m.participant_1_id=p.participant_id AND m.result IN ($p2w))

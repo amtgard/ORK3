@@ -241,6 +241,16 @@ class Report extends Ork3
             $limit = " limit " . (int)$request['Limit'];
         }
 
+        // The entrant rows are only needed to filter by who competed. Joining them always
+        // multiplies every tournament by its roster before the per-tournament counts run,
+        // which stalls the unfiltered list (and the page holding the session) for minutes.
+        $entrantJoin = '';
+        if (valid_id($request['ParticipantMundaneId']) || valid_id($request['ParticipantUnitId'])
+            || valid_id($request['ParticipantParkId']) || valid_id($request['ParticipantKingdomId'])) {
+            $entrantJoin = " left join " . DB_PREFIX . "participant p on p.tournament_id = t.tournament_id
+								left join " . DB_PREFIX . "participant_mundane pm on pm.participant_id = p.participant_id";
+        }
+
         $sql = "select t.*, k.name as kingdom_name, k.parent_kingdom_id, park.name as park_name, e.name as event_name, d.event_id as ecd_event_id, d.event_start,
 						(SELECT COUNT(*) FROM " . DB_PREFIX . "bracket b WHERE b.tournament_id = t.tournament_id) as bracket_count,
 						(SELECT COUNT(DISTINCT CASE WHEN pm2.mundane_id > 0 THEN CONCAT('m', pm2.mundane_id) WHEN p2.participant_number > 0 THEN CONCAT('a', p2.participant_number) END)
@@ -250,8 +260,7 @@ class Report extends Ork3
 					from " . DB_PREFIX . "tournament t
 						left join " . DB_PREFIX . "event_calendardetail d on d.event_calendardetail_id = t.event_calendardetail_id
 							left join " . DB_PREFIX . "event e on d.event_id = e.event_id
-						left join " . DB_PREFIX . "participant p on p.tournament_id = t.tournament_id
-							left join " . DB_PREFIX . "participant_mundane pm on pm.participant_id = p.participant_id
+						$entrantJoin
 						left join " . DB_PREFIX . "kingdom k on t.kingdom_id = k.kingdom_id
 						left join " . DB_PREFIX . "park park on t.park_id = park.park_id
 					where

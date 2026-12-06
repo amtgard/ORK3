@@ -7,9 +7,24 @@
 -- before dedup runs `UPDATE ... SET method='points' WHERE method='score'`; with
 -- sql_mode off, updating to a not-yet-valid enum value silently stores '' and
 -- corrupts the row. Keep this lexical ordering.
-ALTER TABLE ork_bracket
-  MODIFY method enum('single','double','swiss','round-robin','ironman','score','points')
-    NOT NULL DEFAULT 'single';
+--
+-- RE-RUN SAFETY: 2026-05-28-dedup-score-into-points.sql drops 'score' from this enum right
+-- after. Re-applying this MODIFY later would quietly put 'score' back (schema drift), so it
+-- only runs while 'points' is not yet a member.
+SET @has_points := (
+  SELECT COUNT(*) FROM information_schema.columns
+  WHERE table_schema = DATABASE()
+    AND table_name = 'ork_bracket'
+    AND column_name = 'method'
+    AND COLUMN_TYPE LIKE "%'points'%"
+);
+SET @sql := IF(@has_points = 0,
+  'ALTER TABLE ork_bracket MODIFY method enum(''single'',''double'',''swiss'',''round-robin'',''ironman'',''score'',''points'') NOT NULL DEFAULT ''single''',
+  'SELECT ''method enum already carries points; skipping'' AS note'
+);
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
 
 ALTER TABLE ork_bracket
   ADD COLUMN IF NOT EXISTS point_rounds int(11) NULL AFTER best_of,

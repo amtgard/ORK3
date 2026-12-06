@@ -203,7 +203,7 @@ class Controller_Reports extends Controller
         // Require a Kingdom or Park scope: an unscoped/AllTime report fans placement
         // resolution across every bracket in the program and is admin-only.
         $_uid = isset($this->session->user_id) ? (int)$this->session->user_id : 0;
-        $_isOrkAdmin = $_uid > 0 && Ork3::$Lib->authorization->HasAuthority($_uid, AUTH_ADMIN, 0, AUTH_ADMIN);
+        $_isOrkAdmin = $_uid > 0 && $this->Authorization->has_authority($_uid, AUTH_ADMIN, 0, AUTH_ADMIN);
         if ($type === '' && !$_isOrkAdmin) {
             header('Location: ' . UIR);
             exit;

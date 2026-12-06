@@ -572,16 +572,17 @@ class Controller_Event extends Controller
             && ($this->Authorization->has_authority($uid, AUTH_EVENT, $event_id, AUTH_EDIT) || $uid_staff_can_manage || $uid_staff_can_schedule);
         $this->data['CanManageFeast'] = $uid > 0
             && ($this->Authorization->has_authority($uid, AUTH_EVENT, $event_id, AUTH_EDIT) || $uid_staff_can_manage || $uid_staff_can_feast);
-        // Add Tournament mirrors Tournament::CreateTournament: the occurrence's host park
-        // (its kingdom is derived from the park, and park authority already inherits
-        // kingdom authority), else the event's kingdom. Event authority alone is
-        // deliberately not a create path there, so it is not one here either.
+        // Add Tournament: ask the domain about the scope the modal submits, which is the
+        // occurrence's host park alone (its kingdom is derived), else the event's kingdom.
         $tnHostParkId    = $atParkId ?: (int)($info['ParkId'] ?? 0);
-        $tnHostKingdomId = (int)($info['KingdomId'] ?? 0);
+        $tnHostKingdomId = $tnHostParkId > 0 ? 0 : (int)($info['KingdomId'] ?? 0);
+        $this->load_model('Tournament');
         $this->data['CanAddTournament'] = $uid > 0 && $detail_id > 0
-            && ($tnHostParkId > 0
-                ? $this->Authorization->has_authority($uid, AUTH_PARK, $tnHostParkId, AUTH_EDIT)
-                : ($tnHostKingdomId > 0 && $this->Authorization->has_authority($uid, AUTH_KINGDOM, $tnHostKingdomId, AUTH_EDIT)));
+            && $this->Tournament->can_create_tournament([
+                'Token'     => (string)($this->session->token ?? ''),
+                'KingdomId' => $tnHostKingdomId,
+                'ParkId'    => $tnHostParkId,
+            ]);
 
         $occurrencePage = $this->Event->get_occurrence_page_data(
             $event_id,
