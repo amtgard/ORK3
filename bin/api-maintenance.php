@@ -15,11 +15,20 @@
  * 6.6); ApiKey::expire_pending_requests() (revokes acting-key requests the owner did not answer
  * in 7 days, writes the key.request_expired audit row and tells the owner); ApiIdempotency::
  * purge_expired(); the respondent purge below; ApiActorSession::purge_stale() (the crash
- * backstop for actor sessions); and the database clock check (CL-P3D): every "today" rule of the
- * API reads the database clock as UTC, so the step fails (exit 1) when NOW() is more than a
- * minute off UTC_TIMESTAMP(). Run it alone after a deploy or a database move:
+ * backstop for actor sessions); and the database clock check (CL-P3D, Phase 3 gate F-5), two steps:
+ * every "today" rule of the API reads the database clock as UTC, so the first fails when NOW() is
+ * more than a minute off UTC_TIMESTAMP(); PHP writes times (an `expires_at`) that the database
+ * compares with NOW(), so the second fails when the database's UNIX_TIMESTAMP() is more than a
+ * minute off PHP's time() (host skew). Run it alone after a deploy or a database move, and treat
+ * it as a deploy gate (a non-zero exit stops the deploy), not a log line:
  *
  *     php bin/api-maintenance.php --only=db-clock
+ *
+ * Any failed step makes the run exit 1 and writes one `api-maintenance: <step> FAILED (...)` line
+ * to the PHP error log (stderr in the CLI, so the cron line's 2>&1 keeps it), so a log alert can
+ * find it. PHP itself runs on America/Chicago (config) while the database is UTC: a domain rule
+ * comparing a PHP date() string with NOW() is hours off by design (RT-36); this check does not
+ * flag that, only a database that is not UTC or a host clock that drifted.
  *
  * Nothing checks the clock at boot: a per-request query would cost every call, and a failing
  * check there could only refuse requests.
@@ -69,6 +78,24 @@ function api_maintenance_check_db_clock(?callable $offset = null): int
 }
 
 /**
+ * Phase 3 gate F-5: the database host's clock (UNIX_TIMESTAMP(), independent of time_zone) against PHP's time(). Returns the
+ * skew in seconds (database minus PHP); throws when it is more than API_MAINTENANCE_DB_CLOCK_TOLERANCE, so the step fails.
+ *
+ * @param callable|null $dbUnix test seam: fn(): int, replacing ApiDataAwards::db_unix_time()
+ * @param callable|null $phpNow test seam: fn(): int, replacing time()
+ */
+function api_maintenance_check_db_host_skew(?callable $dbUnix = null, ?callable $phpNow = null): int
+{
+    $db = $dbUnix !== null ? (int)$dbUnix() : (new ApiDataAwards())->db_unix_time();
+    $php = $phpNow !== null ? (int)$phpNow() : time();
+    $skew = $db - $php;
+    if (abs($skew) > API_MAINTENANCE_DB_CLOCK_TOLERANCE) {
+        throw new \RuntimeException('the database host clock is ' . $skew . ' seconds off the PHP host clock; API v2 expiry times need the two to agree (NTP)');
+    }
+    return $skew;
+}
+
+/**
  * The operation ids of the routes flagged `x-ork-audit: respondent` (compiled to `audit => 'respondent'`).
  *
  * @param array|null $routes test seam: a route table in the shape of orkservice/Api/generated/routes.v2.php
@@ -106,7 +133,10 @@ function api_maintenance_purge_respondent_idempotency(): int
 function api_maintenance_run(string $only = '', ?array $steps = null): array
 {
     $respondent = ['respondent idempotency rows purged' => fn () => api_maintenance_purge_respondent_idempotency()];
-    $clock = ['database clock offset seconds' => fn () => api_maintenance_check_db_clock()];
+    $clock = [
+        'database clock offset seconds' => fn () => api_maintenance_check_db_clock(),
+        'database host skew seconds' => fn () => api_maintenance_check_db_host_skew(),
+    ];
     $steps ??= match ($only) {
         'actor-sessions' => ['actor sessions purged' => fn () => (new ApiActorSession())->purge_stale()],
         'respondent-idempotency' => $respondent,
@@ -128,6 +158,8 @@ function api_maintenance_run(string $only = '', ?array $steps = null): array
         } catch (\Throwable $e) {
             $failed++;
             $parts[] = $label . ' FAILED (' . get_class($e) . ': ' . $e->getMessage() . ')';
+            // Phase 3 gate F-5: the exit status alone goes unnoticed inside a cron line; one clear line in the error log.
+            error_log('api-maintenance: ' . $label . ' FAILED (' . get_class($e) . ': ' . $e->getMessage() . ')');
         }
     }
     return ['line' => implode(', ', $parts), 'failed' => $failed];
