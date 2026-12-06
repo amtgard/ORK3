@@ -22,6 +22,9 @@ class ApiKey extends Ork3
 {
     /** The identity provider's scope: an ORK admin owns such a key, and it always carries allowed IP ranges (CL-P3D). */
     public const IDP_SCOPE = 'idp:integration';
+    /** Widest allowed range of an idp:integration key (Phase 3 gate F-1): a /16 for IPv4, a /48 site for IPv6. */
+    public const IDP_MIN_PREFIX_V4 = 16;
+    public const IDP_MIN_PREFIX_V6 = 48;
 
     private const BASE62 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
     private const KEY_RE = '/^ork_(pk|sk)_(live|test)_([0-9A-Za-z]{12})_([0-9A-Za-z]{32})\z/';
@@ -854,9 +857,21 @@ class ApiKey extends Ork3
                 }
             }
         }
-        if (in_array(self::IDP_SCOPE, $scopes, true) && !$ips) {
+        if (in_array(self::IDP_SCOPE, $scopes, true)) {
             // The identity provider calls from known servers: the key works only from them (CL-P3D, W-24 gate note).
-            return $bad('allowed_ips', 'A key with ' . self::IDP_SCOPE . ' needs at least one allowed IP range');
+            if (!$ips) {
+                return $bad('allowed_ips', 'A key with ' . self::IDP_SCOPE . ' needs at least one allowed IP range');
+            }
+            // Phase 3 gate F-1: a range that covers a large part of the internet (0.0.0.0/0, ::/0, a /8) meets "has a
+            // range" while defeating it. Every range must be at least as narrow as a /16 (IPv4) or a /48 (IPv6 site).
+            foreach ($ips as $cidr) {
+                [$addr, $prefix] = explode('/', $cidr, 2);
+                $min = strpos($addr, ':') !== false ? self::IDP_MIN_PREFIX_V6 : self::IDP_MIN_PREFIX_V4;
+                if ((int)$prefix < $min) {
+                    return $bad('allowed_ips', 'A key with ' . self::IDP_SCOPE . ' allows IPv4 ranges of /' . self::IDP_MIN_PREFIX_V4
+                        . ' or narrower and IPv6 ranges of /' . self::IDP_MIN_PREFIX_V6 . ' or narrower');
+                }
+            }
         }
 
         return ['spec' => [

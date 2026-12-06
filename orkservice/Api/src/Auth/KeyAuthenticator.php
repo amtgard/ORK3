@@ -88,8 +88,9 @@ final class KeyAuthenticator
         $this->checkIp($request, $key);
 
         // Owner state is read (fresh, every request) only where 5.2 makes it matter: an acting key
-        // is the owner's standing credential, and admin:* needs an owner who is still an admin and
-        // not restricted (R-30). Any other key does not depend on its owner's account state.
+        // is the owner's standing credential, and admin:* and idp:integration need an owner who is
+        // still an admin and not restricted (R-30, Phase 3 gate F-1). Any other key does not depend
+        // on its owner's account state.
         $owner = (int) ($key['owner_mundane_id'] ?? 0);
         $acting = !empty($key['acts_as_owner']);
         $hasAdminScope = PrincipalFactory::hasAdminScope($key);
