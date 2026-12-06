@@ -216,6 +216,42 @@ final class OrgFixture
         return $id;
     }
 
+    /**
+     * Overwrite identity columns of a fixture player (persona, given_name,
+     * surname, email, restricted) — e.g. an empty persona for disclosure tests.
+     *
+     * @param array<string, string|int> $cols
+     */
+    public function updatePlayer(int $mundaneId, array $cols): void
+    {
+        $allowed = ['persona', 'given_name', 'surname', 'email', 'restricted'];
+        $sets = [];
+        $args = [];
+        foreach ($cols as $col => $value) {
+            if (!in_array($col, $allowed, true)) {
+                throw new InvalidArgumentException('updatePlayer: unsupported column ' . $col);
+            }
+            $sets[] = $col . ' = ?';
+            $args[] = $value;
+        }
+        if ($sets === [] || !in_array($mundaneId, $this->mundaneIds, true)) {
+            throw new InvalidArgumentException('updatePlayer: nothing to set, or not a fixture player');
+        }
+        $args[] = $mundaneId;
+        $this->pdo->prepare(
+            'UPDATE ' . DB_PREFIX . 'mundane SET ' . implode(', ', $sets) . ' WHERE mundane_id = ?'
+        )->execute($args);
+    }
+
+    /** The email ORK holds for a fixture player. */
+    public function playerEmail(int $mundaneId): string
+    {
+        $stmt = $this->pdo->prepare('SELECT email FROM ' . DB_PREFIX . 'mundane WHERE mundane_id = ?');
+        $stmt->execute([$mundaneId]);
+
+        return (string) $stmt->fetchColumn();
+    }
+
     /** Raw consent row, bypassing the store, for read-back assertions. */
     public function rawConsent(int $mundaneId): ?array
     {

@@ -1,0 +1,353 @@
+<?php
+
+/*************************************************************************
+ * OrgPublic — the ANONYMOUS-SAFE read projection of org structure.
+ *
+ * Feeds the OGRE org_roster / org_chart blocks and the profile pill. Every
+ * public method returns only what an anonymous visitor may see; nothing it
+ * returns can reveal what the disclosure rules withhold:
+ *
+ *   - Restricted players are omitted entirely (manual holders, derived
+ *     Monarchs, and SeatsForPlayer). A restricted Monarch leaves the seat
+ *     vacant.
+ *   - Names go through OrgDisclosure::ResolveName with the player's consent
+ *     and the seat's public_office flag; a holder with no publishable name
+ *     (empty primary) is dropped.
+ *   - Contact goes through OrgDisclosure::ResolveContact and is always
+ *     returned ENCODED (OrgDisclosure::EncodeEmail), never as a raw address.
+ *     A personal address is only ever read for an opted-in holder's
+ *     contact_mode 'personal'. Derived (Monarch) holders publish no personal
+ *     contact; the seat's role address may still show.
+ *   - Output never carries mundane_id, raw email, given/surname (other than
+ *     through ResolveName), restricted flags, consent values or tokens.
+ *
+ * profile_url is the APP-RELATIVE route 'Player/profile/{id}' (no UIR
+ * prefix): the template prefixes UIR, as the front-door blocks do for every
+ * other ORK link. Keeping it relative keeps cached payloads host-agnostic.
+ * The route necessarily embeds the player id — the same id every public
+ * ORK profile link carries — and is built only for non-restricted players.
+ *
+ * Queries are batched: Roster/Chart make at most five statements (bodies,
+ * seats, current holders, kingdom monarchs when a derived seat is shown,
+ * consent), whatever the number of holders. SeatsForPlayer makes one.
+ *
+ * Caching is the caller's job (the block partials): read
+ * CmsRenderCache::OrgVersion() BEFORE calling Roster/Chart and key the
+ * payload with OrgRosterKey/OrgChartKey, per the reader contract there.
+ * OrgManage busts the version on every write.
+ *
+ * Not JSON-whitelisted (orkservice/Json/index.php), and need not be: every
+ * public method is already the public projection. No SQL here.
+ *************************************************************************/
+
+class OrgPublic
+{
+    private const PROFILE_ROUTE = 'Player/profile/';
+
+    /** @var OrgStore|null */
+    private $_store;
+
+    /**
+     * startup.php instantiates every lib with no arguments; tests may inject
+     * a store.
+     */
+    public function __construct(?OrgStore $store = null)
+    {
+        $this->_store = $store;
+    }
+
+    /**
+     * Staff listing grouped by body.
+     *
+     * @param array $opts body_slugs (string[], empty = all), show_vacant (bool,
+     *                    default false); anything else is ignored
+     * @return array list of ['body' => ['name','slug'], 'seats' => list of
+     *               ['seat_id','title','contact','vacant','holders' => list of
+     *               ['primary','secondary','photo','bio','contact','profile_url']]]
+     */
+    public function Roster(string $scopeType = 'global', int $scopeId = 0, array $opts = array()): array
+    {
+        $showVacant = !empty($opts['show_vacant']);
+        $data = $this->_load($scopeType, $scopeId, $opts, true);
+
+        $bySeat = array();
+        foreach ($data['seats'] as $s) {
+            $holders = $data['holders'][$s['seat_id']] ?? array();
+            if (empty($holders) && !$showVacant) {
+                continue;
+            }
+            $bySeat[$s['body_id']][] = array(
+                'seat_id' => $s['seat_id'],
+                'title'   => $s['title'],
+                'contact' => $this->_encode((string)$s['contact_email']),
+                'vacant'  => empty($holders),
+                'holders' => $holders,
+            );
+        }
+
+        $out = array();
+        foreach ($data['bodies'] as $b) {
+            if (empty($bySeat[$b['body_id']])) {
+                continue;
+            }
+            $out[] = array(
+                'body'  => array('name' => $b['name'], 'slug' => $b['slug']),
+                'seats' => $bySeat[$b['body_id']],
+            );
+        }
+        return $out;
+    }
+
+    /**
+     * Org chart forest (OrgTree::Build), ordered by seat sort then title.
+     * Without show_vacant, vacant seats are pruned bottom-up: a vacant seat
+     * stays only while it has a shown descendant, so the reporting line is
+     * never broken. A seat whose parent is filtered out becomes a root.
+     *
+     * @param array $opts as Roster()
+     * @return array list of ['seat_id','title','body','holders' => list of
+     *               ['primary','secondary'],'children' => [...]]
+     */
+    public function Chart(string $scopeType = 'global', int $scopeId = 0, array $opts = array()): array
+    {
+        $data = $this->_load($scopeType, $scopeId, $opts, false);
+        $bodyName = array();
+        foreach ($data['bodies'] as $b) {
+            $bodyName[$b['body_id']] = $b['name'];
+        }
+
+        $rows = array();
+        foreach ($data['seats'] as $s) {
+            $holders = array();
+            foreach ($data['holders'][$s['seat_id']] ?? array() as $h) {
+                $holders[] = array('primary' => $h['primary'], 'secondary' => $h['secondary']);
+            }
+            $rows[] = array(
+                'id'        => $s['seat_id'],
+                'parent_id' => $s['parent_seat_id'] === null ? 0 : $s['parent_seat_id'],
+                'sort'      => $s['sort'],
+                'title'     => $s['title'],
+                'seat_id'   => $s['seat_id'],
+                'body'      => $bodyName[$s['body_id']] ?? '',
+                'holders'   => $holders,
+            );
+        }
+        return $this->_chartNodes(OrgTree::Build($rows), !empty($opts['show_vacant']));
+    }
+
+    /**
+     * The player's current MANUAL seats, for the profile pill. Derived
+     * (Monarch) seats and ended terms are excluded; a restricted player gets
+     * nothing.
+     *
+     * @return array list of ['body','title']
+     */
+    public function SeatsForPlayer(int $mundaneId): array
+    {
+        if ($mundaneId <= 0) {
+            return array();
+        }
+        $out = array();
+        foreach ($this->_store()->_CurrentManualSeatsForPlayer($mundaneId) as $r) {
+            if ($r['restricted'] !== 0) {
+                return array();
+            }
+            $out[] = array('body' => $r['body_name'], 'title' => $r['title']);
+        }
+        return $out;
+    }
+
+    /* ------------------------------------------------------------------
+     * Internals
+     * ------------------------------------------------------------------ */
+
+    private function _store(): OrgStore
+    {
+        if ($this->_store instanceof OrgStore) {
+            return $this->_store;
+        }
+        if (isset(Ork3::$Lib->orgstore) && Ork3::$Lib->orgstore instanceof OrgStore) {
+            return $this->_store = Ork3::$Lib->orgstore;
+        }
+        return $this->_store = new OrgStore();
+    }
+
+    /**
+     * Bodies (filtered), their seats (sorted, orphaned derived seats dropped)
+     * and each seat's PUBLIC holder entries. Batched: one statement per
+     * concern, never per holder.
+     *
+     * @return array{bodies:array, seats:array, holders:array<int,array>}
+     */
+    private function _load(string $scopeType, int $scopeId, array $opts, bool $withDetail): array
+    {
+        $store = $this->_store();
+        $scope = array('type' => $scopeType, 'id' => $scopeId);
+
+        $filter = CmsRenderCache::OrgBodySlugs($opts);
+        $bodies = array();
+        foreach ($store->_ListBodies($scope) as $b) {
+            if (empty($filter) || in_array(CmsRenderCache::OrgSlug($b['slug']), $filter, true)) {
+                $bodies[$b['body_id']] = $b;
+            }
+        }
+        if (empty($bodies)) {
+            return array('bodies' => array(), 'seats' => array(), 'holders' => array());
+        }
+
+        $seats = array();
+        $manualIds = array();
+        $hasOfficer = false;
+        foreach ($store->_ListSeats($scope) as $s) {
+            if (!isset($bodies[$s['body_id']])) {
+                continue;
+            }
+            $seats[] = $s;
+            if ($s['holder_mode'] === 'manual') {
+                $manualIds[] = $s['seat_id'];
+            } else {
+                $hasOfficer = true;
+            }
+        }
+        usort($seats, function ($a, $b) {
+            return array($a['sort'], $a['title'], $a['seat_id']) <=> array($b['sort'], $b['title'], $b['seat_id']);
+        });
+
+        // Raw candidate people per seat: manual holders and derived monarchs.
+        $raw = array();
+        foreach ($store->_ListHolders($manualIds, true) as $h) {
+            if ($h['restricted'] !== 0) {
+                continue;
+            }
+            $raw[$h['seat_id']][] = $h;
+        }
+        $monarchs = $hasOfficer ? $store->_ActiveKingdomMonarchs() : array();
+        $kept = array();
+        foreach ($seats as $s) {
+            if ($s['holder_mode'] === 'officer') {
+                $kid = $s['officer_kingdom_id'];
+                // Not an active top-level kingdom (a principality, a retired
+                // kingdom, a bad id): an orphaned seat, not a vacancy. Omit it.
+                if ($kid === null || $s['officer_role'] !== 'Monarch' || !array_key_exists($kid, $monarchs)) {
+                    continue;
+                }
+                $m = $monarchs[$kid];
+                if ($m !== null && $m['restricted'] === 0) {
+                    $raw[$s['seat_id']] = array(array(
+                        'mundane_id'   => $m['mundane_id'],
+                        'start_date'   => '',
+                        'contact_mode' => 'none',
+                        'photo_url'    => '',
+                        'bio'          => null,
+                        'persona'      => $m['persona'],
+                        'given_name'   => $m['given_name'],
+                        'surname'      => $m['surname'],
+                        'email'        => '',
+                    ));
+                }
+            }
+            $kept[] = $s;
+        }
+
+        $ids = array();
+        foreach ($raw as $list) {
+            foreach ($list as $h) {
+                $ids[] = $h['mundane_id'];
+            }
+        }
+        $consent = empty($ids) ? array() : $store->_GetConsent($ids);
+
+        $holders = array();
+        foreach ($kept as $s) {
+            $list = $raw[$s['seat_id']] ?? array();
+            usort($list, function ($a, $b) {
+                return array($a['start_date'], $a['persona'], $a['mundane_id'])
+                    <=> array($b['start_date'], $b['persona'], $b['mundane_id']);
+            });
+            foreach ($list as $h) {
+                $entry = $this->_holderEntry($s, $h, $consent[$h['mundane_id']] ?? array('name' => null, 'email' => null), $withDetail);
+                if ($entry !== null) {
+                    $holders[$s['seat_id']][] = $entry;
+                }
+            }
+        }
+
+        return array('bodies' => array_values($bodies), 'seats' => $kept, 'holders' => $holders);
+    }
+
+    /**
+     * One holder's public entry, or null when they have no publishable name.
+     * Raw email / real-name fields never leave this method except through
+     * OrgDisclosure.
+     */
+    private function _holderEntry(array $seat, array $h, array $consent, bool $withDetail)
+    {
+        $name = OrgDisclosure::ResolveName(
+            (string)$h['persona'],
+            (string)$h['given_name'],
+            (string)$h['surname'],
+            $consent['name'],
+            $seat['public_office'] === 1
+        );
+        if ($name['primary'] === '') {
+            return null;
+        }
+        if (!$withDetail) {
+            return array('primary' => $name['primary'], 'secondary' => $name['secondary']);
+        }
+        $mode = $seat['holder_mode'] === 'officer' ? 'none' : (string)$h['contact_mode'];
+        $contact = OrgDisclosure::ResolveContact(
+            $mode,
+            (string)$seat['contact_email'],
+            $mode === 'personal' && $consent['email'] === 1 ? (string)$h['email'] : '',
+            $consent['email']
+        );
+        return array(
+            'primary'     => $name['primary'],
+            'secondary'   => $name['secondary'],
+            'photo'       => $this->_safeUrl((string)$h['photo_url']),
+            'bio'         => $h['bio'] === null ? '' : (string)$h['bio'],
+            'contact'     => $this->_encode($contact),
+            'profile_url' => self::PROFILE_ROUTE . (int)$h['mundane_id'],
+        );
+    }
+
+    /** Chart nodes in the public shape, pruning vacant leaves unless asked. */
+    private function _chartNodes(array $nodes, bool $showVacant): array
+    {
+        $out = array();
+        foreach ($nodes as $n) {
+            $children = $this->_chartNodes($n['children'], $showVacant);
+            if (!$showVacant && empty($n['holders']) && empty($children)) {
+                continue;
+            }
+            $out[] = array(
+                'seat_id'  => $n['seat_id'],
+                'title'    => $n['title'],
+                'body'     => $n['body'],
+                'holders'  => $n['holders'],
+                'children' => $children,
+            );
+        }
+        return $out;
+    }
+
+    private function _encode(string $email): string
+    {
+        $email = trim($email);
+        return $email === '' ? '' : OrgDisclosure::EncodeEmail($email);
+    }
+
+    /** Photo URLs: site-relative or http(s) only; anything else is dropped. */
+    private function _safeUrl(string $url): string
+    {
+        $url = trim($url);
+        if ($url === '' || strpos($url, '//') === 0) {
+            return '';
+        }
+        if (preg_match('#^[a-z][a-z0-9+.-]*:#i', $url)) {
+            return preg_match('#^https?://#i', $url) ? $url : '';
+        }
+        return $url;
+    }
+}

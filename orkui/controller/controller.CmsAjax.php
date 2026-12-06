@@ -1611,6 +1611,8 @@ class Controller_CmsAjax extends Controller
      *   park    → park_officers, park_meeting, park_hero, park_strip
      *   global  → kingdoms_teaser (front-door only; it is the one cached block
      *             with no org in its key, which is exactly why it went unbusted)
+     *   every scope also rotates its org_roster/org_chart version stamp
+     *             (CmsRenderCache::OrgKeys), orphaning all cached org payloads
      * kingdom_events / park_events are NOT here: they render from
      * SearchService::Event, which caches internally and exposes no bust hook.
      */

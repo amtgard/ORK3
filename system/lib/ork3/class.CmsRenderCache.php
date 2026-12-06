@@ -238,22 +238,45 @@ class CmsRenderCache
      */
     public static function OrgOptionsSig(array $opts)
     {
+        $slugs = self::OrgBodySlugs($opts);
+        $b = empty($slugs) ? 'all' : substr(sha1(implode(',', $slugs)), 0, 16);
+        return 'b' . $b
+            . '.v' . (empty($opts['show_vacant']) ? 0 : 1)
+            . '.c' . (empty($opts['show_contact']) ? 0 : 1);
+    }
+
+    /**
+     * The normalized body_slugs filter of an org block's options (trimmed,
+     * lowercased, [a-z0-9_-] only, de-duplicated, sorted, clamped to
+     * ORG_BODY_SLUGS_MAX). OrgPublic filters with exactly this list, so the
+     * cache key and the payload it names can never disagree.
+     *
+     * @return string[] empty = every body
+     */
+    public static function OrgBodySlugs(array $opts)
+    {
         $slugs = array();
         if (isset($opts['body_slugs']) && is_array($opts['body_slugs'])) {
             foreach ($opts['body_slugs'] as $s) {
-                $s = preg_replace('/[^a-z0-9_-]/', '', strtolower(trim((string)$s)));
+                if (!is_scalar($s)) {
+                    continue;
+                }
+                $s = self::OrgSlug((string)$s);
                 if ($s !== '') {
                     $slugs[$s] = true;
                 }
             }
         }
-        $slugs = array_keys($slugs);
+        // array_keys() turns numeric slugs ("2024") into ints; keep them strings.
+        $slugs = array_map('strval', array_keys($slugs));
         sort($slugs, SORT_STRING);
-        $slugs = array_slice($slugs, 0, self::ORG_BODY_SLUGS_MAX);
-        $b = empty($slugs) ? 'all' : substr(sha1(implode(',', $slugs)), 0, 16);
-        return 'b' . $b
-            . '.v' . (empty($opts['show_vacant']) ? 0 : 1)
-            . '.c' . (empty($opts['show_contact']) ? 0 : 1);
+        return array_slice($slugs, 0, self::ORG_BODY_SLUGS_MAX);
+    }
+
+    /** One slug in the form OrgBodySlugs() compares on. */
+    public static function OrgSlug($slug)
+    {
+        return (string)preg_replace('/[^a-z0-9_-]/', '', strtolower(trim((string)$slug)));
     }
 
     /** org_roster payload: 'g0.{version}.{sig}'. */

@@ -463,6 +463,40 @@ class OrgStore extends Ork3
         return $out;
     }
 
+    /**
+     * The player's current MANUAL seats with their body, in one query, for
+     * the profile pill. Ordered by body sort/name, then seat sort/title.
+     *
+     * @return array list of ['seat_id','title','body_name','restricted']
+     */
+    public function _CurrentManualSeatsForPlayer(int $mundaneId)
+    {
+        if ($mundaneId <= 0) {
+            return array();
+        }
+        $this->db->Clear();
+        $this->db->mundane_id = $mundaneId;
+        $out = array();
+        foreach ($this->_eachRow($this->db->DataSet(
+            'SELECT s.seat_id, s.title, b.name AS body_name, MAX(m.restricted) AS restricted'
+            . ' FROM ' . DB_PREFIX . 'org_holder h'
+            . ' JOIN ' . DB_PREFIX . 'org_seat s ON s.seat_id = h.seat_id'
+            . ' JOIN ' . DB_PREFIX . 'org_body b ON b.body_id = s.body_id'
+            . ' JOIN ' . DB_PREFIX . 'mundane m ON m.mundane_id = h.mundane_id'
+            . " WHERE h.mundane_id = :mundane_id AND s.holder_mode = 'manual' AND " . self::CURRENT_SQL
+            . ' GROUP BY s.seat_id, s.title, s.sort, b.name, b.sort, b.body_id'
+            . ' ORDER BY b.sort ASC, b.name ASC, b.body_id ASC, s.sort ASC, s.title ASC, s.seat_id ASC'
+        )) as $r) {
+            $out[] = array(
+                'seat_id'    => (int)$r['seat_id'],
+                'title'      => (string)$r['title'],
+                'body_name'  => (string)$r['body_name'],
+                'restricted' => (int)$r['restricted'],
+            );
+        }
+        return $out;
+    }
+
     /* ------------------------------------------------------------------
      * Consent
      * ------------------------------------------------------------------ */
