@@ -105,7 +105,8 @@ final class KingdomsSeatsAwardsWriteResource
         operationId: 'createKingdomAward',
         summary: 'Add an award to a kingdom\'s catalogue',
         description: 'Adds an award the kingdom offers under its own name, based on an award definition, and returns it. The name must not be '
-            . 'used by another of the kingdom\'s awards (409) and the award definition must exist (422). Only officers with create authority '
+            . 'used by another of the kingdom\'s awards (409) and the award definition must exist (422). While an ORK admin is changing the global award catalogue the request may answer '
+            . '503 `busy` with `Retry-After`. Only officers with create authority '
             . 'over the kingdom and ORK admins may call this.',
         security: [['orkKey' => [], 'bearer' => []]],
         parameters: [
@@ -135,6 +136,7 @@ final class KingdomsSeatsAwardsWriteResource
             new OA\Response(response: 409, ref: '#/components/responses/Problem409'),
             new OA\Response(response: 422, ref: '#/components/responses/Problem422'),
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
+            new OA\Response(response: 503, ref: '#/components/responses/Problem503'),
         ],
         x: [
             'ork-scope' => 'org:write',
@@ -156,7 +158,7 @@ final class KingdomsSeatsAwardsWriteResource
         if ($data->kingdom_award_name_taken($kingdomId, $name)) {
             throw W::conflict('The kingdom already has an award with that name.');
         }
-        $created = DomainResult::flat($data->create_kingdom_award(
+        $r = $data->create_kingdom_award(
             $kingdomId,
             $in['award_id'],
             $name,
@@ -165,7 +167,16 @@ final class KingdomsSeatsAwardsWriteResource
             $in['is_title'],
             $in['title_class'],
             $ctx->token()
-        ))->orThrow();
+        );
+        if (!empty($r['Busy'])) {
+            throw new Problem(503, ErrorCodes::BUSY, 'Busy', 'The award catalogue is being changed; retry shortly.', [], [
+                'Retry-After' => (string) \ApiDataAwardCatalog::BUSY_RETRY_AFTER,
+            ]);
+        }
+        if (!empty($r['MissingAward'])) { // removed between the check above and the lock
+            throw W::invalid('body.award_id', 'invalid', 'That award definition does not exist.');
+        }
+        $created = DomainResult::flat($r)->orThrow();
         $id = (int) $created->detail(); // the wrapper reads the new id back: CreateAward answers null
 
         return Result::created($this->awardBody($data, $kingdomId, $id), 'KingdomAward', "/api/v2/kingdoms/$kingdomId/awards/$id");

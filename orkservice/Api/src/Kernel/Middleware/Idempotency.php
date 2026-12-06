@@ -25,7 +25,8 @@ use Ork\Api\Kernel\SensitiveName;
  * (`SensitiveName::matches`) were first replaced by a keyed digest; a response or Problem body that carries a
  * credential (`SensitiveName::isCredential`, non-empty string value) is stored without its body, like an oversize
  * one (status, Location and ETag only), so a retry still replays instead of repeating the write. A survey respondent
- * write (route `audit => respondent`, W-19 fix round 1) is always stored that way, and its record holds neither the player
+ * write (route `audit => respondent`, W-19 fix round 1) is always stored that way (a refusal keeps only its bare problem:
+ * type, title, status and code; CL-P3D), and its record holds neither the player
  * nor the key nor the survey (CL-P3C item 4 and round 2 R-2): it is stored under key id 0 and actor 0, with both folded into
  * the key (`respondentRecordKey`, an HMAC under the secret), and its `Location` is kept only as the part after the request
  * path, rebuilt from the path on replay (a replay always arrives on the same path). So the same player retrying with the same
@@ -213,7 +214,7 @@ final class Idempotency implements MiddlewareContract
             $body = self::multipartCanonical($request, $contentType, $secret);
         } else {
             $body = json_encode(
-                self::canonical(self::redact($request->input['body'] ?? [], $secret)),
+                self::canonical(self::redactRoute(self::redact($request->input['body'] ?? [], $secret), $request, $secret)),
                 JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION
             );
         }
@@ -235,6 +236,25 @@ final class Idempotency implements MiddlewareContract
             $out[$k] = is_string($k) && SensitiveName::matches($k) ? self::fieldDigest($v, $secret) : self::redact($v, $secret);
         }
         return $out;
+    }
+
+    /**
+     * CL-P3D: the route's own `redact` list (`x-ork-redact`, lint OP-19): top-level body fields that carry a one-time secret
+     * no name rule recognises (the IdP claim's `code` and `send_nonce`) get the same keyed digest, so the signed text never
+     * holds them either.
+     */
+    private static function redactRoute(mixed $body, Request $request, string $secret): mixed
+    {
+        $names = (array) ($request->route['redact'] ?? []);
+        if (!is_array($body) || $names === []) {
+            return $body;
+        }
+        foreach ($names as $name) {
+            if (is_string($name) && array_key_exists($name, $body) && !SensitiveName::matches($name)) { // matched names are digested already
+                $body[$name] = self::fieldDigest($body[$name], $secret);
+            }
+        }
+        return $body;
     }
 
     private static function fieldDigest(mixed $value, string $secret): string
@@ -350,6 +370,17 @@ final class Idempotency implements MiddlewareContract
             $headers[$name] = $value;
         }
         $headers['Idempotent-Replayed'] = 'true';
+        if ($status >= 400) {
+            $headers['Cache-Control'] = 'no-store'; // as the first answer's ErrorBoundary rendering said
+        }
+        if ($status >= 400 && $body !== '') {
+            $problem = json_decode($body, true);
+            if (is_array($problem) && !array_key_exists('request_id', $problem)) {
+                // A bare respondent problem (CL-P3D) names the replaying request, as every problem does.
+                $problem['request_id'] = $request->requestId;
+                $body = json_encode($problem, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: $body;
+            }
+        }
         return new Response($status, $headers, $body === '' ? null : $body);
     }
 
@@ -414,9 +445,13 @@ final class Idempotency implements MiddlewareContract
                 $keep[(string) $name] = (string) $value;
             }
         }
-        if ($respondent !== null || self::carriesCredential($body)) {
+        if ($respondent !== null) {
             // A respondent write keeps status and Location only (C-1): the body would date and describe a player's
-            // answering. A retry still replays the status, like a credential-bearing or oversize body.
+            // answering. A refusal keeps its bare problem (type, title, status, code; CL-P3D), which names nothing, so a
+            // retrying client can still tell "already answered" from another conflict; never the detail, the field errors
+            // (they name the survey's questions) or the request id.
+            $body = $status >= 400 ? self::bareProblem($body) : '';
+        } elseif (self::carriesCredential($body)) {
             $body = ''; // stored like an oversize body: status and headers only, so a retry still replays
         }
         try {
@@ -424,6 +459,22 @@ final class Idempotency implements MiddlewareContract
         } catch (\Throwable $e) {
             $this->abandon($store, $id);
         }
+    }
+
+    /** The type, title, status and code of a stored problem body, or '' when it is not one (CL-P3D). */
+    private static function bareProblem(string $body): string
+    {
+        $data = json_decode($body, true);
+        if (!is_array($data) || !isset($data['type'], $data['code'])) {
+            return '';
+        }
+        $bare = [];
+        foreach (['type', 'title', 'status', 'code'] as $k) {
+            if (array_key_exists($k, $data)) {
+                $bare[$k] = $data[$k];
+            }
+        }
+        return json_encode($bare, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '';
     }
 
     /** True when a JSON body has a credential-named key (`SensitiveName::isCredential`) with a non-empty string value. */

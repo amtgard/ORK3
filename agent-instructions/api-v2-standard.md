@@ -37,6 +37,8 @@ Never read identity or privilege from the request: the actor is `$ctx->actorId()
    - `x-ork-max-body`: the route's request body cap in bytes (default 65536); upload routes set it explicitly and never above 6 MiB (6291456, RB-03).
    - `x-ork-stream`: `true` on operations whose success body is not a JSON envelope.
    - `x-ork-sunset`: an RFC 3339 date, only together with `deprecated: true`; the kernel then sends `Deprecation`, `Sunset` and a `Link rel="successor-version"` header on that operation.
+   - `x-ork-audit: respondent`: required on every `surveys:respond` operation and allowed nowhere else (OP-18). Such a route leaves no trail tied to the player: no audit row below 500 except 403 (and neither names the survey; a 5xx names nobody), an idempotency record with no key, player, survey or body (a refusal keeps its bare problem type), and usage rows with no key and no client.
+   - `x-ork-redact`: a list of top-level request body property names whose values are one-time secrets no name rule recognises (the IdP claim's `code`, `send_nonce`); the idempotency request hash digests them as it does credential-named fields (OP-19).
 
 ## 3. Every response schema property declares
 
@@ -78,6 +80,14 @@ Request schemas may use only the keywords the kernel validator supports (see `or
   Only the actor's global grant is masked; an admin who also holds a real grant passes the policy but, on such a write,
   loses every domain-level admin extra (admin tier, admin-only fields such as another player's design keys).
 - Errors are thrown as `Problem` with a code from `ErrorCodes`. Never echo, never `die`, never return an error inside a 200.
+- Lock contention has one answer: when an `ApiNamedLock` (or any other lock or slot) is not granted in time, the
+  wrapper returns a `Busy` flag and the handler answers **503 `busy` with `Retry-After`** (the wrapper's
+  `BUSY_RETRY_AFTER`), declaring `Problem503`. Never 409 for a lock wait: 409 means the request conflicts with the
+  data and retrying unchanged will fail again, while `busy` means retry the same request shortly (wave 3D review
+  minor 4, ruled 2026-12-06). Older exceptions still answering 409 for a lock wait, to align in Phase 4:
+  `ApiDataQualAttempts` (check and open-attempt locks) and `ApiDataQualTests` (test change lock).
+- Detail text you write for a 409 or 422 must not contain "from <word>" (or "select", "insert", "update", "where"
+  followed by a space): `DomainResult::sanitise` drops it as possible SQL and the client gets the generic text.
 - No server-side fetch of a caller-supplied URL. No credentials in URLs.
 - Input normalisers and existence checks come from `Support/Values` (`id`, `text`, `date`, `dateTime`) and
   `Support/Exists` (`kingdom`, `park`, `player`, `unit`, `publishedEvent`). Never add a new private copy of `id()`,

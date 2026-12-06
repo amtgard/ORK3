@@ -324,6 +324,37 @@ final class ApiKeyTest extends TestCase
         $this->assertFalse($this->api->issue_key($this->spec(['acts_as_owner' => true, 'allowed_ips' => ['10.0.0.0/8'], 'expires_at' => gmdate('Y-m-d H:i:s', time() + 3600)]), $this->admin)['ok']);
     }
 
+    /**
+     * CL-P3D item 4 (W-24 gate note): an idp:integration key links players to IdP accounts, so it needs an ORK admin owner and
+     * at least one allowed IP range, at creation and for as long as it holds the scope.
+     */
+    public function testAnIdpIntegrationKeyNeedsAnAdminOwnerAndAllowedIps(): void
+    {
+        $idp = ['scopes' => ['idp:integration'], 'allowed_ips' => ['203.0.113.0/24']];
+        $r = $this->api->issue_key($this->spec(['owner_mundane_id' => $this->owner] + $idp), $this->admin);
+        $this->assertFalse($r['ok'], 'a non-admin owner');
+        $this->assertSame('scopes', $r['field'] ?? null);
+        $r = $this->api->issue_key($this->spec(['owner_mundane_id' => $this->admin, 'scopes' => ['idp:integration']]), $this->admin);
+        $this->assertFalse($r['ok'], 'no allowed IPs');
+        $this->assertSame('allowed_ips', $r['field'] ?? null);
+
+        $ok = $this->issue(['owner_mundane_id' => $this->admin] + $idp);
+        $id = (int) $ok['record']['api_key_id'];
+        $u = $this->api->update_key($id, ['allowed_ips' => []], $this->admin);
+        $this->assertFalse($u['ok'], 'the IP restriction cannot be removed while the key holds the scope');
+        $this->assertSame('allowed_ips', $u['field'] ?? null);
+        $this->assertTrue($this->api->update_key($id, ['allowed_ips' => ['203.0.113.0/25']], $this->admin)['ok'], 'narrowing is fine');
+        // An ordinary key of a non-admin owner cannot gain the scope either.
+        $plain = $this->issue();
+        $g = $this->api->update_key((int) $plain['record']['api_key_id'], ['scopes' => ['players:read', 'idp:integration'], 'allowed_ips' => ['203.0.113.0/24']], $this->admin);
+        $this->assertFalse($g['ok']);
+        $this->assertSame('scopes', $g['field'] ?? null);
+        // Rotation keeps the rule (the successor is validated as a new key of the same owner).
+        $rot = $this->api->rotate_key($id, 0, $this->admin);
+        $this->assertTrue($rot['ok'], json_encode($rot));
+        $this->kf->track($rot['record']['api_key_id']);
+    }
+
     public function testAdminScopeNeedsAdminOwner(): void
     {
         $r = $this->api->issue_key($this->spec(['owner_mundane_id' => $this->admin, 'scopes' => ['admin:read', 'admin:write']]), $this->admin);

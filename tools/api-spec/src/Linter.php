@@ -227,6 +227,8 @@ final class Linter
         $params = $this->parameters($where, $op, $item);
         $this->opParameters($where, $params);
         $body = $this->requestBody($where, $method, $op);
+        $this->opAudit($where, $op, $scope);
+        $this->opRedact($where, $op, $body);
         $this->opPolicyRefs($where, $policy, $params, $body);
         $this->opResponses($where, $path, $method, $op, $params, $body, $leaves, $top);
         $this->opRequest($where, $method, $op, $params, $body);
@@ -518,6 +520,46 @@ final class Linter
             $this->add('OP-16', $where, 'x-ork-person-level is only for operations whose policy includes key (omit it elsewhere)');
         } elseif (!$declared && in_array('key', $leaves, true)) {
             $this->add('OP-13', $where, 'operations whose policy includes key declare x-ork-person-level: true|false (anonymous cost 5 on person-level routes)');
+        }
+    }
+
+    /**
+     * OP-18 (CL-P3D, wave 3C review Minor 9): `x-ork-audit` is `respondent` or absent, and it is declared exactly on the
+     * `surveys:respond` operations. Every such route, a write or a read, would otherwise leave an audit, idempotency or usage
+     * row that dates a player's answering; on any other route the flag would drop that route's own audit trail.
+     */
+    private function opAudit(string $where, array $op, mixed $scope): void
+    {
+        $declared = array_key_exists('x-ork-audit', $op);
+        if ($declared && $op['x-ork-audit'] !== 'respondent') {
+            $this->add('OP-18', $where, 'x-ork-audit must be respondent, got ' . json_encode($op['x-ork-audit']));
+        } elseif ($scope === 'surveys:respond' && !$declared) {
+            $this->add('OP-18', $where, 'surveys:respond operations declare x-ork-audit: respondent (no trail dates a player\'s answering)');
+        } elseif ($declared && $scope !== 'surveys:respond') {
+            $this->add('OP-18', $where, 'x-ork-audit: respondent is only for surveys:respond operations (it drops the route\'s own audit rows)');
+        }
+    }
+
+    /**
+     * OP-19 (CL-P3D): `x-ork-redact` is a non-empty list of top-level JSON request body property names (each one the body
+     * schema declares). The idempotency request hash replaces their values with a keyed digest, as it does for
+     * credential-named fields (SensitiveName), for one-time secrets whose names no rule recognises (`code`, `send_nonce`).
+     */
+    private function opRedact(string $where, array $op, array $body): void
+    {
+        if (!array_key_exists('x-ork-redact', $op)) {
+            return;
+        }
+        $names = $op['x-ork-redact'];
+        if (!is_array($names) || $names === [] || !array_is_list($names)) {
+            $this->add('OP-19', $where, 'x-ork-redact must be a non-empty list of request body property names');
+            return;
+        }
+        $props = is_array($body['schema']['properties'] ?? null) ? $body['schema']['properties'] : [];
+        foreach ($names as $name) {
+            if (!is_string($name) || !array_key_exists($name, $props)) {
+                $this->add('OP-19', $where, 'x-ork-redact names ' . json_encode($name) . ', which the JSON request body does not declare');
+            }
         }
     }
 

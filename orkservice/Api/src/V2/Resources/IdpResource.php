@@ -14,7 +14,9 @@ use Ork\Api\Kernel\Result;
 /**
  * The identity provider's claim flow (catalog section 2, task W-24, ruling P3-47): the Amtgard IdP links one of its accounts
  * to an ORK player by proving the player's mailbox. Server to server: policy `key`, scope `idp:integration`, which a
- * publishable key never holds (`Scopes::PUBLISHABLE_FORBIDDEN`).
+ * publishable key never holds (`Scopes::PUBLISHABLE_FORBIDDEN`), and which only a key owned by an ORK admin and limited to
+ * allowed IP ranges may hold (`ApiKey::IDP_SCOPE`, CL-P3D). Both bodies' one-time secrets (`send_nonce`, `code`) are listed in
+ * `x-ork-redact`, so the idempotency request hash digests them.
  *
  * W-24 ruling, actors: a link lets the IdP account sign in as the player, so the flow is the IdP's own act and never a
  * person's. Any request that carries an actor (a key that acts as its owner, or a Bearer session) is refused with 403
@@ -59,7 +61,7 @@ final class IdpResource
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
             new OA\Response(response: 503, ref: '#/components/responses/Problem503'),
         ],
-        x: ['ork-scope' => 'idp:integration', 'ork-policy' => ['name' => 'key'], 'ork-person-level' => false, 'ork-cost' => 5, 'ork-idempotent' => 'optional', 'ork-replaces' => ['IdpIntegration/BeginClaimOrkMail']]
+        x: ['ork-scope' => 'idp:integration', 'ork-policy' => ['name' => 'key'], 'ork-person-level' => false, 'ork-cost' => 5, 'ork-idempotent' => 'optional', 'ork-redact' => ['send_nonce'], 'ork-replaces' => ['IdpIntegration/BeginClaimOrkMail']]
     )]
     public function claim(Request $request, Context $ctx): Result
     {
@@ -92,7 +94,7 @@ final class IdpResource
             new OA\Response(response: 429, ref: '#/components/responses/Problem429'),
             new OA\Response(response: 503, ref: '#/components/responses/Problem503'),
         ],
-        x: ['ork-scope' => 'idp:integration', 'ork-policy' => ['name' => 'key'], 'ork-person-level' => false, 'ork-cost' => 1, 'ork-idempotent' => 'optional', 'ork-replaces' => ['IdpIntegration/ValidateClaimOrkCode']]
+        x: ['ork-scope' => 'idp:integration', 'ork-policy' => ['name' => 'key'], 'ork-person-level' => false, 'ork-cost' => 1, 'ork-idempotent' => 'optional', 'ork-redact' => ['code'], 'ork-replaces' => ['IdpIntegration/ValidateClaimOrkCode']]
     )]
     public function verify(Request $request, Context $ctx): Result
     {

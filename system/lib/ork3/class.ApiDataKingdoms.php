@@ -475,9 +475,32 @@ class ApiDataKingdoms extends Ork3
      * read back by the kingdom, name and award (the caller has checked the name is free, so that read is unambiguous).
      * The new id is in `Detail`.
      *
+     * The existence check of the award definition and the insert run under the award catalogue lock that
+     * `ApiDataAwardCatalog::delete_award` takes, so a definition removed in the same moment cannot be left with a new
+     * kingdom award pointing at it (wave 3D review minor 2). `MissingAward` when the definition is gone under the lock
+     * (the caller answers 422 `body.award_id`); `Busy` when the lock is not granted in time (503 `busy`).
+     *
      * @return array{Status:int,Error:string,Detail:mixed}
      */
     public function create_kingdom_award(int $kingdom_id, int $award_id, string $name, int $reign_limit, int $month_limit, bool $is_title, int $title_class, string $token): array
+    {
+        $locks = new ApiNamedLock();
+        $lock = ApiNamedLock::lock_name('awardcatalog');
+        if (!$locks->acquire_lock($lock, 5)) {
+            return ['Status' => 1, 'Error' => '', 'Detail' => 'The award catalogue is being changed.', 'Busy' => true];
+        }
+        try {
+            if (!$this->award_exists($award_id)) {
+                return ['Status' => 4, 'Error' => '', 'Detail' => 'That award definition does not exist.', 'MissingAward' => true];
+            }
+            return $this->create_kingdom_award_locked_($kingdom_id, $award_id, $name, $reign_limit, $month_limit, $is_title, $title_class, $token);
+        } finally {
+            $locks->release_all([$lock]);
+        }
+    }
+
+    /** `create_kingdom_award` with the catalogue lock held. @return array{Status:int,Error:string,Detail:mixed} */
+    private function create_kingdom_award_locked_(int $kingdom_id, int $award_id, string $name, int $reign_limit, int $month_limit, bool $is_title, int $title_class, string $token): array
     {
         $r = (new Kingdom())->CreateAward([
             'Token' => $token, 'KingdomId' => $kingdom_id, 'AwardId' => $award_id, 'Name' => $name,

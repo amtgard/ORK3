@@ -239,7 +239,8 @@ class ApiDataRecommendations extends Ork3
      * delete like a dismissal, told apart only by its `danger_audit` row (`Player::DeleteAwardRecommendation` with `Granted`
      * set, which every API and website grant path, cluster resolution and court finalize send; or
      * `Player::resolve_court_line_recommendation` / the older `close_recommendation_as_granted`, a court commit). So:
-     *   1. the newest of those audit rows for this recommendation records a granted close; or
+     *   1. the newest of those audit rows for this recommendation records a granted close, and the recipient still holds an unrevoked
+     *      grant of the kingdom award at its rank or higher, of any date (CL-P3D: a grant revoked as given in error reopens it); or
      *   2. the recipient holds an unrevoked grant of the same kingdom award at its rank or higher (`rank_fulfils`) dated on or after
      *      the day it was recommended: the honour was given since, so the recommendation is fulfilled whatever its close says. This covers
      *      closes written before the `Granted` flag existed (October 2026) and is the same "fulfils" rule as cluster resolution.
@@ -275,18 +276,26 @@ class ApiDataRecommendations extends Ork3
                 continue;
             }
             if ((string)$a['method_call'] !== 'Player::DeleteAwardRecommendation' || !empty($p['Granted'])) {
-                return true;
+                // The recorded close holds while a grant that fulfils it stands, whatever its date (a backdated grant closes
+                // the recommendation it names). Once every such grant is revoked, the honour is ungiven: it may reopen (CL-P3D).
+                return $this->holds_fulfilling($recipient, (int)$rec['kingdomaward_id'], (int)$rec['rk'], '0000-00-00');
             }
             break; // the newest close was a plain dismissal
         }
 
         // 2. The honour was given on or after the day it was recommended.
         $since = substr(trim((string)$rec['date_recommended']), 0, 10);
+        return $this->holds_fulfilling($recipient, (int)$rec['kingdomaward_id'], (int)$rec['rk'], preg_match('/^\d{4}-\d{2}-\d{2}$/', $since) ? $since : '0000-00-00');
+    }
+
+    /** Does the player hold an unrevoked, dated grant of the kingdom award at this rank or higher (`rank_fulfils`), dated on or after $since? */
+    private function holds_fulfilling(int $player, int $kingdom_award, int $rank, string $since): bool
+    {
         $this->db->Clear();
-        $this->db->pid = $recipient;
-        $this->db->ka = (int)$rec['kingdomaward_id'];
-        $this->db->rk = (int)$rec['rk'];
-        $this->db->since = preg_match('/^\d{4}-\d{2}-\d{2}$/', $since) ? $since : '0000-00-00';
+        $this->db->pid = $player;
+        $this->db->ka = $kingdom_award;
+        $this->db->rk = $rank;
+        $this->db->since = $since;
         $rs = $this->db->DataSet(
             'SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'awards WHERE mundane_id = :pid AND kingdomaward_id = :ka AND COALESCE(rank, 0) >= :rk'
             . " AND revoked = 0 AND date > '0000-00-00' AND date >= :since"

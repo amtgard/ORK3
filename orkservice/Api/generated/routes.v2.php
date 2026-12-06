@@ -11476,6 +11476,9 @@ return [
             'deprecated' => false,
             'sunset' => null,
             'person_level' => false,
+            'redact' => [
+                'send_nonce',
+            ],
         ],
         [
             'id' => 'verifyIdpClaim',
@@ -11546,6 +11549,9 @@ return [
             'deprecated' => false,
             'sunset' => null,
             'person_level' => false,
+            'redact' => [
+                'code',
+            ],
         ],
         [
             'id' => 'listKingdoms',
@@ -16783,6 +16789,7 @@ return [
             'replaces' => [],
             'deprecated' => false,
             'sunset' => null,
+            'audit' => 'respondent',
         ],
         [
             'id' => 'listOccurrencesRsvpCounts',
@@ -31898,6 +31905,7 @@ return [
             'replaces' => [],
             'deprecated' => false,
             'sunset' => null,
+            'audit' => 'respondent',
         ],
         [
             'id' => 'setSurveyDraft',
@@ -32020,6 +32028,7 @@ return [
             'replaces' => [],
             'deprecated' => false,
             'sunset' => null,
+            'audit' => 'respondent',
         ],
         [
             'id' => 'listSurveyEventOptions',
@@ -32624,6 +32633,7 @@ return [
             'replaces' => [],
             'deprecated' => false,
             'sunset' => null,
+            'audit' => 'respondent',
         ],
         [
             'id' => 'replaceSurveyResponsesMine',
