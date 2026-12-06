@@ -654,15 +654,26 @@ class ApiDataQualTests extends Ork3
         if ($r !== null) {
             return $r;
         }
-        if (!in_array($question_id, $this->set_member_ids($set_id), true)) {
-            return self::fail(-1, 'Question not found');
-        }
         $set = (new QualTest())->getSetById($set_id);
         if ($set === null) {
             return self::fail(-1, 'Version not found');
         }
-        $live = $set['Status'] === 'published';
-        return $this->keeping_live_draw((int)$set['KingdomId'], (string)$set['TestType'], $live ? [$question_id] : [], function () use ($set_id, $question_id): array {
+        // The early read only names the lock (a version's kingdom and test never change). The membership and the version's
+        // status, which decide whether the live draw shrinks, are read again under it (CL-P3D; wave 3C lesson).
+        return $this->under_live_lock((int)$set['KingdomId'], (string)$set['TestType'], function () use ($set_id, $question_id): array {
+            $now = (new QualTest())->getSetById($set_id);
+            if ($now === null) {
+                return self::fail(-1, 'Version not found');
+            }
+            if (!in_array($question_id, $this->set_member_ids($set_id), true)) {
+                return self::fail(-1, 'Question not found');
+            }
+            if ($now['Status'] === 'published') {
+                $short = $this->live_draw_problem((int)$now['KingdomId'], (string)$now['TestType'], [$question_id], null);
+                if ($short !== null) {
+                    return $short;
+                }
+            }
             (new QualTest())->removeQuestionFromSet($set_id, $question_id);
             return self::ok(null);
         });
@@ -687,41 +698,71 @@ class ApiDataQualTests extends Ork3
         if ($leaving === [] && $new_draw === null) {
             return $write();
         }
+        return $this->under_live_lock($kingdom_id, $type, function () use ($kingdom_id, $type, $leaving, $write, $new_draw): array {
+            return $this->live_draw_problem($kingdom_id, $type, $leaving, $new_draw) ?? $write();
+        });
+    }
+
+    /**
+     * Runs $fn under the kingdom test's `qual-live` named lock (every write that changes the live draw: archiving, removing a
+     * live member, a settings save that raises the draw, and publishing, CL-P3D), or answers 3 when another holds it.
+     *
+     * @param callable(): array $fn
+     * @return array{Status:int,Error:string,Detail:mixed}
+     */
+    private function under_live_lock(int $kingdom_id, string $type, callable $fn): array
+    {
         $locks = new ApiNamedLock();
         $lock = ApiNamedLock::lock_name('qual-live:' . $kingdom_id . ':' . $type);
         if (!$locks->acquire_lock($lock, 5)) {
             return self::fail(3, 'Another change to this test is in progress. Try again.');
         }
         try {
-            $live = array_map(
-                static fn (array $r): int => (int)$r['qual_question_id'],
-                $this->fetch_rows(
-                    'SELECT sq.qual_question_id FROM ' . DB_PREFIX . 'qual_question_set s'
-                    . ' JOIN ' . DB_PREFIX . 'qual_set_question sq ON sq.qual_question_set_id = s.qual_question_set_id'
-                    . ' JOIN ' . DB_PREFIX . 'qual_question q ON q.qual_question_id = sq.qual_question_id'
-                    . " WHERE s.kingdom_id = :k AND s.test_type = :t AND s.status = 'published' AND q.status = 'active'",
-                    ['k' => $kingdom_id, 't' => $type],
-                    'live_draw'
-                )
-            );
-            $taken = count(array_intersect($live, $leaving));
-            $current = (int)((new QualTest())->getConfig($kingdom_id, $type)['QuestionCount'] ?? 0);
-            if ($taken > 0) {
-                $left = count($live) - $taken;
-                if ($left < $current) {
-                    return self::fail(3, 'The live test draws ' . $current . ' question' . ($current === 1 ? '' : 's') . ' and this would leave it '
-                        . $left . ' active. Add questions to the live version, or lower the number drawn, first.');
-                }
-            }
-            // A raised draw (CL-P3C round 2), only when a version is live: a test with none yet may be set up freely.
-            if ($new_draw !== null && $new_draw > $current && $new_draw > count($live) && $this->has_live_version($kingdom_id, $type)) {
-                return self::fail(3, 'The live test has ' . count($live) . ' active questions, so it cannot draw ' . $new_draw
-                    . '. Add questions to the live version first, or draw fewer.');
-            }
-            return $write();
+            return $fn();
         } finally {
             $locks->release_all([$lock]);
         }
+    }
+
+    /**
+     * The 409 keeping_live_draw answers, or null when the change keeps the live test drawable. Read under the caller's
+     * `qual-live` lock. Counts only the live version's active questions the draw can serve: the draw drops one with fewer
+     * than two answers or no correct answer (`QualTest::getQuestionsForTest`), so such a legacy question never makes up the
+     * count (CL-P3D).
+     *
+     * @param list<int> $leaving
+     * @return array{Status:int,Error:string,Detail:mixed}|null
+     */
+    private function live_draw_problem(int $kingdom_id, string $type, array $leaving, ?int $new_draw): ?array
+    {
+        $live = array_map(
+            static fn (array $r): int => (int)$r['qual_question_id'],
+            $this->fetch_rows(
+                'SELECT sq.qual_question_id FROM ' . DB_PREFIX . 'qual_question_set s'
+                . ' JOIN ' . DB_PREFIX . 'qual_set_question sq ON sq.qual_question_set_id = s.qual_question_set_id'
+                . ' JOIN ' . DB_PREFIX . 'qual_question q ON q.qual_question_id = sq.qual_question_id'
+                . ' JOIN ' . DB_PREFIX . 'qual_answer a ON a.qual_question_id = q.qual_question_id'
+                . " WHERE s.kingdom_id = :k AND s.test_type = :t AND s.status = 'published' AND q.status = 'active'"
+                . ' GROUP BY sq.qual_question_id HAVING COUNT(*) >= 2 AND MAX(a.is_correct) = 1',
+                ['k' => $kingdom_id, 't' => $type],
+                'live_draw'
+            )
+        );
+        $taken = count(array_intersect($live, $leaving));
+        $current = (int)((new QualTest())->getConfig($kingdom_id, $type)['QuestionCount'] ?? 0);
+        if ($taken > 0) {
+            $left = count($live) - $taken;
+            if ($left < $current) {
+                return self::fail(3, 'The live test draws ' . $current . ' question' . ($current === 1 ? '' : 's') . ' and this would leave it '
+                    . $left . ' active. Add questions to the live version, or lower the number drawn, first.');
+            }
+        }
+        // A raised draw (CL-P3C round 2), only when a version is live: a test with none yet may be set up freely.
+        if ($new_draw !== null && $new_draw > $current && $new_draw > count($live) && $this->has_live_version($kingdom_id, $type)) {
+            return self::fail(3, 'The live test has ' . count($live) . ' active questions, so it cannot draw ' . $new_draw
+                . '. Add questions to the live version first, or draw fewer.');
+        }
+        return null;
     }
 
     /** Whether the kingdom's test has a published (live) version. */
@@ -748,14 +789,22 @@ class ApiDataQualTests extends Ork3
         if ($set === null) {
             return self::fail(-1, 'Version not found');
         }
-        if ($set['Status'] !== 'draft') {
-            return self::fail(3, 'That is not a draft version.');
-        }
-        if (trim((string)$set['RulesVersion']) === '') {
-            return self::invalid('rules_version', 'Set a rules edition on the version before publishing it.');
-        }
-        $r = $qt->publishSet($set_id);
-        return !empty($r['ok']) ? self::ok(null) : self::fail(3, (string)($r['error'] ?? 'The version could not be published.'));
+        // Under the kingdom test's `qual-live` lock (CL-P3D), with the version read again under it: publishing swaps the live
+        // version, so an archive or removal counting the old one cannot interleave with it.
+        return $this->under_live_lock((int)$set['KingdomId'], (string)$set['TestType'], function () use ($qt, $set_id): array {
+            $set = $qt->getSetById($set_id);
+            if ($set === null) {
+                return self::fail(-1, 'Version not found');
+            }
+            if ($set['Status'] !== 'draft') {
+                return self::fail(3, 'That is not a draft version.');
+            }
+            if (trim((string)$set['RulesVersion']) === '') {
+                return self::invalid('rules_version', 'Set a rules edition on the version before publishing it.');
+            }
+            $r = $qt->publishSet($set_id);
+            return !empty($r['ok']) ? self::ok(null) : self::fail(3, (string)($r['error'] ?? 'The version could not be published.'));
+        });
     }
 
     /**
