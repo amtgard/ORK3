@@ -7,7 +7,7 @@
 
 ### Core Components
 - **`orkui/`** - Web UI using custom MVC framework. Entry: `orkui/index.php` with routing via GET/POST `Route` parameter (format: `controller/request/action`)
-- **`orkservice/`** - SOAP-based microservices. Each service (Kingdom, Player, Award, etc.) has its own directory with patterns: `ServiceName.php` (entry), `ServiceNameService.definitions.php`, `ServiceNameService.function.php`, `ServiceNameService.registration.php`
+- **`orkservice/`** - v1 JSON bridge (`Json/`), the four JSONService entries (`Search/`, `Live/`, `Weather/`, `EraPhoenice/`) and the v2 REST API (`Api/`). The legacy SOAP (nusoap) service entry files were removed (they answer 410 in nginx). `Common.definitions.php` holds the shared error ids.
 - **`system/lib/ork3/`** - Shared business logic classes (Authorization, Award, Kingdom, Player, Unit, etc.), auto-loaded in `startup.php`
 - **Configuration** - Environment-aware: `config.dev.php` (DEV mode) or `config.php` (prod). Set via `getenv('ENVIRONMENT')`
 
@@ -56,13 +56,6 @@ Controllers extend base `Controller` class with access to:
 
 Method signature: `public function method($action = null, $param1 = null, ...)`
 
-### SOAP Service Pattern
-Each service file (e.g., `orkservice/Kingdom/KingdomService.php`):
-1. Includes `svcutil.php` for SOAP setup
-2. Requires `Common.SOAP.php`, `{Service}Service.definitions.php`, `{Service}Service.function.php`, `{Service}Service.registration.php`
-3. Instantiates `soap_server` with WSDL namespace
-4. Functions use standardized error responses from `Common.definitions.php`
-
 ## Global Systems
 
 ### Database Access
@@ -101,12 +94,6 @@ Services:
 - Access db in container: `docker exec -it ork3-php8-db mysql -u root -proot ork`
 
 ## Important Patterns
-
-### Adding a New Service Function
-1. Add function definition in `ServiceNameService.definitions.php`
-2. Implement function logic in `ServiceNameService.function.php` (returns standardized response)
-3. Register SOAP call in `ServiceNameService.registration.php`
-4. Test via `.test.php` file (disabled with `die()` at top when not in use)
 
 ### Adding a New UI Controller Action
 1. Create `orkui/controller/controller.NewName.php` extending `Controller`
