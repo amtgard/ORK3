@@ -35,7 +35,7 @@ html:not([data-theme="dark"]) .rp-table-area {
 	font-size: 0.9rem; font-family: inherit; box-sizing: border-box; color: var(--rp-text);
 }
 .qt-field textarea { min-height: 80px; resize: vertical; }
-.qt-field textarea:focus, .qt-field input[type=text]:focus { outline: none; border-color: #6366f1; box-shadow: 0 0 0 3px rgba(99,102,241,0.35); background: var(--ork-card-bg); }
+.qt-field textarea:focus, .qt-field input[type=text]:focus { background: var(--ork-card-bg); }
 .qt-answers-list { list-style: none; padding: 0; margin: 0; }
 .qt-answer-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .qt-answer-row input[type=radio] { width: 16px; height: 16px; accent-color: #2b6cb0; flex-shrink: 0; }
@@ -106,8 +106,6 @@ html[data-theme="dark"] .qt-field textarea {
 }
 html[data-theme="dark"] .qt-field input[type=text]::placeholder,
 html[data-theme="dark"] .qt-field textarea::placeholder { color: var(--ork-text-muted, #a0aec0); }
-html[data-theme="dark"] .qt-field textarea:focus,
-html[data-theme="dark"] .qt-field input[type=text]:focus { border-color: #818cf8; box-shadow: 0 0 0 3px rgba(129,140,248,0.4); }
 html[data-theme="dark"] .qt-remove-btn { color: #fbd38d; }
 html[data-theme="dark"] .qt-remove-btn:hover { color: #f6ad55; }
 html[data-theme="dark"] .qt-add-answer-btn { color: #63b3ed; }

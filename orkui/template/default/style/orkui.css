@@ -2388,10 +2388,6 @@ html[data-theme="dark"] .se-header-title {
 html[data-theme="dark"] .se-header-sub { color: var(--ork-text-muted); }
 html[data-theme="dark"] .se-search-label { color: var(--ork-text-secondary); }
 html[data-theme="dark"] .se-search-label i { color: #63b3ed; }
-html[data-theme="dark"] .se-search-input:focus {
-  border-color: #63b3ed;
-  box-shadow: 0 0 0 3px rgba(99,179,237,0.15);
-}
 html[data-theme="dark"] .se-search-hint { color: var(--ork-text-muted); }
 html[data-theme="dark"] .se-results-header {
   border-bottom-color: var(--ork-border);
@@ -2574,3 +2570,9 @@ html[data-theme="dark"] .orn-avgf-pop { background: var(--ork-bg-tertiary); }
 .orn-avgf-pop .orn-type-control { flex-wrap: nowrap; }
 .orn-avgf-pop .orn-type-control .orn-type-opt { min-height: 34px; padding: 0 12px; font-size: 13px; white-space: nowrap; }
 @media (pointer: coarse) { .orn-avgf-corner { top: 2px; right: 2px; } .orn-avgf-btn { width: 36px; height: 36px; } .orn-avgf-pop .orn-type-control .orn-type-opt { min-height: 44px; } }
+
+/* ---- Playtest note (tournament pages, reports and Add Tournament modals) ---- */
+.ork-playtest-note { display:flex; align-items:flex-start; gap:8px; margin-bottom:14px; padding:8px 11px; background:#fffaf0; border:1px solid #fbd38d; border-left:4px solid #dd6b20; border-radius:6px; color:#7b341e; font-size:12px; line-height:1.45; }
+.ork-playtest-note i { color:#dd6b20; margin-top:2px; }
+html[data-theme="dark"] .ork-playtest-note { background:rgba(221,107,32,0.15); border-color:rgba(221,107,32,0.5); border-left-color:#dd6b20; color:#fbd38d; }
+html[data-theme="dark"] .ork-playtest-note i { color:#f6ad55; }

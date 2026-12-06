@@ -15,7 +15,7 @@
 .ap-field { display:flex; flex-direction:column; gap:5px; flex:1; min-width:180px; }
 .ap-field label { font-size:11px; font-weight:700; color:var(--rp-text-muted); text-transform:uppercase; letter-spacing:.05em; }
 .ap-field input { height:34px; border:1px solid var(--ork-input-border); border-radius:5px; padding:0 10px; font-size:13px; color:var(--rp-text); background:var(--ork-input-bg); width:100%; box-sizing:border-box; font-family:inherit; }
-.ap-field input:focus { outline:none; border-color:var(--rp-accent-mid); box-shadow:0 0 0 2px rgba(56,161,105,.15); background:var(--ork-card-bg); }
+.ap-field input:focus { background:var(--ork-card-bg); }
 .ap-btn { height:34px; padding:0 18px; border-radius:5px; font-size:13px; font-weight:600; cursor:pointer; border:none; display:inline-flex; align-items:center; gap:6px; white-space:nowrap; background:var(--rp-accent); color:#fff; font-family:inherit; }
 .ap-btn:hover { background:var(--rp-accent-dark); }
 .ap-btn:disabled { opacity:.5; cursor:not-allowed; }

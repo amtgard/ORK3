@@ -48,10 +48,6 @@ html[data-theme="dark"] .rp-main .dataTables_wrapper .dataTables_filter input,
 html[data-theme="dark"] .rp-main .dataTables_wrapper .dataTables_length select {
   background: #374151; border-color: #4a5568; color: #e2e8f0; outline: none;
 }
-html[data-theme="dark"] .rp-main .dataTables_wrapper .dataTables_filter input:focus,
-html[data-theme="dark"] .rp-main .dataTables_wrapper .dataTables_length select:focus {
-  border-color: #63b3ed; box-shadow: 0 0 0 2px rgba(99,179,237,0.2);
-}
 html[data-theme="dark"] .rp-main .dataTables_wrapper .dataTables_filter label,
 html[data-theme="dark"] .rp-main .dataTables_wrapper .dataTables_length label { color: #a0aec0; }
 html[data-theme="dark"] .rp-main .dataTables_wrapper .dataTables_info { color: #718096; }

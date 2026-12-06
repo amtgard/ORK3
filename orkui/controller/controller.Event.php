@@ -540,7 +540,7 @@ class Controller_Event extends Controller
         }
         $classes                        = $this->Attendance->get_classes();
         $this->data['Classes']          = $classes['Classes'];
-        // [TOURNAMENTS HIDDEN] $this->data['Tournaments'] = [];
+        $this->data['Tournaments']      = $this->Reports->get_tournaments(null, null, null, $event_id, $detail_id);
 
         if ($this->request->exists('Attendance_event')) {
             $this->data['Attendance_event'] = $this->request->Attendance_event->Request;
@@ -572,6 +572,17 @@ class Controller_Event extends Controller
             && ($this->Authorization->has_authority($uid, AUTH_EVENT, $event_id, AUTH_EDIT) || $uid_staff_can_manage || $uid_staff_can_schedule);
         $this->data['CanManageFeast'] = $uid > 0
             && ($this->Authorization->has_authority($uid, AUTH_EVENT, $event_id, AUTH_EDIT) || $uid_staff_can_manage || $uid_staff_can_feast);
+        // Add Tournament: ask the domain about the scope the modal submits, which is the
+        // occurrence's host park alone (its kingdom is derived), else the event's kingdom.
+        $tnHostParkId    = $atParkId ?: (int)($info['ParkId'] ?? 0);
+        $tnHostKingdomId = $tnHostParkId > 0 ? 0 : (int)($info['KingdomId'] ?? 0);
+        $this->load_model('Tournament');
+        $this->data['CanAddTournament'] = $uid > 0 && $detail_id > 0
+            && $this->Tournament->can_create_tournament([
+                'Token'     => (string)($this->session->token ?? ''),
+                'KingdomId' => $tnHostKingdomId,
+                'ParkId'    => $tnHostParkId,
+            ]);
 
         $occurrencePage = $this->Event->get_occurrence_page_data(
             $event_id,

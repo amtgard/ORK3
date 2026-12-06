@@ -887,10 +887,7 @@ html[data-theme="dark"] .pn-rec-field label { color: var(--ork-text); }
 }
 .pn-rec-field select:focus,
 .pn-rec-field input[type="text"]:focus {
-    outline: none;
     background: var(--ork-card-bg);
-    border-color: #3182ce;
-    box-shadow: 0 0 0 2px rgba(49,130,206,0.12);
 }
 
 /* Delete link + inline confirm */
@@ -1150,10 +1147,7 @@ html[data-theme="dark"] .pn-rec-planned:focus-visible { outline-color: var(--ork
 }
 .pn-acct-field input:focus,
 .pn-acct-field select:focus {
-    outline: none;
     background: var(--ork-card-bg);
-    border-color: #3182ce;
-    box-shadow: 0 0 0 2px rgba(49,130,206,0.12);
 }
 .pn-acct-radio-group {
     display: flex;
@@ -1629,10 +1623,7 @@ html[data-theme="dark"] .pn-acct-help-tip:hover { background: var(--ork-hover); 
     transition: border-color 0.15s;
 }
 .pn-acct-field textarea:focus {
-    outline: none;
     background: var(--ork-card-bg);
-    border-color: #3182ce;
-    box-shadow: 0 0 0 2px rgba(49,130,206,0.12);
 }
 .pn-award-success,
 .pk-award-success { background:#f0fff4; border:1px solid #9ae6b4; border-radius:6px; padding:8px 12px; margin-bottom:12px; color:#276749; font-size:13px; }
@@ -2783,7 +2774,7 @@ html[data-theme="dark"] .kn-events-loadmore .kn-events-loadmore-link:hover {
     outline: none;
     transition: border-color 0.15s;
 }
-.kn-player-search-input:focus { border-color: #9ae6b4; background: var(--ork-card-bg); }
+.kn-player-search-input:focus { background: var(--ork-card-bg); }
 .kn-period-section.kn-search-hidden { display: none; }
 .kn-view-toggle { display: flex; border: 1px solid var(--ork-input-border); border-radius: 5px; overflow: hidden; flex-shrink: 0; }
 .kn-players-toolbar .kn-view-btn {
@@ -3005,7 +2996,6 @@ html[data-theme="dark"] .pk-ac-item.pk-ac-suspended:hover, html[data-theme="dark
 #kn-cp-new-court-modal .kn-acct-field { margin-bottom:14px; }
 #kn-cp-new-court-modal .kn-acct-field label { display:block; font-size:12px; font-weight:600; color:var(--ork-text-secondary, #4a5568); margin-bottom:5px; text-transform:uppercase; letter-spacing:0.04em; }
 #kn-cp-new-court-modal .kn-acct-field input, #kn-cp-new-court-modal .kn-acct-field select { width:100%; padding:8px 10px; border:1.5px solid var(--ork-input-border, #e2e8f0); border-radius:6px; font-size:13px; color:var(--ork-text, #2d3748); background:var(--ork-input-bg, #fff); box-sizing:border-box; }
-#kn-cp-new-court-modal .kn-acct-field input:focus, #kn-cp-new-court-modal .kn-acct-field select:focus { outline:none; border-color:#90cdf4; box-shadow:0 0 0 3px rgba(66,153,225,0.15); }
 #kn-award-overlay .kn-acct-field, #kn-rec-overlay .pk-acct-field { position:relative; margin-bottom:14px; }
 #kn-award-overlay .kn-acct-field label, #kn-rec-overlay .pk-acct-field label { display:block; font-size:12px; font-weight:600; color:var(--ork-text-secondary); margin-bottom:4px; }
 #kn-award-overlay .kn-acct-field input[type=text],
@@ -3018,12 +3008,6 @@ html[data-theme="dark"] .pk-ac-item.pk-ac-suspended:hover, html[data-theme="dark
 #kn-rec-overlay .pk-acct-field textarea { width:100%; padding:8px 10px; border:1.5px solid var(--ork-input-border); border-radius:6px; font-size:14px; color:var(--ork-text); background:var(--ork-input-bg); box-sizing:border-box; }
 #kn-award-overlay .kn-acct-field select,
 #kn-rec-overlay .pk-acct-field select { appearance:none; -webkit-appearance:none; }
-#kn-award-overlay .kn-acct-field input:focus,
-#kn-award-overlay .kn-acct-field select:focus,
-#kn-award-overlay .kn-acct-field textarea:focus,
-#kn-rec-overlay .pk-acct-field input:focus,
-#kn-rec-overlay .pk-acct-field select:focus,
-#kn-rec-overlay .pk-acct-field textarea:focus { outline:none; border-color:#3182ce; box-shadow:0 0 0 2px rgba(49,130,206,0.12); }
 #kn-award-overlay .kn-form-error, #kn-rec-overlay .pk-form-error,
 #pk-award-overlay .pk-form-error, #pk-rec-overlay .pk-form-error { display:none; background:#fff5f5; border:1px solid #fed7d7; border-radius:6px; padding:8px 12px; margin-bottom:12px; color:#c53030; font-size:13px; }
 /* Bulk "Add and Next": recs whose award saved but which stayed open */
@@ -3106,7 +3090,7 @@ html[data-theme="dark"] .pk-ac-item.pk-ac-suspended:hover, html[data-theme="dark
 .kn-emod-select:focus,
 .kn-emod-input:focus,
 .pk-emod-select:focus,
-.pk-emod-input:focus { outline: none; background: var(--ork-card-bg); border-color: #63b3ed; box-shadow: 0 0 0 2px rgba(66,153,225,0.15); }
+.pk-emod-input:focus { background: var(--ork-card-bg); }
 .kn-emod-footer,
 .kn-ci-footer, .pk-ci-footer,
 .pk-emod-footer {
@@ -3836,7 +3820,7 @@ html[data-theme="dark"] .pk-stat-tip-text::after { border-top-color: #e2e8f0; }
     outline: none;
     transition: border-color 0.15s;
 }
-.pk-player-search-input:focus { border-color: #bee3f8; background: var(--ork-card-bg); }
+.pk-player-search-input:focus { background: var(--ork-card-bg); }
 .pk-hoa-section.pk-search-hidden { display: none; }
 .pk-view-toggle {
     display: flex;
@@ -4032,7 +4016,7 @@ html[data-theme="dark"] .pk-stat-tip-text::after { border-top-color: #e2e8f0; }
     outline: none;
     transition: border-color 0.15s;
 }
-.pk-hoa-search:focus { border-color: #90cdf4; background: var(--ork-card-bg); }
+.pk-hoa-search:focus { background: var(--ork-card-bg); }
 .pk-hoa-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
@@ -4161,7 +4145,6 @@ html[data-theme="dark"] .pk-ac-item.pk-ac-suspended { background:rgba(197,48,48,
 #pk-cp-new-court-modal .pk-acct-field { margin-bottom:14px; }
 #pk-cp-new-court-modal .pk-acct-field label { display:block; font-size:12px; font-weight:600; color:var(--ork-text-secondary, #4a5568); margin-bottom:5px; text-transform:uppercase; letter-spacing:0.04em; }
 #pk-cp-new-court-modal .pk-acct-field input, #pk-cp-new-court-modal .pk-acct-field select { width:100%; padding:8px 10px; border:1.5px solid var(--ork-input-border, #e2e8f0); border-radius:6px; font-size:13px; color:var(--ork-text, #2d3748); background:var(--ork-input-bg, #fff); box-sizing:border-box; }
-#pk-cp-new-court-modal .pk-acct-field input:focus, #pk-cp-new-court-modal .pk-acct-field select:focus { outline:none; border-color:#90cdf4; box-shadow:0 0 0 3px rgba(66,153,225,0.15); }
 #pk-award-overlay .pk-acct-field, #pk-rec-overlay .pk-acct-field { position: relative; margin-bottom:14px; }
 #pk-award-overlay .pk-acct-field label, #pk-rec-overlay .pk-acct-field label { display:block; font-size:12px; font-weight:600; color:var(--ork-text-secondary, #4a5568); margin-bottom:4px; }
 #pk-award-overlay .pk-acct-field input[type=text],
@@ -4172,12 +4155,6 @@ html[data-theme="dark"] .pk-ac-item.pk-ac-suspended { background:rgba(197,48,48,
 #pk-rec-overlay .pk-acct-field input[type=date],
 #pk-rec-overlay .pk-acct-field select,
 #pk-rec-overlay .pk-acct-field textarea { width:100%; padding:8px 10px; border:1px solid var(--ork-input-border, #e2e8f0); border-radius:6px; font-size:14px; color:var(--ork-text, #2d3748); background:var(--ork-input-bg, #fff); box-sizing:border-box; }
-#pk-award-overlay .pk-acct-field input:focus,
-#pk-award-overlay .pk-acct-field select:focus,
-#pk-award-overlay .pk-acct-field textarea:focus,
-#pk-rec-overlay .pk-acct-field input:focus,
-#pk-rec-overlay .pk-acct-field select:focus,
-#pk-rec-overlay .pk-acct-field textarea:focus { outline:none; border-color:#3182ce; box-shadow:0 0 0 2px rgba(49,130,206,0.12); }
 #pk-award-overlay .pk-char-count, #pk-rec-overlay .pk-char-count { font-size:11px; color:#a0aec0; margin-top:3px; display:block; }
 /* ---- Events calendar container ---- */
 #pk-events-cal {
@@ -4894,8 +4871,6 @@ html[data-theme="dark"] .ev-buy-tickets-btn:hover { background: rgba(72,187,120,
     font-size: 13px;
     background: var(--ork-card-bg);
 }
-.ev-form-field input:focus,
-.ev-form-field select:focus { outline: none; border-color: #63b3ed; box-shadow: 0 0 0 2px rgba(66,153,225,0.15); }
 .ev-submit-btn {
     background: #276749;
     color: #fff;
@@ -5041,7 +5016,7 @@ html[data-theme="dark"] .ev-buy-tickets-btn:hover { background: rgba(72,187,120,
     box-sizing: border-box;
 }
 .ev-modal-field input:focus,
-.ev-modal-field textarea:focus { outline: none; background: var(--ork-card-bg); border-color: #63b3ed; box-shadow: 0 0 0 2px rgba(66,153,225,0.15); }
+.ev-modal-field textarea:focus { background: var(--ork-card-bg); }
 .ev-modal-field textarea { resize: vertical; min-height: 80px; font-family: inherit; }
 .ev-modal-footer {
     display: flex;
@@ -5671,10 +5646,7 @@ html[data-theme="dark"] .ev-buy-tickets-btn:hover { background: rgba(72,187,120,
 }
 .ec-field input:focus,
 .ec-field textarea:focus {
-    outline: none;
     background: var(--ork-card-bg);
-    border-color: #63b3ed;
-    box-shadow: 0 0 0 2px rgba(66,153,225,0.15);
 }
 .ec-field textarea { resize: vertical; min-height: 120px; font-family: inherit; line-height: 1.5; }
 .ec-field-hint { font-size: 11px; color: #a0aec0; margin-top: 2px; }
@@ -5866,7 +5838,7 @@ html[data-theme="dark"] .ev-buy-tickets-btn:hover { background: rgba(72,187,120,
 .kn-admin-award-row-fields,
 .ec-ticket-link-row { display:flex; gap:10px; align-items:flex-end; flex-wrap:wrap; }
 .pk-att-field input[type=text], .pk-att-field select, .pk-att-field input[type=number] { padding:7px 9px; border:1px solid var(--ork-input-border); border-radius:5px; font-size:13px; color:#2d3748; background:var(--ork-input-bg); box-sizing:border-box; }
-.pk-att-field input:focus, .pk-att-field select:focus { outline:none; background:var(--ork-card-bg); border-color:#63b3ed; box-shadow:0 0 0 2px rgba(66,153,225,0.15); }
+.pk-att-field input:focus, .pk-att-field select:focus { background:var(--ork-card-bg); }
 .pk-att-field-grow { flex:1; min-width:160px; }
 .pk-att-field-class select { min-width:130px; }
 .pk-att-field-sm input { width:68px; }
@@ -5964,10 +5936,6 @@ html[data-theme="dark"] .ev-buy-tickets-btn:hover { background: rgba(72,187,120,
 #kn-claimpark-overlay .kn-acct-field label,
 #kn-mergeplayer-overlay .kn-acct-field label { display:block; font-size:12px; font-weight:600; color:var(--ork-text-secondary); margin-bottom:5px; text-transform:uppercase; letter-spacing:0.04em; }
 #kn-addpark-overlay .kn-acct-field input[type=text], #kn-addpark-overlay .kn-acct-field select { width:100%; padding:8px 10px; border:1.5px solid var(--ork-input-border); border-radius:6px; font-size:13px; color:var(--ork-text); background:var(--ork-input-bg); box-sizing:border-box; }
-#kn-addpark-overlay .kn-acct-field input:focus, #kn-addpark-overlay .kn-acct-field select:focus,
-.kn-editoff-name-input:focus,
-.pk-editoff-name-input:focus,
-.adm-input:focus { outline:none; border-color:#90cdf4; box-shadow:0 0 0 3px rgba(66,153,225,0.15); }
 /* Light focus lift; :where() zeroes the id so the broad dark #theme_container input rule still wins */
 :where(#kn-addpark-overlay) .kn-acct-field input:focus,
 :where(#kn-addpark-overlay) .kn-acct-field select:focus,
@@ -5988,7 +5956,6 @@ html:not([data-theme="dark"]) #kn-addpark-overlay .kn-acct-field select:focus { 
 #kn-editpark-overlay .kn-modal-body { padding:20px; overflow-y:auto; flex:1; }
 #kn-editpark-overlay .kn-acct-field { margin-bottom:14px; }
 #kn-editpark-overlay .kn-acct-field input[type=text], #kn-editpark-overlay .kn-acct-field select { width:100%; padding:8px 10px; border:1.5px solid var(--ork-input-border); border-radius:6px; font-size:13px; color:var(--ork-text); background:var(--ork-input-bg); box-sizing:border-box; }
-#kn-editpark-overlay .kn-acct-field input:focus, #kn-editpark-overlay .kn-acct-field select:focus { outline:none; border-color:#90cdf4; box-shadow:0 0 0 3px rgba(66,153,225,0.15); }
 .kn-col-edit { width:32px; text-align:center; color:#a0aec0; cursor:pointer; }
 .kn-col-edit:hover { color:var(--kn-accent-mid, #276749); }
 #kn-editoff-overlay .kn-modal-header,
@@ -6031,7 +5998,7 @@ html:not([data-theme="dark"]) #kn-addpark-overlay .kn-acct-field select:focus { 
 .kn-admin-field label { font-size:11px; font-weight:700; color:var(--ork-text-secondary); text-transform:uppercase; letter-spacing:0.04em; }
 .kn-admin-field textarea { resize:vertical; font-family:inherit; }
 .kn-admin-field input[type=checkbox] { width:auto; margin:0; }
-.kn-admin-field input:focus, .kn-admin-field select:focus, .kn-admin-field textarea:focus { outline:none; background:var(--ork-card-bg); border-color:#90cdf4; box-shadow:0 0 0 3px rgba(66,153,225,0.15); }
+.kn-admin-field input:focus, .kn-admin-field select:focus, .kn-admin-field textarea:focus { background:var(--ork-card-bg); }
 .kn-admin-field-row { display:flex; gap:12px; }
 .kn-admin-field-row .kn-admin-field { flex:1; }
 .kn-admin-field-grow { flex:1; min-width:0; }
@@ -6051,7 +6018,7 @@ html:not([data-theme="dark"]) #kn-addpark-overlay .kn-acct-field select:focus { 
 .kn-admin-tinput { width:100%; padding:5px 7px; border:1px solid var(--ork-input-border); border-radius:4px; font-size:12px; box-sizing:border-box; background:var(--ork-input-bg); }
 .kn-admin-tnumeric { width:58px; padding:5px 6px; border:1px solid var(--ork-input-border); border-radius:4px; font-size:12px; text-align:center; box-sizing:border-box; background:var(--ork-input-bg); }
 .kn-admin-tselect { padding:5px 4px; border:1px solid var(--ork-input-border); border-radius:4px; font-size:12px; background:var(--ork-input-bg); }
-.kn-admin-tinput:focus, .kn-admin-tnumeric:focus, .kn-admin-tselect:focus { outline:none; background:var(--ork-card-bg); border-color:#90cdf4; }
+.kn-admin-tinput:focus, .kn-admin-tnumeric:focus, .kn-admin-tselect:focus { background:var(--ork-card-bg); }
 .kn-admin-tdel { padding:4px 6px; background:none; border:1px solid #fc8181; color:#e53e3e; border-radius:4px; font-size:13px; cursor:pointer; line-height:1; }
 .kn-admin-tdel:hover { background:#fff5f5; }
 .kn-admin-tdel:disabled, .kn-admin-tsave:disabled { opacity:0.5; cursor:default; }
@@ -6071,7 +6038,7 @@ html:not([data-theme="dark"]) #kn-addpark-overlay .kn-acct-field select:focus { 
 .kn-cfg-hint:hover::after { opacity:1; }
 .kn-admin-config-inputs { flex:1; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
 .kn-admin-config-input { padding:5px 8px; border:1.5px solid var(--ork-input-border); border-radius:5px; font-size:13px; color:#2d3748; background:var(--ork-input-bg); box-sizing:border-box; }
-.kn-admin-config-input:focus { outline:none; background:var(--ork-card-bg); border-color:#90cdf4; box-shadow:0 0 0 2px rgba(66,153,225,0.12); }
+.kn-admin-config-input:focus { background:var(--ork-card-bg); }
 .kn-admin-config-sublabel { font-size:11px; color:#a0aec0; margin-right:2px; }
 .kn-toggle-wrap { display:inline-flex; border:1.5px solid #e2e8f0; border-radius:6px; overflow:hidden; }
 .kn-toggle-btn { padding:5px 14px; font-size:13px; font-weight:600; border:none; cursor:pointer; background:#f7fafc; color:#718096; transition:all 0.15s; }
@@ -6162,12 +6129,11 @@ html[data-theme="dark"] .kn-help-body blockquote { background:#3b2f14; border-le
 .kn-admin-award-search-wrap { position:relative; margin:0 0 10px; max-width:360px; }
 .kn-admin-award-search-icon { position:absolute; left:10px; top:50%; transform:translateY(-50%); color:#a0aec0; font-size:12px; pointer-events:none; }
 .kn-admin-award-search-input { width:100%; box-sizing:border-box; padding:7px 30px 7px 30px; border:1px solid var(--ork-input-border); border-radius:6px; background:var(--ork-input-bg); color:#2d3748; font-size:13px; }
-.kn-admin-award-search-input:focus { outline:none; background:var(--ork-card-bg); border-color:#68d391; box-shadow:0 0 0 2px rgba(104,211,145,0.15); }
+.kn-admin-award-search-input:focus { background:var(--ork-card-bg); }
 .kn-admin-award-search-clear { position:absolute; right:6px; top:50%; transform:translateY(-50%); background:none; border:none; color:#a0aec0; font-size:18px; line-height:1; cursor:pointer; padding:0 4px; }
 .kn-admin-award-search-clear:hover { color:#4a5568; }
 .kn-admin-award-search-empty { padding:8px 4px; color:#718096; font-size:12px; font-style:italic; }
 html[data-theme="dark"] .kn-admin-award-search-input { background:var(--ork-bg-secondary,#2d3748); color:var(--ork-text,#e2e8f0); border-color:var(--ork-border,#4a5568); }
-html[data-theme="dark"] .kn-admin-award-search-input:focus { border-color:#68d391; box-shadow:0 0 0 2px rgba(104,211,145,0.25); }
 html[data-theme="dark"] .kn-admin-award-search-empty { color:var(--ork-text-muted,#a0aec0); }
 .kn-admin-parks-table .kn-admin-tinput.kn-admin-park-name { min-width:140px; }
 .kn-admin-parks-table .kn-admin-tinput.kn-admin-park-abbr { width:48px; text-align:center; text-transform:uppercase; }
@@ -6208,7 +6174,7 @@ html[data-theme="dark"] .kn-admin-award-search-empty { color:var(--ork-text-mute
 .plr-field input[type=email],
 .plr-field input[type=password],
 .plr-field select { padding:8px 10px; border:1px solid var(--ork-input-border); border-radius:5px; font-size:13px; color:#2d3748; background:var(--ork-input-bg); box-sizing:border-box; width:100%; }
-.plr-field input:focus, .plr-field select:focus { outline:none; background:var(--ork-card-bg); border-color:#63b3ed; box-shadow:0 0 0 2px rgba(66,153,225,0.15); }
+.plr-field input:focus, .plr-field select:focus { background:var(--ork-card-bg); }
 .plr-req { color:#e53e3e; }
 .plr-hint { font-size:10px; color:#a0aec0; font-weight:400; text-transform:none; letter-spacing:0; }
 .plr-radio-row { display:flex; gap:16px; padding:6px 0; }
@@ -6340,7 +6306,7 @@ html[data-theme="dark"] #pn-award-info-print:hover { color:#fff !important; }
 .pk-addday-field input[type=text],
 .pk-addday-field input[type=time],
 .pk-addday-field select { padding:7px 9px; border:1.5px solid var(--ork-input-border); border-radius:6px; font-size:13px; color:var(--ork-text); background:var(--ork-input-bg); box-sizing:border-box; width:100%; }
-.pk-addday-field input:focus, .pk-addday-field select:focus { outline:none; background:var(--ork-card-bg); border-color:#90cdf4; box-shadow:0 0 0 3px rgba(66,153,225,0.15); }
+.pk-addday-field input:focus, .pk-addday-field select:focus { background:var(--ork-card-bg); }
 .pk-addday-two-col { display:flex; gap:12px; }
 .pk-addday-two-col .pk-addday-field { flex:1; }
 /* Segmented button group */
@@ -6430,8 +6396,6 @@ html[data-theme="dark"] #pn-award-info-print:hover { color:#fff !important; }
 #kn-moveplayer-overlay .kn-acct-field input[type=text],
 #kn-claimpark-overlay .kn-acct-field input[type=text],
 #kn-mergeplayer-overlay .kn-acct-field input[type=text] { width:100%; padding:8px 10px; border:1.5px solid var(--ork-input-border); border-radius:6px; font-size:13px; color:var(--ork-text); background:var(--ork-input-bg); box-sizing:border-box; }
-#kn-moveplayer-overlay .kn-acct-field input:focus,
-#kn-mergeplayer-overlay .kn-acct-field input:focus { outline:none; border-color:#90cdf4; box-shadow:0 0 0 3px rgba(66,153,225,0.15); }
 
 /* ================================================================
    Parknew: Heraldry edit button, About tab, autocomplete, overlays
@@ -6484,7 +6448,8 @@ html[data-theme="dark"] #pn-award-info-print:hover { color:#fff !important; }
 #kn-rec-overlay .kn-ac-results,
 #kn-admin-overlay .kn-ac-results,
 #kn-moveplayer-overlay .kn-ac-results,
-#kn-mergeplayer-overlay .kn-ac-results {
+#kn-mergeplayer-overlay .kn-ac-results,
+#kn-addtournament-overlay .kn-ac-results {
     position: fixed;
     top: auto; left: auto; right: auto;
     z-index: var(--z-modal-top);
@@ -6775,7 +6740,6 @@ html[data-theme="dark"] .pk-deleted-recs-toggle:hover { background: rgba(255,255
 .pk-deleted-recs-search-wrap { position: relative; max-width: 320px; margin: 10px 0; }
 .pk-deleted-recs-search-wrap i { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--ork-text-muted); font-size: 13px; pointer-events: none; }
 .pk-deleted-recs-search { width: 100%; padding: 7px 10px 7px 32px; border: 1px solid var(--ork-border); border-radius: 6px; font-size: 13px; color: var(--ork-text); background: var(--ork-card-bg); box-sizing: border-box; outline: none; transition: border-color 0.15s; }
-.pk-deleted-recs-search:focus { border-color: #90cdf4; }
 .pk-deleted-recs-table-wrap { overflow-x: auto; }
 .pk-deleted-recs-table { width: 100%; border-collapse: collapse; font-size: 13px; background: var(--ork-card-bg); }
 .pk-deleted-recs-table th { padding: 8px 10px; text-align: left; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--ork-text-muted); border-bottom: 2px solid var(--ork-divider); background: transparent; white-space: nowrap; }
@@ -6834,11 +6798,16 @@ html[data-theme="dark"] .pk-deleted-recs-table .pk-closed-act:hover { border-col
 #kn-addtournament-overlay .kn-acct-field input[type=text],
 #kn-addtournament-overlay .kn-acct-field input[type=url],
 #kn-addtournament-overlay .kn-acct-field input[type=date],
-#kn-addtournament-overlay .kn-acct-field textarea { width:100%; padding:8px 10px; border:1.5px solid var(--ork-input-border); border-radius:6px; font-size:13px; color:var(--ork-text); background:var(--ork-input-bg); box-sizing:border-box; }
-#kn-addtournament-overlay .kn-acct-field input:focus,
-#kn-addtournament-overlay .kn-acct-field textarea:focus { outline:none; border-color:#90cdf4; box-shadow:0 0 0 3px rgba(66,153,225,0.15); }
+#kn-addtournament-overlay .kn-acct-field textarea { width:100%; padding:8px 10px; border:1.5px solid var(--ork-input-border); border-radius:6px; font-size:13px; color:var(--ork-text); background:var(--ork-input-bg); box-sizing:border-box; font-family:inherit; }
 #kn-addtournament-feedback,
 #pk-addtournament-feedback { border-radius:6px; padding:8px 12px; margin-bottom:12px; font-size:13px; font-weight:600; }
+.kn-addtn-optional { color:var(--ork-text-muted); font-size:12px; text-transform:none; letter-spacing:0; }
+.kn-addtn-context { margin:0 0 14px; font-size:13px; color:var(--ork-text-secondary); }
+#kn-addtournament-overlay .kn-ac-item.kn-ac-empty { color:var(--ork-text-muted); cursor:default; background:none; }
+/* Kingdom Events header: secondary "Add Tournament" beside the solid "Add Event". */
+.kn-add-tn-btn { display:inline-flex; align-items:center; gap:5px; background:var(--ork-card-bg); color:#276749; border:1px solid #276749; border-radius:5px; padding:4px 12px; font-size:12px; font-weight:600; cursor:pointer; }
+.kn-add-tn-btn:hover { background:var(--ork-bg-tertiary); }
+html[data-theme="dark"] .kn-add-tn-btn { color:#9ae6b4; border-color:#48bb78; }
 #pk-addtournament-overlay .pk-modal-header { display:flex; align-items:center; justify-content:space-between; padding:16px 20px; border-bottom:1px solid var(--ork-divider); flex-shrink:0; }
 #pk-addtournament-overlay .pk-modal-title { font-size:16px; font-weight:700; color:var(--ork-text, #1a202c); margin:0; }
 #pk-addtournament-overlay .pk-modal-close-btn { background:none; border:none; font-size:22px; color:var(--ork-text-lighter, #a0aec0); cursor:pointer; line-height:1; padding:0 4px; }
@@ -6850,9 +6819,7 @@ html[data-theme="dark"] .pk-deleted-recs-table .pk-closed-act:hover { border-col
 #pk-addtournament-overlay .pk-addday-field input[type=text],
 #pk-addtournament-overlay .pk-addday-field input[type=url],
 #pk-addtournament-overlay .pk-addday-field input[type=date],
-#pk-addtournament-overlay .pk-addday-field textarea { width:100%; padding:8px 10px; border:1.5px solid var(--ork-input-border, #e2e8f0); border-radius:6px; font-size:13px; color:var(--ork-text, #2d3748); background:var(--ork-input-bg, #fff); box-sizing:border-box; }
-#pk-addtournament-overlay .pk-addday-field input:focus,
-#pk-addtournament-overlay .pk-addday-field textarea:focus { outline:none; border-color:#90cdf4; box-shadow:0 0 0 3px rgba(66,153,225,0.15); }
+#pk-addtournament-overlay .pk-addday-field textarea { width:100%; padding:8px 10px; border:1.5px solid var(--ork-input-border, #e2e8f0); border-radius:6px; font-size:13px; color:var(--ork-text, #2d3748); background:var(--ork-input-bg, #fff); box-sizing:border-box; font-family:inherit; }
 /* ===========================
    Admin Pages (adm-)
    =========================== */
@@ -6898,13 +6865,11 @@ html[data-theme="dark"] .pk-deleted-recs-table .pk-closed-act:hover { border-col
 .adm-input { padding: 6px 10px; border: 1.5px solid var(--ork-input-border); border-radius: 6px; font-size: 13px; color: #2d3748; background: var(--ork-input-bg); width: 100%; box-sizing: border-box; }
 .adm-input-abbr { width: 60px; text-align: center; text-transform: uppercase; }
 .adm-select { padding: 6px 10px; border: 1.5px solid var(--ork-input-border); border-radius: 6px; font-size: 13px; color: var(--ork-text); background: var(--ork-input-bg); cursor: pointer; width: 100%; box-sizing: border-box; }
-.adm-select:focus { outline: none; border-color: #90cdf4; }
 /* The third member of the .adm-input / .adm-select pair. Written here rather than
    scoped to one page because every form surface in the CRM that needed a textarea
    so far restated the same rule locally (.pn-acct-field, .ec-field, .ev-modal-field,
    #kn-rec-overlay …); this is the shared one those should collapse onto. */
 .adm-textarea { padding: 6px 10px; border: 1.5px solid var(--ork-input-border); border-radius: 6px; font-size: 13px; color: var(--ork-text); background: var(--ork-input-bg); width: 100%; box-sizing: border-box; font-family: inherit; line-height: 1.5; resize: vertical; }
-.adm-textarea:focus { outline: none; border-color: #90cdf4; box-shadow: 0 0 0 3px rgba(66,153,225,0.15); }
 .adm-toggle input[type=checkbox] { position: absolute; opacity: 0; width: 0; height: 0; }
 .adm-toggle-track { display: inline-block; width: 34px; height: 18px; border-radius: 9px; background: #e2e8f0; transition: background 0.2s; flex-shrink: 0; position: relative; }
 .adm-toggle-track::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,0.2); transition: transform 0.2s; }
@@ -8189,7 +8154,6 @@ html[data-theme="dark"] .kn-admin-awards-table tr.kn-admin-award-group td { back
 html[data-theme="dark"] .kn-admin-table tfoot td { background: var(--ork-bg-secondary) !important; border-color: var(--ork-border); }
 html[data-theme="dark"] .kn-admin-config-row { border-color: var(--ork-border); }
 html[data-theme="dark"] .kn-admin-config-label { color: var(--ork-text-secondary); }
-html[data-theme="dark"] .kn-admin-config-input:focus { border-color: #90cdf4; }
 html[data-theme="dark"] .kn-admin-config-sublabel { color: var(--ork-text-muted); }
 html[data-theme="dark"] .kn-toggle-wrap { border-color: var(--ork-input-border); }
 html[data-theme="dark"] .kn-toggle-btn { background: var(--ork-input-bg); color: var(--ork-text-secondary); }
@@ -9001,7 +8965,6 @@ html[data-theme="dark"] .ec-held-at-optional { color: var(--ork-text-muted); }
     border: 1px solid var(--ork-input-border); border-radius: 5px;
     font-size: 13px; color: var(--ork-text); background: var(--ork-card-bg);
 }
-.ec-ticket-link-input:focus { outline: none; border-color: var(--ork-link-bright); box-shadow: 0 0 0 2px rgba(66,153,225,.15); }
 .ec-help-tip {
     display: inline-flex; align-items: center; justify-content: center;
     width: 16px; height: 16px; border-radius: 50%;
@@ -9038,7 +9001,6 @@ html[data-theme="dark"] .ec-ticket-link-heading { color: var(--ork-text-secondar
 html[data-theme="dark"] .ec-ticket-link-heading i.fa-ticket-alt { color: #63b3ed; }
 html[data-theme="dark"] .ec-ticket-link-label { color: var(--ork-text-muted); }
 html[data-theme="dark"] .ec-ticket-link-input { background: var(--ork-input-bg); border-color: var(--ork-input-border); color: var(--ork-text); }
-html[data-theme="dark"] .ec-ticket-link-input:focus { border-color: var(--ork-link-bright); box-shadow: 0 0 0 2px rgba(99,179,237,.18); }
 html[data-theme="dark"] .ec-help-tip { background: var(--ork-bg-tertiary); border-color: var(--ork-border); color: var(--ork-text-muted); }
 html[data-theme="dark"] .ec-help-tip:hover, html[data-theme="dark"] .ec-help-tip:focus { background: var(--ork-bg-secondary); border-color: var(--ork-link-bright); color: var(--ork-link-bright); }
 html[data-theme="dark"] .ec-help-tip[data-ec-tip]::after { background: #1a202c; color: #f7fafc; box-shadow: 0 0 0 1px var(--ork-border), 0 4px 12px rgba(0,0,0,.55); }
@@ -9353,11 +9315,6 @@ html[data-theme="dark"] .pk-recs-table-wrap .dataTables_wrapper .dataTables_leng
   background: var(--ork-input-bg) !important;
   border-color: var(--ork-input-border) !important;
   color: var(--ork-text) !important;
-  outline: none !important;
-}
-html[data-theme="dark"] .pk-recs-table-wrap .dataTables_wrapper .dataTables_filter input:focus {
-  border-color: #63b3ed !important;
-  box-shadow: 0 0 0 3px rgba(99,179,237,0.15) !important;
 }
 html[data-theme="dark"] .pk-recs-table-wrap .dataTables_paginate .paginate_button {
   background: var(--ork-bg-secondary) !important;
@@ -9420,10 +9377,7 @@ html[data-theme="dark"] .adm-table tbody tr:hover { background: var(--ork-bg-sec
 html[data-theme="dark"] .adm-table tbody td { color: var(--ork-text); }
 
 html[data-theme="dark"] .adm-input { background: var(--ork-input-bg); color: var(--ork-text); border-color: var(--ork-input-border); }
-html[data-theme="dark"] .adm-input:focus { border-color: #90cdf4; box-shadow: 0 0 0 3px rgba(144,205,244,0.15); }
 html[data-theme="dark"] .adm-select { background: var(--ork-input-bg); color: var(--ork-text); border-color: var(--ork-input-border); }
-html[data-theme="dark"] .adm-select:focus { border-color: #90cdf4; }
-html[data-theme="dark"] .adm-textarea:focus { border-color: #90cdf4; box-shadow: 0 0 0 3px rgba(144,205,244,0.15); }
 
 html[data-theme="dark"] .adm-toggle-track { background: var(--ork-bg-tertiary); }
 
@@ -9810,13 +9764,16 @@ html[data-theme="dark"] [data-tip]:not(.kn-officer-pill):not(.pk-officer-pill):n
     background: #f7fafc; color: #1a202c;
 }
 
-/* data-tip inside a DataTables scrollX body. .dataTables_scrollBody is overflow:auto on
+/* data-tip inside a DataTables scrollX body (or any sideways scroller marked .orn-scroll-x).
+   .dataTables_scrollBody is overflow:auto on
    both axes, so a pseudo-element tip is clipped above the first row and below the last,
    and no offset can fix both. The pseudo is suppressed here and revised.js
    (ornScrollTip) shows the text in one position:fixed node on <body> instead. content:none
    !important beats every scoped rule, none of which marks content !important. */
 .dataTables_scrollBody [data-tip]::after,
-.dataTables_scrollBody [data-tip]::before { content: none !important; }
+.dataTables_scrollBody [data-tip]::before,
+.orn-scroll-x [data-tip]::after,
+.orn-scroll-x [data-tip]::before { content: none !important; }
 .orn-fixed-tip {
     position: fixed; top: 0; left: 0;
     background: #1a202c; color: #fff; font-size: 11px; line-height: 1.4; text-align: left;

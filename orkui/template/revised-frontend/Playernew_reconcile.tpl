@@ -47,7 +47,7 @@
 .rc-table input[type="text"]:focus,
 .rc-table input[type="number"]:focus,
 .rc-table input[type="date"]:focus,
-.rc-table select:focus { background: var(--ork-card-bg); border-color: #90cdf4; outline: none; box-shadow: 0 0 0 3px rgba(66,153,225,.15); }
+.rc-table select:focus { background: var(--ork-card-bg); }
 .rc-table input[type="number"] { width: 62px; }
 .rc-table input[type="date"]   { width: 148px; }
 .rc-table select               { min-width: 160px; }

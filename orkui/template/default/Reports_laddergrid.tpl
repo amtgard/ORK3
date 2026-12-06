@@ -333,7 +333,7 @@ td.lg-group-serpent { background: #f0fdf5 !important; }
 	min-width: 200px;
 	outline: none;
 }
-.lg-search-bar input:focus { border-color: var(--rp-accent-mid); background: var(--ork-card-bg); }
+.lg-search-bar input:focus { background: var(--ork-card-bg); }
 
 /* Dual range slider */
 .lg-rank-range { display: flex; align-items: center; gap: 10px; }

@@ -713,7 +713,6 @@ html {
 }
 
 .sor-filter-group input[type="date"]:focus {
-  border-color: #c0392b;
   background: var(--ork-card-bg);
 }
 
@@ -730,7 +729,6 @@ html {
 }
 
 .sor-filter-kingdoms select:focus {
-  border-color: #c0392b;
   background: var(--ork-card-bg);
 }
 

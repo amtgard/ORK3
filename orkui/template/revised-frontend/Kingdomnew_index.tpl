@@ -8,7 +8,7 @@
 	// Avg / Week + Avg / Month attendance-type filter: kingdom officers + ORK admins (kingdom EDIT).
 	$knAvgFilter      = !empty($CanEditKingdom);
 	$eventList        = is_array($event_summary) ? $event_summary : array();
-	// [TOURNAMENTS HIDDEN] $tournamentList = [];
+	$tournamentList   = is_array($kingdom_tournaments['Tournaments']) ? $kingdom_tournaments['Tournaments'] : array();
 	$principalityList = is_array($principalities['Principalities']) ? $principalities['Principalities'] : array();
 	$prinzParks       = is_array($principality_parks ?? null) ? $principality_parks : [];
 	$prinzMapParks    = is_array($prinz_map_parks ?? null) ? $prinz_map_parks : [];
@@ -671,6 +671,9 @@
 						<button onclick="knOpenEventModal()" style="display:inline-flex;align-items:center;gap:5px;background:#276749;color:#fff;border-radius:5px;padding:5px 12px;font-size:12px;font-weight:600;text-decoration:none;border:none;cursor:pointer;">
 							<i class="fas fa-plus"></i> Add Event
 						</button>
+						<button type="button" class="kn-add-tn-btn" onclick="knOpenAddTournamentModal()">
+							<i class="fas fa-trophy"></i> Add Tournament
+						</button>
 						<?php endif; ?>
 					</div>
 				</div>
@@ -787,7 +790,41 @@
 				</div>
 				</div><!-- /kn-events-list-view -->
 
-				<?php /* [TOURNAMENTS HIDDEN] */ ?>
+				<div style="margin:20px 0 10px;border-top:1px solid var(--ork-border,#e2e8f0);padding-top:16px;">
+					<h4 class="kn-bare-heading" style="margin:0;font-size:14px;font-weight:700;"><i class="fas fa-trophy" style="margin-right:6px;color:var(--ork-text-muted,#a0aec0)"></i>Tournaments</h4>
+				</div>
+				<?php if (count($tournamentList) > 0): ?>
+					<?php // The Event column only earns its width when at least one tournament belongs to an event. ?>
+					<?php $showTnEventCol = count(array_filter($tournamentList, function($t) { return trim((string)($t['EventName'] ?? '')) !== ''; })) > 0; ?>
+					<table class="kn-table" id="kn-tournaments-table">
+						<thead>
+							<tr>
+								<th>Date</th>
+								<th>Tournament</th>
+								<th>Park</th>
+								<?php if ($showTnEventCol): ?><th>Event</th><?php endif; ?>
+								<th>Brackets</th>
+								<th>Participants</th>
+							</tr>
+						</thead>
+						<tbody>
+							<?php foreach ($tournamentList as $t): ?>
+								<tr class="kn-row-link" data-type="<?= (int)($t['ParkId'] ?? 0) > 0 ? 'park-event' : 'kingdom-event' ?>" onclick="window.location.href='<?= UIR ?>Tournament/profile/<?= $t['TournamentId'] ?>'">
+									<td class="kn-col-nowrap" data-order="<?= (int)strtotime($t['DateTime']) ?>"><?= date("M j, Y", strtotime($t['DateTime'])) ?></td>
+									<td>
+										<a href="<?= UIR ?>Tournament/profile/<?= $t['TournamentId'] ?>"><?= htmlspecialchars($t['Name']) ?></a>
+									</td>
+									<td><?= htmlspecialchars($t['ParkName']) ?></td>
+									<?php if ($showTnEventCol): ?><td><?= htmlspecialchars($t['EventName']) ?></td><?php endif; ?>
+									<td><?= $t['BracketCount'] ?></td>
+									<td><?= $t['ParticipantCount'] ?></td>
+								</tr>
+							<?php endforeach; ?>
+						</tbody>
+					</table>
+				<?php else: ?>
+					<div class="kn-empty">No upcoming tournaments</div>
+				<?php endif; ?>
 			</div>
 
 
@@ -875,6 +912,7 @@
 							<li><a href="<?= UIR ?>Reports/ladder_grid&KingdomId=<?= $kingdom_id ?>">Ladder Award Grid</a></li>
 											<li><a href="<?= UIR ?>Reports/custom_awards&KingdomId=<?= $kingdom_id ?>">Custom Awards</a></li>
 							<li><a href="<?= UIR ?>Reports/beltline_explorer&KingdomId=<?= $kingdom_id ?>"><i class="fas fa-sitemap"></i> Beltline Explorer</a></li>
+							<li><a href="<?= UIR ?>Reports/tournaments&KingdomId=<?= $kingdom_id ?>"><i class="fas fa-trophy"></i> Tournament Report</a></li>
 							<li><a href="<?= UIR ?>Reports/award_explorer&KingdomId=<?= $kingdom_id ?>"><i class="fas fa-award"></i> Award Explorer</a></li>
 							<?php endif; ?>
 						</ul>
@@ -1409,6 +1447,9 @@ var KnConfig = {
 	adminAwards:     <?= json_encode($AdminAwards     ?? [], JSON_HEX_TAG | JSON_HEX_AMP) ?>,
 	systemAwards:    <?= json_encode($SystemAwards    ?? [], JSON_HEX_TAG | JSON_HEX_AMP) ?>,
 	adminRecsPublic: <?= !empty($AwardRecsPublic) ? 'true' : 'false' ?>,
+	// Add Tournament "Host Park" picker: this kingdom's own parks (CreateTournament
+	// rejects a park from any other kingdom). Its presence turns the pickers on.
+	tnHostParks:     <?= json_encode($CanManageKingdom ? array_values(array_map(function($p) { return ['id' => (int)$p['ParkId'], 'label' => (string)$p['ParkName']]; }, $parkList)) : null, JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_SUBSTITUTE) ?>,
 };
 window.knEventMapLocations  = <?= json_encode(array_values($knEventMapLocations ?? []), JSON_HEX_TAG | JSON_HEX_AMP) ?>;
 window.knEventMapNoLocCount = <?= (int)($knEventMapNoLocCount ?? 0) ?>;
@@ -2891,7 +2932,52 @@ html[data-theme="dark"] #kn-cfe-results .kn-ac-empty { color: var(--ork-text-mut
 </div>
 
 
-<!-- [TOURNAMENTS HIDDEN] add-tournament modal -->
+<div id="kn-addtournament-overlay">
+	<div class="kn-modal-box" style="width:480px;max-width:calc(100vw - 40px);">
+		<div class="kn-modal-header">
+			<h3 class="kn-modal-title"><i class="fas fa-trophy" style="margin-right:8px;color:#276749"></i>Add Tournament</h3>
+			<button class="kn-modal-close-btn" id="kn-addtournament-close-btn" aria-label="Close">&times;</button>
+		</div>
+		<div class="kn-modal-body">
+			<div class="ork-playtest-note"><i class="fas fa-flask" aria-hidden="true"></i><span>Tournaments are in open playtesting. Keep a paper backup of your results.</span></div>
+			<div id="kn-addtournament-feedback" style="display:none;margin-bottom:12px;font-size:13px;font-weight:600;"></div>
+			<div class="kn-acct-field">
+				<label for="kn-addtournament-name">Name <span style="color:#e53e3e">*</span></label>
+				<input type="text" id="kn-addtournament-name" placeholder="e.g. Bear Pit" maxlength="128" />
+			</div>
+			<div class="kn-acct-field">
+				<label for="kn-addtournament-when">Date <span style="color:#e53e3e">*</span></label>
+				<input type="text" id="kn-addtournament-when" autocomplete="off" placeholder="Select date…" />
+			</div>
+			<div class="kn-acct-field">
+				<label for="kn-addtournament-desc">Description <span class="kn-addtn-optional">(optional)</span></label>
+				<textarea id="kn-addtournament-desc" rows="3" placeholder="Brief description..."></textarea>
+			</div>
+			<div class="kn-acct-field">
+				<label for="kn-addtournament-url">URL <span class="kn-addtn-optional">(optional)</span></label>
+				<input type="url" id="kn-addtournament-url" placeholder="https://..." maxlength="255" />
+			</div>
+			<div class="kn-acct-field" id="kn-addtournament-park-field">
+				<label for="kn-addtournament-park-text">Host Park <span class="kn-addtn-optional">(optional)</span></label>
+				<input type="text" id="kn-addtournament-park-text" autocomplete="off" placeholder="Search this <?= strtolower($entityLabel) ?>'s parks..." />
+				<div class="kn-ac-results" id="kn-addtournament-park-results"></div>
+				<input type="hidden" id="kn-addtournament-park-id" value="0" />
+			</div>
+			<div class="kn-acct-field" id="kn-addtournament-event-field">
+				<label for="kn-addtournament-event-text">Event <span class="kn-addtn-optional">(optional)</span></label>
+				<input type="text" id="kn-addtournament-event-text" autocomplete="off" placeholder="Search events..." />
+				<div class="kn-ac-results" id="kn-addtournament-event-results"></div>
+				<input type="hidden" id="kn-addtournament-ecd-id" value="0" />
+			</div>
+		</div>
+		<div class="kn-modal-footer">
+			<button class="kn-btn-ghost" id="kn-addtournament-cancel">Cancel</button>
+			<button class="kn-btn kn-btn-primary" id="kn-addtournament-submit">
+				<i class="fas fa-plus"></i> Create Tournament
+			</button>
+		</div>
+	</div>
+</div>
 
 <!-- QR Code Modal -->
 <div id="kn-qr-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:var(--z-modal-top)" onclick="if(event.target===this)knCloseQrModal()">

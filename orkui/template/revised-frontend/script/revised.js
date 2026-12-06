@@ -1148,7 +1148,8 @@ function pnInitDataTable(selector, opts) {
     });
 }
 
-// data-tip inside a DataTables scrollX body: the scroll body clips the CSS ::after tip
+// data-tip inside a DataTables scrollX body (or any sideways scroller marked .orn-scroll-x):
+// the scroller clips the CSS ::after tip
 // (suppressed in revised.css), so show it in one position:fixed node on <body>, placed
 // above the trigger (below if there's no room) and clamped to the viewport. Global on
 // purpose — every scrollX DataTable has the same clip — and guarded against a double load.
@@ -1157,7 +1158,7 @@ function pnInitDataTable(selector, opts) {
     window.ornScrollTipBound = true;
     var node = null, current = null, GAP = 6, PAD = 8;
     function trigger(el) {
-        return el && el.closest ? el.closest('.dataTables_scrollBody [data-tip]') : null;
+        return el && el.closest ? el.closest('.dataTables_scrollBody [data-tip], .orn-scroll-x [data-tip]') : null;
     }
     function hide() {
         if (node) node.classList.remove('is-visible');
@@ -3037,6 +3038,7 @@ if (PnConfig.recError) {
     pnInitDataTable('#pn-bonus-table',          { order: [[4, 'desc']],              filename: 'Bonus Credits', pageLength: 10 });
     pnInitDataTable('#pn-revoked-awards-table', { order: [[3, 'desc']],              filename: 'Revoked Awards' });
     pnInitDataTable('#pn-revoked-titles-table', { order: [[3, 'desc']],              filename: 'Revoked Titles' });
+    pnInitDataTable('#pn-tourneys-table',       { order: [[0, 'desc']],              filename: 'Tournaments' });
 
 });
 
@@ -3088,7 +3090,8 @@ function knToggleFilter(btn, type) {
     $(btn).toggleClass('kn-filter-on', isOn);
     $('#kn-events-table').find('tr[data-type="' + type + '"]').css('display', isOn ? '' : 'none');
     knPaginate($('#kn-events-table'), 1);
-    // [TOURNAMENTS HIDDEN] knPaginate($('#kn-tournaments-table'), 1);
+    // Tournaments table is a DataTable; its ext.search filter reads knFilters.
+    if ($.fn.dataTable && $.fn.dataTable.isDataTable('#kn-tournaments-table')) $('#kn-tournaments-table').DataTable().draw();
     // Sync calendar — refetch re-runs our events function which re-applies knFilters from cache (no extra HTTP request)
     if (knCalendar) knCalendar.refetchEvents();
 }
@@ -3366,6 +3369,9 @@ function knActivateTab(tab) {
     }
     if (tab === 'events' && knCalendar) {
         knCalendar.updateSize();
+    }
+    if (tab === 'events') {
+        window.orkAdjustDataTables($('#kn-tab-events'));
     }
     if (tab === 'recommendations') {
         knLazyLoadRecs();
@@ -3651,24 +3657,6 @@ window.orkAlert = function(message, opts) {
     window.orkConfirm(message, null, opts);
 };
 
-function knSortDesc($table, colIndex, sortType) {
-    if (!$table.length) return;
-    $table.find('thead th').removeClass('sort-asc sort-desc');
-    $table.find('thead th').eq(colIndex).addClass('sort-desc');
-    var $tbody = $table.find('tbody');
-    var rows = $tbody.find('tr').get();
-    rows.sort(function(a, b) {
-        var aVal = $(a).find('td').eq(colIndex).text().trim();
-        var bVal = $(b).find('td').eq(colIndex).text().trim();
-        var cmp = 0;
-        if (sortType === 'numeric')   cmp = (parseFloat(aVal) || 0) - (parseFloat(bVal) || 0);
-        else if (sortType === 'date') cmp = (new Date(aVal).getTime() || 0) - (new Date(bVal).getTime() || 0);
-        else                          cmp = aVal.localeCompare(bVal);
-        return -cmp;
-    });
-    $.each(rows, function(i, row) { $tbody.append(row); });
-}
-
 function knSortAsc($table, colIndex, sortType) {
     if (!$table.length) return;
     $table.find('thead th').removeClass('sort-asc sort-desc');
@@ -3882,8 +3870,20 @@ $(document).ready(function() {
     knSortAsc($('#kn-events-table'), 0, 'date');
     knPaginate($('#kn-events-table'), 1);
 
-    // [TOURNAMENTS HIDDEN] knSortDesc($('#kn-tournaments-table'), 0, 'date');
-    // [TOURNAMENTS HIDDEN] knPaginate($('#kn-tournaments-table'), 1);
+    // Tournaments → standard DataTables toolbar; the event-type filter toggles
+    // (knFilters) apply through this ext.search hook.
+    if ($('#kn-tournaments-table').length) {
+        $.fn.dataTable.ext.search.push(function(settings, data, dataIndex) {
+            if (settings.nTable.id !== 'kn-tournaments-table') return true;
+            var row = settings.aoData[dataIndex].nTr;
+            var type = row ? row.getAttribute('data-type') : '';
+            return !type || knFilters[type] !== false;
+        });
+        window.orkInitDataTable($('#kn-tournaments-table'), {
+            order: [[0, 'desc']],
+            csvName: 'Kingdom Tournaments'
+        });
+    }
 
 });
 (function() {
@@ -7940,6 +7940,9 @@ function pkActivateTab(tab) {
     if (tab === 'events' && pkCalendar) {
         pkCalendar.updateSize();
     }
+    if (tab === 'events') {
+        window.orkAdjustDataTables($('#pk-tab-events'));
+    }
     // scrollX-enabled DataTables measure 0-width columns while their panel is hidden;
     // recompute now that the recommendations panel is visible.
     if (tab === 'recommendations' && window.pkRecDT) {
@@ -7999,23 +8002,6 @@ function pkPaginate($table, page) {
 }
 
 // ---- Sort helpers ----
-function pkSortDesc($table, colIdx, type) {
-    var $tbody = $table.find('tbody');
-    var rows = $tbody.find('tr').toArray();
-    rows.sort(function(a, b) {
-        var aVal = $(a).find('td').eq(colIdx).data('sortval') || $(a).find('td').eq(colIdx).text().trim();
-        var bVal = $(b).find('td').eq(colIdx).data('sortval') || $(b).find('td').eq(colIdx).text().trim();
-        if (type === 'date') {
-            return new Date(bVal) - new Date(aVal);
-        } else if (type === 'numeric') {
-            return parseFloat(bVal) - parseFloat(aVal);
-        } else {
-            return bVal.localeCompare(aVal);
-        }
-    });
-    $.each(rows, function(i, row) { $tbody.append(row); });
-}
-
 function pkSortTable($table, colIdx, type, dir) {
     var $tbody = $table.find('tbody');
     var rows = $tbody.find('tr').toArray();
@@ -8092,7 +8078,7 @@ $(document).ready(function() {
     });
 
     // ---- Sortable table headers ----
-    $('.pk-table thead th').on('click', function() {
+    $('.pk-table:not(.pk-tournaments-dt) thead th').on('click', function() {
         var $th = $(this);
         var $table = $th.closest('table');
         var colIdx = $th.index();
@@ -8109,16 +8095,16 @@ $(document).ready(function() {
     // ---- Pagination click handlers ----
     $(document).on('click', '.pk-page-num', function() {
         var page = parseInt($(this).data('page'));
-        var $table = $(this).closest('.pk-tab-panel').find('.pk-table');
+        var $table = $(this).closest('.pk-tab-panel').find('.pk-table:not(.pk-tournaments-dt)');
         pkPaginate($table, page);
     });
     $(document).on('click', '.pk-page-prev:not(.pk-page-disabled)', function() {
-        var $table = $(this).closest('.pk-tab-panel').find('.pk-table');
+        var $table = $(this).closest('.pk-tab-panel').find('.pk-table:not(.pk-tournaments-dt)');
         var page = Math.max(1, ($table.data('pk-page') || 1) - 1);
         pkPaginate($table, page);
     });
     $(document).on('click', '.pk-page-next:not(.pk-page-disabled)', function() {
-        var $table = $(this).closest('.pk-tab-panel').find('.pk-table');
+        var $table = $(this).closest('.pk-tab-panel').find('.pk-table:not(.pk-tournaments-dt)');
         var total = $table.data('pk-total') || 1;
         var page = Math.min(total, ($table.data('pk-page') || 1) + 1);
         pkPaginate($table, page);
@@ -8192,8 +8178,10 @@ $(document).ready(function() {
     pkSortTable($('#pk-events-table'), 1, 'date', 'asc');
     pkPaginate($('#pk-events-table'), 1);
 
-    pkSortDesc($('#pk-tournaments-table'), 2, 'date');
-    pkPaginate($('#pk-tournaments-table'), 1);
+    window.orkInitDataTable($('#pk-tournaments-table'), {
+        order: [[2, 'desc']],
+        csvName: 'Park Tournaments'
+    });
 
 });
 (function() {
@@ -16941,9 +16929,238 @@ window.pnCloseUnitCreateModal = function() {
     });
 })();
 
-/* [TOURNAMENTS HIDDEN] KN add tournament modal */
 
-/* [TOURNAMENTS HIDDEN] PK add tournament modal */
+// ── Add Tournament Modal (shared factory) ────────────────────────────────────
+// Wires up the Kingdom/Park/Event add-tournament modal. Callers differ by id
+// prefix, config object, create endpoint, and extra POST params. Options:
+//   allowed(c)     — who may open it; defaults to c.canManage.
+//   endpoint(c)    — the create URL.
+//   extra(c)       — extra POST fields, read at submit time.
+//   defaultDate(c) — Y-m-d to pre-fill the date with on open (else blank).
+//   onOpen(c)      — resets caller-owned fields each time the modal opens.
+// Every callback gets the (guarded, present) config.
+function initAddTournamentModal(opts) {
+    var prefix = opts.prefix;
+    var config = opts.config;
+    if (!config || !(opts.allowed ? opts.allowed(config) : config.canManage)) return;
+    var overlay = document.getElementById(prefix + '-addtournament-overlay');
+    if (!overlay) return;
+
+    var openClass = prefix + '-open';
+    function el(suffix) { return document.getElementById(prefix + '-addtournament-' + suffix); }
+
+    // Human-readable date via Flatpickr altInput (value stays Y-m-d for the POST).
+    // Falls back to a native date input if the Flatpickr CDN didn't load.
+    var whenPicker = null;
+    if (typeof flatpickr === 'function') {
+        whenPicker = flatpickr(el('when'), { dateFormat: 'Y-m-d', altInput: true, altFormat: 'F j, Y',
+            // Point the Date label at the visible alt input so it has an accessible name.
+            onReady: function(sel, str, fp) {
+                if (!fp.altInput) return;
+                var id = prefix + '-addtournament-when';
+                fp.altInput.id = id + '-alt';
+                var lbl = document.querySelector('label[for="' + id + '"]');
+                if (lbl) lbl.setAttribute('for', id + '-alt');
+            }
+        });
+    } else {
+        el('when').type = 'date';
+    }
+
+    function showFb(msg, ok) {
+        var fb = el('feedback');
+        if (!fb) return;
+        fb.textContent = msg;
+        fb.style.display = 'block';
+        fb.style.color      = ok ? '#276749' : '#c53030';
+        fb.style.background = ok ? '#f0fff4' : '#fff5f5';
+        fb.style.border     = ok ? '1px solid #c6f6d5' : '1px solid #fed7d7';
+    }
+
+    function openModal() {
+        var date = opts.defaultDate ? (opts.defaultDate(config) || '') : '';
+        el('name').value = '';
+        if (whenPicker) { if (date) whenPicker.setDate(date); else whenPicker.clear(); }
+        else el('when').value = date;
+        el('desc').value = '';
+        el('url').value  = '';
+        if (opts.onOpen) opts.onOpen(config);
+        var fb = el('feedback');
+        if (fb) { fb.style.display = 'none'; fb.textContent = ''; }
+        overlay.classList.add(openClass);
+    }
+
+    function closeModal() {
+        overlay.classList.remove(openClass);
+    }
+
+    window[prefix + 'OpenAddTournamentModal'] = openModal;
+
+    el('close-btn').addEventListener('click', closeModal);
+    el('cancel').addEventListener('click', closeModal);
+    overlay.addEventListener('click', function(e) { if (e.target === overlay) closeModal(); });
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape' && overlay.classList.contains(openClass)) closeModal();
+    });
+
+    el('submit').addEventListener('click', function() {
+        var btn  = this;
+        var name = el('name').value.trim();
+        var when = el('when').value.trim();
+        var desc = el('desc').value.trim();
+        var url  = el('url').value.trim();
+
+        if (!name) { showFb('Tournament name is required.', false); return; }
+        if (!when) { showFb('Tournament date is required.', false); return; }
+
+        var data = { Name: name, When: when, Description: desc, Url: url };
+        if (opts.extra) {
+            var ex = opts.extra(config);
+            for (var k in ex) { if (ex.hasOwnProperty(k)) data[k] = ex[k]; }
+        }
+
+        // Clear a stale validation error before the request goes out.
+        var fb = el('feedback');
+        if (fb) { fb.style.display = 'none'; fb.textContent = ''; }
+        btn.disabled = true;
+        jQuery.post(
+            opts.endpoint(config),
+            data,
+            function(r) {
+                if (r && r.status === 0) {
+                    // Leave the button disabled through the redirect window so a second click can't create a duplicate tournament.
+                    showFb('Tournament created!', true);
+                    setTimeout(function() { closeModal(); window.location.href = config.uir + 'Tournament/profile/' + r.tournamentId; }, 900);
+                } else {
+                    btn.disabled = false;
+                    showFb((r && r.error) ? r.error : 'Failed to create tournament.', false);
+                }
+            }, 'json'
+        ).fail(function() {
+            btn.disabled = false;
+            showFb('Request failed. Please try again.', false);
+        });
+    });
+}
+
+// Optional "Host Park" + "Event" pickers in the Kingdom add-tournament modal.
+// On only when the page hands over its park list (KnConfig.tnHostParks, emitted
+// for kingdom managers). Returns { extra, reset } for the factory, else null.
+function knInitAddTournamentHostPickers(config) {
+    if (!config || !config.canManage || !Array.isArray(config.tnHostParks)) return null;
+    function el(suffix) { return document.getElementById('kn-addtournament-' + suffix); }
+    if (!el('park-field') || !el('event-field')) return null;
+
+    // Scoped kn-ac-results search. `search(term, done)` yields [{id, label}].
+    // Typed text that was never matched to a pick is cleared when focus leaves.
+    function bindSearch(kind, idSuffix, emptyText, search) {
+        var field = el(kind + '-field'), input = el(kind + '-text'), results = el(kind + '-results'), hidden = el(idSuffix);
+        var timer = null, seq = 0;
+        function close() { results.classList.remove('kn-ac-open'); results.innerHTML = ''; }
+        function cancel() { clearTimeout(timer); seq++; close(); }
+        function render(rows) {
+            results.innerHTML = '';
+            rows.forEach(function(row) {
+                var item = document.createElement('div');
+                item.className = 'kn-ac-item';
+                item.tabIndex = -1;
+                item.textContent = row.label;
+                item.addEventListener('click', function() {
+                    input.value = row.label;
+                    hidden.value = row.id;
+                    input.focus();
+                    cancel();
+                });
+                results.appendChild(item);
+            });
+            if (!rows.length) {
+                var none = document.createElement('div');
+                none.className = 'kn-ac-item kn-ac-empty';
+                none.textContent = emptyText;
+                results.appendChild(none);
+            }
+            results.classList.add('kn-ac-open');
+        }
+        input.addEventListener('input', function() {
+            var term = input.value.trim();
+            hidden.value = '0';
+            cancel();
+            if (term.length < 2) return;
+            var mine = seq;
+            timer = setTimeout(function() {
+                search(term, function(rows) { if (mine === seq) render(rows); });
+            }, 250);
+        });
+        results.addEventListener('mousedown', function(e) { e.preventDefault(); });
+        field.addEventListener('focusout', function(e) {
+            if (e.relatedTarget && field.contains(e.relatedTarget)) return;
+            cancel();
+            if (hidden.value === '0') input.value = '';
+        });
+        acKeyNav(input, results, 'kn-ac-open', '.kn-ac-item');
+        return function reset() { cancel(); input.value = ''; hidden.value = '0'; };
+    }
+
+    // Parks: filtered from this kingdom's own list, so results never leave its scope.
+    var parks = config.tnHostParks;
+    var resetPark = bindSearch('park', 'park-id', 'No parks found', function(term, done) {
+        var q = term.toLowerCase();
+        done(parks.filter(function(p) { return String(p.label).toLowerCase().indexOf(q) !== -1; }).slice(0, 12));
+    });
+    // Events: server-side search scoped to this kingdom (its own and its parks' events).
+    var resetEvent = bindSearch('event', 'ecd-id', 'No events from the last 60 days or upcoming', function(term, done) {
+        // Recent=1: creating a tournament, so offer events from the last 60 days onward.
+        fetch(config.uir + 'TournamentAjax/eventsearch&q=' + encodeURIComponent(term) + '&KingdomId=' + (parseInt(config.kingdomId, 10) || 0) + '&Recent=1')
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                done((Array.isArray(data) ? data : []).map(function(ev) { return { id: ev.EcdId, label: ev.Label || ev.EventName || '' }; }));
+            })
+            .catch(function() { done([]); });
+    });
+
+    return {
+        extra: function() {
+            return {
+                ParkId:                parseInt(el('park-id').value, 10) || 0,
+                EventCalendarDetailId: parseInt(el('ecd-id').value, 10) || 0
+            };
+        },
+        reset: function() { resetPark(); resetEvent(); }
+    };
+}
+
+(function() {
+    var host = knInitAddTournamentHostPickers(window.KnConfig);
+    initAddTournamentModal({
+        prefix:   'kn',
+        config:   window.KnConfig,
+        endpoint: function(c) { return c.uir + 'KingdomAjax/kingdom/' + c.kingdomId + '/createtournament'; },
+        extra:    host ? host.extra : null,
+        onOpen:   host ? host.reset : null
+    });
+})();
+
+initAddTournamentModal({
+    prefix:   'pk',
+    config:   window.PkConfig,
+    endpoint: function(c) { return c.uir + 'ParkAjax/park/' + c.parkId + '/createtournament'; },
+    extra:    function(c) { return { KingdomId: c.kingdomId }; }
+});
+
+// Event page: the tournament joins this occurrence. A park-hosted occurrence files
+// under its park (the server derives the kingdom); otherwise under the event's kingdom.
+initAddTournamentModal({
+    prefix:      'kn',
+    config:      window.EvConfig,
+    allowed:     function(c) { return !!c.canAddTournament; },
+    endpoint:    function(c) {
+        return c.uir + (c.parkId > 0
+            ? 'ParkAjax/park/' + c.parkId
+            : 'KingdomAjax/kingdom/' + c.kingdomId) + '/createtournament';
+    },
+    extra:       function(c) { return { EventCalendarDetailId: c.detailId }; },
+    defaultDate: function(c) { return c.eventDate; }
+});
 
 
 // ---- Merge Players Modal (Parknew) ----

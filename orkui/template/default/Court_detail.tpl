@@ -313,7 +313,6 @@ button.cp-btn-primary.cp-row-save.is-saved { background: #2f855a; border-color: 
 .cp-rm-search-wrap { position: relative; margin-bottom: 10px; }
 .cp-rm-search-wrap i { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: #a0aec0; font-size: 13px; pointer-events: none; }
 .cp-rm-search { width: 100%; padding: 8px 10px 8px 32px; border: 1px solid #cbd5e0; border-radius: 6px; font-size: 13px; box-sizing: border-box; outline: none; }
-.cp-rm-search:focus { border-color: #4299e1; box-shadow: 0 0 0 3px rgba(66,153,225,.15); }
 .cp-rm-meta { font-size: 12px; color: #718096; margin-bottom: 10px; }
 .cp-rm-meta strong { color: #2b6cb0; }
 /* A FIXED height, not max-height. The list is the only thing in this modal
@@ -1464,7 +1463,6 @@ html[data-theme="dark"] .cp-script-park { color: #97a3b4; }
 .cp-cn-person-park { color: #718096; font-weight: 400; font-size: 11px; }
 /* The note dialog's people field: pills and the search box together in one input-looking box. */
 .cp-cn-people-box { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 6px; border: 1px solid #cbd5e0; border-radius: 5px; background: #fff; cursor: text; min-height: 36px; box-sizing: border-box; }
-.cp-cn-people-box:focus-within { border-color: #3182ce; box-shadow: 0 0 0 2px rgba(49,130,206,.2); }
 .cp-cn-pills { display: contents; }
 .cp-cn-pill { display: inline-flex; align-items: center; gap: 2px; background: #ebf4ff; color: #2c5282; border: 1px solid #bee3f8; border-radius: 12px; padding: 1px 4px 1px 9px; font-size: 12px; font-weight: 600; }
 .cp-cn-pill-x { background: none; border: none; color: inherit; cursor: pointer; font-size: 15px; line-height: 1; padding: 0 3px; border-radius: 50%; min-width: 20px; min-height: 20px; }
@@ -1864,7 +1862,6 @@ button.cp-rp-maker-clear:hover, button.cp-rp-maker-clear:focus-visible { backgro
     background: #fff; box-shadow: 0 0 0 2px rgba(66,153,225,.2); color: #2d3748;
     font-family: inherit; font-size: 12px; font-weight: 500; line-height: 1.35;
 }
-.cp-rp-grid input.cp-rp-maker-input:focus { outline: none; border-color: #3182ce; }
 .cp-rp-grid input.cp-rp-maker-input::placeholder { color: #a0aec0; }
 /* The results list is sized to its input; a narrow maker column needs more room for
    a persona and its kingdom:park. cpPositionAc clamps it to the viewport. */
@@ -3073,7 +3070,7 @@ $_stat_html = function ($type) use ($_track_counts) {
                      own (cpAcSearch), so it floats this kingdom's players to the top. */ ?>
             <div class="cp-field">
                 <label for="cp-cn-person">Associated Person(s) <span class="cp-optional">(optional)</span></label>
-                <div class="cp-cn-people-box" onclick="if(event.target===this)document.getElementById('cp-cn-person').focus()">
+                <div class="cp-cn-people-box ork-field-group" onclick="if(event.target===this)document.getElementById('cp-cn-person').focus()">
                     <span class="cp-cn-pills" id="cp-cn-pills"></span>
                     <span class="cp-ac-wrap cp-cn-person-wrap">
                         <input type="text" id="cp-cn-person" placeholder="Search player name…" autocomplete="off"

@@ -742,9 +742,9 @@ html[data-theme="dark"] .pn-about-edit-btn:hover,html[data-theme="dark"] .pn-abo
 .pn-design-field{margin-bottom:16px}
 .pn-design-field label{display:block;font-size:12px;font-weight:600;color:#4a5568;margin-bottom:5px}
 .pn-design-field textarea{width:100%;min-height:100px;background:var(--ork-input-bg);border:1px solid var(--ork-input-border);border-radius:6px;padding:10px 12px;font-size:14px;font-family:inherit;resize:vertical;box-sizing:border-box}
-.pn-design-field textarea:focus{background:var(--ork-card-bg);outline:none;border-color:var(--pn-accent,#4299e1);box-shadow:0 0 0 3px rgba(66,153,225,0.15)}
+.pn-design-field textarea:focus{ background:var(--ork-card-bg); }
 .pn-design-field input[type="text"],.pn-design-field select{width:100%;background:var(--ork-input-bg);border:1px solid var(--ork-input-border);border-radius:6px;padding:8px 12px;font-size:14px;box-sizing:border-box}
-.pn-design-field input[type="text"]:focus,.pn-design-field select:focus{background:var(--ork-card-bg);outline:none;border-color:var(--pn-accent,#4299e1);box-shadow:0 0 0 3px rgba(66,153,225,0.15)}
+.pn-design-field input[type="text"]:focus,.pn-design-field select:focus{ background:var(--ork-card-bg); }
 .pn-design-hint{font-size:11px;color:#a0aec0;margin-top:4px}
 .pn-design-preview-label{font-size:11px;font-weight:700;color:#718096;text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px}
 .pn-color-presets{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
@@ -756,7 +756,7 @@ html[data-theme="dark"] .pn-about-edit-btn:hover,html[data-theme="dark"] .pn-abo
 .pn-color-input-wrap{display:flex;align-items:center;gap:8px}
 .pn-color-input-wrap input[type="color"]{width:40px;height:34px;border:1px solid #e2e8f0;border-radius:6px;padding:2px;cursor:pointer;background:#fff}
 .pn-color-input-wrap input[type="text"]{width:80px;font-family:monospace;font-size:13px;border:1px solid var(--ork-input-border);border-radius:6px;padding:6px 10px;box-sizing:border-box;background:var(--ork-input-bg);color:#2d3748}
-.pn-color-input-wrap input[type="text"]:focus{background:var(--ork-card-bg);outline:none;border-color:var(--pn-accent,#4299e1);box-shadow:0 0 0 3px rgba(66,153,225,0.15)}
+.pn-color-input-wrap input[type="text"]:focus{ background:var(--ork-card-bg); }
 .pn-hero-preview{border-radius:8px;padding:16px 20px;color:#fff;margin:12px 0;position:relative;overflow:hidden;min-height:60px}
 .pn-hero-preview-name{font-size:18px;font-weight:700;text-shadow:0 1px 3px rgba(0,0,0,0.4)}
 /* Amtpride: darken the name drop shadow ~20% (0.4 -> 0.6 alpha) so it stays legible over light flag stops.
@@ -1742,6 +1742,12 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 			<?php if ($_showRecs): ?><li data-tab="recommendations">
 					<i class="fas fa-star"></i><span class="pn-tab-label"> Recommendations</span> <span class="pn-tab-count" id="pn-recs-tab-count"></span>
 				</li><?php endif; ?>
+				<?php $pnTourneyList = is_array($PlayerTournaments) ? $PlayerTournaments : []; ?>
+				<?php if (count($pnTourneyList) > 0): ?>
+				<li data-tab="tourneys">
+					<i class="fas fa-trophy"></i><span class="pn-tab-label"> Tourneys</span> <span class="pn-tab-count">(<?= count($pnTourneyList) ?>)</span>
+				</li>
+				<?php endif; ?>
 				<?php if (($canViewAdmin && !$isOwnProfile) || ($LoggedIn && $isOwnProfile && !empty($HasNotes))): ?>
 				<li data-tab="history">
 					<i class="fas fa-sticky-note"></i><span class="pn-tab-label"> Notes</span> <span class="pn-tab-count" id="pn-notes-tab-count"></span>
@@ -2898,7 +2904,41 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 				<div id="pn-notes-body"><div class="pn-empty"><i class="fas fa-spinner fa-spin"></i> Loading…</div></div>
 			</div>
 
-			<!-- Class Levels Tab -->
+			<!-- Tourneys Tab -->
+			<?php if (count($pnTourneyList) > 0): ?>
+			<div class="pn-tab-panel" id="pn-tab-tourneys" style="display:none">
+				<table class="pn-table display" id="pn-tourneys-table">
+					<thead>
+						<tr>
+							<th data-sorttype="date">Date</th>
+							<th data-sorttype="text">Tournament</th>
+							<th data-sorttype="text">Event</th>
+							<th data-sorttype="text">Location</th>
+							<th data-sorttype="text">Bracket</th>
+							<th data-sorttype="text">Placement</th>
+						</tr>
+					</thead>
+					<tbody>
+						<?php foreach ($pnTourneyList as $_t): ?>
+						<tr>
+							<td class="pn-col-nowrap"><?= $_t['DateTime'] ? date('M j, Y', strtotime($_t['DateTime'])) : '&mdash;' ?></td>
+							<td><a href="<?= UIR ?>Tournament/profile/<?= $_t['TournamentId'] ?>"><?= htmlspecialchars($_t['TournamentName']) ?></a></td>
+							<td><?php if (!empty($_t['EventName'])): ?><a href="<?= UIR ?>Event/index/<?= $_t['EventId'] ?>/<?= $_t['EventDetailId'] ?>"><?= htmlspecialchars($_t['EventName']) ?></a><?php else: ?>&mdash;<?php endif; ?></td>
+							<td><?= htmlspecialchars(implode(', ', array_filter([$_t['ParkName'], $_t['KingdomName']]))) ?: '&mdash;' ?></td>
+							<td>
+								<?= htmlspecialchars($_t['Style']) ?>
+								<?php if (!empty($_t['StyleNote'])): ?><span style="color:#718096;font-size:0.85em"> (<?= htmlspecialchars($_t['StyleNote']) ?>)</span><?php endif; ?>
+								<span style="color:#a0aec0;font-size:0.8em;display:block"><?= ucfirst($_t['Method']) ?><?= $_t['ParticipantType'] === 'team' ? ' &middot; Team' : '' ?></span>
+							</td>
+							<td class="pn-col-nowrap"><?php if ($_t['Placement'] !== null): ?><?= $_t['Placement'] ?> of <?= $_t['TotalInBracket'] ?><?= !empty($_t['Provisional']) ? ' (in progress)' : '' ?><?php else: ?><span data-tip="Not placed">&ndash;</span><?php endif; ?></td>
+						</tr>
+						<?php endforeach; ?>
+					</tbody>
+				</table>
+			</div>
+			<?php endif; ?>
+
+						<!-- Class Levels Tab -->
 			<div class="pn-tab-panel" id="pn-tab-classes" style="display:none">
 				<?php
 					$classList = is_array($Details['Classes']) ? $Details['Classes'] : array();

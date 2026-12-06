@@ -180,9 +180,8 @@
 		}
 	}
 
-	// [TOURNAMENTS HIDDEN]
-	$tournaments  = [];
-	$tourneyCount = 0;
+	$tournaments    = $Tournaments['Tournaments'] ?? [];
+	$tourneyCount   = count($tournaments);
 	$attendanceList = $AttendanceReport['Attendance'] ?? [];
 	$checkedInIds   = array_flip(array_column($attendanceList, 'MundaneId'));
 	$attendanceForm = $Attendance_event ?? [];
@@ -220,6 +219,7 @@
 	$canManageAttendance = $CanManageAttendance ?? false;
 	$canManageSchedule   = $CanManageSchedule ?? false;
 	$canManageFeast      = $CanManageFeast ?? false;
+	$canAddTournament    = !empty($CanAddTournament);
 	// Can manage the feast but not the schedule: the schedule form opens for feast
 	// items only (Feast and Food as primary or secondary), with the categories locked.
 	$evFeastOnly         = $canManageFeast && !$canManageSchedule;
@@ -409,7 +409,7 @@ html[data-theme="dark"] .ev-img-modal .ev-btn-white:hover { background: #2c5282;
 .att-edit-field { margin-bottom:14px; }
 .att-edit-label { display:block; font-size:.72rem; font-weight:600; color:#6b7280; text-transform:uppercase; letter-spacing:.04em; margin-bottom:4px; }
 .att-edit-input, .att-edit-select { width:100%; padding:7px 10px; border:1px solid var(--ork-input-border); border-radius:6px; font-size:.87rem; color:#111827; background:var(--ork-input-bg); box-sizing:border-box; }
-.att-edit-input:focus, .att-edit-select:focus { outline:none; border-color:#6366f1; box-shadow:0 0 0 2px rgba(99,102,241,.15); background:var(--ork-card-bg); }
+.att-edit-input:focus, .att-edit-select:focus { background:var(--ork-card-bg); }
 .att-edit-row { display:flex; gap:12px; }
 .att-edit-row .att-edit-field { flex:1; }
 .att-edit-row .att-edit-field.att-edit-field-sm { flex:0 0 90px; }
@@ -1068,7 +1068,10 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 					<i class="fas fa-clipboard-list"></i><span class="ev-tab-label"> Attendance</span>
 					<span class="ev-tab-count">(<?= $attendeeCount ?>)</span>
 				</li>
-				<?php /* [TOURNAMENTS HIDDEN] tab */ ?>
+				<li data-tab="ev-tab-tournaments" onclick="evShowTab(this,'ev-tab-tournaments')" data-tip="Tournament records: brackets, results and standings">
+					<i class="fas fa-trophy"></i><span class="ev-tab-label"> Tournaments</span>
+					<span class="ev-tab-count">(<?= $tourneyCount ?>)</span>
+				</li>
 				<li data-tab="ev-tab-rsvp" onclick="evShowTab(this,'ev-tab-rsvp')">
 					<i class="fas fa-calendar-check"></i><span class="ev-tab-label"> RSVPs</span>
 					<span class="ev-tab-count">(<?= $rsvpCount ?>)</span>
@@ -1658,7 +1661,43 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 
 			</div><!-- /.ev-tab-panel -->
 
-			<?php /* [TOURNAMENTS HIDDEN] tab panel */ ?>
+			<?php // ---- Tournaments Tab ---- ?>
+			<div class="ev-tab-panel" id="ev-tab-tournaments">
+				<?php if ($canAddTournament): ?>
+				<div style="display:flex;justify-content:flex-end;margin:0 0 12px">
+					<button type="button" class="kn-btn kn-btn-primary" onclick="knOpenAddTournamentModal()">
+						<i class="fas fa-plus"></i> Add Tournament
+					</button>
+				</div>
+				<?php endif; ?>
+				<?php if ($tourneyCount > 0): ?>
+				<table class="ev-table" id="ev-tournaments-table">
+					<thead>
+						<tr>
+							<th>Tournament</th>
+							<th>Date</th>
+						</tr>
+					</thead>
+					<tbody>
+						<?php foreach ($tournaments as $t): ?>
+						<tr>
+							<td>
+								<a href="<?= UIR ?>Tournament/profile/<?= (int)$t['TournamentId'] ?>">
+									<?= htmlspecialchars($t['Name'] ?? 'Tournament') ?>
+								</a>
+							</td>
+							<?php $_tnTs = !empty($t['DateTime']) ? strtotime($t['DateTime']) : false; ?>
+							<td data-order="<?= (int)$_tnTs ?>"><?= $_tnTs ? date('M j, Y', $_tnTs) : '—' ?></td>
+						</tr>
+						<?php endforeach; ?>
+					</tbody>
+				</table>
+				<?php else: ?>
+				<div class="ev-empty">
+					<i class="fas fa-trophy" style="margin-right:6px"></i>No tournaments recorded
+				</div>
+				<?php endif; ?>
+			</div><!-- /.ev-tab-panel -->
 
 			<?php // ---- RSVPs Tab ---- ?>
 			<div class="ev-tab-panel" id="ev-tab-rsvp">
@@ -2379,6 +2418,8 @@ var EvConfig = {
 	eventPlace: <?= json_encode(trim((string)($AtParkName ?? '')) !== '' ? trim((string)$AtParkName) : implode(', ', array_filter([trim($city), trim($province)])), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE) ?>,
 	parkId:     <?= (int)($atParkId ?: $parkId) ?>,
 	kingdomId:  <?= (int)$kingdomId ?>,
+	// Add Tournament (Tournaments tab): mirrors CreateTournament's park-or-kingdom rule.
+	canAddTournament: <?= $canAddTournament ? 'true' : 'false' ?>,
 	eventStart: '<?= $eventStart ? date('Y-m-d\TH:i', strtotime($eventStart)) : '' ?>',
 	eventEnd:   '<?= $eventEnd   ? date('Y-m-d\TH:i', strtotime($eventEnd))   : '' ?>',
 	// The schedule as emitted in #evb-schedule-data (naive local datetimes). The board's
@@ -2691,6 +2732,7 @@ var EvConfig = {
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
 <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
 <link rel="stylesheet" href="https://cdn.datatables.net/1.13.8/css/jquery.dataTables.min.css">
+<link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>revised-frontend/style/ork-datatables.css?v=<?= filemtime(__DIR__ . '/style/ork-datatables.css') ?>">
 <style>
 html[data-theme="dark"] #ev-attendance-table_wrapper .dataTables_paginate .paginate_button,
 html[data-theme="dark"] #ev-attendance-table_wrapper .dataTables_paginate .paginate_button:hover {
@@ -2718,7 +2760,7 @@ html[data-theme="dark"] #ev-attendance-table_wrapper .dataTables_paginate .pagin
 					<label>Primary Category <span style="cursor:help;color:#a0aec0;font-size:11px;border-bottom:1px dotted #a0aec0" data-tip="The primary category will determine schedule color coding.">(?)</span></label>
 					<select id="ev-sched-category" style="width:100%"<?= $evFeastOnly ? ' disabled aria-describedby="ev-sched-cat-locked"' : '' ?>>
 						<?php foreach ($evSchedCategories as $evCatName => $evCatDef): ?>
-						<option value="<?= htmlspecialchars($evCatName, ENT_QUOTES) ?>"><?= htmlspecialchars($evCatName) ?></option>
+						<option value="<?= htmlspecialchars($evCatName, ENT_QUOTES) ?>"><?= htmlspecialchars($evCatName === 'Tournament' ? 'Tournament (time slot)' : $evCatName) ?></option>
 						<?php endforeach; ?>
 					</select>
 				</div>
@@ -2727,13 +2769,16 @@ html[data-theme="dark"] #ev-attendance-table_wrapper .dataTables_paginate .pagin
 					<select id="ev-sched-secondary-category" style="width:100%"<?= $evFeastOnly ? ' disabled aria-describedby="ev-sched-cat-locked"' : '' ?>>
 						<option value="">— None —</option>
 						<?php foreach ($evSchedCategories as $evCatName => $evCatDef): ?>
-						<option value="<?= htmlspecialchars($evCatName, ENT_QUOTES) ?>"><?= htmlspecialchars($evCatName) ?></option>
+						<option value="<?= htmlspecialchars($evCatName, ENT_QUOTES) ?>"><?= htmlspecialchars($evCatName === 'Tournament' ? 'Tournament (time slot)' : $evCatName) ?></option>
 						<?php endforeach; ?>
 					</select>
 				</div>
 			</div>
 			<?php if ($evFeastOnly): ?>
 			<div id="ev-sched-cat-locked" class="evb-cat-hint">You can edit feast items only, so the categories are locked.</div>
+			<?php endif; ?>
+			<?php if (!$evFeastOnly && isset($evSchedCategories['Tournament'])): ?>
+			<div class="evb-cat-hint">Tournament (time slot) only blocks out time on the schedule. Brackets and results are kept in the Tournaments tab.</div>
 			<?php endif; ?>
 			<div class="ev-modal-row">
 				<div class="ev-modal-field ev-field-full">
@@ -2853,6 +2898,46 @@ html[data-theme="dark"] #ev-attendance-table_wrapper .dataTables_paginate .pagin
 </div>
 <?php endif; ?>
 
+<?php if ($canAddTournament): ?>
+<!-- Add Tournament Modal: reuses the kingdom page's kn-addtournament ids, so revised.css
+     and the shared initAddTournamentModal factory in revised.js apply as-is. -->
+<div id="kn-addtournament-overlay">
+	<div class="kn-modal-box" style="width:480px;max-width:calc(100vw - 40px);">
+		<div class="kn-modal-header">
+			<h3 class="kn-modal-title"><i class="fas fa-trophy" style="margin-right:8px;color:#276749"></i>Add Tournament</h3>
+			<button class="kn-modal-close-btn" id="kn-addtournament-close-btn" aria-label="Close">&times;</button>
+		</div>
+		<div class="kn-modal-body">
+			<div class="ork-playtest-note"><i class="fas fa-flask" aria-hidden="true"></i><span>Tournaments are in open playtesting. Keep a paper backup of your results.</span></div>
+			<p class="kn-addtn-context"><i class="fas fa-calendar-alt" style="margin-right:6px"></i>Part of <strong><?= htmlspecialchars($info['Name'] ?? 'this event') ?></strong></p>
+			<div id="kn-addtournament-feedback" style="display:none;margin-bottom:12px;font-size:13px;font-weight:600;"></div>
+			<div class="kn-acct-field">
+				<label for="kn-addtournament-name">Name <span style="color:#e53e3e">*</span></label>
+				<input type="text" id="kn-addtournament-name" placeholder="e.g. Bear Pit" maxlength="128" />
+			</div>
+			<div class="kn-acct-field">
+				<label for="kn-addtournament-when">Date <span style="color:#e53e3e">*</span></label>
+				<input type="text" id="kn-addtournament-when" autocomplete="off" placeholder="Select date…" />
+			</div>
+			<div class="kn-acct-field">
+				<label for="kn-addtournament-desc">Description <span class="kn-addtn-optional">(optional)</span></label>
+				<textarea id="kn-addtournament-desc" rows="3" placeholder="Brief description..."></textarea>
+			</div>
+			<div class="kn-acct-field">
+				<label for="kn-addtournament-url">URL <span class="kn-addtn-optional">(optional)</span></label>
+				<input type="url" id="kn-addtournament-url" placeholder="https://..." maxlength="255" />
+			</div>
+		</div>
+		<div class="kn-modal-footer">
+			<button class="kn-btn-ghost" id="kn-addtournament-cancel">Cancel</button>
+			<button class="kn-btn kn-btn-primary" id="kn-addtournament-submit">
+				<i class="fas fa-plus"></i> Create Tournament
+			</button>
+		</div>
+	</div>
+</div>
+<?php endif; ?>
+
 <!-- Confirmation Modal (shared knConfirm — see revised.js) -->
 <div id="kn-confirm-overlay">
 	<div class="kn-modal-box kn-confirm-box">
@@ -2926,6 +3011,15 @@ html[data-theme="dark"] #ev-attendance-table_wrapper .dataTables_paginate .pagin
 		});
 		window._evAttDt = _evAttDt;
 	}
+	// Tournaments tab → shared ORK DataTables init (same as the Kingdom/Park tournament tables).
+	var _evTnDt = null;
+	function initEvTnDt() {
+		if (_evTnDt || !$.fn || !$.fn.DataTable || typeof window.orkInitDataTable !== 'function') return;
+		_evTnDt = window.orkInitDataTable($('#ev-tournaments-table'), {
+			order: [[1, 'desc']],
+			csvName: 'Event Tournaments'
+		});
+	}
 	// Keep the address bar in sync with the visible tab so a copied URL reopens here.
 	// The schedule tab contributes its own view/day suffix via evScheduleHashSuffix.
 	window.evWriteHash = function(tabId) {
@@ -2941,6 +3035,9 @@ html[data-theme="dark"] #ev-attendance-table_wrapper .dataTables_paginate .pagin
 		if (tabId === 'ev-tab-attendance') {
 			setTimeout(function() { initEvAttDt(); }, 0);
 		}
+		if (tabId === 'ev-tab-tournaments') {
+			setTimeout(function() { initEvTnDt(); }, 0);
+		}
 		if (tabId === 'ev-tab-rsvp') {
 			evPulseRsvpCredits();
 		}
@@ -2949,6 +3046,7 @@ html[data-theme="dark"] #ev-attendance-table_wrapper .dataTables_paginate .pagin
 	// Init now if the attendance tab is already visible on page load
 	$(function() {
 		if (document.querySelector('#ev-tab-attendance.ev-tab-visible')) initEvAttDt();
+		if (document.querySelector('#ev-tab-tournaments.ev-tab-visible')) initEvTnDt();
 	});
 	window.evInitAttDt = initEvAttDt;
 })();

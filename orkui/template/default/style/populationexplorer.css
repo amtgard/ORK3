@@ -188,11 +188,6 @@ html[data-theme="dark"] .pe-root h3.pe-empty-title {
     min-width    : 0;
     max-width    : 100%;
 }
-.pe-input:focus {
-    outline     : none;
-    border-color: var(--pe-accent);
-    box-shadow  : 0 0 0 3px rgba(67,56,202,0.15);
-}
 .pe-select { padding-right: 6px; cursor: pointer; }
 
 .pe-btn-run {
@@ -430,8 +425,6 @@ html[data-theme="dark"] .pe-root h3.pe-empty-title {
     background   : var(--ork-input-bg);
     cursor       : text;
 }
-.pe-chips.is-open,
-.pe-chips:focus-within { border-color: var(--pe-accent); box-shadow: 0 0 0 3px rgba(67,56,202,0.15); }
 .pe-chip-wrap { display: contents; }
 .pe-chip {
     display      : inline-flex;
@@ -816,10 +809,6 @@ html[data-theme="dark"] .pe-root .pe-input {
 html[data-theme="dark"] .pe-root .pe-input::placeholder,
 html[data-theme="dark"] .pe-root input.flatpickr-input::placeholder,
 html[data-theme="dark"] .pe-chips input.pe-chip-input::placeholder { color: var(--ork-text-muted, #a0aec0); opacity: 1; }
-html[data-theme="dark"] #theme_container .pe-root .pe-input:focus,
-html[data-theme="dark"] .pe-root .pe-input:focus { border-color: #818cf8; box-shadow: 0 0 0 3px rgba(129,140,248,0.25); }
-html[data-theme="dark"] .pe-chips.is-open,
-html[data-theme="dark"] .pe-chips:focus-within { border-color: #818cf8; box-shadow: 0 0 0 3px rgba(129,140,248,0.25); }
 html[data-theme="dark"] .pe-btn-add { color: #a5b4fc; border-color: #4a5568; }
 html[data-theme="dark"] .pe-btn-add:hover:not(.is-disabled) { border-color: #818cf8; background: rgba(99,102,241,0.15); }
 html[data-theme="dark"] .pe-btn-link { color: #a5b4fc; }
