@@ -468,7 +468,9 @@ final class InjectionTest extends W14MediaTestCase
     private function check(string $id, string $label, Response $r): void
     {
         $where = "$id [$label]";
-        if ($r->status >= 500) {
+        if ($r->status === 503 && $this->isDocumentedUnconfiguredFeature($id, $r)) {
+            // Feature not configured on this server (no Maps key in the test env): a deliberate, documented answer, not a leak.
+        } elseif ($r->status >= 500) {
             $this->failures[] = "$where: HTTP {$r->status} " . substr((string) $r->body, 0, 300) . $this->logTail();
         }
         foreach ($this->tap->drain() as $e) {
@@ -481,6 +483,21 @@ final class InjectionTest extends W14MediaTestCase
                 $this->failures[] = "$where: response carries '$hit': " . substr($body, 0, 300);
             }
         }
+    }
+
+    /**
+     * getGeocode answers 503 'unavailable: Address lookup is not configured on this server.' when no Maps key is set. The
+     * allowance is exactly that operation, that status and that problem code with its documented detail; anything else 5xx fails.
+     */
+    private function isDocumentedUnconfiguredFeature(string $id, Response $r): bool
+    {
+        if ($id !== 'getGeocode') {
+            return false;
+        }
+        $j = json_decode((string) $r->body, true);
+        $code = is_array($j) ? ($j['code'] ?? $j['error']['code'] ?? null) : null;
+        $detail = is_array($j) ? (string) ($j['detail'] ?? $j['error']['detail'] ?? '') : '';
+        return $code === 'unavailable' && $detail === 'Address lookup is not configured on this server.';
     }
 
     private function logTail(): string
