@@ -5,8 +5,8 @@
  *
  * Route=ApiDocs                the RapiDoc explorer, rendered from the committed spec
  * Route=ApiDocs/spec           streams orkservice/Api/spec/openapi.v2.json to the explorer (same origin)
- * Route=ApiDocs/legacy         the v1 reference (placeholder until Phase 5)
- * Route=ApiDocs/migration      the v1 to v2 migration guide (placeholder until Phase 5)
+ * Route=ApiDocs/legacy         the v1 reference: docs/api/v1-reference.md and the list of v1 methods (V-08)
+ * Route=ApiDocs/migration      the v1 to v2 migration guide: docs/api/v2-migration.md and the full map (V-09)
  *
  * Access (decision U9): every action needs an ORK login (any logged-in player; logged out
  * goes to the login page and returns here), is noindex, and loads no third-party script (F-33
@@ -78,9 +78,11 @@ class Controller_ApiDocs extends Controller
         if (!$this->require_login('ApiDocs/legacy')) {
             return;
         }
-        $this->shell('ApiDocs_placeholder.tpl', 'API v1 Reference');
-        $this->data['PlaceholderTitle'] = 'API v1 reference';
-        $this->data['PlaceholderText'] = 'The v1 reference and its deprecation status are coming soon.';
+        $this->load_model('ApiDocs');
+        $this->shell('ApiDocs_legacy.tpl', 'API v1 Reference');
+        $this->guide_data('legacy');
+        $this->data['Deprecation'] = $this->ApiDocs->deprecation();
+        $this->data['Methods'] = $this->ApiDocs->legacy_rows(null, $this->ApiDocs->migration_anchors());
     }
 
     public function migration($p = null)
@@ -88,9 +90,21 @@ class Controller_ApiDocs extends Controller
         if (!$this->require_login('ApiDocs/migration')) {
             return;
         }
-        $this->shell('ApiDocs_placeholder.tpl', 'API Migration Guide');
-        $this->data['PlaceholderTitle'] = 'Migrating from v1 to v2';
-        $this->data['PlaceholderText'] = 'The v1 to v2 migration guide is coming soon.';
+        $this->load_model('ApiDocs');
+        $this->shell('ApiDocs_migration.tpl', 'API Migration Guide');
+        $this->guide_data('migration');
+        $this->data['Deprecation'] = $this->ApiDocs->deprecation();
+        $this->data['Mapping'] = $this->ApiDocs->mapping_rows($this->ApiDocs->migration_anchors());
+    }
+
+    /** The rendered Markdown guide for a page, in the variables the shared guide partial reads. */
+    private function guide_data(string $page): void
+    {
+        $g = $this->ApiDocs->guide($page);
+        $this->data['GuideHtml'] = $g['html'];
+        $this->data['GuideToc'] = $g['toc'];
+        $this->data['GuideUpdated'] = $g['updated'];
+        $this->data['Error'] = $g['error'];
     }
 
     /** Template, title and the page-level headers every action of this controller shares. */

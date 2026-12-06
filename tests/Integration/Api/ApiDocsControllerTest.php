@@ -63,15 +63,25 @@ final class ApiDocsControllerTest extends TestCase
         }
     }
 
-    public function testPlaceholdersCarryTitles(): void
+    public function testLegacyAndMigrationSetTemplatesAndPageData(): void
     {
-        foreach (['legacy', 'migration'] as $action) {
+        foreach (['legacy' => 'ApiDocs_legacy.tpl', 'migration' => 'ApiDocs_migration.tpl'] as $action => $tpl) {
             $c = $this->controller();
             $c->$action();
             $d = $this->data($c);
-            $this->assertNotSame('', $d['PlaceholderTitle']);
+            $this->assertSame('../revised-frontend/' . $tpl, (fn () => $this->template)->call($c));
             $this->assertTrue($d['suppress_third_party_scripts']);
+            $this->assertTrue($d['no_index'] ?? true);
+            $this->assertSame('', $d['Error'], $action . ' guide file is readable');
+            $this->assertNotSame('', $d['GuideHtml']);
+            $this->assertArrayHasKey('configured', $d['Deprecation']);
         }
+        $c = $this->controller();
+        $c->legacy();
+        $this->assertIsArray($this->data($c)['Methods']);
+        $c = $this->controller();
+        $c->migration();
+        $this->assertIsArray($this->data($c)['Mapping']);
     }
 
     public function testTemplatePinsRapidocAndLoadsNoThirdPartyScript(): void
@@ -84,5 +94,25 @@ final class ApiDocsControllerTest extends TestCase
         $this->assertSame(0, preg_match('#<script[^>]+src="https?://#i', $tpl));
         $this->assertStringNotContainsString('session->token', $tpl);
         $this->assertStringNotContainsString('__session', $tpl);
+    }
+
+    public function testV1TrafficEndpointsReturnsNamesOfRecordedV1CallsOnly(): void
+    {
+        global $DB;
+        $usage = new ApiUsage();
+        $v1 = 'ZzDocsProbe/V1Only';
+        $v2 = 'ZzDocsProbe/V2Only';
+        try {
+            $usage->record_call(1, 0, 'ApiDocsControllerTest', $v1, 200, 5);
+            $usage->record_call(2, 0, 'ApiDocsControllerTest', $v2, 200, 5);
+            $names = $usage->v1_traffic_endpoints(30);
+            $this->assertContains($v1, $names);
+            $this->assertNotContains($v2, $names, 'v2 traffic is not v1 traffic');
+        } finally {
+            $DB->Clear();
+            $DB->e1 = $v1;
+            $DB->e2 = $v2;
+            $DB->Execute('DELETE FROM ' . DB_PREFIX . 'api_usage WHERE endpoint IN (:e1, :e2)');
+        }
     }
 }
