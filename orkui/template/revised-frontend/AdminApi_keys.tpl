@@ -121,8 +121,19 @@ table.dataTable.hover tbody tr:hover, table.dataTable.display tbody tr:hover { b
 .ak-err { color: var(--ork-red-danger); font-size: 12px; margin-top: 4px; min-height: 0; }
 html[data-theme="dark"] .ak-err { color: #fc8181; }
 .ak-scopes { border: 1px solid var(--ork-border); border-radius: 6px; padding: 8px 10px; }
-.ak-scope-group { margin-bottom: 8px; }
-.ak-scope-group-name { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--ork-text-secondary); margin-bottom: 3px; }
+.ak-tree-root { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 0 8px; border-bottom: 1px solid var(--ork-border); margin-bottom: 6px; }
+.ak-tree-root label, .ak-group-head label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 12px; font-weight: 700; color: var(--ork-text); }
+.ak-tree-tools button { background: none; border: 0; padding: 2px 4px; font-size: 12px; color: var(--ork-link, var(--ork-text-secondary)); cursor: pointer; text-decoration: underline; }
+.ak-scope-group { margin-bottom: 2px; }
+.ak-scope-group.ak-hidden { display: none; }
+.ak-group-head { display: flex; align-items: center; gap: 4px; }
+.ak-group-toggle { background: none; border: 0; width: 22px; height: 22px; padding: 0; cursor: pointer; color: var(--ork-text-secondary); }
+.ak-group-toggle i { transition: transform .15s; font-size: 11px; }
+.ak-scope-group.ak-open .ak-group-toggle i { transform: rotate(90deg); }
+.ak-group-head .ak-group-name { text-transform: uppercase; letter-spacing: .04em; font-size: 11px; color: var(--ork-text-secondary); }
+.ak-group-count { font-size: 11px; font-weight: 400; color: var(--ork-text-secondary); }
+.ak-group-body { display: none; padding: 0 0 4px 30px; }
+.ak-scope-group.ak-open .ak-group-body { display: block; }
 .ak-scope { display: inline-flex; align-items: center; gap: 5px; margin: 2px 12px 2px 0; font-size: 12px; color: var(--ork-text); }
 .ak-scope.ak-hidden { display: none; }
 .ak-acts-box { border: 1px solid var(--ork-alert-warning-border); background: var(--ork-alert-warning-bg); color: var(--ork-alert-warning-text); border-radius: 6px; padding: 8px 10px; font-size: 12px; margin-top: 8px; display: none; line-height: 1.45; }
@@ -574,16 +585,53 @@ document.addEventListener('click', function (e) {
 
 // ---------------------------------------------------------------- scope checkboxes
 function buildScopes() {
-    var h = '';
-    SCOPE_GROUPS.forEach(function (g) {
-        h += '<div class="ak-scope-group"><div class="ak-scope-group-name">' + esc(g[0]) + '</div>';
-        g[1].forEach(function (s) { h += '<label class="ak-scope" data-scope="' + s + '"><input type="checkbox" value="' + s + '"> ' + s + '</label>'; });
-        h += '</div>';
+    var h = '<div class="ak-tree-root"><label><input type="checkbox" id="ak-all"> Select all scopes</label>'
+        + '<span class="ak-tree-tools"><button type="button" data-ak-tree="expand">Expand all</button><button type="button" data-ak-tree="collapse">Collapse all</button></span></div>';
+    SCOPE_GROUPS.forEach(function (g, i) {
+        h += '<div class="ak-scope-group" data-group="' + i + '"><div class="ak-group-head">'
+            + '<button type="button" class="ak-group-toggle" aria-expanded="false" aria-label="Expand ' + esc(g[0]) + '"><i class="fas fa-chevron-right"></i></button>'
+            + '<label><input type="checkbox" class="ak-grp"> <span class="ak-group-name">' + esc(g[0]) + '</span> <span class="ak-group-count"></span></label></div><div class="ak-group-body">';
+        g[1].forEach(function (s) { h += '<label class="ak-scope" data-scope="' + s + '"><input type="checkbox" class="ak-leaf" value="' + s + '"> ' + s + '</label>'; });
+        h += '</div></div>';
     });
     $('ak-scopes').innerHTML = h;
+    syncTree();
 }
-function scopeBoxes() { return $('ak-scopes').querySelectorAll('input[type=checkbox]'); }
+function scopeBoxes() { return $('ak-scopes').querySelectorAll('input.ak-leaf'); }
 function selectedScopes() { var o = []; scopeBoxes().forEach(function (b) { if (b.checked && !b.parentNode.classList.contains('ak-hidden')) o.push(b.value); }); return o; }
+// Leaves a cascade may change: visible and not locked (narrowing mode disables the unchecked ones).
+function liveLeaves(root) {
+    return Array.prototype.filter.call(root.querySelectorAll('input.ak-leaf'), function (b) { return !b.disabled && !b.parentNode.classList.contains('ak-hidden'); });
+}
+function syncTree() {
+    var root = $('ak-scopes'), all = 0, on = 0;
+    root.querySelectorAll('.ak-scope-group').forEach(function (g) {
+        var vis = Array.prototype.filter.call(g.querySelectorAll('input.ak-leaf'), function (b) { return !b.parentNode.classList.contains('ak-hidden'); });
+        var n = vis.filter(function (b) { return b.checked; }).length, gb = g.querySelector('.ak-grp');
+        gb.checked = vis.length > 0 && n === vis.length;
+        gb.indeterminate = n > 0 && n < vis.length;
+        gb.disabled = liveLeaves(g).length === 0;
+        g.classList.toggle('ak-hidden', vis.length === 0);
+        g.querySelector('.ak-group-count').textContent = n ? '(' + n + '/' + vis.length + ')' : '';
+        all += vis.length; on += n;
+    });
+    var ab = $('ak-all');
+    ab.checked = all > 0 && on === all; ab.indeterminate = on > 0 && on < all;
+    ab.disabled = liveLeaves(root).length === 0;
+}
+document.addEventListener('change', function (e) {
+    var t = e.target; if (!t || !t.closest || !t.closest('#ak-scopes')) return;
+    if (t.id === 'ak-all') { liveLeaves($('ak-scopes')).forEach(function (b) { b.checked = t.checked; }); }
+    else if (t.classList.contains('ak-grp')) { liveLeaves(t.closest('.ak-scope-group')).forEach(function (b) { b.checked = t.checked; }); }
+    syncTree();
+});
+document.addEventListener('click', function (e) {
+    var c = e.target.closest ? e.target.closest('#ak-scopes .ak-group-toggle, #ak-scopes [data-ak-tree]') : null; if (!c) return;
+    var groups = $('ak-scopes').querySelectorAll('.ak-scope-group');
+    function set(g, open) { g.classList.toggle('ak-open', open); var t = g.querySelector('.ak-group-toggle'); t.setAttribute('aria-expanded', open ? 'true' : 'false'); }
+    if (c.hasAttribute('data-ak-tree')) { groups.forEach(function (g) { set(g, c.getAttribute('data-ak-tree') === 'expand'); }); }
+    else { var g = c.closest('.ak-scope-group'); set(g, !g.classList.contains('ak-open')); }
+});
 function applyScopeRules() {
     var pub = $('ak-type').value === 'publishable', acts = $('ak-acts').checked;
     scopeBoxes().forEach(function (b) {
@@ -592,6 +640,7 @@ function applyScopeRules() {
         if (hide) b.checked = false;
     });
     $('ak-scopes-hint').textContent = pub ? 'A publishable key cannot hold the admin or integration scopes.' : '';
+    syncTree();
 }
 function applyActsRules() {
     var acts = $('ak-acts').checked && !$('ak-acts').disabled || ($('ak-acts').checked && !!editing);
@@ -750,6 +799,11 @@ function openForm(rec) {
     }
     $('ak-scopes-hint').textContent = narrowing ? 'This acting key accepts narrowing only: you can remove scopes, origins and IP ranges and shorten the expiry, not add or lift them.' : '';
     applyActsRules();
+    syncTree();
+    $('ak-scopes').querySelectorAll('.ak-scope-group').forEach(function (g) {   // open the groups that hold a chosen scope
+        var open = !!g.querySelector('input.ak-leaf:checked');
+        g.classList.toggle('ak-open', open); g.querySelector('.ak-group-toggle').setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
     if (rec && rec.expires_at) fp.setDate(utc(rec.expires_at), false);   // after minDate is set, so a past expiry survives
     if (narrowing) $('ak-scopes-hint').textContent = 'This acting key accepts narrowing only: you can remove scopes, origins and IP ranges and shorten the expiry, not add or lift them.';
     openModal('ak-form-overlay', rec ? $('ak-name') : $('ak-owner-q'));

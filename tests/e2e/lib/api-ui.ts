@@ -53,7 +53,8 @@ export async function pickOwner(page: Page, owner: TestAccount): Promise<void> {
 }
 
 export async function setScopes(page: Page, scopes: string[]): Promise<void> {
-  const boxes = page.locator('#ak-scopes input[type=checkbox]');
+  await page.locator('#ak-scopes [data-ak-tree="expand"]').click();
+  const boxes = page.locator('#ak-scopes input.ak-leaf');
   const n = await boxes.count();
   for (let i = 0; i < n; i++) {
     const box = boxes.nth(i);

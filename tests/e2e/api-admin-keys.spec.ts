@@ -91,6 +91,7 @@ test('admin edits the scopes of the key', async () => {
   await row.locator('button[data-act=edit]').click();
   await expect(page.locator('#ak-form-overlay.ak-open')).toBeVisible();
   await expect(page.locator('#ak-form-title')).toContainText(keyName);
+  await page.locator('#ak-scopes [data-ak-tree="expand"]').click();
   await page.locator('#ak-scopes input[value="reports:read"]').uncheck();
   await page.locator('#ak-scopes input[value="attendance:read"]').check();
   await page.locator('#ak-scopes input[value="events:write"]').check();
@@ -178,6 +179,32 @@ test('admin requests an acting key and sees no key material', async () => {
   await page.fill('#ak-action-reason', 'e2e cancel');
   await page.click('#ak-action-ok');
   await expect(page.locator('#ak-notice')).toContainText('revoked');
+});
+
+test('scope tree: select all, per-group and leaf cascade with partial state', async () => {
+  await page.goto('./index.php?Route=AdminApi/keys');
+  await page.click('#ak-new');
+  await expect(page.locator('#ak-form-overlay.ak-open')).toBeVisible();
+  const tree = page.locator('#ak-scopes');
+  const leaves = tree.locator('input.ak-leaf');
+  const total = await leaves.count();
+  expect(total).toBeGreaterThan(20);
+  await expect(tree.locator('.ak-scope-group.ak-open')).toHaveCount(0);      // starts collapsed
+  await tree.locator('.ak-scope-group').first().locator('.ak-group-toggle').click();
+  await expect(tree.locator('.ak-scope-group.ak-open')).toHaveCount(1);
+  await tree.locator('#ak-all').check();
+  await expect(tree.locator('input.ak-leaf:checked')).toHaveCount(total);
+  const grp = tree.locator('.ak-scope-group').nth(5);
+  await grp.locator('.ak-grp').uncheck();
+  await expect(grp.locator('input.ak-leaf:checked')).toHaveCount(0);
+  expect(await tree.locator('#ak-all').evaluate((e: HTMLInputElement) => e.indeterminate)).toBe(true);
+  await grp.locator('.ak-group-toggle').click();
+  await grp.locator('input.ak-leaf').first().check();
+  expect(await grp.locator('.ak-grp').evaluate((e: HTMLInputElement) => e.indeterminate)).toBe(true);
+  await tree.locator('#ak-all').check();                                       // a partial box selects everything
+  await expect(tree.locator('input.ak-leaf:checked')).toHaveCount(total);
+  await tree.locator('#ak-all').uncheck();
+  await expect(tree.locator('input.ak-leaf:checked')).toHaveCount(0);
 });
 
 for (const theme of ['light', 'dark'] as const) {
