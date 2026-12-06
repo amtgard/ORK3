@@ -168,7 +168,7 @@ final class V1Harness
      * @param string $entry entry file relative to the repository root
      * @return array{status:int, headers:array<string,string>, body:string}
      */
-    public static function http(string $entry, string $query, string $method = 'GET', string $body = ''): array
+    public static function http(string $entry, string $query, string $method = 'GET', string $body = '', array $extraEnv = []): array
     {
         $bin = self::cgiBinary();
         if ($bin === null) {
@@ -200,6 +200,7 @@ final class V1Harness
                 $env[$k] = (string)getenv($k);
             }
         }
+        $env = $extraEnv + $env;
         if ($method !== 'GET') {
             $env['CONTENT_TYPE'] = 'application/x-www-form-urlencoded';
             $env['CONTENT_LENGTH'] = (string)strlen($body);

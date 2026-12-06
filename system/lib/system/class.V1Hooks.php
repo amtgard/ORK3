@@ -46,6 +46,7 @@ class V1Hooks
     {
         return [
             new V1UsageHook(),
+            new V1Deprecation(),
         ];
     }
 
