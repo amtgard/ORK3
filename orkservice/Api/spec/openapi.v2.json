@@ -26,11 +26,15 @@
         },
         {
             "name": "Search and discovery",
-            "description": "How people find their way in. [Search players, parks, kingdoms and units](#search-and-discovery--search-all) by name, or [search places](#search-and-discovery--search-locations) for a location picker. A newcomer's app [finds park days near a point](#search-and-discovery--list-parks-nearby), shows [every active park on a map](#search-and-discovery--list-map-parks) and lists [upcoming events nearby](#search-and-discovery--list-events-nearby). Officers compare neighbours with [the parks closest to a park](#search-and-discovery--list-reports-closest-parks) and [the distances between a kingdom's parks](#search-and-discovery--get-reports-park-distance-matrix).\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+            "description": "How people find their way in. [Search players, parks, kingdoms and units](#search-and-discovery--search-all) by name, or [search places](#search-and-discovery--search-locations) for a location picker. A newcomer's app [finds park days near a point](#search-and-discovery--list-parks-nearby), shows [every active park on a map](#search-and-discovery--list-map-parks) and lists [upcoming events nearby](#search-and-discovery--list-events-nearby). Officers compare neighbours with [the parks closest to a park](#search-and-discovery--list-reports-closest-parks) and [the distances between a kingdom's parks](#search-and-discovery--get-reports-park-distance-matrix). A location picker [finds the coordinates of an address](#search-and-discovery--get-geocode); lookups are rationed per player and cached.\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
         },
         {
             "name": "Reference data",
             "description": "Lists that change rarely, for pickers and labels. They are public and cached: fetch them once and keep them. [Attendance classes](#reference-data--list-attendance-classes) and [class level thresholds](#reference-data--list-class-levels) drive sign-ins and class displays; [pronouns](#reference-data--list-pronouns) and [pride flags](#reference-data--list-pride-flags) feed profile pickers. [Voting rules](#reference-data--list-voting-rules), [schedule categories](#reference-data--list-schedule-categories) and [survey question types](#reference-data--list-survey-question-types) serve the voting, event and survey tools.\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
+        },
+        {
+            "name": "Self-registration",
+            "description": "New players joining the ORK. Before a sign-up or a username change, [check whether a username is free](#self-registration--get-username-availability); the check is rationed per address and per player, because it says whether an account exists. At a park day an officer [creates a self-registration link](#self-registration--create-park-self-registration-link) for the park and shows it, usually as a QR code; it lives 15 minutes and registers one player. The newcomer's app, with no account and no key needed, [reads which park the link joins](#self-registration--get-self-registration-link) and [creates the account](#self-registration--create-self-registration), then signs in with POST /v2/sessions.\n\nClients must tolerate unknown properties and unknown enum values: adding either is not a breaking change."
         },
         {
             "name": "Player profiles",
@@ -198,6 +202,7 @@
         {
             "name": "People",
             "tags": [
+                "Self-registration",
                 "Player profiles",
                 "Player accounts",
                 "Player conduct"
@@ -1905,6 +1910,74 @@
                 ]
             }
         },
+        "/v2/geocode": {
+            "get": {
+                "summary": "Find the coordinates of an address",
+                "description": "Returns the place an address resolves to: coordinates, the formatted address, city, state or province and postal code, as a park or event location picker needs them. Each signed-in player may look up 20 addresses a day (429 after that), cached or not. Answers are cached by address (letter case and spacing ignored) for 30 days, and an address that matched nothing for a day; an uncached lookup also counts against a site-wide daily allowance of outside geocoding (503 when it is spent, or when the geocoder is unavailable). An address that matches nothing is 404. Charged 25.\n\nAccess: scope `account`; policy any signed-in user; cost 25.",
+                "operationId": "getGeocode",
+                "parameters": [
+                    {
+                        "name": "address",
+                        "in": "query",
+                        "description": "The address or place name to look up, 3 to 200 characters, no control characters.",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 200,
+                            "minLength": 3,
+                            "example": "1600 Pennsylvania Ave NW, Washington DC"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The place.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/GeocodePlaceEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "account",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 25,
+                "x-ork-replaces": [
+                    "Map/Geocode"
+                ],
+                "tags": [
+                    "Search and discovery"
+                ]
+            }
+        },
         "/v2/reference/attendance-classes": {
             "get": {
                 "summary": "List the classes a player can sign in as",
@@ -2180,6 +2253,272 @@
                 "x-ork-cache": 3600,
                 "tags": [
                     "Reference data"
+                ]
+            }
+        },
+        "/v2/usernames/{username}/availability": {
+            "get": {
+                "summary": "Check whether a username is free",
+                "description": "Says whether a username can still be taken, so a sign-up or a username change can warn before it is sent (a taken name is otherwise given a short suffix, or refused with 409 on a change). Names that differ only in letter case or trailing spaces are the same name; your own current username reads as available. The name is 4 to 200 characters with visible characters. Rationed because it reveals whether an account exists: 5 checks an hour per IP address and 30 an hour per player (429 after that), and 503 when the limit cannot be checked. Needs a signed-in player.\n\nAccess: scope `account`; policy any signed-in user; cost 1.",
+                "operationId": "getUsernameAvailability",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/Username"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Whether the name is free.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/UsernameAvailabilityEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "account",
+                "x-ork-policy": {
+                    "name": "authenticated"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Player/CheckUsernameAvailable"
+                ],
+                "tags": [
+                    "Self-registration"
+                ]
+            }
+        },
+        "/v2/parks/{park_id}/self-registration-links": {
+            "post": {
+                "summary": "Create a self-registration link for a park",
+                "description": "Returns a link newcomers use to create their own account in this park, usually shown as a QR code: its secret `link_token` (keep it private; it is never logged) and when it expires. A link registers one player and lives 15 minutes. When the park already has a live, unused link, the server may hand that one out again, as the website does. A retired park takes no link (409). Needs create authority over the park (a park or kingdom officer, or an ORK admin with a secret key holding `admin:write`). Not idempotency-stored, so a stored response never keeps the secret; a retry makes or returns a link.\n\nAccess: scope `players:write`; policy create authority over the park (id `path.park_id`); cost 1.",
+                "operationId": "createParkSelfRegistrationLink",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/ParkId"
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "The link.",
+                        "headers": {
+                            "Location": {
+                                "description": "Path of the park (the secret is never in a header).",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/SelfRegistrationLinkEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Problem401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Problem403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": [],
+                        "bearer": []
+                    }
+                ],
+                "x-ork-scope": "players:write",
+                "x-ork-policy": {
+                    "name": "park",
+                    "id": "path.park_id",
+                    "role": "create"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Player/CreateSelfRegLink"
+                ],
+                "tags": [
+                    "Self-registration"
+                ]
+            }
+        },
+        "/v2/self-registration-links/{link_token}": {
+            "get": {
+                "summary": "Get the park a self-registration link signs players up to",
+                "description": "Returns the park and kingdom a self-registration link creates an account in, and when it expires, so a sign-up page can show them before the newcomer fills in the form. Possession of the token is the authorization; no account or key is needed and the token is never returned. A link that is unknown, already used, expired, or whose park was retired answers 404.\n\nAccess: no scope (public); policy holder of the link token in the path (token `path.link_token`); cost 1.",
+                "operationId": "getSelfRegistrationLink",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/LinkToken"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Where the link registers players.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/SelfRegistrationLinkInfoEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "link_token",
+                    "token": "path.link_token"
+                },
+                "x-ork-cost": 1,
+                "x-ork-replaces": [
+                    "Player/ValidateSelfRegLink"
+                ],
+                "tags": [
+                    "Self-registration"
+                ]
+            }
+        },
+        "/v2/self-registration-links/{link_token}/registrations": {
+            "post": {
+                "summary": "Create your own account through a self-registration link",
+                "description": "Creates a new player in the link's park (and its kingdom) and returns their id and the username they sign in with: a taken username gets a short suffix, so show the returned one. No session is returned: the client signs in afterwards with POST /v2/sessions. No account or key is needed: possession of the token is the authorization, and the link then stops working. A signed-in caller is refused (409): self-registration is for people who have no account yet. The persona is at most 100 characters and must pass the word filter; the password needs at least 10 characters and is never echoed or logged; an email address that already has an account is 409. Nothing else can be chosen: the park, the kingdom and every account flag come from the link. Limited to 5 attempts an hour per IP address (429; 503 when the limit cannot be checked). A link that is unknown, used, expired, or whose park was retired answers 404. Send a random `Idempotency-Key`: callers without a key share one namespace, and a retry with the same key and body returns the first answer instead of a second account. Every attempt is recorded in the API audit log without its body.\n\nAccess: no scope (public); policy holder of the link token in the path (token `path.link_token`); cost 1; `Idempotency-Key` required; body at most 4 KiB.",
+                "operationId": "createSelfRegistration",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/LinkToken"
+                    },
+                    {
+                        "$ref": "#/components/parameters/IdempotencyKey"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SelfRegistrationInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "The account was created.",
+                        "headers": {
+                            "Location": {
+                                "description": "Path of the new player.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            },
+                            "Idempotent-Replayed": {
+                                "description": "The string `true`, present only when this response is a replay of an earlier request with the same Idempotency-Key.",
+                                "schema": {
+                                    "type": "string",
+                                    "enum": [
+                                        "true"
+                                    ]
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/SelfRegistrationEnvelope"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Problem400"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Problem404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Problem409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Problem422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
+                    }
+                },
+                "security": [
+                    {
+                        "orkKey": []
+                    }
+                ],
+                "x-ork-scope": "public",
+                "x-ork-policy": {
+                    "name": "link_token",
+                    "token": "path.link_token"
+                },
+                "x-ork-cost": 1,
+                "x-ork-idempotent": "required",
+                "x-ork-max-body": 4096,
+                "x-ork-replaces": [
+                    "Player/SelfRegister"
+                ],
+                "tags": [
+                    "Self-registration"
                 ]
             }
         },
@@ -46737,6 +47076,100 @@
                 },
                 "additionalProperties": false
             },
+            "GeocodePlace": {
+                "description": "The place an address resolves to: the geocoder's best match, with its coordinates and the parts of the address the ORK stores for a park.",
+                "properties": {
+                    "address": {
+                        "description": "The address as the geocoder formats it; null when it gives none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "1600 Pennsylvania Avenue NW, Washington, DC 20500, USA",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "latitude": {
+                        "description": "Latitude in degrees.",
+                        "type": "number",
+                        "example": 38.8976763,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "longitude": {
+                        "description": "Longitude in degrees.",
+                        "type": "number",
+                        "example": -77.0365298,
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "location_type": {
+                        "description": "How exact the match is, in the geocoder's words, lower case: `rooftop` (an exact address), `range_interpolated`, `geometric_center` or `approximate` (a town or region). Clients must tolerate other values. Null when it gives none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "rooftop",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "city": {
+                        "description": "City or town; null when the match has none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Washington",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "province": {
+                        "description": "State or province; null when the match has none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "District of Columbia",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "postal_code": {
+                        "description": "Postal code; null when the match has none.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "20500",
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "GeocodePlaceEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `GeocodePlace`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/GeocodePlace"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
             "HeraldryInfo": {
                 "description": "The heraldry image of one player, park, kingdom, unit or event. `url` is a cache-busted address of the image file and is null when none has been uploaded.",
                 "required": [
@@ -68148,6 +68581,270 @@
                     }
                 }
             },
+            "SelfRegistration": {
+                "description": "The account just created through a self-registration link, and the username to sign in with.",
+                "required": [
+                    "player_id",
+                    "username",
+                    "park_id",
+                    "kingdom_id"
+                ],
+                "properties": {
+                    "player_id": {
+                        "description": "Id of the new player.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 51234,
+                        "x-ork-visibility": "public"
+                    },
+                    "username": {
+                        "description": "The username to sign in with: the one sent, or that name with a short suffix when it was taken. Returned only here, once, to the person who registered.",
+                        "type": "string",
+                        "example": "newcomer-3f9a1",
+                        "x-ork-visibility": "public"
+                    },
+                    "park_id": {
+                        "description": "The new player's home park: the link's park.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_id": {
+                        "description": "The new player's home kingdom: the park's kingdom.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "SelfRegistrationEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `SelfRegistration`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/SelfRegistration"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "SelfRegistrationInput": {
+                "description": "The newcomer's own details. Nothing else can be set: the park and kingdom come from the link.",
+                "required": [
+                    "persona",
+                    "email",
+                    "username",
+                    "password"
+                ],
+                "properties": {
+                    "persona": {
+                        "description": "The name the player is known by in game, at most 100 characters; it must pass the word filter.",
+                        "type": "string",
+                        "maxLength": 100,
+                        "minLength": 1
+                    },
+                    "email": {
+                        "description": "Email address, also the password-reset address. An address that already has an account is refused (409).",
+                        "type": "string",
+                        "format": "email",
+                        "maxLength": 165
+                    },
+                    "username": {
+                        "description": "Login name, at least 4 characters, no surrounding spaces. If it is taken, a short suffix is added; the response carries the final name.",
+                        "type": "string",
+                        "maxLength": 190,
+                        "minLength": 4,
+                        "pattern": "^[^ \\t\\r\\n]([^\\t\\r\\n]*[^ \\t\\r\\n])?$"
+                    },
+                    "password": {
+                        "description": "Password, at least 10 characters (surrounding spaces are not counted and are not stored). Never echoed or logged.",
+                        "type": "string",
+                        "maxLength": 128,
+                        "minLength": 10
+                    },
+                    "given_name": {
+                        "description": "Real given name (optional).",
+                        "type": "string",
+                        "maxLength": 50
+                    },
+                    "surname": {
+                        "description": "Real surname (optional).",
+                        "type": "string",
+                        "maxLength": 50
+                    }
+                },
+                "type": "object",
+                "example": {
+                    "persona": "Wren of the Hollow",
+                    "email": "wren@example.org",
+                    "username": "wren_hollow",
+                    "password": "correct horse battery",
+                    "given_name": "Jenny",
+                    "surname": "Wren"
+                },
+                "additionalProperties": false
+            },
+            "SelfRegistrationLink": {
+                "description": "A self-registration link of a park. The `link_token` is a secret: whoever holds it may create one account in the park until the link expires.",
+                "required": [
+                    "park_id",
+                    "expires_at"
+                ],
+                "properties": {
+                    "link_token": {
+                        "description": "The secret of the link: 48 hexadecimal characters, for the path of GET /v2/self-registration-links/{link_token} and its registrations. Returned only here; keep it out of logs and analytics.",
+                        "type": "string",
+                        "example": "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a6978",
+                        "x-ork-visibility": "authenticated"
+                    },
+                    "park_id": {
+                        "description": "The park new players join through the link.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "expires_at": {
+                        "description": "When the link stops working (UTC), 15 minutes after it was made.",
+                        "type": "string",
+                        "format": "date-time",
+                        "example": "2026-12-02T03:15:00Z",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "SelfRegistrationLinkEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `SelfRegistrationLink`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/SelfRegistrationLink"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
+            "SelfRegistrationLinkInfo": {
+                "description": "The park and kingdom a self-registration link creates an account in, and when the link expires. Never carries the token itself.",
+                "required": [
+                    "park_id",
+                    "park_name",
+                    "kingdom_id",
+                    "kingdom_name",
+                    "expires_at"
+                ],
+                "properties": {
+                    "park_id": {
+                        "description": "The park the new player joins.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 7,
+                        "x-ork-visibility": "public"
+                    },
+                    "park_name": {
+                        "description": "Name of that park.",
+                        "type": "string",
+                        "example": "Mists of Avalon",
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_id": {
+                        "description": "The park's kingdom, which becomes the new player's home kingdom.",
+                        "type": "integer",
+                        "format": "int64",
+                        "example": 3,
+                        "x-ork-visibility": "public"
+                    },
+                    "kingdom_name": {
+                        "description": "Name of that kingdom.",
+                        "type": "string",
+                        "example": "Kingdom of the Wetlands",
+                        "x-ork-visibility": "public"
+                    },
+                    "expires_at": {
+                        "description": "When the link stops working (UTC).",
+                        "type": "string",
+                        "format": "date-time",
+                        "example": "2026-12-02T03:15:00Z",
+                        "x-ork-visibility": "public"
+                    }
+                },
+                "type": "object"
+            },
+            "SelfRegistrationLinkInfoEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `SelfRegistrationLinkInfo`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/SelfRegistrationLinkInfo"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
+                            }
+                        }
+                    }
+                }
+            },
             "Session": {
                 "description": "A session token, returned once in the body of the answer that creates or rotates it and never again. Send it as `Authorization: Bearer <token>`; never put it in a URL.",
                 "required": [
@@ -76356,6 +77053,49 @@
                                 ],
                                 "description": "Path of the next page; null on the last page.",
                                 "example": null
+                            }
+                        }
+                    }
+                }
+            },
+            "UsernameAvailability": {
+                "description": "Whether the username in the path can be taken. Names that differ only in letter case or trailing spaces are the same name. The name itself is not echoed.",
+                "properties": {
+                    "available": {
+                        "description": "True when no other player has this name. Your own current username counts as available to you.",
+                        "type": "boolean",
+                        "example": true,
+                        "x-ork-visibility": "authenticated"
+                    }
+                },
+                "type": "object"
+            },
+            "UsernameAvailabilityEnvelope": {
+                "type": "object",
+                "description": "Envelope of one `UsernameAvailability`.",
+                "required": [
+                    "data",
+                    "links"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/UsernameAvailability"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "description": "Operation-specific metadata, when the operation documents any."
+                    },
+                    "links": {
+                        "type": "object",
+                        "description": "Related paths.",
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string",
+                                "description": "Path of this response from the server root.",
+                                "example": "/api/v2/…"
                             }
                         }
                     }

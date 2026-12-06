@@ -430,6 +430,9 @@
     "Live/GetStats": [
         "getLiveStats"
     ],
+    "Map/Geocode": [
+        "getGeocode"
+    ],
     "Map/GetParkLocations": [
         "listMapParks"
     ],
@@ -508,11 +511,17 @@
     "Player/AwardsForPlayer": [
         "listPlayerAwards"
     ],
+    "Player/CheckUsernameAvailable": [
+        "getUsernameAvailability"
+    ],
     "Player/ClearNotes": [
         "deletePlayerNotes"
     ],
     "Player/CreatePlayer": [
         "createPlayer"
+    ],
+    "Player/CreateSelfRegLink": [
+        "createParkSelfRegistrationLink"
     ],
     "Player/DeleteAwardRecommendation": [
         "deleteRecommendation"
@@ -617,6 +626,9 @@
     "Player/SaveOwnEmail": [
         "setMyEmail"
     ],
+    "Player/SelfRegister": [
+        "createSelfRegistration"
+    ],
     "Player/SetBan": [
         "setPlayerBan"
     ],
@@ -655,6 +667,9 @@
     ],
     "Player/UpdatePlayer": [
         "updatePlayer"
+    ],
+    "Player/ValidateSelfRegLink": [
+        "getSelfRegistrationLink"
     ],
     "Player/WithdrawSecond": [
         "deleteRecommendationSecond"

@@ -10736,6 +10736,47 @@ return [
         ],
         'additionalProperties' => false,
     ],
+    'GeocodePlace' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'address' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'latitude' => [
+                'type' => 'number',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'longitude' => [
+                'type' => 'number',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'location_type' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'city' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'province' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+            'postal_code' => [
+                'type' => 'string',
+                'nullable' => true,
+                'visibility' => 'authenticated',
+            ],
+        ],
+    ],
     'HeraldryInfo' => [
         'type' => 'object',
         'nullable' => false,
@@ -26821,6 +26862,157 @@ return [
             'active',
         ],
     ],
+    'SelfRegistration' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'player_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'username' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'park_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'kingdom_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'player_id',
+            'username',
+            'park_id',
+            'kingdom_id',
+        ],
+    ],
+    'SelfRegistrationInput' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'persona' => [
+                'type' => 'string',
+                'nullable' => false,
+                'minLength' => 1,
+                'maxLength' => 100,
+            ],
+            'email' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'email',
+                'maxLength' => 165,
+            ],
+            'username' => [
+                'type' => 'string',
+                'nullable' => false,
+                'pattern' => '^[^ \\t\\r\\n]([^\\t\\r\\n]*[^ \\t\\r\\n])?$',
+                'minLength' => 4,
+                'maxLength' => 190,
+            ],
+            'password' => [
+                'type' => 'string',
+                'nullable' => false,
+                'minLength' => 10,
+                'maxLength' => 128,
+            ],
+            'given_name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 50,
+            ],
+            'surname' => [
+                'type' => 'string',
+                'nullable' => false,
+                'maxLength' => 50,
+            ],
+        ],
+        'required' => [
+            'persona',
+            'email',
+            'username',
+            'password',
+        ],
+        'additionalProperties' => false,
+    ],
+    'SelfRegistrationLink' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'link_token' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'authenticated',
+            ],
+            'park_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'expires_at' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'date-time',
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'park_id',
+            'expires_at',
+        ],
+    ],
+    'SelfRegistrationLinkInfo' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'park_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'park_name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'kingdom_id' => [
+                'type' => 'integer',
+                'nullable' => false,
+                'format' => 'int64',
+                'visibility' => 'public',
+            ],
+            'kingdom_name' => [
+                'type' => 'string',
+                'nullable' => false,
+                'visibility' => 'public',
+            ],
+            'expires_at' => [
+                'type' => 'string',
+                'nullable' => false,
+                'format' => 'date-time',
+                'visibility' => 'public',
+            ],
+        ],
+        'required' => [
+            'park_id',
+            'park_name',
+            'kingdom_id',
+            'kingdom_name',
+            'expires_at',
+        ],
+    ],
     'Session' => [
         'type' => 'object',
         'nullable' => false,
@@ -39184,6 +39376,17 @@ return [
                 'nullable' => true,
                 'format' => 'local-date-time',
                 'visibility' => 'self',
+            ],
+        ],
+    ],
+    'UsernameAvailability' => [
+        'type' => 'object',
+        'nullable' => false,
+        'properties' => [
+            'available' => [
+                'type' => 'boolean',
+                'nullable' => false,
+                'visibility' => 'authenticated',
             ],
         ],
     ],
