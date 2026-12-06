@@ -504,6 +504,27 @@ final class SurveysWriteTest extends ApiTestCase
         $this->assertSame('draft', $w->row('survey', 'survey_id', $sid)['status']);
     }
 
+    /**
+     * CL-P3D: a status change (opening, the survey's publish) runs under the survey's named lock with the row read again
+     * under it, so two moves never both pass the transition check on one early read. A held lock is 409 "try again".
+     */
+    public function testAStatusChangeWaitsForTheSurveysLock(): void
+    {
+        $w = $this->w;
+        [$sid] = $this->ready();
+        $other = new PDO(sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8', DB_HOSTNAME, DB_PORT, DB_DATABASE), DB_USERNAME, DB_PASSWORD, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+        $name = ApiDataSurveys::status_lock_name($sid);
+        $this->assertSame(1, (int) $other->query('SELECT GET_LOCK(' . $other->quote($name) . ', 0)')->fetchColumn());
+        try {
+            $this->assertProblem($this->req('PUT', "/v2/surveys/$sid/status", ['status' => 'open'], $w->kOfficer), 409, 'conflict');
+            $this->assertSame('draft', $w->row('survey', 'survey_id', $sid)['status']);
+        } finally {
+            $other->query('SELECT RELEASE_LOCK(' . $other->quote($name) . ')');
+        }
+        $this->assertSame(200, $this->req('PUT', "/v2/surveys/$sid/status", ['status' => 'open'], $w->kOfficer)->status);
+        $this->assertSame('open', $w->row('survey', 'survey_id', $sid)['status']);
+    }
+
     // ---- DELETE /surveys/{id}/responses -----------------------------------------------------------------------------
 
     /** A survey with a page, a question and three responses (one test, one anonymous, one fully identified). @return array<string,int> */
