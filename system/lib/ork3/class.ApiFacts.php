@@ -67,13 +67,69 @@ class ApiFacts extends Ork3
         return $r === null ? null : ['created' => (string)$r['created'], 'user_agent' => (string)$r['user_agent']];
     }
 
+    private const PLAYER_SCOPE_SELECT = 'SELECT m.mundane_id, m.park_id, m.kingdom_id, m.restricted, m.is_legend, d.show_mundane_first, d.show_mundane_last, d.show_email FROM '
+        . DB_PREFIX . 'mundane m LEFT JOIN ' . DB_PREFIX . 'mundane_design d ON d.mundane_id = m.mundane_id WHERE ';
+    private const PLAYER_SCOPE_SQL = self::PLAYER_SCOPE_SELECT . 'm.mundane_id = :id';
+    /** Ids per batch query in player_scopes. */
+    private const PLAYER_SCOPE_BATCH = 500;
+
     public function player_scope(int $player_id): ?array
     {
-        $r = $this->fetch(
-            'SELECT m.park_id, m.kingdom_id, m.restricted, m.is_legend, d.show_mundane_first, d.show_mundane_last, d.show_email FROM '
-            . DB_PREFIX . 'mundane m LEFT JOIN ' . DB_PREFIX . 'mundane_design d ON d.mundane_id = m.mundane_id WHERE m.mundane_id = :id',
-            ['id' => $player_id]
-        );
+        return $this->playerScopeOf($this->fetch(self::PLAYER_SCOPE_SQL, ['id' => $player_id]));
+    }
+
+    /**
+     * player_scope for many players in one query per 500 ids (H-08: the Presenter reads every item's rule facts,
+     * and one query per attendee cost ~60 ms on a 361-row park day). Answers exactly what player_scope answers
+     * for each id (null for an unknown one), keyed by id in first-seen order; ids below 1 are dropped. Each row
+     * also primes player_scope's memo, so the rest of the request reads the same values.
+     *
+     * @param int[] $player_ids
+     * @return array<int, ?array>
+     */
+    public function player_scopes(array $player_ids): array
+    {
+        $out = [];
+        $missing = [];
+        foreach ($player_ids as $id) {
+            $id = (int)$id;
+            if ($id < 1 || array_key_exists($id, $out)) {
+                continue;
+            }
+            $key = self::PLAYER_SCOPE_SQL . "\0" . json_encode(['id' => $id]);
+            // An id already read in this request keeps its memoised row, as player_scope would.
+            $out[$id] = array_key_exists($key, $this->memo) ? $this->playerScopeOf($this->memo[$key]) : null;
+            if (!array_key_exists($key, $this->memo)) {
+                $missing[] = $id;
+            }
+        }
+        foreach (array_chunk($missing, self::PLAYER_SCOPE_BATCH) as $chunk) {
+            $list = [];
+            foreach ($chunk as $id) {
+                $list[] = (int)$id;
+            }
+            $this->db->Clear();
+            $rs = $this->db->DataSet(self::PLAYER_SCOPE_SELECT . 'm.mundane_id IN (' . implode(',', $list) . ')');
+            $err = is_object($rs) && isset($rs->__ERROR[0]) ? $rs->__ERROR[0] : null;
+            if (is_array($err) && ($err[1] ?? '00000') !== '00000') {
+                throw new \RuntimeException('ApiFacts query failed: SQLSTATE ' . $err[1]);
+            }
+            $rows = [];
+            while ($rs && $rs->Next()) {
+                $row = $rs->CurrentFieldSet();
+                $rows[(int)$row['mundane_id']] = $row;
+            }
+            foreach ($chunk as $id) {
+                $row = $rows[$id] ?? null;
+                $this->memo[self::PLAYER_SCOPE_SQL . "\0" . json_encode(['id' => $id])] = $row;
+                $out[$id] = $this->playerScopeOf($row);
+            }
+        }
+        return $out;
+    }
+
+    private function playerScopeOf(?array $r): ?array
+    {
         if ($r === null) {
             return null;
         }
