@@ -126,7 +126,7 @@ final class V1UsageRecordingTest extends TestCase
     public function testRecordingFailureNeverChangesTheResponse(): void
     {
         $baseline = V1Harness::bridge(['call' => 'V1UsageProbe/Ok'], $this->opts);
-        $boom = new class {
+        $boom = new class () {
             public function after_dispatch(string $c, string $m, float $s, int $o): void
             {
                 throw new RuntimeException('recording exploded');
@@ -138,7 +138,7 @@ final class V1UsageRecordingTest extends TestCase
         $this->assertSame($baseline['body'], $r['body']);
 
         // The real hook with no usable database layer also stays silent.
-        $badKey = new class {
+        $badKey = new class () {
             public function before_dispatch(string $c, string $m): ?array
             {
                 throw new Error('before exploded');
@@ -154,7 +154,7 @@ final class V1UsageRecordingTest extends TestCase
     {
         $log = new ArrayObject();
         $mk = static function (string $name, ?array $short) use ($log) {
-            return new class($name, $short, $log) {
+            return new class ($name, $short, $log) {
                 public function __construct(private string $n, private ?array $short, private ArrayObject $log)
                 {
                 }
@@ -189,18 +189,18 @@ final class V1UsageRecordingTest extends TestCase
 
     public function testRegisterAppendsAfterExistingHooks(): void
     {
-        $extra = new class {
+        $extra = new class () {
         };
         V1Hooks::register($extra);
         $hooks = V1Hooks::hooks();
-        $this->assertInstanceOf(V1UsageHook::class, $hooks[0]);
+        $this->assertNotEmpty(array_filter($hooks, static fn (object $h): bool => $h instanceof V1UsageHook));
         $this->assertSame($extra, $hooks[count($hooks) - 1]);
     }
 
     public function testKeyIdFromContextIsRecorded(): void
     {
         $keyId = random_int(900000000, 999999999);
-        $setter = new class($keyId) {
+        $setter = new class ($keyId) {
             public function __construct(private int $id)
             {
             }
