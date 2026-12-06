@@ -19,7 +19,7 @@ $__vd_rp_css = HTTP_TEMPLATE . 'default/style/reports.css?v=' . (int)@filemtime(
 .vd-root .rp-header-title { font-size: 20px; }
 .vd-root h2.vd-h, .vd-root h3.vd-h {
     background: transparent; border: none; text-shadow: none; padding: 0; border-radius: 0;
-    margin: 0 0 10px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--ork-text-muted);
+    margin: 0 0 10px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--ork-text-secondary);
 }
 .vd-banner { display: none; border-radius: 6px; padding: 10px 14px; margin: 12px 0; font-size: 13px; border: 1px solid; }
 .vd-banner.vd-show { display: block; }
@@ -30,7 +30,7 @@ $__vd_rp_css = HTTP_TEMPLATE . 'default/style/reports.css?v=' . (int)@filemtime(
 .vd-card { background: var(--ork-card-bg); border: 1px solid var(--ork-border); border-radius: 8px; padding: 16px; margin-top: 14px; box-shadow: var(--ork-shadow-card); }
 .vd-card-hd { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
 .vd-card-hd .vd-h { margin: 0; }
-.vd-sub { font-size: 12px; color: var(--ork-text-muted); }
+.vd-sub { font-size: 12px; color: var(--ork-text-secondary); }
 
 /* controls */
 .vd-controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 14px; }
@@ -51,8 +51,8 @@ html[data-theme="dark"] .vd-seg button[aria-pressed="true"] { color: #1a202c; }
 .vd-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 12px; margin-top: 14px; }
 .vd-tile { background: var(--ork-card-bg); border: 1px solid var(--ork-border); border-radius: 8px; padding: 12px; text-align: center; box-shadow: var(--ork-shadow-card); position: relative; }
 .vd-tile-n { font-size: 22px; font-weight: 700; color: var(--ork-text); line-height: 1.2; }
-.vd-tile-l { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--ork-text-muted); margin-top: 3px; }
-.vd-tile-s { font-size: 11px; color: var(--ork-text-hint); margin-top: 2px; }
+.vd-tile-l { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--ork-text-secondary); margin-top: 3px; }
+.vd-tile-s { font-size: 11px; color: var(--ork-text-secondary); margin-top: 2px; }
 .vd-tile-warn .vd-tile-n { color: var(--ork-badge-orange-text); }
 .vd-tile-bad .vd-tile-n { color: var(--ork-red-danger); }
 html[data-theme="dark"] .vd-tile-bad .vd-tile-n { color: #fc8181; }
@@ -75,6 +75,7 @@ html[data-theme="dark"] .vd-tile-bad .vd-tile-n { color: #fc8181; }
 .vd-bar-n { text-align: right; color: var(--ork-text); font-variant-numeric: tabular-nums; }
 .vd-two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 @media (max-width: 700px) { .vd-two { grid-template-columns: 1fr; } .vd-bar { grid-template-columns: 64px 1fr 74px; } }
+@media (max-width: 700px) { .vd-seg button, .vd-btn { min-height: 36px; } .vd-card .dataTables_paginate .paginate_button { padding: 8px 12px; } }
 
 /* tables */
 .vd-scroll { overflow-x: auto; }
@@ -84,17 +85,20 @@ html[data-theme="dark"] .vd-tile-bad .vd-tile-n { color: #fc8181; }
 .vd-card table.dataTable tbody tr { background: transparent; }
 .vd-card table.dataTable.display tbody tr.odd, .vd-card table.dataTable.stripe tbody tr.odd { background: transparent; }
 .vd-card table.dataTable.display tbody td { border-top-color: var(--ork-divider); }
+.vd-card table.dataTable tbody tr > .sorting_1, .vd-card table.dataTable tbody tr > .sorting_2 { box-shadow: none !important; }
 .vd-card table.dataTable.display tbody tr:hover { background: var(--ork-bg-secondary); }
 .vd-card table.dataTable.no-footer { border-bottom-color: var(--ork-border); }
 .vd-card .dataTables_filter, .vd-card .dataTables_length, .vd-card .dataTables_info, .vd-card .dataTables_paginate { color: var(--ork-text-secondary); }
 .vd-card .dataTables_filter input, .vd-card .dataTables_length select { background: var(--ork-input-bg); color: var(--ork-text); border: 1px solid var(--ork-input-border); border-radius: 6px; padding: 4px 8px; }
 .vd-card .dataTables_paginate .paginate_button { color: var(--ork-text-secondary) !important; }
+.vd-card .dataTables_paginate .paginate_button.disabled, .vd-card .dataTables_paginate .paginate_button.disabled:hover { color: var(--ork-text-secondary) !important; opacity: .5; background: transparent !important; }
 .vd-card .dataTables_paginate .paginate_button.current { background: var(--ork-bg-tertiary) !important; border-color: var(--ork-border) !important; color: var(--ork-text) !important; }
 .vd-card table.dataTable thead th.vd-num, .vd-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .vd-mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; word-break: break-all; }
-.vd-prefix { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; color: var(--ork-text-muted); }
+.vd-prefix { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; color: var(--ork-text-secondary); }
 .vd-link { background: none; border: 0; padding: 0; color: var(--ork-blue-link); cursor: pointer; font: inherit; font-weight: 600; text-align: left; }
 .vd-link:hover { text-decoration: underline; }
+html:not([data-theme="dark"]) .vd-link { color: #2b6cb0; }
 .vd-pill { display: inline-block; padding: 2px 9px; border-radius: 10px; font-size: 11px; font-weight: 700; white-space: nowrap; }
 .vd-pill-high { background: var(--ork-badge-red-bg); color: var(--ork-badge-red-text); }
 .vd-pill-medium { background: var(--ork-badge-orange-bg); color: var(--ork-badge-orange-text); }
@@ -103,8 +107,8 @@ html[data-theme="dark"] .vd-tile-bad .vd-tile-n { color: #fc8181; }
 
 .vd-pill-ok { background: var(--ork-badge-green-bg); color: var(--ork-badge-green-text); }
 .vd-pill-info { background: var(--ork-badge-blue-bg, var(--ork-bg-tertiary)); color: var(--ork-badge-blue-text, var(--ork-text)); }
-.vd-detail { font-size: 11px; color: var(--ork-text-muted); margin-top: 3px; line-height: 1.5; }
-.vd-info { font-size: 12px; color: var(--ork-text-secondary); margin: 0 0 10px; line-height: 1.5; }
+.vd-detail { font-size: 11px; color: var(--ork-text-secondary); margin-top: 3px; line-height: 1.5; }
+.vd-info { text-align: left; font-size: 12px; color: var(--ork-text-secondary); margin: 0 0 10px; line-height: 1.5; }
 .vd-card table.dataTable td.vd-col-value, .vd-card table.dataTable td.vd-col-label { white-space: normal; }
 .vd-card table.dataTable td.vd-col-label { min-width: 200px; }
 </style>

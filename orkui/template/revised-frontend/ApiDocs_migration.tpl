@@ -52,7 +52,7 @@ include __DIR__ . '/_key_page_vendor_assets.tpl';
 include __DIR__ . '/_ApiDocs_guide.tpl';
 ?>
 <style>
-.ad-none { color: var(--ork-text-muted); font-size: 12px; }
+.ad-none { color: var(--ork-text-secondary); font-size: 12px; }
 #ad-mapping td { vertical-align: top; }
 #ad-mapping td code { white-space: normal; overflow-wrap: anywhere; }
 .ad-slot .dataTables_wrapper .dataTables_filter, .ad-slot .dataTables_wrapper .dataTables_length,
@@ -61,8 +61,10 @@ include __DIR__ . '/_ApiDocs_guide.tpl';
     background: var(--ork-input-bg); color: var(--ork-text); border: 1px solid var(--ork-input-border); border-radius: 6px; padding: 5px 8px; font-size: 13px;
 }
 .ad-slot .dataTables_paginate .paginate_button { color: var(--ork-text-secondary) !important; }
+.ad-slot .dataTables_paginate .paginate_button.disabled, .ad-slot .dataTables_paginate .paginate_button.disabled:hover { color: var(--ork-text-secondary) !important; opacity: .5; background: transparent !important; }
 .ad-slot .dataTables_paginate .paginate_button.current { background: var(--ork-bg-tertiary) !important; border-color: var(--ork-border) !important; color: var(--ork-text) !important; }
 .ad-slot table.dataTable { background: transparent; color: var(--ork-text); border-collapse: collapse; }
+.ad-slot table.dataTable tbody tr > .sorting_1, .ad-slot table.dataTable tbody tr > .sorting_2 { box-shadow: none !important; }
 .ad-slot table.dataTable thead th { background: var(--ork-bg-secondary); color: var(--ork-text); border-bottom: 1px solid var(--ork-border); text-align: left; }
 .ad-slot table.dataTable tbody td, .ad-slot table.dataTable tbody tr { background: transparent; color: var(--ork-text); border-top: 1px solid var(--ork-border); }
 html[data-theme="dark"] .ad-slot table.dataTable tbody tr, html[data-theme="dark"] .ad-slot table.dataTable tbody td { background: transparent; color: var(--ork-text); }
