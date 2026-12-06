@@ -123,6 +123,39 @@ class ApiUsage extends Ork3
         return $this->grouped('client', $filters, $limit);
     }
 
+    /**
+     * Distinct v1 endpoint names ("Class/Method") with any recorded call in the last $days days,
+     * from the v1 rows of ork_api_usage and from the older ork_api_tally. Names only: no counts,
+     * clients or keys leave this method (the v1 reference page lists methods, not volumes).
+     * Returns an empty list when neither table can be read.
+     *
+     * @return list<string>
+     */
+    public function v1_traffic_endpoints(int $days = 90): array
+    {
+        $days = max(1, min(365, $days));
+        $names = [];
+        $queries = [
+            'SELECT DISTINCT endpoint FROM ' . DB_PREFIX . 'api_usage WHERE api_version = 1 AND day >= DATE_SUB(CURDATE(), INTERVAL ' . (int)$days . ' DAY)',
+            'SELECT DISTINCT endpoint FROM ' . DB_PREFIX . 'api_tally WHERE day >= DATE_SUB(CURDATE(), INTERVAL ' . (int)$days . ' DAY)',
+        ];
+        foreach ($queries as $sql) {
+            try {
+                $this->db->Clear();
+                $rs = $this->db->DataSet($sql);
+                while ($rs && $rs->Next()) {
+                    $name = (string)$rs->endpoint;
+                    if ($name !== '' && strpos($name, '/') !== false) {
+                        $names[$name] = true;
+                    }
+                }
+            } catch (\Throwable $e) {
+                // a missing table must not take the page down
+            }
+        }
+        return array_keys($names);
+    }
+
     private function aggregates(): string
     {
         return 'COALESCE(SUM(calls),0) AS calls, COALESCE(SUM(errors_4xx),0) AS errors_4xx, '

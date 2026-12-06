@@ -17,7 +17,7 @@ final class KeyControllerTemplatePathTest extends TestCase
         return [
             'AdminApi' => ['controller.AdminApi.php', ['AdminApi_keys.tpl', 'AdminApi_v1.tpl']],
             'ApiKeyOwner' => ['controller.ApiKeyOwner.php', ['ApiKeyOwner_index.tpl']],
-            'ApiDocs' => ['controller.ApiDocs.php', ['ApiDocs_index.tpl', 'ApiDocs_placeholder.tpl']],
+            'ApiDocs' => ['controller.ApiDocs.php', ['ApiDocs_index.tpl', 'ApiDocs_legacy.tpl', 'ApiDocs_migration.tpl']],
         ];
     }
 
