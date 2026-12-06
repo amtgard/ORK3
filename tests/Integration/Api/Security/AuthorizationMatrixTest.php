@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require_once dirname(__DIR__, 3) . '/Support/TwoKingdomFixture.php';
+require_once dirname(__DIR__, 3) . '/Support/RouteSampler.php';
 
 use Ork\Api\Kernel\Request;
 use Ork\Api\Kernel\Response;
@@ -29,11 +30,16 @@ use Ork\Api\Policy\PolicySupport;
  * The expectations live in two tables: POLICIES (policy name => who is refused, with what status, who passes) and
  * OPS (by operation id, for every route whose policy is `domain`, uses a fact reference or combines policies; and
  * for the RT-table rulings). A new policy name, or a new domain / fact / combinator route, with no entry fails the
- * suite. The RT rulings of the plan are asserted by operation id in the testRt* methods (the suite asserts the
- * ruling; it does not "fix" it). Routes of W-22, W-23 and W-25 are not in this base: their rows are pre-seeded and
- * listed in PENDING_MERGE, so they are covered as soon as they compile.
+ * suite, and so does an OPS row for an operation that is not compiled. The RT rulings of the plan (RT-1 to RT-44)
+ * are asserted by operation id in the testRt* methods (the suite asserts the ruling; it does not "fix" it); the rows
+ * that are a race or a limit, not a refusal, are recorded where they would be asserted, with the reason.
  *
- * Request shaping is H02RequestShaper (bottom of this file), private to this suite until H-01's RouteSampler lands.
+ * A `domain` write's refusal is the domain's own, so a request the domain cannot use would be refused for everyone and
+ * still read as a correct 403. testDomainWritesAdmitTheCorrectActor (declared last: it changes the shared fixture)
+ * therefore sends the same request as the row's correct actor through the real handler and expects it to pass.
+ *
+ * Requests are built by H-01's RouteSampler (tests/Support/RouteSampler.php) with side A's ids as its id map; this
+ * suite adds only its per-route overrides (OPS `shape`, `fresh`) and the side swap of the object-reference probes.
  */
 final class AuthorizationMatrixTest extends ApiTestCase
 {
@@ -85,7 +91,11 @@ final class AuthorizationMatrixTest extends ApiTestCase
      * Operation id => expectation (keys as POLICIES, plus):
      *   swap  what the correct actor gets when a fact reference's id is side B's: 404 (default) or 'allow' (a ruling)
      *   real  run the correct actor through the REAL handler and expect 2xx (domain reads)
-     *   shape request overrides for H02RequestShaper (['body' => [...], 'query' => [...], 'path' => [...]]; null drops)
+     *   shape request overrides over RouteSampler's request (['body' => [...], 'query' => [...], 'path' => [...]]; null
+     *         drops a field; '@key' is that side's id)
+     *   fresh ids made new for each request (['path' => ['recommendation_id' => 'recommendation']]; a
+     *         TwoKingdomFixture::fresh kind), for a write that consumes or changes its target
+     *   ok    a `domain` write: what the correct actor gets through the real handler (default: any 2xx)
      *   rt    the RT row of the plan this row asserts
      *   gate  an `authenticated` route whose handler runs a policy check of its own (Context::authorize): the foreign
      *         callers go through the real handler and must be refused by that check
@@ -209,14 +219,20 @@ final class AuthorizationMatrixTest extends ApiTestCase
         'setSurveyCredit' => ['status' => 403, 'correct' => 'A.kingdomOfficer'],
         'getSurveyCredit' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'real' => true, 'rt' => 'RT-15'],
         // RT-23: the recommendation's author or recipient may dismiss it.
-        'deleteRecommendation' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'rt' => 'RT-23'],
-        'deleteRecommendationSnooze' => ['status' => 403, 'correct' => 'A.kingdomOfficer'],
-        'passRecommendationToLocal' => ['status' => 403, 'correct' => 'A.kingdomOfficer'],
-        'restoreRecommendation' => ['status' => 403, 'correct' => 'A.kingdomOfficer'],
-        'setRecommendationSnooze' => ['status' => 403, 'correct' => 'A.kingdomOfficer'],
-        'setRecommendationVisibility' => ['status' => 403, 'correct' => 'A.kingdomOfficer'],
-        // An empty PATCH changes nothing and answers 200 to whoever may see the row: send a field (see the H-02 report).
-        'updateRecommendation' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'shape' => ['body' => ['reason' => 'H02 reason']]],
+        'deleteRecommendation' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'rt' => 'RT-23', 'fresh' => ['path' => ['recommendation_id' => 'recommendation']]],
+        'deleteRecommendationSnooze' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'fresh' => ['path' => ['recommendation_id' => 'recommendation']]],
+        'passRecommendationToLocal' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'fresh' => ['path' => ['recommendation_id' => 'recommendation']],
+            'shape' => ['body' => ['passed' => true]]],
+        // A dismissed recommendation is hidden from whoever may not restore it: 404, not 403.
+        'restoreRecommendation' => ['status' => 404, 'correct' => 'A.kingdomOfficer', 'fresh' => ['path' => ['recommendation_id' => 'dismissed_recommendation']]],
+        // A snooze is pinned to a Crown: the kingdom's seated Monarch (with no scope, the recipient's park has none: 409).
+        'setRecommendationSnooze' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'fresh' => ['path' => ['recommendation_id' => 'recommendation']],
+            'shape' => ['body' => ['kingdom_id' => '@kingdom']]],
+        'setRecommendationVisibility' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'fresh' => ['path' => ['recommendation_id' => 'recommendation']],
+            'shape' => ['body' => ['monarchy_only' => true]]],
+        // Only the recommender may change the reason. RT-44: an empty PATCH answers 200 to whoever may see the row (testRt44).
+        'updateRecommendation' => ['status' => 403, 'correct' => 'A.author', 'fresh' => ['path' => ['recommendation_id' => 'recommendation']],
+            'shape' => ['body' => ['reason' => 'H02 reason']], 'rt' => 'RT-44'],
         // RT-1, RT-2, RT-5: bonus credit reads.
         'getBonusCreditCategoryAllowance' => ['status' => 403, 'correct' => 'A.parkOfficer', 'real' => true, 'rt' => 'RT-1, RT-2, RT-5'],
         'listBonusCreditCategoryCredits' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'real' => true, 'rt' => 'RT-2, RT-5'],
@@ -224,20 +240,23 @@ final class AuthorizationMatrixTest extends ApiTestCase
         'listKingdomBonusCreditGranters' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'real' => true, 'rt' => 'RT-5'],
         'listBonusCreditCategories' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'real' => true, 'rt' => 'RT-5'],
 
-        // --- not in this base (W-22, W-23, W-25): pre-seeded from their reports; see PENDING_MERGE -------------
-        'createBonusCreditCategory' => ['status' => 403, 'correct' => 'A.kingdomOfficer'],
-        'archiveBonusCreditCategory' => ['status' => 403, 'correct' => 'A.kingdomOfficer'],
-        'restoreBonusCreditCategory' => ['status' => 403, 'correct' => 'A.kingdomOfficer'],
-        'setKingdomBonusCreditAdoption' => ['status' => 403, 'correct' => 'A.kingdomOfficer'],
-        'deleteKingdomBonusCreditAdoption' => ['status' => 403, 'correct' => 'A.kingdomOfficer'],
-        'setKingdomBonusCreditOutsideSetting' => ['status' => 403, 'correct' => 'A.kingdomOfficer'],
-        'createKingdomBonusCreditGranter' => ['status' => 403, 'correct' => 'A.kingdomOfficer'],
-        'deleteKingdomBonusCreditGranter' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'also' => ['A.parkOfficer'], 'down' => true],
-        // RT-21: from a park host a credit may go to any player of the credit's kingdom family.
-        'createPlayerBonusCredit' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'rt' => 'RT-21, RT-22'],
-        // RT-25: the giver may edit or revoke indefinitely.
-        'updateBonusCredit' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'rt' => 'RT-25'],
-        'deleteBonusCredit' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'rt' => 'RT-25'],
+        // --- W-22 bonus credit writes (RT-21, RT-25, RT-30 .. RT-34) and W-25 ----------------------------------
+        'createBonusCreditCategory' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'ok' => 201, 'rt' => 'RT-33'],
+        'archiveBonusCreditCategory' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'rt' => 'RT-33, RT-34', 'fresh' => ['path' => ['bonus_credit_category_id' => 'bonus_category']]],
+        'restoreBonusCreditCategory' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'rt' => 'RT-33, RT-34', 'fresh' => ['path' => ['bonus_credit_category_id' => 'archived_category']]],
+        // A kingdom adopts only an Amtgard-wide (`ork`) category; its own kingdom category is 404 to its officer.
+        'setKingdomBonusCreditAdoption' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'rt' => 'RT-33, RT-34', 'fresh' => ['path' => ['bonus_credit_category_id' => 'ork_category']]],
+        'deleteKingdomBonusCreditAdoption' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'rt' => 'RT-33, RT-34', 'fresh' => ['path' => ['bonus_credit_category_id' => 'adopted_ork_category']]],
+        'setKingdomBonusCreditOutsideSetting' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'rt' => 'RT-33', 'shape' => ['body' => ['accepts_outside' => true]]],
+        'createKingdomBonusCreditGranter' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'ok' => 201, 'rt' => 'RT-33, RT-34', 'shape' => ['body' => ['player_id' => '@member2']]],
+        // RT-33: kingdom(create) over a parent-bound fact, so a masked admin gets insufficient_scope here, not forbidden.
+        'deleteKingdomBonusCreditGranter' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'also' => ['A.parkOfficer'], 'down' => true, 'rt' => 'RT-33'],
+        // RT-21: from a park host a credit may go to any player of the credit's kingdom family. RT-30: also to oneself.
+        'createPlayerBonusCredit' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'ok' => 201, 'rt' => 'RT-21, RT-22, RT-30, RT-31, RT-33, RT-34'],
+        // RT-25, RT-32: the giver may edit (also move between classes) or revoke indefinitely.
+        'updateBonusCredit' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'rt' => 'RT-25, RT-31, RT-32, RT-33, RT-34', 'fresh' => ['path' => ['bonus_credit_id' => 'bonus_credit']],
+            'shape' => ['body' => ['class_id' => 2]]],
+        'deleteBonusCredit' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'rt' => 'RT-25, RT-33, RT-34', 'fresh' => ['path' => ['bonus_credit_id' => 'bonus_credit']]],
         'deleteMyNotification' => ['status' => 404, 'correct' => 'A.member', 'also' => ['A.member2', 'A.kingdomOfficer']],
 
         // --- request shapes for policy-only routes (the POLICIES row still applies) -----------------------------
@@ -250,15 +269,6 @@ final class AuthorizationMatrixTest extends ApiTestCase
         'createSurvey' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'gate' => true],
         'listSurveys' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'real' => true, 'gate' => true, 'shape' => ['query' => ['scope_type' => 'kingdom', 'scope_id' => '@kingdom']]],
         'getSurveyDefinition' => ['status' => 403, 'correct' => 'A.kingdomOfficer', 'real' => true, 'gate' => true, 'shape' => ['query' => ['preview' => 'true']], 'rt' => 'RT-15'],
-    ];
-
-    /** Operations of Phase 3 tasks not merged into this base (W-22, W-23, W-25); their OPS rows are pre-seeded. */
-    private const PENDING_MERGE = [
-        'createBonusCreditCategory', 'archiveBonusCreditCategory', 'restoreBonusCreditCategory', 'setKingdomBonusCreditAdoption',
-        'deleteKingdomBonusCreditAdoption', 'setKingdomBonusCreditOutsideSetting', 'createKingdomBonusCreditGranter',
-        'deleteKingdomBonusCreditGranter', 'createPlayerBonusCredit', 'updateBonusCredit', 'deleteBonusCredit', 'deleteMyNotification',
-        'markMyNotificationsRead', 'deleteMyNotifications', 'getUsernameAvailability', 'getGeocode', 'createParkSelfRegistrationLink',
-        'getSelfRegistrationLink', 'createSelfRegistration',
     ];
 
     /**
@@ -284,6 +294,32 @@ final class AuthorizationMatrixTest extends ApiTestCase
         'notification' => ['self', 'player', 'player_id', 'member', 'A.member'],
         'bonus_granter' => ['kingdom', 'id', 'kingdom_id', 'kingdom', 'A.kingdomOfficer'],
     ];
+
+    /** Request parameter or property name => fixture side key (RouteSampler's id map for that side). */
+    private const IDS = [
+        'player_id' => 'member', 'park_id' => 'park', 'kingdom_id' => 'kingdom', 'unit_id' => 'unit', 'event_id' => 'event',
+        'occurrence_id' => 'occurrence', 'court_id' => 'court', 'line_id' => 'court_line', 'court_note_id' => 'court_note',
+        'artisan_id' => 'court_artisan', 'survey_id' => 'survey', 'survey_page_id' => 'survey_page', 'survey_question_id' => 'survey_question',
+        'survey_image_id' => 'survey_image', 'qual_question_id' => 'qual_question', 'qual_set_id' => 'qual_set', 'qual_attempt_id' => 'qual_attempt',
+        'qual_open_attempt_id' => 'qual_open_attempt', 'recommendation_id' => 'recommendation', 'second_id' => 'rec_second',
+        'milestone_id' => 'milestone', 'park_day_id' => 'park_day', 'kingdom_award_id' => 'kingdom_award', 'attendance_link_id' => 'attendance_link',
+        'calendar_item_id' => 'calendar_item', 'note_id' => 'note', 'dues_id' => 'dues', 'player_award_id' => 'award_row',
+        'attendance_id' => 'attendance', 'staff_id' => 'event_staff', 'schedule_item_id' => 'schedule_item',
+        'bonus_credit_category_id' => 'bonus_category', 'bonus_credit_id' => 'bonus_credit', 'notification_id' => 'notification',
+        'granter_id' => 'bonus_granter', 'unit_member_id' => 'unit_member', 'recipient_id' => 'member', 'given_by_id' => 'member',
+        'from_player_id' => 'member2', 'into_unit_id' => 'unit2', 'into_park_id' => 'park2', 'source_event_id' => 'event',
+        'source_kingdom_id' => 'kingdom', 'source_park_id' => 'park', 'source_player_id' => 'member', 'source_unit_id' => 'unit',
+        'source_occurrence_id' => 'occurrence', 'parent_kingdom_id' => 'kingdom', 'grantor_id' => 'kingdom',
+    ];
+
+    /** List-valued properties => the side key of their one item. */
+    private const LISTS = [
+        'recommendation_ids' => 'recommendation', 'survey_page_ids' => 'survey_page', 'survey_question_ids' => 'survey_question',
+        'qual_question_ids' => 'qual_question',
+    ];
+
+    /** `*_type` enums prefer the kingdom (the officer the matrix expects is the kingdom officer). */
+    private const SCOPE_PREFERENCE = ['kingdom', 'park', 'event', 'unit', 'ork'];
 
     private static ?TwoKingdomFixture $world = null;
     private static ?PDO $worldPdo = null;
@@ -359,8 +395,8 @@ final class AuthorizationMatrixTest extends ApiTestCase
             }
         }
         $this->assertSame([], $missing, 'routes whose policy is domain, uses a fact reference or combines policies need an OPS row');
-        $stale = array_values(array_diff(array_keys(self::OPS), $compiled, self::PENDING_MERGE));
-        $this->assertSame([], $stale, 'OPS rows for operations that are neither compiled nor pending a merge');
+        $stale = array_values(array_diff(array_keys(self::OPS), $compiled));
+        $this->assertSame([], $stale, 'OPS rows for operations that are not compiled');
     }
 
     /** The kinds of ApiFacts::child_scope, read from its source, are exactly the probed kinds. */
@@ -508,9 +544,17 @@ final class AuthorizationMatrixTest extends ApiTestCase
 
 
     // ===================================================================================================== RT rulings
-    // The plan's refusal table (RT-1 .. RT-29): deliberate exceptions and ruled statuses, asserted by operation id.
-    // RT-22 (two concurrent grants of a once-only credit may over-grant on the website path) is a race, not a refusal:
-    // it is recorded here and not asserted (W-22 closed it for API callers with a named lock; its own tests cover that).
+    // The plan's refusal table (RT-1 .. RT-44): deliberate exceptions and ruled statuses, asserted by operation id.
+    // Documented only, each with its reason (a race or a limit is not a refusal this suite can provoke):
+    //   RT-22, RT-31  two concurrent grants of a once-only credit may over-grant: closed for API-vs-API by a named lock
+    //                 (BonusCreditsWriteTest), still open when the website grants concurrently (no lock in BonusCredit).
+    //   RT-36 (reuse) handing out another officer's live link never fires while PHP and the DB keep different clocks.
+    //   RT-35, RT-37, RT-38 rate limits (per IP, per actor, per day; fail closed or open): RateLimitTest,
+    //                 SelfRegistrationTest, AccountFlowsTest and GeocodeTest own the buckets; this suite asserts who is
+    //                 admitted at all.
+    //   RT-41 (caches) the website option lists and the GET /awards HTTP cache expire on their own (20 min, 1 h).
+    //   RT-42         CLI jobs, not routes: asserted only as "no route reaches ApiDataJobs".
+    //   RT-43 (usage) the no-key usage bucket for respondent calls: UsageRecorder's tests (CL-P3D); here the flag set.
 
     /** RT-1, RT-2, RT-3, RT-4, RT-5: bonus credit reads (website parity). */
     public function testRt01To05BonusCreditReads(): void
@@ -546,6 +590,12 @@ final class AuthorizationMatrixTest extends ApiTestCase
         $q = ['query' => ['player_id' => (string) $unknown, 'scope_type' => 'kingdom', 'scope_id' => (string) $A['kingdom']]];
         $this->assertSame(403, $this->api('GET', $path, 'B.kingdomOfficer', 'credits:read', $q)->status);
         $this->assertSame(404, $this->api('GET', $path, 'admin', 'credits:read', $q)->status);
+        // RT-5 (H-02 finding 2, accepted): without a host page the domain judges authority from the player's park, so a
+        // missing player is 403 for everyone, the admin and the defining kingdom's own officer included.
+        $q = ['query' => ['player_id' => (string) $unknown]];
+        foreach (['admin', 'A.kingdomOfficer', 'B.kingdomOfficer'] as $who) {
+            $this->assertSame(403, $this->api('GET', $path, $who, 'credits:read', $q)->status, "RT-5 no host page, missing player, $who");
+        }
     }
 
     /** RT-6: peers are ungated on a private kingdom. RT-7: a non-officer gets their own count there (mine_only). */
@@ -594,7 +644,7 @@ final class AuthorizationMatrixTest extends ApiTestCase
     {
         $seen = 0;
         foreach (self::compiledOps() as $op) {
-            if (str_starts_with(H02RequestShaper::operation($op['id'])[1], '/v2/recap')) {
+            if (str_starts_with(self::sampler()->template($op['id'])[1], '/v2/recap')) {
                 $this->assertSame(['name' => 'public'], $op['policy'], $op['id']);
                 $seen++;
             }
@@ -750,29 +800,286 @@ final class AuthorizationMatrixTest extends ApiTestCase
         $this->assertStringNotContainsStringIgnoringCase('flush', $src);
     }
 
-    /** RT-21, RT-25 (W-22, not in this base): asserted once their routes compile. */
-    public function testRt21Rt25BonusCreditWrites(): void
+    /**
+     * RT-21: from a park host page a credit may go to a player of the credit's kingdom family (a principality player).
+     * RT-25, RT-32: the giver (no grant at all) may still edit the credit they gave, move it between classes again and
+     * again, and revoke it.
+     */
+    public function testRt21Rt25Rt32BonusCreditWrites(): void
     {
-        $ids = ['createPlayerBonusCredit', 'updateBonusCredit', 'deleteBonusCredit'];
-        $compiled = array_column(self::compiledOps(), 'id');
-        if (array_diff($ids, $compiled) !== []) {
-            foreach ($ids as $id) {
-                $this->assertContains($id, self::PENDING_MERGE, "$id is neither compiled nor pending");
-            }
-            return;
-        }
         $A = self::$world->sides['A'];
         $P = self::$world->sides['P'];
-        // RT-21: from a park host page, to a player of the credit's kingdom family (a principality player).
         $r = $this->api('POST', "/v2/players/{$P['member']}/bonus-credits", 'A.parkOfficer', 'credits:write', [
             'headers' => ['Idempotency-Key' => 'h02-' . bin2hex(random_bytes(8))],
             'body' => ['bonus_credit_category_id' => $A['bonus_category'], 'class_id' => 1, 'scope_type' => 'park', 'scope_id' => $A['park']],
         ]);
         $this->assertSame(201, $r->status, 'RT-21 ' . $r->body);
-        // RT-25: the giver (no grant) may still edit the credit they gave.
         $credit = self::$world->fx->insert('bonus_credit', ['mundane_id' => $A['member'], 'class_id' => 1, 'credits' => 1, 'credit_date' => '2026-03-01', 'category_id' => $A['bonus_category'], 'note' => '', 'granted_by' => $A['author'], 'granted_at' => '2026-03-01 10:00:00']);
-        $r = $this->api('PATCH', "/v2/bonus-credits/$credit", 'A.author', 'credits:write', ['body' => ['class_id' => 2]]);
-        $this->assertSame(200, $r->status, 'RT-25 ' . $r->body);
+        foreach ([2, 3, 1] as $class) {
+            $r = $this->api('PATCH', "/v2/bonus-credits/$credit", 'A.author', 'credits:write', ['body' => ['class_id' => $class]]);
+            $this->assertSame(200, $r->status, "RT-25/RT-32 class $class: " . $r->body);
+            $this->assertSame($class, (int) self::$world->row('bonus_credit', 'bonus_credit_id', $credit)['class_id'], 'RT-32: the class moved');
+        }
+        $this->assertSame(403, $this->api('PATCH', "/v2/bonus-credits/$credit", 'A.member2', 'credits:write', ['body' => ['class_id' => 2]])->status, 'not the giver');
+        $this->assertSame(204, $this->api('DELETE', "/v2/bonus-credits/$credit", 'A.author', 'credits:write')->status, 'RT-25 revoke');
+        $this->assertNotNull(self::$world->row('bonus_credit', 'bonus_credit_id', $credit)['revoked_at']);
+    }
+
+    /** RT-30: an officer or a granter may grant a bonus credit to themself (website parity). */
+    public function testRt30SelfGrant(): void
+    {
+        $A = self::$world->sides['A'];
+        foreach (['A.kingdomOfficer', 'A.author'] as $who) {
+            $me = $this->actorId($who);
+            $r = $this->api('POST', "/v2/players/$me/bonus-credits", $who, 'credits:write', [
+                'headers' => ['Idempotency-Key' => 'h02-' . bin2hex(random_bytes(8))],
+                'body' => ['bonus_credit_category_id' => $A['bonus_category'], 'class_id' => 1],
+            ]);
+            $this->assertSame(201, $r->status, "RT-30 $who: " . $r->body);
+            $row = self::$world->row('bonus_credit', 'bonus_credit_id', (int) $this->json($r)['data']['bonus_credit_id']);
+            $this->assertSame([$me, $me], [(int) $row['mundane_id'], (int) $row['granted_by']], "RT-30 $who granted to themself");
+        }
+        // A plain member is no granter, so not even to themself.
+        $r = $this->api('POST', "/v2/players/{$A['member2']}/bonus-credits", 'A.member2', 'credits:write', [
+            'headers' => ['Idempotency-Key' => 'h02-' . bin2hex(random_bytes(8))],
+            'body' => ['bonus_credit_category_id' => $A['bonus_category'], 'class_id' => 1],
+        ]);
+        $this->assertSame(403, $r->status, (string) $r->body);
+    }
+
+    /**
+     * RT-33: an ORK admin on a key without admin:write is judged by real grants: 403 insufficient_scope on the granter
+     * DELETE (policy kingdom(create)), 403 forbidden on the ten bonus `domain` writes. Category and credit ids are
+     * enumerable there (404 unknown, 403 existing, as RT-2); the granter DELETE is parent-bound, so a refused caller gets
+     * 403 for any granter id, and a grant naming an unknown category is 422 on body.bonus_credit_category_id.
+     */
+    public function testRt33MaskedAdminAndEnumerableIds(): void
+    {
+        $A = self::$world->sides['A'];
+        $unknown = 2147000000;
+        $domainWrites = [];
+        foreach (self::compiledOps() as $op) {
+            if (($op['policy']['name'] ?? '') === 'domain' && $op['scope'] === 'credits:write') {
+                $domainWrites[$op['id']] = [$op, $this->shapeOn($op, 'A', $this->expectationFor($op))];
+            }
+        }
+        $before = self::$world->fingerprint();
+        $r = $this->api('DELETE', "/v2/kingdoms/{$A['kingdom']}/bonus-credit-granters/{$A['bonus_granter']}", 'admin', 'credits:write');
+        $this->assertSame([403, 'insufficient_scope'], [$r->status, $this->json($r)['code'] ?? null], (string) $r->body);
+        foreach ($domainWrites as [$op, $req]) {
+            $r = $this->send($op, $req, 'admin', false, $this->key(['credits:write']));
+            $this->assertSame([403, 'forbidden'], [$r->status, $this->json($r)['code'] ?? null], "{$op['id']} masked admin: " . $r->body);
+        }
+        $this->assertCount(10, $domainWrites, 'the ten bonus domain writes: ' . implode(', ', array_keys($domainWrites)));
+        $this->assertSame($before, self::$world->fingerprint(), 'a masked admin changed rows');
+
+        $who = 'B.kingdomOfficer';
+        $this->assertSame(404, $this->api('POST', "/v2/bonus-credit-categories/$unknown/archive", $who, 'credits:write')->status);
+        $this->assertSame(403, $this->api('POST', "/v2/bonus-credit-categories/{$A['bonus_category']}/archive", $who, 'credits:write')->status);
+        $this->assertSame(404, $this->api('PATCH', "/v2/bonus-credits/$unknown", $who, 'credits:write', ['body' => ['class_id' => 2]])->status);
+        $this->assertSame(403, $this->api('PATCH', "/v2/bonus-credits/{$A['bonus_credit']}", $who, 'credits:write', ['body' => ['class_id' => 2]])->status);
+        $this->assertSame(403, $this->api('DELETE', "/v2/kingdoms/{$A['kingdom']}/bonus-credit-granters/$unknown", $who, 'credits:write')->status, 'parent-bound: no enumeration');
+        $r = $this->api('POST', "/v2/players/{$A['member']}/bonus-credits", $who, 'credits:write', [
+            'headers' => ['Idempotency-Key' => 'h02-' . bin2hex(random_bytes(8))], 'body' => ['bonus_credit_category_id' => $unknown, 'class_id' => 1],
+        ]);
+        $this->assertSame(422, $r->status, (string) $r->body);
+        $this->assertSame('body.bonus_credit_category_id', $this->json($r)['errors'][0]['field'] ?? null);
+    }
+
+    /**
+     * RT-34: a category a survey owns is system-only: 409 on grant, PATCH, archive, restore and granter add, with no
+     * row changed; revoke stays open, and so do adopting and withdrawing an Amtgard-wide one (withdraw is 409 only while
+     * the survey's credit is on in the kingdom: BonusCreditSourceGuardTest).
+     */
+    public function testRt34SourceOwnedCategories(): void
+    {
+        $A = self::$world->sides['A'];
+        $src = self::$world->fx->insert('bonus_credit_category', ['scope_type' => 'kingdom', 'scope_id' => $A['kingdom'], 'name' => self::$world->tag . ' Survey credit', 'default_credits' => 1, 'repeatable' => 1, 'source_type' => 'survey', 'source_id' => $A['survey'], 'created_by' => $A['kingdomOfficer'], 'created_at' => '2026-01-01 10:00:00']);
+        $credit = self::$world->fx->insert('bonus_credit', ['mundane_id' => $A['member'], 'class_id' => 1, 'credits' => 1, 'credit_date' => '2026-03-01', 'category_id' => $src, 'note' => '', 'granted_by' => $A['kingdomOfficer'], 'granted_at' => '2026-03-01 10:00:00']);
+        $idem = fn (): array => ['Idempotency-Key' => 'h02-' . bin2hex(random_bytes(8))];
+        $before = self::$world->fingerprint();
+        foreach ([
+            'grant' => ['POST', "/v2/players/{$A['member']}/bonus-credits", ['headers' => $idem(), 'body' => ['bonus_credit_category_id' => $src, 'class_id' => 1]]],
+            'patch' => ['PATCH', "/v2/bonus-credits/$credit", ['body' => ['class_id' => 2]]],
+            'archive' => ['POST', "/v2/bonus-credit-categories/$src/archive", []],
+            'restore' => ['POST', "/v2/bonus-credit-categories/$src/restore", []],
+            'granter add' => ['POST', "/v2/kingdoms/{$A['kingdom']}/bonus-credit-granters", ['headers' => $idem(), 'body' => ['player_id' => $A['member2'], 'bonus_credit_category_id' => $src]]],
+        ] as $what => [$method, $path, $opts]) {
+            $r = $this->api($method, $path, 'A.kingdomOfficer', 'credits:write', $opts);
+            $this->assertSame([409, 'conflict'], [$r->status, $this->json($r)['code'] ?? null], "RT-34 $what: " . $r->body);
+            $this->assertStringContainsString('automated source', (string) ($this->json($r)['detail'] ?? ''), "RT-34 $what");
+        }
+        $this->assertSame($before, self::$world->fingerprint(), 'RT-34: a source-owned refusal changed rows');
+        $this->assertSame(204, $this->api('DELETE', "/v2/bonus-credits/$credit", 'A.kingdomOfficer', 'credits:write')->status, 'RT-34: revoke stays open');
+        $ork = self::$world->fx->insert('bonus_credit_category', ['scope_type' => 'ork', 'scope_id' => 0, 'name' => self::$world->tag . ' Survey credit (ork)', 'default_credits' => 1, 'repeatable' => 1, 'source_type' => 'survey', 'source_id' => $A['survey'], 'created_by' => self::$world->admin, 'created_at' => '2026-01-01 10:00:00']);
+        $this->assertSame(204, $this->api('PUT', "/v2/kingdoms/{$A['kingdom']}/bonus-credit-adoptions/$ork", 'A.kingdomOfficer', 'credits:write')->status, 'RT-34: adoption stays open');
+        $this->assertSame(204, $this->api('DELETE', "/v2/kingdoms/{$A['kingdom']}/bonus-credit-adoptions/$ork", 'A.kingdomOfficer', 'credits:write')->status, 'RT-34: withdraw while the credit is off');
+    }
+
+    /**
+     * RT-35: the self-registration write takes no key at all; a signed-in caller is refused 409 before the link or the
+     * body is looked at; a caller with neither key nor session reaches the link check (404 for a dead link).
+     */
+    public function testRt35SelfRegistrationIsKeyless(): void
+    {
+        $op = $this->compiledRoute('createSelfRegistration');
+        $this->assertSame(['public', 'link_token'], [$op['scope'], $op['policy']['name']]);
+        $s = self::sampler()->sample('createSelfRegistration', ['path' => ['link_token' => 'h02deadlink' . bin2hex(random_bytes(6))]]);
+        $A = self::$world->sides['A'];
+        $before = self::$world->fingerprint();
+        $r = $this->call('POST', $s['path'], RouteSampler::callOptions($s) + ['key' => $this->key(['players:read']), 'actor' => $A['member'], 'ip' => '10.35.0.1']);
+        $this->assertSame([409, 'conflict'], [$r->status, $this->json($r)['code'] ?? null], 'RT-35 signed in: ' . $r->body);
+        $r = $this->call('POST', $s['path'], RouteSampler::callOptions($s) + ['ip' => '10.35.0.2']);
+        $this->assertSame(404, $r->status, 'RT-35 keyless, dead link: ' . $r->body);
+        $this->assertSame($before, self::$world->fingerprint());
+    }
+
+    /** RT-36: a retired park takes no self-registration link (409, stricter than the website); nothing is written. */
+    public function testRt36RetiredParkLink(): void
+    {
+        $A = self::$world->sides['A'];
+        $retired = self::$world->fx->insert('park', ['kingdom_id' => $A['kingdom'], 'name' => self::$world->tag . ' Retired', 'abbreviation' => 'HR', 'active' => 'Retired']);
+        $r = $this->api('POST', "/v2/parks/$retired/self-registration-links", 'A.kingdomOfficer', 'players:write');
+        $this->assertSame([409, 'conflict'], [$r->status, $this->json($r)['code'] ?? null], (string) $r->body);
+        $st = $this->pdo->prepare('SELECT COUNT(*) FROM ' . DB_PREFIX . 'selfreg_link WHERE park_id = ?');
+        $st->execute([$retired]);
+        $this->assertSame(0, (int) $st->fetchColumn());
+    }
+
+    /**
+     * RT-37: the username check needs a signed-in caller; the caller's own name reads as available, another's as taken;
+     * the answer's data does not echo the name (the self link is the request path and does carry it).
+     */
+    public function testRt37UsernameAvailability(): void
+    {
+        $A = self::$world->sides['A'];
+        $name = (string) self::$world->row('mundane', 'mundane_id', $A['member'])['username'];
+        $path = '/v2/usernames/' . rawurlencode($name) . '/availability';
+        $r = $this->call('GET', $path, ['key' => $this->key(['account']), 'ip' => '10.37.0.1']);
+        $this->assertSame([401, 'actor_required'], [$r->status, $this->json($r)['code'] ?? null]);
+        foreach (['A.member' => true, 'A.member2' => false] as $who => $available) {
+            $r = $this->api('GET', $path, $who, 'account', ['ip' => '10.37.0.2']);
+            $this->assertSame(200, $r->status, (string) $r->body);
+            $this->assertSame(['available' => $available], $this->json($r)['data'], "RT-37 $who");
+        }
+    }
+
+    /** RT-38: geocoding needs a signed-in caller (the allowance is per actor); the buckets are GeocodeTest's. */
+    public function testRt38GeocodeNeedsAnActor(): void
+    {
+        $this->assertSame('authenticated', $this->compiledRoute('getGeocode')['policy']['name']);
+        $r = $this->call('GET', '/v2/geocode', ['key' => $this->key(['account']), 'query' => ['address' => 'H02 Street 1']]);
+        $this->assertSame([401, 'actor_required'], [$r->status, $this->json($r)['code'] ?? null]);
+    }
+
+    /** RT-39: the IdP claim routes take the IdP's own key and no actor: a Bearer is 403; an acting key never holds the scope. */
+    public function testRt39IdpClaimsRefuseActors(): void
+    {
+        $this->assertContains('idp:integration', \Ork\Api\Auth\Scopes::ACTS_AS_OWNER_FORBIDDEN);
+        $A = self::$world->sides['A'];
+        foreach (['createIdpClaim', 'verifyIdpClaim'] as $id) {
+            $op = $this->compiledRoute($id);
+            $this->assertSame(['idp:integration', ['name' => 'key']], [$op['scope'], $op['policy']], $id);
+            $s = self::sampler()->sample($id, ['ids' => ['player_id' => $A['member']]]);
+            $r = $this->call('POST', $s['path'], RouteSampler::callOptions($s) + ['key' => $this->key(['idp:integration']), 'actor' => $A['member']]);
+            $this->assertSame([403, 'forbidden'], [$r->status, $this->json($r)['code'] ?? null], "$id with a Bearer: " . $r->body);
+            $acting = ['key_type' => 'secret', 'scopes' => ['idp:integration'], 'owner_mundane_id' => self::$world->admin, 'acts_as_owner' => 1];
+            $r = $this->call('POST', $s['path'], RouteSampler::callOptions($s) + ['key' => $acting]);
+            $this->assertSame([403, 'insufficient_scope'], [$r->status, $this->json($r)['code'] ?? null], "$id with an acting key: " . $r->body);
+        }
+    }
+
+    /** RT-40: DELETE /me/notifications dismisses all of the caller's own notifications without ?confirm=true, and no one else's. */
+    public function testRt40DismissAllOwnNotifications(): void
+    {
+        $A = self::$world->sides['A'];
+        $me = self::$world->player(['kingdom_id' => $A['kingdom'], 'park_id' => $A['park']], 'Notified');
+        $mine = [];
+        foreach ([1, 2] as $n) {
+            $mine[] = self::$world->fx->insert('notification', ['mundane_id' => $me, 'type' => 'h02', 'message' => self::$world->tag . " mine $n", 'created_at' => '2026-01-01 10:00:00']);
+        }
+        $theirs = self::$world->fx->insert('notification', ['mundane_id' => $A['member2'], 'type' => 'h02', 'message' => self::$world->tag . ' theirs', 'created_at' => '2026-01-01 10:00:00']);
+        $r = $this->api('DELETE', '/v2/me/notifications', $me, 'account');
+        $this->assertSame(204, $r->status, (string) $r->body);
+        foreach ($mine as $id) {
+            $this->assertNotNull(self::$world->row('notification', 'notification_id', $id)['dismissed_at'], 'RT-40: own row dismissed');
+        }
+        $this->assertNull(self::$world->row('notification', 'notification_id', $theirs)['dismissed_at'], "RT-40: another player's row untouched");
+    }
+
+    /**
+     * RT-41: the award catalogue is admin-only (admin:write); an award still referenced is not deleted; a reserved name
+     * cannot be taken (case and spacing ignored); is_ladder is not writable after create. Each refusal changes nothing.
+     */
+    public function testRt41AwardCatalogue(): void
+    {
+        foreach (['createAward', 'updateAward', 'deleteAward'] as $id) {
+            $op = $this->compiledRoute($id);
+            $this->assertSame(['admin:write', ['name' => 'admin']], [$op['scope'], $op['policy']], $id);
+        }
+        $award = self::$world->awardId;
+        $row = self::$world->row('award', 'award_id', $award);
+        $key = ['key_type' => 'secret', 'scopes' => ['admin:write'], 'owner_mundane_id' => self::$world->admin];
+        // The catalogue lock answers 503 busy while another test holds it: retry once.
+        $call = function (string $method, string $path, array $opts) use ($key): Response {
+            $opts += ['key' => $key, 'actor' => self::$world->admin];
+            $r = $this->call($method, $path, $opts);
+            return $r->status === 503 ? $this->call($method, $path, $opts) : $r;
+        };
+        $r = $call('DELETE', "/v2/awards/$award", []);
+        $this->assertSame([409, 'conflict'], [$r->status, $this->json($r)['code'] ?? null], 'RT-41 referenced: ' . $r->body);
+        $r = $call('POST', '/v2/awards', ['headers' => ['Idempotency-Key' => 'h02-' . bin2hex(random_bytes(8))], 'body' => ['name' => "custom \u{00A0} TITLE"]]);
+        $this->assertSame([409, 'conflict'], [$r->status, $this->json($r)['code'] ?? null], 'RT-41 reserved name: ' . $r->body);
+        $r = $call('PATCH', "/v2/awards/$award", ['body' => ['is_ladder' => !$row['is_ladder']]]);
+        $this->assertSame(422, $r->status, 'RT-41 is_ladder is fixed after create: ' . $r->body);
+        $this->assertSame($row, self::$world->row('award', 'award_id', $award), 'RT-41: the award row is unchanged');
+    }
+
+    /** RT-42: the two CLI jobs are reachable from no route (they run from bin/ only). */
+    public function testRt42JobsAreNotRoutes(): void
+    {
+        $classes = [];
+        foreach (self::compiledOps() as $op) {
+            $classes[$op['handler'][0]] = true;
+        }
+        foreach (array_keys($classes) as $class) {
+            $src = (string) file_get_contents((string) (new ReflectionClass($class))->getFileName());
+            $this->assertStringNotContainsString('ApiDataJobs', $src, "$class reaches the CLI jobs");
+        }
+    }
+
+    /** RT-43: exactly the 8 surveys:respond operations are respondent-audited (the no-key usage bucket, no last_used_at). */
+    public function testRt43RespondentOperations(): void
+    {
+        $flagged = [];
+        foreach (self::compiledOps() as $op) {
+            if (($op['audit'] ?? null) === 'respondent') {
+                $flagged[] = $op['id'];
+                $this->assertSame('surveys:respond', $op['scope'], $op['id']);
+            }
+        }
+        $this->assertEqualsCanonicalizing([
+            'listMySurveysAvailable', 'getSurveyDefinition', 'setSurveyDraft', 'getSurveyEligibility', 'createSurveyResponse',
+            'getSurveyResponsesMine', 'replaceSurveyResponsesMine', 'createSurveyStart',
+        ], $flagged);
+    }
+
+    /**
+     * RT-44 (H-02 finding 1, accepted): PATCH /recommendations/{id} with an empty body writes nothing and answers 200 with
+     * the recommendation to any caller who may see it, even one with no edit right (the body is what GET shows them).
+     * A field is judged as usual: the reason is the recommender's alone.
+     */
+    public function testRt44EmptyRecommendationPatch(): void
+    {
+        $rec = self::$world->fresh('recommendation', 'A');
+        $before = self::$world->fingerprint();
+        $r = $this->api('PATCH', "/v2/recommendations/$rec", 'B.member', 'recommendations:write', ['body' => '{}']);
+        $this->assertSame(200, $r->status, (string) $r->body);
+        $this->assertSame($rec, $this->json($r)['data']['recommendation_id'] ?? null);
+        $this->assertSame($before, self::$world->fingerprint(), 'RT-44: nothing written');
+        $r = $this->api('PATCH', "/v2/recommendations/$rec", 'B.member', 'recommendations:write', ['body' => ['reason' => 'H02 changed']]);
+        $this->assertSame([403, 'forbidden'], [$r->status, $this->json($r)['code'] ?? null], (string) $r->body);
+        $this->assertSame(200, $this->api('PATCH', "/v2/recommendations/$rec", 'A.author', 'recommendations:write', ['body' => ['reason' => 'H02 changed']])->status);
     }
 
     /** RT-23: the recommendation's author or recipient may dismiss it; a stranger may not. */
@@ -874,6 +1181,32 @@ final class AuthorizationMatrixTest extends ApiTestCase
         $this->assertGreaterThan(50, $viaGrant);
     }
 
+    /**
+     * Declared last on purpose: it changes the shared fixture. Every `domain` write's refusal in the matrix is the
+     * domain's, so each is proved meaningful here: the same request (a `fresh` target where the write consumes one)
+     * passes for the row's correct actor through the real handler. A shape the domain cannot use fails here.
+     */
+    public function testDomainWritesAdmitTheCorrectActor(): void
+    {
+        $seen = 0;
+        foreach (self::compiledOps() as $op) {
+            if (($op['policy']['name'] ?? '') !== 'domain' || self::sampler()->template($op['id'])[0] === 'GET') {
+                continue;
+            }
+            $exp = $this->expectationFor($op);
+            $this->assertNotNull($exp['correct'], "{$op['id']}: a domain write needs a correct actor");
+            $req = $this->shapeOn($op, 'A', $exp);
+            $r = $this->send($op, $req, $exp['correct'], false);
+            if ($exp['ok'] !== null) {
+                $this->assertSame($exp['ok'], $r->status, "{$op['id']} as {$exp['correct']}: " . $r->body);
+            } else {
+                $this->assertTrue($r->status >= 200 && $r->status < 300, "{$op['id']} as {$exp['correct']}: expected 2xx, got {$r->status} " . $r->body);
+            }
+            $seen++;
+        }
+        $this->assertGreaterThanOrEqual(20, $seen);
+    }
+
     // ===================================================================================================== helpers
 
     /** @return list<array> the compiled operations */
@@ -946,6 +1279,7 @@ final class AuthorizationMatrixTest extends ApiTestCase
         $base = $own ? [] : self::POLICIES[$op['policy']['name']];
         $e = (self::OPS[$id] ?? []) + $base + [
             'status' => 403, 'correct' => null, 'also' => [], 'down' => false, 'swap' => 404, 'real' => false, 'shape' => [], 'gate' => false, 'rt' => '',
+            'fresh' => [], 'ok' => null,
         ];
         $this->assertNotFalse($e['matrix'] ?? true, "$id: policy {$op['policy']['name']} is outside the matrix");
         return $e;
@@ -955,13 +1289,142 @@ final class AuthorizationMatrixTest extends ApiTestCase
     private function shapeOn(array $op, string $label, array $exp, array $extra = []): array
     {
         $side = self::$world->sides[$label];
-        $over = array_replace_recursive($exp['shape'], $extra);
+        $fresh = [];
+        foreach ($exp['fresh'] ?? [] as $src => $fields) {
+            foreach ($fields as $name => $kind) {
+                $fresh[$src][$name] = self::$world->fresh($kind, $label);
+            }
+        }
+        $over = array_replace_recursive($exp['shape'], $fresh, $extra);
         array_walk_recursive($over, static function (&$v) use ($side): void {
             if (is_string($v) && str_starts_with($v, '@')) {
                 $v = $side[substr($v, 1)];
             }
         });
-        return H02RequestShaper::shape($op, $side, self::$world->awardId, $over);
+        return self::shapeRequest($op, $side, self::$world->awardId, $over);
+    }
+
+    /** H-01's request builder over the committed route table (shared; H-02 adds only the fixture id map and overrides). */
+    private static function sampler(): RouteSampler
+    {
+        static $sampler = null;
+        return $sampler ??= RouteSampler::fromGenerated();
+    }
+
+    /**
+     * One request for $op built by RouteSampler from one fixture side. H-02 adds what an authorization probe needs:
+     *   - the side's ids by request name (IDS, LISTS, `authorization_id` by the path's scope, `award_id`);
+     *   - every `*_type` enum prefers the kingdom (SCOPE_PREFERENCE), and its `*_id` sibling is that side's id of the type;
+     *   - only REQUIRED query and body properties plus the ones the route's policy reads (ids and scope pairs) are sent:
+     *     the optional fields RouteSampler would fill from the id map are dropped, so the policy decides on its own inputs;
+     *   - multipart-only routes (uploads) get their fields and a 1x1 PNG `file` part (RouteSampler builds no files);
+     *   - $over (`path`/`query`/`body`; null drops a field) is the OPS row's `shape` plus a test's own changes.
+     *
+     * @return array{method:string,path:string,query:array,body:array|string|null,headers:array,write:bool,params:array}
+     */
+    private static function shapeRequest(array $op, array $side, int $awardId, array $over): array
+    {
+        $id = (string) $op['id'];
+        [$method, $template] = self::sampler()->template($id);
+        $ids = ['award_id' => $awardId];
+        foreach (self::IDS as $name => $key) {
+            if (isset($side[$key])) {
+                $ids[$name] = $side[$key];
+            }
+        }
+        foreach (['/kingdoms/' => 'kingdom_grant', '/parks/' => 'park_grant', '/units/' => 'unit_grant', '/events/' => 'event_grant'] as $needle => $key) {
+            if (str_contains($template, $needle) && str_contains($template, '{authorization_id}')) {
+                $ids['authorization_id'] = $side[$key];
+                break;
+            }
+        }
+        $multipart = in_array('multipart/form-data', $op['body_types'] ?? [], true) && !in_array('application/json', $op['body_types'] ?? [], true);
+        $refs = self::policyRefs($op['policy']);
+        $nodes = ['query' => is_array($op['query'] ?? null) ? $op['query'] : [], 'body' => is_array($op['body'] ?? null) ? $op['body'] : []];
+        $keep = [];
+        foreach ($nodes as $src => $node) {
+            $props = $node['properties'] ?? [];
+            foreach ($props as $name => $prop) {
+                if (str_ends_with((string) $name, '_type') && isset($prop['enum'])) {
+                    foreach (self::SCOPE_PREFERENCE as $type) {
+                        if (in_array($type, $prop['enum'], true)) {
+                            $ids[$name] = $type;
+                            $sibling = substr((string) $name, 0, -5) . '_id';
+                            $min = (int) ($props[$sibling]['minimum'] ?? 0);
+                            $ids[$sibling] = $type === 'ork' ? max(0, $min) : ($side[$type] ?? $side['kingdom']);
+                            break;
+                        }
+                    }
+                }
+            }
+            // Required properties, plus the optional ones the policy reads (ids and scope types), a scope pair together.
+            $names = $node['required'] ?? [];
+            foreach ($refs[$src] as $n) {
+                if (isset($props[$n]) && (isset(self::IDS[$n]) || $n === 'scope_id' || str_ends_with($n, '_type'))) {
+                    $names[] = $n;
+                }
+            }
+            foreach (['scope_type' => 'scope_id', 'grantor_type' => 'grantor_id'] as $t => $i) {
+                if (isset($props[$t], $props[$i]) && (in_array($t, $names, true) || in_array($i, $names, true))) {
+                    array_push($names, $t, $i);
+                }
+            }
+            $keep[$src] = array_values(array_unique($names));
+            // Drop every optional property the id map would otherwise fill; a list takes the side's one item.
+            foreach ($props as $name => $prop) {
+                if (!in_array($name, $keep[$src], true) && !array_key_exists($name, $over[$src] ?? [])) {
+                    $over[$src][$name] = null;
+                } elseif (isset(self::LISTS[$name], $side[self::LISTS[$name]]) && !array_key_exists($name, $over[$src] ?? [])) {
+                    $over[$src][$name] = [$side[self::LISTS[$name]]];
+                }
+            }
+        }
+        $sample = self::sampler()->sample($id, ['ids' => $ids, 'path' => $over['path'] ?? [], 'query' => $over['query'] ?? [], 'body' => $multipart ? [] : ($over['body'] ?? [])]);
+        $headers = $sample['headers'];
+        $body = $sample['body'];
+        if ($multipart) {
+            $fields = [];
+            foreach ($keep['body'] as $n) {
+                if (isset($nodes['body']['properties'][$n])) {
+                    $fields[$n] = self::sampler()->value($nodes['body']['properties'][$n], $n, "$id:body.$n", $ids);
+                }
+            }
+            foreach ($over['body'] ?? [] as $k => $v) {
+                if ($v === null) {
+                    unset($fields[$k]);
+                } else {
+                    $fields[$k] = $v;
+                }
+            }
+            [$body, $headers['content-type']] = self::multipart($fields);
+        }
+        return ['method' => $method, 'path' => $sample['path'], 'query' => $sample['query'], 'body' => $body, 'headers' => $headers, 'write' => $method !== 'GET', 'params' => $sample['params']];
+    }
+
+    /** @return array{query:list<string>,body:list<string>} top-level query and body names the policy tree reads */
+    private static function policyRefs(array $tree): array
+    {
+        $out = ['query' => [], 'body' => []];
+        array_walk_recursive($tree, static function ($n) use (&$out): void {
+            if (is_string($n) && preg_match('/^(query|body)\.([A-Za-z0-9_]+)/', $n, $m) === 1) {
+                $out[$m[1]][] = $m[2];
+            }
+        });
+        return $out;
+    }
+
+    /** A multipart body with the fields and a 1x1 PNG part named `file`. @return array{0:string,1:string} */
+    private static function multipart(array $fields): array
+    {
+        $b = 'h02' . bin2hex(random_bytes(8));
+        $body = '';
+        foreach ($fields as $name => $value) {
+            $value = is_bool($value) ? ($value ? 'true' : 'false') : (string) $value;
+            $body .= "--$b\r\nContent-Disposition: form-data; name=\"$name\"\r\n\r\n$value\r\n";
+        }
+        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
+        $body .= "--$b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"h02.png\"\r\nContent-Type: image/png\r\n\r\n" . $png . "\r\n--$b--\r\n";
+        return [$body, "multipart/form-data; boundary=$b"];
     }
 
     /** The value side $label gives to one request field of $op. */
@@ -1017,17 +1480,22 @@ final class AuthorizationMatrixTest extends ApiTestCase
     /** One call as $who; with $stub the handler is replaced by one that only says it was reached (nothing runs). */
     private function send(array $op, array $req, string $who, bool $stub, ?array $key = null): Response
     {
-        // A fresh Idempotency-Key per call: a repeat by the same actor would be a replay, not a new decision.
-        $req['headers']['Idempotency-Key'] = 'h02-' . bin2hex(random_bytes(8));
+        // A fresh Idempotency-Key per call where the route takes one: a repeat by the same actor would be a replay, not a
+        // new decision.
+        if (isset($req['headers']['idempotency-key'])) {
+            $req['headers']['idempotency-key'] = 'h02-' . bin2hex(random_bytes(8));
+        }
         if ($stub) {
             $this->kernelOverrides['handlerFactory'] = static fn (array $h): callable => static fn (): Response => new Response(200, ['X-H02-Stub' => 'reached'], '');
-            $this->sentKeys[] = $req['headers']['Idempotency-Key'];
         } else {
             unset($this->kernelOverrides['handlerFactory']);
         }
         $opts = ['key' => $key ?? $this->keyFor($op, $who, $req), 'query' => $req['query'], 'headers' => $req['headers']];
         if ($req['body'] !== null) {
-            $opts['body'] = $req['body'];
+            $opts['body'] = $req['body'] === [] ? '{}' : $req['body'];
+        }
+        if (isset($req['headers']['idempotency-key'])) {
+            $this->sentKeys[] = $req['headers']['idempotency-key'];
         }
         if ($who !== '') {
             $opts['actor'] = $this->actorId($who);
@@ -1119,300 +1587,5 @@ final class H02AuditStore
     {
         unset($this->data[$k]);
         return true;
-    }
-}
-
-
-/**
- * H-02's private request builder: a schema-valid request for one compiled route, with every id taken from one
- * TwoKingdomFixture side, so InputValidation and Preconditions pass and the policy decides. To be unified with
- * H-01's tests/Support/RouteSampler.php (same job) once both land; until then the name stays distinct.
- *
- * What it fills: every path parameter; every REQUIRED query and body property; and every optional property the
- * route's policy reads (`query.x` / `body.x`) when it is an id this class can map or a scope type. An override
- * replaces or (with null) drops a field. Unknown names fall back on the schema (enum, pattern, format, bounds).
- */
-final class H02RequestShaper
-{
-    /** Parameter or property name => fixture side key. */
-    private const IDS = [
-        'player_id' => 'member', 'park_id' => 'park', 'kingdom_id' => 'kingdom', 'unit_id' => 'unit', 'event_id' => 'event',
-        'occurrence_id' => 'occurrence', 'court_id' => 'court', 'line_id' => 'court_line', 'court_note_id' => 'court_note',
-        'artisan_id' => 'court_artisan', 'survey_id' => 'survey', 'survey_page_id' => 'survey_page', 'survey_question_id' => 'survey_question',
-        'survey_image_id' => 'survey_image', 'qual_question_id' => 'qual_question', 'qual_set_id' => 'qual_set', 'qual_attempt_id' => 'qual_attempt',
-        'qual_open_attempt_id' => 'qual_open_attempt', 'recommendation_id' => 'recommendation', 'second_id' => 'rec_second',
-        'milestone_id' => 'milestone', 'park_day_id' => 'park_day', 'kingdom_award_id' => 'kingdom_award', 'attendance_link_id' => 'attendance_link',
-        'calendar_item_id' => 'calendar_item', 'note_id' => 'note', 'dues_id' => 'dues', 'player_award_id' => 'award_row',
-        'attendance_id' => 'attendance', 'staff_id' => 'event_staff', 'schedule_item_id' => 'schedule_item',
-        'bonus_credit_category_id' => 'bonus_category', 'bonus_credit_id' => 'bonus_credit', 'notification_id' => 'notification',
-        'granter_id' => 'bonus_granter', 'unit_member_id' => 'unit_member', 'recipient_id' => 'member', 'given_by_id' => 'member',
-        'from_player_id' => 'member2', 'into_unit_id' => 'unit2', 'into_park_id' => 'park2', 'source_event_id' => 'event',
-        'source_kingdom_id' => 'kingdom', 'source_park_id' => 'park', 'source_player_id' => 'member', 'source_unit_id' => 'unit',
-        'source_occurrence_id' => 'occurrence', 'parent_kingdom_id' => 'kingdom', 'grantor_id' => 'kingdom',
-    ];
-
-    /** List-valued properties => the side key of their one item. */
-    private const LISTS = [
-        'recommendation_ids' => 'recommendation', 'survey_page_ids' => 'survey_page', 'survey_question_ids' => 'survey_question',
-        'qual_question_ids' => 'qual_question',
-    ];
-
-    /** Patterns the schemas use => a value that matches. */
-    private const PATTERNS = [
-        '^[A-Za-z0-9]{1,3}$' => 'HZ',
-        '[^ \t\r\n]' => 'H02 text',
-        '^([01][0-9]|2[0-3]):[0-5][0-9]$' => '10:00',
-        '^[!-~]+$' => 'h02-token',
-        '^[A-Za-z0-9_-]{8,128}$' => 'h02linktoken0000',
-        '^[A-Za-z0-9]{16}$' => 'ABCDEFGHIJKLMNOP',
-        '^[A-Za-z0-9]{12}$' => 'ABCDEFGHIJKL',
-        '^[^ \t\r\n]([^\t\r\n]*[^ \t\r\n])?$' => 'h02user',
-        '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' => '2026-06-01',
-        '^[a-z0-9][a-z0-9-]{0,99}$' => 'h02-slug',
-    ];
-
-    /** Scope-type enums prefer the kingdom (the officer the matrix expects is the kingdom officer). */
-    private const SCOPE_PREFERENCE = ['kingdom', 'park', 'event', 'unit', 'ork'];
-
-    /** @var array<string,array{0:string,1:string}>|null operation id => [METHOD, template] */
-    private static ?array $paths = null;
-
-    /**
-     * @param array<string,int> $side fixture ids
-     * @param array{path?:array,query?:array,body?:array} $override values; a null value drops the field
-     * @return array{method:string,path:string,query:array,body:array|string|null,headers:array,write:bool}
-     */
-    public static function shape(array $op, array $side, int $awardId, array $override = []): array
-    {
-        [$method, $template] = self::operation((string) $op['id']);
-        $refs = self::policyRefs($op['policy']);
-        $params = [];
-        foreach (array_keys($op['params']['properties'] ?? []) as $name) {
-            $params[$name] = self::pathValue($name, $op['params']['properties'][$name], $template, $side, $awardId);
-        }
-        $params = self::apply($params, $override['path'] ?? []);
-        $path = preg_replace_callback('/\{([a-z0-9_]+)\}/', static fn (array $m): string => rawurlencode((string) $params[$m[1]]), $template);
-
-        $query = self::object($op['query'] ?? null, $refs['query'], $side, $awardId);
-        $query = self::apply($query, $override['query'] ?? []);
-        $query = array_map(static fn ($v) => is_bool($v) ? ($v ? 'true' : 'false') : (is_array($v) ? implode(',', $v) : (string) $v), $query);
-
-        $headers = ['Idempotency-Key' => 'h02-' . bin2hex(random_bytes(8)), 'If-Match' => '*'];
-        $body = null;
-        $types = $op['body_types'] ?? [];
-        if (in_array('multipart/form-data', $types, true) && !in_array('application/json', $types, true)) {
-            $fields = self::apply(self::object($op['body'] ?? null, $refs['body'], $side, $awardId), $override['body'] ?? []);
-            [$body, $ctype] = self::multipart($fields);
-            $headers['Content-Type'] = $ctype;
-        } elseif (is_array($op['body'] ?? null)) {
-            $body = self::apply(self::object($op['body'], $refs['body'], $side, $awardId), $override['body'] ?? []);
-        }
-        return ['method' => $method, 'path' => $path, 'query' => $query, 'body' => $body, 'headers' => $headers, 'write' => $method !== 'GET', 'params' => $params];
-    }
-
-    /** [METHOD, template] of an operation in the built spec. @return array{0:string,1:string} */
-    public static function operation(string $id): array
-    {
-        if (self::$paths === null) {
-            self::$paths = [];
-            $spec = json_decode((string) file_get_contents(dirname(__DIR__, 4) . '/orkservice/Api/spec/openapi.v2.json'), true);
-            foreach ($spec['paths'] ?? [] as $template => $ops) {
-                foreach ($ops as $m => $o) {
-                    if (is_array($o) && isset($o['operationId'])) {
-                        self::$paths[$o['operationId']] = [strtoupper((string) $m), (string) $template];
-                    }
-                }
-            }
-        }
-        if (!isset(self::$paths[$id])) {
-            throw new \RuntimeException("operation $id is not in the built spec (run php tools/api-spec/build.php)");
-        }
-        return self::$paths[$id];
-    }
-
-    /** The side key a path parameter of this route is taken from (null: not an id this class maps). */
-    public static function sideKeyFor(string $name, string $template): ?string
-    {
-        if ($name === 'authorization_id') {
-            foreach (['/kingdoms/' => 'kingdom_grant', '/parks/' => 'park_grant', '/units/' => 'unit_grant', '/events/' => 'event_grant'] as $needle => $key) {
-                if (str_contains($template, $needle)) {
-                    return $key;
-                }
-            }
-            return null;
-        }
-        return self::IDS[$name] ?? null;
-    }
-
-    /** @return array{query:list<string>,body:list<string>} top-level query and body names the policy tree reads */
-    private static function policyRefs(array $tree): array
-    {
-        $out = ['query' => [], 'body' => []];
-        $walk = static function ($n) use (&$walk, &$out): void {
-            if (is_string($n) && preg_match('/^(query|body)\.([A-Za-z0-9_]+)/', $n, $m) === 1) {
-                $out[$m[1]][] = $m[2];
-            } elseif (is_array($n)) {
-                foreach ($n as $v) {
-                    $walk($v);
-                }
-            }
-        };
-        $walk($tree);
-        return $out;
-    }
-
-    private static function pathValue(string $name, array $schema, string $template, array $side, int $awardId): mixed
-    {
-        if ($name === 'award_id') {
-            return $awardId;
-        }
-        $key = self::sideKeyFor($name, $template);
-        if ($key !== null && isset($side[$key])) {
-            return $side[$key];
-        }
-        return self::scalar($name, $schema, $side, $awardId);
-    }
-
-    /** Required properties plus the optional ones the policy reads (ids and scope types only). */
-    private static function object(?array $schema, array $policyNames, array $side, int $awardId): array
-    {
-        if (!is_array($schema)) {
-            return [];
-        }
-        $props = $schema['properties'] ?? [];
-        $names = $schema['required'] ?? [];
-        foreach ($policyNames as $n) {
-            if (isset($props[$n]) && (isset(self::IDS[$n]) || $n === 'scope_id' || str_ends_with($n, '_type'))) {
-                $names[] = $n;
-            }
-        }
-        // A scope pair travels together.
-        foreach (['scope_type' => 'scope_id', 'grantor_type' => 'grantor_id'] as $t => $i) {
-            if (in_array($i, $names, true) && isset($props[$t]) && !in_array($t, $names, true)) {
-                $names[] = $t;
-            }
-            if (in_array($t, $names, true) && isset($props[$i]) && !in_array($i, $names, true)) {
-                $names[] = $i;
-            }
-        }
-        $out = [];
-        $names = array_values(array_unique($names));
-        // Types first, so a scope id follows its type.
-        usort($names, static fn (string $a, string $b): int => (int) str_ends_with($b, '_type') <=> (int) str_ends_with($a, '_type'));
-        foreach ($names as $n) {
-            if (!isset($props[$n])) {
-                continue;
-            }
-            $out[$n] = self::value($n, $props[$n], $side, $awardId, $out);
-        }
-        return $out;
-    }
-
-    public static function value(string $name, array $schema, array $side, int $awardId, array $siblings = []): mixed
-    {
-        $type = is_array($schema['type'] ?? null) ? $schema['type'][0] : ($schema['type'] ?? 'string');
-        if ($type === 'array') {
-            if (isset(self::LISTS[$name]) && isset($side[self::LISTS[$name]])) {
-                return [$side[self::LISTS[$name]]];
-            }
-            $n = max(1, (int) ($schema['minItems'] ?? 1));
-            $items = [];
-            for ($i = 0; $i < $n; $i++) {
-                $items[] = self::value(rtrim($name, 's'), (array) ($schema['items'] ?? ['type' => 'integer']), $side, $awardId);
-            }
-            return $items;
-        }
-        if ($type === 'object') {
-            $o = [];
-            foreach ($schema['required'] ?? [] as $n) {
-                $o[$n] = self::value($n, (array) ($schema['properties'][$n] ?? []), $side, $awardId, $o);
-            }
-            return $o;
-        }
-        if ($type === 'integer' && ($name === 'scope_id' || $name === 'grantor_id')) {
-            $scopeType = (string) ($siblings[$name === 'scope_id' ? 'scope_type' : 'grantor_type'] ?? 'kingdom');
-            return $scopeType === 'ork' ? max(0, (int) ($schema['minimum'] ?? 0)) : ($side[$scopeType] ?? $side['kingdom']);
-        }
-        if ($type === 'integer' && $name === 'award_id') {
-            return $awardId;
-        }
-        if ($type === 'integer' && isset(self::IDS[$name]) && isset($side[self::IDS[$name]])) {
-            return $side[self::IDS[$name]];
-        }
-        return self::scalar($name, $schema, $side, $awardId);
-    }
-
-    private static function scalar(string $name, array $schema, array $side, int $awardId): mixed
-    {
-        $type = is_array($schema['type'] ?? null) ? $schema['type'][0] : ($schema['type'] ?? 'string');
-        if (isset($schema['enum'])) {
-            if (str_ends_with($name, '_type')) {
-                foreach (self::SCOPE_PREFERENCE as $p) {
-                    if (in_array($p, $schema['enum'], true)) {
-                        return $p;
-                    }
-                }
-            }
-            return $schema['enum'][0];
-        }
-        if (array_key_exists('const', $schema)) {
-            return $schema['const'];
-        }
-        switch ($type) {
-            case 'boolean':
-                return true;
-            case 'integer':
-                $min = (int) ($schema['minimum'] ?? 1);
-                $v = max($min, 1);
-                return isset($schema['maximum']) ? min($v, (int) $schema['maximum']) : $v;
-            case 'number':
-                $v = max((float) ($schema['minimum'] ?? 1), 1.0);
-                return isset($schema['maximum']) ? min($v, (float) $schema['maximum']) : $v;
-        }
-        $format = (string) ($schema['format'] ?? '');
-        $s = match ($format) {
-            'date' => '2026-06-01',
-            'date-time' => '2027-06-01T10:00:00Z',
-            'local-date-time' => '2027-06-01T10:00:00',
-            'email' => 'h02-matrix@example.invalid',
-            'uri' => 'https://example.invalid/h02',
-            default => null,
-        };
-        if ($s === null) {
-            $s = isset($schema['pattern']) ? (self::PATTERNS[$schema['pattern']] ?? 'h02') : 'H02 value';
-        }
-        if (isset($schema['minLength']) && strlen($s) < (int) $schema['minLength']) {
-            $s = str_pad($s, (int) $schema['minLength'], 'x');
-        }
-        if (isset($schema['maxLength']) && strlen($s) > (int) $schema['maxLength']) {
-            $s = substr($s, 0, (int) $schema['maxLength']);
-        }
-        return $s;
-    }
-
-    private static function apply(array $values, array $override): array
-    {
-        foreach ($override as $k => $v) {
-            if ($v === null) {
-                unset($values[$k]);
-            } else {
-                $values[$k] = $v;
-            }
-        }
-        return $values;
-    }
-
-    /** A multipart body with the fields and a 1x1 PNG part named `file`. @return array{0:string,1:string} */
-    private static function multipart(array $fields): array
-    {
-        $b = 'h02' . bin2hex(random_bytes(8));
-        $body = '';
-        foreach ($fields as $name => $value) {
-            $value = is_bool($value) ? ($value ? 'true' : 'false') : (string) $value;
-            $body .= "--$b\r\nContent-Disposition: form-data; name=\"$name\"\r\n\r\n$value\r\n";
-        }
-        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
-        $body .= "--$b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"h02.png\"\r\nContent-Type: image/png\r\n\r\n" . $png . "\r\n--$b--\r\n";
-        return [$body, "multipart/form-data; boundary=$b"];
     }
 }
