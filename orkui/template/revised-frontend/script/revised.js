@@ -22645,3 +22645,86 @@ window.orkEnsureGoogleMaps = (function() {
         }
     });
 })();
+
+// ---- Account Helper: recovery code dialog (Playernew) ----
+(function() {
+    var timer = null, deadline = 0, busy = false;
+    function gid(i) { return document.getElementById(i); }
+    function show(id, on) { var e = gid(id); if (e) e.style.display = on ? '' : 'none'; }
+    function stop() { if (timer) { clearInterval(timer); timer = null; } }
+    function err(msg) {
+        var e = gid('pn-recovery-error');
+        if (!e) return;
+        e.textContent = msg || '';
+        e.style.display = msg ? '' : 'none';
+    }
+    function tick() {
+        var left = Math.max(0, Math.round((deadline - Date.now()) / 1000));
+        var m = Math.floor(left / 60), s = left % 60;
+        var c = gid('pn-recovery-countdown');
+        if (c) c.textContent = (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+        var t = c && c.parentNode;
+        if (t) t.classList.toggle('pn-recovery-timer-low', left < 120);
+        if (left <= 0) {
+            stop();
+            var img = gid('pn-recovery-img');
+            if (img) img.removeAttribute('src');
+            show('pn-recovery-live', false);
+            show('pn-recovery-expired', true);
+        }
+    }
+    function generate() {
+        if (busy) return;
+        busy = true;
+        stop();
+        err('');
+        show('pn-recovery-live', false);
+        show('pn-recovery-expired', false);
+        show('pn-recovery-loading', true);
+        $.post(PnConfig.uir + 'PlayerAjax/recovery_code/' + PnConfig.playerId, {}, null, 'json')
+            .done(function(r) {
+                busy = false;
+                show('pn-recovery-loading', false);
+                if (r && r.status === 0 && r.data) {
+                    gid('pn-recovery-img').src = 'data:image/png;base64,' + r.data;
+                    deadline = Date.now() + (parseInt(r.seconds_remaining, 10) || 0) * 1000;
+                    show('pn-recovery-live', true);
+                    tick();
+                    timer = setInterval(tick, 1000);
+                } else {
+                    err((r && r.error) ? r.error : 'Could not generate a code. Please try again.');
+                    show('pn-recovery-expired', true);
+                }
+            })
+            .fail(function() {
+                busy = false;
+                show('pn-recovery-loading', false);
+                err('Could not reach the server. Please try again.');
+                show('pn-recovery-expired', true);
+            });
+    }
+    function close() {
+        stop();
+        var img = gid('pn-recovery-img');
+        if (img) img.removeAttribute('src');
+        var ov = gid('pn-recovery-overlay');
+        if (ov) { ov.classList.remove('pn-open'); document.body.style.overflow = ''; }
+    }
+    window.pnOpenRecoveryModal = function() {
+        var ov = gid('pn-recovery-overlay');
+        if (!ov) return;
+        ov.classList.add('pn-open');
+        document.body.style.overflow = 'hidden';
+        generate();
+    };
+    $(document).on('click', '#pn-acct-recovery-btn', function() {
+        var acctOv = gid('pn-acct-overlay');
+        if (acctOv) acctOv.classList.remove('pn-open');
+        pnOpenRecoveryModal();
+    });
+    $(document).on('click', '#pn-recovery-regen, #pn-recovery-regen2', generate);
+    $(document).on('click', '#pn-recovery-close-btn, #pn-recovery-close', close);
+    $(document).on('click', '#pn-recovery-overlay', function(e) {
+        if (e.target === this) close();
+    });
+})();

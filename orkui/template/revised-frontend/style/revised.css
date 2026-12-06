@@ -12029,3 +12029,29 @@ html[data-theme="dark"] #theme_container a.rc-btn.rc-btn-link:hover,
 html[data-theme="dark"] #theme_container a.rc-btn.rc-btn-link:focus { color: #fff; text-decoration: none; }
 html[data-theme="dark"] .rc-btn:disabled { background: var(--ork-bg-tertiary); color: var(--ork-text-muted); }
 /* ===== end Account Helper recovery page (rc-) ===== */
+
+/* ===== Account Helper officer dialog (pn-recovery-) ===== */
+#pn-recovery-overlay .pn-modal-box.pn-recovery-box { width: 400px; max-width: calc(100vw - 40px); }
+.pn-recovery-body { text-align: center; }
+.pn-recovery-body .pn-recovery-intro { margin: 0 0 14px; font-size: 14px; line-height: 1.5; color: var(--ork-text-secondary); text-align: left; }
+.pn-recovery-stage { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.pn-recovery-qr { background: #fff; padding: 12px; border-radius: 8px; border: 1px solid var(--ork-border); line-height: 0; max-width: 100%; }
+.pn-recovery-qr img { display: block; width: 240px; max-width: 100%; height: auto; aspect-ratio: 1 / 1; image-rendering: pixelated; }
+.pn-recovery-timer { font-size: 14px; color: var(--ork-text-secondary); }
+.pn-recovery-timer strong { font-variant-numeric: tabular-nums; color: var(--ork-text); font-size: 16px; }
+.pn-recovery-timer.pn-recovery-timer-low strong { color: #c53030; }
+.pn-recovery-note { font-size: 12px; color: var(--ork-text-muted); line-height: 1.4; }
+.pn-recovery-error { margin: 0 0 12px; padding: 8px 12px; border-radius: 6px; font-size: 13px; text-align: left; background: #fff5f5; color: #9b2c2c; border: 1px solid #feb2b2; }
+.pn-recovery-expired { padding: 18px 0; }
+.pn-recovery-expired-icon { font-size: 30px; color: var(--ork-text-muted); }
+.pn-recovery-expired-text { font-size: 16px; font-weight: 700; color: var(--ork-text); }
+.pn-recovery-loading { padding: 40px 0; color: var(--ork-text-muted); font-size: 14px; }
+#pn-acct-overlay .pn-modal-footer { flex-wrap: wrap; row-gap: 8px; }
+@media (max-width: 480px) {
+    .pn-recovery-qr { padding: 8px; }
+    #pn-acct-overlay #pn-acct-recovery-btn { flex: 1 0 100%; margin-right: 0 !important; }
+}
+html[data-theme="dark"] #pn-recovery-overlay .pn-recovery-qr { background: #fff; border-color: #fff; }
+html[data-theme="dark"] #pn-recovery-overlay .pn-recovery-error { background: #3b1f1f; color: #feb2b2; border-color: #742a2a; }
+html[data-theme="dark"] #pn-recovery-overlay .pn-recovery-timer.pn-recovery-timer-low strong { color: #fc8181; }
+/* ===== end Account Helper officer dialog (pn-recovery-) ===== */
