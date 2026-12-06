@@ -48,7 +48,7 @@ html[data-theme="dark"] .ad-md h2, html[data-theme="dark"] .ad-md h3, html[data-
 .ad-md h2, .ad-slot h2 { font-size: 21px; margin: 36px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--ork-border); }
 .ad-md h3 { font-size: 16px; margin: 28px 0 8px; font-family: ui-monospace, Menlo, Consolas, monospace; }
 .ad-md > h2:first-child { margin-top: 0; }
-.ad-md p { margin: 0 0 12px; }
+.ad-md p, .ad-slot p { margin: 0 0 12px; text-align: left; }
 .ad-md ul, .ad-md ol { margin: 8px 0 14px; padding-left: 24px; }
 .ad-md li { margin-bottom: 6px; }
 .ad-md a, .ad-slot a { color: #2b6cb0; }
@@ -63,8 +63,9 @@ html[data-theme="dark"] .ad-md a, html[data-theme="dark"] .ad-slot a { color: va
 .ad-md td { color: var(--ork-text); }
 .ad-md .ad-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 12px 0 18px; }
 .ad-md .ad-table-wrap table { margin: 0; min-width: 560px; }
-.ad-md .ad-anchor { margin-left: 8px; font-size: .75em; color: var(--ork-text-hint); text-decoration: none; opacity: 0; transition: opacity .15s; }
+.ad-md .ad-anchor { margin-left: 8px; font-size: .75em; color: var(--ork-text-secondary); text-decoration: none; opacity: 0; transition: opacity .15s; }
 .ad-md h2:hover .ad-anchor, .ad-md h3:hover .ad-anchor, .ad-md .ad-anchor:focus { opacity: 1; }
+@media (hover: none) { .ad-md .ad-anchor { opacity: .7; padding: 4px; } }
 .ad-md h2:target, .ad-md h3:target { animation: ad-flash 1.6s ease-out; }
 @keyframes ad-flash { from { background: rgba(66,153,225,0.25); } to { background: transparent; } }
 @media (max-width: 900px) {
@@ -75,6 +76,8 @@ html[data-theme="dark"] .ad-md a, html[data-theme="dark"] .ad-slot a { color: va
     .ad-toc a { min-height: 44px; display: flex; align-items: center; }
     .ad-doc { padding: 20px 14px 28px; }
     .ad-md h2, .ad-slot h2 { font-size: 19px; margin-top: 28px; }
+    .ad-slot { min-width: 0; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .ad-slot table.dataTable { width: max-content !important; min-width: 100%; }
 }
 @media (min-width: 901px) {
     .ad-toc summary { list-style: none; pointer-events: none; }

@@ -12,12 +12,12 @@
 $ad_title = 'API v1 reference';
 $ad_sub = 'How the original ORK service behaves, and where each call went in v2';
 $ad_icon = 'history';
-$ad_slot_toc = ['id' => 'v1-methods', 'text' => 'Methods'];
+$ad_slot_toc = ['id' => 'v1-methods', 'text' => 'Method list'];
 $ad_methods = is_array($Methods ?? null) ? $Methods : [];
 $ad_slot = static function () use ($ad_methods) {
     $e = static fn ($v) => htmlspecialchars((string) $v, ENT_QUOTES);
     ?>
-<h2 id="v1-methods">Methods</h2>
+<h2 id="v1-methods">Method list</h2>
 <p>v1 methods that have a v2 replacement or that recent traffic still uses. Each is <span class="ad-pill ad-pill-dep" data-tip="v1 is deprecated. It keeps working; no retirement date has been set.">deprecated</span>. Follow the link in the last column for the field-by-field comparison.</p>
 <table id="ad-methods" class="ad-dt" style="width:100%">
 	<thead>
@@ -50,7 +50,7 @@ include __DIR__ . '/_ApiDocs_guide.tpl';
 .ad-pill { display: inline-block; padding: 2px 9px; border-radius: 10px; font-size: 11px; font-weight: 700; white-space: nowrap; position: relative; }
 .ad-pill-dep { background: var(--ork-badge-orange-bg); color: var(--ork-badge-orange-text); }
 .ad-chip { display: inline-block; padding: 1px 7px; border-radius: 4px; font-size: 11px; background: var(--ork-badge-blue-bg); color: var(--ork-badge-blue-text); }
-.ad-none { color: var(--ork-text-muted); font-size: 12px; }
+.ad-none { color: var(--ork-text-secondary); font-size: 12px; }
 /* data-tip: wrapping, anchored left so it stays on screen on a phone */
 .ad-pill[data-tip]:hover::after, .ad-pill[data-tip]:focus-visible::after {
     content: attr(data-tip); position: absolute; left: 0; top: calc(100% + 6px); width: 220px; white-space: normal; z-index: 50;
@@ -65,8 +65,10 @@ include __DIR__ . '/_ApiDocs_guide.tpl';
     background: var(--ork-input-bg); color: var(--ork-text); border: 1px solid var(--ork-input-border); border-radius: 6px; padding: 5px 8px; font-size: 13px;
 }
 .ad-slot .dataTables_paginate .paginate_button { color: var(--ork-text-secondary) !important; }
+.ad-slot .dataTables_paginate .paginate_button.disabled, .ad-slot .dataTables_paginate .paginate_button.disabled:hover { color: var(--ork-text-secondary) !important; opacity: .5; background: transparent !important; }
 .ad-slot .dataTables_paginate .paginate_button.current { background: var(--ork-bg-tertiary) !important; border-color: var(--ork-border) !important; color: var(--ork-text) !important; }
 .ad-slot table.dataTable { background: transparent; color: var(--ork-text); border-collapse: collapse; }
+.ad-slot table.dataTable tbody tr > .sorting_1, .ad-slot table.dataTable tbody tr > .sorting_2 { box-shadow: none !important; }
 .ad-slot table.dataTable thead th { background: var(--ork-bg-secondary); color: var(--ork-text); border-bottom: 1px solid var(--ork-border); text-align: left; }
 .ad-slot table.dataTable tbody td, .ad-slot table.dataTable tbody tr { background: transparent; color: var(--ork-text); border-top: 1px solid var(--ork-border); }
 html[data-theme="dark"] .ad-slot table.dataTable tbody tr, html[data-theme="dark"] .ad-slot table.dataTable tbody td { background: transparent; color: var(--ork-text); }

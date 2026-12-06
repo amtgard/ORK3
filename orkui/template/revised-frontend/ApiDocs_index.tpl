@@ -65,7 +65,7 @@ rapi-doc { display: block; width: 100%; height: calc(100vh - 190px); min-height:
 			'--card': tok('--ork-bg-inset', dark ? '#2d3748' : '#f3f5f8'),
 			'--card-foreground': tok('--ork-text', '#2d3748'),
 			'--muted': tok('--ork-bg-secondary', '#f3f5f8'),
-			'--muted-foreground': tok('--ork-text-muted', '#718096'),
+			'--muted-foreground': tok('--ork-text-secondary', '#4a5568'),
 			'--border': tok('--ork-border', '#d3dae3'),
 			'--input': tok('--ork-input-border', '#c3ccd7'),
 			'--primary': tok('--ork-link', '#2b6cb0'),

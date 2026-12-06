@@ -14,20 +14,22 @@ $__boot = json_encode(['keys' => $__keys, 'csrf' => $KeyPageCsrf ?? '', 'ajax' =
 .ako-wrap { max-width: 1100px; margin: 0 auto; padding: 0 16px 40px; }
 .ako-card { background: var(--ork-card-bg); color: var(--ork-text); border: 1px solid var(--ork-border); border-radius: 10px; padding: 16px 18px; margin: 16px 0; }
 .ako-card h2 { margin: 0 0 6px; font-size: 16px; color: var(--ork-text);  background: transparent; border: 0; padding: 0; text-shadow: none; border-radius: 0; }
+.ako-card p.ako-sub, .ako-warn { text-align: left; }
 .ako-card p.ako-sub { margin: 0 0 12px; color: var(--ork-text-secondary); font-size: 13px; }
-.ako-empty { color: var(--ork-text-muted); font-size: 13px; padding: 8px 0; }
+.ako-empty { color: var(--ork-text-secondary); font-size: 13px; padding: 8px 0; }
+.ako-card table.dataTable tbody tr > .sorting_1, .ako-card table.dataTable tbody tr > .sorting_2 { box-shadow: none !important; }
 .ako-scopes { margin: 0; padding-left: 16px; font-size: 12px; }
 .ako-scopes li { margin: 0; }
 .ako-actions { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
-.ako-btn { border: 1px solid var(--ork-border); background: var(--ork-bg-secondary); color: var(--ork-text); border-radius: 6px; padding: 6px 12px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.ako-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; border: 1px solid var(--ork-border); background: var(--ork-bg-secondary); color: var(--ork-text); border-radius: 6px; padding: 6px 12px; font-size: 13px; font-weight: 600; cursor: pointer; }
 .ako-btn:hover { filter: brightness(0.96); }
 .ako-btn-primary { background: #276749; border-color: #276749; color: #fff; }
 .ako-btn-danger { background: #c53030; border-color: #c53030; color: #fff; }
 .ako-banner { display: none; margin: 12px 0; padding: 10px 14px; border-radius: 8px; font-size: 13px; }
 .ako-banner.ako-show { display: block; }
-.ako-banner-err { background: #fff5f5; color: #9b2c2c; border: 1px solid #feb2b2; }
-.ako-banner-ok { background: #f0fff4; color: #22543d; border: 1px solid #9ae6b4; }
-.ako-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: var(--z-modal, 10100); align-items: center; justify-content: center; padding: 16px; }
+.ako-banner-err { background: var(--ork-alert-danger-bg); color: var(--ork-alert-danger-text); border: 1px solid var(--ork-alert-danger-border); }
+.ako-banner-ok { background: var(--ork-badge-green-bg); color: var(--ork-badge-green-text); border: 1px solid var(--ork-badge-green-text); }
+.ako-overlay { display: none; position: fixed; inset: 0; background: var(--ork-overlay); z-index: var(--z-modal, 10100); align-items: center; justify-content: center; padding: 16px; }
 .ako-overlay.ako-open { display: flex; }
 .ako-modal { background: var(--ork-card-bg); color: var(--ork-text); border-radius: 10px; width: 100%; max-width: 520px; padding: 20px; box-shadow: 0 20px 60px rgba(0,0,0,.3); max-height: 90vh; overflow: auto; }
 .ako-modal h3 { margin: 0 0 8px; font-size: 16px; color: var(--ork-text);  background: transparent; border: 0; padding: 0; text-shadow: none; border-radius: 0; }
@@ -38,13 +40,34 @@ html[data-theme="dark"] .ako-card h2, html[data-theme="dark"] .ako-modal h3 { ba
 .ako-keybox { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; word-break: break-all; background: var(--ork-bg-inset); border: 1px solid var(--ork-border); border-radius: 6px; padding: 10px; user-select: all; color: var(--ork-text); }
 .ako-warn { font-size: 13px; color: var(--ork-text-secondary); margin: 8px 0; }
 .ako-badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--ork-bg-tertiary); color: var(--ork-text-secondary); }
-.ako-badge-suspended { background: #fffaf0; color: #9c4221; border: 1px solid #fbd38d; }
+.ako-badge-suspended { background: var(--ork-badge-orange-bg); color: var(--ork-badge-orange-text); border: 1px solid var(--ork-badge-orange-text); }
 .ako-lapse-soon { color: #c05621; font-weight: 600; }
-html[data-theme="dark"] .ako-banner-err { background: #3b1d1d; color: #feb2b2; border-color: #7b2d2d; }
-html[data-theme="dark"] .ako-banner-ok { background: #1c3a2b; color: #9ae6b4; border-color: #2f6b4d; }
-html[data-theme="dark"] .ako-badge-suspended { background: #3d2a12; color: #f6ad55; border-color: #7b5a2d; }
 html[data-theme="dark"] .ako-lapse-soon { color: #f6ad55; }
 @media (max-width: 640px) { .ako-actions { justify-content: flex-start; } }
+/* Phone width: each key is a card (labelled rows) so Confirm / Decline / Revoke are never scrolled out of view. */
+@media (max-width: 700px) {
+    .ako-wrap { padding: 0 8px 32px; }
+    .ako-card { padding: 14px 12px; }
+    .ako-card table.dataTable, .ako-card table.dataTable tbody, .ako-card table.dataTable tr { display: block; width: 100% !important; }
+    .ako-card table.dataTable thead { display: none; }
+    .ako-card .rp-table-area { border: 0; padding: 0; background: transparent; box-shadow: none; }
+    .ako-card table.dataTable { background: transparent; }
+    .ako-card table.dataTable tbody tr { border: 1px solid var(--ork-border); background: transparent !important; border-radius: 8px; margin: 0 0 10px; padding: 4px 10px; }
+    .ako-card table.dataTable tbody td { display: block; padding: 6px 0; border: 0; text-align: left; background: transparent; }
+    .ako-card table.dataTable tbody td::before { color: var(--ork-text-secondary); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; display: block; margin-bottom: 2px; }
+    .ako-card table.dataTable tbody td.dataTables_empty { display: block; }
+    .ako-card table.dataTable tbody td.dataTables_empty::before { content: none; }
+    .ako-card tbody td:nth-child(1)::before { content: "Key"; }
+    .ako-card tbody td:nth-child(2)::before { content: "Requested by"; }
+    .ako-card tbody td:nth-child(3)::before { content: "Can do"; }
+    .ako-card tbody td:nth-child(4)::before { content: "IP ranges"; }
+    .ako-card tbody td:nth-child(5)::before { content: "Expires"; }
+    .ako-card tbody td:nth-child(6)::before { content: "Requested"; }
+    #ako-pending tbody td:nth-child(7)::before { content: "Lapses"; }
+    #ako-active tbody td:nth-child(7)::before { content: "Last used"; }
+    .ako-card tbody td:nth-child(8)::before { content: none; }
+    .ako-btn { min-height: 40px; }
+}
 </style>
 
 <div class="rp-root">
