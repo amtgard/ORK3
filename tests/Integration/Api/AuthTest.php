@@ -118,10 +118,14 @@ final class AuthTest extends TestCase
 
     public function testRowSecretKeyNoActor(): void
     {
-        $k = $this->seed(['key_type' => 'secret', 'scopes' => ['idp:integration']]);
-        $p = $this->through(['x-ork-key' => $k['key']], 'idp:integration');
+        $k = $this->seed(['key_type' => 'secret', 'scopes' => ['players:read', 'idp:integration']]);
+        $p = $this->through(['x-ork-key' => $k['key']], 'players:read');
         $this->assertFalse($p->hasActor());
         $this->assertTrue($p->hasKey());
+        // Phase 3 gate F-1: idp:integration is held like admin:*, so it has no effect while the owner (a plain fixture
+        // player, checked against the real authorization gate) is not an ORK admin.
+        $this->assertSame(['players:read'], $p->scopes);
+        $this->assertSame('403 insufficient_scope', $this->code(fn () => $this->through(['x-ork-key' => $k['key']], 'idp:integration')));
     }
 
     public function testRowSecretKeyWithBearer(): void
