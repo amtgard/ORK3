@@ -14908,7 +14908,7 @@
             },
             "post": {
                 "summary": "Add an award to the global catalogue",
-                "description": "Adds an award or title that kingdoms can then offer, and returns it. The name must not be used by another award (409). `is_ladder` and `is_title` are fixed now and cannot be changed later. Only ORK administrators may call this: the key must be a secret key that holds `admin:write` (an acting key never does), and the caller an ORK admin. An `Idempotency-Key` is required, so a retry never adds the award twice.\n\nAccess: scope `admin:write`; policy an ORK admin; cost 1; `Idempotency-Key` required.",
+                "description": "Adds an award or title that kingdoms can then offer, and returns it. The name must not be used by another award (409). The site finds some system awards by name (`Custom Title`, `Custom Award`, `Defender`, `Master`, `Weaponmaster`, `Apprentice` and `Esquire`, compared ignoring case and extra spaces), so no award may take one of those names (409). `is_ladder` and `is_title` are fixed now and cannot be changed later. Only ORK administrators may call this: the key must be a secret key that holds `admin:write` (an acting key never does), and the caller an ORK admin. An `Idempotency-Key` is required, so a retry never adds the award twice. While another catalogue change is running the request answers 503 `busy` with `Retry-After`.\n\nAccess: scope `admin:write`; policy an ORK admin; cost 1; `Idempotency-Key` required.",
                 "operationId": "createAward",
                 "parameters": [
                     {
@@ -14958,6 +14958,9 @@
                     },
                     "429": {
                         "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
                     }
                 },
                 "security": [
@@ -14980,7 +14983,7 @@
         "/v2/awards/{award_id}": {
             "delete": {
                 "summary": "Remove an award from the global catalogue",
-                "description": "Removes the award definition. It is refused with 409, and the counts of what still uses it, while any kingdom award, player award, court award or recommendation refers to it; nothing is ever removed with it. Retire an award that is in use by changing `deprecated` instead. Only ORK administrators may call this: the key must be a secret key that holds `admin:write`.\n\nAccess: scope `admin:write`; policy an ORK admin; cost 1.",
+                "description": "Removes the award definition. It is refused with 409, and the counts of what still uses it, while any kingdom award, player award, custom title (a player's custom title that names it), court award or recommendation refers to it; nothing is ever removed with it. An award that holds one of the reserved names (`Custom Title`, `Custom Award`, `Defender`, `Master`, `Weaponmaster`, `Apprentice` and `Esquire`) is never removed (409). To mark an award that is in use as retired, set `deprecated`; that only labels it in the catalogue list. Only ORK administrators may call this: the key must be a secret key that holds `admin:write`. While another catalogue change is running the request answers 503 `busy` with `Retry-After`.\n\nAccess: scope `admin:write`; policy an ORK admin; cost 1.",
                 "operationId": "deleteAward",
                 "parameters": [
                     {
@@ -15005,6 +15008,9 @@
                     },
                     "429": {
                         "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
                     }
                 },
                 "security": [
@@ -15024,7 +15030,7 @@
             },
             "patch": {
                 "summary": "Change a catalogue award",
-                "description": "Changes the name, title class, peerage, office or deprecated flag that are sent and leaves the rest as they are; returns the award. `is_ladder` and `is_title` cannot be changed (422): flipping either would silently re-rank or re-label every award already given. A new name must not be used by another award (409). Once any kingdom or player holds the award its peerage and office cannot change (409). Only ORK administrators may call this: the key must be a secret key that holds `admin:write`.\n\nAccess: scope `admin:write`; policy an ORK admin; cost 1.",
+                "description": "Changes the name, title class, peerage, office or deprecated flag that are sent and leaves the rest as they are; returns the award. `is_ladder` and `is_title` cannot be changed (422): flipping either would silently re-rank or re-label every award already given. A new name must not be used by another award (409). The site finds some system awards by name (`Custom Title`, `Custom Award`, `Defender`, `Master`, `Weaponmaster`, `Apprentice` and `Esquire`, compared ignoring case and extra spaces), so no award may take one of those names (409). An award that holds one of those names keeps its name, peerage and office (409). Once any kingdom or player holds the award, or a custom title names it, its peerage and office cannot change (409). `deprecated` only marks the award in the catalogue list (`GET /awards`): nothing refuses a deprecated award, so kingdoms that offer it keep offering it and it can still be granted. Only ORK administrators may call this: the key must be a secret key that holds `admin:write`. While another catalogue change is running the request answers 503 `busy` with `Retry-After`.\n\nAccess: scope `admin:write`; policy an ORK admin; cost 1.",
                 "operationId": "updateAward",
                 "parameters": [
                     {
@@ -15069,6 +15075,9 @@
                     },
                     "429": {
                         "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
                     }
                 },
                 "security": [
@@ -15159,7 +15168,7 @@
             },
             "post": {
                 "summary": "Add an award to a kingdom's catalogue",
-                "description": "Adds an award the kingdom offers under its own name, based on an award definition, and returns it. The name must not be used by another of the kingdom's awards (409) and the award definition must exist (422). Only officers with create authority over the kingdom and ORK admins may call this.\n\nAccess: scope `org:write`; policy create authority over the kingdom (id `path.kingdom_id`); cost 1; `Idempotency-Key` optional.",
+                "description": "Adds an award the kingdom offers under its own name, based on an award definition, and returns it. The name must not be used by another of the kingdom's awards (409) and the award definition must exist (422). While an ORK admin is changing the global award catalogue the request may answer 503 `busy` with `Retry-After`. Only officers with create authority over the kingdom and ORK admins may call this.\n\nAccess: scope `org:write`; policy create authority over the kingdom (id `path.kingdom_id`); cost 1; `Idempotency-Key` optional.",
                 "operationId": "createKingdomAward",
                 "parameters": [
                     {
@@ -15233,6 +15242,9 @@
                     },
                     "429": {
                         "$ref": "#/components/responses/Problem429"
+                    },
+                    "503": {
+                        "$ref": "#/components/responses/Problem503"
                     }
                 },
                 "security": [
@@ -36813,13 +36825,19 @@
                         "x-ork-visibility": "admin"
                     },
                     "items": {
-                        "description": "The links.",
+                        "description": "The links, at most 500 (see `truncated`).",
                         "type": "array",
                         "items": {
                             "$ref": "#/components/schemas/AdminReleaseLink"
                         },
                         "maxItems": 500,
                         "example": [],
+                        "x-ork-visibility": "admin"
+                    },
+                    "truncated": {
+                        "description": "True when the tile had more than 500 links and only the first 500 are listed.",
+                        "type": "boolean",
+                        "example": false,
                         "x-ork-visibility": "admin"
                     }
                 },
@@ -38957,7 +38975,7 @@
                         "x-ork-visibility": "public"
                     },
                     "deprecated": {
-                        "description": "True when the award is deprecated and should not be offered for new grants.",
+                        "description": "True when the award is marked deprecated in the catalogue. Informational: kingdoms that offer it keep offering it and it can still be granted.",
                         "type": "boolean",
                         "example": false,
                         "x-ork-visibility": "public"
@@ -38972,7 +38990,7 @@
                 ],
                 "properties": {
                     "name": {
-                        "description": "Award or title name; unique in the catalogue.",
+                        "description": "Award or title name; unique in the catalogue, and not one of the reserved system names (see the operation).",
                         "type": "string",
                         "maxLength": 100,
                         "minLength": 1,
@@ -39227,7 +39245,7 @@
                 "description": "Changes to a catalogue award; absent properties are left unchanged. `is_ladder` and `is_title` cannot be changed.",
                 "properties": {
                     "name": {
-                        "description": "Award or title name; unique in the catalogue.",
+                        "description": "Award or title name; unique in the catalogue. The reserved system names (see the operation) cannot be taken, and an award holding one keeps it.",
                         "type": "string",
                         "maxLength": 100,
                         "minLength": 1,
@@ -39271,7 +39289,7 @@
                         "example": "none"
                     },
                     "deprecated": {
-                        "description": "True to stop offering the award for new grants; existing grants stay.",
+                        "description": "Marks the award as deprecated in the catalogue list. Informational only: nothing refuses a deprecated award, kingdoms that offer it keep offering it, and it can still be granted.",
                         "type": "boolean",
                         "example": true
                     }

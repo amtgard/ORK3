@@ -124,7 +124,7 @@ When the derivation is awkward the task proposes an id in its PR; the orchestrat
 | PUT `/me/email` | account | authenticated | `Player::SaveOwnEmail`. Body requires `current_password`, verified with `ApiDataAccount::verify_password` and counted in the login throttle bucket, as the credentials route (P3-24, U-P3-3: the email is the password-reset target). Busts the profile caches |
 | GET `/me/notifications` | account | authenticated | pg. `Notification::GetForUser`, `CountUnread` in `meta.unread`. Pure read |
 | POST `/me/notifications/read` | account | authenticated | `MarkAllRead` (explicit, never on GET) |
-| DELETE `/me/notifications/{notification_id}` | account | authenticated | `Dismiss` (owner-filtered) |
+| DELETE `/me/notifications/{notification_id}` | account | self over the `notification` fact (`player_id`); another player's notification is 404 | `Dismiss` (owner-filtered) |
 | DELETE `/me/notifications` | account | authenticated | `DismissAll` |
 | GET `/me/rsvps` | account | authenticated | `Event::GetUpcomingRsvps` for the actor. ← Event/GetUpcomingRsvps |
 | GET `/me/attendance/last-class` | account | authenticated | `Attendance::GetPlayerLastClass` for the actor |
@@ -132,7 +132,7 @@ When the derivation is awkward the task proposes an id in its PR; the orchestrat
 | GET `/me/surveys/available` | surveys:respond | authenticated | `SurveyResponse::availableFor`. Operation id `listMySurveysAvailable` (J-9; shipped as `listMeSurveysAvailable` and renamed in the Phase 2 gate cleanup). Capped at 200, `meta.truncated` |
 | ~~POST `/password-resets`~~ | - | - | **Not in v2.0** (decision U17, 2026-11-24; security review). The legacy reset is weak (short temporary password emailed inside a link, sessions left alive); clients send players to the website's reset page. A token-based reset can be added later as a new operation. Listed in section 20 |
 | GET `/usernames/{username}/availability` | account | authenticated | `Player::CheckUsernameAvailable`. 30/hour per actor |
-| POST `/idp/claims` | idp:integration | key (secret) | `IdpIntegration::BeginClaimOrkMail` |
+| POST `/idp/claims` | idp:integration | key (secret) | `IdpIntegration::BeginClaimOrkMail`. **204** with no body for every player outcome, after a fixed floor duration (no enumeration; W-24 deviation 1, ruled in `progress.md`) |
 | POST `/idp/claims/verify` | idp:integration | key (secret) | `IdpIntegration::ValidateClaimOrkCode` |
 | GET `/geocode` | account | authenticated | `?address=`. cost 25, 20/day per actor, cached. ← Map/Geocode |
 
@@ -182,8 +182,8 @@ When the derivation is awkward the task proposes an id in its PR; the orchestrat
 | GET `/players/{player_id}/dietary-preferences` | players:sensitive | self(player_id) | `GetDietaryPreferences` |
 | PUT `/players/{player_id}/dietary-preferences` | players:write | self(player_id) | `SaveDietaryPreferences` with the actor's id |
 | POST `/parks/{park_id}/self-registration-links` | players:write | park(create) | `CreateSelfRegLink` |
-| GET `/self-registration-links/{token}` | - | link_token | `ValidateSelfRegLink` |
-| POST `/self-registration-links/{token}/registrations` | - | link_token | `SelfRegister`. 5/hour per IP. Idempotency required. Does not return a session; the client logs in |
+| GET `/self-registration-links/{link_token}` | - | link_token | `ValidateSelfRegLink` |
+| POST `/self-registration-links/{link_token}/registrations` | - | link_token | `SelfRegister`. 5/hour per IP. Idempotency required. Does not return a session; the client logs in |
 
 ## 4. Kingdoms and principalities — tasks R-02, W-06, W-08
 
@@ -500,10 +500,11 @@ The per-question answer check is not ported as an open oracle. `POST /qual-open-
 |---|---|---|
 | GET `/bonus-credit-categories` (`?scope_type=&scope_id=&archived=`; `scope_type` is `kingdom` or `park`, as the controller's options), POST `/bonus-credit-categories`, POST `/bonus-credit-categories/{id}/archive`, `/restore` | credits:read / credits:write | domain |
 | GET `/bonus-credit-categories/{id}/credits` (`?park_id=` or `?kingdom_id=`: the host page; a park wins when both are given, R19-3 open), `/allowance` (required `?player_id=` plus `?scope_type=&scope_id=` for the host page), `/adoptions` | credits:read | domain (`adoptions`: admin; an ORK admin passes without `admin:read`, website parity) |
-| PUT/DELETE `/kingdoms/{kingdom_id}/bonus-credit-adoptions/{category_id}` | credits:write | domain |
+| PUT/DELETE `/kingdoms/{kingdom_id}/bonus-credit-adoptions/{bonus_credit_category_id}` | credits:write | domain. Path parameter renamed from the planned `{category_id}` (W-22 deviation 2, ruling 13) |
 | GET/PUT `/kingdoms/{kingdom_id}/bonus-credit-outside-setting` | credits:read / credits:write | domain |
 | GET `/kingdoms/{kingdom_id}/bonus-credit-granters` | credits:read | domain. A caller the wrapper refuses gets 403 where the website sends an empty list (stricter, R-19) |
-| POST/DELETE `/kingdoms/{kingdom_id}/bonus-credit-granters[/{granter_id}]` | credits:write | domain |
+| POST `/kingdoms/{kingdom_id}/bonus-credit-granters` | credits:write | domain |
+| DELETE `/kingdoms/{kingdom_id}/bonus-credit-granters/{granter_id}` | credits:write | kingdom(create) over the `bonus_granter` fact (parent `path.kingdom_id`), not `domain` (W-22 deviation 1, ruling 12; P3-45d). A masked admin without `admin:write` gets 403 `insufficient_scope` here and `forbidden` on the `domain` routes (RT-33) |
 | GET `/players/{player_id}/bonus-credits` | credits:read | self_or_officer (P2-07); the wrapper then also requires that an officer caller may grant at the player's home park or kingdom (`canGrant`), so the two intersect and a non-officer granter whom the website allows is refused (stricter). `include_revoked` needs player.officer(edit), checked through `Context::authorize`; the player themself asking for it is 403 (the website ignores the flag). Capped at 500 |
 | POST `/players/{player_id}/bonus-credits` | credits:write | domain. Idempotency required |
 | PATCH/DELETE `/bonus-credits/{id}` | credits:write | domain |
@@ -526,7 +527,7 @@ All `admin` policy unless stated. Key lifecycle is deliberately absent (Admin UI
 | GET `/admin/reports/inactive-kingdoms`, `/inactive-parks`, `/park-activity`, `/new-player-attendance-by-kingdom` | admin:read | cost 5, server cache 600. Operation ids shipped as `listAdminReport…`; renaming to the mechanical `listAdminReports…` (and `include_retired` to `include_inactive` on park-activity) is open before publishing (R21-1, R21-2) |
 | GET `/admin/global-admins` | admin:read | Shared grants handler (W-08); `admin:read`, like the other admin reads, now that the row has no write (U-P3-1). ~~POST/DELETE `/admin/global-admins[/{authorization_id}]`~~: granting and revoking global admin is Admin UI only (U-P3-1, 2026-12-01; section 20) |
 | GET `/admin/permissions` | admin:read | `?scope_type=&scope_id=`. Admin only; kingdom, park, event and unit officers use the scoped `…/authorizations` lists (one scope per operation) |
-| POST/PATCH/DELETE `/awards[/{award_id}]` | admin:write | Global catalogue; new domain methods (the legacy edit never persists) |
+| POST/PATCH/DELETE `/awards[/{award_id}]` | admin:write | Global catalogue; own bound SQL in `ApiDataAwardCatalog` (the legacy edit never persists). POST: **Idempotency required** (`x-ork-idempotent: required`; a retry with a fresh key is a 409 anyway, the name being unique). The names the domain finds awards by (`ApiDataAwardCatalog::RESERVED_NAMES`: Custom Title, Custom Award, Defender, Master, Weaponmaster, Apprentice, Esquire) cannot be taken by a create or rename (409, case and spacing ignored), and an award holding one keeps its name, peerage and office and is never deleted (409; wave 3D review I-1). `deprecated` is informational only (nothing refuses a deprecated award). DELETE is 409 while any kingdom award, player award, custom title, court award or recommendation refers to it. The writes, and the kingdom-award create's existence check, run under one named lock; a lock wait that runs out is 503 `busy` |
 
 ## 20. Not ported
 
