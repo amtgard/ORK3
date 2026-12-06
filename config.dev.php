@@ -23,6 +23,7 @@ define('HTTP_TEMPLATE', HTTP_UI . 'template/');
 define('HTTP_ASSETS', $_scheme . '://' . $_SERVER['HTTP_HOST'] . '/assets/');
 define('HTTP_WAIVERS', $_scheme . '://' . $_SERVER['HTTP_HOST'] . '/assets/waivers/');
 define('HTTP_HERALDRY', $_scheme . '://' . $_SERVER['HTTP_HOST'] . '/assets/heraldry/');
+define('HTTP_SURVEY_IMAGE', HTTP_ASSETS . 'survey/');
 define('HTTP_PLAYER_IMAGE', $_scheme . '://' . $_SERVER['HTTP_HOST'] . '/assets/players/');
 define('HTTP_PLAYER_HERALDRY', HTTP_HERALDRY . 'player/');
 define('HTTP_PARK_HERALDRY', HTTP_HERALDRY . 'park/');
@@ -54,6 +55,7 @@ define('DIR_ASSETS', DIR_BASENAME . "assets/");
 define('DIR_TMP', DIR_ASSETS . 'tmp/');
 define('DIR_WAIVERS', DIR_ASSETS . "waivers/");
 define('DIR_HERALDRY', DIR_ASSETS . "heraldry/");
+define('DIR_SURVEY_IMAGE', DIR_ASSETS . "survey/");
 define('DIR_PLAYER_IMAGE', DIR_ASSETS . "players/");
 define('DIR_PLAYER_HERALDRY', DIR_HERALDRY . "player/");
 define('DIR_PARK_HERALDRY', DIR_HERALDRY . "park/");
@@ -156,10 +158,12 @@ define('AMAZON_SES_PORT', ($amazonSesPort !== false && trim((string) $amazonSesP
     ? (int) $amazonSesPort
     : 587);
 
-// CARTO basemap tile key (Live Attendance + Weather maps) — keep empty in
-// committed config.dev.php; set the real value in an untracked local
-// override if you need working maps locally.
-define('CARTO_API_KEY', '');
+// CARTO basemap tile key (Live Attendance + Weather maps). Never committed:
+// set CARTO_API_KEY in the environment (staging: .stage.env) for real tiles.
+// Without it the maps still work and the tiles read "API KEY REQUIRED".
+// The production key is restricted to *.amtgard.com; localhost needs a key
+// of its own.
+define('CARTO_API_KEY', getenv('CARTO_API_KEY') ?: '');
 
 // INCLUDE
 require_once(DIR_LIB . 'mail.php');
@@ -184,3 +188,6 @@ define('IDP_BASE_URL', 'http://localhost:37080');
 define('IDP_API_URL', 'http://host.docker.internal:37080');
 define('IDP_CLIENT_ID', 'ork3_dev');
 define('IDP_CLIENT_SECRET', 'tt8TTMfSkVUf9fwCdmi8b6G6BCnwVUgB');
+
+// Survey edit links (see config.dist.php). Dev-only value.
+define('SURVEY_EDIT_SECRET', getenv('SURVEY_EDIT_SECRET') ?: 'dev-only-survey-edit-secret-0123456789abcdef');

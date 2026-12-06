@@ -46,7 +46,22 @@ class Model_Player extends Model
 
     public function fetch_player_details($mundane_id)
     {
-        return $this->_player()->GetPlayerProfileDetails((int) $mundane_id);
+        $details = $this->_player()->GetPlayerProfileDetails((int) $mundane_id);
+        // Scrollery: whether each row may offer a Print control is the domain's
+        // answer (Scroll::IsPrintableRow(): not revoked, and has art once the
+        // dangling-officer correction has run), surfaced here once per row so the
+        // profile template never reaches into Scroll itself.
+        if (is_array($details) && is_array($details['Awards'] ?? null)) {
+            foreach ($details['Awards'] as $i => $row) {
+                if (is_array($row)) {
+                    $row                    = Award::correct_dangling_officer_role($row);
+                    $row['CanPrintScroll']  = Scroll::IsPrintableRow($row);
+                    $details['Awards'][$i]  = $row;
+                }
+            }
+        }
+
+        return $details;
     }
 
     public function fetch_player_attendance($mundane_id)
@@ -271,21 +286,36 @@ class Model_Player extends Model
     // Officer level for the Add Rec modal's Monarchy Only checkbox: 2 kingdom, 1 park, 0 none.
     public function monarchy_only_level($uid, $kingdom_id, $park_id)
     {
-        return (int) Ork3::$Lib->recommendationvisibility->officerLevel((int)$uid, (int)$kingdom_id, (int)$park_id);
+        return (int) $this->_recommendation_visibility()->officerLevel((int)$uid, (int)$kingdom_id, (int)$park_id);
+    }
+
+    // The profile's recs gate (Recommendations tab and award info modal), measured
+    // against the recipient's kingdom and home park.
+    public function profile_recs_visible($uid, $kingdom_id, $park_id)
+    {
+        return Ork3::$Lib->recommendationvisibility->profileRecsVisible((int)$uid, (int)$kingdom_id, (int)$park_id);
     }
 
     // Kingdom page Add Rec modal: offer the Monarchy Only checkbox to an officer of the
     // kingdom or of any park in it. The recipient check is monarchy_only_level_for().
     public function monarchy_only_eligible_in_kingdom($uid, $kingdom_id)
     {
-        return Ork3::$Lib->recommendationvisibility->isOfficerInKingdom((int)$uid, (int)$kingdom_id);
+        return $this->_recommendation_visibility()->isOfficerInKingdom((int)$uid, (int)$kingdom_id);
     }
 
     // The level $uid would set marking a rec about $recipient_id Monarchy Only (0 = may
     // not), measured against the RECIPIENT exactly as the create path measures it.
     public function monarchy_only_level_for($uid, $recipient_id)
     {
-        return (int) Ork3::$Lib->recommendationvisibility->creatorLevel((int)$uid, (int)$recipient_id);
+        return (int) $this->_recommendation_visibility()->creatorLevel((int)$uid, (int)$recipient_id);
+    }
+
+    // Recipient (mundane_id) of a rec, live or closed; 0 when it does not exist.
+    // Lets a per-player endpoint refuse a rec id that is not about that player.
+    public function recommendation_recipient_id($rec_id)
+    {
+        $rec = Ork3::$Lib->recommendationvisibility->loadRec((int)$rec_id);
+        return $rec === null ? 0 : (int)$rec['MundaneId'];
     }
 
     // Award note from a "Give from rec" form: '' when it is the reason of a rec that
@@ -293,7 +323,7 @@ class Model_Player extends Model
     // not about $recipient_id is ignored. The one publishing gate.
     public function publishable_award_note($note, $rec_id, $recipient_id)
     {
-        return Ork3::$Lib->recommendationvisibility->publishable_text_for_rec((string)$note, (int)$rec_id, (int)$recipient_id);
+        return $this->_recommendation_visibility()->publishable_text_for_rec((string)$note, (int)$rec_id, (int)$recipient_id);
     }
 
     public function delete_player_recommendation($request)
@@ -555,6 +585,12 @@ class Model_Player extends Model
         return $this->_player()->GetWhatsNewSeen($mundane_id, $version);
     }
 
+    /** @return array{DuesUntil: string, DuesForLife: int} */
+    public function get_dues_standing(int $mundane_id): array
+    {
+        return $this->_player()->GetDuesStanding($mundane_id);
+    }
+
     /** @return array{KingdomId: int, ParentKingdomId: int} */
     public function get_home_kingdom(int $mundane_id): array
     {
@@ -648,5 +684,10 @@ class Model_Player extends Model
     private function _player(): Player
     {
         return new Player();
+    }
+
+    private function _recommendation_visibility(): RecommendationVisibility
+    {
+        return new RecommendationVisibility();
     }
 }

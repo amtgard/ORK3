@@ -725,6 +725,32 @@ class Park extends Ork3
         return $response;
     }
 
+    /**
+     * Which kinds of park day (online / in-person) fall on a date for a park.
+     * Park days are public data. Uses the canonical recurrence math.
+     */
+    public function GetParkDayTypeForDate(int $parkId, string $date): array
+    {
+        $out = ['Status' => Success(), 'Online' => false, 'InPerson' => false];
+        $dt = DateTime::createFromFormat('!Y-m-d', $date);
+        if (!$dt || $dt->format('Y-m-d') !== $date || !valid_id($parkId)) {
+            $out['Status'] = InvalidParameter();
+            return $out;
+        }
+        $days = $this->GetParkDays(['ParkId' => $parkId]);
+        foreach ($days['ParkDays'] ?? [] as $pd) {
+            if (ork_parkday_next_occurrences($pd, $date, 1, 1) !== [$date]) {
+                continue;
+            }
+            if ((int)($pd['Online'] ?? 0) === 1) {
+                $out['Online'] = true;
+            } else {
+                $out['InPerson'] = true;
+            }
+        }
+        return $out;
+    }
+
     public function PlayAmtgard($request)
     {
         $key = Ork3::$Lib->ghettocache->key($request);
@@ -732,12 +758,39 @@ class Park extends Ork3
             return $cache;
         }
 
-        $latitude = $request['latitude'];
-        $longitude = $request['longitude'];
-        $start = isset($request['start']) ? date("Y-m-d", strtotime($request['start'])) : date("Y-m-d");
-        $end = date("Y-m-d", strtotime($request['end']));
-        $distance = isset($request['distance']) ? $request['distance'] : 25;
-        $limit = isset($request['limit']) ? $request['limit'] : 12;
+        // This call is public (play.amtgard.com uses it without a token) and every
+        // one of these values goes into the SQL text below, so each is forced to
+        // the type it is meant to be before it gets there: coordinates and distance
+        // to bounded numbers, limit to a bounded integer, dates to Y-m-d. Anything
+        // that is not a number or a date is refused. Same treatment as
+        // Event::PlayAmtgard.
+        foreach (['latitude', 'longitude'] as $_coord) {
+            if (!isset($request[$_coord]) || !is_numeric($request[$_coord])) {
+                return ['Status' => InvalidParameter('A numeric latitude and longitude are required.')];
+            }
+        }
+        $latitude  = (float) $request['latitude'];
+        $longitude = (float) $request['longitude'];
+        if ($latitude < -90 || $latitude > 90 || $longitude < -180 || $longitude > 180) {
+            return ['Status' => InvalidParameter('Latitude or longitude is out of range.')];
+        }
+        foreach (['distance', 'limit'] as $_num) {
+            if (isset($request[$_num]) && !is_numeric($request[$_num])) {
+                return ['Status' => InvalidParameter('Distance and limit must be numbers.')];
+            }
+        }
+        $_start_ts = isset($request['start']) ? strtotime((string) $request['start']) : time();
+        // No end date used to mean 1970, which matched nothing; a week ahead is
+        // what the one known caller asks for.
+        $_end_ts = isset($request['end']) ? strtotime((string) $request['end']) : strtotime('+1 week', (int) $_start_ts);
+        if ($_start_ts === false || $_end_ts === false) {
+            return ['Status' => InvalidParameter('Invalid date range.')];
+        }
+        $start = date("Y-m-d", $_start_ts);
+        $end = date("Y-m-d", $_end_ts);
+        // Miles. 3959 * acos(...) below never exceeds half the globe (~12,450).
+        $distance = min(12500.0, max(1.0, (float) ($request['distance'] ?? 25)));
+        $limit = min(100, max(1, (int) ($request['limit'] ?? 12)));
 
         $sql = "select * 
               from (
@@ -1098,6 +1151,9 @@ class Park extends Ork3
         if (($mundane_id = Ork3::$Lib->authorization->IsAuthorized($request[ 'Token' ])) > 0
             && Ork3::$Lib->authorization->HasAuthority($mundane_id, AUTH_PARK, $request[ 'ParkId' ], AUTH_EDIT)
         ) {
+            if (Legend::isLegend((int)($request['MundaneId'] ?? 0))) {
+                return NoAuthorization(Legend::REFUSED);
+            }
             if (!isset($request['KingdomId'])) {
                 if (!isset($request['ParkId'])) {
                     return InvalidParameter('Either ParkId or KingdomId must be set to update officers.');
