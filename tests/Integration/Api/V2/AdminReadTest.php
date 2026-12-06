@@ -415,6 +415,10 @@ final class AdminReadTest extends ApiTestCase
         $charts = array_merge(...array_column($features, 'charts'));
         $this->assertNotEmpty($charts);
         $this->assertContains('pie', array_column($charts, 'type'));
+        foreach (array_merge(...array_column($features, 'links')) as $tile) {
+            $this->assertLessThanOrEqual(500, count($tile['items']), 'a tile is cut to the schema cap however many rows other suites add (T-1)');
+            $this->assertIsBool($tile['truncated']);
+        }
         $this->assertStringNotContainsString("AR{$this->tag}", (string) $r->body, 'no player is named');
         sleep(1);
         $this->assertSame($d['generated_at'], $this->json($this->get('/v2/admin/release-utilization'))['data']['generated_at'], 'a second call within the hour is the cached answer');

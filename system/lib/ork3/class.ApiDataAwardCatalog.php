@@ -25,10 +25,43 @@ class ApiDataAwardCatalog extends Ork3
         'none' => 'none', 'kingdom' => 'kingdom', 'park' => 'park', 'principality' => 'principality', 'bod' => 'bod',
         'other_officer' => 'other-officer',
     ];
+    /**
+     * Catalogue names the domain finds an award by (wave 3D review I-1), so the rows that hold them must keep them and
+     * no other row may take one: `Player::getCustomTitleAwardId` (`Custom Title`, officer_role none), `Award::sharedAwardIds`
+     * and `Award::aliasableAwards` (`Custom Award`, `Custom Title`), and the award-picker grouping in
+     * `Award::GetAwardOptionListHtml` and `AwardExplorer::_awardGroup` (`Defender`, `Master`, `Weaponmaster`,
+     * `Apprentice`, `Esquire`). The one list the checks read; the route descriptions name the same set and a test pins
+     * them to this constant. Add a name here when a new domain rule keys on one.
+     */
+    public const RESERVED_NAMES = ['Custom Title', 'Custom Award', 'Defender', 'Master', 'Weaponmaster', 'Apprentice', 'Esquire'];
+    /** Seconds a caller should wait after a `Busy` answer (the catalogue lock was not granted in time). */
+    public const BUSY_RETRY_AFTER = 5;
+    /** Seconds to wait for the catalogue lock. */
+    private const LOCK_WAIT = 5;
+    /** 409 texts for the reserved names (no "from": `DomainResult::sanitise` drops such text). */
+    private const RESERVED_TAKEN = 'That name is reserved: the site finds a system award by it.';
+    private const RESERVED_HELD = 'This award holds a reserved name the site finds it by,';
 
     public function __construct()
     {
         parent::__construct();
+    }
+
+    /**
+     * Whether `$name` is one of RESERVED_NAMES, ignoring case and runs of whitespace (the column collation is
+     * case-insensitive, and the website trims names).
+     */
+    public static function reserved_name(string $name): bool
+    {
+        $fold = static fn (string $n): string => mb_strtolower(trim((string)preg_replace('/[\s\p{Z}]+/u', ' ', $n)));
+        $want = $fold($name);
+        foreach (self::RESERVED_NAMES as $reserved) {
+            if ($fold($reserved) === $want) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** One award definition, or null. @return array<string,mixed>|null */
@@ -85,17 +118,20 @@ class ApiDataAwardCatalog extends Ork3
 
     /**
      * POST /awards. The name is unique in the catalogue (checked under a named lock so two creates cannot both pass);
-     * a taken name answers status 3 (409). The new id is read back by name (it is unique) and answered in `Detail`.
+     * a taken or reserved name answers status 3 (409); `Busy` when the lock is not granted in time. The new id is read back by name (it is unique) and answered in `Detail`.
      *
      * @param array{name:string,is_ladder:bool,is_title:bool,title_class:int,peerage:string,officer_role:string} $in API values
      * @return array{Status:int,Error:string,Detail:mixed}
      */
     public function create_award(array $in): array
     {
+        if (self::reserved_name((string)$in['name'])) {
+            return $this->fail(3, self::RESERVED_TAKEN);
+        }
         $locks = new ApiNamedLock();
         $lock = ApiNamedLock::lock_name('awardcatalog');
-        if (!$locks->acquire_lock($lock, 5)) {
-            return $this->fail(3, 'The award catalogue is being changed; try again.');
+        if (!$locks->acquire_lock($lock, self::LOCK_WAIT)) {
+            return $this->busy();
         }
         try {
             if ($this->award_name_taken((string)$in['name'])) {
@@ -135,7 +171,9 @@ class ApiDataAwardCatalog extends Ork3
      * already use is refused (status 3): those two decide what a holder is (a knight, an officer), so the change would
      * silently alter existing standing. That check and the UPDATE are check-then-update under the catalogue lock only:
      * a grant of the award (or a Custom Title alias) made by another route between the two is not blocked (M1).
-     * Status 4 when the award does not exist.
+     * An award that holds a reserved name (RESERVED_NAMES) keeps its name, peerage and office (status 3), and no award may
+     * be renamed to a reserved name (status 3). Status 4 when the award does not exist; `Busy` when the lock is not
+     * granted in time.
      *
      * @param array<string,mixed> $changes
      * @return array{Status:int,Error:string,Detail:mixed}
@@ -144,21 +182,32 @@ class ApiDataAwardCatalog extends Ork3
     {
         $locks = new ApiNamedLock();
         $lock = ApiNamedLock::lock_name('awardcatalog');
-        if (!$locks->acquire_lock($lock, 5)) {
-            return $this->fail(3, 'The award catalogue is being changed; try again.');
+        if (!$locks->acquire_lock($lock, self::LOCK_WAIT)) {
+            return $this->busy();
         }
         try {
             $row = $this->award_row($award_id);
             if ($row === null) {
                 return $this->fail(4, 'There is no such award.');
             }
-            if (array_key_exists('name', $changes) && $changes['name'] !== $row['name'] && $this->award_name_taken((string)$changes['name'], $award_id)) {
+            $isReserved = self::reserved_name((string)$row['name']);
+            $renames = array_key_exists('name', $changes) && (string)$changes['name'] !== (string)$row['name'];
+            if ($renames && $isReserved) {
+                return $this->fail(3, self::RESERVED_HELD . ' so it cannot be renamed.');
+            }
+            if ($renames && self::reserved_name((string)$changes['name'])) {
+                return $this->fail(3, self::RESERVED_TAKEN);
+            }
+            if ($renames && $this->award_name_taken((string)$changes['name'], $award_id)) {
                 return $this->fail(3, 'An award with that name already exists.');
             }
             $newPeerage = array_key_exists('peerage', $changes) ? self::PEERAGE[$changes['peerage']] : null;
             $newRole = array_key_exists('officer_role', $changes) ? self::OFFICER_ROLE[$changes['officer_role']] : null;
             $changesStanding = ($newPeerage !== null && strcasecmp($newPeerage, (string)$row['peerage']) !== 0)
                 || ($newRole !== null && strcasecmp($newRole, (string)$row['officer_role']) !== 0);
+            if ($changesStanding && $isReserved) {
+                return $this->fail(3, self::RESERVED_HELD . ' so its peerage and office cannot change.');
+            }
             if ($changesStanding) {
                 $refs = $this->award_references($award_id);
                 $given = $refs['player_awards'] + $refs['kingdom_awards'] + $refs['custom_titles'];
@@ -210,14 +259,36 @@ class ApiDataAwardCatalog extends Ork3
     /**
      * DELETE /awards/{id}. Refused (status 3, the counts in `Detail`) while any kingdom award, player award, court award
      * or recommendation points at it, or a Custom Title names it as its alias; nothing is ever cascaded. The reference test and the delete are ONE statement, so
-     * a grant that lands between a count and the delete cannot be orphaned. Status 4 when the award does not exist.
+     * a grant that lands between a count and the delete cannot be orphaned. It runs under the catalogue lock, which
+     * `ApiDataKingdoms::create_kingdom_award` also takes around its existence check and insert, so a new kingdom award
+     * cannot point at a definition removed in the same moment (wave 3D review minor 2). An award holding a reserved name
+     * is never removed (status 3). Status 4 when the award does not exist; `Busy` when the lock is not granted in time.
      *
      * @return array{Status:int,Error:string,Detail:mixed}
      */
     public function delete_award(int $award_id): array
     {
-        if ($this->award_row($award_id) === null) {
+        $locks = new ApiNamedLock();
+        $lock = ApiNamedLock::lock_name('awardcatalog');
+        if (!$locks->acquire_lock($lock, self::LOCK_WAIT)) {
+            return $this->busy();
+        }
+        try {
+            return $this->delete_locked_($award_id);
+        } finally {
+            $locks->release_all([$lock]);
+        }
+    }
+
+    /** The body of `delete_award`, with the catalogue lock held. @return array{Status:int,Error:string,Detail:mixed} */
+    private function delete_locked_(int $award_id): array
+    {
+        $row = $this->award_row($award_id);
+        if ($row === null) {
             return $this->fail(4, 'There is no such award.');
+        }
+        if (self::reserved_name((string)$row['name'])) {
+            return $this->fail(3, self::RESERVED_HELD . ' so it cannot be removed.');
         }
         $p = DB_PREFIX;
         $this->db->Clear();
@@ -251,6 +322,17 @@ class ApiDataAwardCatalog extends Ork3
             $refs['court_awards'],
             $refs['recommendations']
         ));
+    }
+
+    /**
+     * The lock wait ran out: the caller answers 503 `busy` with Retry-After BUSY_RETRY_AFTER (the API's one convention
+     * for lock contention, agent-instructions/api-v2-standard.md).
+     *
+     * @return array{Status:int,Error:string,Detail:mixed,Busy:bool}
+     */
+    private function busy(): array
+    {
+        return ['Status' => 1, 'Error' => '', 'Detail' => 'The award catalogue is being changed.', 'Busy' => true];
     }
 
     /** @return array{Status:int,Error:string,Detail:mixed} */

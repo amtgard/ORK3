@@ -18,7 +18,7 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'title_class', type: 'integer', description: 'Cosmetic ordering class of titles; higher sorts first.', example: 10, x: ['ork-visibility' => 'public']),
         new OA\Property(property: 'peerage', type: 'string', enum: ['none', 'knight', 'squire', 'man_at_arms', 'page', 'lords_page', 'master', 'paragon', 'apprentice', 'kingdom_level_award'], description: 'The peerage the award belongs to, or none.', example: 'none', x: ['ork-visibility' => 'public']),
         new OA\Property(property: 'officer_role', type: 'string', enum: ['none', 'kingdom', 'park', 'principality', 'bod', 'other_officer'], description: 'The kind of office the award marks, or none.', example: 'none', x: ['ork-visibility' => 'public']),
-        new OA\Property(property: 'deprecated', type: 'boolean', description: 'True when the award is deprecated and should not be offered for new grants.', example: false, x: ['ork-visibility' => 'public']),
+        new OA\Property(property: 'deprecated', type: 'boolean', description: 'True when the award is marked deprecated in the catalogue. Informational: kingdoms that offer it keep offering it and it can still be granted.', example: false, x: ['ork-visibility' => 'public']),
     ]
 )]
 final class Award
