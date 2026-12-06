@@ -58,6 +58,7 @@ final class VisibilityTest extends ApiTestCase
 
     /** "Schema.path" => reason, for properties whose name matches a floor but that are a different thing. */
     private const FLOOR_EXCEPTIONS = [
+        'SelfRegistration.username' => 'the keyless registration body field echoes the NEW account\'s username, chosen by the registrant themselves; it is a request-side field, not a person-level disclosure of another player',
         'EventRsvp.waivered' => 'the RSVP list route is gated to event staff with the attendance capability (catalog section 7), who check waivers at the gate; the property is looser than the player rule but unreachable to anyone else',
     ];
 
@@ -340,7 +341,7 @@ final class VisibilityTest extends ApiTestCase
     {
         // Names that mean a secret or a waiver image. Output schemas only: Session.token (the sign-in response, issued once to
         // its owner) is the single allowed output of a credential and is listed so a second one fails the build.
-        $allowed = ['Session.token' => 'POST /sessions answers the token it just minted, to its owner', 'AttendanceLink.link_token' => 'the sign-in link token an officer shares'];
+        $allowed = ['Session.token' => 'POST /sessions answers the token it just minted, to its owner', 'AttendanceLink.link_token' => 'the sign-in link token an officer shares', 'SelfRegistrationLink.link_token' => 'the QR-code capability, returned only by POST /parks/{id}/self-registration-links to an officer with create authority over that park (there is no list route)'];
         $bad = [];
         foreach (self::responseProperties() as [$schema, $path, $name, $vis, ]) {
             if ($vis === null) {
