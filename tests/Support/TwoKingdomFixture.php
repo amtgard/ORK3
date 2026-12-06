@@ -80,7 +80,10 @@ final class TwoKingdomFixture
         'bonus_credit_category' => "scope_type = 'kingdom' AND scope_id IN (:kingdoms)",
         'bonus_credit' => 'mundane_id IN (:players)',
         'bonus_credit_granter' => 'kingdom_id IN (:kingdoms) OR mundane_id IN (:players)',
+        'bonus_credit_adoption' => 'kingdom_id IN (:kingdoms)',
+        'bonus_credit_kingdom_setting' => 'kingdom_id IN (:kingdoms)',
         'notification' => 'mundane_id IN (:players)',
+        'selfreg_link' => 'park_id IN (:parks)',
     ];
 
     public function __construct(private readonly PDO $pdo)
@@ -230,6 +233,47 @@ final class TwoKingdomFixture
     }
 
     /**
+     * A new object of one kind on side $label, for a write that consumes or changes its target (an archive, a revoke, a
+     * dismissal), so the same request can be refused for strangers and then pass for the right caller without touching
+     * the side's shared objects. `ork_category` and `adopted_ork_category` are Amtgard-wide (`ork`) categories, the only
+     * ones a kingdom adopts. Removed in cleanup().
+     */
+    public function fresh(string $kind, string $label): int
+    {
+        $s = $this->sides[$label];
+        $n = $this->tag . $label . ' ' . bin2hex(random_bytes(3));
+        $category = fn (array $extra): int => $this->fx->insert('bonus_credit_category', $extra + [
+            'scope_type' => 'kingdom', 'scope_id' => $s['kingdom'], 'name' => "$n Credit", 'default_credits' => 1, 'repeatable' => 1,
+            'created_by' => $s['kingdomOfficer'], 'created_at' => '2026-01-01 10:00:00',
+        ]);
+        switch ($kind) {
+            case 'recommendation':
+                return $this->recommendation($s, $s['member'], $s['author']);
+            case 'dismissed_recommendation':
+                $id = $this->recommendation($s, $s['member'], $s['author']);
+                $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'recommendations SET deleted_at = ?, deleted_by = ? WHERE recommendations_id = ?')->execute(['2026-02-01 10:00:00', $s['author'], $id]);
+                return $id;
+            case 'bonus_category':
+                return $category([]);
+            case 'archived_category':
+                return $category(['archived_by' => $s['kingdomOfficer'], 'archived_at' => '2026-02-01 10:00:00']);
+            case 'ork_category':
+            case 'adopted_ork_category':
+                $id = $category(['scope_type' => 'ork', 'scope_id' => 0, 'created_by' => $this->admin]);
+                if ($kind === 'adopted_ork_category') {
+                    $this->fx->insert('bonus_credit_adoption', ['category_id' => $id, 'kingdom_id' => $s['kingdom'], 'adopted_by' => $s['kingdomOfficer'], 'adopted_at' => '2026-01-01 10:00:00']);
+                }
+                return $id;
+            case 'bonus_credit':
+                return $this->fx->insert('bonus_credit', [
+                    'mundane_id' => $s['member'], 'class_id' => 1, 'credits' => 1, 'credit_date' => '2026-03-01', 'category_id' => $s['bonus_category'],
+                    'note' => '', 'granted_by' => $s['kingdomOfficer'], 'granted_at' => '2026-03-01 10:00:00',
+                ]);
+        }
+        throw new InvalidArgumentException("no fresh $kind");
+    }
+
+    /**
      * A kingdom Q that keeps its recommendations private (`AwardRecsPublic` 0), with a park, a plain member, a recipient,
      * a kingdom award and one recommendation of the recipient by the member. Removed in cleanup().
      *
@@ -324,6 +368,14 @@ final class TwoKingdomFixture
                 "DELETE FROM {$p}notification WHERE mundane_id IN ($in)",
                 "DELETE FROM {$p}attendance WHERE mundane_id IN ($in)",
                 "DELETE FROM {$p}danger_audit WHERE entity = 'Player' AND entity_id IN ($in)",
+                // Phase 3 writes (bonus credits, self-registration links) the API made in the fixture's scopes.
+                "DELETE FROM {$p}bonus_credit WHERE mundane_id IN ($in)",
+                "DELETE FROM {$p}bonus_credit_granter WHERE mundane_id IN ($in) OR kingdom_id IN ({$ids[':kingdoms']})",
+                "DELETE FROM {$p}bonus_credit_adoption WHERE kingdom_id IN ({$ids[':kingdoms']})",
+                "DELETE FROM {$p}bonus_credit_kingdom_setting WHERE kingdom_id IN ({$ids[':kingdoms']})",
+                "DELETE FROM {$p}bonus_credit WHERE category_id IN (SELECT category_id FROM {$p}bonus_credit_category WHERE scope_type = 'kingdom' AND scope_id IN ({$ids[':kingdoms']}))",
+                "DELETE FROM {$p}bonus_credit_category WHERE scope_type = 'kingdom' AND scope_id IN ({$ids[':kingdoms']})",
+                "DELETE FROM {$p}selfreg_link WHERE park_id IN ({$ids[':parks']})",
             ] as $sql) {
                 $this->pdo->exec($sql);
             }
