@@ -5,7 +5,9 @@
  * dispatched v1 call, alongside the untouched ork_api_tally write.
  *
  * Client comes from V1ClientLabel (same-origin website calls are 'ORK-Web').
- * The key is 0 unless an earlier hook put one in V1Hooks context 'key_id'.
+ * The key is 0 unless an earlier hook put one in V1Hooks context 'key_id'; the
+ * status is the hook outcome unless a refusing hook put the real HTTP status
+ * (401, 429) in context 'http_status'.
  * Registered last so it can see what the other hooks resolved.
  */
 class V1UsageHook
@@ -21,7 +23,7 @@ class V1UsageHook
                 (int)V1Hooks::context('key_id', 0),
                 V1ClientLabel::resolve($_SERVER),
                 $class . '/' . $method,
-                $outcome,
+                (int)V1Hooks::context('http_status', 0) ?: $outcome,
                 (int)round(max(0, $seconds) * 1000)
             );
         } catch (Throwable $e) {

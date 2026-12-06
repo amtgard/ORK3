@@ -8,13 +8,17 @@
  * presented ork_ key is verified with ApiKey::verify_key:
  *
  *   valid            the key id goes into V1Hooks context 'key_id' (so the usage
- *                    hook attributes the call) and the key's per-minute limit
- *                    is applied, in the same bucket the v2 API uses;
+ *                    hook attributes the call, a limited one included) and the
+ *                    key's per-minute limit is applied, in the same bucket the
+ *                    v2 API uses;
  *   not valid        HTTP 401 and a bridge error envelope, ClassCode 7
  *                    'Invalid API key' (unknown, malformed, wrong secret,
  *                    pending, revoked, suspended and expired alike, so the
  *                    response does not say which);
  *   over the limit   HTTP 429 and ClassCode 8 'API key rate limit exceeded'.
+ *
+ * A refusal puts its HTTP status in V1Hooks context 'http_status', so usage
+ * rows count it as a 401 or a 429.
  *
  * The envelope also carries Success=false and Detail so a JSONService caller
  * (which echoes the envelope as is) gets its usual error shape. The raw key is
@@ -44,6 +48,7 @@ class V1KeyCheck
     public function before_dispatch(string $class, string $method): ?array
     {
         V1Hooks::setContext('key_id', 0);
+        V1Hooks::setContext('http_status', 0);
         $presented = trim((string)($_SERVER['HTTP_X_ORK_KEY'] ?? ''));
         if (strncmp($presented, self::HEADER_PREFIX, strlen(self::HEADER_PREFIX)) !== 0) {
             return null;
@@ -56,11 +61,12 @@ class V1KeyCheck
         if ($id <= 0) {
             return $this->refuse(401, self::CLASS_CODE_INVALID, self::MESSAGE_INVALID);
         }
+        // A valid key's calls are its own, the limited ones included (as on v2).
+        V1Hooks::setContext('key_id', $id);
         $retry = $this->overLimit($key, $id);
         if ($retry !== null) {
             return $this->refuse(429, self::CLASS_CODE_LIMITED, self::MESSAGE_LIMITED, $retry);
         }
-        V1Hooks::setContext('key_id', $id);
         try {
             (new ApiKey())->touch_last_used($id, substr((string)($_SERVER['HTTP_X_ORK_CLIENT'] ?? ''), 0, 40));
         } catch (Throwable $e) {
@@ -116,6 +122,8 @@ class V1KeyCheck
 
     private function refuse(int $http, int $classCode, string $message, ?int $retryAfter = null): array
     {
+        // The usage hook records the real status (401 or 429), not the generic 400.
+        V1Hooks::setContext('http_status', $http);
         try {
             if (!headers_sent()) {
                 http_response_code($http);

@@ -70,6 +70,31 @@ final class V1DeprecationHeadersTest extends TestCase
             $this->assertArrayNotHasKey('deprecation', $r['headers'], $name);
             $this->assertArrayNotHasKey('link', $r['headers'], $name);
             $this->assertArrayNotHasKey('sunset', $r['headers'], $name);
+            $this->assertArrayNotHasKey('access-control-expose-headers', $r['headers'], $name);
+        }
+    }
+
+    /**
+     * V-12: a cross-origin browser client (mORK's WebView) can read a response
+     * header only when the response names it in Access-Control-Expose-Headers.
+     * nginx adds CORS headers to preflights only, so the hook sends it.
+     */
+    public function testBrowserClientsMayReadTheHeaders(): void
+    {
+        foreach ($this->calls() as $name => [$entry, $query]) {
+            $r = V1Harness::http($entry, $query, 'GET', '', self::SET);
+            $this->assertSame('Deprecation, Link', $r['headers']['access-control-expose-headers'] ?? null, $name);
+        }
+    }
+
+    /** V-12: a call refused by a hook (invalid ork_ key) is still a v1 response and carries the headers. */
+    public function testRefusedCallCarriesTheHeaders(): void
+    {
+        foreach ($this->calls() as $name => [$entry, $query]) {
+            $r = V1Harness::http($entry, $query, 'GET', '', self::SET + ['HTTP_X_ORK_KEY' => 'ork_garbage', 'V1_OUTPUT_BUFFERING' => '0']);
+            $this->assertSame(401, $r['status'], $name);
+            $this->assertSame('@1800000000', $r['headers']['deprecation'] ?? null, $name);
+            $this->assertArrayNotHasKey('sunset', $r['headers'], $name);
         }
     }
 }

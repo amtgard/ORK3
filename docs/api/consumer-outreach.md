@@ -15,9 +15,11 @@ only, window 2026-09-25 to 2026-12-03, about 10 weeks). The dev DB is a
 production backup, so the shape is representative but not exact. Client labels
 come from the self-declared `X-ORK-Client` header; labels such as "Chrome on
 Windows" are browsers on the ORK website, not API consumers, and are left out.
-Successor operations come from `orkservice/Api/generated/v1-map.json`
-(operationIds; paths from catalog section 21). **Task W-27 will refine the map,
-so re-run the comparison before sending.**
+Successor operations come from the final `orkservice/Api/generated/v1-map.json`
+(after task W-27), with methods, paths, scopes and access resolved from
+`orkservice/Api/spec/openapi.v2.json`. Paths are written relative to the v2
+base (`/players/{id}` means `https://ork.amtgard.com/api/v2/players/{id}`).
+Re-run the comparison only if the map is regenerated before sending.
 
 ## 1. Cross-cutting content
 
@@ -32,9 +34,8 @@ so re-run the comparison before sending.**
   player's own Bearer token from `POST /sessions`.
 - Visibility is tightened to website parity (U11): usernames, dues and waiver
   flags only for a logged-in officer or the player; real names and emails only
-  for a logged-in viewer when the player opted in. A consumer that read these
-  anonymously from v1 will see them disappear. The migration guide lists the
-  differences method by method.
+  for a logged-in viewer when the player opted in. The migration guide lists
+  the field differences method by method.
 - Keep sending `X-ORK-Client: <App>/<version>` so usage is attributed.
 
 ### 1.2 Pointers
@@ -139,8 +140,9 @@ tool; consider a short personal note rather than the template.
 ## 3. Per consumer
 
 Method names are `Class/Method`; counts are calls in the window. "v2" gives the
-operationId from `v1-map.json` and the route from the catalog. Scopes follow
-the catalog (`-` is public, no key required).
+operationId from `v1-map.json` and the route from the v2 spec. Scopes follow
+the operation's `x-ork-scope` in the spec ("public" means no key required;
+"signed-in" means the spec's `security` needs a Bearer token as well as a key).
 
 ### 3.1 mORK (iOS and Android app)
 
@@ -153,24 +155,25 @@ First party; handle by direct conversation. Calls (iOS + Android + unlabelled):
 | Player/GetPlayer | 15,000 | `getPlayer`, GET `/players/{id}` (`players:read`) |
 | SearchService/Event | 15,000 | `listEvents`, GET `/events?q=` (public) |
 | Park/GetParkDays | 14,900 | `listParkDays`, GET `/parks/{id}/days` (public) |
-| Authorization/GetAuthorizations | 14,800 | `listMyAuthorizations`, GET `/me/authorizations` |
+| Authorization/GetAuthorizations | 14,800 | `listMyAuthorizations`, GET `/me/authorizations` (`account`, signed-in) |
 | Player/GetPlayerClasses | 14,800 | `listPlayerClasses`, GET `/players/{id}/classes` (`players:read`) |
 | Player/AwardsForPlayer | 14,800 | `listPlayerAwards`, GET `/players/{id}/awards` (`players:read`, paginated) |
-| Report/Guilds | 14,800 | `listReportsGuilds`, GET `/reports/guilds` |
-| Report/UnitSummary | 14,700 | `listReportsUnitSummary`, GET `/reports/unit-summary` |
+| Report/Guilds | 14,800 | `listReportsGuilds`, GET `/reports/guilds` (`reports:read`, signed-in) |
+| Report/UnitSummary | 14,700 | `listReportsUnitSummary`, GET `/reports/unit-summary` (public) |
 | SearchService/Player | 13,300 | `listPlayers`, GET `/players?q=` (`players:read`) |
 | Authorization/Authorize | 12,000 | `createSession`, POST `/sessions` (`account`) |
-| Attendance/AddAttendance | 3,900 | `createAttendance`, POST `/attendance` (`attendance:write`, idempotency key required) |
+| Attendance/AddAttendance | 3,900 | `createAttendance`, POST `/attendance`; or, for an event occurrence, `createEventOccurrenceAttendance`, POST `/events/{id}/occurrences/{occurrence_id}/attendance` (`attendance:write`, signed-in, idempotency key required) |
 | Report/AttendanceForDate | 2,300 | `listParkAttendance`, GET `/parks/{id}/attendance?date=` (`attendance:read`) |
-| Kingdom/GetKingdoms, GetKingdomDetails, GetParks | 2,200 | `listKingdoms`, `getKingdom`, `listKingdomParks` (public) |
+| Kingdom/GetKingdoms, GetKingdomDetails, GetParks | 2,200 | `listKingdoms` GET `/kingdoms`, `getKingdom` GET `/kingdoms/{id}`, `listKingdomParks` GET `/kingdoms/{id}/parks` (public) |
 | Park/GetParkShortInfo, GetParkDetails | 350 | `getPark`, GET `/parks/{id}` (public) |
-| Attendance/RemoveAttendance, SetAttendance | 80 | `deleteAttendance`, `updateAttendance` (`attendance:write`) |
-| Report/RecentParkAttendees, AttendanceForEvent | 70 | `listParkRecentAttendees`, `listEventOccurrenceAttendance` (`attendance:read`) |
-| Player/SetImage, UpdatePlayer | 30 | `setPlayerImage`, `updatePlayer` (`players:write`) |
+| Attendance/RemoveAttendance, SetAttendance | 80 | `deleteAttendance` DELETE `/attendance/{id}`, `updateAttendance` PATCH `/attendance/{id}` (`attendance:write`, signed-in) |
+| Report/RecentParkAttendees, AttendanceForEvent | 70 | `listParkRecentAttendees` GET `/parks/{id}/attendance/recent-attendees`, `listEventOccurrenceAttendance` GET `/events/{id}/occurrences/{occurrence_id}/attendance` (`attendance:read`) |
+| Player/SetImage, UpdatePlayer | 30 | `setPlayerImage` PUT `/players/{id}/image` (`media:write`, signed-in), `updatePlayer` PATCH `/players/{id}` (`players:write`, signed-in) |
 
 Key: one publishable key per platform build, origin locks not applicable to
 native apps, scopes `players:read attendance:read attendance:write
-players:write account`. Player-level calls use the player's Bearer token.
+players:write media:write reports:read account`. Player-level calls use the
+player's Bearer token (the guild report is signed-in only in v2).
 Notes: attendance and awards are paginated in v2; the token-rotation caveat
 applies to the sign-in loop (12,000 Authorize calls is the largest rotation
 exposure). Plan a staged rollout through an app release, not a server change.
@@ -186,16 +189,18 @@ First party. About 138,000 of 142,100 calls are `Report/AttendanceForDate`
 | Player/AttendanceForPlayer | 1,900 | `listPlayerAttendance` (paginated) |
 | Player/AwardsForPlayer | 970 | `listPlayerAwards` (paginated) |
 | Player/GetPlayerClasses, GetPlayer | 510 | `listPlayerClasses`, `getPlayer` |
-| Report/AttendanceSummary | 210 | `listReportsAttendanceSummary` |
+| Report/AttendanceSummary | 210 | `listReportsAttendanceSummary`, GET `/reports/attendance-summary` (public) |
 | Kingdom/GetParks, GetKingdoms | 320 | `listKingdomParks`, `listKingdoms` |
 | SearchService/Player, Event | 80 | `listPlayers`, `listEvents` |
 | Report/GetPlayerRoster | 23 | `listKingdomPlayers`, `listParkPlayers` (`reports:read`, paginated) |
-| Report/Guilds, UnitSummary, ClassMasters | 21 | `listReportsGuilds`, `listReportsUnitSummary`, `listReportsClassMasters` |
+| Report/Guilds, UnitSummary, ClassMasters | 21 | `listReportsGuilds` GET `/reports/guilds` (`reports:read`, signed-in), `listReportsUnitSummary` GET `/reports/unit-summary` (public), `listReportsClassMasters` GET `/reports/class-masters` (`reports:read`, signed-in) |
 | Event/GetEvents, GetEvent, GetEventDetails | 17 | `listEvents`, `getEvent`, `listEventOccurrences` |
-| about 20 long-tail reads (reports, unit, heraldry, park, kingdom lookups) | under 60 combined | see `v1-map.json` (`Park/PlayAmtgard` -> `listParksNearby`; `Event/PlayAmtgard` has no mapped successor yet, ask W-27) |
+| about 20 long-tail reads (reports, unit, heraldry, park, kingdom lookups) | under 60 combined | see `v1-map.json`; for example `Park/PlayAmtgard` -> `listParksNearby`, GET `/parks/nearby` (public) and `Event/PlayAmtgard` -> `listEventsNearby`, GET `/events/nearby` (`account`, signed-in) |
 
-Key: publishable (browser), scopes `players:read attendance:read reports:read`;
-set the allowed origin to the jsork host. Note the very high volume on one
+Key: publishable (browser), scopes `players:read attendance:read reports:read`
+(add `account` if it keeps the nearby-events lookup); set the allowed origin
+to the jsork host. The guild and class-master reports and nearby events need a
+signed-in player's Bearer token in v2; without one, drop those calls. Note the very high volume on one
 route: ask whether the per-park-per-date fan-out can be replaced by fewer calls
 before sizing its rate limit (publishable keys default to 300/min and 100,000
 per day, 5,000 per IP per day on person-level routes).
@@ -250,12 +255,14 @@ IdpIntegration/ValidateClaimOrkCode 19; Attendance/CreateAttendanceLink 1.
 | Authorization/Authorize | `createSession` |
 | SearchService/Player, Player/GetPlayer | `listPlayers`, `getPlayer` (`players:read`) |
 | Park/GetParkShortInfo | `getPark` (public) |
-| Attendance/CreateAttendanceLink | `createAttendanceLink` (`attendance:write`, officer) |
+| Attendance/CreateAttendanceLink | `createAttendanceLink`, POST `/attendance-links` (`attendance:write`, officer, signed-in) |
 
 Key: **secret** key with `idp:integration` plus `players:read account` (that
-scope can never be held by a publishable key), IP allow-list on the IdP host.
-`Authorization/AuthorizeIdp` has no entry in the generated v1 map; confirm
-the intended v2 path with the project owner before this message goes out.
+scope can never be held by a publishable key), IP allow-list on the IdP host;
+add `attendance:write` only if the IdP still creates attendance links (1 call
+in the window). `Authorization/AuthorizeIdp` has **no successor**: it has no
+entry in the final v1 map and no v2 operation replaces it. Decide with the
+project owner how the IdP signs players in on v2 before this message goes out.
 
 **IdP outreach note (V-11, include in the direct message).** The IdP's client
 (`OrkService.php:388` in the IdP codebase) must decide a login or claim result
@@ -290,10 +297,10 @@ public. The draft rule applies: unpublished events return 404 in v2.
 | Court of Blades and Banners | 740 | Heraldry/GetHeraldryUrl 696, Authorize 18, DestroySession 13, Player/GetPlayer 13 | `getKingdomHeraldry`, `getParkHeraldry`, `getPlayerHeraldry`, `getUnitHeraldry`, `getEventHeraldry` (GET `/{entity}/{id}/heraldry`), `createSession`, `deleteCurrentSession`, `getPlayer` | Publishable; `players:read account`. Heraldry URLs come back as `{has_heraldry, url}`; `has_heraldry` is true only if the file exists. |
 | AmtBot | 418 | Player/GetPlayer 122, Kingdom/GetKingdomDetails 121, Park/GetParkDetails 121, SearchService/Player 31, GetPlayerClasses 19, GetKingdoms 4 | `getPlayer`, `getKingdom`, `getPark`, `listPlayers`, `listPlayerClasses`, `listKingdoms` | Secret; `players:read`. |
 | Field Marshal | 324 | SearchService/Player 102, Report/GetActivePlayers 68, Player/AwardsForPlayer 51, Authorize 42, Kingdom/GetParks 34, DestroySession 16, Player/AddAwardRecommendation 11 | `listPlayers`, `listReportsActivePlayers`, `listPlayerAwards`, `createSession`, `listKingdomParks`, `deleteCurrentSession`, `createRecommendation` | Secret; `players:read reports:read recommendations:write account`. Active-players is members-only on the website (U-P2-1): v2 needs a player token and hides dues and waiver flags from non-officers. |
-| GuardBuilder | 162 | Player/AwardsForPlayer 24, GetPlayer 24, GetPlayerClasses 24, Park/GetParkShortInfo 24, SearchService/Player 20, Report/UnitSummary 18, Report/GetVotingRules 14, Report/GetVotingEligibleForPlayer 14 | `listPlayerAwards`, `getPlayer`, `listPlayerClasses`, `getPark`, `listPlayers`, `listReportsUnitSummary`, GET `/reference/voting-rules` or `/kingdoms/{id}/voting-rules` (`GetVotingRules` is not in the map; W-27), `getPlayerVotingEligibility` | Publishable or secret; `players:read`. |
+| GuardBuilder | 162 | Player/AwardsForPlayer 24, GetPlayer 24, GetPlayerClasses 24, Park/GetParkShortInfo 24, SearchService/Player 20, Report/UnitSummary 18, Report/GetVotingRules 14, Report/GetVotingEligibleForPlayer 14 | `listPlayerAwards`, `getPlayer`, `listPlayerClasses`, `getPark`, `listPlayers`, `listReportsUnitSummary`, `listVotingRules` GET `/reference/voting-rules` or `getKingdomVotingRules` GET `/kingdoms/{id}/voting-rules` (both public), `getPlayerVotingEligibility` GET `/players/{id}/voting-eligibility` (`players:read`) | Publishable or secret; `players:read`. |
 | FORK | 29 | Park/GetParkShortInfo 7, Player/GetPlayer 7, Authorize 6, DestroySession 3, officers 6 | `getPark`, `getPlayer`, `createSession`, `deleteCurrentSession`, `listKingdomOfficers`/`listParkOfficers` | Secret; `players:read account`. |
 | SkyPainter | 22 | Report/GetVotingEligible 22 | `listReportsVotingEligible`, GET `/reports/voting-eligible` (`reports:read`, officer scope check; officer-tier) | Secret; `reports:read`. Requires an officer's token for the chosen scope. |
-| larpstats.com | 1 | Kingdom/GetKingdomByAbbreviation 1 | No successor in the map; use GET `/kingdoms?q=` and match the abbreviation (confirm with W-27) | Public; key optional. One call only: probably a one-off. |
+| larpstats.com | 1 | Kingdom/GetKingdomByAbbreviation 1 | `listKingdoms`, GET `/kingdoms?q=` (public; `q` matches the kingdom name or abbreviation, so pick the exact abbreviation from the results) | Public; key optional. One call only: probably a one-off. |
 | ORK-Signin-Bot | 1 | Authorization/Authorize 1 | `createSession` | Secret; `account attendance:write`. Likely a test. |
 
 Not contacted: browser user agents (Chrome, Firefox, Safari, Edge, Opera, the
@@ -303,9 +310,9 @@ website itself and search engines, not API consumers.
 ## 4. Before sending
 
 1. Fill in contacts (all marked TBD) and decide sender and channel.
-2. Re-run the method comparison against the final `v1-map.json` after W-27,
-   and fix the two gaps noted above (`Authorization/AuthorizeIdp`,
-   `Report/GetVotingRules`, `Kingdom/GetKingdomByAbbreviation`, `Event/PlayAmtgard`).
+2. The method comparison was re-run against the final `v1-map.json` (after
+   W-27). One gap remains: `Authorization/AuthorizeIdp` has no v2 successor
+   (section 3.5); settle the IdP sign-in path before the IdP message goes out.
 3. Confirm `ApiDocs/migration` is live and the field-difference list (V-09)
    covers each method named here.
 4. Re-check the final text for dates: there must be none (U2).

@@ -188,6 +188,26 @@ final class ApiDocsPagesTest extends TestCase
         }
     }
 
+    /**
+     * V-12: v1-map.json also names domain, model and AJAX methods (x-ork-replaces) that were never
+     * v1 endpoints (e.g. Court/StageAward). Neither list calls them v1 methods.
+     */
+    public function testOnlyMethodsCallableOnV1AreListed(): void
+    {
+        $map = json_decode((string)file_get_contents(DIR_SERVICE . 'Api/generated/v1-map.json'), true);
+        $this->assertArrayHasKey('Court/StageAward', $map, 'fixture: a mapped method that is not a v1 endpoint');
+        $frozen = array_flip((include DIR_SERVICE . 'Json/v1-methods.frozen.php')['methods']);
+        $m = self::model();
+        foreach (['legacy' => $m->legacy_rows([]), 'mapping' => $m->mapping_rows()] as $list => $rows) {
+            $this->assertNotSame([], $rows, $list);
+            foreach ($rows as $row) {
+                $callable = isset($frozen[strtolower($row['method'])])
+                    || preg_match('#^(Search|Live|Weather|EraPhoenice)/#', $row['method']) === 1;
+                $this->assertTrue($callable, "$list list names {$row['method']}, which is not a v1 endpoint");
+            }
+        }
+    }
+
     public function testMultiOperationMethodListsEverySuccessor(): void
     {
         $by = array_column(self::model()->mapping_rows(), null, 'method');

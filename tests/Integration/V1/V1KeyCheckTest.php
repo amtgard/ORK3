@@ -181,6 +181,42 @@ final class V1KeyCheckTest extends TestCase
         $this->assertSame(42, $this->call(null)['json']['Result']['Answer']);
     }
 
+    /** V-12: a rate-limited call is a 429 under its key in ork_api_usage, as on v2, not a 400 under key 0. */
+    public function testRateLimitedCallIsRecordedAs429UnderTheKey(): void
+    {
+        $limited = $this->kf->seedApiKey(['rate_per_minute' => 1]);
+        $id = (int)$limited['row']['api_key_id'];
+        $this->assertSame(42, $this->call($limited['key'])['json']['Result']['Answer']);
+        V1KeyProbe::$ran = 0;
+        $this->assertRefused($this->call($limited['key']), 8, 'API key rate limit exceeded');
+        http_response_code(200);
+        $this->db->Clear();
+        $this->db->c = $this->client;
+        $this->db->k = $id;
+        $rs = $this->db->DataSet('SELECT COALESCE(SUM(calls),0) AS calls, COALESCE(SUM(limited_429),0) AS l, COALESCE(SUM(errors_4xx),0) AS e4 FROM '
+            . DB_PREFIX . 'api_usage WHERE client = :c AND api_version = 1 AND api_key_id = :k');
+        $this->assertTrue($rs->Next());
+        $this->assertSame(2, (int)$rs->calls);
+        $this->assertSame(1, (int)$rs->l, 'the refusal counts as limited (429)');
+        $this->assertSame(0, (int)$rs->e4);
+    }
+
+    /** V-12: a JSONService call refused by the key check is recorded, as the bridge's refusal is. */
+    public function testJsonServiceRefusalIsRecorded(): void
+    {
+        $_SERVER['HTTP_X_ORK_KEY'] = 'ork_garbage';
+        $_SERVER['HTTP_X_ORK_CLIENT'] = $this->client;
+        V1Harness::service('Search', ['Action' => 'Search/Kingdom', 'name' => 'x', 'Token' => '']);
+        unset($_SERVER['HTTP_X_ORK_CLIENT']);
+        $this->db->Clear();
+        $this->db->c = $this->client;
+        $rs = $this->db->DataSet('SELECT COALESCE(SUM(calls),0) AS calls, COALESCE(SUM(errors_4xx),0) AS e4 FROM '
+            . DB_PREFIX . "api_usage WHERE client = :c AND api_version = 1 AND api_key_id = 0 AND endpoint = 'Search/Kingdom'");
+        $this->assertTrue($rs->Next());
+        $this->assertSame(1, (int)$rs->calls);
+        $this->assertSame(1, (int)$rs->e4);
+    }
+
     public function testJsonServiceGetsAJsonErrorAndNoPayload(): void
     {
         $_SERVER['HTTP_X_ORK_KEY'] = 'ork_garbage';

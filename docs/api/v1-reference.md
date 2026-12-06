@@ -50,6 +50,9 @@ When the bridge itself refuses a call, `Code` is `2` and `ClassCode` says why:
 | 5 | `call` is not of the form `Class/Method` |
 | 6 | The method name is not callable over HTTP |
 | 7 | The presented `ork_` API key is invalid, revoked, suspended or expired (HTTP 401) |
+| 8 | The presented `ork_` API key is over its per-minute rate limit (HTTP 429, with `Retry-After`) |
+
+The two key refusals (7 and 8) also carry `"Success": false` and `"Detail"` with the same message, so a JSON service caller gets its usual error document.
 
 ## JSON services
 
