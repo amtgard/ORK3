@@ -265,13 +265,12 @@ class ApiUsage extends Ork3
         }
 
         // Audit-driven rules.
-        $d = fn (string $sql, array $p) => $this->rows($sql, $p);
-        foreach ($d('SELECT api_key_id, COUNT(*) AS n, COALESCE(SUM(GREATEST(1, CAST(COALESCE(JSON_VALUE(detail, \'$.count\'), 1) AS UNSIGNED))), 0) AS hits, MAX(created_at) AS at FROM ' . DB_PREFIX . 'api_audit '
+        foreach ($this->rows('SELECT api_key_id, COUNT(*) AS n, COALESCE(SUM(GREATEST(1, CAST(COALESCE(JSON_VALUE(detail, \'$.count\'), 1) AS UNSIGNED))), 0) AS hits, MAX(created_at) AS at FROM ' . DB_PREFIX . 'api_audit '
             . 'WHERE event = \'origin.denied\' AND created_at >= :since AND api_key_id > 0 GROUP BY api_key_id', ['since' => $since24]) as $r) {
             $add('origin_denied', 'medium', (int)$r['api_key_id'], 0, (int)$r['hits'] . ' call(s) refused for a disallowed origin in the last 24 hours.', (string)$r['at']);
         }
         $cut = gmdate('Y-m-d H:i:s', $now - self::ATTN_SECRET_IN_BROWSER_DAYS * 86400);
-        foreach ($d('SELECT api_key_id, MAX(created_at) AS at FROM ' . DB_PREFIX . 'api_audit WHERE event = \'key.secret_in_browser\' AND created_at >= :since AND api_key_id > 0 GROUP BY api_key_id', ['since' => $cut]) as $r) {
+        foreach ($this->rows('SELECT api_key_id, MAX(created_at) AS at FROM ' . DB_PREFIX . 'api_audit WHERE event = \'key.secret_in_browser\' AND created_at >= :since AND api_key_id > 0 GROUP BY api_key_id', ['since' => $cut]) as $r) {
             $id = (int)$r['api_key_id'];
             $rotated = false;
             foreach ($keys as $k) {
@@ -283,7 +282,7 @@ class ApiUsage extends Ork3
                 $add('secret_in_browser', 'high', $id, 0, 'A secret key was used from a browser. Rotate it.', (string)$r['at']);
             }
         }
-        foreach ($d('SELECT api_key_id, detail, MAX(created_at) AS at FROM ' . DB_PREFIX . 'api_audit WHERE event = \'auth.login_failed\' AND created_at >= :since '
+        foreach ($this->rows('SELECT api_key_id, detail, MAX(created_at) AS at FROM ' . DB_PREFIX . 'api_audit WHERE event = \'auth.login_failed\' AND created_at >= :since '
             . 'AND detail LIKE \'%"threshold":%\' GROUP BY api_key_id, detail', ['since' => $since24]) as $r) {
             $det = json_decode((string)$r['detail'], true);
             $kind = is_array($det) ? (string)($det['threshold'] ?? '') : '';
@@ -293,7 +292,7 @@ class ApiUsage extends Ork3
                 $add('login_failures_site', 'high', 0, 0, 'Failed API sign-ins across the whole site passed ' . (int)($det['limit'] ?? 0) . ' in an hour.', (string)$r['at']);
             }
         }
-        foreach ($d('SELECT actor_mundane_id, DATE_FORMAT(created_at, \'%Y-%m-%d %H:00\') AS hr, SUM(GREATEST(1, CAST(COALESCE(JSON_VALUE(detail, \'$.count\'), 1) AS UNSIGNED))) AS n FROM ' . DB_PREFIX . 'api_audit '
+        foreach ($this->rows('SELECT actor_mundane_id, DATE_FORMAT(created_at, \'%Y-%m-%d %H:00\') AS hr, SUM(GREATEST(1, CAST(COALESCE(JSON_VALUE(detail, \'$.count\'), 1) AS UNSIGNED))) AS n FROM ' . DB_PREFIX . 'api_audit '
             . 'WHERE event = \'authz.denied_burst\' AND created_at >= :since AND actor_mundane_id > 0 GROUP BY actor_mundane_id, hr HAVING n > ' . self::ATTN_DENIED_BURST_PER_HOUR
             . ' ORDER BY n DESC', ['since' => $since24]) as $r) {
             $add('denied_burst', 'high', 0, (int)$r['actor_mundane_id'], (int)$r['n'] . ' permission refusals in the hour from ' . $this->human($r['hr']) . ' (id-walking, or a compromised account).', (string)$r['hr']);
@@ -398,6 +397,7 @@ class ApiUsage extends Ork3
             $out[] = $rs->CurrentFieldSet();
         }
         return $out;
+    }
 
     /**
      * Distinct v1 endpoint names ("Class/Method") with any recorded call in the last $days days,
