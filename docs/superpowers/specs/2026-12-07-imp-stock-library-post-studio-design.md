@@ -101,10 +101,39 @@ The upload form is one page with the photo preview on top and the release sectio
 
 ### Tags and search
 
-- One global tag vocabulary: a tag table plus a photo–tag join table.
+**Vocabulary.** One global tag vocabulary: a tag table plus a photo–tag join table.
+- *My call:* tags are stored lowercase and trimmed, with inner spaces turned into hyphens (`ditch battle` becomes `ditch-battle`), so near-duplicates collapse on entry.
+
+**Tag input (user-decided)** is used on upload and on photo edit:
+- As the user types, a dropdown lists matching existing tags.
+- If nothing matches exactly, the last option is **Create "…"**.
+- **Enter** adds the highlighted tag, or creates the typed one, as a removable chip. The input then clears and keeps focus, so the user can keep typing the next tag.
+- Backspace on an empty input removes the last chip.
+- Built on the project's custom `kn-ac-results` dropdown pattern (never jQuery UI). Fully keyboard-operable.
+- The same input, without the create option, is the tag filter in library search.
+
+**Tag management in ORK Admin (user-decided).** ORK admins only. A DataTables list of every tag with its photo count, supporting:
+- **rename**, which merges automatically if the new name already exists;
+- **delete**, singly or in bulk; this removes the tag from its photos and never deletes the photos;
+- **merge**: select several tags, pick or type the surviving tag, and every photo ends up tagged once with the survivor;
+- a filter for **unused** tags (0 photos), for bulk cleanup.
+
+Every tag admin action is logged.
+
+**Starting set (user-decided: 50 tags, seeded by the migration):**
+
+| Group | Tags |
+|---|---|
+| Fighting | `swordfighting`, `spellball`, `archery`, `shield`, `polearm`, `florentine`, `single-combat`, `melee`, `ditch-battle`, `battlegame`, `class-battle`, `quest`, `tournament`, `flag-capture` |
+| Classes | `warrior`, `barbarian`, `monk`, `scout`, `assassin`, `paladin`, `anti-paladin`, `druid`, `healer`, `wizard`, `bard`, `monster`, `reeve` |
+| Arts & sciences | `arts-and-sciences`, `garb`, `armor`, `weapon-making`, `sewing`, `leatherwork`, `crafting`, `performance`, `music`, `heraldry` |
+| Ceremony & society | `court`, `awards`, `knighting`, `coronation`, `midreign`, `feast` |
+| Gatherings & shots | `park-day`, `camping`, `newcomers`, `demo`, `group-photo`, `action-shot`, `portrait` |
+
+**Search.**
 - The library grid shows thumbnails, newest first, paginated.
 - One search box matches title, tags, description and photographer credit.
-- Filters: license; owner level (Amtgard / kingdom / park); "uploaded by me".
+- Filters: tags; license; owner level (Amtgard / kingdom / park); "uploaded by me".
 - Results are always limited to what the working scope can see.
 
 ### Takedowns
@@ -152,7 +181,7 @@ Reports can only come from inside the ORK (user-decided). There is no public or 
 **Frame options:**
 - Badge: on/off and left/right flip.
 - **Badge source:** the working scope's heraldry (kingdom or park); Amtgard scope uses `assets/images/clippy_large.png` (the phoenix).
-- Banner color: defaults to the scope's kingdom `AtlasColor` if one is set, otherwise a deep navy. *My call:* `FE7569`, the salmon default that every kingdom is created with (`class.Kingdom.php` ~L431), counts as **not set**, so only a kingdom that actually chose a color gets it on banners; swatches plus a custom color. User choices are never overridden.
+- Banner color (user-decided): every banner **starts navy**. The user can switch it to any **solid** color, or to a **two-stop gradient** (two colors plus a direction), with a color picker. Nothing comes from kingdom settings in this release. A later **brand guidelines** tool will let each group save default palettes that the studio offers first; the banner-color control should be built so a saved palette can feed it.
 
 **Fonts:** a short curated list drawn from the font files ORK already ships in `orkui/template/revised-frontend/style/fonts/` (a clean sans plus 3–4 display faces, such as Cinzel, Grenze Gotisch, IM Fell English and Pirata One). Only faces whose licenses allow embedding in images go in. They load with the `FontFace` API before drawing.
 
@@ -175,7 +204,7 @@ No studio state is saved server-side in the PoC. A refresh starts over; the brow
 ### Entry points
 
 - An **IMP / Marketing** link on the revised-frontend Kingdom and Park profiles, visible to that scope's IMP members and managers.
-- An ORK Admin entry for the Amtgard scope and the Amtgard share queue.
+- An ORK Admin entry for the Amtgard scope, the Amtgard share queue, and Tag management.
 - Pages: Library (default), Upload, Studio, Queues (shares and takedown requests, managers only; DataTables), Access (managers).
 
 ## Production readiness (user-decided: treat as a real module)
