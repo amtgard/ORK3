@@ -392,7 +392,7 @@ final class OrgPublicTest extends TestCase
         $roster = $this->roster(['junk' => 'ignored']);
         $this->assertSame(['body', 'seats'], array_keys($roster[0]));
         $this->assertSame(['name', 'slug'], array_keys($roster[0]['body']));
-        $this->assertSame(['seat_id', 'title', 'contact', 'vacant', 'holders'], array_keys($roster[0]['seats'][0]));
+        $this->assertSame(['seat_id', 'title', 'contact', 'vacant', 'has_children', 'holders'], array_keys($roster[0]['seats'][0]));
         $this->assertSame(['board', 'team'], array_column(array_column($roster, 'body'), 'slug'), 'empty body omitted');
         $this->assertSame(['Zzz First', 'Alpha', 'Zeta'], array_column($roster[0]['seats'], 'title'), 'sort then title');
         $this->assertSame(
@@ -522,7 +522,7 @@ final class OrgPublicTest extends TestCase
         $chart = $this->chart();
         $this->assertCount(1, $chart, 'vacant root leaf pruned');
         $node = $chart[0];
-        $this->assertSame(['seat_id', 'title', 'body', 'holders', 'children'], array_keys($node));
+        $this->assertSame(['seat_id', 'title', 'body', 'contact', 'holders', 'children'], array_keys($node));
         $this->assertSame('Board', $node['title']);
         $this->assertSame('Board of Directors', $node['body']);
         $this->assertSame([], $node['holders']);
@@ -530,7 +530,14 @@ final class OrgPublicTest extends TestCase
         $edNode = $node['children'][0];
         $this->assertSame('Executive Director', $edNode['title']);
         $this->assertSame('Staff', $edNode['body']);
-        $this->assertSame([['primary' => 'T3ORG edholder', 'secondary' => 'Givenedholder Suredholder']], $edNode['holders']);
+        $this->assertCount(1, $edNode['holders']);
+        $this->assertSame(self::HOLDER_KEYS, array_keys($edNode['holders'][0]), 'the roster holder shape, for the contact card');
+        $this->assertSame('T3ORG edholder', $edNode['holders'][0]['primary']);
+        $this->assertSame('Givenedholder Suredholder', $edNode['holders'][0]['secondary']);
+        $this->assertSame('Bio text', $edNode['holders'][0]['bio']);
+        $this->assertSame('Player/profile/' . $p, $edNode['holders'][0]['profile_url']);
+        $this->assertSame('', $edNode['holders'][0]['contact'], 'no contact without show_contact');
+        $this->assertSame('', $edNode['contact']);
         $this->assertSame([], $edNode['children'], 'vacant leaf pruned');
 
         $full = $this->chart(['show_vacant' => true]);
@@ -540,11 +547,41 @@ final class OrgPublicTest extends TestCase
 
         $dump = $this->dump($full);
         $this->assertStringNotContainsString($this->fixture->playerEmail($p), $dump);
-        $this->assertStringNotContainsString('Bio text', $dump, 'chart carries names only');
+        $this->assertStringNotContainsString(OrgDisclosure::EncodeEmail($this->fixture->playerEmail($p)), $dump, 'no contact without show_contact');
+
+        $withContact = $this->chart(['show_contact' => true]);
+        $edWith = $withContact[0]['children'][0];
+        $this->assertSame(OrgDisclosure::EncodeEmail($this->fixture->playerEmail($p)), $edWith['holders'][0]['contact'], 'opted-in personal address, encoded');
+        $this->assertStringNotContainsString($this->fixture->playerEmail($p), $this->dump($withContact), 'never the raw address');
+
+        // Seat role mailbox on the node, only with show_contact.
+        $this->store->_UpdateSeat($ed, ['contact_email' => 'ed@example.test']);
+        $this->assertSame('', $this->chart()[0]['children'][0]['contact']);
+        $this->assertSame(OrgDisclosure::EncodeEmail('ed@example.test'), $this->chart(['show_contact' => true])[0]['children'][0]['contact']);
 
         // body_slugs filter: a parent outside the filter leaves its child a root.
         $staffOnly = $this->chart(['body_slugs' => ['staff']]);
         $this->assertSame(['Executive Director'], array_column($staffOnly, 'title'));
+    }
+
+    public function testRosterFlagsSeatsThatHeadOtherSeats(): void
+    {
+        $board = $this->makeBody('board', 'Board of Directors');
+        $staff = $this->makeBody('staff', 'Staff');
+        $group = $this->makeSeat($board, 'Board');
+        $this->makeSeat($board, 'Member', $group);
+        $ed = $this->makeSeat($staff, 'Executive Director', $group);
+        $this->makeSeat($staff, 'Assistant', $ed);
+
+        $seats = $this->seatsByTitle($this->roster(['show_vacant' => true]));
+        $this->assertTrue($seats['Board']['has_children']);
+        $this->assertFalse($seats['Member']['has_children']);
+        $this->assertTrue($seats['Executive Director']['has_children']);
+        $this->assertFalse($seats['Assistant']['has_children']);
+
+        // Children in a body the filter leaves out still make a seat a group.
+        $only = $this->seatsByTitle($this->roster(['show_vacant' => true, 'body_slugs' => ['board']]));
+        $this->assertTrue($only['Board']['has_children']);
     }
 
     /* ------------------------------------------------------- profile pill */

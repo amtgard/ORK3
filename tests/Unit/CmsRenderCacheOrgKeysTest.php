@@ -90,6 +90,11 @@ final class CmsRenderCacheOrgKeysTest extends TestCase
         $this->assertNotSame($k1, $k2, 'a new version is a new key');
         $this->assertStringStartsWith('g0.', $k1);
         $this->assertStringStartsWith('k17.', CmsRenderCache::OrgChartKey('kingdom', 17, '1-1', []));
+        $this->assertNotSame(
+            CmsRenderCache::OrgChartKey('global', 0, '1-1', ['show_contact' => true]),
+            CmsRenderCache::OrgChartKey('global', 0, '1-1', ['show_contact' => false]),
+            'the chart payload carries contact only with show_contact, so the key must split on it'
+        );
     }
 
     public function testOrgVersionKeyIsInTheFlushEnumeration(): void

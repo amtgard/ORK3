@@ -147,6 +147,8 @@ final class OrgBlocksRenderTest extends TestCase
         }
         $this->assertFalse($defs['org_roster']['starter_fields']['show_vacant']);
         $this->assertTrue($defs['org_roster']['starter_fields']['show_contact']);
+        $this->assertFalse($defs['org_chart']['starter_fields']['show_vacant']);
+        $this->assertTrue($defs['org_chart']['starter_fields']['show_contact']);
 
         require_once DIR_UI . 'controller/controller.Cms.php';
         $this->assertContains('org_roster', Controller_Cms::CanonicalBlockTypes());
@@ -209,7 +211,7 @@ final class OrgBlocksRenderTest extends TestCase
         $c = $out[1]['fields'];
         $this->assertSame([], $c['body_slugs'], 'a non-array body_slugs becomes the empty (all bodies) filter');
         $this->assertTrue($c['show_vacant']);
-        $this->assertArrayNotHasKey('show_contact', $c, 'org_chart has no contact option');
+        $this->assertTrue($c['show_contact'], 'org_chart contact defaults on, like the roster');
     }
 
     /* ------------------------------------------------------------------ empty */
@@ -236,8 +238,9 @@ final class OrgBlocksRenderTest extends TestCase
 
         $on = $this->roster([$slug], ['show_vacant' => true]);
         $this->assertStringContainsString('Lonely Seat', $on);
-        $this->assertStringContainsString('Vacant', $on);
-        $this->assertStringContainsString('fd-orgr-vacant', $on);
+        $this->assertStringContainsString('Open seats:', $on);
+        $this->assertStringContainsString('fd-orgr-open', $on);
+        $this->assertStringNotContainsString('fd-roster-card', $on, 'a vacancy is a line, never a card');
 
         $chartOn = $this->chart([$slug], ['show_vacant' => true]);
         $this->assertStringContainsString('Lonely Seat', $chartOn);
@@ -264,7 +267,9 @@ final class OrgBlocksRenderTest extends TestCase
         $this->hold($office, $officeUnset);
 
         $html = $this->roster([$slug]);
-        $this->assertSame(4, substr_count($html, 'fd-roster-card fd-roster-card-modal'), 'one card per holder');
+        $this->assertSame(4, substr_count($html, 'class="fd-roster-card'), 'one card per holder');
+        $this->assertSame(4, substr_count($html, '<button type="button" class="fd-roster-name fd-roster-open fd-roster-card-modal"'), 'each card opens through one real button');
+        $this->assertStringNotContainsString('role="button"', $html, 'no div pretending to be a button');
         $this->assertStringContainsString('Sir Shares', $html);
         $this->assertStringContainsString('Sharon Sharedsurname', $html);
         $this->assertStringContainsString('Lady Unset', $html);
@@ -281,7 +286,8 @@ final class OrgBlocksRenderTest extends TestCase
         $this->assertStringContainsString('Sir Shares', $chart);
         $this->assertStringNotContainsString('Unsetsurname', $chart);
         $this->assertStringNotContainsString('Refusedsurname', $chart);
-        $this->assertStringNotContainsString('Sharedsurname', $chart, 'chart shows the primary name only');
+        $this->assertStringNotContainsString('>Sharon Sharedsurname<', $chart, 'the node shows the primary name only');
+        $this->assertStringContainsString('data-fd-secondary="Sharon Sharedsurname"', $chart, 'the consented real name reaches the contact card, as on the roster');
     }
 
     public function testShowContactOffEmitsNoContactAnywhere(): void
@@ -311,9 +317,99 @@ final class OrgBlocksRenderTest extends TestCase
         $this->assertStringNotContainsString($email, $on, 'never the literal address');
         $this->assertStringNotContainsString('&amp;#', $on, 'encoded contact is not re-escaped');
 
+        $chartOff = $this->chart([$slug], ['show_vacant' => true, 'show_contact' => false]);
+        $this->assertStringContainsString('Opted In', $chartOff);
+        foreach (['@', '&#64;', 'mailto', 'data-fd-contact', 'fd-orgc-contact', $email,
+                  OrgDisclosure::EncodeEmail($email), OrgDisclosure::EncodeEmail('webmaster@example.test'),
+                  OrgDisclosure::EncodeEmail('deputy@example.test')] as $needle) {
+            $this->assertStringNotContainsString($needle, $chartOff, 'chart show_contact off leaked: ' . $needle);
+        }
+
         $chart = $this->chart([$slug], ['show_vacant' => true, 'show_contact' => true]);
-        $this->assertStringNotContainsString('@', $chart);
-        $this->assertStringNotContainsString('&#64;', $chart);
+        $this->assertStringContainsString('href="mailto:' . OrgDisclosure::EncodeEmail('webmaster@example.test') . '"', $chart, 'seat role mailbox on the node');
+        $this->assertStringContainsString('href="mailto:' . OrgDisclosure::EncodeEmail('deputy@example.test') . '"', $chart, 'vacant seat keeps its mailbox');
+        $this->assertStringContainsString('data-fd-contact="' . OrgDisclosure::EncodeEmail($email) . '"', $chart, 'holder contact rides to the dialog');
+        $this->assertStringNotContainsString($email, $chart, 'never the literal address');
+        $this->assertStringNotContainsString('&amp;#', $chart, 'encoded contact is not re-escaped');
+        // The mailto is a sibling of the name button, never inside it.
+        preg_match_all('#<button\b.*?</button>#s', $chart . $on, $buttons);
+        $this->assertNotEmpty($buttons[0]);
+        foreach ($buttons[0] as $b) {
+            $this->assertStringNotContainsString('<a ', $b, 'link nested in a button: ' . $b);
+        }
+    }
+
+    /* ---------------------------------------------------------- vacancies */
+
+    public function testSeatWithChildrenIsAGroupNeverACard(): void
+    {
+        $slug = $this->makeBody('Council');
+        $group = $this->makeSeat($slug, 'Circle Of Elders');                 // vacant, heads others
+        $filled = $this->makeSeat($slug, 'Elder Seat', $group);
+        $this->makeSeat($slug, 'Scribe', $group);                            // vacant leaf
+        $this->makeSeat($slug, 'Herald', $group);                            // vacant leaf
+        $this->hold($filled, $this->player('Elder Person'));
+
+        $html = $this->roster([$slug], ['show_vacant' => true]);
+        $this->assertSame(1, substr_count($html, 'class="fd-roster-card'), 'only the person gets a card');
+        $this->assertStringContainsString('Elder Person', $html);
+        $this->assertStringNotContainsString('Circle Of Elders', $html, 'a vacant grouping seat is not a person nor an open seat');
+        $this->assertSame(1, substr_count($html, 'class="fd-orgr-open"'), 'one open-seats line per group');
+        $this->assertMatchesRegularExpression('#Open seats:</span> (Scribe, Herald|Herald, Scribe)</p>#', $html);
+
+        $off = $this->roster([$slug], ['show_vacant' => false]);
+        $this->assertStringNotContainsString('Open seats', $off);
+        $this->assertStringNotContainsString('Scribe', $off);
+
+        // A FILLED seat with children is still a person.
+        $this->hold($group, $this->player('Elder Chair'));
+        $this->assertStringContainsString('Elder Chair', $this->roster([$slug], ['show_vacant' => true]));
+    }
+
+    public function testChartQuietsVacancies(): void
+    {
+        $slug = $this->makeBody('Assembly');
+        $root = $this->makeSeat($slug, 'Assembly');                          // vacant structural root
+        $filled = $this->makeSeat($slug, 'Speaker', $root);
+        $this->makeSeat($slug, 'Clerk', $root);
+        $this->makeSeat($slug, 'Usher', $root);
+        $this->hold($filled, $this->player('Speaker Person'));
+
+        $html = $this->chart([$slug], ['show_vacant' => true]);
+        $this->assertStringNotContainsString('fd-orgc-body', $html, 'kicker equal to the title is suppressed');
+        $this->assertSame(0, substr_count($html, '>Vacant<'), 'structural root prints no Vacant; leaves collapse');
+        $this->assertStringContainsString('is-group', $html);
+        $this->assertSame(1, substr_count($html, '>Open seats<'), 'vacant leaves collapse into one node');
+        $this->assertStringContainsString('Clerk, Usher', $html);
+        $this->assertStringContainsString('Speaker Person', $html);
+    }
+
+    public function testChartNodesOpenTheSharedContactCard(): void
+    {
+        $slug = $this->makeBody('Crown');
+        $seat = $this->makeSeat($slug, 'Regent');
+        $pid = $this->player('Regent Person', 'Rena', 'Realname');
+        $this->assertTrue($this->store->_SetConsent($pid, 1, null));
+        $this->hold($seat, $pid, ['bio' => 'Regent bio', 'photo_url' => '/assets/regent.png']);
+        $kids = [];
+        for ($i = 1; $i <= 8; $i++) {
+            $kids[] = $s = $this->makeSeat($slug, 'Ward ' . $i, $seat);
+            $this->hold($s, $this->player('Ward Holder ' . $i));
+        }
+
+        $html = $this->chart([$slug]);
+        $this->assertMatchesRegularExpression('#<button type="button" class="fd-orgc-name fd-orgc-open fd-roster-card-modal" aria-haspopup="dialog"[^>]*data-fd-name="Regent Person"[^>]*>Regent Person</button>#', $html);
+        $this->assertStringContainsString('data-fd-role="Regent"', $html);
+        $this->assertStringContainsString('data-fd-secondary="Rena Realname"', $html, 'the dialog carries the consented real name');
+        $this->assertStringContainsString('data-fd-bio="Regent bio"', $html);
+        $this->assertStringContainsString('data-fd-img="/assets/regent.png"', $html);
+        $this->assertStringContainsString('data-fd-link="' . htmlspecialchars(UIR . 'Player/profile/' . $pid, ENT_QUOTES) . '"', $html);
+        $this->assertStringContainsString('is-single', $html);
+        $this->assertSame(1, substr_count($html, 'id="fdRosterModal"'), 'the shared dialog ships with the chart');
+        // A long sibling run folds on phones behind a <details>.
+        $this->assertSame(5, substr_count($html, 'fd-orgc-item is-folded'));
+        $this->assertStringContainsString('<details class="fd-orgc-fold">', $html);
+        $this->assertStringContainsString('Show 5 more under Regent', $html);
     }
 
     public function testPersonalEmailOfANonOptedInHolderNeverAppears(): void

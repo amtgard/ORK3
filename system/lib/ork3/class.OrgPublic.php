@@ -27,9 +27,11 @@
  *     the literal "&#64;" sequences.
  *   - `bio`, `primary`, `secondary`, `title`, body `name`/`slug`, `photo`
  *     and `profile_url` are RAW text: templates must escape them.
- *   - `show_contact` is a template option, not an OrgPublic one: Roster
- *     always returns contact, and when show_contact is off the template must
- *     not emit it anywhere (no HTML, no data-* attribute, no inline JSON).
+ *   - `show_contact`: Roster always returns contact, and when show_contact
+ *     is off the template must not emit it anywhere (no HTML, no data-*
+ *     attribute, no inline JSON). Chart gates it HERE as well: without
+ *     show_contact every node and holder `contact` is '' (the template still
+ *     applies the same gate).
  *
  * "Current" holders follow OrgStore: started (start_date <= today) and not
  * ended; a holder scheduled for the future is not public yet.
@@ -75,8 +77,12 @@ class OrgPublic
      * @param array $opts body_slugs (string[], empty = all), show_vacant (bool,
      *                    default false); anything else is ignored
      * @return array list of ['body' => ['name','slug'], 'seats' => list of
-     *               ['seat_id','title','contact','vacant','holders' => list of
+     *               ['seat_id','title','contact','vacant','has_children',
+     *               'holders' => list of
      *               ['primary','secondary','photo','bio','contact','profile_url']]]
+     *               has_children: the seat heads other seats in the scope (any
+     *               body) — a grouping seat, which the roster never draws as a
+     *               person when it is vacant.
      */
     public function Roster(string $scopeType = 'global', int $scopeId = 0, array $opts = array()): array
     {
@@ -94,6 +100,7 @@ class OrgPublic
                 'title'   => $s['title'],
                 'contact' => $this->_encode((string)$s['contact_email']),
                 'vacant'  => empty($holders),
+                'has_children' => isset($data['parents'][$s['seat_id']]),
                 'holders' => $holders,
             );
         }
@@ -117,13 +124,20 @@ class OrgPublic
      * stays only while it has a shown descendant, so the reporting line is
      * never broken. A seat whose parent is filtered out becomes a root.
      *
-     * @param array $opts as Roster()
-     * @return array list of ['seat_id','title','body','holders' => list of
-     *               ['primary','secondary'],'children' => [...]]
+     * Holders carry the roster's public detail (photo, bio, profile_url) so a
+     * node can open the shared contact card. Contact — the seat's role
+     * mailbox on the node and each holder's resolved contact — is filled only
+     * with show_contact; otherwise it is '' everywhere.
+     *
+     * @param array $opts as Roster(), plus show_contact (bool, default false)
+     * @return array list of ['seat_id','title','body','contact','holders' =>
+     *               list of ['primary','secondary','photo','bio','contact',
+     *               'profile_url'],'children' => [...]]
      */
     public function Chart(string $scopeType = 'global', int $scopeId = 0, array $opts = array()): array
     {
-        $data = $this->_load($scopeType, $scopeId, $opts, false);
+        $showContact = !empty($opts['show_contact']);
+        $data = $this->_load($scopeType, $scopeId, $opts, true);
         $bodyName = array();
         foreach ($data['bodies'] as $b) {
             $bodyName[$b['body_id']] = $b['name'];
@@ -133,7 +147,10 @@ class OrgPublic
         foreach ($data['seats'] as $s) {
             $holders = array();
             foreach ($data['holders'][$s['seat_id']] ?? array() as $h) {
-                $holders[] = array('primary' => $h['primary'], 'secondary' => $h['secondary']);
+                if (!$showContact) {
+                    $h['contact'] = '';
+                }
+                $holders[] = $h;
             }
             $rows[] = array(
                 'id'        => $s['seat_id'],
@@ -142,6 +159,7 @@ class OrgPublic
                 'title'     => $s['title'],
                 'seat_id'   => $s['seat_id'],
                 'body'      => $bodyName[$s['body_id']] ?? '',
+                'contact'   => $showContact ? $this->_encode((string)$s['contact_email']) : '',
                 'holders'   => $holders,
             );
         }
@@ -207,7 +225,10 @@ class OrgPublic
      * and each seat's PUBLIC holder entries. Batched: one statement per
      * concern, never per holder.
      *
-     * @return array{bodies:array, seats:array, holders:array<int,array>}
+     * parents: seat_id => true for every seat of the scope (any body, before
+     * the body filter) that some other seat names as its parent.
+     *
+     * @return array{bodies:array, seats:array, holders:array<int,array>, parents:array<int,bool>}
      */
     private function _load(string $scopeType, int $scopeId, array $opts, bool $withDetail): array
     {
@@ -222,13 +243,17 @@ class OrgPublic
             }
         }
         if (empty($bodies)) {
-            return array('bodies' => array(), 'seats' => array(), 'holders' => array());
+            return array('bodies' => array(), 'seats' => array(), 'holders' => array(), 'parents' => array());
         }
 
         $seats = array();
         $manualIds = array();
         $hasOfficer = false;
+        $parents = array();
         foreach ($store->_ListSeats($scope) as $s) {
+            if ($s['parent_seat_id'] !== null) {
+                $parents[(int)$s['parent_seat_id']] = true;
+            }
             if (!isset($bodies[$s['body_id']])) {
                 continue;
             }
@@ -302,7 +327,7 @@ class OrgPublic
             }
         }
 
-        return array('bodies' => array_values($bodies), 'seats' => $kept, 'holders' => $holders);
+        return array('bodies' => array_values($bodies), 'seats' => $kept, 'holders' => $holders, 'parents' => $parents);
     }
 
     /**
@@ -355,6 +380,7 @@ class OrgPublic
                 'seat_id'  => $n['seat_id'],
                 'title'    => $n['title'],
                 'body'     => $n['body'],
+                'contact'  => $n['contact'],
                 'holders'  => $n['holders'],
                 'children' => $children,
             );

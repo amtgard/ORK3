@@ -122,7 +122,8 @@
 }
 
 .fd-kicker-d {
-    color: #8a6608;
+    /* 4.48:1 on the tinted bands at #8a6608 — a shade darker clears 4.5:1. */
+    color: #7f5e05;
 }
 
 .fd-sec-title {

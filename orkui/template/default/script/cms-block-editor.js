@@ -1566,7 +1566,7 @@ window.CmsBlockEditor = (function () {
             { key: 'body_slugs', type: 'orgbodies', label: 'Bodies to list',
               help: 'Tick the groups to show, in their usual order. Leave every box empty to list all of them.' },
             { key: 'show_vacant', type: 'bool', label: 'Show vacant seats', default: 0,
-              help: 'Lists an empty seat as a muted “Vacant” card instead of leaving it out.' },
+              help: 'Lists each group’s empty seats on one quiet “Open seats” line under its cards instead of leaving them out.' },
             { key: 'show_contact', type: 'bool', label: 'Show contact addresses', default: 1,
               help: 'A seat’s role address, or a holder’s own address when they have agreed to share it. Turn off to publish no address at all.' }
         ],
@@ -1577,7 +1577,9 @@ window.CmsBlockEditor = (function () {
             { key: 'body_slugs', type: 'orgbodies', label: 'Bodies to chart',
               help: 'Tick the groups to draw. A seat whose parent is left out starts its own tree. Leave every box empty to chart all of them.' },
             { key: 'show_vacant', type: 'bool', label: 'Show vacant seats', default: 0,
-              help: 'Off: an empty seat appears only when seats beneath it are filled, so no reporting line breaks.' }
+              help: 'Off: an empty seat appears only when seats beneath it are filled, so no reporting line breaks.' },
+            { key: 'show_contact', type: 'bool', label: 'Show contact addresses', default: 1,
+              help: 'A seat’s role address on its box and in its holder’s contact card, or a holder’s own address when they have agreed to share it. Turn off to publish no address at all.' }
         ],
         member_bar: []  // pure info card; no knobs
     };
@@ -1860,7 +1862,7 @@ window.CmsBlockEditor = (function () {
             body.appendChild(el('div', 'cms-help', 'Choose which name leads on every card. Link a persona to auto-fill names; you can still edit them.'));
             body.appendChild(el('div', 'cms-label', 'People'));
             body.appendChild(repeater(block, 'people', 'Person',
-                { image: {}, persona_name: '', mundane_name: '', role: '', bio: '', mundane_id: 0, href: '', show_mundane: false },
+                { image: {}, persona_name: '', mundane_name: '', role: '', bio: '', mundane_id: 0, href: '', show_mundane: false, email: '' },
                 function (person) {
                     var box = el('div', null);
                     box.appendChild(imageBound(person, 'image', 'Photo'));
@@ -1882,6 +1884,9 @@ window.CmsBlockEditor = (function () {
                         'Off by default for privacy. Only turn this on with the person’s consent — otherwise the public card shows their Amtgard name only.'));
                     box.appendChild(textBound(person, 'role', 'Role / title'));
                     box.appendChild(textBoundArea(person, 'bio', 'Bio'));
+                    // Published as a mailto link on the card and in its contact
+                    // card — meant for a role mailbox, not a private address.
+                    box.appendChild(textBound(person, 'email', 'Contact email (published — use a role mailbox)'));
                     box.appendChild(linkBound(person, 'href', 'Where this person’s name links (used only if no persona is linked)'));
                     return box;
                 }));

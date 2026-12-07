@@ -13,7 +13,8 @@
  *
  * Public view only — this file never decides who may see what. Name consent,
  * restricted players, the personal-email opt-in and photo URL filtering all live
- * in OrgPublic. What stays a TEMPLATE concern is show_contact (see org_roster).
+ * in OrgPublic. show_contact is also enforced by each template (see org_roster,
+ * org_chart): with it off, no contact value is emitted anywhere.
  *
  * v1 org data is global only, so the scope is fixed at ('global', 0) whatever
  * site the block is placed on.
@@ -29,10 +30,12 @@
 $fdOrgOpts = array(
     'body_slugs'   => class_exists('CmsRenderCache') ? CmsRenderCache::OrgBodySlugs($blockFields) : array(),
     'show_vacant'  => !empty($blockFields['show_vacant']) && $blockFields['show_vacant'] !== '0',
-    // Defaults ON for the roster (the registry's starter value), so a block saved
-    // before the toggle existed keeps showing published role addresses.
-    'show_contact' => $fdOrgKind !== 'chart' && (!array_key_exists('show_contact', $blockFields)
-        || (!empty($blockFields['show_contact']) && $blockFields['show_contact'] !== '0')),
+    // Defaults ON for both blocks (the registry's starter value), so a block saved
+    // before the toggle existed shows the same published role addresses the
+    // roster always has. It is part of the payload key (OrgOptionsSig), and
+    // OrgPublic::Chart blanks contact itself when it is off.
+    'show_contact' => !array_key_exists('show_contact', $blockFields)
+        || (!empty($blockFields['show_contact']) && $blockFields['show_contact'] !== '0'),
 );
 
 $fdOrgFailed = false;

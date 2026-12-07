@@ -181,3 +181,19 @@ html[data-theme="dark"] .fd-page h6 {
     background-color: transparent;
     border-color: transparent;
 }
+
+/* People blocks (staff_roster, org_roster, org_chart) and their shared contact
+   dialog: chips, "Open seats" names, mailto lines and the dialog's two action
+   buttons are <a> tags, so default.theme's dark `html[data-theme="dark"]
+   #theme_container a { color: #63b3ed; }` (1,1,2) repaints them link-blue.
+   Restate the dark colours blocks.css already gives them. */
+html[data-theme="dark"] #theme_container .fd-orgr-jump a,
+html[data-theme="dark"] #theme_container .fd-orgr-jump a:hover { color: #eef1f8; }
+html[data-theme="dark"] #theme_container .fd-orgr-open a,
+html[data-theme="dark"] #theme_container .fd-roster-sub-mail { color: inherit; }
+html[data-theme="dark"] #theme_container a.fd-orgr-contact,
+html[data-theme="dark"] #theme_container a.fd-orgc-contact { color: #a9bdf5; }
+html[data-theme="dark"] #theme_container a.fd-rmodal-contact,
+html[data-theme="dark"] #theme_container a.fd-rmodal-contact:hover { color: #0b1120; }
+html[data-theme="dark"] #theme_container a.fd-rmodal-profile,
+html[data-theme="dark"] #theme_container a.fd-rmodal-profile:hover { color: #e8ecf1; }

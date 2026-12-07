@@ -209,12 +209,12 @@ class CmsBlockRegistry
                 'group'          => 'Content',
                 'dynamic'        => true,
                 'icon'           => 'fa-sitemap',
-                'description'    => 'Live reporting tree from the ORK org structure, each top-level seat drawn side by side with the seats beneath it.',
+                'description'    => 'Live reporting tree from the ORK org structure, each top-level seat drawn side by side with the seats beneath it; each filled seat opens its holder’s contact card.',
                 'addable'        => true,
                 'scopes'         => array('global'),
                 'starter_fields' => array(
                     'kicker' => '', 'heading' => 'Organization Chart', 'subheading' => '',
-                    'body_slugs' => array(), 'show_vacant' => false,
+                    'body_slugs' => array(), 'show_vacant' => false, 'show_contact' => true,
                 ),
             ),
 

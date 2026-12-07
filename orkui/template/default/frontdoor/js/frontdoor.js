@@ -172,9 +172,11 @@
 })();
 
 // ---- staff_roster: shared contact-card modal ------------------------------
-// Drives the single shared #fdRosterModal contact card that staff_roster.tpl
-// emits. Fully class/attribute-delegated off document, so it does not care how
-// many staff_roster blocks are on the page (or whether any are), and it lives
+// Drives the single shared #fdRosterModal contact card that staff_roster,
+// org_roster and org_chart share (each opener is a <button
+// class="fd-roster-card-modal"> carrying data-fd-*). Fully class/attribute-
+// delegated off document, so it does not care how many of those blocks are on
+// the page (or whether any are), and it lives
 // here rather than inline in the partial so it is downloaded once and cacheable.
 // Runs behind its own DOMContentLoaded shim — unlike the IIFE above, which runs
 // at parse time, this one needs #fdRosterModal to already exist in the DOM.
@@ -192,8 +194,8 @@
         var elRole  = document.getElementById('fdRModalRole');
         var elBio   = document.getElementById('fdRModalBio');
         var elProfile = document.getElementById('fdRModalProfile');
-        // org_roster only: an optional public contact address (data-fd-contact,
-        // absent whenever the block's show_contact is off).
+        // An optional public contact address (data-fd-contact, absent whenever
+        // the block's show_contact is off) — the dialog's primary action.
         var elContact = document.getElementById('fdRModalContact');
         var lastTrigger = null;
         var inertNodes = [];   // {el, hadAriaHidden, prevAriaHidden, hadInert}

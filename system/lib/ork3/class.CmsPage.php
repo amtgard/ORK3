@@ -2014,9 +2014,7 @@ class CmsPage extends CmsBase
         }
         $out['body_slugs'] = CmsRenderCache::OrgBodySlugs($fields);
         $out['show_vacant'] = self::_orgBool($fields['show_vacant'] ?? false);
-        if ($type === 'org_roster') {
-            $out['show_contact'] = self::_orgBool($fields['show_contact'] ?? true);
-        }
+        $out['show_contact'] = self::_orgBool($fields['show_contact'] ?? true);
         return $out;
     }
 

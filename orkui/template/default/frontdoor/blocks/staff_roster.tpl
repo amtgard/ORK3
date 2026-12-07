@@ -2,7 +2,16 @@
 /**
  * Partial: staff_roster.tpl
  * Receives: $blockFields (kicker, heading, subheading, presentation, people[]), UIR
- * people[] each: image['src','alt'], persona_name, mundane_name, role, bio, mundane_id, href, show_mundane
+ * people[] each: image['src','alt'], persona_name, mundane_name, role, bio, mundane_id, href, show_mundane, email?
+ *
+ * Cards and the dialog are the shared ones (_shared/roster_card.tpl,
+ * _shared/roster_modal.tpl), so this block and org_roster behave identically.
+ *
+ * Contact: an author-entered `email` (a role mailbox, published on purpose) and
+ * any address written into the subheading become mailto links. Only a value
+ * that passes the strict address pattern is linked, and it is emitted
+ * entity-encoded (OrgDisclosure::EncodeEmail, the org blocks' form) so no
+ * literal "@" reaches the HTML; everything else is escaped.
  *
  * PII/consent: a person's real (mundane) name is PUBLISHED ONLY when they
  * have explicitly opted in via show_mundane. Without that consent the card shows
@@ -14,6 +23,13 @@ $heading      = $blockFields['heading']      ?? '';
 $subheading   = $blockFields['subheading']   ?? '';
 $presentation = (($blockFields['presentation'] ?? 'amtgard') === 'mundane') ? 'mundane' : 'amtgard';
 $people       = $blockFields['people']       ?? [];
+
+// Strict address pattern: only these characters are ever linked, and none of
+// them is touched by htmlspecialchars, so matching on escaped text is safe.
+$staffMailRe = '/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,24}/';
+$staffEncode = function ($addr) {
+    return class_exists('OrgDisclosure') ? OrgDisclosure::EncodeEmail($addr) : htmlspecialchars($addr, ENT_QUOTES);
+};
 
 // Resolve the renderable roster BEFORE emitting anything. The consent gate below
 // can drop a row entirely (a person with no persona name and no opt-in has no
@@ -31,6 +47,9 @@ foreach ((is_array($people) ? $people : []) as $person) {
     $bio     = trim((string)($person['bio'] ?? ''));
     $mid     = (int)($person['mundane_id'] ?? 0);
     $href    = trim((string)($person['href'] ?? ''));
+    $email   = trim((string)($person['email'] ?? ''));
+    $contact = (preg_match('/^' . trim($staffMailRe, '/') . '$/', $email) && filter_var($email, FILTER_VALIDATE_EMAIL))
+        ? $staffEncode($email) : '';
 
     // Consent gate: the real name is publishable ONLY when opted in.
     // Legacy rows (authored before the opt-in existed) carry no
@@ -71,9 +90,10 @@ foreach ((is_array($people) ? $people : []) as $person) {
         'role'      => $role,
         'bio'       => $bio,
         'initials'  => $initials,
-        'photoSrc'  => !empty($img['src']) ? (string) $img['src'] : '',
-        'photoAlt'  => (($img['alt'] ?? '') !== '') ? (string) $img['alt'] : $primary,
+        'photo'     => !empty($img['src']) ? (string) $img['src'] : '',
+        'photoAlt'  => (string) ($img['alt'] ?? ''),
         'link'      => $link,
+        'contact'   => $contact,
     ];
 }
 
@@ -83,67 +103,25 @@ if (empty($rosterCards)) {
     }
     return;
 }
+// Subheading: escaped, then any strict address in it becomes a mailto link.
+$staffSubHtml = preg_replace_callback($staffMailRe, function ($m) use ($staffEncode) {
+    $enc = $staffEncode($m[0]);
+    return '<a class="fd-roster-sub-mail" href="mailto:' . $enc . '">' . $enc . '</a>';
+}, htmlspecialchars(trim((string)$subheading), ENT_QUOTES));
 ?>
 <div class="fd-pad fd-roster">
-    <div style="text-align:center;margin-bottom:22px;">
-        <?php if (!empty($kicker)): ?>
-            <div class="fd-kicker fd-kicker-d" style="margin-bottom:8px;"><?= htmlspecialchars($kicker, ENT_QUOTES) ?></div>
-        <?php endif; ?>
-        <?php if (!empty($heading)): ?>
-            <h2 class="fd-sec-title"><?= htmlspecialchars($heading, ENT_QUOTES) ?></h2>
-        <?php endif; ?>
-        <?php if (!empty($subheading)): ?>
-            <p class="fd-roster-sub" style="margin:6px 0 0;font-size:15px;text-align:center;"><?= htmlspecialchars($subheading, ENT_QUOTES) ?></p>
-        <?php endif; ?>
-    </div>
+    <?php
+    $fdHeadKicker  = (string)$kicker;
+    $fdHeadTitle   = (string)$heading;
+    $fdHeadSub     = '';
+    $fdHeadSubHtml = (string)$staffSubHtml;
+    $fdHeadClass   = '';
+    include __DIR__ . '/_shared/block_head.tpl';
+    ?>
 
     <div class="fd-roster-grid">
-        <?php foreach ($rosterCards as $card): ?>
-            <?php
-            $primary   = $card['primary'];
-            $secondary = $card['secondary'];
-            $role      = $card['role'];
-            $bio       = $card['bio'];
-            $initials  = $card['initials'];
-            $photoSrc  = $card['photoSrc'];
-            $link      = $card['link'];
-
-            // EVERY card opens the shared contact-card modal — identical-looking
-            // cards must behave identically. A card that has a destination (member
-            // profile / explicit URL) carries it as data-fd-link so the modal shows
-            // a "View full profile ->" link, rather than silently navigating into
-            // the internal app on click. Carries the FULL (untruncated) bio so the
-            // modal can show it even though the card body clamps it.
-            $open = '<div class="fd-roster-card fd-roster-card-modal" role="button" tabindex="0"'
-                . ' aria-haspopup="dialog" aria-label="' . htmlspecialchars('View ' . $primary, ENT_QUOTES) . '"'
-                . ' data-fd-name="' . htmlspecialchars($primary, ENT_QUOTES) . '"'
-                . ' data-fd-secondary="' . htmlspecialchars($secondary, ENT_QUOTES) . '"'
-                . ' data-fd-role="' . htmlspecialchars($role, ENT_QUOTES) . '"'
-                . ' data-fd-bio="' . htmlspecialchars($bio, ENT_QUOTES) . '"'
-                . ' data-fd-initials="' . htmlspecialchars($initials, ENT_QUOTES) . '"'
-                . ' data-fd-img="' . htmlspecialchars($photoSrc, ENT_QUOTES) . '"'
-                . ($link !== '' ? ' data-fd-link="' . htmlspecialchars($link, ENT_QUOTES) . '"' : '')
-                . '>';
-            $close = '</div>';
-            ?>
-            <?= $open ?>
-                <?php if ($photoSrc !== ''): ?>
-                    <img class="fd-roster-photo" src="<?= htmlspecialchars($photoSrc, ENT_QUOTES) ?>" alt="<?= htmlspecialchars($card['photoAlt'], ENT_QUOTES) ?>">
-                <?php else: ?>
-                    <div class="fd-roster-photo fd-roster-photo-empty" aria-hidden="true"><?= htmlspecialchars($initials, ENT_QUOTES) ?></div>
-                <?php endif; ?>
-                <div class="fd-roster-name fd-serif"><?= htmlspecialchars($primary, ENT_QUOTES) ?></div>
-                <?php if ($secondary !== ''): ?>
-                    <div class="fd-roster-secondary"><?= htmlspecialchars($secondary, ENT_QUOTES) ?></div>
-                <?php endif; ?>
-                <?php if ($role !== ''): ?>
-                    <div class="fd-roster-role"><?= htmlspecialchars($role, ENT_QUOTES) ?></div>
-                <?php endif; ?>
-                <?php if ($bio !== ''): ?>
-                    <div class="fd-roster-bio"><?= nl2br(htmlspecialchars($bio, ENT_QUOTES)) ?></div>
-                <?php endif; ?>
-                <div class="fd-roster-more">View details &rarr;</div>
-            <?= $close ?>
+        <?php foreach ($rosterCards as $fdCard): ?>
+            <?php include __DIR__ . '/_shared/roster_card.tpl'; ?>
         <?php endforeach; ?>
     </div>
 </div>
