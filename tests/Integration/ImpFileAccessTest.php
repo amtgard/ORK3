@@ -39,6 +39,9 @@ final class ImpFileAccessTest extends TestCase
     /** No IMP role anywhere. */
     private int $stranger = 0;
 
+    /** ORK admin (global AUTH_ADMIN grant), no IMP membership. */
+    private int $admin = 0;
+
     private string $marker = '';
 
     /** @var list<string> */
@@ -62,6 +65,8 @@ final class ImpFileAccessTest extends TestCase
         $this->parkMember = $this->player('impFaPM', $this->y, $this->k);
         $this->lMember = $this->player('impFaLM', $lPark, $this->l);
         $this->stranger = $this->player('impFaS', $this->y, $this->k);
+        $this->admin = $this->player('impFaA', $lPark, $this->l);
+        $this->officer($this->admin, AUTH_ADMIN, 0, AUTH_ADMIN);
 
         $st = $this->pdo->prepare('INSERT INTO ' . DB_PREFIX . "imp_member (kingdom_id, park_id, mundane_id, role, granted_by, granted_at) VALUES (?, ?, ?, 'member', 0, NOW())");
         $st->execute([$this->k, 0, $this->member]);
@@ -102,11 +107,11 @@ final class ImpFileAccessTest extends TestCase
         return $f;
     }
 
-    /** A photo owned by kingdom K, uploaded by the member. */
-    private function photo(): int
+    /** A photo owned by kingdom K (or by park Y with $atPark), uploaded by a member there. */
+    private function photo(bool $atPark = false): int
     {
-        $this->photos->setActor($this->member);
-        $r = $this->photos->create($this->k, 0, [
+        $this->photos->setActor($atPark ? $this->parkMember : $this->member);
+        $r = $this->photos->create($this->k, $atPark ? $this->y : 0, [
             'Title' => 'File access ' . $this->marker,
             'Description' => '',
             'CreditRequired' => false,
@@ -155,6 +160,43 @@ final class ImpFileAccessTest extends TestCase
         $this->assertFalse($this->photos->canServe($this->member, $id), 'member, hidden photo');
         $this->assertFalse($this->photos->canServe($this->parkMember, $id), 'the reporter, hidden photo');
         $this->assertTrue($this->photos->canServe($this->kOfficer, $id), 'owner-scope manager reviews it');
+    }
+
+    public function testOrkAdminIsServedActiveAndHiddenPhotos(): void
+    {
+        $id = $this->photo();
+        $this->assertTrue($this->photos->canServe($this->admin, $id), 'admin, active');
+
+        $this->takedowns->setActor($this->member);
+        $this->assertSame(0, $this->takedowns->request($id, 'no_consent', '')['Status']);
+        $this->assertTrue($this->photos->canServe($this->admin, $id), 'admin, hidden');
+        $this->assertFalse($this->photos->canServe($this->member, $id), 'control: member, hidden');
+    }
+
+    /**
+     * A park-owned photo shared up to its kingdom has a second placement at
+     * [K,0]. Once hidden, a manager of that share placement still gets it for
+     * review; a member of the owner park does not.
+     */
+    public function testManagerOfASharePlacementIsServedAHiddenPhoto(): void
+    {
+        $id = $this->photo(true);
+        $shares = new ImpShare();
+        $shares->setActor($this->parkMember);
+        $req = $shares->request($id);
+        $this->assertSame(0, $req['Status'], (string) ($req['Error'] ?? ''));
+        $shares->setActor($this->kOfficer);
+        $dec = $shares->decide((int) $req['ShareId'], true, '');
+        $this->assertSame(0, $dec['Status'], (string) ($dec['Error'] ?? ''));
+        $this->assertContains([$this->k, 0], $this->photos->placements($id));
+        $this->assertTrue($this->photos->canServe($this->member, $id), 'kingdom member sees it once shared up');
+
+        $this->takedowns->setActor($this->member);
+        $this->assertSame(0, $this->takedowns->request($id, 'minor', '')['Status']);
+
+        $this->assertTrue($this->photos->canServe($this->kOfficer, $id), 'manager of the [K,0] share placement');
+        $this->assertFalse($this->photos->canServe($this->parkMember, $id), 'owner-park member, hidden');
+        $this->assertFalse($this->photos->canServe($this->member, $id), 'kingdom member, hidden');
     }
 
     public function testRemovedPhotoIsServedToNoOne(): void

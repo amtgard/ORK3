@@ -14,7 +14,8 @@
  * Scope: actions that take `scope` (route token 'a' | 'k{id}' | 'p{id}') check
  * that it resolves, that the viewer has a role there, and that IMP is on
  * (ORK admins may act on a disabled scope through grant/revoke/members/
- * setenabled, so they can set it up and turn it on). The lib's read methods
+ * setenabled, and managers of a disabled [k,0] through setenabled alone, so
+ * it can be set up and turned on). The lib's read methods
  * (get, search, isVisible) do not check the viewer, so this seam does.
  *
  * Field encodings (multipart or x-www-form-urlencoded POST):
@@ -99,7 +100,7 @@ class Controller_ImpAjax extends Controller
      * POST `scope` -> the resolved scope, after the role and enable checks.
      * Answers 1 for an unknown scope, 3 for no role / IMP off / not a manager.
      */
-    private function requireScope(int $uid, bool $managerOnly = false, bool $adminMayUseDisabled = false): array
+    private function requireScope(int $uid, bool $managerOnly = false, bool $adminMayUseDisabled = false, bool $togglerMayUseDisabled = false): array
     {
         $scope = $this->Imp->access_resolve_scope(trim((string) ($_POST['scope'] ?? '')));
         if ($scope === null) {
@@ -112,7 +113,9 @@ class Controller_ImpAjax extends Controller
             $this->jsonOut(['status' => 3, 'error' => 'You do not have access to this photo library.']);
         }
         $scope['enabled'] = $this->Imp->access_is_enabled($k, $p);
-        if (!$scope['enabled'] && !($adminMayUseDisabled && $this->Imp->access_is_admin($uid))) {
+        $mayUseDisabled = ($adminMayUseDisabled && $this->Imp->access_is_admin($uid))
+            || ($togglerMayUseDisabled && $this->Imp->access_can_toggle($uid, $k, $p));
+        if (!$scope['enabled'] && !$mayUseDisabled) {
             $this->jsonOut(['status' => 3, 'error' => 'The photo library is not turned on here.']);
         }
         if ($managerOnly && $role !== 'manager') {
@@ -209,11 +212,11 @@ class Controller_ImpAjax extends Controller
         if ($err === UPLOAD_ERR_INI_SIZE || $err === UPLOAD_ERR_FORM_SIZE) {
             $this->jsonOut(['status' => 1, 'error' => 'Photos must be 5 MB or smaller.']);
         }
+        if ($err !== UPLOAD_ERR_OK && $err !== UPLOAD_ERR_NO_FILE) {
+            $this->jsonOut(['status' => 1, 'error' => 'The upload failed. Please try again.']);
+        }
         if ($err === UPLOAD_ERR_NO_FILE || !is_array($file) || !is_uploaded_file((string) ($file['tmp_name'] ?? ''))) {
             $this->jsonOut(['status' => 1, 'error' => 'Choose a photo to upload.']);
-        }
-        if ($err !== UPLOAD_ERR_OK) {
-            $this->jsonOut(['status' => 1, 'error' => 'The upload failed. Please try again.']);
         }
 
         $in = [
@@ -423,13 +426,13 @@ class Controller_ImpAjax extends Controller
 
     /**
      * Turn IMP on or off for a kingdom/principality ('k{id}') or Amtgard ('a').
-     * Same gate as the access page: a manager while it is on; an ORK admin
-     * whatever its state (so turning it back on after it is off is admin-only).
+     * Open whatever the current state to managers of that [k,0] scope
+     * (ImpAccess::canToggle) and ORK admins, so a kingdom can switch itself on.
      */
     public function setenabled($p = null)
     {
         $uid = $this->requireLogin();
-        $scope = $this->requireScope($uid, true, true);
+        $scope = $this->requireScope($uid, true, true, true);
         if ((int) $scope['park_id'] !== 0) {
             $this->jsonOut(['status' => 1, 'error' => 'Parks follow their kingdom: turn the library on or off for the kingdom.']);
         }

@@ -14,8 +14,9 @@
  * {scope} is one route segment: 'a' (Amtgard), 'k{id}' or 'p{id}'.
  *
  * Every page needs login and a role (manager or member) at the scope, and the
- * scope must have IMP turned on. The one exception: an ORK admin may open the
- * access page of a disabled scope, to turn IMP on.
+ * scope must have IMP turned on. The one exception is the access page of a
+ * disabled scope: it opens for a manager of that kingdom-level scope
+ * (ImpAccess::canToggle) or an ORK admin, so they can turn IMP on.
  *
  * Every page sets $ImpScope (the resolved scope + 'enabled'), $ImpScopes (the
  * viewer's scopes, for the switcher), $ImpRole ('manager'|'member'), $ImpIsAdmin
@@ -54,7 +55,7 @@ class Controller_Imp extends Controller
      *
      * @return array{kingdom_id:int, park_id:int, name:string, token:string, enabled:bool}|null
      */
-    private function gate(string $action, $token, bool $managerOnly = false, bool $adminMayOpenDisabled = false): ?array
+    private function gate(string $action, $token, bool $managerOnly = false, bool $isAccessPage = false): ?array
     {
         $token = trim((string) $token, '/');
         $route = 'Imp/' . $action . ($token !== '' ? '/' . $token : '');
@@ -75,7 +76,10 @@ class Controller_Imp extends Controller
         }
         $isAdmin = $this->Imp->access_is_admin($uid);
         $enabled = $this->Imp->access_is_enabled($k, $p);
-        if (!$enabled && !($adminMayOpenDisabled && $isAdmin)) {
+        // A disabled scope opens only on the access page, and only to someone
+        // who may switch it on there: a manager of [k,0] (canToggle) or an ORK admin.
+        $mayOpenDisabled = $isAccessPage && ($isAdmin || $this->Imp->access_can_toggle($uid, $k, $p));
+        if (!$enabled && !$mayOpenDisabled) {
             $this->deny($route, 'The photo library is not turned on for ' . $scope['name'] . '.');
             return null;
         }
@@ -188,7 +192,7 @@ class Controller_Imp extends Controller
         $p = (int) $scope['park_id'];
         $this->data['Members'] = $this->Imp->access_members($k, $p);
         // The switch is per kingdom/principality (and Amtgard); a park follows its kingdom.
-        $this->data['ShowEnableToggle'] = $p === 0;
+        $this->data['ShowEnableToggle'] = $this->Imp->access_can_toggle($this->uid(), $k, $p);
         $this->data['Enabled'] = (bool) $scope['enabled'];
     }
 

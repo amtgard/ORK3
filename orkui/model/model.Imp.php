@@ -63,6 +63,11 @@ class Model_Imp extends Model
         return $this->access()->isEnabled($k, $p);
     }
 
+    public function access_can_toggle(int $uid, int $k, int $p): bool
+    {
+        return $this->access()->canToggle($uid, $k, $p);
+    }
+
     public function access_set_enabled(int $k, bool $on): array
     {
         return $this->access()->setEnabled($k, $on);

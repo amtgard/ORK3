@@ -150,6 +150,24 @@ final class ImpAccessTest extends TestCase
         $this->assertFalse($this->access->isEnabled($this->k, 0));
     }
 
+    /**
+     * The enable switch: managers of [k,0] (and so ORK admins) may toggle IMP
+     * for that kingdom or principality even while it is off. Park scopes never
+     * toggle; parks follow their kingdom.
+     */
+    public function test_can_toggle_is_kingdom_level_managers_only(): void
+    {
+        $this->assertFalse($this->access->isEnabled($this->k, 0), 'precondition: K is off');
+        $this->assertTrue($this->access->canToggle($this->kOfficer, $this->k, 0));
+        $this->assertTrue($this->access->canToggle($this->kOfficer, $this->pr, 0), 'kingdom officer manages its principality');
+        $this->assertFalse($this->access->canToggle($this->kOfficer, $this->k, $this->y), 'park scope');
+        $this->assertFalse($this->access->canToggle($this->u, $this->k, 0), 'park officer of Y');
+        $this->assertFalse($this->access->canToggle($this->u, $this->k, $this->y), 'park scope, park officer');
+        $this->assertFalse($this->access->canToggle($this->nobody, $this->k, 0));
+        $this->assertFalse($this->access->canToggle(0, $this->k, 0));
+        $this->assertFalse($this->access->canToggle($this->kOfficer, 0, 0), 'Amtgard: ORK admins only');
+    }
+
     public function test_grant_requires_manager(): void
     {
         $this->access->setActor($this->nobody);

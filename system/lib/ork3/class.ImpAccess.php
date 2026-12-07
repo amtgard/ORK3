@@ -169,6 +169,17 @@ class ImpAccess
         return $this->row('SELECT 1 AS hit FROM ' . DB_PREFIX . 'imp_enabled WHERE kingdom_id = ' . $k) !== null;
     }
 
+    /**
+     * May $uid flip the enable switch for [k,p], whatever its current state?
+     * Only at kingdom level ([k,0]; [0,0] = Amtgard) and only for its managers
+     * (ORK admins included). Controllers use this to open the access page and
+     * setenabled on a scope that is still off; nothing else opens there.
+     */
+    public function canToggle(int $uid, int $k, int $p): bool
+    {
+        return $uid > 0 && $p === 0 && $k >= 0 && $this->isManager($uid, $k, 0);
+    }
+
     public function setEnabled(int $k, bool $on): array
     {
         if ($k < 0 || ($k > 0 && !$this->kingdomExists($k))) {
