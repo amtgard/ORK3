@@ -411,21 +411,18 @@
         if (!S.photo || els.box.hidden) return;
         var z = size();
         var areaW = els.area.clientWidth - (parseFloat(getComputedStyle(els.area).paddingLeft) || 0) * 2;
-        // The whole post fits on screen under the toolbar, so the wheel can zoom it
-        // without the page ever needing to scroll past it.
-        // On load the page header sits above the toolbar; size the canvas so the
-        // toolbar, the canvas and its hint all fit in the first screen without
-        // scrolling. The toolbar is sticky, so on short screens (the 360px floor)
-        // it still stays reachable once the page scrolls.
+        // The canvas takes the centre column: as wide as the column, and as tall as
+        // the first screen leaves under the page header (the tools live in the
+        // sticky right sidebar, so nothing sits above it). 360px floor.
         var areaCs = getComputedStyle(els.area);
         var areaTop = els.area.getBoundingClientRect().top + window.pageYOffset;
         var below = (parseFloat(areaCs.paddingTop) || 0) + (parseFloat(areaCs.paddingBottom) || 0)
             + (els.hint && !els.hint.hidden ? els.hint.offsetHeight + 12 : 0) + 16;
         // 10% over the first-screen fit: a short scroll shows the rest while the
-        // sticky toolbar (edit tools + exports) stays pinned above it.
-        var maxH = Math.max(360, Math.min((window.innerHeight - areaTop - below) * 1.1, 900));
+        // sticky sidebar (edit tools + exports) stays in view beside it.
+        var maxH = Math.max(360, Math.min((window.innerHeight - areaTop - below) * 1.1, 1400));
         if (isSheet()) maxH = Math.max(260, window.innerHeight * 0.62);
-        var w = Math.max(160, Math.min(areaW, 760));
+        var w = Math.max(160, Math.min(areaW, 1600));
         var h = w * z.h / z.w;
         if (h > maxH) { h = maxH; w = h * z.w / z.h; }
         var dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -622,7 +619,7 @@
             updateToolValues();
             draw();
         }
-        closeAllPops();
+        if (isSheet()) closeAllPops();   // the sheet would cover the canvas; the sidebar does not
         editBefore = S.title;
         editBeforeTouched = S.titleTouched;
         S.editing = true;
@@ -708,11 +705,12 @@
         openTool = name;
         p.hidden = false;
         b.setAttribute('aria-expanded', 'true');
-        p.classList.remove('imp-pop-end');
+        // In the sidebar the section opens in place under its row. Scroll the
+        // sidebar's tool list to show as much of it as fits, never hiding the row.
         if (!isSheet()) {
-            var stage = els.toolbar.getBoundingClientRect();
-            var r = p.getBoundingClientRect();
-            if (r.right > stage.right - 4) p.classList.add('imp-pop-end');
+            var list = b.closest('.imp-tools'), tool = b.parentNode;
+            var top = tool.offsetTop - list.offsetTop, bottom = top + tool.offsetHeight;
+            list.scrollTop = Math.min(top, Math.max(list.scrollTop, bottom - list.clientHeight));
         }
         var first = p.querySelector('input:checked, input, button');
         if (first) first.focus({ preventScroll: true });
@@ -727,14 +725,17 @@
             if (openTool === name) closeAllPops(); else openPop(name);
         });
         var p = pop(name);
-        if (p) {
-            p.addEventListener('keydown', function (ev) {
-                if (ev.key === 'Escape') { ev.preventDefault(); closeAllPops(true); }
+        [p, b].forEach(function (el) {
+            if (!el) return;
+            el.addEventListener('keydown', function (ev) {
+                if (ev.key === 'Escape' && openTool === name) { ev.preventDefault(); closeAllPops(true); }
             });
-        }
+        });
     });
+    // The phone sheet closes on a tap outside it; the sidebar's sections stay
+    // open while the canvas is dragged or edited.
     document.addEventListener('pointerdown', function (ev) {
-        if (!openTool) return;
+        if (!openTool || !isSheet()) return;
         var p = pop(openTool), b = toolBtn(openTool);
         if ((p && p.contains(ev.target)) || (b && b.contains(ev.target))) return;
         closeAllPops();
@@ -751,6 +752,7 @@
         $('imp-v-look').textContent = LOOKS[S.look.kind] + (S.look.brightness || S.look.contrast ? ', adjusted' : '');
         $('imp-v-frame').textContent = FRAMES[S.frame];
         $('imp-v-font').textContent = fontByKey(S.font).label;
+        $('imp-v-color').textContent = S.fill.mode === 'gradient' ? 'Gradient' : 'Solid';
         var sw = $('imp-v-swatch');
         sw.style.background = S.fill.mode === 'gradient'
             ? 'linear-gradient(' + (S.fill.dir === 'diagonal' ? '135deg' : '90deg') + ', ' + S.fill.c1 + ', ' + S.fill.c2 + ')'
@@ -1185,7 +1187,7 @@
     function run(task) {
         if (!S.photo || S.busy) return;
         if (S.editing) closeEditor(true);
-        closeAllPops();
+        if (isSheet()) closeAllPops();
         setError('');
         setBusy(true, 'export');
         ready().then(task).catch(failExport).then(function () { setBusy(false, 'export'); });
@@ -1265,11 +1267,26 @@
         els.studio.style.setProperty('--imp-sheet-h', h + 'px');
     }
 
+    // The sidebar is sticky at top:8px, but on load it starts below the page
+    // header. Its height follows the room actually left under it on screen, so
+    // the exports pinned at its foot are always visible and the tools scroll.
+    var sideRaf = 0;
+    function sideHeight() {
+        sideRaf = 0;
+        if (isSheet()) { els.toolbar.style.maxHeight = ''; return; }
+        var top = Math.max(8, els.toolbar.getBoundingClientRect().top);
+        els.toolbar.style.maxHeight = Math.max(280, window.innerHeight - top - 8) + 'px';
+    }
+    window.addEventListener('scroll', function () {
+        if (!sideRaf) sideRaf = window.requestAnimationFrame(sideHeight);
+    }, { passive: true });
+
     var resizeTimer = 0;
     function onResize() {
         clearTimeout(resizeTimer);
         resizeTimer = setTimeout(function () {
             sheetHeight();
+            sideHeight();
             if (S.photo) { fitCanvas(); draw(); }
         }, 80);
     }
@@ -1282,6 +1299,7 @@
     syncFrameRadios();
     updateToolValues();
     sheetHeight();
+    sideHeight();
     if (Array.isArray(C.events) && C.eventId) {
         for (var i = 0; i < C.events.length; i++) {
             if (+C.events[i].id === +C.eventId) {

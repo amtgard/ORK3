@@ -1417,25 +1417,29 @@ html[data-theme] #theme_container .imp-root a.imp-member-link { font-weight: 600
 }
 
 /* ── Post studio ──────────────────────────────────────────────
-   Filmstrip | canvas, with the toolbar above the canvas. The tool
-   panels drop from their buttons; on a phone the toolbar is a bottom
-   sheet and the panels open above it. The canvas itself is the editor:
-   imp-studio.js draws the photo, banner, badge and text on it.        */
+   Three columns: filmstrip | canvas | editing sidebar. The canvas takes
+   the centre; the sidebar is sticky, its tools open in place (one at a
+   time) and the exports are pinned at its foot. Under 960px the
+   filmstrip becomes a row above the canvas; on a phone the sidebar is a
+   bottom sheet and its panels open above it. The canvas itself is the
+   editor: imp-studio.js draws the photo, banner, badge and text on it. */
 
 .imp-studio {
     display: grid;
-    grid-template-columns: 152px minmax(0, 1fr);
+    grid-template-columns: 152px minmax(0, 1fr) 284px;
+    grid-template-areas: "strip stage side";
     gap: 16px;
     align-items: start;
 }
 
 .imp-strip {
+    grid-area: strip;
     position: sticky;
-    top: 12px;
+    top: 8px;
     display: flex;
     flex-direction: column;
     gap: 10px;
-    max-height: calc(100vh - 24px);
+    max-height: calc(100vh - 16px);
     padding: 10px;
     background: var(--ork-card-bg);
     border: 1px solid var(--rp-border);
@@ -1471,50 +1475,71 @@ html[data-theme] #theme_container .imp-root a.imp-member-link { font-weight: 600
 .imp-strip-item:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: 2px; }
 .imp-strip-note { margin: 0; font-size: 12px; line-height: 1.45; color: var(--ork-text-muted); }
 
-.imp-stage { min-width: 0; }
+.imp-stage { grid-area: stage; min-width: 0; }
 
-/* Toolbar */
+/* Editing sidebar */
 .imp-toolbar {
-    position: sticky;   /* stays reachable when the page scrolls; the phone sheet overrides to fixed */
+    grid-area: side;
+    position: sticky;   /* stays in view while the page scrolls; the phone sheet overrides to fixed */
     top: 8px;
     z-index: 30;
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin: 0 0 12px;
+    flex-direction: column;
+    gap: 10px;
+    max-height: calc(100vh - 16px);
     padding: 6px;
     background: var(--ork-card-bg);
     border: 1px solid var(--rp-border);
     border-radius: 8px;
+    box-sizing: border-box;
 }
-.imp-tools { display: flex; flex-wrap: wrap; gap: 2px; min-width: 0; }
-.imp-tool { position: relative; }
+.imp-tools {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+}
+.imp-tool { border-bottom: 1px solid var(--ork-divider); }
+.imp-tool:last-child { border-bottom: 0; }
 .imp-tool-btn {
-    display: inline-flex;
+    display: flex;
     align-items: center;
-    gap: 7px;
-    min-height: 36px;
-    padding: 6px 10px;
+    gap: 9px;
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 10px;
     border: 1px solid transparent;
     border-radius: 6px;
     background: transparent;
     color: var(--ork-text-secondary);
-    font: 600 13px/1.2 "Open Sans", Helvetica, Arial, sans-serif;
+    font: 600 13px/1.25 "Open Sans", Helvetica, Arial, sans-serif;
+    text-align: left;
     white-space: nowrap;
     cursor: pointer;
 }
+.imp-tool-btn > i:first-child,
+.imp-tool-btn > .imp-swatch { flex: 0 0 16px; text-align: center; }
 .imp-tool-btn i { font-size: 13px; opacity: 0.85; }
 .imp-tool-btn:hover:not(:disabled) { background: var(--ork-surface-hover); color: var(--ork-text); }
-.imp-tool-btn[aria-expanded="true"] {
-    background: var(--ork-bg-secondary);
-    border-color: var(--ork-input-border);
-    color: var(--ork-text);
-}
-.imp-tool-btn:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: 1px; }
+.imp-tool-btn[aria-expanded="true"] { color: var(--ork-text); background: var(--ork-bg-secondary); }
+.imp-tool-btn:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: -2px; }
 .imp-tool-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-.imp-tool-val { font-weight: 400; color: var(--ork-text-muted); }
+.imp-tool-name { flex: 0 0 auto; color: var(--ork-text); }
+.imp-tool-val {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-align: right;
+    font-weight: 400;
+    color: var(--ork-text-muted);
+}
+.imp-tool-chev { flex: 0 0 auto; margin-left: auto; font-size: 11px !important; transition: transform 0.15s; }
+.imp-tool-val + .imp-tool-chev { margin-left: 0; }
+.imp-tool-btn[aria-expanded="true"] .imp-tool-chev { transform: rotate(180deg); }
 .imp-swatch {
     display: inline-block;
     width: 16px;
@@ -1526,28 +1551,33 @@ html[data-theme] #theme_container .imp-root a.imp-member-link { font-weight: 600
 }
 html[data-theme="dark"] .imp-swatch { border-color: rgba(255, 255, 255, 0.35); }
 
-.imp-exports { display: flex; flex-wrap: wrap; gap: 6px; }
+.imp-exports {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex: 0 0 auto;
+    padding: 10px 4px 4px;
+    border-top: 1px solid var(--ork-divider);
+}
+.imp-exports .imp-btn { width: 100%; min-height: 40px; }
 .imp-tool-short { display: none; }
 
-/* Tool panels */
+/* Tool panels: open in place under their row in the sidebar. */
 .imp-pop {
-    position: absolute;
-    top: calc(100% + 6px);
-    left: 0;
-    width: 300px;
-    max-width: calc(100vw - 32px);
-    padding: 14px;
-    background: var(--ork-card-bg);
-    border: 1px solid var(--rp-border-strong);
-    border-radius: 8px;
-    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.18);
-    box-sizing: border-box;
-    z-index: 40;
+    padding: 8px 10px 14px;
     color: var(--ork-text);
+    box-sizing: border-box;
 }
-html[data-theme="dark"] .imp-pop { box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); }
-.imp-pop.imp-pop-end { left: auto; right: 0; }
-.imp-pop-wide { width: 340px; }
+/* The row above names the section; its legend is kept for screen readers. */
+@media (min-width: 701px) {
+    .imp-pop .imp-pop-title {
+        position: absolute !important;
+        width: 1px; height: 1px;
+        margin: -1px; padding: 0;
+        overflow: hidden; clip: rect(0 0 0 0);
+        white-space: nowrap; border: 0;
+    }
+}
 .imp-pop-title {
     display: block;
     margin: 0 0 10px;
@@ -1745,10 +1775,30 @@ html[data-theme="dark"] .imp-size-opt input:checked ~ .imp-size-shape { border-c
     .imp-range input[type="range"] { min-height: 44px; }
 }
 
-/* Phone: full-width canvas, filmstrip as a row, toolbar as a bottom sheet. */
+/* Medium: three columns don't fit, so the filmstrip folds into a row above
+   the canvas and the sidebar keeps the right-hand column. */
+@media (max-width: 959px) {
+    .imp-studio {
+        grid-template-columns: minmax(0, 1fr) 272px;
+        grid-template-areas: "strip side" "stage side";
+    }
+    .imp-strip { position: static; max-height: none; padding: 8px; }
+    .imp-strip-list {
+        grid-template-columns: none;
+        grid-auto-flow: column;
+        grid-auto-columns: 78px;
+        overflow-x: auto;
+        overflow-y: hidden;
+    }
+    .imp-strip-list > div { min-width: 0; }
+    .imp-strip-item { width: 78px; }
+}
+
+/* Phone: full-width canvas, filmstrip as a row, sidebar as a bottom sheet. */
 @media (max-width: 700px) {
     .imp-studio {
         grid-template-columns: minmax(0, 1fr);
+        grid-template-areas: "strip" "stage";
         gap: 10px;
         padding-bottom: calc(var(--imp-sheet-h, 120px) + 12px);
     }
@@ -1769,6 +1819,7 @@ html[data-theme="dark"] .imp-size-opt input:checked ~ .imp-size-shape { border-c
 
     .imp-toolbar {
         position: fixed;
+        top: auto;   /* the desktop sidebar's sticky top would stretch the sheet */
         left: 0;
         right: 0;
         bottom: 0;
@@ -1779,18 +1830,24 @@ html[data-theme="dark"] .imp-size-opt input:checked ~ .imp-size-shape { border-c
         gap: 6px;
         margin: 0;
         padding: 6px 8px calc(8px + env(safe-area-inset-bottom, 0px));
+        max-height: none;
         border-width: 1px 0 0;
         border-radius: 12px 12px 0 0;
         box-shadow: 0 -6px 20px rgba(15, 23, 42, 0.16);
     }
     html[data-theme="dark"] .imp-toolbar { box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.45); }
     .imp-tools {
+        flex-direction: row;
+        flex: 0 0 auto;
+        overflow-y: hidden;
         flex-wrap: nowrap;
         overflow-x: auto;
         scrollbar-width: none;
         gap: 0;
     }
-    .imp-tool { position: static; flex: 1 0 auto; }
+    .imp-tool { position: static; flex: 1 0 auto; border-bottom: 0; }
+    .imp-tool-chev { display: none; }
+    .imp-tool-btn[aria-expanded="true"] { border-color: var(--ork-input-border); }
     .imp-tool-btn {
         flex-direction: column;
         justify-content: center;
@@ -1802,16 +1859,20 @@ html[data-theme="dark"] .imp-size-opt input:checked ~ .imp-size-shape { border-c
         font-size: 12px;
     }
     .imp-tool-btn i { font-size: 16px; }
+    .imp-tool-btn > i:first-child,
+    .imp-tool-btn > .imp-swatch { flex: 0 0 auto; }
     .imp-tool-val,
     .imp-tool-long { display: none; }
     .imp-tool-short { display: inline; }
-    .imp-exports { flex-wrap: nowrap; }
+    .imp-exports { flex-direction: row; flex-wrap: nowrap; padding: 0; border-top: 0; }
     .imp-exports .imp-btn { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 7px 8px; }
 
-    .imp-pop,
-    .imp-pop.imp-pop-end,
-    .imp-pop-wide {
+    .imp-pop {
         position: fixed;
+        z-index: 40;
+        padding: 14px;
+        background: var(--ork-card-bg);
+        border: 1px solid var(--rp-border-strong);
         top: auto;
         left: 0;
         right: 0;
@@ -1824,6 +1885,7 @@ html[data-theme="dark"] .imp-size-opt input:checked ~ .imp-size-shape { border-c
         border-radius: 12px 12px 0 0;
         box-shadow: 0 -6px 20px rgba(15, 23, 42, 0.16);
     }
+    html[data-theme="dark"] .imp-pop { box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.45); }
     .imp-pop .imp-seg span { min-height: 44px; }
     .imp-pop .imp-btn { min-height: 44px; }
     .imp-color { height: 44px; width: 64px; }
