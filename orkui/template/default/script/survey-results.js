@@ -54,7 +54,7 @@
     if (!SURVEY_ID) { return; }
 
     var TEXT_TYPES     = { short_text: 1, paragraph: 1 };
-    var TEXT_PREVIEW   = 20;    /* responses shown before "Show all" */
+    var TEXT_PREVIEW   = 5;     /* responses shown before "Show all" (no inner scroller) */
     var ROWS_PAGE      = 100;
     var MAX_SERIES     = 8;     /* categorical palette length; groups past it fold (#29) */
     var NARROW_MQ      = '(max-width: 900px)';
@@ -226,7 +226,7 @@
             credits: { enabled: false },
             legend : {
                 enabled       : false,
-                itemStyle     : { color: theme.muted, fontWeight: '600', fontSize: '11px' },
+                itemStyle     : { color: theme.muted, fontWeight: '600', fontSize: '12px' },
                 itemHoverStyle: { color: theme.text },
                 /* Option labels are officer-typed text: escape them. */
                 labelFormatter: function () { return esc(this.name); }
@@ -244,7 +244,7 @@
             },
             xAxis: {
                 labels    : {
-                    style    : { color: theme.muted, fontSize: '11px' },
+                    style    : { color: theme.muted, fontSize: '12px' },
                     formatter: function () { return esc(this.value); }
                 },
                 lineColor : theme.line,
@@ -254,7 +254,7 @@
                 title        : { text: null },
                 gridLineColor: theme.grid,
                 lineColor    : theme.line,
-                labels       : { style: { color: theme.muted, fontSize: '11px' } }
+                labels       : { style: { color: theme.muted, fontSize: '12px' } }
             },
             plotOptions: {
                 series: { animation: false, borderWidth: 0 }
@@ -263,33 +263,92 @@
     }
 
     function labelStyle(theme) {
-        return { color: theme.text, textOutline: 'none', fontWeight: '600', fontSize: '11px' };
+        return { color: theme.text, textOutline: 'none', fontWeight: '600', fontSize: '12px' };
     }
 
-    /* Perceived luminance of a #rrggbb fill. A label printed INSIDE a stacked
-       segment sits on that segment's colour, not on the card, so the theme
-       foreground is the wrong choice: in dark mode the ramp's lightest steps
-       are near-white and a white label vanishes on them. */
-    function onFill(hex) {
+    /* WCAG relative luminance of a #rrggbb colour (null if not one). */
+    function relLum(hex) {
         var m = /^#([0-9a-f]{6})$/i.exec(String(hex || ''));
         if (!m) { return null; }
         var n = parseInt(m[1], 16);
-        var lum = (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
-        return lum > 0.55 ? '#1a202c' : '#ffffff';
+        var ch = function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+        return 0.2126 * ch((n >> 16) & 255) + 0.7152 * ch((n >> 8) & 255) + 0.0722 * ch(n & 255);
     }
 
-    /* labelStyle for a label that sits on top of `fill`. */
-    function labelStyleOn(theme, fill) {
+    var INK_DARK  = '#1a202c';
+    var INK_LIGHT = '#ffffff';
+
+    /* The label ink for text printed INSIDE a segment of colour `hex`:
+       whichever of near-black and white has the higher contrast against it.
+       The theme foreground is the wrong choice there — in dark mode the pale
+       steps are near-white and a white label vanishes on them. */
+    function onFill(hex) {
+        var L = relLum(hex);
+        if (L === null) { return null; }
+        var dark = (L + 0.05) / (relLum(INK_DARK) + 0.05);
+        var light = 1.05 / (L + 0.05);
+        return dark >= light ? INK_DARK : INK_LIGHT;
+    }
+
+    /* Data-label options for a label that sits on top of `fill`. Highcharts 12
+       writes the colour as an inline `fill` only, which the global dark-mode
+       `.highcharts-data-label text { fill: … !important }` rule in orkui.css
+       repaints. The className names the chosen ink so survey-results.css can
+       restate it with !important for dark mode (see "Data labels" there). */
+    function labelOn(theme, fill) {
         var st = labelStyle(theme);
         var c = onFill(fill);
         if (c) { st.color = c; }
-        return st;
+        return {
+            style    : st,
+            className: c === INK_DARK ? 'svr-dl-ink-dark' : (c === INK_LIGHT ? 'svr-dl-ink-light' : '')
+        };
+    }
+
+    /* Labels that sit OUTSIDE a bar, on the card. By default Highcharts tucks
+       the longest bar's label back inside the bar (overflow: 'justify'), where
+       theme ink sits on the bar's own blue at under 3:1. Keep every label
+       outside and leave room for it on the right (or above a column). */
+    function labelsOutside(cfg, dl, type) {
+        dl.inside = false;
+        dl.crop = false;
+        dl.overflow = 'allow';
+        if (type === 'column') {
+            cfg.chart.spacing = [22, 8, 8, 8];
+        } else {
+            cfg.chart.spacing = [8, 64, 8, 8];
+        }
+        return dl;
+    }
+
+    /* Lines a wrapped axis label takes at about 6.6px a character (12px Open
+       Sans), greedy word wrap inside `widthPx`. */
+    function labelLines(label, widthPx) {
+        var per = Math.max(8, Math.floor((widthPx || 160) / 6.6));
+        var words = String(label || '').split(/\s+/);
+        var lines = 1;
+        var used = 0;
+        words.forEach(function (w) {
+            var len = w.length;
+            if (used && used + 1 + len > per) { lines++; used = 0; }
+            while (len > per) { lines++; len -= per; }
+            used += (used ? 1 : 0) + len;
+        });
+        return lines;
     }
 
     /* Horizontal bars get taller with every category (and with every bar per
-       category) instead of squeezing labels into ellipses (#33). */
-    function barHeight(cats, perCat) {
+       category) instead of squeezing labels into ellipses (#33). Each row is
+       also tall enough for its longest wrapped label, so long statements do
+       not run into their neighbours. `labels` is optional. */
+    function barHeight(cats, perCat, labels, theme) {
         var slot = Math.max(30, (perCat || 1) * 12 + 14);
+        if (labels && labels.length) {
+            var w = (theme && theme.labelWidth) || 160;
+            var most = 1;
+            labels.forEach(function (l) { most = Math.max(most, labelLines(l, w)); });
+            slot = Math.max(slot, most * 16 + 10);
+        }
         return Math.max(220, cats * slot + 70);
     }
 
@@ -300,23 +359,23 @@
     function specChoice(q, theme) {
         var counts = (q.agg && q.agg.counts) || [];
         var cfg = baseCfg(theme, 'bar');
-        cfg.chart.height = barHeight(counts.length, 1);
         cfg.xAxis.categories = counts.map(function (c) { return c.label; });
+        cfg.chart.height = barHeight(counts.length, 1, cfg.xAxis.categories, theme);
         cfg.yAxis.allowDecimals = false;
         cfg.yAxis.min = 0;
-        cfg.yAxis.title = { text: 'Responses', style: { color: theme.muted, fontSize: '11px' } };
+        cfg.yAxis.title = { text: 'Responses', style: { color: theme.muted, fontSize: '12px' } };
         cfg.plotOptions.bar = {
             borderRadius: 4,
             pointPadding: 0.08,
             groupPadding: 0.12,
-            dataLabels  : {
+            dataLabels  : labelsOutside(cfg, {
                 enabled  : true,
                 style    : labelStyle(theme),
                 formatter: function () {
                     var p = counts[this.point.index];
                     return this.y + ' (' + (p && p.pct !== null ? num(p.pct, 1) : '0') + '%)';
                 }
-            }
+            })
         };
         cfg.tooltip.formatter = function () {
             var p = counts[this.point.index] || {};
@@ -337,12 +396,12 @@
         var dist = (q.agg && q.agg.distribution) || [];
         var cfg = baseCfg(theme, 'column');
         cfg.xAxis.categories = dist.map(function (d) { return String(d.value); });
-        cfg.xAxis.title = { text: 'Rating', style: { color: theme.muted, fontSize: '11px' } };
+        cfg.xAxis.title = { text: 'Rating', style: { color: theme.muted, fontSize: '12px' } };
         cfg.yAxis.allowDecimals = false;
         cfg.yAxis.min = 0;
         cfg.plotOptions.column = {
             borderRadius: 4,
-            dataLabels  : { enabled: true, style: labelStyle(theme) }
+            dataLabels  : labelsOutside(cfg, { enabled: true, style: labelStyle(theme) }, 'column')
         };
         cfg.tooltip.formatter = function () {
             return '<b>Rating ' + esc(this.key) + '</b><br/>' + plural(this.y, 'response', 'responses');
@@ -387,30 +446,125 @@
         };
         cfg.series = [
             { name: 'Detractors (0–6)', color: theme.div.neg, data: [a.detractors || 0],
-                dataLabels: { style: labelStyleOn(theme, theme.div.neg) } },
+                dataLabels: labelOn(theme, theme.div.neg) },
             { name: 'Passives (7–8)', color: theme.div.mid, data: [a.passives || 0],
-                dataLabels: { style: labelStyleOn(theme, theme.div.mid) } },
+                dataLabels: labelOn(theme, theme.div.mid) },
             { name: 'Promoters (9–10)', color: theme.div.pos, data: [a.promoters || 0],
-                dataLabels: { style: labelStyleOn(theme, theme.div.pos) } }
+                dataLabels: labelOn(theme, theme.div.pos) }
         ];
         return cfg;
     }
 
+    /* Mix #rrggbb `a` toward `b` by t (0 = a, 1 = b). */
+    function mixHex(a, b, t) {
+        var pa = parseInt(a.slice(1), 16);
+        var pb = parseInt(b.slice(1), 16);
+        var out = '#';
+        [16, 8, 0].forEach(function (s) {
+            var v = Math.round(((pa >> s) & 255) * (1 - t) + ((pb >> s) & 255) * t);
+            out += (v < 16 ? '0' : '') + v.toString(16);
+        });
+        return out;
+    }
+
+    /* Grey for an unvalued matrix column (N/A, "Don't know"): set apart
+       from the scale's own neutral midpoint. */
+    var SV_NA = { light: '#d5dbe3', dark: '#5b677a' };
+
+    /* Column order and colours for a matrix chart.
+       ORDERED: the officer gave at least two columns a numeric value (the
+       same test the server uses before it computes a row mean) — an
+       agree/disagree or rating scale. Valued columns run low → high, left to
+       right, on the diverging pair: strongest at the ends, fading toward the
+       middle, with the neutral grey on the middle column when there is an
+       odd number. Unvalued columns follow in a light grey.
+       NOMINAL: anything else (e.g. Champion / GMR / Both / Neither). The
+       answers have no order, so they take the categorical hues in question
+       order; a ramp would make neighbours like "Both" and "Neither" look
+       nearly the same and imply a scale that is not there. */
+    function matrixPlan(columns, theme) {
+        var valued = columns.filter(function (c) { return c.value_num !== null && c.value_num !== undefined; });
+        if (valued.length < 2) {
+            var cols = columns.slice();
+            return {
+                ordered: false,
+                cols   : cols,
+                colors : cols.map(function (c, i) {
+                    return i < MAX_SERIES ? theme.colors[i] : theme.div.mid;
+                })
+            };
+        }
+        var sorted = valued.slice().sort(function (x, y) { return Number(x.value_num) - Number(y.value_num); });
+        var unvalued = columns.filter(function (c) { return valued.indexOf(c) === -1; });
+        var k = sorted.length;
+        var half = Math.floor(k / 2);
+        var colors = sorted.map(function (c, i) {
+            if (k % 2 === 1 && i === half) { return theme.div.mid; }
+            var neg = i < half;
+            var dist = neg ? half - i : i - (k - 1 - half);   /* 1 = next to the middle */
+            var strong = neg ? theme.div.neg : theme.div.pos;
+            /* Steps fade toward the card surface, never past 45% so the
+               palest still reads as a coloured segment. */
+            var t = half <= 1 ? 0 : (1 - (dist - 1) / (half - 1)) * 0.45;
+            return mixHex(strong, theme.surface, t);
+        });
+        unvalued.forEach(function () { colors.push(theme.dark ? SV_NA.dark : SV_NA.light); });
+        return { ordered: true, cols: sorted.concat(unvalued), colors: colors };
+    }
+
+    /* A segment's centred percentage label can sit under its row's average
+       dot. After every render, slide such a label to whichever side of the
+       dot still fits inside its own segment; hide it only when neither side
+       fits (the tooltip still has it). Idempotent: works from the drawn
+       positions each time. */
+    function clearDotLabels(chart) {
+        var dots = null;
+        chart.series.forEach(function (s) { if (s.type === 'scatter') { dots = s; } });
+        chart.series.forEach(function (s) {
+            if (s.type !== 'bar') { return; }
+            s.points.forEach(function (q) {
+                var dl = q.dataLabel;
+                if (!dl || !q.graphic) { return; }
+                if (q.svrHid) { dl.css({ opacity: 1 }); q.svrHid = false; }
+                var p = dots && dots.visible ? dots.points[q.index] : null;
+                if (!p || !p.graphic || p.y === null) { return; }
+                var d = p.graphic.element.getBoundingClientRect();
+                var l = dl.element.getBoundingClientRect();
+                if (l.right < d.left - 2 || l.left > d.right + 2) { return; }
+                var seg = q.graphic.element.getBoundingClientRect();
+                var dx = null;
+                if (d.right + 3 + l.width <= seg.right - 2) {
+                    dx = d.right + 3 - l.left;
+                } else if (d.left - 3 - l.width >= seg.left + 2) {
+                    dx = d.left - 3 - l.right;
+                }
+                if (dx === null) { dl.css({ opacity: 0 }); q.svrHid = true; return; }
+                dl.attr({ translateX: (dl.translateX || 0) + dx });
+            });
+        });
+    }
+
     function specMatrix(q, theme) {
         var a = q.agg || {};
-        var cols = a.columns || [];
+        var plan = matrixPlan(a.columns || [], theme);
+        var cols = plan.cols;
+        var colors = plan.colors;
         var rows = a.rows || [];
-        var colors = rampSteps(theme.ramp, cols.length);
 
         var cfg = baseCfg(theme, 'bar');
-        cfg.chart.height = Math.max(300, barHeight(rows.length, 2) + 40);
         cfg.xAxis.categories = rows.map(function (r) { return r.label; });
+        cfg.chart.height = Math.max(300, barHeight(rows.length, 2, cfg.xAxis.categories, theme) + 40);
         cfg.yAxis.min = 0;
         cfg.yAxis.max = 100;
         cfg.yAxis.labels.format = '{value}%';
+        /* First series at the left end of the stack, so the legend reads in
+           the same left-to-right order as the segments. */
+        cfg.yAxis.reversedStacks = false;
         cfg.legend.enabled = cols.length > 1;
-        cfg.plotOptions.series.stacking = 'percent';
+        /* Stacking lives on the bars only, so the average-score dots below
+           are never stacked on top of them. */
         cfg.plotOptions.bar = {
+            stacking   : 'percent',
             borderWidth: 2,
             borderColor: theme.surface,
             dataLabels : {
@@ -418,12 +572,19 @@
                 style    : labelStyle(theme),
                 formatter: function () {
                     var p = this.percentage || 0;
-                    /* Only label a segment wide enough to hold the number. */
-                    return p >= 10 ? Math.round(p) + '%' : null;
+                    if (p <= 0) { return null; }
+                    /* Label every segment wide enough to hold "100%" (about
+                       26px); the tooltip carries the narrower ones. */
+                    var sa = this.point.shapeArgs;
+                    var w = sa ? Math.abs(sa.height) : 0;
+                    return (sa ? w >= 26 : p >= 6) ? Math.round(p) + '%' : null;
                 }
             }
         };
         cfg.tooltip.formatter = function () {
+            if (this.point.options.svrAvg) {
+                return '<b>' + esc(this.key) + '</b><br/>' + esc(this.point.options.svrAvg);
+            }
             var p = this.percentage || 0;
             return '<b>' + esc(this.key) + '</b><br/>' + esc(this.series.name) + ': <b>' +
                 this.y + '</b> (' + num(p, 1) + '%)';
@@ -432,7 +593,7 @@
             return {
                 name      : c.label,
                 color     : colors[i],
-                dataLabels: { style: labelStyleOn(theme, colors[i]) },
+                dataLabels: labelOn(theme, colors[i]),
                 data : rows.map(function (r) {
                     var cell = 0;
                     (r.counts || []).forEach(function (x) {
@@ -442,42 +603,102 @@
                 })
             };
         });
+
+        /* Ordered scale: each row's average score as a dot inside its bar
+           (in place of a callout card per row). The scale runs low → high,
+           left → right, the same order matrixPlan() stacks the valued
+           columns in, so the lowest value_num maps to 0% and the highest to
+           100%: (mean − min) / (max − min) × 100. N/A columns are not in the
+           average (the server leaves them out) and not in min/max. */
+        var vals = cols.filter(function (c) { return c.value_num !== null && c.value_num !== undefined; })
+            .map(function (c) { return Number(c.value_num); });
+        if (plan.ordered && vals.length >= 2) {
+            cfg.chart.events = { render: function () { clearDotLabels(this); } };
+            var lo = Math.min.apply(null, vals);
+            var hi = Math.max.apply(null, vals);
+            var hasNa = vals.length < cols.length;
+            var scale = num(lo) + '–' + num(hi);
+            cfg.series.push({
+                type        : 'scatter',
+                name        : 'Average score (' + scale + ')',
+                color       : theme.dark ? '#ffffff' : '#1a202c',
+                /* White fill, near-black ring: one of the two contrasts with
+                   every segment colour in both themes. */
+                marker      : { symbol: 'circle', radius: 6, fillColor: '#ffffff', lineColor: '#1a202c', lineWidth: 2 },
+                dataLabels  : { enabled: false },
+                zIndex      : 5,
+                data        : rows.map(function (r, i) {
+                    var m = r.weighted_mean;
+                    if (m === null || m === undefined || hi === lo) { return { x: i, y: null }; }
+                    var text = 'Average score: ' + num(m, 2) + ' (' + scale + ') · ' +
+                        thousands(r.mean_n || 0) + ((r.mean_n || 0) === 1 ? ' answer' : ' answers') +
+                        (hasNa ? ' (N/A not counted)' : '');
+                    return {
+                        x     : i,
+                        y     : Math.round((Number(m) - lo) / (hi - lo) * 1000) / 10,
+                        svrAvg: text
+                    };
+                })
+            });
+        }
         return cfg;
     }
 
     function specRanking(q, theme) {
         var opts = ((q.agg && q.agg.options) || []).slice();
-        /* Lower mean rank is better — sort the best to the top. */
+        var total = opts.length;
+        /* Bar length is a preference score, so the favourite gets the LONGEST
+           bar: average points when 1st place earns as many points as there are
+           options and last place earns 1 (options + 1 − average place). The
+           average place itself rides in the label and tooltip. */
+        var points = function (o) {
+            return o.mean_rank === null || o.mean_rank === undefined ? null
+                : Math.round((total + 1 - Number(o.mean_rank)) * 100) / 100;
+        };
+        /* Most preferred at the top; options nobody ranked last. */
         opts.sort(function (a, b) {
-            var av = a.mean_rank === null ? Infinity : a.mean_rank;
-            var bv = b.mean_rank === null ? Infinity : b.mean_rank;
+            var av = a.mean_rank === null || a.mean_rank === undefined ? Infinity : Number(a.mean_rank);
+            var bv = b.mean_rank === null || b.mean_rank === undefined ? Infinity : Number(b.mean_rank);
             return av - bv;
         });
 
         var cfg = baseCfg(theme, 'bar');
-        cfg.chart.height = barHeight(opts.length, 1);
         cfg.xAxis.categories = opts.map(function (o) { return o.label; });
+        cfg.chart.height = barHeight(opts.length, 1, cfg.xAxis.categories, theme);
         cfg.yAxis.min = 0;
-        cfg.yAxis.reversed = false;
-        cfg.yAxis.title = { text: 'Mean rank (lower is better)', style: { color: theme.muted, fontSize: '11px' } };
+        cfg.yAxis.max = total || null;
+        cfg.yAxis.endOnTick = false;
+        cfg.yAxis.tickInterval = 1;
+        cfg.yAxis.allowDecimals = false;
+        cfg.yAxis.title = {
+            text : 'Average points (1st place = ' + total + ', last = 1)',
+            style: { color: theme.muted, fontSize: '12px' }
+        };
         cfg.plotOptions.bar = {
             borderRadius: 4,
-            dataLabels  : {
+            dataLabels  : labelsOutside(cfg, {
                 enabled  : true,
                 style    : labelStyle(theme),
-                formatter: function () { return this.y === null ? null : num(this.y, 2); }
-            }
+                formatter: function () {
+                    var o = opts[this.point.index] || {};
+                    return this.y === null ? null : 'avg. place ' + num(o.mean_rank, 1);
+                }
+            })
         };
+        cfg.chart.spacing[1] = 100;
         cfg.tooltip.formatter = function () {
             var o = opts[this.point.index] || {};
-            return '<b>' + esc(o.label) + '</b><br/>Mean rank: <b>' + num(o.mean_rank, 2) + '</b><br/>' +
-                'Ranked first: <b>' + (o.first_count || 0) + '</b><br/>Borda score: <b>' + (o.score || 0) + '</b>';
+            return '<b>' + esc(o.label) + '</b><br/>' +
+                'Average place: <b>' + num(o.mean_rank, 2) + '</b> (1 = top choice)<br/>' +
+                'Average points: <b>' + num(this.y, 2) + '</b> of ' + total + '<br/>' +
+                'Ranked first by: <b>' + plural(o.first_count || 0, 'person', 'people') + '</b><br/>' +
+                'Ranked by: <b>' + plural(o.n || 0, 'person', 'people') + '</b>';
         };
         cfg.series = [{
-            name : 'Mean rank',
+            name : 'Average points',
             color: theme.colors[0],
-            /* An option nobody ranked has no mean — null, not a drawn 0. */
-            data : opts.map(function (o) { return o.mean_rank === null ? null : o.mean_rank; })
+            /* An option nobody ranked has no score — null, not a drawn 0. */
+            data : opts.map(points)
         }];
         return cfg;
     }
@@ -514,7 +735,7 @@
         var opts = ((q.agg && q.agg.options) || []).slice();
         if (pwTruncated(q)) { opts = opts.slice(0, PW_CHART_ROWS); }
         var cfg = baseCfg(theme, 'bar');
-        cfg.chart.height = barHeight(opts.length, 1);
+        cfg.chart.height = barHeight(opts.length, 1, opts.map(function (o) { return o.label; }), theme);
         if (pwHasMore(q)) {
             /* Open a gap between the bars and the percentage axis for the
                "Show more…" button (placed there by placePwMore()). */
@@ -525,14 +746,14 @@
         cfg.yAxis.min = 0;
         cfg.yAxis.max = 100;
         cfg.yAxis.labels.format = '{value}%';
-        cfg.yAxis.title = { text: 'Strength: chance of beating a typical option', style: { color: theme.muted, fontSize: '11px' } };
+        cfg.yAxis.title = { text: 'Strength: chance of beating a typical option', style: { color: theme.muted, fontSize: '12px' } };
         cfg.plotOptions.bar = {
             borderRadius: 4,
-            dataLabels  : {
+            dataLabels  : labelsOutside(cfg, {
                 enabled  : true,
                 style    : labelStyle(theme),
                 formatter: function () { return this.y === null ? null : num(this.y, 1) + '%'; }
-            }
+            })
         };
         cfg.tooltip.formatter = function () {
             var o = opts[this.point.index] || {};
@@ -581,20 +802,20 @@
         }
         var cfg = baseCfg(theme, 'column');
         cfg.xAxis.categories = cats;
-        cfg.xAxis.title = { text: byValue ? 'Answer' : 'Answer range', style: { color: theme.muted, fontSize: '11px' } };
+        cfg.xAxis.title = { text: byValue ? 'Answer' : 'Answer range', style: { color: theme.muted, fontSize: '12px' } };
         if (cats.length > 12) { cfg.xAxis.labels.rotation = -45; }
         cfg.yAxis.allowDecimals = false;
         cfg.yAxis.min = 0;
-        cfg.yAxis.title = { text: 'Responses', style: { color: theme.muted, fontSize: '11px' } };
+        cfg.yAxis.title = { text: 'Responses', style: { color: theme.muted, fontSize: '12px' } };
         cfg.plotOptions.column = {
             borderRadius: 4,
             pointPadding: 0.04,
             groupPadding: 0.06,
-            dataLabels  : {
+            dataLabels  : labelsOutside(cfg, {
                 enabled  : cats.length <= 24,
                 style    : labelStyle(theme),
                 formatter: function () { return this.y ? this.y : null; }
-            }
+            }, 'column')
         };
         cfg.tooltip.formatter = function () {
             return '<b>' + esc(this.key) + '</b><br/>' + plural(this.y, 'response', 'responses');
@@ -612,20 +833,20 @@
         var byYear = a.granularity === 'year';
         var cfg = baseCfg(theme, 'column');
         cfg.xAxis.categories = periods.map(function (p) { return p.label; });
-        cfg.xAxis.title = { text: byYear ? 'Year' : 'Month', style: { color: theme.muted, fontSize: '11px' } };
+        cfg.xAxis.title = { text: byYear ? 'Year' : 'Month', style: { color: theme.muted, fontSize: '12px' } };
         if (periods.length > 12) { cfg.xAxis.labels.rotation = -45; }
         cfg.yAxis.allowDecimals = false;
         cfg.yAxis.min = 0;
-        cfg.yAxis.title = { text: 'Answers', style: { color: theme.muted, fontSize: '11px' } };
+        cfg.yAxis.title = { text: 'Answers', style: { color: theme.muted, fontSize: '12px' } };
         cfg.plotOptions.column = {
             borderRadius: 3,
             pointPadding: 0.04,
             groupPadding: 0.04,
-            dataLabels  : {
+            dataLabels  : labelsOutside(cfg, {
                 enabled  : periods.length <= 16,
                 style    : labelStyle(theme),
                 formatter: function () { return this.y ? this.y : null; }
-            }
+            }, 'column')
         };
         cfg.tooltip.formatter = function () {
             return '<b>' + esc(this.key) + '</b><br/>' + plural(this.y, 'answer', 'answers');
@@ -688,8 +909,8 @@
         var t = q.type;
         var groups = (q.crosstab && q.crosstab.groups) || [];
         var cfg = baseCfg(theme, 'bar');
-        cfg.chart.height = barHeight(groups.length, 1);
         cfg.xAxis.categories = groups.map(groupLabel);
+        cfg.chart.height = barHeight(groups.length, 1, cfg.xAxis.categories, theme);
         cfg.xAxis.labels.formatter = function () {
             var g = groups[this.pos] || {};
             var txt = esc(this.value);
@@ -701,25 +922,26 @@
                 : '<span style="color:' + theme.text + '">' + txt + '</span>';
         };
         cfg.yAxis.title = {
-            text : t === 'nps' ? 'NPS score' : 'Mean rating',
-            style: { color: theme.muted, fontSize: '11px' }
+            text : t === 'nps' ? 'Net promoter score (−100 to 100)' : 'Average rating',
+            style: { color: theme.muted, fontSize: '12px' }
         };
         if (t === 'nps') { cfg.yAxis.min = -100; cfg.yAxis.max = 100; } else { cfg.yAxis.min = 0; }
         cfg.plotOptions.bar = {
             borderRadius: 4,
-            dataLabels  : {
+            dataLabels  : labelsOutside(cfg, {
                 enabled  : true,
                 style    : labelStyle(theme),
                 formatter: function () { return this.y === null ? null : num(this.y, 2); }
-            }
+            })
         };
         cfg.tooltip.formatter = function () {
             var g = groups[this.point.index] || {};
             return '<b>' + esc(g.label) + '</b><br/>' +
-                (t === 'nps' ? 'Score' : 'Mean') + ': <b>' + num(this.y, 2) + '</b><br/>n = ' + (g.n || 0);
+                (t === 'nps' ? 'Net promoter score' : 'Average rating') + ': <b>' + num(this.y, 2) + '</b><br/>' +
+                plural(g.n || 0, 'person', 'people') + ' answered';
         };
         cfg.series = [{
-            name : t === 'nps' ? 'NPS score' : 'Mean rating',
+            name : t === 'nps' ? 'Net promoter score' : 'Average rating',
             color: theme.colors[0],
             data : groups.map(function (g) {
                 if (g.suppressed || !g.n) { return null; }
@@ -755,7 +977,7 @@
            that contrasts with its fill; grouped (percent) labels sit on the
            card and keep the theme ink. */
         var withLabel = function (opts, fill) {
-            if (mode === 'count') { opts.dataLabels = { style: labelStyleOn(theme, fill) }; }
+            if (mode === 'count') { opts.dataLabels = labelOn(theme, fill); }
             return opts;
         };
 
@@ -789,24 +1011,24 @@
         }
 
         var cfg = baseCfg(theme, 'bar');
-        cfg.chart.height = barHeight(counts.length, mode === 'pct' ? series.length : 1) + 30;
         cfg.xAxis.categories = counts.map(function (c) { return c.label; });
+        cfg.chart.height = barHeight(counts.length, mode === 'pct' ? series.length : 1, cfg.xAxis.categories, theme) + 30;
         cfg.yAxis.min = 0;
         cfg.legend.enabled = series.length > 1;
         if (mode === 'pct') {
             cfg.yAxis.max = 100;
             cfg.yAxis.labels.format = '{value}%';
-            cfg.yAxis.title = { text: '% of each group', style: { color: theme.muted, fontSize: '11px' } };
+            cfg.yAxis.title = { text: '% of each group', style: { color: theme.muted, fontSize: '12px' } };
             cfg.plotOptions.bar = {
                 borderRadius: 3,
                 pointPadding: 0.04,
                 groupPadding: 0.1,
-                dataLabels  : {
+                dataLabels  : labelsOutside(cfg, {
                     /* Selective labels only: one number per bar is noise past two groups. */
                     enabled  : series.length <= 2,
                     style    : labelStyle(theme),
                     formatter: function () { return this.y === null ? null : num(this.y, 0) + '%'; }
-                }
+                })
             };
             cfg.tooltip.formatter = function () {
                 var n = this.series.userOptions.svrN || 0;
@@ -816,7 +1038,7 @@
             };
         } else {
             cfg.yAxis.allowDecimals = false;
-            cfg.yAxis.title = { text: 'Responses', style: { color: theme.muted, fontSize: '11px' } };
+            cfg.yAxis.title = { text: 'Responses', style: { color: theme.muted, fontSize: '12px' } };
             cfg.plotOptions.series.stacking = 'normal';
             cfg.plotOptions.bar = {
                 borderWidth: 2,
@@ -869,38 +1091,31 @@
         var out = [];
         switch (q.type) {
             case 'rating':
-                out.push(['Mean', num(a.mean, 2)], ['Median', num(a.median, 2)], ['Scale', num(a.min) + '–' + num(a.max)]);
+                out.push(['Average rating', num(a.mean, 2)], ['Middle answer (median)', num(a.median, 2)],
+                    ['Scale', num(a.min) + '–' + num(a.max)]);
                 break;
             case 'nps':
-                out.push(['NPS score', num(a.score, 1), 'svr-nps-tile'],
+                out.push(['Net promoter score', num(a.score, 1), 'svr-nps-tile'],
                     ['Promoters', num(a.promoters)], ['Passives', num(a.passives)], ['Detractors', num(a.detractors)]);
                 break;
             case 'number':
-                out.push(['Mean', num(a.mean, 2)], ['Median', num(a.median, 2)],
-                    ['Min', num(a.min, 2)], ['Max', num(a.max, 2)]);
+                out.push(['Average', num(a.mean, 2)], ['Middle answer (median)', num(a.median, 2)],
+                    ['Lowest', num(a.min, 2)], ['Highest', num(a.max, 2)]);
                 break;
             case 'date':
                 out.push(['Earliest', a.min ? humanDate(a.min).date : '—'], ['Latest', a.max ? humanDate(a.max).date : '—']);
                 break;
             case 'multi':
-                out.push(['Mean picked', num(a.mean_selected, 2)]);
+                out.push(['Answers picked per person, on average', num(a.mean_selected, 2)]);
                 break;
-            case 'matrix':
-                /* The mean is over valued columns only; an N/A-style column
-                   is left out of it, so say so and give its n (#34). */
-                var hasNa = (a.columns || []).some(function (c) { return c.value_num === null || c.value_num === undefined; });
-                (a.rows || []).forEach(function (r) {
-                    if (r.weighted_mean !== null && r.weighted_mean !== undefined) {
-                        out.push([r.label + ' · Mean' + (hasNa ? ' (excl. N/A)' : '') + ', n=' + thousands(r.mean_n || 0),
-                            num(r.weighted_mean, 2)]);
-                    }
-                });
-                break;
+            /* matrix: an ordered scale's per-row average is drawn as a dot
+               inside each bar (specMatrix), with the N/A note and answer count
+               in its tooltip (#34) — no callout cards. */
             case 'pairwise':
                 out.push(['Possible matchups', num(a.possible)],
-                    ['Average % of matchups', a.avg_pct === null || a.avg_pct === undefined ? '—' : num(a.avg_pct, 1) + '%'],
-                    ['Avg per respondent', a.avg_count === null || a.avg_count === undefined ? '—' : num(a.avg_count, 1) + ' of ' + num(a.possible)],
-                    ['Matchups judged', num(a.judged)]);
+                    ['Share of matchups the average person judged', a.avg_pct === null || a.avg_pct === undefined ? '—' : num(a.avg_pct, 1) + '%'],
+                    ['Matchups judged per person, on average', a.avg_count === null || a.avg_count === undefined ? '—' : num(a.avg_count, 1) + ' of ' + num(a.possible)],
+                    ['Matchups judged in total', num(a.judged)]);
                 break;
             default:
                 break;
@@ -921,24 +1136,37 @@
 
     /* The server caps each list (TEXT_SAMPLE_LIMIT); total is the full count,
        so a capped list says "500 of 3,214" rather than "all 500" (#33). */
-    function textListLabel(loaded, total) {
+    /* `noun` matches the list's own count line: "comments" on a written-
+       answer card, "answers" in an "Other" block. */
+    function textListLabel(loaded, total, noun) {
+        noun = noun || 'comments';
         if (total > loaded) {
-            return 'Showing ' + thousands(loaded) + ' of ' + thousands(total) + ' responses' +
+            return 'Showing ' + thousands(loaded) + ' of ' + thousands(total) + ' ' + noun +
                 (SHARED ? '' : '. Export the CSV for the rest.');
         }
-        return 'All ' + thousands(loaded) + ' responses shown';
+        return 'All ' + thousands(loaded) + ' ' + noun + ' shown';
     }
 
-    function textListHtml(texts, prefix, total) {
+    /* The list grows with the page (no scroller inside the scrolling page):
+       the first TEXT_PREVIEW comments, then a "Show all" button. A written-
+       answer card opens with the count so the reader knows how much there is
+       (the "Other" block already counts in its summary, so it passes false). */
+    function textListHtml(texts, prefix, total, withCount) {
         total = Math.max(texts.length, total || 0);
         var shown = texts.slice(0, TEXT_PREVIEW);
-        var html = '<ul class="svr-textlist" id="' + prefix + '-list">';
+        var html = '';
+        if (withCount) {
+            html += '<p class="svr-textlist-count">' + thousands(total) + (total === 1 ? ' comment' : ' comments') + '</p>';
+        }
+        html += '<ul class="svr-textlist" id="' + prefix + '-list">';
         shown.forEach(function (t) { html += '<li>' + esc(t) + '</li>'; });
         html += '</ul>';
+        var noun = withCount ? 'comments' : 'answers';
         if (texts.length > TEXT_PREVIEW) {
-            html += '<button type="button" class="sv-btn svr-showmore" data-more="' + prefix + '" data-total="' + total + '">' +
-                (total > texts.length ? 'Show ' + thousands(texts.length) + ' of ' + thousands(total) + ' responses'
-                    : 'Show all ' + thousands(texts.length) + ' responses') + '</button>';
+            html += '<button type="button" class="sv-btn svr-showmore" data-more="' + prefix + '" data-total="' + total +
+                '" data-noun="' + noun + '">' +
+                (total > texts.length ? 'Show ' + thousands(texts.length) + ' of ' + thousands(total) + ' ' + noun
+                    : 'Show all ' + thousands(texts.length) + ' ' + noun) + '</button>';
         }
         return html;
     }
@@ -1109,7 +1337,7 @@
                     plural(n, 'written comment', 'written comments') +
                     (SHARED ? '. Individual comments stay with the survey’s owners.' : '') + '</p>';
             } else {
-                html += textListHtml(a.texts || [], 'svr-txt-' + qid, a.n);
+                html += textListHtml(a.texts || [], 'svr-txt-' + qid, a.n, true);
             }
             html += '</section>';
             return html;
@@ -1226,17 +1454,37 @@
            the next resize or intersection retries. */
         if (el.offsetParent === null || el.clientWidth <= 0) { return false; }
         var theme = svChartTheme();
+        /* Width budget for wrapped bar-axis labels; barHeight() reads it to
+           give each row room for its wrapped lines. */
+        theme.labelWidth = Math.max(90, Math.round(el.clientWidth * 0.36));
         var cfg = specFor(q, theme);
         if (!cfg) { return true; }
         cfg.chart.renderTo = el;
         /* The a11y module parses description as HTML: escape the prompt so it reads as text. */
-        cfg.accessibility = { description: esc(q.prompt || ('Question ' + q.question_id)) };
+        cfg.accessibility = {
+            description: esc(q.prompt || ('Question ' + q.question_id)),
+            /* Name the answer in each segment's spoken description, not just
+               its value — colour is not the only cue (stacked matrix bars). */
+            point: {
+                descriptionFormatter: function (p) {
+                    /* Matrix average dot: its own sentence, number included. */
+                    if (p.options && p.options.svrAvg) { return esc(p.category) + ', ' + esc(p.options.svrAvg) + '.'; }
+                    var multi = p.series.chart.series.length > 1;
+                    return esc(p.category) + ', ' + (multi ? esc(p.series.name) + ': ' : '') +
+                        (p.y === null ? 'no value' : num(p.y, 2)) +
+                        (p.percentage !== undefined && multi ? ' (' + num(p.percentage, 1) + '%)' : '') + '.';
+                }
+            }
+        };
         /* Horizontal bars: wrap long option labels inside a width budget
-           instead of ellipsising them — there is no hover on touch (#33). */
+           instead of ellipsising them — there is no hover on touch (#33).
+           `ellipsis` is off and the line height fixed so the estimate in
+           barHeight() matches what is drawn. */
         if (cfg.chart.type === 'bar') {
-            cfg.xAxis.labels.style.width = Math.max(90, Math.round(el.clientWidth * 0.36)) + 'px';
+            cfg.xAxis.labels.style.width = theme.labelWidth + 'px';
             cfg.xAxis.labels.style.textOverflow = 'none';
             cfg.xAxis.labels.style.whiteSpace = 'normal';
+            cfg.xAxis.labels.style.lineHeight = '15px';
         }
         try {
             state.charts[q.question_id] = new HC.Chart(cfg);
@@ -1545,7 +1793,38 @@
         }
     }
 
+    /* A neutral note when the count is small, absolutely or against the
+       audience: a fact about the sample, never a verdict on the answers.
+       Under 100 responses (where one person moves a percentage by more than
+       a point), or under 5% of a known audience. Not shown while the charts
+       are hidden anyway (none, or the minimum-cell notice). */
+    var SMALL_N    = 100;
+    var SMALL_RATE = 0.05;
+
+    function renderSampleNote(s, responses, audience, filters) {
+        var el = $('svr-sample-note');
+        if (!el) { return; }
+        var rate = (s.response_rate !== null && s.response_rate !== undefined && audience) ? Number(s.response_rate) : null;
+        var small = responses > 0 && !s.suppressed && (responses < SMALL_N || (rate !== null && rate < SMALL_RATE));
+        if (!small) { el.hidden = true; el.textContent = ''; return; }
+        var text;
+        if (rate !== null) {
+            /* Real responses only, as the rate card counts them. */
+            var got = filters.include_test ? Math.round(rate * audience) : responses;
+            var p = rate * 100;
+            text = 'Small sample: ' + thousands(got) + ' of ' + thousands(audience) + ' (' +
+                (p > 0 && p < 0.1 ? 'under 0.1%' : pct(p)) + ').';
+        } else {
+            text = 'Small sample: ' + plural(responses, 'response', 'responses').replace(/^\d+/, thousands(responses)) + '.';
+        }
+        el.hidden = false;
+        el.innerHTML = '<i class="fas fa-circle-info" aria-hidden="true"></i> <span>' + esc(text) +
+            ' Treat percentages with caution.</span>';
+    }
+
     function renderSummary(s, filters) {
+        var stats = $('svr-stats');
+        if (stats) { stats.classList.remove('svr-loading'); }
         var mc = parseInt(s.min_cell, 10) || 5;
         var responses = parseInt(s.responses, 10) || 0;
         $('svr-stat-responses').textContent = thousands(responses);
@@ -1597,7 +1876,9 @@
             return '<span class="svr-consent-part"><b>' + (c ? (v || 0) : '—') + '</b> ' + label + '</span>';
         };
         $('svr-stat-consent').innerHTML = part(c && c.full, 'full') + part(c && c.partial, 'partial') +
-            part(c && c.anonymous, 'anon');
+            part(c && c.anonymous, 'anonymous');
+
+        renderSampleNote(s, responses, audience, filters);
 
         var ex = parseInt(s.excluded_anonymous, 10) || 0;
         if (ex > 0 && filters.kingdom_ids.length) {
@@ -1702,7 +1983,7 @@
         el.innerHTML =
             '<div class="svr-caption-title"><i class="fas fa-file-lines" aria-hidden="true"></i> Summary for sharing</div>' +
             '<p><strong>Filters:</strong> ' + (bits.length ? esc(bits.join(' · ')) : 'None — every response') + '</p>' +
-            '<p><strong>n = ' + (s.responses || 0) + '</strong> ' + ((s.responses || 0) === 1 ? 'response' : 'responses') +
+            '<p><strong>' + esc(thousands(s.responses || 0)) + '</strong> ' + ((s.responses || 0) === 1 ? 'response' : 'responses') +
             (c ? ' · Consent: ' + (c.full || 0) + ' full, ' + (c.partial || 0) + ' partial, ' + (c.anonymous || 0) + ' anonymous' : '') +
             ' · Prepared ' + esc(todayStr) + '</p>' +
             '<p class="svr-caption-foot">Written comments and individual responses are left out of this summary. ' +
@@ -1809,11 +2090,52 @@
         ];
         qids.forEach(function (qid) {
             var v = (row.answers || {})[qid];
-            out.push(v === undefined || v === null || v === '' ? '<span class="svr-cell-anon">—</span>' :
-                '<span class="svr-cell-answer' + ((questionById(qid) || {}).type === 'pairwise' ? ' svr-cell-clamp' : '') + '">' +
-                esc(answerText(questionById(qid), v)) + '</span>');
+            var q = questionById(qid) || {};
+            if (v === undefined || v === null || v === '') {
+                out.push('<span class="svr-cell-anon">—</span>');
+            } else if (q.type === 'matrix') {
+                out.push(matrixCell(qid, v));
+            } else {
+                /* Every answer is clamped to three lines; the response panel
+                   shows it whole. */
+                out.push('<span class="svr-cell-answer svr-cell-clamp">' + esc(answerText(q, v)) + '</span>');
+            }
         });
         return out;
+    }
+
+    /* A matrix answer arrives as "Statement: Column | Statement: Column"
+       (SurveyReport::displayAnswer). Split on the LAST ": " of each part, since
+       a statement may itself contain one. */
+    function matrixPairs(v) {
+        return String(v).split(' | ').map(function (part) {
+            var i = part.lastIndexOf(': ');
+            return i === -1 ? { row: '', answer: part } : { row: part.slice(0, i), answer: part.slice(i + 2) };
+        });
+    }
+
+    /* The table shows how much of the grid was answered, never the run-on
+       string: "5 of 6 answered". The statement count comes from the chart
+       payload when it has the question; otherwise the answered count stands
+       alone. */
+    function matrixCellText(qid, n) {
+        var pq = state.payload ? payloadQuestion(qid) : null;
+        var total = pq && pq.agg && Array.isArray(pq.agg.rows) ? pq.agg.rows.length : 0;
+        return total && total >= n ? n + ' of ' + total + ' answered' : plural(n, 'statement', 'statements') + ' answered';
+    }
+
+    function matrixCell(qid, v) {
+        var n = matrixPairs(v).length;
+        return '<span class="svr-cell-answer svr-cell-matrix" data-qid="' + esc(qid) + '" data-n="' + n + '">' +
+            esc(matrixCellText(qid, n)) + '</span>';
+    }
+
+    /* The rows page can land before the chart payload that knows each grid's
+       size; restate the matrix cells in place once it arrives (no refetch). */
+    function refreshMatrixCells() {
+        Array.prototype.forEach.call(document.querySelectorAll('#svr-rows .svr-cell-matrix'), function (el) {
+            el.textContent = matrixCellText(el.getAttribute('data-qid'), parseInt(el.getAttribute('data-n'), 10) || 0);
+        });
     }
 
     function initRows() {
@@ -1825,11 +2147,13 @@
         var heads = ['#', 'Consent', 'Persona', 'Kingdom', 'Years played', 'Submitted', 'Time'].map(function (h) {
             return '<th>' + esc(h) + '</th>';
         }).concat(QUESTIONS.map(function (q) {
-            /* Q1..Qn, full prompt in a tip (#36): 23 prose headers made the
-               table about 6,000px wide. */
-            return '<th><span class="svr-qhead" tabindex="0" data-tip="' + esc(q.prompt || ('Question ' + q.question_id)) +
-                '">Q' + QNUM[q.question_id] + '</span><span class="sv-visually-hidden"> ' +
-                esc(q.prompt || '') + '</span></th>';
+            /* Q-number plus the prompt clamped to two lines in a fixed-width
+               column (23 full prose headers made the table ~6,000px wide); the
+               full prompt is in the tip and, for screen readers, in the text. */
+            var prompt = q.prompt || ('Question ' + q.question_id);
+            return '<th class="svr-qcol"><span class="svr-qhead" tabindex="0" data-tip="' + esc(prompt) + '">' +
+                '<span class="svr-qhead-num">Q' + QNUM[q.question_id] + '</span>' +
+                '<span class="svr-qhead-prompt">' + esc(prompt) + '</span></span></th>';
         }));
 
         table.innerHTML = '<thead><tr>' + heads.join('') + '</tr></thead><tbody></tbody>';
@@ -1956,9 +2280,21 @@
         QUESTIONS.forEach(function (q) {
             var v = (row.answers || {})[q.question_id];
             var has = !(v === undefined || v === null || v === '');
+            var answerHtml;
+            if (!has) {
+                answerHtml = '<div class="svr-panel-a svr-cell-anon">No answer</div>';
+            } else if (q.type === 'matrix') {
+                /* Statement → answer pairs, one per line, instead of the
+                   run-on "A: x | B: y" string. */
+                answerHtml = '<dl class="svr-panel-matrix">' + matrixPairs(v).map(function (p) {
+                    return '<div class="svr-panel-matrix-row"><dt>' + esc(p.row || '—') + '</dt><dd>' + esc(p.answer) + '</dd></div>';
+                }).join('') + '</dl>';
+            } else {
+                answerHtml = '<div class="svr-panel-a">' + esc(answerText(q, v)) + '</div>';
+            }
             html += '<li class="svr-panel-qa"><div class="svr-panel-q"><span class="svr-panel-qnum">Q' +
                 QNUM[q.question_id] + '</span> ' + esc(q.prompt || ('Question ' + q.question_id)) + '</div>' +
-                '<div class="svr-panel-a' + (has ? '' : ' svr-cell-anon') + '">' + (has ? esc(answerText(q, v)) : 'No answer') + '</div></li>';
+                answerHtml + '</li>';
         });
         html += '</ol>';
         $('svr-panel-body').innerHTML = html;
@@ -2044,6 +2380,15 @@
         if (apply) { apply.disabled = b; }
     }
 
+    /* First-load placeholders off (stat bars and skeleton cards) when the
+       request fails; a successful load replaces them as it renders. */
+    function endLoading() {
+        var stats = $('svr-stats');
+        if (stats) { stats.classList.remove('svr-loading'); }
+        var host = $('svr-cards');
+        if (host && host.querySelector('.svr-card-skeleton')) { host.innerHTML = ''; }
+    }
+
     /* The latest request wins (#27): each call aborts the one in flight and
        a response whose sequence number is stale is dropped. The export link
        and the URL are synced by the request that actually renders. */
@@ -2071,6 +2416,7 @@
                 setBusy(false);
                 if (r.status !== 0) {
                     failed(r);
+                    endLoading();
                     destroyCharts();
                     $('svr-cards').innerHTML = '';
                     return;
@@ -2082,6 +2428,7 @@
                 destroyCharts();
                 renderCards(state.payload.questions);
                 renderCaption();
+                refreshMatrixCells();
                 announceCards(state.payload);
                 /* Cards are in the DOM but not yet laid out; wait one frame so
                    every chart container has a real width. A context that is
@@ -2094,6 +2441,7 @@
                 if (seq !== state.seq) { return; }
                 setBusy(false);
                 if (e && e.name === 'AbortError') { return; }
+                endLoading();
                 notice('Could not reach the server. Check your connection and try again.', true);
             });
     }
@@ -2118,7 +2466,7 @@
         var all = (q.agg && q.agg[kind]) || [];
         list.innerHTML = all.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('');
         btn.setAttribute('aria-disabled', 'true');
-        var label = textListLabel(all.length, parseInt(btn.getAttribute('data-total'), 10) || all.length);
+        var label = textListLabel(all.length, parseInt(btn.getAttribute('data-total'), 10) || all.length, btn.getAttribute('data-noun'));
         btn.textContent = label;
         if (tell) { announce(/\.$/.test(label) ? label : label + '.'); }
     }
@@ -2359,10 +2707,138 @@
         }
     }
 
+    /* ---------------------------------------------------------
+       Export menu: an in-page disclosure of three links. Enter/Space
+       or a click toggles it, ArrowDown/Up move between items, Escape
+       closes it and returns focus to the button, a click outside or
+       tabbing away closes it.
+       --------------------------------------------------------- */
+
+    function exportItems() {
+        return Array.prototype.slice.call(document.querySelectorAll('#svr-export-list .svr-export-item'));
+    }
+
+    function setExportOpen(open, focusFirst) {
+        var btn = $('svr-export-toggle');
+        var list = $('svr-export-list');
+        if (!btn || !list) { return; }
+        list.hidden = !open;
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (open && focusFirst) { var it = exportItems(); if (it[0]) { it[0].focus(); } }
+    }
+
+    function initExportMenu() {
+        var wrap = $('svr-export-menu');
+        var btn = $('svr-export-toggle');
+        if (!wrap || !btn) { return; }
+        btn.addEventListener('click', function () {
+            setExportOpen(btn.getAttribute('aria-expanded') !== 'true', false);
+        });
+        wrap.addEventListener('keydown', function (e) {
+            var open = btn.getAttribute('aria-expanded') === 'true';
+            if ((e.key === 'Escape' || e.key === 'Esc') && open) {
+                e.preventDefault();
+                e.stopPropagation();
+                setExportOpen(false);
+                btn.focus();
+                return;
+            }
+            if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') { return; }
+            e.preventDefault();
+            var items = exportItems();
+            if (!open) { setExportOpen(true, false); }
+            var i = items.indexOf(document.activeElement);
+            var next = e.key === 'ArrowDown' ? (i + 1) % items.length : (i <= 0 ? items.length - 1 : i - 1);
+            if (items[next]) { items[next].focus(); }
+        });
+        /* Choosing a download closes the menu. */
+        exportItems().forEach(function (a) { a.addEventListener('click', function () { setExportOpen(false); }); });
+        document.addEventListener('click', function (e) {
+            if (btn.getAttribute('aria-expanded') === 'true' && !wrap.contains(e.target)) { setExportOpen(false); }
+        });
+        wrap.addEventListener('focusout', function (e) {
+            if (e.relatedTarget && !wrap.contains(e.relatedTarget)) { setExportOpen(false); }
+        });
+    }
+
+    /* ---------------------------------------------------------
+       Survey guide (docs/survey-guide.md through SurveyAjax/help),
+       opened at its "Reading the results" section.
+       --------------------------------------------------------- */
+
+    var guideState = { opener: null, loaded: false };
+
+    function guideJump() {
+        var body = $('svr-guide-body');
+        var hs = body ? body.querySelectorAll('h2, h3') : [];
+        for (var i = 0; i < hs.length; i++) {
+            if (/^Reading the results/i.test(hs[i].textContent.trim())) {
+                /* The body is the scroller (survey-results.css). */
+                body.scrollTop += hs[i].getBoundingClientRect().top - body.getBoundingClientRect().top - 4;
+                return;
+            }
+        }
+    }
+
+    function openGuide() {
+        var ov = $('svr-guide-overlay');
+        var body = $('svr-guide-body');
+        if (!ov || !body) { return; }
+        guideState.opener = document.activeElement;
+        ov.classList.add('sv-open');
+        $('svr-guide-close').focus();
+        if (guideState.loaded) { guideJump(); return; }
+        body.innerHTML = 'Loading&hellip;';
+        post('help', { Doc: 'surveys' }).then(function (j) {
+            if (j.status === 0 && j.html) {
+                body.innerHTML = j.html;
+                guideState.loaded = true;
+                guideJump();
+            } else {
+                body.textContent = 'Could not load the guide right now.';
+            }
+        }).catch(function () { body.textContent = 'Could not load the guide right now.'; });
+    }
+
+    function closeGuide() {
+        var ov = $('svr-guide-overlay');
+        if (!ov || !ov.classList.contains('sv-open')) { return; }
+        ov.classList.remove('sv-open');
+        var back = guideState.opener;
+        guideState.opener = null;
+        if (back && back.focus) { back.focus(); }
+    }
+
+    function initGuide() {
+        var open = $('svr-guide-open');
+        var ov = $('svr-guide-overlay');
+        if (!open || !ov) { return; }
+        open.addEventListener('click', openGuide);
+        $('svr-guide-close').addEventListener('click', closeGuide);
+        ov.addEventListener('click', function (e) { if (e.target === ov) { closeGuide(); } });
+        ov.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' || e.key === 'Esc') {
+                e.preventDefault();
+                e.stopPropagation();
+                closeGuide();
+                return;
+            }
+            if (e.key !== 'Tab') { return; }
+            var f = Array.prototype.filter.call(ov.querySelectorAll('a[href], button:not([disabled])'),
+                function (el) { return el.offsetParent !== null; });
+            if (!f.length) { e.preventDefault(); return; }
+            var first = f[0], last = f[f.length - 1];
+            if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+            else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+        });
+    }
+
     function boot() {
         initDatePickers();
         restoreFromUrl();
         initClear();
+        initExportMenu();
+        initGuide();
 
         if ($('svr-apply')) { $('svr-apply').addEventListener('click', onApply); }
         if ($('svr-reset')) {

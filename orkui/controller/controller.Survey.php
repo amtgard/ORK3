@@ -287,6 +287,7 @@ class Controller_Survey extends Controller
             if ($pending !== null) {
                 if ((string) ($row['title'] ?? '') !== '') {
                     $this->setPageTitle('Survey Results: ' . $row['title']);
+                    $this->data['page_title_verbatim'] = true;
                 }
                 $this->data['SurveyId']           = $surveyId;
                 $this->data['Survey']             = ['Survey' => $this->Survey->with_creator($row)];
@@ -300,6 +301,9 @@ class Controller_Survey extends Controller
         $result = $this->Survey->get($surveyId);
         if ((string) ($row['title'] ?? '') !== '') {
             $this->setPageTitle('Survey Results: ' . $row['title']);
+            // The survey's own name, as its author typed it: default.theme's
+            // ucwords() would turn "Champion and GMR Survey" into "... And ...".
+            $this->data['page_title_verbatim'] = true;
         }
 
         // The kingdom filter offers only kingdoms that actually appear in this
