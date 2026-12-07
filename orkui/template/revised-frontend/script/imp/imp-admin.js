@@ -177,6 +177,18 @@
         });
     }
 
+    /**
+     * A change was saved (or refused) but the list couldn't be reloaded: put
+     * every button left mid-action back, and say how to catch up.
+     */
+    function refreshFailed(errEl, roots, e) {
+        roots.forEach(function (root) {
+            if (!root) return;
+            Array.prototype.forEach.call(root.querySelectorAll('button[data-label]'), function (b) { busy(b, false); });
+        });
+        say(errEl, "The list couldn't be updated: " + e.message + ' Reload the page to see the current state.');
+    }
+
     function setCount(id, n) { var el = $(id); if (el) el.textContent = String(n); }
 
     // =========================================================================
@@ -284,7 +296,7 @@
                 reportRows.close();
                 replaceRows(reports, d.takedowns || []);
                 setCount('imp-reports-n', (d.takedowns || []).length);
-            }, function (e) { say(error, e.message); });
+            }, function (e) { refreshFailed(error, [sharesEl, reportsEl], e); });
         }
 
         function rowData(dt, tr) { return dt.row(tr).data(); }
@@ -508,7 +520,7 @@
                 rows.close();
                 replaceRows(dt, members);
                 setCount('imp-members-n', members.length);
-            }, function (e) { say(error, e.message); });
+            }, function (e) { refreshFailed(error, [tableEl, form], e); });
         }
 
         tableEl.addEventListener('click', function (e) {
@@ -828,7 +840,7 @@
                 setCount('imp-tags-n', tags.length);
                 if (message) say(status, message);
                 say(error, '');
-            }, function (e) { say(error, e.message); });
+            }, function (e) { refreshFailed(error, [tableEl, panel], e); });
         }
 
         // ---- bulk panel ----

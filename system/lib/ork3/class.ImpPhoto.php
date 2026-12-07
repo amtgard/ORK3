@@ -154,7 +154,10 @@ class ImpPhoto
         $placements = $this->placementsOf($r);
         $canManage = $this->managesAny($placements);
         $canEdit = $canManage || ($this->actor > 0 && (int) $r['uploader_id'] === $this->actor);
-        if (!$this->placedIn($placements, $viewerK, $viewerP) || ($r['status'] !== 'active' && !$canEdit)) {
+        $placed = $this->placedIn($placements, $viewerK, $viewerP)
+            // A manager of [t,0] reviewing a pending share to t sees the active photo from [t,0].
+            || ($viewerP === 0 && $r['status'] === 'active' && $this->reviewsPendingShare($this->actor, $photoId, $viewerK));
+        if (!$placed || ($r['status'] !== 'active' && !$canEdit)) {
             return null;
         }
 
@@ -241,7 +244,36 @@ class ImpPhoto
                 return true;
             }
         }
+        // Reviewers of a pending share to their kingdom-level scope see what they approve.
+        foreach ($this->pendingShareTargets($photoId) as $t) {
+            if ($this->reviewsPendingShare($uid, $photoId, $t)) {
+                return true;
+            }
+        }
         return false;
+    }
+
+    /** @return list<int> target_kingdom_id of each pending share of the photo (0 = Amtgard) */
+    private function pendingShareTargets(int $photoId): array
+    {
+        $out = [];
+        foreach ($this->rows('SELECT target_kingdom_id FROM ' . DB_PREFIX . "imp_share WHERE imp_photo_id = {$photoId} AND status = 'pending'") as $row) {
+            $out[] = (int) $row['target_kingdom_id'];
+        }
+        return $out;
+    }
+
+    /**
+     * Is $uid a manager of [t,0], where IMP is on, with a share of the photo
+     * pending there? Lets the reviewer see the photo before approving it.
+     */
+    private function reviewsPendingShare(int $uid, int $photoId, int $t): bool
+    {
+        if ($uid <= 0 || $t < 0 || !in_array($t, $this->pendingShareTargets($photoId), true)) {
+            return false;
+        }
+        $access = Ork3::$Lib->impaccess;
+        return $access->isEnabled($t, 0) && $access->isManager($uid, $t, 0);
     }
 
     /** The stored file key (for ImpMedia::path), or null for an unknown photo. Callers gate access first. */

@@ -199,6 +199,46 @@ final class ImpFileAccessTest extends TestCase
         $this->assertFalse($this->photos->canServe($this->member, $id), 'kingdom member, hidden');
     }
 
+    public function testKingdomOfficerSeesAParkPhotoWhileItsShareToTheKingdomIsPending(): void
+    {
+        // A kingdom-only officer: officer row at [K,0], no park office, no IMP membership.
+        $reviewer = $this->player('impFaRev', $this->y, $this->k);
+        $this->officer($reviewer, AUTH_KINGDOM, $this->k, AUTH_CREATE);
+        $lOfficer = $this->player('impFaLO', $this->y, $this->k);
+        $this->officer($lOfficer, AUTH_KINGDOM, $this->l, AUTH_CREATE);
+
+        $id = $this->photo(true);
+        $this->photos->setActor($reviewer);
+        $this->assertNull($this->photos->get($id, $this->k, 0), 'no pending share yet: not placed at [K,0]');
+        $this->assertFalse($this->photos->canServe($reviewer, $id), 'no pending share yet');
+
+        $shares = new ImpShare();
+        $shares->setActor($this->parkMember);
+        $req = $shares->request($id);
+        $this->assertSame(0, $req['Status'], (string) ($req['Error'] ?? ''));
+
+        $this->photos->setActor($reviewer);
+        $got = $this->photos->get($id, $this->k, 0);
+        $this->assertNotNull($got, 'the reviewer sees the photo they are asked to approve');
+        // Reviewing grants no edit rights of its own: CanEdit/CanManage follow placement management
+        // (here a kingdom officer also manages park Y through HasAuthority's upward walk).
+        $managesOwner = Ork3::$Lib->impaccess->isManager($reviewer, $this->k, $this->y);
+        $this->assertSame($managesOwner, $got['CanEdit']);
+        $this->assertSame($managesOwner, $got['CanManage']);
+        $this->assertTrue($this->photos->canServe($reviewer, $id), 'and is served its bytes');
+
+        $this->photos->setActor($lOfficer);
+        $this->assertNull($this->photos->get($id, $this->l, 0), 'an unrelated kingdom officer sees nothing');
+        $this->assertFalse($this->photos->canServe($lOfficer, $id), 'an unrelated kingdom officer is not served');
+        $this->assertFalse($this->photos->canServe($this->member, $id), 'a kingdom member is not a reviewer');
+
+        $shares->setActor($reviewer);
+        $this->assertSame(0, $shares->decide((int) $req['ShareId'], false, 'Not for the kingdom feed.')['Status']);
+        $this->photos->setActor($reviewer);
+        $this->assertNull($this->photos->get($id, $this->k, 0), 'after rejection: no longer visible from [K,0]');
+        $this->assertFalse($this->photos->canServe($reviewer, $id), 'after rejection: not served');
+    }
+
     public function testRemovedPhotoIsServedToNoOne(): void
     {
         $id = $this->photo();

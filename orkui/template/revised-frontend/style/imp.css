@@ -1174,10 +1174,8 @@ html[data-theme] #theme_container .imp-root a.imp-member-link { font-weight: 600
 }
 .imp-switch[aria-checked="true"] .imp-switch-track { background: var(--imp-btn-bg); }
 .imp-switch[aria-checked="true"] .imp-switch-thumb { transform: translateX(20px); }
-.imp-switch:hover .imp-switch-track { box-shadow: 0 0 0 3px rgba(49, 130, 206, 0.15); }
+.imp-switch:hover .imp-switch-track { box-shadow: var(--ork-shadow-focus); }
 .imp-switch:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: 0; border-radius: 6px; }
-html[data-theme="dark"] .imp-switch-track { background: #4a5568; }
-html[data-theme="dark"] .imp-switch[aria-checked="true"] .imp-switch-track { background: var(--imp-btn-bg); }
 
 /* ── Access: add member ── */
 
@@ -1362,7 +1360,6 @@ html[data-theme="dark"] .imp-switch[aria-checked="true"] .imp-switch-track { bac
         border-radius: 8px;
         background: var(--ork-card-bg);
     }
-    html[data-theme="dark"] .imp-root .rp-table-area table.dataTable.imp-dt tbody tr { background: #232a3a; }
     .imp-root .rp-table-area table.dataTable.imp-dt tbody tr.imp-has-child {
         margin-bottom: 0;
         border-bottom: 0;
