@@ -1004,6 +1004,13 @@ html[data-theme="dark"] .imp-radio-card:has(input:checked) { background: rgba(99
     .imp-scope-select,
     .imp-header-btn { min-height: 44px; }
     .imp-chip button { width: 32px; height: 32px; }   /* + 6px ::after on each side = 44px */
+    /* Park Day rule: text fields are touch targets too. */
+    .imp-input,
+    .imp-search .imp-input { min-height: 44px; }
+    .imp-textarea { min-height: 76px; }
+    .imp-tags { min-height: 46px; padding-top: 0; padding-bottom: 0; }
+    .imp-tags .imp-tags-input,
+    html[data-theme="dark"] #theme_container .imp-tags .imp-tags-input { min-height: 44px; box-sizing: border-box; }
     .imp-check { min-height: 44px; align-items: center; padding: 4px 0; box-sizing: border-box; }
     .imp-check input { margin-top: 0; }
     .imp-ac .kn-ac-item { min-height: 44px; }
@@ -1039,6 +1046,13 @@ html[data-theme="dark"] .imp-radio-card:has(input:checked) { background: rgba(99
     .imp-scope-select,
     .imp-header-btn { min-height: 44px; }
     .imp-chip button { width: 32px; height: 32px; }   /* + 6px ::after on each side = 44px */
+    /* Park Day rule: text fields are touch targets too. */
+    .imp-input,
+    .imp-search .imp-input { min-height: 44px; }
+    .imp-textarea { min-height: 76px; }
+    .imp-tags { min-height: 46px; padding-top: 0; padding-bottom: 0; }
+    .imp-tags .imp-tags-input,
+    html[data-theme="dark"] #theme_container .imp-tags .imp-tags-input { min-height: 44px; box-sizing: border-box; }
     .imp-check { min-height: 44px; align-items: center; padding: 4px 0; box-sizing: border-box; }
     .imp-check input { margin-top: 0; }
     .imp-ac .kn-ac-item { min-height: 44px; }
