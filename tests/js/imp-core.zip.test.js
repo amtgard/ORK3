@@ -95,3 +95,21 @@ test('downsizePlan: five quality steps, then the scale shrinks by 0.85 each atte
   assert.ok(Math.abs(C.downsizePlan(6).scale - 0.7225) < 1e-12);
   assert.deepEqual(C.downsizePlan(-3), { quality: 0.9, scale: 1 });
 });
+
+test('zipStore stamps the given date (local time) in both headers; the default stays 2026-01-01', () => {
+  const files = [{ name: 'a.jpg', data: enc('abc') }];
+  const stamp = (z, at) => { const v = new DataView(z.buffer); return [v.getUint16(at, true), v.getUint16(at + 2, true)]; };
+  const cdAt = (z) => 30 + 5 + 3; // after the one local header + name + data
+  // Default (no date): 00:00:00, 2026-01-01.
+  const d0 = C.zipStore(files);
+  assert.deepEqual(stamp(d0, 10), [0, ((2026 - 1980) << 9) | (1 << 5) | 1]);
+  // 2026-12-07 14:30:11 local -> seconds are stored in 2s units (11 -> 5).
+  const z = C.zipStore(files, new Date(2026, 11, 7, 14, 30, 11));
+  const time = (14 << 11) | (30 << 5) | 5;
+  const date = ((2026 - 1980) << 9) | (12 << 5) | 7;
+  assert.deepEqual(stamp(z, 10), [time, date], 'local header');
+  assert.deepEqual(stamp(z, cdAt(z) + 12), [time, date], 'central header');
+  // An invalid date falls back to the fixed stamp; years before 1980 clamp to 1980-01-01.
+  assert.deepEqual(C.zipStore(files, new Date(NaN)), d0);
+  assert.deepEqual(stamp(C.zipStore(files, new Date(1975, 5, 1)), 10), [0, (1 << 5) | 1]);
+});

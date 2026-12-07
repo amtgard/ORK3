@@ -253,14 +253,29 @@
         return out;
     }
 
-    // Fixed DOS timestamp (2026-01-01 00:00:00) so the output is deterministic.
+    // Default DOS timestamp (2026-01-01 00:00:00), so output without a date is deterministic.
     var DOS_TIME = 0;
     var DOS_DATE = ((2026 - 1980) << 9) | (1 << 5) | 1;
     var UTF8_FLAG = 0x0800;
 
+    // A Date -> {time, date} in DOS format (local time, 2-second resolution).
+    // Invalid dates use the default stamp; years outside 1980..2107 clamp.
+    function dosStamp(d) {
+        if (!(d instanceof Date) || !isFinite(d.getTime())) return { time: DOS_TIME, date: DOS_DATE };
+        var y = d.getFullYear();
+        if (y < 1980) return { time: 0, date: (1 << 5) | 1 };
+        if (y > 2107) return { time: (23 << 11) | (59 << 5) | 29, date: (127 << 9) | (12 << 5) | 31 };
+        return {
+            time: (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1),
+            date: ((y - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate()
+        };
+    }
+
     // Store-only (method 0) zip of [{name, data:Uint8Array}] with UTF-8 names.
-    function zipStore(files) {
+    // date (optional Date) stamps every entry; without it the fixed default is used.
+    function zipStore(files, date) {
         files = files || [];
+        var stamp = dosStamp(date);
         var entries = [];
         var size = 22;
         for (var i = 0; i < files.length; i++) {
@@ -278,8 +293,8 @@
             v.setUint16(p, 20, true); p += 2;                   // version needed
             v.setUint16(p, UTF8_FLAG, true); p += 2;
             v.setUint16(p, 0, true); p += 2;                    // method: store
-            v.setUint16(p, DOS_TIME, true); p += 2;
-            v.setUint16(p, DOS_DATE, true); p += 2;
+            v.setUint16(p, stamp.time, true); p += 2;
+            v.setUint16(p, stamp.date, true); p += 2;
             v.setUint32(p, e.crc, true); p += 4;
             v.setUint32(p, e.data.length, true); p += 4;
             v.setUint32(p, e.data.length, true); p += 4;

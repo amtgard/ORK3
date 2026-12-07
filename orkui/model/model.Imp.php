@@ -275,6 +275,40 @@ class Model_Imp extends Model
     }
 
     // -----------------------------------------------------------------------
+    // Studio context — heraldry and the calendar (non-IMP lib classes)
+    // -----------------------------------------------------------------------
+
+    /**
+     * Heraldry::GetHeraldryUrl for a 'Kingdom' or 'Park'. The lib appends a
+     * ?v= cache-buster only when the file exists; a bare URL means none.
+     */
+    public function scope_heraldry_url(string $type, int $id): string
+    {
+        $r = Ork3::$Lib->heraldry->GetHeraldryUrl(['Type' => $type, 'Id' => $id]);
+        return (string) ($r['Url'] ?? '');
+    }
+
+    /**
+     * The next published events for a kingdom ($p = 0) or a park, soonest first
+     * (SearchService::Event in date order from today): rows with Name, EventId, NextDate.
+     */
+    public function events_upcoming(int $k, int $p, int $limit = 10): array
+    {
+        $r = Ork3::$Lib->searchservice->Event(
+            null,
+            $p > 0 ? null : $k,
+            $p > 0 ? $p : null,
+            null,
+            null,
+            $limit,
+            null,
+            true,
+            date('Y-m-d')
+        );
+        return is_array($r) ? $r : [];
+    }
+
+    // -----------------------------------------------------------------------
     // CSRF — per-session token for ImpAjax mutations (X-CSRF-Token)
     // -----------------------------------------------------------------------
 

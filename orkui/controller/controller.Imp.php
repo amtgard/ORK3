@@ -150,17 +150,64 @@ class Controller_Imp extends Controller
         if ($scope === null) {
             return;
         }
+        $k = (int) $scope['kingdom_id'];
+        $p = (int) $scope['park_id'];
         $photoId = (int) ($_GET['photo'] ?? 0);
         $photo = null;
         if ($photoId > 0) {
-            $photo = $this->Imp->photo_get($photoId, (int) $scope['kingdom_id'], (int) $scope['park_id']);
-            if ($photo === null) {
+            $photo = $this->Imp->photo_get($photoId, $k, $p);
+            // A manager can still read a hidden photo, but nobody posts one.
+            if ($photo === null || $photo['Status'] !== 'active') {
                 $this->deny('Imp/studio/' . $scope['token'], 'This photo is no longer available.');
                 return;
             }
         }
         $this->data['Photo']   = $photo;
         $this->data['EventId'] = max(0, (int) ($_GET['event'] ?? 0));
+        $this->data['Badge']   = $this->studioBadge($k, $p);
+
+        // "Make a post for…": the scope's next events. Amtgard has no calendar of its own.
+        $events = [];
+        if ($k > 0 || $p > 0) {
+            foreach ($this->Imp->events_upcoming($k, $p, 10) as $e) {
+                $date = substr((string) ($e['NextDate'] ?? ''), 0, 10);
+                if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+                    continue;
+                }
+                $events[] = ['id' => (int) $e['EventId'], 'name' => (string) $e['Name'], 'date' => $date];
+            }
+        }
+        $this->data['UpcomingEvents'] = $events;
+    }
+
+    /**
+     * The studio's badge: the park's heraldry, else its kingdom's, else the
+     * Amtgard phoenix (also used for the Amtgard scope). Root-relative, so the
+     * canvas always loads it same-origin and never taints.
+     */
+    private function studioBadge(int $k, int $p): string
+    {
+        $candidates = [];
+        if ($p > 0) {
+            $candidates[] = ['Park', $p];
+        }
+        if ($k > 0) {
+            $candidates[] = ['Kingdom', $k];
+        }
+        foreach ($candidates as [$type, $id]) {
+            $url = $this->Imp->scope_heraldry_url($type, $id);
+            if (strpos($url, '?v=') !== false) {
+                return $this->rootRelative($url);
+            }
+        }
+        return $this->rootRelative(HTTP_ASSETS . 'images/clippy_large.png');
+    }
+
+    private function rootRelative(string $url): string
+    {
+        $parts = parse_url($url);
+        $path = (string) ($parts['path'] ?? '');
+        return $path . (isset($parts['query']) ? '?' . $parts['query'] : '');
     }
 
     // -----------------------------------------------------------------------
