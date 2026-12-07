@@ -1,0 +1,729 @@
+/*
+ * IMP photo library page (Imp_index.tpl).
+ *
+ * Search + filters -> ImpAjax/search, a thumbnail grid paged by "Load more",
+ * and an inline detail panel (ImpAjax/photo) that opens under the clicked
+ * tile's row. The panel carries Make a post, Edit, Request share up, Report
+ * and (managers) Take down, each as an inline form. "My reports" in the
+ * header lists ImpAjax/myreports.
+ *
+ * Reads window.ImpConfig {uir, csrf, scope, scopeName, role, isAdmin,
+ * releaseUrl, uploadUrl, studioUrl}. Needs ImpCore, ImpApi, ImpTags and
+ * revised.js (escHtml, acKeyNav, tnPositionAcFixed).
+ */
+(function () {
+    'use strict';
+
+    var C = window.ImpConfig;
+    var grid = document.getElementById('imp-grid');
+    if (!C || !grid || !window.ImpApi || !window.ImpTags) return;
+    window.ImpApi.configure(C);
+    var Api = window.ImpApi;
+
+    var PER = 48;
+    var NO_MINORS = 'Photos may never show anyone under 18.';
+    var EMPTY = 'No photos yet. Upload the first one, or ask another group to share theirs up.';
+    var TAKEDOWN_WARNING = "This removes the photo for every group. Downloads already made can't be recalled.";
+    // [value, label, hides the photo at once]
+    var REASONS = [
+        ['no_consent', "A person in it didn't agree to its use", true],
+        ['photographer', "The photographer didn't give permission", true],
+        ['minor', 'Someone in it is under 18', true],
+        ['inappropriate', "It's inappropriate", false],
+        ['other', 'Something else', false]
+    ];
+
+    function $(id) { return document.getElementById(id); }
+    function esc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+    }
+    function reasonLabel(v) {
+        for (var i = 0; i < REASONS.length; i++) if (REASONS[i][0] === v) return REASONS[i][1];
+        return v;
+    }
+    /** 'YYYY-MM-DD hh:mm:ss' -> 'Dec 7, 2026' */
+    function niceDate(s) {
+        var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s || ''));
+        if (!m) return '';
+        var d = new Date(+m[1], +m[2] - 1, +m[3]);
+        return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    }
+    function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
+
+    var els = {
+        q: $('imp-q'),
+        tags: $('imp-filter-tags'),
+        mine: $('imp-filter-mine'),
+        count: $('imp-count'),
+        clear: $('imp-clear'),
+        error: $('imp-lib-error'),
+        status: $('imp-lib-status'),
+        empty: $('imp-empty'),
+        more: $('imp-more'),
+        moreBtn: $('imp-more-btn'),
+        reportsBtn: $('imp-myreports-btn'),
+        reports: $('imp-myreports'),
+        reportsBody: $('imp-myreports-body'),
+        filtersBtn: $('imp-filters-toggle'),
+        filtersN: $('imp-filters-n')
+    };
+
+    if (els.filtersBtn) {
+        els.filtersBtn.addEventListener('click', function () {
+            var open = els.filtersBtn.getAttribute('aria-expanded') !== 'true';
+            els.filtersBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        });
+    }
+
+    var state = { q: '', tags: [], credit: '', level: '', mine: false, page: 1, total: 0 };
+    var searchSeq = 0;
+
+    function show(el, html) {
+        if (!el) return;
+        if (html) { el.innerHTML = html; el.hidden = false; } else { el.innerHTML = ''; el.hidden = true; }
+    }
+    function say(el, icon, text) {
+        show(el, text ? '<i class="fas ' + icon + '" aria-hidden="true"></i><span>' + esc(text) + '</span>' : '');
+    }
+
+    // -------------------------------------------------------------------
+    // Search
+    // -------------------------------------------------------------------
+
+    function filtersActive() {
+        return !!(state.q || state.tags.length || state.credit || state.level || state.mine);
+    }
+
+    function radioValue(name) {
+        var r = document.querySelector('input[name="' + name + '"]:checked');
+        return r ? r.value : '';
+    }
+
+    function tileCount() { return grid.querySelectorAll('.imp-tile').length; }
+
+    function renderMeta() {
+        var n = tileCount();
+        els.count.textContent = state.total === 0 ? ''
+            : (n < state.total ? 'Showing ' + n + ' of ' + plural(state.total, 'photo', 'photos') : plural(state.total, 'photo', 'photos'));
+        els.clear.hidden = !filtersActive();
+        var nf = state.tags.length + (state.credit ? 1 : 0) + (state.level ? 1 : 0) + (state.mine ? 1 : 0);
+        if (els.filtersN) els.filtersN.textContent = nf ? String(nf) : '';
+        els.more.hidden = n >= state.total;
+        if (state.total === 0) {
+            if (filtersActive()) {
+                show(els.empty, '<i class="fas fa-filter" aria-hidden="true"></i><p>No photos match these filters.</p>'
+                    + '<button type="button" class="imp-btn imp-btn-secondary" data-act="clear">Clear filters</button>');
+            } else {
+                show(els.empty, '<i class="fas fa-images" aria-hidden="true"></i><p>' + esc(EMPTY) + '</p>'
+                    + '<a class="imp-btn imp-btn-primary" href="' + esc(C.uploadUrl) + '"><i class="fas fa-upload" aria-hidden="true"></i>Upload a photo</a>');
+            }
+        } else {
+            show(els.empty, '');
+        }
+    }
+
+    function tile(p) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'imp-tile';
+        b.setAttribute('data-id', p.id);
+        b.setAttribute('aria-expanded', 'false');
+        b.setAttribute('aria-controls', 'imp-panel');
+        b.innerHTML = '<img class="imp-tile-img" loading="lazy" decoding="async" alt="" src="' + esc(p.thumb) + '">'
+            + '<span class="imp-tile-cap"><span class="imp-tile-title">' + esc(p.title) + '</span>'
+            + '<span class="imp-tile-credit">Photo: ' + esc(p.credit) + '</span></span>';
+        return b;
+    }
+
+    function skeleton() {
+        var html = '';
+        for (var i = 0; i < 8; i++) html += '<div class="imp-skel" aria-hidden="true"></div>';
+        grid.innerHTML = html;
+    }
+
+    function search(append) {
+        var mine = ++searchSeq;
+        var page = append ? state.page + 1 : 1;
+        say(els.error, '', '');
+        if (append) {
+            els.moreBtn.disabled = true;
+            els.moreBtn.innerHTML = '<i class="fas fa-spinner" aria-hidden="true"></i>Loading&hellip;';
+        } else {
+            closePanel(false);
+            if (!tileCount()) skeleton();
+            grid.setAttribute('aria-busy', 'true');
+        }
+        return Api.post('search', {
+            scope: C.scope,
+            q: state.q,
+            tags: state.tags,
+            credit: state.credit,
+            level: state.level,
+            mine: state.mine,
+            page: page,
+            per: PER
+        }).then(function (d) {
+            if (mine !== searchSeq) return;
+            state.page = d.page;
+            state.total = d.total;
+            if (!append) grid.innerHTML = '';
+            var frag = document.createDocumentFragment();
+            (d.photos || []).forEach(function (p) { frag.appendChild(tile(p)); });
+            grid.appendChild(frag);
+            renderMeta();
+        }, function (e) {
+            if (mine !== searchSeq) return;
+            if (!append) grid.innerHTML = '';
+            say(els.error, 'fa-circle-exclamation', e.message);
+            els.more.hidden = true;
+        }).then(function () {
+            if (mine !== searchSeq) return;
+            grid.removeAttribute('aria-busy');
+            els.moreBtn.disabled = false;
+            els.moreBtn.textContent = 'Load more';
+        });
+    }
+
+    var qTimer = null;
+    els.q.addEventListener('input', function () {
+        clearTimeout(qTimer);
+        qTimer = setTimeout(function () {
+            var v = els.q.value.trim();
+            if (v === state.q) return;
+            state.q = v;
+            search(false);
+        }, 300);
+    });
+    els.q.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            clearTimeout(qTimer);
+            state.q = els.q.value.trim();
+            search(false);
+        }
+    });
+
+    var tagFilter = window.ImpTags.attach(els.tags, {
+        allowCreate: false,
+        onChange: function (list) { state.tags = list; search(false); }
+    });
+
+    document.querySelectorAll('input[name="imp-credit"], input[name="imp-level"]').forEach(function (r) {
+        r.addEventListener('change', function () {
+            state.credit = radioValue('imp-credit');
+            state.level = radioValue('imp-level');
+            search(false);
+        });
+    });
+    els.mine.addEventListener('change', function () { state.mine = els.mine.checked; search(false); });
+
+    function clearFilters() {
+        els.q.value = '';
+        tagFilter.set([]);
+        els.mine.checked = false;
+        document.querySelectorAll('input[name="imp-credit"][value=""], input[name="imp-level"][value=""]').forEach(function (r) { r.checked = true; });
+        state.q = ''; state.tags = []; state.credit = ''; state.level = ''; state.mine = false;
+        search(false);
+    }
+    els.clear.addEventListener('click', clearFilters);
+    els.empty.addEventListener('click', function (e) {
+        if (e.target.closest && e.target.closest('[data-act="clear"]')) clearFilters();
+    });
+    els.moreBtn.addEventListener('click', function () { search(true); });
+
+    // -------------------------------------------------------------------
+    // Detail panel
+    // -------------------------------------------------------------------
+
+    var panel = null;       // the panel element, while open
+    var panelId = 0;        // photo id shown
+    var panelTile = null;   // the tile it belongs to (null: opened by URL, not in the grid)
+    var panelData = null;   // last ImpAjax/photo payload
+    var editTags = null;    // ImpTags control inside the edit form
+
+    function dropEditTags() {
+        if (editTags) { editTags.destroy(); editTags = null; }
+    }
+
+    /** The last tile on the same visual row as `t`, with the panel out of the flow. */
+    function rowEnd(t) {
+        var top = t.offsetTop;
+        var last = t;
+        for (var n = t.nextElementSibling; n; n = n.nextElementSibling) {
+            if (!n.classList.contains('imp-tile')) continue;
+            if (n.offsetTop !== top) break;
+            last = n;
+        }
+        return last;
+    }
+
+    function place() {
+        if (!panel) return;
+        if (panel.parentNode) panel.parentNode.removeChild(panel);
+        if (panelTile && grid.contains(panelTile)) {
+            var end = rowEnd(panelTile);
+            end.parentNode.insertBefore(panel, end.nextSibling);
+        } else {
+            grid.insertBefore(panel, grid.firstChild);
+        }
+    }
+
+    function closePanel(restoreFocus) {
+        if (!panel) return;
+        dropEditTags();
+        if (panel.parentNode) panel.parentNode.removeChild(panel);
+        if (panelTile) {
+            panelTile.setAttribute('aria-expanded', 'false');
+            if (restoreFocus && grid.contains(panelTile)) panelTile.focus();
+        }
+        panel = null; panelId = 0; panelTile = null; panelData = null;
+    }
+
+    function openPanel(t, id) {
+        if (panel && panelId === id) { closePanel(true); return; }
+        closePanel(false);
+        panelId = id;
+        panelTile = t;
+        if (t) t.setAttribute('aria-expanded', 'true');
+        panel = document.createElement('div');
+        panel.className = 'imp-panel';
+        panel.id = 'imp-panel';
+        panel.setAttribute('role', 'region');
+        panel.setAttribute('aria-label', 'Photo details');
+        panel.innerHTML = '<p class="imp-muted" role="status">Loading photo&hellip;</p>';
+        place();
+        loadPanel(true);
+    }
+
+    function loadPanel(focusTitle) {
+        var id = panelId;
+        return Api.post('photo', { scope: C.scope, photo_id: id }).then(function (d) {
+            if (!panel || panelId !== id) return;
+            panelData = d;
+            renderPanel();
+            if (focusTitle) {
+                var h = panel.querySelector('.imp-panel-title');
+                if (h) h.focus({ preventScroll: true });
+                panel.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
+            }
+        }, function (e) {
+            if (!panel || panelId !== id) return;
+            panel.innerHTML = closeBtn() + '<div class="imp-msg imp-msg-error" role="alert">'
+                + '<i class="fas fa-circle-exclamation" aria-hidden="true"></i><span>' + esc(e.message) + '</span></div>';
+        });
+    }
+
+    function reducedMotion() {
+        return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    }
+
+    function closeBtn() {
+        return '<button type="button" class="imp-panel-close" data-act="close" aria-label="Close photo details">'
+            + '<i class="fas fa-xmark" aria-hidden="true"></i></button>';
+    }
+
+    function topReached(p, history) {
+        if (p.OwnerToken === 'a') return true;
+        return history.some(function (h) { return h.Status === 'approved' && h.Target === 'a'; });
+    }
+
+    function historyItem(h) {
+        var badge = h.Status === 'approved' ? '<span class="imp-badge imp-badge-ok">Approved</span>'
+            : (h.Status === 'rejected' ? '<span class="imp-badge imp-badge-no">Not approved</span>'
+                : '<span class="imp-badge imp-badge-wait">Waiting</span>');
+        var line = 'Requested' + (h.RequestedBy ? ' by ' + esc(h.RequestedBy) : '') + ' on ' + esc(niceDate(h.RequestedAt));
+        if (h.DecidedAt) {
+            line += ' &middot; ' + (h.Status === 'approved' ? 'Approved' : 'Decided')
+                + (h.DecidedBy ? ' by ' + esc(h.DecidedBy) : '') + ' on ' + esc(niceDate(h.DecidedAt));
+        }
+        return '<li><strong>' + esc(h.TargetName) + '</strong> ' + badge + '<br>' + line
+            + (h.Reason ? '<br>Reason: ' + esc(h.Reason) : '') + '</li>';
+    }
+
+    function renderPanel() {
+        dropEditTags();
+        var d = panelData;
+        var p = d.photo;
+        var history = d.history || [];
+        var hidden = p.Status === 'hidden';
+        var isMgr = C.role === 'manager' || !!p.CanManage;
+        var pending = history.filter(function (h) { return h.Status === 'pending'; })[0];
+
+        var media = hidden
+            ? '<div class="imp-hidden-ph"><i class="fas fa-eye-slash" aria-hidden="true"></i><strong>Hidden pending review</strong>'
+                + '<span>Someone reported this photo. It stays hidden everywhere until an officer reviews the report.</span></div>'
+            : '<img src="' + esc(d.urls.display) + '" alt="' + esc(p.Title) + '">';
+
+        var actions = '';
+        if (!hidden) {
+            actions += '<a class="imp-btn imp-btn-primary" href="' + esc(C.studioUrl + '&photo=' + p.PhotoId) + '">'
+                + '<i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i>Make a post</a>';
+        }
+        if (p.CanEdit) {
+            actions += '<button type="button" class="imp-btn imp-btn-secondary" data-act="edit"><i class="fas fa-pen" aria-hidden="true"></i>Edit</button>';
+        }
+        if (p.CanEdit && !hidden && !topReached(p, history)) {
+            actions += pending
+                ? '<span class="imp-pending-note"><i class="fas fa-hourglass-half" aria-hidden="true"></i> Share request waiting at ' + esc(pending.TargetName) + '</span>'
+                : '<button type="button" class="imp-btn imp-btn-secondary" data-act="share"><i class="fas fa-arrow-up" aria-hidden="true"></i>Request share up</button>';
+        }
+        actions += '<button type="button" class="imp-btn imp-btn-secondary" data-act="report"><i class="fas fa-flag" aria-hidden="true"></i>Report</button>';
+        if (isMgr) {
+            actions += '<button type="button" class="imp-btn imp-btn-danger-quiet" data-act="takedown"><i class="fas fa-ban" aria-hidden="true"></i>Take down</button>';
+        }
+
+        var tagsHtml = (p.Tags || []).length
+            ? '<div class="imp-meta-chips">' + p.Tags.map(function (t) { return '<span class="imp-chip imp-chip-static">' + esc(t) + '</span>'; }).join('') + '</div>'
+            : '<span class="imp-muted">No tags yet.</span>';
+        var reachHtml = '<ul class="imp-reach">' + (p.Reach || []).map(function (r, i) {
+            return '<li>' + esc(r) + (i === 0 ? ' <span class="imp-muted">(uploaded here)</span>' : '') + '</li>';
+        }).join('') + '</ul>';
+
+        panel.innerHTML = closeBtn()
+            + '<div class="imp-panel-media">' + media + '</div>'
+            + '<div class="imp-panel-info">'
+            + '<h2 class="imp-panel-title" id="imp-panel-title" tabindex="-1">' + esc(p.Title) + '</h2>'
+            + '<p class="imp-credit-line"><span>Photo: <strong>' + esc(p.Credit) + '</strong></span>'
+            + (p.CreditRequired ? '<span class="imp-badge imp-badge-req">Credit required</span>' : '<span class="imp-badge imp-badge-opt">Credit optional</span>')
+            + '</p>'
+            + '<p class="imp-release-line">Amtgard Media Release (' + esc(p.ReleaseVersion) + ') &middot; '
+            + '<a class="imp-link" href="' + esc(C.releaseUrl) + '" target="_blank" rel="noopener">Read the release</a></p>'
+            + (p.Description ? '<p class="imp-desc">' + esc(p.Description) + '</p>' : '')
+            + '<div class="imp-msg imp-msg-ok" id="imp-panel-status" role="status" hidden></div>'
+            + '<div class="imp-actions">' + actions + '</div>'
+            + '<div id="imp-panel-form"></div>'
+            + '<dl class="imp-meta">'
+            + '<dt>Tags</dt><dd>' + tagsHtml + '</dd>'
+            + '<dt>Can be used by</dt><dd>' + reachHtml + '</dd>'
+            + (p.Width ? '<dt>Size</dt><dd>' + p.Width + ' &times; ' + p.Height + ' px</dd>' : '')
+            + (history.length ? '<dt>Share history</dt><dd><ul class="imp-history">' + history.map(historyItem).join('') + '</ul></dd>' : '')
+            + '</dl></div>';
+        panel.setAttribute('aria-labelledby', 'imp-panel-title');
+        panel.removeAttribute('aria-label');
+    }
+
+    function formSlot() { return panel ? panel.querySelector('#imp-panel-form') : null; }
+
+    function closeForm() {
+        dropEditTags();
+        var slot = formSlot();
+        if (slot) slot.innerHTML = '';
+        panel.querySelectorAll('.imp-actions [data-act]').forEach(function (b) { b.removeAttribute('aria-expanded'); });
+    }
+
+    function panelStatus(text) {
+        var el = panel && panel.querySelector('#imp-panel-status');
+        say(el, 'fa-circle-check', text);
+    }
+
+    function busy(btn, on, label) {
+        if (!btn) return;
+        if (on) {
+            btn.setAttribute('data-label', btn.innerHTML);
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner" aria-hidden="true"></i>' + esc(label);
+        } else {
+            btn.disabled = false;
+            if (btn.hasAttribute('data-label')) btn.innerHTML = btn.getAttribute('data-label');
+        }
+    }
+
+    function formError(form, msg) {
+        say(form.querySelector('.imp-msg-error'), 'fa-circle-exclamation', msg);
+    }
+
+    function reasonRadios(name) {
+        return REASONS.map(function (r) {
+            return '<label class="imp-check"><input type="radio" name="' + name + '" value="' + r[0] + '"><span>' + esc(r[1]) + '</span></label>';
+        }).join('');
+    }
+
+    /** Removes a photo the viewer can no longer use from the grid, and says why. */
+    function dropPhoto(id, message) {
+        var t = grid.querySelector('.imp-tile[data-id="' + id + '"]');
+        closePanel(false);
+        if (t) {
+            t.parentNode.removeChild(t);
+            state.total = Math.max(0, state.total - 1);
+            renderMeta();
+        }
+        say(els.status, 'fa-circle-check', message);
+        els.status.setAttribute('tabindex', '-1');
+        els.status.focus({ preventScroll: false });
+        if (!els.reports.hidden) loadReports();
+    }
+
+    // ---- Edit ----
+    function openEdit(btn) {
+        var p = panelData.photo;
+        var slot = formSlot();
+        slot.innerHTML = '<form class="imp-inline-form" novalidate>'
+            + '<h3>Edit photo</h3>'
+            + '<div class="imp-field"><label class="imp-label" for="imp-edit-title">Title</label>'
+            + '<input class="imp-input" id="imp-edit-title" maxlength="120" required value="' + esc(p.Title) + '"></div>'
+            + '<div class="imp-field"><label class="imp-label" for="imp-edit-desc">Description <span class="imp-label-opt">(optional)</span></label>'
+            + '<textarea class="imp-textarea" id="imp-edit-desc" maxlength="2000">' + esc(p.Description) + '</textarea></div>'
+            + '<div class="imp-field"><label class="imp-label" for="imp-edit-tags">Tags</label>'
+            + '<input type="text" id="imp-edit-tags" placeholder="Type a tag, then Enter"></div>'
+            + '<p class="imp-hint">The credit and the release choice are fixed at upload. To change them, the photo has to be taken down and uploaded again.</p>'
+            + '<div class="imp-msg imp-msg-error" role="alert" hidden></div>'
+            + '<div class="imp-form-actions"><button type="submit" class="imp-btn imp-btn-primary">Save changes</button>'
+            + '<button type="button" class="imp-btn imp-btn-secondary" data-act="cancel">Cancel</button></div>'
+            + '</form>';
+        editTags = window.ImpTags.attach(slot.querySelector('#imp-edit-tags'), { allowCreate: true });
+        editTags.set(p.Tags || []);
+        var form = slot.querySelector('form');
+        form.addEventListener('submit', function (e) {
+            e.preventDefault();
+            var title = form.querySelector('#imp-edit-title').value.trim();
+            if (!title) { formError(form, 'Add a title.'); form.querySelector('#imp-edit-title').focus(); return; }
+            var submit = form.querySelector('[type="submit"]');
+            busy(submit, true, 'Saving…');
+            Api.post('update', {
+                photo_id: p.PhotoId,
+                Title: title,
+                Description: form.querySelector('#imp-edit-desc').value,
+                Tags: editTags.get()
+            }).then(function () {
+                var t = grid.querySelector('.imp-tile[data-id="' + p.PhotoId + '"] .imp-tile-title');
+                if (t) t.textContent = title;
+                return loadPanel(false).then(function () { panelStatus('Saved.'); });
+            }, function (err) {
+                busy(submit, false);
+                formError(form, err.message);
+            });
+        });
+        btn.setAttribute('aria-expanded', 'true');
+        form.querySelector('#imp-edit-title').focus();
+    }
+
+    // ---- Share up ----
+    function requestShare(btn) {
+        busy(btn, true, 'Sending…');
+        Api.post('sharerequest', { photo_id: panelData.photo.PhotoId }).then(function () {
+            return loadPanel(false).then(function () {
+                panelStatus('Share request sent. An officer there will review it.');
+            });
+        }, function (err) {
+            busy(btn, false);
+            var slot = formSlot();
+            slot.innerHTML = '<div class="imp-msg imp-msg-error" role="alert"><i class="fas fa-circle-exclamation" aria-hidden="true"></i><span>'
+                + esc(err.message) + '</span></div>';
+        });
+    }
+
+    // ---- Report ----
+    function openReport(btn) {
+        var p = panelData.photo;
+        var slot = formSlot();
+        slot.innerHTML = '<form class="imp-inline-form" novalidate>'
+            + '<h3>Report this photo</h3>'
+            + '<p class="imp-form-rule"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i>' + esc(NO_MINORS) + '</p>'
+            + '<fieldset><legend class="imp-label">What is wrong with it?</legend>' + reasonRadios('imp-rep-reason') + '</fieldset>'
+            + '<p class="imp-hint">The first three hide the photo everywhere right away, until an officer reviews your report.</p>'
+            + '<div class="imp-field"><label class="imp-label" for="imp-rep-details">Details <span class="imp-label-opt" data-opt>(optional)</span></label>'
+            + '<textarea class="imp-textarea" id="imp-rep-details" maxlength="1000"></textarea></div>'
+            + '<div class="imp-msg imp-msg-error" role="alert" hidden></div>'
+            + '<div class="imp-form-actions"><button type="submit" class="imp-btn imp-btn-primary" disabled>Send report</button>'
+            + '<button type="button" class="imp-btn imp-btn-secondary" data-act="cancel">Cancel</button></div>'
+            + '</form>';
+        var form = slot.querySelector('form');
+        var submit = form.querySelector('[type="submit"]');
+        var details = form.querySelector('#imp-rep-details');
+        function reason() { var r = form.querySelector('input[name="imp-rep-reason"]:checked'); return r ? r.value : ''; }
+        function sync() {
+            var other = reason() === 'other';
+            form.querySelector('[data-opt]').textContent = other ? '(required)' : '(optional)';
+            details.required = other;
+            submit.disabled = !reason() || (other && !details.value.trim());
+        }
+        form.addEventListener('change', sync);
+        details.addEventListener('input', sync);
+        form.addEventListener('submit', function (e) {
+            e.preventDefault();
+            if (submit.disabled) return;
+            busy(submit, true, 'Sending…');
+            Api.post('takedownrequest', { photo_id: p.PhotoId, reason: reason(), details: details.value.trim() }).then(function (d) {
+                if (d.hidden) {
+                    dropPhoto(p.PhotoId, 'Thanks. “' + p.Title + '” is hidden everywhere until an officer reviews your report.');
+                } else {
+                    closeForm();
+                    panelStatus('Thanks. An officer will review your report. You can follow it under My reports.');
+                    if (!els.reports.hidden) loadReports();
+                }
+            }, function (err) {
+                busy(submit, false);
+                sync();
+                formError(form, err.message);
+            });
+        });
+        btn.setAttribute('aria-expanded', 'true');
+        var first = form.querySelector('input[type="radio"]');
+        if (first) first.focus();
+    }
+
+    // ---- Take down (managers) ----
+    function openTakedown(btn) {
+        var p = panelData.photo;
+        var slot = formSlot();
+        slot.innerHTML = '<form class="imp-inline-form" novalidate>'
+            + '<h3>Take down this photo</h3>'
+            + '<p class="imp-form-rule"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i>' + esc(NO_MINORS) + '</p>'
+            + '<fieldset><legend class="imp-label">Reason</legend>' + reasonRadios('imp-td-reason') + '</fieldset>'
+            + '<div class="imp-field"><label class="imp-label" for="imp-td-note">Note <span class="imp-label-opt" data-opt>(optional)</span></label>'
+            + '<textarea class="imp-textarea" id="imp-td-note" maxlength="500" placeholder="Who asked, or what you saw"></textarea>'
+            + '<p class="imp-hint">Kept with the takedown record, with your name and the time.</p></div>'
+            + '<div class="imp-msg imp-msg-error" role="alert" hidden></div>'
+            + '<div class="imp-form-actions" data-step="ask"><button type="submit" class="imp-btn imp-btn-danger-quiet" disabled>'
+            + '<i class="fas fa-ban" aria-hidden="true"></i>Take down</button>'
+            + '<button type="button" class="imp-btn imp-btn-secondary" data-act="cancel">Cancel</button></div>'
+            + '<div class="imp-confirm" data-step="confirm" hidden><p>' + esc(TAKEDOWN_WARNING) + '</p>'
+            + '<div class="imp-form-actions"><button type="button" class="imp-btn imp-btn-danger" data-act="confirm">Take it down</button>'
+            + '<button type="button" class="imp-btn imp-btn-secondary" data-act="back">Keep the photo</button></div></div>'
+            + '</form>';
+        var form = slot.querySelector('form');
+        var submit = form.querySelector('[type="submit"]');
+        var note = form.querySelector('#imp-td-note');
+        var ask = form.querySelector('[data-step="ask"]');
+        var confirmBox = form.querySelector('[data-step="confirm"]');
+        function reason() { var r = form.querySelector('input[name="imp-td-reason"]:checked'); return r ? r.value : ''; }
+        function sync() {
+            var other = reason() === 'other';
+            form.querySelector('[data-opt]').textContent = other ? '(required)' : '(optional)';
+            note.required = other;
+            submit.disabled = !reason() || (other && !note.value.trim());
+        }
+        function step(confirming) {
+            ask.hidden = confirming;
+            confirmBox.hidden = !confirming;
+            form.querySelectorAll('input, textarea').forEach(function (i) { i.disabled = confirming; });
+            (confirming ? confirmBox.querySelector('[data-act="confirm"]') : submit).focus();
+        }
+        form.addEventListener('change', sync);
+        note.addEventListener('input', sync);
+        form.addEventListener('submit', function (e) {
+            e.preventDefault();
+            if (!submit.disabled) step(true);
+        });
+        form.addEventListener('click', function (e) {
+            var b = e.target.closest ? e.target.closest('[data-act]') : null;
+            if (!b) return;
+            if (b.getAttribute('data-act') === 'back') { step(false); return; }
+            if (b.getAttribute('data-act') !== 'confirm') return;
+            var r = reason();
+            var n = note.value.trim();
+            busy(b, true, 'Taking down…');
+            Api.post('takedowndirect', { photo_id: p.PhotoId, reason: r, note: n }).then(function () {
+                dropPhoto(p.PhotoId, '“' + p.Title + '” was taken down. It is gone from every group’s library.');
+            }, function (err) {
+                busy(b, false);
+                step(false);
+                formError(form, err.message);
+            });
+        });
+        btn.setAttribute('aria-expanded', 'true');
+        var first = form.querySelector('input[type="radio"]');
+        if (first) first.focus();
+    }
+
+    var openers = { edit: openEdit, report: openReport, takedown: openTakedown };
+
+    grid.addEventListener('click', function (e) {
+        var b = e.target.closest ? e.target.closest('button, a') : null;
+        if (!b || !grid.contains(b)) return;
+        if (b.classList.contains('imp-tile')) {
+            openPanel(b, parseInt(b.getAttribute('data-id'), 10));
+            return;
+        }
+        if (!panel || !panel.contains(b)) return;
+        var act = b.getAttribute('data-act');
+        if (act === 'close') { closePanel(true); return; }
+        if (act === 'cancel') {
+            var opener = panel.querySelector('.imp-actions [aria-expanded="true"]');
+            closeForm();
+            if (opener) opener.focus();
+            return;
+        }
+        if (act === 'share') { closeForm(); requestShare(b); return; }
+        if (openers[act]) {
+            var wasOpen = b.getAttribute('aria-expanded') === 'true';
+            closeForm();
+            if (!wasOpen) openers[act](b);
+        }
+    });
+
+    grid.addEventListener('keydown', function (e) {
+        if (e.key !== 'Escape' || !panel || !panel.contains(e.target)) return;
+        if (e.target.closest && e.target.closest('form')) {
+            var opener = panel.querySelector('.imp-actions [aria-expanded="true"]');
+            closeForm();
+            if (opener) opener.focus();
+            return;
+        }
+        closePanel(true);
+    });
+
+    // Broken thumbnails (e.g. a photo hidden since the page loaded) fall back to the tile colour.
+    grid.addEventListener('error', function (e) {
+        if (e.target && e.target.tagName === 'IMG') e.target.style.visibility = 'hidden';
+    }, true);
+
+    var rTimer = null;
+    window.addEventListener('resize', function () {
+        clearTimeout(rTimer);
+        rTimer = setTimeout(place, 120);
+    });
+
+    // -------------------------------------------------------------------
+    // My reports
+    // -------------------------------------------------------------------
+
+    function reportBadge(s) {
+        if (s === 'removed') return '<span class="imp-badge imp-badge-ok">Photo removed</span>';
+        if (s === 'reinstated') return '<span class="imp-badge imp-badge-opt">Photo kept</span>';
+        return '<span class="imp-badge imp-badge-wait">Waiting for review</span>';
+    }
+
+    function loadReports() {
+        Api.post('myreports', {}).then(function (d) {
+            var list = d.reports || [];
+            if (!list.length) {
+                els.reportsBody.innerHTML = '<p class="imp-muted">You haven’t reported any photos.</p>';
+                return;
+            }
+            els.reportsBody.innerHTML = '<ul class="imp-report-list">' + list.map(function (r) {
+                var sub = esc(reasonLabel(r.Reason)) + ' &middot; Reported ' + esc(niceDate(r.FiledAt));
+                if (r.DecidedAt) sub += ' &middot; Decided ' + esc(niceDate(r.DecidedAt));
+                if (r.DecisionNote) sub += '<br>Officer’s note: ' + esc(r.DecisionNote);
+                return '<li><span class="imp-report-title">' + esc(r.Title || 'Untitled photo') + '</span>'
+                    + reportBadge(r.Status) + '<span class="imp-report-sub">' + sub + '</span></li>';
+            }).join('') + '</ul>';
+        }, function (e) {
+            els.reportsBody.innerHTML = '<div class="imp-msg imp-msg-error" role="alert"><i class="fas fa-circle-exclamation" aria-hidden="true"></i><span>'
+                + esc(e.message) + '</span></div>';
+        });
+    }
+
+    if (els.reportsBtn && els.reports) {
+        els.reportsBtn.addEventListener('click', function () {
+            var opening = els.reports.hidden;
+            els.reports.hidden = !opening;
+            els.reportsBtn.setAttribute('aria-expanded', opening ? 'true' : 'false');
+            if (opening) loadReports();
+        });
+    }
+
+    // -------------------------------------------------------------------
+    // Start: first page, then the &photo= panel (the upload page lands here)
+    // -------------------------------------------------------------------
+
+    var wanted = parseInt(new URLSearchParams(window.location.search).get('photo') || '0', 10);
+    search(false).then(function () {
+        if (wanted > 0) {
+            var t = grid.querySelector('.imp-tile[data-id="' + wanted + '"]');
+            openPanel(t, wanted);
+        }
+    });
+})();

@@ -135,6 +135,10 @@ class Controller_Imp extends Controller
         }
         $this->data['Attestation']    = $this->Imp->photo_attestation_text();
         $this->data['ReleaseVersion'] = $this->Imp->photo_release_version();
+        // Prefills the credit for "I took this photo"; the session carries no persona.
+        $this->load_model('Player');
+        $player = $this->Player->fetch_player($this->uid());
+        $this->data['UploaderPersona'] = is_array($player) ? trim((string) ($player['Persona'] ?? '')) : '';
     }
 
     // -----------------------------------------------------------------------

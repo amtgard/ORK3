@@ -1,0 +1,102 @@
+<?php
+/**
+ * IMP photo library (Controller_Imp::index).
+ *
+ * The grid, filters and the inline detail panel are drawn by imp-library.js
+ * from ImpAjax search/photo; this template is the frame. &photo={id} in the
+ * URL opens that photo's panel on load (the upload page lands here).
+ */
+$impTab = 'library';
+$impHeaderActions = '<button type="button" class="rp-btn-ghost imp-header-btn" id="imp-myreports-btn"'
+    . ' aria-expanded="false" aria-controls="imp-myreports"><i class="fas fa-flag" aria-hidden="true"></i>My reports</button>';
+include __DIR__ . '/Imp_header.tpl';
+
+$impJs = static fn (string $rel): string => HTTP_TEMPLATE . 'revised-frontend/script/' . $rel
+    . '?v=' . filemtime(DIR_TEMPLATE . 'revised-frontend/script/' . $rel);
+$impConfig = [
+    'uir'        => UIR,
+    'csrf'       => (string) ($ImpCsrf ?? ''),
+    'scope'      => (string) $ImpScope['token'],
+    'scopeName'  => (string) $ImpScope['name'],
+    'role'       => (string) $ImpRole,
+    'isAdmin'    => !empty($ImpIsAdmin),
+    'releaseUrl' => UIR . 'Imp/release',
+    'uploadUrl'  => UIR . 'Imp/upload/' . $ImpScope['token'],
+    'studioUrl'  => UIR . 'Imp/studio/' . $ImpScope['token'],
+];
+?>
+    <section class="imp-myreports" id="imp-myreports" aria-labelledby="imp-myreports-title" hidden>
+        <h2 id="imp-myreports-title">My reports</h2>
+        <div id="imp-myreports-body"><p class="imp-muted">Loading your reports&hellip;</p></div>
+    </section>
+
+    <div class="rp-body imp-lib">
+        <button type="button" class="imp-btn imp-btn-secondary imp-filters-toggle" id="imp-filters-toggle"
+                aria-expanded="false" aria-controls="imp-filters">
+            <i class="fas fa-sliders" aria-hidden="true"></i>Filters<span class="imp-filters-n" id="imp-filters-n"></span>
+        </button>
+        <aside class="rp-sidebar imp-filters" id="imp-filters" aria-label="Filters">
+            <div class="rp-filter-card">
+                <div class="rp-filter-card-header"><i class="fas fa-tags" aria-hidden="true"></i>Tags</div>
+                <div class="rp-filter-card-body">
+                    <label class="imp-sr" for="imp-filter-tags">Filter by tag</label>
+                    <input type="text" id="imp-filter-tags" placeholder="Type a tag&hellip;">
+                    <p class="imp-hint">Photos must have every tag you pick.</p>
+                </div>
+            </div>
+            <div class="rp-filter-card">
+                <div class="rp-filter-card-header"><i class="fas fa-at" aria-hidden="true"></i>Credit</div>
+                <div class="rp-filter-card-body">
+                    <fieldset class="imp-segment">
+                        <legend class="imp-sr">Credit</legend>
+                        <label class="imp-seg"><input type="radio" name="imp-credit" value="" checked><span>Any</span></label>
+                        <label class="imp-seg"><input type="radio" name="imp-credit" value="required"><span>Credit required</span></label>
+                        <label class="imp-seg"><input type="radio" name="imp-credit" value="optional"><span>Credit optional</span></label>
+                    </fieldset>
+                </div>
+            </div>
+            <div class="rp-filter-card">
+                <div class="rp-filter-card-header"><i class="fas fa-sitemap" aria-hidden="true"></i>Uploaded by</div>
+                <div class="rp-filter-card-body">
+                    <fieldset class="imp-segment">
+                        <legend class="imp-sr">Owner level</legend>
+                        <label class="imp-seg"><input type="radio" name="imp-level" value="" checked><span>Any group</span></label>
+                        <label class="imp-seg"><input type="radio" name="imp-level" value="amtgard"><span>Amtgard</span></label>
+                        <label class="imp-seg"><input type="radio" name="imp-level" value="kingdom"><span>Kingdoms</span></label>
+                        <label class="imp-seg"><input type="radio" name="imp-level" value="park"><span>Parks</span></label>
+                    </fieldset>
+                    <label class="imp-check imp-check-mine">
+                        <input type="checkbox" id="imp-filter-mine">
+                        <span>Only photos I uploaded</span>
+                    </label>
+                </div>
+            </div>
+        </aside>
+
+        <section class="rp-table-area" aria-label="Photos">
+            <div class="imp-search">
+                <i class="fas fa-search" aria-hidden="true"></i>
+                <label class="imp-sr" for="imp-q">Search photos</label>
+                <input type="search" class="imp-input" id="imp-q" placeholder="Search titles, tags, descriptions and credits" autocomplete="off">
+            </div>
+            <div class="imp-results-bar">
+                <span class="imp-count" id="imp-count" aria-live="polite"></span>
+                <button type="button" class="imp-btn imp-btn-link" id="imp-clear" hidden>Clear filters</button>
+            </div>
+            <div class="imp-msg imp-msg-error" id="imp-lib-error" role="alert" hidden></div>
+            <div class="imp-msg imp-msg-ok" id="imp-lib-status" role="status" hidden></div>
+            <div class="imp-grid" id="imp-grid"></div>
+            <div class="imp-empty" id="imp-empty" hidden></div>
+            <div class="imp-more" id="imp-more" hidden>
+                <button type="button" class="imp-btn imp-btn-secondary" id="imp-more-btn">Load more</button>
+            </div>
+        </section>
+    </div>
+</div><?php /* .imp-root, opened in Imp_header.tpl */ ?>
+
+<script>window.ImpConfig = <?= json_encode($impConfig, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES) ?>;</script>
+<script src="<?= $impJs('revised.js') ?>"></script>
+<script src="<?= $impJs('imp/imp-core.js') ?>"></script>
+<script src="<?= $impJs('imp/imp-api.js') ?>"></script>
+<script src="<?= $impJs('imp/imp-tags.js') ?>"></script>
+<script src="<?= $impJs('imp/imp-library.js') ?>"></script>

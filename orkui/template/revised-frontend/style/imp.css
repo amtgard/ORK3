@@ -1,0 +1,1052 @@
+/* ============================================================
+   IMP — Integrated Marketing Platform (photo library, upload)
+
+   Builds on the shared .rp-* tool shell in default/style/reports.css:
+   the header band, context strip, sidebar and filter cards come from
+   there. This file adds the tab band, the photo grid and inline detail
+   panel, the upload form, the tag chip input and IMP's buttons.
+
+   Every colour is an --ork-* / --rp-* token or has a dark override
+   under html[data-theme="dark"].
+   ============================================================ */
+
+.imp-root {
+    --imp-btn-bg       : #2c5282;   /* Record Blue */
+    --imp-btn-bg-hover : #2a4a7f;
+    --imp-btn-text     : #fff;
+    --imp-danger       : #c53030;
+    --imp-danger-hover : #9b2c2c;
+    --imp-focus        : #3182ce;
+    --imp-accent-text  : #2c5282;   /* active tab, links that act like tabs */
+    --imp-tile-bg      : var(--ork-bg-inset);
+    --imp-mark         : #fff;      /* focal crosshair */
+    margin-bottom: 40px;
+    color: var(--ork-text);
+}
+
+html[data-theme="dark"] .imp-root {
+    --imp-btn-bg       : #2b6cb0;
+    --imp-btn-bg-hover : #2c5282;
+    --imp-danger       : #e53e3e;
+    --imp-danger-hover : #c53030;
+    --imp-focus        : #63b3ed;
+    --imp-accent-text  : #90cdf4;
+    --imp-tile-bg      : #1e2433;
+}
+
+/* orkui.css justifies every <p> and boxes every heading: undo both here. */
+.imp-root p { text-align: left; }
+.imp-root h2,
+.imp-root h3 {
+    background: none;
+    border: 0;
+    padding: 0;
+    border-radius: 0;
+    text-shadow: none;
+    color: var(--ork-text);
+}
+html[data-theme="dark"] .imp-root h2,
+html[data-theme="dark"] .imp-root h3 {
+    background: none;
+    border: 0;
+    color: var(--ork-text);
+    text-shadow: none;
+}
+
+/* Component display rules below must never beat the hidden attribute. */
+.imp-root [hidden] { display: none !important; }
+
+.imp-root ::selection { background: rgba(49, 130, 206, 0.25); }
+
+.imp-sr {
+    position: absolute !important;
+    width: 1px; height: 1px;
+    padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0 0 0 0);
+    white-space: nowrap; border: 0;
+}
+
+/* ── Header: scope switcher ───────────────────────────────── */
+
+.imp-scope {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.78);
+    flex-wrap: wrap;
+}
+
+.imp-scope-select {
+    appearance: none;
+    -webkit-appearance: none;
+    min-height: 32px;
+    max-width: 100%;
+    padding: 4px 30px 4px 10px;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    border-radius: 6px;
+    background-color: rgba(255, 255, 255, 0.12);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23ffffff' stroke-width='1.6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    color: #fff;
+    font: 600 13px/1.3 "Open Sans", Helvetica, Arial, sans-serif;
+    cursor: pointer;
+}
+.imp-scope-select:hover { background-color: rgba(255, 255, 255, 0.2); }
+.imp-scope-select:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+/* The open list is drawn by the OS on a light surface: keep its text dark. */
+.imp-scope-select option { color: #1a202c; background: #fff; }
+/* The theme's dark rule for every select would turn this one gray. */
+html[data-theme="dark"] #theme_container .imp-scope-select {
+    background-color: rgba(255, 255, 255, 0.12);
+    border-color: rgba(255, 255, 255, 0.3);
+    color: #fff;
+}
+
+.imp-scope-name {
+    font-size: 13px;
+    font-weight: 600;
+    color: #fff;
+}
+
+.imp-header-btn { min-height: 36px; }
+.imp-header-btn[aria-expanded="true"] {
+    background: rgba(255, 255, 255, 0.24);
+    border-color: rgba(255, 255, 255, 0.5);
+    color: #fff;
+}
+.imp-header-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* ── Tab band ─────────────────────────────────────────────── */
+
+.imp-tabs {
+    display: flex;
+    gap: 2px;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    background: var(--ork-bg-secondary);
+    border: 1px solid var(--rp-border);
+    border-top: 0;
+    border-bottom: 2px solid var(--ork-divider);
+    padding: 0 10px;
+}
+
+.imp-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 0 14px;
+    min-height: 44px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ork-text-secondary);
+    text-decoration: none;
+    white-space: nowrap;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -2px;
+}
+#theme_container .imp-tab:hover {
+    color: var(--ork-text);
+    text-decoration: none;
+    background: var(--ork-surface-hover);
+}
+#theme_container .imp-tab[aria-current="page"] {
+    color: var(--imp-accent-text);
+    border-bottom-color: var(--imp-accent-text);
+}
+/* Beat the theme's link tints (html[data-theme="dark"] #theme_container a) in both themes. */
+html #theme_container a.imp-tab,
+html[data-theme] #theme_container a.imp-tab { color: var(--ork-text-secondary); text-decoration: none; }
+html #theme_container a.imp-tab:hover,
+html[data-theme] #theme_container a.imp-tab:hover { color: var(--ork-text); }
+html #theme_container a.imp-tab[aria-current="page"],
+html[data-theme] #theme_container a.imp-tab[aria-current="page"] { color: var(--imp-accent-text); }
+html #theme_container a.imp-btn-primary,
+html[data-theme] #theme_container a.imp-btn-primary,
+html[data-theme] #theme_container a.imp-btn-primary:hover { color: var(--imp-btn-text); text-decoration: none; }
+html #theme_container a.imp-btn-secondary,
+html[data-theme] #theme_container a.imp-btn-secondary { color: var(--ork-text-secondary); text-decoration: none; }
+
+.imp-tab:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: -2px; }
+.imp-tab i { font-size: 12px; opacity: 0.8; }
+
+/* The no-minors line: the shell's context strip, closing off the header block. */
+.imp-rule {
+    border-radius: 0 0 8px 8px;
+    margin-bottom: 16px;
+    align-items: center;
+    font-size: 13px;
+    color: var(--ork-text);
+}
+.imp-rule .rp-context-icon { color: var(--ork-badge-orange-text); margin-top: 0; }
+
+/* ── Buttons ──────────────────────────────────────────────── */
+
+.imp-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 36px;
+    padding: 7px 16px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    font: 600 13px/1.2 "Open Sans", Helvetica, Arial, sans-serif;
+    text-decoration: none;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+.imp-btn:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: 2px; }
+.imp-btn:disabled,
+.imp-btn[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
+#theme_container .imp-btn:hover { text-decoration: none; }
+
+.imp-btn-primary,
+#theme_container a.imp-btn-primary { background: var(--imp-btn-bg); color: var(--imp-btn-text); }
+.imp-btn-primary:hover:not(:disabled),
+#theme_container a.imp-btn-primary:hover { background: var(--imp-btn-bg-hover); color: var(--imp-btn-text); }
+
+.imp-btn-secondary,
+#theme_container a.imp-btn-secondary {
+    background: var(--ork-card-bg);
+    color: var(--ork-text-secondary);
+    border-color: var(--ork-input-border);
+}
+.imp-btn-secondary:hover:not(:disabled),
+#theme_container a.imp-btn-secondary:hover {
+    background: var(--ork-bg-secondary);
+    border-color: var(--rp-border-strong);
+    color: var(--ork-text);
+}
+
+.imp-btn-danger { background: var(--imp-danger); color: #fff; }
+.imp-btn-danger:hover:not(:disabled) { background: var(--imp-danger-hover); }
+
+.imp-btn-danger-quiet {
+    background: transparent;
+    color: var(--ork-badge-red-text);
+    border-color: var(--ork-alert-danger-border);
+}
+.imp-btn-danger-quiet:hover:not(:disabled) { background: var(--ork-alert-danger-bg); }
+html[data-theme="dark"] .imp-btn-danger-quiet { color: #feb2b2; }
+
+.imp-btn-link {
+    background: none;
+    border: 0;
+    padding: 0 2px;
+    min-height: 0;
+    color: var(--ork-link);
+    font-weight: 600;
+}
+.imp-btn-link:hover { text-decoration: underline; }
+
+.imp-btn .fa-spinner,
+.imp-msg .fa-spinner { animation: imp-spin 0.9s linear infinite; }
+@keyframes imp-spin { to { transform: rotate(360deg); } }
+
+/* ── Messages ─────────────────────────────────────────────── */
+
+.imp-msg {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 9px 12px;
+    border: 1px solid;
+    border-radius: 6px;
+    font-size: 13px;
+    line-height: 1.45;
+    margin: 0 0 12px;
+}
+.imp-msg[hidden] { display: none; }
+.imp-msg i { margin-top: 2px; }
+.imp-msg-error   { background: var(--ork-alert-danger-bg);  border-color: var(--ork-alert-danger-border);  color: var(--ork-alert-danger-text); }
+.imp-msg-info    { background: var(--ork-alert-info-bg);    border-color: var(--ork-alert-info-border);    color: var(--ork-alert-info-text); }
+.imp-msg-ok      { background: var(--ork-badge-green-bg);   border-color: transparent;                     color: var(--ork-badge-green-text); }
+.imp-msg-warning { background: var(--ork-alert-warning-bg); border-color: var(--ork-alert-warning-border); color: var(--ork-alert-warning-text); }
+
+/* ── Badges ───────────────────────────────────────────────── */
+
+.imp-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 9px;
+    border-radius: 12px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    vertical-align: middle;
+}
+.imp-badge-req    { background: var(--ork-badge-orange-bg); color: var(--ork-badge-orange-text); }
+.imp-badge-opt    { background: var(--ork-badge-gray-bg);   color: var(--ork-badge-gray-text); }
+.imp-badge-ok     { background: var(--ork-badge-green-bg);  color: var(--ork-badge-green-text); }
+.imp-badge-wait   { background: var(--ork-badge-blue-bg);   color: var(--ork-badge-blue-text); }
+.imp-badge-no     { background: var(--ork-badge-red-bg);    color: var(--ork-badge-red-text); }
+
+/* ── Form controls ────────────────────────────────────────── */
+
+.imp-field { margin: 0 0 14px; }
+.imp-fieldset { border: 0; padding: 0; margin: 0 0 8px; min-width: 0; }
+.imp-field:last-child { margin-bottom: 0; }
+
+.imp-label {
+    display: block;
+    margin: 0 0 5px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--ork-text-secondary);
+}
+.imp-label-opt {
+    font-weight: 400;
+    text-transform: none;
+    letter-spacing: 0;
+    color: var(--ork-text-muted);
+}
+
+.imp-hint {
+    margin: 5px 0 0;
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--ork-text-muted);
+}
+
+.imp-input,
+.imp-textarea {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    min-height: 38px;
+    padding: 8px 10px;
+    border: 1px solid var(--ork-input-border);
+    border-radius: 6px;
+    background: var(--ork-input-bg);
+    color: var(--ork-text);
+    font: 400 14px/1.4 "Open Sans", Helvetica, Arial, sans-serif;
+}
+.imp-textarea { min-height: 76px; resize: vertical; }
+.imp-input::placeholder,
+.imp-textarea::placeholder { color: var(--ork-text-muted); opacity: 1; }
+.imp-input:focus,
+.imp-textarea:focus {
+    outline: none;
+    background: var(--ork-card-bg);
+    border-color: var(--imp-focus);
+    box-shadow: 0 0 0 3px rgba(49, 130, 206, 0.18);
+}
+html[data-theme="dark"] #theme_container .imp-input:focus,
+html[data-theme="dark"] #theme_container .imp-textarea:focus { background: #1e2433; }
+
+/* Radio / checkbox rows: the whole row is the target. */
+.imp-check {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 8px 0;
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--ork-text);
+    cursor: pointer;
+}
+.imp-check input {
+    flex-shrink: 0;
+    width: 18px;
+    height: 18px;
+    margin: 1px 0 0;
+    accent-color: var(--imp-btn-bg);
+    cursor: pointer;
+}
+.imp-check input:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: 2px; }
+
+/* ── Tag chip input ───────────────────────────────────────── */
+
+.imp-tags {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    min-height: 38px;
+    box-sizing: border-box;
+    padding: 4px 6px;
+    border: 1px solid var(--ork-input-border);
+    border-radius: 6px;
+    background: var(--ork-input-bg);
+    cursor: text;
+}
+.imp-tags:focus-within {
+    background: var(--ork-card-bg);
+    border-color: var(--imp-focus);
+    box-shadow: 0 0 0 3px rgba(49, 130, 206, 0.18);
+}
+html[data-theme="dark"] .imp-tags:focus-within { background: #1e2433; }
+
+.imp-tags-chips { display: contents; }
+
+.imp-tags .imp-tags-input,
+html[data-theme="dark"] #theme_container .imp-tags .imp-tags-input {
+    flex: 1 1 120px;
+    min-width: 120px;
+    min-height: 28px;
+    border: 0;
+    padding: 2px 4px;
+    margin: 0;
+    background: transparent;
+    color: var(--ork-text);
+    font: 400 14px/1.4 "Open Sans", Helvetica, Arial, sans-serif;
+    box-shadow: none;
+}
+.imp-tags .imp-tags-input:focus { outline: none; }
+.imp-tags .imp-tags-input::placeholder { color: var(--ork-text-muted); opacity: 1; }
+
+.imp-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    max-width: 100%;
+    padding: 2px 2px 2px 10px;
+    border-radius: 14px;
+    background: var(--ork-badge-blue-bg);
+    color: var(--ork-badge-blue-text);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+.imp-chip button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: inherit;
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+}
+.imp-chip button:hover { background: rgba(0, 0, 0, 0.1); }
+html[data-theme="dark"] .imp-chip button:hover { background: rgba(255, 255, 255, 0.15); }
+.imp-chip button:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: 0; }
+
+/* Read-only chips (detail panel) */
+.imp-chip-static { padding: 2px 10px; }
+
+/* The dropdown is the shared .kn-ac-results list, made fixed so it escapes
+   overflow and is placed by tnPositionAcFixed(). It is appended to <body>,
+   outside .imp-root, so these rules are not scoped. */
+.kn-ac-results.imp-ac {
+    position: fixed;
+    margin-top: 0;
+    z-index: var(--z-dropdown, 300);
+}
+.imp-ac .kn-ac-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 36px;
+    box-sizing: border-box;
+    color: var(--ork-text);
+    border-bottom: 1px solid var(--ork-divider);
+}
+.imp-ac .kn-ac-item:last-child { border-bottom: 0; }
+.imp-ac .kn-ac-item:hover,
+.imp-ac .kn-ac-item:focus,
+.imp-ac .kn-ac-item.kn-ac-focused { background: #ebf4ff; color: #2c5282; outline: none; }
+html[data-theme="dark"] .imp-ac .kn-ac-item:hover,
+html[data-theme="dark"] .imp-ac .kn-ac-item:focus,
+html[data-theme="dark"] .imp-ac .kn-ac-item.kn-ac-focused { background: rgba(99, 179, 237, 0.16); color: #90cdf4; }
+.imp-ac-uses { font-size: 12px; color: var(--ork-text-muted); white-space: nowrap; }
+.imp-ac-create { font-weight: 600; }
+.imp-ac-create i { margin-right: 6px; }
+.imp-ac-empty { padding: 9px 12px; font-size: 13px; color: var(--ork-text-muted); }
+
+/* ── Library layout ───────────────────────────────────────── */
+
+.imp-lib .rp-sidebar { width: 250px; }
+/* The shared shell's 11px card labels sit under the 12px floor. */
+.imp-root .rp-filter-card-header { font-size: 12px; }
+.imp-lib .rp-table-area { overflow: visible; padding: 14px; }
+
+.imp-search {
+    position: relative;
+    margin-bottom: 12px;
+}
+.imp-search i {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--ork-text-muted);
+    pointer-events: none;
+}
+.imp-search .imp-input { padding-left: 34px; min-height: 42px; }
+
+.imp-segment {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    border: 0;
+    margin: 0;
+    padding: 0;
+}
+.imp-segment legend { padding: 0; }
+.imp-seg {
+    position: relative;
+    display: inline-flex;
+}
+.imp-seg input {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+}
+.imp-seg span {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    padding: 0 12px;
+    border: 1px solid var(--ork-input-border);
+    border-radius: 16px;
+    background: var(--ork-card-bg);
+    color: var(--ork-text-secondary);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.imp-seg span:hover { border-color: var(--rp-border-strong); color: var(--ork-text); }
+.imp-seg input:checked + span {
+    background: var(--imp-btn-bg);
+    border-color: var(--imp-btn-bg);
+    color: #fff;
+}
+.imp-seg input:focus-visible + span { outline: 2px solid var(--imp-focus); outline-offset: 2px; }
+
+.imp-results-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 24px;
+    margin: 0 0 10px;
+    font-size: 13px;
+    color: var(--ork-text-secondary);
+}
+.imp-results-bar .imp-count { font-variant-numeric: tabular-nums; }
+
+/* ── Grid and tiles ───────────────────────────────────────── */
+
+.imp-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    gap: 12px;
+    align-items: start;
+}
+
+.imp-tile {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    padding: 0;
+    border: 1px solid var(--rp-border);
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--ork-card-bg);
+    color: var(--ork-text);
+    text-align: left;
+    font: inherit;
+    cursor: pointer;
+    transition: box-shadow 0.15s, border-color 0.15s, transform 0.15s;
+}
+.imp-tile:hover { box-shadow: var(--ork-shadow-card-hover); border-color: var(--rp-border-strong); }
+.imp-tile:focus-visible { outline: 3px solid var(--imp-focus); outline-offset: 2px; }
+.imp-tile[aria-expanded="true"] {
+    border-color: var(--imp-btn-bg);
+    box-shadow: 0 0 0 2px var(--imp-btn-bg);
+}
+
+.imp-tile-img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    background: var(--imp-tile-bg);
+}
+.imp-tile-cap {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 10px 9px;
+    min-width: 0;
+}
+.imp-tile-title,
+.imp-tile-credit {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.imp-tile-title { font-size: 13px; font-weight: 600; }
+.imp-tile-credit { font-size: 12px; color: var(--ork-text-muted); }
+
+.imp-more {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    margin-top: 16px;
+}
+
+.imp-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 40px 16px;
+    text-align: center;
+    color: var(--ork-text-secondary);
+}
+.imp-empty > i { font-size: 28px; color: var(--ork-text-muted); margin-bottom: 10px; }
+.imp-empty p { text-align: center; margin: 0 auto 12px; max-width: 46ch; font-size: 14px; line-height: 1.5; }
+
+.imp-skel {
+    border-radius: 8px;
+    aspect-ratio: 4 / 3.9;
+    background: var(--imp-tile-bg);
+    animation: imp-pulse 1.4s ease-in-out infinite;
+}
+@keyframes imp-pulse { 50% { opacity: 0.55; } }
+
+/* ── Inline detail panel ──────────────────────────────────── */
+
+.imp-panel {
+    grid-column: 1 / -1;
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: 20px;
+    padding: 18px;
+    border: 1px solid var(--rp-border);
+    border-radius: 8px;
+    background: var(--ork-bg-secondary);
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.06);
+    animation: imp-open 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+html[data-theme="dark"] .imp-panel { background: #1e2433; }
+@keyframes imp-open { from { opacity: 0; transform: translateY(-6px); } }
+
+.imp-panel > .imp-msg,
+.imp-panel > p { grid-column: 1 / -1; margin: 0; padding-right: 40px; }
+
+.imp-panel-close {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 36px;
+    height: 36px;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--ork-text-muted);
+    font-size: 18px;
+    cursor: pointer;
+}
+.imp-panel-close:hover { background: var(--ork-surface-hover); color: var(--ork-text); }
+.imp-panel-close:focus-visible { outline: 2px solid var(--imp-focus); }
+
+.imp-panel-media {
+    align-self: start;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 220px;
+    border-radius: 6px;
+    background: var(--imp-tile-bg);
+    overflow: hidden;
+}
+.imp-panel-media img {
+    display: block;
+    max-width: 100%;
+    max-height: 70vh;
+    object-fit: contain;
+}
+.imp-hidden-ph {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 40px 20px;
+    text-align: center;
+    color: var(--ork-text-secondary);
+    font-size: 13px;
+}
+.imp-hidden-ph i { font-size: 28px; color: var(--ork-text-muted); }
+.imp-hidden-ph strong { font-size: 15px; color: var(--ork-text); }
+
+.imp-panel-info { min-width: 0; padding-right: 28px; }
+.imp-panel-title {
+    margin: 0 0 6px;
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+.imp-panel-title:focus,
+.imp-panel-title:focus-visible { outline: none; }   /* a programmatic focus target, not a control */
+
+.imp-credit-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    margin: 0 0 6px;
+    font-size: 13px;
+}
+.imp-release-line { margin: 0 0 10px; font-size: 12px; color: var(--ork-text-muted); }
+html #theme_container .imp-root .imp-link,
+html[data-theme] #theme_container .imp-root .imp-link { color: var(--ork-link); text-decoration: underline; text-underline-offset: 2px; }
+.imp-desc { margin: 0 0 12px; font-size: 13px; line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; }
+
+.imp-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 12px 0 14px;
+}
+.imp-pending-note { font-size: 12px; color: var(--ork-text-secondary); align-self: center; }
+
+.imp-meta { margin: 0; font-size: 13px; }
+.imp-meta dt {
+    margin: 12px 0 5px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--ork-text-secondary);
+}
+.imp-meta dd { margin: 0; color: var(--ork-text); }
+.imp-meta-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.imp-reach { margin: 0; padding: 0 0 0 18px; line-height: 1.6; }
+.imp-history { list-style: none; margin: 0; padding: 0; }
+.imp-history li {
+    padding: 7px 0;
+    border-top: 1px solid var(--ork-divider);
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--ork-text-secondary);
+}
+.imp-history li:first-child { border-top: 0; padding-top: 0; }
+.imp-history strong { color: var(--ork-text); font-size: 13px; }
+.imp-muted { color: var(--ork-text-muted); }
+
+/* Inline forms inside the panel (edit, report, take down) */
+.imp-inline-form {
+    margin: 0 0 14px;
+    padding: 14px;
+    border: 1px solid var(--rp-border);
+    border-radius: 8px;
+    background: var(--ork-card-bg);
+}
+.imp-inline-form h3 { margin: 0 0 8px; font-size: 14px; font-weight: 700; }
+.imp-inline-form fieldset { border: 0; margin: 0 0 8px; padding: 0; }
+.imp-inline-form legend { padding: 0; margin-bottom: 2px; }
+.imp-inline-form .imp-check { padding: 6px 0; }
+.imp-form-rule {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin: 0 0 10px;
+    font-size: 13px;
+    font-weight: 600;
+}
+.imp-form-rule i { color: var(--ork-badge-orange-text); }
+.imp-inline-form .imp-hint { margin-bottom: 10px; }
+.imp-check-mine { margin-top: 6px; }
+.imp-grid[aria-busy="true"] .imp-tile { opacity: 0.55; }
+
+.imp-form-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+
+.imp-confirm {
+    margin-top: 10px;
+    padding: 12px;
+    border: 1px solid var(--ork-alert-danger-border);
+    border-radius: 6px;
+    background: var(--ork-alert-danger-bg);
+    color: var(--ork-alert-danger-text);
+    font-size: 13px;
+}
+.imp-confirm p { margin: 0 0 10px; font-weight: 600; }
+
+/* ── My reports ───────────────────────────────────────────── */
+
+.imp-myreports {
+    margin: 0 0 16px;
+    padding: 14px 16px;
+    border: 1px solid var(--rp-border);
+    border-radius: 8px;
+    background: var(--ork-card-bg);
+    box-shadow: var(--ork-shadow-card);
+}
+.imp-myreports h2 { margin: 0 0 10px; font-size: 15px; font-weight: 700; }
+.imp-report-list { list-style: none; margin: 0; padding: 0; }
+.imp-report-list li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 12px;
+    padding: 9px 0;
+    border-top: 1px solid var(--ork-divider);
+    font-size: 13px;
+}
+.imp-report-list li:first-child { border-top: 0; }
+.imp-report-title { font-weight: 600; overflow-wrap: anywhere; }
+.imp-report-sub { grid-column: 1 / -1; font-size: 12px; color: var(--ork-text-secondary); }
+
+/* ── Upload ───────────────────────────────────────────────── */
+
+.imp-upload {
+    max-width: 780px;
+    margin: 0 auto;
+}
+
+.imp-card {
+    margin: 0 0 14px;
+    border: 1px solid var(--rp-border);
+    border-radius: 8px;
+    background: var(--ork-card-bg);
+    box-shadow: var(--ork-shadow-card);
+}
+.imp-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--ork-divider);
+    background: var(--ork-bg-secondary);
+    border-radius: 8px 8px 0 0;
+}
+.imp-root .imp-card-head h2 {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--ork-text-secondary);
+}
+.imp-card-head a { font-size: 13px; font-weight: 600; }
+.imp-card-body { padding: 14px 16px 16px; }
+.imp-card-body > p { font-size: 13px; line-height: 1.5; margin: 0 0 10px; }
+
+.imp-drop {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 180px;
+    padding: 24px 16px;
+    border: 2px dashed var(--ork-input-border);
+    border-radius: 8px;
+    background: var(--ork-input-bg);
+    color: var(--ork-text-secondary);
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.15s, background-color 0.15s;
+}
+.imp-drop:hover,
+.imp-drop.is-over { border-color: var(--imp-focus); background: var(--ork-card-bg); }
+.imp-drop:focus-within { outline: 2px solid var(--imp-focus); outline-offset: 2px; }
+.imp-drop i { font-size: 28px; color: var(--ork-text-muted); }
+.imp-drop strong { font-size: 15px; color: var(--ork-text); }
+.imp-drop span { font-size: 12px; }
+
+.imp-preview-wrap { display: flex; flex-direction: column; gap: 8px; }
+.imp-preview {
+    position: relative;
+    align-self: center;
+    max-width: 100%;
+    line-height: 0;
+    border-radius: 6px;
+    overflow: hidden;
+    cursor: crosshair;
+    background: var(--imp-tile-bg);
+    touch-action: manipulation;
+}
+.imp-preview:focus-visible { outline: 3px solid var(--imp-focus); outline-offset: 2px; }
+.imp-preview img {
+    display: block;
+    max-width: 100%;
+    max-height: 60vh;
+    user-select: none;
+    -webkit-user-drag: none;
+}
+.imp-focal {
+    position: absolute;
+    width: 44px;
+    height: 44px;
+    margin: -22px 0 0 -22px;
+    pointer-events: none;
+    border: 2px solid var(--imp-mark);
+    border-radius: 50%;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(0, 0, 0, 0.55);
+    transition: left 0.12s ease-out, top 0.12s ease-out;
+}
+.imp-focal::before,
+.imp-focal::after {
+    content: "";
+    position: absolute;
+    background: var(--imp-mark);
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55);
+}
+.imp-focal::before { left: 50%; top: -10px; bottom: -10px; width: 2px; margin-left: -1px; }
+.imp-focal::after  { top: 50%; left: -10px; right: -10px; height: 2px; margin-top: -1px; }
+
+.imp-preview-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--ork-text-secondary);
+}
+
+.imp-radio-cards {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    border: 0;
+    margin: 0 0 10px;
+    padding: 0;
+}
+.imp-radio-card {
+    position: relative;
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    padding: 12px 14px;
+    border: 1.5px solid var(--ork-input-border);
+    border-radius: 8px;
+    background: var(--ork-card-bg);
+    cursor: pointer;
+    transition: border-color 0.15s, background-color 0.15s;
+}
+.imp-radio-card:hover { border-color: var(--rp-border-strong); }
+.imp-radio-card input {
+    flex-shrink: 0;
+    width: 18px;
+    height: 18px;
+    margin: 1px 0 0;
+    accent-color: var(--imp-btn-bg);
+}
+.imp-radio-card input:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: 2px; }
+.imp-radio-card strong { display: block; font-size: 14px; color: var(--ork-text); margin-bottom: 2px; }
+.imp-radio-card span { display: block; font-size: 12px; line-height: 1.45; color: var(--ork-text-secondary); }
+.imp-radio-card:has(input:checked) {
+    border-color: var(--imp-btn-bg);
+    background: var(--ork-alert-info-bg);
+}
+html[data-theme="dark"] .imp-radio-card:has(input:checked) { background: rgba(99, 179, 237, 0.12); border-color: #63b3ed; }
+
+.imp-release-note {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--ork-text-secondary);
+}
+
+.imp-attest .imp-check { border-top: 1px solid var(--ork-divider); padding: 10px 0; }
+.imp-attest .imp-check:first-child { border-top: 0; padding-top: 2px; }
+
+.imp-submit-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 16px;
+    margin: 4px 0 0;
+}
+.imp-submit-bar .imp-btn { min-height: 44px; padding: 0 22px; font-size: 14px; }
+.imp-missing { font-size: 12px; color: var(--ork-text-secondary); margin: 0; }
+.imp-progress {
+    flex-basis: 100%;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--ork-divider);
+    overflow: hidden;
+}
+.imp-progress[hidden] { display: none; }
+.imp-progress span {
+    display: block;
+    height: 100%;
+    width: 0;
+    background: var(--imp-btn-bg);
+    transition: width 0.2s ease-out;
+}
+
+/* ── Touch and phone ──────────────────────────────────────── */
+
+@media (pointer: coarse) {
+    .imp-btn,
+    .imp-seg span,
+    .imp-scope-select,
+    .imp-header-btn { min-height: 44px; }
+    .imp-chip button { width: 32px; height: 32px; }
+    .imp-check { padding: 11px 0; }
+    .imp-ac .kn-ac-item { min-height: 44px; }
+    .imp-panel-close { width: 44px; height: 44px; }
+}
+
+.imp-filters-toggle { display: none; }
+
+@media (max-width: 900px) {
+    .imp-lib .rp-sidebar { width: 100%; }
+    /* On narrow screens the filters fold behind one button so photos come first. */
+    .imp-filters-toggle { display: inline-flex; align-self: flex-start; }
+    .imp-filters-toggle[aria-expanded="false"] + .imp-filters { display: none; }
+    .imp-filters-n:not(:empty) {
+        margin-left: 2px;
+        padding: 0 7px;
+        border-radius: 10px;
+        background: var(--imp-btn-bg);
+        color: #fff;
+        font-size: 12px;
+    }
+    .imp-panel { grid-template-columns: 1fr; }
+    .imp-panel-info { padding-right: 0; }
+    .imp-panel-media { margin-right: 36px; }
+}
+
+@media (max-width: 600px) {
+    .imp-btn,
+    .imp-seg span,
+    .imp-scope-select,
+    .imp-header-btn { min-height: 44px; }
+    .imp-chip button { width: 32px; height: 32px; }
+    .imp-ac .kn-ac-item { min-height: 44px; }
+    .imp-panel-close { width: 44px; height: 44px; top: 6px; right: 6px; }
+    .imp-panel-media { margin-right: 44px; }
+    .imp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .imp-panel { padding: 12px; gap: 14px; }
+    .imp-radio-cards { grid-template-columns: 1fr; }
+    .imp-tab { padding: 0 11px; }
+    .imp-root .rp-header-left { width: 100%; min-width: 0; }
+    .imp-scope { width: 100%; flex-wrap: nowrap; }
+    .imp-scope > span { flex-shrink: 0; }
+    .imp-scope-select { flex: 1 1 0; min-width: 0; width: 100%; text-overflow: ellipsis; }
+    .imp-actions .imp-btn { flex: 1 1 calc(50% - 4px); }
+    .imp-submit-bar .imp-btn { width: 100%; }
+    .imp-card-body { padding: 12px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .imp-panel { animation: none; }
+    .imp-btn .fa-spinner, .imp-msg .fa-spinner { animation-duration: 2.4s; }
+    .imp-skel { animation: none; }
+    .imp-focal { transition: none; }
+    .imp-tile { transition: none; }
+}
