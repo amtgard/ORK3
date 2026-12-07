@@ -528,6 +528,117 @@ class OrgStore extends Ork3
     }
 
     /* ------------------------------------------------------------------
+     * Player merge
+     * ------------------------------------------------------------------ */
+
+    /**
+     * Hand $fromId's seat terms and consent to $toId. Called by
+     * Player::MergePlayer BEFORE it deletes the source ork_mundane row, whose
+     * ON DELETE CASCADE would otherwise erase them. One transaction.
+     *
+     * Each source term is re-pointed to the destination unless the
+     * destination already holds the SAME seat over overlapping dates (inclusive
+     * ranges, null end = open). Then:
+     *   - overlapping exactly one destination term: they are one term of one
+     *     person, so that destination row is widened to cover both (earliest
+     *     start, latest end, open if either is) and the source row is removed;
+     *     the destination row's contact/photo/bio are kept ('merged').
+     *   - overlapping several destination terms: widening would collide, so
+     *     the source row is removed and reported ('dropped', with its dates).
+     * Consent: the destination's row is kept when it has one; otherwise the
+     * source's row moves over.
+     *
+     * Missing org tables (code deployed before the migration) mean there is
+     * nothing to move and no cascade: reported ok with skipped=true.
+     *
+     * @return array{ok:bool, skipped?:bool, moved:int[], merged:array, dropped:array,
+     *               consent:string, scopes:array}
+     */
+    public function _MergePlayer(int $fromId, int $toId)
+    {
+        $out = array('ok' => false, 'moved' => array(), 'merged' => array(), 'dropped' => array(), 'consent' => 'none', 'scopes' => array());
+        if ($fromId <= 0 || $toId <= 0 || $fromId === $toId) {
+            return $out;
+        }
+        if (!$this->_tableExists('org_holder') || !$this->_tableExists('org_consent')) {
+            $out['ok'] = true;
+            $out['skipped'] = true;
+            return $out;
+        }
+
+        $this->db->BeginTrans();
+        $ok = true;
+        $scopes = array();
+        foreach ($this->_holderRowsFor($fromId) as $src) {
+            $seat = $this->_GetSeat($src['seat_id']);
+            if ($seat !== null) {
+                $scopes[$seat['scope_type'] . ':' . $seat['scope_id']] = array('type' => $seat['scope_type'], 'id' => $seat['scope_id']);
+            }
+            $hits = array();
+            foreach ($this->_holderRowsFor($toId) as $dst) {
+                if ($dst['seat_id'] === $src['seat_id'] && self::_termsOverlap($src, $dst)) {
+                    $hits[] = $dst;
+                }
+            }
+            if (empty($hits)) {
+                $this->db->Clear();
+                $this->db->to_id     = $toId;
+                $this->db->holder_id = $src['holder_id'];
+                $ok = $ok && $this->db->ExecuteChecked(
+                    'UPDATE ' . DB_PREFIX . 'org_holder SET mundane_id = :to_id WHERE holder_id = :holder_id'
+                );
+                $out['moved'][] = $src['holder_id'];
+                continue;
+            }
+            if (count($hits) === 1) {
+                $dst   = $hits[0];
+                $start = min($src['start_date'], $dst['start_date']);
+                $end   = ($src['end_date'] === null || $dst['end_date'] === null) ? null : max($src['end_date'], $dst['end_date']);
+                $ok    = $ok && $this->_update('org_holder', 'holder_id', $dst['holder_id'], array('start_date' => $start, 'end_date' => $end));
+                $out['merged'][] = array(
+                    'from_holder_id' => $src['holder_id'],
+                    'into_holder_id' => $dst['holder_id'],
+                    'seat_id'        => $src['seat_id'],
+                    'from_term'      => array($src['start_date'], $src['end_date']),
+                    'into_term'      => array($dst['start_date'], $dst['end_date']),
+                    'new_term'       => array($start, $end),
+                );
+            } else {
+                $out['dropped'][] = $src;
+            }
+            $this->db->Clear();
+            $this->db->holder_id = $src['holder_id'];
+            $ok = $ok && $this->db->ExecuteChecked('DELETE FROM ' . DB_PREFIX . 'org_holder WHERE holder_id = :holder_id');
+        }
+
+        if ($this->_consentRowExists($fromId)) {
+            $consent = $this->_GetConsent(array($fromId, $toId));
+            $keepTo  = $this->_consentRowExists($toId);
+            $this->db->Clear();
+            $this->db->from_id = $fromId;
+            if ($keepTo) {
+                $ok = $ok && $this->db->ExecuteChecked('DELETE FROM ' . DB_PREFIX . 'org_consent WHERE mundane_id = :from_id');
+                $out['consent'] = 'kept_destination';
+            } else {
+                $this->db->to_id = $toId;
+                $ok = $ok && $this->db->ExecuteChecked('UPDATE ' . DB_PREFIX . 'org_consent SET mundane_id = :to_id WHERE mundane_id = :from_id');
+                $out['consent'] = 'moved';
+            }
+            $out['consent_before'] = array('from' => $consent[$fromId], 'to' => $consent[$toId]);
+        }
+
+        if (!$ok) {
+            $this->db->RollbackTrans();
+            return array('ok' => false, 'moved' => array(), 'merged' => array(), 'dropped' => array(), 'consent' => 'none', 'scopes' => array());
+        }
+        $this->db->CommitTrans();
+        // Verify: nothing of the source is left to cascade away.
+        $out['ok'] = empty($this->_holderRowsFor($fromId)) && !$this->_consentRowExists($fromId);
+        $out['scopes'] = array_values($scopes);
+        return $out;
+    }
+
+    /* ------------------------------------------------------------------
      * Consent
      * ------------------------------------------------------------------ */
 
@@ -746,6 +857,52 @@ class OrgStore extends Ork3
             }
         }
         return array_values($out);
+    }
+
+    /** Inclusive date ranges (end null = open-ended) intersect. */
+    private static function _termsOverlap(array $a, array $b)
+    {
+        return ($b['end_date'] === null || $a['start_date'] <= $b['end_date'])
+            && ($a['end_date'] === null || $b['start_date'] <= $a['end_date']);
+    }
+
+    /** @return array list of {holder_id, seat_id, start_date, end_date} for one player */
+    private function _holderRowsFor(int $mundaneId)
+    {
+        $this->db->Clear();
+        $this->db->mundane_id = $mundaneId;
+        $out = array();
+        foreach ($this->_eachRow($this->db->DataSet(
+            'SELECT holder_id, seat_id, start_date, end_date FROM ' . DB_PREFIX . 'org_holder'
+            . ' WHERE mundane_id = :mundane_id ORDER BY seat_id ASC, start_date ASC, holder_id ASC'
+        )) as $r) {
+            $out[] = array(
+                'holder_id'  => (int)$r['holder_id'],
+                'seat_id'    => (int)$r['seat_id'],
+                'start_date' => (string)$r['start_date'],
+                'end_date'   => $r['end_date'] === null ? null : (string)$r['end_date'],
+            );
+        }
+        return $out;
+    }
+
+    private function _consentRowExists(int $mundaneId)
+    {
+        $this->db->Clear();
+        $this->db->mundane_id = $mundaneId;
+        return $this->_firstRow($this->db->DataSet(
+            'SELECT mundane_id FROM ' . DB_PREFIX . 'org_consent WHERE mundane_id = :mundane_id LIMIT 1'
+        )) !== null;
+    }
+
+    /** $table is a code literal (unprefixed), never caller input. */
+    private function _tableExists($table)
+    {
+        $this->db->Clear();
+        $this->db->tname = DB_PREFIX . $table;
+        return $this->_firstRow($this->db->DataSet(
+            'SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = :tname LIMIT 1'
+        )) !== null;
     }
 
     /** Bind CURRENT_SQL's today parameters (call after Clear()). */

@@ -2414,6 +2414,15 @@ class Player extends Ork3
                 'to'   => $to_player['Player'],
             ];
 
+            // Org seats and consent reference ork_mundane ON DELETE CASCADE:
+            // hand them to the destination FIRST, so the source row's delete
+            // below cannot wipe seat terms or history. If that fails, stop
+            // before anything else changes rather than lose them.
+            $_org_merge = Ork3::$Lib->orgstore->_MergePlayer((int)$fromMundane['id'], (int)$toMundane['id']);
+            if (empty($_org_merge['ok'])) {
+                return InvalidParameter("The player's org seat holdings could not be moved, so the merge was not done.");
+            }
+
             $sql = "DELETE FROM
 						" . DB_PREFIX . "attendance
 					WHERE
@@ -2537,6 +2546,26 @@ class Player extends Ork3
                 $_merge_prior,
                 ($_merged['Status']['Status'] == 0) ? $_merged['Player'] : null
             );
+            // The org part of the merge: which terms moved, which were folded
+            // into the destination's overlapping term, which were dropped.
+            if (empty($_org_merge['skipped'])) {
+                Ork3::$Lib->dangeraudit->audit(
+                    __CLASS__ . "::" . __FUNCTION__ . ':OrgHoldings',
+                    ['FromMundaneId' => (int)$fromMundane['id'], 'ToMundaneId' => (int)$toMundane['id']],
+                    'Player',
+                    $request['FromMundaneId'],
+                    null,
+                    $_org_merge
+                );
+                try {
+                    CmsRenderCache::BustOrg('global', 0);
+                    foreach ($_org_merge['scopes'] as $_scope) {
+                        CmsRenderCache::BustOrg($_scope['type'], $_scope['id']);
+                    }
+                } catch (\Throwable $e) {
+                    // A cache failure must never fail a committed merge.
+                }
+            }
             return Success();
         } else {
             return NoAuthorization();
