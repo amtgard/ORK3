@@ -188,6 +188,165 @@
         }
     }
 
+    // ---- frame layout (output pixels; pure, shared by preview and export) ----
+
+    // Does a fitText result hold every non-space character of the text?
+    function fitsWhole(fit, text) {
+        return fit.lines.join('').replace(/\s/g, '') === String(text).replace(/\s/g, '');
+    }
+
+    // Credit fitting: shrink to the floor on one line, then wrap to more
+    // lines at the largest size that fits. Never ellipsized, never dropped.
+    function fitCredit(measure, text, maxW, startPx, minPx) {
+        var fit = fitText(measure, text, maxW, 1, startPx, minPx);
+        for (var n = 2; !fitsWhole(fit, text) && n <= 12; n++) fit = fitText(measure, text, maxW, n, startPx, minPx);
+        return fit;
+    }
+
+    function badgeBox(badge, targetH, maxW) {
+        if (!badge || !(badge.w > 0) || !(badge.h > 0)) return null;
+        var a = badge.w / badge.h;
+        var h = targetH, w = h * a;
+        if (w > maxW) { w = maxW; h = w / a; }
+        return { w: w, h: h };
+    }
+
+    function widest(measure, lines, px) {
+        var m = 0;
+        for (var i = 0; i < lines.length; i++) m = Math.max(m, measure(lines[i], px));
+        return m;
+    }
+
+    // A text block: lines from `top`; baselines at top + 0.92px + i*lineH; the
+    // box covers ascenders to descenders. anchorX is the aligned edge.
+    function textBlock(measure, fit, lineH, align, anchorX, top) {
+        var w = widest(measure, fit.lines, fit.px);
+        var h = fit.lines.length ? (fit.lines.length - 1) * lineH + fit.px * 1.2 : 0;
+        return {
+            px: fit.px, lineH: lineH, lines: fit.lines, align: align, x: anchorX, top: top,
+            box: { x: align === 'right' ? anchorX - w : anchorX, y: top, w: w, h: h }
+        };
+    }
+
+    /*
+     * frameLayout(sizeKey, frame, opts, measure) -> L
+     *   opts: {title, credit ('' = none; the full "Photo: …" line), side
+     *          ('left'|'right' = the badge's side), badge ({w,h} natural size
+     *          of the badge image, or null)}
+     *   measure(text, px) -> width in output pixels.
+     * L: {W, H, s, frame, side, banner {y0,y1,h}|null, title {...}|null,
+     *     credit {px, lineH, lines, align, x, top, box, shadow}|null,
+     *     badge {x,y,w,h,alpha}|null, creditMinPx}
+     * The credit is fitted like the title (shrink to a floor, then wrap) and
+     * its box always lies inside the canvas and clear of the badge rect.
+     */
+    function frameLayout(sizeKey, frame, opts, measure) {
+        var size = SIZES[sizeKey] || SIZES.ig_square;
+        var W = size.w, H = size.h;
+        opts = opts || {};
+        var side = opts.side === 'left' ? 'left' : 'right';
+        var credit = String(opts.credit || '').trim();
+        var title = String(opts.title || '');
+        var s = Math.min(W, H * 1.25) / 1080;
+        var pad = 40 * s;
+        var L = {
+            W: W, H: H, s: s, frame: frame, side: side,
+            banner: null, title: null, credit: null, badge: null,
+            creditMinPx: Math.round(16 * s)
+        };
+
+        if (frame === 'banner_left' || frame === 'banner_crest_right') {
+            var crest = frame === 'banner_crest_right';
+            var b = badgeBox(opts.badge, (crest ? 270 : 260) * s, 320 * s);
+            var edge = 26 * s;
+            var gap = b ? 26 * s : 0;
+            var bw = b ? b.w : 0;
+            var textX0 = side === 'left' ? edge + bw + gap : pad;
+            var textX1 = side === 'left' ? W - pad : W - edge - bw - gap;
+            var maxW = Math.max(80 * s, textX1 - textX0);
+            var align = side === 'left' ? 'right' : 'left';
+            var anchorX = align === 'right' ? textX1 : textX0;
+
+            var tfit = fitText(measure, title, maxW, 2, Math.round(50 * s), Math.round(30 * s));
+            var tLineH = tfit.px * 1.14;
+            var cfit = credit ? fitCredit(measure, credit, maxW, Math.round(Math.max(22 * s, tfit.px * 0.52)), L.creditMinPx) : null;
+            var cLineH = cfit ? cfit.px * 1.2 : 0;
+            var padV = 20 * s;
+            var titleH = tfit.lines.length ? (tfit.lines.length - 1) * tLineH + tfit.px * 1.2 : 0;
+            var creditH = cfit ? (cfit.lines.length - 1) * cLineH + cfit.px * 1.2 : 0;
+            var between = titleH && creditH ? 6 * s : 0;
+            var contentH = titleH + between + creditH;
+            var bannerH = Math.max(130 * s, padV * 2 + contentH);
+            // A story keeps the banner clear of the app's own bottom controls.
+            var bottomGap = sizeKey === 'story' ? H * 0.2 : H * (sizeKey === 'landscape' ? 0.07 : 0.085);
+            var y1 = H - bottomGap;
+            if (y1 - bannerH < 8 * s) y1 = Math.min(H, 8 * s + bannerH);
+            var y0 = Math.max(0, y1 - bannerH);
+            bannerH = y1 - y0;
+            var top = y0 + (bannerH - contentH) / 2;
+            L.banner = { y0: y0, y1: y1, h: bannerH };
+            L.title = textBlock(measure, tfit, tLineH, align, anchorX, top);
+            // The title's hit/edit box spans the whole text column.
+            L.title.box = { x: textX0, y: top, w: maxW, h: Math.max(titleH, tfit.px * 1.2) };
+            if (cfit) L.credit = textBlock(measure, cfit, cLineH, align, anchorX, top + titleH + between);
+            if (b) {
+                var by = crest ? y1 + bannerH * 0.18 - b.h : y0 + (bannerH - b.h) / 2;
+                by = clamp(by, Math.min(8 * s, H - b.h), Math.max(0, H - b.h - 8 * s));
+                L.badge = { x: side === 'left' ? edge : W - edge - b.w, y: by, w: b.w, h: b.h };
+            }
+        } else if (frame === 'watermark' || frame === 'none') {
+            var m = 32 * s;
+            var wm = frame === 'watermark';
+            var wb = wm ? badgeBox(opts.badge, 150 * s, 200 * s) : null;
+            if (wb) L.badge = { x: side === 'left' ? m : W - m - wb.w, y: H - m - wb.h, w: wb.w, h: wb.h, alpha: 0.9 };
+            if (credit) {
+                // The credit takes the corner away from the badge and only the width beside it.
+                var corner = wm ? (side === 'left' ? 'right' : 'left') : 'right';
+                var room = W - 2 * m - (wb ? wb.w + 24 * s : 0);
+                var start = Math.round((wm ? 26 : 22) * s);
+                var f = fitCredit(measure, credit, room, start, Math.min(start, L.creditMinPx));
+                var lh = f.px * 1.2;
+                var h = (f.lines.length - 1) * lh + f.px * 1.2;
+                var ax = corner === 'right' ? W - m : m;
+                L.credit = textBlock(measure, f, lh, corner, ax, H - m + f.px * 0.28 - h);
+                L.credit.shadow = true;
+            }
+        }
+        return L;
+    }
+
+    // ---- readable text on a fill ----
+
+    function luminance(hex) {
+        var c = parseHex(hex).map(function (v) {
+            v /= 255;
+            return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+        });
+        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    }
+
+    function contrastRatio(a, b) {
+        var la = luminance(a), lb = luminance(b);
+        return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+    }
+
+    var TEXT_LIGHT = '#ffffff';
+    var TEXT_DARK = '#111111';
+
+    // The text colour that reads best against every stop of a fill (its
+    // worst stop decides). shadow: true when even that falls under 4.5:1.
+    function readableText(stops) {
+        stops = stops && stops.length ? stops : ['#14285a'];
+        function worst(text) {
+            var w = Infinity;
+            for (var i = 0; i < stops.length; i++) w = Math.min(w, contrastRatio(text, stops[i]));
+            return w;
+        }
+        var wl = worst(TEXT_LIGHT), wd = worst(TEXT_DARK);
+        var light = wl >= wd;
+        return { color: light ? TEXT_LIGHT : TEXT_DARK, shadow: (light ? wl : wd) < 4.5, contrast: light ? wl : wd };
+    }
+
     // ---- credit ----
 
     function creditRequired(photo) {
@@ -335,6 +494,9 @@
         zoomCrop: zoomCrop,
         applyLook: applyLook,
         fitText: fitText,
+        frameLayout: frameLayout,
+        contrastRatio: contrastRatio,
+        readableText: readableText,
         creditRequired: creditRequired,
         creditLine: creditLine,
         captionText: captionText,

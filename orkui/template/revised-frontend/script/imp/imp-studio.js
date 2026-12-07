@@ -238,7 +238,16 @@
         }, function () { S.badge = null; });
     }
 
-    function fileUrl(id, variant) { return C.uir + 'Imp/file/' + id + '.' + variant; }
+    // Root-relative, like the badge: a www/apex, http(s) or proxy origin
+    // mismatch in C.uir can then never taint the canvas or fail CORS.
+    var UIR_PATH = (function () {
+        try { var u = new URL(C.uir, window.location.href); return u.pathname + u.search; } catch (e) { return C.uir; }
+    })();
+    function fileUrl(id, variant) { return UIR_PATH + 'Imp/file/' + id + '.' + variant; }
+
+    // An Error whose message is written for the user (failExport shows only these).
+    function userError(msg) { var e = new Error(msg); e.user = true; return e; }
+    var RETRY = "Couldn't load the photo. Check your connection and try again.";
 
     // ---- looks ----
 
@@ -268,80 +277,19 @@
         return function (text, px) { c.font = fontCss(f, px); return c.measureText(text).width; };
     }
 
-    function badgeDims(targetH, maxW) {
-        if (!S.badge) return { w: 0, h: 0 };
-        var im = S.badge.img;
-        var a = (im.naturalWidth || im.width) / Math.max(1, im.naturalHeight || im.height);
-        var h = targetH, w = h * a;
-        if (w > maxW) { w = maxW; h = w / a; }
-        return { w: w, h: h };
+    function layout(c, key) {
+        var im = S.badge && S.badge.img;
+        return Core.frameLayout(key, S.frame, {
+            title: S.title,
+            credit: showCredit() ? creditText() : '',
+            side: S.side[S.frame] || 'right',
+            badge: im ? { w: im.naturalWidth || im.width, h: im.naturalHeight || im.height } : null
+        }, measureWith(c));
     }
 
-    function layout(c, key) {
-        var W = Core.SIZES[key].w, H = Core.SIZES[key].h;
-        var L = { W: W, H: H, frame: S.frame, side: S.side[S.frame] || 'right' };
-        var s = Math.min(W, H * 1.25) / 1080;
-        var pad = 40 * s;
-        var credit = showCredit() ? creditText() : '';
-        var measure = measureWith(c);
-        L.s = s;
-
-        if (S.frame === 'banner_left' || S.frame === 'banner_crest_right') {
-            var crest = S.frame === 'banner_crest_right';
-            var b = badgeDims((crest ? 270 : 260) * s, 320 * s);
-            var edge = 26 * s;
-            var gap = b.w ? 26 * s : 0;
-            var textX0 = L.side === 'left' ? edge + b.w + gap : pad;
-            var textX1 = L.side === 'left' ? W - pad : W - edge - b.w - gap;
-            var maxW = Math.max(80 * s, textX1 - textX0);
-            var fit = Core.fitText(measure, S.title, maxW, 2, Math.round(50 * s), Math.round(30 * s));
-            var lineH = fit.px * 1.14;
-            var cpx = Math.round(Math.max(22 * s, fit.px * 0.52));
-            var padV = 20 * s;
-            var titleH = fit.lines.length ? fit.px + (fit.lines.length - 1) * lineH : 0;
-            var creditH = credit ? cpx * 1.2 : 0;
-            var between = titleH && creditH ? 8 * s : 0;
-            var bannerH = Math.max(130 * s, padV * 2 + titleH + between + creditH);
-            if (!fit.lines.length && !credit) bannerH = 130 * s;
-            // A story keeps the banner clear of the app's own bottom controls.
-            var bottomGap = key === 'story' ? H * 0.2 : H * (key === 'landscape' ? 0.07 : 0.085);
-            var y1 = H - bottomGap, y0 = y1 - bannerH;
-            var blockTop = y0 + (bannerH - (titleH + between + creditH)) / 2;
-            L.banner = { y0: y0, y1: y1, h: bannerH };
-            L.align = L.side === 'left' ? 'right' : 'left';
-            L.textX = L.align === 'right' ? textX1 : textX0;
-            L.title = {
-                px: fit.px, lineH: lineH, lines: fit.lines,
-                top: blockTop,
-                box: { x: textX0, y: Math.min(blockTop, y0 + padV), w: maxW, h: Math.max(titleH, fit.px) }
-            };
-            L.credit = credit ? { text: credit, px: cpx, y: blockTop + titleH + between + cpx * 0.95 } : null;
-            if (b.w) {
-                var by = crest ? y1 + bannerH * 0.18 - b.h : y0 + (bannerH - b.h) / 2;
-                by = clamp(by, 8 * s, H - b.h - 8 * s);
-                L.badge = { x: L.side === 'left' ? edge : W - edge - b.w, y: by, w: b.w, h: b.h };
-            }
-        } else if (S.frame === 'watermark') {
-            var wb = badgeDims(150 * s, 200 * s);
-            var m = 32 * s;
-            if (wb.w) {
-                L.badge = { x: L.side === 'left' ? m : W - m - wb.w, y: H - m - wb.h, w: wb.w, h: wb.h, alpha: 0.9 };
-            }
-            if (credit) {
-                L.credit = { text: credit, px: Math.round(26 * s), y: H - m, corner: L.side === 'left' ? 'right' : 'left', shadow: true };
-            }
-        } else if (credit) {
-            L.credit = { text: credit, px: Math.round(22 * s), y: H - 24 * s, corner: 'right', shadow: true };
-        }
-        if (L.credit && L.credit.corner) {
-            var cm = 32 * s;
-            L.credit.align = L.credit.corner;
-            L.credit.x = L.credit.corner === 'right' ? W - cm : cm;
-        } else if (L.credit) {
-            L.credit.align = L.align;
-            L.credit.x = L.textX;
-        }
-        return L;
+    function fillStops() {
+        var f = S.fill;
+        return f.mode === 'gradient' ? [hexOk(f.c1, NAVY), hexOk(f.c2, NAVY)] : [hexOk(f.c1, NAVY)];
     }
 
     // ---- drawing ----
@@ -401,35 +349,38 @@
         c.restore();
     }
 
+    function drawLines(c, block, f) {
+        c.font = fontCss(f, block.px);
+        c.textAlign = block.align;
+        for (var i = 0; i < block.lines.length; i++) {
+            c.fillText(block.lines[i], block.x, block.top + block.px * 0.92 + i * block.lineH);
+        }
+    }
+
+    // Banner text takes white or near-black from the fill's luminance (the
+    // worst gradient stop decides), with a soft halo when neither reads well.
+    // Corner credits on the photo are white with a dark shadow.
     function drawText(c, L, k, preview) {
         var f = fontByKey(S.font);
+        var ink = L.banner ? Core.readableText(fillStops()) : { color: '#ffffff', shadow: true };
         c.save();
-        c.fillStyle = '#fff';
+        c.fillStyle = ink.color;
         c.textBaseline = 'alphabetic';
+        if (ink.shadow) {
+            c.shadowColor = ink.color === '#ffffff' ? 'rgba(0,0,0,0.7)' : 'rgba(255,255,255,0.7)';
+            c.shadowBlur = 6 * L.s * k;
+            c.shadowOffsetY = 1 * L.s * k;
+        }
         if (L.title && !(preview && S.editing)) {
-            c.textAlign = L.align;
             if (L.title.lines.length) {
-                c.font = fontCss(f, L.title.px);
-                for (var i = 0; i < L.title.lines.length; i++) {
-                    c.fillText(L.title.lines[i], L.textX, L.title.top + L.title.px * 0.88 + i * L.title.lineH);
-                }
+                drawLines(c, L.title, f);
             } else if (preview) {
                 c.globalAlpha = 0.65;
-                c.font = fontCss(f, L.title.px);
-                c.fillText('Tap to add a title', L.textX, L.title.top + L.title.px * 0.88);
+                drawLines(c, { px: L.title.px, lineH: L.title.lineH, lines: ['Tap to add a title'], align: L.title.align, x: L.title.x, top: L.title.top }, f);
                 c.globalAlpha = 1;
             }
         }
-        if (L.credit) {
-            c.font = fontCss(f, L.credit.px);
-            c.textAlign = L.credit.align;
-            if (L.credit.shadow) {
-                c.shadowColor = 'rgba(0,0,0,0.75)';
-                c.shadowBlur = 6 * L.s * k;
-                c.shadowOffsetY = 1 * L.s * k;
-            }
-            c.fillText(L.credit.text, L.credit.x, L.credit.y);
-        }
+        if (L.credit) drawLines(c, L.credit, f);
         c.restore();
     }
 
@@ -492,7 +443,7 @@
         drawFrame(ctx, L, view.k, true);
         S.lastLayout = L;
         canvas.setAttribute('aria-label', 'Post preview, ' + z.label + ': ' + (S.title || S.photo.Title || 'untitled')
-            + (L.credit ? '. ' + L.credit.text : ''));
+            + (L.credit ? '. ' + L.credit.lines.join(' ') : ''));
         if (S.editing) placeEditor();
     }
 
@@ -631,6 +582,7 @@
     // ---- title editor (contenteditable over the canvas text box) ----
 
     var editBefore = '';
+    var editBeforeTouched = false;
 
     function isBannerFrame() { return S.frame === 'banner_left' || S.frame === 'banner_crest_right'; }
 
@@ -647,7 +599,9 @@
         st.minHeight = (L.title.px * sc * 1.1) + 'px';
         st.font = fontCss(f, L.title.px * sc);
         st.lineHeight = (L.title.lineH * sc) + 'px';
-        st.textAlign = L.align;
+        st.textAlign = L.title.align;
+        st.color = Core.readableText(fillStops()).color;
+        st.caretColor = st.color;
     }
 
     function openEditor() {
@@ -660,6 +614,7 @@
         }
         closeAllPops();
         editBefore = S.title;
+        editBeforeTouched = S.titleTouched;
         S.editing = true;
         els.edit.textContent = S.title;
         els.edit.hidden = false;
@@ -674,7 +629,10 @@
 
     function closeEditor(keep) {
         if (!S.editing) return;
-        if (!keep) S.title = editBefore;
+        if (!keep) {
+            S.title = editBefore;
+            S.titleTouched = editBeforeTouched;
+        }
         S.editing = false;
         els.edit.hidden = true;
         draw();
@@ -686,6 +644,13 @@
         if (t.length > 120) {
             t = t.slice(0, 120);
             els.edit.textContent = t;
+            // Rewriting the text resets the caret: put it back at the end.
+            var r = document.createRange();
+            r.selectNodeContents(els.edit);
+            r.collapse(false);
+            var sel = window.getSelection();
+            sel.removeAllRanges();
+            sel.addRange(r);
         }
         S.title = t.trim();
         S.titleTouched = true;
@@ -987,7 +952,7 @@
             var photos = d.photos || [];
             els.strip.innerHTML = photos.map(function (p) {
                 var on = S.photo && +S.photo.PhotoId === +p.id;
-                return '<div role="listitem"><button type="button" class="imp-strip-item" data-id="' + p.id + '" aria-pressed="'
+                return '<div role="listitem"><button type="button" class="imp-strip-item" data-id="' + (+p.id) + '" aria-pressed="'
                     + (on ? 'true' : 'false') + '"><img src="' + esc(p.thumb) + '" alt="" loading="lazy" decoding="async">'
                     + '<span class="imp-sr">' + esc(p.title) + (p.credit ? ', Photo: ' + esc(p.credit) : '') + '</span></button></div>';
             }).join('');
@@ -1104,15 +1069,12 @@
         [els.dl, els.dlAll, els.share].forEach(function (b) {
             if (!b) return;
             b.disabled = on || !S.photo;
-            var label = b.getAttribute('data-label');
-            var span = b.querySelector('span');
             var icon = b.querySelector('i');
             if (on && why === 'export') {
                 if (icon) icon.className = 'fas fa-spinner';
             } else if (icon) {
                 icon.className = 'fas ' + ({ 'imp-dl': 'fa-download', 'imp-dl-all': 'fa-file-zipper', 'imp-share': 'fa-share-nodes' })[b.id];
             }
-            if (span) span.textContent = label;
         });
     }
 
@@ -1121,11 +1083,13 @@
     function ready() {
         var id = S.photo.PhotoId;
         return Api.post('photo', { scope: C.scope, photo_id: id }).then(function (d) {
-            if (!d.photo || d.photo.Status !== 'active') throw new Error(GONE);
+            if (!d.photo || d.photo.Status !== 'active') throw userError(GONE);
             if (S.master && S.masterFor === id) return S.master;
             return fetch(fileUrl(id, 'master'), { credentials: 'same-origin', cache: 'no-store' }).then(function (r) {
-                if (!r.ok) throw new Error(GONE);
+                if (!r.ok) throw userError(GONE);
                 return r.blob();
+            }, function () {
+                throw userError(RETRY);   // network failure (TypeError)
             }).then(function (blob) {
                 if (window.createImageBitmap) return createImageBitmap(blob);
                 var url = URL.createObjectURL(blob);
@@ -1134,10 +1098,13 @@
                 S.master = img;
                 S.masterFor = id;
                 return img;
+            }, function (e) {
+                // A body that won't decode (an HTML error page, a truncated file) is not a photo we can post.
+                throw e && e.user ? e : userError(GONE);
             });
         }, function (e) {
-            // status 1 is "not visible from here"; signed-out and IMP-off keep their own words.
-            throw e && e.status !== 1 && e.message ? e : new Error(GONE);
+            // status 1 is "not visible from here"; signed-out, IMP-off and offline keep ImpApi's words.
+            throw e && e.status !== 1 && e.message ? userError(e.message) : userError(GONE);
         }).then(function (m) {
             return loadFont(S.font).then(function () { return m; });
         });
@@ -1200,9 +1167,8 @@
 
     function failExport(e) {
         if (e && e.name === 'AbortError') return;
-        var msg = e && e.message;
-        if (!msg || msg === 'blob') msg = "The image couldn't be made. Please try again.";
-        if (e && e.name === 'SecurityError') msg = "The image couldn't be made because the browser blocked reading it.";
+        // Only messages written for people are shown; never raw exception text.
+        var msg = e && e.user ? e.message : "The image couldn't be made. Please try again.";
         setError(msg);
     }
 
@@ -1252,13 +1218,13 @@
         run(function () {
             return renderSize(S.size).then(function (b) {
                 var file = new File([b], baseName() + '-' + S.size + '.jpg', { type: 'image/jpeg' });
-                if (!navigator.canShare({ files: [file] })) throw new Error("This browser can't share this image. Use Download instead.");
+                if (!navigator.canShare({ files: [file] })) throw userError("This browser can't share this image. Use Download instead.");
                 var credit = S.photo && String(S.photo.Credit || '').trim();
                 var data = { files: [file] };
                 if (credit) data.text = Core.captionText(credit);
                 return navigator.share(data).then(function () { afterExport('Shared ' + size().label + '.'); }, function (e) {
                     if (e && e.name === 'AbortError') { afterExport(''); return; }
-                    if (e && e.name === 'NotAllowedError') throw new Error('Your browser stopped the share. Try Share again, or use Download.');
+                    if (e && e.name === 'NotAllowedError') throw userError('Your browser stopped the share. Try Share again, or use Download.');
                     throw e;
                 });
             });

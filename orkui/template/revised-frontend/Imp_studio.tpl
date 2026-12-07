@@ -185,9 +185,9 @@ $impConfig = [
                 </div>
 
                 <div class="imp-exports">
-                    <button type="button" class="imp-btn imp-btn-primary" id="imp-dl" data-label="Download"><i class="fas fa-download" aria-hidden="true"></i><span>Download</span></button>
-                    <button type="button" class="imp-btn imp-btn-secondary" id="imp-dl-all" data-label="All sizes"><i class="fas fa-file-zipper" aria-hidden="true"></i><span>All sizes</span></button>
-                    <button type="button" class="imp-btn imp-btn-secondary" id="imp-share" data-label="Share" hidden><i class="fas fa-share-nodes" aria-hidden="true"></i><span>Share</span></button>
+                    <button type="button" class="imp-btn imp-btn-primary" id="imp-dl"><i class="fas fa-download" aria-hidden="true"></i><span>Download</span></button>
+                    <button type="button" class="imp-btn imp-btn-secondary" id="imp-dl-all" aria-label="Download all sizes"><i class="fas fa-file-zipper" aria-hidden="true"></i><span class="imp-tool-long">Download all sizes</span><span class="imp-tool-short" aria-hidden="true">All sizes</span></button>
+                    <button type="button" class="imp-btn imp-btn-secondary" id="imp-share" hidden><i class="fas fa-share-nodes" aria-hidden="true"></i><span>Share</span></button>
                 </div>
             </div>
 
@@ -221,7 +221,7 @@ $impConfig = [
     </div>
 </div><?php /* .imp-root, opened in Imp_header.tpl */ ?>
 
-<script>window.ImpConfig = <?= json_encode($impConfig, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?>;</script>
+<script>window.ImpConfig = <?= json_encode($impConfig, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE) ?>;</script>
 <script src="<?= $impJs('revised.js') ?>"></script>
 <script src="<?= $impJs('imp/imp-core.js') ?>"></script>
 <script src="<?= $impJs('imp/imp-api.js') ?>"></script>

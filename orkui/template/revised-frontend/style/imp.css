@@ -1695,11 +1695,11 @@ html[data-theme="dark"] .imp-size-opt input:checked ~ .imp-size-shape { border-c
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     caret-color: #fff;
-    outline: 2px dashed rgba(255, 255, 255, 0.85);
+    outline: 2px dashed currentColor;   /* white or near-black, as the banner text */
     outline-offset: 5px;
     cursor: text;
 }
-.imp-title-edit::selection { background: rgba(255, 255, 255, 0.35); color: #fff; }
+.imp-title-edit::selection { background: rgba(127, 127, 127, 0.4); }
 
 .imp-canvas-busy {
     position: absolute;
