@@ -421,7 +421,9 @@
         var areaTop = els.area.getBoundingClientRect().top + window.pageYOffset;
         var below = (parseFloat(areaCs.paddingTop) || 0) + (parseFloat(areaCs.paddingBottom) || 0)
             + (els.hint && !els.hint.hidden ? els.hint.offsetHeight + 12 : 0) + 16;
-        var maxH = Math.max(360, Math.min(window.innerHeight - areaTop - below, 900));
+        // 10% over the first-screen fit: a short scroll shows the rest while the
+        // sticky toolbar (edit tools + exports) stays pinned above it.
+        var maxH = Math.max(360, Math.min((window.innerHeight - areaTop - below) * 1.1, 900));
         if (isSheet()) maxH = Math.max(260, window.innerHeight * 0.62);
         var w = Math.max(160, Math.min(areaW, 760));
         var h = w * z.h / z.w;
