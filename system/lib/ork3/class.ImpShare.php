@@ -27,45 +27,24 @@ class ImpShare
     // Request
     // -----------------------------------------------------------------------
 
-    /** Ask to share the photo one rung up. Uploader or a manager of its highest placement. */
+    /**
+     * Ask to share the photo one rung up. Uploader or a manager of its highest
+     * placement. The highest placement and the target are computed under the
+     * photo-row lock, so a request can never target a stale rung.
+     */
     public function request(int $photoId): array
     {
-        $photo = $this->photoRow($photoId);
-        if ($photo === null || $photo['status'] === 'removed') {
+        if ($this->photoRow($photoId) === null) {
             return $this->denied();
         }
-        $highest = $this->highestPlacement($photo);
-        $isUploader = $this->actor > 0 && (int) $photo['uploader_id'] === $this->actor;
-        if (!$isUploader && !Ork3::$Lib->impaccess->isManager($this->actor, $highest[0], $highest[1])) {
-            return $this->denied();
-        }
-        if ($photo['status'] !== 'active') {
-            return $this->fail('Only active photos can be shared.');
-        }
-        $target = Ork3::$Lib->impaccess->parentRung($highest[0], $highest[1]);
-        if ($target === null) {
-            return $this->fail('Already shared Amtgard-wide.');
-        }
-        $targetK = (int) $target[0];
-
-        $px = DB_PREFIX;
         $this->db->BeginTrans();
         try {
-            // Lock the photo row so two simultaneous requests can't both pass the pending check.
-            $this->row("SELECT imp_photo_id FROM {$px}imp_photo WHERE imp_photo_id = {$photoId} FOR UPDATE");
-            if ($this->pendingId($photoId) > 0) {
+            $result = $this->requestLocked($photoId);
+            if ((int) $result['Status'] !== 0) {
                 $this->db->RollbackTrans();
-                return $this->fail('A share request is already waiting.');
+                return $result;
             }
-            $ok = $this->exec(
-                "INSERT INTO {$px}imp_share (imp_photo_id, target_kingdom_id, status, requested_by, requested_at)
-                 VALUES ({$photoId}, {$targetK}, 'pending', {$this->actor}, NOW())"
-            );
-            $shareId = $ok ? $this->pendingId($photoId) : 0;
-            if ($shareId <= 0 || !$this->db->CommitTrans()) {
-                if ($shareId <= 0) {
-                    $this->db->RollbackTrans();
-                }
+            if (!$this->db->CommitTrans()) {
                 return $this->fail("The request couldn't be saved. Please try again.");
             }
         } catch (Throwable $e) {
@@ -74,9 +53,53 @@ class ImpShare
             return $this->fail("The request couldn't be saved. Please try again.");
         }
 
-        $token = ImpAccess::scopeToken($targetK, 0);
+        $shareId = (int) $result['ShareId'];
+        $targetK = (int) $result['TargetKingdomId'];
         $this->audit('shareRequest', ['imp_photo_id' => $photoId, 'target_kingdom_id' => $targetK], 'imp_share', $shareId, null, ['status' => 'pending']);
-        return $this->ok(['ShareId' => $shareId, 'Target' => $token]);
+        return $this->ok(['ShareId' => $shareId, 'Target' => ImpAccess::scopeToken($targetK, 0)]);
+    }
+
+    /** The checks and insert of request(), run inside its transaction. */
+    private function requestLocked(int $photoId): array
+    {
+        $px = DB_PREFIX;
+        $access = Ork3::$Lib->impaccess;
+        // Lock the photo row first: requests and decisions on one photo serialize here.
+        $this->row("SELECT imp_photo_id FROM {$px}imp_photo WHERE imp_photo_id = :id FOR UPDATE", ['id' => $photoId]);
+        $photo = $this->photoRow($photoId);
+        if ($photo === null || $photo['status'] === 'removed') {
+            return $this->denied();
+        }
+        $highest = $this->highestPlacement($photo);
+        $isUploader = $this->actor > 0 && (int) $photo['uploader_id'] === $this->actor;
+        if (!$isUploader && !$access->isManager($this->actor, $highest[0], $highest[1])) {
+            return $this->denied();
+        }
+        if ($photo['status'] !== 'active') {
+            return $this->fail('Only active photos can be shared.');
+        }
+        $target = $access->parentRung($highest[0], $highest[1]);
+        if ($target === null) {
+            return $this->fail('Already shared Amtgard-wide.');
+        }
+        $targetK = (int) $target[0];
+        if (!$access->isEnabled($targetK, 0)) {
+            return $this->fail("The photo library isn't turned on for " . $this->scopeName([$targetK, 0])
+                . " yet, so the photo can't be shared there.");
+        }
+        if ($this->pendingId($photoId) > 0) {
+            return $this->fail('A share request is already waiting.');
+        }
+        $ok = $this->exec(
+            "INSERT INTO {$px}imp_share (imp_photo_id, target_kingdom_id, status, requested_by, requested_at)
+             VALUES (:photo, :target, 'pending', :actor, NOW())",
+            ['photo' => $photoId, 'target' => $targetK, 'actor' => $this->actor]
+        );
+        $shareId = $ok ? $this->pendingId($photoId) : 0;
+        if ($shareId <= 0) {
+            return $this->fail("The request couldn't be saved. Please try again.");
+        }
+        return $this->ok(['ShareId' => $shareId, 'TargetKingdomId' => $targetK]);
     }
 
     // -----------------------------------------------------------------------
@@ -145,10 +168,18 @@ class ImpShare
 
         $this->db->BeginTrans();
         try {
+            // Same lock order as request(): photo row, then share row.
+            $this->row("SELECT imp_photo_id FROM {$px}imp_photo WHERE imp_photo_id = {$photoId} FOR UPDATE");
             $cur = $this->row("SELECT status FROM {$px}imp_share WHERE imp_share_id = {$shareId} FOR UPDATE");
             if ($cur === null || $cur['status'] !== 'pending') {
                 $this->db->RollbackTrans();
                 return $this->fail(self::E_DECIDED);
+            }
+            // Approving a rung the photo already holds would be a no-op; rejecting such a
+            // stale request stays allowed, since a pending row blocks new requests.
+            if ($approve && in_array([$targetK, 0], Ork3::$Lib->impphoto->placements($photoId), true)) {
+                $this->db->RollbackTrans();
+                return $this->fail('This request is out of date.');
             }
             if ($approve) {
                 $photo = $this->row("SELECT status FROM {$px}imp_photo WHERE imp_photo_id = {$photoId}");

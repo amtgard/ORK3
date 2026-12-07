@@ -49,6 +49,9 @@ final class ImpShareTest extends TestCase
 
     private string $marker = '';
 
+    /** True when this test turned on the Amtgard row (0) and must remove it. */
+    private bool $amtgardEnabledHere = false;
+
     /** @var list<string> */
     private array $tmp = [];
 
@@ -98,8 +101,19 @@ final class ImpShareTest extends TestCase
         foreach ($this->tmp as $f) {
             @unlink($f);
         }
+        if ($this->amtgardEnabledHere && isset($this->pdo)) {
+            $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'imp_enabled WHERE kingdom_id = 0');
+        }
         $this->impCleanup();
         $this->tearDownFixture();
+    }
+
+    private function enableAmtgard(): void
+    {
+        if ((int) $this->scalar('SELECT COUNT(*) FROM ' . DB_PREFIX . 'imp_enabled WHERE kingdom_id = 0') === 0) {
+            $this->impEnable(0);
+            $this->amtgardEnabledHere = true;
+        }
     }
 
     private function jpeg(): string
@@ -189,6 +203,7 @@ final class ImpShareTest extends TestCase
         $this->approveOk($this->kOfficer, $s2);
 
         // Kingdom K -> Amtgard: only an ORK admin decides.
+        $this->enableAmtgard();
         $this->assertSame(3, $this->request($this->pOfficer, $id)['Status'], 'P no longer holds the highest placement');
         $s3 = $this->requestOk($this->kOfficer, $id, 'a');
         $this->assertSame(3, $this->decide($this->kOfficer, $s3, true)['Status']);
@@ -289,6 +304,45 @@ final class ImpShareTest extends TestCase
         $this->approveOk($this->kOfficer, $s);
         $this->assertTrue($this->photos->isVisible($id, $this->k, $this->y));
         $this->assertFalse($this->photos->isVisible($id, 0, 0));
+    }
+
+    public function test_target_scope_must_have_imp_enabled(): void
+    {
+        $id = $this->photo($this->xOfficer, $this->pr, $this->x);
+        $this->approveOk($this->pOfficer, $this->requestOk($this->xOfficer, $id, 'k' . $this->pr));
+
+        $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'imp_enabled WHERE kingdom_id = ' . $this->k);
+        $kName = (string) $this->scalar('SELECT name FROM ' . DB_PREFIX . 'kingdom WHERE kingdom_id = ' . $this->k);
+        $r = $this->request($this->xOfficer, $id);
+        $this->assertSame(
+            [1, "The photo library isn't turned on for {$kName} yet, so the photo can't be shared there."],
+            [$r['Status'], $r['Error']]
+        );
+        $this->assertSame(0, (int) $this->scalar(
+            'SELECT COUNT(*) FROM ' . DB_PREFIX . "imp_share WHERE imp_photo_id = {$id} AND status = 'pending'"
+        ));
+
+        $this->impEnable($this->k);
+        $this->requestOk($this->xOfficer, $id, 'k' . $this->k);
+    }
+
+    public function test_stale_request_cannot_be_approved(): void
+    {
+        $id = $this->photo($this->kxOfficer, $this->k, $this->kx);
+        $this->approveOk($this->kOfficer, $this->requestOk($this->kxOfficer, $id, 'k' . $this->k));
+
+        // A pending row for a rung the photo already holds (cannot arise through request()).
+        $this->pdo->prepare('INSERT INTO ' . DB_PREFIX . "imp_share (imp_photo_id, target_kingdom_id, status, requested_by, requested_at) VALUES (?, ?, 'pending', ?, NOW())")
+            ->execute([$id, $this->k, $this->kxOfficer]);
+        $stale = (int) $this->pdo->lastInsertId();
+
+        $r = $this->decide($this->kOfficer, $stale, true);
+        $this->assertSame([1, 'This request is out of date.'], [$r['Status'], $r['Error']]);
+        $this->assertSame('pending', $this->shareStatus($stale));
+
+        // Rejecting it clears the way for a fresh request.
+        $this->assertSame(0, $this->decide($this->kOfficer, $stale, false, 'Already in the kingdom library.')['Status']);
+        $this->assertSame('rejected', $this->shareStatus($stale));
     }
 
     private function shareStatus(int $shareId): string
