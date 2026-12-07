@@ -389,12 +389,33 @@
 
     /* ---- confirm (in-page; never window.confirm) ---- */
     var confirmFn = null;
-    function askConfirm(title, text, okLabel, fn) {
+    // Destructive confirms arm for ARM_SECONDS before the button can be pressed.
+    var ARM_SECONDS = 3, armTimer = null;
+    function askConfirm(title, html, okLabel, fn, arm) {
+        var ok = gid('os-confirm-ok'), label = okLabel || 'Delete';
         gid('os-confirm-title').textContent = title;
-        gid('os-confirm-text').textContent = text;
-        gid('os-confirm-ok').textContent = okLabel || 'Delete';
+        gid('os-confirm-text').innerHTML = html;
         confirmFn = fn;
-        openModal('os-confirm-overlay', 'os-confirm-ok');
+        if (armTimer) { clearInterval(armTimer); armTimer = null; }
+        if (arm) {
+            var left = ARM_SECONDS;
+            ok.disabled = true;
+            ok.setAttribute('aria-disabled', 'true');
+            ok.textContent = label + ' (' + left + ')';
+            armTimer = setInterval(function () {
+                left -= 1;
+                if (left > 0) { ok.textContent = label + ' (' + left + ')'; return; }
+                clearInterval(armTimer); armTimer = null;
+                ok.disabled = false;
+                ok.removeAttribute('aria-disabled');
+                ok.textContent = label;
+            }, 1000);
+        } else {
+            ok.disabled = false;
+            ok.removeAttribute('aria-disabled');
+            ok.textContent = label;
+        }
+        openModal('os-confirm-overlay', arm ? null : 'os-confirm-ok');
     }
     gid('os-confirm-ok').addEventListener('click', function () { if (confirmFn) confirmFn(this); });
 
@@ -509,9 +530,37 @@
 
     /* ---- delete ---- */
     function askDelete(n) {
-        askConfirm('Delete seat', 'Delete "' + n.title + '"? This cannot be undone. A seat with seats beneath it, or with current holders, cannot be deleted.', 'Delete seat', function (btn) {
+        function names(list) {
+            var seen = {}, out = [];
+            list.forEach(function (h) { if (!seen[h.mundane_id]) { seen[h.mundane_id] = 1; out.push(h.persona); } });
+            return out;
+        }
+        function list(xs) {
+            xs = xs.map(function (x) { return '<strong>' + esc(x) + '</strong>'; });
+            return xs.length < 3 ? xs.join(' and ') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1];
+        }
+        var below = [], belowHolders = [];
+        (function walk(kids) {
+            (kids || []).forEach(function (c) { below.push(c); belowHolders = belowHolders.concat(currentHolders(c)); walk(c.children); });
+        })(n.children);
+        var own = names(currentHolders(n)), mine = {};
+        currentHolders(n).forEach(function (h) { mine[h.mundane_id] = 1; });
+        var others = names(belowHolders.filter(function (h) { return !mine[h.mundane_id]; }));
+        var p = ['<p>Delete <strong>' + esc(n.title) + '</strong>? This cannot be undone.</p>'];
+        if (own.length) {
+            p.push('<p>This seat is occupied by ' + list(own) + '. Deleting it removes '
+                + (own.length === 1 ? 'them' : 'them all') + ' from the seat and deletes the seat.</p>');
+        } else if (n.monarch) {
+            p.push('<p>This seat shows ' + list([n.monarch.persona]) + ' from the kingdom. They keep their office; only the seat goes.</p>');
+        }
+        if (below.length) {
+            p.push('<p>It has seats beneath it. This will also delete <strong>' + below.length + '</strong> '
+                + (below.length === 1 ? 'seat' : 'seats') + ' and unseat <strong>' + others.length + '</strong> '
+                + (others.length === 1 ? 'person' : 'people') + (others.length ? ' (' + list(others) + ')' : '') + '.</p>');
+        }
+        askConfirm('Delete seat', p.join(''), 'Delete seat', function (btn) {
             submit(btn, gid('os-confirm-msg'), 'org_deleteseat', { seat_id: n.id }, 'Seat deleted.', gid('os-confirm-overlay'));
-        });
+        }, true);
     }
 
     /* ---- holders: assign / edit / vacate ---- */

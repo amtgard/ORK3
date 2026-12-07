@@ -400,6 +400,9 @@
 .os-ac-none { padding: 8px 12px; font-size: 13px; color: var(--ork-text-muted); }
 
 .os-confirm-text { font-size: 14px; line-height: 1.5; margin: 0; }
+.os-confirm-text p { margin: 0 0 8px; }
+.os-confirm-text p:last-child { margin-bottom: 0; }
+#os-confirm-ok:disabled { opacity: .55; cursor: not-allowed; }
 
 .os-link-btn {
     margin-top : 3px;

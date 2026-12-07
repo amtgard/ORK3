@@ -244,6 +244,47 @@ final class OrgManageTest extends TestCase
         $this->assertOk($this->manage->DeleteSeat($this->delegate, $deep['id']));
     }
 
+    public function testAdminDeletesAnOccupiedSeatWithEverythingBeneathIt(): void
+    {
+        $extra = $this->manage->SaveSeat($this->admin, ['parent_seat_id' => $this->seat['team'], 'title' => 'Volunteer']);
+        $this->assertOk($extra);
+        $this->hold($this->seat['ad'], $this->outsider);                         // current
+        $this->hold($extra['id'], $this->outsider);                              // same person again
+        $other = $this->fixture->createPlayer('unseated');
+        $this->hold($this->seat['team'], $other);                                // current
+        $this->hold($this->seat['team'], $other, '2019-01-01', '2019-12-31');    // past
+
+        $r = $this->manage->DeleteSeat($this->admin, $this->seat['ad']);
+        $this->assertOk($r, 'admin deletes an occupied seat with seats beneath it');
+        $this->assertSame(3, $r['seats_deleted']);
+        $this->assertSame(2, $r['people_unseated']);
+        foreach ([$this->seat['ad'], $this->seat['team'], $extra['id']] as $gone) {
+            $this->assertNull($this->store->_GetSeat($gone));
+        }
+        $this->assertSame([], $this->store->_ListHolders([$this->seat['ad'], $this->seat['team'], $extra['id']], false));
+        $this->assertNotNull($this->store->_GetSeat($this->seat['ed']), 'the parent stays');
+    }
+
+    public function testDelegateDeletesAnEmptySubtreeButNotOneWithHolders(): void
+    {
+        $a = $this->manage->SaveSeat($this->delegate, ['parent_seat_id' => $this->seat['team'], 'title' => 'Lead']);
+        $b = $this->manage->SaveSeat($this->delegate, ['parent_seat_id' => $a['id'], 'title' => 'Helper']);
+        $this->assertOk($b);
+        $r = $this->manage->DeleteSeat($this->delegate, $a['id']);
+        $this->assertOk($r, 'empty subtree');
+        $this->assertSame(2, $r['seats_deleted']);
+        $this->assertNull($this->store->_GetSeat($b['id']));
+
+        $c = $this->manage->SaveSeat($this->delegate, ['parent_seat_id' => $this->seat['team'], 'title' => 'Lead 2']);
+        $d = $this->manage->SaveSeat($this->delegate, ['parent_seat_id' => $c['id'], 'title' => 'Helper 2']);
+        $this->hold($d['id'], $this->outsider);
+        $r = $this->manage->DeleteSeat($this->delegate, $c['id']);
+        $this->assertDenied($r, 'a holder beneath');
+        $this->assertStringContainsString('administrator', $r['error']);
+        $this->assertNotNull($this->store->_GetSeat($c['id']));
+        $this->assertNotNull($this->store->_GetSeat($d['id']));
+    }
+
     public function testDelegateCannotTouchOwnSeatParentOrSibling(): void
     {
         foreach (['ed', 'board', 'treasurer', 'aicom', 'excom', 'excom_member'] as $key) {
@@ -396,14 +437,12 @@ final class OrgManageTest extends TestCase
         $this->assertDenied($this->manage->MoveSeat($this->delegate, $this->seat['ad'], $this->seat['team']));
     }
 
-    public function testDeleteRefusedWithChildrenOrCurrentHolders(): void
+    public function testDelegateDeleteKeepsHolderHistory(): void
     {
-        $r = $this->manage->DeleteSeat($this->admin, $this->seat['ad']);
-        $this->assertDenied($r, 'has children');
-        $this->assertNotNull($this->store->_GetSeat($this->seat['ad']));
-
+        // Current holder: a delegate may not erase it (an admin may; see the admin test).
         $this->hold($this->seat['team'], $this->outsider);
-        $this->assertDenied($this->manage->DeleteSeat($this->admin, $this->seat['team']), 'current holder');
+        $r = $this->manage->DeleteSeat($this->delegate, $this->seat['team']);
+        $this->assertDenied($r, 'current holder, delegate');
         $this->assertNotNull($this->store->_GetSeat($this->seat['team']));
 
         // Only past holders: a delegate may NOT erase that history (the delete cascades).

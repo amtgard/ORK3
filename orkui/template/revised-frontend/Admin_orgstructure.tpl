@@ -369,7 +369,7 @@ $osConfig = [
 			</div>
 			<div class="os-modal-body">
 				<div class="os-msg os-msg-error" id="os-confirm-msg"></div>
-				<p class="os-confirm-text" id="os-confirm-text"></p>
+				<div class="os-confirm-text" id="os-confirm-text"></div>
 			</div>
 			<div class="os-modal-foot">
 				<button type="button" class="os-btn" data-os-close>Cancel</button>

@@ -229,9 +229,12 @@ class OrgManage
     }
 
     /**
-     * Delete a seat. Refused while it has child seats or current holders;
-     * refused for non-admins while it has ANY (past) holder rows, since the
-     * delete cascades to that history.
+     * Delete a seat together with every seat beneath it. Current holders are
+     * unseated by the delete (their holder rows cascade). Deleting erases
+     * holder history (past and current terms), so only an ORK admin may delete
+     * a subtree that has any holder rows; a delegate may delete empty seats
+     * within their subtree. The erased seats and terms go into the audit
+     * prior-state.
      */
     public function DeleteSeat(int $actorId, int $seatId): array
     {
@@ -246,26 +249,24 @@ class OrgManage
         if (!isset($rights['edit'][$seatId])) {
             return $this->_deny('You may not delete this seat.');
         }
-        if ($this->_store()->_SeatHasChildren($seatId)) {
-            return $this->_deny('This seat has seats beneath it. Move or delete those first.');
+        $ids = $this->_store()->_SubtreeDeepestFirst($seatId);
+        foreach ($ids as $sid) {
+            if (!isset($rights['edit'][$sid])) {
+                return $this->_deny('You may not delete every seat beneath this one.');
+            }
         }
-        if (!empty($this->_store()->_ListHolders(array($seatId), true))) {
-            return $this->_deny('This seat has current holders. Vacate them first.');
-        }
-        // Deleting a seat cascades to ALL its holder rows, so past holders
-        // (Goal 5: history is retained) would be erased. Only an admin may do
-        // that, and the erased history goes into the audit prior-state.
-        $history = $this->_store()->_ListHolders(array($seatId), false);
+        $history = $this->_store()->_ListHolders($ids, false);
         if (!empty($history) && !$rights['admin']) {
-            return $this->_deny('This seat has past holders, and their history must be kept. Ask an ORK administrator to remove it.');
+            return $this->_deny('This seat, or a seat beneath it, has holders, and their history must be kept. Ask an ORK administrator to remove it.');
         }
-        if (!$this->_store()->_DeleteSeat($seatId)) {
-            return $this->_deny('The seat could not be deleted.');
+        $current = $this->_store()->_ListHolders($ids, true);
+        $seats = array();
+        foreach ($ids as $sid) {
+            $seats[$sid] = $this->_store()->_GetSeat($sid);
+            $seats[$sid]['holders'] = array();
         }
-        $prior = $seat;
-        $prior['holders'] = array();
         foreach ($history as $h) {
-            $prior['holders'][] = array(
+            $seats[(int)$h['seat_id']]['holders'][] = array(
                 'holder_id'    => $h['holder_id'],
                 'mundane_id'   => $h['mundane_id'],
                 'start_date'   => $h['start_date'],
@@ -273,9 +274,18 @@ class OrgManage
                 'contact_mode' => $h['contact_mode'],
             );
         }
+        if (!$this->_store()->_DeleteSubtree($seatId)) {
+            return $this->_deny('The seat could not be deleted.');
+        }
+        $prior = $seats[$seatId];
+        $prior['descendants'] = array_values(array_diff_key($seats, array($seatId => true)));
         $this->_audit(__FUNCTION__, $actorId, array('seat_id' => $seatId), 'OrgSeat', $seatId, $prior, null);
         $this->_bust($seat['scope_type'], $seat['scope_id']);
-        return array('ok' => true, 'id' => $seatId);
+        $people = array();
+        foreach ($current as $h) {
+            $people[(int)$h['mundane_id']] = true;
+        }
+        return array('ok' => true, 'id' => $seatId, 'seats_deleted' => count($ids), 'people_unseated' => count($people));
     }
 
     /* ------------------------------------------------------------------

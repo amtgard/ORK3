@@ -327,6 +327,62 @@ class OrgStore extends Ork3
         return $out;
     }
 
+    /**
+     * The seat and every seat beneath it, deepest first (each seat before its
+     * parent), so deleting in this order never trips fk_org_seat_parent.
+     *
+     * @return int[] empty when the seat does not exist
+     */
+    public function _SubtreeDeepestFirst(int $id)
+    {
+        if ($id <= 0 || $this->_GetSeat($id) === null) {
+            return array();
+        }
+        $kids = array();
+        foreach ($this->_SeatParentMap() as $seat => $parent) {
+            $kids[(int)$parent][] = (int)$seat;
+        }
+        $out = array();
+        $seen = array();
+        $walk = function ($sid) use (&$walk, &$out, &$seen, $kids) {
+            if (isset($seen[$sid])) {
+                return;   // cycle guard; parents are kept acyclic on write
+            }
+            $seen[$sid] = true;
+            foreach ($kids[$sid] ?? array() as $child) {
+                $walk($child);
+            }
+            $out[] = $sid;
+        };
+        $walk($id);
+        return $out;
+    }
+
+    /**
+     * Delete a seat and every seat beneath it (their holder rows cascade), in
+     * one transaction: all of it goes, or none of it.
+     *
+     * @return bool true when the whole subtree is gone
+     */
+    public function _DeleteSubtree(int $id)
+    {
+        $ids = $this->_SubtreeDeepestFirst($id);
+        if (empty($ids)) {
+            return false;
+        }
+        $this->db->BeginTrans();
+        foreach ($ids as $sid) {
+            $this->db->Clear();
+            $this->db->seat_id = $sid;
+            if (!$this->db->ExecuteChecked('DELETE FROM ' . DB_PREFIX . 'org_seat WHERE seat_id = :seat_id')) {
+                $this->db->RollbackTrans();
+                return false;
+            }
+        }
+        $this->db->CommitTrans();
+        return $this->_GetSeat($id) === null;
+    }
+
     public function _SeatHasChildren(int $id)
     {
         if ($id <= 0) {
