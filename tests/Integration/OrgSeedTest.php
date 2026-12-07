@@ -1,0 +1,135 @@
+<?php
+
+declare(strict_types=1);
+
+use PHPUnit\Framework\TestCase;
+
+require_once ORK3_ROOT . '/db-migrations/2026-12-06-org-structure-seed.php';
+
+/**
+ * The org-structure seed skeleton, run into the fixture's private scope.
+ */
+final class OrgSeedTest extends TestCase
+{
+    private OrgFixture $fixture;
+
+    private int $admin;
+
+    protected function setUp(): void
+    {
+        if (!ork3_test_db_available()) {
+            $this->markTestSkipped('Test database is not available.');
+        }
+        $this->fixture = OrgFixture::create();
+        $this->admin = $this->fixture->createAdmin('seed');
+    }
+
+    protected function tearDown(): void
+    {
+        if (isset($this->fixture)) {
+            $this->fixture->cleanup();
+        }
+    }
+
+    /** @return array<string, array<string, mixed>> seats keyed by title */
+    private function seatsByTitle(): array
+    {
+        $out = [];
+        foreach ((new OrgStore())->_ListSeats($this->fixture->scope()) as $s) {
+            $out[$s['title']] = $s;
+        }
+
+        return $out;
+    }
+
+    public function testSeedBuildsTheSkeleton(): void
+    {
+        $scope = $this->fixture->scope();
+        $res = org_seed_run($this->admin, $scope);
+        $store = new OrgStore();
+
+        $bodies = [];
+        foreach ($store->_ListBodies($scope) as $b) {
+            $bodies[$b['slug']] = $b;
+        }
+        $this->assertSame(
+            ['aicom', 'board-of-directors', 'executive-committee', 'executive-director-staff'],
+            (function (array $k) {
+                sort($k);
+
+                return $k;
+            })(array_keys($bodies))
+        );
+        $this->assertSame('Amtgard International Circle of Monarchs', $bodies['aicom']['name']);
+
+        $seats = $this->seatsByTitle();
+        $aicom = $seats['Circle of Monarchs'];
+        $board = $seats['Board of Directors'];
+        $ed = $seats['Executive Director'];
+        $this->assertNull($aicom['parent_seat_id']);
+        $this->assertSame($bodies['aicom']['body_id'], $aicom['body_id']);
+        $this->assertNull($board['parent_seat_id']);
+        $this->assertSame($aicom['seat_id'], $seats['Executive Committee Member']['parent_seat_id']);
+        $this->assertSame($bodies['executive-committee']['body_id'], $seats['Executive Committee Member']['body_id']);
+        $this->assertSame($board['seat_id'], $ed['parent_seat_id']);
+
+        $roles = ['Volunteer Engagement', 'Process Strategy', 'Data Science', 'Member Services', 'Technical Resources', 'Engagement'];
+        foreach ($roles as $role) {
+            $ad = $seats["Associate Director \u{2014} $role"];
+            $vol = $seats["Volunteer \u{2014} $role"];
+            $this->assertSame($ed['seat_id'], $ad['parent_seat_id']);
+            $this->assertSame($ad['seat_id'], $vol['parent_seat_id']);
+            $this->assertSame($bodies['executive-director-staff']['body_id'], $ad['body_id']);
+            $this->assertSame(1, $ad['public_office']);
+            $this->assertSame(0, $vol['public_office']);
+        }
+        $this->assertSame('technicalad@amtgard.com', $seats["Associate Director \u{2014} Technical Resources"]['contact_email']);
+        $this->assertNull($seats["Associate Director \u{2014} Data Science"]['contact_email']);
+
+        // Flags.
+        $this->assertSame(1, $board['public_office']);
+        $this->assertSame(1, $ed['public_office']);
+        foreach ($seats as $title => $s) {
+            $this->assertSame($title === 'Executive Director' ? 1 : 0, $s['can_edit_subtree'], $title);
+        }
+
+        // No people.
+        $ids = array_map(static fn ($s) => $s['seat_id'], array_values($seats));
+        $this->assertSame([], $store->_ListHolders($ids, false));
+
+        // SyncKingdomSeats ran: every kingdom Monarch seat hangs under the AICOM root.
+        $monarchSeats = array_filter($seats, static fn ($s) => $s['holder_mode'] === 'officer');
+        $this->assertCount(count($res['sync']['created']), $monarchSeats);
+        foreach ($monarchSeats as $s) {
+            $this->assertSame($aicom['seat_id'], $s['parent_seat_id']);
+        }
+    }
+
+    public function testSecondRunChangesNothing(): void
+    {
+        $scope = $this->fixture->scope();
+        $first = org_seed_run($this->admin, $scope);
+        $this->assertGreaterThan(0, $first['created']);
+        $before = $this->seatsByTitle();
+
+        $second = org_seed_run($this->admin, $scope);
+        $this->assertSame(0, $second['created']);
+        $this->assertSame(0, $second['updated']);
+        $this->assertSame([], $second['sync']['created']);
+        $this->assertSame($before, $this->seatsByTitle());
+    }
+
+    public function testExistingAicomRootIsReusedAndNeverDuplicated(): void
+    {
+        $scope = $this->fixture->scope();
+        $manage = new OrgManage();
+        $b = $manage->SaveBody($this->admin, ['scope_type' => $scope['type'], 'scope_id' => $scope['id'], 'name' => 'AICOM', 'slug' => 'aicom']);
+        $root = $manage->SaveSeat($this->admin, ['body_id' => $b['id'], 'title' => 'Hand-made root']);
+        $this->assertTrue($root['ok']);
+
+        org_seed_run($this->admin, $scope);
+        $seats = $this->seatsByTitle();
+        $this->assertArrayNotHasKey('Circle of Monarchs', $seats);
+        $this->assertSame($root['id'], $seats['Executive Committee Member']['parent_seat_id']);
+    }
+}

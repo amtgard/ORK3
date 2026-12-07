@@ -140,6 +140,7 @@
     "2026-08-11-park-theme-backfill.php": { "class": "ES", "render": "skip", "notes": "CMS content seed: backfills org theme rows" },
     "2026-09-20-cms-kingdom-seed-copy-repair.php": { "class": "ES", "render": "skip", "notes": "CMS content seed: replaces kingdom starter placeholder copy by exact match" },
     "2026-09-20-cms-seed-backfill.php": { "class": "ES", "render": "skip", "notes": "CMS content seed: runs CmsSite::BackfillSeedContent over every site behind CURRENT_SEED_VERSION" },
+    "2026-12-06-org-structure-seed.php": { "class": "ES", "render": "skip", "notes": "Org structure seed: skeleton bodies and seats (no people), then SyncKingdomSeats; idempotent" },
     "2026-12-06-org-structure.sql": { "class": "S", "render": "full", "notes": "Org structure: ork_org_body/seat/holder/consent tables; CREATE TABLE IF NOT EXISTS, idempotent" },
     "seed-cms-demo.sh": { "class": "ES", "render": "skip", "notes": "Dev orchestration script that runs the CMS schema + seeds; not a migration" }
   }
