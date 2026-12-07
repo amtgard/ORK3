@@ -346,6 +346,80 @@ final class ImpPhotoTest extends TestCase
         $this->assertSame('By K ' . $this->marker, $this->dbRow($id)['title']);
     }
 
+    public function test_uploader_with_no_name_must_enter_credit(): void
+    {
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "mundane SET persona = '', given_name = '', surname = ' ' WHERE mundane_id = " . $this->yOfficer);
+        $r = $this->create($this->yOfficer, $this->k, $this->y, ['PhotographerIsUploader' => true, 'PhotographerCredit' => '']);
+        $this->assertSame(1, $r['Status']);
+        $this->assertSame("Enter the photographer's name or handle.", $r['Error']);
+        $this->assertSame(0, $this->photoCount());
+
+        // Names but no persona: the credit falls back to them.
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "mundane SET given_name = 'Ada', surname = 'Lens' WHERE mundane_id = " . $this->yOfficer);
+        $id = $this->createOk($this->yOfficer, $this->k, $this->y, ['PhotographerIsUploader' => true, 'PhotographerCredit' => '']);
+        $this->assertSame('Ada Lens', $this->dbRow($id)['photographer_credit']);
+    }
+
+    public function test_description_capped_at_2000(): void
+    {
+        $msg = 'Keep the description under 2000 characters.';
+        $r = $this->create($this->yOfficer, $this->k, $this->y, ['Description' => str_repeat('é', 2001)]);
+        $this->assertSame(1, $r['Status']);
+        $this->assertSame($msg, $r['Error']);
+        $this->assertSame(0, $this->photoCount());
+
+        $id = $this->createOk($this->yOfficer, $this->k, $this->y, ['Description' => str_repeat('é', 2000)]);
+        $this->photos->setActor($this->yOfficer);
+        $r = $this->photos->update($id, ['Title' => 'Changed', 'Description' => str_repeat('x', 2001)]);
+        $this->assertSame(1, $r['Status']);
+        $this->assertSame($msg, $r['Error']);
+        $this->assertSame('Shield wall ' . $this->marker, $this->dbRow($id)['title'], 'nothing saved on a rejected update');
+        $this->assertSame(0, $this->photos->update($id, ['Description' => str_repeat('x', 2000)])['Status']);
+    }
+
+    public function test_tag_failure_on_create_rolls_back(): void
+    {
+        $this->withFailingTags(function (): void {
+            $r = $this->create($this->yOfficer, $this->k, $this->y);
+            $this->assertSame(1, $r['Status']);
+        });
+        $this->assertSame(0, $this->photoCount());
+        $this->assertSame([], glob(DIR_IMP . '*/*') ?: [], 'the processed files were deleted');
+    }
+
+    public function test_tag_failure_on_update_keeps_and_audits_other_changes(): void
+    {
+        $id = $this->createOk($this->yOfficer, $this->k, $this->y);
+        $this->photos->setActor($this->yOfficer);
+        $this->withFailingTags(function () use ($id): void {
+            $r = $this->photos->update($id, ['Title' => 'Kept ' . $this->marker, 'Tags' => ['archery']]);
+            $this->assertSame(1, $r['Status']);
+            $this->assertSame("Your other changes were saved, but the tags couldn't be updated.", $r['Error']);
+        });
+        $this->assertSame('Kept ' . $this->marker, $this->dbRow($id)['title']);
+        $audits = (int) $this->scalar(
+            'SELECT COUNT(*) FROM ' . DB_PREFIX . "danger_audit WHERE method_call = 'Imp::updatePhoto' AND entity_id = " . $id
+        );
+        $this->assertSame(1, $audits);
+    }
+
+    /** Run $fn with Ork3::$Lib->imptag swapped for one whose setPhotoTags always fails. */
+    private function withFailingTags(callable $fn): void
+    {
+        $real = Ork3::$Lib->imptag;
+        Ork3::$Lib->imptag = new class () extends ImpTag {
+            public function setPhotoTags(int $photoId, array $names): bool
+            {
+                return false;
+            }
+        };
+        try {
+            $fn();
+        } finally {
+            Ork3::$Lib->imptag = $real;
+        }
+    }
+
     public function test_search_filters(): void
     {
         $park = $this->createOk($this->yOfficer, $this->k, $this->y, [

@@ -22,6 +22,10 @@ class ImpPhoto
 
     private const TITLE_MAX = 120;
     private const CREDIT_MAX = 120;
+    private const DESCRIPTION_MAX = 2000;
+
+    private const E_CREDIT = "Enter the photographer's name or handle.";
+    private const E_DESCRIPTION = 'Keep the description under 2000 characters.';
 
     public function __construct()
     {
@@ -74,7 +78,11 @@ class ImpPhoto
         $isUploader = self::flag($in['PhotographerIsUploader'] ?? false) === true;
         $credit = $this->clip((string) ($in['PhotographerCredit'] ?? ''), self::CREDIT_MAX);
         if ($credit === '' && !$isUploader) {
-            return $this->fail("Enter the photographer's name or handle.");
+            return $this->fail(self::E_CREDIT);
+        }
+        $description = trim((string) ($in['Description'] ?? ''));
+        if (mb_strlen($description) > self::DESCRIPTION_MAX) {
+            return $this->fail(self::E_DESCRIPTION);
         }
         $attest = is_array($in['Attest'] ?? null) ? $in['Attest'] : [];
         foreach (self::ATTEST_KEYS as $key) {
@@ -84,6 +92,10 @@ class ImpPhoto
         }
         if ($credit === '') {
             $credit = $this->clip($this->personaOf($this->actor), self::CREDIT_MAX);
+            // A stored photo never has a blank credit: "Photo: " would print on credit-required posts.
+            if ($credit === '') {
+                return $this->fail(self::E_CREDIT);
+            }
         }
 
         $media = Ork3::$Lib->impmedia;
@@ -102,7 +114,7 @@ class ImpPhoto
               :fkey, \'active\', NOW(), NOW())',
             [
                 'k' => $k, 'p' => $p, 'uid' => $this->actor, 'title' => $title,
-                'descr' => trim((string) ($in['Description'] ?? '')), 'rel' => self::RELEASE_VERSION,
+                'descr' => $description, 'rel' => self::RELEASE_VERSION,
                 'creq' => $creditRequired ? 1 : 0, 'isup' => $isUploader ? 1 : 0, 'credit' => $credit,
                 'fx' => self::focal($in['FocalX'] ?? null), 'fy' => self::focal($in['FocalY'] ?? null),
                 'w' => (int) $file['Width'], 'h' => (int) $file['Height'], 'fkey' => $key,
@@ -351,6 +363,9 @@ class ImpPhoto
         if (array_key_exists('Description', $in)) {
             $set[] = 'description = :descr';
             $bind['descr'] = trim((string) $in['Description']);
+            if (mb_strlen($bind['descr']) > self::DESCRIPTION_MAX) {
+                return $this->fail(self::E_DESCRIPTION);
+            }
             [$prior['description'], $post['description']] = [(string) $r['description'], $bind['descr']];
         }
         foreach (['FocalX' => 'focal_x', 'FocalY' => 'focal_y'] as $key => $col) {
@@ -367,17 +382,22 @@ class ImpPhoto
                 return $this->fail('Could not save the photo.');
             }
         }
+        $tagError = '';
         if (array_key_exists('Tags', $in)) {
-            $prior['tags'] = Ork3::$Lib->imptag->tagsFor([$photoId])[$photoId] ?? [];
-            if (!$this->tag($photoId, $in['Tags'])) {
-                return $this->fail("The photo's tags couldn't be saved. Please try again.");
+            $before = Ork3::$Lib->imptag->tagsFor([$photoId])[$photoId] ?? [];
+            if ($this->tag($photoId, $in['Tags'])) {
+                $prior['tags'] = $before;
+                $post['tags'] = Ork3::$Lib->imptag->tagsFor([$photoId])[$photoId] ?? [];
+            } else {
+                $tagError = $set ? "Your other changes were saved, but the tags couldn't be updated."
+                    : "The tags couldn't be updated. Please try again.";
             }
-            $post['tags'] = Ork3::$Lib->imptag->tagsFor([$photoId])[$photoId] ?? [];
         }
+        // Audit whatever was written, even when the tag replace then failed.
         if ($post) {
             $this->audit('updatePhoto', ['imp_photo_id' => $photoId], 'imp_photo', $photoId, $prior, $post);
         }
-        return $this->ok(['PhotoId' => $photoId]);
+        return $tagError === '' ? $this->ok(['PhotoId' => $photoId]) : $this->fail($tagError);
     }
 
     // -----------------------------------------------------------------------
