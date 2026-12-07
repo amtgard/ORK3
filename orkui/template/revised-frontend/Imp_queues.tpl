@@ -1,0 +1,114 @@
+<?php
+/**
+ * IMP queues (Controller_Imp::queues, managers): share requests waiting at
+ * this scope ([k,0] and Amtgard only; $Shares is null on parks) and the
+ * takedown reports filed against photos this scope owns or holds by share.
+ *
+ * imp-admin.js draws both DataTables from window.ImpConfig and keeps them
+ * current through ImpAjax/queue after every decision.
+ */
+$impTab = 'queues';
+include __DIR__ . '/Imp_header.tpl';
+
+$impH  = static fn ($s): string => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
+$impJs = static fn (string $rel): string => HTTP_TEMPLATE . 'revised-frontend/script/' . $rel
+    . '?v=' . filemtime(DIR_TEMPLATE . 'revised-frontend/script/' . $rel);
+
+$qName     = (string) $ImpScope['name'];
+$qIsPark   = (int) $ImpScope['park_id'] > 0;
+$qIsAmtgard = (int) $ImpScope['kingdom_id'] === 0 && !$qIsPark;
+$qShares   = is_array($Shares ?? null) ? array_values($Shares) : null;
+$qTakedowns = is_array($Takedowns ?? null) ? array_values($Takedowns) : [];
+
+if ($qIsAmtgard) {
+    $qShareLede = 'Kingdoms ask to share a photo with all of Amtgard. Approving lets every kingdom and park use it.';
+} else {
+    $qShareLede = 'Parks ask to share a photo with ' . $qName . '. Approving lets every park in ' . $qName . ' use it.';
+}
+if ($qIsAmtgard) {
+    $qReportLede = 'Reports on every photo, from every kingdom and park, come here.';
+} elseif ($qIsPark) {
+    $qReportLede = 'Reports on photos that ' . $qName . ' uploaded come here. Reports on photos owned higher up, by your kingdom or by Amtgard, go to that group’s officers.';
+} else {
+    $qReportLede = 'Reports on photos that ' . $qName . ' uploaded or approved a share of come here. A park’s own photos are reported to that park’s queue, and photos owned by Amtgard to Amtgard’s officers.';
+}
+
+$impConfig = [
+    'page'      => 'queues',
+    'uir'       => UIR,
+    'csrf'      => (string) ($ImpCsrf ?? ''),
+    'scope'     => (string) $ImpScope['token'],
+    'scopeName' => $qName,
+    'isAmtgard' => $qIsAmtgard,
+    'isPark'    => $qIsPark,
+    'libraryUrl' => UIR . 'Imp/index/' . $ImpScope['token'],
+    'shares'    => $qShares,
+    'takedowns' => $qTakedowns,
+];
+?>
+<link rel="stylesheet" href="https://cdn.datatables.net/1.13.8/css/jquery.dataTables.min.css">
+
+    <div class="imp-admin">
+        <p class="imp-lede">
+            The queue for <strong><?= $impH($qName) ?></strong>.
+            Decisions are logged against your account.
+        </p>
+        <div class="imp-msg imp-msg-ok" id="imp-q-status" role="status" hidden></div>
+        <div class="imp-msg imp-msg-error" id="imp-q-error" role="alert" hidden></div>
+
+        <?php if ($qShares !== null): ?>
+            <section class="imp-section" aria-labelledby="imp-shares-title">
+                <div class="imp-section-head">
+                    <h2 id="imp-shares-title">Share requests <span class="imp-count-pill" id="imp-shares-n"><?= count($qShares) ?></span></h2>
+                    <p><?= $impH($qShareLede) ?> Rejecting sends your reason to the uploader.</p>
+                </div>
+                <div class="rp-table-area imp-table-area">
+                    <table class="imp-dt" id="imp-shares" style="width:100%">
+                        <thead>
+                            <tr>
+                                <th class="imp-col-photo">Photo</th>
+                                <th class="imp-col-from">From</th>
+                                <th class="imp-col-when">Requested</th>
+                                <th class="imp-col-credit">Credit</th>
+                                <th class="imp-col-actions"><span class="imp-sr">Decision</span></th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </section>
+        <?php else: ?>
+            <p class="imp-note">
+                <i class="fas fa-circle-info" aria-hidden="true"></i>
+                <span>Share requests from <?= $impH($qName) ?> go to your kingdom’s officers.</span>
+            </p>
+        <?php endif; ?>
+
+        <section class="imp-section" aria-labelledby="imp-reports-title">
+            <div class="imp-section-head">
+                <h2 id="imp-reports-title">Takedown requests <span class="imp-count-pill" id="imp-reports-n"><?= count($qTakedowns) ?></span></h2>
+                <p><?= $impH($qReportLede) ?></p>
+            </div>
+            <div class="rp-table-area imp-table-area">
+                <table class="imp-dt" id="imp-reports" style="width:100%">
+                    <thead>
+                        <tr>
+                            <th class="imp-col-photo">Photo</th>
+                            <th class="imp-col-reason">Reason</th>
+                            <th class="imp-col-details">Details</th>
+                            <th class="imp-col-when">Filed</th>
+                            <th class="imp-col-actions"><span class="imp-sr">Decision</span></th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+</div><?php /* .imp-root, opened in Imp_header.tpl */ ?>
+
+<script>window.ImpConfig = <?= json_encode($impConfig, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES) ?>;</script>
+<script src="<?= $impJs('revised.js') ?>"></script>
+<script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
+<script src="<?= $impJs('imp/imp-api.js') ?>"></script>
+<script src="<?= $impJs('imp/imp-admin.js') ?>"></script>
