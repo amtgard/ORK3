@@ -1,0 +1,338 @@
+<?php
+
+/**
+ * Model_Imp — thin snake_case facade over the IMP (Integrated Marketing
+ * Platform) domain classes: ImpAccess, ImpTag, ImpMedia, ImpPhoto, ImpShare
+ * and ImpTakedown. No logic: every method is a one-line delegate that first
+ * sets the acting user from the session. This is the ONLY place under orkui/
+ * that touches those classes.
+ *
+ * Names carry the class as a prefix (access_, tag_, media_, photo_, share_,
+ * takedown_) because several classes share method names (request, queue,
+ * decide, delete).
+ */
+class Model_Imp extends Model
+{
+    // -----------------------------------------------------------------------
+    // ImpAccess — scopes, ladder, roles, enable flag, memberships
+    // -----------------------------------------------------------------------
+
+    public function access_parse_scope(string $token): ?array
+    {
+        return ImpAccess::parseScope($token);
+    }
+
+    public function access_scope_token(int $k, int $p): string
+    {
+        return ImpAccess::scopeToken($k, $p);
+    }
+
+    public function access_resolve_scope(string $token): ?array
+    {
+        return $this->access()->resolveScope($token);
+    }
+
+    public function access_ancestors(int $k, int $p): array
+    {
+        return $this->access()->ancestors($k, $p);
+    }
+
+    public function access_parent_rung(int $k, int $p): ?array
+    {
+        return $this->access()->parentRung($k, $p);
+    }
+
+    public function access_is_manager(int $uid, int $k, int $p): bool
+    {
+        return $this->access()->isManager($uid, $k, $p);
+    }
+
+    /** ORK admins manage every scope; isManager(uid, 0, 0) is true for them alone. */
+    public function access_is_admin(int $uid): bool
+    {
+        return $this->access()->isManager($uid, 0, 0);
+    }
+
+    public function access_role_for(int $uid, int $k, int $p): ?string
+    {
+        return $this->access()->roleFor($uid, $k, $p);
+    }
+
+    public function access_is_enabled(int $k, int $p): bool
+    {
+        return $this->access()->isEnabled($k, $p);
+    }
+
+    public function access_set_enabled(int $k, bool $on): array
+    {
+        return $this->access()->setEnabled($k, $on);
+    }
+
+    public function access_my_scopes(int $uid): array
+    {
+        return $this->access()->myScopes($uid);
+    }
+
+    public function access_grant(int $k, int $p, int $mundaneId): array
+    {
+        return $this->access()->grant($k, $p, $mundaneId);
+    }
+
+    public function access_revoke(int $k, int $p, int $mundaneId): array
+    {
+        return $this->access()->revoke($k, $p, $mundaneId);
+    }
+
+    public function access_members(int $k, int $p): array
+    {
+        return $this->access()->members($k, $p);
+    }
+
+    // -----------------------------------------------------------------------
+    // ImpTag — vocabulary and admin operations
+    // -----------------------------------------------------------------------
+
+    public function tag_normalize(string $raw): string
+    {
+        return ImpTag::normalize($raw);
+    }
+
+    public function tag_suggest(string $q, int $limit = 10): array
+    {
+        return $this->tags()->suggest($q, $limit);
+    }
+
+    public function tag_ensure(array $names): array
+    {
+        return $this->tags()->ensure($names);
+    }
+
+    public function tag_set_photo_tags(int $photoId, array $names): bool
+    {
+        return $this->tags()->setPhotoTags($photoId, $names);
+    }
+
+    public function tag_tags_for(array $photoIds): array
+    {
+        return $this->tags()->tagsFor($photoIds);
+    }
+
+    public function tag_admin_list(): array
+    {
+        return $this->tags()->adminList();
+    }
+
+    public function tag_rename(int $id, string $newName): array
+    {
+        return $this->tags()->rename($id, $newName);
+    }
+
+    public function tag_merge(array $sourceIds, int $targetId): array
+    {
+        return $this->tags()->merge($sourceIds, $targetId);
+    }
+
+    public function tag_delete(array $ids): array
+    {
+        return $this->tags()->delete($ids);
+    }
+
+    // -----------------------------------------------------------------------
+    // ImpMedia — stored files (no actor)
+    // -----------------------------------------------------------------------
+
+    public function media_process(string $tmpPath, string $clientMime): array
+    {
+        return Ork3::$Lib->impmedia->process($tmpPath, $clientMime);
+    }
+
+    public function media_path(string $fileKey, string $size): ?string
+    {
+        return Ork3::$Lib->impmedia->path($fileKey, $size);
+    }
+
+    public function media_delete(string $fileKey): void
+    {
+        Ork3::$Lib->impmedia->delete($fileKey);
+    }
+
+    // -----------------------------------------------------------------------
+    // ImpPhoto — upload, read, search, edit, file access
+    // -----------------------------------------------------------------------
+
+    public function photo_attestation_text(): array
+    {
+        return ImpPhoto::attestationText();
+    }
+
+    public function photo_release_version(): string
+    {
+        return ImpPhoto::RELEASE_VERSION;
+    }
+
+    public function photo_create(int $k, int $p, array $in, string $tmpPath, string $mime): array
+    {
+        return $this->photos()->create($k, $p, $in, $tmpPath, $mime);
+    }
+
+    public function photo_get(int $photoId, int $viewerK, int $viewerP): ?array
+    {
+        return $this->photos()->get($photoId, $viewerK, $viewerP);
+    }
+
+    public function photo_placements(int $photoId): array
+    {
+        return $this->photos()->placements($photoId);
+    }
+
+    public function photo_is_visible(int $photoId, int $k, int $p, bool $includeHidden = false): bool
+    {
+        return $this->photos()->isVisible($photoId, $k, $p, $includeHidden);
+    }
+
+    public function photo_can_serve(int $uid, int $photoId): bool
+    {
+        return $this->photos()->canServe($uid, $photoId);
+    }
+
+    public function photo_file_key(int $photoId): ?string
+    {
+        return $this->photos()->fileKey($photoId);
+    }
+
+    public function photo_search(int $k, int $p, array $f, int $page = 1, int $per = 48): array
+    {
+        return $this->photos()->search($k, $p, $f, $page, $per);
+    }
+
+    public function photo_update(int $photoId, array $in): array
+    {
+        return $this->photos()->update($photoId, $in);
+    }
+
+    // -----------------------------------------------------------------------
+    // ImpShare — share-up requests and decisions
+    // -----------------------------------------------------------------------
+
+    public function share_request(int $photoId): array
+    {
+        return $this->shares()->request($photoId);
+    }
+
+    public function share_queue(int $k): array
+    {
+        return $this->shares()->queue($k);
+    }
+
+    public function share_decide(int $shareId, bool $approve, string $reason): array
+    {
+        return $this->shares()->decide($shareId, $approve, $reason);
+    }
+
+    public function share_history_for(int $photoId): array
+    {
+        return $this->shares()->historyFor($photoId);
+    }
+
+    // -----------------------------------------------------------------------
+    // ImpTakedown — reports, direct removals, review
+    // -----------------------------------------------------------------------
+
+    public function takedown_request(int $photoId, string $reason, string $details): array
+    {
+        return $this->takedowns()->request($photoId, $reason, $details);
+    }
+
+    public function takedown_direct(int $photoId, string $reason, string $note): array
+    {
+        return $this->takedowns()->direct($photoId, $reason, $note);
+    }
+
+    public function takedown_queue(int $k, int $p): array
+    {
+        return $this->takedowns()->queue($k, $p);
+    }
+
+    public function takedown_decide(int $takedownId, string $outcome, string $note): array
+    {
+        return $this->takedowns()->decide($takedownId, $outcome, $note);
+    }
+
+    public function takedown_mine(): array
+    {
+        return $this->takedowns()->mine();
+    }
+
+    /** @return list<string> */
+    public function takedown_reasons(): array
+    {
+        return ImpTakedown::REASONS;
+    }
+
+    // -----------------------------------------------------------------------
+    // CSRF — per-session token for ImpAjax mutations (X-CSRF-Token)
+    // -----------------------------------------------------------------------
+
+    /** Mint the session's IMP CSRF token once, then keep returning it. */
+    public function csrf_token(): string
+    {
+        $token = $this->session->imp_csrf;
+        if (!is_string($token) || strlen($token) !== 64) {
+            $token = bin2hex(random_bytes(32));
+            $this->session->imp_csrf = $token;
+        }
+        return $token;
+    }
+
+    /** True when $presented matches the session token. Never mints one. */
+    public function csrf_valid($presented): bool
+    {
+        $token = $this->session->imp_csrf;
+        return is_string($token) && strlen($token) === 64
+            && is_string($presented) && hash_equals($token, $presented);
+    }
+
+    // -----------------------------------------------------------------------
+    // Domain singletons, each handed the session user as actor before use
+    // -----------------------------------------------------------------------
+
+    private function uid(): int
+    {
+        return isset($this->session->user_id) ? (int) $this->session->user_id : 0;
+    }
+
+    private function access(): ImpAccess
+    {
+        $o = Ork3::$Lib->impaccess;
+        $o->setActor($this->uid());
+        return $o;
+    }
+
+    private function tags(): ImpTag
+    {
+        $o = Ork3::$Lib->imptag;
+        $o->setActor($this->uid());
+        return $o;
+    }
+
+    private function photos(): ImpPhoto
+    {
+        $o = Ork3::$Lib->impphoto;
+        $o->setActor($this->uid());
+        return $o;
+    }
+
+    private function shares(): ImpShare
+    {
+        $o = Ork3::$Lib->impshare;
+        $o->setActor($this->uid());
+        return $o;
+    }
+
+    private function takedowns(): ImpTakedown
+    {
+        $o = Ork3::$Lib->imptakedown;
+        $o->setActor($this->uid());
+        return $o;
+    }
+}

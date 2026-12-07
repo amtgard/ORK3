@@ -209,6 +209,52 @@ class ImpPhoto
     }
 
     /**
+     * May $uid receive the photo's bytes (Imp/file)? An active photo: when
+     * $uid holds a role at one of their scopes (enabled ones; ORK admins
+     * anywhere) from which it is visible. A hidden photo: only managers of a
+     * placement and ORK admins, for review. A removed photo: never.
+     */
+    public function canServe(int $uid, int $photoId): bool
+    {
+        if ($uid <= 0) {
+            return false;
+        }
+        $r = $this->photoRow($photoId);
+        if ($r === null || ($r['status'] !== 'active' && $r['status'] !== 'hidden')) {
+            return false;
+        }
+        $access = Ork3::$Lib->impaccess;
+        if ($access->isManager($uid, 0, 0)) {
+            return true;
+        }
+        $placements = $this->placementsOf($r);
+        if ($r['status'] === 'hidden') {
+            foreach ($placements as [$k, $p]) {
+                if ($access->isManager($uid, $k, $p)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        foreach ($access->myScopes($uid) as $s) {
+            if ($this->placedIn($placements, (int) $s['kingdom_id'], (int) $s['park_id'])) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The stored file key (for ImpMedia::path), or null for an unknown photo. Callers gate access first. */
+    public function fileKey(int $photoId): ?string
+    {
+        if ($photoId <= 0) {
+            return null;
+        }
+        $r = $this->row('SELECT file_key FROM ' . DB_PREFIX . 'imp_photo WHERE imp_photo_id = ' . $photoId);
+        return $r === null ? null : (string) $r['file_key'];
+    }
+
+    /**
      * Active photos visible from [k,p], newest first.
      *
      * $f: q (title, description, credit or tag text), tags (every one must

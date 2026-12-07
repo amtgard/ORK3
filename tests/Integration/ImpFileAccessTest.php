@@ -1,0 +1,180 @@
+<?php
+
+declare(strict_types=1);
+
+use PHPUnit\Framework\TestCase;
+
+/**
+ * ImpPhoto::canServe() — the decision behind Imp/file/{id}.{size}. The bytes
+ * go out only to a viewer with a role at some scope the photo is visible
+ * from; a hidden photo only to managers of a placement (and ORK admins); a
+ * removed photo to no one. Org tree: kingdom K with park Y; kingdom L apart.
+ */
+final class ImpFileAccessTest extends TestCase
+{
+    use ImpOrgFixture;
+
+    private ImpPhoto $photos;
+
+    private ImpTakedown $takedowns;
+
+    private int $k = 0;
+
+    private int $y = 0;
+
+    private int $l = 0;
+
+    /** Kingdom officer of K: the owner-scope manager. */
+    private int $kOfficer = 0;
+
+    /** Member at [K,0]. */
+    private int $member = 0;
+
+    /** Member at [Y]: sees K's photos down the ladder. */
+    private int $parkMember = 0;
+
+    /** Member at [L,0] only: a sideways scope. */
+    private int $lMember = 0;
+
+    /** No IMP role anywhere. */
+    private int $stranger = 0;
+
+    private string $marker = '';
+
+    /** @var list<string> */
+    private array $tmp = [];
+
+    protected function setUp(): void
+    {
+        $this->setUpFixture();
+        $this->assertStringNotContainsString('/assets/', DIR_IMP, 'Tests must never write into assets/imp/.');
+        $this->photos = new ImpPhoto();
+        $this->takedowns = new ImpTakedown();
+
+        $this->k = $this->kingdom('impFaK');
+        $this->y = $this->park($this->k, 'impFaY');
+        $this->l = $this->kingdom('impFaL');
+        $lPark = $this->park($this->l, 'impFaLP');
+
+        $this->kOfficer = $this->player('impFaKO', $this->y, $this->k);
+        $this->officer($this->kOfficer, AUTH_KINGDOM, $this->k, AUTH_CREATE);
+        $this->member = $this->player('impFaM', $this->y, $this->k);
+        $this->parkMember = $this->player('impFaPM', $this->y, $this->k);
+        $this->lMember = $this->player('impFaLM', $lPark, $this->l);
+        $this->stranger = $this->player('impFaS', $this->y, $this->k);
+
+        $st = $this->pdo->prepare('INSERT INTO ' . DB_PREFIX . "imp_member (kingdom_id, park_id, mundane_id, role, granted_by, granted_at) VALUES (?, ?, ?, 'member', 0, NOW())");
+        $st->execute([$this->k, 0, $this->member]);
+        $st->execute([$this->k, $this->y, $this->parkMember]);
+        $st->execute([$this->l, 0, $this->lMember]);
+
+        $this->impEnable($this->k);
+        $this->impEnable($this->l);
+        $this->marker = substr(md5(random_bytes(8)), 0, 10);
+    }
+
+    protected function tearDown(): void
+    {
+        if (isset($this->pdo)) {
+            $m = implode(',', array_map('intval', $this->fx['mundane'] ?: [0]));
+            $keys = $this->pdo->query('SELECT file_key FROM ' . DB_PREFIX . "imp_photo WHERE uploader_id IN ({$m})")->fetchAll(PDO::FETCH_COLUMN);
+            $media = new ImpMedia();
+            foreach ($keys as $key) {
+                $media->delete((string) $key);
+            }
+            $this->pdo->exec('DELETE FROM ' . DB_PREFIX . "danger_audit WHERE method_call LIKE 'Imp::%' AND by_whom_id IN ({$m})");
+        }
+        foreach ($this->tmp as $f) {
+            @unlink($f);
+        }
+        $this->impCleanup();
+        $this->tearDownFixture();
+    }
+
+    private function jpeg(): string
+    {
+        $gd = imagecreatetruecolor(24, 16);
+        imagefill($gd, 0, 0, imagecolorallocate($gd, 40, 60, 160));
+        $f = tempnam(sys_get_temp_dir(), 'impfa');
+        imagejpeg($gd, $f, 85);
+        imagedestroy($gd);
+        $this->tmp[] = $f;
+        return $f;
+    }
+
+    /** A photo owned by kingdom K, uploaded by the member. */
+    private function photo(): int
+    {
+        $this->photos->setActor($this->member);
+        $r = $this->photos->create($this->k, 0, [
+            'Title' => 'File access ' . $this->marker,
+            'Description' => '',
+            'CreditRequired' => false,
+            'PhotographerIsUploader' => false,
+            'PhotographerCredit' => 'Lens of ' . $this->marker,
+            'Attest' => ['permission' => true, 'consent' => true, 'no_minors' => true, 'release' => true],
+            'Tags' => [],
+        ], $this->jpeg(), 'image/jpeg');
+        $this->assertSame(0, $r['Status'], (string) ($r['Error'] ?? ''));
+        return (int) $r['PhotoId'];
+    }
+
+    public function testActiveVisiblePhotoIsServedToEveryRoleThatCanSeeIt(): void
+    {
+        $id = $this->photo();
+        $this->assertTrue($this->photos->canServe($this->member, $id), 'member at the owner scope');
+        $this->assertTrue($this->photos->canServe($this->parkMember, $id), 'member of a park below the owner scope');
+        $this->assertTrue($this->photos->canServe($this->kOfficer, $id), 'manager of the owner scope');
+    }
+
+    public function testActivePhotoIsRefusedToViewersWithNoScopeThatSeesIt(): void
+    {
+        $id = $this->photo();
+        $this->assertFalse($this->photos->canServe($this->stranger, $id), 'no IMP role anywhere');
+        $this->assertFalse($this->photos->canServe($this->lMember, $id), 'role only in a sideways kingdom');
+        $this->assertFalse($this->photos->canServe(0, $id), 'logged out');
+        $this->assertFalse($this->photos->canServe($this->member, 0), 'no such photo');
+        $this->assertFalse($this->photos->canServe($this->member, $id + 1000000), 'unknown photo id');
+    }
+
+    public function testRoleInADisabledScopeDoesNotServe(): void
+    {
+        $id = $this->photo();
+        $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'imp_enabled WHERE kingdom_id = ' . $this->k);
+        $this->assertFalse($this->photos->canServe($this->member, $id));
+    }
+
+    public function testMinorReportHidesFromMembersButNotFromTheOwnerScopeManager(): void
+    {
+        $id = $this->photo();
+        $this->takedowns->setActor($this->parkMember);
+        $r = $this->takedowns->request($id, 'minor', '');
+        $this->assertSame(0, $r['Status'], (string) ($r['Error'] ?? ''));
+        $this->assertTrue($r['Hidden']);
+
+        $this->assertFalse($this->photos->canServe($this->member, $id), 'member, hidden photo');
+        $this->assertFalse($this->photos->canServe($this->parkMember, $id), 'the reporter, hidden photo');
+        $this->assertTrue($this->photos->canServe($this->kOfficer, $id), 'owner-scope manager reviews it');
+    }
+
+    public function testRemovedPhotoIsServedToNoOne(): void
+    {
+        $id = $this->photo();
+        $this->takedowns->setActor($this->kOfficer);
+        $r = $this->takedowns->direct($id, 'inappropriate', 'Test removal ' . $this->marker);
+        $this->assertSame(0, $r['Status'], (string) ($r['Error'] ?? ''));
+
+        foreach ([$this->member, $this->parkMember, $this->kOfficer, $this->stranger] as $uid) {
+            $this->assertFalse($this->photos->canServe($uid, $id), 'uid ' . $uid);
+        }
+    }
+
+    public function testFileKeyIsTheStoredKeyAndLocatesTheBytes(): void
+    {
+        $id = $this->photo();
+        $key = $this->photos->fileKey($id);
+        $this->assertMatchesRegularExpression('/^[0-9a-f]{32}$/', (string) $key);
+        $this->assertNotNull(Ork3::$Lib->impmedia->path((string) $key, 'thumb'));
+        $this->assertNull($this->photos->fileKey(0));
+    }
+}
