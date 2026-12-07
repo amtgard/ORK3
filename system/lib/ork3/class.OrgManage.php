@@ -255,6 +255,16 @@ class OrgManage
                 return $this->_deny('You may not delete every seat beneath this one.');
             }
         }
+        // Monarch (derived, officer) seats mirror ORK officer data: this tool
+        // never removes one, alone or as part of a subtree.
+        foreach ($ids as $sid) {
+            $s = $this->_store()->_GetSeat($sid);
+            if ($s !== null && $s['holder_mode'] === 'officer') {
+                return $this->_deny($sid === $seatId
+                    ? 'Monarch seats come from ORK officer data and cannot be deleted here.'
+                    : 'A seat beneath this one is a Monarch seat, which comes from ORK officer data and cannot be deleted here. Move it elsewhere first.');
+            }
+        }
         $history = $this->_store()->_ListHolders($ids, false);
         if (!empty($history) && !$rights['admin']) {
             return $this->_deny('This seat, or a seat beneath it, has holders, and their history must be kept. Ask an ORK administrator to remove it.');
@@ -914,6 +924,15 @@ class OrgManage
                 $err = $this->_moveError($rights, $seat, $newParent);
                 if ($err !== null) {
                     return $this->_deny($err);
+                }
+            }
+        }
+        // A Monarch (officer) seat keeps its link to ORK officer data: changing
+        // its mode, role or kingdom would unseat the monarch it shows.
+        if ($seat['holder_mode'] === 'officer') {
+            foreach (array('holder_mode' => 'officer', 'officer_role' => $seat['officer_role'], 'officer_kingdom_id' => $seat['officer_kingdom_id']) as $col => $keep) {
+                if (array_key_exists($col, $fields) && (string)$fields[$col] !== (string)$keep) {
+                    return $this->_deny('Monarch seats come from ORK officer data: their holder mode, role and kingdom cannot be changed here.');
                 }
             }
         }

@@ -479,6 +479,37 @@ final class OrgManageTest extends TestCase
             'holder_mode' => 'officer']), 'officer seat needs role and kingdom');
     }
 
+    public function testMonarchSeatsCannotBeDeletedOrUnseated(): void
+    {
+        $k = $this->fixture->createKingdom('monk');
+        $k2 = $this->fixture->createKingdom('monk2');
+        $mon = $this->manage->SaveSeat($this->admin, ['parent_seat_id' => $this->seat['team'], 'body_id' => $this->body['aicom'],
+            'title' => 'K Monarch', 'holder_mode' => 'officer', 'officer_role' => 'Monarch', 'officer_kingdom_id' => $k]);
+        $this->assertOk($mon);
+
+        $r = $this->manage->DeleteSeat($this->admin, $mon['id']);
+        $this->assertDenied($r, 'admin deletes a Monarch seat');
+        $this->assertStringContainsString('Monarch', $r['error']);
+        $r = $this->manage->DeleteSeat($this->admin, $this->seat['ad']);
+        $this->assertDenied($r, 'admin deletes a subtree holding a Monarch seat');
+        $this->assertStringContainsString('Monarch', $r['error']);
+        foreach ([$mon['id'], $this->seat['ad'], $this->seat['team']] as $kept) {
+            $this->assertNotNull($this->store->_GetSeat($kept));
+        }
+
+        foreach ([['holder_mode' => 'manual'], ['officer_role' => 'Regent'], ['officer_kingdom_id' => $k2]] as $change) {
+            $this->assertDenied($this->manage->SaveSeat($this->admin, ['seat_id' => $mon['id']] + $change), 'unseat via ' . key($change));
+        }
+        $row = $this->store->_GetSeat($mon['id']);
+        $this->assertSame('officer', $row['holder_mode']);
+        $this->assertSame('Monarch', $row['officer_role']);
+        $this->assertSame($k, $row['officer_kingdom_id']);
+
+        $this->assertOk($this->manage->SaveSeat($this->admin, ['seat_id' => $mon['id'], 'title' => 'Renamed Monarch']), 'renaming is fine');
+        $this->assertOk($this->manage->SaveSeat($this->admin, ['seat_id' => $mon['id'], 'holder_mode' => 'officer',
+            'officer_role' => 'Monarch', 'officer_kingdom_id' => $k, 'title' => 'Same']), 'resending the same values is fine');
+    }
+
     public function testAdminDeleteOfSeatWithPastHoldersAuditsTheHistory(): void
     {
         $past = $this->hold($this->seat['team'], $this->outsider, '2019-01-01', '2020-12-31');

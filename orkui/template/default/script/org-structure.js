@@ -140,6 +140,9 @@
         }
         return false;
     }
+    function holdsMonarchSeat(n) {
+        return (n.children || []).some(function (c) { return c.holder_mode === 'officer' || holdsMonarchSeat(c); });
+    }
     function currentHolders(n) { return (n.holders || []).filter(function (h) { return !h.scheduled; }); }
     function scheduledHolders(n) { return (n.holders || []).filter(function (h) { return h.scheduled; }); }
 
@@ -177,7 +180,13 @@
         if (n.editable) {
             h += '<button type="button" class="os-icon-btn" data-act="edit" data-tip="Edit seat" aria-label="Edit seat"><i class="fas fa-pen"></i></button>';
             h += '<button type="button" class="os-icon-btn" data-act="move" data-tip="Move under another seat" aria-label="Move seat"><i class="fas fa-arrows-alt"></i></button>';
-            h += '<button type="button" class="os-icon-btn os-danger" data-act="delete" data-tip="Delete seat" aria-label="Delete seat"><i class="fas fa-trash-alt"></i></button>';
+            if (derived) {
+                // Monarch seats mirror ORK officer data: never deleted here.
+            } else if (holdsMonarchSeat(n)) {
+                h += '<span class="os-icon-btn os-danger os-disabled" data-tip="A Monarch seat sits beneath this one. Move it elsewhere before deleting." aria-disabled="true"><i class="fas fa-trash-alt"></i></span>';
+            } else {
+                h += '<button type="button" class="os-icon-btn os-danger" data-act="delete" data-tip="Delete seat" aria-label="Delete seat"><i class="fas fa-trash-alt"></i></button>';
+            }
         }
         h += '</div></div>';
         if (hasKids && !collapsed) {
@@ -467,6 +476,10 @@
             fillBodySelect(bodyId);
             gid('os-seat-mode').value = n ? n.holder_mode : 'manual';
             fillKingdomSelect(n ? n.officer_kingdom_id : null);
+            // A Monarch seat keeps its link to ORK officer data (the server refuses changes too).
+            var locked = !!(n && n.holder_mode === 'officer');
+            gid('os-seat-mode').disabled = locked;
+            if (gid('os-seat-kingdom')) gid('os-seat-kingdom').disabled = locked;
             gid('os-seat-flag').checked = !!(n && n.can_edit_subtree);
             gid('os-seat-public').checked = !!(n && n.public_office);
             syncModeFields();
@@ -550,8 +563,6 @@
         if (own.length) {
             p.push('<p>This seat is occupied by ' + list(own) + '. Deleting it removes '
                 + (own.length === 1 ? 'them' : 'them all') + ' from the seat and deletes the seat.</p>');
-        } else if (n.monarch) {
-            p.push('<p>This seat shows ' + list([n.monarch.persona]) + ' from the kingdom. They keep their office; only the seat goes.</p>');
         }
         if (below.length) {
             p.push('<p>It has seats beneath it. This will also delete <strong>' + below.length + '</strong> '
