@@ -69,22 +69,36 @@ final class OrgSeedTest extends TestCase
         $this->assertNull($aicom['parent_seat_id']);
         $this->assertSame($bodies['aicom']['body_id'], $aicom['body_id']);
         $this->assertNull($board['parent_seat_id']);
-        $this->assertSame($aicom['seat_id'], $seats['Executive Committee Member']['parent_seat_id']);
-        $this->assertSame($bodies['executive-committee']['body_id'], $seats['Executive Committee Member']['body_id']);
+        $excom = $seats['Executive Committee'];
+        $this->assertSame($aicom['seat_id'], $excom['parent_seat_id']);
+        $this->assertSame($bodies['executive-committee']['body_id'], $excom['body_id']);
+        $this->assertSame($aicom['seat_id'], $seats['Representatives']['parent_seat_id']);
+        foreach (['Chair', 'Secretary', 'Burning Lands Representative', 'Rules Revision Committee', 'Awards Evaluation Committee'] as $t) {
+            $this->assertSame($excom['seat_id'], $seats[$t]['parent_seat_id'], $t);
+        }
         $this->assertSame($board['seat_id'], $ed['parent_seat_id']);
+        $this->assertSame($board['seat_id'], $seats['Legal Team']['parent_seat_id']);
+        $this->assertSame($ed['seat_id'], $seats['Ombudsman']['parent_seat_id']);
 
-        $roles = ['Volunteer Engagement', 'Process Strategy', 'Data Science', 'Member Services', 'Technical Resources', 'Engagement'];
-        foreach ($roles as $role) {
-            $ad = $seats["Associate Director \u{2014} $role"];
-            $vol = $seats["Volunteer \u{2014} $role"];
+        $areas = [
+            'Volunteer Engagement' => [], 'Data Strategy' => [], 'Process Strategy' => [],
+            'Member Services' => ['Contracts', 'Rulebook Management'],
+            'Technical Resources' => ['ORK', 'Website', 'Wiki'],
+            'Outreach' => ['Fundraising', 'Marketing', 'Social Media Manager', 'Amtgard Leadership University'],
+            'Engagement' => ['Muster', 'Food Fight'],
+        ];
+        foreach ($areas as $role => $kids) {
+            $ad = $seats["Assistant Director \u{2014} $role"];
             $this->assertSame($ed['seat_id'], $ad['parent_seat_id']);
-            $this->assertSame($ad['seat_id'], $vol['parent_seat_id']);
             $this->assertSame($bodies['executive-director-staff']['body_id'], $ad['body_id']);
             $this->assertSame(1, $ad['public_office']);
-            $this->assertSame(0, $vol['public_office']);
+            foreach ($kids as $k) {
+                $this->assertSame($ad['seat_id'], $seats[$k]['parent_seat_id'], $k);
+                $this->assertSame(0, $seats[$k]['public_office'], $k);
+            }
         }
-        $this->assertSame('technicalad@amtgard.com', $seats["Associate Director \u{2014} Technical Resources"]['contact_email']);
-        $this->assertNull($seats["Associate Director \u{2014} Data Science"]['contact_email']);
+        $this->assertSame('technicalad@amtgard.com', $seats["Assistant Director \u{2014} Technical Resources"]['contact_email']);
+        $this->assertNull($seats["Assistant Director \u{2014} Data Strategy"]['contact_email']);
 
         // Flags.
         $this->assertSame(1, $board['public_office']);
@@ -130,7 +144,7 @@ final class OrgSeedTest extends TestCase
         org_seed_run($this->admin, $scope);
         $seats = $this->seatsByTitle();
         $this->assertArrayNotHasKey('Circle of Monarchs', $seats);
-        $this->assertSame($root['id'], $seats['Executive Committee Member']['parent_seat_id']);
+        $this->assertSame($root['id'], $seats['Executive Committee']['parent_seat_id']);
     }
 
     public function testActorIdComesFromTheCliArgDefaultingToOne(): void

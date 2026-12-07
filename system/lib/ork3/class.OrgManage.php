@@ -564,6 +564,7 @@ class OrgManage
                 'holder_mode'        => 'officer',
                 'officer_role'       => 'Monarch',
                 'officer_kingdom_id' => $kid,
+                'sort'               => 100,   // after the hand-built seats under the root (Representatives, Executive Committee)
                 'can_edit_subtree'   => 0,
                 'public_office'      => 0,
             ));

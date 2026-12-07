@@ -1,16 +1,26 @@
 <?php
 
 /**
- * Seed the organisation-structure skeleton (bodies + seats, NO people):
+ * Seed the organisation-structure skeleton (bodies + seats, NO people), after
+ * the Amtgard International org chart in the Q2-2025 Executive Director's report:
  *
  *   AICOM body            "Circle of Monarchs" (root)
- *                           +- Executive Committee body: "Executive Committee Member"
+ *                           +- "Representatives"
  *                           +- (per-kingdom Monarch seats, via SyncKingdomSeats)
+ *   Executive Committee     +- "Executive Committee"
+ *     body                       +- Chair, Secretary, Burning Lands Representative,
+ *                                   Rules Revision Committee, Awards Evaluation Committee
  *   Board of Directors    "Board of Directors" (root, public)
- *     body                  +- Executive Director's Staff body: "Executive Director"
- *                                (can_edit_subtree, public)
- *                                +- "Associate Director - {role}" (public), one per Team Leads role
- *                                     +- "Volunteer - {role}"
+ *     body                  +- "Legal Team"
+ *   Executive Director's    +- "Executive Director" (can_edit_subtree, public)
+ *     Staff body                 +- "Ombudsman" (public)
+ *                                +- "Assistant Director - {role}" (public), one per area:
+ *                                     Volunteer Engagement, Data Strategy, Process Strategy,
+ *                                     Member Services (Contracts, Rulebook Management),
+ *                                     Technical Resources (ORK, Website, Wiki),
+ *                                     Outreach (Fundraising, Marketing, Social Media Manager,
+ *                                       Amtgard Leadership University),
+ *                                     Engagement (Muster, Food Fight)
  *
  * Idempotent and additive: bodies are matched by (scope, slug); seats by
  * (body, title, parent). A matching AICOM-body root seat is reused whatever
@@ -132,29 +142,45 @@ function org_seed_run($actorId, array $scope = array('type' => 'global', 'id' =>
         return (int)$seat['seat_id'];
     };
 
+    // Amtgard International org chart, Q2-2025 Executive Director's report (pages 3-4).
     $aicomRoot = $ensure(true, 'aicom', 'Circle of Monarchs', null, array());
-    $ensure(false, 'executive-committee', 'Executive Committee Member', $aicomRoot, array());
-    $boardRoot = $ensure(false, 'board-of-directors', 'Board of Directors', null, array('public_office' => 1));
-    $ed = $ensure(false, 'executive-director-staff', 'Executive Director', $boardRoot, array(
-        'can_edit_subtree' => 1, 'public_office' => 1, 'contact_email' => 'generalmanager@amtgard.com',
-    ));
+    $ensure(false, 'aicom', 'Representatives', $aicomRoot, array('sort' => 1));
+    $excom = $ensure(false, 'executive-committee', 'Executive Committee', $aicomRoot, array('sort' => 2));
+    $i = 0;
+    foreach (array('Chair', 'Secretary', 'Burning Lands Representative', 'Rules Revision Committee', 'Awards Evaluation Committee') as $title) {
+        $ensure(false, 'executive-committee', $title, $excom, array('sort' => ++$i));
+    }
 
-    // Team Leads roles (2026-06-27-cms-seed-staff-roster.php); role-style mailboxes only.
+    $boardRoot = $ensure(false, 'board-of-directors', 'Board of Directors', null, array('public_office' => 1));
+    $ensure(false, 'board-of-directors', 'Legal Team', $boardRoot, array('sort' => 1));
+    $ed = $ensure(false, 'executive-director-staff', 'Executive Director', $boardRoot, array(
+        'can_edit_subtree' => 1, 'public_office' => 1, 'contact_email' => 'generalmanager@amtgard.com', 'sort' => 2,
+    ));
+    $ensure(false, 'executive-director-staff', 'Ombudsman', $ed, array('public_office' => 1, 'sort' => 1));
+
+    // Assistant Directors (role-style mailboxes from the Team Leads page only) and the
+    // areas each one runs.
     $roles = array(
-        'Volunteer Engagement' => 'peopleops@amtgard.com',
-        'Process Strategy'     => '',
-        'Data Science'         => '',
-        'Member Services'      => 'memberservicesad@amtgard.com',
-        'Technical Resources'  => 'technicalad@amtgard.com',
-        'Engagement'           => 'engagementad@amtgard.com',
+        'Volunteer Engagement' => array('peopleops@amtgard.com', array()),
+        'Data Strategy'        => array('', array()),
+        'Process Strategy'     => array('', array()),
+        'Member Services'      => array('memberservicesad@amtgard.com', array('Contracts', 'Rulebook Management')),
+        'Technical Resources'  => array('technicalad@amtgard.com', array('ORK', 'Website', 'Wiki')),
+        'Outreach'             => array('', array('Fundraising', 'Marketing', 'Social Media Manager', 'Amtgard Leadership University')),
+        'Engagement'           => array('engagementad@amtgard.com', array('Muster', 'Food Fight')),
     );
-    foreach ($roles as $role => $email) {
-        $want = array('public_office' => 1);
+    $i = 1;
+    foreach ($roles as $role => $def) {
+        list($email, $areas) = $def;
+        $want = array('public_office' => 1, 'sort' => ++$i);
         if ($email !== '') {
             $want['contact_email'] = $email;
         }
-        $ad = $ensure(false, 'executive-director-staff', "Associate Director \u{2014} $role", $ed, $want);
-        $ensure(false, 'executive-director-staff', "Volunteer \u{2014} $role", $ad, array());
+        $ad = $ensure(false, 'executive-director-staff', "Assistant Director \u{2014} $role", $ed, $want);
+        $j = 0;
+        foreach ($areas as $area) {
+            $ensure(false, 'executive-director-staff', $area, $ad, array('sort' => ++$j));
+        }
     }
 
     // ---- kingdom Monarch seats ----------------------------------------
