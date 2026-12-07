@@ -22,7 +22,8 @@ class ImpMedia
     /** Decoding guard: 5 MB of PNG can expand to gigabytes of pixels. */
     public const MAX_PIXELS = 50000000;
 
-    private const MIMES = ['image/jpeg', 'image/png', 'image/webp'];
+    /** Client labels accepted; image/jpg and image/pjpeg are common JPEG aliases. The sniffed bytes are the real gate. */
+    private const MIMES = ['image/jpeg', 'image/jpg', 'image/pjpeg', 'image/png', 'image/webp'];
     private const TYPES = [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP];
     private const MASTER_QUALITIES = [90, 85, 80, 75];
     private const SHRINK = 0.85;
@@ -42,12 +43,33 @@ class ImpMedia
      */
     public function process(string $tmpPath, string $clientMime): array
     {
+        $previousLimit = $this->ensureMemory();
+        try {
+            return $this->processFile($tmpPath, $clientMime);
+        } finally {
+            if ($previousLimit !== null) {
+                @ini_set('memory_limit', $previousLimit);
+            }
+        }
+    }
+
+    /** Storage root: DIR_IMP when the config defines it (production config.php may not). */
+    private static function root(): string
+    {
+        return defined('DIR_IMP') ? DIR_IMP : DIR_ASSETS . 'imp/';
+    }
+
+    private function processFile(string $tmpPath, string $clientMime): array
+    {
         if (!is_file($tmpPath) || !is_readable($tmpPath)) {
             return $this->fail(self::E_READ);
         }
         // Size first, before anything reads or decodes the bytes.
         $bytes = filesize($tmpPath);
-        if ($bytes === false || $bytes > self::MAX_BYTES) {
+        if ($bytes === false) {
+            return $this->fail(self::E_READ);
+        }
+        if ($bytes > self::MAX_BYTES) {
             return $this->fail(self::E_SIZE);
         }
         if (!in_array(strtolower(trim($clientMime)), self::MIMES, true)) {
@@ -65,7 +87,6 @@ class ImpMedia
             return $this->fail(self::E_READ);
         }
 
-        $this->ensureMemory();
         $data = file_get_contents($tmpPath);
         $gd = $data === false ? false : @imagecreatefromstring($data);
         unset($data);
@@ -87,7 +108,7 @@ class ImpMedia
         [$jpeg, $gd] = $master;
 
         $key = bin2hex(random_bytes(16));
-        $dir = DIR_IMP . date('Ym') . '/';
+        $dir = self::root() . date('Ym') . '/';
         if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) {
             return $this->fail(self::E_SAVE);
         }
@@ -128,7 +149,7 @@ class ImpMedia
             default => [],
         };
         foreach ($names as $name) {
-            $hits = glob(DIR_IMP . '[0-9][0-9][0-9][0-9][0-9][0-9]/' . $name) ?: [];
+            $hits = glob(self::root() . '[0-9][0-9][0-9][0-9][0-9][0-9]/' . $name) ?: [];
             if ($hits !== []) {
                 return $hits[0];
             }
@@ -142,7 +163,7 @@ class ImpMedia
         if (!self::validKey($fileKey)) {
             return;
         }
-        foreach (glob(DIR_IMP . '[0-9][0-9][0-9][0-9][0-9][0-9]/' . $fileKey . '{.jpg,_*.webp,_*.jpg}', GLOB_BRACE) ?: [] as $f) {
+        foreach (glob(self::root() . '[0-9][0-9][0-9][0-9][0-9][0-9]/' . $fileKey . '{.jpg,_*.webp,_*.jpg}', GLOB_BRACE) ?: [] as $f) {
             @unlink($f);
         }
     }
@@ -279,12 +300,15 @@ class ImpMedia
         return ($ok && $bytes !== '') ? $bytes : null;
     }
 
-    /** A 4000x3000 decode plus a working copy needs ~100 MB; raise low CLI limits. */
-    private function ensureMemory(): void
+    /**
+     * A 4000x3000 decode plus a working copy needs ~100 MB; raise low limits.
+     * Returns the previous limit when it was raised (process() restores it), else null.
+     */
+    private function ensureMemory(): ?string
     {
         $limit = ini_get('memory_limit');
         if ($limit === false || $limit === '' || $limit === '-1') {
-            return;
+            return null;
         }
         $n = (int) $limit;
         $unit = strtolower(substr(trim($limit), -1));
@@ -294,9 +318,10 @@ class ImpMedia
             'k' => $n * 1024,
             default => $n,
         };
-        if ($bytes < 536870912) {
-            @ini_set('memory_limit', '512M');
+        if ($bytes < 536870912 && @ini_set('memory_limit', '512M') !== false) {
+            return $limit;
         }
+        return null;
     }
 
     private function fail(string $e): array

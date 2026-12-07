@@ -249,6 +249,42 @@ final class ImpMediaTest extends TestCase
         $this->assertNull($this->media->path('../../etc/passwd', 'master'));
     }
 
+    public function test_root_resolves_to_dir_imp_when_defined(): void
+    {
+        $this->assertTrue(defined('DIR_IMP'));
+        $root = new \ReflectionMethod(ImpMedia::class, 'root');
+        $this->assertSame(DIR_IMP, $root->invoke(null));
+    }
+
+    public function test_memory_limit_restored_after_process(): void
+    {
+        $before = ini_get('memory_limit');
+        ini_set('memory_limit', '256M');
+        try {
+            $this->ok($this->media->process($this->tmpFile((string) file_get_contents(self::FIXTURE)), 'image/jpeg'));
+            $this->assertSame('256M', ini_get('memory_limit'));
+            $this->media->process($this->tmpFile(random_bytes(64)), 'image/jpeg');
+            $this->assertSame('256M', ini_get('memory_limit'), 'restored on a rejected upload too');
+        } finally {
+            ini_set('memory_limit', (string) $before);
+        }
+    }
+
+    public function test_jpeg_mime_aliases_accepted(): void
+    {
+        foreach (['image/jpg', 'image/pjpeg', 'IMAGE/JPEG'] as $mime) {
+            $r = $this->media->process($this->tmpFile((string) file_get_contents(self::FIXTURE)), $mime);
+            $this->ok($r);
+        }
+        // The alias is only a label: GIF bytes labelled image/jpg are still refused by the sniff.
+        $gd = imagecreatetruecolor(20, 20);
+        $gif = $this->tmpFile();
+        imagegif($gd, $gif);
+        $r = $this->media->process($gif, 'image/jpg');
+        $this->assertSame(1, $r['Status']);
+        $this->assertSame('Upload a JPEG, PNG or WebP photo.', $r['Error']);
+    }
+
     public function test_delete_removes_all_variants(): void
     {
         $f = $this->tmpFile((string) file_get_contents(self::FIXTURE));
