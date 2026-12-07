@@ -9,7 +9,8 @@
  * OrgManage still enforces every rule server-side.
  *
  * Page data: $OrgIsAdmin, $OrgScope, $OrgForest (seat forest, emails already
- * stripped by the controller), $OrgBodies, $OrgKingdoms (admin only), $OrgCsrf.
+ * stripped by the controller), $OrgBodies, $OrgKingdoms (admin only), $OrgCsrf,
+ * $OrgToday (server org date, Y-m-d).
  * The tree, holders table and modals are driven by default/script/org-structure.js.
  */
 $osIsAdmin  = !empty($OrgIsAdmin);
@@ -29,6 +30,9 @@ $osConfig = [
     'forest'   => $osForest,
     'bodies'   => $osBodies,
     'kingdoms' => $osKingdoms,
+    // The server's org "today" (OrgStore::Today()): the JS status badges and
+    // date defaults use it, never the browser's clock or timezone.
+    'today'    => (string)($OrgToday ?? date('Y-m-d')),
 ];
 ?>
 <link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>default/style/reports.css?v=<?= filemtime(DIR_TEMPLATE . 'default/style/reports.css') ?>">
@@ -151,6 +155,7 @@ $osConfig = [
 						<tbody></tbody>
 					</table>
 				</div>
+				<p class="os-card-sub" id="os-history-note" style="display:none;margin:8px 0 0"></p>
 			</div>
 		</div>
 	</div>

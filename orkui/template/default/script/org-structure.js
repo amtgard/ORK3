@@ -45,10 +45,10 @@
         if (!m) return '';
         return MONTHS[parseInt(m[2], 10) - 1] + ' ' + parseInt(m[3], 10) + ', ' + m[1];
     }
+    /* The server's org date (OrgStore::Today()), never the browser clock: the
+       server decides who is current, so badges and defaults must agree. */
     function todayIso() {
-        var d = new Date();
-        var mm = String(d.getMonth() + 1), dd = String(d.getDate());
-        return d.getFullYear() + '-' + (mm.length < 2 ? '0' : '') + mm + '-' + (dd.length < 2 ? '0' : '') + dd;
+        return C.today || '';
     }
 
     /* ---------------- messages ---------------- */
@@ -279,6 +279,14 @@
         var title = gid('os-holders-title'), sub = gid('os-holders-sub');
         var toggle = gid('os-view-toggle'), assign = gid('os-assign');
         var area = gid('os-holders-area'), mon = gid('os-monarch');
+        var note = gid('os-history-note');
+        var truncated = !!(n && n.holder_mode !== 'officer' && state.view === 'history' && n.history_truncated);
+        if (note) {
+            note.style.display = truncated ? '' : 'none';
+            note.textContent = truncated
+                ? 'Showing the ' + (n.history || []).length + ' most recently ended terms. Older terms are kept but not listed here.'
+                : '';
+        }
         if (!n) {
             state.selected = 0;
             title.textContent = 'Holders';
@@ -557,23 +565,8 @@
         opts.seat_id = state.selected;
         opts.mundane_id = mid;
         opts.start_date = start;
-        busy(btn, true);
-        post('org_assign', opts).then(function (r) {
-            if (!r.ok) { busy(btn, false); showMsg(msg, r.error || 'The holder could not be assigned.', false); return; }
-            if (!end) {
-                busy(btn, false);
-                closeModal(gid('os-holder-overlay'));
-                pageMsg('Holder assigned.', true);
-                return refresh();
-            }
-            // Assign takes no end date; set it on the new row.
-            return post('org_updateholder', { holder_id: r.id, end_date: end }).then(function (r2) {
-                busy(btn, false);
-                closeModal(gid('os-holder-overlay'));
-                pageMsg(r2.ok ? 'Holder assigned.' : 'Holder assigned, but the end date was not saved: ' + (r2.error || 'unknown error') + ' Edit the holder to set it.', !!r2.ok);
-                return refresh();
-            });
-        });
+        if (end) opts.end_date = end;   // one request: the server validates both dates
+        submit(btn, msg, 'org_assign', opts, 'Holder assigned.', gid('os-holder-overlay'));
     });
 
     var vacateId = 0;

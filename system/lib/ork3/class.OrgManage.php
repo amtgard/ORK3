@@ -45,7 +45,7 @@ class OrgManage
         'officer_role', 'officer_kingdom_id', 'can_edit_subtree', 'public_office', 'contact_email',
     );
 
-    private const HOLDER_ASSIGN_OPTS   = array('contact_mode', 'photo_url', 'bio');
+    private const HOLDER_ASSIGN_OPTS   = array('end_date', 'contact_mode', 'photo_url', 'bio');
     private const HOLDER_UPDATE_FIELDS = array('start_date', 'end_date', 'contact_mode', 'photo_url', 'bio');
 
     /** Officer roles a derived seat may resolve from (v1: kingdom Monarch only). */
@@ -53,8 +53,11 @@ class OrgManage
 
     private const AICOM_SLUG = 'aicom';
 
-    /** Ended terms per seat returned as Forest() history. */
-    private const HISTORY_PER_SEAT = 10;
+    /** Ended terms per seat returned as Forest() history (beyond it: history_truncated). */
+    private const HISTORY_PER_SEAT = 50;
+
+    /** Player identity columns Forest() never returns (the tool shows persona only). */
+    private const FOREST_PRIVATE_KEYS = array('email', 'given_name', 'surname');
 
     /** Free-text fields recorded in the audit only as a "[set:length]" marker. */
     private const AUDIT_FREE_TEXT = array('bio', 'photo_url');
@@ -103,6 +106,15 @@ class OrgManage
         $rights = $this->_rights($actorId);
         // An admin has access even before any seat exists.
         return $rights['admin'] || !empty($rights['attach']);
+    }
+
+    /**
+     * The org "today" (OrgStore::Today()), for the admin page's JS so its
+     * current/scheduled/ended badges follow the same date as the server.
+     */
+    public function Today(): string
+    {
+        return OrgStore::Today();
     }
 
     /* ------------------------------------------------------------------
@@ -271,9 +283,10 @@ class OrgManage
      * ------------------------------------------------------------------ */
 
     /**
-     * Put a player in a manual seat from $startDate (Y-m-d).
+     * Put a player in a manual seat from $startDate (Y-m-d), open-ended unless
+     * $opts['end_date'] (Y-m-d, on/after the start; '' or absent = open) is given.
      *
-     * @param array $opts contact_mode ('none'|'seat'|'personal'), photo_url, bio
+     * @param array $opts end_date, contact_mode ('none'|'seat'|'personal'), photo_url, bio
      */
     public function AssignHolder(int $actorId, int $seatId, int $mundaneId, string $startDate, array $opts): array
     {
@@ -288,21 +301,30 @@ class OrgManage
         if ($mundaneId <= 0) {
             return $this->_deny('Choose a player.');
         }
-        if (!self::_isDate($startDate)) {
+        if (!OrgStore::IsDate($startDate)) {
             return $this->_deny('The start date must be a valid date (YYYY-MM-DD).');
         }
-        // The new term is open-ended from $startDate, so it overlaps any row
-        // for this player on this seat that has no end, or ends on/after it:
-        // that covers a current term and a scheduled (upcoming) one. A term
-        // that ended before $startDate does not block re-assignment.
-        foreach ($this->_store()->_ListHolders(array($seatId), false) as $h) {
-            if ($h['mundane_id'] === $mundaneId && ($h['end_date'] === null || $h['end_date'] >= $startDate)) {
-                return $this->_deny($h['start_date'] > date('Y-m-d')
-                    ? 'That player is already scheduled to hold this seat.'
-                    : 'That player already holds this seat for those dates. End the current term first.');
+        $endDate = null;
+        if (array_key_exists('end_date', $opts)) {
+            $endDate = ($opts['end_date'] === null || trim((string)$opts['end_date']) === '') ? null : trim((string)$opts['end_date']);
+            unset($opts['end_date']);
+        }
+        if ($endDate !== null) {
+            if (!OrgStore::IsDate($endDate)) {
+                return $this->_deny('The end date must be a valid date (YYYY-MM-DD).');
+            }
+            if ($endDate < $startDate) {
+                return $this->_deny('The end date cannot be before the start date.');
             }
         }
+        $overlap = $this->_overlapError($seatId, $mundaneId, $startDate, $endDate, 0);
+        if ($overlap !== null) {
+            return $this->_deny($overlap);
+        }
         $row = array_merge($opts, array('seat_id' => $seatId, 'mundane_id' => $mundaneId, 'start_date' => $startDate));
+        if ($endDate !== null) {
+            $row['end_date'] = $endDate;
+        }
         $id  = $this->_store()->_InsertHolder($row);
         if ($id <= 0) {
             return $this->_deny('The holder could not be saved. Check the player, the start date (YYYY-MM-DD) and the contact mode.');
@@ -310,7 +332,7 @@ class OrgManage
         $this->_audit(
             __FUNCTION__,
             $actorId,
-            array_merge($opts, array('seat_id' => $seatId, 'mundane_id' => $mundaneId, 'start_date' => $startDate)),
+            array_merge($opts, array('seat_id' => $seatId, 'mundane_id' => $mundaneId, 'start_date' => $startDate, 'end_date' => $endDate)),
             'OrgHolder',
             $id,
             null,
@@ -320,7 +342,11 @@ class OrgManage
         return array('ok' => true, 'id' => $id);
     }
 
-    /** Update a holder's dates, contact mode, photo or bio. */
+    /**
+     * Update a holder's dates, contact mode, photo or bio. A date change
+     * (including clearing end_date, i.e. reopening a term) runs the same
+     * overlap rule as AssignHolder(), ignoring the row being edited.
+     */
     public function UpdateHolder(int $actorId, int $holderId, array $fields): array
     {
         $holder = $this->_store()->_GetHolder($holderId);
@@ -341,8 +367,18 @@ class OrgManage
         }
         $start = array_key_exists('start_date', $fields) ? (string)$fields['start_date'] : $holder['start_date'];
         $end   = array_key_exists('end_date', $fields) ? $fields['end_date'] : $holder['end_date'];
-        if ($end !== null && $end !== '' && (string)$end < $start) {
-            return $this->_deny('The end date cannot be before the start date.');
+        $end   = ($end === null || trim((string)$end) === '') ? null : trim((string)$end);
+        if (array_key_exists('start_date', $fields) || array_key_exists('end_date', $fields)) {
+            if (!OrgStore::IsDate($start) || ($end !== null && !OrgStore::IsDate($end))) {
+                return $this->_deny('The dates must be valid dates (YYYY-MM-DD).');
+            }
+            if ($end !== null && $end < $start) {
+                return $this->_deny('The end date cannot be before the start date.');
+            }
+            $overlap = $this->_overlapError($holder['seat_id'], $holder['mundane_id'], $start, $end, $holderId);
+            if ($overlap !== null) {
+                return $this->_deny($overlap);
+            }
         }
         if (!$this->_store()->_UpdateHolder($holderId, $fields)) {
             return $this->_deny('The holder could not be saved. Check the dates (YYYY-MM-DD) and the contact mode.');
@@ -563,9 +599,11 @@ class OrgManage
      * Each node: the seat row plus editable, can_add_children, holders
      * (manual seats: current holders, then scheduled ones whose start_date is
      * still ahead; each row carries `scheduled` bool), history (manual seats:
-     * up to HISTORY_PER_SEAT ended terms, most recently ended first), monarch
+     * up to HISTORY_PER_SEAT ended terms, most recently ended first),
+     * history_truncated (more ended terms exist than were returned), monarch
      * (officer seats: the resolved Monarch, read-only, or null when vacant)
-     * and children. Holder email and real names are included for admins only.
+     * and children. Holder email and real names (given_name, surname) are
+     * NEVER included, for any caller: the tool shows persona only.
      */
     public function Forest(int $actorId, array $scope): array
     {
@@ -593,20 +631,23 @@ class OrgManage
                 $hasOfficer = true;
             }
         }
-        // "Current" comes from the store (its CURDATE rule); every other row is
-        // either scheduled (not started yet) or ended. A non-current row with
-        // no end date, or one starting after today, can only be scheduled.
+        // "Current" comes from the store (its OrgStore::Today() rule); every
+        // other row is either scheduled (not started yet) or ended. A
+        // non-current row with no end date, or one starting after today, can
+        // only be scheduled. Both use the same today.
         $currentIds = array();
         foreach ($this->_store()->_ListHolders($manualIds, true) as $h) {
             $currentIds[$h['holder_id']] = true;
         }
-        $today     = date('Y-m-d');
+        $today     = OrgStore::Today();
         $holders   = array();
         $scheduled = array();
         $history   = array();
+        $truncated = array();
         foreach ($this->_store()->_ListHolders($manualIds, false) as $h) {
-            if (!$admin) {
-                unset($h['email'], $h['given_name'], $h['surname']);
+            // Nothing in the tool shows them: never return them, for anyone.
+            foreach (self::FOREST_PRIVATE_KEYS as $k) {
+                unset($h[$k]);
             }
             if (isset($currentIds[$h['holder_id']])) {
                 $h['scheduled'] = false;
@@ -625,7 +666,8 @@ class OrgManage
             usort($list, function ($a, $b) {
                 return array($b['end_date'], $b['holder_id']) <=> array($a['end_date'], $a['holder_id']);
             });
-            $history[$sid] = array_slice($list, 0, self::HISTORY_PER_SEAT);
+            $truncated[$sid] = count($list) > self::HISTORY_PER_SEAT;
+            $history[$sid]   = array_slice($list, 0, self::HISTORY_PER_SEAT);
         }
         $monarchs = $hasOfficer ? $this->_store()->_ActiveKingdomMonarchs() : array();
 
@@ -638,6 +680,7 @@ class OrgManage
             $s['can_add_children'] = $s['holder_mode'] === 'manual' && isset($rights['attach'][$id]);
             $s['holders']          = $holders[$id] ?? array();
             $s['history']          = $history[$id] ?? array();
+            $s['history_truncated'] = $truncated[$id] ?? false;
             $s['monarch']          = null;
             if ($s['holder_mode'] === 'officer') {
                 $m = $s['officer_kingdom_id'] !== null ? ($monarchs[$s['officer_kingdom_id']] ?? null) : null;
@@ -917,9 +960,39 @@ class OrgManage
         return array('seat' => $seat);
     }
 
-    private static function _isDate(string $v): bool
+    /**
+     * One player may not hold one seat twice at once. Terms are inclusive
+     * date ranges (end null = open-ended); [s1,e1] and [s2,e2] overlap when
+     * s1 <= e2 and s2 <= e1. Other players' rows never count, and the row
+     * being edited ($excludeHolderId) is ignored. A term that ended before
+     * $start (or starts after $end) does not block.
+     *
+     * @return string|null why the term is refused, or null when it is free
+     */
+    private function _overlapError(int $seatId, int $mundaneId, string $start, ?string $end, int $excludeHolderId)
     {
-        return (bool)preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $v, $m) && checkdate((int)$m[2], (int)$m[3], (int)$m[1]);
+        foreach ($this->_store()->_ListHolders(array($seatId), false) as $h) {
+            if ($h['mundane_id'] !== $mundaneId || $h['holder_id'] === $excludeHolderId) {
+                continue;
+            }
+            $startsInTime = $end === null || $h['start_date'] <= $end;
+            $endsInTime   = $h['end_date'] === null || $h['end_date'] >= $start;
+            if (!$startsInTime || !$endsInTime) {
+                continue;
+            }
+            $span = $this->_fmtDate($h['start_date']) . ' to ' . ($h['end_date'] === null ? 'open-ended' : $this->_fmtDate($h['end_date']));
+            if ($h['start_date'] > OrgStore::Today()) {
+                return 'That player is already scheduled to hold this seat (' . $span . '); those dates overlap it.';
+            }
+            return 'Those dates overlap this player\'s other term in this seat (' . $span . '). End or adjust that term first.';
+        }
+        return null;
+    }
+
+    private function _fmtDate(string $ymd): string
+    {
+        $t = strtotime($ymd);
+        return $t === false ? $ymd : date('M j, Y', $t);
     }
 
     private function _deny(string $message): array

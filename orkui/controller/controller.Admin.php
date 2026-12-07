@@ -2541,19 +2541,21 @@ class Controller_Admin extends Controller
             'OrgForest'   => self::org_strip_emails($org->forest($uid, $scope)),
             'OrgBodies'   => $org->bodies($uid, $scope),
             'OrgKingdoms' => $org->officer_kingdoms($uid),
+            'OrgToday'    => (string)$org->today(),
         ];
     }
 
     /**
-     * The admin tool never shows player emails, so they never reach the page
-     * or the org_forest JSON (Forest() includes them for admins).
+     * The admin tool never shows player emails or real names. OrgManage::
+     * Forest() already omits them for every caller; this strip is defense in
+     * depth so they can never reach the page or the org_forest JSON.
      */
     private static function org_strip_emails(array $nodes): array
     {
         foreach ($nodes as $i => $n) {
             foreach (['holders', 'history'] as $k) {
                 foreach (($n[$k] ?? []) as $j => $h) {
-                    unset($nodes[$i][$k][$j]['email']);
+                    unset($nodes[$i][$k][$j]['email'], $nodes[$i][$k][$j]['given_name'], $nodes[$i][$k][$j]['surname']);
                 }
             }
             if (!empty($n['children'])) {
@@ -2639,7 +2641,7 @@ class Controller_Admin extends Controller
                 return $org->delete_seat($uid, $int('seat_id'));
 
             case 'org_assign':
-                return $org->assign_holder($uid, $int('seat_id'), $int('mundane_id'), $str('start_date'), $pick(['contact_mode', 'photo_url', 'bio']));
+                return $org->assign_holder($uid, $int('seat_id'), $int('mundane_id'), $str('start_date'), $pick(['end_date', 'contact_mode', 'photo_url', 'bio']));
 
             case 'org_updateholder':
                 return $org->update_holder($uid, $int('holder_id'), $pick(['start_date', 'end_date', 'contact_mode', 'photo_url', 'bio']));

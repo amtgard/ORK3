@@ -326,7 +326,7 @@ final class OrgManageTest extends TestCase
         $this->assertDenied($this->manage->SaveSeat($former, ['seat_id' => $this->seat['team'], 'title' => 'Former']));
 
         $outgoing = $this->fixture->createPlayer('outgoing');
-        $this->hold($this->seat['ed'], $outgoing, '2019-01-01', date('Y-m-d'));
+        $this->hold($this->seat['ed'], $outgoing, '2019-01-01', OrgStore::Today());
         $this->assertContains($this->seat['team'], $this->manage->EditableSeatIds($outgoing), 'end_date today is still current');
 
         // Holding an unflagged seat grants nothing.
@@ -344,7 +344,7 @@ final class OrgManageTest extends TestCase
         $this->assertSame('Team', $this->title($this->seat['team']));
 
         $today = $this->fixture->createPlayer('today');
-        $this->hold($this->seat['ed'], $today, date('Y-m-d'));
+        $this->hold($this->seat['ed'], $today, OrgStore::Today());
         $this->assertContains($this->seat['team'], $this->manage->EditableSeatIds($today), 'start_date today is current');
 
         // A seat whose only holder is scheduled: not "current", but its holder row
@@ -675,7 +675,11 @@ final class OrgManageTest extends TestCase
             $this->assertTrue($node['editable']);
         }
         $this->assertSame($this->outsider, $adminNodes[$this->seat['team']]['holders'][0]['mundane_id']);
-        $this->assertArrayHasKey('email', $adminNodes[$this->seat['team']]['holders'][0], 'admin tool sees emails');
+        foreach (['email', 'given_name', 'surname'] as $k) {
+            $this->assertArrayNotHasKey($k, $adminNodes[$this->seat['team']]['holders'][0], 'Forest never returns ' . $k);
+        }
+        $this->assertStringNotContainsString('@', json_encode($adminForest));
+        $this->assertStringNotContainsString('Givenoutsider', json_encode($adminForest));
 
         $delegateForest = $this->manage->Forest($this->delegate, $scope);
         $expected = [$this->seat['ed'], $this->seat['ad'], $this->seat['team']];
@@ -723,10 +727,11 @@ final class OrgManageTest extends TestCase
 
         $curId = $this->hold($this->seat['team'], $current, '2020-01-01');
         $incId = $this->hold($this->seat['team'], $incoming, $tomorrow);
-        // 12 ended terms: only the 10 most recent come back, newest first.
+        // 52 ended terms: only the 50 most recent come back, newest first,
+        // and the seat says its history was truncated.
         $ended = [];
-        for ($i = 1; $i <= 12; $i++) {
-            $y = 2000 + $i;
+        for ($i = 1; $i <= 51; $i++) {
+            $y = 1950 + $i;
             $ended[$y] = $this->hold($this->seat['team'], $past, $y . '-01-01', $y . '-06-30');
         }
         $lastEnded = $this->hold($this->seat['team'], $this->outsider, '2024-01-01', $yesterday);
@@ -742,19 +747,26 @@ final class OrgManageTest extends TestCase
         $this->assertTrue($byId[$incId]['scheduled']);
 
         $history = array_column($team['history'], 'holder_id');
-        $this->assertCount(10, $history, 'history is capped per seat');
+        $this->assertCount(50, $history, 'history is capped per seat');
+        $this->assertTrue($team['history_truncated'], 'the cap is reported, not silent');
         $this->assertSame($lastEnded, $history[0], 'most recently ended first');
-        $this->assertSame($ended[2012], $history[1]);
-        $this->assertNotContains($ended[2001], $history);
-        $this->assertNotContains($ended[2002], $history);
+        $this->assertSame($ended[2001], $history[1]);
+        $this->assertNotContains($ended[1951], $history);
+        $this->assertNotContains($ended[1952], $history);
+        $this->assertContains($ended[1953], $history);
         $this->assertSame([], $nodes[$this->seat['ad']]['history']);
-        $this->assertArrayHasKey('email', $team['history'][0], 'admins see full rows');
+        $this->assertFalse($nodes[$this->seat['ad']]['history_truncated']);
+        foreach (['email', 'given_name', 'surname'] as $k) {
+            $this->assertArrayNotHasKey($k, $team['history'][0], 'not even admins get ' . $k);
+            $this->assertArrayNotHasKey($k, $team['holders'][0], 'not even admins get ' . $k);
+        }
 
         // Delegate view: same shape, no emails or real names anywhere.
         $dNodes = $this->flatNodes($this->manage->Forest($this->delegate, $scope));
         $dTeam = $dNodes[$this->seat['team']];
         $this->assertCount(2, $dTeam['holders']);
-        $this->assertCount(10, $dTeam['history']);
+        $this->assertCount(50, $dTeam['history']);
+        $this->assertTrue($dTeam['history_truncated']);
         $this->assertArrayNotHasKey('email', $dTeam['history'][0]);
         $this->assertArrayNotHasKey('given_name', $dTeam['history'][0]);
         $this->assertArrayNotHasKey('surname', $dTeam['holders'][1]);
@@ -764,7 +776,7 @@ final class OrgManageTest extends TestCase
     public function testAssignHolderRejectsDuplicateCurrentOrUpcomingAssignment(): void
     {
         $p = $this->fixture->createPlayer('dup');
-        $today = date('Y-m-d');
+        $today = OrgStore::Today();
         $future = date('Y-m-d', strtotime('+30 days'));
 
         $this->assertOk($this->manage->AssignHolder($this->admin, $this->seat['team'], $p, $today, []));
@@ -792,6 +804,62 @@ final class OrgManageTest extends TestCase
         $this->assertOk($this->manage->AssignHolder($this->admin, $this->seat['treasurer'], $p, $today, []));
 
         $this->assertDenied($this->manage->AssignHolder($this->admin, $this->seat['team'], $this->outsider, 'not-a-date', []));
+    }
+
+    public function testUpdateHolderRejectsReopeningAnOverlappingTerm(): void
+    {
+        // An old ended term and the player's newer current term on the same seat.
+        $p = $this->fixture->createPlayer('reopen');
+        $old = $this->hold($this->seat['team'], $p, '2019-01-01', '2019-12-31');
+        $cur = $this->hold($this->seat['team'], $p, '2020-01-01');
+
+        // "Clear end date" on the old term would make two open rows: rejected.
+        $r = $this->manage->UpdateHolder($this->admin, $old, ['end_date' => '']);
+        $this->assertDenied($r, 'reopen overlaps the current term');
+        $this->assertStringContainsString('overlap', $r['error']);
+        $this->assertSame('2019-12-31', $this->store->_GetHolder($old)['end_date']);
+
+        // Stretching the old term into the current one is rejected too.
+        $this->assertDenied($this->manage->UpdateHolder($this->admin, $old, ['end_date' => '2020-06-30']));
+        $this->assertDenied($this->manage->UpdateHolder($this->delegate, $old, ['start_date' => '2019-01-01', 'end_date' => '']));
+
+        // A row never overlaps itself: editing the current term's dates is fine.
+        $this->assertOk($this->manage->UpdateHolder($this->admin, $cur, ['start_date' => '2020-02-01']));
+        // Bio-only edits are unaffected.
+        $this->assertOk($this->manage->UpdateHolder($this->admin, $old, ['bio' => 'Old term notes']));
+        $this->assertOk($this->manage->UpdateHolder($this->admin, $old, ['end_date' => '2020-01-31']), 'ends before the edited current term starts');
+
+        // Reopening with no other term for THAT player is allowed (the other
+        // player's current term on the same seat is not an overlap).
+        $q = $this->fixture->createPlayer('reopenok');
+        $lone = $this->hold($this->seat['team'], $q, '2019-01-01', '2019-12-31');
+        $this->assertOk($this->manage->UpdateHolder($this->admin, $lone, ['end_date' => '']));
+        $this->assertNull($this->store->_GetHolder($lone)['end_date']);
+        $this->assertContains($lone, array_column($this->store->_ListHolders([$this->seat['team']], true), 'holder_id'));
+    }
+
+    public function testAssignHolderAcceptsAnEndDate(): void
+    {
+        $p = $this->fixture->createPlayer('assignend');
+        $today = OrgStore::Today();
+        $r = $this->manage->AssignHolder($this->admin, $this->seat['team'], $p, '2018-01-01', ['end_date' => '2018-12-31', 'contact_mode' => 'seat']);
+        $this->assertOk($r);
+        $row = $this->store->_GetHolder($r['id']);
+        $this->assertSame('2018-12-31', $row['end_date'], 'one request stores the end date');
+        $this->assertSame('seat', $row['contact_mode']);
+
+        $this->assertDenied($this->manage->AssignHolder($this->admin, $this->seat['team'], $p, '2017-01-01', ['end_date' => '2016-12-31']), 'end before start');
+        $this->assertDenied($this->manage->AssignHolder($this->admin, $this->seat['team'], $p, '2017-01-01', ['end_date' => 'soon']), 'invalid end');
+        $this->assertDenied($this->manage->AssignHolder($this->admin, $this->seat['team'], $p, '2018-06-01', ['end_date' => '2019-06-30']), 'overlaps the 2018 term');
+
+        // A bounded term may sit before a scheduled one; one running into it may not.
+        $future = date('Y-m-d', strtotime('+30 days'));
+        $this->assertOk($this->manage->AssignHolder($this->admin, $this->seat['ad'], $p, $future, []));
+        $this->assertDenied($this->manage->AssignHolder($this->admin, $this->seat['ad'], $p, $today, ['end_date' => date('Y-m-d', strtotime('+40 days'))]));
+        $this->assertOk($this->manage->AssignHolder($this->admin, $this->seat['ad'], $p, $today, ['end_date' => date('Y-m-d', strtotime('+10 days'))]));
+        // An empty end_date means open-ended, as before.
+        $this->assertOk($this->manage->AssignHolder($this->admin, $this->seat['treasurer'], $p, $today, ['end_date' => '']));
+        $this->assertCount(1, $this->store->_ListHolders([$this->seat['treasurer']], true));
     }
 
     public function testOwnConsentReadsOnlyTheCaller(): void

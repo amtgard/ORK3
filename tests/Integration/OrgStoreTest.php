@@ -224,6 +224,27 @@ final class OrgStoreTest extends TestCase
         $this->assertSame([], $this->store->_ListHolders([], true));
     }
 
+    /**
+     * One source of "today": the app date (PHP, app timezone). CURDATE() runs
+     * in the DB's timezone (UTC) and made tomorrow's holders current after
+     * 18:00 Chicago, so no org lib may use it in code.
+     */
+    public function testOrgLibsUseTheAppDateNotDbCurdate(): void
+    {
+        $this->assertSame(date('Y-m-d'), OrgStore::Today());
+        foreach (['OrgStore', 'OrgManage', 'OrgPublic'] as $class) {
+            $code = '';
+            foreach (token_get_all((string) file_get_contents(ORK3_ROOT . '/system/lib/ork3/class.' . $class . '.php')) as $t) {
+                if (is_array($t) && in_array($t[0], [T_COMMENT, T_DOC_COMMENT], true)) {
+                    continue;
+                }
+                $code .= is_array($t) ? $t[1] : $t;
+            }
+            $this->assertStringNotContainsStringIgnoringCase('CURDATE', $code, $class);
+            $this->assertStringNotContainsStringIgnoringCase('CURRENT_DATE', $code, $class);
+        }
+    }
+
     public function testEndedHolderExcludedFromCurrentOnly(): void
     {
         $bodyId = $this->makeBody();
@@ -237,8 +258,8 @@ final class OrgStoreTest extends TestCase
         $hToday = $this->store->_InsertHolder(['seat_id' => $seat, 'mundane_id' => $today, 'start_date' => '2025-01-01']);
 
         $this->assertTrue($this->store->_EndHolder($hOld, '2024-12-31'));
-        // Ending today still counts as current (end_date >= CURDATE()).
-        $this->assertTrue($this->store->_EndHolder($hToday, date('Y-m-d')));
+        // Ending today still counts as current (end_date >= OrgStore::Today()).
+        $this->assertTrue($this->store->_EndHolder($hToday, OrgStore::Today()));
         $this->assertFalse($this->store->_EndHolder($hNew, 'not-a-date'));
 
         $current = array_column($this->store->_ListHolders([$seat], true), 'holder_id');

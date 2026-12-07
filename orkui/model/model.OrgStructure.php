@@ -43,6 +43,11 @@ class Model_OrgStructure extends Model
 
     /* ---- admin tool ---- */
 
+    public function today()
+    {
+        return $this->OrgManage->Today();
+    }
+
     public function forest($actorId, array $scope = array('type' => 'global', 'id' => 0))
     {
         return $this->OrgManage->Forest((int)$actorId, $scope);

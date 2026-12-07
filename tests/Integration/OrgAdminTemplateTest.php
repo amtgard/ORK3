@@ -27,6 +27,8 @@ final class OrgAdminTemplateTest extends TestCase
         ];
         if ($withEmail) {
             $holder['email'] = 'secret.person@example.com';
+            $holder['given_name'] = 'Secretgiven';
+            $holder['surname'] = 'Secretsur';
         }
         $child = [
             'seat_id' => 2, 'id' => 2, 'parent_id' => 1, 'parent_seat_id' => 1, 'body_id' => 3, 'title' => 'Treasurer',
@@ -51,10 +53,22 @@ final class OrgAdminTemplateTest extends TestCase
         $OrgBodies = [['body_id' => 3, 'scope_type' => 'global', 'scope_id' => 0, 'name' => 'Board', 'slug' => 'board', 'sort' => 0]];
         $OrgKingdoms = $admin ? [['kingdom_id' => 9, 'name' => 'Test Kingdom']] : [];
         $OrgCsrf = 'tok"en<';
+        $OrgToday = '2031-02-03';
         ob_start();
         include DIR_TEMPLATE . 'revised-frontend/Admin_orgstructure.tpl';
 
         return (string) ob_get_clean();
+    }
+
+    public function testConfigCarriesTheServerTodayForTheJs(): void
+    {
+        $html = $this->render(true, $this->forest(false));
+        $this->assertStringContainsString('"today":"2031-02-03"', $html, 'JS gets the server date, not the browser one');
+
+        $js = (string) file_get_contents(DIR_TEMPLATE . 'default/script/org-structure.js');
+        $this->assertStringContainsString('C.today', $js);
+        $this->assertStringNotContainsString('new Date()', $js, 'no browser clock for org dates');
+        $this->assertStringContainsString('history_truncated', $js, 'the history cap is shown');
     }
 
     public function testControllerStripsHolderEmails(): void
@@ -63,6 +77,8 @@ final class OrgAdminTemplateTest extends TestCase
         $m->setAccessible(true);
         $out = $m->invoke(null, $this->forest(true));
         $this->assertStringNotContainsString('secret.person@example.com', json_encode($out));
+        $this->assertStringNotContainsString('Secretgiven', json_encode($out), 'defense in depth: real names stripped too');
+        $this->assertStringNotContainsString('Secretsur', json_encode($out));
         $this->assertSame('Sir "Quote" <Tag>', $out[0]['children'][0]['holders'][0]['persona'], 'other fields kept');
     }
 

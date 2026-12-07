@@ -123,7 +123,7 @@ final class OrgAdminAjaxTest extends TestCase
         foreach ([
             'can_admin', 'editable_seat_ids', 'has_tool_access', 'forest', 'save_body', 'save_seat', 'move_seat',
             'delete_seat', 'assign_holder', 'update_holder', 'vacate_holder', 'sync_kingdom_seats',
-            'set_own_consent', 'own_consent', 'public_roster', 'public_chart', 'seats_for_player', 'org_version',
+            'set_own_consent', 'own_consent', 'today', 'public_roster', 'public_chart', 'seats_for_player', 'org_version',
         ] as $m) {
             $this->assertTrue(method_exists(Model_OrgStructure::class, $m), "Model_OrgStructure::$m");
         }
@@ -176,6 +176,61 @@ final class OrgAdminAjaxTest extends TestCase
         $this->assertTrue($a['OrgIsAdmin']);
     }
 
+    /**
+     * Neither the org_forest JSON nor the page data ever carries a holder's
+     * email, given name or surname, even for an ORK admin.
+     */
+    public function testForestPayloadsNeverCarryEmailsOrRealNames(): void
+    {
+        $p = $this->fixture->createPlayer('ajprivate');
+        $this->fixture->updatePlayer($p, [
+            'email' => 'zz.private.holder.4417@example.org',
+            'given_name' => 'Quillonia',
+            'surname' => 'Farthingworth',
+        ]);
+        $this->assertGreaterThan(0, $this->store->_InsertHolder(['seat_id' => $this->seat['team'], 'mundane_id' => $p, 'start_date' => '2020-01-01']));
+        $this->assertGreaterThan(0, $this->store->_InsertHolder(['seat_id' => $this->seat['ad'], 'mundane_id' => $p, 'start_date' => '2018-01-01', 'end_date' => '2018-12-31']));
+
+        // org_page_data reads the GLOBAL scope: put the same player in a global seat.
+        $gBody = $this->store->_SaveBody(['scope_type' => 'global', 'scope_id' => 0, 'name' => 'T3ORG private body', 'slug' => 't3org-private-' . bin2hex(random_bytes(4))]);
+        $this->assertGreaterThan(0, $gBody);
+        $this->fixture->trackBody($gBody);
+        $gSeat = $this->store->_InsertSeat(['body_id' => $gBody, 'title' => 'T3ORG private seat']);
+        $this->assertGreaterThan(0, $gSeat);
+        $this->assertGreaterThan(0, $this->store->_InsertHolder(['seat_id' => $gSeat, 'mundane_id' => $p, 'start_date' => '2020-01-01']));
+
+        $forest = $this->ajax($this->admin, 'org_forest', $this->scopePost());
+        $page = Controller_Admin::org_page_data($this->org, $this->admin);
+        $this->assertIsArray($page);
+        $delegateForest = $this->ajax($this->delegate, 'org_forest', $this->scopePost());
+        foreach (['org_forest' => $forest, 'org_page_data' => $page, 'delegate org_forest' => $delegateForest] as $label => $payload) {
+            $json = (string) json_encode($payload);
+            $this->assertStringContainsString('T3ORG ajprivate', $json, $label . ' shows the persona');
+            foreach (['zz.private.holder.4417@example.org', 'Quillonia', 'Farthingworth'] as $secret) {
+                $this->assertStringNotContainsString($secret, $json, $label . ' leaks ' . $secret);
+            }
+            $this->assertStringNotContainsString('"email"', $json, $label);
+            $this->assertStringNotContainsString('"given_name"', $json, $label);
+            $this->assertStringNotContainsString('"surname"', $json, $label);
+        }
+    }
+
+    public function testPageDataCarriesTheServerToday(): void
+    {
+        $page = Controller_Admin::org_page_data($this->org, $this->admin);
+        $this->assertSame(OrgStore::Today(), $page['OrgToday']);
+    }
+
+    public function testAssignForwardsAnEndDateInOneRequest(): void
+    {
+        $r = $this->ajax($this->admin, 'org_assign', [
+            'seat_id' => (string) $this->seat['team'], 'mundane_id' => (string) $this->outsider,
+            'start_date' => '2018-01-01', 'end_date' => '2018-12-31', 'contact_mode' => 'none',
+        ]);
+        $this->assertTrue($r['ok'], json_encode($r));
+        $this->assertSame('2018-12-31', $this->store->_GetHolder($r['id'])['end_date']);
+    }
+
     public function testPageActionExistsAndRedirectsToAdmin(): void
     {
         $this->assertTrue(method_exists(Controller_Admin::class, 'orgstructure'));
@@ -211,7 +266,7 @@ final class OrgAdminAjaxTest extends TestCase
         foreach ([
             'org_forest' => $this->scopePost(),
             'org_saveseat' => ['seat_id' => (string) $this->seat['team'], 'title' => 'Hacked'],
-            'org_assign' => ['seat_id' => (string) $this->seat['team'], 'mundane_id' => (string) $this->outsider, 'start_date' => date('Y-m-d')],
+            'org_assign' => ['seat_id' => (string) $this->seat['team'], 'mundane_id' => (string) $this->outsider, 'start_date' => OrgStore::Today()],
             'org_deleteseat' => ['seat_id' => (string) $this->seat['team']],
         ] as $action => $post) {
             $r = $this->ajax($this->outsider, $action, $post);
@@ -244,17 +299,17 @@ final class OrgAdminAjaxTest extends TestCase
 
         $assign = $this->ajax($this->delegate, 'org_assign', [
             'seat_id' => (string) $this->seat['team'], 'mundane_id' => (string) $this->outsider,
-            'start_date' => date('Y-m-d'), 'contact_mode' => 'seat',
+            'start_date' => OrgStore::Today(), 'contact_mode' => 'seat',
         ]);
         $this->assertTrue($assign['ok'], json_encode($assign));
         $sibAssign = $this->ajax($this->delegate, 'org_assign', [
-            'seat_id' => (string) $this->seat['treasurer'], 'mundane_id' => (string) $this->outsider, 'start_date' => date('Y-m-d'),
+            'seat_id' => (string) $this->seat['treasurer'], 'mundane_id' => (string) $this->outsider, 'start_date' => OrgStore::Today(),
         ]);
         $this->assertFalse($sibAssign['ok']);
 
         $upd = $this->ajax($this->delegate, 'org_updateholder', ['holder_id' => (string) $assign['id'], 'bio' => 'Hi']);
         $this->assertTrue($upd['ok'], json_encode($upd));
-        $vac = $this->ajax($this->delegate, 'org_vacate', ['holder_id' => (string) $assign['id'], 'end_date' => date('Y-m-d')]);
+        $vac = $this->ajax($this->delegate, 'org_vacate', ['holder_id' => (string) $assign['id'], 'end_date' => OrgStore::Today()]);
         $this->assertTrue($vac['ok'], json_encode($vac));
 
         $move = $this->ajax($this->delegate, 'org_moveseat', ['seat_id' => (string) $this->seat['team'], 'parent_seat_id' => (string) $add['id']]);
@@ -293,17 +348,17 @@ final class OrgAdminAjaxTest extends TestCase
         $this->assertSame(1, $this->store->_GetSeat($this->seat['treasurer'])['can_edit_subtree']);
 
         $assign = $this->ajax($this->admin, 'org_assign', [
-            'seat_id' => (string) $this->seat['treasurer'], 'mundane_id' => (string) $this->outsider, 'start_date' => date('Y-m-d'),
+            'seat_id' => (string) $this->seat['treasurer'], 'mundane_id' => (string) $this->outsider, 'start_date' => OrgStore::Today(),
         ]);
         $this->assertTrue($assign['ok'], json_encode($assign));
         $dup = $this->ajax($this->admin, 'org_assign', [
-            'seat_id' => (string) $this->seat['treasurer'], 'mundane_id' => (string) $this->outsider, 'start_date' => date('Y-m-d'),
+            'seat_id' => (string) $this->seat['treasurer'], 'mundane_id' => (string) $this->outsider, 'start_date' => OrgStore::Today(),
         ]);
         $this->assertFalse($dup['ok'], 'duplicate assignment');
 
         $end = $this->ajax($this->admin, 'org_updateholder', ['holder_id' => (string) $assign['id'], 'end_date' => '']);
         $this->assertTrue($end['ok'], json_encode($end));
-        $this->assertTrue($this->ajax($this->admin, 'org_vacate', ['holder_id' => (string) $assign['id'], 'end_date' => date('Y-m-d')])['ok']);
+        $this->assertTrue($this->ajax($this->admin, 'org_vacate', ['holder_id' => (string) $assign['id'], 'end_date' => OrgStore::Today()])['ok']);
 
         $this->assertTrue($this->ajax($this->admin, 'org_moveseat', ['seat_id' => (string) $this->seat['team'], 'parent_seat_id' => '0'])['ok'], 'admin makes a root');
         $this->assertNull($this->store->_GetSeat($this->seat['team'])['parent_seat_id']);

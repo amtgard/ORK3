@@ -433,7 +433,7 @@ final class OrgPublicTest extends TestCase
         $today = $this->fixture->createPlayer('todayherald');
         $this->hold($seat, $future, [], date('Y-m-d', strtotime('+1 day')));
         $this->hold($soon, $future, [], date('Y-m-d', strtotime('+30 days')));
-        $this->hold($seat, $today, [], date('Y-m-d'));
+        $this->hold($seat, $today, [], OrgStore::Today());
 
         $seats = $this->seatsByTitle($this->roster());
         $this->assertSame(['T3ORG todayherald'], array_column($seats['Herald']['holders'], 'primary'), 'start today is current');

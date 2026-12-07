@@ -25,8 +25,11 @@
  *     the row back; GetLastInsertId() is cross-checked, not trusted.
  *   - Ints are cast, enums and dates validated; strings are bound params.
  *
- * "Current holder" = start_date <= CURDATE() AND (end_date IS NULL OR end_date >= CURDATE()):
+ * "Current holder" = start_date <= today AND (end_date IS NULL OR end_date >= today):
  * a holder scheduled to start in the future is NOT current (not public, no rights).
+ * "today" is ALWAYS OrgStore::Today() (the app timezone), bound as a parameter;
+ * never the DB's CURDATE(), which runs in another timezone (UTC) and would make
+ * tomorrow's holders current in the evening.
  *************************************************************************/
 
 class OrgStore extends Ork3
@@ -35,7 +38,8 @@ class OrgStore extends Ork3
     private const HOLDER_MODES  = array('manual', 'officer');
     private const CONTACT_MODES = array('none', 'seat', 'personal');
 
-    private const CURRENT_SQL = '(h.start_date <= CURDATE() AND (h.end_date IS NULL OR h.end_date >= CURDATE()))';
+    /** Bind with _bindToday() after Clear(). Two names: each named param is bound once. */
+    private const CURRENT_SQL = '(h.start_date <= :org_today_s AND (h.end_date IS NULL OR h.end_date >= :org_today_e))';
 
     /** Seat columns a caller may write, with their type: int|?int|str|?str|scope|mode|bool. */
     private const SEAT_COLUMNS = array(
@@ -65,6 +69,26 @@ class OrgStore extends Ork3
     public function __construct()
     {
         parent::__construct();
+    }
+
+    /**
+     * THE org "today" (Y-m-d, app timezone): the single source for the
+     * current-holder rule, the admin tool's scheduled/history split, holder
+     * validation messages and the admin page's JS. Never mix in CURDATE() or
+     * the browser's date.
+     */
+    public static function Today(): string
+    {
+        return date('Y-m-d');
+    }
+
+    /** A Y-m-d string that is a real calendar date. Shared with OrgManage. */
+    public static function IsDate($v): bool
+    {
+        if (!is_string($v) || !preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $v, $m)) {
+            return false;
+        }
+        return checkdate((int)$m[2], (int)$m[3], (int)$m[1]);
     }
 
     /* ------------------------------------------------------------------
@@ -341,6 +365,9 @@ class OrgStore extends Ork3
             . ($currentOnly ? ' AND ' . self::CURRENT_SQL : '')
             . ' ORDER BY h.seat_id ASC, h.start_date ASC, h.holder_id ASC';
         $this->db->Clear();
+        if ($currentOnly) {
+            $this->_bindToday();
+        }
         $out = array();
         foreach ($this->_eachRow($this->db->DataSet($sql)) as $r) {
             $out[] = array(
@@ -436,7 +463,7 @@ class OrgStore extends Ork3
     /** Set a holder's end_date (Y-m-d). */
     public function _EndHolder(int $id, string $endDate)
     {
-        if (!$this->_validDate($endDate)) {
+        if (!self::IsDate($endDate)) {
             return false;
         }
         return $this->_UpdateHolder($id, array('end_date' => $endDate));
@@ -454,6 +481,7 @@ class OrgStore extends Ork3
         }
         $this->db->Clear();
         $this->db->mundane_id = $mundaneId;
+        $this->_bindToday();
         $out = array();
         foreach ($this->_eachRow($this->db->DataSet(
             'SELECT DISTINCT h.seat_id FROM ' . DB_PREFIX . 'org_holder h'
@@ -477,6 +505,7 @@ class OrgStore extends Ork3
         }
         $this->db->Clear();
         $this->db->mundane_id = $mundaneId;
+        $this->_bindToday();
         $out = array();
         foreach ($this->_eachRow($this->db->DataSet(
             'SELECT s.seat_id, s.title, b.name AS body_name, MAX(m.restricted) AS restricted'
@@ -719,12 +748,12 @@ class OrgStore extends Ork3
         return array_values($out);
     }
 
-    private function _validDate($v)
+    /** Bind CURRENT_SQL's today parameters (call after Clear()). */
+    private function _bindToday()
     {
-        if (!is_string($v) || !preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $v, $m)) {
-            return false;
-        }
-        return checkdate((int)$m[2], (int)$m[3], (int)$m[1]);
+        $today = self::Today();
+        $this->db->org_today_s = $today;
+        $this->db->org_today_e = $today;
     }
 
     private function _validConsent($v)
@@ -783,7 +812,7 @@ class OrgStore extends Ork3
                     $out[$col] = (string)$v;
                     break;
                 case 'date':
-                    if (!$this->_validDate($v)) {
+                    if (!self::IsDate($v)) {
                         return null;
                     }
                     $out[$col] = (string)$v;
