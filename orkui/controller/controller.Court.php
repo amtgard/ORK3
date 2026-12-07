@@ -151,7 +151,14 @@ class Controller_Court extends Controller
         }
         $this->scope_breadcrumb((int)$court['KingdomId'], (int)$court['ParkId'], (string)$court['KingdomName'], (string)$court['ParkName'], true);
 
+        // default.theme prints this into <title> unescaped.
+        $this->data['page_title'] = htmlspecialchars($this->Court->plan_page_title($court['Name']), ENT_QUOTES);
+
         $courtAwards  = $this->Court->get_court_awards($court_id, $uid);
+        // Per-line ScrolleryPrintable: the scroll dropdown disables Scrollery Print
+        // for an award Scrollery cannot print.
+        $this->load_model('Scrollery');
+        $courtAwards  = $this->Scrollery->flag_printable_court_lines($courtAwards, (int)$court['KingdomId']);
         // Non-award line items that share the running order with the awards.
         $courtNotes   = $this->Court->get_court_notes($court_id);
         $pendingRecs  = $this->Court->get_pending_recommendations($court['KingdomId'], $court['ParkId'], $uid, $court_id, (string)$this->session->token);
@@ -229,15 +236,26 @@ class Controller_Court extends Controller
         // Same awards grouped by slug, so the Grant modal can tell the officer when
         // the recipient already holds the equivalent ladder in another kingdom --
         // informational only, it changes no default. See Award::pseudoLadderSiblings.
-        $this->data['PseudoLadderSiblings'] = (new Award())->pseudoLadderSiblings();
+        $this->load_model('Award');
+        $this->data['PseudoLadderSiblings'] = $this->Award->pseudo_ladder_siblings();
         $this->data['StatusFlow']   = $statusFlow;
+        $this->data['TrackingStatuses'] = $this->Court->tracking_status_definitions();
         $this->data['CanManage']    = $canManage;
+        // Scrollery's issuing rule over the court's issuing scope: a host-park officer
+        // runs a Kingdom Court's planner but cannot print its kingdom-headed scrolls.
+        $this->data['CanIssueScrolls'] = $this->Scrollery->may_issue_for_court($uid, $court);
+        // Grant / finalize / Record Court: CourtAjax refuses them over the issuing
+        // scope, so the planner says so up front instead of after the modal.
+        $this->data['CanIssueAwards'] = $this->Court->can_issue_for_court($uid, $court);
+        $this->data['CanSetIssuedBy'] = $this->Court->can_set_issued_by($uid, $court);
         $this->data['Uid']          = $uid;
         $this->data['HeraldryUrl']  = $heraldryUrl;
         $this->data['HasHeraldry']  = $hasHeraldry;
         $this->data['GiverOptions'] = $giverOptions;
         $this->data['CourtMode']    = $courtState['mode'] ?? 'run';
         $this->data['StateVersion'] = $courtState['version'] ?? '';
+        // The planner's view tab (?view=resources). Anything else means Order of Court.
+        $this->data['CpView']       = (($_GET['view'] ?? '') === 'resources') ? 'resources' : 'order';
         $this->data['StagedCount']  = $stagedCount;
         $this->data['PrevSkipped']  = $prevSkipped;
         $this->data['UpcomingEvents'] = $upcomingEvents;
@@ -270,6 +288,12 @@ class Controller_Court extends Controller
             return;
         }
         $this->scope_breadcrumb((int)$court['KingdomId'], (int)$court['ParkId'], (string)$court['KingdomName'], (string)$court['ParkName'], true);
+        // Recording is granting: a Kingdom Court's grants go out in the kingdom's
+        // name, so its host-park officers may plan it but not record it.
+        if (!$this->Court->can_issue_for_court($uid, $court)) {
+            $this->data['Error'] = 'This is a Kingdom Court: its grants are recorded by kingdom officers.';
+            return;
+        }
 
         // Event options for the top strip's re-link select — mirrors detail()'s
         // identical call; scoped to the COURT's kingdom, not the session's.

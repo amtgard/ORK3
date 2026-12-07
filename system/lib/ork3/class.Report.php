@@ -20,8 +20,9 @@ class Report extends Ork3
      * v4: the row shape gained monarchy_only, and the badge count became public-only.
      * v5: "already has" stopped matching on shared award_ids and learned
      *     cross-kingdom ladder equivalents (Award::pseudoLadderEquivalenceGroups).
+     * v6: rows carry IsGranted (ork_recommendations.resolution).
      */
-    public const REC_CACHE_VERSION = 5;
+    public const REC_CACHE_VERSION = 6;
 
     /** Lifetime of the Admin panel's hero/trend figures (also the home page's kingdom summary): 12 hours. */
     public const DASHBOARD_CACHE_SECONDS = 43200;
@@ -582,6 +583,20 @@ class Report extends Ork3
     }
 
     /**
+     * LEFT JOIN of the award a granted rec was granted as (recs.granted_awards_id),
+     * kept only while it is still live on the recipient's record: a revoked award is
+     * flagged and moved off mundane_id, a deleted one is gone, and either way the
+     * closed-recs views must not link to it. Select "$ga.awards_id" (NULL = none).
+     */
+    private static function grantedAwardJoin(string $recs, string $ga): string
+    {
+        return 'LEFT JOIN ' . DB_PREFIX . "awards $ga ON $recs.granted_awards_id > 0"
+            . " AND $ga.awards_id = $recs.granted_awards_id"
+            . " AND $ga.mundane_id = $recs.mundane_id"
+            . " AND COALESCE($ga.revoked, 0) = 0";
+    }
+
+    /**
      * Collapse parallel recommendations into one row per (recipient, kingdomaward, rank)
      * cluster. Pure transform of the row array returned by PlayerAwardRecommendations.
      * Returns array_values of the grouped rows (same shape the Manager template expects).
@@ -648,6 +663,8 @@ class Report extends Ork3
                     'OldestDate'     => $rec['DateRecommended'] ?? '',
                     'RepRecId'       => (int)($rec['RecommendationsId'] ?? 0),
                     'IsDismissed'        => false,
+                    'IsGranted'          => false,
+                    'GrantedAwardsId'    => 0,
                     'DismissedAt'        => null,
                     'DismissedByPersona' => '',
                     '_advocates'     => [],
@@ -667,11 +684,27 @@ class Report extends Ork3
                 $g['OldestDate']    = $rec['DateRecommended'] ?? '';
                 $g['RepRecId']      = (int)($rec['RecommendationsId'] ?? 0);
             }
-            if (!empty($rec['IsDismissed'])
-                && ($g['DismissedAt'] === null || (string)($rec['DismissedAt'] ?? '') > (string)$g['DismissedAt'])
-            ) {
-                $g['DismissedAt']        = $rec['DismissedAt'] ?? null;
-                $g['DismissedByPersona'] = $rec['DismissedByPersona'] ?? '';
+            // Provenance of a closed cluster: the latest close, except that a
+            // granted member outranks any dismissed one — once any filing was
+            // granted the honor was given, and the row must say so (and must not
+            // offer Restore). The DismissedAt/By fields then name the grant.
+            if (!empty($rec['IsDismissed'])) {
+                $recGranted = !empty($rec['IsGranted']);
+                $later      = $g['DismissedAt'] === null || (string)($rec['DismissedAt'] ?? '') > (string)$g['DismissedAt'];
+                if (($recGranted && !$g['IsGranted']) || ($recGranted === $g['IsGranted'] && $later)) {
+                    $g['DismissedAt']        = $rec['DismissedAt'] ?? null;
+                    $g['DismissedByPersona'] = $rec['DismissedByPersona'] ?? '';
+                    // The award follows the grant the row names; an older linked grant
+                    // still fills it when the newest one has no award on record.
+                    if ($recGranted && (int)($rec['GrantedAwardsId'] ?? 0) > 0) {
+                        $g['GrantedAwardsId'] = (int)$rec['GrantedAwardsId'];
+                    }
+                } elseif ($recGranted && $g['GrantedAwardsId'] === 0) {
+                    $g['GrantedAwardsId'] = (int)($rec['GrantedAwardsId'] ?? 0);
+                }
+                if ($recGranted) {
+                    $g['IsGranted'] = true;
+                }
             }
             if (!empty($rec['RecommendedById'])) {
                 $g['_advocates'][(int)$rec['RecommendedById']] = true;
@@ -701,6 +734,10 @@ class Report extends Ork3
             unset($g['_advocates'][$g['MundaneId']]);
             $groups[$k]['SupportCount']  = max(0, count($g['_advocates']) - ($g['_hasNamedRec'] ? 1 : 0));
             $groups[$k]['IsDismissed']   = !isset($liveByKey[$k]);
+            // Only a closed cluster can be granted (dismissed members of a live
+            // cluster were dropped above, so this is already false for live ones).
+            $groups[$k]['IsGranted']     = $groups[$k]['IsDismissed'] && $g['IsGranted'];
+            $groups[$k]['GrantedAwardsId'] = $groups[$k]['IsGranted'] ? (int)$g['GrantedAwardsId'] : 0;
             $groups[$k]['IsSnoozed']     = $g['_allSnoozed'];
             $groups[$k]['PassedToLocal'] = $g['_allPassed'];
             $groups[$k]['MonarchyOnlyLevel'] = $g['_moMax'];
@@ -805,6 +842,8 @@ class Report extends Ork3
 			recs.mask_giver,
 			recs.deleted_at,
 			recs.deleted_by,
+			recs.resolution,
+			ga.awards_id as granted_awards_id,
 			dbm.persona as deleted_by_persona,
 			recs.snoozed_monarch_id,
 			recs.snoozed_regent_id,
@@ -838,6 +877,7 @@ class Report extends Ork3
 			LEFT join " . DB_PREFIX . "mundane m on m.mundane_id = recs.mundane_id
 			LEFT join " . DB_PREFIX . "mundane rbi on rbi.mundane_id = recs.recommended_by_id
 			LEFT join " . DB_PREFIX . "mundane dbm on dbm.mundane_id = recs.deleted_by
+			" . self::grantedAwardJoin('recs', 'ga') . "
 			LEFT join " . DB_PREFIX . "park p on p.park_id = m.park_id
 			LEFT join " . DB_PREFIX . "kingdom k on k.kingdom_id = m.kingdom_id
 			WHERE $dismissedClause
@@ -915,6 +955,8 @@ class Report extends Ork3
                     'deleted_by'         => $r->deleted_by,
                     'deleted_at'         => $r->deleted_at,
                     'deleted_by_persona' => $r->deleted_by_persona,
+                    'resolution'         => (string)$r->resolution,
+                    'granted_awards_id'  => (int)$r->granted_awards_id,
                 ];
                 $recAwardId = $row->ka_award_id ?: $row->recs_award_id;
                 if (isset($ladderMap[$recAwardId])) {
@@ -1021,6 +1063,11 @@ class Report extends Ork3
                     // Dismissal is surfaced only when the caller asked for it; a
                     // live-only page never carries these.
                     'IsDismissed'        => !empty($row->deleted_by),
+                    // A grant is a close too: IsDismissed stays "closed" (it gates the
+                    // live-vs-closed split everywhere), IsGranted says why it closed.
+                    'IsGranted'          => !empty($row->deleted_by) && $row->resolution === Player::REC_RESOLUTION_GRANTED,
+                    // The award a granted rec was granted as (0 = none on record).
+                    'GrantedAwardsId'    => (!empty($row->deleted_by) && $row->resolution === Player::REC_RESOLUTION_GRANTED) ? $row->granted_awards_id : 0,
                     'DismissedAt'        => $row->deleted_at,
                     'DismissedByPersona' => $row->deleted_by_persona,
                     'RecommendedByName' => $row->recommended_by_persona,
@@ -1029,6 +1076,9 @@ class Report extends Ork3
                     'KingdomAwardId' => $row->ka_kaward_id,
                     // Authoritative ladder flag. Consumers must use this, never `Rank > 0`.
                     'IsLadder' => (bool)$effIsLadder,
+                    // The Master peerage (e.g. Master Rose): the "M" stop of the rank-range
+                    // filter on the Kingdom/Park recs panels, which cannot infer it from rank.
+                    'IsMaster' => isset($masterIdSet[(int)$recAwardId]),
                     'AwardId' => $recAwardId,
                     'ParkId' => $row->park_id,
                     'KingdomId' => $row->kingdom_id,
@@ -1085,6 +1135,90 @@ class Report extends Ork3
         return $this->applyViewerFlags(Ork3::$Lib->recommendationvisibility->filterRecommendations($cached, $hideViewer), $viewer_id);
     }
 
+    /** Top stop of the Recs Manager rank scale: "M" (a Master award), above ladder 10. */
+    public const RANK_FILTER_MASTER = 11;
+
+    /**
+     * SQL predicate for the Recs Manager rank-range filter, or null when the
+     * selection is the default (full 1..M plus non-ladder) and filters nothing.
+     *
+     * Stops 1..10 are ladder ranks (10 means rank >= 10, as the pill clamps there),
+     * stop 11 (RANK_FILTER_MASTER) is "M". Inputs are clamped and int-cast, so
+     * the request values never reach the SQL as text. A ladder rec with no rank
+     * set (0) sorts into the bottom stop: it is kept whenever the range starts at 1.
+     *
+     * @param string $ladderExpr   SQL yielding 1 for a ladder award (Award::sqlEffectiveIsLadder)
+     * @param string $isMasterExpr SQL boolean, true for a rec whose award is a Master award
+     */
+    public static function sqlRankRangePredicate(int $min, int $max, bool $includeNonLadder, string $ladderExpr, string $isMasterExpr): ?string
+    {
+        $top = self::RANK_FILTER_MASTER;
+        $min = max(1, min($top, $min));
+        $max = max(1, min($top, $max));
+        if ($min > $max) {
+            [$min, $max] = [$max, $min];
+        }
+        if ($min === 1 && $max === $top && $includeNonLadder) {
+            return null;
+        }
+        $rk    = 'COALESCE(recs.rank,0)';
+        $parts = [];
+        if ($min <= 10) {
+            $cond = ["NOT $isMasterExpr", "$ladderExpr = 1"];
+            if ($min > 1) {
+                $cond[] = "$rk >= $min";
+            }
+            if ($max < 10) {
+                $cond[] = "$rk <= $max";
+            }
+            $parts[] = '(' . implode(' AND ', $cond) . ')';
+        }
+        if ($max === $top) {
+            $parts[] = $isMasterExpr;
+        }
+        if ($includeNonLadder) {
+            $parts[] = "(NOT $isMasterExpr AND $ladderExpr = 0)";
+        }
+        return '(' . implode(' OR ', $parts) . ')';
+    }
+
+    /**
+     * Recs Manager status views: live recs, one kind of closed rec, every closed rec,
+     * or 'all' (live + closed: the old "Show granted & dismissed" checkbox, kept for
+     * IncludeDismissed callers; the Manager's own filter no longer offers it).
+     */
+    public const RECS_MANAGER_STATUSES = ['open', 'granted', 'dismissed', 'closed', 'all'];
+
+    /**
+     * The Recs Manager status a request asks for: Status, defaulting to open, or
+     * 'all' for a legacy IncludeDismissed caller.
+     */
+    public static function recsManagerStatus(array $request): string
+    {
+        $status = strtolower((string)($request['Status'] ?? ''));
+        if (in_array($status, self::RECS_MANAGER_STATUSES, true)) {
+            return $status;
+        }
+        return !empty($request['IncludeDismissed']) ? 'all' : 'open';
+    }
+
+    /**
+     * SQL predicate for a Recs Manager status on the recs alias. Closed = soft
+     * deleted (deleted_by > 0, see Player::LiveRecommendationClause); a close with no
+     * resolution (pre-backfill) reads as dismissed, as everywhere else.
+     */
+    private static function recsManagerStatusClause(string $status, string $a): string
+    {
+        $granted = "'" . Player::REC_RESOLUTION_GRANTED . "'";
+        switch ($status) {
+            case 'granted':   return "($a.deleted_by > 0 AND $a.resolution = $granted)";
+            case 'dismissed': return "($a.deleted_by > 0 AND ($a.resolution IS NULL OR $a.resolution <> $granted))";
+            case 'closed':    return "($a.deleted_by > 0)";
+            case 'all':       return '1 = 1';
+            default:          return Player::LiveRecommendationClause($a);
+        }
+    }
+
     /**
      * One 500-row (cluster) page of Manager recommendations, fully server-side
      * filtered/sorted. Never selects the full set. Returns:
@@ -1106,13 +1240,12 @@ class Report extends Ork3
             : null;
         $skipCount = ($knownTotal === null) && !empty($request['SkipCount']);
 
-        // "Show dismissed": relax the soft-delete filter. It has to move in BOTH the
-        // paging query and the hydration id lookup below, or dismissed clusters would
-        // be counted and paged but then hydrate to nothing.
-        $includeDismissed     = !empty($request['IncludeDismissed']);
-        $pageDismissedClause  = $includeDismissed
-            ? '1 = 1'
-            : '(recs.deleted_by IS NULL OR recs.deleted_by = 0)';
+        // Status: which recs the page is about. It has to move in BOTH the paging query
+        // and the hydration id lookup below, or closed clusters would be counted and
+        // paged but then hydrate to nothing. Server-side, so Total stays exact.
+        $status               = self::recsManagerStatus($request);
+        $includeDismissed     = $status !== 'open';
+        $pageDismissedClause  = self::recsManagerStatusClause($status, 'recs');
 
         $scope = '';
         if (valid_id($request['KingdomId'] ?? 0)) {
@@ -1205,6 +1338,13 @@ class Report extends Ork3
         $undecidableExpr = '(' . $customExpr . ' OR (' . $ladderExpr . ' = 1 AND COALESCE(recs.rank,0) = 0))';
 
         $elig = (string)($request['Eligibility'] ?? 'open');
+        // Eligibility (already holds it / below / snoozed) is a triage question about
+        // OPEN recs. A granted rec almost always "already has" its award, so the
+        // default 'open' bucket would hide nearly every one; closed views take all.
+        // ('all' = live + closed keeps the eligibility filter, as the old checkbox did.)
+        if ($status !== 'open' && $status !== 'all') {
+            $elig = 'all';
+        }
         if ($elig === 'snoozed') {
             $where[] = $snoozedExpr;
         } elseif ($elig === 'nonladder') {
@@ -1222,6 +1362,32 @@ class Report extends Ork3
         } elseif ($elig === 'open') {
             $where[] = "($undecidableExpr OR NOT $alreadyExpr)";
             $where[] = "NOT $snoozedExpr";
+        }
+
+        // Rank range (the Rank header's filter popover): ladder ranks 1..10 plus
+        // stop 11 = "M" (recs for a Master award — the master side of the same
+        // Award::GetLadderMasterMap the AlreadyHas cover above is built from), and a
+        // separate switch for everything outside the scale (knighthoods, titles...).
+        // Classification matches the row pills: ladder-ness is $ladderExpr, the SQL
+        // twin of the IsLadder flag _rm_row.tpl renders from.
+        $masterIds = [];
+        foreach (Award::GetLadderMasterMap() as $lmInfo) {
+            foreach ((array)($lmInfo['MasterAwardIds'] ?? []) as $mAid) {
+                $masterIds[] = (int)$mAid;
+            }
+        }
+        $isMasterExpr = $masterIds
+            ? '(IF(IFNULL(ka.award_id,0)=0, recs.award_id, ka.award_id) IN (' . implode(',', array_unique($masterIds)) . '))'
+            : '(0 = 1)';
+        $rankPred = self::sqlRankRangePredicate(
+            (int)($request['RankMin'] ?? 1),
+            (int)($request['RankMax'] ?? self::RANK_FILTER_MASTER),
+            !isset($request['IncludeNonLadder']) || !empty($request['IncludeNonLadder']),
+            $ladderExpr,
+            $isMasterExpr
+        );
+        if ($rankPred !== null) {
+            $where[] = $rankPred;
         }
 
         $whereSql = $where ? (' AND ' . implode(' AND ', $where)) : '';
@@ -1604,6 +1770,8 @@ class Report extends Ork3
 			recs.mask_giver,
 			recs.deleted_at,
 			recs.deleted_by,
+			recs.resolution,
+			ga.awards_id as granted_awards_id,
 			dm.persona as deleted_by_persona,
 			ka.award_id as ka_award_id,
 			ka.kingdomaward_id as ka_kaward_id
@@ -1613,6 +1781,7 @@ class Report extends Ork3
 			LEFT join " . DB_PREFIX . "mundane m on m.mundane_id = recs.mundane_id
 			LEFT join " . DB_PREFIX . "mundane rbi on rbi.mundane_id = recs.recommended_by_id
 			LEFT join " . DB_PREFIX . "mundane dm on dm.mundane_id = recs.deleted_by
+			" . self::grantedAwardJoin('recs', 'ga') . "
 			LEFT join " . DB_PREFIX . "park p on p.park_id = m.park_id
 			LEFT join " . DB_PREFIX . "kingdom k on k.kingdom_id = m.kingdom_id
 			WHERE recs.deleted_at IS NOT NULL $location_clause $visClause
@@ -1643,6 +1812,13 @@ class Report extends Ork3
                     'DeletedAt'         => $r->deleted_at,
                     'DeletedById'       => (int)$r->deleted_by,
                     'DeletedByName'     => $r->deleted_by_persona,
+                    // 'granted' | 'dismissed'. A close the backfill could not reach
+                    // (NULL) reads as dismissed, the conservative label: it keeps
+                    // Restore available rather than hiding a real dismissal.
+                    'Resolution'        => $r->resolution === Player::REC_RESOLUTION_GRANTED ? Player::REC_RESOLUTION_GRANTED : Player::REC_RESOLUTION_DISMISSED,
+                    // The award a granted rec was granted as (0 = dismissed, or no live
+                    // award on record): lets the panel open its Award Info / scroll.
+                    'GrantedAwardsId'   => $r->resolution === Player::REC_RESOLUTION_GRANTED ? (int)$r->granted_awards_id : 0,
                 ];
             }
             $response['Status'] = Success();
@@ -1871,6 +2047,85 @@ class Report extends Ork3
         return Ork3::$Lib->ghettocache->cache(__CLASS__ . '.' . __FUNCTION__, $cache_key, $response);
     }
 
+    /**
+     * Seconds the attendance report's queries may use in one request, all of
+     * them together. The database ends a statement that runs past what is left
+     * (SET STATEMENT max_statement_time), so a report nobody is waiting for any
+     * more cannot keep a connection busy indefinitely.
+     */
+    public const ATTENDANCE_QUERY_BUDGET = 60;
+    /** How long one build of a heavy report may hold its "being built" marker. */
+    public const HEAVY_REPORT_LOCK_SECONDS = 120;
+    /** How long a finished heavy report is reused before it is built again. */
+    public const HEAVY_REPORT_CACHE_SECONDS = 600;
+
+    private static $attendance_deadline = null;
+    private static $attendance_timed_out = false;
+
+    /**
+     * Run one attendance report query under the request's time budget.
+     * Returns false without querying when the budget is already spent.
+     */
+    private function attendanceQuery($sql)
+    {
+        if (self::$attendance_deadline === null) {
+            self::$attendance_deadline = microtime(true) + self::ATTENDANCE_QUERY_BUDGET;
+        }
+        $left = self::$attendance_deadline - microtime(true);
+        if ($left < 1) {
+            self::$attendance_timed_out = true;
+            return false;
+        }
+        $r = $this->db->query('SET STATEMENT max_statement_time=' . (int)ceil($left) . ' FOR ' . $sql);
+        // 1969 = ER_STATEMENT_TIMEOUT. PDO runs in warning mode here, so a
+        // statement the database ended looks like an empty result otherwise.
+        if ($r !== false && (int)($r->__ERROR[0][2][1] ?? 0) === 1969) {
+            self::$attendance_timed_out = true;
+        }
+        return $r;
+    }
+
+    /** True when an attendance report query in this request ran out of time. */
+    public function AttendanceTimedOut()
+    {
+        return self::$attendance_timed_out;
+    }
+
+    private function heavyReportKey($key, $part)
+    {
+        return Ork3::$Lib->ghettocache->prefix . '.Report.Heavy.' . $part . '.' . md5((string)$key);
+    }
+
+    /** A recently finished copy of a heavy report, or false. */
+    public function HeavyReportCached($key)
+    {
+        return Ork3::$Lib->ghettocache->memcache->get($this->heavyReportKey($key, 'data'));
+    }
+
+    /**
+     * Claim the right to build a heavy report. False means another request is
+     * building the same one right now. If the cache server cannot be reached
+     * the claim succeeds, so the report still works without it.
+     */
+    public function HeavyReportBegin($key)
+    {
+        $mc = Ork3::$Lib->ghettocache->memcache;
+        if ($mc->add($this->heavyReportKey($key, 'lock'), 1, self::HEAVY_REPORT_LOCK_SECONDS)) {
+            return true;
+        }
+        return $mc->getResultCode() !== Memcached::RES_NOTSTORED;
+    }
+
+    /** Release the claim; with $data, keep the finished report for reuse. */
+    public function HeavyReportFinish($key, $data = null)
+    {
+        $mc = Ork3::$Lib->ghettocache->memcache;
+        if ($data !== null) {
+            $mc->set($this->heavyReportKey($key, 'data'), $data, self::HEAVY_REPORT_CACHE_SECONDS);
+        }
+        $mc->delete($this->heavyReportKey($key, 'lock'));
+    }
+
     public function AttendanceSummary($request)
     {
         if (valid_id($request['EventId'])) {
@@ -1908,6 +2163,16 @@ class Report extends Ork3
         if (!isset($per_period)) {
             $per_period = date("Y-m-d", strtotime("$report_to -$request[Periods] day"));
         }
+        // Bound the inner scan by date. The outer query filters on each group's
+        // max(date), which on its own makes the inner query aggregate the scope's
+        // entire attendance history for every request (a one-week report on a
+        // kingdom read every sign-in the kingdom ever had). A group spans at most
+        // one week, so a week of padding either side keeps every group that the
+        // outer filter accepts whole, and keeps the groups it rejects rejected.
+        $inner_from = date("Y-m-d", strtotime("$per_period -7 day"));
+        $inner_to = date("Y-m-d", strtotime("$report_to +7 day"));
+        $where = (strlen((string)($where ?? '')) > 0 ? "$where and" : "where")
+            . " ssa.date > '$inner_from' and ssa.date <= '$inner_to'";
         switch ($request['ByPeriod']) {
             case 'week':
                 $by_period = 'ssa.date_year, ssa.date_week3';
@@ -1956,7 +2221,7 @@ class Report extends Ork3
 					group by $group_period
 					order by a.date desc, kingdom_name asc, park_name asc, event_name asc";
 
-        $r = $this->db->query($sql);
+        $r = $this->attendanceQuery($sql);
         if ($r !== false && $r->size() > 0) {
             $response = array( 'Status' => Success(), 'Dates' => array());
             while ($r->next()) {
@@ -2964,14 +3229,14 @@ class Report extends Ork3
         $in_person_avg = 0;
         $online_avg = 0;
 
-        $r = $this->db->query($sql_total);
+        $r = $this->attendanceQuery($sql_total);
         if ($r && $r->next()) {
             $total = (int)$r->total_distinct;
             $in_person_total = (int)$r->total_in_person;
             $online_total = (int)$r->total_online;
         }
 
-        $r = $this->db->query($sql_avg);
+        $r = $this->attendanceQuery($sql_avg);
         if ($r && $r->next()) {
             $avg = round((float)$r->avg_per_week, 1);
             $in_person_avg = round((float)$r->avg_in_person, 1);
@@ -3023,7 +3288,7 @@ class Report extends Ork3
 			GROUP BY a.date_year, a.date_month
 			ORDER BY a.date_year, a.date_month";
 
-        $r = $this->db->query($sql);
+        $r = $this->attendanceQuery($sql);
         $data = [];
         if ($r) {
             while ($r->next()) {
@@ -7009,8 +7274,12 @@ class Report extends Ork3
         );
 
         // --- Scrolls, regalia & artisan credit --------------------------------
-        // Tracking status: 0 = not tracked, 1 = in progress, 2 = done.
+        // Tracking status: 0 Pending, 1 Assigned, 2 Complete, 3 Scrollery Print (scroll only),
+        // 4 In Progress, 5 Not Needed. Tracked = any non-zero value; done = 2; in progress =
+        // tracked minus done minus Not Needed (5, which needs no work).
         $scrollTracked  = $this->_rfuScalar("SELECT COUNT(*) AS c FROM `{$p}court_award` WHERE scroll_status > 0");
+        $scrollNotNeeded  = $this->_rfuScalar("SELECT COUNT(*) AS c FROM `{$p}court_award` WHERE scroll_status = 5");
+        $regaliaNotNeeded = $this->_rfuScalar("SELECT COUNT(*) AS c FROM `{$p}court_award` WHERE regalia_status = 5");
         $scrollDone     = $this->_rfuScalar("SELECT COUNT(*) AS c FROM `{$p}court_award` WHERE scroll_status = 2");
         $regaliaTracked = $this->_rfuScalar("SELECT COUNT(*) AS c FROM `{$p}court_award` WHERE regalia_status > 0");
         $regaliaDone    = $this->_rfuScalar("SELECT COUNT(*) AS c FROM `{$p}court_award` WHERE regalia_status = 2");
@@ -7031,8 +7300,8 @@ class Report extends Ork3
             'title'       => 'Scrolls, Regalia & Artisans',
             'description' => 'Each court award can track whether its scroll and regalia are ready, and credit the people who made them — credit the herald reads out and the public Court Report prints.',
             'kpis' => array(
-                $this->_rfuKpi('Awards with scroll tracking', $scrollTracked, $courtAwards, $share($scrollTracked, $courtAwards), $scrollDone . ' marked done, ' . ($scrollTracked - $scrollDone) . ' in progress', null, null, 'of court awards'),
-                $this->_rfuKpi('Awards with regalia tracking', $regaliaTracked, $courtAwards, $share($regaliaTracked, $courtAwards), $regaliaDone . ' marked done, ' . ($regaliaTracked - $regaliaDone) . ' in progress', null, null, 'of court awards'),
+                $this->_rfuKpi('Awards with scroll tracking', $scrollTracked, $courtAwards, $share($scrollTracked, $courtAwards), $scrollDone . ' marked done, ' . ($scrollTracked - $scrollDone - $scrollNotNeeded) . ' in progress', null, null, 'of court awards'),
+                $this->_rfuKpi('Awards with regalia tracking', $regaliaTracked, $courtAwards, $share($regaliaTracked, $courtAwards), $regaliaDone . ' marked done, ' . ($regaliaTracked - $regaliaDone - $regaliaNotNeeded) . ' in progress', null, null, 'of court awards'),
                 $this->_rfuKpi('Awards with a scroll maker credited', $scrollMakers, $courtAwards, $share($scrollMakers, $courtAwards), 'court awards naming the scribe who made the scroll', null, null, 'of court awards'),
                 $this->_rfuKpi('Awards with a regalia maker credited', $regaliaMakers, $courtAwards, $share($regaliaMakers, $courtAwards), 'court awards naming who made the belt, medallion or other regalia', null, null, 'of court awards'),
                 $this->_rfuKpi('Contributing artisan credits', $artisanCredits, null, null, 'additional "artisans to thank" entries beyond the scroll and regalia makers'),
@@ -7640,6 +7909,8 @@ class Report extends Ork3
             ),
             'charts' => array(),
         );
+
+        $release358 = $this->_rfuDragonIIRelease($denom, $pct, $share, $activeKingdoms, $kPct, $activeParks, $courts);
 
         $release357 = array(
             'version' => '3.5.7',
@@ -8596,7 +8867,246 @@ class Report extends Ork3
                 'players_with_design'    => (int)$playersWithDesign,
                 'active_recommendations' => (int)$activeRecommendations,
             ),
-            'releases' => array($release357, $release356, $release355, $release354, $release353, $release352, $release351, $release350),
+            'releases' => array($release358, $release357, $release356, $release355, $release354, $release353, $release352, $release351, $release350),
+        );
+    }
+
+    /**
+     * RELEASE 3.5.8 - Dragon II (Scrollery and what supports it).
+     *
+     * Built here rather than inline so a neighbouring release can land without
+     * touching it. Everything is new this release, so these are post-launch adoption
+     * counts; before/after impact is deferred for the same reason as Rose and Crown.
+     *
+     * What a "print" is: a certificate reaching the print page, logged insert-only in
+     * ork_scroll_print. The browser never says whether paper came out, so a cancelled
+     * dialog still counts, and only repeats of the same certificate by one person
+     * inside 30 seconds collapse (ScrollPrintLog::DEDUPE_WINDOW_SECONDS).
+     *
+     * Not measured, on purpose: lettering and signature hands (chosen in the browser
+     * after the page is logged), Upload Signature (the file never leaves the browser),
+     * Resource Planning, row autosave and Expand all (no server trace).
+     */
+    private function _rfuDragonIIRelease($denom, $pct, $share, $activeKingdoms, $kPct, $activeParks, $courts)
+    {
+        $p      = DB_PREFIX;
+        $marked = (int)Court::SCROLL_SCROLLERY;
+
+        // --- Certificates printed ---------------------------------------------
+        $prints     = $this->_rfuScalar("SELECT COUNT(*) AS c FROM `{$p}scroll_print`");
+        $recipients = $this->_rfuScalar("SELECT COUNT(DISTINCT mundane_id) AS c FROM `{$p}scroll_print` WHERE mundane_id > 0");
+        $selfServe  = $this->_rfuScalar(
+            "SELECT COUNT(DISTINCT printed_by_id) AS c FROM `{$p}scroll_print`
+              WHERE awards_id IS NOT NULL AND printed_by_id = mundane_id"
+        );
+        $officers = $this->_rfuScalar(
+            "SELECT COUNT(DISTINCT printed_by_id) AS c FROM `{$p}scroll_print` WHERE printed_by_id <> mundane_id"
+        );
+        $awardsPrinted = $this->_rfuScalar(
+            "SELECT COUNT(DISTINCT awards_id) AS c FROM `{$p}scroll_print` WHERE awards_id IS NOT NULL"
+        );
+        $awardPrints = $this->_rfuScalar(
+            "SELECT COUNT(*) AS c FROM `{$p}scroll_print` WHERE awards_id IS NOT NULL"
+        );
+        // scope_id is a PARK id on park rows, so the kingdom resolves through the park.
+        $issuingKingdomFrom = "`{$p}scroll_print` sp
+               LEFT JOIN `{$p}park` pk ON sp.scope_type = 'park' AND pk.park_id = sp.scope_id
+               JOIN `{$p}kingdom` k ON k.active = 'Active'
+                AND k.kingdom_id = IF(sp.scope_type = 'park', pk.kingdom_id, sp.scope_id)
+              WHERE sp.scope_type IN ('park', 'kingdom')";
+        $kingdoms = $this->_rfuScalar("SELECT COUNT(DISTINCT k.kingdom_id) AS c FROM {$issuingKingdomFrom}");
+        $parks    = $this->_rfuScalar(
+            "SELECT COUNT(DISTINCT pk.park_id) AS c
+               FROM `{$p}scroll_print` sp
+               JOIN `{$p}park` pk ON pk.park_id = sp.scope_id AND pk.active = 'Active'
+              WHERE sp.scope_type = 'park'"
+        );
+        $routeBreak = $this->_rfuBreakdown(
+            "SELECT CASE
+                        WHEN court_award_id > 0 THEN 'A court run'
+                        WHEN awards_id IS NULL THEN 'The composer'
+                        WHEN printed_by_id = mundane_id THEN 'A player''s own record'
+                        ELSE 'An officer, from the award record'
+                    END AS k, COUNT(*) AS c
+               FROM `{$p}scroll_print`
+              GROUP BY k ORDER BY c DESC"
+        );
+        // Named as the Scrollery names them, not by their art folder.
+        $orderBreak = $this->_rfuBreakdown(
+            "SELECT CASE order_id
+                        WHEN 'hunter'  THEN 'Archery'
+                        WHEN 'griffon' THEN 'Griffin'
+                        WHEN 'jovious' THEN 'Jovius'
+                        WHEN 'custom'  THEN 'Custom scroll'
+                        ELSE CONCAT(UPPER(LEFT(order_id, 1)), SUBSTRING(order_id, 2))
+                    END AS k, COUNT(*) AS c
+               FROM `{$p}scroll_print`
+              WHERE order_id <> ''
+              GROUP BY k ORDER BY c DESC"
+        );
+        $monthBreak = $this->_rfuBreakdown(
+            "SELECT DATE_FORMAT(MIN(printed_at), '%b %Y') AS k, COUNT(*) AS c
+               FROM `{$p}scroll_print`
+              WHERE printed_at >= DATE_SUB(CURDATE(), INTERVAL 12 MONTH)
+              GROUP BY DATE_FORMAT(printed_at, '%Y-%m') ORDER BY MIN(printed_at) ASC"
+        );
+        $featPrints = array(
+            'key'         => 'scrollery_prints',
+            'title'       => 'Certificates Printed',
+            'description' => 'Award certificates sent to print from the Scrollery, from a player\'s own record, an officer\'s award records, the composer or a court.',
+            'kpis' => array(
+                $this->_rfuKpi('Certificates sent to print', $prints, null, null, 'counted when the print page opens, so a cancelled print dialog still counts'),
+                $this->_rfuKpi('Players with a certificate', $recipients, null, null, 'distinct recipients of at least one printed certificate'),
+                $this->_rfuKpi('Players printing their own', $selfServe, $denom, $pct($selfServe), 'distinct players who printed a certificate from their own record'),
+                $this->_rfuKpi('Officers printing for others', $officers, null, null, 'distinct people who printed a certificate for someone else'),
+                $this->_rfuKpi('Award records printed', $awardsPrinted, null, null, number_format($awardPrints - $awardsPrinted) . ' further prints were repeats of an award already printed'),
+                $this->_rfuKpi('Kingdoms issuing scrolls', $kingdoms, $activeKingdoms, $kPct($kingdoms), 'active kingdoms named as the issuer, directly or through one of their parks', null, null, 'of active kingdoms'),
+                $this->_rfuKpi('Parks issuing scrolls', $parks, $activeParks, $share($parks, $activeParks), 'active parks named as the issuer', null, null, 'of active parks'),
+            ),
+            'charts' => array(
+                $this->_rfuChartFromBreakdown('rfu-scroll-month', 'column', 'Certificates by month (last 12 months)', $monthBreak, 'Certificates'),
+                $this->_rfuChartFromBreakdown('rfu-scroll-route', 'pie', 'Where certificates were printed from', $routeBreak, 'Certificates'),
+                $this->_rfuChartFromBreakdown('rfu-scroll-order', 'bar', 'Certificates by order', $orderBreak, 'Certificates'),
+            ),
+            'links' => array(
+                $this->_rfuKingdomTileFromSql(
+                    'Kingdoms issuing scrolls',
+                    "SELECT k.kingdom_id, k.name, COUNT(*) AS c
+                       FROM {$issuingKingdomFrom}
+                      GROUP BY k.kingdom_id, k.name ORDER BY c DESC, k.name ASC",
+                    'certificate',
+                    'certificates'
+                ),
+            ),
+        );
+
+        // --- Scrollery at court -----------------------------------------------
+        // A printed line usually moves on to Complete, so scroll_status alone would
+        // lose every court that finished the job. The log is what keeps it counted.
+        $printedLine = "SELECT DISTINCT court_award_id FROM `{$p}scroll_print` WHERE court_award_id > 0";
+        $linesLive   = "`{$p}court_award` ca
+               JOIN `{$p}court` c ON c.court_id = ca.court_id
+               LEFT JOIN ({$printedLine}) pl ON pl.court_award_id = ca.court_award_id
+              WHERE ca.status <> 'cancelled'";
+        $courtsUsing = $this->_rfuScalar(
+            "SELECT COUNT(DISTINCT ca.court_id) AS c FROM {$linesLive}
+                AND (ca.scroll_status = {$marked} OR pl.court_award_id IS NOT NULL)"
+        );
+        $courtsPrinted = $this->_rfuScalar(
+            "SELECT COUNT(DISTINCT ca.court_id) AS c FROM {$linesLive} AND pl.court_award_id IS NOT NULL"
+        );
+        $linesPrinted = $this->_rfuScalar("SELECT COUNT(*) AS c FROM ({$printedLine}) lines_printed");
+        $linesWaiting = $this->_rfuScalar(
+            "SELECT COUNT(*) AS c FROM {$linesLive} AND ca.scroll_status = {$marked}"
+        );
+        // Lines with a decided scroll: Pending is the default, so counting it would
+        // measure courts that do not track scrolls at all, and Not Needed needs none.
+        $decided = array(Court::SCROLL_ASSIGNED, Court::SCROLL_COMPLETE, Court::SCROLL_SCROLLERY, Court::SCROLL_IN_PROGRESS);
+        $decided = implode(',', array_map('intval', $decided));
+        $linesDecided = $this->_rfuScalar(
+            "SELECT COUNT(*) AS c FROM {$linesLive}
+                AND (ca.scroll_status IN ({$decided}) OR pl.court_award_id IS NOT NULL)"
+        );
+        $linesScrollery = $this->_rfuScalar(
+            "SELECT COUNT(*) AS c FROM {$linesLive}
+                AND (ca.scroll_status = {$marked} OR pl.court_award_id IS NOT NULL)"
+        );
+        $parkHosted    = $this->_rfuScalar("SELECT COUNT(*) AS c FROM `{$p}court` WHERE park_id > 0");
+        $kingdomAtPark = $this->_rfuScalar(
+            "SELECT COUNT(*) AS c FROM `{$p}court` WHERE park_id > 0 AND issued_by = 'kingdom'"
+        );
+
+        // Labels and order come from the one definition the planner itself draws from.
+        $statusCounts = array();
+        foreach ($this->_rfuBreakdown(
+            "SELECT ca.scroll_status AS k, COUNT(*) AS c
+               FROM `{$p}court_award` ca
+               JOIN `{$p}court` c ON c.court_id = ca.court_id
+              WHERE ca.status <> 'cancelled'
+              GROUP BY ca.scroll_status"
+        ) as $row) {
+            $statusCounts[(int)$row['k']] = $row['c'];
+        }
+        $statusBreak = array();
+        foreach (Court::trackingStatusDefinitions()['scroll'] as $status) {
+            $statusBreak[] = array('k' => $status['label'], 'c' => $statusCounts[$status['value']] ?? 0);
+        }
+
+        $featCourts = array(
+            'key'         => 'scrollery_courts',
+            'title'       => 'Scrollery at Court',
+            'description' => 'Court lines set to Scrollery Print and printed in one run from the planner, alongside the deeper scroll tracking and Kingdom Courts held at a park.',
+            'kpis' => array(
+                $this->_rfuKpi('Courts using Scrollery Print', $courtsUsing, $courts, $share($courtsUsing, $courts), 'courts with a line set to Scrollery Print now, or one printed from the planner', null, null, 'of courts planned'),
+                $this->_rfuKpi('Courts that printed from the planner', $courtsPrinted, $courtsUsing, $share($courtsPrinted, $courtsUsing), 'courts with at least one line printed in a court run', null, null, 'of courts using Scrollery Print'),
+                $this->_rfuKpi('Court lines printed', $linesPrinted, null, null, 'distinct court lines printed, however many times each was reprinted'),
+                $this->_rfuKpi('Court lines waiting at Scrollery Print', $linesWaiting, null, null, 'lines still set to Scrollery Print; a line leaves this count once marked Complete'),
+                $this->_rfuKpi('Court scrolls going through Scrollery', $linesScrollery, $linesDecided, $share($linesScrollery, $linesDecided), 'of lines with a decided scroll, leaving out Pending and Not Needed', null, null, 'of decided court scrolls'),
+                $this->_rfuKpi('Kingdom Courts held at a park', $kingdomAtPark, $parkHosted, $share($kingdomAtPark, $parkHosted), 'park-hosted courts given from the kingdom', null, null, 'of courts held at a park'),
+            ),
+            'charts' => array(
+                $this->_rfuChartFromBreakdown('rfu-scroll-status', 'bar', 'Court scrolls by status', $statusBreak, 'Court lines'),
+            ),
+        );
+
+        // --- Custom scrolls and design ----------------------------------------
+        // recipe_json holds a 'design' key only when the design differs from the default.
+        // Booleans go through JSON_EXTRACT: JSON_VALUE gives 1 for true on current MariaDB.
+        $customScrolls = $this->_rfuScalar("SELECT COUNT(*) AS c FROM `{$p}scroll_print` WHERE order_id = 'custom'");
+        $composed      = $this->_rfuScalar(
+            "SELECT COUNT(*) AS c FROM `{$p}scroll_print`
+              WHERE awards_id IS NULL AND court_award_id IS NULL"
+        );
+        $hasDesign = "recipe_json <> '' AND JSON_EXISTS(recipe_json, '$.design')";
+        $designed  = $this->_rfuScalar("SELECT COUNT(*) AS c FROM `{$p}scroll_print` WHERE {$hasDesign}");
+        $choices   = array(
+            'Custom border'    => "JSON_EXTRACT(recipe_json, '$.design.customBorder') = 'true'",
+            'Custom ribbon'    => "JSON_EXTRACT(recipe_json, '$.design.customRibbon') = 'true'",
+            'Heraldry layout'  => "JSON_VALUE(recipe_json, '$.design.heraldryLayout') IN ('overlap', 'flank', 'seals')",
+            'Signature stamp'  => "JSON_EXTRACT(recipe_json, '$.design.heraldryStamp') = 'true'",
+            'Draw In Heraldry' => "JSON_VALUE(recipe_json, '$.design.drawIn') IN ('heater', 'circle')",
+        );
+        $choiceSql = array();
+        foreach ($choices as $label => $test) {
+            $choiceSql[] = "SELECT '{$label}' AS k, COUNT(*) AS c FROM `{$p}scroll_print` WHERE {$hasDesign} AND {$test}";
+        }
+        $choiceBreak = $this->_rfuBreakdown(implode(' UNION ALL ', $choiceSql) . ' ORDER BY c DESC');
+        $sourceBreak = $this->_rfuBreakdown(
+            "SELECT CASE JSON_VALUE(recipe_json, '$.design.heraldrySource')
+                        WHEN 'kingdom' THEN 'Kingdom arms'
+                        WHEN 'park'    THEN 'Park arms'
+                        ELSE 'Recipient\'s arms'
+                    END AS k, COUNT(*) AS c
+               FROM `{$p}scroll_print`
+              WHERE {$hasDesign}
+                AND JSON_VALUE(recipe_json, '$.design.heraldrySource') IN ('kingdom', 'park', 'persona')
+              GROUP BY k ORDER BY c DESC"
+        );
+        $featDesign = array(
+            'key'         => 'scrollery_design',
+            'title'       => 'Custom Scrolls & Design',
+            'description' => 'Custom Award and Custom Title scrolls, certificates composed by hand, and the design choices officers made along the way.',
+            'kpis' => array(
+                $this->_rfuKpi('Custom scrolls printed', $customScrolls, $prints, $share($customScrolls, $prints), 'Custom Award and Custom Title scrolls', null, null, 'of certificates'),
+                $this->_rfuKpi('New scrolls composed', $composed, $prints, $share($composed, $prints), 'printed from the composer rather than from an award or court line', null, null, 'of certificates'),
+                $this->_rfuKpi('Prints with a customized design', $designed, $prints, $share($designed, $prints), 'changed the heraldry source, border, ribbon or layout', null, null, 'of certificates'),
+            ),
+            'charts' => array(
+                $this->_rfuChartFromBreakdown('rfu-scroll-design', 'bar', 'Design choices used', $choiceBreak, 'Certificates'),
+                $this->_rfuChartFromBreakdown('rfu-scroll-heraldry', 'pie', 'Heraldry source, when one was chosen', $sourceBreak, 'Certificates'),
+            ),
+        );
+
+        return array(
+            'version' => '3.5.8',
+            'name'    => 'Dragon II',
+            'date'    => '2026-12-03',
+            'blurb'   => 'The Scrollery: award certificates printed from the ORK record by players, officers and whole courts, with custom scrolls, a new typesetting engine and a deeper Court Planner behind them.',
+            'features' => array(
+                $featPrints,
+                $featCourts,
+                $featDesign,
+            ),
         );
     }
 

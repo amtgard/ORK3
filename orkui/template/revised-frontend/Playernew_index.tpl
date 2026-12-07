@@ -124,7 +124,6 @@
 	// Add Award stays on $canManageAwards; changing an award already given also needs this.
 	$canEditAwards = !empty($canEditAwards);
 	$canEditNotes  = $canEditAdmin; // AddNote/RemoveNote require AUTH_EDIT, same as canEditAdmin
-	$callerIsOrkAdmin = isset($this->__session->user_id) && Ork3::$Lib->authorization->HasAuthority($this->__session->user_id, AUTH_ADMIN, 0, AUTH_EDIT);
 	$canEditImages  = $isOwnProfile || $canEditAdmin;
 	$canEditAccount = $isOwnProfile || $canEditAdmin;
 
@@ -2405,12 +2404,24 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 				<?php if (!empty($awardsList) && $canEditAwards): ?>
 				<button class="pn-btn pn-btn-sm btn-danger-confirm" style="margin-left:8px" onclick="pnOpenRevokeAllModal()"><i class="fas fa-ban"></i> Revoke All</button>
 				<?php endif; ?>
+				<?php if ($isOwnProfile): ?>
+				<?php /* An officer on their own profile takes this branch, not the one below,
+				          so the self-service link has to be offered here as well. */ ?>
+				<a href="<?= UIR ?>Scrollery/mine" class="pn-btn pn-btn-sm" style="margin-left:8px">
+					<i class="fas fa-scroll"></i> Print My Scrolls
+				</a>
+				<?php endif; ?>
 				</div>
-				<?php elseif ($isOwnProfile && $hasHistoricalTip): ?>
+				<?php elseif ($isOwnProfile): ?>
 				<div class="pn-tab-toolbar">
+					<?php if ($hasHistoricalTip): ?>
 					<a href="<?= UIR ?>Player/reconcile/<?= (int)$Player['MundaneId'] ?>"
 					   class="pn-btn pn-btn-sm" style="background:#2b6cb0;color:#fff">
 						<i class="fas fa-history"></i> View Historical Awards
+					</a>
+					<?php endif; ?>
+					<a href="<?= UIR ?>Scrollery/mine" class="pn-btn pn-btn-sm">
+						<i class="fas fa-scroll"></i> Print My Scrolls
 					</a>
 				</div>
 				<?php endif; ?>
@@ -2478,7 +2489,7 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 							<th data-sorttype="text">Given At</th>
 							<th data-sorttype="text">Note</th>
 							<th data-sorttype="text">Entered By</th>
-							<?php if ($canEditAwards): ?><th class="pn-nosort" style="width:52px;min-width:52px"></th><?php endif; ?>
+							<th class="pn-nosort" style="width:52px;min-width:52px" aria-label="Actions"></th>
 						</tr>
 					</thead>
 					<tbody>
@@ -2496,8 +2507,10 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 								<td><?php if (valid_id($detail['EventId'])) echo $detail['EventName']; elseif (trimlen($detail['ParkName']) > 0) echo $detail['ParkName'] . (trimlen($detail['KingdomName']) > 0 ? ', ' . $detail['KingdomName'] : ''); else echo $detail['KingdomName']; ?></td>
 								<td><?= $detail['Note'] ?></td>
 								<td><a href="<?= UIR ?>Player/profile/<?= $detail['EnteredById'] ?>"><?= $detail['EnteredBy'] ?></a></td>
-								<?php if ($canEditAwards): ?>
 								<td class="pn-award-actions-cell">
+									<?php /* Edit/Delete/Revoke also need $canEditAwards (off on a Legend); the
+									          column itself stays for everyone, for the scroll and details buttons. */ ?>
+									<?php if ($canManageAwards && $canEditAwards): ?>
 									<?php $awardData = json_encode([
 										'AwardsId'      => (int)$detail['AwardsId'],
 										'displayName'   => ($detail['CustomAwardName'] !== '' ? $detail['CustomAwardName'] : $detail['KingdomAwardName']),
@@ -2524,16 +2537,56 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 									<button class="pn-award-action-btn pn-award-edit-btn"
 									        data-awards-id="<?= (int)$detail['AwardsId'] ?>"
 									        data-award="<?= htmlspecialchars($awardData, ENT_QUOTES) ?>"
-									        title="Edit award"><i class="fas fa-pencil-alt"></i></button>
+									        data-tip="Edit award"><i class="fas fa-pencil-alt"></i></button>
 									<button class="pn-award-action-btn pn-award-del-btn"
 									        data-awards-id="<?= (int)$detail['AwardsId'] ?>"
-									        title="Delete award"><i class="fas fa-trash"></i></button>
+									        data-tip="Delete award"><i class="fas fa-trash"></i></button>
 									<button class="pn-award-action-btn pn-award-revoke-btn"
 									        data-awards-id="<?= (int)$detail['AwardsId'] ?>"
 									        data-award="<?= htmlspecialchars($awardData, ENT_QUOTES) ?>"
-									        title="Revoke award"><i class="fas fa-ban"></i></button>
+									        data-tip="Revoke award"><i class="fas fa-ban"></i></button>
+									<?php endif; ?>
+									<?php /* Scrollery: only where scroll artwork exists — no dead buttons.
+									          Deliberately OUTSIDE $canManageAwards: CanPrintScroll is viewer-aware —
+									          controller.Player.php runs every row through
+									          Model_Scrollery::flag_viewer_printable_awards(), the render route's own
+									          gate (where GIVEN, not the recipient's home park; the recipient always;
+									          anonymous never) — so whoever sees a button can open the scroll.
+
+									          Revoked rows are covered by this same flag — Model_Player folds
+									          ork_awards.revoked into CanPrintScroll — so there is deliberately no
+									          second revoked test here. It matters on this table specifically: the
+									          Revoked Awards table below keys on stripped_from, and the 59 revocations
+									          that left mundane_id intact appear HERE, among the live grants. */ ?>
+									<?php if (!empty($detail['CanPrintScroll'])): ?>
+									<?php /* View first, Print second: "View" opens the same scroll WITHOUT
+									          print=1, so it can be checked before the OS print dialog opens.
+									          Print stays one click — a single sheet does not justify an extra one. */ ?>
+									<a class="pn-award-action-btn pn-award-view-btn"
+									   href="<?= UIR ?>Scrollery/render&awards=<?= (int)$detail['AwardsId'] ?>"
+									   target="_blank" rel="noopener"
+									   data-tip="View scroll"><i class="fas fa-eye"></i></a>
+									<a class="pn-award-action-btn pn-award-print-btn"
+									   href="<?= UIR ?>Scrollery/render&awards=<?= (int)$detail['AwardsId'] ?>&print=1"
+									   target="_blank" rel="noopener"
+									   data-tip="Print scroll"><i class="fas fa-print"></i></a>
+									<?php /* Customize: the composer, prefilled from this award, for the custom
+									          border, ribbon and arms only it offers. Stamped by
+									          Model_Scrollery::flag_viewer_customizable_awards() only where the
+									          viewer may also issue for the giving body. */ ?>
+									<?php if (!empty($detail['ScrollCustomizeUrl'])): ?>
+									<a class="pn-award-action-btn pn-award-customize-btn"
+									   href="<?= UIR . htmlspecialchars((string)$detail['ScrollCustomizeUrl'], ENT_QUOTES) ?>"
+									   target="_blank" rel="noopener"
+									   aria-label="Customize this scroll"
+									   data-tip="Customize this scroll"><i class="fas fa-wand-magic-sparkles"></i></a>
+									<?php endif; ?>
+									<?php endif; ?>
+									<button type="button" class="pn-award-action-btn pn-award-info-btn"
+									        data-awards-id="<?= (int)$detail['AwardsId'] ?>"
+									        data-award-name="<?= htmlspecialchars($displayName, ENT_QUOTES) ?>"
+									        aria-label="Award details" data-tip="Award details"><i class="fas fa-info-circle"></i></button>
 								</td>
-								<?php endif; ?>
 							</tr>
 						<?php endforeach; ?>
 					</tbody>
@@ -2602,7 +2655,7 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 								<th data-sorttype="text">Given At</th>
 								<th data-sorttype="text">Note</th>
 								<th data-sorttype="text">Entered By</th>
-								<?php if ($canEditAwards): ?><th class="pn-nosort" style="width:52px;min-width:52px"></th><?php endif; ?>
+								<th class="pn-nosort" style="width:52px;min-width:52px" aria-label="Actions"></th>
 							</tr>
 						</thead>
 						<tbody>
@@ -2647,8 +2700,8 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 									</td>
 									<td><?= $detail['Note'] ?></td>
 									<td><a href="<?= UIR ?>Player/profile/<?= $detail['EnteredById'] ?>"><?= $detail['EnteredBy'] ?></a></td>
-									<?php if ($canEditAwards): ?>
 									<td class="pn-award-actions-cell">
+										<?php if ($canManageAwards && $canEditAwards): ?>
 										<?php $titleData = json_encode([
 											'AwardsId'       => (int)$detail['AwardsId'],
 											'displayName'    => ($detail['CustomAwardName'] !== '' ? $detail['CustomAwardName'] : $detail['KingdomAwardName']),
@@ -2676,16 +2729,49 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 										<button class="pn-award-action-btn pn-award-edit-btn"
 										        data-awards-id="<?= (int)$detail['AwardsId'] ?>"
 										        data-award="<?= htmlspecialchars($titleData, ENT_QUOTES) ?>"
-										        title="Edit title"><i class="fas fa-pencil-alt"></i></button>
+										        data-tip="Edit title"><i class="fas fa-pencil-alt"></i></button>
 										<button class="pn-award-action-btn pn-award-del-btn"
 										        data-awards-id="<?= (int)$detail['AwardsId'] ?>"
-										        title="Delete title"><i class="fas fa-trash"></i></button>
+										        data-tip="Delete title"><i class="fas fa-trash"></i></button>
 										<button class="pn-award-action-btn pn-award-revoke-btn"
 										        data-awards-id="<?= (int)$detail['AwardsId'] ?>"
 										        data-award="<?= htmlspecialchars($titleData, ENT_QUOTES) ?>"
-										        title="Revoke title"><i class="fas fa-ban"></i></button>
+										        data-tip="Revoke title"><i class="fas fa-ban"></i></button>
+										<?php endif; ?>
+										<?php /* Model_Player stamps CanPrintScroll on EVERY award row, titles included,
+										          and this cell was the only one of the two that never rendered the offer.
+										          Outside $canManageAwards for the same reason as the Awards cell (the
+										          flag is already narrowed to this viewer's print permission).
+										          Gated on the same flag as the Awards cell so the pending Scrollery scope
+										          exclusion (knighthoods, masterhoods, paragons, associate titles, noble
+										          titles above Lord) turns these off automatically, with no second
+										          predicate here — that includes revoked, which Model_Player already
+										          folds into the flag. Enough survives the exclusion for the button to
+										          earn its place: Lord (1,841 live grants), Lady (957), Weaponmaster
+										          (338), Dragonmaster (282), Defender (235) and Custom Title (207).
+										          Officer positions were already out via Scroll::IsOfficerPosition(). */ ?>
+										<?php if (!empty($detail['CanPrintScroll'])): ?>
+										<a class="pn-award-action-btn pn-award-view-btn"
+										   href="<?= UIR ?>Scrollery/render&awards=<?= (int)$detail['AwardsId'] ?>"
+										   target="_blank" rel="noopener"
+										   data-tip="View scroll"><i class="fas fa-eye"></i></a>
+										<a class="pn-award-action-btn pn-award-print-btn"
+										   href="<?= UIR ?>Scrollery/render&awards=<?= (int)$detail['AwardsId'] ?>&print=1"
+										   target="_blank" rel="noopener"
+										   data-tip="Print scroll"><i class="fas fa-print"></i></a>
+										<?php if (!empty($detail['ScrollCustomizeUrl'])): ?>
+										<a class="pn-award-action-btn pn-award-customize-btn"
+										   href="<?= UIR . htmlspecialchars((string)$detail['ScrollCustomizeUrl'], ENT_QUOTES) ?>"
+										   target="_blank" rel="noopener"
+										   aria-label="Customize this scroll"
+										   data-tip="Customize this scroll"><i class="fas fa-wand-magic-sparkles"></i></a>
+										<?php endif; ?>
+										<?php endif; ?>
+										<button type="button" class="pn-award-action-btn pn-award-info-btn"
+										        data-awards-id="<?= (int)$detail['AwardsId'] ?>"
+										        data-award-name="<?= htmlspecialchars($displayName, ENT_QUOTES) ?>"
+										        aria-label="Title details" data-tip="Title details"><i class="fas fa-info-circle"></i></button>
 									</td>
-									<?php endif; ?>
 								</tr>
 							<?php endforeach; ?>
 						</tbody>
@@ -2750,6 +2836,47 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 				</div>
 				<?php endif; ?>
 				<div id="pn-recs-body"><div class="pn-empty"><i class="fas fa-spinner fa-spin"></i> Loading…</div></div>
+				<?php /* Closed-recs history: officers who may dismiss AND restore this
+				         player's recs (canManageAwards = park CREATE over the recipient's
+				         park, the PlayerAjax endpoint's rule). Never the recipient. */ ?>
+				<?php if (!empty($can_delete_recommendation) && !empty($canManageAwards) && !$isOwnProfile): ?>
+				<div class="pk-deleted-recs" id="pn-deleted-recs" data-loaded="0" data-csv-name="<?= htmlspecialchars(($Player['Persona'] ?? 'Player') . ' Granted and Dismissed Recommendations') ?>">
+					<button type="button" class="pk-deleted-recs-toggle" id="pn-deleted-recs-toggle" aria-expanded="false">
+						<span class="pk-deleted-recs-caret">&#9654;</span>
+						<span class="pk-deleted-recs-toggle-label">Show Granted &amp; Dismissed Recommendations</span>
+						<span class="pk-deleted-recs-count" id="pn-deleted-recs-count" style="display:none">0</span>
+					</button>
+					<div class="pk-deleted-recs-body" id="pn-deleted-recs-body" style="display:none">
+						<div class="pk-deleted-recs-loading" id="pn-deleted-recs-loading">Loading&hellip;</div>
+						<div class="pk-deleted-recs-empty" id="pn-deleted-recs-empty" style="display:none">No granted or dismissed recommendations yet.</div>
+						<div class="pk-deleted-recs-msg" role="alert" style="display:none"></div>
+						<div class="pk-closed-filter" role="group" aria-label="Show" style="display:none">
+							<button type="button" class="pk-closed-filter-btn pk-closed-filter-on" data-filter="all" aria-pressed="true">All <span class="pk-closed-filter-n" data-n="all"></span></button>
+							<button type="button" class="pk-closed-filter-btn" data-filter="granted" aria-pressed="false">Granted <span class="pk-closed-filter-n" data-n="granted"></span></button>
+							<button type="button" class="pk-closed-filter-btn" data-filter="dismissed" aria-pressed="false">Dismissed <span class="pk-closed-filter-n" data-n="dismissed"></span></button>
+						</div>
+						<div class="pk-deleted-recs-table-wrap" id="pn-deleted-recs-table-wrap" style="display:none">
+							<table class="pk-deleted-recs-table">
+								<thead>
+									<tr>
+										<th>Player</th>
+										<th>Award</th>
+										<th>Rank</th>
+										<th>Notes</th>
+										<th>Date Rec.</th>
+										<th>Recommended By</th>
+										<th>Status</th>
+										<th>Closed</th>
+										<th>Closed By</th>
+										<th class="no-export"></th>
+									</tr>
+								</thead>
+								<tbody id="pn-deleted-recs-tbody"></tbody>
+							</table>
+						</div>
+					</div>
+				</div>
+				<?php endif; ?>
 			</div><?php endif; ?>
 
 			<!-- Notes Tab -->
@@ -3278,6 +3405,10 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: #63b
 </div>
 <?php endif; ?>
 
+<!-- Award Info Modal — the (i) button at the end of every Awards/Titles row (and the
+     granted rows of the closed-recs panel). Shared markup + script: _award_info_modal.tpl. -->
+<?php include __DIR__ . '/_award_info_modal.tpl'; ?>
+
 <!-- =============================================
      Add Award / Add Title Modal
      ============================================= -->
@@ -3351,8 +3482,16 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: #63b
 
 			<!-- Rank Picker (only for ladder awards) -->
 			<div class="pn-acct-field" id="pn-award-rank-row" style="display:none">
-				<label>Rank <span id="pn-rank-hint" style="color:#a0aec0;font-weight:400;font-size:11px">— Select a rank of the award to recommend. Green ranks have already been awarded. You can suggest a rank higher than their next if you believe they have achieved it.</span></label>
-				<div class="pn-rank-pills-wrap" id="pn-rank-pills"></div>
+				<label><span id="pn-rank-label">Rank</span> <span id="pn-rank-hint" style="color:#a0aec0;font-weight:400;font-size:11px">— Select the rank that was given. Green ranks have already been awarded.</span></label>
+				<?php /* `for` cannot point at a <div> — it is only valid on a labelable element,
+				         so this bare <label> named nothing and the pill group had no accessible
+				         name: a screen reader met a row of ten (twelve, on zodiac) unrelated toggle buttons. role="group" named
+				         through aria-labelledby is the shape that works, with aria-describedby
+				         carrying the hint. Same pattern as #sc-rank-pills in Scrollery_create.tpl.
+				         The label text is split into its own span so the hint is a DESCRIPTION and
+				         not swallowed into the group's NAME. */ ?>
+				<div class="pn-rank-pills-wrap" id="pn-rank-pills" role="group"
+				     aria-labelledby="pn-rank-label" aria-describedby="pn-rank-hint"></div>
 				<input type="hidden" name="Rank" id="pn-award-rank-val" value="" />
 			</div>
 
@@ -3384,7 +3523,7 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: #63b
 
 			<!-- Given At -->
 			<div class="pn-acct-field">
-				<label for="pn-award-givenat-text">Given At <span style="color:#a0aec0;font-weight:400;font-size:11px">(optional)</span></label>
+				<label for="pn-award-givenat-text">Given At <span class="required-indicator">*</span></label>
 				<input type="text" id="pn-award-givenat-text"
 				       placeholder="Search park, kingdom, or event…"
 				       autocomplete="off"
@@ -3405,7 +3544,21 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: #63b
 		</div>
 		<div class="pn-modal-footer" style="display:flex;align-items:center;justify-content:space-between">
 			<button class="pn-btn pn-btn-ghost" id="pn-award-cancel">Close</button>
-			<div style="display:flex;gap:8px">
+			<div style="display:flex;gap:8px;align-items:center">
+				<?php /* Scrollery. Deliberately down here beside Add Award rather than in the
+				         success banner above: "Add Award" keeps the modal open to grant another,
+				         so the banner is transient and resets on the next grant, while this stays
+				         put for as long as the modal is open. It points at the LAST printable
+				         award granted in this session, and stays hidden until there is one —
+				         printability is decided server-side by Model_Scrollery::award_is_printable()
+				         on the AwardsId the grant actually wrote, for THIS officer (the render
+				         route's own permission gate), so it is never a dead link. */ ?>
+				<a href="#" id="pn-award-print-link" class="pn-award-print-icon" style="display:none"
+				   target="_blank" rel="noopener"
+				   data-tip="Print the scroll for the award you just granted"
+				   aria-label="Print the scroll for the award you just granted">
+					<i class="fas fa-print"></i>
+				</a>
 				<button class="pn-btn pn-btn-primary" id="pn-award-save-same" disabled>
 					<i class="fas fa-plus"></i> Add Award
 				</button>
@@ -3443,8 +3596,16 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: #63b
 						</select>
 					</div>
 					<div class="pn-acct-field" id="pn-edit-reconcile-rank-row" style="display:none;">
-						<label>Rank <span style="font-weight:400;color:#a0aec0;font-size:11px">— click to select</span></label>
-						<div class="pn-rank-pills-wrap" id="pn-edit-reconcile-rank-pills"></div>
+						<label><span id="pn-edit-reconcile-rank-label">Rank</span> <span id="pn-edit-reconcile-rank-hint" style="font-weight:400;color:#a0aec0;font-size:11px">— click to select</span></label>
+						<?php /* `for` cannot point at a <div> — it is only valid on a labelable element,
+						         so this bare <label> named nothing and the pill group had no accessible
+						         name: a screen reader met a row of ten (twelve, on zodiac) unrelated toggle buttons. role="group" named
+						         through aria-labelledby is the shape that works, with aria-describedby
+						         carrying the hint. Same pattern as #sc-rank-pills in Scrollery_create.tpl.
+						         The label text is split into its own span so the hint is a DESCRIPTION and
+						         not swallowed into the group's NAME. */ ?>
+						<div class="pn-rank-pills-wrap" id="pn-edit-reconcile-rank-pills" role="group"
+						     aria-labelledby="pn-edit-reconcile-rank-label" aria-describedby="pn-edit-reconcile-rank-hint"></div>
 						<input type="hidden" id="pn-edit-reconcile-rank-val" value="">
 					</div>
 					<div style="font-size:11px;color:#975a16;margin-top:4px;">
@@ -3497,8 +3658,16 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: #63b
 			</div>
 
 			<div class="pn-acct-field" id="pn-edit-rank-row" style="display:none">
-				<label>Rank <span style="color:#a0aec0;font-weight:400;font-size:11px">— click to select</span></label>
-				<div class="pn-rank-pills-wrap" id="pn-edit-rank-pills"></div>
+				<label><span id="pn-edit-rank-label">Rank</span> <span id="pn-edit-rank-hint" style="color:#a0aec0;font-weight:400;font-size:11px">— click to select</span></label>
+				<?php /* `for` cannot point at a <div> — it is only valid on a labelable element,
+				         so this bare <label> named nothing and the pill group had no accessible
+				         name: a screen reader met a row of ten (twelve, on zodiac) unrelated toggle buttons. role="group" named
+				         through aria-labelledby is the shape that works, with aria-describedby
+				         carrying the hint. Same pattern as #sc-rank-pills in Scrollery_create.tpl.
+				         The label text is split into its own span so the hint is a DESCRIPTION and
+				         not swallowed into the group's NAME. */ ?>
+				<div class="pn-rank-pills-wrap" id="pn-edit-rank-pills" role="group"
+				     aria-labelledby="pn-edit-rank-label" aria-describedby="pn-edit-rank-hint"></div>
 				<input type="hidden" id="pn-edit-rank-val" value="" />
 			</div>
 
@@ -3526,7 +3695,7 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: #63b
 			</div>
 
 			<div class="pn-acct-field">
-				<label>Given At <span style="color:#a0aec0;font-weight:400;font-size:11px">(optional)</span></label>
+				<label for="pn-edit-givenat-text">Given At <span class="required-indicator">*</span></label>
 				<input type="text" id="pn-edit-givenat-text" placeholder="Search park, kingdom, or event…" autocomplete="off" />
 				<input type="hidden" id="pn-edit-park-id"    value="" />
 				<input type="hidden" id="pn-edit-kingdom-id" value="" />
@@ -4147,8 +4316,16 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: #63b
 					<div id="pn-rec-award-desc" class="pn-rec-award-desc" style="display:none"></div>
 				</div>
 				<div class="pn-rec-field" id="pn-rec-rank-row" style="display:none">
-					<label>Rank <span id="pn-rec-rank-hint" style="color:#a0aec0;font-weight:400;font-size:11px">— Select a rank of the award to recommend. Green ranks have already been awarded. You can suggest a rank higher than their next if you believe they have achieved it.</span></label>
-					<div class="pn-rank-pills-wrap" id="pn-rec-rank-pills"></div>
+					<label><span id="pn-rec-rank-label">Rank</span> <span id="pn-rec-rank-hint" style="color:#a0aec0;font-weight:400;font-size:11px">— Select a rank of the award to recommend. Green ranks have already been awarded. You can suggest a rank higher than their next if you believe they have achieved it.</span></label>
+					<?php /* `for` cannot point at a <div> — it is only valid on a labelable element,
+					         so this bare <label> named nothing and the pill group had no accessible
+					         name: a screen reader met a row of ten (twelve, on zodiac) unrelated toggle buttons. role="group" named
+					         through aria-labelledby is the shape that works, with aria-describedby
+					         carrying the hint. Same pattern as #sc-rank-pills in Scrollery_create.tpl.
+					         The label text is split into its own span so the hint is a DESCRIPTION and
+					         not swallowed into the group's NAME. */ ?>
+					<div class="pn-rank-pills-wrap" id="pn-rec-rank-pills" role="group"
+					     aria-labelledby="pn-rec-rank-label" aria-describedby="pn-rec-rank-hint"></div>
 					<input type="hidden" name="Rank" id="pn-rec-rank-val" value="" />
 				</div>
 				<div class="pn-form-error" id="pn-rec-warn" style="margin-top:4px"></div>
@@ -4388,6 +4565,26 @@ var PnConfig = {
 	parkId:         <?= (int)($Player['ParkId'] ?? 0) ?>,
 	parkName:       <?= json_encode($this->__session->park_name ?? '') ?>,
 	kingdomId:      <?= (int)($KingdomId ?? 0) ?>,
+	<?php /* Add Award's "Given At" default, as one self-consistent triple rather than
+	         three fields that could disagree. The Add Award button -- and this whole
+	         modal -- is gated on $canManageAwards, which IS the authority check on this
+	         surface (has_authority(AUTH_PARK, the player's park, AUTH_CREATE)), so a
+	         park here is a park this officer may attribute a grant to. A player with no
+	         park leaves it blank -- attributing a grant to a guessed scope is worse than
+	         making the officer pick. pnDoSave() then refuses to submit until they do,
+	         and Controller_PlayerAjax refuses it again server-side.
+
+	         The NAME comes off $Player, not $this->__session->park_name. Those session
+	         keys are scratch values -- Controller_Login never writes them and
+	         Controller_Admin clears them -- refreshed here only as a side effect of this
+	         controller's own get_park_info() call. That call does currently cover every
+	         player who has a park (retired parks included, and no player points at a
+	         missing park row), so this is hardening rather than a fix for something
+	         observed: the id and the name now come from one object instead of two
+	         sources that are only kept in step by a side effect. */ ?>
+	awardScope:     <?= json_encode(valid_id($Player['ParkId'] ?? 0)
+		? ['parkId' => (int)$Player['ParkId'], 'kingdomId' => (int)($KingdomId ?? 0), 'name' => (string)($Player['Park'] ?? $Player['ParkName'] ?? '')]
+		: ['parkId' => 0, 'kingdomId' => 0, 'name' => '']) ?>,
 	recError:       <?= !empty($recError) ? 'true' : 'false' ?>,
 	canEditImages:  <?= !empty($canEditImages)  ? 'true' : 'false' ?>,
 	canEditAccount: <?= !empty($canEditAccount) ? 'true' : 'false' ?>,
@@ -8358,6 +8555,10 @@ $(function() {
 
 	// Allow OrkRsCfg.reload (set above) to force a recs reload after seconds actions.
 	window.pnReloadRecs = function() { pnRecsLoaded = false; pnLoadRecs(); };
+	// A rec restored from the closed-recs panel is live again: show it in the list.
+	document.addEventListener('pk:rec-restored', function(e) {
+		if (e.target && e.target.id === 'pn-deleted-recs') window.pnReloadRecs();
+	});
 	window.pnReloadNotes = function() { pnNotesLoaded = false; pnLoadNotes(); };
 
 	// Hook tab clicks to trigger lazy loading

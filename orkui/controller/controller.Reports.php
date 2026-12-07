@@ -404,10 +404,54 @@ class Controller_Reports extends Controller
         if (count($params) > 4 && preg_match('/^\d{4}-\d{2}-\d{2}$/', $params[4])) {
             $from_date = $params[4];
         }
-        $this->data['attendance_summary'] = $this->Reports->get_attendance_summary($type, $id, $period, $num_periods, $from_date);
-        $this->data['attendance_periodical'] = $this->Reports->get_periodical_summary($type, $id, $period, $num_periods, 'week', $from_date);
-        $this->data['distinct_stats'] = $this->Reports->get_distinct_player_stats($type, $id, $period, $num_periods, $from_date);
-        $this->data['monthly_chart_data'] = $this->Reports->get_monthly_chart_data($type, $id, $period, $num_periods, $from_date);
+        // Heavy = reads a kingdom's (or the whole game's) entire sign-in history.
+        // A park's or an event's history is small; those stay as they were.
+        $whole_game = !in_array($type, ['Kingdom', 'Principality', 'Park', 'Event'], true);
+        $heavy = $whole_game || ($period === 'All' && !in_array($type, ['Park', 'Event'], true));
+        $route = 'Reports/attendance/' . implode('/', array_map('rawurlencode', $params));
+        $back = (isset($this->data['menu']['reports']['url'])) ? $this->data['menu']['reports']['url'] : UIR . 'Reports';
+        $heavy_key = null;
+        if ($heavy) {
+            // The link to these is only shown to signed-in players; the address
+            // itself was open to anyone, crawlers included.
+            if (!isset($this->session->user_id)) {
+                header('Location: ' . UIR . 'Login/login&return=' . rawurlencode($route));
+                exit;
+            }
+            // Let this player's other tabs keep working while the report builds:
+            // PHP runs one request per session at a time until the session is released.
+            if (session_status() === PHP_SESSION_ACTIVE) {
+                session_write_close();
+            }
+            $heavy_key = implode('|', [$type, $id, $period, $num_periods, $from_date ?? '']);
+            $built = $this->Reports->heavy_report_cached($heavy_key);
+            if (!is_array($built) && !$this->Reports->heavy_report_begin($heavy_key)) {
+                // Someone (often the same player, clicking twice) is already
+                // building this exact report. Do not start a second copy.
+                $this->_attendance_notice('building', $route, $back);
+                return;
+            }
+        }
+        if (!isset($built) || !is_array($built)) {
+            $built = [
+                'attendance_summary' => $this->Reports->get_attendance_summary($type, $id, $period, $num_periods, $from_date),
+                'attendance_periodical' => $this->Reports->get_periodical_summary($type, $id, $period, $num_periods, 'week', $from_date),
+                'distinct_stats' => $this->Reports->get_distinct_player_stats($type, $id, $period, $num_periods, $from_date),
+                'monthly_chart_data' => $this->Reports->get_monthly_chart_data($type, $id, $period, $num_periods, $from_date),
+            ];
+            $timed_out = $this->Reports->attendance_timed_out();
+            if ($heavy_key !== null) {
+                $this->Reports->heavy_report_finish($heavy_key, $timed_out ? null : $built);
+            }
+            if ($timed_out) {
+                $this->_attendance_notice('timeout', $route, $back);
+                return;
+            }
+        }
+        $this->data['attendance_summary'] = $built['attendance_summary'];
+        $this->data['attendance_periodical'] = $built['attendance_periodical'];
+        $this->data['distinct_stats'] = $built['distinct_stats'];
+        $this->data['monthly_chart_data'] = $built['monthly_chart_data'];
         $this->data['Type'] = $type;
         $this->data['AttendancePeriod'] = $period;
         $this->data['AttendanceNumPeriods'] = (int)$num_periods;
@@ -416,6 +460,19 @@ class Controller_Reports extends Controller
         if ($type === 'Park' || $type === 'Kingdom') {
             $this->data['AttendanceDates'] = $this->Reports->get_attendance_dates($type, $id);
         }
+    }
+
+    /**
+     * Show a short notice in place of the attendance report: 'building' when
+     * another request is already building the same report (the page retries by
+     * itself), 'timeout' when the database ended the report for running too long.
+     */
+    private function _attendance_notice(string $kind, string $route, string $back): void
+    {
+        $this->template = 'Reports_attendance_notice.tpl';
+        $this->data['NoticeKind'] = $kind;
+        $this->data['NoticeRetryUrl'] = UIR . $route;
+        $this->data['NoticeBackUrl'] = $back;
     }
 
     private function kingdom_config($type)

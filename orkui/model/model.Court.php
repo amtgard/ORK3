@@ -13,9 +13,33 @@ class Model_Court extends Model
     // Auth
     // -----------------------------------------------------------------------
 
+    public function plan_page_title($name)
+    {
+        return Court::planPageTitle($name);
+    }
+
     public function can_manage($uid, $kingdom_id, $park_id = 0)
     {
         return $this->_court()->canManage($uid, $kingdom_id, $park_id);
+    }
+
+    // Granting/finalizing: can_manage over the court's ISSUING scope (the kingdom
+    // for a Kingdom Court held at a park). $court is a get_court_detail() row.
+    public function can_issue_for_court($uid, array $court)
+    {
+        return $this->_court()->canIssueForCourt($uid, $court);
+    }
+
+    // May $uid flip this court between local and Kingdom Court? $court is a get_court_detail() row.
+    public function can_set_issued_by($uid, array $court)
+    {
+        return $this->_court()->canSetIssuedBy($uid, $court);
+    }
+
+    // [scopeType, scopeId] the court's awards and scrolls issue from.
+    public function issuing_scope(array $court)
+    {
+        return Court::issuingScope($court);
     }
 
     // -----------------------------------------------------------------------
@@ -133,6 +157,12 @@ class Model_Court extends Model
         return $this->_court()->updateAward($court_award_id, $fields, $expectedRowVersion);
     }
 
+    // update_award plus the maker-to-status rule: ['ok' => bool, 'tracking' => ?array].
+    public function update_award_tracked($court_award_id, array $fields, $expectedRowVersion = null)
+    {
+        return $this->_court()->updateAwardWithMakerRule($court_award_id, $fields, $expectedRowVersion);
+    }
+
     public function remove_award($court_award_id)
     {
         return $this->_court()->removeAward($court_award_id);
@@ -148,14 +178,14 @@ class Model_Court extends Model
         return $this->_court()->getCourtNotes($court_id);
     }
 
-    public function add_note($court_id, $title, $details, $position, $created_by)
+    public function add_note($court_id, $title, $details, $position, $created_by, $people = [])
     {
-        return $this->_court()->addNote($court_id, $title, $details, $position, $created_by);
+        return $this->_court()->addNote($court_id, $title, $details, $position, $created_by, $people);
     }
 
-    public function update_note($court_note_id, $title, $details)
+    public function update_note($court_note_id, $title, $details, $people = null)
     {
-        return $this->_court()->updateNote($court_note_id, $title, $details);
+        return $this->_court()->updateNote($court_note_id, $title, $details, $people);
     }
 
     public function remove_note($court_note_id)
@@ -193,9 +223,14 @@ class Model_Court extends Model
         return $this->_court()->skipAward($court_award_id, $expectedRowVersion);
     }
 
-    public function update_award_tracking_status($courtAwardId, $type)
+    public function set_award_tracking_status($courtAwardId, $type, $status, $rowVersion)
     {
-        return $this->_court()->updateAwardTrackingStatus($courtAwardId, $type);
+        return $this->_court()->setAwardTrackingStatus($courtAwardId, $type, $status, $rowVersion);
+    }
+
+    public function complete_printed_scrolls($courtId, array $lines, string $runStart = '', bool $dryRun = false)
+    {
+        return $this->_court()->completePrintedScrolls($courtId, $lines, $runStart, $dryRun);
     }
 
     public function court_has_award($court_id, $mundane_id, $kingdomaward_id, $rank)
@@ -236,6 +271,12 @@ class Model_Court extends Model
     public function hidden_citation_message()
     {
         return Court::HIDDEN_CITATION_MESSAGE;
+    }
+
+    // The scroll/regalia tracking status definitions (display order, labels, hints, groups).
+    public function tracking_status_definitions()
+    {
+        return Court::trackingStatusDefinitions();
     }
 
     public function get_staged_awards($court_id, $caller_uid = 0)
@@ -362,27 +403,27 @@ class Model_Court extends Model
 
     public function get_park_kingdom_id($park_id)
     {
-        return Ork3::$Lib->park->GetParkKingdomId((int)$park_id);
+        return (new Park())->GetParkKingdomId((int)$park_id);
     }
 
     public function get_park_short_info($park_id)
     {
-        return Ork3::$Lib->park->GetParkShortInfo(['ParkId' => (int)$park_id]);
+        return (new Park())->GetParkShortInfo(['ParkId' => (int)$park_id]);
     }
 
     public function get_kingdom_short_info($kingdom_id)
     {
-        return Ork3::$Lib->kingdom->GetKingdomShortInfo(['KingdomId' => (int)$kingdom_id]);
+        return (new Kingdom())->GetKingdomShortInfo(['KingdomId' => (int)$kingdom_id]);
     }
 
     public function get_heraldry_url($type, $id)
     {
-        return Ork3::$Lib->heraldry->GetHeraldryUrl(['Type' => $type, 'Id' => (int)$id]);
+        return (new Heraldry())->GetHeraldryUrl(['Type' => $type, 'Id' => (int)$id]);
     }
 
     public function get_persona($mundane_id)
     {
-        return Ork3::$Lib->player->GetPersona((int)$mundane_id);
+        return (new Player())->GetPersona((int)$mundane_id);
     }
 
     /**
@@ -392,12 +433,12 @@ class Model_Court extends Model
      */
     public function presence_get($call, $key, $ttl)
     {
-        return Ork3::$Lib->ghettocache->get($call, $key, $ttl);
+        return $this->_court()->presenceGet($call, $key, $ttl);
     }
 
     public function presence_put($call, $key, $value)
     {
-        return Ork3::$Lib->ghettocache->cache($call, $key, $value);
+        return $this->_court()->presencePut($call, $key, $value);
     }
 
     private function _court(): Court

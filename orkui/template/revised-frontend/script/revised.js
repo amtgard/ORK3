@@ -6,8 +6,17 @@
      held < r <= selected   -> forward (blue  + → watermark; each step
                                forward of the chosen rank)
      r === selected         -> selected (pops up)
-   `prefix` is the class namespace ('pn' | 'kn' | 'pk'). The number is
+   `prefix` is the class namespace ('pn' | 'kn' | 'pk' | 'sc'). The number is
    wrapped in a .<prefix>-rank-num span so the watermark sits behind it.
+
+   Those three states used to be carried by colour alone -- green, blue, a
+   border -- on a control whose only accessible name was "Rank 3" (WCAG 1.4.1
+   and 4.1.2). Each pill now also says which state it is in, and reports its
+   selected-ness as aria-pressed. This is the permanent home for that: the
+   painter is shared by the Add Award, Recommend, Edit Award, Reconcile and
+   Scrollery composer surfaces, so the labelling cannot drift between them.
+   `data-rank-label` lets a surface override the base name; nothing sets it
+   today and everything falls back to "Rank N".
    ============================================================ */
 function tnRankPaint(wrap, prefix, held, selected) {
     if (!wrap) return;
@@ -20,6 +29,10 @@ function tnRankPaint(wrap, prefix, held, selected) {
         if (r <= held)          pill.classList.add(prefix + '-rank-held');
         else if (r <= selected) pill.classList.add(prefix + '-rank-forward');
         if (r === selected)     pill.classList.add(prefix + '-rank-selected');
+        pill.setAttribute('aria-pressed', r === selected ? 'true' : 'false');
+        var base = pill.dataset.rankLabel || ('Rank ' + r);
+        pill.setAttribute('aria-label',
+            base + (r <= held ? ', already earned' : (r <= selected ? ', being awarded' : '')));
     });
 }
 /* Build the inner markup for a single pill (number wrapped for the watermark). */
@@ -39,6 +52,87 @@ function tnHeldRank(ranks, opt, baseAwardId) {
     return parseInt(ranks[key], 10) || 0;
 }
 if (typeof window !== 'undefined') { window.tnHeldRank = tnHeldRank; }
+
+/* ============================================================
+   Scrollery print-after-grant — shared by the player (pn), kingdom (kn) and
+   park (pk) Add Award modals. Printability is always the server's call
+   (Model_Scrollery::award_is_printable for the granting officer), so these
+   only ever link an awards id the server said this officer may print.
+   ============================================================ */
+function orkScrollPrintUrl(uir, awardsIds) {
+    return uir + 'Scrollery/render&awards=' + [].concat(awardsIds).join(',') + '&print=1';
+}
+/* The single footer print icon. printUrl null hides it (the award just granted has
+   no certificate art): a still-visible icon would point at an EARLIER award while
+   appearing to belong to the one just granted. */
+function orkSetAwardPrintLink(linkEl, printUrl) {
+    if (!linkEl) return;
+    if (printUrl) {
+        linkEl.href = printUrl;
+        linkEl.style.display = '';
+    } else {
+        linkEl.removeAttribute('href');
+        linkEl.style.display = 'none';
+    }
+}
+/* "Print these N scrolls": every printable award granted while the modal was open
+   (an Add and Next run spans many). A print tab holds at most Scroll::PRINT_CHUNK
+   plates (the server sends it as X-Ork-Print-Chunk), so a longer run is offered as
+   one link per window rather than one tab that the print rasteriser gives up on.
+   Hidden below two: a single award is the footer icon's job. */
+function orkSetAwardPrintRun(wrapEl, uir, awardsIds, chunk) {
+    if (!wrapEl) return;
+    wrapEl.textContent = '';
+    var n = awardsIds ? awardsIds.length : 0;
+    if (n < 2) { wrapEl.style.display = 'none'; return; }
+    chunk = Math.max(1, parseInt(chunk, 10) || 25);
+    var lead = document.createElement('span');
+    lead.textContent = 'Granted ' + n + ' awards with scrolls. ';
+    wrapEl.appendChild(lead);
+    for (var i = 0; i < n; i += chunk) {
+        var part = awardsIds.slice(i, i + chunk);
+        var a = document.createElement('a');
+        a.className = 'ork-award-print-run-link';
+        a.href = orkScrollPrintUrl(uir, part);
+        a.target = '_blank';
+        a.rel = 'noopener';
+        var icon = document.createElement('i');
+        icon.className = 'fas fa-print';
+        icon.setAttribute('aria-hidden', 'true');
+        a.appendChild(icon);
+        a.appendChild(document.createTextNode(n <= chunk
+            ? ' Print these ' + n + ' scrolls'
+            : ' Print scrolls ' + (i + 1) + '–' + (i + part.length)));
+        wrapEl.appendChild(a);
+    }
+    wrapEl.style.display = '';
+}
+/* What Admin/player/<id>/addaward reports in headers after a successful grant (its
+   body is a whole rendered page). courtLines is null when no rec was closed. */
+function orkAwardGrantHeaders(resp) {
+    var lines = resp.headers.get('X-Ork-Court-Lines');
+    return {
+        awardsId:   parseInt(resp.headers.get('X-Ork-Awards-Id'), 10) || 0,
+        printable:  resp.headers.get('X-Ork-Printable') === '1',
+        printChunk: parseInt(resp.headers.get('X-Ork-Print-Chunk'), 10) || 0,
+        courtLines: lines === null ? null : (parseInt(lines, 10) || 0)
+    };
+}
+/* The non-blocking "also on a court" line under the success banner. */
+function orkSetAwardCourtNote(noteEl, who, courtLines) {
+    if (!noteEl) return;
+    if (!courtLines) { noteEl.textContent = ''; noteEl.style.display = 'none'; return; }
+    noteEl.textContent = (who ? who + ': also' : 'Also') + ' on ' + courtLines
+        + ' court' + (courtLines === 1 ? '' : 's') + '; marked given.';
+    noteEl.style.display = '';
+}
+if (typeof window !== 'undefined') {
+    window.orkScrollPrintUrl     = orkScrollPrintUrl;
+    window.orkSetAwardPrintLink  = orkSetAwardPrintLink;
+    window.orkSetAwardPrintRun   = orkSetAwardPrintRun;
+    window.orkAwardGrantHeaders  = orkAwardGrantHeaders;
+    window.orkSetAwardCourtNote  = orkSetAwardCourtNote;
+}
 
 /* The top of a ladder is rank 10 (12 for Zodiac) and nothing above it can be
    recommended or granted. When the player already holds that rank the rank
@@ -629,7 +723,16 @@ function acKeyNav(inputEl, resultsEl, openClass, itemSel) {
                 return;
             }
 
-            activeSelect.value = val;
+            // By position, not by value. Two options may carry the same value (the
+            // Scrollery composer lists a kingdom's own named awards, which all share
+            // the Custom Award id), and setting .value picks the FIRST of them, so
+            // choosing the fourth silently selected the first.
+            var idx = parseInt(item.getAttribute('data-index'), 10);
+            if (idx >= 0 && activeSelect.options[idx] && activeSelect.options[idx].value === val) {
+                activeSelect.selectedIndex = idx;
+            } else {
+                activeSelect.value = val;
+            }
             activeSelect.dispatchEvent(new Event('change', { bubbles: true }));
             syncTrigger(activeSelect);
             closeDropdown();
@@ -680,8 +783,10 @@ function acKeyNav(inputEl, resultsEl, openClass, itemSel) {
         var desc = isL && typeof AWARD_DESCRIPTIONS !== 'undefined' ? (AWARD_DESCRIPTIONS[aid] || '') : '';
         // A multiple select has many chosen values, so "active" follows the
         // option's own selected state rather than one current value.
-        var cls = 'aw-pick-item' + ((multi ? opt.selected : (opt.value === cur && cur)) ? ' aw-active' : '');
-        var h = '<div class="' + cls + '" data-value="' + opt.value + '" tabindex="0">';
+        // The single-select case asks the option too, not the value: options that
+        // share a value would otherwise all light up as the current one.
+        var cls = 'aw-pick-item' + ((multi ? opt.selected : (opt.selected && opt.value === cur && cur)) ? ' aw-active' : '');
+        var h = '<div class="' + cls + '" data-value="' + opt.value + '" data-index="' + opt.index + '" tabindex="0">';
         h += '<span class="aw-pick-name">' + escHtml(opt.textContent) + '</span>';
         if (desc) h += '<span class="aw-pick-desc">' + escHtml(desc) + '</span>';
         return h + '</div>';
@@ -1043,6 +1148,53 @@ function pnInitDataTable(selector, opts) {
     });
 }
 
+// data-tip inside a DataTables scrollX body: the scroll body clips the CSS ::after tip
+// (suppressed in revised.css), so show it in one position:fixed node on <body>, placed
+// above the trigger (below if there's no room) and clamped to the viewport. Global on
+// purpose — every scrollX DataTable has the same clip — and guarded against a double load.
+(function ornScrollTip() {
+    if (window.ornScrollTipBound) return;
+    window.ornScrollTipBound = true;
+    var node = null, current = null, GAP = 6, PAD = 8;
+    function trigger(el) {
+        return el && el.closest ? el.closest('.dataTables_scrollBody [data-tip]') : null;
+    }
+    function hide() {
+        if (node) node.classList.remove('is-visible');
+        current = null;
+    }
+    function show(el) {
+        var text = el.getAttribute('data-tip');
+        if (!text) { hide(); return; }
+        if (!node) {
+            node = document.createElement('div');
+            node.className = 'orn-fixed-tip';
+            node.setAttribute('role', 'tooltip');
+            document.body.appendChild(node);
+        }
+        node.textContent = text;
+        var r = el.getBoundingClientRect(), t = node.getBoundingClientRect();
+        var top = r.top - t.height - GAP;
+        if (top < PAD) top = r.bottom + GAP;
+        var maxLeft = document.documentElement.clientWidth - t.width - PAD;
+        var left = Math.max(PAD, Math.min(r.left + r.width / 2 - t.width / 2, maxLeft));
+        node.style.top = top + 'px';
+        node.style.left = left + 'px';
+        node.classList.add('is-visible');
+        current = el;
+    }
+    function onEnter(e) {
+        var el = trigger(e.target);
+        if (el === current) return;
+        if (el) show(el); else hide();
+    }
+    document.addEventListener('mouseover', onEnter);
+    document.addEventListener('focusin', onEnter);
+    document.addEventListener('focusout', hide);
+    document.addEventListener('click', hide, true);
+    window.addEventListener('scroll', hide, true);
+})();
+
 function pnActivateTab(tab) {
     $('.pn-tab-nav li').removeClass('pn-tab-active');
     var $pnTab = $('.pn-tab-nav li[data-tab="' + tab + '"]');
@@ -1138,15 +1290,16 @@ $(document).ready(function() {
         $(this).find('.pn-level').text(level);
 
         var maxCredits = thresholds.length ? thresholds[thresholds.length - 1] : null;
-        var nearThresholds = thresholds.length > 1 ? thresholds.slice(0, -1) : [];
         var badge = '';
         if (maxCredits !== null && credits >= maxCredits) {
             badge = 'max';
         } else {
-            for (var i = 0; i < nearThresholds.length; i++) {
-                var t = nearThresholds[i];
+            // Every threshold counts for "soon", the last one included. Reaching
+            // the last one is caught above and shows the Level 6 badge instead.
+            for (var i = 0; i < thresholds.length; i++) {
+                var t = thresholds[i];
                 if (credits === t) { badge = 'leveled'; break; }
-                else if (credits === t - 1 || credits === t - 2) { badge = 'soon'; break; }
+                else if (credits >= t - 2 && credits < t) { badge = 'soon'; break; }
             }
         }
         // A Legend's levels are history: no prompts about levelling up.
@@ -1309,7 +1462,14 @@ if (PnConfig.recError) {
         wrap.dataset.rankHeld = held;
         tnTopRankHint(hint, held, maxRank, 'recommend');
         for (var r = 1; r <= maxRank; r++) {
-            var pill = document.createElement('div');
+            // A <button>, not a <div>: tnRankPaint() writes aria-pressed/aria-label,
+            // which a generic element does not expose, and a div pill could not be
+            // reached by keyboard at all. The Edit Award and Reconcile pill builders
+            // below already emit buttons on this same .pn-rank-pill class, so the
+            // styling is unchanged. The click handler is delegated on the wrapper and
+            // keeps working.
+            var pill = document.createElement('button');
+            pill.type      = 'button';
             pill.className = 'pn-rank-pill';
             pill.innerHTML  = tnRankPillInner('pn', r);
             pill.dataset.rank = r;
@@ -2220,6 +2380,11 @@ if (PnConfig.recError) {
         });
     })();
 
+    // ---- Award Info Modal: the (i) at the end of every Awards/Titles row ----
+    // Moved to script/award-info-modal.js (loaded by _award_info_modal.tpl) so the
+    // Kingdom/Park closed-recs panels and the Recommendations Manager (which does not
+    // load revised.js) open the same modal from their granted rows. Edit it there.
+
     // ---- Edit Qualifications Modal ----
     (function() {
         if (!PnConfig.canEditAdmin) return;
@@ -2314,7 +2479,10 @@ if (PnConfig.recError) {
     // ---- Add Award / Add Title Modal ----
     (function() {
         if (!PnConfig.canManageAwards) return;
-        var AWARD_URL = PnConfig.uir + 'Admin/player/' + PnConfig.playerId + '/addaward';
+        // PlayerAjax (not Admin/player) so the JSON response carries back the
+        // new row's AwardsId + whether it has certificate art to print —
+        // Admin/player's addaward re-renders the whole admin page instead.
+        var AWARD_URL = PnConfig.uir + 'PlayerAjax/player/' + PnConfig.playerId + '/addaward';
         var SEARCH_URL = PnConfig.httpService + 'Search/SearchService.php';
         var KINGDOM_ID = PnConfig.kingdomId;
         // Player's held award ranks: canonical AwardId => max rank
@@ -2464,13 +2632,20 @@ if (PnConfig.recError) {
             var maxRank  = /zodiac/i.test(opt ? opt.textContent : '') ? 12 : 10;
             var held      = tnHeldRank(playerRanks, opt, awardId);
             var suggested = Math.min(held + 1, maxRank);
+            // Opened from a rec: the rec's rank is what is being granted, not the
+            // player's next rank.
+            if (pnGrantRank && opt && String(pnGrantRank.awardId) === String(opt.value)) {
+                suggested = Math.min(pnGrantRank.rank, maxRank);
+            }
             // Informational only: never changes the suggested rank above.
             tnSiblingLadderNote(gid('pn-rank-pills'), playerRanks, opt ? opt.value : 0, 'pn-add');
             var hint = gid('pn-rank-hint');
-            if (hint) hint.textContent = '— Select a rank of the award to recommend. Green ranks have already been awarded. You can suggest a rank higher than their next if you believe they have achieved it.';
+            if (hint) hint.textContent = '— Select the rank that was given. Green ranks have already been awarded.';
             var html = '';
             for (var i = 1; i <= maxRank; i++) {
-                html += '<div class="pn-rank-pill" data-rank="' + i + '">' + tnRankPillInner('pn', i) + '</div>';
+                // <button>, not <div> — see the Recommend pill builder above.
+                html += '<button type="button" class="pn-rank-pill" data-rank="' + i + '">'
+                     + tnRankPillInner('pn', i) + '</button>';
             }
             var pills = gid('pn-rank-pills');
             pills.dataset.rankHeld = held;
@@ -2545,6 +2720,12 @@ if (PnConfig.recError) {
 
         // ---- Given At: location autocomplete ----
         var givenAtTimer;
+        // Changing the date changes which events match, so search again -- but only
+        // while nothing is picked, or the input handler would clear the choice.
+        if (gid('pn-award-date')) gid('pn-award-date').addEventListener('change', function() {
+            var t = gid('pn-award-givenat-text');
+            if (t && t.value.trim().length >= 2 && !pnHasGivenAt()) t.dispatchEvent(new Event('input'));
+        });
         gid('pn-award-givenat-text').addEventListener('input', function() {
             clearTimeout(givenAtTimer);
             gid('pn-award-park-id').value    = '0';
@@ -2553,7 +2734,9 @@ if (PnConfig.recError) {
             var term = this.value.trim();
             if (term.length < 2) { gid('pn-award-givenat-results').classList.remove('pn-ac-open'); return; }
             givenAtTimer = setTimeout(function() {
-                var today = new Date().toISOString().slice(0, 10);
+                // Events are matched on the AWARD's date, not today's: an award is usually
+                // entered after the event has ended. Blank date falls back to local today.
+                var today = (gid('pn-award-date') && gid('pn-award-date').value) || new Date().toLocaleDateString('en-CA');
                 var url = SEARCH_URL + '?Action=Search%2FLocation&name=' + encodeURIComponent(term) + '&date=' + today + '&limit=8';
                 fetch(url).then(function(r) { return r.json(); }).then(function(data) {
                     var results = gid('pn-award-givenat-results');
@@ -2607,11 +2790,31 @@ if (PnConfig.recError) {
             el.classList.toggle('pn-char-warn', rem < 50);
         });
 
+        // "Given At" defaults to the officer's own scope (PnConfig.awardScope, stamped
+        // by Playernew_index.tpl behind the same $canManageAwards authority check that
+        // draws the Add Award button) and is blank when there is none to offer. One
+        // triple, so the name shown can never disagree with the ids submitted.
+        function pnResetGivenAt() {
+            var scope = PnConfig.awardScope || { parkId: 0, kingdomId: 0, name: '' };
+            gid('pn-award-givenat-text').value = scope.name || '';
+            gid('pn-award-park-id').value      = String(scope.parkId || 0);
+            gid('pn-award-kingdom-id').value   = String(scope.kingdomId || 0);
+        }
+        function pnHasGivenAt() {
+            return (parseInt(gid('pn-award-park-id').value, 10) > 0)
+                || (parseInt(gid('pn-award-kingdom-id').value, 10) > 0);
+        }
+
         // ---- Required field check ----
         function checkRequired() {
-            var ok = !!gid('pn-award-select').value && !!gid('pn-award-givenby-id').value && !!gid('pn-award-date').value;
+            var ok = !!gid('pn-award-select').value && !!gid('pn-award-givenby-id').value
+                && !!gid('pn-award-date').value && pnHasGivenAt();
             gid('pn-award-save-same').disabled = !ok;
         }
+        // Typing in Given At zeroes the ids until a suggestion is picked, so the button
+        // has to re-evaluate on every keystroke or an unmatched location submits 0/0.
+        gid('pn-award-givenat-text').addEventListener('input', checkRequired);
+        gid('pn-award-givenat-results').addEventListener('click', function() { setTimeout(checkRequired, 0); });
         gid('pn-award-select').addEventListener('change', checkRequired);
         gid('pn-award-date').addEventListener('change',   checkRequired);
         gid('pn-award-date').addEventListener('input',    checkRequired);
@@ -2619,10 +2822,12 @@ if (PnConfig.recError) {
         // ---- Open / Close ----
         window.pnOpenAwardModal = function(type) {
             pnActiveRecId = null; // set again by pnGiveFromRec when opened from a rec
+            pnGrantRank = null;
             // Reset
             gid('pn-award-error').style.display   = 'none';
             gid('pn-award-error').textContent      = '';
             gid('pn-award-success').style.display  = 'none';
+            orkSetAwardPrintLink(gid('pn-award-print-link'), null);
             gid('pn-award-note').value            = '';
             if (window.orkMonarchyOnlyNoteHint) orkMonarchyOnlyNoteHint(gid('pn-award-note'), false);
             gid('pn-award-char-count').textContent = '400 characters remaining';
@@ -2630,9 +2835,7 @@ if (PnConfig.recError) {
             gid('pn-award-givenby-text').value    = '';
             gid('pn-award-givenby-id').value      = '';
             gid('pn-award-givenby-results').classList.remove('pn-ac-open');
-            gid('pn-award-givenat-text').value = PnConfig.parkName;
-            gid('pn-award-park-id').value = String(PnConfig.parkId);
-            gid('pn-award-kingdom-id').value      = String(PnConfig.kingdomId || 0);
+            pnResetGivenAt();
             gid('pn-award-event-id').value        = '0';
             gid('pn-award-givenat-results').classList.remove('pn-ac-open');
             gid('pn-award-custom-name').value     = '';
@@ -2665,16 +2868,17 @@ if (PnConfig.recError) {
         // The rec a "Give from rec" opened this modal from: sent with the save so the
         // server's Monarchy Only gate can check the note (cleared on every other open).
         var pnActiveRecId = null;
+        // { awardId, rank } of that rec, so the rank pills preselect the rec's rank.
+        var pnGrantRank = null;
         // Pre-populate the award modal from a recommendation row
         window.pnGiveFromRec = function(rec) {
             pnOpenAwardModal('awards');
             pnActiveRecId = rec.RecommendationsId || null;
+            var recRank = parseInt(rec.Rank, 10) || 0;
+            pnGrantRank = (rec.KingdomAwardId && recRank > 0) ? { awardId: rec.KingdomAwardId, rank: recRank } : null;
             var sel = gid('pn-award-select');
             sel.value = String(rec.KingdomAwardId || '');
             sel.dispatchEvent(new Event('change'));
-            if (rec.Rank) {
-                setTimeout(function() { selectRankPill(parseInt(rec.Rank)); }, 0);
-            }
             // Monarchy Only: the reason is officer-only and never becomes the public note.
             var recMo = (parseInt(rec.MonarchyOnlyLevel, 10) || 0) !== 0;
             if (window.orkMonarchyOnlyNoteHint) orkMonarchyOnlyNoteHint(gid('pn-award-note'), recMo);
@@ -2708,11 +2912,19 @@ if (PnConfig.recError) {
 
         // ---- Save helpers ----
         var pnSuccessTimer = null;
+        // The success banner is transient by design — "Add Award" keeps the modal open
+        // to grant another, and the banner resets each time. The print icon lives in the
+        // footer instead and is NOT on this timer: it stays for as long as the modal is
+        // open, pointing at the last printable award granted in this session.
         function pnShowSuccess() {
             var el = gid('pn-award-success');
             el.style.display = '';
             clearTimeout(pnSuccessTimer);
             pnSuccessTimer = setTimeout(function() { el.style.display = 'none'; }, 3000);
+        }
+        // Shared with the kingdom/park Enter Awards modals -- see orkSetAwardPrintLink.
+        function pnSetPrintLink(printUrl) {
+            orkSetAwardPrintLink(gid('pn-award-print-link'), printUrl);
         }
         function pnClearAward() {
             gid('pn-award-select').value             = '';
@@ -2728,9 +2940,7 @@ if (PnConfig.recError) {
             gid('pn-award-custom-row').style.display = 'none';
             if (gid('pn-award-alias')) gid('pn-award-alias').value = '0';
             if (gid('pn-award-alias-row')) gid('pn-award-alias-row').style.display = 'none';
-            gid('pn-award-givenat-text').value       = PnConfig.parkName;
-            gid('pn-award-park-id').value            = String(PnConfig.parkId);
-            gid('pn-award-kingdom-id').value         = String(PnConfig.kingdomId || 0);
+            pnResetGivenAt();
             gid('pn-award-event-id').value           = '0';
             gid('pn-award-givenat-results').classList.remove('pn-ac-open');
             checkRequired();
@@ -2747,6 +2957,14 @@ if (PnConfig.recError) {
             if (!awardId) { errEl.textContent = 'Please select an award.';            errEl.style.display = 'block'; return; }
             if (!giverId) { errEl.textContent = 'Please select who gave this award.'; errEl.style.display = 'block'; return; }
             if (!date)    { errEl.textContent = 'Please enter the award date.';       errEl.style.display = 'block'; return; }
+            // "Where given" is required. Blank used to be posted as at_park_id 0 /
+            // at_kingdom_id 0, which is what 30.7% of ork_awards rows carry -- printable
+            // and reportable by nobody but the recipient.
+            if (!pnHasGivenAt()) {
+                errEl.textContent = 'Please choose where this award was given, from the list.';
+                errEl.style.display = 'block';
+                return;
+            }
 
             var fd = new FormData();
             fd.append('KingdomAwardId', awardId);
@@ -2773,8 +2991,21 @@ if (PnConfig.recError) {
                 .then(function(resp) {
                     if (!resp.ok) throw new Error('Server returned ' + resp.status);
                     if (window.orkMonarchyOnlyCheckWithheld) orkMonarchyOnlyCheckWithheld(resp);
+                    return resp.json();
+                })
+                .then(function(data) {
+                    if (!data || data.status !== 0) {
+                        throw new Error((data && data.error) || 'Save failed.');
+                    }
                     pnActiveRecId = null;
-                    onSuccess();
+                    pnGrantRank = null;
+                    onSuccess(data);
+                    // Opened from a rec: the server closes it as granted after the
+                    // award saves. If that part failed, say so inline (the award stands).
+                    if (data.recError) {
+                        errEl.textContent = data.recError;
+                        errEl.style.display = 'block';
+                    }
                 })
                 .catch(function(err) {
                     errEl.textContent = 'Save failed: ' + err.message;
@@ -2787,7 +3018,15 @@ if (PnConfig.recError) {
         }
         // Save: add award and stay in modal for another
         gid('pn-award-save-same').addEventListener('click', function() {
-            pnDoSave(function() { pnAwardsDirty = true; pnShowSuccess(); pnClearAward(); });
+            pnDoSave(function(data) {
+                pnAwardsDirty = true;
+                var printUrl = (data && data.printable && data.awardsId)
+                    ? orkScrollPrintUrl(PnConfig.uir, data.awardsId)
+                    : null;
+                pnShowSuccess();
+                pnSetPrintLink(printUrl);
+                pnClearAward();
+            });
         });
     })();
 
@@ -3354,6 +3593,53 @@ window.orkConfirm = function(message, onConfirm, opts) {
     setTimeout(function() { okBtn.focus(); }, 30);
 };
 
+// ---- Slow-link guard ----
+// A link carrying data-slow-confirm="<message>" asks before it navigates, then
+// shows a waiting notice while the next page builds, so a slow report is neither
+// started by accident nor clicked a second time. Optional data-slow-title and
+// data-slow-busy override the dialog title and the waiting text. Clicks that open
+// a new tab (modifier keys, middle button) are left alone.
+window.orkBusyNotice = function(message, title) {
+    var overlay = document.getElementById('ork-busy-overlay');
+    if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.id = 'ork-busy-overlay';
+        overlay.className = 'ork-confirm-overlay';
+        overlay.innerHTML =
+            '<div class="ork-confirm-box" role="status" aria-live="polite">' +
+                '<div class="ork-confirm-title"><i class="fas fa-spinner fa-spin" aria-hidden="true"></i> <span id="ork-busy-title"></span></div>' +
+                '<div class="ork-confirm-msg" id="ork-busy-msg" style="margin-bottom:4px"></div>' +
+            '</div>';
+        document.body.appendChild(overlay);
+    }
+    overlay.querySelector('#ork-busy-title').textContent = title || 'Working on it';
+    overlay.querySelector('#ork-busy-msg').textContent = message || '';
+    overlay.classList.add('ork-confirm-open');
+};
+// Coming back with the browser's Back button restores the page as it was left,
+// notice included; take it down.
+window.addEventListener('pageshow', function() {
+    var overlay = document.getElementById('ork-busy-overlay');
+    if (overlay) overlay.classList.remove('ork-confirm-open');
+});
+document.addEventListener('click', function(e) {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    var link = (e.target && e.target.closest) ? e.target.closest('a[data-slow-confirm]') : null;
+    if (!link || !link.href) return;
+    e.preventDefault();
+    window.orkConfirm(link.getAttribute('data-slow-confirm'), function() {
+        window.orkBusyNotice(
+            link.getAttribute('data-slow-busy') || 'This can take up to a minute. Please leave this page open.',
+            'Building the report'
+        );
+        window.location.href = link.href;
+    }, {
+        title: link.getAttribute('data-slow-title') || 'This may take a while',
+        okLabel: 'Continue',
+        danger: false
+    });
+});
+
 // Drop-in styled replacement for window.alert. Same visual as orkConfirm,
 // but one button, no Cancel. Opts: { title, okLabel }.
 window.orkAlert = function(message, opts) {
@@ -3655,14 +3941,26 @@ $(document).ready(function() {
     var currentType = 'awards';
     var givenByTimer, givenAtTimer, playerTimer;
     var knPlayerRanks = {};
+    var knGrantRank = null; // { awardId, rank } while the modal was opened from a rec
 
     function gid(id) { return document.getElementById(id); }
+
+    // "Where given" is required. Blank used to be posted as at_park_id 0 /
+    // at_kingdom_id 0, which is what 30.7% of ork_awards rows carry -- printable and
+    // reportable by nobody but the recipient. The field defaults to this kingdom
+    // (knOpenAwardModal), which is the scope CanManageKingdom already authorised, but
+    // typing over it clears the ids, so the check has to be live.
+    function knHasGivenAt() {
+        return (parseInt(gid('kn-award-park-id').value, 10) > 0)
+            || (parseInt(gid('kn-award-kingdom-id').value, 10) > 0);
+    }
 
     function checkRequired() {
         var ok = !!gid('kn-award-player-id').value
               && !!gid('kn-award-select').value
               && !!gid('kn-award-givenby-id').value
-              && !!gid('kn-award-date').value;
+              && !!gid('kn-award-date').value
+              && knHasGivenAt();
         gid('kn-award-save-new').disabled  = !ok;
         gid('kn-award-save-same').disabled = !ok;
         gid('kn-award-save-next').disabled = !ok;
@@ -3722,12 +4020,18 @@ $(document).ready(function() {
         row.style.display = '';
         var baseAwardId = parseInt(opt.getAttribute('data-award-id')) || 0;
         var hint = gid('kn-rank-hint');
-        if (hint) hint.textContent = '— Select a rank of the award to recommend. Green ranks have already been awarded. You can suggest a rank higher than their next if you believe they have achieved it.';
+        if (hint) hint.textContent = '— Select the rank that was given. Green ranks have already been awarded.';
         var maxRank   = /zodiac/i.test(opt.textContent) ? 12 : 10;
         var held      = tnHeldRank(knPlayerRanks, opt, baseAwardId);
         // Informational only: never changes the suggested rank above.
         tnSiblingLadderNote(wrap, knPlayerRanks, opt.value, 'kn-add');
         var suggested = Math.min(held + 1, maxRank);
+        // Opened from a rec: the rec's rank is what is being granted, not the
+        // player's next rank. Re-applied on every rebuild because the player's
+        // ranks arrive async and rebuild the pills after the rec prefill ran.
+        if (knGrantRank && String(knGrantRank.awardId) === String(awardId)) {
+            suggested = Math.min(knGrantRank.rank, maxRank);
+        }
         wrap.dataset.rankHeld = held;
         tnTopRankHint(hint, held, maxRank, 'grant');
         for (var r = 1; r <= maxRank; r++) {
@@ -3860,15 +4164,27 @@ $(document).ready(function() {
     });
 
     // Given At — location search
+    // Changing the date changes which events match, so search again -- but only
+    // while nothing is picked, or the input handler would clear the choice.
+    if (gid('kn-award-date')) gid('kn-award-date').addEventListener('change', function() {
+        var t = gid('kn-award-givenat-text');
+        if (t && t.value.trim().length >= 2 && !knHasGivenAt()) t.dispatchEvent(new Event('input'));
+    });
     gid('kn-award-givenat-text').addEventListener('input', function() {
         var term = this.value.trim();
-        if (term.length < 2) { gid('kn-award-givenat-results').classList.remove('kn-ac-open'); return; }
         clearTimeout(givenAtTimer);
+        // Cleared unconditionally, before the length guard: deleting the text back to
+        // one character or none used to leave the previous location's ids attached to
+        // a box that no longer named it.
         gid('kn-award-park-id').value    = '0';
         gid('kn-award-kingdom-id').value = '0';
         gid('kn-award-event-id').value   = '0';
+        checkRequired();
+        if (term.length < 2) { gid('kn-award-givenat-results').classList.remove('kn-ac-open'); return; }
         givenAtTimer = setTimeout(function() {
-            var today = new Date().toISOString().slice(0, 10);
+            // Events are matched on the AWARD's date, not today's: an award is usually
+            // entered after the event has ended. Blank date falls back to local today.
+            var today = (gid('kn-award-date') && gid('kn-award-date').value) || new Date().toLocaleDateString('en-CA');
             var url = SEARCH_URL + '?Action=Search%2FLocation&name=' + encodeURIComponent(term) + '&date=' + today + '&limit=6';
             fetch(url).then(function(r) { return r.json(); }).then(function(data) {
                 var el = gid('kn-award-givenat-results');
@@ -3890,6 +4206,7 @@ $(document).ready(function() {
         gid('kn-award-kingdom-id').value      = item.dataset.kid || '0';
         gid('kn-award-event-id').value        = item.dataset.eid || '0';
         this.classList.remove('kn-ac-open');
+        checkRequired();
     });
 
     // Keyboard navigation for givenBy and givenAt autocompletes
@@ -3912,9 +4229,11 @@ $(document).ready(function() {
     window.knOpenAwardModal = function() {
         var today = new Date();
         knPlayerRanks = {};
+        knGrantRank = null;
         gid('kn-award-error').style.display      = 'none';
         gid('kn-award-error').textContent        = '';
         gid('kn-award-success').style.display    = 'none';
+        orkSetAwardCourtNote(gid('kn-award-court-note'), '', 0);
         gid('kn-award-player-text').value        = '';
         gid('kn-award-player-id').value          = '';
         gid('kn-award-player-results').classList.remove('kn-ac-open');
@@ -3951,7 +4270,31 @@ $(document).ready(function() {
         knActiveRecId = null;
         knBulkGrantCallback = null;
         knSetBulkMode(false);
+        // The print run belongs to one sitting of the modal; knOpenAwardModal runs
+        // for every item of an Add and Next run, so it is reset here, not there.
+        knPrintIds = [];
+        orkSetAwardPrintLink(gid('kn-award-print-link'), null);
+        orkSetAwardPrintRun(gid('kn-award-print-run'), UIR_JS, [], 0);
+        // knBulkAdvance may have reworded the banner to finish a run in place.
+        if (knSuccessDefault !== null) { gid('kn-award-success').innerHTML = knSuccessDefault; knSuccessDefault = null; }
     };
+
+    // Scrollery print-after-grant: awards ids of every printable award saved while
+    // the modal has been open, oldest first, and the print-tab size the server sent.
+    var knPrintIds   = [];
+    var knPrintChunk = 0;
+    var knSuccessDefault = null;
+    // Called from knDoSave once a grant has saved, with its addaward headers -- BEFORE
+    // the save callback, so knBulkAdvance already sees this award in the run.
+    function knNotePrintable(info) {
+        if (info.printable && info.awardsId) {
+            knPrintIds.push(info.awardsId);
+            if (info.printChunk) knPrintChunk = info.printChunk;
+        }
+        orkSetAwardPrintLink(gid('kn-award-print-link'),
+            (info.printable && info.awardsId) ? orkScrollPrintUrl(UIR_JS, info.awardsId) : null);
+        orkSetAwardPrintRun(gid('kn-award-print-run'), UIR_JS, knPrintIds, knPrintChunk);
+    }
 
     // Track the recommendation that triggered the current award modal open
     var knActiveRecId = null;
@@ -3960,11 +4303,19 @@ $(document).ready(function() {
     var knBulkGrantCallback = null;
     var knBulkQueuePos = 0;
     var knBulkQueueTotal = 0;
+    // Bulk "Add and Next": the rec on screen, the recs whose award saved but which
+    // the server left open (shown, never skipped), and whether the modal is parked
+    // on such an item waiting for the officer to read the reason and move on.
+    var knBulkCurrentRec = null;
+    var knBulkLeftOpen   = [];
+    var knBulkPaused     = false;
     function knSetBulkMode(isBulk) {
         var normal = gid('kn-award-footer-normal');
         var next   = gid('kn-award-save-next');
-        if (normal) normal.style.display = isBulk ? 'none' : '';
+        // 'flex', not '': clearing the inline display would drop the row's flex + gap.
+        if (normal) normal.style.display = isBulk ? 'none' : 'flex';
         if (next)   next.style.display   = isBulk ? ''     : 'none';
+        if (!isBulk) knBulkPaused = false;
         var title = gid('kn-award-modal-title');
         if (title && isBulk && knBulkQueueTotal > 1) {
             var icon = title.querySelector('i') ? title.querySelector('i').outerHTML : '';
@@ -3975,9 +4326,21 @@ $(document).ready(function() {
         knBulkGrantCallback = onAfter || null;
         knBulkQueuePos   = queuePos   || 0;
         knBulkQueueTotal = queueTotal || 0;
+        if (knBulkQueuePos <= 1) knBulkLeftOpen = [];
+        knBulkCurrentRec = rec;
+        knBulkPaused     = false;
         gtag('event', 'recommendation_give');
         knOpenAwardModal();
-        knSetBulkMode(!!onAfter);
+        // The last item of a bulk run stays in bulk mode (no callback left, but it
+        // is still "N of N" and its save must finish the run, not reset the form).
+        var inBulk = !!onAfter || knBulkQueueTotal > 1;
+        knSetBulkMode(inBulk);
+        var nextBtn = gid('kn-award-save-next');
+        if (nextBtn && inBulk) {
+            nextBtn.innerHTML = onAfter
+                ? '<i class="fas fa-arrow-right"></i> Add and Next'
+                : '<i class="fas fa-check"></i> Add and Finish';
+        }
         if (rec.Persona || rec.MundaneId) {
             gid('kn-award-player-text').value = rec.Persona || '';
             gid('kn-award-player-id').value   = String(rec.MundaneId || '');
@@ -3992,16 +4355,12 @@ $(document).ready(function() {
                     if (curAward) buildRankPills(curAward);
                 }).catch(function(err) { if (err.name !== 'AbortError') console.warn('[revised.js] fetch failed:', err); });
         }
+        var recRank = parseInt(rec.Rank, 10) || 0;
+        knGrantRank = (rec.KingdomAwardId && recRank > 0) ? { awardId: rec.KingdomAwardId, rank: recRank } : null;
         if (rec.KingdomAwardId) {
             var sel = gid('kn-award-select');
             sel.value = String(rec.KingdomAwardId);
             sel.dispatchEvent(new Event('change'));
-        }
-        if (rec.Rank) {
-            setTimeout(function() {
-                var pill = document.querySelector('#kn-rank-pills .kn-rank-pill[data-rank="' + rec.Rank + '"]');
-                if (pill) pill.click();
-            }, 0);
         }
         // Monarchy Only: the reason is officer-only and never becomes the public note.
         var recMo = (parseInt(rec.MonarchyOnlyLevel, 10) || 0) !== 0;
@@ -4017,19 +4376,33 @@ $(document).ready(function() {
         knActiveRecId = rec.RecommendationsId || null;
     };
 
+    // The rec outcome of the last save, read from Admin/player addaward's headers
+    // (knDoSave). The server closes the rec as GRANTED itself, and only when the
+    // award just saved backs it; the client never claims a grant.
+    var knLastRecResult = null;
+
+    // Runs only after the award from "Give from rec" saved. Nothing is posted: the
+    // save already closed the rec (or left it open, with the reason in the header).
     function knAutoDismissRec() {
         var id = knActiveRecId;
+        var res = knLastRecResult;
         knActiveRecId = null;
+        knGrantRank = null;
+        knLastRecResult = null;
         if (!id) return;
         var row = document.querySelector('#kn-recs-tbody .pk-rec-row[data-rec-id="' + id + '"]');
-        var fd = new FormData();
-        fd.append('RecommendationsId', id);
-        fetch(KnConfig.uir + 'KingdomAjax/kingdom/' + KnConfig.kingdomId + '/dismissrecommendation', { method: 'POST', body: fd })
-            .then(function(r) { return r.json(); })
-            .then(function(d) {
-                if (d.status === 0 && row) { row.classList.add('pk-rec-dismissed'); setTimeout(function() { row.remove(); }, 600); }
-            })
-            .catch(function(err) { if (err.name !== 'AbortError') console.warn('[revised.js] autoDismissRec failed:', err); });
+        if (res && res.closed) {
+            if (row) { row.classList.add('pk-rec-dismissed'); setTimeout(function() { row.remove(); }, 600); }
+            return;
+        }
+        if (res && res.error) {
+            // Inline, after the save callbacks have reset the modal (no native dialog).
+            var msg = 'Award saved. The recommendation was left open: ' + res.error + '.';
+            setTimeout(function() {
+                var errEl = gid('kn-award-error');
+                if (errEl) { errEl.textContent = msg; errEl.style.display = 'block'; }
+            }, 0);
+        }
     }
 
     // Recommendations tab: grant + dismiss
@@ -4427,6 +4800,11 @@ $(document).ready(function() {
         if (!awardId)  { errEl.textContent = 'Please select an award.';             errEl.style.display = 'block'; return; }
         if (!giverId)  { errEl.textContent = 'Please select who gave this award.';  errEl.style.display = 'block'; return; }
         if (!date)     { errEl.textContent = 'Please enter the award date.';        errEl.style.display = 'block'; return; }
+        if (!knHasGivenAt()) {
+            errEl.textContent = 'Please choose where this award was given, from the list.';
+            errEl.style.display = 'block';
+            return;
+        }
 
         var fd = new FormData();
         fd.append('KingdomAwardId', awardId);
@@ -4453,12 +4831,30 @@ $(document).ready(function() {
         btnSame.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
         btnNext.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
 
+        var who = gid('kn-award-player-text').value.trim();
+        orkSetAwardCourtNote(gid('kn-award-court-note'), '', 0);
+
         var saveUrl = UIR_JS + 'Admin/player/' + playerId + '/addaward';
         fetch(saveUrl, { method: 'POST', body: fd })
             .then(function(resp) {
                 if (!resp.ok) throw new Error('Server returned ' + resp.status);
                 if (window.orkMonarchyOnlyCheckWithheld) orkMonarchyOnlyCheckWithheld(resp);
+                // Admin/player answers with a whole rendered admin page, so there is no
+                // body worth parsing -- a server-side refusal used to be reported here as
+                // a successful grant. Controller_Admin::reject_award_grant() echoes the
+                // message in a header for exactly this.
+                var refused = resp.headers.get('X-Award-Error');
+                if (refused) throw new Error(refused);
+                var recClosed = resp.headers.get('X-Ork-Rec-Closed');
+                knLastRecResult = recClosed === null ? null
+                    : { closed: recClosed === '1', error: resp.headers.get('X-Ork-Rec-Error') || '' };
+                var info = orkAwardGrantHeaders(resp);
+                knNotePrintable(info);
                 onSuccess();
+                // Set after the callback: an Add and Next advance re-opens the modal for
+                // the next rec, and opening clears this line. Named, since by then the
+                // form may already show a different player.
+                orkSetAwardCourtNote(gid('kn-award-court-note'), who, info.courtLines);
             })
             .catch(function(err) {
                 errEl.textContent = 'Save failed: ' + err.message;
@@ -4467,7 +4863,9 @@ $(document).ready(function() {
             .finally(function() {
                 btnNew.innerHTML  = '<i class="fas fa-plus"></i> <span class="award-btn-prefix">Add + </span>New Player';
                 btnSame.innerHTML = '<i class="fas fa-plus"></i> <span class="award-btn-prefix">Add + </span>Same Player';
-                btnNext.innerHTML = '<i class="fas fa-arrow-right"></i> Add and Next';
+                btnNext.innerHTML = knBulkGrantCallback
+                    ? '<i class="fas fa-arrow-right"></i> Add and Next'
+                    : '<i class="fas fa-check"></i> Add and Finish';
                 checkRequired();
             });
     }
@@ -4498,13 +4896,78 @@ $(document).ready(function() {
             gid('kn-award-select').focus();
         });
     });
-    // "Add and Next" — bulk mode: save, dismiss rec, advance to next in queue
+    // "Add and Next" — bulk mode: save, close the rec, advance to next in queue.
+    // When the award saved but the rec stayed open, the modal stays on that item
+    // with the reason inline and the button becomes Continue/Finish; nothing is
+    // re-saved. Finishing a run that left any rec open lists them all in the modal
+    // instead of closing it, so no error is lost behind a closed modal.
+    function knBulkAdvance() {
+        var btnNext = gid('kn-award-save-next');
+        knBulkPaused = false;
+        var cb = knBulkGrantCallback;
+        knBulkGrantCallback = null;
+        if (cb) { cb(); return; }
+        if (!knBulkLeftOpen.length) {
+            if (!knPrintIds.length) { knCloseAwardModal(); return; }
+            // The run granted scrolls this officer can print: closing now would take
+            // the print links with it, so finish in place and let Close end it.
+            var okEl = gid('kn-award-success');
+            if (okEl) {
+                clearTimeout(knSuccessTimer);
+                if (knSuccessDefault === null) knSuccessDefault = okEl.innerHTML;
+                okEl.textContent = '';
+                var ok = document.createElement('i');
+                ok.className = 'fas fa-check-circle';
+                okEl.appendChild(ok);
+                okEl.appendChild(document.createTextNode(' All awards saved. Print the scrolls below, or close.'));
+                okEl.style.display = '';
+            }
+            if (btnNext) btnNext.style.display = 'none';
+            return;
+        }
+        var errEl = gid('kn-award-error');
+        var n = knBulkLeftOpen.length;
+        errEl.textContent = '';
+        errEl.appendChild(document.createTextNode('Awards saved, but ' + n + ' recommendation'
+            + (n === 1 ? ' was' : 's were') + ' left open:'));
+        var ul = document.createElement('ul');
+        ul.className = 'kn-bulk-leftopen-list';
+        knBulkLeftOpen.forEach(function(item) {
+            var li = document.createElement('li');
+            li.textContent = item.label + ' \u2014 ' + item.error;
+            ul.appendChild(li);
+        });
+        errEl.appendChild(ul);
+        errEl.style.display = 'block';
+        knBulkLeftOpen = [];
+        if (btnNext) btnNext.style.display = 'none';
+    }
     gid('kn-award-save-next').addEventListener('click', function() {
+        if (knBulkPaused) { knBulkAdvance(); return; }
+        var rec = knBulkCurrentRec || {};
+        var sel = gid('kn-award-select');
+        var opt = sel && sel.options[sel.selectedIndex];
+        var rank = gid('kn-award-rank-val').value;
+        var label = (rec.Persona || 'Player') + ': ' + (opt ? opt.text.trim() : 'award')
+            + (rank ? ' (rank ' + rank + ')' : '');
         knDoSave(function() {
+            var res = knLastRecResult;
             knAutoDismissRec(); knShowSuccess();
-            var cb = knBulkGrantCallback;
-            knBulkGrantCallback = null;
-            if (cb) { cb(); } else { knCloseAwardModal(); }
+            if (res && !res.closed) {
+                knBulkLeftOpen.push({ label: label, error: res.error || 'not closed' });
+                knBulkPaused = true;
+                // After knDoSave's finally has reset the button label.
+                setTimeout(function() {
+                    var b = gid('kn-award-save-next');
+                    if (!b) return;
+                    b.disabled = false;
+                    b.innerHTML = knBulkGrantCallback
+                        ? '<i class="fas fa-arrow-right"></i> Continue to Next'
+                        : '<i class="fas fa-check"></i> Finish';
+                }, 0);
+                return;
+            }
+            knBulkAdvance();
         });
     });
 })();
@@ -7788,6 +8251,7 @@ $(document).ready(function() {
     var currentType = 'awards';
     var givenByTimer, givenAtTimer, playerTimer;
     var pkPlayerRanks = {};
+    var pkGrantRank = null; // { awardId, rank } while the modal was opened from a rec
 
     function gid(id) { return document.getElementById(id); }
 
@@ -7795,11 +8259,20 @@ $(document).ready(function() {
         tnPositionAcFixed(inputEl, dropdownEl);
     }
 
+    // "Where given" is required -- see knHasGivenAt() for why. The field defaults to
+    // this park (pkOpenAwardModal), the scope CanManagePark already authorised, but
+    // typing over it clears the ids, so the check has to be live.
+    function pkHasGivenAt() {
+        return (parseInt(gid('pk-award-park-id').value, 10) > 0)
+            || (parseInt(gid('pk-award-kingdom-id').value, 10) > 0);
+    }
+
     function checkRequired() {
         var ok = !!gid('pk-award-player-id').value
               && !!gid('pk-award-select').value
               && !!gid('pk-award-givenby-id').value
-              && !!gid('pk-award-date').value;
+              && !!gid('pk-award-date').value
+              && pkHasGivenAt();
         gid('pk-award-save-new').disabled  = !ok;
         gid('pk-award-save-same').disabled = !ok;
     }
@@ -7858,12 +8331,18 @@ $(document).ready(function() {
         row.style.display = '';
         var baseAwardId = parseInt(opt.getAttribute('data-award-id')) || 0;
         var hint = gid('pk-rank-hint');
-        if (hint) hint.textContent = '— Select a rank of the award to recommend. Green ranks have already been awarded. You can suggest a rank higher than their next if you believe they have achieved it.';
+        if (hint) hint.textContent = '— Select the rank that was given. Green ranks have already been awarded.';
         var maxRank   = /zodiac/i.test(opt.textContent) ? 12 : 10;
         var held      = tnHeldRank(pkPlayerRanks, opt, baseAwardId);
         // Informational only: never changes the suggested rank above.
         tnSiblingLadderNote(wrap, pkPlayerRanks, opt.value, 'pk-add');
         var suggested = Math.min(held + 1, maxRank);
+        // Opened from a rec: the rec's rank is what is being granted, not the
+        // player's next rank. Re-applied on every rebuild because the player's
+        // ranks arrive async and rebuild the pills after the rec prefill ran.
+        if (pkGrantRank && String(pkGrantRank.awardId) === String(awardId)) {
+            suggested = Math.min(pkGrantRank.rank, maxRank);
+        }
         wrap.dataset.rankHeld = held;
         tnTopRankHint(hint, held, maxRank, 'grant');
         for (var r = 1; r <= maxRank; r++) {
@@ -8000,15 +8479,24 @@ $(document).ready(function() {
     });
 
     // Given At — location search
+    // Changing the date changes which events match, so search again -- but only
+    // while nothing is picked, or the input handler would clear the choice.
+    if (gid('pk-award-date')) gid('pk-award-date').addEventListener('change', function() {
+        var t = gid('pk-award-givenat-text');
+        if (t && t.value.trim().length >= 2 && !pkHasGivenAt()) t.dispatchEvent(new Event('input'));
+    });
     gid('pk-award-givenat-text').addEventListener('input', function() {
         var term = this.value.trim();
-        if (term.length < 2) { gid('pk-award-givenat-results').classList.remove('pk-ac-open'); return; }
         clearTimeout(givenAtTimer);
         gid('pk-award-park-id').value    = '0';
         gid('pk-award-kingdom-id').value = '0';
         gid('pk-award-event-id').value   = '0';
+        checkRequired();
+        if (term.length < 2) { gid('pk-award-givenat-results').classList.remove('pk-ac-open'); return; }
         givenAtTimer = setTimeout(function() {
-            var today = new Date().toISOString().slice(0, 10);
+            // Events are matched on the AWARD's date, not today's: an award is usually
+            // entered after the event has ended. Blank date falls back to local today.
+            var today = (gid('pk-award-date') && gid('pk-award-date').value) || new Date().toLocaleDateString('en-CA');
             var url = SEARCH_URL + '?Action=Search%2FLocation&name=' + encodeURIComponent(term) + '&date=' + today + '&limit=6';
             fetch(url).then(function(r) { return r.json(); }).then(function(data) {
                 var el = gid('pk-award-givenat-results');
@@ -8030,6 +8518,7 @@ $(document).ready(function() {
         gid('pk-award-park-id').value         = item.dataset.pid || '0';
         gid('pk-award-kingdom-id').value      = item.dataset.kid || '0';
         gid('pk-award-event-id').value        = item.dataset.eid || '0';
+        checkRequired();
         this.classList.remove('pk-ac-open');
     });
 
@@ -8053,9 +8542,11 @@ $(document).ready(function() {
     window.pkOpenAwardModal = function() {
         var today = new Date();
         pkPlayerRanks = {};
+        pkGrantRank = null;
         gid('pk-award-error').style.display      = 'none';
         gid('pk-award-error').textContent        = '';
         gid('pk-award-success').style.display    = 'none';
+        orkSetAwardCourtNote(gid('pk-award-court-note'), '', 0);
         gid('pk-award-player-text').value        = '';
         gid('pk-award-player-id').value          = '';
         gid('pk-award-player-results').classList.remove('pk-ac-open');
@@ -8090,7 +8581,25 @@ $(document).ready(function() {
         gid('pk-award-overlay').classList.remove('pk-open');
         document.body.style.overflow = '';
         pkActiveRecId = null;
+        // The print run belongs to one sitting of the modal.
+        pkPrintIds = [];
+        orkSetAwardPrintLink(gid('pk-award-print-link'), null);
+        orkSetAwardPrintRun(gid('pk-award-print-run'), UIR_JS, [], 0);
     };
+
+    // Scrollery print-after-grant: awards ids of every printable award saved while
+    // the modal has been open, oldest first, and the print-tab size the server sent.
+    var pkPrintIds   = [];
+    var pkPrintChunk = 0;
+    function pkNotePrintable(info) {
+        if (info.printable && info.awardsId) {
+            pkPrintIds.push(info.awardsId);
+            if (info.printChunk) pkPrintChunk = info.printChunk;
+        }
+        orkSetAwardPrintLink(gid('pk-award-print-link'),
+            (info.printable && info.awardsId) ? orkScrollPrintUrl(UIR_JS, info.awardsId) : null);
+        orkSetAwardPrintRun(gid('pk-award-print-run'), UIR_JS, pkPrintIds, pkPrintChunk);
+    }
 
     // Track the recommendation that triggered the current award modal open
     var pkActiveRecId = null;
@@ -8112,16 +8621,12 @@ $(document).ready(function() {
                     if (curAward) buildRankPills(curAward);
                 }).catch(function(err) { if (err.name !== 'AbortError') console.warn('[revised.js] fetch failed:', err); });
         }
+        var recRank = parseInt(rec.Rank, 10) || 0;
+        pkGrantRank = (rec.KingdomAwardId && recRank > 0) ? { awardId: rec.KingdomAwardId, rank: recRank } : null;
         if (rec.KingdomAwardId) {
             var sel = gid('pk-award-select');
             sel.value = String(rec.KingdomAwardId);
             sel.dispatchEvent(new Event('change'));
-        }
-        if (rec.Rank) {
-            setTimeout(function() {
-                var pill = document.querySelector('#pk-rank-pills .pk-rank-pill[data-rank="' + rec.Rank + '"]');
-                if (pill) pill.click();
-            }, 0);
         }
         // Monarchy Only: the reason is officer-only and never becomes the public note.
         var recMo = (parseInt(rec.MonarchyOnlyLevel, 10) || 0) !== 0;
@@ -8137,19 +8642,33 @@ $(document).ready(function() {
         pkActiveRecId = rec.RecommendationsId || null;
     };
 
+    // The rec outcome of the last save, read from Admin/player addaward's headers
+    // (pkDoSave). The server closes the rec as GRANTED itself, and only when the
+    // award just saved backs it; the client never claims a grant.
+    var pkLastRecResult = null;
+
+    // Runs only after the award from "Give from rec" saved. Nothing is posted: the
+    // save already closed the rec (or left it open, with the reason in the header).
     function pkAutoDismissRec() {
         var id = pkActiveRecId;
+        var res = pkLastRecResult;
         pkActiveRecId = null;
+        pkGrantRank = null;
+        pkLastRecResult = null;
         if (!id) return;
         var row = document.querySelector('#pk-recs-tbody .pk-rec-row[data-rec-id="' + id + '"]');
-        var fd = new FormData();
-        fd.append('RecommendationsId', id);
-        fetch(PkConfig.uir + 'ParkAjax/park/' + PkConfig.parkId + '/dismissrecommendation', { method: 'POST', body: fd })
-            .then(function(r) { return r.json(); })
-            .then(function(d) {
-                if (d.status === 0 && row) { row.classList.add('pk-rec-dismissed'); setTimeout(function() { row.remove(); }, 600); }
-            })
-            .catch(function(err) { if (err.name !== 'AbortError') console.warn('[revised.js] autoDismissRec failed:', err); });
+        if (res && res.closed) {
+            if (row) { row.classList.add('pk-rec-dismissed'); setTimeout(function() { row.remove(); }, 600); }
+            return;
+        }
+        if (res && res.error) {
+            // Inline, after the save callbacks have reset the modal (no native dialog).
+            var msg = 'Award saved. The recommendation was left open: ' + res.error + '.';
+            setTimeout(function() {
+                var errEl = gid('pk-award-error');
+                if (errEl) { errEl.textContent = msg; errEl.style.display = 'block'; }
+            }, 0);
+        }
     }
 
     // Recommendations tab: grant + dismiss
@@ -8271,6 +8790,11 @@ $(document).ready(function() {
         if (!awardId)  { errEl.textContent = 'Please select an award.';             errEl.style.display = 'block'; return; }
         if (!giverId)  { errEl.textContent = 'Please select who gave this award.';  errEl.style.display = 'block'; return; }
         if (!date)     { errEl.textContent = 'Please enter the award date.';        errEl.style.display = 'block'; return; }
+        if (!pkHasGivenAt()) {
+            errEl.textContent = 'Please choose where this award was given, from the list.';
+            errEl.style.display = 'block';
+            return;
+        }
 
         var fd = new FormData();
         fd.append('KingdomAwardId', awardId);
@@ -8295,12 +8819,28 @@ $(document).ready(function() {
         btnNew.innerHTML  = '<i class="fas fa-spinner fa-spin"></i>';
         btnSame.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
 
+        var who = gid('pk-award-player-text').value.trim();
+        orkSetAwardCourtNote(gid('pk-award-court-note'), '', 0);
+
         var saveUrl = UIR_JS + 'Admin/player/' + playerId + '/addaward';
         fetch(saveUrl, { method: 'POST', body: fd })
             .then(function(resp) {
                 if (!resp.ok) throw new Error('Server returned ' + resp.status);
                 if (window.orkMonarchyOnlyCheckWithheld) orkMonarchyOnlyCheckWithheld(resp);
+                // Admin/player answers with a whole rendered admin page, so there is no
+                // body worth parsing -- a server-side refusal used to be reported here as
+                // a successful grant. Controller_Admin::reject_award_grant() echoes the
+                // message in a header for exactly this.
+                var refused = resp.headers.get('X-Award-Error');
+                if (refused) throw new Error(refused);
+                var recClosed = resp.headers.get('X-Ork-Rec-Closed');
+                pkLastRecResult = recClosed === null ? null
+                    : { closed: recClosed === '1', error: resp.headers.get('X-Ork-Rec-Error') || '' };
+                var info = orkAwardGrantHeaders(resp);
+                pkNotePrintable(info);
                 onSuccess();
+                // Named: "Add + New Player" has already cleared the player by now.
+                orkSetAwardCourtNote(gid('pk-award-court-note'), who, info.courtLines);
             })
             .catch(function(err) {
                 errEl.textContent = 'Save failed: ' + err.message;
@@ -13462,6 +14002,18 @@ function setupPronounPicker(cfg) {
        dropdown lists the EDITOR's kingdom, which may not be the player's), with
        an exact name breaking ties; an exact name. Otherwise nothing, and the
        editor picks. */
+    // Edit Award: "where given" is required, so Save is live only while a park,
+    // kingdom or event is actually picked (typing over the field clears the ids).
+    function pnEditHasGivenAt() {
+        return ['pn-edit-park-id', 'pn-edit-kingdom-id', 'pn-edit-event-id'].some(function(id) {
+            return gid(id) && parseInt(gid(id).value, 10) > 0;
+        });
+    }
+    function pnEditSyncSave() {
+        var btn = gid('pn-edit-award-save');
+        if (btn) btn.disabled = !pnEditHasGivenAt();
+    }
+
     function pnFindReconcileOption(select, data) {
         var opts = [];
         for (var i = 0; i < select.options.length; i++) {
@@ -13532,6 +14084,7 @@ function setupPronounPicker(cfg) {
         if (gaPark) gaPark.value = data.EventId > 0 ? 0 : (data.ParkId    || 0);
         if (gaKing) gaKing.value = data.EventId > 0 ? 0 : (data.KingdomId || 0);
         if (gaEvt)  gaEvt.value  = data.EventId || 0;
+        pnEditSyncSave();
         var noteEl  = gid('pn-edit-award-note');
         var countEl = gid('pn-edit-award-char-count');
         if (noteEl) {
@@ -13653,15 +14206,24 @@ function setupPronounPicker(cfg) {
         var editGaResults = gid('pn-edit-givenat-results');
         if (editGaText && editGaResults) {
             var editGaTimer;
+            // Changing the date changes which events match, so search again -- but only
+            // while nothing is picked, or the input handler would clear the choice.
+            if (gid('pn-edit-award-date')) gid('pn-edit-award-date').addEventListener('change', function() {
+                var t = gid('pn-edit-givenat-text');
+                if (t && t.value.trim().length >= 2 && !pnEditHasGivenAt()) t.dispatchEvent(new Event('input'));
+            });
             editGaText.addEventListener('input', function() {
                 clearTimeout(editGaTimer);
                 if (editGaPark) editGaPark.value = '0';
                 if (editGaKing) editGaKing.value = '0';
                 if (editGaEvt)  editGaEvt.value  = '0';
+                pnEditSyncSave();
                 var term = this.value.trim();
                 if (term.length < 2) { editGaResults.classList.remove('pn-ac-open'); return; }
                 editGaTimer = setTimeout(function() {
-                    var today = new Date().toISOString().slice(0, 10);
+                    // Events are matched on the AWARD's date, not today's: an award is usually
+                    // entered after the event has ended. Blank date falls back to local today.
+                    var today = (gid('pn-edit-award-date') && gid('pn-edit-award-date').value) || new Date().toLocaleDateString('en-CA');
                     var url = SEARCH_URL + '?Action=Search%2FLocation&name=' + encodeURIComponent(term) + '&date=' + today + '&limit=8';
                     fetch(url).then(function(r) { return r.json(); }).then(function(data) {
                         if (!data || !data.length) {
@@ -13687,6 +14249,7 @@ function setupPronounPicker(cfg) {
                 if (editGaPark) editGaPark.value = item.dataset.park    || '0';
                 if (editGaKing) editGaKing.value = item.dataset.kingdom || '0';
                 if (editGaEvt)  editGaEvt.value  = item.dataset.event   || '0';
+                pnEditSyncSave();
                 editGaResults.classList.remove('pn-ac-open');
             });
             acKeyNav(editGaText, editGaResults, 'pn-ac-open', '.pn-ac-item');
@@ -13819,6 +14382,13 @@ function setupPronounPicker(cfg) {
                     return;
                 }
 
+                // "Where given" is required. Typing over the field clears the ids until
+                // a suggestion is picked, so a blank or half-typed location stops here.
+                if (!pnEditHasGivenAt()) {
+                    showFb('Please choose where this award was given, from the list.', 'pn-form-error');
+                    return;
+                }
+
                 saveBtn.disabled = true;
                 var fd = new FormData();
                 console.log('[EditAward] Save clicked — currentAwardsId:', currentAwardsId,
@@ -13869,8 +14439,13 @@ function setupPronounPicker(cfg) {
                     console.log('[EditAward] Response — status:', r.status, 'ok:', r.ok, 'url:', r.url);
                     return r.clone().text().then(function(body) {
                         console.log('[EditAward] Response body (first 500 chars):', body.substring(0, 500));
-                        saveBtn.disabled = false;
-                        if (r.ok) {
+                        pnEditSyncSave();
+                        // The route renders a whole page and answers 200 even when it
+                        // refuses; a refusal comes back in this header.
+                        var refused = r.headers.get('X-Award-Error');
+                        if (refused) {
+                            showFb(refused, 'pn-form-error');
+                        } else if (r.ok) {
                             var msg = doReconcile ? 'Award reconciled!' : 'Award updated!';
                             showFb(msg, 'pn-award-edit-success');
                             setTimeout(function() { location.reload(); }, 1500);
@@ -13879,7 +14454,7 @@ function setupPronounPicker(cfg) {
                         }
                     });
                 }).catch(function() {
-                    saveBtn.disabled = false;
+                    pnEditSyncSave();
                     showFb('Request failed.', 'pn-form-error');
                 });
             });
@@ -17306,6 +17881,215 @@ window.recsExportPrint = function(dt, title) {
     });
 })();
 
+// ---- Rank-range filter on the Kingdom/Park Recommendations panels ----
+// Mirrors the Recs Manager's Rank popover (Recommendations_manage.tpl), but filters
+// client-side: the panels hold the whole list in a DataTable. Stops 1..10 are ladder
+// ranks (10 = 10 and above), 11 = "M" (Master award). The predicate reads the Rank
+// cell's data-order (rank) / data-ladder / data-master, so non-ladder rows pass
+// through when "Include non-ladder" is on, exactly like the server-side predicate
+// (Report::sqlRankRangePredicate). Markup: _recs_rank_filter.tpl. The panel is
+// lazy-loaded, so wiring is delegated and each .rkf-root initialises on first use.
+(function() {
+    var TOP = 11;
+    var registered = false;
+    // tableId -> initialised .rkf-root. The ext.search predicate runs once per row on
+    // every draw of EVERY table (each search keystroke over ~5k kingdom rows), so it
+    // must not query the DOM; a root re-injected by the lazy panel loader is ignored
+    // once detached, until its replacement initialises.
+    var roots = {};
+
+    function rootFor(tableId) {
+        var r = roots[tableId];
+        return (r && r.isConnected) ? r : null;
+    }
+    function isDefault(st) { return st.rmin === 1 && st.rmax === TOP && st.nl; }
+    function lab(n) { return n === TOP ? 'M' : String(n); }
+    function rangeText(st) { return st.rmin === st.rmax ? lab(st.rmin) : lab(st.rmin) + '–' + lab(st.rmax); }
+
+    // Same truth table as Report::sqlRankRangePredicate.
+    function rowMatches(st, rank, ladder, master) {
+        if (isDefault(st)) return true;
+        if (master) return st.rmax === TOP;
+        if (ladder) {
+            if (st.rmin > 10) return false;
+            if (st.rmin > 1 && rank < st.rmin) return false;
+            if (st.rmax < 10 && rank > st.rmax) return false;
+            return true;
+        }
+        return st.nl;
+    }
+
+    function register() {
+        if (registered || !(window.jQuery && jQuery.fn.dataTable)) return;
+        registered = true;
+        jQuery.fn.dataTable.ext.search.push(function(settings, data, dataIndex) {
+            var root = rootFor(settings.nTable.id);
+            var st = root && root.__rkf;
+            if (!st || isDefault(st)) return true;
+            var col = parseInt(root.getAttribute('data-rkf-col'), 10);
+            // anCells is indexed by column regardless of visibility; nTr.cells is the fallback.
+            var ad = settings.aoData[dataIndex];
+            var td = ad && ((ad.anCells && ad.anCells[col]) || (ad.nTr && ad.nTr.cells && ad.nTr.cells[col]));
+            if (!td) return true;
+            return rowMatches(st,
+                parseInt(td.getAttribute('data-order') || '0', 10) || 0,
+                td.getAttribute('data-ladder') === '1',
+                td.getAttribute('data-master') === '1');
+        });
+    }
+
+    function init(root) {
+        if (root.__rkf) return root.__rkf;
+        register();
+        var st = root.__rkf = { rmin: 1, rmax: TOP, nl: true };
+        roots[root.getAttribute('data-rkf-table')] = root;
+        var pop = root.querySelector('.rkf-pop');
+        var btn = root.querySelector('.rkf-btn');
+        var stops = [].slice.call(pop.querySelectorAll('.rkf-stop'));
+        var nlBox = pop.querySelector('.rkf-nl-box');
+        var hint = pop.querySelector('.rkf-hint');
+        var pill = pop.querySelector('.rkf-pill');
+        var anchor = null;
+        var applied = { rmin: 1, rmax: TOP, nl: true };
+
+        function describe() {
+            if (isDefault(st)) return 'All ranks';
+            var r = (st.rmin === 1 && st.rmax === TOP) ? 'All ladder ranks and M' : 'Ranks ' + rangeText(st);
+            return r + (st.nl ? ', plus non-ladder' : ', no non-ladder');
+        }
+        function paint() {
+            var pending = anchor !== null;
+            stops.forEach(function(b) {
+                var n = +b.getAttribute('data-stop');
+                var inR = pending ? n === anchor : (n >= st.rmin && n <= st.rmax);
+                b.classList.toggle('is-in', inR);
+                b.classList.toggle('is-end', !pending && (n === st.rmin || n === st.rmax));
+                b.classList.toggle('is-anchor', pending && n === anchor);
+                b.setAttribute('aria-pressed', inR ? 'true' : 'false');
+            });
+            // One capsule behind the numbers, from the start stop's centre to the end's.
+            var a = pending ? anchor : st.rmin, z = pending ? anchor : st.rmax;
+            var sa = stops[a - 1], sz = stops[z - 1];
+            if (sa && sz && sa.offsetWidth) {
+                var CAP = 15;
+                var c1 = sa.offsetLeft + sa.offsetWidth / 2, c2 = sz.offsetLeft + sz.offsetWidth / 2;
+                pill.style.left = (c1 - CAP) + 'px';
+                pill.style.width = (c2 - c1 + 2 * CAP) + 'px';
+                pill.hidden = false;
+            }
+            nlBox.checked = st.nl;
+            var active = !isDefault(st), d = describe();
+            pop.querySelector('.rkf-status').textContent = d;
+            root.querySelector('.rkf-msum').textContent = active ? rangeText(st) + (st.nl ? '' : ' (ladder only)') : 'All';
+            btn.classList.toggle('is-active', active);
+            btn.setAttribute('aria-label', 'Filter by rank: ' + d);
+            hint.textContent = pending
+                ? 'Start ' + lab(anchor) + ' — now tap the end rank (or the same one again).'
+                : 'Tap a start rank, then an end rank.';
+        }
+        // The Manage Recs link carries the range so the Recs Manager opens already filtered.
+        function syncManageLink() {
+            var a = document.querySelector(root.getAttribute('data-rkf-manage'));
+            if (!a) return;
+            var base = a.getAttribute('data-rkf-base');
+            if (base === null) { base = a.getAttribute('href') || ''; a.setAttribute('data-rkf-base', base); }
+            a.setAttribute('href', isDefault(st) ? base
+                : base + (base.indexOf('?') >= 0 ? '&' : '?') + 'rmin=' + st.rmin + '&rmax=' + st.rmax + '&nl=' + (st.nl ? '1' : '0'));
+        }
+        function apply() {
+            if (applied.rmin === st.rmin && applied.rmax === st.rmax && applied.nl === st.nl) return;
+            applied = { rmin: st.rmin, rmax: st.rmax, nl: st.nl };
+            syncManageLink();
+            var tid = root.getAttribute('data-rkf-table');
+            if (window.jQuery && jQuery.fn.DataTable && jQuery.fn.DataTable.isDataTable('#' + tid)) jQuery('#' + tid).DataTable().draw();
+        }
+        function commitAnchor() {
+            if (anchor === null) return;
+            st.rmin = st.rmax = anchor;
+            anchor = null;
+        }
+        function place() {
+            if (pop.hidden) return;
+            var r = btn.getBoundingClientRect();
+            var vw = document.documentElement.clientWidth, vh = window.innerHeight;
+            var w = pop.offsetWidth, h = pop.offsetHeight;
+            var left = Math.min(Math.max(8, r.left), Math.max(8, vw - w - 8));
+            var top = r.bottom + 6;
+            if (top + h > vh - 8 && r.top - h - 6 > 8) top = r.top - h - 6;
+            pop.style.left = left + 'px';
+            pop.style.top = Math.max(8, top) + 'px';
+        }
+        function open() {
+            anchor = null;
+            pop.hidden = false;
+            btn.setAttribute('aria-expanded', 'true');
+            paint();
+            place();
+            var first = pop.querySelector('.rkf-stop.is-end') || stops[0];
+            stops.forEach(function(b) { b.tabIndex = (b === first) ? 0 : -1; });
+            first.focus();
+        }
+        function close(returnFocus) {
+            if (pop.hidden) return;
+            commitAnchor();
+            pop.hidden = true;
+            btn.setAttribute('aria-expanded', 'false');
+            paint();
+            apply();
+            if (returnFocus) btn.focus();
+        }
+        btn.addEventListener('click', function() { if (pop.hidden) open(); else close(true); });
+        stops.forEach(function(b, i) {
+            b.addEventListener('click', function() {
+                var n = +b.getAttribute('data-stop');
+                if (anchor === null) { anchor = n; paint(); return; }
+                st.rmin = Math.min(anchor, n); st.rmax = Math.max(anchor, n);
+                anchor = null;
+                paint(); apply();
+            });
+            // Roving tabindex: one Tab stop for the whole scale, arrows move along it.
+            b.addEventListener('keydown', function(e) {
+                var j = null;
+                if (e.key === 'ArrowRight' || e.key === 'ArrowUp') j = Math.min(stops.length - 1, i + 1);
+                else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') j = Math.max(0, i - 1);
+                else if (e.key === 'Home') j = 0;
+                else if (e.key === 'End') j = stops.length - 1;
+                if (j === null) return;
+                e.preventDefault();
+                stops.forEach(function(s) { s.tabIndex = -1; });
+                stops[j].tabIndex = 0; stops[j].focus();
+            });
+        });
+        nlBox.addEventListener('change', function() { st.nl = nlBox.checked; commitAnchor(); paint(); apply(); });
+        pop.querySelector('.rkf-reset').addEventListener('click', function() {
+            anchor = null; st.rmin = 1; st.rmax = TOP; st.nl = true;
+            paint(); apply();
+        });
+        pop.querySelector('.rkf-done').addEventListener('click', function() { close(true); });
+        document.addEventListener('pointerdown', function(e) {
+            if (!pop.hidden && !pop.contains(e.target) && !btn.contains(e.target)) close(false);
+        }, true);
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape' && !pop.hidden) { e.stopPropagation(); close(true); }
+        });
+        window.addEventListener('resize', function() { if (!pop.hidden) { paint(); place(); } });
+        window.addEventListener('scroll', place, true);
+        paint();
+        return st;
+    }
+
+    // Delegated: the panel HTML arrives after page load (Kingdom lazy tab), so each
+    // root initialises on its first click. That first click found no handler on the
+    // button yet; re-fire it so it opens the popover (the re-fire returns early above).
+    document.addEventListener('click', function(e) {
+        var btn = e.target.closest ? e.target.closest('.rkf-btn') : null;
+        if (!btn || !btn.closest('.rkf-root') || btn.closest('.rkf-root').__rkf) return;
+        var root = btn.closest('.rkf-root');
+        init(root);
+        btn.click();
+    }, false);
+})();
+
 // ---- Snooze-aware filter + dropdown-close (Park page) ----
 // ---- Recommendations tab filter bar (Kingdomnew + Parknew) ----
 (function() {
@@ -17514,7 +18298,10 @@ window.initUsernameAvailabilityCheck = function(opts) {
 };
 
 /* ===========================================================
- * Deleted Recommendations panel (Park + Kingdom Recs tabs)
+ * Closed (granted + dismissed) Recommendations panel
+ * (Park + Kingdom Recs tabs). A granted rec and a dismissed rec are both
+ * soft deletes; r.Resolution says which. Granted rows are history (the award
+ * was given) and never offer Restore; the server refuses it too.
  * =========================================================== */
 (function () {
     function escHtml(s) {
@@ -17529,35 +18316,111 @@ window.initUsernameAvailabilityCheck = function(opts) {
     function uirBase() {
         if (typeof PkConfig !== 'undefined' && PkConfig.uir) return PkConfig.uir;
         if (typeof KnConfig !== 'undefined' && KnConfig.uir) return KnConfig.uir;
+        if (typeof PnConfig !== 'undefined' && PnConfig.uir) return PnConfig.uir;
         return '/orkui/';
     }
+    // A granted row is history, not a dead end: the recipient's profile (where a
+    // grant is undone), the award it was granted as (the shared Award Info modal,
+    // award-info-modal.js) and, when the server says this viewer may print it
+    // (r.Printable), its scroll.
+    function grantedActions(r) {
+        var mid = parseInt(r.MundaneId, 10) || 0;
+        var aid = parseInt(r.GrantedAwardsId, 10) || 0;
+        var html = '<a class="pk-closed-act" href="' + uirBase() + 'Player/profile/' + mid + '" data-tip="Open the player\'s profile. To undo a grant, revoke or delete the award there." aria-label="Open ' + escHtml(r.Persona || 'the player') + '\'s profile"><i class="fas fa-user"></i></a>';
+        if (aid > 0) {
+            html += '<button type="button" class="pk-closed-act pn-award-info-btn" data-awards-id="' + aid + '" data-award-name="' + escHtml(r.AwardName || '') + '" data-tip="Award details" aria-label="Award details"><i class="fas fa-info-circle"></i></button>';
+            if (r.Printable) {
+                var base = uirBase() + 'Scrollery/render&awards=' + aid;
+                html += '<a class="pk-closed-act" href="' + base + '" target="_blank" rel="noopener" data-tip="View scroll" aria-label="View scroll"><i class="fas fa-eye"></i></a>'
+                    + '<a class="pk-closed-act" href="' + base + '&print=1" target="_blank" rel="noopener" data-tip="Print scroll" aria-label="Print scroll"><i class="fas fa-print"></i></a>';
+            }
+        }
+        return html;
+    }
+    // Column index of the Status cell; the filter searches it by data-search.
+    var STATUS_COL = 6;
+    var RESTORE_HTML = '<i class="fas fa-undo"></i> Restore';
 
     function renderRows(tbody, recs) {
         var html = '';
         for (var i = 0; i < recs.length; i++) {
             var r = recs[i];
             var rid = parseInt(r.RecommendationsId, 10) || 0;
+            var granted = r.Resolution === 'granted';
             var rank = parseInt(r.Rank, 10) > 0 ? parseInt(r.Rank, 10) : '&mdash;';
             var notes = r.Reason ? escHtml(r.Reason) : '&mdash;';
             var recBy = r.RecommendedById
                 ? '<a href="' + uirBase() + 'Player/profile/' + parseInt(r.RecommendedById, 10) + '">' + escHtml(r.RecommendedByName || '') + '</a>'
                 : '&mdash;';
-            var delBy = r.DeletedById
-                ? '<a href="' + uirBase() + 'Player/profile/' + parseInt(r.DeletedById, 10) + '">' + escHtml(r.DeletedByName || '') + '</a>'
+            var verb = granted ? 'Granted' : 'Dismissed';
+            var closedBy = r.DeletedById
+                ? '<span class="pk-closed-verb">' + verb + ' by</span> <a href="' + uirBase() + 'Player/profile/' + parseInt(r.DeletedById, 10) + '">' + escHtml(r.DeletedByName || '') + '</a>'
                 : '&mdash;';
-            html += '<tr data-rec-id="' + rid + '">'
+            var status = '<span class="pk-closed-pill pk-closed-pill-' + (granted ? 'granted' : 'dismissed') + '">' + verb + '</span>';
+            var action = granted
+                ? grantedActions(r)
+                : '<button type="button" class="pk-deleted-restore-btn" data-rec-id="' + rid + '">' + RESTORE_HTML + '</button>';
+            html += '<tr data-rec-id="' + rid + '" data-resolution="' + (granted ? 'granted' : 'dismissed') + '">'
                 + '<td><a href="' + uirBase() + 'Player/profile/' + parseInt(r.MundaneId, 10) + '">' + escHtml(r.Persona || '') + '</a></td>'
                 + '<td>' + escHtml(r.AwardName || '') + '</td>'
                 + '<td data-order="' + (parseInt(r.Rank, 10) || 0) + '">' + rank + '</td>'
                 + '<td>' + notes + '</td>'
                 + '<td data-order="' + (Date.parse(r.DateRecommended) || 0) + '">' + escHtml(r.DateRecommended || '') + '</td>'
                 + '<td>' + recBy + '</td>'
+                + '<td data-search="' + (granted ? 'granted' : 'dismissed') + '">' + status + '</td>'
                 + '<td data-order="' + (Date.parse(r.DeletedAt) || 0) + '">' + escHtml(fmtDt(r.DeletedAt)) + '</td>'
-                + '<td>' + delBy + '</td>'
-                + '<td style="text-align:right;white-space:nowrap"><button type="button" class="pk-deleted-restore-btn" data-rec-id="' + rid + '"><i class="fas fa-undo"></i> Restore</button></td>'
+                + '<td>' + closedBy + '</td>'
+                + '<td style="text-align:right;white-space:nowrap">' + action + '</td>'
                 + '</tr>';
         }
         tbody.innerHTML = html;
+    }
+
+    function showMsg(panel, text) {
+        var el = panel.querySelector('.pk-deleted-recs-msg');
+        if (!el) return;
+        el.textContent = text || '';
+        el.style.display = text ? '' : 'none';
+    }
+
+    // Header badge + filter counts, from the rows the table holds right now.
+    function updateCounts(panel) {
+        var n = { all: 0, granted: 0, dismissed: 0 };
+        if (panel.__dt) {
+            panel.__dt.rows().every(function () {
+                var res = this.node().getAttribute('data-resolution');
+                n.all++;
+                if (n[res] !== undefined) n[res]++;
+            });
+        }
+        var countEl = panel.querySelector('.pk-deleted-recs-count');
+        if (countEl) {
+            countEl.textContent = n.all;
+            countEl.style.display = n.all > 0 ? '' : 'none';
+        }
+        panel.querySelectorAll('.pk-closed-filter-n').forEach(function (el) {
+            el.textContent = n[el.getAttribute('data-n')] || 0;
+        });
+        var filter = panel.querySelector('.pk-closed-filter');
+        if (filter) filter.style.display = n.all > 0 ? '' : 'none';
+        if (n.all === 0) {
+            var wrap = panel.querySelector('.pk-deleted-recs-table-wrap');
+            var emptyEl = panel.querySelector('.pk-deleted-recs-empty');
+            if (wrap)    wrap.style.display = 'none';
+            if (emptyEl) emptyEl.style.display = '';
+        }
+    }
+
+    function applyFilter(panel, which) {
+        panel.querySelectorAll('.pk-closed-filter-btn').forEach(function (b) {
+            var on = b.getAttribute('data-filter') === which;
+            b.classList.toggle('pk-closed-filter-on', on);
+            b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        if (!panel.__dt) return;
+        panel.__dt.column(STATUS_COL)
+            .search(which === 'all' ? '' : '^' + which + '$', true, false)
+            .draw();
     }
 
     function loadDeleted(panel, fetchUrl, onRendered) {
@@ -17565,11 +18428,11 @@ window.initUsernameAvailabilityCheck = function(opts) {
         var emptyEl = panel.querySelector('.pk-deleted-recs-empty');
         var wrap    = panel.querySelector('.pk-deleted-recs-table-wrap');
         var tbody   = panel.querySelector('tbody');
-        var countEl = panel.querySelector('.pk-deleted-recs-count');
 
         if (loading) loading.style.display = '';
         if (emptyEl) emptyEl.style.display = 'none';
         if (wrap)    wrap.style.display = 'none';
+        showMsg(panel, '');
 
         fetch(fetchUrl, { credentials: 'same-origin' })
             .then(function (r) { return r.json(); })
@@ -17580,23 +18443,20 @@ window.initUsernameAvailabilityCheck = function(opts) {
                     return;
                 }
                 var recs = Array.isArray(d.recommendations) ? d.recommendations : [];
-                if (countEl) {
-                    countEl.textContent = recs.length;
-                    countEl.style.display = recs.length > 0 ? '' : 'none';
-                }
                 if (recs.length === 0) {
-                    if (emptyEl) emptyEl.style.display = '';
+                    updateCounts(panel);
                     return;
                 }
                 renderRows(tbody, recs);
                 if (wrap) wrap.style.display = '';
                 var $delTable = $(panel).find('.pk-deleted-recs-table');
                 panel.__dt = window.orkInitDataTable($delTable, {
-                    order: [[6, 'desc']],   // Deleted At, newest first
-                    csvName: (panel.id === 'kn-deleted-recs' ? 'Kingdom' : 'Park') + ' Dismissed Recommendations',
-                    columnDefs: [{ targets: 8, orderable: false, searchable: false }]
+                    order: [[7, 'desc']],   // Closed, newest first
+                    csvName: panel.getAttribute('data-csv-name') || ((panel.id === 'kn-deleted-recs' ? 'Kingdom' : 'Park') + ' Granted and Dismissed Recommendations'),
+                    columnDefs: [{ targets: 9, orderable: false, searchable: false }]
                 });
                 window.orkAdjustDataTables($(panel));
+                updateCounts(panel);
                 panel.dataset.loaded = '1';
                 if (onRendered) onRendered();
             })
@@ -17604,6 +18464,13 @@ window.initUsernameAvailabilityCheck = function(opts) {
                 if (loading) loading.style.display = 'none';
                 if (emptyEl) { emptyEl.textContent = 'Network error.'; emptyEl.style.display = ''; }
             });
+    }
+
+    function resetRestoreBtn(btn) {
+        btn.disabled = false;
+        btn.dataset.confirm = '';
+        btn.innerHTML = RESTORE_HTML;
+        btn.classList.remove('pk-deleted-restore-confirm');
     }
 
     function wirePanel(panelId, listUrl, restoreUrl) {
@@ -17623,7 +18490,7 @@ window.initUsernameAvailabilityCheck = function(opts) {
             var open = panel.classList.toggle('pk-deleted-open');
             toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
             var lbl = toggle.querySelector('.pk-deleted-recs-toggle-label');
-            if (lbl) lbl.textContent = open ? 'Hide Dismissed Recommendations' : 'Show Dismissed Recommendations';
+            if (lbl) lbl.textContent = open ? 'Hide Granted & Dismissed Recommendations' : 'Show Granted & Dismissed Recommendations';
             body.style.display = open ? '' : 'none';
             if (open && panel.dataset.loaded !== '1') {
                 loadDeleted(panel, listUrl);
@@ -17631,24 +18498,24 @@ window.initUsernameAvailabilityCheck = function(opts) {
         });
 
         panel.addEventListener('click', function (e) {
+            var fbtn = e.target.closest ? e.target.closest('.pk-closed-filter-btn') : null;
+            if (fbtn && panel.contains(fbtn)) {
+                applyFilter(panel, fbtn.getAttribute('data-filter') || 'all');
+                return;
+            }
             var btn = e.target.closest ? e.target.closest('.pk-deleted-restore-btn') : null;
             if (!btn || !panel.contains(btn)) return;
             if (!btn.dataset.confirm) {
                 btn.dataset.confirm = '1';
-                var origHtml = btn.innerHTML;
-                btn._origHtml = origHtml;
                 btn.innerHTML = 'Click again to confirm';
                 btn.classList.add('pk-deleted-restore-confirm');
-                btn._confirmTimer = setTimeout(function () {
-                    btn.dataset.confirm = '';
-                    btn.innerHTML = btn._origHtml || '<i class="fas fa-undo"></i> Restore';
-                    btn.classList.remove('pk-deleted-restore-confirm');
-                }, 4000);
+                btn._confirmTimer = setTimeout(function () { resetRestoreBtn(btn); }, 4000);
                 return;
             }
             clearTimeout(btn._confirmTimer);
             btn.dataset.confirm = '';
             btn.disabled = true;
+            showMsg(panel, '');
             var recId = btn.getAttribute('data-rec-id');
             var fd = new FormData();
             fd.append('RecommendationsId', recId);
@@ -17656,40 +18523,26 @@ window.initUsernameAvailabilityCheck = function(opts) {
                 .then(function (r) { return r.json(); })
                 .then(function (d) {
                     if (d.status !== 0) {
-                        alert(d.error || 'Failed to restore.');
-                        btn.disabled = false;
-                        btn.innerHTML = btn._origHtml || '<i class="fas fa-undo"></i> Restore';
-                        btn.classList.remove('pk-deleted-restore-confirm');
+                        showMsg(panel, d.error || 'Failed to restore.');
+                        resetRestoreBtn(btn);
                         return;
                     }
                     var row = btn.closest('tr');
                     if (row) row.classList.add('pk-deleted-restored');
-                    var recIdDone = btn.getAttribute('data-rec-id');
+                    // Lets a host page refresh its live recs list (the player profile).
+                    panel.dispatchEvent(new CustomEvent('pk:rec-restored', { bubbles: true, detail: { recId: recId } }));
                     setTimeout(function () {
                         if (panel.__dt) {
                             panel.__dt.rows(function (i, data, node) {
-                                return node.getAttribute('data-rec-id') === recIdDone;
+                                return node.getAttribute('data-rec-id') === recId;
                             }).remove().draw(false);
                         }
-                        var remaining = panel.__dt ? panel.__dt.rows().count() : 0;
-                        var countEl = panel.querySelector('.pk-deleted-recs-count');
-                        if (countEl) {
-                            countEl.textContent = remaining;
-                            countEl.style.display = remaining > 0 ? '' : 'none';
-                        }
-                        if (remaining === 0) {
-                            var wrap = panel.querySelector('.pk-deleted-recs-table-wrap');
-                            var emptyEl = panel.querySelector('.pk-deleted-recs-empty');
-                            if (wrap)    wrap.style.display = 'none';
-                            if (emptyEl) emptyEl.style.display = '';
-                        }
+                        updateCounts(panel);
                     }, 500);
                 })
                 .catch(function () {
-                    alert('Network error.');
-                    btn.disabled = false;
-                    btn.innerHTML = btn._origHtml || '<i class="fas fa-undo"></i> Restore';
-                    btn.classList.remove('pk-deleted-restore-confirm');
+                    showMsg(panel, 'Network error. The recommendation was not restored.');
+                    resetRestoreBtn(btn);
                 });
         });
     }
@@ -17714,6 +18567,15 @@ window.initUsernameAvailabilityCheck = function(opts) {
             document.addEventListener('kn:recs-loaded', function () {
                 wirePanel('kn-deleted-recs', knListUrl, knRestoreUrl);
             });
+        }
+        // Player profile Recs tab; the markup renders only for officers who may
+        // restore this player's recs (never the recipient), so presence is the gate.
+        if (typeof PnConfig !== 'undefined' && PnConfig.playerId && PnConfig.canDeleteRec) {
+            wirePanel(
+                'pn-deleted-recs',
+                PnConfig.uir + 'PlayerAjax/player/' + PnConfig.playerId + '/deletedrecommendations',
+                PnConfig.uir + 'PlayerAjax/player/' + PnConfig.playerId + '/restorerecommendation'
+            );
         }
     });
 })();

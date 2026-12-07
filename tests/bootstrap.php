@@ -79,10 +79,22 @@ if (!class_exists('Memcached', false)) {
         public function add(string $key, mixed $value, int $expiration = 0): bool
         {
             if (array_key_exists($key, $this->counters)) {
+                $this->resultCode = self::RES_NOTSTORED;
                 return false;
             }
+            $this->resultCode = 0;
             $this->counters[$key] = $value;
             return true;
+        }
+
+        // Mirrors the extension's result code for add() on an existing key.
+        public const RES_NOTSTORED = 14;
+
+        private int $resultCode = 0;
+
+        public function getResultCode(): int
+        {
+            return $this->resultCode;
         }
 
         /** @return array<string, array<string, int>> */
@@ -128,6 +140,7 @@ require_once DIR_UI . 'model/model.Attendance.php';
 require_once DIR_UI . 'model/model.Player.php';
 require_once DIR_UI . 'model/model.Reports.php';
 require_once DIR_UI . 'model/model.Award.php';
+require_once DIR_UI . 'model/model.Scrollery.php';
 require_once DIR_UI . 'controller/controller.PlayerAjax.php';
 require_once DIR_SERVICE . 'Common.definitions.php';
 

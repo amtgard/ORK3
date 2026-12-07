@@ -294,7 +294,8 @@ class Controller_Player extends Controller
         // Same-slug kingdom-original ladders, so the rank pickers can say when the
         // recipient already holds the equivalent ladder in another kingdom.
         // Informational only -- see Award::pseudoLadderSiblings().
-        $this->data['PseudoLadderSiblings'] = (new Award())->pseudoLadderSiblings();
+        $this->load_model('Award');
+        $this->data['PseudoLadderSiblings'] = $this->Award->pseudo_ladder_siblings();
         $this->template = '../revised-frontend/Playernew_index.tpl';
         $this->load_model('QualTest');
 
@@ -360,8 +361,9 @@ class Controller_Player extends Controller
         // this render (unread highlight intact), then mark read so the next visit is clean.
         $this->data['Notifications'] = [];
         if ($uid > 0 && $uid === (int)$id) {
-            $this->data['Notifications'] = Ork3::$Lib->notification->GetForUser($uid, 20);
-            Ork3::$Lib->notification->MarkAllRead($uid);
+            $this->load_model('Notification');
+            $this->data['Notifications'] = $this->Notification->get_for_user($uid, 20);
+            $this->Notification->mark_all_read($uid);
         }
 
         if ($uid > 0 && $uid === (int)$id && isset($this->request->cancel_rsvp_detail_id)) {
@@ -498,10 +500,20 @@ class Controller_Player extends Controller
             || ($playerKingdomId > 0 && $uid > 0 && $this->Authorization->has_authority($uid, AUTH_KINGDOM, $playerKingdomId, AUTH_EDIT))
             || ($uid > 0 && $this->Authorization->has_authority($uid, AUTH_ADMIN, 0, AUTH_ADMIN)));
         $this->data['canManageAwards'] = $uid > 0 && $this->Authorization->has_authority($uid, AUTH_PARK, $playerParkId, AUTH_CREATE);
+        // CanPrintScroll arrives from Model_Player knowing only the row (art, not
+        // revoked). The profile's View/Print buttons show on that flag alone, for any
+        // viewer, so narrow it to the render route's own gate (Scroll::PrintPermission:
+        // where each award was GIVEN, or the recipient themselves). Runs for every
+        // viewer: an anonymous one is cleared to false without a query.
+        if (is_array($this->data['Details']['Awards'] ?? null)) {
+            $this->load_model('Scrollery');
+            $this->data['Details']['Awards'] = $this->Scrollery->flag_viewer_printable_awards($this->data['Details']['Awards'], $uid);
+            // The Customize link (Scrollery's composer, prefilled from the award) needs
+            // issuing rights as well, so it is stamped separately and only where both hold.
+            $this->data['Details']['Awards'] = $this->Scrollery->flag_viewer_customizable_awards($this->data['Details']['Awards'], $uid);
+        }
         $this->data['CanMonarchyOnlyRec'] = $uid > 0 && $this->Player->monarchy_only_level($uid, $playerKingdomId, $playerParkId) > 0;
-        $knConfigs  = Common::get_configs($this->session->kingdom_id, CFG_KINGDOM);
-        $recsPublic = isset($knConfigs['AwardRecsPublic']) ? (bool)(int)$knConfigs['AwardRecsPublic']['Value'] : true;
-        $this->data['ShowRecsTab']          = $recsPublic || $canView;
+        $this->data['ShowRecsTab']          = $this->Player->profile_recs_visible($uid, $playerKingdomId, $playerParkId);
         $this->data['ShowRecsTabLoggedIn']  = $uid > 0;
         $this->data['AwardRecommendations'] = [];  // loaded via AJAX on Recommendations tab click
 
