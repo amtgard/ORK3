@@ -5,7 +5,8 @@ declare(strict_types=1);
 use PHPUnit\Framework\TestCase;
 
 /**
- * Pure (DB-free) IMP helpers: the scope route token parser and builder.
+ * Pure (DB-free) IMP helpers: the scope route token parser and builder, and
+ * tag-name normalization.
  */
 final class ImpPureTest extends TestCase
 {
@@ -40,5 +41,26 @@ final class ImpPureTest extends TestCase
         $this->assertSame('k5', ImpAccess::scopeToken(5, 0));
         $this->assertSame('p9', ImpAccess::scopeToken(5, 9));
         $this->assertSame('a', ImpAccess::scopeToken(0, 0));
+    }
+
+    public function test_normalize_tag_spaces_and_case(): void
+    {
+        $this->assertSame('ditch-battle', ImpTag::normalize('  Ditch Battle '));
+    }
+
+    public function test_normalize_tag_underscores_and_symbols(): void
+    {
+        $this->assertSame('arts-sciences', ImpTag::normalize('Arts_&_Sciences'));
+    }
+
+    public function test_normalize_tag_may_be_empty(): void
+    {
+        $this->assertSame('', ImpTag::normalize('--'));
+        $this->assertSame('', ImpTag::normalize('  !!  '));
+    }
+
+    public function test_normalize_tag_cut_to_40(): void
+    {
+        $this->assertSame(40, strlen(ImpTag::normalize(str_repeat('a', 60))));
     }
 }
