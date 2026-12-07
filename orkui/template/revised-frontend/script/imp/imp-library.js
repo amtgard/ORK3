@@ -247,27 +247,37 @@
         if (editTags) { editTags.destroy(); editTags = null; }
     }
 
-    /** The last tile on the same visual row as `t`, with the panel out of the flow. */
+    /**
+     * The last tile on `t`'s row, from the grid's resolved column count, so the
+     * panel's own position (it forces a row break) never skews the answer.
+     */
     function rowEnd(t) {
-        var top = t.offsetTop;
-        var last = t;
-        for (var n = t.nextElementSibling; n; n = n.nextElementSibling) {
-            if (!n.classList.contains('imp-tile')) continue;
-            if (n.offsetTop !== top) break;
-            last = n;
-        }
-        return last;
+        var tiles = grid.querySelectorAll('.imp-tile');
+        var cols = window.getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean).length || 1;
+        var i = Array.prototype.indexOf.call(tiles, t);
+        if (i < 0) return t;
+        return tiles[Math.min(tiles.length - 1, Math.floor(i / cols) * cols + cols - 1)];
     }
 
+    /**
+     * Put the panel after its tile's row. Moving a node blurs whatever is focused
+     * inside it (a phone rotating mid-report would drop the keyboard), so a
+     * panel already in place is left alone, and a real move restores focus.
+     */
     function place() {
         if (!panel) return;
+        var inGrid = !!(panelTile && grid.contains(panelTile));
+        var end = inGrid ? rowEnd(panelTile) : null;
+        if (panel.parentNode === grid && (inGrid ? end.nextSibling === panel : grid.firstChild === panel)) return;
+        var active = document.activeElement;
+        var restore = active && panel.contains(active) ? active : null;
         if (panel.parentNode) panel.parentNode.removeChild(panel);
-        if (panelTile && grid.contains(panelTile)) {
-            var end = rowEnd(panelTile);
+        if (inGrid) {
             end.parentNode.insertBefore(panel, end.nextSibling);
         } else {
             grid.insertBefore(panel, grid.firstChild);
         }
+        if (restore && document.contains(restore)) restore.focus({ preventScroll: true });
     }
 
     function closePanel(restoreFocus) {

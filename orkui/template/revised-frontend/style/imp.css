@@ -429,6 +429,14 @@ html[data-theme="dark"] #theme_container .imp-tags .imp-tags-input {
     font-size: 16px;
     line-height: 1;
     cursor: pointer;
+    position: relative;
+}
+/* The hit area outgrows the visible circle (to 44px on touch), so the chip stays compact. */
+.imp-chip button::after {
+    content: "";
+    position: absolute;
+    inset: -6px;
+    border-radius: 50%;
 }
 .imp-chip button:hover { background: rgba(0, 0, 0, 0.1); }
 html[data-theme="dark"] .imp-chip button:hover { background: rgba(255, 255, 255, 0.15); }
@@ -995,8 +1003,9 @@ html[data-theme="dark"] .imp-radio-card:has(input:checked) { background: rgba(99
     .imp-seg span,
     .imp-scope-select,
     .imp-header-btn { min-height: 44px; }
-    .imp-chip button { width: 32px; height: 32px; }
-    .imp-check { padding: 11px 0; }
+    .imp-chip button { width: 32px; height: 32px; }   /* + 6px ::after on each side = 44px */
+    .imp-check { min-height: 44px; align-items: center; padding: 4px 0; box-sizing: border-box; }
+    .imp-check input { margin-top: 0; }
     .imp-ac .kn-ac-item { min-height: 44px; }
     .imp-panel-close { width: 44px; height: 44px; }
 }
@@ -1005,6 +1014,9 @@ html[data-theme="dark"] .imp-radio-card:has(input:checked) { background: rgba(99
 
 @media (max-width: 900px) {
     .imp-lib .rp-sidebar { width: 100%; }
+    /* The stacked shell aligns items to flex-start, which would let the photo
+       area shrink to its content and change the grid's column count. */
+    .imp-lib .rp-table-area { align-self: stretch; }
     /* On narrow screens the filters fold behind one button so photos come first. */
     .imp-filters-toggle { display: inline-flex; align-self: flex-start; }
     .imp-filters-toggle[aria-expanded="false"] + .imp-filters { display: none; }
@@ -1026,7 +1038,9 @@ html[data-theme="dark"] .imp-radio-card:has(input:checked) { background: rgba(99
     .imp-seg span,
     .imp-scope-select,
     .imp-header-btn { min-height: 44px; }
-    .imp-chip button { width: 32px; height: 32px; }
+    .imp-chip button { width: 32px; height: 32px; }   /* + 6px ::after on each side = 44px */
+    .imp-check { min-height: 44px; align-items: center; padding: 4px 0; box-sizing: border-box; }
+    .imp-check input { margin-top: 0; }
     .imp-ac .kn-ac-item { min-height: 44px; }
     .imp-panel-close { width: 44px; height: 44px; top: 6px; right: 6px; }
     .imp-panel-media { margin-right: 44px; }

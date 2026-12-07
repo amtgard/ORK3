@@ -163,8 +163,12 @@
         function render(q, rows) {
             shown = { q: q, rows: rows };
             var free = rows.filter(function (r) { return tags.indexOf(r.name) === -1; });
-            var html = free.map(function (r) {
-                return '<div class="kn-ac-item" role="option" tabindex="-1" data-name="' + esc(r.name) + '">'
+            var hasExact = free.some(function (r) { return r.name === q; });
+            var html = free.map(function (r, i) {
+                // Filter mode: mark the row Enter will pick (the exact match, else the first).
+                var pick = !allowCreate && (hasExact ? r.name === q : i === 0);
+                return '<div class="kn-ac-item' + (pick ? ' kn-ac-focused' : '') + '" role="option" tabindex="-1"'
+                    + (pick ? ' aria-selected="true"' : '') + ' data-name="' + esc(r.name) + '">'
                     + '<span>' + esc(r.name) + '</span>'
                     + '<span class="imp-ac-uses">' + r.uses + (r.uses === 1 ? ' photo' : ' photos') + '</span></div>';
             }).join('');
@@ -243,6 +247,13 @@
         results.addEventListener('click', function (e) {
             var item = e.target.closest ? e.target.closest(ITEM) : null;
             if (item) add(item.getAttribute('data-name'));
+        });
+        // Once arrow keys move focus into the list, focus is the only highlight.
+        results.addEventListener('focusin', function () {
+            Array.prototype.forEach.call(results.querySelectorAll('.kn-ac-focused'), function (el) {
+                el.classList.remove('kn-ac-focused');
+                el.removeAttribute('aria-selected');
+            });
         });
         // Typing while a row is highlighted goes back to the input.
         results.addEventListener('keydown', function (e) {
