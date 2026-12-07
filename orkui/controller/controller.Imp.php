@@ -327,7 +327,9 @@ class Controller_Imp extends Controller
         $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
         header('Content-Type: ' . ($ext === 'webp' ? 'image/webp' : 'image/jpeg'));
         header('Content-Length: ' . filesize($path));
-        header('Cache-Control: private, max-age=300');
+        // Revalidate the full-size images on every use, so a hidden or removed
+        // photo stops showing at once; a grid of thumbnails may cache briefly.
+        header('Cache-Control: ' . ($m[2] === 'thumb' ? 'private, max-age=60' : 'private, no-cache'));
         header('X-Content-Type-Options: nosniff');
         readfile($path);
         exit;

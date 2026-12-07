@@ -9,6 +9,9 @@
  *   5. the uploader opens it in the studio and downloads it ("*-ig_square.jpg");
  *   6. the uploader reports it as showing a minor, and it drops out of library
  *      search at once, for both the park and the sibling park.
+ * Then the ImpAjax gates (CSRF token, logged out, IMP off, a member on an
+ * officer-only action), and a second, credit-required photo: the studio locks its
+ * credit and captions it, and the kingdom officer takes it down directly.
  * Plus the entry points: the Marketing button on the kingdom and park pages for
  * officers once IMP is on, the kingdom's "Marketing (IMP)" Admin Tasks entry
  * while it is off, and no Marketing button for a plain player.
@@ -82,6 +85,8 @@ const run = {
   wasEnabled: false,
   actorIds: [] as number[],
   photoId: 0,
+  /** The plain player, while the gate test has them as a member of the park (cleared in afterAll too). */
+  grantedPlayer: 0,
 };
 
 async function login(browser: Browser, username: string): Promise<{ ctx: BrowserContext; page: Page; uid: number }> {
@@ -183,6 +188,9 @@ test.afterAll(async () => {
   if (!run.wasEnabled) {
     sql(`DELETE FROM ork_imp_enabled WHERE kingdom_id = ${K}`);
   }
+  if (run.grantedPlayer) {
+    sql(`DELETE FROM ork_imp_member WHERE kingdom_id = ${K} AND park_id = ${P} AND mundane_id = ${run.grantedPlayer}`);
+  }
   if (run.actorIds.length) {
     sql(`DELETE FROM ork_danger_audit WHERE danger_audit_id > ${run.auditFrom}
            AND method_call LIKE 'Imp::%' AND by_whom_id IN (${run.actorIds.join(',')})`);
@@ -239,12 +247,12 @@ test('a plain player sees no Marketing button', async ({ browser }) => {
   }
 });
 
-test('upload with all four attestations', async () => {
-  const page = officer.page;
+/** Upload a credit-required photo to park P through the upload form; returns its id. */
+async function uploadViaUi(page: Page, title: string): Promise<number> {
   await page.goto(`./index.php?Route=Imp/upload/p${P}`);
   await page.setInputFiles('#imp-file', { name: 'e2e-imp.jpg', mimeType: 'image/jpeg', buffer: await fixtureJpeg(page) });
   await expect(page.locator('#imp-preview-wrap')).toBeVisible();
-  await page.fill('#imp-title', TITLE);
+  await page.fill('#imp-title', title);
   await page.check('input[name="imp-who"][value="1"]');
   await expect(page.locator('#imp-credit')).not.toHaveValue('');
   await page.check('input[name="imp-creq"][value="1"]');
@@ -256,8 +264,22 @@ test('upload with all four attestations', async () => {
   await expect(page.locator('#imp-submit')).toBeEnabled();
   await page.click('#imp-submit');
   await page.waitForURL(/Route=Imp\/index\/p\d+.*&photo=\d+/, { timeout: 30_000 });
-  run.photoId = parseInt(page.url().match(/photo=(\d+)/)![1], 10);
-  expect(run.photoId).toBeGreaterThan(0);
+  const id = parseInt(page.url().match(/photo=(\d+)/)![1], 10);
+  expect(id).toBeGreaterThan(0);
+  return id;
+}
+
+/** POST an ImpAjax action with Playwright's request API (no page script), from a context's cookies. */
+async function rawAjax(ctx: BrowserContext, uir: string, action: string, fields: Record<string, string>,
+  headers: Record<string, string> = {}): Promise<any> {
+  const res = await ctx.request.post(uir + 'ImpAjax/' + action, { form: fields, headers });
+  expect(res.status()).toBe(200);
+  return res.json();
+}
+
+test('upload with all four attestations', async () => {
+  const page = officer.page;
+  run.photoId = await uploadViaUi(page, TITLE);
   expect(sql(`SELECT CONCAT(release_version,'/',credit_required,'/',status) FROM ork_imp_photo WHERE imp_photo_id = ${run.photoId}`))
     .toBe('amr-1.0/1/active');
 });
@@ -319,4 +341,94 @@ test('a minor report hides the photo from library search at once', async () => {
   await kingdom.page.goto(`./index.php?Route=Imp/index/p${SIB}`);
   expect(await searchTotal(kingdom.page, TITLE)).toBe(0);
   expect(sql(`SELECT status FROM ork_imp_photo WHERE imp_photo_id = ${run.photoId}`)).toBe('hidden');
+});
+
+test('ImpAjax gates: CSRF token, logged out, IMP off, member on an officer action', async ({ browser }) => {
+  const page = kingdom.page;
+  await page.goto(`./index.php?Route=Imp/index/p${P}`);
+  const uir: string = await page.evaluate(() => (window as any).ImpConfig.uir);
+  const search = { scope: `p${P}`, q: TITLE, page: '1', per: '1' };
+
+  // Every action but tagsuggest needs the session's token in X-CSRF-Token.
+  const noToken = await rawAjax(kingdom.ctx, uir, 'search', search);
+  expect(noToken).toMatchObject({ status: 3, csrf: true });
+  const badToken = await rawAjax(kingdom.ctx, uir, 'search', search, { 'X-CSRF-Token': 'not-the-token' });
+  expect(badToken).toMatchObject({ status: 3, csrf: true });
+  expect((await impAjax(page, 'search', search)).status).toBe(0);
+
+  // Logged out: 5, before any token check.
+  const anon = await browser.newContext();
+  try {
+    expect(await rawAjax(anon, uir, 'search', search)).toEqual({ status: 5, error: 'Not logged in.' });
+    expect(await rawAjax(anon, uir, 'search', search, { 'X-CSRF-Token': 'x' })).toEqual({ status: 5, error: 'Not logged in.' });
+  } finally {
+    await anon.close();
+  }
+
+  // IMP off for the kingdom: its park's library answers 3 (switched back on at once).
+  expect(await impAjax(page, 'setenabled', { scope: `k${K}`, enabled: '0' })).toEqual({ status: 0, enabled: false });
+  try {
+    const off = await impAjax(page, 'search', search);
+    expect(off).toEqual({ status: 3, error: 'The photo library is not turned on here.' });
+  } finally {
+    expect(await impAjax(page, 'setenabled', { scope: `k${K}`, enabled: '1' })).toEqual({ status: 0, enabled: true });
+  }
+
+  // A member (not an officer) calling an officer-only action: 3.
+  const playerUid = mundaneId(PLAYER);
+  expect(await impAjax(page, 'grant', { scope: `p${P}`, mundane_id: String(playerUid) })).toEqual({ status: 0 });
+  run.grantedPlayer = playerUid;
+  let player: { ctx: BrowserContext; page: Page; uid: number } | null = null;
+  try {
+    try {
+      player = await login(browser, PLAYER);
+    } catch (e) {
+      test.skip(true, `could not log in as ${PLAYER}`);
+    }
+    await player!.page.goto(`./index.php?Route=Imp/index/p${P}`);
+    expect((await impAjax(player!.page, 'search', search)).status).toBe(0);
+    expect(await impAjax(player!.page, 'queue', { scope: `p${P}` })).toEqual({ status: 3, error: 'Only officers can do that.' });
+    expect(await impAjax(player!.page, 'members', { scope: `p${P}` })).toEqual({ status: 3, error: 'Only officers can do that.' });
+  } finally {
+    await player?.ctx.close();
+    expect(await impAjax(page, 'revoke', { scope: `p${P}`, mundane_id: String(playerUid) })).toEqual({ status: 0 });
+    run.grantedPlayer = 0;
+  }
+});
+
+test('a credit-required photo: the studio locks its credit and captions it; a manager takes it down', async () => {
+  const id = await uploadViaUi(officer.page, `${TITLE} B`);
+  const credit = sql(`SELECT photographer_credit FROM ork_imp_photo WHERE imp_photo_id = ${id}`);
+  expect(credit).not.toBe('');
+  expect(sql(`SELECT credit_required FROM ork_imp_photo WHERE imp_photo_id = ${id}`)).toBe('1');
+
+  // Studio: the credit is locked on (no toggle), and the caption after download carries it.
+  const page = officer.page;
+  await page.goto(`./index.php?Route=Imp/studio/p${P}&photo=${id}`);
+  const dl = page.locator('#imp-dl');
+  await expect(dl).toBeEnabled({ timeout: 30_000 });
+  await expect(page.locator('#imp-credit-ctl .imp-credit-lock')).toContainText(`Photo: ${credit}`);
+  await expect(page.locator('#imp-credit-on')).toHaveCount(0);
+  const [download] = await Promise.all([page.waitForEvent('download', { timeout: 60_000 }), dl.click()]);
+  expect(download.suggestedFilename()).toMatch(/\.jpg$/);
+  await expect(page.locator('#imp-caption')).toBeVisible();
+  await expect(page.locator('#imp-caption-text')).toHaveValue(`Photo: ${credit}`);
+
+  // The kingdom officer manages the park through the kingdom: they see the photo's
+  // bytes and take it down directly from the library.
+  const k = kingdom.page;
+  await k.goto(`./index.php?Route=Imp/index/p${P}&photo=${id}`);
+  const img = k.locator('.imp-panel-media img');
+  await expect(img).toBeVisible({ timeout: 15_000 });
+  await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth), { timeout: 15_000 }).toBeGreaterThan(0);
+  expect(await searchTotal(k, `${TITLE} B`)).toBe(1);
+  await k.locator('[data-act="takedown"]').click();
+  await k.check('input[name="imp-td-reason"][value="inappropriate"]');
+  await k.fill('#imp-td-note', 'E2E direct takedown');
+  await k.locator('#imp-panel-form button[type="submit"]').click();
+  await k.locator('#imp-panel-form [data-act="confirm"]').click();
+  await expect(k.locator('#imp-lib-status')).toContainText('was taken down');
+  expect(await searchTotal(k, `${TITLE} B`)).toBe(0);
+  expect(sql(`SELECT status FROM ork_imp_photo WHERE imp_photo_id = ${id}`)).toBe('removed');
+  expect(sql(`SELECT CONCAT(kind,'/',status) FROM ork_imp_takedown WHERE imp_photo_id = ${id}`)).toBe('direct/removed');
 });

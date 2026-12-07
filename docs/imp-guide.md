@@ -94,6 +94,11 @@ Once it's on, a **Marketing** button appears on the kingdom and park pages for e
 role there. Turning it off hides the button and closes the library for that kingdom and its
 parks; nothing in it is deleted.
 
+**Server admins:** before the library is turned on anywhere, read the deploy runbook,
+`docs/imp-deploy.md` in the ORK source ([IMP deploy runbook](imp-deploy.md)). It covers the
+migration, the server settings the app image must be rebuilt for, photo storage and backups, and
+the legal review the Amtgard Media Release needs before anyone turns IMP on in production.
+
 ---
 
 ## Uploading
@@ -173,7 +178,9 @@ There are two ways to pull a photo, and both start from the photo's details in t
   The others leave it visible while the report waits.
 
 Reports go to the **Queues** page of the group that owns the photo and of any group it was
-shared up to; ORK admins can act on every queue. The reviewer either **reinstates** the photo or
+shared up to; ORK admins can act on every queue. A report on a photo a park owns (and hasn't
+shared up) lands in **that park's** queue, not the kingdom's: kingdom officers review it by
+opening the park's library and its **Queues** page. The reviewer either **reinstates** the photo or
 **removes** it. A removed photo's files are deleted for good; the record of what happened is kept.
 You can follow your own reports under **My reports** in the library.
 

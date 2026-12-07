@@ -122,6 +122,9 @@ class ImpTakedown
             return $this->fail('Choose a reason.');
         }
         $note = $this->clip($note, self::NOTE_MAX);
+        if ($reason === 'other' && $note === '') {
+            return $this->fail('Say why the photo is coming down.');
+        }
         $px = DB_PREFIX;
 
         $this->db->BeginTrans();
@@ -414,8 +417,9 @@ class ImpTakedown
 
     /**
      * True when the actor holds a role (a manager role when $managerOnly) at
-     * one of their own scopes from which the photo is visible, hidden included.
-     * ORK admins count as managers everywhere.
+     * one of the photo's enabled placements (roles climb from higher scopes,
+     * as on the pages), or at one of their own scopes from which the photo is
+     * visible, hidden included. ORK admins count as managers everywhere.
      */
     private function canSee(int $photoId, bool $managerOnly): bool
     {
@@ -427,6 +431,11 @@ class ImpTakedown
         if ($access->isManager($this->actor, 0, 0)) {
             $r = $this->photoRow($photoId);
             return $r !== null && $r['status'] !== 'removed';
+        }
+        // A role at a placement itself, including one that climbs from a higher
+        // scope (the same roleFor() the pages gate on).
+        if ($photos->holdsPlacementRole($this->actor, $photoId, $managerOnly)) {
+            return true;
         }
         foreach ($access->myScopes($this->actor) as $s) {
             if ($managerOnly && $s['role'] !== 'manager') {

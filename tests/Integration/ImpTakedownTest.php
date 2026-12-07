@@ -99,8 +99,14 @@ final class ImpTakedownTest extends TestCase
     /** A photo owned by kingdom K. */
     private function photo(): int
     {
-        $this->photos->setActor($this->kOfficer);
-        $r = $this->photos->create($this->k, 0, [
+        return $this->photoAt($this->k, 0, $this->kOfficer);
+    }
+
+    /** A photo owned by scope [k,p], uploaded by $uploader (who needs a role there). */
+    private function photoAt(int $k, int $p, int $uploader): int
+    {
+        $this->photos->setActor($uploader);
+        $r = $this->photos->create($k, $p, [
             'Title' => 'Takedown ' . $this->marker,
             'Description' => '',
             'CreditRequired' => false,
@@ -342,5 +348,57 @@ final class ImpTakedownTest extends TestCase
         $this->assertSame([], $this->takedowns->mine()['Reports']);
         $this->takedowns->setActor($this->kOfficer);
         $this->assertSame([], $this->takedowns->queue($this->k, 0)['Takedowns']);
+    }
+
+    /**
+     * Authority from a higher scope: a kingdom officer reaches park Y through
+     * roleFor's climb and may report or remove its photos; a member of a
+     * sibling park may not even report them.
+     */
+    public function test_kingdom_officer_reports_and_removes_a_park_photo(): void
+    {
+        $z = $this->park($this->k, 'impTdZ');
+        $zMember = $this->player('impTdZM', $z, $this->k);
+        $this->pdo->prepare('INSERT INTO ' . DB_PREFIX . "imp_member (kingdom_id, park_id, mundane_id, role, granted_by, granted_at) VALUES (?, ?, ?, 'member', 0, NOW())")
+            ->execute([$this->k, $z, $zMember]);
+
+        $id = $this->photoAt($this->k, $this->y, $this->yOfficer);
+        $this->assertSame(3, $this->request($zMember, $id, 'inappropriate')['Status'], 'sibling-park member');
+        $this->takedowns->setActor($zMember);
+        $this->assertSame(3, $this->takedowns->direct($id, 'inappropriate', '')['Status']);
+        $this->assertSame(3, $this->request($this->member, $id, 'inappropriate')['Status'], 'kingdom member: membership does not climb down');
+
+        $this->requestOk($this->kOfficer, $id, 'inappropriate');
+        $this->takedowns->setActor($this->kOfficer);
+        $r = $this->takedowns->direct($id, 'inappropriate', 'Not ours to post.');
+        $this->assertSame(0, $r['Status'], (string) ($r['Error'] ?? ''));
+        $this->assertSame('removed', $this->photoStatus($id));
+    }
+
+    public function test_parent_kingdom_officer_removes_a_principality_photo(): void
+    {
+        $pr = $this->kingdom('impTdPr', $this->k);
+        $prMember = $this->player('impTdPrM', $this->y, $this->k);
+        $this->pdo->prepare('INSERT INTO ' . DB_PREFIX . "imp_member (kingdom_id, park_id, mundane_id, role, granted_by, granted_at) VALUES (?, 0, ?, 'member', 0, NOW())")
+            ->execute([$pr, $prMember]);
+        $this->impEnable($pr);
+        $id = $this->photoAt($pr, 0, $prMember);
+
+        $this->assertSame(3, $this->request($this->member, $id, 'inappropriate')['Status'], 'parent-kingdom member');
+        $this->takedowns->setActor($this->kOfficer);
+        $r = $this->takedowns->direct($id, 'inappropriate', 'Parent-kingdom call.');
+        $this->assertSame(0, $r['Status'], (string) ($r['Error'] ?? ''));
+        $this->assertSame('removed', $this->photoStatus($id));
+    }
+
+    public function test_direct_other_needs_a_note(): void
+    {
+        $id = $this->photo();
+        $this->takedowns->setActor($this->kOfficer);
+        $r = $this->takedowns->direct($id, 'other', '   ');
+        $this->assertSame([1, 'Say why the photo is coming down.'], [$r['Status'], $r['Error']]);
+        $this->assertSame('active', $this->photoStatus($id));
+        $this->assertSame(0, $this->takedowns->direct($id, 'other', 'Duplicate of another upload.')['Status']);
+        $this->assertSame('removed', $this->photoStatus($id));
     }
 }

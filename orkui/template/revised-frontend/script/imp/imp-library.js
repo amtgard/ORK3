@@ -375,9 +375,12 @@
             actions += '<button type="button" class="imp-btn imp-btn-secondary" data-act="edit"><i class="fas fa-pen" aria-hidden="true"></i>Edit</button>';
         }
         if (p.CanEdit && !hidden && !topReached(p, history)) {
-            actions += pending
-                ? '<span class="imp-pending-note"><i class="fas fa-hourglass-half" aria-hidden="true"></i> Share request waiting at ' + esc(pending.TargetName) + '</span>'
-                : '<button type="button" class="imp-btn imp-btn-secondary" data-act="share"><i class="fas fa-arrow-up" aria-hidden="true"></i>Request share up</button>';
+            // The button follows the server's rule (uploader, or a manager of the highest placement).
+            if (pending) {
+                actions += '<span class="imp-pending-note"><i class="fas fa-hourglass-half" aria-hidden="true"></i> Share request waiting at ' + esc(pending.TargetName) + '</span>';
+            } else if (p.CanRequestShare) {
+                actions += '<button type="button" class="imp-btn imp-btn-secondary" data-act="share"><i class="fas fa-arrow-up" aria-hidden="true"></i>Request share up</button>';
+            }
         }
         actions += '<button type="button" class="imp-btn imp-btn-secondary" data-act="report"><i class="fas fa-flag" aria-hidden="true"></i>Report</button>';
         if (isMgr) {

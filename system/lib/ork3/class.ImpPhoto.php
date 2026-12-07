@@ -34,8 +34,11 @@ class ImpPhoto
     }
 
     /**
-     * The four statements an uploader confirms. They restate section 7 of the
-     * Amtgard Media Release; the stored release_version is their version.
+     * The four statements an uploader confirms. They cover the uploader's
+     * representations in section 7 of the Amtgard Media Release in plain
+     * words; the rest of section 7 (non-infringement among them) is accepted
+     * by granting the release itself, the fourth statement. The stored
+     * release_version is the version they were made under.
      *
      * @return array<string, string> attestation key => statement
      */
@@ -192,6 +195,8 @@ class ImpPhoto
             'Reach' => $reach,
             'CanEdit' => $canEdit,
             'CanManage' => $canManage,
+            // The same rule ImpShare::request() enforces (uploader, or a manager of the highest placement).
+            'CanRequestShare' => $r['status'] === 'active' && Ork3::$Lib->impshare->canRequest($this->actor, $photoId),
         ];
     }
 
@@ -213,8 +218,9 @@ class ImpPhoto
 
     /**
      * May $uid receive the photo's bytes (Imp/file)? An active photo: when
-     * $uid holds a role at one of their scopes (enabled ones; ORK admins
-     * anywhere) from which it is visible. A hidden photo: only managers of a
+     * $uid holds a role (roleFor, which climbs from higher scopes) at one of
+     * its placements, or at one of their own scopes from which it is visible
+     * (enabled scopes only; ORK admins anywhere). A hidden photo: only managers of a
      * placement and ORK admins, for review. A removed photo: never.
      */
     public function canServe(int $uid, int $photoId): bool
@@ -239,6 +245,13 @@ class ImpPhoto
             }
             return false;
         }
+        // A role at a placement itself, including one that climbs from a higher
+        // scope (a kingdom officer at one of its parks, a parent-kingdom officer
+        // in a principality): the same roleFor() the pages gate on.
+        if ($this->placementRole($uid, $placements, false)) {
+            return true;
+        }
+        // A role at one of $uid's own scopes from which the photo is visible down the ladder.
         foreach ($access->myScopes($uid) as $s) {
             if ($this->placedIn($placements, (int) $s['kingdom_id'], (int) $s['park_id'])) {
                 return true;
@@ -247,6 +260,37 @@ class ImpPhoto
         // Reviewers of a pending share to their kingdom-level scope see what they approve.
         foreach ($this->pendingShareTargets($photoId) as $t) {
             if ($this->reviewsPendingShare($uid, $photoId, $t)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Does $uid hold a role (a manager role with $managerOnly) at one of the
+     * photo's placements where IMP is on? Roles come from roleFor(), so they
+     * climb: a kingdom officer holds one at each of its parks, a parent-kingdom
+     * officer at each principality. False for removed or unknown photos.
+     */
+    public function holdsPlacementRole(int $uid, int $photoId, bool $managerOnly = false): bool
+    {
+        $r = $this->photoRow($photoId);
+        return $r !== null && $r['status'] !== 'removed' && $this->placementRole($uid, $this->placementsOf($r), $managerOnly);
+    }
+
+    /** @param list<array{0:int, 1:int}> $placements */
+    private function placementRole(int $uid, array $placements, bool $managerOnly): bool
+    {
+        if ($uid <= 0) {
+            return false;
+        }
+        $access = Ork3::$Lib->impaccess;
+        foreach ($placements as [$k, $p]) {
+            if (!$access->isEnabled((int) $k, (int) $p)) {
+                continue;
+            }
+            $role = $access->roleFor($uid, (int) $k, (int) $p);
+            if ($role === 'manager' || (!$managerOnly && $role !== null)) {
                 return true;
             }
         }
@@ -412,7 +456,8 @@ class ImpPhoto
     /**
      * Change Title, Description, Tags and FocalX/FocalY; every other key
      * (credit choice, release terms, photographer credit) is ignored. Allowed
-     * for the uploader or a manager of any placement.
+     * for a manager of a placement where IMP is on, the uploader while they
+     * still hold a role at such a placement, and ORK admins.
      */
     public function update(int $photoId, array $in): array
     {
@@ -420,8 +465,14 @@ class ImpPhoto
         if ($r === null || $r['status'] === 'removed') {
             return $this->fail('Unknown photo.');
         }
+        // The uploader or a placement manager, and only while they still hold a
+        // role at a placement where IMP is on (ORK admins: always).
+        $placements = $this->placementsOf($r);
         $isUploader = $this->actor > 0 && (int) $r['uploader_id'] === $this->actor;
-        if (!$isUploader && !$this->managesAny($this->placementsOf($r))) {
+        $allowed = Ork3::$Lib->impaccess->isManager($this->actor, 0, 0)
+            || $this->placementRole($this->actor, $placements, true)
+            || ($isUploader && $this->placementRole($this->actor, $placements, false));
+        if (!$allowed) {
             return $this->denied();
         }
 

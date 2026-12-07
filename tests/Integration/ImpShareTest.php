@@ -345,6 +345,45 @@ final class ImpShareTest extends TestCase
         $this->assertSame('rejected', $this->shareStatus($stale));
     }
 
+    public function test_uploader_needs_a_live_role_to_request(): void
+    {
+        $id = $this->photo($this->member, $this->k, 0);
+        $this->assertTrue($this->shares->canRequest($this->member, $id));
+        $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'imp_member WHERE mundane_id = ' . $this->member);
+
+        $this->assertFalse($this->shares->canRequest($this->member, $id), 'membership revoked');
+        $this->assertSame(3, $this->request($this->member, $id)['Status'], 'a former member may not ask');
+        $this->assertSame(0, (int) $this->scalar('SELECT COUNT(*) FROM ' . DB_PREFIX . "imp_share WHERE imp_photo_id = {$id}"));
+        $this->assertTrue($this->shares->canRequest($this->kOfficer, $id), 'the owner-scope manager still may');
+    }
+
+    public function test_decide_refused_when_target_scope_turned_off(): void
+    {
+        $id = $this->photo($this->kxOfficer, $this->k, $this->kx);
+        $s = $this->requestOk($this->kxOfficer, $id, 'k' . $this->k);
+        $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'imp_enabled WHERE kingdom_id = ' . $this->k);
+
+        $this->assertSame(3, $this->decide($this->kOfficer, $s, true)['Status']);
+        $this->assertSame(3, $this->decide($this->kOfficer, $s, false, 'Not now.')['Status']);
+        $this->assertSame('pending', $this->shareStatus($s));
+
+        $this->impEnable($this->k);
+        $this->approveOk($this->kOfficer, $s);
+    }
+
+    public function test_queue_lists_only_active_photos(): void
+    {
+        $id = $this->photo($this->kxOfficer, $this->k, $this->kx);
+        $s = $this->requestOk($this->kxOfficer, $id, 'k' . $this->k);
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "imp_photo SET status = 'hidden' WHERE imp_photo_id = {$id}");
+
+        $this->shares->setActor($this->kOfficer);
+        $this->assertSame([], $this->shares->queue($this->k)['Shares'], 'a hidden photo waits on its takedown review');
+
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "imp_photo SET status = 'active' WHERE imp_photo_id = {$id}");
+        $this->assertSame([$s], array_column($this->shares->queue($this->k)['Shares'], 'ShareId'));
+    }
+
     private function shareStatus(int $shareId): string
     {
         return (string) $this->scalar('SELECT status FROM ' . DB_PREFIX . 'imp_share WHERE imp_share_id = ' . $shareId);

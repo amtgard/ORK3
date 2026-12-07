@@ -346,6 +346,57 @@ final class ImpPhotoTest extends TestCase
         $this->assertSame('By K ' . $this->marker, $this->dbRow($id)['title']);
     }
 
+    public function test_update_requires_a_live_role_in_an_enabled_scope(): void
+    {
+        $admin = $this->player('impPhA', $this->y, $this->k);
+        $this->officer($admin, AUTH_ADMIN, 0, AUTH_ADMIN);
+        $id = $this->createOk($this->member, $this->k, 0);
+        $this->photos->setActor($this->member);
+        $this->assertSame(0, $this->photos->update($id, ['Title' => 'Mine ' . $this->marker])['Status']);
+
+        $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'imp_member WHERE mundane_id = ' . $this->member);
+        $this->assertSame(3, $this->photos->update($id, ['Title' => 'x'])['Status'], 'the uploader lost their membership');
+        $this->pdo->prepare('INSERT INTO ' . DB_PREFIX . "imp_member (kingdom_id, park_id, mundane_id, role, granted_by, granted_at) VALUES (?, 0, ?, 'member', 0, NOW())")
+            ->execute([$this->k, $this->member]);
+        $this->assertSame(0, $this->photos->update($id, ['Title' => 'Back ' . $this->marker])['Status']);
+
+        $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'imp_enabled WHERE kingdom_id = ' . $this->k);
+        $this->assertSame(3, $this->photos->update($id, ['Title' => 'x'])['Status'], 'uploader, IMP off');
+        $this->photos->setActor($this->kOfficer);
+        $this->assertSame(3, $this->photos->update($id, ['Title' => 'x'])['Status'], 'placement manager, IMP off');
+        $this->photos->setActor($admin);
+        $this->assertSame(0, $this->photos->update($id, ['Title' => 'Admin ' . $this->marker])['Status'], 'ORK admin, IMP off');
+        $this->assertSame('Admin ' . $this->marker, $this->dbRow($id)['title']);
+    }
+
+    public function test_can_request_share_follows_the_share_rule(): void
+    {
+        $y2 = $this->player('impPhYO2', $this->y, $this->k);
+        $this->officer($y2, AUTH_PARK, $this->y, AUTH_CREATE);
+        $id = $this->createOk($this->yOfficer, $this->k, $this->y);
+
+        $this->photos->setActor($y2);
+        $got = $this->photos->get($id, $this->k, $this->y);
+        $this->assertTrue($got['CanEdit']);
+        $this->assertTrue($got['CanRequestShare'], 'a manager of the highest placement (park Y)');
+
+        $shares = new ImpShare();
+        $shares->setActor($this->yOfficer);
+        $req = $shares->request($id);
+        $this->assertSame(0, $req['Status'], (string) ($req['Error'] ?? ''));
+        $shares->setActor($this->kOfficer);
+        $this->assertSame(0, $shares->decide((int) $req['ShareId'], true, '')['Status']);
+
+        $this->photos->setActor($y2);
+        $got = $this->photos->get($id, $this->k, $this->y);
+        $this->assertTrue($got['CanEdit'], 'still manages the park placement');
+        $this->assertFalse($got['CanRequestShare'], 'but not the highest placement, [K,0]');
+        $this->photos->setActor($this->yOfficer);
+        $this->assertTrue($this->photos->get($id, $this->k, $this->y)['CanRequestShare'], 'the uploader may still ask');
+        $this->photos->setActor($this->kOfficer);
+        $this->assertTrue($this->photos->get($id, $this->k, $this->y)['CanRequestShare'], 'the kingdom officer manages [K,0]');
+    }
+
     public function test_uploader_with_no_name_must_enter_credit(): void
     {
         $this->pdo->exec('UPDATE ' . DB_PREFIX . "mundane SET persona = '', given_name = '', surname = ' ' WHERE mundane_id = " . $this->yOfficer);

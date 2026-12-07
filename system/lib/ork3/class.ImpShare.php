@@ -71,8 +71,7 @@ class ImpShare
             return $this->denied();
         }
         $highest = $this->highestPlacement($photo);
-        $isUploader = $this->actor > 0 && (int) $photo['uploader_id'] === $this->actor;
-        if (!$isUploader && !$access->isManager($this->actor, $highest[0], $highest[1])) {
+        if (!$this->mayRequest($this->actor, $photo, $highest)) {
             return $this->denied();
         }
         if ($photo['status'] !== 'active') {
@@ -102,11 +101,42 @@ class ImpShare
         return $this->ok(['ShareId' => $shareId, 'TargetKingdomId' => $targetK]);
     }
 
+    /**
+     * May $uid ask to share the photo up? The uploader while they still hold a
+     * role at one of its enabled placements, or a manager of its highest
+     * placement. The library's "Request share up" button follows this.
+     */
+    public function canRequest(int $uid, int $photoId): bool
+    {
+        $photo = $this->photoRow($photoId);
+        if ($photo === null || $photo['status'] === 'removed') {
+            return false;
+        }
+        return $this->mayRequest($uid, $photo, $this->highestPlacement($photo));
+    }
+
+    /** @param array{0:int, 1:int} $highest */
+    private function mayRequest(int $uid, array $photo, array $highest): bool
+    {
+        if ($uid <= 0) {
+            return false;
+        }
+        if (Ork3::$Lib->impaccess->isManager($uid, $highest[0], $highest[1])) {
+            return true;
+        }
+        return (int) $photo['uploader_id'] === $uid
+            && Ork3::$Lib->impphoto->holdsPlacementRole($uid, (int) $photo['imp_photo_id'], false);
+    }
+
     // -----------------------------------------------------------------------
     // Queue
     // -----------------------------------------------------------------------
 
-    /** Pending shares into [k,0] (0 = Amtgard), oldest first. Managers of [k,0] only. */
+    /**
+     * Pending shares into [k,0] (0 = Amtgard), oldest first. Managers of [k,0]
+     * only. Only active photos: a hidden one waits on its takedown review, and
+     * approving it is refused anyway.
+     */
     public function queue(int $k): array
     {
         if ($k < 0 || !Ork3::$Lib->impaccess->isManager($this->actor, $k, 0)) {
@@ -119,7 +149,7 @@ class ImpShare
                FROM {$px}imp_share s
                JOIN {$px}imp_photo p ON p.imp_photo_id = s.imp_photo_id
                LEFT JOIN {$px}mundane m ON m.mundane_id = s.requested_by
-              WHERE s.target_kingdom_id = {$k} AND s.status = 'pending' AND p.status <> 'removed'
+              WHERE s.target_kingdom_id = {$k} AND s.status = 'pending' AND p.status = 'active'
               ORDER BY s.requested_at, s.imp_share_id"
         );
         $base = defined('UIR') ? UIR : '';
@@ -145,7 +175,7 @@ class ImpShare
     // Decide
     // -----------------------------------------------------------------------
 
-    /** Approve or reject a pending share. Managers of the target; a rejection needs a reason. */
+    /** Approve or reject a pending share. Managers of the target while IMP is on there; a rejection needs a reason. */
     public function decide(int $shareId, bool $approve, string $reason): array
     {
         $px = DB_PREFIX;
@@ -157,8 +187,12 @@ class ImpShare
         }
         $targetK = (int) $share['target_kingdom_id'];
         $photoId = (int) $share['imp_photo_id'];
-        if (!Ork3::$Lib->impaccess->isManager($this->actor, $targetK, 0)) {
+        $access = Ork3::$Lib->impaccess;
+        if (!$access->isManager($this->actor, $targetK, 0)) {
             return $this->denied();
+        }
+        if (!$access->isEnabled($targetK, 0)) {
+            return $this->denied('The photo library is not turned on for ' . $this->scopeName([$targetK, 0]) . '.');
         }
         $reason = trim(mb_substr(trim($reason), 0, self::REASON_MAX));
         if (!$approve && $reason === '') {
