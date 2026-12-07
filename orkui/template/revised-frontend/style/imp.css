@@ -1935,6 +1935,11 @@ html[data-theme="dark"] .imp-layout-icon { color: var(--imp-focus); }
         gap: 0;
     }
     .imp-tool { position: static; flex: 1 0 auto; border-bottom: 0; }
+    /* More tools past the right edge: fade it out (imp-studio.js toggles this). */
+    .imp-tools.has-more {
+        -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 44px), transparent);
+        mask-image: linear-gradient(to right, #000 calc(100% - 44px), transparent);
+    }
     .imp-tool-chev { display: none; }
     .imp-tool-btn[aria-expanded="true"] { border-color: var(--ork-input-border); }
     .imp-tool-btn {

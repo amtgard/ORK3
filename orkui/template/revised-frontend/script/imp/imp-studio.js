@@ -374,7 +374,7 @@
 
     // ---- layout (output pixels; the same for preview and export) ----
 
-    // Roles (ImpCore.frameLayout): title, name, day in the chosen face; credit
+    // Roles (ImpCore.frameLayout): title, name, capsname, day in the chosen face; credit
     // and sub (subtitle, place, award) in it a little heavier for Open Sans;
     // rank (and the date's month) in Open Sans caps, tracked, measured glyph by
     // glyph exactly as drawText sets it (ImpCore adds the tracking).
@@ -389,6 +389,8 @@
         var f = fontByKey(S.doc.font);
         return function (text, px, role) {
             if (role === 'rank') { c.font = rankCss(px); return glyphsWidth(c, text); }
+            // The crest card's name line: tracked caps in the chosen face.
+            if (role === 'capsname') { c.font = fontCss(f, px); return glyphsWidth(c, text); }
             c.font = fontCss(f, px, roleWeight(f, role));
             return c.measureText(text).width;
         };
@@ -540,8 +542,9 @@
         }
         var i, y;
         if (b.track) {
-            // Tracked caps: set glyph by glyph, as measured.
-            c.font = rankCss(b.px);
+            // Tracked caps: set glyph by glyph, as measured (Open Sans, or the
+            // chosen face for the crest card's name line).
+            c.font = b.face === 'display' ? fontCss(f, b.px) : rankCss(b.px);
             c.textAlign = 'left';
             var tr = b.track * b.px;
             for (i = 0; i < lines.length; i++) {
@@ -702,7 +705,8 @@
     }
 
     // Preview-only guides, drawn after the frame and never in an export: the
-    // YouTube safe area, and the circle a profile picture is cropped to.
+    // YouTube safe area, the X header's profile picture, and the circle a
+    // profile picture is cropped to.
     function drawGuides(c, key, k) {
         var z = Core.SIZES[key];
         if (z.safe) {
@@ -717,6 +721,20 @@
             c.lineWidth = 2 / k;
             c.strokeStyle = 'rgba(255,255,255,0.9)';
             c.strokeRect(b.x, b.y, b.w, b.h);
+            c.restore();
+        }
+        if (z.avoidLeft) {
+            // X shows the profile picture over the header's bottom-left.
+            var ar = z.w * 0.1;
+            c.save();
+            c.beginPath();
+            c.arc(z.w * 0.115, z.h - ar * 0.55, ar, 0, Math.PI * 2);
+            c.fillStyle = 'rgba(0,0,0,0.45)';
+            c.fill();
+            c.setLineDash([12, 8]);
+            c.lineWidth = 2 / k;
+            c.strokeStyle = 'rgba(255,255,255,0.9)';
+            c.stroke();
             c.restore();
         }
         if (z.circle) {
@@ -1814,6 +1832,16 @@
 
     // ---- phone bottom sheet height ----
 
+    // On a phone the tool row scrolls sideways: fade its right edge while
+    // more tools are past it.
+    var toolRow = document.querySelector('.imp-tools');
+    function toolRowHint() {
+        if (!toolRow) return;
+        var more = isSheet() && toolRow.scrollWidth - toolRow.scrollLeft - toolRow.clientWidth > 4;
+        toolRow.classList.toggle('has-more', more);
+    }
+    if (toolRow) toolRow.addEventListener('scroll', toolRowHint, { passive: true });
+
     function sheetHeight() {
         var h = isSheet() ? els.toolbar.offsetHeight : 0;
         els.studio.style.setProperty('--imp-sheet-h', h + 'px');
@@ -1839,6 +1867,7 @@
         resizeTimer = setTimeout(function () {
             sheetHeight();
             sideHeight();
+            toolRowHint();
             if (S.photo) { fitCanvas(); draw(); }
         }, 80);
     }
@@ -1877,6 +1906,7 @@
     updateToolValues();
     sheetHeight();
     sideHeight();
+    toolRowHint();
     if (Array.isArray(C.events) && C.eventId) {
         for (var i = 0; i < C.events.length; i++) {
             if (+C.events[i].id === +C.eventId) {

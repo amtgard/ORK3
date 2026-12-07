@@ -112,6 +112,11 @@ final class ImpWordmarkTest extends TestCase
         $r = $this->access->wordmark($k, $shire);
         $this->assertSame(['', 'Daemon Shire'], [$r['Rank'], $r['Name']]);
 
+        // ... or ends with it: not "Shire of Haranshire".
+        $haran = $this->titledPark($k, 'Haranshire', 'Shire');
+        $r = $this->access->wordmark($k, $haran);
+        $this->assertSame(['', 'Haranshire'], [$r['Rank'], $r['Name']]);
+
         $west = $this->titledPark($k, 'Shire of the West', 'Shire');
         $r = $this->access->wordmark($k, $west);
         $this->assertSame(['Shire of the', 'West'], [$r['Rank'], $r['Name']]);

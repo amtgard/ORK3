@@ -75,6 +75,24 @@ function check(L, tag, opts, m) {
       assert.ok(!overlaps(texts[i].box, texts[j].box), tag + ': ' + texts[i].role + ' clear of ' + texts[j].role);
     }
   }
+  // The title leads: at least 1.4x any group-name text (rank or name).
+  if (L.title && L.title.lines.length) {
+    for (const t of texts.filter(x => x.role === 'name' || x.role === 'rank')) {
+      assert.ok(L.title.px >= 1.4 * t.px - 0.01, tag + ': title ' + L.title.px + ' leads ' + t.role + ' ' + t.px);
+    }
+  }
+  // Legibility floors (px at 1080, scaled by s): any text 16, tracked caps 20.
+  for (const t of texts) {
+    const floor = t.track ? L.floors.caps : Math.min(L.floors.text, L.creditMinPx);
+    assert.ok(t.px >= floor, tag + ': ' + t.role + ' ' + t.px + ' at or above its floor ' + floor);
+  }
+  // Inside the border: no text on or outside the rule (or mat).
+  if (L.border && !L.border.circle) {
+    for (const t of texts) {
+      const b = t.box, d = Math.min(b.x, b.y, L.W - b.x - b.w, L.H - b.y - b.h);
+      assert.ok(d >= L.border.inner - EPS, tag + ': ' + t.role + ' inside the border (' + d.toFixed(1) + ')');
+    }
+  }
   if (L.banner) {
     assert.ok(L.banner.y0 >= B.y - EPS && L.banner.y1 <= B.y + B.h + EPS, tag + ': band inside the content box');
     assert.ok(L.credit.box.y >= L.banner.y0 - EPS && L.credit.box.y + L.credit.box.h <= L.banner.y1 + EPS, tag + ': credit inside the band');
@@ -82,7 +100,7 @@ function check(L, tag, opts, m) {
   if (L.tile) assert.ok(insideBox(L.tile, B) && (!L.badge || !overlaps(L.tile, L.badge)), tag + ': date tile inside, clear of the badge');
   // The group name is never cut; in a lockup it never drops under 0.22x the shield's height.
   for (const t of L.texts.filter(x => x.role === 'name')) {
-    assert.equal(t.lines.join(' ').replace(/\s/g, ''), opts.wordmark.name.replace(/\s/g, ''), tag + ': group name whole');
+    assert.equal(t.lines.join(' ').replace(/\s/g, '').toUpperCase(), opts.wordmark.name.replace(/\s/g, '').toUpperCase(), tag + ': group name whole');
     assert.ok(!t.cut, tag + ': group name not cut');
     if (L.wordmark && (L.wordmark.arr === 'A' || L.wordmark.arr === 'B') && L.wordmark.shield) {
       assert.ok(t.px >= Math.floor(0.22 * L.wordmark.shield.art.h / 0.7) - 1, tag + ': name not under 0.22x the shield (' + t.px + ')');
@@ -102,10 +120,10 @@ test('every layout x size x side x badge x shield setting x wordmark keeps the c
                 const opts = {
                   sizeKey, title: TITLE, subtitle: 'Saturday 14 June, all day, bring a chair', credit: CREDIT, side, badge, shield, wordmark,
                   place: 'Leviathan Keep, Hampton, Virginia', date: { day: '14', mon: 'Jun' }, rank: 'Sir', award: 'Knight of the Flame',
-                  band: ['S', 'M', 'L'][n % 3], border: 'keyline', creditScale: cs, titleScale: cs
+                  band: ['S', 'M', 'L'][n % 3], border: ['keyline', 'mat', 'double', 'none'][n % 4], creditScale: cs, titleScale: cs
                 };
                 const L = C.frameLayout(sizeKey, layout, opts, m);
-                const tag = [sizeKey, layout, side, badge ? badge.w + 'x' + badge.h : 'nobadge', shield.size, shield.placement, shield.backing, wordmark ? wordmark.name.slice(0, 12) : 'nowm', 'cs' + cs].join(' ');
+                const tag = [opts.border, sizeKey, layout, side, badge ? badge.w + 'x' + badge.h : 'nobadge', shield.size, shield.placement, shield.backing, wordmark ? wordmark.name.slice(0, 12) : 'nowm', 'cs' + cs].join(' ');
                 check(L, tag, opts, m);
                 n++;
               }
@@ -162,30 +180,39 @@ test('the margin is 5% of the short side; the border rule sits half a margin in'
   assert.equal(C.frameLayout('landscape', 'none', { border: 'none' }, narrow).border, null);
 });
 
-test('side panel: a 38% column on landscape and covers, a bottom block on story and portrait', () => {
+test('side panel: always a full-height column (38%, 42% on portrait), lockup at the top, title at the foot', () => {
   const o = { title: 'Ditch Battle', credit: 'Photo: X', side: 'left', badge: { w: 100, h: 100 }, wordmark: WORDMARKS[2] };
   const land = C.frameLayout('landscape', 'side_panel', o, narrow);
   assert.equal(land.fills[0].x, 0);
   assert.equal(land.fills[0].w, Math.round(1200 * 0.38));
   assert.equal(land.photo.x, land.fills[0].w);
   const st = C.frameLayout('story', 'side_panel', o, narrow);
-  assert.equal(st.fills[0].x, 0);
-  assert.equal(st.fills[0].w, 1080);
-  assert.ok(st.fills[0].y > 1920 * 0.5);
-  assert.equal(st.photo.h, st.fills[0].y);
-  // The lockup is horizontal (A) in the column.
+  assert.equal(st.fills[0].w, Math.round(1080 * 0.42));
+  assert.equal(st.fills[0].h, 1920);
+  const sq = C.frameLayout('ig_square', 'side_panel', o, narrow);
+  assert.ok(sq.badge.y < 1080 * 0.2);
+  assert.ok(Math.abs(sq.credit.box.y - (sq.title.box.y + sq.title.box.h) - sq.cm * 0.5) < 1, 'title at the foot');
   assert.equal(land.wordmark.arr, 'A');
+  // Clear space under the lockup: half the shield's width (no cap).
+  const lk = sq.wordmark;
+  assert.ok(sq.title.box.y - (lk.y + lk.h) >= lk.shield.w * 0.5 - EPS);
 });
 
-test('split: side by side on landscape, stacked on portrait; stacked lockup (B)', () => {
+test('split: side by side only wider than 1.15:1, else photo over a 45% colour field; stacked lockup (B)', () => {
   const o = { title: 'Ditch Battle', credit: 'Photo: X', side: 'right', badge: { w: 100, h: 120 }, wordmark: WORDMARKS[2] };
   const land = C.frameLayout('landscape', 'split', o, narrow);
   assert.equal(land.fills[0].w, 600);
   assert.equal(land.photo.w, 600);
-  const port = C.frameLayout('ig_portrait', 'split', o, narrow);
-  assert.equal(port.photo.w, 1080);
-  assert.ok(port.photo.h < 1350 && port.fills[0].y === port.photo.h);
+  for (const size of ['ig_square', 'profile', 'ig_portrait', 'story']) {
+    const L = C.frameLayout(size, 'split', o, narrow);
+    assert.equal(L.photo.w, L.W, size + ' stacked');
+  }
   assert.equal(land.wordmark.arr, 'B');
+  // Side panel and split never share a shape.
+  for (const size of ['ig_square', 'profile', 'story', 'ig_portrait']) {
+    const a = C.frameLayout(size, 'side_panel', o, narrow).fills[0], b = C.frameLayout(size, 'split', o, narrow).fills[0];
+    assert.ok(a.w !== b.w || a.h !== b.h, size);
+  }
 });
 
 test('lockup: horizontal (A) switches to stacked (B) when the name needs more than two lines', () => {
@@ -196,7 +223,8 @@ test('lockup: horizontal (A) switches to stacked (B) when the name needs more th
   const art = short.wordmark.shield.art;
   // Name cap height 0.28-0.32x the shield; rank at half of it; gap 0.25x the shield's width.
   assert.ok(name.px * 0.7 >= 0.22 * art.h - 1 && name.px * 0.7 <= 0.32 * art.h + 1, 'name cap ' + name.px);
-  assert.ok(rank.px <= name.px * 0.5 + 1 || rank.px === Math.round(12 * short.s));
+  // Rank at half the name's cap height, or at the caps floor when that is larger.
+  assert.ok(rank.px <= name.px * 0.5 + 1 || rank.px === short.floors.caps);
   assert.ok(Math.abs(name.box.x - (short.wordmark.shield.x + short.wordmark.shield.w * 1.25)) < 1);
   assert.equal(rank.lines[0], 'BARONY OF');
   const longName = { rank: 'Barony of', name: 'The Exceedingly Long Name Of A Park That Goes On And On Forever More' };
@@ -207,19 +235,58 @@ test('lockup: horizontal (A) switches to stacked (B) when the name needs more th
   assert.ok(!am.texts.some(t => t.role === 'rank'));
 });
 
-test('band layouts set the group name in the band (C); corner placement puts the lockup on the photo', () => {
+test('band layouts: kicker (C) on squarer sizes, A beside the shield on wide sizes, a lockup on the photo for the corner', () => {
   const o = { title: 'Ditch Battle', credit: 'Photo: X', side: 'left', badge: { w: 100, h: 100 }, wordmark: WORDMARKS[2] };
   const c = C.frameLayout('ig_square', 'lower_third', o, narrow);
   const name = c.texts.find(t => t.role === 'name');
   assert.ok(name && name.box.y >= c.banner.y0 && name.box.y + name.box.h <= c.banner.y1, 'in the band');
   assert.ok(name.box.y + name.box.h <= c.title.box.y + EPS, 'above the title');
+  assert.ok(name.px >= Math.round(30 * c.s) && c.texts.find(t => t.role === 'rank').px >= Math.round(22 * c.s), 'kicker floors');
+  for (const size of ['landscape', 'x_header', 'fb_cover']) {
+    const a = C.frameLayout(size, 'lower_third', o, narrow);
+    assert.equal(a.wordmark.arr, 'A-band', size);
+    const n = a.texts.find(t => t.role === 'name');
+    assert.ok(n.box.x < a.title.box.x, size + ': name on the shield side, title on the other');
+  }
   const corner = C.frameLayout('ig_square', 'lower_third', { ...o, shield: { placement: 'corner' } }, narrow);
   const cn = corner.texts.find(t => t.role === 'name');
   assert.equal(cn.ink, 'photo');
   assert.ok(cn.box.y + cn.box.h <= corner.banner.y0);
-  // Hidden group name: no rank or name text anywhere.
   const off = C.frameLayout('ig_square', 'lower_third', { ...o, wordmark: null }, narrow);
   assert.ok(!off.texts.some(t => t.role === 'name' || t.role === 'rank'));
+  const ev = C.frameLayout('ig_square', 'event_card', { ...o, date: { day: '14', mon: 'Jun' }, place: 'Leviathan Keep' }, narrow);
+  assert.ok(!ev.texts.some(t => t.role === 'name'));
+  assert.ok(ev.title.px >= Math.round(40 * ev.s));
+});
+
+test('the top banner sits flush with the top (12% down on a story); its rising shield hangs below', () => {
+  const o = { title: 'T', credit: 'Photo: X', side: 'left', badge: { w: 100, h: 120 } };
+  assert.equal(C.frameLayout('ig_square', 'top_banner', o, narrow).banner.y0, 0);
+  assert.equal(C.frameLayout('story', 'top_banner', o, narrow).banner.y0, 1920 * 0.12);
+  const br = C.frameLayout('ig_square', 'top_banner', { ...o, shield: { placement: 'break' } }, narrow);
+  assert.ok(br.badge.y >= br.banner.y0 && br.badge.y + br.badge.h > br.banner.y1);
+  const bd = C.frameLayout('ig_square', 'top_banner', { ...o, border: 'double' }, narrow);
+  assert.equal(bd.banner.y0, bd.border.inner);
+});
+
+test('X header: the frame keeps right of the profile picture', () => {
+  assert.deepEqual(C.contentBox('x_header'), { x: 330, y: 0, w: 1170, h: 500 });
+  for (const lay of LAYOUTS) {
+    const L = C.frameLayout('x_header', lay, { title: 'Ditch Battle', credit: 'Photo: X', side: 'left', badge: { w: 100, h: 100 }, wordmark: WORDMARKS[2] }, narrow);
+    for (const t of L.texts) assert.ok(t.box.x >= 330 - EPS, lay + ' ' + t.role);
+    if (L.badge) assert.ok(L.badge.x >= 330 - EPS, lay + ' badge');
+  }
+});
+
+test('crest card: the group is one tracked caps line at 0.42x the title; the title leads', () => {
+  for (const size of ['ig_square', 'landscape', 'x_header', 'story']) {
+    const L = C.frameLayout(size, 'crest_card', { title: 'Preparing for Battle', credit: 'Photo: X', badge: { w: 900, h: 1000 }, wordmark: { rank: 'Kingdom of', name: 'Crystal Groves' } }, (t, px) => t.length * px * 0.55);
+    const n = L.texts.find(t => t.role === 'name');
+    assert.equal(n.lines[0], 'CRYSTAL GROVES', size);
+    assert.ok(n.track > 0 && n.face === 'display', size + ' tracked caps in the display face');
+    assert.ok(Math.abs(n.px - Math.max(Math.round(0.42 * L.title.px), Math.round(24 * L.s))) <= 1, size + ' name ' + n.px + ' title ' + L.title.px);
+    assert.ok(L.title.px >= 1.4 * n.px, size);
+  }
 });
 
 test('event card: a date tile and a place line; award card: rank, name, award inside a rule', () => {

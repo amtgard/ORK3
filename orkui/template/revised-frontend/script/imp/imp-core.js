@@ -13,7 +13,8 @@
 
     // Output sizes, in display order. group: 'posts' | 'covers' | 'profile'.
     // safe: the centred area every device shows (preview guide only; the frame
-    // is laid out inside it). circle: the platform crops to a circle (preview
+    // is laid out inside it). avoidLeft: the share of the width the platform's
+    // profile picture covers at the left (X header); the frame keeps right of it. circle: the platform crops to a circle (preview
     // guide only; the frame is laid out inside the circle's inscribed square).
     // frame: the size's own default frame, when it is not the studio's.
     var SIZES = {
@@ -26,7 +27,7 @@
         fb_cover: { w: 1640, h: 624, label: 'Facebook page cover', group: 'covers' },
         fb_event: { w: 1920, h: 1005, label: 'Facebook event cover', group: 'covers' },
         fb_group: { w: 1640, h: 856, label: 'Facebook group cover', group: 'covers' },
-        x_header: { w: 1500, h: 500, label: 'X / Twitter header', group: 'covers' },
+        x_header: { w: 1500, h: 500, label: 'X / Twitter header', group: 'covers', avoidLeft: 0.22 },
         linkedin_banner: { w: 1584, h: 396, label: 'LinkedIn banner', group: 'covers' },
         yt_banner: { w: 2560, h: 1440, label: 'YouTube channel banner', group: 'covers', safe: { w: 1546, h: 423 } },
         discord_banner: { w: 960, h: 540, label: 'Discord server banner', group: 'covers' },
@@ -43,6 +44,8 @@
     function contentBox(sizeKey) {
         var z = SIZES[sizeKey] || SIZES.ig_square;
         if (z.safe) return { x: (z.w - z.safe.w) / 2, y: (z.h - z.safe.h) / 2, w: z.safe.w, h: z.safe.h };
+        // The profile picture overlaps the header's bottom-left: keep to its right.
+        if (z.avoidLeft) return { x: Math.round(z.w * z.avoidLeft), y: 0, w: z.w - Math.round(z.w * z.avoidLeft), h: z.h };
         if (z.circle) {
             var side = Math.min(z.w, z.h) / Math.SQRT2;
             return { x: (z.w - side) / 2, y: (z.h - side) / 2, w: side, h: side };
@@ -248,9 +251,23 @@
 
     var CAP = 0.7;            // cap height per em, for the cap-height rules
     var RANK_TRACK = 0.12;    // rank-line tracking in em (+120)
-    var BAND_H = { S: 150, M: 190, L: 240 };   // fixed band heights at s = 1
+    var BAND_H = { S: 130, M: 160, L: 200 };        // fixed band heights at s = 1
+    var EVENT_BAND_H = { S: 170, M: 200, L: 240 };  // the event card's band holds a date tile and a place line
     var SHIELD_K = { S: 0.8, M: 1, L: 1.22 };
     var BREAK_K = { S: 1.6, M: 1.7, L: 1.8 };  // breaking out: x band height
+    var TITLE_LEAD = 1.4;     // the title is always at least 1.4x any group-name text
+
+    // Legibility floors at 1080 (scaled by s): any text 16, tracked caps 20,
+    // a band's kicker rank 22 and name 30; lockup names 22.
+    function floors(s) {
+        return {
+            text: Math.max(11, Math.round(16 * s)),
+            caps: Math.max(11, Math.round(20 * s)),
+            kickRank: Math.max(11, Math.round(22 * s)),
+            kickName: Math.max(12, Math.round(30 * s)),
+            name: Math.max(12, Math.round(22 * s))
+        };
+    }
 
     // Does a fitText result hold every non-space character of the text?
     function fitsWhole(fit, text) {
@@ -282,7 +299,7 @@
     // lines at the largest size that fits. Never ellipsized, never dropped.
     function fitCredit(measure, text, maxW, startPx, minPx) {
         var fit = fitText(measure, text, maxW, 1, startPx, minPx);
-        for (var n = 2; !fitsWhole(fit, text) && n <= 12; n++) fit = fitText(measure, text, maxW, n, startPx, minPx);
+        for (var n = 2; !fitsWhole(fit, text) && n <= 40; n++) fit = fitText(measure, text, maxW, n, startPx, minPx);
         return fit;
     }
 
@@ -303,13 +320,16 @@
     // A text block: lines from `top`; baselines at top + 0.92px + i*lineH; the
     // box covers ascenders to descenders. anchorX is the aligned edge (or the
     // centre). ink: what it sits on ('fill' | 'photo' | 'tint' | 'tile').
-    function textBlock(measure, fit, lineH, align, anchorX, top, role, ink) {
+    // track: tracked caps (rank lines, the date's month, the crest card's
+    // name line); face 'display' sets tracked caps in the chosen face.
+    function textBlock(measure, fit, lineH, align, anchorX, top, role, ink, face) {
         var w = widest(measure, fit.lines, fit.px);
         var h = fit.lines.length ? (fit.lines.length - 1) * lineH + fit.px * 1.2 : 0;
         var x0 = align === 'right' ? anchorX - w : (align === 'center' ? anchorX - w / 2 : anchorX);
+        var tracked = role === 'rank' || role === 'mon' || role === 'awardRank' || face === 'display';
         return {
             role: role || '', ink: ink || 'fill', px: fit.px, lineH: lineH, lines: fit.lines, align: align, x: anchorX, top: top,
-            track: role === 'rank' || role === 'mon' || role === 'awardRank' ? RANK_TRACK : 0,
+            track: tracked ? RANK_TRACK : 0, face: face || (tracked ? 'text' : ''),
             cut: !!fit.cut,
             box: { x: x0, y: top, w: w, h: h }
         };
@@ -318,6 +338,11 @@
     function shiftBlock(b, dx, dy) {
         b.x += dx; b.top += dy; b.box.x += dx; b.box.y += dy;
         return b;
+    }
+    function maxNamePx(blocks) {
+        var m = 0;
+        (blocks || []).forEach(function (b) { if (b.role === 'name' || b.role === 'rank') m = Math.max(m, b.px); });
+        return m;
     }
 
     // The badge art at height artH (width capped at maxW), with its backing:
@@ -349,13 +374,14 @@
     }
 
     // The rank line: uppercase (set as small caps), tracked, at half the name's
-    // cap height (never under 12 px at 1080); wraps rather than lose text.
+    // cap height, never under the caps floor (and never over the name); wraps
+    // rather than lose text.
     function rankFit(ms, rank, maxW, namePx, s) {
         var t = String(rank || '').trim().toUpperCase();
         if (!t) return null;
-        // Legibility first: never under 15 px at 1080 (11 px absolute).
-        var px = Math.max(Math.round(namePx * 0.5), Math.round(15 * s), 11);
-        var f = fitCredit(ms.rank, t, maxW, px, Math.min(px, Math.max(11, Math.round(12 * s))));
+        var F = floors(s);
+        var px = Math.min(namePx, Math.max(Math.round(namePx * 0.5), F.caps));
+        var f = fitCredit(ms.rank, t, maxW, px, Math.min(px, F.caps));
         f.text = t;
         return f;
     }
@@ -366,27 +392,36 @@
      *     0.22x), at most 4x the shield's width a line and 2 lines, gap 0.25x
      *     the shield's width, the text centred on the shield's top 55%. null
      *     when it can't hold the name: the caller switches to B.
-     *   B stacked: the shield centred over the rank and name lines; the name
-     *     about 2.2x the shield's width; gap 0.2x the shield's height.
+     *   B stacked: the shield over the rank and name lines (centred, or flush
+     *     left in a left-aligned column); the name about 2.2x the shield's
+     *     width; gap 0.2x the shield's height.
+     * opt.nameCap: the largest name size allowed (the title must lead by 1.4x);
+     *   a shield too big for it is shrunk so the 0.22x rule still holds.
      * wm null = the shield alone. No badge: the text alone (B, no gap).
-     * ink: what the text sits on. Returns {arr, w, h, shield|null, texts[]}.
+     * Returns {arr, w, h, shield|null, texts[], namePx}.
      */
-    function lockup(ms, badge, artH, wm, arr, maxW, backing, s, ink) {
+    function lockup(ms, badge, artH, wm, arr, maxW, backing, s, ink, opt) {
+        opt = opt || {};
+        var F = floors(s);
+        var cap = opt.nameCap > 0 ? opt.nameCap : Infinity;
+        if (wm && cap < F.name) wm = null;   // no room for a legible name under the title: shield alone
+        if (wm && isFinite(cap)) artH = Math.min(artH, Math.max(cap, F.name) * CAP / 0.22);
         var g = shieldGeom(badge, artH, artH * 1.6, backing);
         if (!wm) {
             if (!g) return null;
-            return { arr: arr, w: g.w, h: g.h, shield: placeShield(g, 0, 0), texts: [] };
+            return { arr: arr, w: g.w, h: g.h, shield: placeShield(g, 0, 0), texts: [], namePx: 0 };
         }
         var ghost = !g;
         var sw = ghost ? artH * 0.85 : g.w, ah = ghost ? artH : g.art.h;
-        var nameMin = Math.max(1, Math.round(0.22 * ah / CAP));
-        var nameMax = Math.max(nameMin, Math.round(0.32 * ah / CAP));
+        var nameMin = Math.max(F.name, Math.round(0.22 * ah / CAP));
+        var nameMax = Math.min(cap, Math.max(nameMin, Math.round(0.32 * ah / CAP)));
+        if (nameMax < nameMin) nameMin = nameMax;
         var rk, nf, rankH, between, nameH, top, texts;
         if (arr === 'A' && !ghost) {
             var gap = 0.25 * sw;
             var tw = Math.min(4 * sw, maxW - sw - gap);
             if (tw < sw * 0.8) return null;
-            nf = fitText(ms.name, wm.name, tw, 2, Math.round(0.30 * ah / CAP), nameMin);
+            nf = fitText(ms.name, wm.name, tw, 2, Math.min(nameMax, Math.max(nameMin, Math.round(0.30 * ah / CAP))), nameMin);
             if (!fitsWhole(nf, wm.name)) return null;
             rk = rankFit(ms, wm.rank, tw, nf.px, s);
             rankH = rk ? blockH(rk.lines.length, rk.px, 1.2) : 0;
@@ -403,7 +438,7 @@
             texts.forEach(function (b) { tw2 = Math.max(tw2, b.box.w); });
             return {
                 arr: 'A', w: tx + tw2, h: Math.max(g.h + dy, top + dy + th),
-                shield: placeShield(g, 0, dy), texts: texts
+                shield: placeShield(g, 0, dy), texts: texts, namePx: nf.px
             };
         }
         // B: stacked
@@ -419,22 +454,24 @@
         var nameW = widest(ms.name, nf.lines, nf.px);
         var rankW = rk ? widest(ms.rank, rk.lines, rk.px) : 0;
         var w = Math.max(ghost ? 0 : sw, nameW, rankW);
-        var cx = w / 2;
+        var left = opt.align === 'left';
+        var ax = left ? 0 : w / 2, al = left ? 'left' : 'center';
         top = ghost ? 0 : g.h + 0.2 * ah;
         texts = [];
-        if (rk) texts.push(textBlock(ms.rank, rk, rk.px * 1.2, 'center', cx, top, 'rank', ink));
-        texts.push(textBlock(ms.name, nf, nf.px * 1.08, 'center', cx, top + rankH + between, 'name', ink));
+        if (rk) texts.push(textBlock(ms.rank, rk, rk.px * 1.2, al, ax, top, 'rank', ink));
+        texts.push(textBlock(ms.name, nf, nf.px * 1.08, al, ax, top + rankH + between, 'name', ink));
         return {
             arr: 'B', w: w, h: top + rankH + between + nameH,
-            shield: ghost ? null : placeShield(g, cx - sw / 2, 0), texts: texts
+            shield: ghost ? null : placeShield(g, left ? 0 : w / 2 - sw / 2, 0), texts: texts, namePx: nf.px
         };
     }
     // A preferred, B when A can't hold the name; B stays B.
-    function bestLockup(ms, badge, artH, wm, prefer, maxW, backing, s, ink) {
-        var lk = prefer === 'A' ? lockup(ms, badge, artH, wm, 'A', maxW, backing, s, ink) : null;
-        if (!lk) lk = lockup(ms, badge, artH, wm, 'B', maxW, backing, s, ink);
+    function bestLockup(ms, badge, artH, wm, prefer, maxW, backing, s, ink, opt) {
+        var lk = prefer === 'A' ? lockup(ms, badge, artH, wm, 'A', maxW, backing, s, ink, opt) : null;
+        if (!lk) lk = lockup(ms, badge, artH, wm, 'B', maxW, backing, s, ink, opt);
         // Too wide even stacked (a long one-word name): shrink until it fits.
-        for (var k = 0.85; lk && lk.w > maxW + 0.01 && k > 0.3; k -= 0.15) lk = lockup(ms, badge, artH * k, wm, 'B', maxW, backing, s, ink);
+        for (var k = 0.85; lk && lk.w > maxW + 0.01 && k > 0.3; k -= 0.15) lk = lockup(ms, badge, artH * k, wm, 'B', maxW, backing, s, ink, opt);
+        if (lk && lk.w > maxW + 0.01) lk = lockup(ms, badge, artH * 0.3, null, 'B', maxW, backing, s, ink, opt);
         return lk;
     }
     function moveLockup(lk, x, y) {
@@ -448,18 +485,23 @@
     }
 
     // C: the rank and name as one line of the band's grid (two faces on one
-    // baseline), or two lines when one won't fit. place(top) returns blocks.
-    function kicker(ms, wm, maxW, s, align, anchorX) {
+    // baseline), or two lines when one won't fit. Name 30-36 px at 1080
+    // (never over nameCap), rank 22+. null when nameCap is under the floor.
+    // place(top) returns the blocks.
+    function kicker(ms, wm, maxW, s, align, anchorX, nameCap) {
+        var F = floors(s);
         var rankT = String(wm.rank || '').trim().toUpperCase();
-        var nmin = Math.round(18 * s);
-        for (var px = Math.round(30 * s); px >= nmin; px = px - 2 < nmin && px > nmin ? nmin : px - 2) {
-            var rp = Math.max(Math.round(px * 0.55), Math.round(15 * s), 11);
+        var nmin = F.kickName;
+        var start = Math.min(Math.round(36 * s), nameCap > 0 ? Math.floor(nameCap) : Infinity);
+        if (start < nmin) return null;
+        for (var px = start; px >= nmin; px = px - 2 < nmin && px > nmin ? nmin : px - 2) {
+            var rp = Math.min(px, Math.max(Math.round(px * 0.55), F.kickRank));
             var sp = rankT ? px * 0.45 : 0;
             var rw = rankT ? ms.rank(rankT, rp) : 0;
             var nw = ms.name(wm.name, px);
             if (rw + sp + nw <= maxW) {
                 return {
-                    h: px * 1.2,
+                    h: px * 1.2, namePx: px,
                     place: (function (px, rp, rw, nw, sp) {
                         return function (top) {
                             var out = [];
@@ -475,15 +517,53 @@
                 };
             }
         }
-        var rk = rankT ? fitCredit(ms.rank, rankT, maxW, Math.max(11, Math.round(15 * s)), Math.max(11, Math.round(12 * s))) : null;
-        var nf = fitCredit(ms.name, wm.name, maxW, nmin, Math.round(14 * s));
+        var rk = rankT ? fitCredit(ms.rank, rankT, maxW, F.kickRank, F.kickRank) : null;
+        var nf = fitCredit(ms.name, wm.name, maxW, nmin, nmin);
         var rH = rk ? blockH(rk.lines.length, rk.px, 1.2) + 4 * s : 0;
         return {
-            h: rH + blockH(nf.lines.length, nf.px, 1.1),
+            h: rH + blockH(nf.lines.length, nf.px, 1.1), namePx: nf.px,
             place: function (top) {
                 var out = [];
                 if (rk) out.push(textBlock(ms.rank, rk, rk.px * 1.2, align, anchorX, top, 'rank'));
                 out.push(textBlock(ms.name, nf, nf.px * 1.1, align, anchorX, top + rH, 'name'));
+                return out;
+            }
+        };
+    }
+
+    // The crest card's group line: rank and name as one line of tracked caps
+    // (the name in the chosen face at namePx, the rank at 0.55x it), or two
+    // lines when one won't fit. place(top) returns the blocks.
+    function capsLine(ms, wm, maxW, namePx, s, align, anchorX, ink) {
+        var F = floors(s);
+        var rankT = String(wm.rank || '').trim().toUpperCase();
+        var nameT = String(wm.name).toUpperCase();
+        var np = Math.max(namePx, F.caps);
+        var rp = Math.min(np, Math.max(Math.round(np * 0.55), F.caps));
+        var sp = rankT ? np * 0.5 : 0;
+        var rw = rankT ? ms.rank(rankT, rp) : 0;
+        var nw = ms.capsName(nameT, np);
+        if (rw + sp + nw <= maxW) {
+            return {
+                h: np * 1.2, namePx: np,
+                place: function (top) {
+                    var out = [];
+                    var x0 = align === 'center' ? anchorX - (rw + sp + nw) / 2 : anchorX;
+                    if (rankT) out.push(textBlock(ms.rank, { px: rp, lines: [rankT] }, rp * 1.2, 'left', x0, top + (np - rp) * 0.92, 'rank', ink));
+                    out.push(textBlock(ms.capsName, { px: np, lines: [nameT] }, np * 1.2, 'left', x0 + rw + sp, top, 'name', ink, 'display'));
+                    return out;
+                }
+            };
+        }
+        var rk = rankT ? fitCredit(ms.rank, rankT, maxW, rp, F.caps) : null;
+        var nf = fitCredit(ms.capsName, nameT, maxW, np, F.caps);
+        var rH = rk ? blockH(rk.lines.length, rk.px, 1.2) + 4 * s : 0;
+        return {
+            h: rH + blockH(nf.lines.length, nf.px, 1.15), namePx: nf.px,
+            place: function (top) {
+                var out = [];
+                if (rk) out.push(textBlock(ms.rank, rk, rk.px * 1.2, align, anchorX, top, 'rank', ink));
+                out.push(textBlock(ms.capsName, nf, nf.px * 1.15, align, anchorX, top + rH, 'name', ink, 'display'));
                 return out;
             }
         };
@@ -537,13 +617,16 @@
      *          wordmark ({rank, name} or null = hidden), band (S|M|L),
      *          border (none|keyline|mat|double), titleScale, creditScale}
      *   measure(text, px, role) -> width in output pixels; role is 'title',
-     *     'credit', 'name' (the display face), 'rank' (untracked caps: the
-     *     tracking is added here), or 'sub' (subtitle, place, award).
-     * L: {W, H, s, m, layout, frame, side, box, photo {x,y,w,h}, blur, fills[],
-     *     border, badge {x,y,w,h,art,backing,alpha}|null, texts[], title, credit,
-     *     banner {y0,y1,h}|null, tile, rules[], wordmark, creditMinPx, cut}
+     *     'credit', 'name' (the display face), 'capsname' (the display face,
+     *     glyph by glyph, untracked), 'rank' (Open Sans caps, glyph by glyph,
+     *     untracked: the tracking is added here) or 'sub' (subtitle, place, award).
+     * L: {W, H, s, m (grid margin), cm (content margin), layout, frame, side,
+     *     box, photo {x,y,w,h}, blur, fills[], border, badge {x,y,w,h,art,
+     *     backing,alpha}|null, texts[], title, credit, banner {y0,y1,h}|null,
+     *     tile, rules[], wordmark, creditMinPx, floors, cut}
      * The credit is never dropped or cut; every text box stays inside the
-     * content box and clear of the badge and of every other text.
+     * content box, inside the border, clear of the badge and of every other
+     * text; the title is at least 1.4x any group-name text.
      */
     function frameLayout(sizeKey, layout, opts, measure) {
         var size = SIZES[sizeKey] || SIZES.ig_square;
@@ -562,8 +645,11 @@
         var side = opts.side === 'left' ? 'left' : 'right';
         var tScale = opts.titleScale > 0 ? opts.titleScale : 1;
         var cScale = opts.creditScale > 0 ? opts.creditScale : 1;
-        var wide = box.w / box.h >= 2.4;
-        var s = Math.min(box.w, box.h * (wide ? 2.1 : 1.25)) / 1080;
+        // Posts scale from the width (up to 1.6x the height, so a landscape post
+        // reads on a phone); wide covers (2.2:1 and wider) from their height.
+        var ratio = box.w / box.h;
+        var wide = ratio >= 2.2;
+        var s = Math.min(box.w, box.h * (size.group !== 'covers' ? 1.6 : (wide ? 2.1 : 1.25))) / 1080;
         var short = Math.min(box.w, box.h);
         var story = sizeKey === 'story';
         var mTitle = function (t, px) { return measure(t, px, 'title'); };
@@ -573,8 +659,24 @@
             credit: mCredit,
             name: function (t, px) { return measure(t, px, 'name'); },
             sub: function (t, px) { return measure(t, px, 'sub'); },
-            rank: function (t, px) { return measure(t, px, 'rank') + (t.length > 1 ? RANK_TRACK * px * (t.length - 1) : 0); }
+            rank: function (t, px) { return measure(t, px, 'rank') + (t.length > 1 ? RANK_TRACK * px * (t.length - 1) : 0); },
+            capsName: function (t, px) { return measure(t, px, 'capsname') + (t.length > 1 ? RANK_TRACK * px * (t.length - 1) : 0); }
         };
+        var m = 0.05 * short;
+        // The border: half a grid margin in. Content keeps clear of its inner edge.
+        var bs = opts.border, border = null, bi = 0;
+        if (bs === 'keyline' || bs === 'mat' || bs === 'double') {
+            var inset = m * 0.5;
+            border = {
+                style: bs, circle: !!size.circle,
+                inset: inset,
+                lw: bs === 'mat' ? inset : Math.max(2, (bs === 'double' ? 2 : 3) * s),
+                gap: Math.max(3, 5 * s)
+            };
+            bi = bs === 'mat' ? inset : (bs === 'double' ? inset + 2 * border.lw + border.gap : inset + border.lw);
+            border.inner = bi;
+        }
+        var cm = border && !border.circle ? Math.max(m, bi + 8 * s) : m;
         var wmRaw = opts.wordmark;
         var o = {
             sizeKey: sizeKey, layout: layout, side: side, shield: shield,
@@ -598,11 +700,11 @@
             reserveBottom: story ? 0.2 * box.h : 0
         };
         var L = {
-            W: W, H: H, s: s, m: 0.05 * short, layout: layout, frame: layout, side: side, box: box,
-            photo: { x: 0, y: 0, w: W, h: H }, blur: false, fills: [], border: null,
+            W: W, H: H, s: s, m: m, cm: cm, layout: layout, frame: layout, side: side, box: box,
+            photo: { x: 0, y: 0, w: W, h: H }, blur: false, fills: [], border: border,
             banner: null, title: null, credit: null, badge: null, tile: null,
             texts: [], rules: [], wordmark: null,
-            creditMinPx: Math.round(16 * s * cScale), cut: false
+            creditMinPx: Math.round(16 * s * cScale), floors: floors(s), cut: false
         };
         o.creditFit = function (maxW, start) {
             if (!o.credit) return null;
@@ -618,15 +720,15 @@
         else if (layout === 'corner_tag') cornerLayout(L, o);
         else markLayout(L, o);
 
-        var bs = opts.border;
-        if (bs === 'keyline' || bs === 'mat' || bs === 'double') {
-            var inset = L.m * 0.5;
-            L.border = {
-                style: bs, circle: !!size.circle,
-                inset: inset,
-                lw: bs === 'mat' ? inset : Math.max(2, (bs === 'double' ? 2 : 3) * s),
-                gap: Math.max(3, 5 * s)
-            };
+        // With a border, bands and panels stop at its inner edge (as in the
+        // user's examples), so the rule frames them.
+        if (border && !border.circle) {
+            L.fills.forEach(function (f) {
+                if (f.kind !== 'band' && f.kind !== 'panel') return;
+                var x0 = Math.max(f.x, bi), y0 = Math.max(f.y, bi);
+                var x1 = Math.min(f.x + f.w, W - bi), y1 = Math.min(f.y + f.h, H - bi);
+                f.x = x0; f.y = y0; f.w = Math.max(0, x1 - x0); f.h = Math.max(0, y1 - y0);
+            });
         }
         L.texts.forEach(function (t) { if (t.cut) L.cut = true; });
         return L;
@@ -635,17 +737,28 @@
     function addText(L, b) { if (b && b.lines.length) L.texts.push(b); return b; }
 
     // ---- band layouts: lower third, top banner, event card ----
+    // The group name: on wide sizes (1.5:1 and wider) a horizontal lockup (A)
+    // beside the shield in the band, the title and credit on the far side; on
+    // squarer sizes a kicker line (C) above the title; with the corner
+    // placement a lockup on the photo. The event card's band holds the date
+    // tile and place, so it carries no group text in the band.
     function bandLayout(L, o) {
-        var box = L.box, s = L.s, m = L.m, ms = o.ms;
+        var s = L.s, m = L.cm, ms = o.ms, F = L.floors;
+        // Vertically the band lives inside the border's inner edge too.
+        var box = L.box;
+        if (L.border && !L.border.circle) {
+            var vb0 = Math.max(box.y, L.border.inner), vb1 = Math.min(box.y + box.h, L.H - L.border.inner);
+            box = { x: box.x, y: vb0, w: box.w, h: vb1 - vb0 };
+        }
         var top = o.layout === 'top_banner';
         var event = o.layout === 'event_card';
         var place = o.shield.placement;
         var sideL = o.side === 'left';
-        var bandH = Math.min(BAND_H[o.band] * s, box.h * 0.6);
+        var bandH = Math.min((event ? EVENT_BAND_H : BAND_H)[o.band] * s, box.h * 0.6);
         var short = Math.min(box.w, box.h);
         var artH = place === 'corner' ? short * 0.15 * o.k
             : (place === 'break' ? bandH * BREAK_K[o.shield.size] : bandH * 1.3 * o.k);
-        var g = shieldGeom(o.badge, Math.min(artH, box.h - 16 * s), Math.min(artH * 1.5, box.w * 0.4), o.shield.backing);
+        var g = shieldGeom(o.badge, Math.min(artH, box.h - 16 * s), Math.min(artH * 1.5, box.w * 0.28), o.shield.backing);
         if (g && g.h > box.h - 16 * s) g = scaleGeom(o.badge, g, (box.h - 16 * s) / g.h, o.shield.backing);
         var inBand = !!g && place !== 'corner';
         var gap = inBand ? Math.max(24 * s, 0.12 * g.w) : 0;
@@ -653,29 +766,48 @@
         var x1 = box.x + box.w - m - (inBand && !sideL ? g.w + gap : 0);
         var align = sideL ? 'right' : 'left';
         var padV = Math.max(14 * s, bandH * 0.1);
+        var wideBand = box.w / box.h >= 1.5;
+        var mode = !o.wordmark || event ? 'none' : (place === 'corner' ? 'corner' : (wideBand ? 'A' : 'C'));
+        // A: the name block takes up to a third of the column on the shield's side.
+        var nameW = 0, nameGap = 0;
+        if (mode === 'A') {
+            nameW = Math.round((x1 - x0) * 0.34);
+            nameGap = Math.max(24 * s, g ? 0.25 * g.w : 0);
+            // Only when the title keeps a real column; else the kicker (C).
+            if (x1 - x0 - nameW - nameGap < Math.max(360 * s, (x1 - x0) * 0.5)) { mode = 'C'; nameW = 0; nameGap = 0; }
+            if (sideL) x0 += nameW + nameGap; else x1 -= nameW + nameGap;
+        }
         var tileW = 0;
+        var placeText = o.place;
         if (event && o.date) {
             tileW = Math.min(bandH - 2 * padV, 170 * s, (x1 - x0) * 0.3);
-            if (align === 'left') x0 += tileW + 20 * s; else x1 -= tileW + 20 * s;
+            // Too narrow for a tile beside the text: the date leads the place line instead.
+            if (x1 - x0 - tileW - 20 * s < 320 * s) {
+                tileW = 0;
+                placeText = [o.date.day + ' ' + o.date.mon, o.place].filter(Boolean).join(' \u00b7 ');
+            }
+            if (align === 'left') x0 += tileW + (tileW ? 20 * s : 0); else x1 -= tileW + (tileW ? 20 * s : 0);
         }
         var maxW = Math.max(80 * s, x1 - x0);
         var anchorX = align === 'right' ? x1 : x0;
         var between = 6 * s;
+        var tStart = Math.round(50 * s * o.tScale), tMin = Math.round((event ? 40 : 30) * s * o.tScale);
 
         var cfit = o.creditFit(maxW);
-        var kick = o.wordmark && place !== 'corner' ? kicker(ms, o.wordmark, maxW, s, align, anchorX) : null;
-        var pfit = event && o.place ? fitText(ms.sub, o.place, maxW, 1, Math.round(26 * s), Math.round(18 * s)) : null;
+        var pfit = event && placeText ? fitText(ms.sub, placeText, maxW, 1, Math.round(26 * s), Math.max(F.text, Math.round(18 * s))) : null;
+        var kick = mode === 'C' ? kicker(ms, o.wordmark, maxW, s, align, anchorX, o.title.trim() ? tStart / TITLE_LEAD : Infinity) : null;
+        // The title leads the kicker's name by 1.4x: that is its floor here.
+        if (kick && o.title.trim()) tMin = Math.max(tMin, Math.ceil(TITLE_LEAD * kick.namePx));
         var parts = [];
         if (kick) parts.push(kick.h);
         if (pfit) parts.push(blockH(1, pfit.px, 1.2));
         if (cfit) parts.push(blockH(cfit.lines.length, cfit.px, 1.2));
         var fixedH = parts.reduce(function (a, b) { return a + b; }, 0) + parts.length * between;
-        var tStart = Math.round(50 * s * o.tScale), tMin = Math.round(30 * s * o.tScale);
         var room = bandH - 2 * padV - fixedH;
         var tfit = fitBox(ms.title, o.title, maxW, Math.max(0, room), 2, tStart, tMin);
         // Fixed bands; one grows only when the title (or the credit) would
         // otherwise be cut. A credit is never shrunk below its floor or dropped.
-        var need = Math.max(tfit.lines.length ? blockH(tfit.lines.length, tfit.px, 1.14) : blockH(1, tMin, 1.14), 0);
+        var need = tfit.lines.length ? blockH(tfit.lines.length, tfit.px, 1.14) : blockH(1, tMin, 1.14);
         if (tfit.cut || room < need) {
             var t2 = fitText(ms.title, o.title, maxW, 2, tMin, tMin);
             need = blockH(Math.max(1, t2.lines.length), tMin, 1.14);
@@ -688,7 +820,8 @@
 
         var y0, y1;
         if (top) {
-            y0 = box.y + box.h * (o.sizeKey === 'story' ? 0.12 : 0.085);
+            // Flush with the top of the content box (a story keeps clear of its top bar).
+            y0 = Math.max(box.y + (o.sizeKey === 'story' ? box.h * 0.12 : 0), L.border && !L.border.circle ? L.border.inner : 0);
             y1 = y0 + bandH;
             if (y1 > box.y + box.h - 8 * s) { y1 = box.y + box.h - 8 * s; y0 = Math.max(box.y, y1 - bandH); }
         } else {
@@ -709,62 +842,91 @@
         addText(L, L.title);
         y += titleH + between;
         if (pfit) { addText(L, textBlock(ms.sub, pfit, pfit.px * 1.2, align, anchorX, y, 'place')); y += blockH(1, pfit.px, 1.2) + between; }
-        if (cfit) L.credit = addText(L, textBlock(mCreditOf(o), cfit, cfit.px * 1.2, align, anchorX, y, 'credit'));
+        if (cfit) L.credit = addText(L, textBlock(ms.credit, cfit, cfit.px * 1.2, align, anchorX, y, 'credit'));
 
         if (tileW > 0) {
             var tx = align === 'left' ? x0 - tileW - 20 * s : x1 + 20 * s;
             var ty = y0 + (bandH - tileW) / 2;
             L.tile = { x: tx, y: ty, w: tileW, h: tileW };
-            var dfit = o.date.day ? fitText(ms.title, o.date.day, tileW * 0.8, 1, Math.round(tileW * 0.5), Math.round(tileW * 0.2)) : null;
-            var mfit = o.date.mon ? fitText(ms.rank, o.date.mon, tileW * 0.8, 1, Math.round(tileW * 0.19), Math.round(tileW * 0.1)) : null;
+            var dfit = o.date.day ? fitText(ms.title, o.date.day, tileW * 0.8, 1, Math.round(tileW * 0.5), Math.max(F.text, Math.round(tileW * 0.2))) : null;
+            var mfit = o.date.mon ? fitText(ms.rank, o.date.mon, tileW * 0.84, 1, Math.max(F.caps, Math.round(tileW * 0.19)), F.caps) : null;
             var dh = dfit ? dfit.px * 1.05 : 0, mh = mfit ? mfit.px * 1.2 : 0;
             var ty0 = ty + (tileW - dh - mh) / 2;
             if (dfit) addText(L, textBlock(ms.title, dfit, dfit.px, 'center', tx + tileW / 2, ty0 - dfit.px * 0.08, 'day', 'tile'));
             if (mfit) addText(L, textBlock(ms.rank, mfit, mfit.px * 1.2, 'center', tx + tileW / 2, ty0 + dh, 'mon', 'tile'));
         }
 
+        var nameCap = o.title.trim() ? Math.floor(tfit.px / TITLE_LEAD) : Infinity;
+        var bx = g ? (sideL ? box.x + m : box.x + box.w - m - g.w) : 0;
+        if (mode === 'A') {
+            // The name block beside the shield, centred on the band, sized to its grid.
+            var na = g ? g.art.h : bandH;
+            var npx = Math.min(nameCap, Math.round(0.30 * Math.min(na, bandH) / CAP), Math.round(40 * s));
+            var nf = npx >= F.name ? fitText(ms.name, o.wordmark.name, nameW, 2, npx, F.name) : null;
+            if (nf && fitsWhole(nf, o.wordmark.name)) {
+                var rk = rankFit(ms, o.wordmark.rank, nameW, nf.px, s);
+                var rH = rk ? blockH(rk.lines.length, rk.px, 1.2) + rk.px * 0.35 : 0;
+                var nH = blockH(nf.lines.length, nf.px, 1.08);
+                if (rH + nH <= bandH - 2 * padV + 0.01) {
+                    var nx = sideL ? (g ? bx + g.w + gap : box.x + m) : (g ? bx - gap : box.x + box.w - m);
+                    var nal = sideL ? 'left' : 'right';
+                    var ny = y0 + (bandH - rH - nH) / 2;
+                    var blocks = [];
+                    if (rk) blocks.push(addText(L, textBlock(ms.rank, rk, rk.px * 1.2, nal, nx, ny, 'rank')));
+                    blocks.push(addText(L, textBlock(ms.name, nf, nf.px * 1.08, nal, nx, ny + rH, 'name')));
+                    // A on the band's grid: sized to the band and the title, not the shield.
+                    L.wordmark = { arr: 'A-band', shield: null, texts: blocks };
+                }
+            }
+        }
+
         if (!g) return;
-        var bx = sideL ? box.x + m : box.x + box.w - m - g.w;
         if (place === 'corner') {
             // The corner lockup sits in the photo, clear of the band (it shrinks to fit).
             var avail = top ? box.y + box.h - m - o.reserveBottom - (y1 + m * 0.5) : y0 - m * 0.5 - (box.y + m + o.reserveTop);
-            var lk = bestLockup(ms, o.badge, g.art.h, o.wordmark, 'A', box.w - 2 * m, o.shield.backing, s, 'photo');
-            for (var kk = 0.85; lk && lk.h > avail && kk > 0.25; kk -= 0.15) lk = bestLockup(ms, o.badge, g.art.h * kk, o.wordmark, 'A', box.w - 2 * m, o.shield.backing, s, 'photo');
-            if (lk && lk.h > avail) lk = bestLockup(ms, o.badge, Math.max(1, avail) / 1.2, null, 'A', box.w - 2 * m, o.shield.backing, s, 'photo');
+            var wmC = mode === 'corner' ? o.wordmark : null;
+            var opt = { nameCap: nameCap };
+            var lk = bestLockup(ms, o.badge, g.art.h, wmC, 'A', box.w - 2 * m, o.shield.backing, s, 'photo', opt);
+            for (var kk = 0.85; lk && lk.h > avail && kk > 0.25; kk -= 0.15) lk = bestLockup(ms, o.badge, g.art.h * kk, wmC, 'A', box.w - 2 * m, o.shield.backing, s, 'photo', opt);
+            if (lk && lk.h > avail) lk = bestLockup(ms, o.badge, Math.max(1, avail) / 1.2, null, 'A', box.w - 2 * m, o.shield.backing, s, 'photo', opt);
             if (!lk) return;
             var cy = top ? box.y + box.h - m - o.reserveBottom - lk.h : box.y + m + o.reserveTop;
-            // The corner lockup stays clear of the band.
             if (top) cy = Math.max(cy, y1 + m * 0.5); else cy = Math.min(cy, y0 - m * 0.5 - lk.h);
             cy = clamp(cy, box.y, box.y + box.h - lk.h);
             moveLockup(lk, sideL ? box.x + m : box.x + box.w - m - lk.w, cy);
             L.badge = lk.shield;
-            L.wordmark = lk;
+            if (lk.texts.length) L.wordmark = lk;
             lk.texts.forEach(function (b) { addText(L, b); });
             return;
         }
         var by;
-        if (place === 'break') by = top ? y0 - bandH * 0.18 : y1 + bandH * 0.18 - g.h;
+        // Breaking out: up out of a lower band; down out of a top band.
+        if (place === 'break') by = top ? y0 + bandH * 0.08 : y1 + bandH * 0.18 - g.h;
         else by = y0 + (bandH - g.h) / 2;
         by = clamp(by, box.y + Math.min(8 * s, box.h - g.h), box.y + Math.max(0, box.h - g.h - 8 * s));
         L.badge = placeShield(g, bx, by);
+        if (L.wordmark) L.wordmark.shield = L.badge;
     }
-    function mCreditOf(o) { return o.ms.credit; }
 
-    // ---- side panel (38% colour column / bottom block) and split (half) ----
+    // ---- side panel (a full-height colour column) and split (half and half) ----
+    // Side panel: a 38% column (42% on portrait sizes), lockup at its top,
+    // title, subtitle and credit at its foot. Split: side by side when wider
+    // than 1.15:1, else the photo on top (55%) over the colour field (45%),
+    // everything centred.
     function panelLayout(L, o, split) {
-        var box = L.box, s = L.s, m = L.m, W = L.W, H = L.H;
+        var box = L.box, s = L.s, m = L.cm, W = L.W, H = L.H;
         var ratio = box.w / box.h;
         var sideL = o.side === 'left';
-        var across = split ? ratio >= 1.0 : ratio >= 0.95;
+        var across = split ? ratio > 1.15 : true;
         var panel, fill;
         if (across) {
-            var pw = Math.round(box.w * (split ? 0.5 : 0.38));
+            var pw = Math.round(box.w * (split ? 0.5 : (ratio >= 0.95 ? 0.38 : 0.42)));
             var px0 = sideL ? box.x : box.x + box.w - pw;
             panel = { x: px0, y: box.y, w: pw, h: box.h };
             fill = sideL ? { x: 0, y: 0, w: px0 + pw, h: H } : { x: px0, y: 0, w: W - px0, h: H };
             L.photo = sideL ? { x: fill.w, y: 0, w: W - fill.w, h: H } : { x: 0, y: 0, w: px0, h: H };
         } else {
-            var ph = Math.round(box.h * (o.sizeKey === 'story' ? (split ? 0.52 : 0.46) : (split ? 0.45 : 0.38)));
+            var ph = Math.round(box.h * 0.45);
             panel = { x: box.x, y: box.y + box.h - ph, w: box.w, h: ph };
             fill = { x: 0, y: panel.y, w: W, h: H - panel.y };
             L.photo = { x: 0, y: 0, w: W, h: panel.y };
@@ -778,120 +940,142 @@
         stack(L, o, R, {
             align: split ? 'center' : 'left',
             prefer: split ? 'B' : 'A',
-            artH: (split ? Math.min(R.w, R.h) * 0.3 : short * 0.13) * o.k,
-            centerV: split,
+            artH: (split ? Math.min(R.w, R.h) * 0.22 : short * 0.10) * o.k,
+            centerV: split, foot: !split,
             tStart: split ? 60 : 56, tMin: 28, lines: split ? 3 : 4,
             ink: 'fill'
         });
     }
 
-    // Top-down in R: lockup, title, subtitle; the credit pinned to R's foot.
-    // The credit is fitted first and always kept; the lockup shrinks (to 45%),
-    // then loses its name, before the title gives up its last line.
+    // In R: lockup, title, subtitle, credit (pinned to R's foot). centerV
+    // centres the group; foot sets title/subtitle at the foot (half a margin
+    // above the credit) under a lockup at the top. The credit is fitted first
+    // and always kept. The lockup shrinks (to 45%), then loses its name, before
+    // the title shrinks below 85% of its start; the title always leads the
+    // group name by 1.4x.
     function stack(L, o, R, cfg) {
         var s = L.s, ms = o.ms;
         var align = cfg.align;
         var ax = align === 'center' ? R.x + R.w / 2 : R.x;
-        var gapC = 14 * s, gapT = 10 * s;
+        var gapC = cfg.foot ? L.cm * 0.5 : 14 * s, gapT = 10 * s;
         var cfit = o.creditFit(R.w);
         var cH = cfit ? blockH(cfit.lines.length, cfit.px, 1.2) : 0;
-        var sfit = o.subtitle ? fitText(ms.sub, o.subtitle, R.w, 2, Math.round(30 * s), Math.round(18 * s)) : null;
+        var sfit = o.subtitle ? fitText(ms.sub, o.subtitle, R.w, 2, Math.round(30 * s), Math.max(L.floors.text, Math.round(18 * s))) : null;
         var sH = sfit ? blockH(sfit.lines.length, sfit.px, 1.2) : 0;
         var tStart = Math.round(cfg.tStart * s * o.tScale), tMin = Math.round(cfg.tMin * s * o.tScale);
-        var hasTitle = cfg.title !== false;
-        var need = hasTitle ? blockH(1, tMin, 1.14) : 0;
-        var lk = null, lkGap = 0, room = 0;
-        var tries = [[1, o.wordmark], [0.85, o.wordmark], [0.7, o.wordmark], [0.55, o.wordmark], [0.45, o.wordmark], [0.45, null], [0.3, null], [0, null]];
-        for (var i = 0; i < tries.length; i++) {
-            lk = tries[i][0] > 0 ? bestLockup(ms, o.badge, cfg.artH * tries[i][0], tries[i][1], cfg.prefer, R.w, o.shield.backing, s, cfg.ink) : null;
-            // Clear space under the lockup: half the shield's width (capped).
-            lkGap = lk ? Math.min(lk.shield ? lk.shield.w * 0.5 : 20 * s, 48 * s) : 0;
-            room = R.h - (lk ? lk.h + lkGap : 0) - (cH ? cH + gapC : 0) - (sH ? sH + gapT : 0);
-            if (room >= need) break;
+        var need = blockH(1, tMin, 1.14);
+        var hasTitle = !!o.title.trim();
+        var scales = [1, 0.85, 0.7, 0.55, 0.45];
+        var tries = scales.map(function (k) { return [k, o.wordmark]; }).concat([[0.45, null], [0.3, null], [0, null]]);
+        var pick = null, fallback = null;
+        for (var i = 0; i < tries.length && !pick; i++) {
+            var lk = tries[i][0] > 0 ? bestLockup(ms, o.badge, cfg.artH * tries[i][0], tries[i][1], cfg.prefer, R.w, o.shield.backing, s, cfg.ink,
+                { nameCap: hasTitle ? Math.floor(tStart / TITLE_LEAD) : Infinity, align: align }) : null;
+            // Clear space under the lockup: half the shield's width.
+            var lkGap = lk ? (lk.shield ? lk.shield.w * 0.5 : 20 * s) : 0;
+            var room = R.h - (lk ? lk.h + lkGap : 0) - (cH ? cH + gapC : 0) - (sH ? sH + gapT : 0);
+            if (room < need && i < tries.length - 1) continue;
+            var tfit = fitBox(ms.title, o.title, R.w, Math.max(0, room), cfg.lines, tStart, tMin);
+            var nPx = lk ? lk.namePx || 0 : 0;
+            var c = { lk: lk, lkGap: lkGap, room: room, tfit: tfit };
+            var leads = !hasTitle || !tfit.lines.length || tfit.px >= TITLE_LEAD * nPx - 0.01;
+            if (leads && !fallback) fallback = c;
+            if (leads && (!hasTitle || tfit.px >= tStart * 0.85)) pick = c;
+            if (i === tries.length - 1 && !fallback) fallback = c;
         }
-        var tfit = hasTitle ? fitBox(ms.title, o.title, R.w, Math.max(0, room), cfg.lines, tStart, tMin) : null;
-        var tH = tfit ? (tfit.lines.length ? blockH(tfit.lines.length, tfit.px, 1.14) : Math.min(need, Math.max(0, room))) : 0;
-        var total = (lk ? lk.h + lkGap : 0) + tH + (sH ? sH + gapT : 0);
+        pick = pick || fallback;
+        var lk2 = pick.lk, tf = pick.tfit;
+        var tH = tf.lines.length ? blockH(tf.lines.length, tf.px, 1.14) : Math.min(need, Math.max(0, pick.room));
+        var restH = tH + (sH ? sH + gapT : 0);
+        var total = (lk2 ? lk2.h + pick.lkGap : 0) + restH;
         var y = R.y;
         if (cfg.centerV) y = R.y + Math.max(0, (R.h - (cH ? cH + gapC : 0) - total) / 2);
-        if (lk) {
-            moveLockup(lk, align === 'center' ? R.x + (R.w - lk.w) / 2 : R.x, y);
-            L.badge = lk.shield;
-            L.wordmark = lk;
-            lk.texts.forEach(function (b) { addText(L, b); });
-            y += lk.h + lkGap;
+        if (lk2) {
+            moveLockup(lk2, align === 'center' ? R.x + (R.w - lk2.w) / 2 : R.x, y);
+            L.badge = lk2.shield;
+            if (lk2.texts.length) L.wordmark = lk2;
+            lk2.texts.forEach(function (b) { addText(L, b); });
+            y += lk2.h + pick.lkGap;
         }
-        if (tfit) {
-            L.title = textBlock(ms.title, tfit, tfit.px * 1.14, align, ax, y, 'title', cfg.ink);
-            L.title.hit = { x: R.x, y: y, w: R.w, h: Math.max(tH, 1) };
-            L.title.edit = { x: R.x, y: y, w: R.w, h: tH };
-            addText(L, L.title);
-            y += tH;
-        }
+        if (cfg.foot) y = Math.max(y, R.y + R.h - (cH ? cH + gapC : 0) - restH);
+        L.title = textBlock(ms.title, tf, tf.px * 1.14, align, ax, y, 'title', cfg.ink);
+        L.title.hit = { x: R.x, y: y, w: R.w, h: Math.max(tH, 1) };
+        L.title.edit = { x: R.x, y: y, w: R.w, h: tH };
+        addText(L, L.title);
+        y += tH;
         if (sfit) { y += gapT; addText(L, textBlock(ms.sub, sfit, sfit.px * 1.2, align, ax, y, 'subtitle', cfg.ink)); }
         if (cfit) L.credit = addText(L, textBlock(ms.credit, cfit, cfit.px * 1.2, align, ax, R.y + R.h - cH, 'credit', cfg.ink));
     }
 
     // ---- crest title card: big shield over a tinted, blurred photo ----
+    // The shield is the identity; under it the group as one line of tracked
+    // caps at 0.42x the title, then the title (the headline) and subtitle.
+    // Portrait and square: centred column. Wide (1.5:1+): the shield beside
+    // the text column, the pair centred. The credit at the foot.
     function crestLayout(L, o) {
-        var box = L.box, s = L.s, m = L.m, ms = o.ms;
+        var box = L.box, s = L.s, m = L.cm, ms = o.ms;
         L.blur = true;
         L.fills.push({ kind: 'tint', x: 0, y: 0, w: L.W, h: L.H, alpha: 0.58 });
         var R = { x: box.x + m, y: box.y + m + o.reserveTop, w: box.w - 2 * m, h: box.h - 2 * m - o.reserveTop - o.reserveBottom };
-        if (box.w / box.h < 1.5) {
-            stack(L, o, R, {
-                align: 'center', prefer: 'B', artH: Math.min(box.w, box.h) * 0.26 * o.k,
-                centerV: true, tStart: 76, tMin: 30, lines: 3, ink: 'tint'
-            });
-            return;
-        }
-        // Wide: the shield beside a text column (rank, name, title, subtitle),
-        // the pair centred; the credit at the foot, right-aligned. When the
-        // group won't fit, the shield shrinks, then the subtitle and the group
-        // name go, before the title gives up lines.
+        var wideC = box.w / box.h >= 1.5;
         var cfit = o.creditFit(R.w);
         var cH = cfit ? blockH(cfit.lines.length, cfit.px, 1.2) : 0;
         var availH = R.h - (cH ? cH + 14 * s : 0);
-        var tStart = Math.round(72 * s * o.tScale), tMin = Math.round(28 * s * o.tScale);
+        var tStart = Math.round((wideC ? 80 : 88) * s * o.tScale), tMin = Math.round(30 * s * o.tScale);
         var minT = blockH(1, tMin, 1.14);
+        var F = L.floors;
+        var gapT = 10 * s, gapN = 14 * s;
+        var hasTitle = !!o.title.trim();
         var tries = [];
         [1, 0.8, 0.6, 0.45].forEach(function (k) { tries.push([k, true, true]); });
         tries.push([0.45, true, false], [0.45, false, false], [0.3, false, false], [0, false, false]);
         var best = null;
         for (var i = 0; i < tries.length && !best; i++) {
             var k = tries[i][0], withName = tries[i][1] && o.wordmark, withSub = tries[i][2] && o.subtitle;
-            // The name scales with the shield (0.22x its height at least), so a
-            // modest shield keeps the title the headline.
-            var artH = Math.min(availH * 0.62, box.h * 0.34) * o.k * k;
+            var artH = (wideC ? Math.min(availH * 0.62, box.h * 0.4) : Math.min(box.w, box.h) * 0.26) * o.k * k;
             var g = k > 0 ? shieldGeom(o.badge, artH, artH * 1.5, o.shield.backing) : null;
             if (g && g.h > availH) g = scaleGeom(o.badge, g, availH / g.h, o.shield.backing);
-            var gap = g ? 0.25 * g.w : 0;
-            var tw = Math.min(R.w - (g ? g.w + gap : 0), R.w * 0.62);
-            var col = [];
-            var colH = 0;
-            if (withName) {
-                var ah = g ? g.art.h : Math.max(artH, 60 * s);
-                var nmin = Math.round(0.22 * ah / CAP);
-                var nf = fitText(ms.name, o.wordmark.name, tw, 1, Math.max(nmin, Math.round(0.26 * ah / CAP)), nmin);
-                if (!fitsWhole(nf, o.wordmark.name)) nf = fitText(ms.name, o.wordmark.name, tw, 2, nmin, nmin);
-                if (!fitsWhole(nf, o.wordmark.name)) nf = fitCredit(ms.name, o.wordmark.name, tw, nmin, nmin);
-                var rk = rankFit(ms, o.wordmark.rank, tw, nf.px, s);
-                if (rk) col.push(['rank', ms.rank, rk, rk.px * 1.2, rk.px * 0.35]);
-                col.push(['name', ms.name, nf, nf.px * 1.08, 14 * s]);
-                col.forEach(function (c) { colH += blockH(c[2].lines.length, c[2].px, c[3] / c[2].px) + c[4]; });
-            }
-            var sf = withSub ? fitText(ms.sub, o.subtitle, tw, 2, Math.round(28 * s), Math.round(18 * s)) : null;
-            var sH = sf ? blockH(sf.lines.length, sf.px, 1.2) + 10 * s : 0;
-            var room = availH - colH - sH;
+            var gap = g ? (wideC ? 0.25 * g.w : 0.2 * g.art.h) : 0;
+            var tw = wideC ? Math.min(R.w - (g ? g.w + gap : 0), R.w * 0.62) : R.w;
+            var shieldH = wideC ? 0 : (g ? g.h + gap : 0);
+            var sf = withSub ? fitText(ms.sub, o.subtitle, tw, 2, Math.round(30 * s), Math.max(F.text, Math.round(18 * s))) : null;
+            var sH = sf ? blockH(sf.lines.length, sf.px, 1.2) + gapT : 0;
+            // The caps line is sized from the title, so estimate it from the start size first.
+            var est = withName ? capsLine(ms, o.wordmark, tw, Math.max(Math.round(0.42 * tStart), Math.round(24 * s)), s, 'center', 0, 'tint') : null;
+            var room = availH - shieldH - (est ? est.h + gapN : 0) - sH;
             if (room < minT && i < tries.length - 1) continue;
             var tf = fitBox(ms.title, o.title, tw, Math.max(0, room), 3, tStart, tMin);
             var tH = tf.lines.length ? blockH(tf.lines.length, tf.px, 1.14) : Math.min(minT, Math.max(0, room));
-            best = { g: g, gap: gap, tw: tw, col: col, colH: colH, tf: tf, tH: tH, sf: sf, sH: sH };
+            var cl = withName ? capsLine(ms, o.wordmark, tw, Math.max(Math.round(0.42 * (hasTitle ? tf.px : tStart)), Math.round(24 * s)), s, wideC ? 'left' : 'center', 0, 'tint') : null;
+            if (cl && hasTitle && tf.px < TITLE_LEAD * cl.namePx) continue;
+            if (wideC && g && Math.max(g.h, (cl ? cl.h + gapN : 0) + tH + sH) > availH + 0.01 && i < tries.length - 1) continue;
+            best = { g: g, gap: gap, tw: tw, cl: cl, tf: tf, tH: tH, sf: sf, sH: sH, shieldH: shieldH };
         }
         var b = best;
-        var textH = b.colH + b.tH + b.sH;
+        var nameH = b.cl ? b.cl.h + gapN : 0;
+        var textH = nameH + b.tH + b.sH;
+        if (!wideC) {
+            var total = b.shieldH + textH;
+            var y = R.y + Math.max(0, (availH - total) / 2);
+            var cx = R.x + R.w / 2;
+            if (b.g) { L.badge = placeShield(b.g, cx - b.g.w / 2, y); y += b.shieldH; }
+            if (b.cl) {
+                var cb = b.cl.place(y);
+                cb.forEach(function (t) { addText(L, shiftBlock(t, cx, 0)); });
+                L.wordmark = { arr: 'caps', shield: L.badge, texts: cb };
+                y += nameH;
+            }
+            L.title = textBlock(ms.title, b.tf, b.tf.px * 1.14, 'center', cx, y, 'title', 'tint');
+            L.title.hit = { x: R.x, y: y, w: R.w, h: Math.max(b.tH, 1) };
+            L.title.edit = L.title.hit;
+            addText(L, L.title);
+            y += b.tH;
+            if (b.sf) addText(L, textBlock(ms.sub, b.sf, b.sf.px * 1.2, 'center', cx, y + gapT, 'subtitle', 'tint'));
+            if (cfit) L.credit = addText(L, textBlock(ms.credit, cfit, cfit.px * 1.2, 'center', cx, R.y + R.h - cH, 'credit', 'tint'));
+            return;
+        }
         var colW = 0;
-        b.col.forEach(function (c) { colW = Math.max(colW, widest(c[1], c[2].lines, c[2].px)); });
+        if (b.cl) b.cl.place(0).forEach(function (t) { colW = Math.max(colW, t.box.x + t.box.w); });
         colW = Math.min(b.tw, Math.max(colW, widest(ms.title, b.tf.lines, b.tf.px), b.sf ? widest(ms.sub, b.sf.lines, b.sf.px) : 0, Math.min(b.tw, 200 * s)));
         var groupW = (b.g ? b.g.w + b.gap : 0) + colW;
         var gx = R.x + (R.w - groupW) / 2;
@@ -899,30 +1083,31 @@
         var gy = R.y + Math.max(0, (availH - gh) / 2);
         if (b.g) L.badge = placeShield(b.g, gx, gy + (gh - b.g.h) / 2);
         var tx = gx + (b.g ? b.g.w + b.gap : 0);
-        var y = gy + (gh - textH) / 2;
-        var wmTexts = [];
-        b.col.forEach(function (c) {
-            var blk = addText(L, textBlock(c[1], c[2], c[3], 'left', tx, y, c[0], 'tint'));
-            wmTexts.push(blk);
-            y += blockH(c[2].lines.length, c[2].px, c[3] / c[2].px) + c[4];
-        });
-        if (b.col.length) L.wordmark = { arr: 'A', shield: L.badge, texts: wmTexts };
-        L.title = textBlock(ms.title, b.tf, b.tf.px * 1.14, 'left', tx, y, 'title', 'tint');
-        L.title.hit = { x: tx, y: y, w: b.tw, h: Math.max(b.tH, 1) };
+        var y2 = gy + (gh - textH) / 2;
+        if (b.cl) {
+            var wb = b.cl.place(y2);
+            wb.forEach(function (t) { addText(L, shiftBlock(t, tx, 0)); });
+            L.wordmark = { arr: 'caps', shield: L.badge, texts: wb };
+            y2 += nameH;
+        }
+        L.title = textBlock(ms.title, b.tf, b.tf.px * 1.14, 'left', tx, y2, 'title', 'tint');
+        L.title.hit = { x: tx, y: y2, w: b.tw, h: Math.max(b.tH, 1) };
         L.title.edit = L.title.hit;
         addText(L, L.title);
-        y += b.tH;
-        if (b.sf) addText(L, textBlock(ms.sub, b.sf, b.sf.px * 1.2, 'left', tx, y + 10 * s, 'subtitle', 'tint'));
+        y2 += b.tH;
+        if (b.sf) addText(L, textBlock(ms.sub, b.sf, b.sf.px * 1.2, 'left', tx, y2 + gapT, 'subtitle', 'tint'));
         if (cfit) L.credit = addText(L, textBlock(ms.credit, cfit, cfit.px * 1.2, 'right', R.x + R.w, R.y + R.h - cH, 'credit', 'tint'));
     }
 
     // ---- award card: rank line, name, award inside a thin rule, on a plate ----
     // Portrait sizes: a centred plate at the foot with the shield breaking over
     // its top edge. Wide sizes: a full-height plate on one side, shield inside.
-    // When the contents won't fit, the shield shrinks, then the group line,
-    // the award's second line, the shield and the rank line go, in that order.
+    // The person is the subject: the group is a small kicker line under the
+    // award, never over 1/1.4 of the name. When the contents won't fit, the
+    // shield shrinks, then the group line, the award's second line, the shield
+    // and the rank line go, in that order.
     function awardLayout(L, o) {
-        var box = L.box, s = L.s, m = L.m, ms = o.ms;
+        var box = L.box, s = L.s, m = L.cm, ms = o.ms, F = L.floors;
         var wide = box.w / box.h >= 1.3;
         var sideL = o.side === 'left';
         var R = { x: box.x + m, y: box.y + m + o.reserveTop, w: box.w - 2 * m, h: box.h - 2 * m - o.reserveTop - o.reserveBottom };
@@ -933,6 +1118,7 @@
         var gap = 10 * s;
         var tStart = Math.round(64 * s * o.tScale), tMin = Math.round(30 * s * o.tScale);
         var minT = blockH(1, tMin, 1.14);
+        var hasTitle = !!o.title.trim();
         var cfit = o.creditFit(tw, 20);
         var cH = cfit ? blockH(cfit.lines.length, cfit.px, 1.2) : 0;
         var tries = [
@@ -941,15 +1127,15 @@
             { k: 0, kick: false, aw: 1, rank: true }, { k: 0, kick: false, aw: 1, rank: false },
             { k: 0, kick: false, aw: 0, rank: false }
         ];
-        var c;
+        var c, tf;
         for (var i = 0; i < tries.length; i++) {
             var t = tries[i];
             c = { t: t };
             var artH = short * (wide ? 0.2 : 0.17) * o.k * t.k;
             c.g = t.k > 0 ? shieldGeom(o.badge, artH, artH * 1.5, o.shield.backing) : null;
-            c.rf = t.rank && o.rank ? fitText(ms.rank, o.rank.toUpperCase(), tw, 1, Math.round(24 * s), Math.round(14 * s)) : null;
-            c.af = t.aw && o.award ? fitText(ms.sub, o.award, tw, t.aw, Math.round(32 * s), Math.round(18 * s)) : null;
-            c.kick = t.kick && o.wordmark ? kicker(ms, o.wordmark, tw, s * 0.8, 'center', 0) : null;
+            c.rf = t.rank && o.rank ? fitText(ms.rank, o.rank.toUpperCase(), tw, 1, Math.round(26 * s), F.caps) : null;
+            c.af = t.aw && o.award ? fitText(ms.sub, o.award, tw, t.aw, Math.round(32 * s), Math.max(F.text, Math.round(18 * s))) : null;
+            c.kick = t.kick && o.wordmark ? kicker(ms, o.wordmark, tw, s, 'center', 0, hasTitle ? Math.floor(tStart / TITLE_LEAD) : Infinity) : null;
             var parts = [];
             if (c.rf) parts.push(blockH(1, c.rf.px, 1.2));
             if (c.af) parts.push(blockH(c.af.lines.length, c.af.px, 1.2));
@@ -959,9 +1145,11 @@
             c.shieldIn = c.g ? (wide ? c.g.h + gap : c.g.h * 0.55 + gap) : 0;
             c.maxPlateH = wide ? R.h : R.h - (c.g ? c.g.h * 0.45 : 0);
             c.room = c.maxPlateH - 2 * pad - c.shieldIn - c.fixedH;
-            if (c.room >= minT) break;
+            if (c.room < minT && i < tries.length - 1) continue;
+            tf = fitBox(ms.title, o.title, tw, Math.max(0, c.room), 2, tStart, tMin);
+            if (c.kick && hasTitle && tf.px < TITLE_LEAD * c.kick.namePx && i < tries.length - 1) continue;
+            break;
         }
-        var tf = fitBox(ms.title, o.title, tw, Math.max(0, c.room), 2, tStart, tMin);
         var tH = tf.lines.length ? blockH(tf.lines.length, tf.px, 1.14) : Math.min(minT, Math.max(0, c.room));
         var contentH = c.shieldIn + c.fixedH + tH;
         var ph = wide ? R.h : Math.min(c.maxPlateH, contentH + 2 * pad);
@@ -992,7 +1180,7 @@
 
     // ---- corner tag: a small lockup on a plate; the credit in a bottom corner ----
     function cornerLayout(L, o) {
-        var box = L.box, s = L.s, m = L.m, ms = o.ms;
+        var box = L.box, s = L.s, m = L.cm, ms = o.ms;
         var sideL = o.side === 'left';
         var short = Math.min(box.w, box.h);
         var artH = short * 0.13 * o.k;
@@ -1015,19 +1203,19 @@
             L.fills.push({ kind: 'plate', x: x, y: y, w: pw, h: ph, r: Math.min(pw, ph) * 0.12 });
             moveLockup(lk, x + pad, y + pad);
             L.badge = lk.shield;
-            L.wordmark = lk;
+            if (lk.texts.length) L.wordmark = lk;
             lk.texts.forEach(function (b) { addText(L, b); });
         }
         if (cfit) {
             var corner = sideL ? 'right' : 'left';
             var ax = corner === 'right' ? box.x + box.w - m : box.x + m;
-            L.credit = addText(L, textBlock(ms.credit, cfit, cfit.px * 1.2, corner, ax, box.y + box.h - m - o.reserveBottom + cfit.px * 0.28 - cH, 'credit', 'photo'));
+            L.credit = addText(L, textBlock(ms.credit, cfit, cfit.px * 1.2, corner, ax, box.y + box.h - m - o.reserveBottom - cH, 'credit', 'photo'));
         }
     }
 
     // ---- badge watermark and no frame ----
     function markLayout(L, o) {
-        var box = L.box, s = L.s, m = L.m, ms = o.ms;
+        var box = L.box, s = L.s, m = L.cm, ms = o.ms;
         var wm = o.layout === 'watermark';
         var g = wm ? shieldGeom(o.badge, Math.min(150 * s * o.k, box.h - 2 * m), 200 * s * o.k, o.shield.backing) : null;
         if (g && g.h > box.h - 2 * m) g = scaleGeom(o.badge, g, (box.h - 2 * m) / g.h, o.shield.backing);
@@ -1041,7 +1229,7 @@
             var f = fitCredit(ms.credit, o.credit, room, start, Math.min(start, L.creditMinPx));
             var h = blockH(f.lines.length, f.px, 1.2);
             var ax = corner === 'right' ? box.x + box.w - m : box.x + m;
-            L.credit = addText(L, textBlock(ms.credit, f, f.px * 1.2, corner, ax, Math.max(box.y, bottom + f.px * 0.28 - h), 'credit', 'photo'));
+            L.credit = addText(L, textBlock(ms.credit, f, f.px * 1.2, corner, ax, Math.max(box.y, bottom - h), 'credit', 'photo'));
         }
     }
 

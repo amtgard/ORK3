@@ -368,7 +368,7 @@ class ImpAccess
      *     it already names a rank word ("The Celestial Kingdom" stays whole).
      *   Park: its ork_parktitle title ("Barony", "Shire", "Grand Duchy", ...)
      *     + ' of' + the park name; '' when the name already holds the title
-     *     ("Daemon Shire") or the title is the leaked "Inactive" status.
+     *     ("Daemon Shire", "Haranshire") or the title is the leaked "Inactive" status.
      * A leading "The" moves to the end of the rank line ("Barony of the").
      *
      * @return array{Status:int, Error:string, Rank:string, Name:string}
@@ -421,7 +421,9 @@ class ImpAccess
         $rank = $title !== '' ? $title : $fallback;
         // "Daemon Shire", "The Celestial Kingdom": the rank word is already in the name.
         $words = $title !== '' ? preg_quote($title, '/') : self::WORDMARK_KINGDOM_RANKS;
-        if ($rank === '' || preg_match('/\b(?:' . $words . ')\b/iu', $name) === 1) {
+        // A name ending in the title counts too ("Haranshire" under Shire).
+        if ($rank === '' || preg_match('/\b(?:' . $words . ')\b/iu', $name) === 1
+            || ($title !== '' && preg_match('/' . $words . '$/iu', $name) === 1)) {
             return ['Rank' => '', 'Name' => $name];
         }
         if (preg_match('/^(?:The|Þe)\s+(.+)$/iu', $name, $m) === 1) {
