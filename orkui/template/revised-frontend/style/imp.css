@@ -1637,21 +1637,42 @@ html[data-theme="dark"] .imp-swatch { border-color: rgba(255, 255, 255, 0.35); }
 .imp-range input[type="range"] { width: 100%; min-height: 28px; margin: 0; accent-color: var(--imp-btn-bg); }
 
 .imp-size-opt { align-items: center; }
+.imp-size-thumb { flex: 0 0 44px; display: inline-flex; align-items: center; justify-content: center; height: 28px; }
 .imp-size-shape {
     flex-shrink: 0;
-    width: auto;
-    height: 26px;
-    max-width: 44px;
     border: 2px solid var(--ork-text-muted);
     border-radius: 3px;
     box-sizing: border-box;
 }
-.imp-size-opt input:checked ~ .imp-size-shape { border-color: var(--imp-btn-bg); background: rgba(44, 82, 130, 0.12); }
-html[data-theme="dark"] .imp-size-opt input:checked ~ .imp-size-shape { border-color: var(--imp-focus); background: rgba(99, 179, 237, 0.15); }
+.imp-size-opt input:checked ~ .imp-size-thumb .imp-size-shape { border-color: var(--imp-btn-bg); background: rgba(44, 82, 130, 0.12); }
+html[data-theme="dark"] .imp-size-opt input:checked ~ .imp-size-thumb .imp-size-shape { border-color: var(--imp-focus); background: rgba(99, 179, 237, 0.15); }
 .imp-size-opt strong { display: block; font-weight: 600; }
 .imp-size-px { display: block; font-size: 12px; color: var(--ork-text-muted); font-variant-numeric: tabular-nums; }
 
 .imp-font-opt { align-items: center; }
+.imp-font-sample.is-unavailable { color: var(--ork-text-muted); }
+.imp-font-sample.is-unavailable::after { content: " (unavailable)"; font: 400 12px "Open Sans", sans-serif; }
+.imp-size-shape.is-circle { border-radius: 50%; }
+.imp-pop-group {
+    margin: 10px 0 2px;
+    padding: 0;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--ork-text-secondary);
+}
+.imp-pop-group:first-child { margin-top: 0; }
+/* About 36 fonts and 14 sizes: their lists scroll inside the section. */
+#imp-font-list,
+#imp-size-list {
+    max-height: 380px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    padding-right: 4px;
+}
+.imp-export-hint { margin: -2px 0 2px; font-size: 12px; line-height: 1.4; text-align: center !important; color: var(--ork-text-muted); }
 .imp-font-sample { font-size: 20px; line-height: 1.25; color: var(--ork-text); }
 
 .imp-credit-lock {
@@ -1887,6 +1908,8 @@ html[data-theme="dark"] .imp-size-opt input:checked ~ .imp-size-shape { border-c
     }
     html[data-theme="dark"] .imp-pop { box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.45); }
     .imp-pop .imp-seg span { min-height: 44px; }
+    #imp-font-list, #imp-size-list { max-height: none; overflow: visible; }
+    .imp-export-hint { display: none; }
     .imp-pop .imp-btn { min-height: 44px; }
     .imp-color { height: 44px; width: 64px; }
     .imp-range input[type="range"] { min-height: 44px; }

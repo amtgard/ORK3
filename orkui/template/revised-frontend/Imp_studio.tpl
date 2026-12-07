@@ -216,7 +216,8 @@ $impConfig = [
 
             <div class="imp-exports">
                 <button type="button" class="imp-btn imp-btn-primary" id="imp-dl"><i class="fas fa-download" aria-hidden="true"></i><span>Download</span></button>
-                <button type="button" class="imp-btn imp-btn-secondary" id="imp-dl-all" aria-label="Download all sizes"><i class="fas fa-file-zipper" aria-hidden="true"></i><span class="imp-tool-long">Download all sizes</span><span class="imp-tool-short" aria-hidden="true">All sizes</span></button>
+                <button type="button" class="imp-btn imp-btn-secondary" id="imp-dl-all" aria-label="Download all sizes" aria-describedby="imp-dl-all-hint"><i class="fas fa-file-zipper" aria-hidden="true"></i><span class="imp-tool-long">Download all sizes</span><span class="imp-tool-short" aria-hidden="true">All sizes</span></button>
+                <p class="imp-export-hint" id="imp-dl-all-hint"></p>
                 <button type="button" class="imp-btn imp-btn-secondary" id="imp-share" hidden><i class="fas fa-share-nodes" aria-hidden="true"></i><span>Share</span></button>
             </div>
         </aside>

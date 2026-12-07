@@ -11,12 +11,44 @@
 })(this, function () {
     'use strict';
 
+    // Output sizes, in display order. group: 'posts' | 'covers' | 'profile'.
+    // safe: the centred area every device shows (preview guide only; the frame
+    // is laid out inside it). circle: the platform crops to a circle (preview
+    // guide only; the frame is laid out inside the circle's inscribed square).
+    // frame: the size's own default frame, when it is not the studio's.
     var SIZES = {
-        ig_square: { w: 1080, h: 1080, label: 'Instagram square' },
-        ig_portrait: { w: 1080, h: 1350, label: 'Instagram portrait' },
-        story: { w: 1080, h: 1920, label: 'Story / Reel' },
-        landscape: { w: 1200, h: 630, label: 'Facebook / X landscape' }
+        ig_square: { w: 1080, h: 1080, label: 'Instagram square', group: 'posts' },
+        ig_portrait: { w: 1080, h: 1350, label: 'Instagram portrait', group: 'posts' },
+        story: { w: 1080, h: 1920, label: 'Story / Reel', group: 'posts' },
+        landscape: { w: 1200, h: 630, label: 'Facebook / X landscape', group: 'posts' },
+        ig_landscape: { w: 1080, h: 566, label: 'Instagram landscape', group: 'posts' },
+        pinterest: { w: 1000, h: 1500, label: 'Pinterest pin', group: 'posts' },
+        fb_cover: { w: 1640, h: 624, label: 'Facebook page cover', group: 'covers' },
+        fb_event: { w: 1920, h: 1005, label: 'Facebook event cover', group: 'covers' },
+        fb_group: { w: 1640, h: 856, label: 'Facebook group cover', group: 'covers' },
+        x_header: { w: 1500, h: 500, label: 'X / Twitter header', group: 'covers' },
+        linkedin_banner: { w: 1584, h: 396, label: 'LinkedIn banner', group: 'covers' },
+        yt_banner: { w: 2560, h: 1440, label: 'YouTube channel banner', group: 'covers', safe: { w: 1546, h: 423 } },
+        discord_banner: { w: 960, h: 540, label: 'Discord server banner', group: 'covers' },
+        profile: { w: 1080, h: 1080, label: 'Profile picture', group: 'profile', circle: true, frame: 'none' }
     };
+    var SIZE_GROUPS = [
+        { key: 'posts', label: 'Posts' },
+        { key: 'covers', label: 'Covers & banners' },
+        { key: 'profile', label: 'Profile pictures' }
+    ];
+
+    // The box the frame is laid out in: the safe area, the circle's inscribed
+    // square, or the whole canvas.
+    function contentBox(sizeKey) {
+        var z = SIZES[sizeKey] || SIZES.ig_square;
+        if (z.safe) return { x: (z.w - z.safe.w) / 2, y: (z.h - z.safe.h) / 2, w: z.safe.w, h: z.safe.h };
+        if (z.circle) {
+            var side = Math.min(z.w, z.h) / Math.SQRT2;
+            return { x: (z.w - side) / 2, y: (z.h - side) / 2, w: side, h: side };
+        }
+        return { x: 0, y: 0, w: z.w, h: z.h };
+    }
 
     var ELLIPSIS = '…';
 
@@ -243,72 +275,82 @@
     function frameLayout(sizeKey, frame, opts, measure) {
         var size = SIZES[sizeKey] || SIZES.ig_square;
         var W = size.w, H = size.h;
+        var box = contentBox(sizeKey);
         opts = opts || {};
         var side = opts.side === 'left' ? 'left' : 'right';
         var credit = String(opts.credit || '').trim();
         var title = String(opts.title || '');
-        var s = Math.min(W, H * 1.25) / 1080;
+        var tScale = opts.titleScale > 0 ? opts.titleScale : 1;
+        // Titles and credits can be set in different faces: measure says which.
+        var mTitle = function (t, px) { return measure(t, px, 'title'); };
+        var mCredit = function (t, px) { return measure(t, px, 'credit'); };
+        // Wide banners (2.4:1 and wider) scale from their height, so the band
+        // stays a quarter of it instead of a sliver.
+        var wide = box.w / box.h >= 2.4;
+        var s = Math.min(box.w, box.h * (wide ? 2.1 : 1.25)) / 1080;
         var pad = 40 * s;
         var L = {
-            W: W, H: H, s: s, frame: frame, side: side,
+            W: W, H: H, s: s, frame: frame, side: side, box: box,
             banner: null, title: null, credit: null, badge: null,
             creditMinPx: Math.round(16 * s)
         };
 
         if (frame === 'banner_left' || frame === 'banner_crest_right') {
             var crest = frame === 'banner_crest_right';
-            var b = badgeBox(opts.badge, (crest ? 270 : 260) * s, 320 * s);
+            var b = badgeBox(opts.badge, Math.min((crest ? 270 : 260) * s, box.h - 16 * s), 320 * s);
             var edge = 26 * s;
             var gap = b ? 26 * s : 0;
             var bw = b ? b.w : 0;
-            var textX0 = side === 'left' ? edge + bw + gap : pad;
-            var textX1 = side === 'left' ? W - pad : W - edge - bw - gap;
+            var textX0 = box.x + (side === 'left' ? edge + bw + gap : pad);
+            var textX1 = box.x + box.w - (side === 'left' ? pad : edge + bw + gap);
             var maxW = Math.max(80 * s, textX1 - textX0);
             var align = side === 'left' ? 'right' : 'left';
             var anchorX = align === 'right' ? textX1 : textX0;
 
-            var tfit = fitText(measure, title, maxW, 2, Math.round(50 * s), Math.round(30 * s));
+            var tfit = fitText(mTitle, title, maxW, 2, Math.round(50 * s * tScale), Math.round(30 * s * tScale));
             var tLineH = tfit.px * 1.14;
-            var cfit = credit ? fitCredit(measure, credit, maxW, Math.round(Math.max(22 * s, tfit.px * 0.52)), L.creditMinPx) : null;
+            var cfit = credit ? fitCredit(mCredit, credit, maxW, Math.round(22 * s), L.creditMinPx) : null;
             var cLineH = cfit ? cfit.px * 1.2 : 0;
             var padV = 20 * s;
             var titleH = tfit.lines.length ? (tfit.lines.length - 1) * tLineH + tfit.px * 1.2 : 0;
             var creditH = cfit ? (cfit.lines.length - 1) * cLineH + cfit.px * 1.2 : 0;
             var between = titleH && creditH ? 6 * s : 0;
             var contentH = titleH + between + creditH;
-            var bannerH = Math.max(130 * s, padV * 2 + contentH);
+            var bannerH = Math.min(box.h, Math.max(130 * s, padV * 2 + contentH));
             // A story keeps the banner clear of the app's own bottom controls.
-            var bottomGap = sizeKey === 'story' ? H * 0.2 : H * (sizeKey === 'landscape' ? 0.07 : 0.085);
-            var y1 = H - bottomGap;
-            if (y1 - bannerH < 8 * s) y1 = Math.min(H, 8 * s + bannerH);
-            var y0 = Math.max(0, y1 - bannerH);
+            var gapFrac = sizeKey === 'story' ? 0.2 : (sizeKey === 'landscape' ? 0.07 : 0.085);
+            var y1 = box.y + box.h - box.h * gapFrac;
+            if (y1 - bannerH < box.y + 8 * s) y1 = Math.min(box.y + box.h, box.y + 8 * s + bannerH);
+            var y0 = Math.max(box.y, y1 - bannerH);
             bannerH = y1 - y0;
             var top = y0 + (bannerH - contentH) / 2;
             L.banner = { y0: y0, y1: y1, h: bannerH };
-            L.title = textBlock(measure, tfit, tLineH, align, anchorX, top);
+            L.title = textBlock(mTitle, tfit, tLineH, align, anchorX, top);
             // The title's hit/edit box spans the whole text column.
             L.title.box = { x: textX0, y: top, w: maxW, h: Math.max(titleH, tfit.px * 1.2) };
-            if (cfit) L.credit = textBlock(measure, cfit, cLineH, align, anchorX, top + titleH + between);
+            if (cfit) L.credit = textBlock(mCredit, cfit, cLineH, align, anchorX, top + titleH + between);
             if (b) {
                 var by = crest ? y1 + bannerH * 0.18 - b.h : y0 + (bannerH - b.h) / 2;
-                by = clamp(by, Math.min(8 * s, H - b.h), Math.max(0, H - b.h - 8 * s));
-                L.badge = { x: side === 'left' ? edge : W - edge - b.w, y: by, w: b.w, h: b.h };
+                by = clamp(by, box.y + Math.min(8 * s, box.h - b.h), box.y + Math.max(0, box.h - b.h - 8 * s));
+                L.badge = { x: side === 'left' ? box.x + edge : box.x + box.w - edge - b.w, y: by, w: b.w, h: b.h };
             }
         } else if (frame === 'watermark' || frame === 'none') {
             var m = 32 * s;
             var wm = frame === 'watermark';
-            var wb = wm ? badgeBox(opts.badge, 150 * s, 200 * s) : null;
-            if (wb) L.badge = { x: side === 'left' ? m : W - m - wb.w, y: H - m - wb.h, w: wb.w, h: wb.h, alpha: 0.9 };
+            var wb = wm ? badgeBox(opts.badge, Math.min(150 * s, box.h - 2 * m), 200 * s) : null;
+            if (wb) {
+                L.badge = { x: side === 'left' ? box.x + m : box.x + box.w - m - wb.w, y: box.y + box.h - m - wb.h, w: wb.w, h: wb.h, alpha: 0.9 };
+            }
             if (credit) {
                 // The credit takes the corner away from the badge and only the width beside it.
                 var corner = wm ? (side === 'left' ? 'right' : 'left') : 'right';
-                var room = W - 2 * m - (wb ? wb.w + 24 * s : 0);
+                var room = box.w - 2 * m - (wb ? wb.w + 24 * s : 0);
                 var start = Math.round((wm ? 26 : 22) * s);
-                var f = fitCredit(measure, credit, room, start, Math.min(start, L.creditMinPx));
+                var f = fitCredit(mCredit, credit, room, start, Math.min(start, L.creditMinPx));
                 var lh = f.px * 1.2;
                 var h = (f.lines.length - 1) * lh + f.px * 1.2;
-                var ax = corner === 'right' ? W - m : m;
-                L.credit = textBlock(measure, f, lh, corner, ax, H - m + f.px * 0.28 - h);
+                var ax = corner === 'right' ? box.x + box.w - m : box.x + m;
+                L.credit = textBlock(mCredit, f, lh, corner, ax, box.y + box.h - m + f.px * 0.28 - h);
                 L.credit.shadow = true;
             }
         }
@@ -489,6 +531,8 @@
 
     return {
         SIZES: SIZES,
+        SIZE_GROUPS: SIZE_GROUPS,
+        contentBox: contentBox,
         initialCrop: initialCrop,
         panCrop: panCrop,
         zoomCrop: zoomCrop,

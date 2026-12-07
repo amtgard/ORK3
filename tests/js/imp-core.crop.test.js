@@ -8,13 +8,30 @@ const inside = (c, W, H) => {
   assert.ok(c.x + c.w <= W + 1e-9 && c.y + c.h <= H + 1e-9, 'crop ends inside the image');
 };
 
-test('SIZES carries the four exact output sizes', () => {
-  assert.deepEqual(C.SIZES, {
-    ig_square: { w: 1080, h: 1080, label: 'Instagram square' },
-    ig_portrait: { w: 1080, h: 1350, label: 'Instagram portrait' },
-    story: { w: 1080, h: 1920, label: 'Story / Reel' },
-    landscape: { w: 1200, h: 630, label: 'Facebook / X landscape' }
+test('SIZES carries every exact output size, in groups', () => {
+  const px = {};
+  for (const [k, z] of Object.entries(C.SIZES)) px[k] = [z.w, z.h, z.group];
+  assert.deepEqual(px, {
+    ig_square: [1080, 1080, 'posts'], ig_portrait: [1080, 1350, 'posts'], story: [1080, 1920, 'posts'],
+    landscape: [1200, 630, 'posts'], ig_landscape: [1080, 566, 'posts'], pinterest: [1000, 1500, 'posts'],
+    fb_cover: [1640, 624, 'covers'], fb_event: [1920, 1005, 'covers'], fb_group: [1640, 856, 'covers'],
+    x_header: [1500, 500, 'covers'], linkedin_banner: [1584, 396, 'covers'], yt_banner: [2560, 1440, 'covers'],
+    discord_banner: [960, 540, 'covers'], profile: [1080, 1080, 'profile']
   });
+  assert.equal(C.SIZES.ig_square.label, 'Instagram square');
+  assert.equal(C.SIZES.landscape.label, 'Facebook / X landscape');
+  assert.deepEqual(C.SIZES.yt_banner.safe, { w: 1546, h: 423 });
+  assert.equal(C.SIZES.profile.circle, true);
+  assert.equal(C.SIZES.profile.frame, 'none');
+  assert.deepEqual(C.SIZE_GROUPS.map(g => g.key), ['posts', 'covers', 'profile']);
+  for (const z of Object.values(C.SIZES)) assert.ok(C.SIZE_GROUPS.some(g => g.key === z.group));
+});
+
+test('contentBox: the safe area, the circle\'s inscribed square, else the canvas', () => {
+  assert.deepEqual(C.contentBox('yt_banner'), { x: 507, y: 508.5, w: 1546, h: 423 });
+  const p = C.contentBox('profile');
+  near(p.w, 1080 / Math.SQRT2, 1e-9); near(p.x, (1080 - p.w) / 2, 1e-9);
+  assert.deepEqual(C.contentBox('x_header'), { x: 0, y: 0, w: 1500, h: 500 });
 });
 
 test('initialCrop: 4000x3000 to ig_square centred is the middle 3000x3000', () => {

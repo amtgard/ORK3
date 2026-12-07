@@ -24,7 +24,12 @@
     var GONE = 'This photo is no longer available.';
     var CREDIT_TIP = "This photo's release requires credit on every post";
     var JPEG_Q = 0.92;
-    var SIZE_KEYS = ['ig_square', 'ig_portrait', 'story', 'landscape'];
+    var SIZE_KEYS = Object.keys(Core.SIZES);
+    function groupOf(key) { return Core.SIZES[key].group; }
+    function groupLabel(g) {
+        for (var i = 0; i < Core.SIZE_GROUPS.length; i++) if (Core.SIZE_GROUPS[i].key === g) return Core.SIZE_GROUPS[i].label;
+        return g;
+    }
     var FRAMES = {
         banner_left: 'Banner, badge left',
         banner_crest_right: 'Banner, crest right',
@@ -32,15 +37,74 @@
         none: 'No frame'
     };
     var LOOKS = { none: 'Original', sepia: 'Sepia', bw: 'Black & white', tint: 'Tint' };
-    // family: the name the face is registered under here (so it can't clash
-    // with another page's @font-face); file: under style/fonts/, null = page face.
-    var FONTS = [
-        { key: 'open-sans', label: 'Open Sans', family: 'Open Sans', file: null, weight: '700' },
-        { key: 'cinzel', label: 'Cinzel', family: 'Imp Cinzel', file: 'Cinzel-Regular.woff2', weight: '400' },
-        { key: 'grenze-gotisch', label: 'Grenze Gotisch', family: 'Imp Grenze Gotisch', file: 'GrenzeGotisch-Regular.woff2', weight: '400' },
-        { key: 'im-fell', label: 'IM Fell English', family: 'Imp IM Fell English', file: 'IMFellEnglish-Regular.woff2', weight: '400' },
-        { key: 'pirata-one', label: 'Pirata One', family: 'Imp Pirata One', file: 'PirataOne-Regular.woff2', weight: '400' }
+    // The union of the Scrollery's hands and signature hands
+    // (system/lib/ork3/data/scroll-recipes.php) and the player-profile name
+    // fonts (Playernew_index.tpl), plus the page's Open Sans.
+    //   family: the name a local face is registered under here ('Imp …', so it
+    //     can't clash with another stylesheet's @font-face); for Google faces
+    //     the Google family itself.
+    //   file: a woff2 under style/fonts/ (same-origin FontFace); google: loaded
+    //     from the Google Fonts stylesheet the player page uses; neither: the
+    //     page's own face.
+    //   scale: scripts have small x-heights, so their title starts larger.
+    // Faces load lazily: the one in use, and every sample when the Font
+    // section is opened.
+    var FONT_GROUPS = [
+        { key: 'plain', label: 'Plain' },
+        { key: 'roman', label: 'Roman & book' },
+        { key: 'black', label: 'Blackletter & pen' },
+        { key: 'script', label: 'Script' },
+        { key: 'display', label: 'Display' }
     ];
+    function face(key, label, file, group, scale) {
+        return { key: key, label: label, family: 'Imp ' + label, file: file, google: false, weight: '400', group: group, scale: scale || 1 };
+    }
+    function gface(key, label, group, scale) {
+        return { key: key, label: label, family: label, file: null, google: true, weight: '400', group: group, scale: scale || 1 };
+    }
+    var FONTS = [
+        { key: 'open-sans', label: 'Open Sans', family: 'Open Sans', file: null, google: false, weight: '700', group: 'plain', scale: 1 },
+        face('cinzel', 'Cinzel', 'Cinzel-Regular.woff2', 'roman'),
+        face('cinzel-decorative', 'Cinzel Decorative', 'CinzelDecorative-Regular.woff2', 'roman'),
+        face('marcellus-sc', 'Marcellus SC', 'MarcellusSC-Regular.woff2', 'roman'),
+        face('cormorant-unicase', 'Cormorant Unicase', 'CormorantUnicase-Regular.woff2', 'roman'),
+        face('eb-garamond', 'EB Garamond', 'EBGaramond-Regular.woff2', 'roman', 1.1),
+        face('im-fell', 'IM Fell English', 'IMFellEnglish-Regular.woff2', 'roman'),
+        face('luxurious-roman', 'Luxurious Roman', 'LuxuriousRoman-Regular.woff2', 'roman'),
+        gface('almendra', 'Almendra', 'roman'),
+        face('grenze-gotisch', 'Grenze Gotisch', 'GrenzeGotisch-Regular.woff2', 'black'),
+        face('pirata-one', 'Pirata One', 'PirataOne-Regular.woff2', 'black'),
+        gface('unifraktur-maguntia', 'UnifrakturMaguntia', 'black'),
+        face('texturina', 'Texturina', 'Texturina-Regular.woff2', 'black'),
+        face('black-chancery', 'Black Chancery', 'BlackChancery.woff2', 'black'),
+        face('medieval-sharp', 'MedievalSharp', 'MedievalSharp-Regular.woff2', 'black'),
+        face('uncial-antiqua', 'Uncial Antiqua', 'UncialAntiqua-Regular.woff2', 'black'),
+        face('fondamento', 'Fondamento', 'Fondamento-Regular.woff2', 'black'),
+        face('eagle-lake', 'Eagle Lake', 'EagleLake-Regular.woff2', 'black'),
+        face('kings', 'Kings', 'Kings-Regular.woff2', 'black'),
+        face('new-rocker', 'New Rocker', 'NewRocker-Regular.woff2', 'black'),
+        face('great-vibes', 'Great Vibes', 'GreatVibes-Regular.woff2', 'script', 1.35),
+        face('pinyon-script', 'Pinyon Script', 'PinyonScript-Regular.woff2', 'script', 1.3),
+        face('alex-brush', 'Alex Brush', 'AlexBrush-Regular.woff2', 'script', 1.35),
+        face('allura', 'Allura', 'Allura-Regular.woff2', 'script', 1.4),
+        face('mrs-saint-delafield', 'Mrs Saint Delafield', 'MrsSaintDelafield-Regular.woff2', 'script', 1.45),
+        face('herr-von-muellerhoff', 'Herr Von Muellerhoff', 'HerrVonMuellerhoff-Regular.woff2', 'script', 1.5),
+        face('monsieur-la-doulaise', 'Monsieur La Doulaise', 'MonsieurLaDoulaise-Regular.woff2', 'script', 1.45),
+        face('cedarville-cursive', 'Cedarville Cursive', 'CedarvilleCursive-Regular.woff2', 'script', 1.2),
+        face('metamorphous', 'Metamorphous', 'Metamorphous-Regular.woff2', 'display'),
+        face('amarante', 'Amarante', 'Amarante-Regular.woff2', 'display'),
+        face('berkshire-swash', 'Berkshire Swash', 'BerkshireSwash-Regular.woff2', 'display'),
+        face('macondo', 'Macondo', 'Macondo-Regular.woff2', 'display'),
+        face('emilys-candy', 'Emilys Candy', 'EmilysCandy-Regular.woff2', 'display'),
+        face('mystery-quest', 'Mystery Quest', 'MysteryQuest-Regular.woff2', 'display'),
+        face('rye', 'Rye', 'Rye-Regular.woff2', 'display'),
+        face('creepster', 'Creepster', 'Creepster-Regular.woff2', 'display')
+    ];
+    // The credit is always set in the readable UI face, whatever the title's.
+    var CREDIT_FONT = FONTS[0];
+    var CREDIT_WEIGHT = '600';
+    // The same Google Fonts stylesheet the player profile uses for these two.
+    var GOOGLE_CSS = 'https://fonts.googleapis.com/css2?family=UnifrakturMaguntia&family=Almendra&display=swap';
 
     function $(id) { return document.getElementById(id); }
     function esc(s) {
@@ -91,7 +155,9 @@
         size: 'ig_square',
         crops: {},             // size key -> crop in master pixels
         look: { kind: 'none', tint: '#3a6db5', strength: 1, brightness: 0, contrast: 0 },
-        frame: 'banner_left',
+        frame: 'banner_left',  // the current size's frame (see frameFor)
+        frames: {},            // size key -> frame chosen on that size
+        lastFrame: 'banner_left',
         side: { banner_left: 'left', banner_crest_right: 'right', watermark: 'right', none: 'right' },
         font: 'open-sans',
         fill: { mode: 'solid', c1: NAVY, c2: '#3a6db5', dir: 'across' },
@@ -131,8 +197,22 @@
     var fontState = {};   // key -> 'loading' | 'ready' | 'failed'
     var fontWaiters = {};
 
-    function fontCss(f, px) {
-        return f.weight + ' ' + px + 'px "' + f.family + '", "Open Sans", Helvetica, Arial, sans-serif';
+    function fontCss(f, px, weight) {
+        return (weight || f.weight) + ' ' + px + 'px "' + f.family + '", "Open Sans", Helvetica, Arial, sans-serif';
+    }
+
+    var googleCss = null;
+    function googleStylesheet() {
+        if (googleCss) return googleCss;
+        googleCss = new Promise(function (resolve) {
+            var link = document.createElement('link');
+            link.rel = 'stylesheet';
+            link.href = GOOGLE_CSS;
+            link.onload = resolve;
+            link.onerror = resolve;   // the face then fails to load and falls back to Open Sans
+            document.head.appendChild(link);
+        });
+        return googleCss;
     }
 
     function loadFont(key) {
@@ -142,9 +222,13 @@
         fontState[key] = 'loading';
         var p;
         if (f.file && window.FontFace && document.fonts) {
-            var face = new FontFace(f.family, 'url("' + C.fontsUrl + f.file + '") format("woff2")', { weight: f.weight, style: 'normal' });
-            document.fonts.add(face);
-            p = face.load().then(function () { return document.fonts.load(fontCss(f, 40)); });
+            var ff = new FontFace(f.family, 'url("' + C.fontsUrl + f.file + '") format("woff2")', { weight: f.weight, style: 'normal' });
+            document.fonts.add(ff);
+            p = ff.load().then(function () { return document.fonts.load(fontCss(f, 40)); });
+        } else if (f.google && document.fonts && document.fonts.load) {
+            p = googleStylesheet().then(function () { return document.fonts.load(fontCss(f, 40)); }).then(function (list) {
+                if (!list || !list.length) throw new Error('font');
+            });
         } else if (document.fonts && document.fonts.load) {
             p = document.fonts.load(fontCss(f, 40));
         } else {
@@ -274,16 +358,34 @@
 
     function measureWith(c) {
         var f = fontByKey(S.font);
-        return function (text, px) { c.font = fontCss(f, px); return c.measureText(text).width; };
+        return function (text, px, role) {
+            c.font = role === 'credit' ? fontCss(CREDIT_FONT, px, CREDIT_WEIGHT) : fontCss(f, px);
+            return c.measureText(text).width;
+        };
+    }
+
+    // Each size keeps its own frame once one is chosen on it; until then it
+    // takes its own default (the profile picture: no frame) or the last frame
+    // chosen anywhere.
+    function frameFor(key) {
+        if (key === S.size) return S.frame;
+        return S.frames[key] || Core.SIZES[key].frame || S.lastFrame;
+    }
+    function setFrame(v) {
+        S.frame = v;
+        S.lastFrame = v;
+        S.frames[S.size] = v;
     }
 
     function layout(c, key) {
         var im = S.badge && S.badge.img;
-        return Core.frameLayout(key, S.frame, {
+        var frame = frameFor(key);
+        return Core.frameLayout(key, frame, {
             title: S.title,
             credit: showCredit() ? creditText() : '',
-            side: S.side[S.frame] || 'right',
-            badge: im ? { w: im.naturalWidth || im.width, h: im.naturalHeight || im.height } : null
+            side: S.side[frame] || 'right',
+            badge: im ? { w: im.naturalWidth || im.width, h: im.naturalHeight || im.height } : null,
+            titleScale: fontByKey(S.font).scale
         }, measureWith(c));
     }
 
@@ -349,8 +451,8 @@
         c.restore();
     }
 
-    function drawLines(c, block, f) {
-        c.font = fontCss(f, block.px);
+    function drawLines(c, block, f, weight) {
+        c.font = fontCss(f, block.px, weight);
         c.textAlign = block.align;
         for (var i = 0; i < block.lines.length; i++) {
             c.fillText(block.lines[i], block.x, block.top + block.px * 0.92 + i * block.lineH);
@@ -380,8 +482,44 @@
                 c.globalAlpha = 1;
             }
         }
-        if (L.credit) drawLines(c, L.credit, f);
+        if (L.credit) drawLines(c, L.credit, CREDIT_FONT, CREDIT_WEIGHT);
         c.restore();
+    }
+
+    // Preview-only guides, drawn after the frame and never in an export: the
+    // YouTube safe area, and the circle a profile picture is cropped to.
+    function drawGuides(c, key, k) {
+        var z = Core.SIZES[key];
+        if (z.safe) {
+            var b = Core.contentBox(key);
+            c.save();
+            c.fillStyle = 'rgba(0,0,0,0.35)';
+            c.fillRect(0, 0, z.w, b.y);
+            c.fillRect(0, b.y + b.h, z.w, z.h - b.y - b.h);
+            c.fillRect(0, b.y, b.x, b.h);
+            c.fillRect(b.x + b.w, b.y, z.w - b.x - b.w, b.h);
+            c.setLineDash([12, 8]);
+            c.lineWidth = 2 / k;
+            c.strokeStyle = 'rgba(255,255,255,0.9)';
+            c.strokeRect(b.x, b.y, b.w, b.h);
+            c.restore();
+        }
+        if (z.circle) {
+            var r = Math.min(z.w, z.h) / 2;
+            c.save();
+            c.beginPath();
+            c.rect(0, 0, z.w, z.h);
+            c.arc(z.w / 2, z.h / 2, r, 0, Math.PI * 2, true);
+            c.fillStyle = 'rgba(0,0,0,0.55)';
+            c.fill('evenodd');
+            c.beginPath();
+            c.arc(z.w / 2, z.h / 2, r, 0, Math.PI * 2);
+            c.setLineDash([12, 8]);
+            c.lineWidth = 2 / k;
+            c.strokeStyle = 'rgba(255,255,255,0.9)';
+            c.stroke();
+            c.restore();
+        }
     }
 
     // Draws the frame (banner, badge, text) over a photo already on the canvas.
@@ -448,6 +586,7 @@
         ctx.drawImage(S.looked || S.display, crop.x * r, crop.y * r, crop.w * r, crop.h * r, 0, 0, z.w, z.h);
         var L = layout(ctx, S.size);
         drawFrame(ctx, L, view.k, true);
+        drawGuides(ctx, S.size, view.k);
         S.lastLayout = L;
         canvas.setAttribute('aria-label', 'Post preview, ' + z.label + ': ' + (S.title || S.photo.Title || 'untitled')
             + (L.credit ? '. ' + L.credit.lines.join(' ') : ''));
@@ -614,7 +753,7 @@
     function openEditor() {
         if (!S.photo) return;
         if (!isBannerFrame()) {
-            S.frame = 'banner_left';
+            setFrame('banner_left');
             syncFrameRadios();
             updateToolValues();
             draw();
@@ -712,6 +851,10 @@
             var top = tool.offsetTop - list.offsetTop, bottom = top + tool.offsetHeight;
             list.scrollTop = Math.min(top, Math.max(list.scrollTop, bottom - list.clientHeight));
         }
+        // A long choice list (sizes, fonts) scrolls to the current choice.
+        var inner = p.querySelector('#imp-size-list, #imp-font-list');
+        var cur = inner && inner.querySelector('input:checked');
+        if (cur) inner.scrollTop = Math.max(0, cur.closest('label').offsetTop - inner.offsetTop - inner.clientHeight / 2);
         var first = p.querySelector('input:checked, input, button');
         if (first) first.focus({ preventScroll: true });
     }
@@ -753,25 +896,40 @@
         $('imp-v-frame').textContent = FRAMES[S.frame];
         $('imp-v-font').textContent = fontByKey(S.font).label;
         $('imp-v-color').textContent = S.fill.mode === 'gradient' ? 'Gradient' : 'Solid';
+        var g = groupOf(S.size), n = SIZE_KEYS.filter(function (k) { return groupOf(k) === g; }).length;
+        $('imp-dl-all-hint').textContent = n > 1 ? 'Zips the ' + n + ' ' + groupLabel(g).toLowerCase() + ' sizes.' : 'Zips the ' + groupLabel(g).toLowerCase().replace(/s$/, '') + '.';
         var sw = $('imp-v-swatch');
         sw.style.background = S.fill.mode === 'gradient'
             ? 'linear-gradient(' + (S.fill.dir === 'diagonal' ? '135deg' : '90deg') + ', ' + S.fill.c1 + ', ' + S.fill.c2 + ')'
             : S.fill.c1;
     }
 
-    // Size
+    // Size: grouped; each size restores its own crop and frame.
+    // The size's shape, fitted in a 44 x 28 box.
+    function thumb(z) {
+        var r = z.w / z.h, w = 44, h = 28;
+        if (r > w / h) h = w / r; else w = h * r;
+        return 'width:' + Math.round(w) + 'px;height:' + Math.round(h) + 'px';
+    }
     (function () {
         var list = $('imp-size-list');
-        list.innerHTML = SIZE_KEYS.map(function (k) {
-            var z = Core.SIZES[k];
-            return '<label class="imp-check imp-size-opt"><input type="radio" name="imp-size" value="' + k + '"'
-                + (k === S.size ? ' checked' : '') + '><span class="imp-size-shape" style="aspect-ratio:' + z.w + '/' + z.h
-                + '" aria-hidden="true"></span><span><strong>' + esc(z.label) + '</strong><span class="imp-size-px">'
-                + z.w + ' &times; ' + z.h + '</span></span></label>';
+        list.innerHTML = Core.SIZE_GROUPS.map(function (g) {
+            var keys = SIZE_KEYS.filter(function (k) { return groupOf(k) === g.key; });
+            return '<p class="imp-pop-group" id="imp-size-g-' + g.key + '">' + esc(g.label) + '</p>'
+                + '<div role="group" aria-labelledby="imp-size-g-' + g.key + '">' + keys.map(function (k) {
+                    var z = Core.SIZES[k];
+                    var note = z.safe ? ' · safe area ' + z.safe.w + ' &times; ' + z.safe.h : (z.circle ? ' · shown as a circle' : '');
+                    return '<label class="imp-check imp-size-opt"><input type="radio" name="imp-size" value="' + k + '"'
+                        + (k === S.size ? ' checked' : '') + '><span class="imp-size-thumb" aria-hidden="true"><span class="imp-size-shape'
+                        + (z.circle ? ' is-circle' : '') + '" style="' + thumb(z) + '"></span></span><span><strong>'
+                        + esc(z.label) + '</strong><span class="imp-size-px">' + z.w + ' &times; ' + z.h + note + '</span></span></label>';
+                }).join('') + '</div>';
         }).join('');
         list.addEventListener('change', function (ev) {
             if (ev.target.name !== 'imp-size') return;
             S.size = ev.target.value;
+            S.frame = S.frames[S.size] || Core.SIZES[S.size].frame || S.lastFrame;
+            syncFrameRadios();
             updateToolValues();
             fitCanvas();
             draw();
@@ -827,7 +985,7 @@
     }
     pop('frame').addEventListener('change', function (ev) {
         if (ev.target.name === 'imp-frame') {
-            S.frame = ev.target.value;
+            setFrame(ev.target.value);
             syncFrameRadios();
         } else if (ev.target.id === 'imp-credit-on') {
             S.credit = ev.target.checked;
@@ -856,27 +1014,49 @@
             + '><span>Show the credit, <strong>' + esc(creditText()) + '</strong></span></label>';
     }
 
-    // Font
+    // Font: grouped, each name set in its own face. The samples load the
+    // first time the section opens; the face in use loads when it is picked.
     (function () {
         var list = $('imp-font-list');
-        list.innerHTML = FONTS.map(function (f) {
-            return '<label class="imp-check imp-font-opt"><input type="radio" name="imp-font" value="' + f.key + '"'
-                + (f.key === S.font ? ' checked' : '') + '><span class="imp-font-sample" data-font="' + f.key + '">'
-                + esc(f.label) + '</span></label>';
+        list.innerHTML = FONT_GROUPS.map(function (g) {
+            var fs = FONTS.filter(function (f) { return f.group === g.key; });
+            return '<p class="imp-pop-group" id="imp-font-g-' + g.key + '">' + esc(g.label) + '</p>'
+                + '<div role="group" aria-labelledby="imp-font-g-' + g.key + '">' + fs.map(function (f) {
+                    return '<label class="imp-check imp-font-opt"><input type="radio" name="imp-font" value="' + f.key + '"'
+                        + (f.key === S.font ? ' checked' : '') + '><span class="imp-font-sample" data-font="' + f.key + '">'
+                        + esc(f.label) + '</span></label>';
+                }).join('') + '</div>';
         }).join('');
+        function sample(f) {
+            return loadFont(f.key).then(function () {
+                var el = list.querySelector('[data-font="' + f.key + '"]');
+                if (!el) return;
+                if (fontState[f.key] === 'ready') {
+                    el.style.fontFamily = '"' + f.family + '", "Open Sans", sans-serif';
+                    el.style.fontWeight = f.weight;
+                    if (f.scale > 1) el.style.fontSize = Math.round(20 * Math.min(f.scale, 1.3)) + 'px';
+                } else {
+                    el.classList.add('is-unavailable');
+                }
+            });
+        }
+        var sampled = false;
+        $('imp-t-font').addEventListener('click', function () {
+            if (sampled) return;
+            sampled = true;
+            FONTS.forEach(sample);
+        });
         list.addEventListener('change', function (ev) {
             if (ev.target.name !== 'imp-font') return;
             S.font = ev.target.value;
             updateToolValues();
-            setBusy(true, 'font');
-            loadFont(S.font).then(function () { setBusy(false, 'font'); draw(); });
-        });
-        FONTS.forEach(function (f) {
-            loadFont(f.key).then(function () {
-                var el = list.querySelector('[data-font="' + f.key + '"]');
-                if (el && fontState[f.key] === 'ready') el.style.fontFamily = '"' + f.family + '", "Open Sans", sans-serif';
-                if (el) el.style.fontWeight = f.weight;
-                if (f.key === S.font) redraw();
+            var f = fontByKey(S.font);
+            var first = fontState[f.key] !== 'ready';
+            if (first) setBusy(true, 'font');
+            sample(f).then(function () {
+                if (first) setBusy(false, 'font');
+                if (fontState[f.key] === 'failed') say(f.label + " couldn't load, so the title shows in Open Sans.");
+                draw();
             });
         });
     })();
@@ -944,7 +1124,7 @@
             if (!b) return;
             S.title = eventTitle(evs[+b.getAttribute('data-i')]);
             S.titleTouched = true;
-            if (!isBannerFrame()) { S.frame = 'banner_left'; syncFrameRadios(); }
+            if (!isBannerFrame()) { setFrame('banner_left'); syncFrameRadios(); }
             closeAllPops(true);
             updateToolValues();
             draw();
@@ -1206,14 +1386,17 @@
         run(function () {
             var files = [];
             var name = baseName();
-            return SIZE_KEYS.reduce(function (p, key) {
+            // With 14 sizes, "Download all sizes" zips the current size's group.
+            var group = groupOf(S.size);
+            var keys = SIZE_KEYS.filter(function (k) { return groupOf(k) === group; });
+            return keys.reduce(function (p, key) {
                 return p.then(function () { return renderSize(key); }).then(blobBytes).then(function (bytes) {
                     files.push({ name: name + '-' + key + '.jpg', data: bytes });
                 });
             }, Promise.resolve()).then(function () {
                 var zip = Core.zipStore(files, new Date());
-                save(new Blob([zip], { type: 'application/zip' }), name + '-all-sizes.zip');
-                afterExport('Downloaded all four sizes.');
+                save(new Blob([zip], { type: 'application/zip' }), name + '-' + group + '.zip');
+                afterExport('Downloaded every ' + groupLabel(group).toLowerCase() + ' size (' + keys.length + ').');
             });
         });
     });
