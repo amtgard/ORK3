@@ -535,6 +535,9 @@ class Controller_Player extends Controller
             (int)$id,
             $uid > 0 && $uid === (int)$id ? $this->_csrfToken() : ''
         ));
+        // Org structure: seat pills (one seats_for_player call) and the
+        // delegate "Manage org structure" link (own profile + tool access).
+        $this->data = array_merge($this->data, self::org_profile_data($this->OrgStructure, $uid, (int)$id));
 
 
         // Beltline peers, associates, and title list (domain aggregate)
@@ -659,6 +662,22 @@ class Controller_Player extends Controller
             'OrgConsent'     => ['name' => $c['name'] ?? null, 'email' => $c['email'] ?? null],
             'OrgConsentCsrf' => $csrf,
         ];
+    }
+
+    /**
+     * Profile hero data for org structure: the viewed player's current manual
+     * seats (ONE seats_for_player call; restricted players come back empty
+     * from the lib) and whether to show the "Manage org structure" link.
+     * The link is for the viewer's OWN profile only, and only when the session
+     * user has tool access (ORK admin or a can_edit_subtree seat holder).
+     *
+     * @return array{OrgSeats:array, OrgToolLink:bool}
+     */
+    public static function org_profile_data($org, int $uid, int $profileId): array
+    {
+        $seats = $profileId > 0 ? $org->seats_for_player($profileId) : [];
+        $link = $uid > 0 && $uid === $profileId && (bool)$org->has_tool_access($uid);
+        return ['OrgSeats' => is_array($seats) ? $seats : [], 'OrgToolLink' => $link];
     }
 
     public function reconcile($id = null)

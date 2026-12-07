@@ -1223,6 +1223,7 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 				<?php if ($IsOrkAdmin): ?>
 					<span class="pn-badge pn-badge-purple"><i class="fas fa-cog"></i> ORK Administrator</span>
 				<?php endif; ?>
+				<?php include __DIR__ . '/_pn_org_seats.tpl'; ?>
 			</div>
 			<?php if ($isSuspended): ?>
 				<div class="pn-suspended-detail">

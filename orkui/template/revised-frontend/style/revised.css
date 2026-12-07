@@ -228,6 +228,13 @@ html[data-theme="dark"] .pn-crumb i {
 .pn-badge-gold   { background: var(--ork-badge-gold-bg); color: var(--ork-badge-gold-text); }
 .pn-badge-yellow { background: var(--ork-badge-yellow-bg); color: var(--ork-badge-yellow-text); }
 .pn-badge-sub    { opacity: 0.7; font-weight: 400; margin-left: 4px; text-transform: none; letter-spacing: 0; }
+/* Org structure: read-only seat pills + delegate entry link (profile hero). */
+.pn-badge-org-seat   { background: var(--ork-badge-blue-bg); color: var(--ork-badge-blue-text); text-transform: none; letter-spacing: 0.2px; }
+.pn-badge-org-manage { background: var(--ork-badge-gray-bg); color: var(--ork-badge-gray-text); text-transform: none; letter-spacing: 0.2px; text-decoration: none; }
+a.pn-badge-org-manage:hover, a.pn-badge-org-manage:focus-visible { background: var(--ork-badge-blue-bg); color: var(--ork-badge-blue-text); text-decoration: none; }
+html[data-theme="dark"] .pn-badge-org-seat   { background: var(--ork-badge-blue-bg); color: var(--ork-badge-blue-text); }
+html[data-theme="dark"] #theme_container a.pn-badge-org-manage { background: var(--ork-badge-gray-bg); color: var(--ork-badge-gray-text); text-decoration: none; }
+html[data-theme="dark"] #theme_container a.pn-badge-org-manage:hover, html[data-theme="dark"] #theme_container a.pn-badge-org-manage:focus-visible { background: var(--ork-badge-blue-bg); color: var(--ork-badge-blue-text); }
 
 .pn-suspended-detail {
     color: rgba(255,255,255,0.8);
