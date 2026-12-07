@@ -1704,6 +1704,9 @@ html[data-theme="dark"] {
     color: var(--ork-text-secondary);
 }
 .cms-check-inline input[type="checkbox"] { accent-color: var(--cms-gold, #f0b429); }
+/* org_roster / org_chart body filter: one checkbox row per org body. Colours
+   come from .cms-check-inline's --ork-* tokens, so dark mode follows them. */
+.cms-orgbodies { display: flex; flex-direction: column; gap: 6px; max-height: 240px; overflow-y: auto; padding: 8px 10px; border: 1px solid var(--ork-border-dark); border-radius: 8px; }
 
 /* ---- results region -----------------------------------------------------
    Deliberately NOT .cms-modal-body: the grid and the table carry their own

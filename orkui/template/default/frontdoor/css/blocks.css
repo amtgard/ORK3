@@ -43,6 +43,93 @@ html[data-theme="dark"] .fd-roster-photo{background:#2c3650;}
 /* Keep the monogram tile navy+gold in dark mode (beats the generic photo bg). */
 html[data-theme="dark"] .fd-roster-photo-empty{background:var(--navy);color:var(--gold);}
 
+/* ---- org_roster block (live staff listing; reuses the .fd-roster-* card) ----
+   Grouped by body: each body is a titled section over the shared roster grid.
+   A vacant seat is a muted, dashed, non-interactive card. Contact text is an
+   entity-encoded address printed by the template only when show_contact is on. */
+.fd-orgr-head,
+.fd-orgc-head{text-align:center;margin-bottom:22px;}
+.fd-orgr-body + .fd-orgr-body{margin-top:34px;}
+.fd-orgr-body-title{display:flex;align-items:center;gap:14px;max-width:1100px;margin:0 auto 16px;font-family:var(--fd-font-heading);font-size:20px;font-weight:700;color:var(--fd-text);}
+.fd-orgr{--orgr-rule:#d9dde7;}
+.fd-orgr-body-title::before,
+.fd-orgr-body-title::after{content:"";flex:1;border-top:1px solid var(--orgr-rule);}
+.fd-orgr-vacant{background:transparent;border-style:dashed;border-color:#cfd4df;}
+.fd-orgr-vacant .fd-roster-name{color:#7b8396;font-style:italic;font-weight:500;}
+.fd-orgr-vacant-photo{background:#eef0f6;color:#a4abbc;font-size:30px;}
+.fd-orgr-contact{display:inline-flex;align-items:center;gap:6px;margin-top:10px;font-size:13px;color:#33508f;overflow-wrap:anywhere;}
+a.fd-orgr-contact{text-decoration:underline;text-underline-offset:2px;}
+a.fd-orgr-contact:focus-visible{outline:2px solid var(--gold);outline-offset:2px;border-radius:3px;}
+html[data-theme="dark"] .fd-orgr-body-title{color:#eef1f8;}
+html[data-theme="dark"] .fd-orgr{--orgr-rule:#2c3650;}
+html[data-theme="dark"] .fd-orgr-vacant,
+html[data-theme="dark"] .fd-orgc-node.is-vacant{background:transparent;border-color:#3a4766;}
+html[data-theme="dark"] .fd-orgr-vacant .fd-roster-name,
+html[data-theme="dark"] .fd-orgc-vacant,
+html[data-theme="dark"] .fd-orgc-root > .fd-orgc-item > .fd-orgc-node.is-vacant .fd-orgc-vacant{color:#8d96ab;}
+html[data-theme="dark"] .fd-orgr-vacant-photo{background:#232c40;color:#5f6a83;}
+html[data-theme="dark"] .fd-orgr-contact{color:#a9bdf5;}
+
+/* ---- org_chart block (live reporting tree) ----
+   Each root is its own panel in a side-by-side forest. Inside, nested lists draw
+   a top-down outline: every child carries a vertical rail (::before) and an
+   elbow into its node (::after). No JS and nothing hover-only. Below 640px the
+   panels stack and the boxes and connectors drop away, leaving a plain indented
+   list. --orgc-line is the connector colour, overridden in dark mode. */
+.fd-orgc{--orgc-line:#c9cfdb;}
+.fd-orgc-forest{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:24px;max-width:1200px;margin:0 auto;align-items:start;}
+.fd-orgc-tree{background:var(--fd-surface);border:1px solid var(--fd-border);border-radius:14px;padding:20px 18px 22px;overflow-x:auto;}
+.fd-orgc-root,
+.fd-orgc-children{list-style:none;margin:0;padding:0;}
+.fd-orgc-children{padding-left:28px;}
+.fd-orgc-item{position:relative;}
+.fd-orgc-children > .fd-orgc-item{padding-top:10px;}
+.fd-orgc-children > .fd-orgc-item::before{content:"";position:absolute;left:-16px;top:0;bottom:0;border-left:2px solid var(--orgc-line);}
+.fd-orgc-children > .fd-orgc-item:last-child::before{bottom:auto;height:31px;}
+.fd-orgc-children > .fd-orgc-item::after{content:"";position:absolute;left:-16px;top:30px;width:16px;border-top:2px solid var(--orgc-line);}
+.fd-orgc-node{display:flex;flex-direction:column;gap:2px;background:var(--fd-bg);border:1px solid var(--fd-border);border-left:3px solid var(--gold);border-radius:10px;padding:9px 13px;}
+.fd-orgc-root > .fd-orgc-item > .fd-orgc-node{background:var(--navy);border-color:var(--navy);border-left-color:var(--gold);color:#fff;}
+.fd-orgc-body{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#8a6a12;}
+.fd-orgc-root > .fd-orgc-item > .fd-orgc-node .fd-orgc-body{color:var(--gold);}
+.fd-orgc-title{font-size:15px;font-weight:700;line-height:1.3;color:var(--fd-text);}
+.fd-orgc-root > .fd-orgc-item > .fd-orgc-node .fd-orgc-title{color:#fff;font-size:17px;}
+.fd-orgc-holders{font-size:14px;line-height:1.45;color:var(--fd-text-muted);}
+.fd-orgc-root > .fd-orgc-item > .fd-orgc-node .fd-orgc-holders{color:#d6dbe7;}
+.fd-orgc-more{font-size:12.5px;font-weight:600;white-space:nowrap;color:var(--fd-text-muted);}
+.fd-orgc-node.is-vacant{background:transparent;border-style:dashed;border-left-style:solid;border-left-color:var(--orgc-line);}
+.fd-orgc-root > .fd-orgc-item > .fd-orgc-node.is-vacant{background:transparent;border-color:var(--orgc-line);}
+.fd-orgc-root > .fd-orgc-item > .fd-orgc-node.is-vacant .fd-orgc-title{color:var(--fd-text);}
+.fd-orgc-vacant,
+.fd-orgc-root > .fd-orgc-item > .fd-orgc-node.is-vacant .fd-orgc-vacant{font-style:italic;color:#7b8396;}
+html[data-theme="dark"] .fd-orgc{--orgc-line:#3a4766;}
+html[data-theme="dark"] .fd-orgc-tree{background:#151d2e;border-color:#2c3650;}
+html[data-theme="dark"] .fd-orgc-node{background:#1c2333;border-color:#2c3650;border-left-color:var(--gold);}
+html[data-theme="dark"] .fd-orgc-title{color:#eef1f8;}
+html[data-theme="dark"] .fd-orgc-holders,
+html[data-theme="dark"] .fd-orgc-more{color:#b4bccd;}
+html[data-theme="dark"] .fd-orgc-body{color:#e2b54a;}
+html[data-theme="dark"] .fd-orgc-root > .fd-orgc-item > .fd-orgc-node{background:#0b1120;border-color:#3a4766;border-left-color:var(--gold);}
+@media (max-width: 640px) {
+    .fd-orgc-forest{grid-template-columns:1fr;gap:16px;}
+    .fd-orgc-tree{padding:14px 14px 16px;}
+    .fd-orgc-children{padding-left:14px;margin-left:4px;border-left:2px solid var(--orgc-line);}
+    .fd-orgc-children > .fd-orgc-item{padding-top:8px;}
+    .fd-orgc-children > .fd-orgc-item::before,
+    .fd-orgc-children > .fd-orgc-item::after{content:none;}
+    .fd-orgc-node,
+    .fd-orgc-node.is-vacant,
+    html[data-theme="dark"] .fd-orgc-node,
+    html[data-theme="dark"] .fd-orgc-node.is-vacant{background:transparent;border:0;border-radius:0;padding:0 0 0 4px;}
+    .fd-orgc-root > .fd-orgc-item > .fd-orgc-node,
+    html[data-theme="dark"] .fd-orgc-root > .fd-orgc-item > .fd-orgc-node{background:transparent;border:0;padding:0 0 4px;}
+    .fd-orgc-root > .fd-orgc-item > .fd-orgc-node .fd-orgc-title{color:var(--fd-text);}
+    .fd-orgc-root > .fd-orgc-item > .fd-orgc-node .fd-orgc-holders{color:var(--fd-text-muted);}
+    .fd-orgc-root > .fd-orgc-item > .fd-orgc-node .fd-orgc-body{color:#8a6a12;}
+    html[data-theme="dark"] .fd-orgc-root > .fd-orgc-item > .fd-orgc-node .fd-orgc-title{color:#eef1f8;}
+    html[data-theme="dark"] .fd-orgc-root > .fd-orgc-item > .fd-orgc-node .fd-orgc-holders{color:#b4bccd;}
+    html[data-theme="dark"] .fd-orgc-root > .fd-orgc-item > .fd-orgc-node .fd-orgc-body{color:#e2b54a;}
+}
+
 /* ---- kingdom_officers block (was per-render inline style element) ----
    Moved here so it is downloaded once, cacheable, and not duplicated when the
    block repeats. Loaded in every context the block renders (frontdoor.css is
@@ -956,6 +1043,13 @@ html[data-theme="dark"] .fdb-divider-dots {
 .fd-rmodal-profile { display: inline-flex; align-items: center; gap: 8px; margin-top: 22px; padding: 10px 20px; background: var(--navy, #0b1120); color: var(--gold, #f0b429); text-decoration: none; font-weight: 700; font-size: 14px; letter-spacing: .02em; border-radius: 9px; transition: filter .15s; }
 .fd-rmodal-profile:hover { filter: brightness(1.12); color: var(--gold, #f0b429); }
 .fd-rmodal-profile:focus-visible { outline: 2px solid var(--gold, #f0b429); outline-offset: 3px; }
+/* org_roster's optional public address (data-fd-contact). The parts toggle via
+   [hidden]; .fd-rmodal-profile/-contact set their own display, so restate it. */
+.fd-rmodal [hidden] { display: none; }
+.fd-rmodal-contact { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 18px; font-size: 14.5px; color: var(--fd-text, #1a2236); text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
+.fd-rmodal-contact:hover { color: var(--gold, #f0b429); }
+.fd-rmodal-contact:focus-visible { outline: 2px solid var(--gold, #f0b429); outline-offset: 3px; border-radius: 4px; }
+html[data-theme="dark"] .fd-rmodal-contact { color: #dfe5f2; }
 
 @media (max-width: 520px) { .fd-rmodal-card { padding: 28px 20px 24px; } .fd-rmodal-name { font-size: 23px; } }
 
@@ -1197,7 +1291,9 @@ html[data-theme="dark"] .cms-preview-banner .cms-preview-publish:hover {
    no per-mode rules; only the badge palette below is literal, because a status
    colour has to mean the same thing on every site. */
 .fdb-catalog-head { text-align: center; margin-bottom: 26px; }
-.fdb-catalog-head .fd-kicker { margin-bottom: 8px; }
+.fdb-catalog-head .fd-kicker,
+.fd-orgr-head .fd-kicker,
+.fd-orgc-head .fd-kicker { margin-bottom: 8px; }
 /* text-align restated: orkui.css justifies every bare <p>, which beats the
    inherited centring from .fdb-catalog-head. */
 .fdb-catalog-sub { margin: 6px auto 0; max-width: 640px; font-size: 15px; text-align: center; }

@@ -149,6 +149,23 @@ class OrgPublic
     }
 
     /**
+     * Every body of a scope as [name, slug], in display order — the option
+     * list for the org blocks' body filter in the CMS editor. Names and slugs
+     * are already public (the roster prints the name as a sub-heading), so this
+     * carries nothing else: no ids, no seat or holder data.
+     *
+     * @return array list of ['name','slug']
+     */
+    public function Bodies(string $scopeType = 'global', int $scopeId = 0): array
+    {
+        $out = array();
+        foreach ($this->_store()->_ListBodies(array('type' => $scopeType, 'id' => $scopeId)) as $b) {
+            $out[] = array('name' => (string)$b['name'], 'slug' => (string)$b['slug']);
+        }
+        return $out;
+    }
+
+    /**
      * The player's current MANUAL seats, for the profile pill. Derived
      * (Monarch) seats and ended terms are excluded; a restricted player gets
      * nothing.

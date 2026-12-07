@@ -192,6 +192,9 @@
         var elRole  = document.getElementById('fdRModalRole');
         var elBio   = document.getElementById('fdRModalBio');
         var elProfile = document.getElementById('fdRModalProfile');
+        // org_roster only: an optional public contact address (data-fd-contact,
+        // absent whenever the block's show_contact is off).
+        var elContact = document.getElementById('fdRModalContact');
         var lastTrigger = null;
         var inertNodes = [];   // {el, hadAriaHidden, prevAriaHidden, hadInert}
 
@@ -247,6 +250,12 @@
             setField(elSec, d.fdSecondary || '');
             setField(elRole, d.fdRole || '');
             setField(elBio, d.fdBio || '');
+            if (elContact) {
+                var mail = d.fdContact || '';
+                var mailText = elContact.querySelector('span') || elContact;
+                if (mail) { elContact.setAttribute('href', 'mailto:' + mail); mailText.textContent = mail; elContact.hidden = false; }
+                else { elContact.removeAttribute('href'); mailText.textContent = ''; elContact.hidden = true; }
+            }
             if (elProfile) {
                 if (d.fdLink) { elProfile.setAttribute('href', d.fdLink); elProfile.hidden = false; }
                 else { elProfile.removeAttribute('href'); elProfile.hidden = true; }

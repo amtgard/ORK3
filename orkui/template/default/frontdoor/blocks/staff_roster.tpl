@@ -149,22 +149,6 @@ if (empty($rosterCards)) {
 </div>
 
 <?php
-// Contact-card modal chrome. Emitted ONCE per request even
-// when several staff_roster blocks appear on a page (a single shared dialog,
-// populated from the clicked card's data-* attributes).
-if (empty($GLOBALS['__fd_roster_modal_emitted'])):
-    $GLOBALS['__fd_roster_modal_emitted'] = true;
-?>
-<div class="fd-rmodal" id="fdRosterModal" hidden aria-hidden="true">
-    <div class="fd-rmodal-backdrop" data-fd-close></div>
-    <div class="fd-rmodal-card" role="dialog" aria-modal="true" aria-labelledby="fdRModalName" tabindex="-1">
-        <button type="button" class="fd-rmodal-close" data-fd-close aria-label="Close">&times;</button>
-        <div class="fd-rmodal-avatar" id="fdRModalAvatar" aria-hidden="true"></div>
-        <h3 class="fd-rmodal-name fd-serif" id="fdRModalName"></h3>
-        <div class="fd-rmodal-secondary" id="fdRModalSecondary" hidden></div>
-        <div class="fd-rmodal-role" id="fdRModalRole" hidden></div>
-        <div class="fd-rmodal-bio" id="fdRModalBio" hidden></div>
-        <a class="fd-rmodal-profile" id="fdRModalProfile" hidden><i class="fas fa-external-link-alt"></i> View full profile &rarr;</a>
-    </div>
-</div>
-<?php endif; ?>
+// Contact-card modal chrome: ONE shared dialog per request, populated from the
+// clicked card's data-* attributes. Shared with org_roster (same guard).
+include __DIR__ . '/_shared/roster_modal.tpl';

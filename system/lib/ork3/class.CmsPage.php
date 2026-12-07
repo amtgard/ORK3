@@ -1688,6 +1688,9 @@ class CmsPage extends CmsBase
 
             $fields = (isset($block['fields']) && is_array($block['fields'])) ? $block['fields'] : array();
             $fields = $this->_sanitizeBlockFields($fields);   // C3 authoritative clean
+            if ($type === 'org_roster' || $type === 'org_chart') {
+                $fields = $this->_normalizeOrgFields($type, $fields);
+            }
 
             $normalized[] = array(
                 // A positive client-supplied id means "this is an existing
@@ -1998,6 +2001,43 @@ class CmsPage extends CmsBase
      * @param array $fields raw fields (may be nested)
      * @return array the same structure with HTML/URL fields cleaned
      */
+    /**
+     * The org_roster / org_chart field contract, enforced on save: the three
+     * heading strings (plain text, length-capped), body_slugs as the SAME
+     * normalized, de-duplicated, clamped list the render cache keys and
+     * OrgPublic filters on (CmsRenderCache::OrgBodySlugs — empty = every body),
+     * and the booleans as real booleans. Anything else is dropped: these blocks
+     * have no other fields, and a forged key would only ride along into
+     * fields_json.
+     *
+     * @param string $type 'org_roster' | 'org_chart'
+     * @param array  $fields
+     * @return array
+     */
+    private function _normalizeOrgFields($type, array $fields)
+    {
+        $out = array();
+        foreach (array('kicker', 'heading', 'subheading') as $k) {
+            $v = isset($fields[$k]) && is_scalar($fields[$k]) ? trim((string)$fields[$k]) : '';
+            $out[$k] = function_exists('mb_substr') ? mb_substr($v, 0, 200) : substr($v, 0, 200);
+        }
+        $out['body_slugs'] = CmsRenderCache::OrgBodySlugs($fields);
+        $out['show_vacant'] = self::_orgBool($fields['show_vacant'] ?? false);
+        if ($type === 'org_roster') {
+            $out['show_contact'] = self::_orgBool($fields['show_contact'] ?? true);
+        }
+        return $out;
+    }
+
+    /** '0', 0, '', false, 'false', 'no', 'off' and null are false; anything else true. */
+    private static function _orgBool($v)
+    {
+        if (is_string($v)) {
+            return !in_array(strtolower(trim($v)), array('', '0', 'false', 'no', 'off'), true);
+        }
+        return !empty($v);
+    }
+
     private function _sanitizeBlockFields(array $fields)
     {
         foreach ($fields as $key => $val) {

@@ -665,7 +665,7 @@ final class OrgPublicTest extends TestCase
             }
         }
         sort($methods);
-        $this->assertSame(['Chart', 'Roster', 'SeatsForPlayer', '__construct'], $methods);
+        $this->assertSame(['Bodies', 'Chart', 'Roster', 'SeatsForPlayer', '__construct'], $methods);
         $this->assertFalse(is_subclass_of(OrgPublic::class, 'Ork3'), 'no inherited public DB surface');
     }
 }

@@ -183,6 +183,40 @@ class CmsBlockRegistry
                 'scopes'         => null,
                 'starter_fields' => array('kicker' => '', 'heading' => 'Meet the Team', 'subheading' => '', 'presentation' => 'amtgard', 'people' => array()),
             ),
+            // Org structure (ORK Admin > Org structure) rendered live: the
+            // staff listing and the reporting tree. Both self-source through
+            // Model_OrgStructure (OrgPublic, the anonymous-safe projection) and
+            // read the GLOBAL org scope, which is all v1 data is — hence
+            // offered on the global site only. Grouped with staff_roster (not
+            // Dynamic) because an author reaches for them as "people" blocks.
+            // body_slugs empty = every body. Field coercion on save:
+            // CmsPage::_normalizeOrgFields.
+            'org_roster' => array(
+                'label'          => 'Org Roster (live)',
+                'group'          => 'Content',
+                'dynamic'        => true,
+                'icon'           => 'fa-id-badge',
+                'description'    => 'Live staff listing from the ORK org structure, grouped by body — one card per current holder, honouring each player’s name and contact choices.',
+                'addable'        => true,
+                'scopes'         => array('global'),
+                'starter_fields' => array(
+                    'kicker' => '', 'heading' => 'Our Staff', 'subheading' => '',
+                    'body_slugs' => array(), 'show_vacant' => false, 'show_contact' => true,
+                ),
+            ),
+            'org_chart' => array(
+                'label'          => 'Org Chart (live)',
+                'group'          => 'Content',
+                'dynamic'        => true,
+                'icon'           => 'fa-sitemap',
+                'description'    => 'Live reporting tree from the ORK org structure, each top-level seat drawn side by side with the seats beneath it.',
+                'addable'        => true,
+                'scopes'         => array('global'),
+                'starter_fields' => array(
+                    'kicker' => '', 'heading' => 'Organization Chart', 'subheading' => '',
+                    'body_slugs' => array(), 'show_vacant' => false,
+                ),
+            ),
 
             // ---- New CMS block types from the spec (Phase 4 partials) -----
             'rich_text' => array(
@@ -601,7 +635,7 @@ class CmsBlockRegistry
                 'description' => 'You get a block of writing for your story and a people roster under it, each person with a photo, a role and a link to their persona.',
                 'starters' => array('rich_text', 'staff_roster'),
                 // A people roster plus supporting content blocks.
-                'extra_blocks' => array('staff_roster', 'kingdom_officers', 'kingdom_parks', 'kingdom_parks_map', 'park_officers', 'park_meeting', 'card_grid', 'cta_band', 'gallery'),
+                'extra_blocks' => array('staff_roster', 'org_roster', 'org_chart', 'kingdom_officers', 'kingdom_parks', 'kingdom_parks_map', 'park_officers', 'park_meeting', 'card_grid', 'cta_band', 'gallery'),
             ),
             'resource' => array(
                 'label'    => 'Documents & downloads',

@@ -26,6 +26,7 @@ window.CmsBlockEditor = (function () {
     var labels = {};
     var pageTypes = [];
     var tagCatalog = [];        // existing tags [{slug,name,post_count}] for the blog_feed picker
+    var orgBodyCatalog = [];    // org bodies [{name,slug}] for the org_roster / org_chart body filter
     var blockAllow = {};        // page-type key -> [allowed block types]
     var pageType = '';          // current page type ('post' for blog bodies)
     var showAllBlocks = false;  // chooser "Show all blocks" toggle state
@@ -269,6 +270,12 @@ window.CmsBlockEditor = (function () {
                 return liveSummary(f, 'park crest & next game day');
             case 'kingdom_hero':
                 return liveSummary(f, 'kingdom crest & call to action');
+            case 'org_roster':
+            case 'org_chart': {
+                var n = Array.isArray(f.body_slugs) ? f.body_slugs.length : 0;
+                var scope = n ? (n + ' bod' + (n === 1 ? 'y' : 'ies')) : 'all bodies';
+                return liveSummary(f, (block.type === 'org_chart' ? 'org chart · ' : 'staff roster · ') + scope);
+            }
             default:
                 return firstTextIn(f);
         }
@@ -1314,6 +1321,52 @@ window.CmsBlockEditor = (function () {
         return wrap;
     }
 
+    /* ---- org body filter: one checkbox per org body, stored as obj[key] =
+     * [slug, ...] in body order. Nothing ticked = every body (the block's
+     * documented default). A stored slug no longer in the library stays listed
+     * (ticked, flagged) so saving never silently widens the filter. ---- */
+    function orgBodyPickerField(obj, key, label, help) {
+        var wrap = el('div', 'cms-field');
+        wrap.appendChild(el('div', 'cms-label', esc(label)));
+        if (!Array.isArray(obj[key])) { obj[key] = []; }
+        var picked = {};
+        obj[key].forEach(function (s) { picked[String(s)] = true; });
+        var list = el('div', 'cms-orgbodies');
+        list.setAttribute('role', 'group');
+        list.setAttribute('aria-label', label);
+        var boxes = [];
+        var known = {};
+        function addRow(slug, text) {
+            var lab = el('label', 'cms-check-inline');
+            var cb = el('input'); cb.type = 'checkbox'; cb.value = slug;
+            cb.checked = !!picked[slug];
+            cb.addEventListener('change', function () {
+                obj[key] = boxes.filter(function (b) { return b.checked; }).map(function (b) { return b.value; });
+                markDirty();
+            });
+            lab.appendChild(cb);
+            lab.appendChild(document.createTextNode(' ' + text));
+            boxes.push(cb);
+            list.appendChild(lab);
+        }
+        (orgBodyCatalog || []).forEach(function (b) {
+            var slug = String((b && b.slug) || '');
+            if (!slug || known[slug]) { return; }
+            known[slug] = true;
+            addRow(slug, String(b.name || slug));
+        });
+        obj[key].forEach(function (s) {
+            s = String(s);
+            if (s && !known[s]) { known[s] = true; addRow(s, s + ' \u2014 no longer exists'); }
+        });
+        if (!boxes.length) {
+            list.appendChild(el('div', 'cms-help', 'No org bodies exist yet. Create them under ORK Admin \u203a Org structure.'));
+        }
+        wrap.appendChild(list);
+        if (help) { wrap.appendChild(el('div', 'cms-help', esc(help))); }
+        return wrap;
+    }
+
     /* ---- checkbox bound to obj[key] (stored as a JS boolean) ---- */
     function checkBound(obj, key, label, help) {
         var wrap = el('div', 'cms-field'); wrap.style.marginBottom = '8px';
@@ -1503,6 +1556,29 @@ window.CmsBlockEditor = (function () {
             { key: 'limit', type: 'number', label: 'Max events shown', placeholder: '3' },
             { key: 'more_href', type: 'url', label: 'Where “All events” goes', placeholder: 'https://…' }
         ],
+        // Org structure blocks (global site). Keys mirror exactly what
+        // org_roster.tpl / org_chart.tpl read; the people, seats and names come
+        // live from ORK Admin > Org structure and are not editable here.
+        org_roster: [
+            { key: 'heading', type: 'text', label: 'Heading', placeholder: 'Our Staff' },
+            { key: 'kicker', type: 'text', label: 'Kicker', placeholder: 'Small label above heading' },
+            { key: 'subheading', type: 'text', label: 'Subheading' },
+            { key: 'body_slugs', type: 'orgbodies', label: 'Bodies to list',
+              help: 'Tick the groups to show, in their usual order. Leave every box empty to list all of them.' },
+            { key: 'show_vacant', type: 'bool', label: 'Show vacant seats', default: 0,
+              help: 'Lists an empty seat as a muted “Vacant” card instead of leaving it out.' },
+            { key: 'show_contact', type: 'bool', label: 'Show contact addresses', default: 1,
+              help: 'A seat’s role address, or a holder’s own address when they have agreed to share it. Turn off to publish no address at all.' }
+        ],
+        org_chart: [
+            { key: 'heading', type: 'text', label: 'Heading', placeholder: 'Organization Chart' },
+            { key: 'kicker', type: 'text', label: 'Kicker', placeholder: 'Small label above heading' },
+            { key: 'subheading', type: 'text', label: 'Subheading' },
+            { key: 'body_slugs', type: 'orgbodies', label: 'Bodies to chart',
+              help: 'Tick the groups to draw. A seat whose parent is left out starts its own tree. Leave every box empty to chart all of them.' },
+            { key: 'show_vacant', type: 'bool', label: 'Show vacant seats', default: 0,
+              help: 'Off: an empty seat appears only when seats beneath it are filled, so no reporting line breaks.' }
+        ],
         member_bar: []  // pure info card; no knobs
     };
 
@@ -1635,6 +1711,10 @@ window.CmsBlockEditor = (function () {
             case 'tagpicker':
                 // Self-contained (renders its own help/warning) → return directly.
                 return tagPickerField(obj, spec.key, spec.label, spec.help);
+
+            case 'orgbodies':
+                // Self-contained (renders its own help) → return directly.
+                return orgBodyPickerField(obj, spec.key, spec.label, spec.help);
 
             case 'table_rows':
                 return tableRowsField({ fields: obj }, spec);
@@ -3674,6 +3754,7 @@ window.CmsBlockEditor = (function () {
         labels    = (opts.labels && typeof opts.labels === 'object') ? opts.labels : {};
         pageTypes = Array.isArray(opts.pageTypes) ? opts.pageTypes : [];
         tagCatalog = Array.isArray(opts.tags) ? opts.tags : [];
+        orgBodyCatalog = Array.isArray(opts.orgBodies) ? opts.orgBodies : [];
         blockAllow = (opts.blockAllow && typeof opts.blockAllow === 'object') ? opts.blockAllow : {};
         pageType  = (typeof opts.pageType === 'string') ? opts.pageType : '';
         if (typeof opts.onDirty === 'function') { onDirty = opts.onDirty; }

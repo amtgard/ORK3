@@ -21,6 +21,7 @@ $isNew   = !empty($IsNew);
 $catalog = isset($BlockCatalog) && is_array($BlockCatalog) ? $BlockCatalog : array();
 $blockAllow = isset($BlockAllow) && is_array($BlockAllow) ? $BlockAllow : array();
 $allTags = isset($AllTags) && is_array($AllTags) ? $AllTags : array();
+$orgBodies = isset($OrgBodies) && is_array($OrgBodies) ? $OrgBodies : array();
 $caps    = isset($Caps) && is_array($Caps) ? $Caps : array();
 // Active scope query ('&scope=k:5' or '') threaded onto every intra-admin link
 // so breadcrumbs + post-save redirects stay in the current org scope.
@@ -576,6 +577,7 @@ include __DIR__ . '/cms/_shell_top.tpl';
             pageTypes: <?= json_encode($pageTypes, JSON_HEX_TAG | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?>,
             blockAllow: <?= json_encode($blockAllow, JSON_HEX_TAG | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?>,
             tags:      <?= json_encode($allTags, JSON_HEX_TAG | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?>,
+            orgBodies: <?= json_encode($orgBodies, JSON_HEX_TAG | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?>,
             pageType:  typeInput ? typeInput.value : <?= json_encode($pType, JSON_HEX_TAG) ?>,
             onDirty:   markDirty
         });

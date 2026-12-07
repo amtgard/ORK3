@@ -127,6 +127,11 @@ class Model_OrgStructure extends Model
         return $this->OrgPublic->Chart((string)$scopeType, (int)$scopeId, $opts);
     }
 
+    public function public_bodies($scopeType = 'global', $scopeId = 0)
+    {
+        return $this->OrgPublic->Bodies((string)$scopeType, (int)$scopeId);
+    }
+
     public function seats_for_player($mundaneId)
     {
         return $this->OrgPublic->SeatsForPlayer((int)$mundaneId);

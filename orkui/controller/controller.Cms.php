@@ -773,6 +773,8 @@ class Controller_Cms extends Controller
         // The existing-tags library feeds the blog_feed block's validated tag
         // picker (a free-text tag silently rendered an empty feed on a typo).
         $this->data['AllTags']      = $this->_tagOptions();
+        // Org bodies for the org_roster / org_chart body filter.
+        $this->data['OrgBodies']    = $this->_orgBodyOptions();
     }
 
     /* ------------------------------------------------------------------ *
@@ -1183,6 +1185,33 @@ class Controller_Cms extends Controller
         $this->data['BlockAllow']   = $this->_blockAllow($catalog);
         // Existing-tags library for the blog_feed block's validated tag picker.
         $this->data['AllTags']      = $this->_tagOptions();
+        $this->data['OrgBodies']    = $this->_orgBodyOptions();
+    }
+
+    /**
+     * The org bodies the org_roster / org_chart body filter offers, as
+     * [{name, slug}] — the anonymous-safe public list (Model_OrgStructure::
+     * public_bodies), global scope only like the blocks themselves. Best-effort:
+     * the editor must still open if the org tables are missing.
+     *
+     * @return array<int,array{name:string,slug:string}>
+     */
+    private function _orgBodyOptions()
+    {
+        try {
+            $this->load_model('OrgStructure');
+            $rows = isset($this->OrgStructure) ? $this->OrgStructure->public_bodies('global', 0) : array();
+        } catch (\Throwable $e) {
+            return array();
+        }
+        $out = array();
+        foreach ((is_array($rows) ? $rows : array()) as $b) {
+            $slug = (string)($b['slug'] ?? '');
+            if ($slug !== '') {
+                $out[] = array('name' => (string)($b['name'] ?? $slug), 'slug' => $slug);
+            }
+        }
+        return $out;
     }
 
     /**
