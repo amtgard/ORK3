@@ -58,23 +58,25 @@ class ImpTakedown
             }
             if ($this->row(
                 "SELECT imp_takedown_id FROM {$px}imp_takedown
-                  WHERE imp_photo_id = :photo AND filed_by = :actor AND kind = 'request' AND status = 'open'",
-                ['photo' => $photoId, 'actor' => $this->actor]
+                  WHERE imp_photo_id = :photo AND filed_by = :actor AND reason = :reason
+                    AND kind = 'request' AND status = 'open'",
+                ['photo' => $photoId, 'actor' => $this->actor, 'reason' => $reason]
             ) !== null) {
                 $this->db->RollbackTrans();
-                return $this->fail("You've already reported this photo.");
+                return $this->fail("You've already reported this photo for that reason.");
             }
             $ok = $this->exec(
                 "INSERT INTO {$px}imp_takedown (imp_photo_id, kind, reason, details, filed_by, filed_at, status)
                  VALUES (:photo, 'request', :reason, :details, :actor, NOW(), 'open')",
                 ['photo' => $photoId, 'reason' => $reason, 'details' => $details, 'actor' => $this->actor]
             );
-            // Read back by (photo, filer, open): at most one such row, guarded above under the photo lock.
+            // Read back by (photo, filer, reason, open): at most one such row, guarded above under the photo lock.
             $new = $ok ? $this->row(
                 "SELECT imp_takedown_id FROM {$px}imp_takedown
-                  WHERE imp_photo_id = :photo AND filed_by = :actor AND kind = 'request' AND status = 'open'
+                  WHERE imp_photo_id = :photo AND filed_by = :actor AND reason = :reason
+                    AND kind = 'request' AND status = 'open'
                   ORDER BY imp_takedown_id DESC LIMIT 1",
-                ['photo' => $photoId, 'actor' => $this->actor]
+                ['photo' => $photoId, 'actor' => $this->actor, 'reason' => $reason]
             ) : null;
             if ($new === null) {
                 $this->db->RollbackTrans();
@@ -235,7 +237,7 @@ class ImpTakedown
     {
         $px = DB_PREFIX;
         $t = $takedownId > 0
-            ? $this->row("SELECT imp_takedown_id, imp_photo_id, reason FROM {$px}imp_takedown WHERE imp_takedown_id = {$takedownId}")
+            ? $this->row("SELECT imp_takedown_id, imp_photo_id, reason FROM {$px}imp_takedown WHERE imp_takedown_id = :tid", ['tid' => $takedownId])
             : null;
         if ($t === null) {
             return $this->fail('Unknown report.');
@@ -254,7 +256,7 @@ class ImpTakedown
         try {
             // Same lock order as request() and direct(): photo row, then report row.
             $photo = $this->lockPhoto($photoId);
-            $cur = $this->row("SELECT status FROM {$px}imp_takedown WHERE imp_takedown_id = {$takedownId} FOR UPDATE");
+            $cur = $this->row("SELECT status FROM {$px}imp_takedown WHERE imp_takedown_id = :tid FOR UPDATE", ['tid' => $takedownId]);
             if ($photo === null || $cur === null || $cur['status'] !== 'open') {
                 $this->db->RollbackTrans();
                 return $this->fail('This report was already decided.');
@@ -262,7 +264,8 @@ class ImpTakedown
             if ($outcome === 'reinstate') {
                 $result = $this->reinstateLocked($takedownId, $photoId, $photo, $note);
             } else {
-                $result = $this->removeLocked($photoId, $note, $takedownId) ? $this->ok() : $this->fail(self::E_DECIDE);
+                $result = $this->removeLocked($photoId, $note, $takedownId)
+                    ? $this->ok(['PhotoStatus' => 'removed']) : $this->fail(self::E_DECIDE);
             }
             if ((int) $result['Status'] !== 0) {
                 $this->db->RollbackTrans();
@@ -280,7 +283,7 @@ class ImpTakedown
         if ($outcome === 'remove') {
             Ork3::$Lib->impmedia->delete((string) $photo['file_key']);
         }
-        $photoAfter = $outcome === 'remove' ? 'removed' : ($photo['status'] === 'hidden' ? 'active' : $photo['status']);
+        $photoAfter = (string) $result['PhotoStatus'];
         $this->audit(
             'takedownDecide',
             ['imp_takedown_id' => $takedownId, 'imp_photo_id' => $photoId, 'outcome' => $outcome],
@@ -289,29 +292,34 @@ class ImpTakedown
             ['status' => 'open', 'photo_status' => $photo['status']],
             ['status' => $status, 'photo_status' => $photoAfter, 'note' => $note]
         );
-        return $this->ok(['TakedownStatus' => $status]);
+        return $this->ok(['TakedownStatus' => $status, 'PhotoStatus' => $photoAfter]);
     }
 
-    /** Close one report as reinstated and show the photo again, unless another hide report is open. */
+    /**
+     * Close this report as reinstated. A hidden photo goes back to active only
+     * when no other open hide-reason report remains; otherwise it stays hidden.
+     */
     private function reinstateLocked(int $takedownId, int $photoId, array $photo, string $note): array
     {
         $px = DB_PREFIX;
         $hide = "'" . implode("','", self::HIDE_REASONS) . "'";
-        $other = $this->row(
-            "SELECT imp_takedown_id FROM {$px}imp_takedown
-              WHERE imp_photo_id = {$photoId} AND imp_takedown_id <> {$takedownId}
-                AND status = 'open' AND reason IN ({$hide}) LIMIT 1"
-        );
-        if ($other !== null) {
-            return $this->fail('Another report on this photo is still open.');
-        }
         if (!$this->closeReport($takedownId, 'reinstated', $note)) {
             return $this->fail(self::E_DECIDE);
         }
-        if ($photo['status'] === 'hidden' && !$this->setPhotoStatus($photoId, 'active')) {
-            return $this->fail(self::E_DECIDE);
+        $other = $this->row(
+            "SELECT imp_takedown_id FROM {$px}imp_takedown
+              WHERE imp_photo_id = :photo AND imp_takedown_id <> :tid
+                AND status = 'open' AND reason IN ({$hide}) LIMIT 1",
+            ['photo' => $photoId, 'tid' => $takedownId]
+        );
+        $after = (string) $photo['status'];
+        if ($after === 'hidden' && $other === null) {
+            if (!$this->setPhotoStatus($photoId, 'active')) {
+                return $this->fail(self::E_DECIDE);
+            }
+            $after = 'active';
         }
-        return $this->ok();
+        return $this->ok(['PhotoStatus' => $after]);
     }
 
     // -----------------------------------------------------------------------
@@ -401,7 +409,7 @@ class ImpTakedown
         if ($photoId <= 0) {
             return null;
         }
-        return $this->row('SELECT imp_photo_id, status FROM ' . DB_PREFIX . 'imp_photo WHERE imp_photo_id = ' . $photoId);
+        return $this->row('SELECT imp_photo_id, status FROM ' . DB_PREFIX . 'imp_photo WHERE imp_photo_id = :id', ['id' => $photoId]);
     }
 
     /**

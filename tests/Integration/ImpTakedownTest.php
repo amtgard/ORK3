@@ -185,9 +185,17 @@ final class ImpTakedownTest extends TestCase
         $this->assertSame('active', $this->photoStatus($id));
         $this->assertTrue($this->photos->isVisible($id, $this->k, 0));
         $this->assertSame('open', $this->takedownStatus($t));
-        $dup = $this->request($this->member, $id, 'minor');
-        $this->assertSame([1, "You've already reported this photo."], [$dup['Status'], $dup['Error']]);
+        $dup = $this->request($this->member, $id, 'inappropriate');
+        $this->assertSame([1, "You've already reported this photo for that reason."], [$dup['Status'], $dup['Error']]);
         $this->assertSame('active', $this->photoStatus($id), 'a refused report changes nothing');
+
+        // The same filer may escalate with a hide reason; the photo is hidden at once.
+        $esc = $this->requestOk($this->member, $id, 'minor');
+        $this->assertNotSame($t, $esc);
+        $this->assertSame('minor', (string) $this->scalar('SELECT reason FROM ' . DB_PREFIX . 'imp_takedown WHERE imp_takedown_id = ' . $esc));
+        $this->assertSame('hidden', $this->photoStatus($id));
+        $this->assertSame('open', $this->takedownStatus($t));
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "imp_photo SET status = 'active' WHERE imp_photo_id = {$id}");
 
         $this->requestOk($this->member2, $id, 'other', 'Wrong event in the title.');
         $this->assertSame('active', $this->photoStatus($id));
@@ -250,13 +258,23 @@ final class ImpTakedownTest extends TestCase
         $a = $this->requestOk($this->member, $id, 'no_consent');
         $b = $this->requestOk($this->member2, $id, 'photographer');
 
-        $r = $this->decide($this->kOfficer, $a, 'reinstate', 'Looks fine.');
-        $this->assertSame([1, 'Another report on this photo is still open.'], [$r['Status'], $r['Error']]);
-        $this->assertSame('hidden', $this->photoStatus($id));
-        $this->assertSame('open', $this->takedownStatus($a));
-
         $bad = $this->decide($this->kOfficer, $a, 'ignore');
         $this->assertSame(1, $bad['Status']);
+
+        // Reinstating A closes A, but B still holds the photo hidden.
+        $r = $this->decide($this->kOfficer, $a, 'reinstate', 'Looks fine.');
+        $this->assertSame(0, $r['Status'], (string) $r['Error']);
+        $this->assertSame(['reinstated', 'hidden'], [$r['TakedownStatus'], $r['PhotoStatus']]);
+        $this->assertSame('reinstated', $this->takedownStatus($a));
+        $this->assertSame('hidden', $this->photoStatus($id));
+        $this->assertSame('open', $this->takedownStatus($b));
+
+        // Reinstating the last open hide report shows the photo again.
+        $r = $this->decide($this->kOfficer, $b, 'reinstate', 'Photographer agreed.');
+        $this->assertSame(0, $r['Status'], (string) $r['Error']);
+        $this->assertSame('active', $r['PhotoStatus']);
+        $this->assertSame('reinstated', $this->takedownStatus($b));
+        $this->assertSame('active', $this->photoStatus($id));
 
         // An open report that doesn't hide the photo does not block reinstatement.
         $id2 = $this->photo();
@@ -269,7 +287,6 @@ final class ImpTakedownTest extends TestCase
 
         $again = $this->decide($this->kOfficer, $c, 'remove');
         $this->assertSame([1, 'This report was already decided.'], [$again['Status'], $again['Error']]);
-        $this->assertSame('open', $this->takedownStatus($b));
     }
 
     public function test_requester_sees_outcome(): void
