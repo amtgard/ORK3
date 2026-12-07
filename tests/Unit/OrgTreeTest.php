@@ -62,4 +62,45 @@ final class OrgTreeTest extends TestCase
         $this->assertSame([4, 3, 2], array_column($one['children'], 'id'));
         $this->assertSame([], $one['children'][0]['children']);
     }
+
+    /** @return list<int> every id in the forest, depth-first */
+    private function allIds(array $forest): array
+    {
+        $out = [];
+        foreach ($forest as $n) {
+            $out[] = (int) $n['id'];
+            $out = array_merge($out, $this->allIds($n['children']));
+        }
+
+        return $out;
+    }
+
+    /**
+     * A pure cycle (2 -> 3 -> 2) has no root: every seat must still appear
+     * exactly once, so the admin tool can show it and move it out.
+     */
+    public function testBuildKeepsSeatsInAPureCycle(): void
+    {
+        $seats = [
+            ['id' => 1, 'parent_id' => 0, 'sort' => 0, 'title' => 'Root'],
+            ['id' => 2, 'parent_id' => 3, 'sort' => 0, 'title' => 'Loop A'],
+            ['id' => 3, 'parent_id' => 2, 'sort' => 0, 'title' => 'Loop B'],
+            ['id' => 4, 'parent_id' => 3, 'sort' => 0, 'title' => 'Under the loop'],
+        ];
+        $tree = OrgTree::Build($seats);
+        $ids = $this->allIds($tree);
+        sort($ids);
+        $this->assertSame([1, 2, 3, 4], $ids, 'no seat is lost, none duplicated');
+        $this->assertContains(1, array_column($tree, 'id'));
+        $roots = array_column($tree, 'id');
+        $this->assertTrue(in_array(2, $roots, true) || in_array(3, $roots, true), 'one cycle member is promoted to a root');
+        $this->assertSame(2, count($roots));
+        $this->assertNotFalse(json_encode($tree), 'no recursive references');
+    }
+
+    public function testBuildKeepsSelfParentedSeat(): void
+    {
+        $tree = OrgTree::Build([['id' => 7, 'parent_id' => 7, 'sort' => 0, 'title' => 'Self']]);
+        $this->assertSame([7], array_column($tree, 'id'));
+    }
 }

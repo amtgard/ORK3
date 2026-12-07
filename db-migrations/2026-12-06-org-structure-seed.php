@@ -16,9 +16,15 @@
  * (body, title, parent). A matching AICOM-body root seat is reused whatever
  * its title. Nothing is deleted; existing rows are only topped up (a missing
  * public_office / can_edit_subtree flag is switched on, an empty contact_email
- * is filled), never overwritten. Everything goes through OrgManage as actor 1
- * (the super-admin). Run:
- *   docker exec ork3-php8-app php /var/www/ork.amtgard.com/db-migrations/2026-12-06-org-structure-seed.php
+ * is filled), never overwritten. Everything goes through OrgManage as the
+ * actor given on the command line (an ORK super-admin's mundane_id; default 1).
+ * Run:
+ *   docker exec ork3-php8-app php /var/www/ork.amtgard.com/db-migrations/2026-12-06-org-structure-seed.php [actor_mundane_id]
+ *
+ * RUN-ONCE SEED: seats are matched by title + parent, so once an admin
+ * retitles (or moves) a seeded seat, a re-run no longer recognises it and
+ * creates a fresh duplicate of the original. Re-run only before anyone has
+ * edited the seeded tree; afterwards maintain it in Admin > Org Structure.
  *
  * contact_email is set only for role-style mailboxes already listed on the
  * Team Leads page (see 2026-06-27-cms-seed-staff-roster.php).
@@ -162,10 +168,26 @@ function org_seed_run($actorId, array $scope = array('type' => 'global', 'id' =>
     return array('lines' => $lines, 'created' => $stat['created'], 'updated' => $stat['updated'], 'sync' => $sync);
 }
 
+/**
+ * The seed's actor: argv[1] when given (a positive integer mundane_id),
+ * else 1. Anything else is refused rather than guessed.
+ */
+function org_seed_actor_from_argv(array $argv)
+{
+    if (!array_key_exists(1, $argv)) {
+        return 1;
+    }
+    $raw = trim((string)$argv[1]);
+    if (!preg_match('/^[1-9]\d*$/', $raw)) {
+        throw new InvalidArgumentException('The actor id must be a positive integer mundane_id (an ORK super-admin).');
+    }
+    return (int)$raw;
+}
+
 // Run only when executed directly (the test includes this file for org_seed_run()).
 if (PHP_SAPI === 'cli' && isset($_SERVER['SCRIPT_FILENAME']) && realpath($_SERVER['SCRIPT_FILENAME']) === __FILE__) {
     require_once __DIR__ . '/_cms_cli_bootstrap.php';
-    $res = org_seed_run(1);
+    $res = org_seed_run(org_seed_actor_from_argv($argv));
     echo implode("\n", $res['lines']) . "\n";
     echo "Seed total: created {$res['created']}, updated {$res['updated']}, kingdom seats created " . count($res['sync']['created']) . "\n";
 }

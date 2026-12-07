@@ -373,6 +373,12 @@ final class OrgBlocksRenderTest extends TestCase
         $between = substr($html, $posChild, $posGrand - $posChild);
         $this->assertStringContainsString('<ul', $between);
         $this->assertStringContainsString('aria-label=', $html);
+        // list-style:none drops list semantics in Safari/VoiceOver: every list says role="list".
+        preg_match_all('/<ul\b[^>]*>/', $html, $uls);
+        $this->assertNotEmpty($uls[0]);
+        foreach ($uls[0] as $ul) {
+            $this->assertStringContainsString('role="list"', $ul, $ul);
+        }
         // Holder collapse beyond the cap.
         $this->assertStringContainsString('+3 more', $html);
         $this->assertStringNotContainsString('Volunteer 6', $html);

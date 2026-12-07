@@ -159,6 +159,36 @@ final class PlayerOrgSeatsTest extends TestCase
         $this->assertSame(1, $spy->tool);
     }
 
+    /**
+     * Code deployed before the org migration (or any org failure) must not
+     * break player profiles: no pills, no link, no consent form, silently.
+     */
+    public function testProfileSurvivesAnOrgFailure(): void
+    {
+        $broken = new class () {
+            public function seats_for_player($m): array
+            {
+                throw new RuntimeException("Table 'ork.ork_org_holder' doesn't exist");
+            }
+
+            public function has_tool_access($m): bool
+            {
+                throw new Error('org lib unavailable');
+            }
+
+            public function own_consent($m): array
+            {
+                throw new RuntimeException("Table 'ork.ork_org_consent' doesn't exist");
+            }
+        };
+        $this->assertSame(['OrgSeats' => [], 'OrgToolLink' => false], Controller_Player::org_profile_data($broken, 9, 9));
+        $this->assertSame(['OrgSeats' => [], 'OrgToolLink' => false], Controller_Player::org_profile_data($broken, 5, 9));
+        $this->assertSame(
+            ['OrgConsent' => null, 'OrgConsentCsrf' => ''],
+            Controller_Player::org_consent_page_data($broken, 9, 9, 'tok')
+        );
+    }
+
     public function testHostileValuesEscapedAndNoTitleAttribute(): void
     {
         $html = $this->render([

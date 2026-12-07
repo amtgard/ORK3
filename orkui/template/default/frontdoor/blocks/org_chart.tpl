@@ -98,7 +98,7 @@ $orgcRender = function (array $node, string $parentBody, int $depth) use (&$orgc
         }
     }
     if ($kids !== '') {
-        $out .= '<ul class="fd-orgc-children">' . $kids . '</ul>';
+        $out .= '<ul class="fd-orgc-children" role="list">' . $kids . '</ul>';
     }
     return $out . '</li>';
 };
@@ -120,7 +120,7 @@ $orgcRender = function (array $node, string $parentBody, int $depth) use (&$orgc
     <div class="fd-orgc-forest">
         <?php foreach ($orgcRoots as $orgcRoot): ?>
             <div class="fd-orgc-tree">
-                <ul class="fd-orgc-root" aria-label="<?= htmlspecialchars('Reporting structure: ' . trim((string)$orgcRoot['title']), ENT_QUOTES) ?>">
+                <ul class="fd-orgc-root" role="list" aria-label="<?= htmlspecialchars('Reporting structure: ' . trim((string)$orgcRoot['title']), ENT_QUOTES) ?>">
                     <?= $orgcRender($orgcRoot, '', 0) ?>
                 </ul>
             </div>

@@ -1993,15 +1993,6 @@ class CmsPage extends CmsBase
      * ------------------------------------------------------------------ */
 
     /**
-     * Recursively clean a block-fields array: rich-text/HTML fields through
-     * CmsSanitizer::Clean, URL fields through the scheme allowlist. Descends
-     * into nested arrays (accordion items, columns, etc.). Mirrors — and is the
-     * authoritative counterpart of — Controller_CmsAjax::_sanitizeFields.
-     *
-     * @param array $fields raw fields (may be nested)
-     * @return array the same structure with HTML/URL fields cleaned
-     */
-    /**
      * The org_roster / org_chart field contract, enforced on save: the three
      * heading strings (plain text, length-capped), body_slugs as the SAME
      * normalized, de-duplicated, clamped list the render cache keys and
@@ -2038,6 +2029,15 @@ class CmsPage extends CmsBase
         return !empty($v);
     }
 
+    /**
+     * Recursively clean a block-fields array: rich-text/HTML fields through
+     * CmsSanitizer::Clean, URL fields through the scheme allowlist. Descends
+     * into nested arrays (accordion items, columns, etc.). Mirrors — and is the
+     * authoritative counterpart of — Controller_CmsAjax::_sanitizeFields.
+     *
+     * @param array $fields raw fields (may be nested)
+     * @return array the same structure with HTML/URL fields cleaned
+     */
     private function _sanitizeBlockFields(array $fields)
     {
         foreach ($fields as $key => $val) {

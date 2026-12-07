@@ -109,6 +109,9 @@ html[data-theme="dark"] .fd-orgc-holders,
 html[data-theme="dark"] .fd-orgc-more{color:#b4bccd;}
 html[data-theme="dark"] .fd-orgc-body{color:#e2b54a;}
 html[data-theme="dark"] .fd-orgc-root > .fd-orgc-item > .fd-orgc-node{background:#0b1120;border-color:#3a4766;border-left-color:var(--gold);}
+/* A vacant ROOT stays muted in dark mode too: (0,5,1) beats the dark root rule
+   above (0,4,1), which otherwise repaints it as a solid gold-edged panel. */
+html[data-theme="dark"] .fd-orgc-root > .fd-orgc-item > .fd-orgc-node.is-vacant{background:transparent;border-color:var(--orgc-line);}
 @media (max-width: 640px) {
     .fd-orgc-forest{grid-template-columns:1fr;gap:16px;}
     .fd-orgc-tree{padding:14px 14px 16px;}

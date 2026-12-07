@@ -132,4 +132,20 @@ final class OrgSeedTest extends TestCase
         $this->assertArrayNotHasKey('Circle of Monarchs', $seats);
         $this->assertSame($root['id'], $seats['Executive Committee Member']['parent_seat_id']);
     }
+
+    public function testActorIdComesFromTheCliArgDefaultingToOne(): void
+    {
+        $this->assertSame(1, org_seed_actor_from_argv(['seed.php']));
+        $this->assertSame(4242, org_seed_actor_from_argv(['seed.php', '4242']));
+        foreach (['0', '-3', 'abc', '12x', ''] as $bad) {
+            try {
+                org_seed_actor_from_argv(['seed.php', $bad]);
+                $this->fail('accepted actor id ' . var_export($bad, true));
+            } catch (InvalidArgumentException $e) {
+                $this->assertStringContainsString('actor', $e->getMessage());
+            }
+        }
+        $src = (string) file_get_contents(ORK3_ROOT . '/db-migrations/2026-12-06-org-structure-seed.php');
+        $this->assertStringContainsStringIgnoringCase('run-once', $src, 'header documents the retitle caveat');
+    }
 }

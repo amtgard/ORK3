@@ -654,10 +654,17 @@ class Controller_Player extends Controller
      */
     public static function org_consent_page_data($org, int $uid, int $profileId, string $csrf): array
     {
+        $none = ['OrgConsent' => null, 'OrgConsentCsrf' => ''];
         if ($uid <= 0 || $uid !== $profileId || $csrf === '') {
-            return ['OrgConsent' => null, 'OrgConsentCsrf' => ''];
+            return $none;
         }
-        $c = $org->own_consent($uid);
+        try {
+            $c = $org->own_consent($uid);
+        } catch (\Throwable $e) {
+            // Org tables missing (code ahead of the migration) or any org
+            // failure: no consent form, never a broken profile.
+            return $none;
+        }
         return [
             'OrgConsent'     => ['name' => $c['name'] ?? null, 'email' => $c['email'] ?? null],
             'OrgConsentCsrf' => $csrf,
@@ -675,8 +682,14 @@ class Controller_Player extends Controller
      */
     public static function org_profile_data($org, int $uid, int $profileId): array
     {
-        $seats = $profileId > 0 ? $org->seats_for_player($profileId) : [];
-        $link = $uid > 0 && $uid === $profileId && (bool)$org->has_tool_access($uid);
+        try {
+            $seats = $profileId > 0 ? $org->seats_for_player($profileId) : [];
+            $link = $uid > 0 && $uid === $profileId && (bool)$org->has_tool_access($uid);
+        } catch (\Throwable $e) {
+            // Org tables missing (code ahead of the migration) or any org
+            // failure: no pills and no link, silently (as the CMS blocks do).
+            return ['OrgSeats' => [], 'OrgToolLink' => false];
+        }
         return ['OrgSeats' => is_array($seats) ? $seats : [], 'OrgToolLink' => $link];
     }
 

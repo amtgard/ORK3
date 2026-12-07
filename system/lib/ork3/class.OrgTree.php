@@ -65,7 +65,10 @@ class OrgTree
     /**
      * Nest rows ({id, parent_id, sort, title, ...}) into a forest keyed by id,
      * each node carrying `children`, ordered by sort then title. Rows whose
-     * parent is missing become roots.
+     * parent is missing (or themselves) become roots. Every row appears
+     * exactly once: rows never reached from a root (a parent cycle, which
+     * no write path should allow but bad data could hold) are promoted to
+     * roots, lowest id first, so the admin tool can still show and fix them.
      */
     public static function Build(array $seats): array
     {
@@ -74,28 +77,50 @@ class OrgTree
             $s['children'] = [];
             $nodes[(int)$s['id']] = $s;
         }
-        $roots = [];
-        foreach ($nodes as $id => $_) {
-            $p = (int)($nodes[$id]['parent_id'] ?? 0);
-            if ($p !== 0 && $p !== $id && isset($nodes[$p])) {
-                $nodes[$p]['children'][$id] = &$nodes[$id];
-            } else {
-                $roots[$id] = &$nodes[$id];
-            }
+        $parent = [];
+        foreach ($nodes as $id => $n) {
+            $p = (int)($n['parent_id'] ?? 0);
+            $parent[$id] = ($p !== 0 && $p !== $id && isset($nodes[$p])) ? $p : 0;
         }
+        // Promote unreachable (cyclic) nodes until every node hangs off a root.
+        while (true) {
+            $kids = [];
+            foreach ($parent as $id => $p) {
+                $kids[$p][] = $id;
+            }
+            $seen  = [];
+            $queue = $kids[0] ?? [];
+            while ($queue) {
+                $cur = array_shift($queue);
+                if (isset($seen[$cur])) {
+                    continue;
+                }
+                $seen[$cur] = true;
+                foreach ($kids[$cur] ?? [] as $c) {
+                    $queue[] = $c;
+                }
+            }
+            $lost = array_diff(array_keys($parent), array_keys($seen));
+            if (empty($lost)) {
+                break;
+            }
+            $parent[min($lost)] = 0;
+        }
+
         $cmp = function ($a, $b) {
             return [(int)($a['sort'] ?? 0), (string)($a['title'] ?? '')]
                 <=> [(int)($b['sort'] ?? 0), (string)($b['title'] ?? '')];
         };
-        $sortRec = function (array &$list) use (&$sortRec, $cmp) {
-            uasort($list, $cmp);
-            foreach ($list as &$n) {
-                $sortRec($n['children']);
-                $n['children'] = array_values($n['children']);
+        $build = function (int $pid) use (&$build, $nodes, $kids, $cmp) {
+            $list = [];
+            foreach ($kids[$pid] ?? [] as $id) {
+                $n = $nodes[$id];
+                $n['children'] = $build($id);
+                $list[] = $n;
             }
-            unset($n);
+            usort($list, $cmp);
+            return $list;
         };
-        $sortRec($roots);
-        return array_values($roots);
+        return $build(0);
     }
 }
