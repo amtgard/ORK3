@@ -100,11 +100,14 @@ class ImpTag
         return array_values(array_unique($ids));
     }
 
-    /** Replace the photo's tags with $names (normalized; missing tags are created). */
-    public function setPhotoTags(int $photoId, array $names): void
+    /**
+     * Replace the photo's tags with $names (normalized; missing tags are created).
+     * False when the photo's tag rows could not be replaced (they are left as they were).
+     */
+    public function setPhotoTags(int $photoId, array $names): bool
     {
         if ($photoId <= 0) {
-            return;
+            return false;
         }
         $ids = $this->ensure($names);
         $p = DB_PREFIX;
@@ -114,6 +117,7 @@ class ImpTag
         if (!$ok) {
             error_log('ImpTag::setPhotoTags: no change for photo ' . $photoId);
         }
+        return $ok;
     }
 
     /** @return array<int, list<string>> photoId => tag names (alphabetical); every requested id present. */

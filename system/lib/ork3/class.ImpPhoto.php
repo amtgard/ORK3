@@ -1,0 +1,497 @@
+<?php
+
+require_once __DIR__ . '/imp_db.php';
+
+/**
+ * IMP photos: upload under the Amtgard Media Release, visibility down the
+ * scope ladder, library search and edits.
+ *
+ * A photo is placed at its owner scope and at every kingdom (0 = Amtgard) an
+ * approved share targets. It is visible from a scope when one of its
+ * placements is that scope or an ancestor of it: photos flow down the ladder,
+ * never up or sideways. release_version and credit_required are fixed at
+ * upload; update() never touches them.
+ */
+class ImpPhoto
+{
+    use ImpDb;
+
+    public const RELEASE_VERSION = 'amr-1.0';
+
+    private const ATTEST_KEYS = ['permission', 'consent', 'no_minors', 'release'];
+
+    private const TITLE_MAX = 120;
+    private const CREDIT_MAX = 120;
+
+    public function __construct()
+    {
+        global $DB;
+        $this->db = $DB;
+    }
+
+    /**
+     * The four statements an uploader confirms. They restate section 7 of the
+     * Amtgard Media Release; the stored release_version is their version.
+     *
+     * @return array<string, string> attestation key => statement
+     */
+    public static function attestationText(): array
+    {
+        return [
+            'permission' => "I took this photo, or I have the photographer's permission to share it.",
+            'consent' => 'Every identifiable person in this photo agreed to its use.',
+            'no_minors' => 'No one in this photo is under 18.',
+            'release' => 'I grant the Amtgard Media Release for this photo, with the credit choice selected above.',
+        ];
+    }
+
+    // -----------------------------------------------------------------------
+    // Upload
+    // -----------------------------------------------------------------------
+
+    /**
+     * Upload a photo into scope [k,p]. The actor needs a role there and IMP
+     * must be on. Input is validated before the file is processed.
+     */
+    public function create(int $k, int $p, array $in, string $tmpPath, string $mime): array
+    {
+        $access = Ork3::$Lib->impaccess;
+        if (!$this->realScope($k, $p) || $access->roleFor($this->actor, $k, $p) === null) {
+            return $this->denied();
+        }
+        if (!$access->isEnabled($k, $p)) {
+            return $this->denied('The photo library is not turned on here.');
+        }
+
+        $title = $this->clip((string) ($in['Title'] ?? ''), self::TITLE_MAX);
+        if ($title === '') {
+            return $this->fail('Add a title.');
+        }
+        $creditRequired = self::flag($in['CreditRequired'] ?? null);
+        if ($creditRequired === null) {
+            return $this->fail('Choose whether credit is required.');
+        }
+        $isUploader = self::flag($in['PhotographerIsUploader'] ?? false) === true;
+        $credit = $this->clip((string) ($in['PhotographerCredit'] ?? ''), self::CREDIT_MAX);
+        if ($credit === '' && !$isUploader) {
+            return $this->fail("Enter the photographer's name or handle.");
+        }
+        $attest = is_array($in['Attest'] ?? null) ? $in['Attest'] : [];
+        foreach (self::ATTEST_KEYS as $key) {
+            if (empty($attest[$key])) {
+                return $this->fail('Confirm all four statements to upload.');
+            }
+        }
+        if ($credit === '') {
+            $credit = $this->clip($this->personaOf($this->actor), self::CREDIT_MAX);
+        }
+
+        $media = Ork3::$Lib->impmedia;
+        $file = $media->process($tmpPath, $mime);
+        if ((int) $file['Status'] !== 0) {
+            return $this->fail((string) $file['Error']);
+        }
+        $key = (string) $file['FileKey'];
+
+        $ok = $this->exec(
+            'INSERT INTO ' . DB_PREFIX . 'imp_photo
+             (owner_kingdom_id, owner_park_id, uploader_id, title, description, release_version, credit_required,
+              photographer_is_uploader, photographer_credit, attested_at, focal_x, focal_y, width, height,
+              file_key, status, created_at, updated_at)
+             VALUES (:k, :p, :uid, :title, :descr, :rel, :creq, :isup, :credit, NOW(), :fx, :fy, :w, :h,
+              :fkey, \'active\', NOW(), NOW())',
+            [
+                'k' => $k, 'p' => $p, 'uid' => $this->actor, 'title' => $title,
+                'descr' => trim((string) ($in['Description'] ?? '')), 'rel' => self::RELEASE_VERSION,
+                'creq' => $creditRequired ? 1 : 0, 'isup' => $isUploader ? 1 : 0, 'credit' => $credit,
+                'fx' => self::focal($in['FocalX'] ?? null), 'fy' => self::focal($in['FocalY'] ?? null),
+                'w' => (int) $file['Width'], 'h' => (int) $file['Height'], 'fkey' => $key,
+            ]
+        );
+        // Read back by the unique file key: LAST_INSERT_ID() alone can't tell a failed insert apart.
+        $row = $ok ? $this->row('SELECT imp_photo_id FROM ' . DB_PREFIX . 'imp_photo WHERE file_key = :fkey', ['fkey' => $key]) : null;
+        if ($row === null) {
+            $media->delete($key);
+            return $this->fail("The photo couldn't be saved. Please try again.");
+        }
+        $id = (int) $row['imp_photo_id'];
+
+        if (!$this->tag($id, $in['Tags'] ?? [])) {
+            $this->exec('DELETE FROM ' . DB_PREFIX . 'imp_photo_tag WHERE imp_photo_id = ' . $id);
+            $this->exec('DELETE FROM ' . DB_PREFIX . 'imp_photo WHERE imp_photo_id = ' . $id);
+            $media->delete($key);
+            return $this->fail("The photo's tags couldn't be saved. Please try again.");
+        }
+        return $this->ok(['PhotoId' => $id]);
+    }
+
+    // -----------------------------------------------------------------------
+    // Read
+    // -----------------------------------------------------------------------
+
+    /**
+     * The photo as seen from [viewerK,viewerP], or null when it isn't visible
+     * there. Hidden photos are visible only to the uploader and placement managers.
+     */
+    public function get(int $photoId, int $viewerK, int $viewerP): ?array
+    {
+        $r = $this->photoRow($photoId);
+        if ($r === null || $r['status'] === 'removed') {
+            return null;
+        }
+        $placements = $this->placementsOf($r);
+        $canManage = $this->managesAny($placements);
+        $canEdit = $canManage || ($this->actor > 0 && (int) $r['uploader_id'] === $this->actor);
+        if (!$this->placedIn($placements, $viewerK, $viewerP) || ($r['status'] !== 'active' && !$canEdit)) {
+            return null;
+        }
+
+        $access = Ork3::$Lib->impaccess;
+        $reach = [];
+        foreach ($placements as [$pk, $pp]) {
+            $scope = $access->resolveScope(ImpAccess::scopeToken($pk, $pp));
+            if ($scope !== null) {
+                $reach[] = $scope['name'];
+            }
+        }
+        $ownerK = (int) $r['owner_kingdom_id'];
+        $ownerP = (int) $r['owner_park_id'];
+        $tags = Ork3::$Lib->imptag->tagsFor([$photoId]);
+
+        return [
+            'PhotoId' => $photoId,
+            'Title' => (string) $r['title'],
+            'Description' => (string) $r['description'],
+            'ReleaseVersion' => (string) $r['release_version'],
+            'CreditRequired' => (int) $r['credit_required'] === 1,
+            'Credit' => (string) $r['photographer_credit'],
+            'FocalX' => (float) $r['focal_x'],
+            'FocalY' => (float) $r['focal_y'],
+            'Width' => (int) $r['width'],
+            'Height' => (int) $r['height'],
+            'Status' => (string) $r['status'],
+            'OwnerToken' => ImpAccess::scopeToken($ownerK, $ownerP),
+            'OwnerName' => $reach[0] ?? '',
+            'UploaderId' => (int) $r['uploader_id'],
+            'Tags' => $tags[$photoId] ?? [],
+            'Reach' => $reach,
+            'CanEdit' => $canEdit,
+            'CanManage' => $canManage,
+        ];
+    }
+
+    /** @return list<array{0:int, 1:int}> the owner scope first, then each approved share as [target_kingdom_id, 0] */
+    public function placements(int $photoId): array
+    {
+        $r = $this->photoRow($photoId);
+        return $r === null ? [] : $this->placementsOf($r);
+    }
+
+    public function isVisible(int $photoId, int $k, int $p, bool $includeHidden = false): bool
+    {
+        $r = $this->photoRow($photoId);
+        if ($r === null || !($r['status'] === 'active' || ($includeHidden && $r['status'] === 'hidden'))) {
+            return false;
+        }
+        return $this->placedIn($this->placementsOf($r), $k, $p);
+    }
+
+    /**
+     * Active photos visible from [k,p], newest first.
+     *
+     * $f: q (title, description, credit or tag text), tags (every one must
+     * match), credit ('required'|'optional'|''), level ('amtgard'|'kingdom'|
+     * 'park'|''), mine (bool: uploaded by the actor).
+     *
+     * @return array{Photos: list<array<string, mixed>>, Total: int}
+     */
+    public function search(int $k, int $p, array $f, int $page = 1, int $per = 48): array
+    {
+        $px = DB_PREFIX;
+        $page = max(1, $page);
+        $per = max(1, min(100, $per));
+        $bind = [];
+
+        // Visibility: owner pair on the ladder, or an approved share into a ladder kingdom.
+        $owner = [];
+        $kingdoms = [];
+        foreach (Ork3::$Lib->impaccess->ancestors($k, $p) as $i => [$ak, $ap]) {
+            $owner[] = "(ph.owner_kingdom_id = :ak{$i} AND ph.owner_park_id = :ap{$i})";
+            $bind["ak{$i}"] = (int) $ak;
+            $bind["ap{$i}"] = (int) $ap;
+            if ((int) $ap === 0) {
+                $kingdoms[] = ":sk{$i}";
+                $bind["sk{$i}"] = (int) $ak;
+            }
+        }
+        $visible = implode(' OR ', $owner);
+        if ($kingdoms) {
+            $visible .= " OR EXISTS (SELECT 1 FROM {$px}imp_share s
+                                      WHERE s.imp_photo_id = ph.imp_photo_id AND s.status = 'approved'
+                                        AND s.target_kingdom_id IN (" . implode(',', $kingdoms) . '))';
+        }
+        $where = ["ph.status = 'active'", "({$visible})"];
+
+        $q = trim((string) ($f['q'] ?? ''));
+        if ($q !== '') {
+            $bind['q'] = '%' . addcslashes($q, '\\%_') . '%';
+            $text = 'ph.title LIKE :q OR ph.description LIKE :q2 OR ph.photographer_credit LIKE :q3';
+            $bind['q2'] = $bind['q'];
+            $bind['q3'] = $bind['q'];
+            $tagQ = ImpTag::normalize($q);
+            if ($tagQ !== '') {
+                $bind['qt'] = '%' . $tagQ . '%';
+                $text .= " OR EXISTS (SELECT 1 FROM {$px}imp_photo_tag qpt JOIN {$px}imp_tag qt ON qt.imp_tag_id = qpt.imp_tag_id
+                                       WHERE qpt.imp_photo_id = ph.imp_photo_id AND qt.name LIKE :qt)";
+            }
+            $where[] = "({$text})";
+        }
+
+        $tags = [];
+        foreach ((array) ($f['tags'] ?? []) as $t) {
+            $t = ImpTag::normalize((string) $t);
+            if ($t !== '') {
+                $tags[$t] = true;
+            }
+        }
+        foreach (array_keys($tags) as $i => $t) {
+            $bind["tg{$i}"] = $t;
+            $where[] = "EXISTS (SELECT 1 FROM {$px}imp_photo_tag fpt JOIN {$px}imp_tag ft ON ft.imp_tag_id = fpt.imp_tag_id
+                                 WHERE fpt.imp_photo_id = ph.imp_photo_id AND ft.name = :tg{$i})";
+        }
+
+        $credit = (string) ($f['credit'] ?? '');
+        if ($credit === 'required' || $credit === 'optional') {
+            $where[] = 'ph.credit_required = ' . ($credit === 'required' ? 1 : 0);
+        }
+        $where[] = match ((string) ($f['level'] ?? '')) {
+            'amtgard' => 'ph.owner_kingdom_id = 0 AND ph.owner_park_id = 0',
+            'kingdom' => 'ph.owner_kingdom_id > 0 AND ph.owner_park_id = 0',
+            'park' => 'ph.owner_park_id > 0',
+            default => '1 = 1',
+        };
+        if (!empty($f['mine'])) {
+            $where[] = 'ph.uploader_id = ' . (int) $this->actor;
+        }
+
+        $sqlWhere = implode(' AND ', $where);
+        $offset = ($page - 1) * $per;
+        $rows = $this->rows(
+            "SELECT ph.imp_photo_id, ph.owner_kingdom_id, ph.owner_park_id, ph.uploader_id, ph.title,
+                    ph.credit_required, ph.photographer_credit, ph.focal_x, ph.focal_y, ph.width, ph.height,
+                    ph.created_at, COUNT(*) OVER () AS total_rows
+               FROM {$px}imp_photo ph
+              WHERE {$sqlWhere}
+              ORDER BY ph.created_at DESC, ph.imp_photo_id DESC
+              LIMIT {$per} OFFSET {$offset}",
+            $bind
+        );
+        if ($rows) {
+            $total = (int) $rows[0]['total_rows'];
+        } elseif ($page > 1) {
+            // Past the last page: the window count has no row to ride on.
+            $c = $this->row("SELECT COUNT(*) AS n FROM {$px}imp_photo ph WHERE {$sqlWhere}", $bind);
+            $total = $c === null ? 0 : (int) $c['n'];
+        } else {
+            $total = 0;
+        }
+
+        $tagMap = Ork3::$Lib->imptag->tagsFor(array_map(static fn (array $r): int => (int) $r['imp_photo_id'], $rows));
+        $photos = array_map(static fn (array $r): array => [
+            'PhotoId' => (int) $r['imp_photo_id'],
+            'Title' => (string) $r['title'],
+            'CreditRequired' => (int) $r['credit_required'] === 1,
+            'Credit' => (string) $r['photographer_credit'],
+            'FocalX' => (float) $r['focal_x'],
+            'FocalY' => (float) $r['focal_y'],
+            'Width' => (int) $r['width'],
+            'Height' => (int) $r['height'],
+            'OwnerToken' => ImpAccess::scopeToken((int) $r['owner_kingdom_id'], (int) $r['owner_park_id']),
+            'UploaderId' => (int) $r['uploader_id'],
+            'Tags' => $tagMap[(int) $r['imp_photo_id']] ?? [],
+            'CreatedAt' => (string) $r['created_at'],
+        ], $rows);
+
+        return ['Photos' => $photos, 'Total' => $total];
+    }
+
+    // -----------------------------------------------------------------------
+    // Edit
+    // -----------------------------------------------------------------------
+
+    /**
+     * Change Title, Description, Tags and FocalX/FocalY; every other key
+     * (credit choice, release terms, photographer credit) is ignored. Allowed
+     * for the uploader or a manager of any placement.
+     */
+    public function update(int $photoId, array $in): array
+    {
+        $r = $this->photoRow($photoId);
+        if ($r === null || $r['status'] === 'removed') {
+            return $this->fail('Unknown photo.');
+        }
+        $isUploader = $this->actor > 0 && (int) $r['uploader_id'] === $this->actor;
+        if (!$isUploader && !$this->managesAny($this->placementsOf($r))) {
+            return $this->denied();
+        }
+
+        $set = [];
+        $bind = [];
+        $prior = [];
+        $post = [];
+        if (array_key_exists('Title', $in)) {
+            $title = $this->clip((string) $in['Title'], self::TITLE_MAX);
+            if ($title === '') {
+                return $this->fail('Add a title.');
+            }
+            $set[] = 'title = :title';
+            $bind['title'] = $title;
+            [$prior['title'], $post['title']] = [(string) $r['title'], $title];
+        }
+        if (array_key_exists('Description', $in)) {
+            $set[] = 'description = :descr';
+            $bind['descr'] = trim((string) $in['Description']);
+            [$prior['description'], $post['description']] = [(string) $r['description'], $bind['descr']];
+        }
+        foreach (['FocalX' => 'focal_x', 'FocalY' => 'focal_y'] as $key => $col) {
+            if (array_key_exists($key, $in)) {
+                $set[] = "{$col} = :{$col}";
+                $bind[$col] = self::focal($in[$key]);
+                [$prior[$col], $post[$col]] = [(float) $r[$col], $bind[$col]];
+            }
+        }
+
+        if ($set) {
+            $set[] = 'updated_at = NOW()';
+            if (!$this->exec('UPDATE ' . DB_PREFIX . 'imp_photo SET ' . implode(', ', $set) . ' WHERE imp_photo_id = ' . $photoId, $bind)) {
+                return $this->fail('Could not save the photo.');
+            }
+        }
+        if (array_key_exists('Tags', $in)) {
+            $prior['tags'] = Ork3::$Lib->imptag->tagsFor([$photoId])[$photoId] ?? [];
+            if (!$this->tag($photoId, $in['Tags'])) {
+                return $this->fail("The photo's tags couldn't be saved. Please try again.");
+            }
+            $post['tags'] = Ork3::$Lib->imptag->tagsFor([$photoId])[$photoId] ?? [];
+        }
+        if ($post) {
+            $this->audit('updatePhoto', ['imp_photo_id' => $photoId], 'imp_photo', $photoId, $prior, $post);
+        }
+        return $this->ok(['PhotoId' => $photoId]);
+    }
+
+    // -----------------------------------------------------------------------
+    // Internals
+    // -----------------------------------------------------------------------
+
+    /** @return array<string, mixed>|null */
+    private function photoRow(int $photoId): ?array
+    {
+        if ($photoId <= 0) {
+            return null;
+        }
+        return $this->row(
+            'SELECT imp_photo_id, owner_kingdom_id, owner_park_id, uploader_id, title, description, release_version,
+                    credit_required, photographer_credit, focal_x, focal_y, width, height, status
+               FROM ' . DB_PREFIX . 'imp_photo WHERE imp_photo_id = ' . $photoId
+        );
+    }
+
+    /** @return list<array{0:int, 1:int}> */
+    private function placementsOf(array $r): array
+    {
+        $out = [[(int) $r['owner_kingdom_id'], (int) $r['owner_park_id']]];
+        $shares = $this->rows(
+            'SELECT DISTINCT target_kingdom_id FROM ' . DB_PREFIX . "imp_share
+              WHERE imp_photo_id = " . (int) $r['imp_photo_id'] . " AND status = 'approved'
+              ORDER BY target_kingdom_id"
+        );
+        foreach ($shares as $s) {
+            $pair = [(int) $s['target_kingdom_id'], 0];
+            if (!in_array($pair, $out, true)) {
+                $out[] = $pair;
+            }
+        }
+        return $out;
+    }
+
+    /** True when one of $placements is [k,p] or an ancestor of it. */
+    private function placedIn(array $placements, int $k, int $p): bool
+    {
+        foreach (Ork3::$Lib->impaccess->ancestors($k, $p) as $rung) {
+            if (in_array([(int) $rung[0], (int) $rung[1]], $placements, true)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private function managesAny(array $placements): bool
+    {
+        if ($this->actor <= 0) {
+            return false;
+        }
+        foreach ($placements as [$k, $p]) {
+            if (Ork3::$Lib->impaccess->isManager($this->actor, $k, $p)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** [k,p] names a real scope: Amtgard, a kingdom, or a park inside that kingdom. */
+    private function realScope(int $k, int $p): bool
+    {
+        if ($k === 0 && $p === 0) {
+            return true;
+        }
+        $s = Ork3::$Lib->impaccess->resolveScope(ImpAccess::scopeToken($k, $p));
+        return $s !== null && $s['kingdom_id'] === $k;
+    }
+
+    private function tag(int $photoId, $names): bool
+    {
+        $tags = Ork3::$Lib->imptag;
+        $tags->setActor($this->actor);
+        return $tags->setPhotoTags($photoId, array_values(array_filter((array) $names, 'is_scalar')));
+    }
+
+    private function personaOf(int $uid): string
+    {
+        $m = $this->row('SELECT persona, given_name, surname FROM ' . DB_PREFIX . 'mundane WHERE mundane_id = ' . $uid);
+        if ($m === null) {
+            return '';
+        }
+        $persona = trim((string) $m['persona']);
+        return $persona !== '' ? $persona : trim((string) $m['given_name'] . ' ' . (string) $m['surname']);
+    }
+
+    private function clip(string $s, int $max): string
+    {
+        return trim(mb_substr(trim($s), 0, $max));
+    }
+
+    /** bool-ish input -> bool; null when absent or unreadable. */
+    private static function flag($v): ?bool
+    {
+        if (is_bool($v)) {
+            return $v;
+        }
+        if ($v === 1 || $v === 0 || $v === '1' || $v === '0') {
+            return (bool) (int) $v;
+        }
+        if ($v === 'true' || $v === 'false') {
+            return $v === 'true';
+        }
+        return null;
+    }
+
+    /** Focal coordinate clamped to 0..1; 0.5 when absent or not numeric. */
+    private static function focal($v): float
+    {
+        if (!is_numeric($v)) {
+            return 0.5;
+        }
+        return round(max(0.0, min(1.0, (float) $v)), 4);
+    }
+}

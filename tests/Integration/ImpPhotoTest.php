@@ -1,0 +1,426 @@
+<?php
+
+declare(strict_types=1);
+
+use PHPUnit\Framework\TestCase;
+
+/**
+ * IMP photos: upload with the Amtgard Media Release attestation, visibility
+ * down the scope ladder, search filters and edits. Org tree: kingdom K with
+ * parks Y and Z; kingdom D has IMP turned off. Photos are created for real
+ * through create(), so files land under the test DIR_IMP and are deleted in
+ * tearDown.
+ */
+final class ImpPhotoTest extends TestCase
+{
+    use ImpOrgFixture;
+
+    private ImpPhoto $photos;
+
+    private int $k = 0;
+
+    private int $y = 0;
+
+    private int $z = 0;
+
+    private int $d = 0;
+
+    /** Park officer of Y (a manager at [K,Y]). */
+    private int $yOfficer = 0;
+
+    /** Kingdom officer of K. */
+    private int $kOfficer = 0;
+
+    /** Member at [K,0], no officer role. */
+    private int $member = 0;
+
+    /** Kingdom officer of D, where IMP is off. */
+    private int $dOfficer = 0;
+
+    /** No role anywhere. */
+    private int $nobody = 0;
+
+    private string $marker = '';
+
+    /** @var list<string> */
+    private array $tmp = [];
+
+    protected function setUp(): void
+    {
+        $this->setUpFixture();
+        $this->assertStringNotContainsString('/assets/', DIR_IMP, 'Tests must never write into assets/imp/.');
+        $this->photos = new ImpPhoto();
+
+        $this->k = $this->kingdom('impPhK');
+        $this->y = $this->park($this->k, 'impPhY');
+        $this->z = $this->park($this->k, 'impPhZ');
+        $this->d = $this->kingdom('impPhD');
+
+        $this->yOfficer = $this->player('impPhYO', $this->y, $this->k);
+        $this->officer($this->yOfficer, AUTH_PARK, $this->y, AUTH_CREATE);
+        $this->kOfficer = $this->player('impPhKO', $this->y, $this->k);
+        $this->officer($this->kOfficer, AUTH_KINGDOM, $this->k, AUTH_CREATE);
+        $this->member = $this->player('impPhM', $this->y, $this->k);
+        $this->pdo->prepare('INSERT INTO ' . DB_PREFIX . "imp_member (kingdom_id, park_id, mundane_id, role, granted_by, granted_at) VALUES (?, 0, ?, 'member', 0, NOW())")
+            ->execute([$this->k, $this->member]);
+        $this->dOfficer = $this->player('impPhDO', 0, $this->d);
+        $this->officer($this->dOfficer, AUTH_KINGDOM, $this->d, AUTH_CREATE);
+        $this->nobody = $this->player('impPhN', $this->y, $this->k);
+
+        $this->impEnable($this->k);
+        $this->marker = substr(md5(random_bytes(8)), 0, 10);
+    }
+
+    protected function tearDown(): void
+    {
+        if (isset($this->pdo)) {
+            $keys = $this->pdo->query(
+                'SELECT file_key FROM ' . DB_PREFIX . 'imp_photo WHERE uploader_id IN ('
+                . implode(',', array_map('intval', $this->fx['mundane'] ?: [0])) . ')'
+            )->fetchAll(PDO::FETCH_COLUMN);
+            $media = new ImpMedia();
+            foreach ($keys as $key) {
+                $media->delete((string) $key);
+            }
+            $this->pdo->exec(
+                'DELETE FROM ' . DB_PREFIX . "danger_audit WHERE method_call LIKE 'Imp::%'
+                   AND by_whom_id IN (" . implode(',', array_map('intval', $this->fx['mundane'] ?: [0])) . ')'
+            );
+        }
+        foreach ($this->tmp as $f) {
+            @unlink($f);
+        }
+        $this->impCleanup();
+        $this->tearDownFixture();
+    }
+
+    private function jpeg(): string
+    {
+        $gd = imagecreatetruecolor(24, 16);
+        imagefill($gd, 0, 0, imagecolorallocate($gd, 40, 90, 160));
+        $f = tempnam(sys_get_temp_dir(), 'impp');
+        imagejpeg($gd, $f, 85);
+        imagedestroy($gd);
+        $this->tmp[] = $f;
+        return $f;
+    }
+
+    /** @return array<string, mixed> valid upload input, overridden by $over */
+    private function input(array $over = []): array
+    {
+        return $over + [
+            'Title' => 'Shield wall ' . $this->marker,
+            'Description' => 'Park day line fight.',
+            'CreditRequired' => true,
+            'PhotographerIsUploader' => false,
+            'PhotographerCredit' => 'Lens of ' . $this->marker,
+            'Attest' => ['permission' => true, 'consent' => true, 'no_minors' => true, 'release' => true],
+            'FocalX' => 0.25,
+            'FocalY' => 0.75,
+            'Tags' => ['melee', 'tg-' . $this->marker],
+        ];
+    }
+
+    private function create(int $actor, int $k, int $p, array $over = []): array
+    {
+        $this->photos->setActor($actor);
+        return $this->photos->create($k, $p, $this->input($over), $this->jpeg(), 'image/jpeg');
+    }
+
+    private function createOk(int $actor, int $k, int $p, array $over = []): int
+    {
+        $r = $this->create($actor, $k, $p, $over);
+        $this->assertSame(0, $r['Status'], (string) ($r['Error'] ?? ''));
+        $this->assertGreaterThan(0, $r['PhotoId']);
+        return (int) $r['PhotoId'];
+    }
+
+    /** @return array<string, mixed> */
+    private function dbRow(int $photoId): array
+    {
+        return $this->pdo->query('SELECT * FROM ' . DB_PREFIX . 'imp_photo WHERE imp_photo_id = ' . $photoId)->fetch(PDO::FETCH_ASSOC) ?: [];
+    }
+
+    private function photoCount(): int
+    {
+        return (int) $this->scalar(
+            'SELECT COUNT(*) FROM ' . DB_PREFIX . 'imp_photo WHERE uploader_id IN (' . implode(',', array_map('intval', $this->fx['mundane'])) . ')'
+        );
+    }
+
+    /** @return list<int> */
+    private function ids(array $search): array
+    {
+        return array_map(static fn (array $r): int => (int) $r['PhotoId'], $search['Photos']);
+    }
+
+    public function test_attestation_text_and_release_version(): void
+    {
+        $this->assertSame('amr-1.0', ImpPhoto::RELEASE_VERSION);
+        $this->assertSame([
+            "I took this photo, or I have the photographer's permission to share it.",
+            'Every identifiable person in this photo agreed to its use.',
+            'No one in this photo is under 18.',
+            'I grant the Amtgard Media Release for this photo, with the credit choice selected above.',
+        ], array_values(ImpPhoto::attestationText()));
+    }
+
+    public function test_create_stores_row_tags_and_files(): void
+    {
+        $id = $this->createOk($this->yOfficer, $this->k, $this->y);
+        $row = $this->dbRow($id);
+
+        $this->assertSame([$this->k, $this->y, $this->yOfficer], [(int) $row['owner_kingdom_id'], (int) $row['owner_park_id'], (int) $row['uploader_id']]);
+        $this->assertSame('amr-1.0', $row['release_version']);
+        $this->assertSame(1, (int) $row['credit_required']);
+        $this->assertSame('Lens of ' . $this->marker, $row['photographer_credit']);
+        $this->assertSame([24, 16], [(int) $row['width'], (int) $row['height']]);
+        $this->assertEqualsWithDelta(0.25, (float) $row['focal_x'], 0.0001);
+        $this->assertEqualsWithDelta(0.75, (float) $row['focal_y'], 0.0001);
+        $this->assertSame('active', $row['status']);
+        $this->assertNotNull((new ImpMedia())->path($row['file_key'], 'master'));
+
+        $got = $this->photos->get($id, $this->k, $this->y);
+        $this->assertNotNull($got);
+        $this->assertSame(['melee', 'tg-' . $this->marker], $got['Tags']);
+        $this->assertSame('p' . $this->y, $got['OwnerToken']);
+        $this->assertTrue($got['CanEdit']);
+        $this->assertTrue($got['CanManage']);
+        $this->assertSame('Lens of ' . $this->marker, $got['Credit']);
+        $this->assertTrue($got['CreditRequired']);
+        $this->assertCount(1, $got['Reach']);
+    }
+
+    public function test_create_requires_all_attestations(): void
+    {
+        $r = $this->create($this->yOfficer, $this->k, $this->y, [
+            'Attest' => ['permission' => true, 'consent' => true, 'no_minors' => true, 'release' => false],
+        ]);
+        $this->assertSame(1, $r['Status']);
+        $this->assertSame('Confirm all four statements to upload.', $r['Error']);
+
+        $r = $this->create($this->yOfficer, $this->k, $this->y, [
+            'Attest' => ['permission' => true, 'consent' => true, 'release' => true],
+        ]);
+        $this->assertSame('Confirm all four statements to upload.', $r['Error']);
+        $this->assertSame(0, $this->photoCount());
+    }
+
+    public function test_title_and_credit_choice_required(): void
+    {
+        $this->assertSame('Add a title.', $this->create($this->yOfficer, $this->k, $this->y, ['Title' => '   '])['Error']);
+        $in = $this->input();
+        unset($in['CreditRequired']);
+        $this->photos->setActor($this->yOfficer);
+        $r = $this->photos->create($this->k, $this->y, $in, $this->jpeg(), 'image/jpeg');
+        $this->assertSame(1, $r['Status']);
+        $this->assertSame('Choose whether credit is required.', $r['Error']);
+        $this->assertSame(0, $this->photoCount());
+    }
+
+    public function test_not_uploader_requires_credit(): void
+    {
+        $r = $this->create($this->yOfficer, $this->k, $this->y, ['PhotographerIsUploader' => false, 'PhotographerCredit' => '  ']);
+        $this->assertSame(1, $r['Status']);
+        $this->assertSame("Enter the photographer's name or handle.", $r['Error']);
+        $this->assertSame(0, $this->photoCount());
+    }
+
+    public function test_uploader_credit_defaults_to_persona(): void
+    {
+        $id = $this->createOk($this->yOfficer, $this->k, $this->y, ['PhotographerIsUploader' => true, 'PhotographerCredit' => '']);
+        $row = $this->dbRow($id);
+        $this->assertSame('T11SHARE impPhYO', $row['photographer_credit']);
+        $this->assertSame(1, (int) $row['photographer_is_uploader']);
+    }
+
+    public function test_member_of_disabled_scope_denied(): void
+    {
+        $r = $this->create($this->dOfficer, $this->d, 0);
+        $this->assertSame(3, $r['Status']);
+
+        $r = $this->create($this->nobody, $this->k, $this->y);
+        $this->assertSame(3, $r['Status']);
+
+        // A member at [K,0] may upload there.
+        $this->createOk($this->member, $this->k, 0, ['CreditRequired' => false]);
+        $this->assertSame(1, $this->photoCount());
+    }
+
+    public function test_bad_image_leaves_no_row(): void
+    {
+        $f = tempnam(sys_get_temp_dir(), 'impp');
+        file_put_contents($f, 'not an image');
+        $this->tmp[] = $f;
+        $this->photos->setActor($this->yOfficer);
+        $r = $this->photos->create($this->k, $this->y, $this->input(), $f, 'image/jpeg');
+        $this->assertSame(1, $r['Status']);
+        $this->assertSame(0, $this->photoCount());
+    }
+
+    public function test_visibility_flows_down_not_up(): void
+    {
+        $kPhoto = $this->createOk($this->kOfficer, $this->k, 0);
+        $yPhoto = $this->createOk($this->yOfficer, $this->k, $this->y);
+
+        $this->assertTrue($this->photos->isVisible($kPhoto, $this->k, $this->y));
+        $this->assertTrue($this->photos->isVisible($kPhoto, $this->k, 0));
+        $this->assertFalse($this->photos->isVisible($kPhoto, 0, 0));
+
+        $this->assertTrue($this->photos->isVisible($yPhoto, $this->k, $this->y));
+        $this->assertFalse($this->photos->isVisible($yPhoto, $this->k, $this->z));
+        $this->assertFalse($this->photos->isVisible($yPhoto, $this->k, 0));
+
+        $this->photos->setActor($this->kOfficer);
+        $this->assertNull($this->photos->get($yPhoto, $this->k, $this->z));
+        $this->assertNotNull($this->photos->get($kPhoto, $this->k, $this->z));
+
+        $zIds = $this->ids($this->photos->search($this->k, $this->z, []));
+        $this->assertContains($kPhoto, $zIds);
+        $this->assertNotContains($yPhoto, $zIds);
+        $this->assertNotContains($kPhoto, $this->ids($this->photos->search(0, 0, [])));
+    }
+
+    public function test_approved_share_places_photo(): void
+    {
+        $yPhoto = $this->createOk($this->yOfficer, $this->k, $this->y);
+        $this->assertSame([[$this->k, $this->y]], $this->photos->placements($yPhoto));
+        $this->assertFalse($this->photos->isVisible($yPhoto, $this->d, 0));
+
+        $share = $this->pdo->prepare('INSERT INTO ' . DB_PREFIX . 'imp_share
+            (imp_photo_id, target_kingdom_id, status, requested_by, requested_at) VALUES (?, ?, ?, ?, NOW())');
+        $share->execute([$yPhoto, $this->d, 'pending', $this->yOfficer]);
+        $this->assertFalse($this->photos->isVisible($yPhoto, $this->d, 0));
+        $share->execute([$yPhoto, $this->d, 'approved', $this->yOfficer]);
+
+        $this->assertSame([[$this->k, $this->y], [$this->d, 0]], $this->photos->placements($yPhoto));
+        $this->assertTrue($this->photos->isVisible($yPhoto, $this->d, 0));
+        $this->assertContains($yPhoto, $this->ids($this->photos->search($this->d, 0, [])));
+
+        $this->photos->setActor($this->dOfficer);
+        $got = $this->photos->get($yPhoto, $this->d, 0);
+        $this->assertNotNull($got);
+        $this->assertCount(2, $got['Reach']);
+        $this->assertTrue($got['CanManage'], 'a manager of an approved placement manages the photo');
+    }
+
+    public function test_release_terms_immutable(): void
+    {
+        $id = $this->createOk($this->yOfficer, $this->k, $this->y, ['CreditRequired' => true]);
+        $this->photos->setActor($this->yOfficer);
+        $r = $this->photos->update($id, [
+            'CreditRequired' => false,
+            'ReleaseVersion' => 'cc0',
+            'PhotographerCredit' => 'Someone else',
+            'Title' => 'Renamed ' . $this->marker,
+            'Description' => 'New words',
+            'Tags' => ['archery'],
+            'FocalX' => 0.1,
+            'FocalY' => 0.9,
+        ]);
+        $this->assertSame(0, $r['Status'], (string) ($r['Error'] ?? ''));
+
+        $row = $this->dbRow($id);
+        $this->assertSame(1, (int) $row['credit_required']);
+        $this->assertSame('amr-1.0', $row['release_version']);
+        $this->assertSame('Lens of ' . $this->marker, $row['photographer_credit']);
+        $this->assertSame('Renamed ' . $this->marker, $row['title']);
+        $this->assertSame('New words', $row['description']);
+        $this->assertEqualsWithDelta(0.1, (float) $row['focal_x'], 0.0001);
+        $this->assertSame(['archery'], $this->photos->get($id, $this->k, $this->y)['Tags']);
+    }
+
+    public function test_update_permissions(): void
+    {
+        $id = $this->createOk($this->yOfficer, $this->k, $this->y);
+
+        $this->photos->setActor($this->nobody);
+        $this->assertSame(3, $this->photos->update($id, ['Title' => 'x'])['Status']);
+        $this->photos->setActor($this->member);
+        $this->assertSame(3, $this->photos->update($id, ['Title' => 'x'])['Status']);
+
+        // The kingdom officer manages park Y through HasAuthority's climb.
+        $this->photos->setActor($this->kOfficer);
+        $this->assertSame(0, $this->photos->update($id, ['Title' => 'By K ' . $this->marker])['Status']);
+        $this->assertSame('Add a title.', $this->photos->update($id, ['Title' => ''])['Error']);
+        $this->assertSame('By K ' . $this->marker, $this->dbRow($id)['title']);
+    }
+
+    public function test_search_filters(): void
+    {
+        $park = $this->createOk($this->yOfficer, $this->k, $this->y, [
+            'Title' => 'Archers ' . $this->marker, 'Tags' => ['zz-' . $this->marker], 'PhotographerCredit' => 'Hawk',
+        ]);
+        $kingdom = $this->createOk($this->kOfficer, $this->k, 0, [
+            'Title' => 'Court', 'Description' => '', 'Tags' => [], 'CreditRequired' => false,
+            'PhotographerCredit' => 'Shutter ' . $this->marker,
+        ]);
+        $plain = $this->createOk($this->kOfficer, $this->k, 0, ['Title' => 'Feast hall', 'Tags' => ['feast'], 'PhotographerCredit' => 'Owl']);
+
+        $s = fn (array $f): array => $this->ids($this->photos->search($this->k, $this->y, $f));
+
+        $this->assertEqualsCanonicalizing([$park, $kingdom, $plain], array_intersect($s([]), [$park, $kingdom, $plain]));
+
+        // q matches title, tag and credit.
+        $this->assertEqualsCanonicalizing([$park, $kingdom], $s(['q' => $this->marker]));
+        $this->assertSame([$park], $s(['q' => 'Archers ' . $this->marker]));
+        $this->assertSame([$park], $s(['q' => 'zz-' . $this->marker]));
+        $this->assertSame([$kingdom], $s(['q' => 'Shutter ' . $this->marker]));
+
+        $this->assertSame([$park], $s(['tags' => ['zz-' . $this->marker]]));
+        $this->assertSame([$plain], array_values(array_intersect($s(['tags' => ['feast'], 'q' => 'Feast hall']), [$park, $kingdom, $plain])));
+
+        $this->assertSame([$kingdom], $s(['q' => $this->marker, 'credit' => 'optional']));
+        $this->assertSame([$park], $s(['q' => $this->marker, 'credit' => 'required']));
+
+        // level=park returns only park-owned photos.
+        $parkLevel = $this->photos->search($this->k, $this->y, ['level' => 'park']);
+        $this->assertContains($park, $this->ids($parkLevel));
+        $this->assertNotContains($kingdom, $this->ids($parkLevel));
+        foreach ($parkLevel['Photos'] as $p) {
+            $this->assertStringStartsWith('p', $p['OwnerToken']);
+        }
+        $this->assertEqualsCanonicalizing([$kingdom, $plain], array_values(array_intersect($s(['level' => 'kingdom']), [$park, $kingdom, $plain])));
+
+        // mine returns only the actor's photos.
+        $this->photos->setActor($this->kOfficer);
+        $this->assertEqualsCanonicalizing([$kingdom, $plain], $s(['mine' => true]));
+        $this->photos->setActor($this->yOfficer);
+        $this->assertSame([$park], $s(['mine' => true]));
+
+        // Newest first, paging and totals.
+        $all = $this->photos->search($this->k, $this->y, ['mine' => false, 'q' => '']);
+        $this->assertGreaterThanOrEqual(3, $all['Total']);
+        $first = $this->photos->search($this->k, $this->y, ['tags' => ['melee', 'feast']], 1, 1);
+        $this->assertSame(0, $first['Total'], 'every listed tag must match');
+        $this->photos->setActor($this->kOfficer);
+        $page1 = $this->photos->search($this->k, $this->y, ['mine' => true], 1, 1);
+        $page2 = $this->photos->search($this->k, $this->y, ['mine' => true], 2, 1);
+        $this->assertSame(2, $page1['Total']);
+        $this->assertSame(2, $page2['Total']);
+        $this->assertSame([$plain], $this->ids($page1));
+        $this->assertSame([$kingdom], $this->ids($page2));
+        $this->assertSame(2, $this->photos->search($this->k, $this->y, ['mine' => true], 5, 1)['Total']);
+    }
+
+    public function test_search_q_is_literal(): void
+    {
+        $this->createOk($this->yOfficer, $this->k, $this->y);
+        $this->assertSame([], $this->photos->search($this->k, $this->y, ['q' => '%' . $this->marker . '%x'])['Photos']);
+    }
+
+    public function test_hidden_excluded_from_search(): void
+    {
+        $id = $this->createOk($this->yOfficer, $this->k, $this->y);
+        $this->assertContains($id, $this->ids($this->photos->search($this->k, $this->y, ['q' => $this->marker])));
+
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "imp_photo SET status = 'hidden' WHERE imp_photo_id = " . $id);
+
+        $this->assertSame([], $this->ids($this->photos->search($this->k, $this->y, ['q' => $this->marker])));
+        $this->assertFalse($this->photos->isVisible($id, $this->k, $this->y));
+        $this->assertTrue($this->photos->isVisible($id, $this->k, $this->y, true));
+
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "imp_photo SET status = 'removed' WHERE imp_photo_id = " . $id);
+        $this->assertFalse($this->photos->isVisible($id, $this->k, $this->y, true));
+    }
+}
