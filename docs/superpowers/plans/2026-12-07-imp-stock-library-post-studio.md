@@ -94,7 +94,7 @@
 | `tools/ork-db/manifests/migration-classification.json5` | Classification entry |
 | `nginx.ork3.config` | Deny direct web access to `/assets/imp/` |
 | `.gitignore`, `assets/imp/.gitkeep` | Storage dir |
-| `system/lib/ork3/trait.ImpDb.php` | Shared DB helpers + envelopes (not auto-registered) |
+| `system/lib/ork3/imp_db.php` | Shared DB helpers + envelopes (not auto-registered) |
 | `system/lib/ork3/class.ImpAccess.php` | Scopes, ancestors, roles, enable flag, memberships |
 | `system/lib/ork3/class.ImpTag.php` | Tag normalize/suggest/attach + admin rename/merge/delete |
 | `system/lib/ork3/class.ImpMedia.php` | GD decode/orient/re-encode, renditions, paths, delete |
@@ -161,7 +161,7 @@ Commands used throughout:
 ### Task 2: Shared trait + ImpAccess (scopes, roles, enable, members)
 
 **Files:**
-- Create: `system/lib/ork3/trait.ImpDb.php`, `system/lib/ork3/class.ImpAccess.php`, `tests/Support/ImpOrgFixture.php`, `tests/Integration/ImpAccessTest.php`, `tests/Unit/ImpPureTest.php`
+- Create: `system/lib/ork3/imp_db.php`, `system/lib/ork3/class.ImpAccess.php`, `tests/Support/ImpOrgFixture.php`, `tests/Integration/ImpAccessTest.php`, `tests/Unit/ImpPureTest.php`
 
 **Interfaces:**
 - `trait ImpDb` provides:
@@ -172,7 +172,7 @@ Commands used throughout:
   - `private function ok(array $p = []): array`, `private function fail(string $e): array`, `private function denied(string $e = 'Not permitted.'): array`
   - `private function audit(string $action, array $params, string $entity, int $id, $prior = null, $post = null): void`, which calls `Ork3::$Lib->dangeraudit->audit('Imp::' . $action, $params + ['by_whom_id' => $this->actor], $entity, $id, $prior, $post)`
   - Constructor body for using classes: `global $DB; $this->db = $DB;`
-  - Each `class.Imp*.php` does `require_once __DIR__ . '/trait.ImpDb.php';`.
+  - Each `class.Imp*.php` does `require_once __DIR__ . '/imp_db.php';`.
 - `class ImpAccess` (`Ork3::$Lib->impaccess`):
   - `public static function parseScope(string $token): ?array` takes `'a'|'k12'|'p34'` and returns `['type'=>'amtgard'|'kingdom'|'park','id'=>int]`, or null. This is the route token only; resolve it with `resolveScope`.
   - `public static function scopeToken(int $k, int $p): string`
