@@ -1692,6 +1692,55 @@ html[data-theme="dark"] .imp-size-opt input:checked ~ .imp-size-thumb .imp-size-
 .imp-export-hint { margin: -2px 0 2px; font-size: 12px; line-height: 1.4; text-align: center !important; color: var(--ork-text-muted); }
 .imp-font-sample { font-size: 16px; line-height: 1.25; color: var(--ork-text); }
 
+/* Layout picker: a grid of mini diagrams (photo outline, colour fill, shield). */
+.imp-layout-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+}
+.imp-layout-opt { position: relative; display: block; }
+.imp-layout-opt input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.imp-layout-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    min-height: 64px;
+    padding: 8px 4px 6px;
+    border: 1px solid var(--ork-input-border);
+    border-radius: 6px;
+    background: var(--ork-card-bg);
+    color: var(--ork-text-secondary);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.25;
+    text-align: center;
+    cursor: pointer;
+    box-sizing: border-box;
+}
+.imp-layout-card:hover { border-color: var(--rp-border-strong); color: var(--ork-text); }
+.imp-layout-opt input:checked + .imp-layout-card { border-color: var(--imp-btn-bg); box-shadow: inset 0 0 0 1px var(--imp-btn-bg); color: var(--ork-text); }
+.imp-layout-opt input:focus-visible + .imp-layout-card { outline: 2px solid var(--imp-focus); outline-offset: 2px; }
+html[data-theme="dark"] .imp-layout-opt input:checked + .imp-layout-card { border-color: var(--imp-focus); box-shadow: inset 0 0 0 1px var(--imp-focus); }
+.imp-layout-icon { display: block; color: var(--imp-btn-bg); }
+html[data-theme="dark"] .imp-layout-icon { color: var(--imp-focus); }
+.imp-li-photo { fill: var(--ork-bg-inset); stroke: var(--ork-text-muted); stroke-width: 1; }
+.imp-li-fill { fill: currentColor; }
+.imp-li-tint { fill: currentColor; opacity: 0.35; }
+.imp-li-ink { fill: var(--ork-card-bg); }
+.imp-li-rule { fill: none; stroke: var(--ork-card-bg); stroke-width: 0.8; }
+.imp-li-shield { fill: var(--ork-text-secondary); stroke: var(--ork-card-bg); stroke-width: 0.6; }
+
+/* The text fields a layout uses. */
+.imp-fields { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
+.imp-fields[hidden] { display: none; }
+.imp-field { display: flex; flex-direction: column; gap: 3px; }
+.imp-field[hidden] { display: none; }
+.imp-field label { font-size: 12px; font-weight: 600; color: var(--ork-text-secondary); }
+.imp-field .imp-input { min-height: 36px; font-size: 13px; }
+.imp-wordmark-preview { color: var(--ork-text-muted); }
+.imp-pop .imp-hint.imp-hint-after { margin: -2px 0 6px 28px; }
+
 .imp-credit-lock {
     display: inline-flex;
     align-items: flex-start;
@@ -1810,6 +1859,7 @@ html[data-theme="dark"] .imp-size-opt input:checked ~ .imp-size-thumb .imp-size-
     .imp-color,
     .imp-event-opt { min-height: 44px; }
     .imp-font-opt { min-height: 44px; padding: 4px 0; }
+    .imp-field .imp-input { min-height: 44px; }
     .imp-color { height: 44px; }
     .imp-range input[type="range"] { min-height: 44px; }
 }
@@ -1932,6 +1982,8 @@ html[data-theme="dark"] .imp-size-opt input:checked ~ .imp-size-thumb .imp-size-
     .imp-color { height: 44px; width: 64px; }
     .imp-range input[type="range"] { min-height: 44px; }
     .imp-event-opt { min-height: 44px; }
+    .imp-field .imp-input { min-height: 44px; font-size: 16px; }
+    .imp-layout-grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
     .imp-caption-row .imp-btn { min-height: 44px; }
 }
 

@@ -84,10 +84,12 @@ test('frameLayout: no credit, no badge, no title', () => {
   assert.ok(B.banner && B.title && B.title.lines.length === 0);
 });
 
-test('frameLayout: the banner grows to hold a two-line title and a wrapped credit', () => {
+test('frameLayout: the band holds a two-line title and a wrapped credit (fixed height, grown only past it)', () => {
   const a = C.frameLayout('ig_square', 'banner_left', { title: 'Ditch', credit: 'Photo: X', side: 'left', badge: null }, measure);
   const b = C.frameLayout('ig_square', 'banner_left', { title: TITLE, credit: CREDIT, side: 'left', badge: null }, measure);
-  assert.ok(b.banner.h > a.banner.h);
+  assert.ok(b.banner.h >= a.banner.h);
+  assert.equal(b.title.lines.length, 2);
+  assert.ok(b.credit.box.y + b.credit.box.h <= b.banner.y1 && b.title.box.y >= b.banner.y0);
 });
 
 test('contrastRatio and readableText: light fills get dark text, dark fills white', () => {

@@ -4,14 +4,15 @@
  *
  * One on-canvas editor: a filmstrip of the library at the left, the canvas in
  * the middle, and the editing tools in a sticky right sidebar (Size, Look,
- * Frame, Font, Banner color and, for kingdoms and parks, "Make a post for…",
+ * Layout, Shield, Look, Font, Banner color, Border and, for kingdoms and parks, "Make a post for…",
  * each opening in place, one at a time) with Download, Download all sizes and
  * Share pinned at its foot. Under 960px the filmstrip folds into a row above
  * the canvas; on a phone the sidebar becomes a bottom sheet. imp-studio.js
  * draws everything; this template is the frame and the tool panels.
  *
  * Page data: $Photo (ImpPhoto::get payload or null), $EventId, $Badge
- * (root-relative heraldry URL), $UpcomingEvents ([{id, name, date}]).
+ * (root-relative heraldry URL), $UpcomingEvents ([{id, name, date, place}]),
+ * $Wordmark (['Rank' => 'Barony of', 'Name' => 'Ambient Forest']).
  */
 $impTab = 'studio';
 include __DIR__ . '/Imp_header.tpl';
@@ -40,6 +41,10 @@ $impConfig = [
         'Status'         => (string) $impPhoto['Status'],
     ],
     'badge'      => (string) ($Badge ?? $impPhoenix),
+    'wordmark'   => [
+        'rank' => (string) ($Wordmark['Rank'] ?? ''),
+        'name' => (string) ($Wordmark['Name'] ?? $ImpScope['name']),
+    ],
     'phoenix'    => $impPhoenix,
     'events'     => $impIsAmtgard ? null : $impEvents,
     'eventId'    => (int) ($EventId ?? 0),
@@ -70,7 +75,7 @@ $impConfig = [
                          aria-label="Banner title" spellcheck="true" hidden></div>
                     <div class="imp-canvas-busy" id="imp-canvas-busy" hidden><i class="fas fa-spinner" aria-hidden="true"></i></div>
                 </div>
-                <p class="imp-canvas-hint" id="imp-canvas-hint" hidden>Drag to move the photo, scroll or pinch to zoom. Tap the title to change it, or the badge to move it to the other side.</p>
+                <p class="imp-canvas-hint" id="imp-canvas-hint" hidden>Drag to move the photo, scroll or pinch to zoom. Tap the title to change it, or the shield to move it to the other side.</p>
                 <div class="imp-empty" id="imp-stage-empty">
                     <i class="fas fa-image" aria-hidden="true"></i>
                     <p>Pick a photo from the strip to start your post.</p>
@@ -99,6 +104,108 @@ $impConfig = [
                             <legend class="imp-pop-title">Size</legend>
                             <div class="imp-pop-list" id="imp-size-list"></div>
                         </fieldset>
+                    </div>
+                </div>
+
+                <div class="imp-tool">
+                    <button type="button" class="imp-tool-btn" id="imp-t-layout" aria-expanded="false" aria-controls="imp-p-layout">
+                        <i class="fas fa-table-cells-large" aria-hidden="true"></i><span class="imp-tool-name">Layout</span><span class="imp-tool-val" id="imp-v-layout"></span><i class="fas fa-chevron-down imp-tool-chev" aria-hidden="true"></i>
+                    </button>
+                    <div class="imp-pop" id="imp-p-layout" role="group" aria-label="Layout" hidden>
+                        <fieldset class="imp-fieldset">
+                            <legend class="imp-pop-title">Layout</legend>
+                            <div class="imp-layout-grid" id="imp-layout-grid"></div>
+                        </fieldset>
+                        <div class="imp-fields" id="imp-fields">
+                            <div class="imp-field" data-field="rank">
+                                <label for="imp-f-rank">Rank or title line</label>
+                                <input type="text" class="imp-input" id="imp-f-rank" maxlength="60" placeholder="Sir, Dame, Squire&hellip;" autocomplete="off">
+                            </div>
+                            <div class="imp-field" data-field="name">
+                                <label for="imp-f-name">Name</label>
+                                <input type="text" class="imp-input" id="imp-f-name" maxlength="120" autocomplete="off">
+                            </div>
+                            <div class="imp-field" data-field="award">
+                                <label for="imp-f-award">Award</label>
+                                <input type="text" class="imp-input" id="imp-f-award" maxlength="80" placeholder="Knight of the Flame" autocomplete="off">
+                            </div>
+                            <div class="imp-field" data-field="subtitle">
+                                <label for="imp-f-subtitle">Subtitle</label>
+                                <input type="text" class="imp-input" id="imp-f-subtitle" maxlength="100" autocomplete="off">
+                            </div>
+                            <div class="imp-field" data-field="date">
+                                <label for="imp-f-date">Date</label>
+                                <input type="date" class="imp-input" id="imp-f-date">
+                            </div>
+                            <div class="imp-field" data-field="place">
+                                <label for="imp-f-place">Place</label>
+                                <input type="text" class="imp-input" id="imp-f-place" maxlength="80" autocomplete="off">
+                            </div>
+                        </div>
+                        <fieldset class="imp-fieldset" id="imp-band-row">
+                            <legend class="imp-pop-sub">Band height</legend>
+                            <div class="imp-segment">
+                                <label class="imp-seg"><input type="radio" name="imp-band" value="S"><span>Small</span></label>
+                                <label class="imp-seg"><input type="radio" name="imp-band" value="M" checked><span>Medium</span></label>
+                                <label class="imp-seg"><input type="radio" name="imp-band" value="L"><span>Large</span></label>
+                            </div>
+                        </fieldset>
+                        <div class="imp-pop-sep"></div>
+                        <div id="imp-credit-ctl"></div>
+                        <div class="imp-pop-actions">
+                            <button type="button" class="imp-btn imp-btn-secondary" id="imp-edit-title"><i class="fas fa-pen" aria-hidden="true"></i>Edit the title</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="imp-tool">
+                    <button type="button" class="imp-tool-btn" id="imp-t-shield" aria-expanded="false" aria-controls="imp-p-shield">
+                        <i class="fas fa-shield-halved" aria-hidden="true"></i><span class="imp-tool-name">Shield</span><span class="imp-tool-val" id="imp-v-shield"></span><i class="fas fa-chevron-down imp-tool-chev" aria-hidden="true"></i>
+                    </button>
+                    <div class="imp-pop" id="imp-p-shield" role="group" aria-label="Shield" hidden>
+                        <p class="imp-pop-title">Shield</p>
+                        <fieldset class="imp-fieldset">
+                            <legend class="imp-pop-sub">Size</legend>
+                            <div class="imp-segment">
+                                <label class="imp-seg"><input type="radio" name="imp-sh-size" value="S"><span>Small</span></label>
+                                <label class="imp-seg"><input type="radio" name="imp-sh-size" value="M" checked><span>Medium</span></label>
+                                <label class="imp-seg"><input type="radio" name="imp-sh-size" value="L"><span>Large</span></label>
+                            </div>
+                        </fieldset>
+                        <fieldset class="imp-fieldset" id="imp-sh-place-row">
+                            <legend class="imp-pop-sub">Placement</legend>
+                            <div class="imp-segment">
+                                <label class="imp-seg"><input type="radio" name="imp-sh-place" value="band" checked><span>On the band</span></label>
+                                <label class="imp-seg"><input type="radio" name="imp-sh-place" value="break"><span>Rising above</span></label>
+                                <label class="imp-seg"><input type="radio" name="imp-sh-place" value="corner"><span>Corner</span></label>
+                            </div>
+                        </fieldset>
+                        <fieldset class="imp-fieldset">
+                            <legend class="imp-pop-sub">Backing</legend>
+                            <div class="imp-segment">
+                                <label class="imp-seg"><input type="radio" name="imp-sh-back" value="none" checked><span>None</span></label>
+                                <label class="imp-seg"><input type="radio" name="imp-sh-back" value="ring"><span>Ring</span></label>
+                                <label class="imp-seg"><input type="radio" name="imp-sh-back" value="disc"><span>Disc</span></label>
+                                <label class="imp-seg"><input type="radio" name="imp-sh-back" value="plate"><span>Plate</span></label>
+                            </div>
+                        </fieldset>
+                        <div class="imp-pop-row" id="imp-sh-color-row" hidden>
+                            <label for="imp-sh-color">Backing color</label>
+                            <input type="color" class="imp-color" id="imp-sh-color" value="#ffffff">
+                        </div>
+                        <fieldset class="imp-fieldset">
+                            <legend class="imp-pop-sub">Shadow</legend>
+                            <div class="imp-segment">
+                                <label class="imp-seg"><input type="radio" name="imp-sh-shadow" value="off"><span>Off</span></label>
+                                <label class="imp-seg"><input type="radio" name="imp-sh-shadow" value="soft"><span>Soft</span></label>
+                            </div>
+                        </fieldset>
+                        <div class="imp-pop-sep"></div>
+                        <label class="imp-check"><input type="checkbox" id="imp-show-name" checked><span>Show the group name<span class="imp-wordmark-preview" id="imp-wordmark-preview"></span></span></label>
+                        <p class="imp-hint imp-hint-after">Turn it off when the heraldry already carries the name.</p>
+                        <div class="imp-pop-actions">
+                            <button type="button" class="imp-btn imp-btn-secondary" id="imp-flip-badge"><i class="fas fa-right-left" aria-hidden="true"></i>Move the shield</button>
+                        </div>
                     </div>
                 </div>
 
@@ -133,27 +240,6 @@ $impConfig = [
                             <input type="range" id="imp-contrast" min="-50" max="50" step="1" value="0">
                         </div>
                         <button type="button" class="imp-btn imp-btn-secondary imp-pop-reset" id="imp-look-reset">Reset the look</button>
-                    </div>
-                </div>
-
-                <div class="imp-tool">
-                    <button type="button" class="imp-tool-btn" id="imp-t-frame" aria-expanded="false" aria-controls="imp-p-frame">
-                        <i class="fas fa-panorama" aria-hidden="true"></i><span class="imp-tool-name">Frame</span><span class="imp-tool-val" id="imp-v-frame"></span><i class="fas fa-chevron-down imp-tool-chev" aria-hidden="true"></i>
-                    </button>
-                    <div class="imp-pop" id="imp-p-frame" role="group" aria-label="Frame" hidden>
-                        <fieldset class="imp-fieldset">
-                            <legend class="imp-pop-title">Frame</legend>
-                            <label class="imp-check"><input type="radio" name="imp-frame" value="banner_left" checked><span>Banner, badge on the left</span></label>
-                            <label class="imp-check"><input type="radio" name="imp-frame" value="banner_crest_right"><span>Banner, crest rising on the right</span></label>
-                            <label class="imp-check"><input type="radio" name="imp-frame" value="watermark"><span>Badge watermark</span></label>
-                            <label class="imp-check"><input type="radio" name="imp-frame" value="none"><span>No frame</span></label>
-                        </fieldset>
-                        <div class="imp-pop-sep"></div>
-                        <div id="imp-credit-ctl"></div>
-                        <div class="imp-pop-actions">
-                            <button type="button" class="imp-btn imp-btn-secondary" id="imp-edit-title"><i class="fas fa-pen" aria-hidden="true"></i>Edit the title</button>
-                            <button type="button" class="imp-btn imp-btn-secondary" id="imp-flip-badge"><i class="fas fa-right-left" aria-hidden="true"></i>Move the badge</button>
-                        </div>
                     </div>
                 </div>
 
@@ -200,6 +286,31 @@ $impConfig = [
                     </div>
                 </div>
 
+                <div class="imp-tool">
+                    <button type="button" class="imp-tool-btn" id="imp-t-border" aria-expanded="false" aria-controls="imp-p-border">
+                        <i class="fas fa-vector-square" aria-hidden="true"></i><span class="imp-tool-name">Border</span><span class="imp-tool-val" id="imp-v-border"></span><i class="fas fa-chevron-down imp-tool-chev" aria-hidden="true"></i>
+                    </button>
+                    <div class="imp-pop" id="imp-p-border" role="group" aria-label="Border" hidden>
+                        <fieldset class="imp-fieldset">
+                            <legend class="imp-pop-title">Border</legend>
+                            <div class="imp-segment">
+                                <label class="imp-seg"><input type="radio" name="imp-border" value="none" checked><span>None</span></label>
+                                <label class="imp-seg"><input type="radio" name="imp-border" value="keyline"><span>Thin line</span></label>
+                                <label class="imp-seg"><input type="radio" name="imp-border" value="double"><span>Double line</span></label>
+                                <label class="imp-seg"><input type="radio" name="imp-border" value="mat"><span>Mat</span></label>
+                            </div>
+                        </fieldset>
+                        <fieldset class="imp-fieldset" id="imp-border-color-row" hidden>
+                            <legend class="imp-pop-sub">Color</legend>
+                            <div class="imp-segment">
+                                <label class="imp-seg"><input type="radio" name="imp-border-color" value="banner" checked><span>Banner color</span></label>
+                                <label class="imp-seg"><input type="radio" name="imp-border-color" value="white"><span>White</span></label>
+                                <label class="imp-seg"><input type="radio" name="imp-border-color" value="black"><span>Black</span></label>
+                            </div>
+                        </fieldset>
+                    </div>
+                </div>
+
                 <?php if (!$impIsAmtgard): ?>
                 <div class="imp-tool">
                     <button type="button" class="imp-tool-btn" id="imp-t-event" aria-expanded="false" aria-controls="imp-p-event">
@@ -207,7 +318,7 @@ $impConfig = [
                     </button>
                     <div class="imp-pop" id="imp-p-event" role="group" aria-label="Make a post for an event" hidden>
                         <p class="imp-pop-title">Make a post for&hellip;</p>
-                        <p class="imp-hint">Puts the event and its date in the banner title.</p>
+                        <p class="imp-hint">Puts the event's name, date and place on the post.</p>
                         <div class="imp-pop-list" id="imp-event-list"></div>
                     </div>
                 </div>

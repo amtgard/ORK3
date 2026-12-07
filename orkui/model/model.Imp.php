@@ -93,6 +93,13 @@ class Model_Imp extends Model
         return $this->access()->members($k, $p);
     }
 
+    /** The studio's group lockup lines: ['Rank' => 'Barony of', 'Name' => 'Ambient Forest'] ('' rank for Amtgard). */
+    public function access_wordmark(int $k, int $p): array
+    {
+        $r = $this->access()->wordmark($k, $p);
+        return (int) $r['Status'] === 0 ? ['Rank' => (string) $r['Rank'], 'Name' => (string) $r['Name']] : ['Rank' => '', 'Name' => ''];
+    }
+
     // -----------------------------------------------------------------------
     // ImpTag — vocabulary and admin operations
     // -----------------------------------------------------------------------

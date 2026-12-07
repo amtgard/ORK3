@@ -174,10 +174,17 @@ class Controller_Imp extends Controller
                 if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
                     continue;
                 }
-                $events[] = ['id' => (int) $e['EventId'], 'name' => (string) $e['Name'], 'date' => $date];
+                // The place line: the host park, else the occurrence's city and province.
+                $place = trim((string) ($e['AtParkName'] ?? ''));
+                if ($place === '') {
+                    $place = implode(', ', array_filter([trim((string) ($e['City'] ?? '')), trim((string) ($e['Province'] ?? ''))], 'strlen'));
+                }
+                $events[] = ['id' => (int) $e['EventId'], 'name' => (string) $e['Name'], 'date' => $date, 'place' => $place];
             }
         }
         $this->data['UpcomingEvents'] = $events;
+        // The group lockup beside the badge: rank line + name line.
+        $this->data['Wordmark'] = $this->Imp->access_wordmark($k, $p);
     }
 
     /**

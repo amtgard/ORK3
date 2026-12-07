@@ -351,6 +351,91 @@ class ImpAccess
         ], $rows);
     }
 
+    // -----------------------------------------------------------------------
+    // Wordmark: the scope's name as the studio's group lockup sets it
+    // -----------------------------------------------------------------------
+
+    /** Rank words a kingdom-level name can carry (as ScrollText::KINGDOM_RANKS). */
+    private const WORDMARK_KINGDOM_RANKS = 'Kingdom|Empire|Principality|Grand Duchy|Duchy|Freeholds|Confederacy';
+
+    /**
+     * The scope's group name in two lines: a rank line ("Kingdom of", "Barony of
+     * the", or '' when the name already says it) and the name line.
+     *   Amtgard -> ['', 'AMTGARD'].
+     *   Kingdom/principality: a stored "The Kingdom of Crystal Groves" splits into
+     *     'Kingdom of' + 'Crystal Groves'; a name with no rank phrase takes
+     *     'Kingdom of' (or 'Principality of' when it has a parent kingdom), unless
+     *     it already names a rank word ("The Celestial Kingdom" stays whole).
+     *   Park: its ork_parktitle title ("Barony", "Shire", "Grand Duchy", ...)
+     *     + ' of' + the park name; '' when the name already holds the title
+     *     ("Daemon Shire") or the title is the leaked "Inactive" status.
+     * A leading "The" moves to the end of the rank line ("Barony of the").
+     *
+     * @return array{Status:int, Error:string, Rank:string, Name:string}
+     */
+    public function wordmark(int $k, int $p): array
+    {
+        if ($k === 0 && $p === 0) {
+            return $this->ok(['Rank' => '', 'Name' => 'AMTGARD']);
+        }
+        $px = DB_PREFIX;
+        if ($p > 0) {
+            $r = $this->row(
+                "SELECT p.name, COALESCE(t.title, '') AS title
+                   FROM {$px}park p
+                   LEFT JOIN {$px}parktitle t ON t.parktitle_id = p.parktitle_id
+                  WHERE p.park_id = " . $p
+            );
+            if ($r === null) {
+                return $this->fail('Unknown scope.');
+            }
+            return $this->ok(self::wordmarkLines((string) $r['name'], (string) $r['title'], ''));
+        }
+        $r = $this->row("SELECT name, parent_kingdom_id FROM {$px}kingdom WHERE kingdom_id = " . $k);
+        if ($r === null) {
+            return $this->fail('Unknown scope.');
+        }
+        $fallback = (int) $r['parent_kingdom_id'] > 0 ? 'Principality' : 'Kingdom';
+        return $this->ok(self::wordmarkLines((string) $r['name'], '', $fallback));
+    }
+
+    /**
+     * Pure split of a stored name into rank and name lines.
+     * $title: the park's rank title ('' for kingdoms); $fallback: the kingdom-level
+     * rank to add when the name carries none ('' for parks).
+     *
+     * @return array{Rank:string, Name:string}
+     */
+    public static function wordmarkLines(string $name, string $title, string $fallback): array
+    {
+        $name = trim((string) preg_replace('/\s+/u', ' ', $name));
+        $title = trim((string) preg_replace('/\s+/u', ' ', $title));
+        if (strcasecmp($title, 'inactive') === 0) {
+            $title = '';
+        }
+        $ranks = $title !== '' ? preg_quote($title, '/') : self::WORDMARK_KINGDOM_RANKS;
+        // "The Kingdom of the Wetlands" / "Shire of the West": the name carries its rank phrase.
+        if (preg_match('/^(?:(?:The|Þe)\s+)?(' . $ranks . ')\s+of\s+(?:(the)\s+)?(.+)$/iu', $name, $m) === 1) {
+            return ['Rank' => self::wordmarkRankCase($m[1]) . ' of' . ($m[2] !== '' ? ' the' : ''), 'Name' => $m[3]];
+        }
+        $rank = $title !== '' ? $title : $fallback;
+        // "Daemon Shire", "The Celestial Kingdom": the rank word is already in the name.
+        $words = $title !== '' ? preg_quote($title, '/') : self::WORDMARK_KINGDOM_RANKS;
+        if ($rank === '' || preg_match('/\b(?:' . $words . ')\b/iu', $name) === 1) {
+            return ['Rank' => '', 'Name' => $name];
+        }
+        if (preg_match('/^(?:The|Þe)\s+(.+)$/iu', $name, $m) === 1) {
+            return ['Rank' => self::wordmarkRankCase($rank) . ' of the', 'Name' => $m[1]];
+        }
+        return ['Rank' => self::wordmarkRankCase($rank) . ' of', 'Name' => $name];
+    }
+
+    /** "KINGDOM" / "grand duchy" -> "Kingdom" / "Grand Duchy" (the lockup sets it in small caps). */
+    private static function wordmarkRankCase(string $rank): string
+    {
+        return mb_convert_case(mb_strtolower($rank, 'UTF-8'), MB_CASE_TITLE, 'UTF-8');
+    }
+
     /** true when (k,p) names a real scope (park inside that kingdom), else a fail envelope. */
     private function validScope(int $k, int $p)
     {

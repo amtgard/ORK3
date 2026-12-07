@@ -30,12 +30,6 @@
         for (var i = 0; i < Core.SIZE_GROUPS.length; i++) if (Core.SIZE_GROUPS[i].key === g) return Core.SIZE_GROUPS[i].label;
         return g;
     }
-    var FRAMES = {
-        banner_left: 'Banner, badge left',
-        banner_crest_right: 'Banner, crest right',
-        watermark: 'Watermark',
-        none: 'No frame'
-    };
     var LOOKS = { none: 'Original', sepia: 'Sepia', bw: 'Black & white', tint: 'Tint' };
     // The union of the Scrollery's hands and signature hands
     // (system/lib/ork3/data/scroll-recipes.php) and the player-profile name
@@ -150,31 +144,50 @@
 
     // ---- state ----
 
+    // Runtime state (images, busy flags) lives on S; everything the user
+    // edits lives in S.doc, plain JSON-safe data, so it can be snapshotted
+    // and restored whole (docSnapshot / docRestore: the hook for undo/redo).
     var S = {
         photo: null,           // {PhotoId, Title, Credit, CreditRequired, FocalX, FocalY, Width, Height, Status}
         display: null,         // HTMLImageElement (display rendition)
         looked: null,          // canvas: display with the look applied (preview source)
         master: null,          // ImageBitmap|HTMLImageElement, loaded on the first export
         masterFor: 0,          // photo id the master belongs to
-        badge: null,           // {img, opaque}
-        size: 'ig_square',
-        crops: {},             // size key -> crop in master pixels
-        look: { kind: 'none', tint: '#3a6db5', strength: 1, brightness: 0, contrast: 0 },
-        frame: 'banner_left',  // the current size's frame (see frameFor)
-        frames: {},            // size key -> frame chosen on that size
-        lastFrame: 'banner_left',
-        side: { banner_left: 'left', banner_crest_right: 'right', watermark: 'right', none: 'right' },
-        font: 'open-sans',
-        fill: { mode: 'solid', c1: NAVY, c2: '#3a6db5', dir: 'across' },
-        credit: true,
-        title: '',
-        titleTouched: false,
+        badge: null,           // {img, opaque, flat}
         editing: false,
         busy: false,
-        lastLayout: null
+        lastLayout: null,      // the last frameLayout result drawn in the preview
+        doc: newDoc()
     };
+    function newDoc() {
+        return {
+            size: 'ig_square',
+            crops: {},             // size key -> crop in master pixels
+            look: { kind: 'none', tint: '#3a6db5', strength: 1, brightness: 0, contrast: 0 },
+            layouts: {},           // size key -> the layout chosen on that size
+            lastLayout: 'lower_third',
+            sides: {},             // layout -> 'left'|'right' once moved; until then automatic
+            shield: { size: 'M', placement: 'band', backing: 'none', color: '#ffffff', shadow: 'auto' },
+            showName: true,
+            band: 'M',
+            border: { style: 'none', color: 'banner' },
+            font: 'open-sans',
+            fill: { mode: 'solid', c1: NAVY, c2: '#3a6db5', dir: 'across' },
+            credit: true,
+            title: '',
+            titleTouched: false,
+            fields: { subtitle: '', place: '', date: '', rank: '', award: '' }
+        };
+    }
+    function docSnapshot() { return JSON.parse(JSON.stringify(S.doc)); }
+    function docRestore(d) {
+        S.doc = JSON.parse(JSON.stringify(d));
+        syncControls();
+        rebuildLooked();
+        if (S.photo) { fitCanvas(); draw(); }
+    }
 
-    function size() { return Core.SIZES[S.size]; }
+    function size() { return Core.SIZES[S.doc.size]; }
     function creditText() {
         var c = S.photo ? String(S.photo.Credit || '').trim() : '';
         return c ? Core.creditLine(c) : '';
@@ -182,7 +195,7 @@
     function creditRequired() {
         return !!S.photo && Core.creditRequired({ credit_required: S.photo.CreditRequired ? 1 : 0 });
     }
-    function showCredit() { return !!creditText() && (creditRequired() || S.credit); }
+    function showCredit() { return !!creditText() && (creditRequired() || S.doc.credit); }
 
     function show(el, on) { if (el) el.hidden = !on; }
     function say(text) { if (els.status) els.status.textContent = text || ''; }
@@ -351,9 +364,9 @@
         c.width = w; c.height = h;
         var x = c.getContext('2d', { willReadFrequently: true });
         x.drawImage(S.display, 0, 0);
-        if (!lookIsNeutral(S.look)) {
+        if (!lookIsNeutral(S.doc.look)) {
             var data = x.getImageData(0, 0, w, h);
-            Core.applyLook(data.data, S.look);
+            Core.applyLook(data.data, S.doc.look);
             x.putImageData(data, 0, 0);
         }
         S.looked = c;
@@ -361,56 +374,105 @@
 
     // ---- layout (output pixels; the same for preview and export) ----
 
+    // Roles (ImpCore.frameLayout): title, name, day in the chosen face; credit
+    // and sub (subtitle, place, award) in it a little heavier for Open Sans;
+    // rank (and the date's month) in Open Sans caps, tracked, measured glyph by
+    // glyph exactly as drawText sets it (ImpCore adds the tracking).
+    function roleWeight(f, role) { return role === 'credit' || role === 'sub' ? creditWeight(f) : null; }
+    function rankCss(px) { return '700 ' + px + 'px "Open Sans", Helvetica, Arial, sans-serif'; }
+    function glyphsWidth(c, text) {
+        var w = 0;
+        for (var i = 0; i < text.length; i++) w += c.measureText(text.charAt(i)).width;
+        return w;
+    }
     function measureWith(c) {
-        var f = fontByKey(S.font);
+        var f = fontByKey(S.doc.font);
         return function (text, px, role) {
-            c.font = fontCss(f, px, role === 'credit' ? creditWeight(f) : null);
+            if (role === 'rank') { c.font = rankCss(px); return glyphsWidth(c, text); }
+            c.font = fontCss(f, px, roleWeight(f, role));
             return c.measureText(text).width;
         };
     }
 
-    // Each size keeps its own frame once one is chosen on it; until then it
-    // takes its own default (the profile picture: no frame) or the last frame
-    // chosen anywhere.
-    function frameFor(key) {
-        if (key === S.size) return S.frame;
-        return S.frames[key] || Core.SIZES[key].frame || S.lastFrame;
+    function layoutInfo(key) {
+        for (var i = 0; i < Core.LAYOUTS.length; i++) if (Core.LAYOUTS[i].key === key) return Core.LAYOUTS[i];
+        return Core.LAYOUTS[0];
     }
-    function setFrame(v) {
-        S.frame = v;
-        S.lastFrame = v;
-        S.frames[S.size] = v;
+    function hasTitle(lay) { return layoutInfo(lay).fields.indexOf('title') >= 0; }
+
+    // Each size keeps its own layout once one is chosen on it; until then it
+    // takes its own default (the profile picture: no frame) or the last
+    // layout chosen anywhere.
+    function layoutFor(key) {
+        var d = S.doc;
+        return d.layouts[key] || Core.SIZES[key].frame || d.lastLayout;
+    }
+    function curLayout() { return layoutFor(S.doc.size); }
+    function setLayout(v) {
+        S.doc.lastLayout = v;
+        S.doc.layouts[S.doc.size] = v;
+    }
+    // The badge (or panel) side: where it was moved to for this layout, else
+    // away from the photo's focal point as it falls in this size's crop.
+    function sideFor(lay, key) {
+        var s = S.doc.sides[lay];
+        if (s === 'left' || s === 'right') return s;
+        return S.photo ? Core.autoSide(cropFor(key), S.photo.FocalX, S.photo.Width) : 'left';
+    }
+
+    function wordmark() {
+        var w = C.wordmark || {};
+        var name = String(w.name || C.scopeName || '').trim();
+        return name ? { rank: String(w.rank || ''), name: name } : null;
+    }
+
+    var MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+    /** 'YYYY-MM-DD' -> {day: '14', mon: 'JUN'}, or null */
+    function dateParts(v) {
+        var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || '');
+        return m ? { day: String(+m[3]), mon: MONTHS[+m[2] - 1] || '' } : null;
     }
 
     function layout(c, key) {
         var im = S.badge && S.badge.img;
-        var frame = frameFor(key);
-        return Core.frameLayout(key, frame, {
-            title: S.title,
+        var lay = layoutFor(key);
+        var d = S.doc, f = fontByKey(d.font);
+        return Core.frameLayout(key, lay, {
+            title: d.title,
+            subtitle: d.fields.subtitle,
+            place: d.fields.place,
+            date: dateParts(d.fields.date),
+            rank: d.fields.rank,
+            award: d.fields.award,
             credit: showCredit() ? creditText() : '',
-            side: S.side[frame] || 'right',
+            side: sideFor(lay, key),
             badge: im ? { w: im.naturalWidth || im.width, h: im.naturalHeight || im.height } : null,
-            titleScale: fontByKey(S.font).scale,
-            creditScale: fontByKey(S.font).creditScale || fontByKey(S.font).scale
+            shield: d.shield,
+            wordmark: d.showName ? wordmark() : null,
+            band: d.band,
+            border: d.border.style,
+            titleScale: f.scale,
+            creditScale: f.creditScale || f.scale
         }, measureWith(c));
     }
 
     function fillStops() {
-        var f = S.fill;
+        var f = S.doc.fill;
         return f.mode === 'gradient' ? [hexOk(f.c1, NAVY), hexOk(f.c2, NAVY)] : [hexOk(f.c1, NAVY)];
     }
 
     // ---- drawing ----
 
-    function bannerFill(c, L) {
-        var f = S.fill;
+    // The banner colour over a rect (band, panel, plate or the crest card's tint).
+    function fillFor(c, r) {
+        var f = S.doc.fill;
         if (f.mode !== 'gradient') return hexOk(f.c1, NAVY);
         var g;
         if (f.dir === 'diagonal') {
-            var t = (L.W + L.banner.h) / 2;
-            g = c.createLinearGradient(0, L.banner.y0, t, L.banner.y0 + t);
+            var t = (r.w + r.h) / 2;
+            g = c.createLinearGradient(r.x, r.y, r.x + t, r.y + t);
         } else {
-            g = c.createLinearGradient(0, 0, L.W, 0);
+            g = c.createLinearGradient(r.x, 0, r.x + r.w, 0);
         }
         g.addColorStop(0, hexOk(f.c1, NAVY));
         g.addColorStop(1, hexOk(f.c2, NAVY));
@@ -427,69 +489,216 @@
         c.closePath();
     }
 
+    // The photo in its region (the whole canvas, or beside a panel), at the
+    // size crop's scale and centred on it. The crest card draws it soft: small,
+    // then scaled back up. src: the preview's display canvas or the master;
+    // scale: source pixels per photo pixel.
+    var blurCanvas = null;
+    function drawPhoto(c, key, L, src, scale) {
+        var R = L.photo;
+        var sc = Core.regionCrop(cropFor(key), L.W, L.H, R, { x: S.photo.FocalX * S.photo.Width, y: S.photo.FocalY * S.photo.Height });
+        c.imageSmoothingEnabled = true;
+        c.imageSmoothingQuality = 'high';
+        if (!L.blur) {
+            c.drawImage(src, sc.x * scale, sc.y * scale, sc.w * scale, sc.h * scale, R.x, R.y, R.w, R.h);
+            return;
+        }
+        var tw = Math.max(8, Math.round(R.w / 28)), th = Math.max(8, Math.round(R.h / 28));
+        if (!blurCanvas) blurCanvas = document.createElement('canvas');
+        blurCanvas.width = tw * 4; blurCanvas.height = th * 4;
+        var b = blurCanvas.getContext('2d');
+        b.imageSmoothingQuality = 'high';
+        b.drawImage(src, sc.x * scale, sc.y * scale, sc.w * scale, sc.h * scale, 0, 0, tw, th);
+        b.drawImage(blurCanvas, 0, 0, tw, th, 0, 0, tw * 4, th * 4);
+        c.drawImage(blurCanvas, 0, 0, tw * 4, th * 4, R.x, R.y, R.w, R.h);
+    }
+
+    // Text colour by what it sits on: the banner colour (white or near-black,
+    // the worst gradient stop decides, a halo when neither reads well), the
+    // photo (white, dark shadow), the crest card's tint (readable on the colour,
+    // always with a halo) or the date tile (the banner colour on the ink).
+    function inkFor(kind) {
+        var r;
+        if (kind === 'photo') return { color: '#ffffff', halo: 'rgba(0,0,0,0.7)' };
+        if (kind === 'tile') return { color: hexOk(S.doc.fill.c1, NAVY), halo: null };
+        r = Core.readableText(kind === 'tint' ? [hexOk(S.doc.fill.c1, NAVY)] : fillStops());
+        var halo = r.color === '#ffffff' ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255,0.7)';
+        return { color: r.color, halo: kind === 'tint' || r.shadow ? halo : null };
+    }
+
+    function drawBlock(c, b, L, k, lines) {
+        var f = fontByKey(S.doc.font);
+        var ink = inkFor(b.ink);
+        lines = lines || b.lines;
+        c.save();
+        c.fillStyle = ink.color;
+        c.textBaseline = 'alphabetic';
+        if (ink.halo) {
+            c.shadowColor = ink.halo;
+            c.shadowBlur = 6 * L.s * k;
+            c.shadowOffsetY = 1 * L.s * k;
+        }
+        var i, y;
+        if (b.track) {
+            // Tracked caps: set glyph by glyph, as measured.
+            c.font = rankCss(b.px);
+            c.textAlign = 'left';
+            var tr = b.track * b.px;
+            for (i = 0; i < lines.length; i++) {
+                var t = lines[i];
+                var w = glyphsWidth(c, t) + tr * Math.max(0, t.length - 1);
+                var x = b.align === 'right' ? b.x - w : (b.align === 'center' ? b.x - w / 2 : b.x);
+                y = b.top + b.px * 0.92 + i * b.lineH;
+                for (var j = 0; j < t.length; j++) {
+                    c.fillText(t.charAt(j), x, y);
+                    x += c.measureText(t.charAt(j)).width + tr;
+                }
+            }
+        } else {
+            var role = b.role === 'credit' ? 'credit' : (b.role === 'subtitle' || b.role === 'place' || b.role === 'award' ? 'sub' : 'title');
+            c.font = fontCss(f, b.px, roleWeight(f, role));
+            c.textAlign = b.align;
+            for (i = 0; i < lines.length; i++) c.fillText(lines[i], b.x, b.top + b.px * 0.92 + i * b.lineH);
+        }
+        c.restore();
+    }
+
     // k = device pixels per output pixel: canvas shadows ignore the transform.
+    function badgeShadow(c, L, k, on) {
+        if (on) {
+            c.shadowColor = 'rgba(0,0,0,0.2)';
+            c.shadowBlur = 12 * L.s * k;
+            c.shadowOffsetY = 3 * L.s * k;
+        } else {
+            c.shadowColor = 'transparent';
+        }
+    }
+    function shadowOn() {
+        var sh = S.doc.shield.shadow;
+        return sh === 'soft' || (sh !== 'off' && !!(S.badge && S.badge.flat));
+    }
     function drawBadge(c, L, k) {
         var b = L.badge;
         if (!b || !S.badge) return;
+        var soft = shadowOn();
+        var col = hexOk(S.doc.shield.color, '#ffffff');
         c.save();
         c.globalAlpha = b.alpha || 1;
-        c.shadowColor = 'rgba(0,0,0,0.38)';
-        c.shadowBlur = 14 * L.s * k;
-        c.shadowOffsetY = 4 * L.s * k;
+        if (b.backing === 'disc' || b.backing === 'ring') {
+            var r = Math.min(b.w, b.h) / 2, cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+            c.beginPath();
+            if (b.backing === 'disc') {
+                c.arc(cx, cy, r, 0, Math.PI * 2);
+                c.fillStyle = col;
+                badgeShadow(c, L, k, soft);
+                c.fill();
+            } else {
+                var lw = Math.max(2, 2.5 * L.s);
+                c.arc(cx, cy, r - lw / 2, 0, Math.PI * 2);
+                c.lineWidth = lw;
+                c.strokeStyle = col;
+                c.stroke();
+            }
+        } else if (b.backing === 'plate') {
+            roundRect(c, b.x, b.y, b.w, b.h, Math.min(b.w, b.h) * 0.14);
+            c.fillStyle = col;
+            badgeShadow(c, L, k, soft);
+            c.fill();
+        }
+        // On a disc or plate the shadow belongs to the backing.
+        badgeShadow(c, L, k, soft && b.backing !== 'disc' && b.backing !== 'plate');
+        var a = b.art;
         if (S.badge.opaque) {
-            var r = Math.min(b.w, b.h) * 0.14;
-            roundRect(c, b.x, b.y, b.w, b.h, r);
+            var rr = Math.min(a.w, a.h) * 0.14;
+            roundRect(c, a.x, a.y, a.w, a.h, rr);
             c.fillStyle = '#fff';
             c.fill();
             c.shadowColor = 'transparent';
             c.save();
-            roundRect(c, b.x, b.y, b.w, b.h, r);
+            roundRect(c, a.x, a.y, a.w, a.h, rr);
             c.clip();
-            c.drawImage(S.badge.img, b.x, b.y, b.w, b.h);
+            c.drawImage(S.badge.img, a.x, a.y, a.w, a.h);
             c.restore();
-            roundRect(c, b.x, b.y, b.w, b.h, r);
+            roundRect(c, a.x, a.y, a.w, a.h, rr);
             c.lineWidth = 4 * L.s;
             c.strokeStyle = '#fff';
             c.stroke();
         } else {
-            c.drawImage(S.badge.img, b.x, b.y, b.w, b.h);
+            c.drawImage(S.badge.img, a.x, a.y, a.w, a.h);
         }
         c.restore();
     }
 
-    function drawLines(c, block, f, weight) {
-        c.font = fontCss(f, block.px, weight);
-        c.textAlign = block.align;
-        for (var i = 0; i < block.lines.length; i++) {
-            c.fillText(block.lines[i], block.x, block.top + block.px * 0.92 + i * block.lineH);
-        }
+    function borderColor() {
+        var v = S.doc.border.color;
+        return v === 'white' ? '#ffffff' : (v === 'black' ? '#111111' : hexOk(S.doc.fill.c1, NAVY));
     }
-
-    // Banner text takes white or near-black from the fill's luminance (the
-    // worst gradient stop decides), with a soft halo when neither reads well.
-    // Corner credits on the photo are white with a dark shadow.
-    function drawText(c, L, k, preview) {
-        var f = fontByKey(S.font);
-        var ink = L.banner ? Core.readableText(fillStops()) : { color: '#ffffff', shadow: true };
+    // The inset rule (thin, double) or mat, half a grid margin in; a circle on
+    // the profile picture. Drawn under the text and the badge, so the crest
+    // can break over it.
+    function drawBorder(c, L) {
+        var B = L.border;
+        if (!B) return;
         c.save();
-        c.fillStyle = ink.color;
-        c.textBaseline = 'alphabetic';
-        if (ink.shadow) {
-            c.shadowColor = ink.color === '#ffffff' ? 'rgba(0,0,0,0.7)' : 'rgba(255,255,255,0.7)';
-            c.shadowBlur = 6 * L.s * k;
-            c.shadowOffsetY = 1 * L.s * k;
+        c.strokeStyle = c.fillStyle = borderColor();
+        if (B.style === 'mat') {
+            c.beginPath();
+            c.rect(0, 0, L.W, L.H);
+            if (B.circle) c.arc(L.W / 2, L.H / 2, Math.min(L.W, L.H) / 2 - B.inset, 0, Math.PI * 2, true);
+            else c.rect(B.inset, B.inset, L.W - 2 * B.inset, L.H - 2 * B.inset);
+            c.fill('evenodd');
+        } else {
+            var lines = B.style === 'double' ? [B.inset, B.inset + B.lw + B.gap] : [B.inset];
+            c.lineWidth = B.lw;
+            lines.forEach(function (d) {
+                var o = d + B.lw / 2;
+                c.beginPath();
+                if (B.circle) c.arc(L.W / 2, L.H / 2, Math.min(L.W, L.H) / 2 - o, 0, Math.PI * 2);
+                else c.rect(o, o, L.W - 2 * o, L.H - 2 * o);
+                c.stroke();
+            });
         }
-        if (L.title && !(preview && S.editing)) {
-            if (L.title.lines.length) {
-                drawLines(c, L.title, f);
-            } else if (preview) {
-                c.globalAlpha = 0.65;
-                drawLines(c, { px: L.title.px, lineH: L.title.lineH, lines: ['Tap to add a title'], align: L.title.align, x: L.title.x, top: L.title.top }, f);
-                c.globalAlpha = 1;
-            }
-        }
-        if (L.credit) drawLines(c, L.credit, f, creditWeight(f));
         c.restore();
+    }
+
+    // Draws the frame over a photo already on the canvas: fills, the award
+    // card's rule, the border, the date tile, the text, then the badge.
+    function drawFrame(c, L, k, preview) {
+        L.fills.forEach(function (f) {
+            c.save();
+            if (f.kind === 'tint') c.globalAlpha = f.alpha;
+            c.fillStyle = fillFor(c, f);
+            if (f.r) { roundRect(c, f.x, f.y, f.w, f.h, f.r); c.fill(); } else c.fillRect(f.x, f.y, f.w, f.h);
+            c.restore();
+        });
+        L.rules.forEach(function (r) {
+            c.save();
+            c.strokeStyle = inkFor('fill').color;
+            c.globalAlpha = 0.55;
+            c.lineWidth = Math.max(1.5, 2 * L.s);
+            c.strokeRect(r.x, r.y, r.w, r.h);
+            c.restore();
+        });
+        drawBorder(c, L);
+        if (L.tile) {
+            c.save();
+            c.fillStyle = inkFor('fill').color;
+            roundRect(c, L.tile.x, L.tile.y, L.tile.w, L.tile.h, L.tile.w * 0.08);
+            c.fill();
+            c.restore();
+        }
+        L.texts.forEach(function (b) {
+            if (b === L.title && preview && S.editing) return;
+            drawBlock(c, b, L, k);
+        });
+        // An empty title shows where to tap, in the preview only.
+        if (preview && L.title && !L.title.lines.length && !S.editing) {
+            c.save();
+            c.globalAlpha = 0.65;
+            drawBlock(c, L.title, L, k, ['Tap to add a title']);
+            c.restore();
+        }
+        drawBadge(c, L, k);
     }
 
     // Preview-only guides, drawn after the frame and never in an export: the
@@ -528,27 +737,17 @@
         }
     }
 
-    // Draws the frame (banner, badge, text) over a photo already on the canvas.
-    function drawFrame(c, L, k, preview) {
-        if (L.banner) {
-            c.fillStyle = bannerFill(c, L);
-            c.fillRect(0, L.banner.y0, L.W, L.banner.h);
-        }
-        drawText(c, L, k, preview);
-        drawBadge(c, L, k);
-    }
-
     // ---- preview ----
 
     var view = { cssW: 0, cssH: 0, k: 1 };
     var rafId = 0;
 
     function cropFor(key) {
-        if (!S.crops[key]) {
+        if (!S.doc.crops[key]) {
             var z = Core.SIZES[key];
-            S.crops[key] = Core.initialCrop(S.photo.Width, S.photo.Height, z.w, z.h, S.photo.FocalX, S.photo.FocalY);
+            S.doc.crops[key] = Core.initialCrop(S.photo.Width, S.photo.Height, z.w, z.h, S.photo.FocalX, S.photo.FocalY);
         }
-        return S.crops[key];
+        return S.doc.crops[key];
     }
 
     function fitCanvas() {
@@ -583,18 +782,16 @@
         rafId = 0;
         if (!S.photo || !S.display) return;
         var z = size();
-        var crop = cropFor(S.size);
         var r = S.display.naturalWidth / S.photo.Width;
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         ctx.setTransform(view.k, 0, 0, view.k, 0, 0);
-        ctx.imageSmoothingQuality = 'high';
-        ctx.drawImage(S.looked || S.display, crop.x * r, crop.y * r, crop.w * r, crop.h * r, 0, 0, z.w, z.h);
-        var L = layout(ctx, S.size);
+        var L = layout(ctx, S.doc.size);
+        drawPhoto(ctx, S.doc.size, L, S.looked || S.display, r);
         drawFrame(ctx, L, view.k, true);
-        drawGuides(ctx, S.size, view.k);
+        drawGuides(ctx, S.doc.size, view.k);
         S.lastLayout = L;
-        canvas.setAttribute('aria-label', 'Post preview, ' + z.label + ': ' + (S.title || S.photo.Title || 'untitled')
+        canvas.setAttribute('aria-label', 'Post preview, ' + z.label + ': ' + (S.doc.title || S.photo.Title || 'untitled')
             + (L.credit ? '. ' + L.credit.lines.join(' ') : ''));
         if (S.editing) placeEditor();
     }
@@ -630,23 +827,23 @@
         var L = S.lastLayout;
         if (!L) return null;
         if (L.badge && inBox(p, L.badge, 0)) return 'badge';
-        // The whole banner beside the badge opens the title, not just the glyphs.
-        if (L.banner && inBox(p, { x: L.title.box.x, y: L.banner.y0, w: L.title.box.w, h: L.banner.h }, 12 * L.s)) return 'title';
+        // The title's whole column (in a band: the band beside the badge) opens it, not just the glyphs.
+        if (L.title && L.title.hit && inBox(p, L.title.hit, 12 * L.s)) return 'title';
         return null;
     }
 
     function panBy(dxCss, dyCss) {
-        var crop = cropFor(S.size);
-        S.crops[S.size] = Core.panCrop(crop, -dxCss * crop.w / view.cssW, -dyCss * crop.h / view.cssH, S.photo.Width, S.photo.Height);
+        var crop = cropFor(S.doc.size);
+        S.doc.crops[S.doc.size] = Core.panCrop(crop, -dxCss * crop.w / view.cssW, -dyCss * crop.h / view.cssH, S.photo.Width, S.photo.Height);
         redraw();
     }
     function zoomAt(factor, clientX, clientY) {
-        var crop = cropFor(S.size);
+        var crop = cropFor(S.doc.size);
         var z = size();
         var rect = canvas.getBoundingClientRect();
         var fx = clientX == null ? 0.5 : clamp((clientX - rect.left) / rect.width, 0, 1);
         var fy = clientY == null ? 0.5 : clamp((clientY - rect.top) / rect.height, 0, 1);
-        S.crops[S.size] = Core.zoomCrop(crop, factor, crop.x + fx * crop.w, crop.y + fy * crop.h, S.photo.Width, S.photo.Height, z.w, z.h);
+        S.doc.crops[S.doc.size] = Core.zoomCrop(crop, factor, crop.x + fx * crop.w, crop.y + fy * crop.h, S.photo.Width, S.photo.Height, z.w, z.h);
         redraw();
     }
 
@@ -726,7 +923,7 @@
         else if (k === 'ArrowDown') panBy(0, -step);
         else if (k === '+' || k === '=') zoomAt(1.1);
         else if (k === '-' || k === '_') zoomAt(1 / 1.1);
-        else if (k === 'Enter' && isBannerFrame()) openEditor();
+        else if (k === 'Enter' && hasTitle(curLayout())) openEditor();
         else return;
         ev.preventDefault();
     });
@@ -736,14 +933,12 @@
     var editBefore = '';
     var editBeforeTouched = false;
 
-    function isBannerFrame() { return S.frame === 'banner_left' || S.frame === 'banner_crest_right'; }
-
     function placeEditor() {
         var L = S.lastLayout;
         if (!L || !L.title) return;
-        var f = fontByKey(S.font);
+        var f = fontByKey(S.doc.font);
         var sc = view.cssW / L.W;
-        var b = L.title.box;
+        var b = L.title.edit || L.title.box;
         var st = els.edit.style;
         st.left = (b.x * sc) + 'px';
         st.top = (L.title.top * sc) + 'px';
@@ -752,23 +947,24 @@
         st.font = fontCss(f, L.title.px * sc);
         st.lineHeight = (L.title.lineH * sc) + 'px';
         st.textAlign = L.title.align;
-        st.color = Core.readableText(fillStops()).color;
+        st.color = inkFor(L.title.ink).color;
         st.caretColor = st.color;
     }
 
     function openEditor() {
         if (!S.photo) return;
-        if (!isBannerFrame()) {
-            setFrame('banner_left');
-            syncFrameRadios();
+        // Layouts without a title (corner tag, watermark, no frame) switch to the lower third.
+        if (!hasTitle(curLayout())) {
+            setLayout('lower_third');
+            syncLayoutControls();
             updateToolValues();
             draw();
         }
         if (isSheet()) closeAllPops();   // the sheet would cover the canvas; the sidebar does not
-        editBefore = S.title;
-        editBeforeTouched = S.titleTouched;
+        editBefore = S.doc.title;
+        editBeforeTouched = S.doc.titleTouched;
         S.editing = true;
-        els.edit.textContent = S.title;
+        els.edit.textContent = S.doc.title;
         els.edit.hidden = false;
         draw();
         els.edit.focus();
@@ -782,8 +978,8 @@
     function closeEditor(keep) {
         if (!S.editing) return;
         if (!keep) {
-            S.title = editBefore;
-            S.titleTouched = editBeforeTouched;
+            S.doc.title = editBefore;
+            S.doc.titleTouched = editBeforeTouched;
         }
         S.editing = false;
         els.edit.hidden = true;
@@ -804,8 +1000,9 @@
             sel.removeAllRanges();
             sel.addRange(r);
         }
-        S.title = t.trim();
-        S.titleTouched = true;
+        S.doc.title = t.trim();
+        S.doc.titleTouched = true;
+        syncFieldInputs();
         redraw();
     });
     els.edit.addEventListener('keydown', function (ev) {
@@ -820,8 +1017,11 @@
 
     function flipBadge() {
         if (!S.photo) return;
-        S.side[S.frame] = S.side[S.frame] === 'left' ? 'right' : 'left';
-        say('Badge moved to the ' + S.side[S.frame] + '.');
+        var lay = curLayout();
+        if (lay === 'crest_card') { say('The shield is centred in this layout.'); return; }
+        var to = sideFor(lay, S.doc.size) === 'left' ? 'right' : 'left';
+        S.doc.sides[lay] = to;
+        say((lay === 'side_panel' || lay === 'split' ? 'Panel' : 'Shield') + ' moved to the ' + to + '.');
         draw();
     }
 
@@ -849,7 +1049,7 @@
 
     // ---- toolbar ----
 
-    var tools = ['size', 'look', 'frame', 'font', 'color', 'event'];
+    var tools = ['size', 'layout', 'shield', 'look', 'font', 'color', 'border', 'event'];
     var openTool = null;
 
     function pop(name) { return $('imp-p-' + name); }
@@ -921,16 +1121,19 @@
     function updateToolValues() {
         var z = size();
         $('imp-v-size').textContent = z.label;
-        $('imp-v-look').textContent = LOOKS[S.look.kind] + (S.look.brightness || S.look.contrast ? ', adjusted' : '');
-        $('imp-v-frame').textContent = FRAMES[S.frame];
-        $('imp-v-font').textContent = fontByKey(S.font).label;
-        $('imp-v-color').textContent = S.fill.mode === 'gradient' ? 'Gradient' : 'Solid';
-        var g = groupOf(S.size), n = SIZE_KEYS.filter(function (k) { return groupOf(k) === g; }).length;
+        $('imp-v-look').textContent = LOOKS[S.doc.look.kind] + (S.doc.look.brightness || S.doc.look.contrast ? ', adjusted' : '');
+        $('imp-v-layout').textContent = layoutInfo(curLayout()).label;
+        var sh = S.doc.shield;
+        $('imp-v-shield').textContent = SH_SIZES[sh.size] + (layoutInfo(curLayout()).band ? ', ' + SH_PLACES[sh.placement] : '');
+        $('imp-v-border').textContent = BORDERS[S.doc.border.style];
+        $('imp-v-font').textContent = fontByKey(S.doc.font).label;
+        $('imp-v-color').textContent = S.doc.fill.mode === 'gradient' ? 'Gradient' : 'Solid';
+        var g = groupOf(S.doc.size), n = SIZE_KEYS.filter(function (k) { return groupOf(k) === g; }).length;
         $('imp-dl-all-hint').textContent = n > 1 ? 'Zips the ' + n + ' ' + groupLabel(g).toLowerCase() + ' sizes.' : 'Zips the ' + groupLabel(g).toLowerCase().replace(/s$/, '') + '.';
         var sw = $('imp-v-swatch');
-        sw.style.background = S.fill.mode === 'gradient'
-            ? 'linear-gradient(' + (S.fill.dir === 'diagonal' ? '135deg' : '90deg') + ', ' + S.fill.c1 + ', ' + S.fill.c2 + ')'
-            : S.fill.c1;
+        sw.style.background = S.doc.fill.mode === 'gradient'
+            ? 'linear-gradient(' + (S.doc.fill.dir === 'diagonal' ? '135deg' : '90deg') + ', ' + S.doc.fill.c1 + ', ' + S.doc.fill.c2 + ')'
+            : S.doc.fill.c1;
     }
 
     // Size: grouped; each size restores its own crop and frame.
@@ -949,16 +1152,15 @@
                     var z = Core.SIZES[k];
                     var note = z.safe ? ' · safe area ' + z.safe.w + ' &times; ' + z.safe.h : (z.circle ? ' · shown as a circle' : '');
                     return '<label class="imp-check imp-size-opt"><input type="radio" name="imp-size" value="' + k + '"'
-                        + (k === S.size ? ' checked' : '') + '><span class="imp-size-thumb" aria-hidden="true"><span class="imp-size-shape'
+                        + (k === S.doc.size ? ' checked' : '') + '><span class="imp-size-thumb" aria-hidden="true"><span class="imp-size-shape'
                         + (z.circle ? ' is-circle' : '') + '" style="' + thumb(z) + '"></span></span><span><strong>'
                         + esc(z.label) + '</strong><span class="imp-size-px">' + z.w + ' &times; ' + z.h + note + '</span></span></label>';
                 }).join('') + '</div>';
         }).join('');
         list.addEventListener('change', function (ev) {
             if (ev.target.name !== 'imp-size') return;
-            S.size = ev.target.value;
-            S.frame = S.frames[S.size] || Core.SIZES[S.size].frame || S.lastFrame;
-            syncFrameRadios();
+            S.doc.size = ev.target.value;
+            syncLayoutControls();
             updateToolValues();
             fitCanvas();
             draw();
@@ -974,30 +1176,30 @@
             $('imp-strength-out').textContent = strength.value + '%';
             $('imp-bright-out').textContent = (bright.value > 0 ? '+' : '') + bright.value;
             $('imp-contrast-out').textContent = (contrast.value > 0 ? '+' : '') + contrast.value;
-            show($('imp-tint-row'), S.look.kind === 'tint');
-            show($('imp-strength-row'), S.look.kind !== 'none');
+            show($('imp-tint-row'), S.doc.look.kind === 'tint');
+            show($('imp-strength-row'), S.doc.look.kind !== 'none');
         }
         pop('look').addEventListener('change', function (ev) {
             if (ev.target.name === 'imp-look') {
-                S.look.kind = ev.target.value;
+                S.doc.look.kind = ev.target.value;
                 // One click gives the full look; the slider softens it.
-                S.look.strength = 1;
+                S.doc.look.strength = 1;
                 strength.value = 100;
             }
             outputs();
             lookChanged();
         });
         pop('look').addEventListener('input', function (ev) {
-            if (ev.target === tint) S.look.tint = hexOk(tint.value, NAVY);
-            else if (ev.target === strength) S.look.strength = strength.value / 100;
-            else if (ev.target === bright) S.look.brightness = bright.value / 100;
-            else if (ev.target === contrast) S.look.contrast = contrast.value / 100;
+            if (ev.target === tint) S.doc.look.tint = hexOk(tint.value, NAVY);
+            else if (ev.target === strength) S.doc.look.strength = strength.value / 100;
+            else if (ev.target === bright) S.doc.look.brightness = bright.value / 100;
+            else if (ev.target === contrast) S.doc.look.contrast = contrast.value / 100;
             else return;
             outputs();
             lookChanged();
         });
         $('imp-look-reset').addEventListener('click', function () {
-            S.look = { kind: 'none', tint: hexOk(tint.value, NAVY), strength: 1, brightness: 0, contrast: 0 };
+            S.doc.look = { kind: 'none', tint: hexOk(tint.value, NAVY), strength: 1, brightness: 0, contrast: 0 };
             strength.value = 100; bright.value = 0; contrast.value = 0;
             var r = pop('look').querySelector('input[name="imp-look"][value="none"]');
             if (r) r.checked = true;
@@ -1007,27 +1209,153 @@
         outputs();
     })();
 
-    // Frame + credit
-    function syncFrameRadios() {
-        var r = pop('frame').querySelector('input[name="imp-frame"][value="' + S.frame + '"]');
-        if (r) r.checked = true;
-        $('imp-edit-title').disabled = false;
-        $('imp-flip-badge').disabled = S.frame === 'none';
+    // Layout: a picker of mini diagrams, the text fields the layout uses, the
+    // band height, and the credit.
+    // Each icon is a 40 x 28 sketch: the photo is the outline, the colour is
+    // currentColor, the shield a small pointed shape.
+    function shieldPath(x, y, w) {
+        var h = w * 1.15;
+        return '<path d="M' + x + ' ' + y + 'h' + w + 'v' + (h * 0.55) + 'q0 ' + (h * 0.3) + ' -' + (w / 2) + ' ' + (h * 0.45)
+            + 'q-' + (w / 2) + ' -' + (h * 0.15) + ' -' + (w / 2) + ' -' + (h * 0.45) + 'z" class="imp-li-shield"/>';
     }
-    pop('frame').addEventListener('change', function (ev) {
-        if (ev.target.name === 'imp-frame') {
-            setFrame(ev.target.value);
-            syncFrameRadios();
+    var LAYOUT_ICONS = {
+        lower_third: '<rect x="0" y="17" width="40" height="6" class="imp-li-fill"/>' + shieldPath(4, 14, 7),
+        top_banner: '<rect x="0" y="4" width="40" height="6" class="imp-li-fill"/>' + shieldPath(4, 2, 7),
+        side_panel: '<rect x="0" y="0" width="15" height="28" class="imp-li-fill"/>' + shieldPath(3, 4, 5) + '<rect x="3" y="14" width="9" height="2" class="imp-li-ink"/><rect x="3" y="18" width="7" height="2" class="imp-li-ink"/>',
+        crest_card: '<rect x="0" y="0" width="40" height="28" class="imp-li-tint"/>' + shieldPath(16, 4, 8) + '<rect x="12" y="19" width="16" height="2" class="imp-li-ink"/>',
+        event_card: '<rect x="0" y="16" width="40" height="8" class="imp-li-fill"/><rect x="4" y="17" width="6" height="6" class="imp-li-ink"/><rect x="13" y="18" width="14" height="2" class="imp-li-ink"/>',
+        award_card: '<rect x="9" y="12" width="22" height="13" rx="1" class="imp-li-fill"/><rect x="11" y="14" width="18" height="9" class="imp-li-rule"/>' + shieldPath(17, 6, 6),
+        corner_tag: '<rect x="3" y="3" width="17" height="8" rx="1.5" class="imp-li-fill"/>' + shieldPath(5, 4.5, 4) + '<rect x="11" y="6" width="7" height="2" class="imp-li-ink"/>',
+        split: '<rect x="20" y="0" width="20" height="28" class="imp-li-fill"/>' + shieldPath(27, 6, 6) + '<rect x="24" y="17" width="12" height="2" class="imp-li-ink"/>',
+        watermark: shieldPath(31, 17, 6),
+        none: ''
+    };
+    function layoutIcon(key) {
+        return '<svg class="imp-layout-icon" viewBox="0 0 40 28" width="40" height="28" aria-hidden="true" focusable="false">'
+            + '<rect x="0.5" y="0.5" width="39" height="27" rx="2" class="imp-li-photo"/>' + (LAYOUT_ICONS[key] || '') + '</svg>';
+    }
+    (function () {
+        var grid = $('imp-layout-grid');
+        grid.innerHTML = Core.LAYOUTS.map(function (l) {
+            return '<label class="imp-layout-opt"><input type="radio" name="imp-layout" value="' + l.key + '">'
+                + '<span class="imp-layout-card">' + layoutIcon(l.key) + '<span class="imp-layout-name">' + esc(l.label) + '</span></span></label>';
+        }).join('');
+    })();
+
+    // The sidebar shows only the fields the layout sets. The award card's
+    // "Name" is the title (also editable on the canvas).
+    function syncFieldInputs() {
+        var d = S.doc;
+        var map = { rank: d.fields.rank, name: d.title, award: d.fields.award, subtitle: d.fields.subtitle, date: d.fields.date, place: d.fields.place };
+        Object.keys(map).forEach(function (k) {
+            var el = $('imp-f-' + k);
+            if (el && document.activeElement !== el && el.value !== map[k]) el.value = map[k];
+        });
+    }
+    function syncLayoutControls() {
+        var lay = curLayout(), info = layoutInfo(lay);
+        var r = pop('layout').querySelector('input[name="imp-layout"][value="' + lay + '"]');
+        if (r) r.checked = true;
+        var fields = info.fields.slice();
+        if (lay === 'award_card') fields.push('name');
+        var any = false;
+        Array.prototype.forEach.call(document.querySelectorAll('#imp-fields .imp-field'), function (el) {
+            var on = fields.indexOf(el.getAttribute('data-field')) >= 0;
+            el.hidden = !on;
+            any = any || on;
+        });
+        $('imp-fields').hidden = !any;
+        show($('imp-band-row'), !!info.band);
+        var br = pop('layout').querySelector('input[name="imp-band"][value="' + S.doc.band + '"]');
+        if (br) br.checked = true;
+        $('imp-edit-title').disabled = false;
+        $('imp-flip-badge').disabled = lay === 'none' || lay === 'crest_card';
+        show($('imp-sh-place-row'), !!info.band);
+        syncFieldInputs();
+    }
+    pop('layout').addEventListener('change', function (ev) {
+        if (ev.target.name === 'imp-layout') {
+            setLayout(ev.target.value);
+            syncLayoutControls();
+            say('Layout: ' + layoutInfo(ev.target.value).label + '.');
+        } else if (ev.target.name === 'imp-band') {
+            S.doc.band = ev.target.value;
         } else if (ev.target.id === 'imp-credit-on') {
-            S.credit = ev.target.checked;
+            S.doc.credit = ev.target.checked;
         } else {
             return;
         }
         updateToolValues();
         draw();
     });
+    pop('layout').addEventListener('input', function (ev) {
+        var id = ev.target.id;
+        if (id === 'imp-f-name') {
+            S.doc.title = ev.target.value.replace(/\s+/g, ' ').trim();
+            S.doc.titleTouched = true;
+        } else if (/^imp-f-(rank|award|subtitle|date|place)$/.test(id)) {
+            S.doc.fields[id.slice(6)] = ev.target.value.replace(/\s+/g, ' ').trim();
+        } else {
+            return;
+        }
+        redraw();
+    });
     $('imp-edit-title').addEventListener('click', function () { openEditor(); });
+
+    // Shield: size, placement (band layouts), backing and its colour, shadow,
+    // the group name, and moving it.
+    var SH_SIZES = { S: 'Small', M: 'Medium', L: 'Large' };
+    var SH_PLACES = { band: 'on the band', 'break': 'rising', corner: 'in the corner' };
+    function syncShieldControls() {
+        var sh = S.doc.shield, p = pop('shield');
+        var pick = function (name, v) { var r = p.querySelector('input[name="' + name + '"][value="' + v + '"]'); if (r) r.checked = true; };
+        pick('imp-sh-size', sh.size);
+        pick('imp-sh-place', sh.placement);
+        pick('imp-sh-back', sh.backing);
+        pick('imp-sh-shadow', shadowOn() ? 'soft' : 'off');
+        $('imp-sh-color').value = hexOk(sh.color, '#ffffff');
+        show($('imp-sh-color-row'), sh.backing !== 'none');
+        $('imp-show-name').checked = !!S.doc.showName;
+        var w = wordmark();
+        $('imp-wordmark-preview').textContent = w ? ': ' + (w.rank ? w.rank + ' ' : '') + w.name : '';
+    }
+    pop('shield').addEventListener('change', function (ev) {
+        var t = ev.target, sh = S.doc.shield;
+        if (t.name === 'imp-sh-size') sh.size = t.value;
+        else if (t.name === 'imp-sh-place') sh.placement = t.value;
+        else if (t.name === 'imp-sh-back') sh.backing = t.value;
+        else if (t.name === 'imp-sh-shadow') sh.shadow = t.value;
+        else if (t.id === 'imp-show-name') S.doc.showName = t.checked;
+        else return;
+        syncShieldControls();
+        updateToolValues();
+        draw();
+    });
+    pop('shield').addEventListener('input', function (ev) {
+        if (ev.target.id !== 'imp-sh-color') return;
+        S.doc.shield.color = hexOk(ev.target.value, '#ffffff');
+        redraw();
+    });
     $('imp-flip-badge').addEventListener('click', flipBadge);
+
+    // Border: none, thin or double rule, or a mat; banner colour, white or black.
+    var BORDERS = { none: 'None', keyline: 'Thin line', 'double': 'Double line', mat: 'Mat' };
+    function syncBorderControls() {
+        var b = S.doc.border, p = pop('border');
+        var r = p.querySelector('input[name="imp-border"][value="' + b.style + '"]');
+        if (r) r.checked = true;
+        r = p.querySelector('input[name="imp-border-color"][value="' + b.color + '"]');
+        if (r) r.checked = true;
+        show($('imp-border-color-row'), b.style !== 'none');
+    }
+    pop('border').addEventListener('change', function (ev) {
+        if (ev.target.name === 'imp-border') S.doc.border.style = ev.target.value;
+        else if (ev.target.name === 'imp-border-color') S.doc.border.color = ev.target.value;
+        else return;
+        syncBorderControls();
+        updateToolValues();
+        draw();
+    });
 
     function renderCreditControl() {
         var el = els.creditCtl;
@@ -1041,7 +1369,7 @@
                 + '<span class="imp-sr">. ' + esc(CREDIT_TIP) + '.</span></p>';
             return;
         }
-        el.innerHTML = '<label class="imp-check"><input type="checkbox" id="imp-credit-on"' + (S.credit ? ' checked' : '')
+        el.innerHTML = '<label class="imp-check"><input type="checkbox" id="imp-credit-on"' + (S.doc.credit ? ' checked' : '')
             + '><span>Show the credit, <strong>' + esc(creditText()) + '</strong></span></label>';
     }
 
@@ -1054,7 +1382,7 @@
             return '<p class="imp-pop-group" id="imp-font-g-' + g.key + '">' + esc(g.label) + '</p>'
                 + '<div role="group" aria-labelledby="imp-font-g-' + g.key + '">' + fs.map(function (f) {
                     return '<label class="imp-check imp-font-opt"><input type="radio" name="imp-font" value="' + f.key + '"'
-                        + (f.key === S.font ? ' checked' : '') + '><span class="imp-font-sample" data-font="' + f.key + '">'
+                        + (f.key === S.doc.font ? ' checked' : '') + '><span class="imp-font-sample" data-font="' + f.key + '">'
                         + esc(f.label) + '</span></label>';
                 }).join('') + '</div>';
         }).join('');
@@ -1079,9 +1407,9 @@
         });
         list.addEventListener('change', function (ev) {
             if (ev.target.name !== 'imp-font') return;
-            S.font = ev.target.value;
+            S.doc.font = ev.target.value;
             updateToolValues();
-            var f = fontByKey(S.font);
+            var f = fontByKey(S.doc.font);
             var first = fontState[f.key] !== 'ready';
             if (first) setBusy(true, 'font');
             sample(f).then(function () {
@@ -1098,28 +1426,28 @@
     (function () {
         var c1 = $('imp-c1'), c2 = $('imp-c2');
         function sync() {
-            var grad = S.fill.mode === 'gradient';
+            var grad = S.doc.fill.mode === 'gradient';
             show($('imp-c2-row'), grad);
             show($('imp-dir-row'), grad);
             $('imp-c1-label').textContent = grad ? 'From' : 'Color';
         }
         pop('color').addEventListener('change', function (ev) {
-            if (ev.target.name === 'imp-fill') S.fill.mode = ev.target.value;
-            else if (ev.target.name === 'imp-dir') S.fill.dir = ev.target.value;
+            if (ev.target.name === 'imp-fill') S.doc.fill.mode = ev.target.value;
+            else if (ev.target.name === 'imp-dir') S.doc.fill.dir = ev.target.value;
             else return;
             sync();
             updateToolValues();
             redraw();
         });
         pop('color').addEventListener('input', function (ev) {
-            if (ev.target === c1) S.fill.c1 = hexOk(c1.value, NAVY);
-            else if (ev.target === c2) S.fill.c2 = hexOk(c2.value, NAVY);
+            if (ev.target === c1) S.doc.fill.c1 = hexOk(c1.value, NAVY);
+            else if (ev.target === c2) S.doc.fill.c2 = hexOk(c2.value, NAVY);
             else return;
             updateToolValues();
             redraw();
         });
         $('imp-color-reset').addEventListener('click', function () {
-            S.fill = { mode: 'solid', c1: NAVY, c2: S.fill.c2, dir: S.fill.dir };
+            S.doc.fill = { mode: 'solid', c1: NAVY, c2: S.doc.fill.c2, dir: S.doc.fill.dir };
             c1.value = NAVY;
             var r = pop('color').querySelector('input[name="imp-fill"][value="solid"]');
             if (r) r.checked = true;
@@ -1140,6 +1468,17 @@
         var when = shortDate(ev.date);
         return ev.name + (when ? ' \u00b7 ' + when : '');
     }
+    // Fills the date and place fields from the event. The Event card sets the
+    // date on its tile, so its title is the name alone; other titled layouts
+    // keep "Name · Mon D". A layout without a title switches to the Event card.
+    function applyEvent(ev) {
+        S.doc.fields.date = ev.date || '';
+        S.doc.fields.place = String(ev.place || '');
+        if (!hasTitle(curLayout())) setLayout('event_card');
+        S.doc.title = curLayout() === 'event_card' ? ev.name : eventTitle(ev);
+        S.doc.titleTouched = true;
+        syncLayoutControls();
+    }
     (function () {
         var list = $('imp-event-list');
         if (!list) return;
@@ -1155,13 +1494,11 @@
         list.addEventListener('click', function (ev) {
             var b = ev.target.closest('.imp-event-opt');
             if (!b) return;
-            S.title = eventTitle(evs[+b.getAttribute('data-i')]);
-            S.titleTouched = true;
-            if (!isBannerFrame()) { setFrame('banner_left'); syncFrameRadios(); }
+            applyEvent(evs[+b.getAttribute('data-i')]);
             closeAllPops(true);
             updateToolValues();
             draw();
-            say('Title set to ' + S.title + '.');
+            say('Title set to ' + S.doc.title + '.');
         });
     })();
 
@@ -1256,11 +1593,11 @@
             S.display = img;
             S.master = null;
             S.masterFor = 0;
-            S.crops = {};
-            S.credit = true;
-            if (!S.titleTouched || S.title === prevTitle) {
-                S.title = photo.Title;
-                S.titleTouched = false;
+            S.doc.crops = {};
+            S.doc.credit = true;
+            if (!S.doc.titleTouched || S.doc.title === prevTitle) {
+                S.doc.title = photo.Title;
+                S.doc.titleTouched = false;
             }
             rebuildLooked();
             renderCreditControl();
@@ -1286,7 +1623,7 @@
         s = s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60).replace(/-+$/, '');
         return s || 'amtgard-post';
     }
-    function baseName() { return slug(S.title || (S.photo && S.photo.Title)); }
+    function baseName() { return slug(S.doc.title || (S.photo && S.photo.Title)); }
 
     function setBusy(on, why) {
         S.busy = !!on;
@@ -1331,7 +1668,8 @@
             // status 1 is "not visible from here"; signed-out, IMP-off and offline keep ImpApi's words.
             throw e && e.status !== 1 && e.message ? userError(e.message) : userError(GONE);
         }).then(function (m) {
-            return loadFont(S.font).then(function () { return m; });
+            // The rank line is always Open Sans.
+            return Promise.all([loadFont(S.doc.font), loadFont('open-sans')]).then(function () { return m; });
         });
     }
 
@@ -1341,18 +1679,16 @@
         c.width = z.w;
         c.height = z.h;
         var x = c.getContext('2d', { willReadFrequently: true });
-        var crop = cropFor(key);
         var m = S.master;
         var mw = m.naturalWidth || m.width;
-        var r = mw / S.photo.Width;
-        x.imageSmoothingQuality = 'high';
-        x.drawImage(m, crop.x * r, crop.y * r, crop.w * r, crop.h * r, 0, 0, z.w, z.h);
-        if (!lookIsNeutral(S.look)) {
+        var L = layout(x, key);
+        drawPhoto(x, key, L, m, mw / S.photo.Width);
+        if (!lookIsNeutral(S.doc.look)) {
             var data = x.getImageData(0, 0, z.w, z.h);
-            Core.applyLook(data.data, S.look);
+            Core.applyLook(data.data, S.doc.look);
             x.putImageData(data, 0, 0);
         }
-        drawFrame(x, layout(x, key), 1, false);
+        drawFrame(x, L, 1, false);
         return new Promise(function (resolve, reject) {
             c.toBlob(function (b) { if (b) resolve(b); else reject(new Error('blob')); }, 'image/jpeg', JPEG_Q);
         });
@@ -1408,8 +1744,8 @@
 
     els.dl.addEventListener('click', function () {
         run(function () {
-            return renderSize(S.size).then(function (b) {
-                save(b, baseName() + '-' + S.size + '.jpg');
+            return renderSize(S.doc.size).then(function (b) {
+                save(b, baseName() + '-' + S.doc.size + '.jpg');
                 afterExport('Downloaded ' + size().label + '.');
             });
         });
@@ -1420,7 +1756,7 @@
             var files = [];
             var name = baseName();
             // With 14 sizes, "Download all sizes" zips the current size's group.
-            var group = groupOf(S.size);
+            var group = groupOf(S.doc.size);
             var keys = SIZE_KEYS.filter(function (k) { return groupOf(k) === group; });
             return keys.reduce(function (p, key) {
                 return p.then(function () { return renderSize(key); }).then(blobBytes).then(function (bytes) {
@@ -1444,8 +1780,8 @@
     els.share.hidden = !canShareFiles;
     els.share.addEventListener('click', function () {
         run(function () {
-            return renderSize(S.size).then(function (b) {
-                var file = new File([b], baseName() + '-' + S.size + '.jpg', { type: 'image/jpeg' });
+            return renderSize(S.doc.size).then(function (b) {
+                var file = new File([b], baseName() + '-' + S.doc.size + '.jpg', { type: 'image/jpeg' });
                 if (!navigator.canShare({ files: [file] })) throw userError("This browser can't share this image. Use Download instead.");
                 var credit = S.photo && String(S.photo.Credit || '').trim();
                 var data = { files: [file] };
@@ -1509,23 +1845,47 @@
     if (window.ResizeObserver) new ResizeObserver(onResize).observe(els.area);
     window.addEventListener('resize', onResize);
 
+    // Every control from S.doc (on load, and when a snapshot is restored).
+    function syncControls() {
+        var d = S.doc;
+        var pick = function (root, name, v) {
+            var r = root && root.querySelector('input[name="' + name + '"][value="' + v + '"]');
+            if (r) r.checked = true;
+        };
+        pick($('imp-size-list'), 'imp-size', d.size);
+        pick(pop('look'), 'imp-look', d.look.kind);
+        $('imp-tint').value = hexOk(d.look.tint, '#3a6db5');
+        $('imp-strength').value = Math.round(d.look.strength * 100);
+        $('imp-bright').value = Math.round(d.look.brightness * 100);
+        $('imp-contrast').value = Math.round(d.look.contrast * 100);
+        pick($('imp-font-list'), 'imp-font', d.font);
+        pick(pop('color'), 'imp-fill', d.fill.mode);
+        pick(pop('color'), 'imp-dir', d.fill.dir);
+        $('imp-c1').value = hexOk(d.fill.c1, NAVY);
+        $('imp-c2').value = hexOk(d.fill.c2, NAVY);
+        syncLayoutControls();
+        syncShieldControls();
+        syncBorderControls();
+        renderCreditControl();
+        updateToolValues();
+    }
+
     // ---- start ----
 
     setToolsEnabled(false);
-    syncFrameRadios();
+    syncControls();
     updateToolValues();
     sheetHeight();
     sideHeight();
     if (Array.isArray(C.events) && C.eventId) {
         for (var i = 0; i < C.events.length; i++) {
             if (+C.events[i].id === +C.eventId) {
-                S.title = eventTitle(C.events[i]);
-                S.titleTouched = true;
+                applyEvent(C.events[i]);
                 break;
             }
         }
     }
-    var starting = [loadBadge(), loadFont(S.font)];
+    var starting = [loadBadge(), loadFont(S.doc.font)];
     stripSearch();
     if (C.photo) {
         setBusy(true, 'photo');
