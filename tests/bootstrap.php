@@ -106,6 +106,7 @@ require_once __DIR__ . '/Support/AttendanceFixture.php';
 require_once __DIR__ . '/Support/LegendFixture.php';
 require_once __DIR__ . '/Support/InfrastructureFixture.php';
 require_once __DIR__ . '/Support/SurveyOrgFixture.php';
+require_once __DIR__ . '/Support/ImpOrgFixture.php';
 require_once __DIR__ . '/Support/CourtFixture.php';
 require_once DIR_UI . 'model/model.Event.php';
 require_once DIR_UI . 'model/model.Attendance.php';
