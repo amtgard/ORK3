@@ -8,8 +8,8 @@
  *   - refresh_due_parks() is the ONLY thing that fetches park weather. Cron
  *     runs it every 30 minutes (bin/refresh-weather.php). It refreshes the
  *     parks whose stored weather is older than their schedule allows: hourly
- *     for a park that meets today, every 3 hours for tomorrow, every 6 hours
- *     for 2-4 days out, twice a day otherwise (see refresh_interval_minutes).
+ *     for a park that meets today, every 90 minutes for every other active
+ *     park (see refresh_interval_minutes).
  *   - for_park($id) / for_parks() read the stored row and never fetch. A page
  *     load used to refresh stale parks inline, 30 at a time, oldest first, and
  *     a park page asks for its weather several times: one visitor could wait
@@ -29,25 +29,31 @@ class Weather extends Ork3
     public $last_http_status = 0;
 
     // Age (minutes) after which the weather PAGE greys out a dormant park's
-    // row, and the default freshness of a venue forecast. Park rows are no
-    // longer refreshed on this clock: see the REFRESH_MIN_* schedule below.
+    // row, and the default freshness of a venue forecast. Park rows are
+    // refreshed on the REFRESH_MIN_* schedule below.
     public const STALE_MIN = 90;
 
     // Refresh schedule: how old a park's stored weather may get before cron
-    // fetches it again, by how soon the park next has an in-person park day or
-    // hosts an event. "Am I going today?" needs fresh numbers; a park day five
-    // days out does not, and its forecast barely moves between model runs.
-    public const REFRESH_MIN_TODAY     = 60;   // meets today
-    public const REFRESH_MIN_TOMORROW  = 180;  // meets tomorrow
-    public const REFRESH_MIN_THIS_WEEK = 360;  // meets in 2 to SCHEDULE_LOOKAHEAD_DAYS days
-    public const REFRESH_MIN_IDLE      = 720;  // nothing scheduled that soon
-    public const SCHEDULE_LOOKAHEAD_DAYS = 4;
+    // fetches it again. A park with an in-person park day or an event today is
+    // refreshed hourly ("am I going today?"); every other active park every 90
+    // minutes, which keeps its current conditions on the page: with cron every
+    // 30 minutes a row is at most about 115 minutes old, inside
+    // CURRENT_MAX_AGE_MIN.
+    //
+    // The schedule was once stretched to 3, 6 and 12 hours for parks meeting
+    // later. That hid current conditions on most park pages most of the day
+    // and saved requests we had room for: about 275 parks at these intervals
+    // is roughly 4,700 locations a day against Open-Meteo's 10,000.
+    public const REFRESH_MIN_TODAY = 60;   // meets today
+    public const REFRESH_MIN_OTHER = 90;   // every other active park
+    // Only "today" changes the schedule, so that is as far as it looks.
+    public const SCHEDULE_LOOKAHEAD_DAYS = 0;
     // Cron fires every 30 minutes, never exactly on the minute; without slack a
     // row fetched at :00:05 would miss the :00:02 run an hour later.
     public const REFRESH_SLACK_MIN = 5;
 
     // Stored weather older than this is not shown at all (a missed day of cron
-    // runs, or a park that went dormant). The slowest schedule is 12 hours.
+    // runs, or a park that went dormant).
     public const SERVE_MAX_AGE_MIN = 1560; // 26 hours
     // "Right now" readings (temperature, sky, wind) older than this are blanked
     // on read; the day-by-day forecast in the same row is still good.
@@ -131,21 +137,15 @@ class Weather extends Ork3
 
     /**
      * Minutes a park's stored weather may age before cron refreshes it, given
-     * how many days until the park next meets (0 = today; null = nothing
-     * scheduled within SCHEDULE_LOOKAHEAD_DAYS).
+     * how many days until the park next meets (0 or less = today or already
+     * under way; null or more = not today).
      */
     public static function refresh_interval_minutes(?int $days_until): int
     {
-        if ($days_until === null || $days_until > self::SCHEDULE_LOOKAHEAD_DAYS) {
-            return self::REFRESH_MIN_IDLE;
-        }
-        if ($days_until <= 0) {
+        if ($days_until !== null && $days_until <= 0) {
             return self::REFRESH_MIN_TODAY;
         }
-        if ($days_until === 1) {
-            return self::REFRESH_MIN_TOMORROW;
-        }
-        return self::REFRESH_MIN_THIS_WEEK;
+        return self::REFRESH_MIN_OTHER;
     }
 
     /** True when a row fetched at $fetched_at (or never) is due under its schedule. */
@@ -1432,7 +1432,7 @@ class Weather extends Ork3
         // still running needs its venue cached too — otherwise its live-mode
         // forecast (rendered with fetch_if_missing=false) finds nothing.
         // Soonest events first: they get the per-run fetch budget, and the same
-        // refresh schedule as parks (hourly on the day, slower further out).
+        // refresh schedule as parks (hourly on the day, every 90 minutes otherwise).
         $rs = $this->db->query("SELECT cd.latitude, cd.longitude,
 				MIN(GREATEST(DATEDIFF(DATE(cd.event_start), '$today'), 0)) AS days_until
 			FROM " . DB_PREFIX . "event_calendardetail cd

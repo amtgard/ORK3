@@ -30,6 +30,24 @@ class Court
     public const HIDDEN_CITATION_MESSAGE = 'This citation is the text of a Monarchy Only recommendation, which is never published. Edit or clear it to continue.';
 
     /**
+     * Scroll/regalia tracking values (never renumbered). 3 = Scrollery Print
+     * (scroll only: goes in the bulk print). Display order is set by
+     * trackingStatusDefinitions(), not by value.
+     */
+    public const SCROLL_PENDING     = 0;
+    public const SCROLL_ASSIGNED    = 1;
+    public const SCROLL_COMPLETE    = 2;
+    public const SCROLL_SCROLLERY   = 3;
+    public const SCROLL_IN_PROGRESS = 4;
+    public const SCROLL_NOT_NEEDED  = 5;
+    /** Regalia tracking: the same values, minus Scrollery Print (never 3). */
+    public const REGALIA_PENDING     = 0;
+    public const REGALIA_ASSIGNED    = 1;
+    public const REGALIA_COMPLETE    = 2;
+    public const REGALIA_IN_PROGRESS = 4;
+    public const REGALIA_NOT_NEEDED  = 5;
+
+    /**
      * Effective is_ladder, including kingdom-original ladders.
      *
      * Award::pseudoLadderKingdomAwardIds() is the curated list of kingdom
@@ -150,7 +168,7 @@ class Court
         if ($park_id > 0) {
             $where .= ' AND c.park_id = ' . (int)$park_id;
         } elseif (!$include_park_courts) {
-            $where .= ' AND c.park_id = 0';
+            $where .= ' AND (c.park_id = 0 OR c.issued_by = \'kingdom\')';
         }
 
         $this->db->Clear();
@@ -198,6 +216,72 @@ class Court
         return $list;
     }
 
+    /**
+     * Whether a court's awards are given from the kingdom: its own court, or one it
+     * holds at a park event. The second keeps its park_id (the place), so anything
+     * that means "who is giving this" reads this instead of testing park_id.
+     */
+    public static function isKingdomCourt($park_id, $issued_by)
+    {
+        return (int)$park_id === 0 || (string)$issued_by === 'kingdom';
+    }
+
+    /**
+     * May $uid flip a court between local and Kingdom Court? Only the kingdom may
+     * put awards in the kingdom's name, so managing the park is not enough, and a
+     * kingdom's own court (ParkId 0) has no park to issue from. $court is a
+     * getCourtDetail() row.
+     */
+    public function canSetIssuedBy($uid, array $court)
+    {
+        return (int)($court['ParkId'] ?? 0) > 0
+            && $this->canManage($uid, $court['KingdomId'] ?? 0, 0);
+    }
+
+    /**
+     * The body a court's awards and scrolls issue FROM, as [scopeType, scopeId]:
+     * the kingdom for a Kingdom Court (even one held at a park), else its park.
+     * $court is a getCourtDetail()/getCourtAwardForGrant() row. A park court whose
+     * park id is somehow 0 falls back to the kingdom.
+     *
+     * @return array{0: string, 1: int}
+     */
+    public static function issuingScope(array $court)
+    {
+        $parkId = (int)($court['ParkId'] ?? 0);
+        $kingdomCourt = array_key_exists('IsKingdomCourt', $court)
+            ? (bool)$court['IsKingdomCourt']
+            : self::isKingdomCourt($parkId, $court['IssuedBy'] ?? '');
+        if ($kingdomCourt || $parkId <= 0) {
+            return ['kingdom', (int)($court['KingdomId'] ?? 0)];
+        }
+        return ['park', $parkId];
+    }
+
+    /**
+     * May $uid put this court's awards on the permanent record (grant, finalize)?
+     * canManage() over the ISSUING scope rather than the court's place: a Kingdom
+     * Court held at a park issues in the kingdom's name, so its host park's officers
+     * may run the planner but not grant or finalize. Same rule update_court applies
+     * to flipping a court to Kingdom Court.
+     */
+    public function canIssueForCourt($uid, array $court)
+    {
+        [$scopeType] = self::issuingScope($court);
+        return $this->canManage(
+            $uid,
+            (int)($court['KingdomId'] ?? 0),
+            $scopeType === 'park' ? (int)$court['ParkId'] : 0
+        );
+    }
+
+    /** The planner's browser-tab title: "{name} Court Plan", without a doubled "Court". */
+    public static function planPageTitle($name)
+    {
+        $name = trim((string)$name);
+        return preg_match('/\bcourt$/i', $name) ? $name . ' Plan' : $name . ' Court Plan';
+    }
+
     public function getCourtDetail($court_id)
     {
         $this->db->Clear();
@@ -226,6 +310,8 @@ class Court
             'CourtId'               => (int)$rs->court_id,
             'KingdomId'             => (int)$rs->kingdom_id,
             'ParkId'                => (int)$rs->park_id,
+            'IssuedBy'              => (string)$rs->issued_by,
+            'IsKingdomCourt'        => self::isKingdomCourt($rs->park_id, $rs->issued_by),
             'Name'                  => $rs->name,
             'CourtDate'             => $rs->court_date,
             'HeldBeforeToday'       => $this->dateBeforeToday($rs->court_date),
@@ -395,6 +481,23 @@ class Court
         }
 
         $sets = [];
+        if (array_key_exists('IssuedBy', $fields)) {
+            // Only 'local' or 'kingdom', and only on a park court: a kingdom's own
+            // court has no park to issue from. Refuse rather than coerce.
+            if (!in_array($fields['IssuedBy'], ['local', 'kingdom'], true)) {
+                return false;
+            }
+            $issued_by = $fields['IssuedBy'];
+            $this->db->Clear();
+            $cr = $this->db->DataSet('SELECT park_id FROM ' . DB_PREFIX . 'court WHERE court_id = ' . $court_id . ' LIMIT 1');
+            if (!$cr || !$cr->Next() || (int)$cr->park_id === 0) {
+                return false;
+            }
+            // The stored giver roster belongs to the old issuer. Listed first because
+            // MariaDB evaluates SET left to right, so re-saving the same value keeps it.
+            $sets[] = 'giver_snapshot = IF(issued_by = \'' . $issued_by . '\', giver_snapshot, NULL)';
+            $sets[] = 'issued_by = \'' . $issued_by . '\'';
+        }
         foreach ($map as $key => $column) {
             if (!array_key_exists($key, $fields)) {
                 continue;
@@ -492,6 +595,33 @@ class Court
     private static function publishable_citation(string $publicComment, string $recReason, bool $recMonarchyOnly): string
     {
         return RecommendationVisibility::publishable_citation($publicComment, $recReason, $recMonarchyOnly);
+    }
+
+    /**
+     * The citation a court line PUBLISHES, the one rule shared by the commit path
+     * (commitStagedAward) and anything that has to show that citation ahead of
+     * commit — Scrollery's court print run, whose scrolls are printed before court.
+     *
+     * Precedence (spec 6.1): the officer's public comment; else the originating
+     * rec's reason, but only when the officer did not explicitly clear the
+     * citation and the rec is not Monarchy Only; else nothing. The result then
+     * passes the publishing gate (publishable_citation()), so a Monarchy Only
+     * reason saved verbatim as the typed comment is withheld too.
+     *
+     * Public static and DB-free on purpose: it is a pure decision over four facts
+     * the caller has already read. Not JSON-reachable — Court is not whitelisted.
+     */
+    public static function effectiveCitation(
+        string $publicComment,
+        bool $publicCommentCleared,
+        string $recReason,
+        bool $recMonarchyOnly
+    ): string {
+        $note = $publicComment !== ''
+            ? $publicComment
+            : ((!$publicCommentCleared && !$recMonarchyOnly) ? $recReason : '');
+
+        return self::publishable_citation($note, $recReason, $recMonarchyOnly);
     }
 
     /**
@@ -1085,6 +1215,104 @@ class Court
     }
 
     /**
+     * updateAward() plus the maker rule: a maker assigned to a Pending item makes it
+     * Assigned, a maker cleared from an Assigned item makes it Pending. Reads the
+     * makers before the write so an assign or a clear can be told from a no-op.
+     * Returns ['ok' => bool, 'tracking' => ?array]; tracking carries the line's new
+     * statuses and RowVersion when the rule moved one, else null. ok is false when
+     * the write itself failed (stale row_version included).
+     *
+     * @return array{ok: bool, tracking: ?array}
+     */
+    public function updateAwardWithMakerRule($court_award_id, array $fields, $expectedRowVersion = null)
+    {
+        $before = (array_key_exists('ScrollMakerId', $fields) || array_key_exists('RegaliaMakerId', $fields))
+            ? $this->getCourtAwardMakers($court_award_id) : null;
+
+        if (!$this->updateAward($court_award_id, $fields, $expectedRowVersion)) {
+            return ['ok' => false, 'tracking' => null];
+        }
+
+        $tracking = null;
+        if ($before !== null) {
+            foreach (['scroll' => 'ScrollMakerId', 'regalia' => 'RegaliaMakerId'] as $type => $key) {
+                if (!array_key_exists($key, $fields)) {
+                    continue;
+                }
+                $moved = $this->applyMakerTrackingRule(
+                    (int)$court_award_id,
+                    $type,
+                    $before[$key] > 0,
+                    (int)$fields[$key] > 0
+                );
+                if ($moved !== null) {
+                    $tracking = $moved;
+                }
+            }
+        }
+        return ['ok' => true, 'tracking' => $tracking];
+    }
+
+    /**
+     * ['ScrollMakerId' => int, 'RegaliaMakerId' => int] for a court_award (0 = no
+     * maker), or null if it does not exist. Read before a maker write so the maker
+     * rule (applyMakerTrackingRule) can tell an assign or a clear from a no-op.
+     */
+    public function getCourtAwardMakers($courtAwardId): ?array
+    {
+        $this->db->Clear();
+        $r = $this->db->DataSet('SELECT scroll_maker_id, regalia_maker_id FROM ' . DB_PREFIX . 'court_award
+                            WHERE court_award_id = ' . (int)$courtAwardId . ' LIMIT 1');
+        if (!$r || !$r->Next()) {
+            return null;
+        }
+        return ['ScrollMakerId' => (int)$r->scroll_maker_id, 'RegaliaMakerId' => (int)$r->regalia_maker_id];
+    }
+
+    /**
+     * The maker rule: assigning a maker to a Pending item makes it Assigned;
+     * clearing the maker from an Assigned item makes it Pending. Every other
+     * status is left alone, and a maker swapped for another does nothing.
+     * updateAward() stays fields-only (QW4): this is its own guarded UPDATE, which
+     * moves the status only if it is still the rule's source status and the maker
+     * is still in the state the rule judged. Returns the line's ScrollStatus,
+     * RegaliaStatus and RowVersion after a move, or null when nothing moved.
+     */
+    public function applyMakerTrackingRule(int $courtAwardId, string $type, bool $hadMaker, bool $hasMaker): ?array
+    {
+        if (!valid_id($courtAwardId) || $hadMaker === $hasMaker || !in_array($type, ['scroll', 'regalia'], true)) {
+            return null;
+        }
+        $pending  = $type === 'scroll' ? self::SCROLL_PENDING : self::REGALIA_PENDING;
+        $assigned = $type === 'scroll' ? self::SCROLL_ASSIGNED : self::REGALIA_ASSIGNED;
+        [$from, $to] = $hasMaker ? [$pending, $assigned] : [$assigned, $pending];
+
+        $this->db->Clear();
+        $rs = $this->db->DataSet(
+            'UPDATE ' . DB_PREFIX . 'court_award
+                SET ' . $type . '_status = ' . $to . ', row_version = row_version + 1
+              WHERE court_award_id = ' . $courtAwardId . '
+                AND ' . $type . '_status = ' . $from . '
+                AND ' . $type . '_maker_id ' . ($hasMaker ? 'IS NOT NULL' : 'IS NULL')
+        );
+        if (!$rs || $rs->Size() != 1) {
+            return null;
+        }
+
+        $this->db->Clear();
+        $r = $this->db->DataSet('SELECT scroll_status, regalia_status, row_version FROM ' . DB_PREFIX . 'court_award
+                            WHERE court_award_id = ' . $courtAwardId . ' LIMIT 1');
+        if (!$r || !$r->Next()) {
+            return null;
+        }
+        return [
+            'ScrollStatus'  => (int)$r->scroll_status,
+            'RegaliaStatus' => (int)$r->regalia_status,
+            'RowVersion'    => (int)$r->row_version,
+        ];
+    }
+
+    /**
      * Persist a new display order. $order is the running order top to bottom: an
      * integer is a court_award_id, a string 'n<id>' is a court_note_id. Awards and
      * notes share one sort_order number space, so each entry takes the next slot
@@ -1188,7 +1416,7 @@ class Court
      * Add a note at the 'top' or 'bottom' of a court's running order. Returns the
      * note payload, or false when the title is blank.
      */
-    public function addNote($court_id, $title, $details, $position, $created_by)
+    public function addNote($court_id, $title, $details, $position, $created_by, $people = [])
     {
         $court_id = (int)$court_id;
         $title    = mb_substr(trim((string)$title), 0, 150);
@@ -1211,16 +1439,104 @@ class Court
         if ($court_note_id <= 0) {
             return false;
         }
+        $this->writeNotePeople($court_note_id, $people);
 
         return [
             'CourtNoteId' => $court_note_id,
             'Title'       => $title,
             'Details'     => $details,
             'SortOrder'   => $sort,
+            'People'      => $this->notePeople([$court_note_id])[$court_note_id] ?? [],
         ];
     }
 
-    /** A court's notes in running order: [CourtNoteId, Title, Details, SortOrder]. */
+    /** The most people one note can name. A changeover is two; a list is a dozen. */
+    public const NOTE_PEOPLE_MAX = 20;
+
+    /**
+     * Replace a note's associated people with $people (mundane ids, in the order
+     * given). Ids that are not real players are dropped, as are repeats, and the list
+     * is capped at NOTE_PEOPLE_MAX. Returns the ids actually stored.
+     *
+     * @param array<int|string> $people
+     * @return list<int>
+     */
+    private function writeNotePeople(int $court_note_id, $people): array
+    {
+        $ids = [];
+        foreach (is_array($people) ? $people : [] as $id) {
+            $id = (int)$id;
+            if ($id > 0 && !in_array($id, $ids, true)) {
+                $ids[] = $id;
+            }
+        }
+        $ids = array_slice($ids, 0, self::NOTE_PEOPLE_MAX);
+        if ($ids) {
+            $this->db->Clear();
+            $rs = $this->db->DataSet('SELECT mundane_id FROM ' . DB_PREFIX . 'mundane
+                                      WHERE mundane_id IN (' . implode(',', $ids) . ')');
+            $real = [];
+            if ($rs) {
+                while ($rs->Next()) {
+                    $real[(int)$rs->mundane_id] = true;
+                }
+            }
+            $ids = array_values(array_filter($ids, fn ($id) => isset($real[$id])));
+        }
+
+        $this->db->Clear();
+        $this->db->Execute('DELETE FROM ' . DB_PREFIX . 'court_note_person WHERE court_note_id = ' . $court_note_id);
+        if ($ids) {
+            $values = [];
+            foreach ($ids as $i => $id) {
+                $values[] = '(' . $court_note_id . ', ' . $id . ', ' . ($i + 1) . ')';
+            }
+            $this->db->Clear();
+            $this->db->Execute('INSERT INTO ' . DB_PREFIX . 'court_note_person (court_note_id, mundane_id, sort_order)
+                                VALUES ' . implode(', ', $values));
+        }
+
+        return $ids;
+    }
+
+    /**
+     * Each note's associated people, in the order they were added:
+     * [court_note_id => [[MundaneId, Persona, ParkAbbrev, IsLegend], ...]].
+     *
+     * @param list<int> $noteIds
+     * @return array<int, list<array{MundaneId:int, Persona:string, ParkAbbrev:string, IsLegend:bool}>>
+     */
+    private function notePeople(array $noteIds): array
+    {
+        $noteIds = array_values(array_filter(array_map('intval', $noteIds)));
+        if (!$noteIds) {
+            return [];
+        }
+        $this->db->Clear();
+        $rs = $this->db->DataSet(
+            'SELECT np.court_note_id, np.mundane_id, m.persona, m.is_legend, p.abbreviation AS park_abbrev
+               FROM ' . DB_PREFIX . 'court_note_person np
+               JOIN ' . DB_PREFIX . 'mundane m ON m.mundane_id = np.mundane_id
+               LEFT JOIN ' . DB_PREFIX . 'park p ON p.park_id = m.park_id
+              WHERE np.court_note_id IN (' . implode(',', $noteIds) . ')
+              ORDER BY np.court_note_id, np.sort_order, np.mundane_id'
+        );
+        $out = [];
+        if ($rs) {
+            while ($rs->Next()) {
+                $out[(int)$rs->court_note_id][] = [
+                    'MundaneId'  => (int)$rs->mundane_id,
+                    'Persona'    => (string)$rs->persona,
+                    'ParkAbbrev' => (string)($rs->park_abbrev ?? ''),
+                    'IsLegend'   => (int)$rs->is_legend === 1,
+                ];
+            }
+        }
+
+        return $out;
+    }
+
+    /** A court's notes in running order: [CourtNoteId, Title, Details, SortOrder, People]. */
     public function getCourtNotes($court_id)
     {
         $this->db->Clear();
@@ -1238,14 +1554,24 @@ class Court
                     'Title'       => $rs->title,
                     'Details'     => $rs->details ?? '',
                     'SortOrder'   => (int)$rs->sort_order,
+                    'People'      => [],
                 ];
             }
         }
+        $people = $this->notePeople(array_column($notes, 'CourtNoteId'));
+        foreach ($notes as &$note) {
+            $note['People'] = $people[$note['CourtNoteId']] ?? [];
+        }
+        unset($note);
         return $notes;
     }
 
-    /** Rewrite a note's title and details. False when the title is blank or the note is gone. */
-    public function updateNote($court_note_id, $title, $details)
+    /**
+     * Rewrite a note's title, details and — when $people is an array — its associated
+     * people. False when the title is blank or the note is gone. null leaves the people
+     * as they are, for a caller that does not send them.
+     */
+    public function updateNote($court_note_id, $title, $details, $people = null)
     {
         $court_note_id = (int)$court_note_id;
         $title         = mb_substr(trim((string)$title), 0, 150);
@@ -1260,13 +1586,20 @@ class Court
                     row_version = row_version + 1
               WHERE court_note_id = ' . $court_note_id
         );
-        return $rs && $rs->Size() == 1;
+        $ok = $rs && $rs->Size() == 1;
+        if ($ok && is_array($people)) {
+            $this->writeNotePeople($court_note_id, $people);
+        }
+        return $ok;
     }
 
     public function removeNote($court_note_id)
     {
         $this->db->Clear();
         $this->db->Execute('DELETE FROM ' . DB_PREFIX . 'court_note
+                       WHERE court_note_id = ' . (int)$court_note_id);
+        $this->db->Clear();
+        $this->db->Execute('DELETE FROM ' . DB_PREFIX . 'court_note_person
                        WHERE court_note_id = ' . (int)$court_note_id);
     }
 
@@ -1343,6 +1676,7 @@ class Court
             'SELECT ca.court_award_id, ca.mundane_id, ca.kingdomaward_id, ca.rank,
                     ca.notes, ca.status,
                     c.court_date, c.kingdom_id AS c_kingdom_id, c.park_id AS c_park_id,
+                    c.issued_by AS c_issued_by,
                     c.event_calendardetail_id, c.status AS court_status
              FROM ' . DB_PREFIX . 'court_award ca
              JOIN ' . DB_PREFIX . 'court c ON c.court_id = ca.court_id
@@ -1361,6 +1695,8 @@ class Court
             'CourtDate'             => $ca->court_date,
             'KingdomId'             => (int)$ca->c_kingdom_id,
             'ParkId'                => (int)$ca->c_park_id,
+            'IssuedBy'              => (string)$ca->c_issued_by,
+            'IsKingdomCourt'        => self::isKingdomCourt($ca->c_park_id, $ca->c_issued_by),
             'EventCalendarDetailId' => (int)$ca->event_calendardetail_id,
             'CourtStatus'           => $ca->court_status,
         ];
@@ -1441,12 +1777,19 @@ class Court
     /**
      * Undo a stage: 'staged' -> 'planned'. No player-record trace to reverse.
      *
-     * Also clears the capture the stage made — giver and public citation. Leaving
-     * them behind meant an undone grant kept the giver the officer had just
-     * withdrawn, and any later route back to 'staged' would let finalize commit that
-     * rejected giver and citation to the permanent record: commitStagedAward's
-     * backstop only refuses a row with NO giver, and this row would still have one.
-     * Assigns '' rather than null because yapo drops nulls from an UPDATE.
+     * Also clears the giver the stage captured. Leaving it behind meant an undone
+     * grant kept the giver the officer had just withdrawn, and any later route back
+     * to 'staged' would let finalize commit that rejected giver to the permanent
+     * record: commitStagedAward's backstop only refuses a row with NO giver, and
+     * this row would still have one.
+     *
+     * The public citation is deliberately KEPT. It is not only the stage's capture:
+     * it is the same column the officer fills in when adding or editing the line,
+     * and blanking it here erased text typed long before the grant. A line with no
+     * recommendation has nothing to fall back on, so a court that was bulk-recorded,
+     * undone line by line and granted again was finalized with every hand-typed
+     * citation gone. The citation stays visible and editable on the planned line,
+     * and every publish path still gates it (effectiveCitation).
      *
      * S5 optimistic lock: pass $expectedRowVersion to require the client's token
      * still be current (mirrors stageAward/skipAward — same WHERE-clause guard,
@@ -1467,7 +1810,6 @@ class Court
             'UPDATE ' . DB_PREFIX . 'court_award
                 SET status = \'planned\',
                     given_by_mundane_id = 0,
-                    public_comment = \'\',
                     row_version = row_version + 1
               WHERE ' . $where
         );
@@ -1879,18 +2221,27 @@ class Court
         // A Monarchy Only rec's reason is never inherited, whatever the line's flag
         // says: the rec may have been hidden after its line was staged (the flag was
         // set only at add time), and RecMonarchyOnly is re-read at commit.
-        $note     = $row['PublicComment'] !== ''
-            ? $row['PublicComment']
-            : ((empty($row['PublicCommentCleared']) && empty($row['RecMonarchyOnly'])) ? $row['RecReason'] : '');
+        //
         // ...and never as a TYPED citation either. A line staged (or saved) while
         // its rec was public can carry the reason verbatim in public_comment — Grant
         // modal pre-fill, Record view "Given", "(Start from Rec)" + Save, then Bulk
         // Record Grants — and the rec can be hidden before finalize. The commit
         // re-reads both, publishes nothing in that case, and setAwardId blanks the
         // stored citation so the public Court Report agrees.
-        $published = self::publishable_citation($note, (string)($row['RecReason'] ?? ''), !empty($row['RecMonarchyOnly']));
-        $withheld  = $published !== $note;
-        $note      = $published;
+        //
+        // Both rules live in effectiveCitation(), which Scrollery's court print run
+        // also uses, so a scroll printed before court carries the citation this
+        // commit will publish.
+        $note = self::effectiveCitation(
+            (string)$row['PublicComment'],
+            !empty($row['PublicCommentCleared']),
+            (string)($row['RecReason'] ?? ''),
+            !empty($row['RecMonarchyOnly'])
+        );
+        // Withheld = the gate blanked a typed citation. Only a non-empty typed
+        // comment can be gated: an inherited reason is inherited only when the rec
+        // is NOT Monarchy Only, and the gate fires only when it is.
+        $withheld = (string)$row['PublicComment'] !== '' && $note !== (string)$row['PublicComment'];
 
         // (3) Throw-safe player-record write. add_player_award returns the FLAT
         // shape: Status (int, 0=success), Error, Detail (+ our new AwardId).
@@ -1950,7 +2301,8 @@ class Court
                 Ork3::$Lib->player->resolve_court_line_recommendation(
                     (int)$row['RecommendationsId'],
                     (int)$row['MundaneId'],
-                    (int)Ork3::$Lib->authorization->IsAuthorized($ctx['Token'] ?? '')
+                    (int)Ork3::$Lib->authorization->IsAuthorized($ctx['Token'] ?? ''),
+                    $award_id
                 );
             } catch (\Throwable $e) { /* best-effort */
             }
@@ -2314,14 +2666,14 @@ class Court
     {
         $this->db->Clear();
         $cr = $this->db->DataSet(
-            'SELECT kingdom_id, park_id, court_date, giver_snapshot FROM ' . DB_PREFIX . 'court
+            'SELECT kingdom_id, park_id, issued_by, court_date, giver_snapshot FROM ' . DB_PREFIX . 'court
               WHERE court_id = ' . (int)$court_id . ' LIMIT 1'
         );
         if (!$cr || !$cr->Next()) {
             return ['default' => null, 'pills' => [], 'snapshot' => false, 'live_default' => null];
         }
         $kingdom_id = (int)$cr->kingdom_id;
-        $park_id    = (int)$cr->park_id;
+        $park_id    = self::isKingdomCourt($cr->park_id, $cr->issued_by) ? 0 : (int)$cr->park_id;
         $court_date = $this->validDate((string)($cr->court_date ?? ''));
         $snapshot   = $this->decodeGiverSnapshot($cr->giver_snapshot ?? '');
 
@@ -2352,7 +2704,7 @@ class Court
 
         $this->db->Clear();
         $cr = $this->db->DataSet(
-            'SELECT kingdom_id, park_id, giver_snapshot FROM ' . DB_PREFIX . 'court
+            'SELECT kingdom_id, park_id, issued_by, giver_snapshot FROM ' . DB_PREFIX . 'court
               WHERE court_id = ' . $court_id . ' LIMIT 1'
         );
         if (!$cr || !$cr->Next()) {
@@ -2362,7 +2714,8 @@ class Court
             return false;
         }
 
-        $live = $this->resolveLiveGiverOptions((int)$cr->kingdom_id, (int)$cr->park_id);
+        $park_id = self::isKingdomCourt($cr->park_id, $cr->issued_by) ? 0 : (int)$cr->park_id;
+        $live    = $this->resolveLiveGiverOptions((int)$cr->kingdom_id, $park_id);
         if (empty($live['default']) && empty($live['pills'])) {
             // Nothing seated to record; leave the column empty so a later publish
             // or print can still capture a real roster.
@@ -2502,7 +2855,8 @@ class Court
      * Cheap heartbeat state for the live multi-manager poll (spec 6.4).
      * court_award has no updated_at column, so `version` is an md5 of the row set
      * (court_award_id:status:sort_order:given_by:modified) plus court mode/status,
-     * which changes on any edit, reorder, giver change, add, or remove.
+     * which changes on any edit, reorder, giver change, add, or remove. Notes and the
+     * court's artisan rows are folded in too, so their adds and removes flip it as well.
      */
     public function getCourtState($court_id)
     {
@@ -2561,6 +2915,21 @@ class Court
             while ($ns->Next()) {
                 $stampParts[] = 'n' . (int)$ns->court_note_id . ':' . (int)$ns->sort_order . ':' . (int)$ns->row_version;
             }
+        }
+        // Artisans: addArtisan/removeArtisan touch only court_award_artisan (they must
+        // not bump the line's row_version, or the officer's own next guarded write would
+        // read as stale), so fold that table in as one aggregate. Ids only ever grow, so
+        // COUNT + SUM + MAX moves on an add, a remove, and a remove-then-add.
+        $this->db->Clear();
+        $as = $this->db->DataSet(
+            'SELECT COUNT(*) AS n, COALESCE(SUM(caa.court_award_artisan_id), 0) AS s,
+                    COALESCE(MAX(caa.court_award_artisan_id), 0) AS m
+             FROM ' . DB_PREFIX . 'court_award_artisan caa
+             JOIN ' . DB_PREFIX . 'court_award ca ON ca.court_award_id = caa.court_award_id
+             WHERE ca.court_id = ' . $court_id
+        );
+        if ($as && $as->Next()) {
+            $stampParts[] = 'a' . (int)$as->n . ':' . (int)$as->s . ':' . (int)$as->m;
         }
         $version = md5($court_status . '|' . $mode . '|' . implode(',', $stampParts));
 
@@ -2673,12 +3042,81 @@ class Court
     // -----------------------------------------------------------------------
 
     /**
+     * A court line's award kind: one of Award::OptionGroupOrder()'s labels, or
+     * 'Custom Title' / 'Custom Award' for the two custom entries, which the dropdowns
+     * list on their own.
+     */
+    private static function awardGroupFor($rs): string
+    {
+        $group = Award::OptionGroupLabelFor([
+            'AwardName'      => (string)($rs->catalog_award_name ?? ''),
+            'KingdomAwardId' => (int)$rs->kingdomaward_id,
+            'IsLadder'       => (int)$rs->is_ladder,
+            'IsTitle'        => (int)$rs->is_title,
+            'TitleClass'     => (int)$rs->title_class,
+            'Peerage'        => (string)($rs->peerage ?? ''),
+        ], Award::pseudoLadderKingdomAwardIds());
+        if ($group === 'Custom') {
+            return (string)($rs->catalog_award_name ?? '') === 'Custom Title' ? 'Custom Title' : 'Custom Award';
+        }
+
+        return $group;
+    }
+
+    /** @var array<int, array{subject:string, object:string}>|null ork_pronoun, by id */
+    private ?array $pronounRows = null;
+
+    /**
+     * A recipient's pronouns as a herald reads them: "she/her" for one set, "she/they"
+     * when the player chose several. pronoun_custom (a JSON list of ork_pronoun ids per
+     * case) wins over pronoun_id, as it does on the profile. '' when none are set.
+     */
+    private function pronounDisplay(int $pronounId, string $custom): string
+    {
+        if ($this->pronounRows === null) {
+            $this->pronounRows = [];
+            $this->db->Clear();
+            $rs = $this->db->DataSet('SELECT pronoun_id, subject, object FROM ' . DB_PREFIX . 'pronoun');
+            if ($rs) {
+                while ($rs->Next()) {
+                    $this->pronounRows[(int)$rs->pronoun_id] = [
+                        'subject' => (string)$rs->subject,
+                        'object'  => (string)$rs->object,
+                    ];
+                }
+            }
+        }
+        $ids = [];
+        $decoded = $custom !== '' ? json_decode($custom, true) : null;
+        if (is_array($decoded) && is_array($decoded['s'] ?? null)) {
+            foreach ($decoded['s'] as $id) {
+                if (isset($this->pronounRows[(int)$id])) {
+                    $ids[] = (int)$id;
+                }
+            }
+        }
+        if (!$ids && isset($this->pronounRows[$pronounId])) {
+            $ids = [$pronounId];
+        }
+        $ids = array_values(array_unique($ids));
+        if (!$ids) {
+            return '';
+        }
+        if (count($ids) === 1) {
+            $row = $this->pronounRows[$ids[0]];
+            return trim($row['subject'] . '/' . $row['object'], '/');
+        }
+        return implode('/', array_map(fn ($id) => $this->pronounRows[$id]['subject'], $ids));
+    }
+
+    /**
      * Every line on a court, for the planner and the Record view. $caller_uid is the
      * officer viewing it: lines whose Monarchy Only rec they may not see come back
      * without RecReason / RecByPersona (withholdHiddenRecs). 0 = sees none.
      */
     public function getCourtAwards($court_id, $caller_uid = 0)
     {
+        $this->pronounRows = null;   // re-read per call: one small table, once per court
         $this->db->Clear();
         $rs = $this->db->DataSet(
             'SELECT ca.court_award_id, ca.mundane_id, ca.kingdomaward_id, ca.rank,
@@ -2689,7 +3127,9 @@ class Court
                     ca.given_by_mundane_id, gb.persona AS given_by_persona,
                     sm.persona AS scroll_maker_persona, rm.persona AS regalia_maker_persona,
                     m.persona, m.is_legend, p.abbreviation AS park_abbrev,
-                    IFNULL(ka.name, a.name) AS award_name, a.peerage,
+                    p.name AS park_name, m.pronoun_id, m.pronoun_custom, md.pronunciation_guide,
+                    IFNULL(ka.name, a.name) AS award_name, a.name AS catalog_award_name, a.peerage,
+                    COALESCE(ka.title_class, a.title_class, 0) AS title_class,
                     ' . self::sqlEffectiveIsLadder() . ' AS is_ladder,
                     ' . self::SQL_EFFECTIVE_IS_TITLE . ' AS is_title,
                     rec.reason AS rec_reason, rec.mask_giver, IFNULL(rec.monarchy_only, 0) AS rec_monarchy_only,
@@ -2697,6 +3137,7 @@ class Court
              FROM ' . DB_PREFIX . 'court_award ca
              LEFT JOIN ' . DB_PREFIX . 'mundane m      ON m.mundane_id         = ca.mundane_id
              LEFT JOIN ' . DB_PREFIX . 'park p          ON p.park_id            = m.park_id
+             LEFT JOIN ' . DB_PREFIX . 'mundane_design md ON md.mundane_id     = ca.mundane_id
              LEFT JOIN ' . DB_PREFIX . 'kingdomaward ka ON ka.kingdomaward_id   = ca.kingdomaward_id
              LEFT JOIN ' . DB_PREFIX . 'award a         ON a.award_id           = ka.award_id
              LEFT JOIN ' . DB_PREFIX . 'mundane sm      ON sm.mundane_id        = ca.scroll_maker_id
@@ -2717,6 +3158,11 @@ class Court
                     'Persona'           => $rs->persona,
                     'IsLegend'          => (int)$rs->is_legend === 1,
                     'ParkAbbrev'        => $rs->park_abbrev ?? '',
+                    // For Court Cards: the recipient's home park in full, and how to say
+                    // and refer to them — both already public on their profile header.
+                    'ParkName'          => $rs->park_name ?? '',
+                    'Pronouns'          => $this->pronounDisplay((int)($rs->pronoun_id ?? 0), (string)($rs->pronoun_custom ?? '')),
+                    'Pronunciation'     => trim((string)($rs->pronunciation_guide ?? '')),
                     'KingdomAwardId'    => (int)$rs->kingdomaward_id,
                     // Base catalog id, so the Grant modal can look up what the
                     // recipient already holds via PlayerAjax/player/{id}/awardranks.
@@ -2727,6 +3173,10 @@ class Court
                     'IsLadder'          => (bool)(int)$rs->is_ladder,
                     'IsTitle'           => (bool)(int)$rs->is_title,
                     'Peerage'           => $rs->peerage ?? '',
+                    'TitleClass'        => (int)$rs->title_class,
+                    // The award's kind, by the same rule every award dropdown groups by
+                    // (Award::OptionGroupLabelFor), for the planner's By Type sort.
+                    'AwardGroup'        => self::awardGroupFor($rs),
                     'Rank'              => (int)$rs->rank,
                     'RecommendationsId' => $rs->recommendations_id ? (int)$rs->recommendations_id : null,
                     'IsWalkOn'          => $rs->recommendations_id === null,
@@ -2973,6 +3423,9 @@ class Court
                 'KingdomAwardId'    => (int)$r['KingdomAwardId'],
                 'AwardName'         => $r['AwardName'],
                 'IsLadder'          => (int)($r['Rank'] ?? 0) > 0,  // proxy: only used for "Rank N" suffix display
+                // Report's authoritative ladder flag: what the Add from Recs rank filter
+                // classifies on (Report::sqlRankRangePredicate's truth table).
+                'IsLadderAward'     => !empty($r['IsLadder']),
                 'Rank'              => (int)$r['Rank'],
                 'Reason'            => $r['Reason'],
                 'DateRecommended'   => $r['DateRecommended'],
@@ -3303,12 +3756,13 @@ class Court
         if ($park_id > 0) {
             $scope .= ' AND c.park_id = ' . (int)$park_id;
         } elseif (!$include_park_courts) {
-            $scope .= ' AND c.park_id = 0';
+            $scope .= ' AND (c.park_id = 0 OR c.issued_by = \'kingdom\')';
         }
 
         $this->db->Clear();
         $rs = $this->db->DataSet(
-            'SELECT ca.recommendations_id AS rid, ca.court_award_id, c.court_id, c.name, c.court_date, c.status
+            'SELECT ca.recommendations_id AS rid, ca.court_award_id, c.court_id, c.name, c.court_date, c.status,
+                    ca.scroll_status, ca.regalia_status, ca.scroll_maker_id, ca.regalia_maker_id
                FROM ' . DB_PREFIX . 'court_award ca
                JOIN ' . DB_PREFIX . 'court c ON c.court_id = ca.court_id
               WHERE ca.recommendations_id > 0
@@ -3327,6 +3781,12 @@ class Court
                     'Name'         => $rs->name,
                     'CourtDate'    => $rs->court_date,
                     'Status'       => $rs->status,
+                    // Line tracking (Court::SCROLL_* / REGALIA_* values), so the Recs
+                    // Manager badge can show whether the scroll / regalia is in hand.
+                    'ScrollStatus'   => (int)$rs->scroll_status,
+                    'RegaliaStatus'  => (int)$rs->regalia_status,
+                    'ScrollMakerId'  => (int)$rs->scroll_maker_id,
+                    'RegaliaMakerId' => (int)$rs->regalia_maker_id,
                 ];
             }
         }
@@ -3393,31 +3853,151 @@ class Court
         return $events;
     }
 
-    public function updateAwardTrackingStatus($courtAwardId, $type)
+    /**
+     * The single definition of the tracking statuses, in display order:
+     * ['scroll' => [['value','label','hint','group','needsMaker','finished'], ...],
+     * 'regalia' => [...]]. needsMaker: an item in this status wants an artisan; finished: it counts
+     * as done for the line. Everything that lists, validates or groups a status derives from this.
+     */
+    public static function trackingStatusDefinitions(): array
     {
-        if (!in_array($type, ['scroll', 'regalia'])) {
-            return ['status' => 1, 'error' => 'Invalid type'];
+        $pending    = ['value' => self::SCROLL_PENDING, 'label' => 'Pending', 'hint' => 'Needed — nobody has it yet', 'group' => 'pending', 'needsMaker' => true, 'finished' => false];
+        $print      = ['value' => self::SCROLL_SCROLLERY, 'label' => 'Scrollery Print', 'hint' => 'Goes in the bulk print', 'group' => 'print', 'needsMaker' => false, 'finished' => false];
+        $assigned   = ['value' => self::SCROLL_ASSIGNED, 'label' => 'Assigned', 'hint' => 'An artisan has agreed to make it', 'group' => 'assigned', 'needsMaker' => true, 'finished' => false];
+        $inProgress = ['value' => self::SCROLL_IN_PROGRESS, 'label' => 'In Progress', 'hint' => 'Being made', 'group' => 'inprogress', 'needsMaker' => true, 'finished' => false];
+        $complete   = ['value' => self::SCROLL_COMPLETE, 'label' => 'Complete', 'hint' => '', 'group' => 'done', 'needsMaker' => false, 'finished' => true];
+        $notNeeded  = ['value' => self::SCROLL_NOT_NEEDED, 'label' => 'Not Needed', 'hint' => "This line doesn't get one", 'group' => 'notneeded', 'needsMaker' => false, 'finished' => true];
+        return [
+            'scroll'  => [$pending, $print, $assigned, $inProgress, $complete, $notNeeded],
+            'regalia' => [$pending, $assigned, $inProgress, $complete, $notNeeded],
+        ];
+    }
+
+    /** Status values a tracking type accepts; [] for an unknown type. */
+    public function allowedTrackingStatuses($type)
+    {
+        $defs = self::trackingStatusDefinitions();
+        if (!is_string($type) || !isset($defs[$type])) {
+            return [];
         }
+        return array_column($defs[$type], 'value');
+    }
 
-        $field = $type . '_status';
+    /**
+     * Explicit, optimistic-locked write of a line's scroll_status/regalia_status.
+     * Scrollery Print (scroll 3) is printed by the system, so any assigned
+     * scroll maker is cleared with it.
+     */
+    public function setAwardTrackingStatus($courtAwardId, $type, $status, $rowVersion)
+    {
+        $status = (int)$status;
+        if (!in_array($status, $this->allowedTrackingStatuses($type), true)) {
+            return ['status' => 1, 'error' => 'Invalid type or status'];
+        }
+        $id = (int)$courtAwardId;
 
+        $sets = $type . '_status = ' . $status . ', row_version = row_version + 1';
+        if ($type === 'scroll' && $status === self::SCROLL_SCROLLERY) {
+            $sets .= ', scroll_maker_id = NULL';
+        }
         $this->db->Clear();
         $rs = $this->db->DataSet(
-            'SELECT ' . $field . ' FROM ' . DB_PREFIX . 'court_award WHERE court_award_id = ' . (int)$courtAwardId
+            'UPDATE ' . DB_PREFIX . 'court_award SET ' . $sets
+            . ' WHERE court_award_id = ' . $id . ' AND row_version = ' . (int)$rowVersion
         );
-        if (!$rs || !$rs->Next()) {
-            return ['status' => 1, 'error' => 'Award not found'];
+        if ($rs && $rs->Size() == 1) {
+            return ['status' => 0, 'newStatus' => $status, 'RowVersion' => (int)$rowVersion + 1];
         }
 
-        $currentStatus = (int)$rs->{$field};
-        $nextStatus = ($currentStatus + 1) % 3;
-
+        // 0 rows: either the line is gone or someone else moved its row_version.
         $this->db->Clear();
-        $this->db->Execute(
-            'UPDATE ' . DB_PREFIX . 'court_award SET ' . $field . ' = ' . $nextStatus . ' WHERE court_award_id = ' . (int)$courtAwardId
-        );
+        $chk = $this->db->DataSet('SELECT court_award_id FROM ' . DB_PREFIX . 'court_award WHERE court_award_id = ' . $id);
+        if (!$chk || !$chk->Next()) {
+            return ['status' => 1, 'error' => 'Award not found'];
+        }
+        return ['status' => 9, 'stale' => true];
+    }
 
-        return ['status' => 0, 'newStatus' => $nextStatus];
+    /**
+     * Flip printed Scrollery lines (scroll_status 3) to Complete. Each line is
+     * its own guarded UPDATE (this court, still 3, row_version as the client
+     * saw it), so a chip a peer changed mid-print is left alone and reported
+     * in Stale.
+     *
+     * The posted list is a request: elements that are not arrays are ignored, a
+     * repeated id keeps its first entry (so a line is completed, and its
+     * row_version bumped, at most once), and the list is capped at
+     * Scroll::MAX_PRINT_RUN, the most one print run can hold. Ids past the cap
+     * are neither completed nor reported as stale.
+     *
+     * Only lines the print log shows printed at or after $runStart (the stamp
+     * scrollery_print_plan handed out) are completed: the run's bar opens before
+     * anything has printed, and an unprinted line must not be marked done. With
+     * $dryRun nothing is written; the answer is just Printed and NotPrinted.
+     *
+     * @param array $lines [['CourtAwardId' => int, 'RowVersion' => int], ...]
+     * @return array status 1 + error for a bad stamp, else Completed, Stale,
+     *               NotPrinted (and Printed on a dry run)
+     */
+    public function completePrintedScrolls($courtId, array $lines, string $runStart = '', bool $dryRun = false)
+    {
+        $d = DateTime::createFromFormat('Y-m-d H:i:s', $runStart);
+        if (!$d || $d->format('Y-m-d H:i:s') !== $runStart) {
+            return ['status' => 1, 'error' => 'This print run has no start time. Print the scrolls again.'];
+        }
+        $ids = [];
+        foreach ($lines as $line) {
+            if (is_array($line) && (int)($line['CourtAwardId'] ?? 0) > 0) {
+                $ids[] = (int)$line['CourtAwardId'];
+            }
+        }
+        $printed    = Ork3::$Lib->scrollprintlog->PrintedSince($ids, $runStart, (int)$courtId);
+        $notPrinted = array_values(array_diff(array_unique($ids), $printed));
+        if ($dryRun) {
+            return ['status' => 0, 'Printed' => $printed, 'NotPrinted' => $notPrinted];
+        }
+        $printedSet = array_flip($printed);
+        $lines = array_values(array_filter($lines, static function ($line) use ($printedSet) {
+            return is_array($line) && isset($printedSet[(int)($line['CourtAwardId'] ?? 0)]);
+        }));
+        if ($lines === []) {
+            return ['status' => 0, 'Completed' => [], 'Stale' => [], 'NotPrinted' => $notPrinted];
+        }
+
+        $run = [];
+        foreach ($lines as $line) {
+            if (!is_array($line)) {
+                continue;
+            }
+            $id = (int)($line['CourtAwardId'] ?? 0);
+            if (isset($run[$id])) {
+                continue;
+            }
+            if (count($run) >= Scroll::MAX_PRINT_RUN) {
+                break;
+            }
+            $run[$id] = (int)($line['RowVersion'] ?? 0);
+        }
+
+        $completed = [];
+        $stale     = [];
+        foreach ($run as $id => $rowVersion) {
+            $this->db->Clear();
+            $rs = $this->db->DataSet(
+                'UPDATE ' . DB_PREFIX . 'court_award
+                    SET scroll_status = ' . self::SCROLL_COMPLETE . ', row_version = row_version + 1
+                  WHERE court_award_id = ' . $id . '
+                    AND court_id = ' . (int)$courtId . '
+                    AND scroll_status = ' . self::SCROLL_SCROLLERY . '
+                    AND row_version = ' . $rowVersion
+            );
+            if ($rs && $rs->Size() == 1) {
+                $completed[] = $id;
+            } else {
+                $stale[] = $id;
+            }
+        }
+        return ['status' => 0, 'Completed' => $completed, 'Stale' => $stale, 'NotPrinted' => $notPrinted];
     }
     // -----------------------------------------------------------------------
     // Court Report (public, read-only) — see docs/superpowers/specs/2026-05-28-court-report-design.md

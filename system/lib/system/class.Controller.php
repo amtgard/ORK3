@@ -193,6 +193,7 @@ class Controller
             'Controller_AdminAjax',
             'Controller_WnAjax',
             'Controller_CmsAjax',
+            'Controller_ScrolleryAjax',
             'Controller_DuesAjax',
         ]);
         // Loaded before the token check because that check needs it; the nav's
