@@ -1475,7 +1475,8 @@ html[data-theme] #theme_container .imp-root a.imp-member-link { font-weight: 600
 
 /* Toolbar */
 .imp-toolbar {
-    position: relative;
+    position: sticky;   /* stays reachable when the page scrolls; the phone sheet overrides to fixed */
+    top: 8px;
     z-index: 30;
     display: flex;
     flex-wrap: wrap;

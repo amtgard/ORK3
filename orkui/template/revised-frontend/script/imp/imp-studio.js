@@ -413,7 +413,15 @@
         var areaW = els.area.clientWidth - (parseFloat(getComputedStyle(els.area).paddingLeft) || 0) * 2;
         // The whole post fits on screen under the toolbar, so the wheel can zoom it
         // without the page ever needing to scroll past it.
-        var maxH = Math.max(260, Math.min(window.innerHeight - 190, 900));
+        // On load the page header sits above the toolbar; size the canvas so the
+        // toolbar, the canvas and its hint all fit in the first screen without
+        // scrolling. The toolbar is sticky, so on short screens (the 360px floor)
+        // it still stays reachable once the page scrolls.
+        var areaCs = getComputedStyle(els.area);
+        var areaTop = els.area.getBoundingClientRect().top + window.pageYOffset;
+        var below = (parseFloat(areaCs.paddingTop) || 0) + (parseFloat(areaCs.paddingBottom) || 0)
+            + (els.hint && !els.hint.hidden ? els.hint.offsetHeight + 12 : 0) + 16;
+        var maxH = Math.max(360, Math.min(window.innerHeight - areaTop - below, 900));
         if (isSheet()) maxH = Math.max(260, window.innerHeight * 0.62);
         var w = Math.max(160, Math.min(areaW, 760));
         var h = w * z.h / z.w;
