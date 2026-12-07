@@ -60,6 +60,7 @@ define('DIR_KINGDOM_BANNER', DIR_HERALDRY . "kingdom-banner/");
 define('DIR_PLAYER_BANNER', DIR_HERALDRY . "player-banner/");
 define('DIR_UNIT_BANNER', DIR_HERALDRY . "unit-banner/");
 define('DIR_UNIT_HERALDRY', DIR_HERALDRY . "unit/");
+define('DIR_IMP', DIR_ASSETS . 'imp/');
 define('DIR_CACHE', DIR_BASENAME . 'cache/');
 
 // System

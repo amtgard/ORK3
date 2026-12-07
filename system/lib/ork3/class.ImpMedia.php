@@ -1,0 +1,306 @@
+<?php
+
+/**
+ * IMP photo files: server-side upload processing and storage.
+ *
+ * process() turns an uploaded JPEG, PNG or WebP into a stored master JPEG plus
+ * display and thumbnail renditions under DIR_IMP/{yyyymm}/. Every stored file is
+ * a fresh GD re-encode, so no EXIF (camera, GPS, orientation) survives. The
+ * 5 MB ceiling applies to the upload and to every stored file.
+ *
+ * No SQL: the photo record (Task 5) stores the FileKey this returns. Envelopes
+ * follow the IMP lib shape: ['Status'=>0,'Error'=>''] + payload, Status 1 on
+ * rejected input.
+ */
+class ImpMedia
+{
+    public const MAX_EDGE = 4000;
+    public const THUMB_EDGE = 400;
+    public const DISPLAY_EDGE = 1600;
+    public const MAX_BYTES = 5242880;
+
+    /** Decoding guard: 5 MB of PNG can expand to gigabytes of pixels. */
+    public const MAX_PIXELS = 50000000;
+
+    private const MIMES = ['image/jpeg', 'image/png', 'image/webp'];
+    private const TYPES = [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP];
+    private const MASTER_QUALITIES = [90, 85, 80, 75];
+    private const SHRINK = 0.85;
+    private const RENDITION_QUALITY = 82;
+
+    private const E_SIZE = 'Photos must be 5 MB or smaller.';
+    private const E_TYPE = 'Upload a JPEG, PNG or WebP photo.';
+    private const E_READ = "That file couldn't be read as an image.";
+    private const E_SAVE = "The photo couldn't be saved. Please try again.";
+
+    public function __construct()
+    {
+    }
+
+    /**
+     * @return array{Status:int, Error:string, FileKey?:string, Width?:int, Height?:int}
+     */
+    public function process(string $tmpPath, string $clientMime): array
+    {
+        if (!is_file($tmpPath) || !is_readable($tmpPath)) {
+            return $this->fail(self::E_READ);
+        }
+        // Size first, before anything reads or decodes the bytes.
+        $bytes = filesize($tmpPath);
+        if ($bytes === false || $bytes > self::MAX_BYTES) {
+            return $this->fail(self::E_SIZE);
+        }
+        if (!in_array(strtolower(trim($clientMime)), self::MIMES, true)) {
+            return $this->fail(self::E_TYPE);
+        }
+        $info = @getimagesize($tmpPath);
+        if ($info === false) {
+            return $this->fail(self::E_READ);
+        }
+        // Trust the bytes, not the browser's label.
+        if (!in_array($info[2], self::TYPES, true)) {
+            return $this->fail(self::E_TYPE);
+        }
+        if ($info[0] < 1 || $info[1] < 1 || $info[0] * $info[1] > self::MAX_PIXELS) {
+            return $this->fail(self::E_READ);
+        }
+
+        $this->ensureMemory();
+        $data = file_get_contents($tmpPath);
+        $gd = $data === false ? false : @imagecreatefromstring($data);
+        unset($data);
+        if (!$gd instanceof \GdImage) {
+            return $this->fail(self::E_READ);
+        }
+
+        if ($info[2] === IMAGETYPE_JPEG) {
+            $gd = $this->orient($gd, $tmpPath);
+        } else {
+            $gd = $this->flatten($gd);
+        }
+        $gd = $this->fit($gd, self::MAX_EDGE);
+
+        $master = $this->encodeMaster($gd);
+        if ($master === null) {
+            return $this->fail(self::E_SAVE);
+        }
+        [$jpeg, $gd] = $master;
+
+        $key = bin2hex(random_bytes(16));
+        $dir = DIR_IMP . date('Ym') . '/';
+        if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) {
+            return $this->fail(self::E_SAVE);
+        }
+
+        $files = [$dir . $key . '.jpg' => $jpeg];
+        unset($jpeg);
+        foreach (['display' => self::DISPLAY_EDGE, 'thumb' => self::THUMB_EDGE] as $name => $edge) {
+            $r = $this->encodeRendition($gd, $edge);
+            if ($r === null) {
+                return $this->fail(self::E_SAVE);
+            }
+            $files[$dir . $key . '_' . $name . '.' . $r[0]] = $r[1];
+        }
+        $width = imagesx($gd);
+        $height = imagesy($gd);
+        imagedestroy($gd);
+
+        foreach ($files as $path => $blob) {
+            if (@file_put_contents($path, $blob) !== strlen($blob)) {
+                $this->delete($key);
+                return $this->fail(self::E_SAVE);
+            }
+            @chmod($path, 0664);
+        }
+
+        return ['Status' => 0, 'Error' => '', 'FileKey' => $key, 'Width' => $width, 'Height' => $height];
+    }
+
+    /** Absolute path of a stored variant (master|display|thumb), or null when missing. */
+    public function path(string $fileKey, string $size): ?string
+    {
+        if (!self::validKey($fileKey)) {
+            return null;
+        }
+        $names = match ($size) {
+            'master' => [$fileKey . '.jpg'],
+            'display', 'thumb' => [$fileKey . '_' . $size . '.webp', $fileKey . '_' . $size . '.jpg'],
+            default => [],
+        };
+        foreach ($names as $name) {
+            $hits = glob(DIR_IMP . '[0-9][0-9][0-9][0-9][0-9][0-9]/' . $name) ?: [];
+            if ($hits !== []) {
+                return $hits[0];
+            }
+        }
+        return null;
+    }
+
+    /** Removes the master and every rendition of a key. */
+    public function delete(string $fileKey): void
+    {
+        if (!self::validKey($fileKey)) {
+            return;
+        }
+        foreach (glob(DIR_IMP . '[0-9][0-9][0-9][0-9][0-9][0-9]/' . $fileKey . '{.jpg,_*.webp,_*.jpg}', GLOB_BRACE) ?: [] as $f) {
+            @unlink($f);
+        }
+    }
+
+    private static function validKey(string $fileKey): bool
+    {
+        return preg_match('/^[0-9a-f]{32}$/', $fileKey) === 1;
+    }
+
+    /** Apply the EXIF Orientation tag (1-8) so the pixels are stored upright. */
+    private function orient(\GdImage $gd, string $path): \GdImage
+    {
+        if (!function_exists('exif_read_data')) {
+            return $gd;
+        }
+        $exif = @exif_read_data($path);
+        $o = is_array($exif) ? (int) ($exif['Orientation'] ?? 1) : 1;
+        // imagerotate() turns counter-clockwise.
+        [$angle, $mirror] = match ($o) {
+            2 => [0, true],
+            3 => [180, false],
+            4 => [180, true],
+            5 => [270, true],
+            6 => [270, false],
+            7 => [90, true],
+            8 => [90, false],
+            default => [0, false],
+        };
+        if ($angle !== 0) {
+            $rotated = imagerotate($gd, $angle, 0);
+            if ($rotated instanceof \GdImage) {
+                imagedestroy($gd);
+                $gd = $rotated;
+            }
+        }
+        if ($mirror) {
+            imageflip($gd, IMG_FLIP_HORIZONTAL);
+        }
+        return $gd;
+    }
+
+    /** Composite onto white so transparent areas don't turn black in the JPEG. */
+    private function flatten(\GdImage $gd): \GdImage
+    {
+        $w = imagesx($gd);
+        $h = imagesy($gd);
+        $out = imagecreatetruecolor($w, $h);
+        imagefill($out, 0, 0, imagecolorallocate($out, 255, 255, 255));
+        imagealphablending($out, true);
+        imagecopy($out, $gd, 0, 0, 0, 0, $w, $h);
+        imagedestroy($gd);
+        return $out;
+    }
+
+    /** Downscale (never upscale) so the long edge is at most $edge. */
+    private function fit(\GdImage $gd, int $edge, bool $keep = false): \GdImage
+    {
+        $w = imagesx($gd);
+        $h = imagesy($gd);
+        if (max($w, $h) <= $edge) {
+            return $gd;
+        }
+        $scale = $edge / max($w, $h);
+        return $this->resize($gd, (int) round($w * $scale), (int) round($h * $scale), $keep);
+    }
+
+    private function resize(\GdImage $gd, int $nw, int $nh, bool $keep): \GdImage
+    {
+        $nw = max(1, $nw);
+        $nh = max(1, $nh);
+        $out = imagecreatetruecolor($nw, $nh);
+        imagecopyresampled($out, $gd, 0, 0, 0, 0, $nw, $nh, imagesx($gd), imagesy($gd));
+        if (!$keep) {
+            imagedestroy($gd);
+        }
+        return $out;
+    }
+
+    /**
+     * Quality 90, then 85/80/75, then shrink by 0.85 per step at 75 until the
+     * JPEG fits under MAX_BYTES.
+     *
+     * @return array{0:string, 1:\GdImage}|null the bytes and the image they encode
+     */
+    private function encodeMaster(\GdImage $gd): ?array
+    {
+        foreach (self::MASTER_QUALITIES as $q) {
+            $jpeg = $this->jpeg($gd, $q);
+            if ($jpeg === null) {
+                return null;
+            }
+            if (strlen($jpeg) <= self::MAX_BYTES) {
+                return [$jpeg, $gd];
+            }
+        }
+        $q = self::MASTER_QUALITIES[count(self::MASTER_QUALITIES) - 1];
+        while (imagesx($gd) > 1 || imagesy($gd) > 1) {
+            $gd = $this->resize($gd, (int) floor(imagesx($gd) * self::SHRINK), (int) floor(imagesy($gd) * self::SHRINK), false);
+            $jpeg = $this->jpeg($gd, $q);
+            if ($jpeg === null) {
+                return null;
+            }
+            if (strlen($jpeg) <= self::MAX_BYTES) {
+                return [$jpeg, $gd];
+            }
+        }
+        return null;
+    }
+
+    /** @return array{0:string, 1:string}|null [extension, bytes] */
+    private function encodeRendition(\GdImage $master, int $edge): ?array
+    {
+        $gd = $this->fit($master, $edge, true);
+        if (function_exists('imagewebp')) {
+            ob_start();
+            $ok = imagewebp($gd, null, self::RENDITION_QUALITY);
+            $out = ['webp', (string) ob_get_clean()];
+        } else {
+            $bytes = $this->jpeg($gd, self::RENDITION_QUALITY);
+            $ok = $bytes !== null;
+            $out = ['jpg', (string) $bytes];
+        }
+        if ($gd !== $master) {
+            imagedestroy($gd);
+        }
+        return ($ok && $out[1] !== '' && strlen($out[1]) <= self::MAX_BYTES) ? $out : null;
+    }
+
+    private function jpeg(\GdImage $gd, int $quality): ?string
+    {
+        ob_start();
+        $ok = imagejpeg($gd, null, $quality);
+        $bytes = (string) ob_get_clean();
+        return ($ok && $bytes !== '') ? $bytes : null;
+    }
+
+    /** A 4000x3000 decode plus a working copy needs ~100 MB; raise low CLI limits. */
+    private function ensureMemory(): void
+    {
+        $limit = ini_get('memory_limit');
+        if ($limit === false || $limit === '' || $limit === '-1') {
+            return;
+        }
+        $n = (int) $limit;
+        $unit = strtolower(substr(trim($limit), -1));
+        $bytes = match ($unit) {
+            'g' => $n * 1073741824,
+            'm' => $n * 1048576,
+            'k' => $n * 1024,
+            default => $n,
+        };
+        if ($bytes < 536870912) {
+            @ini_set('memory_limit', '512M');
+        }
+    }
+
+    private function fail(string $e): array
+    {
+        return ['Status' => 1, 'Error' => $e];
+    }
+}
