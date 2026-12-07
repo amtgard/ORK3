@@ -92,7 +92,7 @@ The upload form is one page with the photo preview on top and the release sectio
   - **focal point**: the uploader taps the subject; studio crops start centered on it (my call; this keeps the "centered on the subject" promise without face detection).
 
 **Processing (server, GD):**
-- Accept JPEG, PNG or WebP up to the existing request limits.
+- Accept JPEG, PNG or WebP up to **5 MB** (user-decided). Anything larger is **downsized automatically in the browser** before upload (to a long edge of at most 4000px, stepping JPEG quality down and then shrinking until it fits), with a note to the uploader. The server enforces the same 5 MB ceiling on the upload and on every stored file.
 - Apply EXIF orientation, then **re-encode**, which strips all EXIF data including GPS.
 - Store a master downscaled to a long edge of ≤4000px (JPEG q90) plus two WebP renditions: `thumb` (~400px, for the grid) and `display` (~1600px, for the studio working image).
 - The studio loads the master only for the final export.

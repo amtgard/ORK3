@@ -61,6 +61,7 @@
   - `landscape` 1200×630
 - Default banner color is navy `#14285a`.
 - Export format: JPEG quality 0.92.
+- Size ceiling: **5 MB** for every uploaded and stored image. Oversized images are downsized automatically in the browser before upload; the server enforces the same ceiling.
 - Credit format:
   - on the image: `Photo: {credit}`
   - caption text: `Photo: {credit} (CC BY 4.0) https://creativecommons.org/licenses/by/4.0/` for ccby4; `Photo: {credit}` for cc0
@@ -261,11 +262,11 @@ Commands used throughout:
 - Modify: `config.dist.php`, `config.dev.php`, `config.test.php`: `define('DIR_IMP', DIR_ASSETS . 'imp/');` (the test config points to a temp dir)
 
 **Interfaces:**
-- `const MAX_EDGE = 4000; const THUMB_EDGE = 400; const DISPLAY_EDGE = 1600; const MAX_UPLOAD_BYTES = 15728640;`
+- `const MAX_EDGE = 4000; const THUMB_EDGE = 400; const DISPLAY_EDGE = 1600; const MAX_BYTES = 5242880;` (5 MB: the ceiling for the upload **and** for every stored file)
 - `public function process(string $tmpPath, string $clientMime): array`:
   - On success: `['Status'=>0,'FileKey'=>string(32 hex),'Width'=>int,'Height'=>int]`.
   - Rejects with `fail()` for:
-    - a file over `MAX_UPLOAD_BYTES`: "That file is larger than 15 MB."
+    - a file over `MAX_BYTES`: "Photos must be 5 MB or smaller." (only reachable if the browser downsizing in Task 9 was bypassed)
     - a mime outside `image/jpeg|png|webp`: "Upload a JPEG, PNG or WebP photo."
     - an undecodable file: "That file couldn't be read as an image."
   - Steps:
@@ -273,7 +274,7 @@ Commands used throughout:
     2. For JPEG, apply EXIF orientation via `exif_read_data` (`Orientation` 3/6/8 → rotate 180/−90/90; the mirrored 2/4/5/7 cases are handled too).
     3. Flatten any alpha onto white.
     4. Downscale to `MAX_EDGE` on the long edge.
-    5. Write the master `DIR_IMP . {yyyymm}/{key}.jpg` at quality 90, plus `{key}_thumb.webp` and `{key}_display.webp` at quality 82 (`_thumb.jpg`/`_display.jpg` when `imagewebp` is missing).
+    5. Write the master `DIR_IMP . {yyyymm}/{key}.jpg` at quality 90. If it encodes over `MAX_BYTES`, re-encode at quality 85, 80 and 75, then shrink by ×0.85 and repeat until it fits. Write plus `{key}_thumb.webp` and `{key}_display.webp` at quality 82 (`_thumb.jpg`/`_display.jpg` when `imagewebp` is missing).
   - Re-encoding drops EXIF.
 - `public function path(string $fileKey, string $size): ?string` takes `master|display|thumb`. It finds the yyyymm dir by glob on the key, prefers webp for renditions, and returns null when missing.
 - `public function delete(string $fileKey): void` removes all variants.
@@ -281,6 +282,8 @@ Commands used throughout:
 - [ ] **Step 1: Write the failing tests** (Review Focus 1):
   - `test_rotated_jpeg_stored_upright`: the 60×30 fixture with Orientation=6 yields `Width===30, Height===60`.
   - `test_large_image_downscaled`: a GD-generated 6000×4000 JPEG yields `Width===4000, Height===2667`.
+  - `test_master_never_exceeds_5mb`: a 4000×3000 GD image filled with random-noise pixels (which compresses badly) is stored with `filesize(master) <= 5242880`.
+  - `test_over_5mb_upload_rejected`: a 5.1 MB file → `Status===1`, `Error==='Photos must be 5 MB or smaller.'`.
   - `test_master_has_no_exif`: `exif_read_data(master)` has no `Orientation` and no `GPSLatitude` keys.
   - `test_png_alpha_flattened`: the master is a JPEG and the corner pixel is white.
   - `test_garbage_rejected`: random bytes with `image/jpeg` → `Status===1` and `Error==="That file couldn't be read as an image."`.
@@ -473,6 +476,7 @@ Commands used throughout:
   - The Report and Take down forms are inline, with reason radios and the no-minors line. Take down confirms in-page: "This removes the photo for every group. Downloads already made can't be recalled."
   - A "My reports" link in the library header lists the viewer's takedown requests and their outcomes (`ImpTakedown::mine`, through a `myreports` Ajax action added to Task 8's list).
   - Empty state: "No photos yet. Upload the first one, or ask another group to share theirs up."
+- **Automatic downsizing (browser, before upload).** In `imp-upload.js`, any picked file that is over 5 MB **or** has a long edge over 4000px is redrawn on a canvas (`createImageBitmap(file, {imageOrientation:'from-image'})`) at a long edge of at most 4000px. It is encoded as JPEG at 0.9, stepping down to 0.85, 0.8, 0.75, 0.7, then shrinking by ×0.85 until it is ≤5 MB. Show inline: "We downsized this photo to fit the 5 MB limit (now 3.8 MB)." The step-down loop lives in `ImpCore.downsizePlan(bytes, w, h)` (pure: returns the next `{quality, scale}` step, so it can be unit-tested in Task 11). The canvas encode stays in `imp-upload.js`.
 - Upload: file pick or drop, then a preview in which a click or tap sets the focal point (marked with a crosshair).
   - Fields: title, description, tags (`allowCreate:true`).
   - Photographer radio: "I took this photo" or "Someone else took it" (which shows the required credit field). When the uploader took it, the credit field is optional and prefilled with their persona.
@@ -538,6 +542,7 @@ Commands used throughout:
 - `creditLine(credit) → 'Photo: ' + credit`.
 - `captionText(license, credit)`, exact strings per Global Constraints.
 - `normalizeTag(raw)`: the same rules as `ImpTag::normalize`.
+- `downsizePlan(attempt:int) → {quality:number, scale:number}`: attempt 0..4 → quality 0.9, 0.85, 0.8, 0.75, 0.7 with scale 1. Then each further attempt keeps quality 0.7 and multiplies scale by 0.85 (attempt 5 → 0.85, attempt 6 → 0.7225, …).
 - `zipStore(files:list<{name:string, data:Uint8Array}>) → Uint8Array`: a store-only (method 0) zip with CRC-32. Used for "Download all sizes"; JPEGs are already compressed, so no library is needed.
 
 - [ ] **Step 1: Write the failing tests.**
@@ -553,6 +558,7 @@ Commands used throughout:
   - credit and caption: `creditRequired('ccby4')===true`, and the exact caption strings.
   - zip: unzipping the output with `node:zlib`-free parsing (read the local headers) yields the same names and bytes; the CRC of `'abc'` is `0x352441c2`.
   - normalizeTag: the same four cases as the PHP unit test.
+  - downsizePlan: `downsizePlan(0)` → `{quality:0.9,scale:1}`; `downsizePlan(4).quality===0.7`; `downsizePlan(6).scale` ≈ 0.7225.
 - [ ] **Step 2: Run and confirm they fail.** Run: `node --no-maglev --test tests/js/imp-core.*.test.js`. Expected: FAIL.
 - [ ] **Step 3: Implement `imp-core.js`.**
 - [ ] **Step 4: Run and confirm they pass.** Same command. Expected: PASS.
