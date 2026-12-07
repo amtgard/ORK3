@@ -256,10 +256,14 @@ class OrgManage
             }
         }
         // Monarch (derived, officer) seats mirror ORK officer data: this tool
-        // never removes one, alone or as part of a subtree.
+        // never removes one, alone or as part of a subtree -- unless its
+        // kingdom no longer has a Monarch (retired, or the Freeholds), which
+        // SyncKingdomSeats reports as an orphan; an admin may clear those.
+        $live = $this->_store()->_ActiveKingdoms();
         foreach ($ids as $sid) {
             $s = $this->_store()->_GetSeat($sid);
-            if ($s !== null && $s['holder_mode'] === 'officer') {
+            if ($s !== null && $s['holder_mode'] === 'officer'
+                && !($rights['admin'] && $s['officer_kingdom_id'] !== null && !isset($live[$s['officer_kingdom_id']]))) {
                 return $this->_deny($sid === $seatId
                     ? 'Monarch seats come from ORK officer data and cannot be deleted here.'
                     : 'A seat beneath this one is a Monarch seat. Monarch seats come from ORK officer data and cannot be deleted or moved here, so this seat cannot be deleted.');

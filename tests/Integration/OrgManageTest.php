@@ -514,6 +514,31 @@ final class OrgManageTest extends TestCase
             'officer_role' => 'Monarch', 'officer_kingdom_id' => $k, 'title' => 'Same']), 'resending the same values is fine');
     }
 
+    public function testFreeholdsGetNoMonarchSeatAndOrphanedMonarchSeatsCanBeCleared(): void
+    {
+        $scope = $this->fixture->scope();
+        $free = $this->fixture->createKingdom('Freeholds');
+        $gone = $this->fixture->createKingdom('gone');
+        $this->assertArrayNotHasKey($free, $this->store->_ActiveKingdoms());
+        $this->assertNotContains($free, array_column($this->manage->OfficerKingdoms($this->admin), 'kingdom_id'));
+
+        $this->assertOk($this->manage->SyncKingdomSeats($this->admin, $scope));
+        $byKingdom = [];
+        foreach ($this->store->_ListSeats($scope) as $s) {
+            if ($s['holder_mode'] === 'officer') {
+                $byKingdom[$s['officer_kingdom_id']] = $s['seat_id'];
+            }
+        }
+        $this->assertArrayNotHasKey($free, $byKingdom, 'the Freeholds have no Monarch');
+        $this->assertArrayHasKey($gone, $byKingdom);
+
+        $this->assertDenied($this->manage->DeleteSeat($this->admin, $byKingdom[$gone]), 'a live Monarch seat stays');
+        $this->fixture->pdo()->prepare('UPDATE ' . DB_PREFIX . "kingdom SET active = 'Retired' WHERE kingdom_id = ?")->execute([$gone]);
+        $this->assertDenied($this->manage->DeleteSeat($this->delegate, $byKingdom[$gone]), 'only an admin clears an orphan');
+        $this->assertOk($this->manage->DeleteSeat($this->admin, $byKingdom[$gone]), 'an orphaned Monarch seat can be cleared');
+        $this->assertNull($this->store->_GetSeat($byKingdom[$gone]));
+    }
+
     public function testAdminDeleteOfSeatWithPastHoldersAuditsTheHistory(): void
     {
         $past = $this->hold($this->seat['team'], $this->outsider, '2019-01-01', '2020-12-31');

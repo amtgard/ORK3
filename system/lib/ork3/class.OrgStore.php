@@ -810,6 +810,7 @@ class OrgStore extends Ork3
             . "   ON o.kingdom_id = k.kingdom_id AND o.park_id = 0 AND o.role = 'Monarch'"
             . ' LEFT JOIN ' . DB_PREFIX . 'mundane m ON m.mundane_id = o.mundane_id AND o.mundane_id > 0'
             . " WHERE k.active = 'Active' AND k.parent_kingdom_id <= 0"
+            . " AND k.name NOT LIKE '%Freeholds%'"   // the Freeholds have no Monarch
             . ' ORDER BY k.name ASC, k.kingdom_id ASC, o.officer_id DESC'
         ));
         $out = array();
@@ -836,7 +837,8 @@ class OrgStore extends Ork3
     }
 
     /**
-     * Every active, non-principality kingdom (the AICOM membership set), with
+     * Every active, non-principality kingdom that has a Monarch (the AICOM
+     * membership set; the Freeholds of Amtgard have none), with
      * its name, ordered by name. Same predicate as _ActiveKingdomMonarchs().
      *
      * @return array<int,string> kingdom_id => name
@@ -848,6 +850,7 @@ class OrgStore extends Ork3
         foreach ($this->_eachRow($this->db->DataSet(
             'SELECT k.kingdom_id, k.name FROM ' . DB_PREFIX . 'kingdom k'
             . " WHERE k.active = 'Active' AND k.parent_kingdom_id <= 0"
+            . " AND k.name NOT LIKE '%Freeholds%'"   // the Freeholds have no Monarch
             . ' ORDER BY k.name ASC, k.kingdom_id ASC'
         )) as $r) {
             $out[(int)$r['kingdom_id']] = (string)$r['name'];
