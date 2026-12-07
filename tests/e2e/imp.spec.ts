@@ -13,13 +13,20 @@
  * officers once IMP is on, the kingdom's "Marketing (IMP)" Admin Tasks entry
  * while it is off, and no Marketing button for a plain player.
  *
- * Accounts (dedicated local test accounts, never a real user's; password set
- * on the dev DB only, the way db-migrations/dev-set-test-logins.php does it):
- *   ORK3_E2E_IMP_PARK_OFFICER    default andrew239 (117)  park 1136 officer, kingdom 8
- *   ORK3_E2E_IMP_KINGDOM_OFFICER default Jweed (135858)   kingdom 8 manager (CREATE)
- *   ORK3_E2E_IMP_PLAYER          default jayse2606 (187838) plain player of park 1136
- *   ORK3_E2E_IMP_PASSWORD        default "password"
- *   ORK3_E2E_IMP_KINGDOM / _PARK / _SIBLING_PARK  default 8 / 1136 / 555
+ * Accounts come from the environment only; with any of these unset the whole
+ * spec skips. They are dedicated local test accounts on the docker dev DB, with
+ * a dev-only password. Pick and set them up with
+ *   docker exec -e DEV_TIERS=imp -e DEV_PARK=<park id> ork3-php8-app \
+ *     php /var/www/ork.amtgard.com/db-migrations/dev-set-test-logins.php
+ * which prints the exports below (see tests/e2e/README.md):
+ *   ORK3_E2E_IMP_PARK_OFFICER     username with CREATE on the park
+ *   ORK3_E2E_IMP_KINGDOM_OFFICER  username with CREATE on the park's kingdom
+ *   ORK3_E2E_IMP_PLAYER           username of a plain player of the park
+ *   ORK3_E2E_PASSWORD             their shared local password
+ *   ORK3_E2E_IMP_KINGDOM, ORK3_E2E_IMP_PARK, ORK3_E2E_IMP_SIBLING_PARK
+ *                                 the kingdom id, the park id, and another park of
+ *                                 the same kingdom
+ * Player ids are looked up from the usernames at run time.
  *
  * Set-up and clean-up touch the DB directly (there is no UI to delete a photo's
  * rows or the audit trail), through ORK3_E2E_IMP_DB (default: docker exec into
@@ -31,7 +38,7 @@
  * kingdom was off when the run started), and the Imp:: audit rows its accounts
  * wrote during the run.
  *
- * Run:  npx playwright test tests/e2e/imp.spec.ts
+ * Run:  npx playwright test tests/e2e/imp.spec.ts --project=chromium
  */
 import { test, expect, Browser, BrowserContext, Page } from '@playwright/test';
 import { execSync } from 'child_process';
@@ -39,13 +46,18 @@ import { execSync } from 'child_process';
 test.describe.configure({ mode: 'serial' });
 test.setTimeout(120_000);
 
-const PASS = process.env.ORK3_E2E_IMP_PASSWORD || 'password';
-const PARK_OFFICER = process.env.ORK3_E2E_IMP_PARK_OFFICER || 'andrew239';
-const KINGDOM_OFFICER = process.env.ORK3_E2E_IMP_KINGDOM_OFFICER || 'Jweed';
-const PLAYER = process.env.ORK3_E2E_IMP_PLAYER || 'jayse2606';
-const K = parseInt(process.env.ORK3_E2E_IMP_KINGDOM || '8', 10);
-const P = parseInt(process.env.ORK3_E2E_IMP_PARK || '1136', 10);
-const SIB = parseInt(process.env.ORK3_E2E_IMP_SIBLING_PARK || '555', 10);
+const PASS = process.env.ORK3_E2E_PASSWORD || '';
+const PARK_OFFICER = process.env.ORK3_E2E_IMP_PARK_OFFICER || '';
+const KINGDOM_OFFICER = process.env.ORK3_E2E_IMP_KINGDOM_OFFICER || '';
+const PLAYER = process.env.ORK3_E2E_IMP_PLAYER || '';
+const K = parseInt(process.env.ORK3_E2E_IMP_KINGDOM || '0', 10);
+const P = parseInt(process.env.ORK3_E2E_IMP_PARK || '0', 10);
+const SIB = parseInt(process.env.ORK3_E2E_IMP_SIBLING_PARK || '0', 10);
+const USERNAME = /^[A-Za-z0-9_.@-]+$/;
+const READY = !!PASS && [PARK_OFFICER, KINGDOM_OFFICER, PLAYER].every((u) => USERNAME.test(u)) && K > 0 && P > 0 && SIB > 0;
+test.skip(!READY, 'Set ORK3_E2E_IMP_PARK_OFFICER, ORK3_E2E_IMP_KINGDOM_OFFICER, ORK3_E2E_IMP_PLAYER, '
+  + 'ORK3_E2E_PASSWORD, ORK3_E2E_IMP_KINGDOM, ORK3_E2E_IMP_PARK and ORK3_E2E_IMP_SIBLING_PARK '
+  + '(DEV_TIERS=imp db-migrations/dev-set-test-logins.php prints them; see tests/e2e/README.md)');
 const DB = process.env.ORK3_E2E_IMP_DB || 'docker exec -i ork3-php8-db mariadb -uroot -proot -N -B ork';
 const APP = process.env.ORK3_E2E_IMP_APP || 'docker exec ork3-php8-app';
 const ASSETS = process.env.ORK3_E2E_IMP_ASSETS || '/var/www/ork.amtgard.com/assets/imp';
@@ -55,6 +67,14 @@ const TITLE = `E2E IMP ${STAMP}`;
 
 function sql(q: string): string {
   return execSync(DB, { input: q, encoding: 'utf8' }).trim();
+}
+
+/** The player id behind a username (validated against USERNAME before it reaches SQL). */
+function mundaneId(username: string): number {
+  if (!USERNAME.test(username)) throw new Error(`not a username: ${username}`);
+  const id = parseInt(sql(`SELECT mundane_id FROM ork_mundane WHERE username = '${username}' LIMIT 1`) || '0', 10);
+  if (!id) throw new Error(`no player with username ${username} in the dev DB`);
+  return id;
 }
 
 const run = {
@@ -72,7 +92,8 @@ async function login(browser: Browser, username: string): Promise<{ ctx: Browser
   await page.fill('input[name="password"]', PASS);
   await page.click('button[type="submit"], input[type="submit"]');
   await page.waitForURL(/Route=Player\/profile\/\d+/, { timeout: 20_000 });
-  const uid = parseInt(page.url().match(/Player\/profile\/(\d+)/)![1], 10);
+  const uid = mundaneId(username);
+  expect(page.url()).toContain(`Player/profile/${uid}`);
   await dismissWhatsNew(page);
   return { ctx, page, uid };
 }
@@ -136,6 +157,7 @@ test.beforeAll(async ({ browser }) => {
 });
 
 test.afterAll(async () => {
+  if (!READY) return;
   // Through the app first: removing the open report deletes the photo's files.
   try {
     if (run.photoId && kingdom) {

@@ -1912,7 +1912,10 @@ html[data-theme="dark"] .imp-doc-toc h2 {
     color: var(--ork-text-secondary);
     text-decoration: none;
 }
-.imp-doc-toc a:hover { color: var(--ork-text); border-left-color: var(--imp-focus); text-decoration: none; }
+/* The theme's global link colour (#theme_container a, dark) would otherwise win. */
+html[data-theme] #theme_container .imp-doc-toc a { color: var(--ork-text-secondary); }
+.imp-doc-toc a:hover,
+html[data-theme] #theme_container .imp-doc-toc a:hover { color: var(--ork-text); border-left-color: var(--imp-focus); text-decoration: none; }
 .imp-doc-toc a:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: -2px; }
 .imp-doc {
     background: var(--ork-card-bg);
@@ -1924,17 +1927,11 @@ html[data-theme="dark"] .imp-doc-toc h2 {
 }
 .imp-doc-meta { font-size: 13px; color: var(--ork-text-secondary); margin: 0 0 16px; }
 .imp-doc .imp-md > blockquote:first-child {
-    border-left-color: #b7791f;
-    background: #fffaf0;
-    color: #744210;
+    border-left-color: var(--ork-alert-warning-border);
+    background: var(--ork-alert-warning-bg);
+    color: var(--ork-alert-warning-text);
 }
-.imp-doc .imp-md > blockquote:first-child strong { color: #744210; }
-html[data-theme="dark"] .imp-doc .imp-md > blockquote:first-child {
-    border-left-color: #d69e2e;
-    background: rgba(214, 158, 46, 0.12);
-    color: #f6e05e;
-}
-html[data-theme="dark"] .imp-doc .imp-md > blockquote:first-child strong { color: #f6e05e; }
+.imp-doc .imp-md > blockquote:first-child strong { color: var(--ork-alert-warning-text); }
 
 @media (max-width: 900px) {
     .imp-doc-layout { grid-template-columns: 1fr; gap: 14px; padding: 12px; }

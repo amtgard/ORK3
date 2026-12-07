@@ -96,7 +96,7 @@ $impCss = static fn (string $rel): string => HTTP_TEMPLATE . $rel . '?v=' . file
         <div class="rp-header-actions">
             <?= $impHeaderActions ?? '' ?>
             <button type="button" class="rp-btn-ghost imp-header-btn" id="imp-help-btn"
-                    aria-haspopup="dialog" aria-controls="imp-help"><i class="fas fa-circle-question" aria-hidden="true"></i>Help</button>
+                    aria-haspopup="dialog" aria-expanded="false" aria-controls="imp-help"><i class="fas fa-circle-question" aria-hidden="true"></i>Help</button>
         </div>
     </div>
 
@@ -162,14 +162,14 @@ $impCss = static fn (string $rel): string => HTTP_TEMPLATE . $rel . '?v=' . file
         }
         function open() {
             box.hidden = false;
-            document.body.style.overflow = 'hidden';
+            document.documentElement.style.overflow = 'hidden'; // clamp <html>, never body (house rule)
             btn.setAttribute('aria-expanded', 'true');
             if (!loaded) load();
             close.focus();
         }
         function shut() {
             box.hidden = true;
-            document.body.style.overflow = '';
+            document.documentElement.style.overflow = '';
             btn.setAttribute('aria-expanded', 'false');
             btn.focus();
         }
