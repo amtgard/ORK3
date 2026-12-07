@@ -168,9 +168,13 @@ class Controller_EventAjax extends Controller
             exit;
         }
 
+        // Credit the sign-in to a day the event actually ran; a stale or missing
+        // client date falls back to today-during-the-event or the first day.
+        $attendanceDate = Event::ClampAttendanceDate($_POST['AttendanceDate'] ?? null, $detail['EventStart'] ?? null, $detail['EventEnd'] ?? null);
+
         $r = $this->Attendance->add_attendance(
             $this->session->token,
-            $_POST['AttendanceDate'] ?? date('Y-m-d'),
+            $attendanceDate,
             valid_id($detail['AtParkId']) ? $detail['AtParkId'] : null,
             $detail_id,
             $_POST['MundaneId'] ?? 0,
@@ -185,7 +189,7 @@ class Controller_EventAjax extends Controller
             if ($row) {
                 echo json_encode(['status' => 0, 'attendance' => $row + [
                     'ClassId' => (int)($_POST['ClassId'] ?? 0),
-                    'Date'    => $_POST['AttendanceDate'] ?? date('Y-m-d'),
+                    'Date'    => $attendanceDate,
                 ]]);
             } else {
                 echo json_encode(['status' => 0, 'attendance' => null]);
