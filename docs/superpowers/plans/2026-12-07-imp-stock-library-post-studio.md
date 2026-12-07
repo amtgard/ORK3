@@ -480,7 +480,7 @@ Commands used throughout:
 - Upload: file pick or drop, then a preview in which a click or tap sets the focal point (marked with a crosshair).
   - Fields: title, description, tags (`allowCreate:true`).
   - Photographer radio: "I took this photo" or "Someone else took it" (which shows the required credit field). When the uploader took it, the credit field is optional and prefilled with their persona.
-  - Credit radio cards with the exact copy from Global Constraints, under the heading "Amtgard Media Release" and a "Read the release" link to `Imp/release`. Under the cards, a one-line statement: "This release lets Amtgard and its kingdoms and parks use the photo. It gives no rights to anyone else."
+  - Credit radio cards with the exact copy from Global Constraints, under the heading "Amtgard Media Release" and a "Read the release" link to `Imp/release`. Under the cards, a one-line statement: "This release lets Amtgard and its kingdoms, parks and events use the photo. It gives no rights to anyone else."
   - The four attestation checkboxes, with the copy from `ImpPhoto::attestationText()` rendered server-side.
   - The submit button stays disabled until every required field is filled.
   - On success, go to the library with the new photo's panel open.

@@ -11,7 +11,15 @@ This release covers photos uploaded to the Amtgard stock photo library in the On
 - **You**: the person uploading the photo.
 - **The Photographer**: the person who took the photo. This may be you.
 - **Amtgard**: Amtgard International [COUNSEL: confirm the exact legal entity name and whether it is incorporated] and its **Affiliates**.
-- **Affiliates**: the kingdoms, principalities and parks recognized by Amtgard International, and their officers and volunteers when acting on behalf of those groups. [COUNSEL: many parks are not separate legal entities; confirm whether this definition holds, or whether the grant should run to Amtgard International with a right to authorize its recognized groups.]
+- **Affiliates**: every group, event and body that operates as part of Amtgard, including:
+  - **Kingdoms and principalities**, and their subdivisions.
+  - **Parks**, including shires, baronies, duchies, grand duchies, provinces and other park-level chapters, and park-level groups that are still forming.
+  - **Events** held under the auspices of Amtgard or any of the groups above, such as park days, coronations, midreigns, feasts, tournaments, quests, camping events and inter-kingdom events, and the event organizers running them.
+  - **Amtgard-wide bodies**, such as the Circle of Monarchs, Amtgard's governing board, and any committee, office or project they establish (including the team that maintains the ORK).
+  - **Official channels** of any of the above: websites, social media accounts, newsletters and publications.
+  - The **officers, event organizers and volunteers** of any of the above, when acting on that group's or event's behalf.
+
+  Players' companies, households and other personal groups are **not** Affiliates unless they are acting as organizers of an event covered above. [COUNSEL: many parks and events are not separate legal entities, and Amtgard-wide bodies change over time. Confirm whether this definition holds, or whether the grant should run to Amtgard International with a right to authorize these groups, events and bodies.]
 
 ## 2. What you grant
 
