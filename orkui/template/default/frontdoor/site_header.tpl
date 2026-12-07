@@ -9,9 +9,13 @@
  *
  * It reuses frontdoor/blocks/marketing_nav.tpl, which is the single renderer of
  * the marketing nav. That partial sources its links from the editable CMS nav
- * store (ork_cms_nav_item, the 'marketing' menu); this header only supplies the
- * site-level logo / CTA / login chrome (kept in parity with the home page's nav
- * block in model.FrontDoor.php so the bar looks identical site-wide).
+ * store (ork_cms_nav_item, the 'marketing' menu).
+ *
+ * The logo, the call-to-action button and the login link are the SITE's too, and
+ * they are edited in one place: the home page's own nav block. This header reads
+ * them from there (CmsPage::SiteNavChrome), so a logo uploaded on the home page
+ * is the logo everywhere. The shipped values below are only what a site with no
+ * home page falls back to.
  *
  * FUTURE — per-site scoping: today there is exactly one site (Amtgard, global
  * scope), so marketing_nav.tpl resolves GetMenu('marketing', 'global', 0). When
@@ -30,4 +34,14 @@ $blockFields = [
     'cta'   => ['label' => 'Find a Chapter', 'href' => $siteUir . 'Atlas'],
     'login' => ['label' => 'ORK Login', 'href' => $siteUir . 'Directory'],
 ];
+if (class_exists('APIModel')) {
+    try {
+        $siteChrome = (new APIModel('CmsPage'))->SiteNavChrome();
+        if (is_array($siteChrome)) {
+            $blockFields = $siteChrome + $blockFields;
+        }
+    } catch (\Throwable $e) {
+        // Keep the shipped chrome.
+    }
+}
 include DIR_TEMPLATE . 'default/frontdoor/blocks/marketing_nav.tpl';

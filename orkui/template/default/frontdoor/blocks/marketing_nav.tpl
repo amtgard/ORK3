@@ -91,6 +91,32 @@ $fdItemIsActive = static function ($item) use ($fdHrefMatchesCurrent): bool {
     }
     return false;
 };
+
+// One app, two hostnames (class.HostSplit.php): on the ORK's own host the site
+// root is the Kingdoms Directory, so a nav link to the root ("Home") is pointed
+// at the landing page by name. A no-op unless the split is configured.
+if (class_exists('HostSplit') && HostSplit::configured() && !empty($items) && is_array($items)) {
+    $fdSplitHref = static function ($href) {
+        return HostSplit::navHref(
+            (string) $href,
+            (string) ($_SERVER['HTTP_HOST'] ?? ''),
+            HostSplit::appHost(),
+            HostSplit::frontDoorHost()
+        );
+    };
+    foreach ($items as $fdI => $fdItem) {
+        if (isset($fdItem['href'])) {
+            $items[$fdI]['href'] = $fdSplitHref($fdItem['href']);
+        }
+        if (!empty($fdItem['children']) && is_array($fdItem['children'])) {
+            foreach ($fdItem['children'] as $fdC => $fdChild) {
+                if (isset($fdChild['href'])) {
+                    $items[$fdI]['children'][$fdC]['href'] = $fdSplitHref($fdChild['href']);
+                }
+            }
+        }
+    }
+}
 ?>
 <nav class="fd-nav">
     <?php if (!empty($logo['src'])): ?>
@@ -129,7 +155,7 @@ $fdItemIsActive = static function ($item) use ($fdHrefMatchesCurrent): bool {
                  showing "ORK Login" beside "Welcome back" reads as a bug). The
                  seeded login label/href still render for anonymous visitors. */ ?>
         <a class="fd-nav-login" href="<?= htmlspecialchars(!empty($ViewerId) ? UIR . 'Player/profile/' . (int)$ViewerId : UIR . 'Admin', ENT_QUOTES) ?>">
-            My ORK
+            My Profile
         </a>
     <?php elseif (!empty($login['label'])): ?>
         <a class="fd-nav-login" href="<?= htmlspecialchars($login['href'] ?? '#', ENT_QUOTES) ?>">

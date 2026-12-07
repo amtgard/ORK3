@@ -20,6 +20,17 @@ class Model_Notification extends Model
         return $this->_notification()->DismissAll((int)$mundane_id);
     }
 
+    /** Non-dismissed notifications for a player, newest first. */
+    public function get_for_user($mundane_id, $limit = 20)
+    {
+        return $this->_notification()->GetForUser((int) $mundane_id, (int) $limit);
+    }
+
+    public function mark_all_read($mundane_id)
+    {
+        return $this->_notification()->MarkAllRead((int) $mundane_id);
+    }
+
     private function _notification(): Notification
     {
         return new Notification();

@@ -6,6 +6,8 @@ build/
 .env
 .env.*
 !.env.example
+.dev.env
+!.dev.env.example
 !assets/.gitkeep
 assets/heraldry/*
 !assets/heraldry/.gitkeep
@@ -85,3 +87,7 @@ ga-service-account.json
 # asset bytes are not — they are third-party binaries regenerated on demand by
 # db-migrations/fetch-amtgard-assets.php.
 db-migrations/amtgard-specs/assets/
+assets/survey/*
+!assets/survey/.gitkeep
+# PHPUnit's survey image folder (config.test.php) — created by tests/bootstrap.php
+assets/survey-test/

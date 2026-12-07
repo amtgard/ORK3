@@ -106,14 +106,26 @@ class Model_Court extends Model
     // Court awards
     // -----------------------------------------------------------------------
 
-    public function get_court_awards($court_id)
+    // $caller_uid: the session user. Lines whose Monarchy Only rec they may not see
+    // come back without the rec's reason and recommender.
+    public function get_court_awards($court_id, $caller_uid = 0)
     {
-        return $this->_court()->getCourtAwards($court_id);
+        return $this->_court()->getCourtAwards($court_id, $caller_uid);
     }
 
-    public function add_award($court_id, $kingdom_id, $mundane_id, $kingdomaward_id, $rank, $rec_id, $pass_to_local, $notes, $public_comment, $enrich = true)
+    public function get_player_planned_court_lines($mundane_id, $caller_uid)
     {
-        return $this->_court()->addAward($court_id, $kingdom_id, $mundane_id, $kingdomaward_id, $rank, $rec_id, $pass_to_local, $notes, $public_comment, $enrich);
+        return $this->_court()->getPlayerPlannedCourtLines((int)$mundane_id, (int)$caller_uid);
+    }
+
+    public function add_award($court_id, $kingdom_id, $mundane_id, $kingdomaward_id, $rank, $rec_id, $pass_to_local, $notes, $public_comment, $enrich = true, $caller_uid = 0)
+    {
+        return $this->_court()->addAward($court_id, $kingdom_id, $mundane_id, $kingdomaward_id, $rank, $rec_id, $pass_to_local, $notes, $public_comment, $enrich, $caller_uid);
+    }
+
+    public function can_use_rec_for_line($rec_id, $mundane_id, $caller_uid)
+    {
+        return $this->_court()->canUseRecForLine($rec_id, $mundane_id, $caller_uid);
     }
 
     public function update_award($court_award_id, array $fields, $expectedRowVersion = null)
@@ -215,9 +227,20 @@ class Model_Court extends Model
         return $this->_court()->unstageAward($court_award_id, $expectedRowVersion);
     }
 
-    public function get_staged_awards($court_id)
+    // True when $comment is the text of the line's rec while that rec is Monarchy Only.
+    public function is_hidden_rec_citation($court_award_id, $comment)
     {
-        return $this->_court()->getStagedAwards($court_id);
+        return $this->_court()->isHiddenRecCitation($court_award_id, $comment);
+    }
+
+    public function hidden_citation_message()
+    {
+        return Court::HIDDEN_CITATION_MESSAGE;
+    }
+
+    public function get_staged_awards($court_id, $caller_uid = 0)
+    {
+        return $this->_court()->getStagedAwards($court_id, $caller_uid);
     }
 
     public function count_staged_awards($court_id)
@@ -268,9 +291,9 @@ class Model_Court extends Model
     // Recommendations
     // -----------------------------------------------------------------------
 
-    public function get_pending_recommendations($kingdom_id, $park_id = 0, $caller_uid = 0, $court_id = 0)
+    public function get_pending_recommendations($kingdom_id, $park_id = 0, $caller_uid = 0, $court_id = 0, $caller_token = '')
     {
-        return $this->_court()->getPendingRecommendations($kingdom_id, $park_id, $caller_uid, $court_id);
+        return $this->_court()->getPendingRecommendations($kingdom_id, $park_id, $caller_uid, $court_id, $caller_token);
     }
 
     public function get_recommendation_court_map($kingdom_id, $park_id = 0, $include_park_courts = false)
@@ -281,6 +304,20 @@ class Model_Court extends Model
     public function get_ungranted_from_last_court($kingdom_id, $park_id)
     {
         return $this->_court()->getUngrantedFromLastCourt($kingdom_id, $park_id);
+    }
+
+    // -----------------------------------------------------------------------
+    // Smart Planning Grid
+    // -----------------------------------------------------------------------
+
+    public function get_smart_grid_columns($kingdom_id, array $ladder_awards)
+    {
+        return $this->_court()->getSmartGridColumns($kingdom_id, $ladder_awards);
+    }
+
+    public function get_smart_grid_state($kingdom_id, $park_id, $court_id, $caller_uid, $caller_token, $fresh = false)
+    {
+        return $this->_court()->getSmartGridState($kingdom_id, $park_id, $court_id, $caller_uid, $caller_token, $fresh);
     }
 
     // -----------------------------------------------------------------------
@@ -325,27 +362,27 @@ class Model_Court extends Model
 
     public function get_park_kingdom_id($park_id)
     {
-        return Ork3::$Lib->park->GetParkKingdomId((int)$park_id);
+        return (new Park())->GetParkKingdomId((int)$park_id);
     }
 
     public function get_park_short_info($park_id)
     {
-        return Ork3::$Lib->park->GetParkShortInfo(['ParkId' => (int)$park_id]);
+        return (new Park())->GetParkShortInfo(['ParkId' => (int)$park_id]);
     }
 
     public function get_kingdom_short_info($kingdom_id)
     {
-        return Ork3::$Lib->kingdom->GetKingdomShortInfo(['KingdomId' => (int)$kingdom_id]);
+        return (new Kingdom())->GetKingdomShortInfo(['KingdomId' => (int)$kingdom_id]);
     }
 
     public function get_heraldry_url($type, $id)
     {
-        return Ork3::$Lib->heraldry->GetHeraldryUrl(['Type' => $type, 'Id' => (int)$id]);
+        return (new Heraldry())->GetHeraldryUrl(['Type' => $type, 'Id' => (int)$id]);
     }
 
     public function get_persona($mundane_id)
     {
-        return Ork3::$Lib->player->GetPersona((int)$mundane_id);
+        return (new Player())->GetPersona((int)$mundane_id);
     }
 
     /**
@@ -355,12 +392,12 @@ class Model_Court extends Model
      */
     public function presence_get($call, $key, $ttl)
     {
-        return Ork3::$Lib->ghettocache->get($call, $key, $ttl);
+        return $this->_court()->presenceGet($call, $key, $ttl);
     }
 
     public function presence_put($call, $key, $value)
     {
-        return Ork3::$Lib->ghettocache->cache($call, $key, $value);
+        return $this->_court()->presencePut($call, $key, $value);
     }
 
     private function _court(): Court

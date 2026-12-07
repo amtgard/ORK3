@@ -923,8 +923,21 @@ class Park extends Ork3
             }
         }
 
-        $city_bits = array_filter([ $city, $prov ]);
-        $line      = implode(', ', array_filter([ $street, implode(', ', $city_bits), $post ]));
+        // Many rows hold the whole postal address in the street field ("600 Hog's
+        // Back Rd, Ottawa, ON K1V 1H8, Canada") AND the city, province and postal
+        // code in their own columns; joining them all printed the city twice. When
+        // the street already names the city or the postal code it IS the full
+        // address, and is used as it stands.
+        $inStreet = static function ($part) use ($street) {
+            return '' !== $part && '' !== $street
+                && (bool) preg_match('/(^|[^\p{L}\p{N}])' . preg_quote($part, '/') . '($|[^\p{L}\p{N}])/iu', $street);
+        };
+        if ($inStreet($city) || $inStreet($post)) {
+            $line = $street;
+        } else {
+            $city_bits = array_filter([ $city, $prov ]);
+            $line      = implode(', ', array_filter([ $street, implode(', ', $city_bits), $post ]));
+        }
 
         $map = trim((string) ($d[ 'MapUrl' ] ?? ''));
         if ('' === $map) {
@@ -940,6 +953,431 @@ class Park extends Ork3
         }
 
         return [ 'VenueName' => $name, 'AddressLine' => $line, 'MapUrl' => $map ];
+    }
+
+    /**
+     * A park's own website field as a link that is safe to publish, or ''.
+     *
+     * The field is free text typed by officers: most hold a full address, some
+     * leave the scheme off ("www.golden-plains.com", "linktr.ee/Seaside_Keep").
+     * A bare host gets https://; anything that is then not a plain http(s) URL
+     * with a real-looking host is dropped, so a stored "javascript:" or stray
+     * note never becomes an href.
+     */
+    public static function PublicWebsiteUrl($raw)
+    {
+        $url = trim((string) $raw);
+        if ('' === $url || strlen($url) > 300 || preg_match('/[\s<>"\'`]/', $url)) {
+            return '';
+        }
+        if (!preg_match('#^[a-z][a-z0-9+.-]*:#i', $url)) {
+            $url = 'https://' . ltrim($url, '/');
+        }
+        if (!preg_match('#^https?://#i', $url) || false === filter_var($url, FILTER_VALIDATE_URL)) {
+            return '';
+        }
+        $host = (string) parse_url($url, PHP_URL_HOST);
+        return preg_match('/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i', $host) ? $url : '';
+    }
+
+    /** Miles a "parks near here" search may reach, and how many parks it may return. */
+    public const NEARBY_DISTANCE_DEFAULT = 100;
+    public const NEARBY_DISTANCE_MAX     = 500;
+    public const NEARBY_LIMIT_DEFAULT    = 12;
+    public const NEARBY_LIMIT_MAX        = 24;
+
+    /**
+     * Whole regions a visitor may type into the park finder instead of a town:
+     * a Canadian province or territory, a US state, or "Canada". Each maps to
+     * every spelling a park record may hold for it (full name and postal
+     * abbreviation). "New York" is left out on purpose: typed alone it almost
+     * always means the city, which the ordinary place lookup handles.
+     */
+    private const FINDER_REGIONS = [
+        'CA' => [
+            'Alberta' => 'AB', 'British Columbia' => 'BC', 'Manitoba' => 'MB', 'New Brunswick' => 'NB',
+            'Newfoundland and Labrador' => 'NL', 'Northwest Territories' => 'NT', 'Nova Scotia' => 'NS',
+            'Nunavut' => 'NU', 'Ontario' => 'ON', 'Prince Edward Island' => 'PE', 'Quebec' => 'QC',
+            'Saskatchewan' => 'SK', 'Yukon' => 'YT',
+        ],
+        'US' => [
+            'Alabama' => 'AL', 'Alaska' => 'AK', 'Arizona' => 'AZ', 'Arkansas' => 'AR', 'California' => 'CA',
+            'Colorado' => 'CO', 'Connecticut' => 'CT', 'Delaware' => 'DE', 'Florida' => 'FL', 'Georgia' => 'GA',
+            'Hawaii' => 'HI', 'Idaho' => 'ID', 'Illinois' => 'IL', 'Indiana' => 'IN', 'Iowa' => 'IA',
+            'Kansas' => 'KS', 'Kentucky' => 'KY', 'Louisiana' => 'LA', 'Maine' => 'ME', 'Maryland' => 'MD',
+            'Massachusetts' => 'MA', 'Michigan' => 'MI', 'Minnesota' => 'MN', 'Mississippi' => 'MS',
+            'Missouri' => 'MO', 'Montana' => 'MT', 'Nebraska' => 'NE', 'Nevada' => 'NV', 'New Hampshire' => 'NH',
+            'New Jersey' => 'NJ', 'New Mexico' => 'NM', 'North Carolina' => 'NC', 'North Dakota' => 'ND',
+            'Ohio' => 'OH', 'Oklahoma' => 'OK', 'Oregon' => 'OR', 'Pennsylvania' => 'PA', 'Rhode Island' => 'RI',
+            'South Carolina' => 'SC', 'South Dakota' => 'SD', 'Tennessee' => 'TN', 'Texas' => 'TX', 'Utah' => 'UT',
+            'Vermont' => 'VT', 'Virginia' => 'VA', 'Washington' => 'WA', 'West Virginia' => 'WV',
+            'Wisconsin' => 'WI', 'Wyoming' => 'WY',
+        ],
+    ];
+
+    /** Other ways people write a region's name. */
+    private const FINDER_REGION_ALIASES = [
+        'québec' => 'Quebec', 'newfoundland' => 'Newfoundland and Labrador', 'pei' => 'Prince Edward Island',
+        'yukon territory' => 'Yukon', 'washington state' => 'Washington', 'new york state' => 'New York State',
+    ];
+
+    /**
+     * The region a typed finder search names, or null when it names a place to
+     * look up instead. Matches whole names only ("Ontario", "ontario, canada"),
+     * never a two-letter code: "LA", "IN" and "OR" mean other things to someone
+     * typing where they live.
+     *
+     * @return array{Label: string, Names: list<string>}|null Names are the
+     *         lowercase province values a park in that region may carry
+     */
+    public static function FinderRegion(string $text): ?array
+    {
+        $text = strtolower(trim((string) preg_replace('/\s+/', ' ', $text)));
+        $text = (string) preg_replace('/\s*,\s*(canada|usa|us|u\.s\.a?\.?|united states)$/', '', $text);
+        if ($text === '') {
+            return null;
+        }
+        if ($text === 'canada') {
+            $names = [ 'québec' ];
+            foreach (self::FINDER_REGIONS[ 'CA' ] as $name => $abbr) {
+                $names[] = strtolower($name);
+                $names[] = strtolower($abbr);
+            }
+            return [ 'Label' => 'Canada', 'Names' => $names ];
+        }
+        $wanted = strtolower(self::FINDER_REGION_ALIASES[ $text ] ?? $text);
+        if ($wanted === 'new york state') {
+            return [ 'Label' => 'New York, US', 'Names' => [ 'new york', 'ny' ] ];
+        }
+        foreach (self::FINDER_REGIONS as $country => $regions) {
+            foreach ($regions as $name => $abbr) {
+                if (strtolower($name) !== $wanted) {
+                    continue;
+                }
+                $names = [ strtolower($name), strtolower($abbr) ];
+                if ($name === 'Quebec') {
+                    $names[] = 'québec';
+                }
+                return [ 'Label' => $name . ($country === 'CA' ? ', Canada' : ', US'), 'Names' => $names ];
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The park finder, for a whole region: active parks whose record places them
+     * in the province or state named (see FinderRegion), by city. Same cards as
+     * NearbyParks, with no distance, since a region has no single point to
+     * measure from.
+     *
+     * @param array $request region (the typed text), limit (1..NEARBY_LIMIT_MAX)
+     * @return array{Status: array, Region: string, Total: int, Parks: array}
+     *         Total is every matching park; Parks is at most `limit` of them
+     */
+    public function ParksInRegion($request)
+    {
+        $region = self::FinderRegion((string) ($request[ 'region' ] ?? ''));
+        if ($region === null) {
+            return [ 'Status' => InvalidParameter('That is not a province or state.'), 'Region' => '', 'Total' => 0, 'Parks' => [ ] ];
+        }
+        if (isset($request[ 'limit' ]) && !is_numeric($request[ 'limit' ])) {
+            return [ 'Status' => InvalidParameter('Limit must be a number.'), 'Region' => '', 'Total' => 0, 'Parks' => [ ] ];
+        }
+        $limit = min(self::NEARBY_LIMIT_MAX, max(1, (int) ($request[ 'limit' ] ?? self::NEARBY_LIMIT_MAX)));
+        // Names come from the constant table above, never from the request.
+        $in = implode(',', array_map(function ($name) {
+            return "'" . mysql_real_escape_string($name) . "'";
+        }, $region[ 'Names' ]));
+        $where = " FROM " . DB_PREFIX . "park p
+                   LEFT JOIN " . DB_PREFIX . "kingdom k ON k.kingdom_id = p.kingdom_id
+                  WHERE p.active = 'Active' AND LOWER(TRIM(p.province)) IN ($in)";
+
+        $this->db->Clear();
+        $rs = $this->db->query("SELECT COUNT(*) AS total" . $where);
+        $total = ($rs !== false && $rs->size() > 0 && $rs->next()) ? (int) $rs->total : 0;
+
+        $rows = [ ];
+        if ($total > 0) {
+            $this->db->Clear();
+            $rs = $this->db->query(
+                "SELECT p.park_id, p.name, p.kingdom_id, k.name AS kingdom_name, p.city, p.province,
+                        p.latitude, p.longitude, p.has_heraldry, p.url" . $where . "
+                  ORDER BY p.city ASC, p.name ASC, p.park_id ASC
+                  LIMIT $limit"
+            );
+            if ($rs !== false && $rs->size() > 0) {
+                while ($rs->next()) {
+                    $rows[] = [
+                        'ParkId'        => (int) $rs->park_id,
+                        'ParkName'      => (string) $rs->name,
+                        'KingdomId'     => (int) $rs->kingdom_id,
+                        'KingdomName'   => (string) $rs->kingdom_name,
+                        'City'          => trim((string) $rs->city),
+                        'Province'      => trim((string) $rs->province),
+                        'Latitude'      => (float) $rs->latitude,
+                        'Longitude'     => (float) $rs->longitude,
+                        'DistanceMiles' => null,
+                        'HasHeraldry'   => (int) $rs->has_heraldry === 1,
+                        'Website'       => self::PublicWebsiteUrl($rs->url),
+                    ];
+                }
+            }
+        }
+
+        return [ 'Status' => Success(), 'Region' => $region[ 'Label' ], 'Total' => $total, 'Parks' => $this->_finderCards($rows) ];
+    }
+
+    /**
+     * Active parks near a point, nearest first, each with what a newcomer needs
+     * to turn up: where it is, how far, when it next meets and where, and the
+     * forecast for that day when one is on file. Public data; no token.
+     *
+     * One row per PARK (PlayAmtgard, the older call, returns one per park DAY
+     * and assumes every day is weekly). The next meeting honours the real
+     * recurrence through ork_parkday_next_occurrences(), and the place through
+     * MeetingPlace(), so this agrees with the park's own page.
+     *
+     * Request: latitude, longitude (required, numeric, on the globe),
+     *          distance (miles, default 100, 1..500), limit (default 12, 1..24).
+     * Returns: Status, Parks[] of ParkId, ParkName, KingdomId, KingdomName, City,
+     *          Province, Latitude, Longitude, DistanceMiles, HeraldryUrl, Website
+     *          (the park's own site or social page, '' when none is usable),
+     *          Next (null, or Date, TimeLabel, Purpose, VenueName, AddressLine,
+     *          MapUrl, Online) and Weather (null, or HighF, LowF, PrecipPct).
+     *
+     * Every request value is forced to a bounded number before it reaches SQL.
+     */
+    public function NearbyParks($request)
+    {
+        foreach ([ 'latitude', 'longitude' ] as $coord) {
+            if (!isset($request[ $coord ]) || !is_numeric($request[ $coord ])) {
+                return [ 'Status' => InvalidParameter('A numeric latitude and longitude are required.'), 'Parks' => [ ] ];
+            }
+        }
+        $lat = (float) $request[ 'latitude' ];
+        $lng = (float) $request[ 'longitude' ];
+        if ($lat < -90 || $lat > 90 || $lng < -180 || $lng > 180) {
+            return [ 'Status' => InvalidParameter('Latitude or longitude is out of range.'), 'Parks' => [ ] ];
+        }
+        foreach ([ 'distance', 'limit' ] as $num) {
+            if (isset($request[ $num ]) && !is_numeric($request[ $num ])) {
+                return [ 'Status' => InvalidParameter('Distance and limit must be numbers.'), 'Parks' => [ ] ];
+            }
+        }
+        $distance = min(self::NEARBY_DISTANCE_MAX, max(1, (int) ($request[ 'distance' ] ?? self::NEARBY_DISTANCE_DEFAULT)));
+        $limit    = min(self::NEARBY_LIMIT_MAX, max(1, (int) ($request[ 'limit' ] ?? self::NEARBY_LIMIT_DEFAULT)));
+        // Fixed-point text so no locale or exponent form can reach the query.
+        $latSql = number_format($lat, 6, '.', '');
+        $lngSql = number_format($lng, 6, '.', '');
+
+        // LEAST(1, ...) keeps acos() in its domain when rounding pushes the
+        // cosine of a zero distance a hair over 1 (acos(1.0000001) is NULL).
+        $sql = "SELECT * FROM (
+                    SELECT p.park_id, p.name, p.kingdom_id, k.name AS kingdom_name, p.city, p.province,
+                           p.latitude, p.longitude, p.has_heraldry, p.url,
+                           3959 * ACOS(LEAST(1, COS(RADIANS($latSql)) * COS(RADIANS(p.latitude))
+                               * COS(RADIANS(p.longitude) - RADIANS($lngSql))
+                               + SIN(RADIANS($latSql)) * SIN(RADIANS(p.latitude)))) AS distance_mi
+                      FROM " . DB_PREFIX . "park p
+                      LEFT JOIN " . DB_PREFIX . "kingdom k ON k.kingdom_id = p.kingdom_id
+                     WHERE p.active = 'Active' AND p.latitude <> 0 AND p.longitude <> 0
+                ) near
+                WHERE distance_mi <= $distance
+                ORDER BY distance_mi ASC, park_id ASC
+                LIMIT $limit";
+        $this->db->Clear();
+        $rs = $this->db->query($sql);
+        $rows = [ ];
+        if ($rs !== false && $rs->size() > 0) {
+            while ($rs->next()) {
+                $rows[] = [
+                    'ParkId'        => (int) $rs->park_id,
+                    'ParkName'      => (string) $rs->name,
+                    'KingdomId'     => (int) $rs->kingdom_id,
+                    'KingdomName'   => (string) $rs->kingdom_name,
+                    'City'          => trim((string) $rs->city),
+                    'Province'      => trim((string) $rs->province),
+                    'Latitude'      => (float) $rs->latitude,
+                    'Longitude'     => (float) $rs->longitude,
+                    'DistanceMiles' => round((float) $rs->distance_mi, 1),
+                    'HasHeraldry'   => (int) $rs->has_heraldry === 1,
+                    'Website'       => self::PublicWebsiteUrl($rs->url),
+                ];
+            }
+        }
+
+        return [ 'Status' => Success(), 'Parks' => $this->_finderCards($rows) ];
+    }
+
+    /** The finder's activity figure looks back this many weeks... */
+    public const FINDER_PLAYER_WEEKS = 13;
+
+    /** ...and is left off a card below this many players. */
+    public const FINDER_MIN_PLAYERS = 5;
+
+    /**
+     * The figure a finder card shows for a count of recent players: nothing
+     * below FINDER_MIN_PLAYERS, the count itself up to 19, and the nearest five
+     * from 20 up (the card says "about").
+     */
+    public static function FinderPlayersFigure(int $count): ?int
+    {
+        if ($count < self::FINDER_MIN_PLAYERS) {
+            return null;
+        }
+        return $count >= 20 ? (int) (round($count / 5) * 5) : $count;
+    }
+
+    /**
+     * How many different players signed in at each park in the last
+     * FINDER_PLAYER_WEEKS weeks. One indexed query for the parks not already
+     * remembered; each park's figure is kept for a day.
+     *
+     * @param array $parkIds
+     * @return array<int,int> park_id => players (0 for a park with none)
+     */
+    public function RecentPlayerCounts(array $parkIds): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $parkIds), function ($id) {
+            return $id > 0;
+        })));
+        $cache  = isset(Ork3::$Lib->ghettocache) ? Ork3::$Lib->ghettocache : null;
+        $call   = __CLASS__ . '.' . __FUNCTION__;
+        $counts = [ ];
+        $need   = [ ];
+        foreach ($ids as $id) {
+            $hit = $cache !== null ? $cache->get($call, $cache->key([ $id ]), 86400) : false;
+            if ($hit !== false && is_numeric($hit)) {
+                $counts[ $id ] = (int) $hit;
+            } else {
+                $need[] = $id;
+            }
+        }
+        if (empty($need)) {
+            return $counts;
+        }
+
+        // PHP's date, not CURDATE(): PHP runs on Central time and MySQL on UTC.
+        $since = date('Y-m-d', strtotime('-' . self::FINDER_PLAYER_WEEKS . ' weeks'));
+        $found = array_fill_keys($need, 0);
+        $this->db->Clear();
+        $rs = $this->db->query(
+            "SELECT park_id, COUNT(DISTINCT mundane_id) AS players
+               FROM " . DB_PREFIX . "attendance
+              WHERE park_id IN (" . implode(',', $need) . ") AND date >= '$since' AND mundane_id > 0
+              GROUP BY park_id"
+        );
+        if ($rs === false) {
+            return $counts;
+        }
+        if ($rs->size() > 0) {
+            while ($rs->next()) {
+                if (isset($found[ (int) $rs->park_id ])) {
+                    $found[ (int) $rs->park_id ] = (int) $rs->players;
+                }
+            }
+        }
+        foreach ($found as $id => $n) {
+            $counts[ $id ] = $n;
+            if ($cache !== null) {
+                // Stored as a string: a cached 0 must not read back as "nothing cached".
+                $cache->get($call, $cache->key([ $id ]), 86400);
+                $cache->cache($call, $cache->key([ $id ]), (string) $n);
+            }
+        }
+        return $counts;
+    }
+
+    /**
+     * Turn finder rows (ParkId, ParkName, ..., HasHeraldry, Website) into what a
+     * result card shows: heraldry, the soonest upcoming meeting and where it is,
+     * and the forecast for that day when a recent one is on file.
+     */
+    private function _finderCards(array $rows): array
+    {
+        $players = $this->RecentPlayerCounts(array_column($rows, 'ParkId'));
+        $ids = array_column($rows, 'ParkId');
+        $weather = [ ];
+        if (!empty($ids)) {
+            try {
+                $weather = (new Weather())->stored_for_parks($ids);
+            } catch (\Throwable $e) {
+                $weather = [ ];
+            }
+        }
+        $today    = date('Y-m-d');
+        // As old as a park page will show (Weather::presentable_row). The cron
+        // refreshes a park every 1 to 12 hours depending on how soon it next
+        // meets; a shorter window here would blank the forecast for exactly the
+        // parks whose next day is furthest out.
+        $freshAt  = time() - Weather::SERVE_MAX_AGE_MIN * 60;
+
+        $parks = [ ];
+        foreach ($rows as $row) {
+            $parkId = $row[ 'ParkId' ];
+
+            $row[ 'HeraldryUrl' ] = '';
+            if ($row[ 'HasHeraldry' ]) {
+                $h = Ork3::$Lib->heraldry->GetHeraldryUrl([ 'Type' => 'Park', 'Id' => $parkId ]);
+                $row[ 'HeraldryUrl' ] = is_array($h) ? (string) ($h[ 'Url' ] ?? '') : '';
+            }
+            unset($row[ 'HasHeraldry' ]);
+
+            // The soonest upcoming meeting across the park's days.
+            $row[ 'Next' ] = null;
+            $days = $this->GetParkDays([ 'ParkId' => $parkId ]);
+            $soonest = null;
+            foreach ((array) ($days[ 'ParkDays' ] ?? [ ]) as $day) {
+                if (!is_array($day)) {
+                    continue;
+                }
+                $dates = ork_parkday_next_occurrences($day, $today, 1);
+                if (empty($dates)) {
+                    continue;
+                }
+                $key = $dates[ 0 ] . ' ' . (string) ($day[ 'Time' ] ?? '');
+                if ($soonest === null || $key < $soonest[ 'key' ]) {
+                    $soonest = [ 'key' => $key, 'date' => $dates[ 0 ], 'day' => $day ];
+                }
+            }
+            if ($soonest !== null) {
+                $details = $this->GetParkDetails([ 'ParkId' => $parkId ]);
+                $place   = self::MeetingPlace($soonest[ 'day' ], is_array($details) ? $details : [ ]);
+                $row[ 'Next' ] = [
+                    'Date'        => $soonest[ 'date' ],
+                    'TimeLabel'   => self::MeetingTimeLabel($soonest[ 'day' ][ 'Time' ] ?? ''),
+                    'Purpose'     => trim((string) ($soonest[ 'day' ][ 'Purpose' ] ?? '')),
+                    'VenueName'   => $place[ 'VenueName' ],
+                    'AddressLine' => $place[ 'AddressLine' ],
+                    'MapUrl'      => $place[ 'MapUrl' ],
+                    'Online'      => !empty($soonest[ 'day' ][ 'Online' ]),
+                ];
+            }
+
+            // The forecast for that day, when a recent one is on file.
+            $row[ 'Weather' ] = null;
+            $wxRow = $weather[ $parkId ] ?? null;
+            if ($row[ 'Next' ] !== null && is_array($wxRow) && strtotime((string) ($wxRow[ 'fetched_at' ] ?? '')) >= $freshAt) {
+                $f = Weather::forecast_from_row($wxRow, $row[ 'Next' ][ 'Date' ]);
+                if (is_array($f) && $f[ 'hi_f' ] !== null) {
+                    $row[ 'Weather' ] = [
+                        'HighF'     => (int) round($f[ 'hi_f' ]),
+                        'LowF'      => $f[ 'lo_f' ] !== null ? (int) round($f[ 'lo_f' ]) : null,
+                        'PrecipPct' => $f[ 'precip_pct' ],
+                    ];
+                }
+            }
+
+            // How busy the park is, as a rounded figure; nothing at all for a
+            // handful, which says more about record keeping than about the park.
+            $row[ 'RecentPlayers' ] = self::FinderPlayersFigure((int) ($players[ $parkId ] ?? 0));
+            // With no figure, a card still tells "a few" from "nobody at all".
+            $row[ 'RecentSignIns' ] = (int) ($players[ $parkId ] ?? 0) > 0;
+
+            $parks[] = $row;
+        }
+
+        return $parks;
     }
 
     /**
@@ -997,6 +1435,32 @@ class Park extends Ork3
         return $response;
     }
 
+    /**
+     * Which kinds of park day (online / in-person) fall on a date for a park.
+     * Park days are public data. Uses the canonical recurrence math.
+     */
+    public function GetParkDayTypeForDate(int $parkId, string $date): array
+    {
+        $out = ['Status' => Success(), 'Online' => false, 'InPerson' => false];
+        $dt = DateTime::createFromFormat('!Y-m-d', $date);
+        if (!$dt || $dt->format('Y-m-d') !== $date || !valid_id($parkId)) {
+            $out['Status'] = InvalidParameter();
+            return $out;
+        }
+        $days = $this->GetParkDays(['ParkId' => $parkId]);
+        foreach ($days['ParkDays'] ?? [] as $pd) {
+            if (ork_parkday_next_occurrences($pd, $date, 1, 1) !== [$date]) {
+                continue;
+            }
+            if ((int)($pd['Online'] ?? 0) === 1) {
+                $out['Online'] = true;
+            } else {
+                $out['InPerson'] = true;
+            }
+        }
+        return $out;
+    }
+
     public function PlayAmtgard($request)
     {
         $key = Ork3::$Lib->ghettocache->key($request);
@@ -1004,12 +1468,39 @@ class Park extends Ork3
             return $cache;
         }
 
-        $latitude = $request['latitude'];
-        $longitude = $request['longitude'];
-        $start = isset($request['start']) ? date("Y-m-d", strtotime($request['start'])) : date("Y-m-d");
-        $end = date("Y-m-d", strtotime($request['end']));
-        $distance = isset($request['distance']) ? $request['distance'] : 25;
-        $limit = isset($request['limit']) ? $request['limit'] : 12;
+        // This call is public (play.amtgard.com uses it without a token) and every
+        // one of these values goes into the SQL text below, so each is forced to
+        // the type it is meant to be before it gets there: coordinates and distance
+        // to bounded numbers, limit to a bounded integer, dates to Y-m-d. Anything
+        // that is not a number or a date is refused. Same treatment as
+        // Event::PlayAmtgard.
+        foreach (['latitude', 'longitude'] as $_coord) {
+            if (!isset($request[$_coord]) || !is_numeric($request[$_coord])) {
+                return ['Status' => InvalidParameter('A numeric latitude and longitude are required.')];
+            }
+        }
+        $latitude  = (float) $request['latitude'];
+        $longitude = (float) $request['longitude'];
+        if ($latitude < -90 || $latitude > 90 || $longitude < -180 || $longitude > 180) {
+            return ['Status' => InvalidParameter('Latitude or longitude is out of range.')];
+        }
+        foreach (['distance', 'limit'] as $_num) {
+            if (isset($request[$_num]) && !is_numeric($request[$_num])) {
+                return ['Status' => InvalidParameter('Distance and limit must be numbers.')];
+            }
+        }
+        $_start_ts = isset($request['start']) ? strtotime((string) $request['start']) : time();
+        // No end date used to mean 1970, which matched nothing; a week ahead is
+        // what the one known caller asks for.
+        $_end_ts = isset($request['end']) ? strtotime((string) $request['end']) : strtotime('+1 week', (int) $_start_ts);
+        if ($_start_ts === false || $_end_ts === false) {
+            return ['Status' => InvalidParameter('Invalid date range.')];
+        }
+        $start = date("Y-m-d", $_start_ts);
+        $end = date("Y-m-d", $_end_ts);
+        // Miles. 3959 * acos(...) below never exceeds half the globe (~12,450).
+        $distance = min(12500.0, max(1.0, (float) ($request['distance'] ?? 25)));
+        $limit = min(100, max(1, (int) ($request['limit'] ?? 12)));
 
         $sql = "select * 
               from (
@@ -1374,6 +1865,9 @@ class Park extends Ork3
         if (($mundane_id = Ork3::$Lib->authorization->IsAuthorized($request[ 'Token' ])) > 0
             && Ork3::$Lib->authorization->HasAuthority($mundane_id, AUTH_PARK, $request[ 'ParkId' ], AUTH_EDIT)
         ) {
+            if (Legend::isLegend((int)($request['MundaneId'] ?? 0))) {
+                return NoAuthorization(Legend::REFUSED);
+            }
             if (!isset($request['KingdomId'])) {
                 if (!isset($request['ParkId'])) {
                     return InvalidParameter('Either ParkId or KingdomId must be set to update officers.');

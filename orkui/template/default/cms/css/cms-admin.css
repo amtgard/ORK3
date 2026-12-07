@@ -49,6 +49,8 @@ html[data-theme="dark"] .cms-wrap {
     --cms-ground: #e9eef7;
     --cms-card: var(--ork-card-bg, #fff);
     --cms-card-shadow: 0 1px 2px rgba(15, 26, 51, .07), 0 3px 10px rgba(15, 26, 51, .05);
+    /* The media library's thumbnail ground; see "Media library" below. */
+    --cms-field: #dfe6f0;
 }
 
 html[data-theme="dark"] {
@@ -56,6 +58,7 @@ html[data-theme="dark"] {
     /* Dark cards separate by value, not by depth; a drop shadow on #2d3748 over
        #1a202c reads as smudge. */
     --cms-card-shadow: none;
+    --cms-field: #20262f;
 }
 
 /* The OGRE admin workspace ground. In dark mode default.theme's
@@ -325,8 +328,16 @@ body {
     white-space: pre-line;
     pointer-events: none;
     z-index: var(--z-help-overlay); /* above .cms-overflow-menu (--z-modal-top) */
-    min-width: max-content;
+    /* As wide as its text up to 240px, then it wraps. (This was
+       min-width: max-content, which beats max-width: a long tip ran as one
+       line straight off the edge of whatever held it.) */
+    width: max-content;
     max-width: 240px;
+    /* A chip is plain sentence text wherever it hangs: a column heading is
+       uppercase and letter-spaced, and its tip must not be. */
+    text-transform: none;
+    letter-spacing: normal;
+    text-align: left;
     box-shadow: 0 2px 8px rgba(0, 0, 0, .18);
 }
 html[data-theme="dark"] .cms-shell [data-tip]:hover::after,
@@ -335,6 +346,56 @@ html[data-theme="dark"] .cms-modal [data-tip]:hover::after,
 html[data-theme="dark"] .cms-modal [data-tip]:focus-visible::after {
     background: #f7fafc;
     color: #1a202c;
+}
+
+/* Tips inside a container that clips. A block card and the preview pane both
+   clip their overflow (rounded corners), and their tool buttons sit in a header
+   on the top edge, so the default chip above the button was cut off.
+   - Block / nav-item tools, and a table's row actions (its last column, inside
+     a wrapper that clips): beside the button, on its left and level with it,
+     which stays inside the header or row whether a card is open or collapsed
+     and however short the table is.
+   - Preview toolbar: below the button, over the preview body. The buttons after
+     the spacer hug the right edge, so their chip is anchored to the right. */
+.cms-shell .cms-block-tools [data-tip]:hover::after,
+.cms-shell .cms-block-tools [data-tip]:focus-visible::after,
+.cms-shell .cms-table td:last-child [data-tip]:hover::after,
+.cms-shell .cms-table td:last-child [data-tip]:focus-visible::after {
+    top: 50%;
+    bottom: auto;
+    left: auto;
+    right: calc(100% + 6px);
+    transform: translateY(-50%);
+}
+
+/* Also a table's column headings: they are the top edge of a wrapper that
+   clips, so their explanation opens below, over the rows. A short table would
+   clip it at the bottom instead (and a tall row-action tip likewise), so the
+   wrapper stops clipping while any tip in it is showing (the rule after this
+   one). */
+.cms-shell .cms-preview-pane-head [data-tip]:hover::after,
+.cms-shell .cms-preview-pane-head [data-tip]:focus-visible::after,
+.cms-shell .cms-table th[data-tip]:hover::after,
+.cms-shell .cms-table th[data-tip]:focus-visible::after {
+    top: calc(100% + 6px);
+    bottom: auto;
+}
+
+.cms-shell .cms-table-wrap:has([data-tip]:hover),
+.cms-shell .cms-table-wrap:has([data-tip]:focus-visible) {
+    overflow: visible;
+}
+
+/* Buttons that hug a right edge: the preview toolbar's after its spacer, and
+   the front-door card's on the Sites page. A centred chip ran off that edge, so
+   it is anchored to the button's right side and grows leftwards. */
+.cms-shell .cms-preview-pane-head .cms-spacer ~ [data-tip]:hover::after,
+.cms-shell .cms-preview-pane-head .cms-spacer ~ [data-tip]:focus-visible::after,
+.cms-shell .cms-fd-actions [data-tip]:hover::after,
+.cms-shell .cms-fd-actions [data-tip]:focus-visible::after {
+    left: auto;
+    right: 0;
+    transform: none;
 }
 .cms-rail-nav {
     display: flex;
@@ -599,6 +660,7 @@ html[data-theme="dark"] .cms-modal [data-tip]:focus-visible::after {
 .cms-linkpick-opt:hover,
 .cms-recent-item:hover,
 .cms-block-collapsible > .cms-block-head:hover,
+.cms-media-list tbody tr:hover { background: var(--ork-bg-tertiary); }
 .cms-btn:disabled,
 .cms-btn[disabled] { opacity: .5; cursor: not-allowed; }
 .cms-btn-primary {
@@ -1070,6 +1132,11 @@ a.cms-btn-primary:hover { color: #1a1205 !important; }
     color: var(--cms-gold, #f0b429);
     background: transparent; border: none; border-radius: 0; text-shadow: none;
 }
+/* A required box the author tried to save without (the page / post Title). */
+.cms-input.cms-needs-value {
+    border-color: var(--ork-badge-red-text, #c0392b);
+    box-shadow: 0 0 0 3px rgba(192, 57, 43, .4);
+}
 .cms-rail-settings .cms-field { margin-bottom: 9px; }
 .cms-rail-settings .cms-input,
 .cms-rail-settings .cms-select,
@@ -1534,13 +1601,8 @@ html[data-theme="dark"] .cms-dyninfo-icon { color: #1a1205; }
  * also white, which is what this token is for. --cms-*, never --ork-* (C2).
  * ========================================================================== */
 
-:root {
-    --cms-field: #dfe6f0;
-}
-
-html[data-theme="dark"] {
-    --cms-field: #20262f;
-}
+/* --cms-field is declared with the other tokens at the top of this file
+   (stylelint allows one :root and one dark block per stylesheet). */
 
 /* (0,2,0) to match .cms-modal.cms-modal-sm/-wide, which would otherwise win on
    specificity and clamp this back to 840px. The List view wants the width: six
@@ -1902,7 +1964,6 @@ html[data-theme="dark"] {
     border-bottom: 1px solid var(--ork-border);
     vertical-align: middle;
 }
-.cms-media-list tbody tr:hover { background: var(--ork-bg-tertiary); }
 .cms-media-list td.cms-ta-r {
     text-align: right;
     color: var(--ork-text-secondary);
@@ -1939,15 +2000,14 @@ html[data-theme="dark"] {
     font-family: inherit;
     color: var(--ork-text-secondary);
     text-overflow: ellipsis;
-}
-/* orkui.css paints every `#theme_container input[type="text"]` with the standard
+
+    /* orkui.css paints every `#theme_container input[type="text"]` with the standard
    filled field at (1,2,2) — above anything a class in this stylesheet can reach
    without an absurd selector. .cms-input never has to fight it because it sets
    the SAME background; this control wants the opposite, so background and
    border-colour are forced here and nothing else is. Quiet-until-touched is the
    point: two dozen filled boxes read as a form to complete rather than a list to
    skim, and skimming for the gaps is why this view exists. */
-.cms-media-list-alt {
     background: transparent !important;
     border-color: transparent !important;
 }
@@ -3765,6 +3825,13 @@ a.cms-sites-slug:hover { color: var(--cms-gold-deep, #caa23a); text-decoration: 
     background: var(--ork-bg-tertiary);
     box-shadow: inset 3px 0 0 var(--cms-gold, #f0b429);
 }
+.cms-linkpick-opt-chosen {
+    flex: 0 0 auto;
+    color: var(--cms-gold-deep, #caa23a);
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+}
 .cms-linkpick-opt-title {
     font-weight: 600;
     min-width: 0;
@@ -3852,7 +3919,7 @@ html[data-theme="dark"] .cms-empty-thumb.cms-missing-thumb {
     border: 0;
     background: none;
     box-shadow: none;
-    font-family: 'MedievalSharp', var(--ork-font-heading, Georgia), serif;
+    font-family: MedievalSharp, var(--ork-font-heading, Georgia), serif;
     font-size: 21px;
     font-weight: 600;
     line-height: 1.25;

@@ -30,6 +30,12 @@ class Model_CmsPage extends Model
      * ALL blocks for the editor (INCLUDING disabled), unlike the public
      * CmsPage::GetBlocks() which returns enabled-only.
      */
+    /** Route of the published park finder page, or '': see CmsPage::FinderPageRoute(). */
+    public function finder_page_route()
+    {
+        return (string) $this->CmsPage->FinderPageRoute();
+    }
+
     public function get_blocks_for_editor($ownerType, $ownerId)
     {
         return $this->CmsPage->GetBlocksForEditor($ownerType, $ownerId);

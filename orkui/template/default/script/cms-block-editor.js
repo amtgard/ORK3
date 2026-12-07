@@ -242,6 +242,7 @@ window.CmsBlockEditor = (function () {
             case 'marketing_nav':
                 return (f.cta && f.cta.label) ? strip(f.cta.label) : 'logo + buttons';
             case 'kingdoms_teaser':
+            case 'park_finder':
             case 'events_feed':
             case 'blog_feed': {
                 var hd = strip(f.heading || '');
@@ -1027,6 +1028,7 @@ window.CmsBlockEditor = (function () {
         filter.setAttribute('aria-label', 'Search pages by name');
         var list = el('div', 'cms-linkpick-list');
         pagePane.appendChild(filter);
+        pagePane.appendChild(el('div', 'cms-help', 'Click a page in the list to choose it.'));
         pagePane.appendChild(list);
 
         var addrPane = el('div', 'cms-linkpick-pane');
@@ -1086,6 +1088,11 @@ window.CmsBlockEditor = (function () {
                 if (p.href && normHref(p.href) === cur) {
                     opt.classList.add('cms-linkpick-opt-active');
                     opt.setAttribute('aria-current', 'true');
+                    // Say it in words too: the gold edge alone did not read as
+                    // "this is the page the button goes to".
+                    var chosen = el('span', 'cms-linkpick-opt-chosen',
+                        '<i class="fas fa-check-circle" aria-hidden="true"></i> Selected');
+                    opt.insertBefore(chosen, opt.firstChild);
                 }
                 opt.addEventListener('click', function () {
                     obj[key] = String(p.href || '');
@@ -1453,10 +1460,26 @@ window.CmsBlockEditor = (function () {
         raw_html: [
             { key: 'html', type: 'mono', label: 'HTML', help: 'Sanitized on save — unsafe tags/attributes are stripped.' }
         ],
+        park_finder: [
+            { key: 'heading', type: 'text', label: 'Heading' },
+            { key: 'kicker', type: 'text', label: 'Kicker', placeholder: 'Small label above heading' },
+            { key: 'intro', type: 'textarea', label: 'Introduction',
+              help: 'A sentence or two above the search. Leave blank for none.' },
+            { key: 'miles', type: 'number', label: 'Search distance (miles)', placeholder: '100',
+              help: 'How far from the visitor to look. Up to 500.' },
+            { key: 'limit', type: 'number', label: 'Max parks shown', placeholder: '12',
+              help: 'Nearest first. Up to 24.' }
+        ],
         kingdoms_teaser: [
             { key: 'heading', type: 'text', label: 'Heading' },
             { key: 'kicker', type: 'text', label: 'Kicker', placeholder: 'Small label above heading' },
-            { key: 'limit', type: 'number', label: 'Max kingdoms shown', placeholder: '12' },
+            { key: 'limit', type: 'number', label: 'Max kingdoms shown', placeholder: '12',
+              help: 'Up to 24. Set it to the number of kingdoms to show them all.' },
+            { key: 'order', type: 'select', label: 'Order', options: [
+                { value: 'alpha', label: 'Alphabetical' }, { value: 'daily', label: 'Different every day' }
+            ], help: '“Different every day” shuffles the kingdoms daily, so none is always first, and when fewer are shown than exist each gets its turn.' },
+            { key: 'show_park_count', type: 'bool', label: 'Show number of parks', default: 0,
+              help: 'Adds “14 parks” under each kingdom’s name. A principality’s parks count toward its kingdom.' },
             { key: 'show_provinces', type: 'bool', label: 'Show states / provinces', default: 0,
               help: 'Lists the states or provinces each kingdom’s active parks are in, under its name.' },
             { key: 'more_href', type: 'url', label: 'Where “Browse all” goes', placeholder: 'https://…' }

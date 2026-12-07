@@ -19,6 +19,12 @@ class Model_Award extends Model
         return new Award();
     }
 
+    /** The pseudo-ladder siblings DTO: see Award::pseudoLadderSiblings(). */
+    public function pseudo_ladder_siblings(): array
+    {
+        return $this->_award()->pseudoLadderSiblings();
+    }
+
     // Presentation shaping for the Court Planner ad-hoc Add Award/Title pickers.
     // Classification itself is owned by Award::GetAwardOptionGroups() (lib layer)
     // — the same source the player Add Award modal's <optgroup> HTML is built
@@ -27,8 +33,8 @@ class Model_Award extends Model
     // splits the standalone Custom bucket into Custom Award / Custom Title.
     public function fetch_award_option_groups($kingdom_id = 0, $officer_role = null)
     {
-        $cacheKey = Ork3::$Lib->ghettocache->key(['KingdomId' => (int)$kingdom_id, 'OfficerRole' => $officer_role]);
-        if (($cached = Ork3::$Lib->ghettocache->get(__CLASS__ . '.' . __FUNCTION__, $cacheKey, 1200)) !== false) {
+        $cacheFor = ['KingdomId' => (int)$kingdom_id, 'OfficerRole' => $officer_role];
+        if (($cached = $this->_award()->cachedOptionGroups(__CLASS__ . '.' . __FUNCTION__, $cacheFor, 1200)) !== false) {
             return $cached;
         }
 
@@ -94,6 +100,6 @@ class Model_Award extends Model
             $result[] = ['label' => $label, 'options' => $opts];
         }
 
-        return Ork3::$Lib->ghettocache->cache(__CLASS__ . '.' . __FUNCTION__, $cacheKey, $result);
+        return $this->_award()->cacheOptionGroups(__CLASS__ . '.' . __FUNCTION__, $cacheFor, $result);
     }
 }

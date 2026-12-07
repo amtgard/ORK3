@@ -26,6 +26,17 @@ class Controller_Directory extends Controller
             'og_sitename' => self::APP_BRAND,
         ));
 
+        // "Find a Chapter" goes to this site's own park finder when it has one;
+        // the template keeps the old external finder otherwise.
+        $this->data['FinderUrl'] = '';
+        try {
+            $this->load_model('CmsPage');
+            $route = $this->CmsPage->finder_page_route();
+            $this->data['FinderUrl'] = $route !== '' ? UIR . $route : '';
+        } catch (\Throwable $e) {
+            $this->data['FinderUrl'] = '';
+        }
+
         // Discovery: prefetch published kingdom-site slugs in ONE query (avoids an
         // N+1 per-card GetSiteForScope). The template renders a "Visit site" link
         // for any kingdom present in this [kingdom_id => slug] map.

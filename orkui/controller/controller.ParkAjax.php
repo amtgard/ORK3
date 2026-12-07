@@ -181,6 +181,7 @@ class Controller_ParkAjax extends Controller
             $prioritize       = !empty($_GET['prioritize']);
             $include_inactive  = !empty($_GET['include_inactive']);
             $include_suspended = !empty($_GET['include_suspended']);
+            $include_legend    = $_GET['include_legend'] ?? ''; // opt-in: '1', or 'admin' (global admins only); Legends are hidden by default
             if (strlen($q) < 2) {
                 echo json_encode([]);
                 exit;
@@ -200,6 +201,8 @@ class Controller_ParkAjax extends Controller
                 'ParkId'           => (int)$park_id,
                 'IncludeInactive'  => $include_inactive,
                 'IncludeSuspended' => $include_suspended,
+                'IncludeLegend'    => $include_legend,
+                'CallerUserId'     => isset($this->session->user_id) ? (int)$this->session->user_id : 0,
                 'Prioritize'       => $prioritize,
                 'Limit'            => 15,
                 'Format'           => 'kingdom',
@@ -268,6 +271,14 @@ class Controller_ParkAjax extends Controller
                 ? json_encode(['status' => 0])
                 : json_encode(['status' => $r['Status'], 'error' => rtrim(($r['Error'] ?? 'Error') . ': ' . ($r['Detail'] ?? ''), ': ')]);
 
+        } elseif ($action === 'monarchyonlyeligible') {
+            // Add Rec modal: may the session user mark a rec about this recipient Monarchy
+            // Only? Reveals only the caller's OWN officer standing over the recipient.
+            $this->load_model('Player');
+            $recipient = (int)($_GET['MundaneId'] ?? $_POST['MundaneId'] ?? 0);
+            $level     = valid_id($recipient) ? $this->Player->monarchy_only_level_for((int)$this->session->user_id, $recipient) : 0;
+            echo json_encode(['status' => 0, 'eligible' => $level > 0, 'level' => $level]);
+
         } elseif ($action === 'addrecommendation') {
             if (!isset($this->session->user_id)) {
                 echo json_encode(['status' => 1, 'error' => 'You must be logged in to submit a recommendation.']);
@@ -299,6 +310,7 @@ class Controller_ParkAjax extends Controller
                 'GivenById'      => $this->session->user_id,
                 'Reason'         => $reason,
                 'Anonymous'      => $anonymous,
+                'MonarchyOnly'   => !empty($_POST['MonarchyOnly']) ? 1 : 0,
             ]);
             echo ($r['Status'] == 0)
                 ? json_encode(['status' => 0])
@@ -318,7 +330,7 @@ class Controller_ParkAjax extends Controller
                 exit;
             }
             $this->load_model('Player');
-            $existing = $this->Player->get_peer_award_recommendations($mundane_id, $award_id, $rank, $caller_uid);
+            $existing = $this->Player->get_peer_award_recommendations($mundane_id, $award_id, $rank, $caller_uid, (string)$this->session->token);
             echo json_encode(['status' => 0, 'existing' => $existing]);
 
         } elseif ($action === 'dismissrecommendation') {
@@ -369,7 +381,7 @@ class Controller_ParkAjax extends Controller
             $limit  = (int)($_POST['Limit'] ?? $_GET['Limit'] ?? 200);
             $limit  = ($limit > 0 && $limit <= 500) ? $limit : 200;
             $offset = max(0, (int)($_POST['Offset'] ?? $_GET['Offset'] ?? 0));
-            $recs = $this->Reports->deleted_recommended_awards(['ParkId' => $park_id, 'KingdomId' => 0, 'PlayerId' => 0, 'Limit' => $limit, 'Offset' => $offset]);
+            $recs = $this->Reports->deleted_recommended_awards(['ParkId' => $park_id, 'KingdomId' => 0, 'PlayerId' => 0, 'Limit' => $limit, 'Offset' => $offset, 'Token' => $this->session->token]);
             $recs = is_array($recs) ? array_values($recs) : [];
             echo json_encode([
                 'status'          => 0,

@@ -563,7 +563,11 @@ html[data-theme="dark"] .hm-prinz-card.hm-pinned {
 	<div class="hm-section-header">
 		<h2 class="hm-section-title"><i class="fas fa-crown"></i> Kingdoms</h2>
 		<div style="display:flex;gap:8px;align-items:center;">
+<?php if (!empty($FinderUrl)): ?>
+			<a class="hm-find-item" href="<?= htmlspecialchars($FinderUrl, ENT_QUOTES) ?>"><i class="fas fa-map-marker-alt"></i> Find a Chapter</a>
+<?php else: ?>
 			<a class="hm-find-item" href="https://play.amtgard.com" target="_blank" rel="noopener"><i class="fas fa-map-marker-alt"></i> Find a Chapter</a>
+<?php endif; ?>
 			<a class="hm-find-item hm-map-btn" href="<?= UIR ?>Atlas" aria-label="Kingdom Map" data-tip="Kingdom Map"><i class="fas fa-map-marked-alt"></i><span class="hm-map-label"> Kingdom Map</span></a>
 		</div>
 	</div>
@@ -708,6 +712,11 @@ html[data-theme="dark"] .hm-prinz-card.hm-pinned {
 <?php if (!empty($LoggedIn)): ?>
 			<a class="hm-find-item" href="<?= UIR ?>Admin/topparks">
 				<i class="fas fa-trophy"></i> Top Parks by Attendance
+			</a>
+<?php endif; ?>
+<?php if (!empty($LoggedIn)): ?>
+			<a class="hm-find-item" href="<?= UIR ?>Legend">
+				<i class="fas fa-feather-alt"></i> Hall of Legends
 			</a>
 <?php endif; ?>
 		</div>

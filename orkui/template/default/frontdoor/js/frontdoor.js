@@ -467,3 +467,211 @@
         }
     });
 })();
+
+// ---- Park finder: "Find Amtgard near you" (blocks/park_finder.tpl) -----------
+// The visitor shares their location or types a place; FinderAjax/near answers
+// with the nearest parks and this draws them as cards. Everything from the
+// server goes in through textContent, and a link is used only when it is
+// http(s), so no park data is ever parsed as HTML.
+(function () {
+    function el(tag, cls, text) {
+        var n = document.createElement(tag);
+        if (cls) { n.className = cls; }
+        if (text !== undefined && text !== null) { n.textContent = text; }
+        return n;
+    }
+    function safeUrl(u) { return typeof u === 'string' && /^https?:\/\//i.test(u) ? u : ''; }
+    // Usage events for the site's own analytics, when it is loaded: that a
+    // search ran and what it found, and which link on a card was followed.
+    // Never the place typed or any coordinates.
+    function track(name, params) {
+        if (typeof window.gtag !== 'function') { return; }
+        try { window.gtag('event', name, params); } catch (e) { /* analytics must never break the finder */ }
+    }
+
+    // Which unit leads, from the visitor's own browser language: Fahrenheit
+    // first only where it is the everyday unit (the US and a few others), miles
+    // first there and in the UK. Everyone else gets Celsius and kilometres
+    // first. Both units are always shown; this only decides the order.
+    var region = ((navigator.languages && navigator.languages[0]) || navigator.language || '').split('-')[1] || '';
+    region = region.toUpperCase();
+    var fahrenheitFirst = ['US', 'LR', 'MM', 'BS', 'BZ', 'KY', 'PW'].indexOf(region) >= 0;
+    var milesFirst = fahrenheitFirst || region === 'GB';
+    function temp(c, f) { return fahrenheitFirst ? f + '°F / ' + c + '°C' : c + '°C / ' + f + '°F'; }
+    // The search radius is set in miles; in kilometres it is rounded to the nearest 10 so it reads as a radius.
+    function reach(mi) { return milesFirst ? mi + ' miles' : (Math.round(mi * 1.609344 / 10) * 10 || 1) + ' km'; }
+    function dist(mi, km) { return milesFirst ? mi + ' mi (' + km + ' km)' : km + ' km (' + mi + ' mi)'; }
+    function link(text, href, newTab, onFollow) {
+        var a = el('a', 'fd-link', text);
+        a.href = href;
+        if (newTab) { a.target = '_blank'; a.rel = 'noopener'; }
+        if (onFollow) { a.addEventListener('click', onFollow); }
+        return a;
+    }
+
+    function card(p, rank) {
+        var c = el('article', 'fdb-finder-card');
+        function followed(kind) {
+            return function () { track('finder_click', { link_type: kind, park_id: p.id, rank: rank }); };
+        }
+        var home = safeUrl(p.siteUrl) || safeUrl(p.profileUrl);
+
+        var head = el('div', 'fdb-finder-head');
+        if (safeUrl(p.heraldry)) {
+            var img = el('img', 'fdb-finder-crest');
+            img.src = p.heraldry;
+            img.alt = '';
+            img.loading = 'lazy';
+            img.addEventListener('error', function () { img.remove(); });
+            head.appendChild(img);
+        }
+        var titles = el('div');
+        var name = el('h3', 'fdb-finder-name');
+        if (home) {
+            var a = el('a', '', p.name);
+            a.href = home;
+            a.addEventListener('click', followed('name'));
+            name.appendChild(a);
+        } else {
+            name.textContent = p.name;
+        }
+        titles.appendChild(name);
+        var where = [p.place, p.kingdom].filter(Boolean).join(' · ');
+        // A province or state search has no distance to show.
+        var far = (typeof p.miles === 'number') ? dist(p.miles, p.km) + ' away' : '';
+        var sub = [where, far].filter(Boolean).join(' · ');
+        if (sub) { titles.appendChild(el('div', 'fdb-finder-sub', sub)); }
+        head.appendChild(titles);
+        c.appendChild(head);
+
+        if (p.next) {
+            var when = (p.next.isToday ? 'Today, ' : '') + p.next.dateLabel + (p.next.time ? ' at ' + p.next.time : '');
+            c.appendChild(el('div', 'fdb-finder-when', 'Next meeting: ' + when));
+            var place = p.next.online ? 'Meets online' : [p.next.venue, p.next.address].filter(Boolean).join(', ');
+            if (place) { c.appendChild(el('div', 'fdb-finder-where', place)); }
+        } else {
+            c.appendChild(el('div', 'fdb-finder-sub', 'No meeting day is listed for this park yet.'));
+        }
+
+        if (typeof p.players === 'number' && p.players > 0) {
+            var months = Math.max(1, Math.round((p.playerWeeks || 13) / 4.33));
+            c.appendChild(el('div', 'fdb-finder-sub', 'About ' + p.players + ' players in the last '
+                + (months === 1 ? 'month' : months + ' months')));
+        } else if (p.players === null) {
+            // Too few recorded sign-ins to give a figure. That is as often late
+            // record keeping as a quiet park, so it is said gently and with the
+            // one useful thing to do about it.
+            // "Get in touch" is only said when the card offers a way to: the
+            // park's own website or social page, or its Amtgard site.
+            var reachable = !!(safeUrl(p.websiteUrl) || safeUrl(p.siteUrl));
+            c.appendChild(el('div', 'fdb-finder-sub', p.anySignIns === false
+                ? 'No recent sign-ins recorded.' + (reachable ? ' Contact the park before visiting.' : '')
+                : 'A smaller group.' + (reachable ? ' Get in touch before your first visit.' : '')));
+        }
+
+        if (p.weather) {
+            var wx = 'Forecast: high ' + temp(p.weather.highC, p.weather.highF);
+            if (p.weather.lowC !== null) { wx += ', low ' + temp(p.weather.lowC, p.weather.lowF); }
+            if (p.weather.precip !== null) { wx += ' · ' + p.weather.precip + '% chance of rain or snow'; }
+            c.appendChild(el('div', 'fdb-finder-wx', wx));
+        }
+
+        var links = el('div', 'fdb-finder-links');
+        if (p.next && !p.next.online && safeUrl(p.next.mapUrl)) { links.appendChild(link('Directions', p.next.mapUrl, true, followed('directions'))); }
+        if (safeUrl(p.siteUrl)) { links.appendChild(link('Amtgard site', p.siteUrl, false, followed('park_site'))); }
+        if (safeUrl(p.websiteUrl)) { links.appendChild(link(p.websiteLabel || 'Website', p.websiteUrl, true, followed('own_website'))); }
+        if (safeUrl(p.profileUrl)) { links.appendChild(link('Park page on the ORK', p.profileUrl, false, followed('ork_page'))); }
+        if (links.childNodes.length) { c.appendChild(links); }
+        return c;
+    }
+
+    document.querySelectorAll('[data-fdb-finder]').forEach(function (root) {
+        var form = root.querySelector('[data-fdb-finder-form]');
+        var input = root.querySelector('.fdb-finder-input');
+        var locate = root.querySelector('[data-fdb-finder-locate]');
+        var go = root.querySelector('.fdb-finder-go');
+        var status = root.querySelector('[data-fdb-finder-status]');
+        var results = root.querySelector('[data-fdb-finder-results]');
+        var endpoint = root.getAttribute('data-endpoint');
+        if (!form || !input || !status || !results || !endpoint) { return; }
+        var run = 0;
+
+        function say(text, isError) {
+            status.textContent = text;
+            status.classList.toggle('is-error', !!isError);
+        }
+        function busy(on) {
+            if (locate) { locate.disabled = on; }
+            if (go) { go.disabled = on; }
+        }
+        function search(params, what, method) {
+            var mine = ++run;
+            busy(true);
+            say('Looking for parks near ' + what + '…');
+            var url = endpoint + '&miles=' + encodeURIComponent(root.getAttribute('data-miles') || '')
+                + '&limit=' + encodeURIComponent(root.getAttribute('data-limit') || '') + params;
+            fetch(url, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
+                .then(function (r) { return r.json(); })
+                .then(function (d) {
+                    if (mine !== run) { return; }
+                    busy(false);
+                    results.textContent = '';
+                    if (!d || !d.ok) { say((d && d.error) || 'That search did not work. Please try again.', true); return; }
+                    var near = (d.origin && d.origin.label) || what;
+                    var found = (d.parks && d.parks.length) || 0;
+                    if (d.region) {
+                        track('finder_search', { method: 'region', results: d.total || found, nearest_miles: -1 });
+                        if (!found) {
+                            say('No active parks are listed in ' + d.region + '. Try a city or postal code, or the map below.');
+                            return;
+                        }
+                        d.parks.forEach(function (p, i) { results.appendChild(card(p, i + 1)); });
+                        say(d.total > found
+                            ? 'Showing ' + found + ' of ' + d.total + ' parks in ' + d.region + ', by city. Type a city or postal code to see the ones nearest you.'
+                            : (found === 1 ? '1 park' : found + ' parks') + ' in ' + d.region + ', by city.');
+                        return;
+                    }
+                    track('finder_search', { method: method, results: found, nearest_miles: found ? Math.round(d.parks[0].miles) : -1 });
+                    if (!found) {
+                        say('No active parks within ' + reach(d.miles) + ' of ' + near + '. The map below shows every park.');
+                        return;
+                    }
+                    d.parks.forEach(function (p, i) { results.appendChild(card(p, i + 1)); });
+                    say((d.parks.length === 1 ? '1 park' : d.parks.length + ' parks') + ' within ' + reach(d.miles)
+                        + ' of ' + near + ', nearest first.');
+                })
+                .catch(function () {
+                    if (mine !== run) { return; }
+                    busy(false);
+                    say('That search did not work. Please check your connection and try again.', true);
+                });
+        }
+
+        form.addEventListener('submit', function (e) {
+            e.preventDefault();
+            var q = input.value.trim();
+            if (q.length < 2) { say('Enter a city, region or postal code.', true); input.focus(); return; }
+            search('&q=' + encodeURIComponent(q), q, 'typed');
+        });
+
+        if (locate) {
+            if (!navigator.geolocation) {
+                locate.hidden = true;
+                var or = root.querySelector('.fdb-finder-or');
+                if (or) { or.hidden = true; }
+            } else {
+                locate.addEventListener('click', function () {
+                    busy(true);
+                    say('Asking your browser for your location…');
+                    navigator.geolocation.getCurrentPosition(function (pos) {
+                        search('&lat=' + encodeURIComponent(pos.coords.latitude) + '&lng=' + encodeURIComponent(pos.coords.longitude), 'you', 'locate');
+                    }, function () {
+                        busy(false);
+                        say('We could not get your location. Type a city, region or postal code instead.', true);
+                        input.focus();
+                    }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 });
+                });
+            }
+        }
+    });
+})();
