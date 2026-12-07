@@ -17,7 +17,8 @@
  *
  * Vacancy: a seat that heads other seats (has_children: Circle of Monarchs,
  * Board of Directors, Executive Committee) is a GROUP, not a person — vacant,
- * it gets no card and no mention. Other vacant seats (only with show_vacant)
+ * it gets no card, and no mention unless it has a role mailbox (then it joins
+ * the open-seats line as a link). Other vacant seats (only with show_vacant)
  * collapse into ONE quiet "Open seats: A, B, …" line after their group's
  * cards; a seat's role address links its name there.
  *
@@ -85,9 +86,12 @@ foreach ($fdOrgData as $orgrGroup) {
             );
             $shown++;
         }
-        // A vacant grouping seat is structure, not an empty chair: say nothing.
-        if ($shown === 0 && $fdOrgOpts['show_vacant'] && empty($seat['has_children']) && trim($title) !== '') {
-            $open[] = array('role' => trim($title), 'contact' => $orgrMail($seat['contact'] ?? ''));
+        // A vacant grouping seat is structure, not an empty chair: say nothing
+        // -- unless it has a role mailbox, which is still a way to reach it.
+        $openMail = $orgrMail($seat['contact'] ?? '');
+        if ($shown === 0 && $fdOrgOpts['show_vacant'] && trim($title) !== ''
+            && (empty($seat['has_children']) || $openMail !== '')) {
+            $open[] = array('role' => trim($title), 'contact' => $openMail);
         }
     }
     if (!empty($cards) || !empty($open)) {

@@ -82,7 +82,8 @@ class OrgPublic
      *               ['primary','secondary','photo','bio','contact','profile_url']]]
      *               has_children: the seat heads other seats in the scope (any
      *               body) — a grouping seat, which the roster never draws as a
-     *               person when it is vacant.
+     *               person when it is vacant. Seats come in chart order (each
+     *               seat before its sub-seats, siblings by sort then title).
      */
     public function Roster(string $scopeType = 'global', int $scopeId = 0, array $opts = array()): array
     {
@@ -90,7 +91,7 @@ class OrgPublic
         $data = $this->_load($scopeType, $scopeId, $opts, true);
 
         $bySeat = array();
-        foreach ($data['seats'] as $s) {
+        foreach ($this->_treeOrder($data['seats']) as $s) {
             $holders = $data['holders'][$s['seat_id']] ?? array();
             if (empty($holders) && !$showVacant) {
                 continue;
@@ -114,6 +115,48 @@ class OrgPublic
                 'body'  => array('name' => $b['name'], 'slug' => $b['slug']),
                 'seats' => $bySeat[$b['body_id']],
             );
+        }
+        return $out;
+    }
+
+    /**
+     * Seats in chart order: a pre-order walk of the reporting tree, so a seat
+     * comes before its sub-seats and siblings keep the incoming (sort, title)
+     * order. A seat whose parent is absent is a root. Cycle-safe.
+     */
+    private function _treeOrder(array $seats): array
+    {
+        $ids = array();
+        foreach ($seats as $s) {
+            $ids[$s['seat_id']] = true;
+        }
+        $kids = array();
+        $roots = array();
+        foreach ($seats as $s) {
+            $p = $s['parent_seat_id'];
+            if ($p !== null && isset($ids[(int)$p]) && (int)$p !== $s['seat_id']) {
+                $kids[(int)$p][] = $s;
+            } else {
+                $roots[] = $s;
+            }
+        }
+        $out = array();
+        $seen = array();
+        $walk = function (array $s) use (&$walk, &$out, &$seen, $kids) {
+            if (isset($seen[$s['seat_id']])) {
+                return;
+            }
+            $seen[$s['seat_id']] = true;
+            $out[] = $s;
+            foreach ($kids[$s['seat_id']] ?? array() as $k) {
+                $walk($k);
+            }
+        };
+        foreach ($roots as $r) {
+            $walk($r);
+        }
+        foreach ($seats as $s) {      // anything only reachable through a cycle
+            $walk($s);
         }
         return $out;
     }

@@ -341,6 +341,27 @@ final class OrgBlocksRenderTest extends TestCase
 
     /* ---------------------------------------------------------- vacancies */
 
+    public function testOpenSeatsKeepMailboxedGroupSeatsAndFollowChartOrder(): void
+    {
+        $slug = $this->makeBody('Staff');
+        $ed = $this->makeSeat($slug, 'Director', null, ['sort' => 1]);
+        $adA = $this->makeSeat($slug, 'AD Alpha', $ed, ['sort' => 2, 'contact_email' => 'alpha@example.test']);
+        $this->makeSeat($slug, 'Zed Area', $adA, ['sort' => 1]);
+        $adB = $this->makeSeat($slug, 'AD Beta', $ed, ['sort' => 3]);
+        $this->makeSeat($slug, 'Able Area', $adB, ['sort' => 1]);
+
+        $html = $this->roster([$slug], ['show_vacant' => true, 'show_contact' => true]);
+        $this->assertStringContainsString('href="mailto:' . OrgDisclosure::EncodeEmail('alpha@example.test') . '"', $html,
+            'a vacant seat with seats under it still lists its role mailbox');
+        $this->assertStringNotContainsString('Director', $html, 'a vacant group seat without a mailbox stays silent');
+        $this->assertStringNotContainsString('AD Beta', $html);
+        preg_match('#<p class="fd-orgr-open">(.*?)</p>#s', $html, $m);
+        $this->assertNotEmpty($m);
+        $line = strip_tags($m[1]);
+        $this->assertLessThan(strpos($line, 'Zed Area'), strpos($line, 'AD Alpha'), 'parent before its seats');
+        $this->assertLessThan(strpos($line, 'Able Area'), strpos($line, 'Zed Area'), 'chart (tree) order, not sort-then-title');
+    }
+
     public function testSeatWithChildrenIsAGroupNeverACard(): void
     {
         $slug = $this->makeBody('Council');
