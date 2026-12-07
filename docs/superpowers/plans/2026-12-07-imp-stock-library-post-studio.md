@@ -3,7 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** A production-grade IMP module. Officers and the members they grant access can:
-- upload released stock photos (CC0 or CC BY 4.0);
+- upload stock photos released to Amtgard under the Amtgard Media Release (credit required or not);
 - tag, search and share them up the park → kingdom → Amtgard ladder with approval at each step;
 - take photos down;
 - turn any visible photo into credited, branded, platform-sized post images in a browser-canvas studio.
@@ -47,8 +47,8 @@
   - kingdom: `HasAuthority($uid, AUTH_KINGDOM, $k, AUTH_CREATE)`
   - Amtgard: `HasAuthority($uid, AUTH_ADMIN, 0, AUTH_ADMIN)`
   - ORK admins are managers everywhere.
-- Licenses: `'cc0'` and `'ccby4'`. The license is immutable after upload.
-- Attestation version constant: `ImpPhoto::ATTESTATION_VERSION = '2026-12-07'`.
+- Release: every photo is under the **Amtgard Media Release** (`docs/legal/amtgard-media-release-v1.md`, DRAFT until legal review). Release version constant: `ImpPhoto::RELEASE_VERSION = 'amr-1.0'`. Each photo stores `release_version` and `credit_required` (0/1). **Both are immutable after upload.** There are no CC0 or CC BY licenses anywhere in IMP.
+- Copy for the credit choice: "Credit required" ("Every post shows the photographer's credit") / "Credit not required" ("Posts may show the credit, but don't have to").
 - Status values:
   - photos: `active|hidden|removed`
   - shares: `pending|approved|rejected`
@@ -64,7 +64,7 @@
 - Size ceiling: **5 MB** for every uploaded and stored image. Oversized images are downsized automatically in the browser before upload; the server enforces the same ceiling.
 - Credit format:
   - on the image: `Photo: {credit}`
-  - caption text: `Photo: {credit} (CC BY 4.0) https://creativecommons.org/licenses/by/4.0/` for ccby4; `Photo: {credit}` for cc0
+  - caption text: `Photo: {credit}` (offered for every photo; the release has no license link to carry)
 
 ## Review Focus
 
@@ -129,7 +129,7 @@ Commands used throughout:
 
 **Interfaces:**
 - Produces these tables (prefix `ork_`):
-  - `imp_photo`: `imp_photo_id` PK AI, `owner_kingdom_id` INT NOT NULL DEFAULT 0, `owner_park_id` INT NOT NULL DEFAULT 0, `uploader_id` INT NOT NULL, `title` VARCHAR(120) NOT NULL, `description` TEXT NOT NULL, `license` ENUM('cc0','ccby4') NOT NULL, `photographer_is_uploader` TINYINT(1) NOT NULL, `photographer_credit` VARCHAR(120) NOT NULL, `attestation_version` VARCHAR(20) NOT NULL, `attested_at` DATETIME NOT NULL, `focal_x` DECIMAL(5,4) NOT NULL DEFAULT 0.5, `focal_y` DECIMAL(5,4) NOT NULL DEFAULT 0.5, `width` INT NOT NULL, `height` INT NOT NULL, `file_key` CHAR(32) NOT NULL UNIQUE, `status` ENUM('active','hidden','removed') NOT NULL DEFAULT 'active', `created_at` DATETIME NOT NULL, `updated_at` DATETIME NOT NULL. Indexes: (`owner_kingdom_id`,`owner_park_id`,`status`) and (`uploader_id`).
+  - `imp_photo`: `imp_photo_id` PK AI, `owner_kingdom_id` INT NOT NULL DEFAULT 0, `owner_park_id` INT NOT NULL DEFAULT 0, `uploader_id` INT NOT NULL, `title` VARCHAR(120) NOT NULL, `description` TEXT NOT NULL, `release_version` VARCHAR(20) NOT NULL, `credit_required` TINYINT(1) NOT NULL, `photographer_is_uploader` TINYINT(1) NOT NULL, `photographer_credit` VARCHAR(120) NOT NULL, `attested_at` DATETIME NOT NULL, `focal_x` DECIMAL(5,4) NOT NULL DEFAULT 0.5, `focal_y` DECIMAL(5,4) NOT NULL DEFAULT 0.5, `width` INT NOT NULL, `height` INT NOT NULL, `file_key` CHAR(32) NOT NULL UNIQUE, `status` ENUM('active','hidden','removed') NOT NULL DEFAULT 'active', `created_at` DATETIME NOT NULL, `updated_at` DATETIME NOT NULL. Indexes: (`owner_kingdom_id`,`owner_park_id`,`status`) and (`uploader_id`).
   - `imp_tag`: `imp_tag_id` PK AI, `name` VARCHAR(40) NOT NULL UNIQUE, `created_by` INT NOT NULL DEFAULT 0, `created_at` DATETIME NOT NULL.
   - `imp_photo_tag`: PK (`imp_photo_id`,`imp_tag_id`), plus an index on `imp_tag_id`.
   - `imp_share`: `imp_share_id` PK AI, `imp_photo_id`, `target_kingdom_id` INT NOT NULL (0 = Amtgard), `status` ENUM('pending','approved','rejected') NOT NULL, `requested_by`, `requested_at`, `decided_by` INT NOT NULL DEFAULT 0, `decided_at` DATETIME NULL, `reason` VARCHAR(500) NOT NULL DEFAULT ''. Index: (`target_kingdom_id`,`status`), (`imp_photo_id`).
@@ -301,30 +301,30 @@ Commands used throughout:
 - Create: `system/lib/ork3/class.ImpPhoto.php`, `tests/Integration/ImpPhotoTest.php`
 
 **Interfaces:**
-- `const ATTESTATION_VERSION = '2026-12-07';`
-- `public static function attestationText(): array` returns the version as key and the four statements as values, exact copy:
+- `const RELEASE_VERSION = 'amr-1.0';`
+- `public static function attestationText(): array` returns the four statements (they restate §7 of the release; the stored `release_version` is their version), exact copy:
   1. "I took this photo, or I have the photographer's permission to share it."
   2. "Every identifiable person in this photo agreed to its use."
   3. "No one in this photo is under 18."
-  4. "I release this photo under the license selected above."
+  4. "I grant the Amtgard Media Release for this photo, with the credit choice selected above."
 - `public function create(int $k, int $p, array $in, string $tmpPath, string $mime): array` returns `ok(['PhotoId'=>int])`.
-  - `$in` keys: `Title`, `Description`, `License`, `PhotographerIsUploader` (bool), `PhotographerCredit`, `Attest` (array of four truthy flags `permission`, `consent`, `no_minors`, `license`), `FocalX`, `FocalY` (0–1), `Tags` (list of strings).
+  - `$in` keys: `Title`, `Description`, `CreditRequired` (bool, must be present), `PhotographerIsUploader` (bool), `PhotographerCredit`, `Attest` (array of four truthy flags `permission`, `consent`, `no_minors`, `release`), `FocalX`, `FocalY` (0–1), `Tags` (list of strings).
   - The actor must have a role at `[k,p]`, and IMP must be enabled there.
   - Validation failures, with these exact messages:
     - "Add a title."
-    - "Choose CC0 or CC BY 4.0."
+    - "Choose whether credit is required."
     - "Enter the photographer's name or handle." (when not the uploader and the credit is blank)
     - "Confirm all four statements to upload."
   - When `PhotographerIsUploader` is true and the credit is blank, the credit defaults to the actor's persona.
   - Calls `impmedia->process`, then inserts the row and sets tags. If the insert fails, the media is deleted.
-- `public function get(int $photoId, int $viewerK, int $viewerP): ?array` returns the photo array (`PhotoId, Title, Description, License, Credit, FocalX, FocalY, Width, Height, Status, OwnerToken, OwnerName, UploaderId, Tags, Reach` (a list of scope names), `CanEdit, CanManage`), or null if not visible.
+- `public function get(int $photoId, int $viewerK, int $viewerP): ?array` returns the photo array (`PhotoId, Title, Description, ReleaseVersion, CreditRequired, Credit, FocalX, FocalY, Width, Height, Status, OwnerToken, OwnerName, UploaderId, Tags, Reach` (a list of scope names), `CanEdit, CanManage`), or null if not visible.
 - `public function placements(int $photoId): array` returns `[k,p]` pairs: the owner plus each approved share as `[target_kingdom_id,0]`.
 - `public function isVisible(int $photoId, int $k, int $p, bool $includeHidden = false): bool`. Visible when any placement is in `ancestors(k,p)` and the status is `active` (or `hidden` when `$includeHidden`).
 - `public function search(int $k, int $p, array $f, int $page = 1, int $per = 48): array` returns `['Photos'=>[...thumb rows], 'Total'=>int]`.
-  - `$f` keys: `q`, `tags` (list), `license`, `level` (`amtgard|kingdom|park|''`), `mine` (bool).
+  - `$f` keys: `q`, `tags` (list), `credit` (`required|optional|''`), `level` (`amtgard|kingdom|park|''`), `mine` (bool).
   - Visibility is done in SQL: `(owner pair IN ancestors) OR EXISTS approved share with target_kingdom_id IN ancestor kingdom ids where pair park=0`.
   - Only active photos are returned. Ordered `created_at DESC`.
-- `public function update(int $photoId, array $in): array`. Only `Title`, `Description`, `Tags` and `FocalX/Y` can change; any `License` key is ignored. Allowed for the uploader, or a manager of any placement.
+- `public function update(int $photoId, array $in): array`. Only `Title`, `Description`, `Tags` and `FocalX/Y` can change; any `CreditRequired` or release key is ignored. Allowed for the uploader, or a manager of any placement.
 
 - [ ] **Step 1: Write the failing tests.**
   - `test_create_requires_all_attestations`: three of four ticked → the exact message.
@@ -332,7 +332,7 @@ Commands used throughout:
   - `test_uploader_credit_defaults_to_persona`
   - `test_member_of_disabled_scope_denied`
   - `test_visibility_flows_down_not_up`: a photo owned at `[K,0]` is visible from `[K,Y]` but not from `[0,0]`; a park photo is not visible from its sibling park.
-  - `test_license_immutable`: `update` with `License=>'cc0'` on a ccby4 photo leaves `ccby4`.
+  - `test_release_terms_immutable`: `update` with `CreditRequired=>false` on a credit-required photo leaves `credit_required=1`, and `release_version` stays `amr-1.0`.
   - `test_search_filters`: `q` matches title, tag and credit; `level=park` returns only park-owned; `mine` returns only the actor's.
   - `test_hidden_excluded_from_search`
 - [ ] **Step 2: Run and confirm the tests fail.**
@@ -356,7 +356,7 @@ Commands used throughout:
     - "A share request is already waiting." when a pending request exists
     - "Only active photos can be shared." when the photo is not active
   - Re-requesting after a rejection is allowed.
-- `public function queue(int $k): array` returns pending shares whose `target_kingdom_id = k` (0 = Amtgard): `[['ShareId','PhotoId','Title','ThumbUrl','From','RequestedBy','RequestedAt','License','Credit']]`. Allowed only for a manager of `[k,0]`.
+- `public function queue(int $k): array` returns pending shares whose `target_kingdom_id = k` (0 = Amtgard): `[['ShareId','PhotoId','Title','ThumbUrl','From','RequestedBy','RequestedAt','CreditRequired','Credit']]`. Allowed only for a manager of `[k,0]`.
 - `public function decide(int $shareId, bool $approve, string $reason): array`.
   - Allowed for a manager of the target.
   - A rejection requires a reason: "Give the uploader a reason."
@@ -436,7 +436,7 @@ Commands used throughout:
   - Every page sets `$ImpScope`, `$ImpScopes` (for the switcher), `$ImpRole`, `$ImpCsrf`.
 - `Controller_ImpAjax`: the CSRF header `X-CSRF-Token` is required on every action except `tagsuggest`. Actions read `$_POST`, return the JSON shapes in Global Constraints, and map lib Status 1/3 to JSON 1/3.
   - `upload` (multipart: `photo` file + fields + `scope`) → `{status:0, photo_id}`
-  - `search` → `{status:0, photos, total}`. Each photo is `{id,title,credit,license,thumb,owner}`, and `thumb` = `UIR.'Imp/file/{id}.thumb'`.
+  - `search` → `{status:0, photos, total}`. Each photo is `{id,title,credit,credit_required,thumb,owner}`, and `thumb` = `UIR.'Imp/file/{id}.thumb'`.
   - `tagsuggest` (GET `&q=`) → `{status:0, tags:[{name,uses}]}`
   - `photo` → the `get` payload
   - `update`, `sharerequest`, `sharedecide`, `takedownrequest`, `takedowndirect`, `takedowndecide`, `grant`, `revoke`, `setenabled`
@@ -471,8 +471,8 @@ Commands used throughout:
   - **Enter** adds the highlighted row, or creates the tag. The input then clears and keeps focus.
   - **Backspace** on an empty input removes the last chip.
   - Chips are `<span class="imp-chip">name<button aria-label="Remove name">×</button></span>`.
-- Library: a search box plus a tag filter (`allowCreate:false`), license, level and "Mine" filters, and a responsive thumbnail grid, paginated by "Load more".
-  - Clicking a tile opens the detail view inline, in an expanded panel rather than a modal. The panel shows: large display image, title, credit, license badge (`CC0` / `CC BY 4.0`), tags, the reach list, share history, and buttons for Make a post, Edit, Request share up, Report, and Take down (managers).
+- Library: a search box plus a tag filter (`allowCreate:false`), credit (required / optional), level and "Mine" filters, and a responsive thumbnail grid, paginated by "Load more".
+  - Clicking a tile opens the detail view inline, in an expanded panel rather than a modal. The panel shows: large display image, title, credit, a credit badge ("Credit required" / "Credit optional") and a link to the release, tags, the reach list, share history, and buttons for Make a post, Edit, Request share up, Report, and Take down (managers).
   - The Report and Take down forms are inline, with reason radios and the no-minors line. Take down confirms in-page: "This removes the photo for every group. Downloads already made can't be recalled."
   - A "My reports" link in the library header lists the viewer's takedown requests and their outcomes (`ImpTakedown::mine`, through a `myreports` Ajax action added to Task 8's list).
   - Empty state: "No photos yet. Upload the first one, or ask another group to share theirs up."
@@ -480,7 +480,7 @@ Commands used throughout:
 - Upload: file pick or drop, then a preview in which a click or tap sets the focal point (marked with a crosshair).
   - Fields: title, description, tags (`allowCreate:true`).
   - Photographer radio: "I took this photo" or "Someone else took it" (which shows the required credit field). When the uploader took it, the credit field is optional and prefilled with their persona.
-  - License radio cards: CC0 "Anyone may use it, no credit required" and CC BY 4.0 "Credit is always shown on posts".
+  - Credit radio cards with the exact copy from Global Constraints, under the heading "Amtgard Media Release" and a "Read the release" link to `Imp/release`. Under the cards, a one-line statement: "This release lets Amtgard and its kingdoms and parks use the photo. It gives no rights to anyone else."
   - The four attestation checkboxes, with the copy from `ImpPhoto::attestationText()` rendered server-side.
   - The submit button stays disabled until every required field is filled.
   - On success, go to the library with the new photo's panel open.
@@ -501,7 +501,7 @@ Commands used throughout:
 
 **Interfaces:** These pages use the Ajax actions from Task 8.
 - **Queues:** two DataTables.
-  - *Share requests* (only on `[k,0]` and `a` scopes): thumbnail, title, from, requested by and when, license and credit, and Approve / Reject. Reject opens an inline reason field.
+  - *Share requests* (only on `[k,0]` and `a` scopes): thumbnail, title, from, requested by and when, credit and credit requirement, and Approve / Reject. Reject opens an inline reason field.
   - *Takedown requests*: thumbnail, reason, details, filed by and when, and Reinstate / Remove.
 - **Access:**
   - A member list (DataTable) with Revoke.
@@ -538,9 +538,9 @@ Commands used throughout:
   - Tint mixes toward the tint color by `strength` on luminance.
   - Brightness and contrast are applied after the look.
 - `fitText(measure:fn(text,px)→width, text, maxW, maxLines, startPx, minPx) → {px, lines:list<string>}`: greedy word wrap, stepping the font size down 2px at a time until the text fits in `maxLines`. If it still doesn't fit at `minPx`, the last line is ellipsized.
-- `creditRequired(license) → bool` (true for `'ccby4'`).
+- `creditRequired(photo) → bool` (true when `photo.credit_required` is truthy).
 - `creditLine(credit) → 'Photo: ' + credit`.
-- `captionText(license, credit)`, exact strings per Global Constraints.
+- `captionText(credit)`, exact string per Global Constraints.
 - `normalizeTag(raw)`: the same rules as `ImpTag::normalize`.
 - `downsizePlan(attempt:int) → {quality:number, scale:number}`: attempt 0..4 → quality 0.9, 0.85, 0.8, 0.75, 0.7 with scale 1. Then each further attempt keeps quality 0.7 and multiplies scale by 0.85 (attempt 5 → 0.85, attempt 6 → 0.7225, …).
 - `zipStore(files:list<{name:string, data:Uint8Array}>) → Uint8Array`: a store-only (method 0) zip with CRC-32. Used for "Download all sizes"; JPEGs are already compressed, so no library is needed.
@@ -555,7 +555,7 @@ Commands used throughout:
     - bw of `[255,0,0]` → all channels 54;
     - `none` with brightness 0 and contrast 0 leaves the pixels unchanged.
   - text (Review Focus 2): with a fake `measure = (t,px)=>t.length*px*0.5`, an 80-character title at maxW 760, maxLines 2, startPx 64, minPx 28 returns 2 lines, and `px*0.5*longestLineLen <= 760`.
-  - credit and caption: `creditRequired('ccby4')===true`, and the exact caption strings.
+  - credit and caption: `creditRequired({credit_required:1})===true`, `creditRequired({credit_required:0})===false`, and `captionText('@JennaPhotos')==='Photo: @JennaPhotos'`.
   - zip: unzipping the output with `node:zlib`-free parsing (read the local headers) yields the same names and bytes; the CRC of `'abc'` is `0x352441c2`.
   - normalizeTag: the same four cases as the PHP unit test.
   - downsizePlan: `downsizePlan(0)` → `{quality:0.9,scale:1}`; `downsizePlan(4).quality===0.7`; `downsizePlan(6).scale` ≈ 0.7225.
@@ -585,7 +585,7 @@ Commands used throughout:
 - Frames: `banner_left`, `banner_crest_right`, `watermark`, `none`, all drawn on the canvas.
   - The banner sits across the lower third and its title uses `fitText`.
   - The credit line sits under the title in the banner frames, at the corner in `watermark`, and as a small corner line in `none`.
-  - For a ccby4 photo the credit has no off switch (the control is absent, not just disabled, and the tooltip says "CC BY 4.0 photos always show their credit"). For cc0 photos it is a toggle that starts on.
+  - For a credit-required photo the credit has no off switch (the control is absent, not just disabled, and a `data-tip` says "This photo's release requires credit on every post"). For other photos it is a toggle that starts on.
 - Banner color: navy `#14285a` by default. A picker offers Solid / Gradient; the gradient takes two colors and a direction (`→` or `↘`).
 - Fonts: Open Sans (already on the page), Cinzel, Grenze Gotisch, IM Fell English, and Pirata One. Load the woff2 files from `style/fonts/` via `FontFace` and `await document.fonts.load` before drawing.
   - Before including each face, the implementer confirms it is SIL OFL-licensed (all four are Google Fonts OFL faces). If one isn't, drop it.
@@ -601,7 +601,7 @@ Commands used throughout:
 - [ ] **Step 1: Build the studio.**
 - [ ] **Step 2: Verify in Chrome**, comparing against the user's examples (`/private/tmp/claude-501/-Users-averykrouse-GitHub-ORK-tobias-ORK3-tobias/f30ce7fc-357b-4eac-ae7e-12216ae5ff67/images/14.png` and `15.png`; copy them into the scratchpad first if they are gone):
   - Each frame at each size: the title wraps, the credit stays visible, and the badge breaks out above the banner in `banner_crest_right`.
-  - For a CC BY photo there is no credit toggle.
+  - For a credit-required photo there is no credit toggle.
   - Sepia, B&W and tint look the same in the preview and in the downloaded file.
   - The zip opens with 4 JPEGs at the exact pixel sizes; check with `sips -g pixelWidth -g pixelHeight`.
   - Take the photo down in another tab, then export → the inline error appears.
@@ -618,8 +618,10 @@ Commands used throughout:
   - a hero action button `<i class="fas fa-bullhorn"></i> Marketing` → `Imp/index/k{id}` (or `p{id}`), shown when IMP is enabled and `$ImpRole` is set;
   - for managers when IMP is disabled, a `kn-report-group` "Marketing (IMP)" entry in the admin tab → `Imp/access/k{id}`, to turn it on.
 - Modify: `Admin_index.tpl` (near L334), adding two `cp-report-list` items: "Marketing (IMP)" → `Imp/index/a` ("Amtgard stock library, share approvals and takedowns") and "IMP tags" → `Imp/tags` ("Rename, merge and clean up stock photo tags").
-- Create: `docs/imp-guide.md` (releases, licenses, the no-minors rule, sharing rungs, takedowns, the studio, access).
+- Create: `docs/imp-guide.md` (the Amtgard Media Release in plain words, the credit choice, that forks and other ORK installations get no rights to library photos, the no-minors rule, sharing rungs, takedowns, the studio, access).
 - Modify: `controller.ImpAjax.php`, adding a `help` action mapping `'imp' => 'imp-guide.md'` (the `SurveyAjax::help` pattern) and a Help button in `Imp_header.tpl`.
+- Add a public `release()` action on `Controller_Imp` (no login required) that renders `docs/legal/amtgard-media-release-v1.md` through `GuideDoc::render` in `Imp_release.tpl`. While the file starts with the DRAFT banner, it shows as-is.
+- Modify: `NOTICE`, adding a section: "IMP stock photo library content (photos, renditions and their database records) is not part of this repository and is not licensed under the Apache License 2.0. Photos are released only to Amtgard International and its recognized groups under the Amtgard Media Release (docs/legal/amtgard-media-release-v1.md). Installations, forks and derivatives of this software receive no rights to them."
 - Modify: `orkui/whats_new_content.php`, adding an entry for IMP. Use the **current** `ORK_VERSION` value; do not bump versions or dates. That happens at release.
 - Create: `tests/e2e/imp.spec.ts`.
 

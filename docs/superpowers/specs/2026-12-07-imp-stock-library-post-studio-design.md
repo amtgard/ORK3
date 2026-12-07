@@ -14,7 +14,7 @@ IMP is a new ORK module for marketing at the Amtgard, kingdom and park level. Lo
 ## Goals
 
 - A library that can be searched and tagged, scoped to Amtgard / kingdom / park, with use flowing down the hierarchy and sharing up through approval.
-- A release and license record on every photo (CC0 or CC BY 4.0) that the rest of the platform reads.
+- A release record on every photo (the Amtgard Media Release, credit required or not) that the rest of the platform reads.
 - A takedown path that pulls a photo from use quickly.
 - A studio with on-image editing that exports platform-sized images entirely in the browser.
 - IMP access that officers can grant to the actual social media volunteer.
@@ -26,7 +26,8 @@ Scheduling or a post planner; direct posting or Zapier; caption copy generation;
 ## Anti-goals (failure even if it "works")
 
 - A photo showing a minor, or a person who did not consent, stays in circulation after someone flags it.
-- A CC BY photo leaves the studio without its credit.
+- A credit-required photo leaves the studio without its credit.
+- A photo becomes usable by anyone other than Amtgard and its recognized groups, including forks or other installations of the ORK.
 - The studio is slower or clumsier than making the same post in Canva.
 - IMP overrides a group's own colors or heraldry with its own branding.
 - Studio chrome that looks medieval. The ORK screens follow `DESIGN.md`; only the generated *images* get display type and color.
@@ -41,7 +42,7 @@ Scheduling or a post planner; direct posting or Zapier; caption copy generation;
 
 ## Approaches considered (decided: A)
 
-- **A. Browser-rendered (chosen).** The studio draws on a `<canvas>`; download = exactly what is on screen; "all sizes" zips client-side. Server stores library, records, tags, queues. *Why:* the on-image editing studio the user picked needs instant feedback; no server load. *Trade-off accepted:* the CC BY credit lock is enforced client-side; bypassing it takes developer tools, which is out of reach for ordinary users (the project triages by what a user can do from the UI). Filters are implemented as our own pixel operations, not `ctx.filter` (uneven Safari support), so output is identical across browsers.
+- **A. Browser-rendered (chosen).** The studio draws on a `<canvas>`; download = exactly what is on screen; "all sizes" zips client-side. Server stores library, records, tags, queues. *Why:* the on-image editing studio the user picked needs instant feedback; no server load. *Trade-off accepted:* the credit-required lock is enforced client-side; bypassing it takes developer tools, which is out of reach for ordinary users (the project triages by what a user can do from the UI). Filters are implemented as our own pixel operations, not `ctx.filter` (uneven Safari support), so output is identical across browsers.
 - **B. Server-rendered (GD).** The credit line can't be bypassed, but every edit is a round trip, text layout is crude, and it puts load on the server. Rejected: it defeats the speed goal.
 - **C. Hybrid (browser preview, server final render).** The credit line can't be bypassed, but every template is implemented twice and the two drift apart. Kept as the upgrade path if the credit line ever has to be legally enforced; it needs no UI changes.
 
@@ -75,16 +76,17 @@ The upload form is one page with the photo preview on top and the release sectio
 - **Photographer.**
   - "I took this photo": the credit is prefilled from the uploader's persona and is editable (for example, to their social handle).
   - "Someone else took it": the uploader must enter the photographer's name, social handle or similar (required) and must tick that they have the photographer's permission.
-- **License** (required, one of two):
-  - **CC0**: public domain; credit optional in the studio.
-  - **CC BY 4.0**: credit required in every export.
-  - The license is **locked after upload** (my call: CC grants can't be revoked, so changing it later would misrepresent the photo). A wrong license is fixed by removing the photo and re-uploading it.
+- **Release (user-decided): the Amtgard Media Release** replaces CC0/CC BY. Its draft text is at `docs/legal/amtgard-media-release-v1.md` and **must pass legal review before production**.
+  - It grants Amtgard International and its recognized kingdoms, principalities and parks a non-exclusive, perpetual, royalty-free right to use, edit and overlay the photo to promote Amtgard. **It grants no one else anything**, including forks or other installations of the ORK. This closes the fork gap that public licenses like CC0/CC BY can't.
+  - The uploader chooses **Credit required** or **Credit not required**. That choice drives the studio's credit lock exactly as CC BY/CC0 did before.
+  - The release version and credit choice are **locked after upload**. A mistake is fixed by removing the photo and re-uploading it.
+  - The release is readable at a public `Imp/release` page, so a photographer can read it before agreeing.
 - **Attestations**, all required checkboxes:
   - I have permission from the photographer (or I am the photographer).
   - Every identifiable person in this photo agreed to its use.
   - No one in this photo is under 18.
-  - I release this photo under the selected license.
-- **Audit record** (my call): the uploader, the timestamp, and an attestation **version id** whose exact wording is kept in code or a table, so later wording changes don't rewrite history.
+  - I grant the Amtgard Media Release for this photo, with the credit choice selected above.
+- **Audit record** (my call): the uploader, the timestamp, the **release version** (`amr-1.0`) and the credit choice, so later wording changes don't rewrite history.
 - **Metadata:**
   - title (required, short)
   - tags (free text; the form suggests tags already in use; normalized to lowercase and trimmed)
@@ -187,15 +189,15 @@ Reports can only come from inside the ORK (user-decided). There is no public or 
 
 **Credit line:**
 - Prefilled as `Photo: {credit}`.
-- On **CC BY** photos it is always drawn and can't be turned off, only restyled within the frame.
+- On **credit-required** photos it is always drawn and can't be turned off, only restyled within the frame.
   - In frame "None" it falls back to a small corner line.
-- On **CC0** photos it is an on/off toggle.
+- On **credit-not-required** photos it is an on/off toggle.
 
 **Download:**
 - **Download** exports the current size as JPEG q92.
 - **Download all sizes** zips the four sizes in the browser (zip library pinned, builder's choice).
 - On phones that support Web Share with files, a **Share** button opens the system share sheet, so a phone user can post straight to Instagram or Facebook.
-- Each download offers a copyable caption attribution, for example `Photo: @JennaPhotos (CC BY 4.0) creativecommons.org/licenses/by/4.0/`.
+- Each download offers a copyable caption attribution, for example `Photo: @JennaPhotos`.
 
 **Start from an event (optional entry):** "Make a post for…" lists upcoming events of the working scope. Choosing one prefills the title with the event name and date. Everything else is the same studio.
 
@@ -217,6 +219,10 @@ IMP will ship to production, so the PoC is built to production standards:
 - **Docs.** An in-app docs page for officers covering releases, licenses, the no-minors rule, sharing, takedowns and the studio. The admin guide covers the Amtgard queue. A What's New entry goes in at release.
 - **Credit enforcement stays browser-side (approach A).** This is a known, accepted limit for the first release. The server-rendered export (approach C) is the documented upgrade if attribution ever has to be enforced beyond what the UI allows.
 - **Tests.** PHPUnit covers visibility across every rung (including principalities), permissions, attestation validation and status transitions. E2E specs cover upload → each share rung → studio export → takedown request hide → direct takedown.
+
+## Open-source boundary (user-decided)
+
+The ORK is Apache-2.0 open source; the stock library is not. Photo files live in gitignored storage, and their rows are installation data, never seeds. The repo's `NOTICE` and the in-app guide state that library content isn't covered by the code's license and gives forks no rights.
 
 ## Left to the builder
 
