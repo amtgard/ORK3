@@ -9,7 +9,8 @@
  * no-arg constructor.
  *
  * Every helper starts from a cleared bind list. Bound values go in $bind as
- * name => value and are referenced in SQL as :name (never assign null; use ''
+ * name => value (a leading ':' on the key is accepted) and are referenced in
+ * SQL as :name (never assign null; use ''
  * or 0).
  */
 trait ImpDb
@@ -68,7 +69,8 @@ trait ImpDb
     {
         $this->db->Clear();
         foreach ($bind as $name => $value) {
-            $this->db->$name = $value ?? '';
+            // YapoMysql::__set adds the ':' itself; accept 'name' and ':name' alike.
+            $this->db->{ltrim((string) $name, ':')} = $value ?? '';
         }
     }
 

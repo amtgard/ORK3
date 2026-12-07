@@ -55,7 +55,7 @@ final class ImpAccessTest extends TestCase
             foreach ([$this->u, $this->kOfficer, $this->nobody] as $id) {
                 $this->pdo->exec('DELETE FROM ' . DB_PREFIX . "danger_audit WHERE method_call LIKE 'Imp::%' AND entity_id = " . (int) $id);
             }
-            $this->pdo->exec('DELETE FROM ' . DB_PREFIX . "danger_audit WHERE method_call = 'Imp::setEnabled' AND entity_id = " . (int) $this->k);
+            $this->pdo->exec('DELETE FROM ' . DB_PREFIX . "danger_audit WHERE method_call = 'Imp::setEnabled' AND entity_id IN (" . (int) $this->k . ',' . (int) $this->pr . ')');
         }
         $this->impCleanup();
         $this->tearDownFixture();
@@ -182,6 +182,58 @@ final class ImpAccessTest extends TestCase
         $this->assertSame(0, $this->access->revoke($this->k, 0, $this->nobody)['Status']);
         $this->assertSame([], $this->access->members($this->k, 0));
         $this->assertNull($this->access->roleFor($this->nobody, $this->k, 0));
+    }
+
+    public function test_bind_accepts_plain_and_colon_prefixed_keys(): void
+    {
+        $probe = new class () {
+            use ImpDb;
+
+            public function __construct()
+            {
+                global $DB;
+                $this->db = $DB;
+            }
+
+            public function probe(string $sql, array $bind): ?array
+            {
+                return $this->row($sql, $bind);
+            }
+        };
+        $sql = 'SELECT persona FROM ' . DB_PREFIX . 'mundane WHERE mundane_id = :mid';
+        $this->assertSame('T11SHARE impU', $probe->probe($sql, ['mid' => $this->u])['persona'] ?? null);
+        $this->assertSame('T11SHARE impU', $probe->probe($sql, [':mid' => $this->u])['persona'] ?? null);
+    }
+
+    public function test_kingdom_officer_manages_principality_and_its_parks(): void
+    {
+        // HasAuthority(AUTH_KINGDOM) walks parent_kingdom_id, and AUTH_PARK
+        // climbs to the park's kingdom, so a K officer manages P and P's parks.
+        $this->assertTrue($this->access->isManager($this->kOfficer, $this->pr, 0));
+        $this->assertTrue($this->access->isManager($this->kOfficer, $this->pr, $this->x));
+        $this->assertSame('manager', $this->access->roleFor($this->kOfficer, $this->pr, $this->x));
+
+        // ...and may act there.
+        $this->access->setActor($this->kOfficer);
+        $this->assertSame(0, $this->access->grant($this->pr, $this->x, $this->nobody)['Status']);
+        $this->assertSame(0, $this->access->setEnabled($this->pr, true)['Status']);
+
+        // The reverse does not hold: a principality officer does not manage K.
+        $pOfficer = $this->player('impPO', $this->x, $this->pr);
+        $this->officer($pOfficer, AUTH_KINGDOM, $this->pr, AUTH_CREATE);
+        $this->assertTrue($this->access->isManager($pOfficer, $this->pr, $this->x));
+        $this->assertFalse($this->access->isManager($pOfficer, $this->k, 0));
+        $this->assertFalse($this->access->isManager($pOfficer, $this->k, $this->y));
+    }
+
+    public function test_revoke_requires_manager(): void
+    {
+        $this->impGrantMember($this->k, 0, $this->u);
+        $this->access->setActor($this->nobody);
+        $this->assertSame(3, $this->access->revoke($this->k, 0, $this->u)['Status']);
+        $this->assertSame(1, (int) $this->scalar(
+            'SELECT COUNT(*) FROM ' . DB_PREFIX . 'imp_member WHERE kingdom_id = ' . $this->k . ' AND park_id = 0 AND mundane_id = ' . $this->u
+        ));
     }
 
     private function impGrantMember(int $k, int $p, int $uid): void
