@@ -723,12 +723,14 @@
             c.strokeRect(b.x, b.y, b.w, b.h);
             c.restore();
         }
-        if (z.avoidLeft) {
-            // X shows the profile picture over the header's bottom-left.
-            var ar = z.w * 0.1;
+        var A = Core.avoidRect(key);
+        if (A) {
+            // X shows the profile picture over the header's bottom-left
+            // (ImpCore.avoidRect keeps text and the badge out of it).
+            var ar = Math.min(A.w, A.h * 2) / 2;
             c.save();
             c.beginPath();
-            c.arc(z.w * 0.115, z.h - ar * 0.55, ar, 0, Math.PI * 2);
+            c.arc(A.x + A.w / 2, A.y + A.h, ar, 0, Math.PI * 2);
             c.fillStyle = 'rgba(0,0,0,0.45)';
             c.fill();
             c.setLineDash([12, 8]);

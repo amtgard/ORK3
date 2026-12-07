@@ -16,7 +16,8 @@ const WORDMARKS = [
   null,
   { rank: '', name: 'AMTGARD' },
   { rank: 'Barony of', name: 'Ambient Forest' },
-  { rank: 'Principality of the', name: 'Northern Lights of the Ever-Frozen Shimmering Tundra Wastes' }
+  { rank: 'Principality of the', name: 'Northern Lights of the Ever-Frozen Shimmering Tundra Wastes' },
+  { rank: 'Barony of', name: 'The Exceedingly Long Name Of A Park That Goes On And On Forever More' }
 ];
 const SHIELD_SIZES = ['S', 'M', 'L'];
 const PLACEMENTS = ['band', 'break', 'corner'];
@@ -75,6 +76,18 @@ function check(L, tag, opts, m) {
       assert.ok(!overlaps(texts[i].box, texts[j].box), tag + ': ' + texts[i].role + ' clear of ' + texts[j].role);
     }
   }
+  // Nothing sits under the platform's profile picture (X header: bottom-left).
+  const A = C.avoidRect(opts.sizeKey);
+  if (A) {
+    for (const t of texts) assert.ok(!overlaps(t.box, A), tag + ': ' + t.role + ' clear of the avatar');
+    if (L.badge) assert.ok(!overlaps(L.badge, A), tag + ': badge clear of the avatar');
+  }
+  // "Show the group name" on: band layouts always set it (kicker, beside the
+  // shield, or in the corner lockup) when the shield is in the band or the corner.
+  if (opts.wordmark && (opts.layout === 'lower_third' || opts.layout === 'top_banner'
+      || (opts.layout === 'event_card' && opts.shield.placement === 'corner')) && opts.badge && opts.creditScale === 1) {
+    assert.ok(texts.some(t => t.role === 'name'), tag + ': group name shown');
+  }
   // The title leads: at least 1.4x any group-name text (rank or name).
   if (L.title && L.title.lines.length) {
     for (const t of texts.filter(x => x.role === 'name' || x.role === 'rank')) {
@@ -118,7 +131,7 @@ test('every layout x size x side x badge x shield setting x wordmark keeps the c
             for (const shield of shieldSettings(layout)) {
               for (const wordmark of WORDMARKS) {
                 const opts = {
-                  sizeKey, title: TITLE, subtitle: 'Saturday 14 June, all day, bring a chair', credit: CREDIT, side, badge, shield, wordmark,
+                  sizeKey, layout, title: TITLE, subtitle: 'Saturday 14 June, all day, bring a chair', credit: CREDIT, side, badge, shield, wordmark,
                   place: 'Leviathan Keep, Hampton, Virginia', date: { day: '14', mon: 'Jun' }, rank: 'Sir', award: 'Knight of the Flame',
                   band: ['S', 'M', 'L'][n % 3], border: ['keyline', 'mat', 'double', 'none'][n % 4], creditScale: cs, titleScale: cs
                 };
@@ -269,15 +282,6 @@ test('the top banner sits flush with the top (12% down on a story); its rising s
   assert.equal(bd.banner.y0, bd.border.inner);
 });
 
-test('X header: the frame keeps right of the profile picture', () => {
-  assert.deepEqual(C.contentBox('x_header'), { x: 330, y: 0, w: 1170, h: 500 });
-  for (const lay of LAYOUTS) {
-    const L = C.frameLayout('x_header', lay, { title: 'Ditch Battle', credit: 'Photo: X', side: 'left', badge: { w: 100, h: 100 }, wordmark: WORDMARKS[2] }, narrow);
-    for (const t of L.texts) assert.ok(t.box.x >= 330 - EPS, lay + ' ' + t.role);
-    if (L.badge) assert.ok(L.badge.x >= 330 - EPS, lay + ' badge');
-  }
-});
-
 test('crest card: the group is one tracked caps line at 0.42x the title; the title leads', () => {
   for (const size of ['ig_square', 'landscape', 'x_header', 'story']) {
     const L = C.frameLayout(size, 'crest_card', { title: 'Preparing for Battle', credit: 'Photo: X', badge: { w: 900, h: 1000 }, wordmark: { rank: 'Kingdom of', name: 'Crystal Groves' } }, (t, px) => t.length * px * 0.55);
@@ -366,4 +370,41 @@ test('fitBox: steps down to fit the height, then keeps the lines that fit', () =
   assert.equal(b.lines.length, 1);
   assert.ok(b.cut);
   assert.deepEqual(C.fitBox(narrow, t, 200, 10, 3, 40, 20).lines, []);
+});
+
+test('X header: panels keep their proportions of the full canvas; only text and the badge clear the avatar', () => {
+  assert.deepEqual(C.contentBox('x_header'), { x: 0, y: 0, w: 1500, h: 500 });
+  const A = C.avoidRect('x_header');
+  assert.deepEqual(A, { x: 0, y: 350, w: 330, h: 150 });
+  for (const side of ['left', 'right']) {
+    const o = { title: 'Ditch Battle', subtitle: 'Saturday muster', credit: 'Photo: Jenna', side, badge: { w: 100, h: 100 }, wordmark: WORDMARKS[2] };
+    const sp = C.frameLayout('x_header', 'side_panel', o, narrow);
+    assert.ok(Math.abs(sp.fills[0].w - 1500 * 0.38) <= 1, side + ' side panel ' + sp.fills[0].w);
+    const sl = C.frameLayout('x_header', 'split', o, narrow);
+    assert.ok(Math.abs(sl.fills[0].w - 750) <= 1 && Math.abs(sl.photo.w - 750) <= 1, side + ' split ' + sl.fills[0].w + '/' + sl.photo.w);
+    for (const lay of LAYOUTS) {
+      const L = C.frameLayout('x_header', lay, o, narrow);
+      for (const t of L.texts) assert.ok(!overlaps(t.box, A), side + ' ' + lay + ' ' + t.role);
+      if (L.badge) assert.ok(!overlaps(L.badge, A), side + ' ' + lay + ' badge');
+    }
+  }
+  // Top-left content (the corner tag) stays on the grid.
+  const ct = C.frameLayout('x_header', 'corner_tag', { credit: 'Photo: X', side: 'left', badge: { w: 100, h: 100 }, wordmark: WORDMARKS[2] }, narrow);
+  assert.ok(Math.abs(ct.fills[0].x - ct.cm) < 1);
+});
+
+test('a long group name on a wide band falls back to the kicker instead of vanishing', () => {
+  const o = { title: 'Ditch Battle', credit: 'Photo: X', side: 'left', badge: { w: 100, h: 100 }, wordmark: WORDMARKS[4] };
+  for (const size of ['landscape', 'fb_cover', 'x_header', 'linkedin_banner']) {
+    const L = C.frameLayout(size, 'lower_third', o, narrow);
+    const n = L.texts.find(t => t.role === 'name');
+    assert.ok(n, size + ': name shown');
+    assert.equal(n.lines.join(' ').replace(/\s/g, ''), WORDMARKS[4].name.replace(/\s/g, ''), size);
+  }
+});
+
+test('event card: the group name shows with the corner placement', () => {
+  const L = C.frameLayout('ig_square', 'event_card', { title: 'Midreign', date: { day: '14', mon: 'Jun' }, credit: 'Photo: X', side: 'left', badge: { w: 100, h: 100 }, wordmark: WORDMARKS[2], shield: { placement: 'corner' } }, narrow);
+  const n = L.texts.find(t => t.role === 'name');
+  assert.ok(n && n.ink === 'photo');
 });

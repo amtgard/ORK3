@@ -13,8 +13,9 @@
 
     // Output sizes, in display order. group: 'posts' | 'covers' | 'profile'.
     // safe: the centred area every device shows (preview guide only; the frame
-    // is laid out inside it). avoidLeft: the share of the width the platform's
-    // profile picture covers at the left (X header); the frame keeps right of it. circle: the platform crops to a circle (preview
+    // is laid out inside it). avoid: the rect (fractions of the canvas) the
+    // platform's own profile picture covers (X header: bottom-left); no text
+    // or badge goes there, while bands and panels keep their full-canvas shape. circle: the platform crops to a circle (preview
     // guide only; the frame is laid out inside the circle's inscribed square).
     // frame: the size's own default frame, when it is not the studio's.
     var SIZES = {
@@ -27,7 +28,7 @@
         fb_cover: { w: 1640, h: 624, label: 'Facebook page cover', group: 'covers' },
         fb_event: { w: 1920, h: 1005, label: 'Facebook event cover', group: 'covers' },
         fb_group: { w: 1640, h: 856, label: 'Facebook group cover', group: 'covers' },
-        x_header: { w: 1500, h: 500, label: 'X / Twitter header', group: 'covers', avoidLeft: 0.22 },
+        x_header: { w: 1500, h: 500, label: 'X / Twitter header', group: 'covers', avoid: { x: 0, y: 0.7, w: 0.22, h: 0.3 } },
         linkedin_banner: { w: 1584, h: 396, label: 'LinkedIn banner', group: 'covers' },
         yt_banner: { w: 2560, h: 1440, label: 'YouTube channel banner', group: 'covers', safe: { w: 1546, h: 423 } },
         discord_banner: { w: 960, h: 540, label: 'Discord server banner', group: 'covers' },
@@ -44,13 +45,18 @@
     function contentBox(sizeKey) {
         var z = SIZES[sizeKey] || SIZES.ig_square;
         if (z.safe) return { x: (z.w - z.safe.w) / 2, y: (z.h - z.safe.h) / 2, w: z.safe.w, h: z.safe.h };
-        // The profile picture overlaps the header's bottom-left: keep to its right.
-        if (z.avoidLeft) return { x: Math.round(z.w * z.avoidLeft), y: 0, w: z.w - Math.round(z.w * z.avoidLeft), h: z.h };
         if (z.circle) {
             var side = Math.min(z.w, z.h) / Math.SQRT2;
             return { x: (z.w - side) / 2, y: (z.h - side) / 2, w: side, h: side };
         }
         return { x: 0, y: 0, w: z.w, h: z.h };
+    }
+
+    // The canvas rect a platform covers with its own profile picture, or null.
+    function avoidRect(sizeKey) {
+        var z = SIZES[sizeKey];
+        if (!z || !z.avoid) return null;
+        return { x: Math.round(z.avoid.x * z.w), y: Math.round(z.avoid.y * z.h), w: Math.round(z.avoid.w * z.w), h: Math.round(z.avoid.h * z.h) };
     }
 
     var ELLIPSIS = '…';
@@ -699,26 +705,43 @@
             reserveTop: story ? 0.1 * box.h : 0,
             reserveBottom: story ? 0.2 * box.h : 0
         };
-        var L = {
-            W: W, H: H, s: s, m: m, cm: cm, layout: layout, frame: layout, side: side, box: box,
-            photo: { x: 0, y: 0, w: W, h: H }, blur: false, fills: [], border: border,
-            banner: null, title: null, credit: null, badge: null, tile: null,
-            texts: [], rules: [], wordmark: null,
-            creditMinPx: Math.round(16 * s * cScale), floors: floors(s), cut: false
-        };
+        var creditMinPx = Math.round(16 * s * cScale);
         o.creditFit = function (maxW, start) {
             if (!o.credit) return null;
-            var st = Math.max(L.creditMinPx, Math.round((start || 22) * s * cScale));
-            return fitCredit(mCredit, o.credit, maxW, st, L.creditMinPx);
+            var st = Math.max(creditMinPx, Math.round((start || 22) * s * cScale));
+            return fitCredit(mCredit, o.credit, maxW, st, creditMinPx);
         };
-
-        if (LAYOUT_BY_KEY[layout].band) bandLayout(L, o);
-        else if (layout === 'side_panel') panelLayout(L, o, false);
-        else if (layout === 'split') panelLayout(L, o, true);
-        else if (layout === 'crest_card') crestLayout(L, o);
-        else if (layout === 'award_card') awardLayout(L, o);
-        else if (layout === 'corner_tag') cornerLayout(L, o);
-        else markLayout(L, o);
+        o.geoBox = box;
+        function build(lbox) {
+            var L = {
+                W: W, H: H, s: s, m: m, cm: cm, layout: layout, frame: layout, side: side, box: lbox,
+                photo: { x: 0, y: 0, w: W, h: H }, blur: false, fills: [], border: border,
+                banner: null, title: null, credit: null, badge: null, tile: null,
+                texts: [], rules: [], wordmark: null,
+                creditMinPx: creditMinPx, floors: floors(s), cut: false, retryC: false
+            };
+            if (LAYOUT_BY_KEY[layout].band) bandLayout(L, o);
+            else if (layout === 'side_panel') panelLayout(L, o, false);
+            else if (layout === 'split') panelLayout(L, o, true);
+            else if (layout === 'crest_card') crestLayout(L, o);
+            else if (layout === 'award_card') awardLayout(L, o);
+            else if (layout === 'corner_tag') cornerLayout(L, o);
+            else markLayout(L, o);
+            return L;
+        }
+        var L = build(box);
+        // A group name too long for the wide band's lockup: the kicker instead.
+        if (L.retryC) { o.forceC = true; L = build(box); }
+        // Something under the platform's profile picture: lay the text and badge
+        // out right of it (bands and panels keep their full-canvas proportions).
+        var A = avoidRect(sizeKey);
+        var hitsA = function (R) { return R && R.x < A.x + A.w && A.x < R.x + R.w && R.y < A.y + A.h && A.y < R.y + R.h; };
+        if (A && (hitsA(L.badge) || L.texts.some(function (t) { return hitsA(t.box); }))) {
+            o.avoid = A;
+            var ax = A.x + A.w;
+            L = build({ x: Math.max(box.x, ax), y: box.y, w: box.x + box.w - Math.max(box.x, ax), h: box.h });
+            if (L.retryC && !o.forceC) { o.forceC = true; L = build(L.box); }
+        }
 
         // With a border, bands and panels stop at its inner edge (as in the
         // user's examples), so the rule frames them.
@@ -767,7 +790,9 @@
         var align = sideL ? 'right' : 'left';
         var padV = Math.max(14 * s, bandH * 0.1);
         var wideBand = box.w / box.h >= 1.5;
-        var mode = !o.wordmark || event ? 'none' : (place === 'corner' ? 'corner' : (wideBand ? 'A' : 'C'));
+        // The event card's band holds the date and place: its group name shows
+        // only with the corner placement.
+        var mode = !o.wordmark ? 'none' : (place === 'corner' ? 'corner' : (event ? 'none' : (wideBand && !o.forceC ? 'A' : 'C')));
         // A: the name block takes up to a third of the column on the shield's side.
         var nameW = 0, nameGap = 0;
         if (mode === 'A') {
@@ -796,8 +821,10 @@
         var cfit = o.creditFit(maxW);
         var pfit = event && placeText ? fitText(ms.sub, placeText, maxW, 1, Math.round(26 * s), Math.max(F.text, Math.round(18 * s))) : null;
         var kick = mode === 'C' ? kicker(ms, o.wordmark, maxW, s, align, anchorX, o.title.trim() ? tStart / TITLE_LEAD : Infinity) : null;
-        // The title leads the kicker's name by 1.4x: that is its floor here.
+        // The title leads the kicker's name by 1.4x: that is its floor here. A
+        // group name beside the shield or in the corner needs room for its own floor.
         if (kick && o.title.trim()) tMin = Math.max(tMin, Math.ceil(TITLE_LEAD * kick.namePx));
+        if ((mode === 'A' || mode === 'corner') && o.title.trim()) tMin = Math.max(tMin, Math.ceil(TITLE_LEAD * F.name));
         var parts = [];
         if (kick) parts.push(kick.h);
         if (pfit) parts.push(blockH(1, pfit.px, 1.2));
@@ -878,6 +905,8 @@
                     L.wordmark = { arr: 'A-band', shield: null, texts: blocks };
                 }
             }
+            // The name didn't fit beside the shield: lay out again with the kicker.
+            if (!L.wordmark) { L.retryC = true; return; }
         }
 
         if (!g) return;
@@ -914,7 +943,9 @@
     // than 1.15:1, else the photo on top (55%) over the colour field (45%),
     // everything centred.
     function panelLayout(L, o, split) {
-        var box = L.box, s = L.s, m = L.cm, W = L.W, H = L.H;
+        // Panels keep their proportions of the whole content box, even when the
+        // text has to keep clear of a platform's profile picture.
+        var box = o.geoBox || L.box, s = L.s, m = L.cm, W = L.W, H = L.H;
         var ratio = box.w / box.h;
         var sideL = o.side === 'left';
         var across = split ? ratio > 1.15 : true;
@@ -936,6 +967,8 @@
             x: panel.x + m, y: panel.y + m + (across ? o.reserveTop : 0),
             w: panel.w - 2 * m, h: panel.h - 2 * m - o.reserveBottom - (across ? o.reserveTop : 0)
         };
+        // The panel's text stops above the profile picture when it shares its columns.
+        if (o.avoid && R.x < o.avoid.x + o.avoid.w && o.avoid.x < R.x + R.w) R.h = Math.min(R.h, o.avoid.y - m - R.y);
         var short = Math.min(box.w, box.h);
         stack(L, o, R, {
             align: split ? 'center' : 'left',
@@ -964,6 +997,8 @@
         var sH = sfit ? blockH(sfit.lines.length, sfit.px, 1.2) : 0;
         var tStart = Math.round(cfg.tStart * s * o.tScale), tMin = Math.round(cfg.tMin * s * o.tScale);
         var need = blockH(1, tMin, 1.14);
+        // A short column: the subtitle goes before the title loses its line.
+        if (sfit && R.h - (cH ? cH + gapC : 0) - sH - gapT < need) { sfit = null; sH = 0; }
         var hasTitle = !!o.title.trim();
         var scales = [1, 0.85, 0.7, 0.55, 0.45];
         var tries = scales.map(function (k) { return [k, o.wordmark]; }).concat([[0.45, null], [0.3, null], [0, null]]);
@@ -1409,6 +1444,7 @@
         SIZES: SIZES,
         SIZE_GROUPS: SIZE_GROUPS,
         contentBox: contentBox,
+        avoidRect: avoidRect,
         initialCrop: initialCrop,
         panCrop: panCrop,
         zoomCrop: zoomCrop,

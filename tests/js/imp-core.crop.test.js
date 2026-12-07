@@ -31,7 +31,7 @@ test('contentBox: the safe area, the circle\'s inscribed square, else the canvas
   assert.deepEqual(C.contentBox('yt_banner'), { x: 507, y: 508.5, w: 1546, h: 423 });
   const p = C.contentBox('profile');
   near(p.w, 1080 / Math.SQRT2, 1e-9); near(p.x, (1080 - p.w) / 2, 1e-9);
-  assert.deepEqual(C.contentBox('x_header'), { x: 330, y: 0, w: 1170, h: 500 });
+  assert.deepEqual(C.contentBox('x_header'), { x: 0, y: 0, w: 1500, h: 500 });
 });
 
 test('initialCrop: 4000x3000 to ig_square centred is the middle 3000x3000', () => {
