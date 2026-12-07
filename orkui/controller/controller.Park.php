@@ -322,6 +322,22 @@ class Controller_Park extends Controller
         $this->data['CanMergePlayers'] = $uid > 0
             && $this->Authorization->has_authority($uid, AUTH_PARK, (int)$park_id, AUTH_CREATE);
 
+        // IMP (photo library): a park follows its own kingdom's switch, and only
+        // kingdom managers can turn it on, so the park page links IMP only when it
+        // is on and the viewer has an IMP role at this park.
+        $this->data['ImpEnabled'] = false;
+        $this->data['ImpRole']    = null;
+        if ($uid > 0) {
+            $this->load_model('Imp');
+            $impScope = $this->Imp->access_resolve_scope('p' . (int)$park_id);
+            if ($impScope !== null) {
+                $this->data['ImpEnabled'] = $this->Imp->access_is_enabled((int)$impScope['kingdom_id'], (int)$park_id);
+                $this->data['ImpRole']    = $this->data['ImpEnabled']
+                    ? $this->Imp->access_role_for($uid, (int)$impScope['kingdom_id'], (int)$park_id)
+                    : null;
+            }
+        }
+
         $knConfigs  = Common::get_configs($this->session->kingdom_id, CFG_KINGDOM);
         $recsPublic = isset($knConfigs['AwardRecsPublic'])
             ? (bool)(int)$knConfigs['AwardRecsPublic']['Value']

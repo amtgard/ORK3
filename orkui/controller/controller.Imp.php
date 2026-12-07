@@ -268,6 +268,29 @@ class Controller_Imp extends Controller
     }
 
     // -----------------------------------------------------------------------
+    // release — the Amtgard Media Release, public (no login), so a photographer
+    // can read it before agreeing. docs/legal/amtgard-media-release-v1.md is the
+    // single source; while it opens with the DRAFT banner, that banner shows.
+    // -----------------------------------------------------------------------
+    public function release($p = null)
+    {
+        $this->data['page_title'] = 'Amtgard Media Release';
+        $path = DIR_BASENAME . 'docs/legal/amtgard-media-release-v1.md';
+        if (!is_readable($path)) {
+            $this->data['ReleaseHtml'] = '';
+            $this->data['ReleaseToc']  = [];
+            $this->data['Error']       = 'The release text is missing from this installation.';
+        } else {
+            require_once DIR_SYSTEM . 'lib/ork3/class.GuideDoc.php';
+            $doc = GuideDoc::render((string) file_get_contents($path));
+            $this->data['ReleaseHtml'] = $doc['html'];
+            $this->data['ReleaseToc']  = $doc['toc'];
+        }
+        $this->data['ReleaseVersion'] = $this->Imp->photo_release_version();
+        $this->template = '../revised-frontend/Imp_release.tpl';
+    }
+
+    // -----------------------------------------------------------------------
     // file — Imp/file/{photoId}.{size}
     //
     // Streams the bytes only when ImpPhoto::canServe() says the viewer may see

@@ -198,6 +198,11 @@
 					<i class="fas fa-star"></i> Bonus Credits
 				</button>
 			<?php endif; ?>
+			<?php if (!empty($ImpEnabled) && !empty($ImpRole)): ?>
+				<a class="kn-btn kn-btn-outline" href="<?= UIR ?>Imp/index/k<?= (int)$kingdom_id ?>">
+					<i class="fas fa-bullhorn"></i> Marketing
+				</a>
+			<?php endif; ?>
 			<a class="kn-btn kn-btn-outline" href="#" onclick="knActivateTab('map');return false;">
 				<i class="fas fa-map"></i> Map
 			</a>
@@ -970,6 +975,16 @@
 					<ul>
 						<li><a href="<?= UIR ?>Scrollery/create/kingdom/<?= $kingdom_id ?>">Print a Scroll</a></li>
 						<li><a href="<?= UIR ?>Scrollery/bulk/kingdom/<?= $kingdom_id ?>">Print Scrolls in Bulk</a></li>
+					</ul>
+				</div>
+				<?php endif; ?>
+				<?php /* IMP is off here: offer the switch to whoever may turn it on
+				         (ImpAccess::canToggle). Once on, the hero's Marketing button is the way in. */ ?>
+				<?php if (!empty($ImpCanToggle)): ?>
+				<div class="kn-report-group">
+					<h5><i class="fas fa-bullhorn"></i> Marketing (IMP)</h5>
+					<ul>
+						<li><a href="<?= UIR ?>Imp/access/k<?= (int)$kingdom_id ?>">Turn on the photo library</a></li>
 					</ul>
 				</div>
 				<?php endif; ?>

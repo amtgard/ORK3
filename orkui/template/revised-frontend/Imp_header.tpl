@@ -7,7 +7,8 @@
  * Reads the page data Controller_Imp::gate() sets: $ImpScope, $ImpScopes,
  * $ImpRole, $ImpIsAdmin. The including page sets, before the include:
  *   $impTab           'library' | 'upload' | 'studio' | 'queues' | 'access' | 'tags'
- *   $impHeaderActions optional HTML for the header's right-hand side
+ *   $impHeaderActions optional HTML for the header's right-hand side (the
+ *                     Help button, which opens docs/imp-guide.md, always follows it)
  *
  * The switcher keeps the viewer on the same tab in the new scope, except where
  * that tab would refuse them: Queues/Access for a member scope go to the
@@ -92,9 +93,22 @@ $impCss = static fn (string $rel): string => HTTP_TEMPLATE . $rel . '?v=' . file
                 </div>
             <?php endif; ?>
         </div>
-        <?php if (!empty($impHeaderActions)): ?>
-            <div class="rp-header-actions"><?= $impHeaderActions ?></div>
-        <?php endif; ?>
+        <div class="rp-header-actions">
+            <?= $impHeaderActions ?? '' ?>
+            <button type="button" class="rp-btn-ghost imp-header-btn" id="imp-help-btn"
+                    aria-haspopup="dialog" aria-controls="imp-help"><i class="fas fa-circle-question" aria-hidden="true"></i>Help</button>
+        </div>
+    </div>
+
+    <div class="imp-help" id="imp-help" role="dialog" aria-modal="true" aria-labelledby="imp-help-title" hidden>
+        <div class="imp-help-box">
+            <div class="imp-help-head">
+                <h2 id="imp-help-title">How the photo library works</h2>
+                <button type="button" class="imp-help-close" id="imp-help-close" aria-label="Close help"><i class="fas fa-xmark" aria-hidden="true"></i></button>
+            </div>
+            <div class="imp-help-body imp-md" id="imp-help-body" tabindex="-1"></div>
+            <div class="imp-help-foot"><a href="<?= UIR ?>Imp/release" target="_blank" rel="noopener">Read the full Amtgard Media Release <i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i></a></div>
+        </div>
     </div>
 
     <nav class="imp-tabs" aria-label="Photo library sections">
@@ -112,6 +126,67 @@ $impCss = static fn (string $rel): string => HTTP_TEMPLATE . $rel . '?v=' . file
         <i class="fas fa-triangle-exclamation rp-context-icon" aria-hidden="true"></i>
         <strong>Photos may never show anyone under 18.</strong>
     </div>
+
+    <script>
+    // Help: docs/imp-guide.md from ImpAjax/help, fetched once per page.
+    (function () {
+        var btn = document.getElementById('imp-help-btn');
+        var box = document.getElementById('imp-help');
+        var body = document.getElementById('imp-help-body');
+        var close = document.getElementById('imp-help-close');
+        if (!btn || !box || !body || !close) return;
+        var loaded = false;
+        function msg(text, isError) {
+            body.innerHTML = '';
+            var p = document.createElement('p');
+            p.className = isError ? 'imp-msg imp-msg-error' : 'imp-muted';
+            if (isError) p.setAttribute('role', 'alert');
+            p.textContent = text;
+            body.appendChild(p);
+        }
+        function load() {
+            var C = window.ImpConfig || {};
+            msg('Loading the guide\u2026', false);
+            fetch((C.uir || '') + 'ImpAjax/help', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRF-Token': C.csrf || '' },
+                body: 'Doc=imp'
+            }).then(function (r) { return r.json(); }).then(function (d) {
+                if (d && d.status === 0) { body.innerHTML = d.html; loaded = true; body.scrollTop = 0; return; }
+                msg(d && d.status === 5 ? 'You\u2019ve been signed out \u2014 reload the page to sign in again.'
+                    : ((d && d.error) || 'Couldn\u2019t load the guide. Try again.'), true);
+            }, function () {
+                msg('Couldn\u2019t load the guide. Check your connection and try again.', true);
+            });
+        }
+        function open() {
+            box.hidden = false;
+            document.body.style.overflow = 'hidden';
+            btn.setAttribute('aria-expanded', 'true');
+            if (!loaded) load();
+            close.focus();
+        }
+        function shut() {
+            box.hidden = true;
+            document.body.style.overflow = '';
+            btn.setAttribute('aria-expanded', 'false');
+            btn.focus();
+        }
+        btn.addEventListener('click', open);
+        close.addEventListener('click', shut);
+        box.addEventListener('click', function (e) { if (e.target === box) shut(); });
+        box.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') { e.preventDefault(); shut(); return; }
+            if (e.key !== 'Tab') return;
+            // Keep Tab inside the sheet.
+            var f = box.querySelectorAll('button, a[href], [tabindex="-1"]');
+            var first = f[0], last = f[f.length - 1];
+            if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+            else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+        });
+    })();
+    </script>
 
     <?php if (count($impScopes) > 1): ?>
         <script>

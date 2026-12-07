@@ -1834,3 +1834,170 @@ html[data-theme="dark"] .imp-size-opt input:checked ~ .imp-size-shape { border-c
 @media (prefers-reduced-motion: reduce) {
     .imp-canvas-busy i { animation-duration: 2.4s; }
 }
+
+/* ── Documents: the public release page and the Help sheet ─────
+   Markdown rendered by GuideDoc / Parsedown. orkui.css paints every bare
+   heading as a grey pill; documents want plain headings, in both themes. */
+
+.imp-md {
+    max-width: 76ch;
+    font-size: 15px;
+    line-height: 1.6;
+    color: var(--ork-text);
+}
+.imp-md h1, .imp-md h2, .imp-md h3, .imp-md h4,
+html[data-theme="dark"] .imp-md h1, html[data-theme="dark"] .imp-md h2,
+html[data-theme="dark"] .imp-md h3, html[data-theme="dark"] .imp-md h4 {
+    background: none;
+    border: 0;
+    border-radius: 0;
+    padding: 0;
+    box-shadow: none;
+    text-shadow: none;
+    color: var(--ork-text);
+    font-family: var(--ork-font-heading);
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+    scroll-margin-top: 80px;
+}
+.imp-md h1 { font-size: 24px; margin: 0 0 14px; }
+.imp-md h2 { font-size: 20px; margin: 26px 0 10px; }
+.imp-md h3 { font-size: 16px; margin: 22px 0 8px; }
+.imp-md > h2:first-child, .imp-md > h1:first-child { margin-top: 0; }
+.imp-md p { margin: 0 0 12px; }
+.imp-md ul, .imp-md ol { margin: 8px 0 14px; padding-left: 24px; }
+.imp-md li { margin-bottom: 6px; }
+.imp-md li > p { margin: 0; }
+.imp-md a { color: var(--imp-accent-text); }
+.imp-md strong { color: var(--ork-text); }
+.imp-md code { background: var(--ork-bg-secondary); padding: 1px 5px; border-radius: 4px; font-size: .92em; }
+.imp-md hr { border: 0; border-top: 1px solid var(--ork-border); margin: 24px 0; }
+.imp-md blockquote {
+    margin: 12px 0 18px;
+    padding: 10px 14px;
+    border-left: 4px solid var(--imp-focus);
+    background: var(--ork-bg-secondary);
+    border-radius: 0 6px 6px 0;
+}
+.imp-md blockquote p:last-child { margin-bottom: 0; }
+.imp-md table { border-collapse: collapse; width: 100%; margin: 12px 0 18px; font-size: 14px; }
+.imp-md th, .imp-md td { border: 1px solid var(--ork-border); padding: 8px 10px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.imp-md th { background: var(--ork-bg-secondary); font-weight: 700; }
+
+/* The release page: the draft notice is the document's first blockquote and
+   must read as a warning, not a quote. */
+.imp-doc-layout {
+    display: grid;
+    grid-template-columns: 230px minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
+    padding: 20px;
+}
+.imp-doc-toc { position: sticky; top: 76px; }
+.imp-doc-toc h2,
+html[data-theme="dark"] .imp-doc-toc h2 {
+    background: none; border: 0; padding: 0; box-shadow: none; text-shadow: none;
+    font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em;
+    color: var(--ork-text-secondary); margin: 0 0 8px;
+}
+.imp-doc-toc ol { list-style: none; margin: 0; padding: 0; border-left: 2px solid var(--ork-border); }
+.imp-doc-toc a {
+    display: block;
+    padding: 6px 12px;
+    margin-left: -2px;
+    border-left: 2px solid transparent;
+    font-size: 13px;
+    line-height: 1.35;
+    color: var(--ork-text-secondary);
+    text-decoration: none;
+}
+.imp-doc-toc a:hover { color: var(--ork-text); border-left-color: var(--imp-focus); text-decoration: none; }
+.imp-doc-toc a:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: -2px; }
+.imp-doc {
+    background: var(--ork-card-bg);
+    border: 1px solid var(--ork-border);
+    border-radius: 10px;
+    box-shadow: var(--ork-shadow-card);
+    padding: 28px 36px 36px;
+    max-width: calc(76ch + 72px);
+}
+.imp-doc-meta { font-size: 13px; color: var(--ork-text-secondary); margin: 0 0 16px; }
+.imp-doc .imp-md > blockquote:first-child {
+    border-left-color: #b7791f;
+    background: #fffaf0;
+    color: #744210;
+}
+.imp-doc .imp-md > blockquote:first-child strong { color: #744210; }
+html[data-theme="dark"] .imp-doc .imp-md > blockquote:first-child {
+    border-left-color: #d69e2e;
+    background: rgba(214, 158, 46, 0.12);
+    color: #f6e05e;
+}
+html[data-theme="dark"] .imp-doc .imp-md > blockquote:first-child strong { color: #f6e05e; }
+
+@media (max-width: 900px) {
+    .imp-doc-layout { grid-template-columns: 1fr; gap: 14px; padding: 12px; }
+    .imp-doc-toc { position: static; }
+    .imp-doc-toc a { min-height: 44px; display: flex; align-items: center; }
+    .imp-doc { padding: 20px 16px 28px; }
+}
+
+/* Help: a sheet over the page with docs/imp-guide.md in it. */
+.imp-help {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 6vh 16px 16px;
+    background: rgba(15, 23, 42, 0.55);
+}
+.imp-help[hidden] { display: none; }
+.imp-help-box {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 780px;
+    max-height: 88vh;
+    background: var(--ork-card-bg);
+    color: var(--ork-text);
+    border: 1px solid var(--ork-border);
+    border-radius: 12px;
+    box-shadow: 0 18px 50px rgba(15, 23, 42, 0.35);
+}
+.imp-help-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 12px 10px 20px;
+    border-bottom: 1px solid var(--ork-border);
+}
+.imp-help-head h2,
+html[data-theme="dark"] .imp-help-head h2 {
+    background: none; border: 0; padding: 0; margin: 0; box-shadow: none; text-shadow: none;
+    font-size: 17px; font-weight: 700; color: var(--ork-text);
+}
+.imp-help-close {
+    min-width: 44px;
+    min-height: 44px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: var(--ork-text-secondary);
+    font-size: 18px;
+    cursor: pointer;
+}
+.imp-help-close:hover { background: var(--ork-bg-secondary); color: var(--ork-text); }
+.imp-help-close:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: 2px; }
+.imp-help-body { overflow-y: auto; padding: 18px 24px 24px; }
+.imp-help-body:focus { outline: none; }
+.imp-help-foot { padding: 10px 20px; border-top: 1px solid var(--ork-border); font-size: 13px; }
+.imp-help-foot a { color: var(--imp-accent-text); }
+
+@media (max-width: 600px) {
+    .imp-help { padding: 0; align-items: stretch; }
+    .imp-help-box { max-height: none; height: 100%; border-radius: 0; border: 0; }
+    .imp-help-body { padding: 14px 16px 20px; }
+}

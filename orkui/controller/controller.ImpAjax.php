@@ -45,6 +45,7 @@
  *   tagrename        tag_id, name                           -> {id, name, merged}
  *   tagmerge         source_ids, target_id                  -> {target_id, merged}
  *   tagdelete        tag_ids                                -> {deleted}
+ *   help             Doc ('imp')                            -> {html} (docs/imp-guide.md)
  */
 class Controller_ImpAjax extends Controller
 {
@@ -469,5 +470,35 @@ class Controller_ImpAjax extends Controller
         $this->requireLogin();
         $r = $this->ok($this->Imp->tag_delete($this->intList('tag_ids')));
         $this->jsonOut(['status' => 0, 'deleted' => (int) $r['Deleted']]);
+    }
+
+    // -----------------------------------------------------------------------
+    // help — render docs/imp-guide.md for the Help sheet in the IMP header
+    // POST: Doc ('imp')
+    // -----------------------------------------------------------------------
+    public function help($p = null)
+    {
+        $this->requireLogin();
+
+        // WHITELIST, not a path — never interpolate user input into a filename.
+        $docs = [
+            'imp' => 'imp-guide.md',
+        ];
+        $key = (string) ($_POST['Doc'] ?? '');
+        if (!isset($docs[$key])) {
+            $this->jsonOut(['status' => 1, 'error' => 'Unknown help topic.']);
+        }
+
+        $path = DIR_BASENAME . 'docs/' . $docs[$key];
+        if (!is_readable($path)) {
+            $this->jsonOut(['status' => 1, 'error' => 'Help document is missing.']);
+        }
+
+        require_once DIR_SYSTEM . 'lib/Parsedown.php';
+        $pd = new Parsedown();
+        $pd->setSafeMode(true);
+        $pd->setBreaksEnabled(false);
+
+        $this->jsonOut(['status' => 0, 'html' => $pd->text(file_get_contents($path))]);
     }
 }

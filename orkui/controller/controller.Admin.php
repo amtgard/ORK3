@@ -52,6 +52,11 @@ class Controller_Admin extends Controller
         $this->data['PrevMonthly'] = $dashboard['PrevMonthly'];
         $this->data['StatsAsOf'] = (int) ($dashboard['AsOf'] ?? 0);
 
+        // IMP: the Amtgard library opens only once it is on; until then the
+        // entry goes to the Amtgard access page, where it is switched on.
+        $this->load_model('Imp');
+        $this->data['ImpAmtgardEnabled'] = $this->Imp->access_is_enabled(0, 0);
+
         $this->template = '../revised-frontend/Admin_index.tpl';
     }
 

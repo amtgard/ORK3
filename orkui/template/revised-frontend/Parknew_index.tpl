@@ -362,6 +362,11 @@
 						<i class="fas fa-star"></i> Bonus Credits
 					</button>
 				<?php endif; ?>
+				<?php if (!empty($ImpEnabled) && !empty($ImpRole)): ?>
+					<a class="pk-btn pk-btn-outline" href="<?= UIR ?>Imp/index/p<?= (int)$park_id ?>">
+						<i class="fas fa-bullhorn"></i> Marketing
+					</a>
+				<?php endif; ?>
 				<?php if (!empty($CanAdminPark)): ?>
 					<button class="pk-btn pk-btn-outline" onclick="pkOpenAwardModal()">
 						<i class="fas fa-medal"></i> Enter Awards

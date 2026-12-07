@@ -28,6 +28,7 @@ trait ImpDb
     /** @return list<array<string, mixed>> */
     private function rows(string $sql, array $bind = []): array
     {
+        $this->db->Clear(); // bind() clears too; spelled out here for DataSetClearLintTest
         $this->bind($bind);
         $rs = $this->db->DataSet($sql);
         $out = [];
@@ -43,6 +44,7 @@ trait ImpDb
     /** @return array<string, mixed>|null */
     private function row(string $sql, array $bind = []): ?array
     {
+        $this->db->Clear(); // bind() clears too; spelled out here for DataSetClearLintTest
         $this->bind($bind);
         $rs = $this->db->DataSet($sql);
         $out = ($rs && $rs->Next()) ? $rs->CurrentFieldSet() : null;
