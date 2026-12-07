@@ -23,13 +23,15 @@ function overlaps(a, b) { return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y
 
 test('frameLayout: a 120-character credit stays on the canvas and clear of the badge, every size x frame x side', () => {
   assert.equal(CREDIT.length, 127); // "Photo: " + 120
-  for (const m of [measure, wide]) {
+  // A wide display face (0.62em) and the largest credit scales the studio uses
+  // (1.5, and 1.9 for the finest scripts) must hold to the same rules.
+  for (const [m, cs] of [[measure, 1], [wide, 1], [wide, 1.5], [wide, 1.9]]) {
     for (const size of SIZES) {
       for (const frame of FRAMES) {
         for (const side of ['left', 'right']) {
           for (const badge of BADGES) {
-            const L = C.frameLayout(size, frame, { title: TITLE, credit: CREDIT, side, badge }, m);
-            const tag = [size, frame, side, badge.w + 'x' + badge.h].join(' ');
+            const L = C.frameLayout(size, frame, { title: TITLE, credit: CREDIT, side, badge, creditScale: cs, titleScale: cs }, m);
+            const tag = [size, frame, side, badge.w + 'x' + badge.h, 'cs' + cs].join(' ');
             assert.ok(L.credit, tag + ': credit shown');
             assert.ok(L.credit.lines[0].startsWith('Photo:'), tag + ': keeps "Photo:"');
             assert.equal(L.credit.lines.join('').replace(/\s/g, ''), CREDIT.replace(/\s/g, ''), tag + ': no credit text lost');
@@ -125,4 +127,11 @@ test('frameLayout: the credit is measured as the credit, the title as the title'
   const seen = new Set();
   C.frameLayout('ig_square', 'banner_left', { title: 'T', credit: 'Photo: X', side: 'left', badge: null }, (t, px, role) => { seen.add(role); return t.length * px * 0.5; });
   assert.deepEqual([...seen].sort(), ['credit', 'title']);
+});
+
+test('frameLayout: creditScale raises the credit floor and start for small-x-height faces', () => {
+  const a = C.frameLayout('ig_square', 'banner_left', { title: 'T', credit: CREDIT, side: 'left', badge: null }, wide);
+  const b = C.frameLayout('ig_square', 'banner_left', { title: 'T', credit: CREDIT, side: 'left', badge: null, creditScale: 1.5 }, wide);
+  assert.ok(b.creditMinPx > a.creditMinPx);
+  assert.ok(b.credit.px >= b.creditMinPx && b.credit.px > a.credit.px);
 });

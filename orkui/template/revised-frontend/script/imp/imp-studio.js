@@ -56,11 +56,15 @@
         { key: 'script', label: 'Script' },
         { key: 'display', label: 'Display' }
     ];
-    function face(key, label, file, group, scale) {
-        return { key: key, label: label, family: 'Imp ' + label, file: file, google: false, weight: '400', group: group, scale: scale || 1 };
+    // cscale: the credit's own size factor. The credit is set in the chosen
+    // face, so faces that are hard to read small (blackletter, condensed,
+    // fine scripts) raise its start and floor; checked by eye at the 10px
+    // floor of the Instagram landscape size.
+    function face(key, label, file, group, scale, cscale) {
+        return { key: key, label: label, family: 'Imp ' + label, file: file, google: false, weight: '400', group: group, scale: scale || 1, creditScale: cscale || scale || 1 };
     }
-    function gface(key, label, group, scale) {
-        return { key: key, label: label, family: label, file: null, google: true, weight: '400', group: group, scale: scale || 1 };
+    function gface(key, label, group, scale, cscale) {
+        return { key: key, label: label, family: label, file: null, google: true, weight: '400', group: group, scale: scale || 1, creditScale: cscale || scale || 1 };
     }
     var FONTS = [
         { key: 'open-sans', label: 'Open Sans', family: 'Open Sans', file: null, google: false, weight: '700', group: 'plain', scale: 1 },
@@ -70,39 +74,40 @@
         face('cormorant-unicase', 'Cormorant Unicase', 'CormorantUnicase-Regular.woff2', 'roman'),
         face('eb-garamond', 'EB Garamond', 'EBGaramond-Regular.woff2', 'roman', 1.1),
         face('im-fell', 'IM Fell English', 'IMFellEnglish-Regular.woff2', 'roman'),
-        face('luxurious-roman', 'Luxurious Roman', 'LuxuriousRoman-Regular.woff2', 'roman'),
+        face('luxurious-roman', 'Luxurious Roman', 'LuxuriousRoman-Regular.woff2', 'roman', 1, 1.1),
         gface('almendra', 'Almendra', 'roman'),
-        face('grenze-gotisch', 'Grenze Gotisch', 'GrenzeGotisch-Regular.woff2', 'black'),
-        face('pirata-one', 'Pirata One', 'PirataOne-Regular.woff2', 'black'),
-        gface('unifraktur-maguntia', 'UnifrakturMaguntia', 'black'),
-        face('texturina', 'Texturina', 'Texturina-Regular.woff2', 'black'),
-        face('black-chancery', 'Black Chancery', 'BlackChancery.woff2', 'black'),
-        face('medieval-sharp', 'MedievalSharp', 'MedievalSharp-Regular.woff2', 'black'),
-        face('uncial-antiqua', 'Uncial Antiqua', 'UncialAntiqua-Regular.woff2', 'black'),
-        face('fondamento', 'Fondamento', 'Fondamento-Regular.woff2', 'black'),
-        face('eagle-lake', 'Eagle Lake', 'EagleLake-Regular.woff2', 'black'),
-        face('kings', 'Kings', 'Kings-Regular.woff2', 'black'),
-        face('new-rocker', 'New Rocker', 'NewRocker-Regular.woff2', 'black'),
-        face('great-vibes', 'Great Vibes', 'GreatVibes-Regular.woff2', 'script', 1.35),
-        face('pinyon-script', 'Pinyon Script', 'PinyonScript-Regular.woff2', 'script', 1.3),
-        face('alex-brush', 'Alex Brush', 'AlexBrush-Regular.woff2', 'script', 1.35),
-        face('allura', 'Allura', 'Allura-Regular.woff2', 'script', 1.4),
-        face('mrs-saint-delafield', 'Mrs Saint Delafield', 'MrsSaintDelafield-Regular.woff2', 'script', 1.45),
-        face('herr-von-muellerhoff', 'Herr Von Muellerhoff', 'HerrVonMuellerhoff-Regular.woff2', 'script', 1.5),
-        face('monsieur-la-doulaise', 'Monsieur La Doulaise', 'MonsieurLaDoulaise-Regular.woff2', 'script', 1.45),
-        face('cedarville-cursive', 'Cedarville Cursive', 'CedarvilleCursive-Regular.woff2', 'script', 1.2),
+        face('grenze-gotisch', 'Grenze Gotisch', 'GrenzeGotisch-Regular.woff2', 'black', 1, 1.3),
+        face('pirata-one', 'Pirata One', 'PirataOne-Regular.woff2', 'black', 1, 1.3),
+        gface('unifraktur-maguntia', 'UnifrakturMaguntia', 'black', 1, 1.4),
+        face('texturina', 'Texturina', 'Texturina-Regular.woff2', 'black', 1, 1.1),
+        face('black-chancery', 'Black Chancery', 'BlackChancery.woff2', 'black', 1, 1.4),
+        face('medieval-sharp', 'MedievalSharp', 'MedievalSharp-Regular.woff2', 'black', 1, 1.1),
+        face('uncial-antiqua', 'Uncial Antiqua', 'UncialAntiqua-Regular.woff2', 'black', 1, 1.1),
+        face('fondamento', 'Fondamento', 'Fondamento-Regular.woff2', 'black', 1, 1.1),
+        face('eagle-lake', 'Eagle Lake', 'EagleLake-Regular.woff2', 'black', 1, 1.1),
+        face('kings', 'Kings', 'Kings-Regular.woff2', 'black', 1, 1.3),
+        face('new-rocker', 'New Rocker', 'NewRocker-Regular.woff2', 'black', 1, 1.2),
+        face('great-vibes', 'Great Vibes', 'GreatVibes-Regular.woff2', 'script', 1.35, 1.6),
+        face('pinyon-script', 'Pinyon Script', 'PinyonScript-Regular.woff2', 'script', 1.3, 1.6),
+        face('alex-brush', 'Alex Brush', 'AlexBrush-Regular.woff2', 'script', 1.35, 1.6),
+        face('allura', 'Allura', 'Allura-Regular.woff2', 'script', 1.4, 1.6),
+        face('mrs-saint-delafield', 'Mrs Saint Delafield', 'MrsSaintDelafield-Regular.woff2', 'script', 1.45, 1.9),
+        face('herr-von-muellerhoff', 'Herr Von Muellerhoff', 'HerrVonMuellerhoff-Regular.woff2', 'script', 1.5, 1.9),
+        face('monsieur-la-doulaise', 'Monsieur La Doulaise', 'MonsieurLaDoulaise-Regular.woff2', 'script', 1.45, 1.9),
+        face('cedarville-cursive', 'Cedarville Cursive', 'CedarvilleCursive-Regular.woff2', 'script', 1.2, 1.4),
         face('metamorphous', 'Metamorphous', 'Metamorphous-Regular.woff2', 'display'),
         face('amarante', 'Amarante', 'Amarante-Regular.woff2', 'display'),
         face('berkshire-swash', 'Berkshire Swash', 'BerkshireSwash-Regular.woff2', 'display'),
         face('macondo', 'Macondo', 'Macondo-Regular.woff2', 'display'),
-        face('emilys-candy', 'Emilys Candy', 'EmilysCandy-Regular.woff2', 'display'),
-        face('mystery-quest', 'Mystery Quest', 'MysteryQuest-Regular.woff2', 'display'),
-        face('rye', 'Rye', 'Rye-Regular.woff2', 'display'),
-        face('creepster', 'Creepster', 'Creepster-Regular.woff2', 'display')
+        face('emilys-candy', 'Emilys Candy', 'EmilysCandy-Regular.woff2', 'display', 1, 1.1),
+        face('mystery-quest', 'Mystery Quest', 'MysteryQuest-Regular.woff2', 'display', 1, 1.2),
+        face('rye', 'Rye', 'Rye-Regular.woff2', 'display', 1, 1.1),
+        face('creepster', 'Creepster', 'Creepster-Regular.woff2', 'display', 1, 1.3)
     ];
-    // The credit is always set in the readable UI face, whatever the title's.
-    var CREDIT_FONT = FONTS[0];
-    var CREDIT_WEIGHT = '600';
+    // The credit is set in the chosen face too (the user's call), a little
+    // heavier in Open Sans. Its size follows the face's scale, so a script or
+    // blackletter credit never sits at a floor too small to read.
+    function creditWeight(f) { return f.key === 'open-sans' ? '600' : f.weight; }
     // The same Google Fonts stylesheet the player profile uses for these two.
     var GOOGLE_CSS = 'https://fonts.googleapis.com/css2?family=UnifrakturMaguntia&family=Almendra&display=swap';
 
@@ -359,7 +364,7 @@
     function measureWith(c) {
         var f = fontByKey(S.font);
         return function (text, px, role) {
-            c.font = role === 'credit' ? fontCss(CREDIT_FONT, px, CREDIT_WEIGHT) : fontCss(f, px);
+            c.font = fontCss(f, px, role === 'credit' ? creditWeight(f) : null);
             return c.measureText(text).width;
         };
     }
@@ -385,7 +390,8 @@
             credit: showCredit() ? creditText() : '',
             side: S.side[frame] || 'right',
             badge: im ? { w: im.naturalWidth || im.width, h: im.naturalHeight || im.height } : null,
-            titleScale: fontByKey(S.font).scale
+            titleScale: fontByKey(S.font).scale,
+            creditScale: fontByKey(S.font).creditScale || fontByKey(S.font).scale
         }, measureWith(c));
     }
 
@@ -482,7 +488,7 @@
                 c.globalAlpha = 1;
             }
         }
-        if (L.credit) drawLines(c, L.credit, CREDIT_FONT, CREDIT_WEIGHT);
+        if (L.credit) drawLines(c, L.credit, f, creditWeight(f));
         c.restore();
     }
 
@@ -819,6 +825,28 @@
         draw();
     }
 
+    // A long list scrolling inside its section gets a fading bottom edge with a
+    // down caret while more options are below it. Decorative (aria-hidden);
+    // clicking it scrolls the list down most of a page.
+    function moreCaret(list) {
+        if (!list) return function () {};
+        var caret = document.createElement('div');
+        caret.className = 'imp-more-caret';
+        caret.setAttribute('aria-hidden', 'true');
+        caret.innerHTML = '<i class="fas fa-chevron-down"></i>';
+        list.appendChild(caret);
+        function update() {
+            var more = list.scrollHeight - list.scrollTop - list.clientHeight > 4;
+            caret.classList.toggle('is-shown', more);
+        }
+        list.addEventListener('scroll', update, { passive: true });
+        caret.addEventListener('click', function () {
+            list.scrollBy({ top: list.clientHeight * 0.8, behavior: 'smooth' });
+        });
+        return update;
+    }
+    var caretUpdates = [];
+
     // ---- toolbar ----
 
     var tools = ['size', 'look', 'frame', 'font', 'color', 'event'];
@@ -855,6 +883,7 @@
         var inner = p.querySelector('#imp-size-list, #imp-font-list');
         var cur = inner && inner.querySelector('input:checked');
         if (cur) inner.scrollTop = Math.max(0, cur.closest('label').offsetTop - inner.offsetTop - inner.clientHeight / 2);
+        caretUpdates.forEach(function (u) { u(); });
         var first = p.querySelector('input:checked, input, button');
         if (first) first.focus({ preventScroll: true });
     }
@@ -935,6 +964,8 @@
             draw();
         });
     })();
+
+    caretUpdates.push(moreCaret($('imp-size-list')));
 
     // Look
     (function () {
@@ -1034,7 +1065,7 @@
                 if (fontState[f.key] === 'ready') {
                     el.style.fontFamily = '"' + f.family + '", "Open Sans", sans-serif';
                     el.style.fontWeight = f.weight;
-                    if (f.scale > 1) el.style.fontSize = Math.round(20 * Math.min(f.scale, 1.3)) + 'px';
+                    if (f.scale > 1) el.style.fontSize = Math.round(16 * Math.min(f.scale, 1.3)) + 'px';
                 } else {
                     el.classList.add('is-unavailable');
                 }
@@ -1060,6 +1091,8 @@
             });
         });
     })();
+
+    caretUpdates.push(moreCaret($('imp-font-list')));
 
     // Banner color
     (function () {

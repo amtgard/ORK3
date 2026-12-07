@@ -281,6 +281,8 @@
         var credit = String(opts.credit || '').trim();
         var title = String(opts.title || '');
         var tScale = opts.titleScale > 0 ? opts.titleScale : 1;
+        // A face with a small x-height (scripts) sets its credit larger, floor included.
+        var cScale = opts.creditScale > 0 ? opts.creditScale : 1;
         // Titles and credits can be set in different faces: measure says which.
         var mTitle = function (t, px) { return measure(t, px, 'title'); };
         var mCredit = function (t, px) { return measure(t, px, 'credit'); };
@@ -292,7 +294,7 @@
         var L = {
             W: W, H: H, s: s, frame: frame, side: side, box: box,
             banner: null, title: null, credit: null, badge: null,
-            creditMinPx: Math.round(16 * s)
+            creditMinPx: Math.round(16 * s * cScale)
         };
 
         if (frame === 'banner_left' || frame === 'banner_crest_right') {
@@ -309,7 +311,7 @@
 
             var tfit = fitText(mTitle, title, maxW, 2, Math.round(50 * s * tScale), Math.round(30 * s * tScale));
             var tLineH = tfit.px * 1.14;
-            var cfit = credit ? fitCredit(mCredit, credit, maxW, Math.round(22 * s), L.creditMinPx) : null;
+            var cfit = credit ? fitCredit(mCredit, credit, maxW, Math.round(22 * s * cScale), L.creditMinPx) : null;
             var cLineH = cfit ? cfit.px * 1.2 : 0;
             var padV = 20 * s;
             var titleH = tfit.lines.length ? (tfit.lines.length - 1) * tLineH + tfit.px * 1.2 : 0;
@@ -345,7 +347,7 @@
                 // The credit takes the corner away from the badge and only the width beside it.
                 var corner = wm ? (side === 'left' ? 'right' : 'left') : 'right';
                 var room = box.w - 2 * m - (wb ? wb.w + 24 * s : 0);
-                var start = Math.round((wm ? 26 : 22) * s);
+                var start = Math.round((wm ? 26 : 22) * s * cScale);
                 var f = fitCredit(mCredit, credit, room, start, Math.min(start, L.creditMinPx));
                 var lh = f.px * 1.2;
                 var h = (f.lines.length - 1) * lh + f.px * 1.2;

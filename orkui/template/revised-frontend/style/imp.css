@@ -1649,7 +1649,7 @@ html[data-theme="dark"] .imp-size-opt input:checked ~ .imp-size-thumb .imp-size-
 .imp-size-opt strong { display: block; font-weight: 600; }
 .imp-size-px { display: block; font-size: 12px; color: var(--ork-text-muted); font-variant-numeric: tabular-nums; }
 
-.imp-font-opt { align-items: center; }
+.imp-font-opt { align-items: center; padding: 3px 0; line-height: 1.2; }
 .imp-font-sample.is-unavailable { color: var(--ork-text-muted); }
 .imp-font-sample.is-unavailable::after { content: " (unavailable)"; font: 400 12px "Open Sans", sans-serif; }
 .imp-size-shape.is-circle { border-radius: 50%; }
@@ -1666,14 +1666,31 @@ html[data-theme="dark"] .imp-size-opt input:checked ~ .imp-size-thumb .imp-size-
 /* About 36 fonts and 14 sizes: their lists scroll inside the section. */
 #imp-font-list,
 #imp-size-list {
+    position: relative;
     max-height: 380px;
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-width: thin;
     padding-right: 4px;
 }
+.imp-more-caret {
+    position: sticky;
+    bottom: 0;
+    display: none;
+    align-items: flex-end;
+    justify-content: center;
+    height: 30px;
+    margin-top: -30px;
+    padding-bottom: 2px;
+    background: linear-gradient(to bottom, transparent, var(--ork-card-bg) 70%);
+    color: var(--ork-text-secondary);
+    font-size: 12px;
+    cursor: pointer;
+}
+.imp-more-caret.is-shown { display: flex; }
+.imp-more-caret:hover { color: var(--ork-text); }
 .imp-export-hint { margin: -2px 0 2px; font-size: 12px; line-height: 1.4; text-align: center !important; color: var(--ork-text-muted); }
-.imp-font-sample { font-size: 20px; line-height: 1.25; color: var(--ork-text); }
+.imp-font-sample { font-size: 16px; line-height: 1.25; color: var(--ork-text); }
 
 .imp-credit-lock {
     display: inline-flex;
@@ -1792,6 +1809,7 @@ html[data-theme="dark"] .imp-size-opt input:checked ~ .imp-size-thumb .imp-size-
     .imp-strip-search .imp-input,
     .imp-color,
     .imp-event-opt { min-height: 44px; }
+    .imp-font-opt { min-height: 44px; padding: 4px 0; }
     .imp-color { height: 44px; }
     .imp-range input[type="range"] { min-height: 44px; }
 }
