@@ -262,7 +262,7 @@ class OrgManage
             if ($s !== null && $s['holder_mode'] === 'officer') {
                 return $this->_deny($sid === $seatId
                     ? 'Monarch seats come from ORK officer data and cannot be deleted here.'
-                    : 'A seat beneath this one is a Monarch seat, which comes from ORK officer data and cannot be deleted here. Move it elsewhere first.');
+                    : 'A seat beneath this one is a Monarch seat. Monarch seats come from ORK officer data and cannot be deleted or moved here, so this seat cannot be deleted.');
             }
         }
         $history = $this->_store()->_ListHolders($ids, false);
@@ -827,6 +827,9 @@ class OrgManage
     /** @return string|null why the move is refused, or null when allowed */
     private function _moveError(array $rights, array $seat, int $newParentId)
     {
+        if ($seat['holder_mode'] === 'officer') {
+            return 'Monarch seats come from ORK officer data and cannot be moved here.';
+        }
         if ($newParentId <= 0) {
             return $rights['admin'] ? null : 'Only an ORK administrator may make a seat top-level.';
         }

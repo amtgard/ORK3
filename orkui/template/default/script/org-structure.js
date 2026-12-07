@@ -179,11 +179,11 @@
         if (n.can_add_children) h += '<button type="button" class="os-icon-btn" data-act="add" data-tip="Add a seat beneath" aria-label="Add a seat beneath"><i class="fas fa-plus"></i></button>';
         if (n.editable) {
             h += '<button type="button" class="os-icon-btn" data-act="edit" data-tip="Edit seat" aria-label="Edit seat"><i class="fas fa-pen"></i></button>';
-            h += '<button type="button" class="os-icon-btn" data-act="move" data-tip="Move under another seat" aria-label="Move seat"><i class="fas fa-arrows-alt"></i></button>';
+            if (!derived) h += '<button type="button" class="os-icon-btn" data-act="move" data-tip="Move under another seat" aria-label="Move seat"><i class="fas fa-arrows-alt"></i></button>';
             if (derived) {
                 // Monarch seats mirror ORK officer data: never deleted here.
             } else if (holdsMonarchSeat(n)) {
-                h += '<span class="os-icon-btn os-danger os-disabled" data-tip="A Monarch seat sits beneath this one. Move it elsewhere before deleting." aria-disabled="true"><i class="fas fa-trash-alt"></i></span>';
+                h += '<span class="os-icon-btn os-danger os-disabled" data-tip="A Monarch seat sits beneath this one, and Monarch seats cannot be deleted or moved." aria-disabled="true"><i class="fas fa-trash-alt"></i></span>';
             } else {
                 h += '<button type="button" class="os-icon-btn os-danger" data-act="delete" data-tip="Delete seat" aria-label="Delete seat"><i class="fas fa-trash-alt"></i></button>';
             }

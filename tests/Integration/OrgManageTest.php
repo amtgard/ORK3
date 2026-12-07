@@ -505,7 +505,11 @@ final class OrgManageTest extends TestCase
         $this->assertSame('Monarch', $row['officer_role']);
         $this->assertSame($k, $row['officer_kingdom_id']);
 
+        $this->assertDenied($this->manage->MoveSeat($this->admin, $mon['id'], $this->seat['ed']), 'move a Monarch seat');
+        $this->assertDenied($this->manage->SaveSeat($this->admin, ['seat_id' => $mon['id'], 'parent_seat_id' => $this->seat['ed']]), 'move via save');
+        $this->assertSame($this->seat['team'], $this->store->_GetSeat($mon['id'])['parent_seat_id']);
         $this->assertOk($this->manage->SaveSeat($this->admin, ['seat_id' => $mon['id'], 'title' => 'Renamed Monarch']), 'renaming is fine');
+        $this->assertOk($this->manage->SaveSeat($this->admin, ['seat_id' => $mon['id'], 'parent_seat_id' => $this->seat['team'], 'title' => 'X']), 'unchanged parent is fine');
         $this->assertOk($this->manage->SaveSeat($this->admin, ['seat_id' => $mon['id'], 'holder_mode' => 'officer',
             'officer_role' => 'Monarch', 'officer_kingdom_id' => $k, 'title' => 'Same']), 'resending the same values is fine');
     }
