@@ -1,0 +1,353 @@
+/* Planner admin pages: Campaigns (ImpPlan_campaigns.tpl), one campaign
+   (ImpPlan_campaign.tpl) and Channels (ImpPlan_channels.tpl), with
+   imp-plan-campaign.js and imp-plan-channels.js (plan Ruling P4).
+   Prefix .impla-. The shared Planner classes (.impl-chip, .impl-status-*,
+   .impl-confirm, buttons and form rows) live in imp-plan.css, loaded first;
+   this file never redefines them. Reuses imp.css components (.imp-btn,
+   .imp-card, .imp-msg, .imp-hint, .imp-check, .imp-confirm, .imp-dt).
+   --ork-* / --rp-* tokens only; every color rule has its
+   html[data-theme="dark"] partner at the foot of the file. Campaign colors
+   are the only user-chosen colors and always sit inside a neutral outline.
+   Breakpoints 600 / 768 / 900. Phone: 44px targets, 12px+ text, no sideways
+   scroll. */
+
+.impla { display: flex; flex-direction: column; gap: 16px; min-width: 0; overflow-wrap: anywhere; }
+.impla [hidden] { display: none !important; }
+.impla h2, .impla h3 { margin: 0 0 6px; line-height: 1.25; }
+.impla h3 { font-size: 15px; }
+.impla-lede { margin: 0 0 10px; font-size: 13px; line-height: 1.5; color: var(--ork-text-secondary); }
+.impla-card { padding: 16px; min-width: 0; }
+.impla .imp-section { margin-bottom: 0; }
+
+.impla-head-row { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 16px; }
+.impla-head-row > div:first-child { flex: 1 1 320px; min-width: 0; }
+
+/* Form grids: two columns from 600px, wide fields span both. */
+.impla-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 16px; }
+.impla-fields .imp-field { min-width: 0; }
+
+/* ── Color swatches (campaign colors) ─────────────────────── */
+
+.impla-swatches { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.impla-swatch-list { display: flex; flex-wrap: wrap; gap: 4px; }
+.impla-swatch {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 2px solid transparent;
+    border-radius: 8px;
+    background: transparent;
+    cursor: pointer;
+}
+.impla-swatch-chip {
+    display: block;
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25);
+}
+.impla-swatch[aria-checked="true"] { border-color: var(--ork-text); }
+.impla-swatch:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: 1px; }
+.impla-swatch-brand .impla-swatch-chip { border-radius: 50%; }
+.impla-swatch-custom { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 13px; color: var(--ork-text-secondary); cursor: pointer; }
+
+/* A campaign's color as a band or a dot, always outlined. */
+.impla-band-dot {
+    display: inline-block;
+    flex: 0 0 auto;
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25);
+}
+.impla-band {
+    height: 6px;
+    margin: -16px -16px 14px;
+    border-radius: 6px 6px 0 0;
+    box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.2);
+}
+
+/* ── Tables ───────────────────────────────────────────────── */
+
+.impla-cname { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; font-weight: 700; text-decoration: none; color: var(--ork-text); }
+.impla-cname:hover, .impla-cname:focus-visible { text-decoration: underline; }
+.impla-col-counts, .impla-col-dates { white-space: nowrap; font-size: 13px; }
+.impla-col-goal { font-size: 13px; color: var(--ork-text-secondary); }
+.impla-col-state .imp-badge { margin: 2px 4px 2px 0; }
+
+.impla-chname { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
+.impla-chname i { width: 16px; text-align: center; color: var(--ork-text-secondary); }
+.impla-chlink { display: block; margin-top: 2px; padding-left: 24px; font-size: 12px; color: var(--ork-text-muted); }
+a.impla-chlink { color: var(--ork-link); }
+.impla-archived .impla-chname { color: var(--ork-text-muted); }
+.impla-child { padding: 4px 0; }
+
+/* ── Channels: starters, add form, the never line, settings ─ */
+
+.impla-starter-list { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.impla-starter {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--ork-divider);
+}
+.impla-starter:last-child { border-bottom: 0; }
+.impla-starter-tick { min-height: 44px; align-items: center; padding: 0; font-weight: 600; }
+.impla-starter-tick i { width: 16px; text-align: center; margin-right: 4px; color: var(--ork-text-secondary); }
+.impla-starters-brand { margin: 0 0 10px; }
+.impla-chform h3 { margin-bottom: 10px; }
+.impla-never {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 12px 0 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ork-text-secondary);
+}
+.impla-never i { color: var(--ork-badge-green-text); }
+.impla-settings { max-width: 420px; }
+.impla-time { max-width: 220px; }
+
+/* ── One campaign ─────────────────────────────────────────── */
+
+.impla-back { margin: 0; font-size: 13px; }
+.impla-back a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--ork-link); text-decoration: none; }
+.impla-back a:hover, .impla-back a:focus-visible { text-decoration: underline; }
+
+.impla-head { position: relative; display: flex; flex-direction: column; gap: 6px; }
+.impla-title-input,
+.impla-goal-input {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 4px 6px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--ork-text);
+    font-family: inherit;
+}
+.impla-title-input { font-size: 22px; font-weight: 700; line-height: 1.25; min-height: 44px; }
+.impla-goal-input { font-size: 15px; min-height: 40px; color: var(--ork-text-secondary); }
+.impla-title-input:hover, .impla-goal-input:hover { border-color: var(--ork-input-border); }
+.impla-title-input:focus, .impla-goal-input:focus { outline: none; border-color: var(--imp-focus); background: var(--ork-input-bg); }
+.impla-title-input::placeholder, .impla-goal-input::placeholder { color: var(--ork-text-muted); opacity: 1; }
+.impla-head-fields { margin-top: 10px; }
+.impla-target-row { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 8px; }
+.impla-events { margin: 4px 0 0; padding: 0; border: 0; min-width: 0; }
+.impla-event-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 16px; }
+.impla-conflict { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 0; }
+.impla-conflict > span[data-fill] { flex: 1 1 220px; }
+.impla-conflict-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.impla-save-row { justify-content: flex-end; }
+.impla-head.impla-dirty { box-shadow: 0 0 0 2px var(--ork-alert-warning-border); }
+
+.impla-title { font-size: 22px; }
+.impla-goal { margin: 0 0 8px; font-size: 15px; color: var(--ork-text-secondary); }
+.impla-facts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px 16px; margin: 0 0 10px; }
+.impla-facts dt { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ork-text-muted); }
+.impla-facts dd { margin: 0; font-size: 14px; }
+.impla-readonly { margin: 0; }
+.impla-copied { margin: 0; }
+.impla-copied p { margin: 0 0 4px; }
+.impla-quote {
+    margin: 6px 0;
+    padding: 6px 0 6px 12px;
+    border-left: 3px solid var(--rp-border);
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--ork-text);
+}
+
+.impla-counts { font-weight: 600; color: var(--ork-text); }
+
+/* Mini-timeline: a track over the range; dots by status, events, gaps. */
+.impla-tl { margin: 6px 0 14px; }
+.impla-tl-track {
+    position: relative;
+    height: 32px;
+    margin: 18px 8px 4px;
+    border-radius: 6px;
+    background: var(--ork-bg-secondary);
+    border: 1px solid var(--rp-border);
+}
+.impla-tl-gap {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    background: repeating-linear-gradient(135deg, var(--ork-alert-warning-bg) 0 6px, transparent 6px 12px);
+    border-left: 1px dashed var(--ork-alert-warning-border);
+    border-right: 1px dashed var(--ork-alert-warning-border);
+}
+.impla-tl-dot {
+    position: absolute;
+    top: 50%;
+    width: 12px;
+    height: 12px;
+    margin: -6px 0 0 -6px;
+    border-radius: 50%;
+    background: var(--ork-badge-gray-text);
+    box-shadow: 0 0 0 2px var(--ork-card-bg);
+}
+.impla-tl-dot.impl-status-ready,
+.impla-tl-dot.impl-status-scheduled,
+.impla-tl-dot.impl-status-in_progress { background: var(--ork-badge-blue-text); }
+.impla-tl-dot.impl-status-posted,
+.impla-tl-dot.impl-status-done { background: var(--ork-badge-green-text); }
+.impla-tl-dot.impl-status-awaiting_ok { background: var(--ork-badge-orange-text); }
+.impla-tl-dot.impl-status-skipped,
+.impla-tl-dot.impla-tl-private { background: var(--ork-text-muted); opacity: 0.6; }
+.impla-tl-event {
+    position: absolute;
+    top: -18px;
+    margin-left: -7px;
+    font-size: 12px;
+    color: var(--ork-text-secondary);
+}
+.impla-tl-ends { display: flex; justify-content: space-between; font-size: 12px; color: var(--ork-text-muted); }
+
+.impla-items { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--ork-divider); }
+.impla-item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+    min-height: 44px;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--ork-divider);
+    font-size: 13px;
+}
+.impla-item-when { flex: 0 0 150px; color: var(--ork-text-secondary); }
+.impla-item-title { flex: 1 1 200px; min-width: 0; font-weight: 600; color: var(--ork-text); text-decoration: none; }
+a.impla-item-title:hover, a.impla-item-title:focus-visible { text-decoration: underline; }
+.impla-item .impl-status { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; }
+.impla-item-meta { font-size: 12px; color: var(--ork-text-muted); }
+.impla-item-private .impla-item-title { font-weight: 400; color: var(--ork-text-muted); }
+.impla-item-empty { padding: 12px 0; font-size: 13px; color: var(--ork-text-muted); }
+.impla-pastdue { font-size: 12px; font-weight: 600; color: var(--ork-alert-warning-text); }
+.impla-add { margin: 10px 0 0; }
+
+.impla-pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.impla-pair h2 { font-size: 16px; }
+.impla-mix-list, .impla-gap-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.impla-mix-list li { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto; align-items: center; gap: 10px; font-size: 13px; }
+.impla-mix-name { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.impla-mix-name i { width: 14px; text-align: center; color: var(--ork-text-secondary); }
+.impla-mix-bar { display: block; height: 8px; border-radius: 4px; background: var(--ork-bg-secondary); overflow: hidden; }
+.impla-mix-bar > span { display: block; height: 100%; border-radius: 4px; background: var(--ork-link); }
+.impla-mix-n { font-size: 12px; color: var(--ork-text-secondary); white-space: nowrap; }
+.impla-gap-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; font-size: 13px; }
+.impla-gap-list i { color: var(--ork-alert-warning-text); }
+
+.impla-retro { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.impla-retro-form { align-self: stretch; }
+.impla-f-result { max-width: 220px; }
+.impla-result { margin: 0; font-size: 14px; }
+.impla-actions-row { display: flex; flex-direction: column; gap: 10px; }
+.impla-copy-form, .impla-delete-confirm { margin: 0; max-width: 640px; }
+
+/* ── Tablet and up ────────────────────────────────────────── */
+
+@media (min-width: 600px) {
+    .impla-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .impla-f-wide { grid-column: 1 / -1; }
+    .impla-starter { grid-template-columns: minmax(150px, 0.9fr) minmax(0, 1fr) minmax(0, 1.2fr); align-items: center; }
+    .impla-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .impla-event-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (min-width: 900px) {
+    .impla-chform .impla-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .impla-head-fields { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .impla-head-fields .impla-f-target { grid-column: span 2; }
+    .impla-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ── Phone ────────────────────────────────────────────────── */
+
+@media (max-width: 768px) {
+    .impla-item-when { flex-basis: 100%; }
+}
+
+@media (max-width: 600px) {
+    .impla-card { padding: 12px; }
+    .impla-band { margin: -12px -12px 12px; }
+    .impla .imp-btn { min-height: 44px; }
+    .impla .imp-input { min-height: 44px; }
+    .impla-head-row > .imp-btn { width: 100%; }
+    .impla-title-input { font-size: 19px; }
+    .impla-save-row .imp-btn, .impla-conflict-actions .imp-btn { flex: 1 1 auto; }
+    .impla-mix-list li { grid-template-columns: minmax(0, 1fr) auto; }
+    .impla-mix-bar { grid-column: 1 / -1; grid-row: 2; }
+    .impla-col-counts, .impla-col-dates { white-space: normal; }
+    .impla-cname { min-height: 44px; }
+}
+
+/* ── Dark mode partners ───────────────────────────────────── */
+
+html[data-theme="dark"] .impla-lede,
+html[data-theme="dark"] .impla-col-goal,
+html[data-theme="dark"] .impla-goal,
+html[data-theme="dark"] .impla-goal-input,
+html[data-theme="dark"] .impla-never,
+html[data-theme="dark"] .impla-swatch-custom,
+html[data-theme="dark"] .impla-item-when,
+html[data-theme="dark"] .impla-mix-n,
+html[data-theme="dark"] .impla-tl-event,
+html[data-theme="dark"] .impla-chname i,
+html[data-theme="dark"] .impla-starter-tick i,
+html[data-theme="dark"] .impla-mix-name i { color: var(--ork-text-secondary); }
+html[data-theme="dark"] .impla-chlink,
+html[data-theme="dark"] .impla-archived .impla-chname,
+html[data-theme="dark"] .impla-facts dt,
+html[data-theme="dark"] .impla-tl-ends,
+html[data-theme="dark"] .impla-item-meta,
+html[data-theme="dark"] .impla-item-private .impla-item-title,
+html[data-theme="dark"] .impla-item-empty { color: var(--ork-text-muted); }
+html[data-theme="dark"] a.impla-chlink,
+html[data-theme="dark"] .impla-back a { color: var(--ork-link); }
+html[data-theme="dark"] .impla-cname,
+html[data-theme="dark"] .impla-title-input,
+html[data-theme="dark"] .impla-quote,
+html[data-theme="dark"] .impla-counts,
+html[data-theme="dark"] .impla-item-title { color: var(--ork-text); }
+html[data-theme="dark"] .impla-never i { color: var(--ork-badge-green-text); }
+html[data-theme="dark"] .impla-swatch[aria-checked="true"] { border-color: var(--ork-text); }
+html[data-theme="dark"] .impla-swatch-chip,
+html[data-theme="dark"] .impla-band-dot { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35); }
+html[data-theme="dark"] .impla-band { box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.25); }
+html[data-theme="dark"] .impla-starter,
+html[data-theme="dark"] .impla-items,
+html[data-theme="dark"] .impla-item { border-color: var(--ork-divider); }
+html[data-theme="dark"] .impla-title-input:hover,
+html[data-theme="dark"] .impla-goal-input:hover { border-color: var(--ork-input-border); }
+html[data-theme="dark"] .impla-title-input:focus,
+html[data-theme="dark"] .impla-goal-input:focus { border-color: var(--imp-focus); background: var(--ork-input-bg); }
+html[data-theme="dark"] .impla-title-input::placeholder,
+html[data-theme="dark"] .impla-goal-input::placeholder { color: var(--ork-text-muted); }
+html[data-theme="dark"] .impla-head.impla-dirty { box-shadow: 0 0 0 2px var(--ork-alert-warning-border); }
+html[data-theme="dark"] .impla-quote { border-left-color: var(--rp-border); }
+html[data-theme="dark"] .impla-tl-track { background: var(--ork-bg-secondary); border-color: var(--rp-border); }
+html[data-theme="dark"] .impla-tl-gap {
+    background: repeating-linear-gradient(135deg, var(--ork-alert-warning-bg) 0 6px, transparent 6px 12px);
+    border-color: var(--ork-alert-warning-border);
+}
+html[data-theme="dark"] .impla-tl-dot { background: var(--ork-badge-gray-text); box-shadow: 0 0 0 2px var(--ork-card-bg); }
+html[data-theme="dark"] .impla-tl-dot.impl-status-ready,
+html[data-theme="dark"] .impla-tl-dot.impl-status-scheduled,
+html[data-theme="dark"] .impla-tl-dot.impl-status-in_progress { background: var(--ork-badge-blue-text); }
+html[data-theme="dark"] .impla-tl-dot.impl-status-posted,
+html[data-theme="dark"] .impla-tl-dot.impl-status-done { background: var(--ork-badge-green-text); }
+html[data-theme="dark"] .impla-tl-dot.impl-status-awaiting_ok { background: var(--ork-badge-orange-text); }
+html[data-theme="dark"] .impla-tl-dot.impl-status-skipped,
+html[data-theme="dark"] .impla-tl-dot.impla-tl-private { background: var(--ork-text-muted); }
+html[data-theme="dark"] .impla-pastdue { color: var(--ork-alert-warning-text); }
+html[data-theme="dark"] .impla-mix-bar { background: var(--ork-bg-secondary); }
+html[data-theme="dark"] .impla-mix-bar > span { background: var(--ork-link); }
+html[data-theme="dark"] .impla-gap-list i { color: var(--ork-alert-warning-text); }
