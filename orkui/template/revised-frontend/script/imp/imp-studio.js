@@ -27,9 +27,9 @@
     var GONE = 'This photo is no longer available.';
     var TOO_LARGE = "This photo is too large to make on this device. Try again in a desktop browser.";
     var SWITCHED = 'The photo changed while the image was being made, so nothing was saved. Choose it again.';
-    // The master is decoded no larger than this on its long edge (about 24 MP
-    // of RGBA at 6000 x 4000, never the full 50 MP original), which is far
-    // more than the largest export (2560 px) needs.
+    // Safety cap on the decoded master's long edge. Stored masters are already
+    // capped server-side (ImpMedia::MAX_EDGE), so this only guards against a
+    // future change there; the largest export is 2560 px.
     var MASTER_EDGE = 6000;
     var CREDIT_TIP = "This photo's release requires credit on every post";
     var JPEG_Q = 0.92;
@@ -2535,6 +2535,10 @@
         var id = job.photo.PhotoId;
         return Api.post('photo', { scope: C.scope, photo_id: id }).then(function (d) {
             if (!d.photo || d.photo.Status !== 'active') throw userError(GONE);
+            // A manager may have corrected the credit since this studio opened:
+            // the export always carries the credit the server holds now.
+            job.photo = Object.assign({}, job.photo, { Credit: d.photo.Credit, CreditRequired: !!d.photo.CreditRequired });
+            if (S.photo && S.photo.PhotoId === id) { S.photo.Credit = d.photo.Credit; S.photo.CreditRequired = !!d.photo.CreditRequired; }
             if (S.master && S.masterFor === id) return S.master;
             return fetch(fileUrl(id, 'master'), { credentials: 'same-origin', cache: 'no-store' }).then(function (r) {
                 if (!r.ok) throw userError(GONE);
