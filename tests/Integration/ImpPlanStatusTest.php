@@ -9,8 +9,8 @@ use PHPUnit\Framework\TestCase;
  * planner-design §4.1 rules 1–9 without the sign-off half of rule 3, spec
  * PL-M7 / PL-M8): Posted is set only by a person, per channel.
  *
- * Org tree: kingdom K (IMP on) with park Y; a Y officer, two members at Y
- * and an outsider at K.
+ * Org tree: kingdom K (IMP on) with park Y; two members at Y and an
+ * outsider at K. (The Y officer arrives with the sign-off rule, Task 76.)
  */
 final class ImpPlanStatusTest extends TestCase
 {
@@ -18,7 +18,6 @@ final class ImpPlanStatusTest extends TestCase
 
     private int $K = 0;
     private int $Y = 0;
-    private int $yOfficer = 0;
     private int $memberY = 0;
     private int $member2Y = 0;
     private int $outsider = 0;
@@ -33,8 +32,6 @@ final class ImpPlanStatusTest extends TestCase
         $this->K = $this->kingdom('stsK');
         $this->Y = $this->park($this->K, 'stsY');
         $this->impEnable($this->K);
-        $this->yOfficer = $this->player('stsYOff', $this->Y, $this->K);
-        $this->officer($this->yOfficer, AUTH_PARK, $this->Y);
         $this->memberY = $this->player('stsYMem', $this->Y, $this->K);
         $this->member($this->K, $this->Y, $this->memberY);
         $this->member2Y = $this->player('stsYMem2', $this->Y, $this->K);
@@ -156,6 +153,89 @@ final class ImpPlanStatusTest extends TestCase
 
         // Posting one channel of a skipped item makes it Posted.
         $this->assertSame('posted', $s->markChannel($this->post, $this->fb, 'posted')['ItemStatus']);
+    }
+
+    public function testMarkingAChannelOnASkippedItemKeepsItSkipped(): void
+    {
+        $s = $this->itemAs($this->memberY);
+        $this->assertSame('skipped', $s->setStatus($this->post, 'skipped')['ItemStatus']);   // channels stay pending
+        $this->assertSame('pending', $this->channelRow($this->post, $this->ig)['state']);
+
+        // Skipping one channel is not an undo: the item stays Skipped, the version still moves.
+        $v = (int) $this->itemRow($this->post)['version'];
+        $r = $s->markChannel($this->post, $this->ig, 'skipped');
+        $this->assertSame(0, $r['Status'], (string) $r['Error']);
+        $this->assertSame(['skipped', 'skipped'], [$r['ItemStatus'], $r['ChannelState']]);
+        $this->assertSame('skipped', $this->itemRow($this->post)['status']);
+        $this->assertSame($v + 1, $r['Version']);
+        $this->assertSame($v + 1, (int) $this->itemRow($this->post)['version']);
+        $this->assertNotNull($this->itemRow($this->post)['closed_at']);
+
+        // A no-op pending on a channel that was already pending changes nothing.
+        $r = $s->markChannel($this->post, $this->fb, 'pending');
+        $this->assertSame('skipped', $r['ItemStatus']);
+        $this->assertSame($v + 1, (int) $this->itemRow($this->post)['version']);
+        $this->assertSame(0, $this->logRows($this->post, 'channel_reset'));
+
+        // Undoing the skipped channel is an undo: the post passes rule 3, so Ready.
+        $u = $s->markChannel($this->post, $this->ig, 'pending');
+        $this->assertSame('ready', $u['ItemStatus']);
+        $this->assertNull($this->itemRow($this->post)['closed_at']);
+    }
+
+    public function testUndoOnASkippedCaptionlessDraftReturnsToDraft(): void
+    {
+        $s = $this->itemAs($this->memberY);
+        $this->assertSame('skipped', $s->setStatus($this->emptyCaptionPost, 'skipped')['ItemStatus']);
+        $this->assertSame('skipped', $s->markChannel($this->emptyCaptionPost, $this->ig, 'skipped')['ItemStatus']);
+        $u = $s->markChannel($this->emptyCaptionPost, $this->ig, 'pending');
+        $this->assertSame(0, $u['Status'], (string) $u['Error']);
+        $this->assertSame('draft', $u['ItemStatus']);                                              // rule 3 fails: no caption
+        $this->assertSame('draft', $this->itemRow($this->emptyCaptionPost)['status']);
+        $this->assertNull($this->itemRow($this->emptyCaptionPost)['closed_at']);
+
+        // The same holds for an undo on a captionless post marked Posted (Ruling C1).
+        $this->assertSame('posted', $s->markChannel($this->emptyCaptionPost, $this->ig, 'posted')['ItemStatus']);
+        $this->assertSame('draft', $s->markChannel($this->emptyCaptionPost, $this->ig, 'pending')['ItemStatus']);
+    }
+
+    public function testClosedToClosedRestampsClosedAt(): void
+    {
+        $s = $this->itemAs($this->memberY);
+        $this->assertSame('skipped', $s->setStatus($this->post, 'skipped')['ItemStatus']);
+        $old = '2000-01-01 00:00:00';
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "imp_plan_item SET closed_at = '{$old}' WHERE imp_plan_item_id = {$this->post}");
+        $this->assertSame('skipped', $s->markChannel($this->post, $this->ig, 'skipped')['ItemStatus']);
+        $this->assertSame($old, $this->itemRow($this->post)['closed_at']);                         // no status change, no stamp
+        $this->assertSame('posted', $s->markChannel($this->post, $this->fb, 'posted')['ItemStatus']);
+        $this->assertNotSame($old, $this->itemRow($this->post)['closed_at']);                      // skipped -> posted stamps
+
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "imp_plan_item SET closed_at = '{$old}' WHERE imp_plan_item_id = {$this->post}");
+        $this->assertSame('skipped', $s->setStatus($this->post, 'skipped', true)['ItemStatus']);
+        $this->assertNotSame($old, $this->itemRow($this->post)['closed_at']);                      // posted -> skipped stamps
+    }
+
+    public function testMarkChannelOnOtherWorkClosesAsDoneAndReopensInProgress(): void
+    {
+        $s = $this->itemAs($this->memberY);
+        $r = $s->create($this->K, $this->Y, [
+            'Type' => 'print', 'Title' => 'Flyers to both pages', 'Date' => gmdate('Y-m-d', time() + 7 * 86400),
+            'ChannelIds' => [$this->ig, $this->fb],
+        ]);
+        $this->assertSame(0, $r['Status'], (string) ($r['Error'] ?? ''));
+        $task = (int) $r['ItemId'];
+        $this->assertSame('todo', $this->itemRow($task)['status']);
+
+        $this->assertSame('todo', $s->markChannel($task, $this->ig, 'posted')['ItemStatus']);   // fb still pending
+        $d = $s->markChannel($task, $this->fb, 'skipped');
+        $this->assertSame('done', $d['ItemStatus']);                                                // one posted -> Done, never Posted
+        $this->assertNotNull($this->itemRow($task)['closed_at']);
+        $this->assertSame(1, $s->markChannel($task, $this->fb, 'posted')['Status']);               // Done is locked
+
+        $u = $s->markChannel($task, $this->ig, 'pending');
+        $this->assertSame(0, $u['Status'], (string) $u['Error']);
+        $this->assertSame('in_progress', $u['ItemStatus']);
+        $this->assertNull($this->itemRow($task)['closed_at']);
     }
 
     public function testLeavingPostedNeedsUnlockAndReopensTheItem(): void

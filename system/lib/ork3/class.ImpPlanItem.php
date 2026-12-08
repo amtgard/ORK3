@@ -702,9 +702,11 @@ class ImpPlanItem
      * (undo). Allowed from any open status, Draft included (Ruling C1), and
      * on a Skipped item; a Posted / Done item takes only pending, which
      * reopens it. Then rule 7: when no channel is pending, one posted closes
-     * the item as Posted (Done for other work), all skipped as Skipped; a
-     * channel back to pending on a closed item reopens it to Ready (In
-     * progress for other work). → ItemId, Version, ItemStatus, ChannelState.
+     * the item as Posted (Done for other work), all skipped as Skipped; undoing
+     * a channel (posted/skipped back to pending) on a closed item reopens it to
+     * Ready when it passes rule 3, else Draft (In progress for other work).
+     * Any other mark leaves a closed item closed. Every channel change bumps
+     * the version. → ItemId, Version, ItemStatus, ChannelState.
      */
     public function markChannel(int $itemId, int $channelId, string $state, string $url = '', string $via = 'item'): array
     {
@@ -780,10 +782,20 @@ class ImpPlanItem
                     } elseif ($states !== []) {
                         $to = 'skipped';
                     }
-                } elseif (in_array($from, self::CLOSED, true)) {
-                    $to = $family === 'post' ? 'ready' : 'in_progress';
+                } elseif ($state === 'pending' && $was !== 'pending' && in_array($from, self::CLOSED, true)) {
+                    // Only an undo reopens a closed item; a post goes back to Ready
+                    // only when it still passes rule 3, else to Draft.
+                    if ($family !== 'post') {
+                        $to = 'in_progress';
+                    } else {
+                        $to = $this->readyProblemsOf($row) === [] ? 'ready' : 'draft';
+                    }
                 }
             }
+            // A changed channel bumps the version even when the item's status stays,
+            // so a card open elsewhere sees it is stale.
+            $channelChanged = $state !== $was
+                || ($state === 'posted' && $link !== '' && $link !== (string) $ch['post_url']);
             if ($ok && $state !== $was) {
                 $action = ['posted' => 'channel_posted', 'skipped' => 'channel_skipped', 'pending' => 'channel_reset'][$state];
                 $this->planLog('item', $itemId, $action, [
@@ -795,6 +807,13 @@ class ImpPlanItem
                 if ($ok) {
                     $this->planLog('item', $itemId, 'status', ['title' => (string) $row['title'], 'from' => $from, 'to' => $to, 'via' => $via], $k, $p);
                 }
+            } elseif ($ok && $channelChanged) {
+                $ok = $this->exec(
+                    "UPDATE {$px}imp_plan_item
+                        SET version = version + 1, updated_by = :u_by, updated_at = :u_at
+                      WHERE imp_plan_item_id = :id",
+                    ['u_by' => $this->actor, 'u_at' => gmdate('Y-m-d H:i:s'), 'id' => $itemId]
+                );
             }
             if (!$ok || !$this->db->CommitTrans()) {
                 $this->db->RollbackTrans();
@@ -805,7 +824,7 @@ class ImpPlanItem
             error_log('ImpPlanItem::markChannel: ' . $e->getMessage());
             return $this->fail("The channel couldn't be marked. Please try again.");
         }
-        $version = (int) $row['version'] + ($to !== $from ? 1 : 0);
+        $version = (int) $row['version'] + ($to !== $from || $channelChanged ? 1 : 0);
         return $this->ok(['ItemId' => $itemId, 'Version' => $version, 'ItemStatus' => $to, 'ChannelState' => $state]);
     }
 
@@ -842,13 +861,7 @@ class ImpPlanItem
             return 'This item is done. Choose Edit anyway to change it.';
         }
         if ($to === 'ready' && (string) $row['type'] === 'social') {
-            $itemId = (int) $row['imp_plan_item_id'];
-            $problems = self::readyProblems(
-                (string) $row['caption'],
-                $this->platformsOf(array_keys($this->channelStates($itemId))),
-                $this->usableImages($itemId),
-                (int) $row['image_elsewhere'] === 1
-            );
+            $problems = $this->readyProblemsOf($row);
             if ($problems !== []) {
                 return $problems[0];
             }
@@ -859,13 +872,29 @@ class ImpPlanItem
         return null;
     }
 
-    /** Write $to over $from, bump the version; closed_at follows rule 8. */
+    /** Rule 3's problems for an item row (readyProblems over its stored fields). */
+    private function readyProblemsOf(array $row): array
+    {
+        $itemId = (int) $row['imp_plan_item_id'];
+        return self::readyProblems(
+            (string) $row['caption'],
+            $this->platformsOf(array_keys($this->channelStates($itemId))),
+            $this->usableImages($itemId),
+            (int) $row['image_elsewhere'] === 1
+        );
+    }
+
+    /**
+     * Write $to over $from, bump the version; closed_at follows rule 8: any
+     * change into a closed status stamps it (closed to another closed status
+     * too, so it records the latest close), out of one clears it.
+     */
     private function writeStatus(int $itemId, string $from, string $to): bool
     {
         $wasClosed = in_array($from, self::CLOSED, true);
         $isClosed = in_array($to, self::CLOSED, true);
         $closed = '';
-        if ($isClosed && !$wasClosed) {
+        if ($isClosed && $to !== $from) {
             $closed = ', closed_at = UTC_TIMESTAMP()';
         } elseif (!$isClosed && $wasClosed) {
             $closed = ', closed_at = NULL';
