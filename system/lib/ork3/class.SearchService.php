@@ -441,10 +441,10 @@ class SearchService extends Ork3
             $opt[] = "m.is_legend = 0";
         }
         if (is_numeric($kingdom_id) && $kingdom_id > 0) {
-            $opt[] = "m.kingdom_id =" . mysql_real_escape_string($kingdom_id);
+            $opt[] = "m.kingdom_id =" . (int)$kingdom_id;
         }
         if (is_numeric($park_id) && $park_id > 0) {
-            $opt[] = "m.park_id =" . mysql_real_escape_string($park_id);
+            $opt[] = "m.park_id =" . (int)$park_id;
         }
         if (is_numeric($waivered) && $waivered > 0) {
             $opt[] = "waivered =".($waivered ? 1 : 0);

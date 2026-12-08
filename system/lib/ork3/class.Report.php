@@ -229,7 +229,7 @@ class Report extends Ork3
         }
 
         if (valid_id($request['Limit'])) {
-            $limit = " limit " . mysql_real_escape_string($request['Limit']);
+            $limit = " limit " . max(1, (int)$request['Limit']);
         }
 
         $sql = "select t.*, k.name as kingdom_name, k.parent_kingdom_id, park.name as park_name, e.name as event_name, d.event_start
@@ -1929,7 +1929,10 @@ class Report extends Ork3
 
         $name_where = '';
         if (!empty($request['Name'])) {
-            $safeName = str_replace(["'", '%', '_', '\\'], ["\'\'", '\\%', '\\_', '\\\\'], $request['Name']);
+            // LIKE wildcards first (so a typed % or _ matches itself), then the
+            // string escape; the old single str_replace escaped its own backslashes
+            // and turned any apostrophe into a broken query.
+            $safeName = mysql_real_escape_string(addcslashes((string)$request['Name'], '\\%_'));
             $name_where = " and u.name like '%{$safeName}%'";
         }
         $limit_clause = isset($request['Limit']) && is_numeric($request['Limit']) ? 'LIMIT ' . (int)$request['Limit'] : '';
@@ -3445,7 +3448,7 @@ class Report extends Ork3
                             (select mundane_id, sum(monthly_credits) as total_monthly_credits
                                 from
                                     (select
-                							least(sum(credits), " . mysql_real_escape_string($request['MonthlyCreditMaximum']) . ") as monthly_credits, a.mundane_id
+                							least(sum(credits), " . (float)$request['MonthlyCreditMaximum'] . ") as monthly_credits, a.mundane_id
             							from ork_attendance a
             								left join ork_mundane m on a.mundane_id = m.mundane_id
             							where
@@ -3455,7 +3458,7 @@ class Report extends Ork3
                         left join
                             (select mundane_id, sum(daily_credits) as daily_credits, sum(rop_limited_credits) as rop_limited_credits
                                 from
-                                    (select least(" . mysql_real_escape_string($request['MonthlyCreditMaximum']) . ", sum(daily_credits)) as daily_credits, least(" . mysql_real_escape_string($request['MonthlyCreditMaximum']) . ", sum(rop_credits)) rop_limited_credits, mundane_id
+                                    (select least(" . (float)$request['MonthlyCreditMaximum'] . ", sum(daily_credits)) as daily_credits, least(" . (float)$request['MonthlyCreditMaximum'] . ", sum(rop_credits)) rop_limited_credits, mundane_id
                                         from
                                             (select
                         							max(credits) as daily_credits, 1 as rop_credits, a.mundane_id, a.date, a.date_month
