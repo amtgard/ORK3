@@ -297,6 +297,27 @@ final class ImpAccessTest extends TestCase
 
     private const NEEDS = ['view', 'manage', 'access-page', 'membership', 'toggle'];
 
+    /** The gate refusals name the suite ("Marketing tools"), with the same status codes. */
+    public function test_gate_texts_say_marketing_tools(): void
+    {
+        $err = fn (int $uid, string $token, string $need): array => array_intersect_key(
+            $this->access->checkScope($uid, $token, $need),
+            ['Status' => 1, 'Error' => 1]
+        );
+        $kName = (string) $this->access->resolveScope('k' . $this->k)['name'];
+        $this->assertSame(['Status' => 1, 'Error' => "That group's Marketing tools could not be found."], $err($this->kOfficer, 'k999999999', 'view'));
+        $this->assertSame(
+            ['Status' => 1, 'Error' => "That group's Marketing tools could not be found."],
+            array_intersect_key($this->access->checkScopeAt($this->kOfficer, $this->pr, $this->y, 'view'), ['Status' => 1, 'Error' => 1])
+        );
+        $this->assertSame(['Status' => 3, 'Error' => 'You do not have access to the Marketing tools for ' . $kName . '.'], $err($this->nobody, 'k' . $this->k, 'view'));
+        $this->assertSame(['Status' => 3, 'Error' => 'Marketing tools are not turned on for ' . $kName . '.'], $err($this->kOfficer, 'k' . $this->k, 'view'));
+
+        $this->access->setActor($this->kOfficer);
+        $this->assertSame(['Status' => 3, 'Error' => 'Marketing tools are not turned on here.'], $this->access->grant($this->k, 0, $this->nobody));
+        $this->assertSame(['Status' => 3, 'Error' => 'Marketing tools are not turned on here.'], $this->access->revoke($this->k, 0, $this->nobody));
+    }
+
     /** Park transfer (DR15): photos, members and open reports follow the park to its new kingdom. */
     public function test_park_transfer_carries_imp_rows(): void
     {

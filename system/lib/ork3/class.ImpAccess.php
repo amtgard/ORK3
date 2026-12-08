@@ -252,7 +252,7 @@ class ImpAccess
     {
         $scope = $this->resolveScope($token);
         if ($scope === null) {
-            return $this->fail('That photo library could not be found.');
+            return $this->fail("That group's Marketing tools could not be found.");
         }
         return $this->checkResolved($uid, $scope, $need);
     }
@@ -261,11 +261,11 @@ class ImpAccess
     public function checkScopeAt(int $uid, int $k, int $p, string $need): array
     {
         if ($k < 0 || $p < 0) {
-            return $this->fail('That photo library could not be found.');
+            return $this->fail("That group's Marketing tools could not be found.");
         }
         $scope = $this->resolveScope(self::scopeToken($k, $p));
         if ($scope === null || $scope['kingdom_id'] !== $k) {
-            return $this->fail('That photo library could not be found.');
+            return $this->fail("That group's Marketing tools could not be found.");
         }
         return $this->checkResolved($uid, $scope, $need);
     }
@@ -281,7 +281,7 @@ class ImpAccess
         $name = (string) $scope['name'];
         $role = $this->roleFor($uid, $k, $p);
         if ($role === null) {
-            return $this->denied('You do not have access to the photo library for ' . $name . '.');
+            return $this->denied('You do not have access to the Marketing tools for ' . $name . '.');
         }
         $enabled = $this->isEnabled($k, $p);
         $isAdmin = $this->isAdmin($uid);
@@ -292,7 +292,7 @@ class ImpAccess
                 default => false,
             };
             if (!$opens) {
-                return $this->denied('The photo library is not turned on for ' . $name . '.');
+                return $this->denied('Marketing tools are not turned on for ' . $name . '.');
             }
         }
         if ($need !== self::NEED_VIEW && $role !== 'manager') {
@@ -384,7 +384,7 @@ class ImpAccess
             return $this->denied();
         }
         if (!$this->isEnabled($k, $p) && !$this->isAdmin($this->actor)) {
-            return $this->denied('The photo library is not turned on here.');
+            return $this->denied('Marketing tools are not turned on here.');
         }
         if ($mundaneId <= 0 || $this->row('SELECT mundane_id FROM ' . DB_PREFIX . 'mundane WHERE mundane_id = ' . $mundaneId) === null) {
             return $this->fail('Unknown player.');
@@ -413,7 +413,7 @@ class ImpAccess
             return $this->denied();
         }
         if (!$this->isEnabled($k, $p) && !$this->isAdmin($this->actor)) {
-            return $this->denied('The photo library is not turned on here.');
+            return $this->denied('Marketing tools are not turned on here.');
         }
         if ($mundaneId <= 0) {
             return $this->fail('Unknown player.');
@@ -467,21 +467,61 @@ class ImpAccess
 
     /**
      * A park moved to another kingdom (Park::TransferPark, or a kingdom change
-     * through Park::SetParkDetails): carry its IMP rows along, so its photos,
-     * open reports and members follow it. Photos owned by the park and its
-     * memberships take the new kingdom id; reports key on the photo, so they
-     * follow it. A pending share of one of its photos whose target is no
-     * longer on the park's new ladder is rejected ('Park moved'): nobody up
-     * the new ladder would ever see it. One transaction; audited when anything
-     * changed. Call it after the park row carries the new kingdom.
+     * through Park::SetParkDetails): carry its Marketing rows along, so its
+     * photos, open reports, members and every module's rows follow it. Photos
+     * owned by the park and its memberships take the new kingdom id; reports
+     * key on the photo, so they follow it. A pending share of one of its
+     * photos whose target is no longer on the park's new ladder is rejected
+     * ('Park moved'): nobody up the new ladder would ever see it. The park's
+     * scope marks (checklist, team review) are dropped. Every shipped module
+     * re-homes its own rows through ImpSuite::parkTransferred() inside the
+     * same transaction, so a module failure rolls back every Marketing row of
+     * the park (the park's own move is already committed by the caller; it is
+     * finished later through finishParkMove()). Providers run as this actor.
+     * No exception leaves this method. Audited when anything changed. Call it
+     * after the park row carries the new kingdom.
      *
-     * @return array{Status:int, Error:string, Photos?:int, Members?:int, Shares?:int}
+     * @return array{Status:int, Error:string, Photos?:int, Members?:int, Shares?:int, Marks?:int, Modules?:int}
      */
     public function onParkTransferred(int $parkId, int $newKingdomId): array
     {
         if ($parkId <= 0 || $newKingdomId <= 0) {
             return $this->fail('Unknown park.');
         }
+        $suite = Ork3::$Lib->impsuite;
+        $prevSuiteActor = $suite->actor();
+        $suite->setActor($this->actor);
+        try {
+            return $this->moveParkRows($suite, $parkId, $newKingdomId);
+        } finally {
+            $suite->setActor($prevSuiteActor);
+        }
+    }
+
+    /**
+     * Finish a park move whose Marketing rows were left behind (a module or
+     * IMP's own rows failed): for managers of the park, run
+     * onParkTransferred() again with the park's current kingdom. Idempotent:
+     * with nothing left to move it answers Status 0 with zero counts.
+     */
+    public function finishParkMove(int $parkId): array
+    {
+        $park = $parkId > 0
+            ? $this->row('SELECT kingdom_id FROM ' . DB_PREFIX . 'park WHERE park_id = :p', ['p' => $parkId])
+            : null;
+        if ($park === null || (int) $park['kingdom_id'] <= 0) {
+            return $this->fail('Unknown park.');
+        }
+        $kingdomId = (int) $park['kingdom_id'];
+        if (!$this->isManager($this->actor, $kingdomId, $parkId)) {
+            return $this->denied();
+        }
+        return $this->onParkTransferred($parkId, $kingdomId);
+    }
+
+    /** onParkTransferred()'s body, with the suite already acting as this actor. */
+    private function moveParkRows(ImpSuite $suite, int $parkId, int $newKingdomId): array
+    {
         $px = DB_PREFIX;
         $ladder = [];
         foreach ($this->ancestors($newKingdomId, $parkId) as [$k, $p]) {
@@ -498,23 +538,37 @@ class ImpAccess
         $nPhotos = $count("SELECT COUNT(*) AS n FROM {$px}imp_photo WHERE owner_park_id = {$parkId} AND owner_kingdom_id <> {$newKingdomId}");
         $nMembers = $count("SELECT COUNT(*) AS n FROM {$px}imp_member WHERE park_id = {$parkId} AND kingdom_id <> {$newKingdomId}");
         $nShares = $count("SELECT COUNT(*) AS n FROM {$px}imp_share s WHERE {$offLadder}");
-        if ($nPhotos === 0 && $nMembers === 0 && $nShares === 0) {
-            return $this->ok(['Photos' => 0, 'Members' => 0, 'Shares' => 0]);
+        $nMarks = $count("SELECT COUNT(*) AS n FROM {$px}imp_scope_mark WHERE park_id = {$parkId}");
+        // A module that throws while counting counts as one module with rows:
+        // the transaction path runs and fails cleanly.
+        $countOk = true;
+        try {
+            $nModules = $suite->parkRows($parkId, $newKingdomId);
+        } catch (Throwable $e) {
+            error_log("ImpAccess::onParkTransferred: counting module rows for park {$parkId} failed: " . $e->getMessage());
+            $nModules = 1;
+            $countOk = false;
         }
-        $error = "The park's photo library couldn't be moved.";
+        if ($nPhotos === 0 && $nMembers === 0 && $nShares === 0 && $nMarks === 0 && $nModules === 0) {
+            return $this->ok(['Photos' => 0, 'Members' => 0, 'Shares' => 0, 'Marks' => 0, 'Modules' => 0]);
+        }
+        $error = "The park's Marketing data couldn't be moved. Open Marketing → Team for this park to finish the move.";
         $this->db->BeginTrans();
         try {
-            $ok = $this->exec("UPDATE {$px}imp_photo SET owner_kingdom_id = {$newKingdomId}, updated_at = NOW() WHERE owner_park_id = {$parkId}")
+            $ok = $countOk
+                && $this->exec("UPDATE {$px}imp_photo SET owner_kingdom_id = {$newKingdomId}, updated_at = NOW() WHERE owner_park_id = {$parkId}")
                 && $this->exec("UPDATE {$px}imp_member SET kingdom_id = {$newKingdomId} WHERE park_id = {$parkId}")
                 && $this->exec(
                     "UPDATE {$px}imp_share s
                         SET s.status = 'rejected', s.decided_by = :actor, s.decided_at = NOW(), s.reason = 'Park moved'
                       WHERE {$offLadder}",
                     ['actor' => $this->actor]
-                );
+                )
+                && $this->exec("DELETE FROM {$px}imp_scope_mark WHERE park_id = :p", ['p' => $parkId])
+                && $suite->parkTransferred($parkId, $newKingdomId);
             if (!$ok) {
                 $this->db->RollbackTrans();
-                error_log("ImpAccess::onParkTransferred: IMP rows for park {$parkId} did not move to kingdom {$newKingdomId}; rolled back");
+                error_log("ImpAccess::onParkTransferred: Marketing rows for park {$parkId} did not move to kingdom {$newKingdomId}; rolled back");
                 return $this->fail($error);
             }
             if (!$this->db->CommitTrans()) {
@@ -532,9 +586,12 @@ class ImpAccess
             'imp_park',
             $parkId,
             null,
-            ['kingdom_id' => $newKingdomId, 'photos' => $nPhotos, 'members' => $nMembers, 'shares_rejected' => $nShares]
+            [
+                'kingdom_id' => $newKingdomId, 'photos' => $nPhotos, 'members' => $nMembers, 'shares_rejected' => $nShares,
+                'marks' => $nMarks, 'modules' => $nModules,
+            ]
         );
-        return $this->ok(['Photos' => $nPhotos, 'Members' => $nMembers, 'Shares' => $nShares]);
+        return $this->ok(['Photos' => $nPhotos, 'Members' => $nMembers, 'Shares' => $nShares, 'Marks' => $nMarks, 'Modules' => $nModules]);
     }
 
     // -----------------------------------------------------------------------

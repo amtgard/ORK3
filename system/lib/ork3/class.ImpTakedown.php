@@ -111,6 +111,9 @@ class ImpTakedown
             ['photo_status' => $photo['status']],
             ['status' => 'open', 'photo_status' => $hides ? 'hidden' : $photo['status']]
         );
+        if ($hides && $photo['status'] === 'active') {
+            $this->pushStatus($photoId, 'hidden');
+        }
         return $this->ok(['TakedownId' => $id, 'Hidden' => $hides]);
     }
 
@@ -198,6 +201,7 @@ class ImpTakedown
             $post['files_not_deleted'] = count($leftover);
         }
         $this->audit('takedownDirect', ['imp_photo_id' => $photoId, 'reason' => $reason], 'imp_takedown', $id, ['photo_status' => $photo['status']], $post);
+        $this->pushStatus($photoId, 'removed');
         return $this->ok(['TakedownId' => $id, 'FilesNotDeleted' => count($leftover)]);
     }
 
@@ -443,7 +447,29 @@ class ImpTakedown
             ['status' => 'open', 'photo_status' => $photo['status']],
             $post
         );
+        $this->pushStatus($photoId, $photoAfter);
         return $this->ok(['TakedownStatus' => $status, 'PhotoStatus' => $photoAfter, 'FilesNotDeleted' => count($leftover)]);
+    }
+
+    /**
+     * The push half of takedown propagation (spec 7.8): after the commit, tell
+     * every shipped Marketing module the photo's new status. A module failure
+     * is logged and never blocks the takedown.
+     */
+    private function pushStatus(int $photoId, string $status): void
+    {
+        try {
+            $suite = Ork3::$Lib->impsuite;
+            $prev = $suite->actor();
+            $suite->setActor($this->actor);
+            try {
+                $suite->photoStatusChanged($photoId, $status);
+            } finally {
+                $suite->setActor($prev);
+            }
+        } catch (\Throwable $e) {
+            error_log('ImpTakedown: photoStatusChanged(' . $photoId . ', ' . $status . ') failed: ' . $e->getMessage());
+        }
     }
 
     /**

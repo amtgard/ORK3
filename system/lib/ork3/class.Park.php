@@ -212,8 +212,7 @@ class Park extends Ork3
         if ($imp === null || (int)($imp['Status'] ?? 0) === 0) {
             return null;
         }
-        return Warning('The park moved, but its photo library could not move with it: ' . (string)($imp['Error'] ?? '')
-            . ' Its photos and members still point at the old kingdom; ask an ORK administrator to fix them.');
+        return Warning('The park moved. ' . (string)($imp['Error'] ?? ''));
     }
 
     public function TransferPark($request)

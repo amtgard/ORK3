@@ -7,37 +7,187 @@
  * instantiates `class.X.php` files by name, and a trait cannot be
  * instantiated.
  *
- * The signatures are a frozen contract; the bodies are neutral until the
- * hooks task fills them.
+ * Providers are shared Ork3::$Lib singletons, so every call here sets the
+ * provider's actor to the suite's actor and restores the previous one
+ * afterwards (the rule ask() follows).
  */
 trait ImpSuiteHooks
 {
-    /** A library photo changed status (hidden, removed, active); tell every shipped provider. */
+    /** Profile-link keys a provider may answer (Plan Ruling P17). */
+    private const PROFILE_LINK_KEYS = ['press', 'downloads', 'brand'];
+
+    /**
+     * A library photo changed status (hidden, removed, active); tell every
+     * shipped provider through ask(). Never throws: a takedown is never
+     * blocked by a module.
+     */
     public function photoStatusChanged(int $photoId, string $status): void
     {
+        foreach (self::shippedKeys() as $key) {
+            try {
+                $this->ask($key, 'suitePhotoStatus', [$photoId, $status], null);
+            } catch (Throwable $e) {
+                error_log('ImpSuite::photoStatusChanged: ' . $key . ': ' . $e->getMessage());
+            }
+        }
     }
 
-    /** How many module rows a park would carry into $newKingdomId. */
+    /**
+     * How many module rows a park would carry into $newKingdomId: the sum of
+     * every shipped provider's suiteParkRows(). Not through ask(): a throw
+     * propagates, and the caller (ImpAccess::onParkTransferred) decides.
+     */
     public function parkRows(int $parkId, int $newKingdomId): int
     {
-        return 0;
+        $n = 0;
+        foreach ($this->parkProviders('suiteParkRows') as $obj) {
+            $n += (int) $this->asSuiteActor($obj, static fn () => $obj->suiteParkRows($parkId, $newKingdomId));
+        }
+        return $n;
     }
 
-    /** A park moved kingdoms; every provider re-homes or drops its rows. false = a provider failed. */
+    /**
+     * A park moved kingdoms; every shipped provider re-homes its rows. false
+     * on the first provider that answers false or throws (logged); the
+     * caller's transaction then rolls every Marketing row of the park back.
+     */
     public function parkTransferred(int $parkId, int $newKingdomId): bool
     {
+        foreach ($this->parkProviders('suiteParkTransferred') as $key => $obj) {
+            try {
+                $ok = $this->asSuiteActor($obj, static fn () => $obj->suiteParkTransferred($parkId, $newKingdomId));
+            } catch (Throwable $e) {
+                error_log('ImpSuite::parkTransferred: ' . self::MODULES[$key]['provider'] . ' failed for park '
+                    . $parkId . ': ' . $e->getMessage());
+                return false;
+            }
+            if ($ok !== true) {
+                error_log('ImpSuite::parkTransferred: ' . self::MODULES[$key]['provider'] . ' refused park ' . $parkId);
+                return false;
+            }
+        }
         return true;
     }
 
-    /** Rows for the kingdom/park profile: ['Key', 'Label', 'Icon', 'Route']. */
+    /**
+     * Rows for the kingdom/park profile: ['Key', 'Label', 'Icon', 'Route'],
+     * the Press Kit's first, then Brand's. A row without one of the four
+     * keys, or with an unknown Key, is dropped. Works with no actor.
+     */
     public function profileLinks(int $k, int $p, int $uid): array
     {
-        return [];
+        $out = [];
+        foreach (['press', 'brand'] as $key) {
+            $rows = $this->ask($key, 'suiteProfileLinks', [$k, $p, $uid], []);
+            if (!is_array($rows)) {
+                continue;
+            }
+            foreach ($rows as $row) {
+                if (!is_array($row)) {
+                    continue;
+                }
+                $keep = true;
+                foreach (['Key', 'Label', 'Icon', 'Route'] as $f) {
+                    if (!isset($row[$f]) || !is_scalar($row[$f]) || (string) $row[$f] === '') {
+                        $keep = false;
+                        break;
+                    }
+                }
+                if (!$keep || !in_array((string) $row['Key'], self::PROFILE_LINK_KEYS, true)) {
+                    continue;
+                }
+                $out[] = [
+                    'Key' => (string) $row['Key'],
+                    'Label' => (string) $row['Label'],
+                    'Icon' => (string) $row['Icon'],
+                    'Route' => (string) $row['Route'],
+                ];
+            }
+        }
+        return $out;
     }
 
-    /** The event page's Promote menu rows. */
+    /**
+     * The event page's Promote menu rows for the actor. [] unless the event's
+     * host scope (its park, else its kingdom) has Marketing on and the actor
+     * holds a role there; a draft event needs a manager. Only shipped
+     * modules are listed, in the order plan, post, flyer.
+     *
+     * @return list<array{Key:string, Label:string, Icon:string, Route:string}>
+     */
     public function eventActions(int $eventId): array
     {
-        return [];
+        if ($eventId <= 0 || $this->actor <= 0) {
+            return [];
+        }
+        $px = DB_PREFIX;
+        $ev = $this->row(
+            "SELECT e.kingdom_id, e.park_id, e.status, COALESCE(pk.kingdom_id, 0) AS park_kingdom_id
+               FROM {$px}event e
+               LEFT JOIN {$px}park pk ON pk.park_id = e.park_id AND e.park_id > 0
+              WHERE e.event_id = :id",
+            ['id' => $eventId]
+        );
+        if ($ev === null) {
+            return [];
+        }
+        $p = (int) $ev['park_id'];
+        // A park scope uses the park's own kingdom.
+        $k = $p > 0 ? (int) $ev['park_kingdom_id'] : (int) $ev['kingdom_id'];
+        if ($k <= 0) {
+            return [];
+        }
+        $access = Ork3::$Lib->impaccess;
+        if (!$access->isEnabled($k, $p)) {
+            return [];
+        }
+        $role = $access->roleFor($this->actor, $k, $p);
+        if ($role === null || ((string) $ev['status'] === 'draft' && $role !== 'manager')) {
+            return [];
+        }
+        $token = ImpAccess::scopeToken($k, $p);
+        $rows = [
+            ['plan', 'Plan promotion', 'fa-calendar-plus', 'planner', ['event' => $eventId]],
+            ['post', 'Make a post', 'fa-wand-magic-sparkles', 'image', ['event' => $eventId]],
+            ['flyer', 'Make a flyer', 'fa-print', 'print', ['event' => $eventId, 'job' => 'event_poster']],
+        ];
+        $out = [];
+        foreach ($rows as [$key, $label, $icon, $module, $query]) {
+            $route = self::route($module, $token, $query);
+            if ($route !== '') {
+                $out[] = ['Key' => $key, 'Label' => $label, 'Icon' => $icon, 'Route' => $route];
+            }
+        }
+        return $out;
+    }
+
+    /** @return array<string, object> module key => shipped provider object that has $method */
+    private function parkProviders(string $method): array
+    {
+        $out = [];
+        foreach (self::shippedKeys() as $key) {
+            $obj = $this->provider($key);
+            if ($obj !== null && method_exists($obj, $method)) {
+                $out[$key] = $obj;
+            }
+        }
+        return $out;
+    }
+
+    /** Run $fn with the provider acting as the suite's actor; its previous actor comes back afterwards. */
+    private function asSuiteActor(object $obj, callable $fn)
+    {
+        $restore = method_exists($obj, 'actor') && method_exists($obj, 'setActor');
+        $prev = $restore ? (int) $obj->actor() : 0;
+        try {
+            if (method_exists($obj, 'setActor')) {
+                $obj->setActor($this->actor);
+            }
+            return $fn();
+        } finally {
+            if ($restore) {
+                $obj->setActor($prev);
+            }
+        }
     }
 }
