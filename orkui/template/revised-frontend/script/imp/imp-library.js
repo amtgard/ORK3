@@ -3,7 +3,7 @@
  *
  * Search + filters -> ImpAjax/search, a thumbnail grid paged by "Load more",
  * and an inline detail panel (ImpAjax/photo) that opens under the clicked
- * tile's row. The panel carries Make a post, Edit, Request share up, Report,
+ * tile's row. The panel carries Make a post, Make a flyer, Edit, Request share up, Report,
  * and for managers of one of the photo's placements (and ORK admins) Correct
  * credit and Take down (optionally on behalf of someone outside the ORK), each
  * as an inline form. Officers who only see a photo from below get Report. "My reports", the
@@ -371,6 +371,14 @@
         if (!hidden) {
             actions += '<a class="imp-btn imp-btn-primary" href="' + esc(C.studioUrl + '&photo=' + p.PhotoId) + '">'
                 + '<i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i>Make a post</a>';
+        }
+        // Print Studio, through the Marketing shell only: no link when the shell
+        // has no Print Studio here ('') or the photo can't go into a design.
+        var flyerUrl = (p.CanPost && window.ImpShell && typeof window.ImpShell.url === 'function')
+            ? ImpShell.url('print', { photo: p.PhotoId }) : '';
+        if (flyerUrl) {
+            actions += '<a class="imp-btn imp-btn-secondary" data-imp-guard href="' + esc(flyerUrl) + '">'
+                + '<i class="fas fa-print" aria-hidden="true"></i>Make a flyer</a>';
         }
         if (p.CanEdit) {
             actions += '<button type="button" class="imp-btn imp-btn-secondary" data-act="edit"><i class="fas fa-pen" aria-hidden="true"></i>Edit</button>';
