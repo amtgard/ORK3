@@ -180,15 +180,21 @@ final class ImpPlanCampaignTest extends TestCase
         $fb = $this->planChannel($this->K, $this->Y, 'facebook_group', 'Y Facebook');
         $ig = $this->planChannel($this->K, $this->Y, 'instagram', 'Y Instagram');
         $statuses = ['draft', 'ready', 'posted', 'posted', 'skipped'];
+        $posts = [];
         foreach ($statuses as $i => $st) {
             $item = $this->planItem($this->K, $this->Y, $this->memberY, [
                 'title' => 'Post ' . $i, 'status' => $st, 'plan_date' => '2026-12-0' . ($i + 1), 'imp_plan_campaign_id' => $id,
             ]);
+            $posts[] = $item;
             $this->link($item, $fb);
             if ($i < 2) {
                 $this->link($item, $ig);
             }
         }
+        // Post 0 has a usable image; Post 1's image places a photo that is gone.
+        $this->imageAsset($posts[0]);
+        $gone = $this->imageAsset($posts[1]);
+        $this->pdo->exec('INSERT INTO ' . DB_PREFIX . "imp_plan_asset_photo (imp_plan_asset_id, imp_photo_id) VALUES ({$gone}, 999999999)");
         $this->planItem($this->K, $this->Y, $this->memberY, ['type' => 'print', 'title' => 'Flyers', 'status' => 'done', 'plan_date' => '2026-12-08', 'imp_plan_campaign_id' => $id]);
         $this->planItem($this->K, $this->Y, $this->memberY, ['type' => 'press', 'title' => 'Pitch', 'status' => 'todo', 'plan_date' => '2026-12-09', 'imp_plan_campaign_id' => $id]);
         $this->planItem($this->K, $this->Y, $this->memberY, ['title' => 'Not in it', 'plan_date' => '2026-12-09']);
@@ -205,6 +211,24 @@ final class ImpPlanCampaignTest extends TestCase
         );
         $this->assertCount(7, $c['Items']);
         $this->assertSame('Post 0', $c['Items'][0]['Title']);
+        // Full §5.3 chips: the past-due flag, the scope token and the image indicator.
+        $first = $c['Items'][0];
+        $this->assertTrue($first['PastDue']);                            // draft, due 2026-12-01, now the 5th
+        $this->assertFalse($c['Items'][2]['PastDue']);                   // posted is never past due
+        $this->assertSame(ImpAccess::scopeToken($this->K, $this->Y), $first['Token']);
+        $this->assertTrue($first['HasImage']);
+        $this->assertFalse($c['Items'][1]['HasImage']);                  // its photo is gone
+        $this->assertSame(['Y Facebook', 'Y Instagram'], $first['ChannelNames']);
+        $this->assertSame($id, $first['CampaignId']);
+        // The same chip, key for key, as the calendar's.
+        $items = new ImpPlanItem();
+        $items->setActor($this->memberY);
+        $cal = $items->calendar($this->K, $this->Y, '2026-12-01', '2026-12-20', ['now' => '2026-12-05 12:00:00']);
+        $this->assertSame(0, $cal['Status'], (string) ($cal['Error'] ?? ''));
+        $calById = array_column($cal['Items'], null, 'ItemId');
+        foreach ($c['Items'] as $chip) {
+            $this->assertSame($calById[$chip['ItemId']], $chip, 'chip ' . $chip['ItemId']);
+        }
         $this->assertSame(ImpAccess::scopeToken($this->K, $this->Y), $c['Token']);
         // Planned on 1..4, 8, 9 (the skipped item on the 5th doesn't fill a day; 5..7 is too short): 10..20 is quiet.
         $this->assertSame([['From' => '2026-12-10', 'To' => '2026-12-20', 'Days' => 11]], $c['Gaps']);
@@ -260,6 +284,11 @@ final class ImpPlanCampaignTest extends TestCase
         $this->assertSame([40, 'Went well'], [$g['ResultValue'], $g['RetroNote']]);
         $this->assertSame(2, $this->logRows('campaign', $ended, 'campaign_retro'));
         $this->assertSame(3, (int) $row['version']);
+
+        // A result-only save (empty note) keeps the note saved earlier.
+        $this->assertSame(0, $c->saveRetro($ended, '   ', 55)['Status']);
+        $row = $this->campaignRow($ended);
+        $this->assertSame(['Went well', '55', 4], [$row['retro_note'], (string) $row['result_value'], (int) $row['version']]);
     }
 
     // -----------------------------------------------------------------------
@@ -370,20 +399,34 @@ final class ImpPlanCampaignTest extends TestCase
     public function testAnAncestorReadsButDoesNotEdit(): void
     {
         $id = $this->as($this->memberY)->save($this->K, $this->Y, ['Name' => 'Park push', 'StartDate' => '2026-04-01', 'EndDate' => '2026-04-30'])['CampaignId'];
-        $this->planItem($this->K, $this->Y, $this->memberY, ['title' => 'Open', 'plan_date' => '2026-04-02', 'imp_plan_campaign_id' => $id]);
-        $this->planItem($this->K, $this->Y, $this->memberY, ['title' => 'Surprise knighting', 'plan_date' => '2026-04-03', 'is_private' => 1, 'imp_plan_campaign_id' => $id]);
+        $fb = $this->planChannel($this->K, $this->Y, 'facebook_group', 'Y Facebook');
+        $ig = $this->planChannel($this->K, $this->Y, 'instagram', 'Y Instagram');
+        $this->link($this->planItem($this->K, $this->Y, $this->memberY, ['title' => 'Open', 'plan_date' => '2026-04-02', 'imp_plan_campaign_id' => $id]), $fb);
+        $this->link($this->planItem($this->K, $this->Y, $this->memberY, ['title' => 'Surprise knighting', 'status' => 'posted', 'plan_date' => '2026-04-03', 'is_private' => 1, 'imp_plan_campaign_id' => $id]), $ig);
+        $token = ImpAccess::scopeToken($this->K, $this->Y);
 
         $g = $this->as($this->memberK)->get($id);
         $this->assertSame(0, $g['Status'], (string) $g['Error']);
         $this->assertSame('read', $g['Access']);
         $this->assertFalse($g['Campaign']['CanDelete']);
         $this->assertSame('Open', $g['Campaign']['Items'][0]['Title']);
-        $this->assertSame(['Private' => true, 'Date' => '2026-04-03'], $g['Campaign']['Items'][1]);
-        $this->assertSame(2, $g['Campaign']['Counts']['Planned']);
+        $scopeName = $g['Campaign']['Items'][0]['ScopeName'];
+        $this->assertNotSame('', $scopeName);
+        $this->assertSame(['Private' => true, 'Date' => '2026-04-03', 'Token' => $token, 'ScopeName' => $scopeName], $g['Campaign']['Items'][1]);
+        // The private item counts in Planned only: its status and channels stay with its team.
+        $this->assertSame(['Planned' => 2, 'Posted' => 0, 'Skipped' => 0, 'Open' => 1], $g['Campaign']['Counts']);
+        $this->assertSame([$fb], array_column($g['Campaign']['ChannelMix'], 'ChannelId'));
+        // A kingdom officer edits by climbed authority but is not Y's exact team: the same.
+        $o = $this->as($this->kOfficer)->get($id)['Campaign'];
+        $this->assertSame(['Planned' => 2, 'Posted' => 0, 'Skipped' => 0, 'Open' => 1], $o['Counts']);
+        $this->assertSame(['Planned' => 2, 'Posted' => 0, 'Skipped' => 0, 'Open' => 1], $this->campaignCounts($this->kOfficer, $id));
 
-        // The park's own member sees the private item in full.
-        $mine = $this->as($this->member2Y)->get($id)['Campaign']['Items'][1];
-        $this->assertSame('Surprise knighting', $mine['Title']);
+        // The park's own member sees the private item in full, and counts it.
+        $team = $this->as($this->member2Y)->get($id)['Campaign'];
+        $this->assertSame('Surprise knighting', $team['Items'][1]['Title']);
+        $this->assertSame(['Planned' => 2, 'Posted' => 1, 'Skipped' => 0, 'Open' => 1], $team['Counts']);
+        $this->assertSame([$fb, $ig], array_column($team['ChannelMix'], 'ChannelId'));
+        $this->assertSame(['Planned' => 2, 'Posted' => 1, 'Skipped' => 0, 'Open' => 1], $this->campaignCounts($this->member2Y, $id));
 
         $this->assertSame(3, $this->as($this->memberK)->save($this->K, $this->Y, ['CampaignId' => $id, 'Name' => 'Mine'], 1)['Status']);
         $this->assertSame(3, $this->as($this->memberZ)->save($this->K, $this->Y, ['CampaignId' => $id, 'Name' => 'Mine'], 1)['Status']);
@@ -464,6 +507,23 @@ final class ImpPlanCampaignTest extends TestCase
         $this->pdo->prepare(
             'INSERT INTO ' . DB_PREFIX . "imp_plan_item_channel (imp_plan_item_id, imp_plan_channel_id, caption_override, state) VALUES (?, ?, '', ?)"
         )->execute([$itemId, $channelId, $state]);
+    }
+
+    /** An image attachment row for $itemId (no stored file); returns its asset id. */
+    private function imageAsset(int $itemId): int
+    {
+        $this->pdo->prepare(
+            'INSERT INTO ' . DB_PREFIX . "imp_plan_asset (imp_plan_item_id, kind, origin, created_by, created_at) VALUES (?, 'image', 'upload', ?, UTC_TIMESTAMP())"
+        )->execute([$itemId, $this->memberY]);
+        return (int) $this->pdo->lastInsertId();
+    }
+
+    /** The Counts listing() gives $uid for campaign $id at K/Y. */
+    private function campaignCounts(int $uid, int $id): array
+    {
+        $l = $this->as($uid)->listing($this->K, $this->Y);
+        $this->assertSame(0, $l['Status'], (string) ($l['Error'] ?? ''));
+        return array_column($l['Campaigns'], 'Counts', 'CampaignId')[$id];
     }
 
     private function day(int $offset): string

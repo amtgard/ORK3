@@ -217,8 +217,10 @@ class ImpPlanCampaign
     /**
      * "How did it go?" Any member of the campaign's scope, only after its end
      * date (UTC today > EndDate). $note: the retro note (≤2000, replaces the
-     * stored one); $result: the actual result against the target, null to
-     * leave it as it is. A result stamps result_at. → CampaignId, Version.
+     * stored one; empty leaves the stored note as it is, so a result-only
+     * save keeps an earlier note); $result: the actual result against the
+     * target, null to leave it as it is. A result stamps result_at. Both
+     * empty is refused. → CampaignId, Version.
      */
     public function saveRetro(int $campaignId, string $note, ?int $result): array
     {
@@ -237,7 +239,10 @@ class ImpPlanCampaign
         if ($note === '' && $result === null) {
             return $this->fail('Write how it went, or enter the result.');
         }
-        $cols = ['retro_note' => $note];
+        $cols = [];
+        if ($note !== '') {
+            $cols['retro_note'] = $note;
+        }
         if ($result !== null) {
             $cols['result_value'] = $result;
             $cols['result_at'] = gmdate('Y-m-d H:i:s');
@@ -387,10 +392,18 @@ class ImpPlanCampaign
      * One campaign for its page. → Campaign (planner-design §5.5 shape),
      * Access ('edit' with a role at the campaign's scope; 'read' for a member
      * of an ancestor scope while IMP is on for the campaign's scope).
-     * Counts: Planned (every item), Posted (posted + done), Skipped, Open.
+     * Items: §5.3 chips (the same keys and meanings as ImpPlanItem's
+     * calendar chips; PastDue against $nowUtc); a private item the actor
+     * can't open is the reduced chip {Private, Date, Token, ScopeName}.
+     * Counts: Planned (every item, as every item shows as a chip), Posted
+     * (posted + done), Skipped, Open; ChannelMix: channels of the items. A
+     * private item the actor can't open counts only in Planned and is not
+     * in ChannelMix (Ruling A11: its status and channels stay with its team).
      * Gaps: runs of GAP_DAYS or more quiet days inside the range (skipped
-     * items don't fill a day). RetroDue: today (UTC, $nowUtc) is after the end
-     * and neither a note nor a result has been saved.
+     * items don't fill a day; a private item the actor can't open always
+     * does, so the gaps don't give its status away). RetroDue: today (UTC,
+     * $nowUtc) is after the end and neither a note nor a result has been
+     * saved.
      */
     public function get(int $campaignId, ?string $nowUtc = null): array
     {
@@ -405,7 +418,8 @@ class ImpPlanCampaign
         $k = (int) $row['kingdom_id'];
         $p = (int) $row['park_id'];
         $id = (int) $row['imp_plan_campaign_id'];
-        $today = substr($this->nowUtc($nowUtc), 0, 10);
+        $now = $this->nowUtc($nowUtc);
+        $today = substr($now, 0, 10);
         $px = DB_PREFIX;
 
         $rows = $this->rows(
@@ -416,9 +430,15 @@ class ImpPlanCampaign
         );
         $counts = ['Planned' => 0, 'Posted' => 0, 'Skipped' => 0, 'Open' => 0];
         $dates = [];
+        $openIds = [];
         foreach ($rows as $r) {
             $st = (string) $r['status'];
             $counts['Planned']++;
+            if (!$this->canSee($r)) {
+                $dates[] = (string) $r['plan_date'];
+                continue;
+            }
+            $openIds[] = (int) $r['imp_plan_item_id'];
             if (in_array($st, ImpPlanItem::LOCKED, true)) {
                 $counts['Posted']++;
             } elseif ($st === 'skipped') {
@@ -432,12 +452,14 @@ class ImpPlanCampaign
         }
 
         $mix = [];
-        foreach ($this->rows(
+        $openList = implode(',', $openIds);
+        foreach ($openIds === [] ? [] : $this->rows(
             "SELECT c.imp_plan_channel_id, c.name, c.platform, COUNT(*) AS n
                FROM {$px}imp_plan_item i
                JOIN {$px}imp_plan_item_channel ic ON ic.imp_plan_item_id = i.imp_plan_item_id
                JOIN {$px}imp_plan_channel c ON c.imp_plan_channel_id = ic.imp_plan_channel_id
               WHERE i.imp_plan_campaign_id = :c AND i.kingdom_id = :k AND i.park_id = :p
+                AND i.imp_plan_item_id IN ({$openList})
               GROUP BY c.imp_plan_channel_id, c.name, c.platform
               ORDER BY n DESC, c.name, c.imp_plan_channel_id",
             ['c' => $id, 'k' => $k, 'p' => $p]
@@ -488,7 +510,7 @@ class ImpPlanCampaign
                 'Version' => (int) $row['version'],
                 'CanDelete' => $access === 'edit' && $this->canDelete($row),
                 'Events' => $this->eventsOf($id),
-                'Items' => $this->chips(array_slice($rows, 0, self::ITEMS_MAX)),
+                'Items' => $this->chips(array_slice($rows, 0, self::ITEMS_MAX), $k, $p, $now),
                 'Counts' => $counts,
                 'ChannelMix' => $mix,
                 'Gaps' => $gaps,
@@ -502,7 +524,9 @@ class ImpPlanCampaign
      * Need view. [k,p]'s campaigns: running first (soonest start), then
      * upcoming (soonest start), then ended (latest end first). → Campaigns:
      * [{CampaignId, Name, Goal, StartDate, EndDate, Color, OwnerPersona,
-     * Counts, State ('upcoming'|'running'|'ended'), RetroDue}].
+     * Counts, State ('upcoming'|'running'|'ended'), RetroDue}]. Counts
+     * follow get(): a private item the actor can't open counts only in
+     * Planned.
      */
     public function listing(int $k, int $p, ?string $nowUtc = null): array
     {
@@ -519,18 +543,26 @@ class ImpPlanCampaign
         if ($rows === []) {
             return $this->ok(['Campaigns' => []]);
         }
+        // As in get(): a private item the actor can't open counts only in Planned.
+        $team = $this->canSee(['is_private' => 1, 'created_by' => 0, 'assignee_id' => 0, 'kingdom_id' => $k, 'park_id' => $p]);
         $counts = [];
         foreach ($this->rows(
-            "SELECT imp_plan_campaign_id, status, COUNT(*) AS n FROM {$px}imp_plan_item
+            "SELECT imp_plan_campaign_id, status,
+                    (is_private = 1 AND created_by <> :ua AND assignee_id <> :ub) AS hidden,
+                    COUNT(*) AS n
+               FROM {$px}imp_plan_item
               WHERE kingdom_id = :k AND park_id = :p AND imp_plan_campaign_id > 0
-              GROUP BY imp_plan_campaign_id, status",
-            ['k' => $k, 'p' => $p]
+              GROUP BY imp_plan_campaign_id, status, hidden",
+            ['k' => $k, 'p' => $p, 'ua' => $this->actor, 'ub' => $this->actor]
         ) as $c) {
             $cid = (int) $c['imp_plan_campaign_id'];
             $counts[$cid] ??= ['Planned' => 0, 'Posted' => 0, 'Skipped' => 0, 'Open' => 0];
             $n = (int) $c['n'];
             $st = (string) $c['status'];
             $counts[$cid]['Planned'] += $n;
+            if (!$team && (int) $c['hidden'] === 1) {
+                continue;
+            }
             if (in_array($st, ImpPlanItem::LOCKED, true)) {
                 $counts[$cid]['Posted'] += $n;
             } elseif ($st === 'skipped') {
@@ -1074,48 +1106,85 @@ class ImpPlanCampaign
         return $out;
     }
 
-    /** Item chips for the campaign page; a private item the actor can't open is {Private, Date}. */
-    private function chips(array $rows): array
+    /**
+     * Item chips of [k,p] for the campaign page: the §5.3 chip, with the same
+     * keys and meanings as ImpPlanItem's calendar chips (kept in step with
+     * ImpPlanItem::chips, which is private to that class). PastDue is
+     * measured against $now (UTC 'Y-m-d H:i:s'). A private item the actor
+     * can't open is the reduced chip {Private, Date, Token, ScopeName}.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function chips(array $rows, int $k, int $p, string $now): array
     {
         if ($rows === []) {
             return [];
         }
         $px = DB_PREFIX;
         $ids = implode(',', array_map(static fn (array $r): int => (int) $r['imp_plan_item_id'], $rows));
-        $platforms = [];
+        $channels = [];
         foreach ($this->rows(
-            "SELECT ic.imp_plan_item_id, c.platform
+            "SELECT ic.imp_plan_item_id, c.platform, c.name
                FROM {$px}imp_plan_item_channel ic
                JOIN {$px}imp_plan_channel c ON c.imp_plan_channel_id = ic.imp_plan_channel_id
               WHERE ic.imp_plan_item_id IN ({$ids})
               ORDER BY c.sort_order, c.name, c.imp_plan_channel_id"
         ) as $c) {
-            $platforms[(int) $c['imp_plan_item_id']][(string) $c['platform']] = true;
+            $channels[(int) $c['imp_plan_item_id']][] = [(string) $c['platform'], (string) $c['name']];
         }
+        // An image counts when it is not gone and every library photo it
+        // places is still active (a removed or hidden photo is not usable).
+        $images = [];
+        foreach ($this->rows(
+            "SELECT a.imp_plan_item_id, a.imp_plan_asset_id FROM {$px}imp_plan_asset a
+              WHERE a.imp_plan_item_id IN ({$ids}) AND a.kind = 'image' AND a.gone = 0
+                AND NOT EXISTS (SELECT 1 FROM {$px}imp_plan_asset_photo ap
+                                  LEFT JOIN {$px}imp_photo ph ON ph.imp_photo_id = ap.imp_photo_id
+                                 WHERE ap.imp_plan_asset_id = a.imp_plan_asset_id
+                                   AND (ph.imp_photo_id IS NULL OR ph.status <> 'active'))"
+        ) as $a) {
+            $images[(int) $a['imp_plan_item_id']] = true;
+        }
+        $token = ImpAccess::scopeToken($k, $p);
+        $scopeName = $this->scopeName($k, $p);
         $personas = [];
         $out = [];
         foreach ($rows as $r) {
+            $id = (int) $r['imp_plan_item_id'];
             if (!$this->canSee($r)) {
-                $out[] = ['Private' => true, 'Date' => (string) $r['plan_date']];
+                $out[] = ['Private' => true, 'Date' => (string) $r['plan_date'], 'Token' => $token, 'ScopeName' => $scopeName];
                 continue;
             }
-            $id = (int) $r['imp_plan_item_id'];
             $assignee = (int) $r['assignee_id'];
             if ($assignee > 0 && !isset($personas[$assignee])) {
                 $personas[$assignee] = $this->personaOf($assignee);
             }
+            $status = (string) $r['status'];
             $out[] = [
                 'ItemId' => $id,
+                'Token' => $token,
+                'ScopeName' => $scopeName,
                 'Type' => (string) $r['type'],
                 'Title' => (string) $r['title'],
-                'Status' => (string) $r['status'],
+                'Status' => $status,
                 'Date' => (string) $r['plan_date'],
                 'HasTime' => (int) $r['has_time'] === 1,
                 'Time' => (int) $r['has_time'] === 1 ? substr((string) $r['plan_time'], 0, 5) : '',
+                'Tz' => (string) $r['tz'],
+                'DueUtc' => (string) $r['due_utc'],
+                'OverdueUtc' => (string) $r['overdue_utc'],
+                'PastDue' => in_array($status, ImpPlanItem::OPEN, true) && $now >= (string) $r['overdue_utc'],
                 'AssigneeId' => $assignee,
                 'AssigneePersona' => $assignee > 0 ? $personas[$assignee] : '',
-                'Platforms' => array_keys($platforms[$id] ?? []),
+                'Mine' => $assignee > 0 && $assignee === $this->actor,
+                'CampaignId' => (int) $r['imp_plan_campaign_id'],
+                'EventDetailId' => (int) $r['event_calendardetail_id'],
+                'Platforms' => array_values(array_unique(array_column($channels[$id] ?? [], 0))),
+                'ChannelNames' => array_column($channels[$id] ?? [], 1),
+                'HasImage' => isset($images[$id]),
                 'Private' => (int) $r['is_private'] === 1,
+                'AskShare' => (int) $r['ask_share'] === 1,
+                'SourceItemId' => (int) $r['source_item_id'],
             ];
         }
         return $out;
