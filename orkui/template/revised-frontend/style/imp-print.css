@@ -579,6 +579,8 @@ html[data-theme="dark"] .impp-dl .impp-dl-done-h {
 }
 .imp-root a.impp-dname-text:hover { text-decoration: underline; }
 .imp-root a.impp-dname-text:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: 2px; border-radius: 2px; }
+/* Not a repeat of the rule above: the global dark `a:hover` tint (orkui.css, 0,2,2)
+   outranks it on hover; this keeps the name in text colour in dark mode. */
 html[data-theme="dark"] .imp-root a.impp-dname-text { color: var(--ork-text); }
 .impp-col-when, .impp-col-size { white-space: nowrap; }
 

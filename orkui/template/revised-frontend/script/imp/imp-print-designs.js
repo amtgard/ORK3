@@ -14,6 +14,8 @@
  *      nextOf(reply) -> {detailId, start} | null
  *      dateText('2027-06-19[ hh:mm:ss]') -> 'Saturday, June 19, 2027' ('' when it isn't a date)
  *      nextOptionText(start), deleteText(name)   the inline rows' words
+ *      copyKeptText(name)   the status line when a duplicate row closes
+ *          without opening the copy (the copy is already saved)
  *      thumbPhotoId(doc) -> the first placed photo's id, or 0
  *
  * 2. The page (browser only, when #imppd-root is present): the DataTable
@@ -86,6 +88,10 @@
         return 'Delete “' + String(name == null ? '' : name) + '”? It leaves the Designs list for everyone.';
     }
 
+    function copyKeptText(name) {
+        return 'A copy of “' + String(name == null ? '' : name) + '” is saved. Reload the page to see it in the list.';
+    }
+
     function thumbPhotoId(doc) {
         if (!isObj(doc) || !Array.isArray(doc.photos) || !doc.photos.length || !isObj(doc.photos[0])) return 0;
         return posInt(doc.photos[0].id);
@@ -98,6 +104,7 @@
         dateText: dateText,
         nextOptionText: nextOptionText,
         deleteText: deleteText,
+        copyKeptText: copyKeptText,
         thumbPhotoId: thumbPhotoId
     };
 });
@@ -323,11 +330,12 @@
 
     // ---- one inline row under a row ----
 
-    var open = null;   // {tr, opener, row (DataTables row) | null, child (the inline <tr>)}
+    var open = null;   // {tr, opener, row (DataTables row) | null, child (the inline <tr>), onClose?}
     function closeRow(refocus) {
         if (!open) return;
         var was = open;
         open = null;
+        if (typeof was.onClose === 'function') was.onClose();
         if (was.row) was.row.child.remove();
         else if (was.child && was.child.parentNode) was.child.parentNode.removeChild(was.child);
         was.tr.classList.remove('imp-has-child');
@@ -458,6 +466,10 @@
             if (!next) { go(studioUrl(plain)); return; }
             var form = openRow(tr, btn, 'imppd-dup-tpl');
             if (!form) { go(studioUrl(plain)); return; }
+            // The copy is already saved: however this row closes without opening
+            // it (Escape, Duplicate again, another row's action, a redraw), say so,
+            // so nobody duplicates again thinking nothing happened.
+            open.onClose = function () { say(statusEl, DC.copyKeptText(d.Name)); };
             var saved = form.querySelector('[data-fill="saved"]');
             if (saved) saved.textContent = 'A copy of “' + String(d.Name || '') + '” is saved here.';
             var box = form.querySelector('[data-fill="next"]');

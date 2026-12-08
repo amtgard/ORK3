@@ -54,6 +54,11 @@ test('the delete question names the design', () => {
   assert.equal(D.deleteText('Spring War poster'), 'Delete “Spring War poster”? It leaves the Designs list for everyone.');
 });
 
+test('a duplicate row closed without opening the copy says the copy is kept', () => {
+  assert.equal(D.copyKeptText('Spring War poster'), 'A copy of “Spring War poster” is saved. Reload the page to see it in the list.');
+  assert.equal(D.copyKeptText(null), 'A copy of “” is saved. Reload the page to see it in the list.');
+});
+
 test('the photo a thumbnail needs is the doc’s first photo id', () => {
   assert.equal(D.thumbPhotoId({ photos: [{ id: 44, fx: 0.5 }, { id: 45 }] }), 44);
   assert.equal(D.thumbPhotoId({ photos: [] }), 0);
