@@ -3,8 +3,10 @@
  *
  * Search + filters -> ImpAjax/search, a thumbnail grid paged by "Load more",
  * and an inline detail panel (ImpAjax/photo) that opens under the clicked
- * tile's row. The panel carries Make a post, Edit, Request share up, Report
- * and (managers) Take down, each as an inline form. "My reports" in the
+ * tile's row. The panel carries Make a post, Edit, Request share up, Report,
+ * and for managers of one of the photo's placements (and ORK admins) Correct
+ * credit and Take down (optionally on behalf of someone outside the ORK), each
+ * as an inline form. Officers who only see a photo from below get Report. "My reports" in the
  * header lists ImpAjax/myreports.
  *
  * Reads window.ImpConfig {uir, csrf, scope, scopeName, role, isAdmin,
@@ -358,7 +360,6 @@
         var p = d.photo;
         var history = d.history || [];
         var hidden = p.Status === 'hidden';
-        var isMgr = C.role === 'manager' || !!p.CanManage;
         var pending = history.filter(function (h) { return h.Status === 'pending'; })[0];
 
         var media = hidden
@@ -383,7 +384,11 @@
             }
         }
         actions += '<button type="button" class="imp-btn imp-btn-secondary" data-act="report"><i class="fas fa-flag" aria-hidden="true"></i>Report</button>';
-        if (isMgr) {
+        // The server's rule (ImpPhoto::canTakeDown): managers of a placement and ORK admins.
+        if (p.CanCorrectCredit) {
+            actions += '<button type="button" class="imp-btn imp-btn-secondary" data-act="credit"><i class="fas fa-signature" aria-hidden="true"></i>Correct credit</button>';
+        }
+        if (p.CanTakeDown) {
             actions += '<button type="button" class="imp-btn imp-btn-danger-quiet" data-act="takedown"><i class="fas fa-ban" aria-hidden="true"></i>Take down</button>';
         }
 
@@ -480,7 +485,9 @@
             + '<textarea class="imp-textarea" id="imp-edit-desc" maxlength="2000">' + esc(p.Description) + '</textarea></div>'
             + '<div class="imp-field"><label class="imp-label" for="imp-edit-tags">Tags</label>'
             + '<input type="text" id="imp-edit-tags" placeholder="Type a tag, then Enter"></div>'
-            + '<p class="imp-hint">The credit and the release choice are fixed at upload. To change them, the photo has to be taken down and uploaded again.</p>'
+            + '<p class="imp-hint">' + (p.CanCorrectCredit
+                ? 'The release choice is fixed at upload. A wrong photographer name can be fixed with Correct credit.'
+                : 'The credit and the release choice are fixed at upload. If the photographer’s name is wrong, ask an officer of the group that owns the photo to correct it.') + '</p>'
             + '<div class="imp-msg imp-msg-error" role="alert" hidden></div>'
             + '<div class="imp-form-actions"><button type="submit" class="imp-btn imp-btn-primary">Save changes</button>'
             + '<button type="button" class="imp-btn imp-btn-secondary" data-act="cancel">Cancel</button></div>'
@@ -577,7 +584,79 @@
         if (first) first.focus();
     }
 
-    // ---- Take down (managers) ----
+    // ---- Correct credit (placement managers, ORK admins) ----
+    function openCredit(btn) {
+        var p = panelData.photo;
+        var slot = formSlot();
+        slot.innerHTML = '<form class="imp-inline-form" novalidate>'
+            + '<h3>Correct the photographer’s credit</h3>'
+            + '<div class="imp-field"><label class="imp-label" for="imp-cr-credit">Photographer’s name or handle</label>'
+            + '<input class="imp-input" id="imp-cr-credit" maxlength="120" required value="' + esc(p.Credit) + '"></div>'
+            + '<div class="imp-field"><label class="imp-label" for="imp-cr-reason">Why it’s changing <span class="imp-label-opt">(required)</span></label>'
+            + '<textarea class="imp-textarea" id="imp-cr-reason" maxlength="500" required placeholder="For example: the photographer asked to be credited by their persona"></textarea>'
+            + '<p class="imp-hint">Every post made from now on shows the new credit. '
+            + (p.CreditRequired ? 'Credit stays required: that choice can’t change. ' : '')
+            + 'The old and new names are kept with your name and the time.</p></div>'
+            + '<div class="imp-msg imp-msg-error" role="alert" hidden></div>'
+            + '<div class="imp-form-actions"><button type="submit" class="imp-btn imp-btn-primary" disabled>Save credit</button>'
+            + '<button type="button" class="imp-btn imp-btn-secondary" data-act="cancel">Cancel</button></div>'
+            + '</form>';
+        var form = slot.querySelector('form');
+        var submit = form.querySelector('[type="submit"]');
+        var credit = form.querySelector('#imp-cr-credit');
+        var why = form.querySelector('#imp-cr-reason');
+        function sync() {
+            submit.disabled = !credit.value.trim() || credit.value.trim() === p.Credit || !why.value.trim();
+        }
+        credit.addEventListener('input', sync);
+        why.addEventListener('input', sync);
+        form.addEventListener('submit', function (e) {
+            e.preventDefault();
+            if (submit.disabled) return;
+            busy(submit, true, 'Saving…');
+            Api.post('creditcorrect', { photo_id: p.PhotoId, credit: credit.value.trim(), reason: why.value.trim() }).then(function (d) {
+                return loadPanel(false).then(function () { panelStatus('Credit corrected: Photo: ' + d.credit); });
+            }, function (err) {
+                busy(submit, false);
+                sync();
+                formError(form, err.message);
+            });
+        });
+        btn.setAttribute('aria-expanded', 'true');
+        credit.focus();
+        credit.select();
+    }
+
+    /**
+     * Flatpickr (human-readable date, ISO value) for the "request arrived" date.
+     * The library page doesn't load it, so it loads on first use; until then,
+     * or if it can't load, the field takes YYYY-MM-DD and the server checks it.
+     */
+    var fpLoading = null;
+    function withFlatpickr() {
+        if (window.flatpickr) return Promise.resolve(window.flatpickr);
+        if (!fpLoading) {
+            fpLoading = new Promise(function (resolve, reject) {
+                var css = document.createElement('link');
+                css.rel = 'stylesheet';
+                css.href = 'https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css';
+                document.head.appendChild(css);
+                var js = document.createElement('script');
+                js.src = 'https://cdn.jsdelivr.net/npm/flatpickr';
+                js.onload = function () { window.flatpickr ? resolve(window.flatpickr) : reject(new Error('flatpickr')); };
+                js.onerror = function () { fpLoading = null; reject(new Error('flatpickr')); };
+                document.head.appendChild(js);
+            });
+        }
+        return fpLoading;
+    }
+
+    function today() {
+        var d = new Date();
+        return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
+
+    // ---- Take down (placement managers, ORK admins) ----
     function openTakedown(btn) {
         var p = panelData.photo;
         var slot = formSlot();
@@ -588,6 +667,16 @@
             + '<div class="imp-field"><label class="imp-label" for="imp-td-note">Note <span class="imp-label-opt" data-opt>(optional)</span></label>'
             + '<textarea class="imp-textarea" id="imp-td-note" maxlength="500" placeholder="Who asked, or what you saw"></textarea>'
             + '<p class="imp-hint">Kept with the takedown record, with your name and the time.</p></div>'
+            + '<label class="imp-check"><input type="checkbox" id="imp-td-behalf"><span>On behalf of someone outside the ORK '
+            + '(the photographer, a person in the photo, a parent)</span></label>'
+            + '<fieldset class="imp-td-behalf" hidden><legend class="imp-label">Who asked</legend>'
+            + '<div class="imp-field"><label class="imp-label" for="imp-td-rname">Their name <span class="imp-label-opt">(required)</span></label>'
+            + '<input class="imp-input" id="imp-td-rname" maxlength="120" autocomplete="off"></div>'
+            + '<div class="imp-field"><label class="imp-label" for="imp-td-rcontact">How to reach them <span class="imp-label-opt">(optional)</span></label>'
+            + '<input class="imp-input" id="imp-td-rcontact" maxlength="200" autocomplete="off" placeholder="Email or phone"></div>'
+            + '<div class="imp-field"><label class="imp-label" for="imp-td-rdate">When the request arrived</label>'
+            + '<input class="imp-input" id="imp-td-rdate" inputmode="numeric" placeholder="YYYY-MM-DD" value="' + today() + '"></div>'
+            + '<p class="imp-hint">Kept with the takedown record, so the response time can be checked later.</p></fieldset>'
             + '<div class="imp-msg imp-msg-error" role="alert" hidden></div>'
             + '<div class="imp-form-actions" data-step="ask"><button type="submit" class="imp-btn imp-btn-danger-quiet" disabled>'
             + '<i class="fas fa-ban" aria-hidden="true"></i>Take down</button>'
@@ -601,13 +690,40 @@
         var note = form.querySelector('#imp-td-note');
         var ask = form.querySelector('[data-step="ask"]');
         var confirmBox = form.querySelector('[data-step="confirm"]');
+        var behalf = form.querySelector('#imp-td-behalf');
+        var behalfBox = form.querySelector('.imp-td-behalf');
+        var rName = form.querySelector('#imp-td-rname');
+        var rContact = form.querySelector('#imp-td-rcontact');
+        var rDate = form.querySelector('#imp-td-rdate');
+        var datePicker = null;
         function reason() { var r = form.querySelector('input[name="imp-td-reason"]:checked'); return r ? r.value : ''; }
         function sync() {
             var other = reason() === 'other';
             form.querySelector('[data-opt]').textContent = other ? '(required)' : '(optional)';
             note.required = other;
-            submit.disabled = !reason() || (other && !note.value.trim());
+            rName.required = behalf.checked;
+            submit.disabled = !reason() || (other && !note.value.trim()) || (behalf.checked && !rName.value.trim());
         }
+        behalf.addEventListener('change', function () {
+            behalfBox.hidden = !behalf.checked;
+            if (behalf.checked) {
+                rName.focus();
+                if (!datePicker) {
+                    withFlatpickr().then(function (fp) {
+                        if (datePicker || !rDate.isConnected) return;
+                        datePicker = fp(rDate, {
+                            altInput: true, altFormat: 'F j, Y', dateFormat: 'Y-m-d',
+                            maxDate: 'today', defaultDate: rDate.value || today(), allowInput: false
+                        });
+                        if (datePicker.altInput) datePicker.altInput.id = 'imp-td-rdate-alt';
+                        var lab = form.querySelector('label[for="imp-td-rdate"]');
+                        if (lab && datePicker.altInput) lab.setAttribute('for', 'imp-td-rdate-alt');
+                    }, function () { /* the plain YYYY-MM-DD field stays */ });
+                }
+            }
+            sync();
+        });
+        rName.addEventListener('input', sync);
         function step(confirming) {
             ask.hidden = confirming;
             confirmBox.hidden = !confirming;
@@ -627,8 +743,14 @@
             if (b.getAttribute('data-act') !== 'confirm') return;
             var r = reason();
             var n = note.value.trim();
+            var fields = { photo_id: p.PhotoId, reason: r, note: n };
+            if (behalf.checked) {
+                fields.requester_name = rName.value.trim();
+                fields.requester_contact = rContact.value.trim();
+                fields.received_at = rDate.value.trim();
+            }
             busy(b, true, 'Taking down…');
-            Api.post('takedowndirect', { photo_id: p.PhotoId, reason: r, note: n }).then(function () {
+            Api.post('takedowndirect', fields).then(function () {
                 dropPhoto(p.PhotoId, '“' + p.Title + '” was taken down. It is gone from every group’s library.');
             }, function (err) {
                 busy(b, false);
@@ -641,7 +763,7 @@
         if (first) first.focus();
     }
 
-    var openers = { edit: openEdit, report: openReport, takedown: openTakedown };
+    var openers = { edit: openEdit, report: openReport, credit: openCredit, takedown: openTakedown };
 
     grid.addEventListener('click', function (e) {
         var b = e.target.closest ? e.target.closest('button, a') : null;

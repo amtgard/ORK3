@@ -291,7 +291,16 @@
 
     function creditHint() {
         var v = els.credit.value.trim();
-        els.creditHint.textContent = v ? 'Posts show it as “Photo: ' + v + '”.' : '';
+        if (v) {
+            els.creditHint.textContent = 'Posts show it as “Photo: ' + v + '”.';
+        } else if (radio('imp-who') === '1') {
+            // The server fills a blank credit from the uploader's ORK persona: say so before they submit.
+            els.creditHint.textContent = C.persona
+                ? 'Left blank, posts show your ORK persona: “Photo: ' + C.persona + '”. Type another name or handle to use that instead.'
+                : 'Left blank, posts show the name on your ORK account. Type a name or handle to use that instead.';
+        } else {
+            els.creditHint.textContent = '';
+        }
     }
 
     function onWho() {

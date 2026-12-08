@@ -55,6 +55,9 @@ $relCss   = static fn (string $rel): string => HTTP_TEMPLATE . $rel . '?v=' . fi
             <article class="imp-doc">
                 <p class="imp-doc-meta">Release version <?= $relH($ReleaseVersion ?? '') ?>.
                     Each photo stays under the version it was uploaded with.</p>
+                <?php /* PLACEHOLDER: the takedown role address is set before launch (docs/imp-deploy.md §0). */ ?>
+                <p class="imp-doc-meta">To ask for a photo to be taken down, write to
+                    <strong>[takedown contact address — set before launch]</strong>. You don't need an ORK account.</p>
                 <div class="imp-md"><?= $relHtml ?></div>
             </article>
         </div>

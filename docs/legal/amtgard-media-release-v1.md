@@ -73,6 +73,7 @@ The Photographer keeps the copyright. This release is non-exclusive: the Photogr
 
 - Amtgard may remove a photo from the library at any time, for any reason.
 - You, the Photographer, or a person shown in the photo may ask for it to be taken down. Once a photo is removed, Amtgard will stop offering it for new uses.
+- To ask for a takedown, write to **[takedown contact address — set before launch]**. You don't need an ORK account. Say which photo you mean and why. A parent or guardian may ask for a photo of their child. Members with access to the library can also use **Report** on the photo itself.
 - Amtgard isn't required to recall uses already published before the removal. [COUNSEL: confirm whether a person withdrawing consent should trigger a best-effort request that groups delete existing posts.]
 
 ## 10. No payment
