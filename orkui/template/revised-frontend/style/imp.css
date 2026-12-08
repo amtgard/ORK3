@@ -1902,8 +1902,8 @@ html[data-theme="dark"] .imp-layout-icon { color: var(--imp-focus); }
     cursor: pointer;
 }
 .imp-size-tb:hover { background: var(--ork-surface-hover); color: var(--ork-text); }
-.imp-size-tb[aria-pressed="true"] { border-color: var(--imp-btn-bg); color: var(--ork-text); }
-html[data-theme="dark"] .imp-size-tb[aria-pressed="true"] { border-color: var(--imp-focus); }
+.imp-size-tb[aria-current="true"] { border-color: var(--imp-btn-bg); color: var(--ork-text); }
+html[data-theme="dark"] .imp-size-tb[aria-current="true"] { border-color: var(--imp-focus); }
 .imp-size-tb:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: 2px; }
 .imp-size-tb-frame { position: relative; display: block; line-height: 0; }
 .imp-size-tb canvas { display: block; border-radius: 3px; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25); }
@@ -1962,6 +1962,7 @@ html[data-theme="dark"] .imp-sw[aria-pressed="true"] { box-shadow: 0 0 0 2px var
 }
 .imp-tinct-warn[hidden] { display: none; }
 .imp-tinct-warn i { margin-top: 2px; }
+.imp-tinct-warn + .imp-tinct-warn { margin-top: -4px; }
 
 #theme_container .imp-root .imp-alt-text {
     display: block;

@@ -71,7 +71,7 @@ $impConfig = [
         <section class="imp-stage" aria-label="Post">
             <div class="imp-msg imp-msg-error" id="imp-studio-error" role="alert" hidden></div>
 
-            <div class="imp-stage-bar" id="imp-stage-bar" role="toolbar" aria-label="Edit history" hidden>
+            <div class="imp-stage-bar" id="imp-stage-bar" role="group" aria-label="Edit history" hidden>
                 <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm" id="imp-undo" aria-keyshortcuts="Control+Z Meta+Z" data-tip="Undo (Ctrl or Cmd + Z)" disabled><i class="fas fa-rotate-left" aria-hidden="true"></i><span>Undo</span></button>
                 <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm" id="imp-redo" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z" data-tip="Redo (Shift + Ctrl or Cmd + Z)" disabled><i class="fas fa-rotate-right" aria-hidden="true"></i><span>Redo</span></button>
                 <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm" id="imp-reset-all" data-tip="Every size back to the defaults. Undo brings it back."><i class="fas fa-arrows-rotate" aria-hidden="true"></i><span>Reset all</span></button>
@@ -367,6 +367,7 @@ $impConfig = [
                             </div>
                         </fieldset>
                         <p class="imp-tinct-warn" id="imp-tinct-warn" role="status" hidden></p>
+                        <p class="imp-tinct-warn" id="imp-shield-note" role="status" hidden></p>
                         <button type="button" class="imp-btn imp-btn-secondary imp-pop-reset" id="imp-color-reset">Back to navy</button>
                     </div>
                 </div>

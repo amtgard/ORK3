@@ -205,26 +205,51 @@
 
     // draw() calls checkpoint(): a doc that differs from the last snapshot is
     // one step. Handlers that fire continuously (drags, sliders, typing) mark
-    // a key first, so the burst folds into one step; pointer up seals it.
+    // a key first, so the burst folds into one step; pointer up / slider
+    // release seals it once that last change has been drawn (sealSoon).
+    // The size being viewed is not part of a snapshot: switching sizes is
+    // never a step and never clears redo. A restored step that changed
+    // another size's crop, fit or layout switches to that size.
     var hist = Core.createHistory({ limit: 100, window: 900 });
     var histJSON = null;
     var histKey = null;
+    var sealPending = false;
+    var renderJSON = null;   // the snapshot without the alt text: what an export depends on
     function mark(key) { histKey = key; }
+    function snapshot() {
+        var d = {};
+        Object.keys(S.doc).forEach(function (k) { if (k !== 'size') d[k] = S.doc[k]; });
+        return JSON.stringify(d);
+    }
+    function renderPart(json) {
+        var d = JSON.parse(json);
+        delete d.alt;
+        return JSON.stringify(d);
+    }
+    function sealSoon() {
+        if (rafId || lookTimer) sealPending = true; else hist.seal();
+    }
     function checkpoint() {
         if (S.editing) return;   // the title editor is one step, taken when it closes
-        var j = JSON.stringify(S.doc);
-        if (histJSON !== null && j !== histJSON) {
-            hist.record(histJSON, j, histKey, Date.now());
-            invalidateShare();
+        var j = snapshot();
+        if (histJSON !== null && j !== histJSON) hist.record(histJSON, j, histKey, Date.now());
+        if (histJSON === null || j !== histJSON) {
+            // Only a change to what is drawn makes a rendered share file stale.
+            var r = renderPart(j);
+            if (renderJSON !== null && r !== renderJSON) invalidateShare();
+            renderJSON = r;
         }
         histJSON = j;
         histKey = null;
+        if (sealPending) { hist.seal(); sealPending = false; }
         syncHistoryButtons();
     }
     function historyBaseline() {
         hist.clear();
-        histJSON = JSON.stringify(S.doc);
+        histJSON = snapshot();
+        renderJSON = renderPart(histJSON);
         histKey = null;
+        sealPending = false;
         syncHistoryButtons();
     }
     function syncHistoryButtons() {
@@ -232,14 +257,32 @@
         if (els.redo) els.redo.disabled = !S.photo || !hist.canRedo();
         if (els.resetAll) els.resetAll.disabled = !S.photo;
     }
+    // The size a step changed (its crop, fit or own layout), preferring the
+    // one in view.
+    function touchedSize(a, b) {
+        var hit = [];
+        SIZE_KEYS.forEach(function (k) {
+            var same = ['crops', 'fits', 'layouts'].every(function (f) {
+                return JSON.stringify((a[f] || {})[k] || null) === JSON.stringify((b[f] || {})[k] || null);
+            });
+            if (!same) hit.push(k);
+        });
+        return !hit.length || hit.indexOf(S.doc.size) >= 0 ? S.doc.size : hit[0];
+    }
     function docRestore(json, msg) {
+        var d = JSON.parse(json);
+        d.size = touchedSize(S.doc, d);
+        var moved = d.size !== S.doc.size;
+        var r = renderPart(json);
+        if (moved || r !== renderJSON) invalidateShare();
+        renderJSON = r;
         histJSON = json;
-        S.doc = JSON.parse(json);
+        S.doc = d;
         syncControls();
         rebuildLooked();
         if (S.photo) { fitCanvas(); draw(); }
         loadFont(S.doc.font).then(function () { if (S.photo) draw(); });
-        say(msg);
+        say(msg + (moved ? ' Showing ' + size().label + '.' : ''));
     }
     function undo() {
         if (!S.photo) return;
@@ -442,8 +485,11 @@
             var d = x.getImageData(0, 0, c.width, c.height).data;
             b.palette = Core.extractPalette(d, 5);
             b.flat = Core.isFlatArt(d);
+            // The edge colour, for the "shield blends into the band" check.
+            b.rim = b.opaque ? null : Core.rimColor(d, c.width, c.height, 2);
         } catch (e) {
             b.palette = [];
+            b.rim = null;
         }
     }
 
@@ -470,7 +516,6 @@
     }
 
     function rebuildLooked() {
-        orientCache = [];
         if (!S.display) { S.looked = null; return; }
         var w = S.display.naturalWidth, h = S.display.naturalHeight;
         var c = S.looked && S.looked.width === w && S.looked.height === h ? S.looked : document.createElement('canvas');
@@ -484,6 +529,7 @@
             x.putImageData(data, 0, 0);
         }
         S.looked = c;
+        lookedVer++;
     }
 
     // ---- photo fit and orientation (per size) ----
@@ -508,26 +554,25 @@
         var p = Core.orientFocal(S.photo.FocalX, S.photo.FocalY, f.rot, f.flip);
         return { w: d.w, h: d.h, fx: p.x, fy: p.y };
     }
-    // A source (the looked display canvas or the master) turned and flipped
-    // for a size; cached per source and orientation.
-    var orientCache = [];
-    function orientedSrc(src, f) {
-        if (!f.rot && !f.flip) return src;
-        for (var i = 0; i < orientCache.length; i++) {
-            var e = orientCache[i];
-            if (e.src === src && e.rot === f.rot && e.flip === f.flip) return e.canvas;
+    // Draws a rect of the photo as a size sees it (turned and flipped) into
+    // the destination rect D: the matching rect of the unturned source
+    // (ImpCore.unorientRect), drawn under the turn/flip transform. No turned
+    // copy of the source is ever made (a master-size canvas would pass iOS's
+    // canvas limit). r: oriented photo pixels; scale: source px per photo px.
+    function drawOriented(c, src, r, scale, f, D) {
+        if (!f.rot && !f.flip) {
+            c.drawImage(src, r.x * scale, r.y * scale, r.w * scale, r.h * scale, D.x, D.y, D.w, D.h);
+            return;
         }
-        var w = src.naturalWidth || src.width, h = src.naturalHeight || src.height;
-        var d = Core.orientDims(w, h, f.rot);
-        var c = document.createElement('canvas');
-        c.width = d.w; c.height = d.h;
-        var x = c.getContext('2d');
-        if (f.flip) { x.translate(d.w, 0); x.scale(-1, 1); }
-        if (f.rot === 90) { x.translate(d.w, 0); x.rotate(Math.PI / 2); } else if (f.rot === 180) { x.translate(d.w, d.h); x.rotate(Math.PI); } else if (f.rot === 270) { x.translate(0, d.h); x.rotate(-Math.PI / 2); }
-        x.drawImage(src, 0, 0);
-        orientCache.push({ src: src, rot: f.rot, flip: f.flip, canvas: c });
-        if (orientCache.length > 6) orientCache.shift();
-        return c;
+        var o = Core.unorientRect(r, S.photo.Width, S.photo.Height, f.rot, f.flip);
+        var q = f.rot === 90 || f.rot === 270;
+        var dw = q ? D.h : D.w, dh = q ? D.w : D.h;
+        c.save();
+        c.translate(D.x + D.w / 2, D.y + D.h / 2);
+        if (f.flip) c.scale(-1, 1);
+        if (f.rot) c.rotate(f.rot * Math.PI / 180);
+        c.drawImage(src, o.x * scale, o.y * scale, o.w * scale, o.h * scale, -dw / 2, -dh / 2, dw, dh);
+        c.restore();
     }
     // The legibility scrim: Auto puts it at the bottom on the frameless layouts.
     function scrimMode(key) {
@@ -690,36 +735,39 @@
     // blur of it (blur) or the banner colour (solid, painted under it by
     // paintSolid after the look). The crop is left as it was.
     var blurCanvas = null;
-    function softDraw(c, src, sc, scale, R) {
+    function softDraw(c, src, sc, scale, R, f) {
         var tw = Math.max(8, Math.round(R.w / 28)), th = Math.max(8, Math.round(R.h / 28));
         if (!blurCanvas) blurCanvas = document.createElement('canvas');
         blurCanvas.width = tw * 4; blurCanvas.height = th * 4;
         var b = blurCanvas.getContext('2d');
         b.imageSmoothingQuality = 'high';
-        b.drawImage(src, sc.x * scale, sc.y * scale, sc.w * scale, sc.h * scale, 0, 0, tw, th);
+        drawOriented(b, src, sc, scale, f, { x: 0, y: 0, w: tw, h: th });
         b.drawImage(blurCanvas, 0, 0, tw, th, 0, 0, tw * 4, th * 4);
         c.drawImage(blurCanvas, 0, 0, tw * 4, th * 4, R.x, R.y, R.w, R.h);
     }
     function drawPhoto(c, key, L, src, scale) {
         var R = L.photo, f = fitFor(key), o = od(key);
-        var s = orientedSrc(src, f);
+        L.fit = null;
         c.imageSmoothingEnabled = true;
         c.imageSmoothingQuality = 'high';
         if (L.blur || f.mode === 'fill') {
             var sc = Core.regionCrop(cropFor(key), L.W, L.H, R, { x: o.fx * o.w, y: o.fy * o.h });
-            if (L.blur) softDraw(c, s, sc, scale, R);
-            else c.drawImage(s, sc.x * scale, sc.y * scale, sc.w * scale, sc.h * scale, R.x, R.y, R.w, R.h);
+            if (L.blur) softDraw(c, src, sc, scale, R, f);
+            else drawOriented(c, src, sc, scale, f, R);
             return;
         }
         if (f.mode === 'blur') {
-            softDraw(c, s, Core.coverCrop(o.w, o.h, R), scale, R);
+            softDraw(c, src, Core.coverCrop(o.w, o.h, R), scale, R, f);
             c.save();
             c.fillStyle = 'rgba(0,0,0,0.18)';
             c.fillRect(R.x, R.y, R.w, R.h);
             c.restore();
         }
-        var P = Core.fitRect(o.w, o.h, R);
-        c.drawImage(s, 0, 0, o.w * scale, o.h * scale, P.x, P.y, P.w, P.h);
+        // The whole photo, clear of a band (ImpCore.fitArea).
+        var P = Core.fitRect(o.w, o.h, Core.fitArea(R, L.fills));
+        drawOriented(c, src, { x: 0, y: 0, w: o.w, h: o.h }, scale, f, P);
+        // With colour edges, text on the "photo" may sit on the colour (drawBlock).
+        if (f.mode === 'solid') L.fit = P;
     }
     function paintSolid(c, key, L) {
         if (L.blur || fitFor(key).mode !== 'solid') return;
@@ -736,7 +784,9 @@
         return g;
     }
     function drawOverlays(c, key, L) {
-        var R = L.photo, lk = S.doc.look;
+        // With colour edges only the fitted photo is photo: the colour (and
+        // the text set on it) is never greyed by the scrim or vignette.
+        var R = L.fit || L.photo, lk = S.doc.look;
         var v = Core.vignetteSpec(lk.vignette, R);
         if (v) {
             c.save();
@@ -786,9 +836,16 @@
         return { color: r.color, halo: kind === 'tint' || r.shadow ? halo : null };
     }
 
+    // A block's ink: text on the photo with the colour-edged "whole" fit may
+    // sit on the banner colour, so it takes that colour's readable ink
+    // (ImpCore.photoTextInk); everything else by what it is set on.
+    function blockInk(b, L) {
+        return b.ink === 'photo' ? Core.photoTextInk(b.box, L.fit || null, fillStops()) : inkFor(b.ink);
+    }
+
     function drawBlock(c, b, L, k, lines) {
         var f = fontByKey(S.doc.font);
-        var ink = inkFor(b.ink);
+        var ink = blockInk(b, L);
         lines = lines || b.lines;
         c.save();
         c.fillStyle = ink.color;
@@ -869,6 +926,14 @@
         // On a disc or plate the shadow belongs to the backing.
         badgeShadow(c, L, k, soft && b.backing !== 'disc' && b.backing !== 'plate');
         var a = b.art;
+        // A shield that blends into the fill under it gets a thin fimbriation.
+        var edge = badgeEdge(L);
+        if (edge && !S.badge.opaque) {
+            var ro = clamp(2.5 * L.s, 2, 3);
+            var fc = fimbriation(edge, a, k, ro);
+            c.drawImage(fc.canvas, a.x - fc.pad, a.y - fc.pad, a.w + 2 * fc.pad, a.h + 2 * fc.pad);
+            c.shadowColor = 'transparent';
+        }
         if (S.badge.opaque) {
             var rr = Math.min(a.w, a.h) * 0.14;
             roundRect(c, a.x, a.y, a.w, a.h, rr);
@@ -888,6 +953,44 @@
             c.drawImage(S.badge.img, a.x, a.y, a.w, a.h);
         }
         c.restore();
+    }
+
+    // Is the badge (no backing) on a fill it blends into? -> the edge colour
+    // (argent on a dark fill, sable on a light one) or null.
+    function badgeEdge(L) {
+        var b = L && L.badge;
+        if (!b || !S.badge || !S.badge.rim || b.backing !== 'none') return null;
+        var a = b.art, on = null;
+        L.fills.forEach(function (f) {
+            if (on || (f.kind !== 'band' && f.kind !== 'panel' && f.kind !== 'plate' && f.kind !== 'tint')) return;
+            if (a.x < f.x + f.w && f.x < a.x + a.w && a.y < f.y + f.h && f.y < a.y + a.h) on = f;
+        });
+        if (!on) return null;
+        var sep = Core.badgeSeparation(S.badge.rim, on.kind === 'tint' ? [hexOk(S.doc.fill.c1, NAVY)] : fillStops());
+        return sep.ok ? null : sep.edge;
+    }
+    // The fimbriation: the badge's alpha mask stamped at 8 offsets around a
+    // circle of ro output px, filled with the edge colour (source-in), made
+    // at device resolution and cached per badge, colour and size.
+    var fimbCache = { key: '', canvas: null, pad: 0 };
+    function fimbriation(edge, a, k, ro) {
+        var key = edge + '|' + Math.round(a.w * k) + 'x' + Math.round(a.h * k) + '|' + ro + '|' + k;
+        if (fimbCache.key === key && fimbCache.img === S.badge.img) return fimbCache;
+        var pr = Math.max(1, ro * k);
+        var aw = Math.max(1, Math.round(a.w * k)), ah = Math.max(1, Math.round(a.h * k)), pad = Math.ceil(pr) + 1;
+        var cv = document.createElement('canvas');
+        cv.width = aw + 2 * pad;
+        cv.height = ah + 2 * pad;
+        var x = cv.getContext('2d');
+        for (var i = 0; i < 8; i++) {
+            var t = i * Math.PI / 4;
+            x.drawImage(S.badge.img, pad + Math.cos(t) * pr, pad + Math.sin(t) * pr, aw, ah);
+        }
+        x.globalCompositeOperation = 'source-in';
+        x.fillStyle = edge;
+        x.fillRect(0, 0, cv.width, cv.height);
+        fimbCache = { key: key, img: S.badge.img, canvas: cv, pad: pad / k };
+        return fimbCache;
     }
 
     function borderColor() {
@@ -925,21 +1028,22 @@
     // Draws the frame over a photo already on the canvas: fills, the award
     // card's rule, the border, the date tile, the text, then the badge.
     function drawFrame(c, L, k, preview) {
-        // Fade into the photo: the band or panel feathers out past its edges.
+        // Fade into the photo: the band or panel feathers out toward the main
+        // photo area (eased); a sliver of photo on the other side is filled.
         if (S.doc.fill.mode === 'fade') {
             var c1 = hexOk(S.doc.fill.c1, NAVY), inner = L.border && !L.border.circle ? L.border.inner : 0;
             L.fills.forEach(function (f) {
                 if (f.kind !== 'band' && f.kind !== 'panel') return;
-                Core.fadeRects(f, L.W, L.H, inner).forEach(function (r) {
+                var fr = Core.fadeRects(f, L.W, L.H, inner);
+                c.save();
+                fr.solids.forEach(function (r) { c.fillStyle = c1; c.fillRect(r.x, r.y, r.w, r.h); });
+                fr.fades.forEach(function (r) {
                     var g = c.createLinearGradient(r.x0, r.y0, r.x1, r.y1);
-                    g.addColorStop(0, rgba(c1, 1));
-                    g.addColorStop(0.45, rgba(c1, 0.55));
-                    g.addColorStop(1, rgba(c1, 0));
-                    c.save();
+                    Core.FADE_STOPS.forEach(function (st) { g.addColorStop(st[0], rgba(c1, st[1])); });
                     c.fillStyle = g;
                     c.fillRect(r.x, r.y, r.w, r.h);
-                    c.restore();
                 });
+                c.restore();
             });
         }
         L.fills.forEach(function (f) {
@@ -1088,6 +1192,7 @@
         canvas.setAttribute('aria-label', 'Post preview, ' + z.label + ': ' + (S.doc.title || S.photo.Title || 'untitled')
             + (L.credit ? '. ' + L.credit.lines.join(' ') : ''));
         if (S.editing) placeEditor();
+        syncShieldNote(L);
         syncPhotoControls();
         syncAlt();
         scheduleSizes();
@@ -1204,7 +1309,7 @@
         if (!Object.keys(pointers).length) {
             gesture = null;
             canvas.classList.remove('is-dragging');
-            hist.seal();   // the next drag is its own step
+            sealSoon();   // the next drag is its own step
             if (g && g.kind === 'pan' && !g.moved && ev.type === 'pointerup' && Date.now() - g.t < 600) {
                 var h = hit(toOutput(ev));
                 if (h === 'badge') flipBadge();
@@ -1258,7 +1363,7 @@
         st.font = fontCss(f, L.title.px * sc);
         st.lineHeight = (L.title.lineH * sc) + 'px';
         st.textAlign = L.title.align;
-        st.color = inkFor(L.title.ink).color;
+        st.color = blockInk(L.title, L).color;
         st.caretColor = st.color;
     }
 
@@ -1547,7 +1652,7 @@
             if (d.rebuild) lookChanged(); else { updateToolValues(); redraw(); }
         });
         // A slider let go is the end of its step.
-        p.addEventListener('change', function (ev) { if (LOOK_SLIDERS[ev.target.id]) hist.seal(); });
+        p.addEventListener('change', function (ev) { if (LOOK_SLIDERS[ev.target.id]) sealSoon(); });
         $('imp-look-reset').addEventListener('click', function () {
             var keep = S.doc.look.tint;
             S.doc.look = newDoc().look;
@@ -1783,10 +1888,11 @@
     }
     function renderHeraldry() {
         var el = $('imp-heraldry'), h = $('imp-herald-h');
-        var pal = S.badge && S.badge.palette ? S.badge.palette : [];
+        var pal = S.badge && S.badge.palette ? Core.heraldrySwatches(S.badge.palette) : [];
         if (!el || !h) return;
-        el.innerHTML = pal.map(function (hex) {
-            return swatchHtml(hex, 'Your heraldry: ' + hex.toUpperCase() + ', near ' + Core.nearestTincture(hex).label.toLowerCase());
+        // Tuned for a banner (hue kept); the badge's raw colour is in the tooltip.
+        el.innerHTML = pal.map(function (sw) {
+            return swatchHtml(sw.hex, 'From your heraldry (' + sw.raw.toUpperCase() + '), near ' + Core.nearestTincture(sw.hex).label.toLowerCase());
         }).join('');
         el.hidden = h.hidden = !pal.length;
         syncSwatchPressed();
@@ -1797,18 +1903,26 @@
             b.setAttribute('aria-pressed', b.getAttribute('data-hex').toLowerCase() === c1 ? 'true' : 'false');
         });
     }
+    // The status regions are rewritten only when their words change, so a
+    // screen reader hears a warning once, not on every redraw.
+    function setNote(el, text) {
+        if (!el || el.getAttribute('data-text') === text) return;
+        el.setAttribute('data-text', text);
+        el.hidden = !text;
+        el.innerHTML = text ? '<i class="fas fa-triangle-exclamation" aria-hidden="true"></i><span>' + esc(text) + '</span>' : '';
+    }
     function syncTinctureWarn() {
-        var el = $('imp-tinct-warn');
-        if (!el) return;
         var r = Core.tinctureClash(fillStops());
-        el.hidden = !r.clash;
-        if (!r.clash) { el.textContent = ''; return; }
         var on = r.bad.map(function (b) { return b.hex.toUpperCase(); }).join(' and ');
-        el.innerHTML = '<i class="fas fa-triangle-exclamation" aria-hidden="true"></i><span>'
-            + (r.textMetal
-                ? 'White text on ' + esc(on) + ' is metal on metal: it breaks the rule of tincture and may be hard to read. A darker color fixes it.'
-                : 'Dark text on ' + esc(on) + ' is color on color: it breaks the rule of tincture and may be hard to read. A lighter or darker shade fixes it.')
-            + '</span>';
+        setNote($('imp-tinct-warn'), !r.clash ? '' : (r.textMetal
+            ? 'White text on ' + on + ' is metal on metal: it breaks the rule of tincture and may be hard to read. A darker color fixes it.'
+            : 'Dark text on ' + on + ' is color on color: it breaks the rule of tincture and may be hard to read. A lighter or darker shade fixes it.'));
+    }
+    function syncShieldNote(L) {
+        var edge = badgeEdge(L);
+        setNote($('imp-shield-note'), edge
+            ? 'Your shield blends into this color, so it has a thin ' + (edge === '#1b1b1b' ? 'black' : 'silver') + ' edge. Choose a backing to change it.'
+            : '');
     }
     function syncColorControls() {
         var f = S.doc.fill, p = pop('color');
@@ -1847,7 +1961,7 @@
         pop('color').addEventListener('change', function (ev) {
             if (ev.target.name === 'imp-fill') S.doc.fill.mode = ev.target.value;
             else if (ev.target.name === 'imp-dir') S.doc.fill.dir = ev.target.value;
-            else if (ev.target === c1 || ev.target === c2) { hist.seal(); return; }
+            else if (ev.target === c1 || ev.target === c2) { sealSoon(); return; }
             else return;
             syncColorControls();
             colorChanged();
@@ -1996,6 +2110,7 @@
     function switchSize(key) {
         if (!Core.SIZES[key]) return;
         if (S.editing) closeEditor(true);
+        if (key !== S.doc.size) invalidateShare();   // a rendered share file is for one size
         S.doc.size = key;
         var r = $('imp-size-list').querySelector('input[name="imp-size"][value="' + key + '"]');
         if (r) r.checked = true;
@@ -2009,7 +2124,11 @@
 
     // ---- preview strip: every size of the current group ----
 
-    var sizesTimer = 0;
+    // Each thumbnail is redrawn only when something it shows changed (its
+    // signature: the doc without the other sizes' crops, fits and layouts,
+    // plus the looked source, the badge and the font's state), one per
+    // animation frame, so a drag on one size redraws one thumbnail.
+    var sizesTimer = 0, sizesQueue = [], sizesRaf = 0, sizesSig = {}, lookedVer = 0;
     function scheduleSizes() {
         clearTimeout(sizesTimer);
         sizesTimer = setTimeout(renderSizes, gesture ? 260 : 80);
@@ -2020,6 +2139,18 @@
             return ISSUE_WORDS[i.role] + (i.kind === 'dropped' ? " doesn't fit and is left out" : ' is shortened to fit');
         }).join('; ');
     }
+    function sizeSig(key) {
+        var d = {};
+        Object.keys(S.doc).forEach(function (k) {
+            if (k === 'size' || k === 'alt' || k === 'crops' || k === 'fits' || k === 'layouts') return;
+            d[k] = S.doc[k];
+        });
+        d.crop = S.doc.crops[key] || null;
+        d.fit = S.doc.fits[key] || null;
+        d.layout = layoutFor(key);
+        d.v = [S.photo.PhotoId, lookedVer, !!S.badge, fontState[S.doc.font] || ''];
+        return JSON.stringify(d);
+    }
     function renderSizes() {
         if (!S.photo || !S.display || !els.sizesRow) return;
         var g = groupOf(S.doc.size);
@@ -2027,43 +2158,69 @@
         var row = els.sizesRow;
         if (row.getAttribute('data-group') !== g) {
             row.setAttribute('data-group', g);
+            sizesSig = {};
             row.innerHTML = keys.map(function (k) {
                 var z = Core.SIZES[k];
-                return '<button type="button" class="imp-size-tb' + (z.circle ? ' is-circle' : '') + '" data-size="' + k + '" aria-pressed="false">'
+                return '<button type="button" class="imp-size-tb' + (z.circle ? ' is-circle' : '') + '" data-size="' + k + '">'
                     + '<span class="imp-size-tb-frame"><canvas aria-hidden="true"></canvas>'
                     + '<span class="imp-size-tb-flag" hidden><i class="fas fa-triangle-exclamation" aria-hidden="true"></i></span></span>'
                     + '<span class="imp-size-tb-label">' + esc(z.label) + '</span></button>';
             }).join('');
         }
         els.sizes.hidden = false;
+        // The current size first; then the rest, each only if it changed.
+        sizesQueue = [S.doc.size].concat(keys.filter(function (k) { return k !== S.doc.size; }));
+        keys.forEach(function (k) { markCurrent(row.querySelector('[data-size="' + k + '"]'), k); });
+        if (!sizesRaf) sizesRaf = window.requestAnimationFrame(sizesStep);
+    }
+    function markCurrent(b, key) {
+        if (!b) return;
+        if (key === S.doc.size) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
+        var z = Core.SIZES[key], tip = b.getAttribute('data-issue') || '';
+        b.setAttribute('aria-label', z.label + (tip ? ': ' + tip : ''));
+    }
+    function sizesStep() {
+        sizesRaf = 0;
+        while (sizesQueue.length) {
+            var key = sizesQueue.shift();
+            var b = els.sizesRow.querySelector('[data-size="' + key + '"]');
+            if (!b || !S.photo) continue;
+            var sig = sizeSig(key);
+            if (sizesSig[key] === sig) continue;
+            sizesSig[key] = sig;
+            renderThumb(b, key);
+            break;   // one thumbnail per frame
+        }
+        if (sizesQueue.length) sizesRaf = window.requestAnimationFrame(sizesStep);
+    }
+    function renderThumb(b, key) {
         var r = S.display.naturalWidth / S.photo.Width;
         var dpr = Math.min(window.devicePixelRatio || 1, 2);
         var want = { title: S.doc.title, subtitle: S.doc.fields.subtitle, place: S.doc.fields.place, rank: S.doc.fields.rank, award: S.doc.fields.award };
-        keys.forEach(function (key) {
-            var b = row.querySelector('[data-size="' + key + '"]');
-            if (!b) return;
-            var z = Core.SIZES[key];
-            var hCss = 68, wCss = hCss * z.w / z.h;
-            if (wCss > 160) { wCss = 160; hCss = wCss * z.h / z.w; }
-            var cv = b.querySelector('canvas');
-            cv.style.width = Math.round(wCss) + 'px';
-            cv.style.height = Math.round(hCss) + 'px';
-            cv.width = Math.round(wCss * dpr);
-            cv.height = Math.round(hCss * dpr);
-            var x = cv.getContext('2d');
-            var k = cv.width / z.w;
-            x.setTransform(k, 0, 0, k, 0, 0);
-            var L = paint(x, key, k, S.looked || S.display, r, 'thumb');
-            var iss = Core.layoutIssues(L, want);
-            var flag = b.querySelector('.imp-size-tb-flag');
-            flag.hidden = !iss.length;
-            var cur = key === S.doc.size;
-            b.setAttribute('aria-pressed', cur ? 'true' : 'false');
-            b.classList.toggle('has-issue', !!iss.length);
-            var text = iss.length ? issueText(iss) : '';
-            if (text) b.setAttribute('data-tip', text.charAt(0).toUpperCase() + text.slice(1) + '.'); else b.removeAttribute('data-tip');
-            b.setAttribute('aria-label', z.label + (text ? ': ' + text : '') + (cur ? ', showing' : ''));
-        });
+        var z = Core.SIZES[key];
+        var hCss = 68, wCss = hCss * z.w / z.h;
+        if (wCss > 160) { wCss = 160; hCss = wCss * z.h / z.w; }
+        var cv = b.querySelector('canvas');
+        cv.style.width = Math.round(wCss) + 'px';
+        cv.style.height = Math.round(hCss) + 'px';
+        cv.width = Math.round(wCss * dpr);
+        cv.height = Math.round(hCss * dpr);
+        var x = cv.getContext('2d');
+        var k = cv.width / z.w;
+        x.setTransform(k, 0, 0, k, 0, 0);
+        var L = paint(x, key, k, S.looked || S.display, r, 'thumb');
+        var iss = Core.layoutIssues(L, want);
+        b.querySelector('.imp-size-tb-flag').hidden = !iss.length;
+        b.classList.toggle('has-issue', !!iss.length);
+        var text = iss.length ? issueText(iss) : '';
+        if (text) {
+            b.setAttribute('data-tip', text.charAt(0).toUpperCase() + text.slice(1) + '.');
+            b.setAttribute('data-issue', text);
+        } else {
+            b.removeAttribute('data-tip');
+            b.removeAttribute('data-issue');
+        }
+        markCurrent(b, key);
     }
     if (els.sizesRow) els.sizesRow.addEventListener('click', function (ev) {
         var b = ev.target.closest('.imp-size-tb');
@@ -2170,7 +2327,6 @@
             S.doc.fits = {};
             S.doc.alt = '';
             S.doc.credit = true;
-            orientCache = [];
             invalidateShare();
             if (!S.doc.titleTouched || S.doc.title === prevTitle) {
                 S.doc.title = photo.Title;
@@ -2363,6 +2519,7 @@
     function invalidateShare() {
         shareFile = null;
         if (els.shareNow) els.shareNow.hidden = true;
+        if (els.share) els.share.hidden = !canShareFiles;
     }
     els.share.addEventListener('click', function () {
         run(function () {
@@ -2372,7 +2529,9 @@
                 shareFile = file;
                 afterExport(size().label + ' is ready. Choose Share now.');
                 if (els.shareNow) {
+                    // Share now takes Share's place (the phone row has room for one).
                     els.shareNow.hidden = false;
+                    els.share.hidden = true;
                     els.shareNow.focus({ preventScroll: true });
                 }
             });

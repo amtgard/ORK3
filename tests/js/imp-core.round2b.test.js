@@ -8,13 +8,13 @@ const narrow = (t, p) => t.length * p * 0.5;
 
 // ---- looks ----
 
-test('duotone: black to the dark colour (held to 28% L), white to the warm off-white', () => {
+test('duotone: black to the dark colour (held to 22% L), white to the warm off-white', () => {
   const d = px(0, 0, 0, 255, 255, 255, 255, 255);
   C.applyLook(d, look({ kind: 'duotone', dark: '#14285a' }));
   assert.deepEqual(Array.from(d.slice(0, 3)), [0x14, 0x28, 0x5a], 'navy is already dark');
   assert.deepEqual(Array.from(d.slice(4, 7)), [0xf3, 0xec, 0xdf]);
   const or = C.hexToHsl(C.duotoneDark('#c9a227'));
-  assert.ok(or[2] <= 0.283, 'a light pick is darkened: ' + or[2]);
+  assert.ok(or[2] <= 0.225, 'a light pick is darkened to ~22% L: ' + or[2]);
 });
 
 test('saturation -1 is greyscale, +1 pushes channels apart', () => {
@@ -131,23 +131,41 @@ test('heraldry palette: colours by area, ignoring transparent and white ground, 
   assert.ok(C.extractPalette(paint(40, 40, (x) => [x * 6, 255 - x * 6, (x * 37) % 255]), 5).length <= 5, 'at most five');
 });
 
-test('fade into the photo: a lower band fades upward, a mid band both ways, a column toward the photo', () => {
+test('fade into the photo: only toward the main photo area, at least 20% of the short side, eased', () => {
   const W = 1080, H = 1080;
-  const low = C.fadeRects({ x: 0, y: 900, w: W, h: 180 }, W, H, 0);
-  assert.equal(low.length, 1);
-  assert.equal(low[0].y0, 900); assert.ok(low[0].y1 < 900, 'fades up');
-  assert.equal(low[0].h, Math.min(0.6 * 180, 0.12 * 1080));
-  const mid = C.fadeRects({ x: 0, y: 1300, w: 1080, h: 170 }, 1080, 1920, 0);
-  assert.equal(mid.length, 2, 'story band clear of the bottom fades both ways');
+  // A lower third with a 100px (9%) sliver of photo under it: fade up, fill the sliver.
+  const low = C.fadeRects({ x: 0, y: 820, w: W, h: 160 }, W, H, 0);
+  assert.equal(low.fades.length, 1);
+  assert.equal(low.fades[0].y0, 820); assert.equal(low.fades[0].y1, 820 - 216, 'fades up 20% of the short side');
+  assert.deepEqual(low.solids, [{ x: 0, y: 980, w: W, h: 100 }], 'the sliver under the band runs solid to the edge');
+  // Story band clear of the bottom 20% (384px): fade only up (the main area); the large strip below stays photo.
+  const mid = C.fadeRects({ x: 0, y: 1360, w: 1080, h: 170 }, 1080, 1920, 0);
+  assert.equal(mid.fades.length, 1); assert.ok(mid.fades[0].y1 < mid.fades[0].y0, 'up');
+  assert.equal(mid.solids.length, 0);
+  // Columns fade toward the photo.
   const col = C.fadeRects({ x: 0, y: 0, w: 410, h: H }, W, H, 0);
-  assert.equal(col.length, 1); assert.equal(col[0].x, 410); assert.ok(col[0].x1 > col[0].x0);
+  assert.equal(col.fades.length, 1); assert.equal(col.fades[0].x, 410); assert.ok(col.fades[0].x1 > col.fades[0].x0);
   const rcol = C.fadeRects({ x: 670, y: 0, w: 410, h: H }, W, H, 0);
-  assert.equal(rcol[0].x1 < rcol[0].x0, true);
+  assert.ok(rcol.fades[0].x1 < rcol.fades[0].x0);
   // Inside a border the fill stops at its inner edge and still counts as touching it.
   const bi = 27;
   const inb = C.fadeRects({ x: bi, y: 880, w: W - 2 * bi, h: 173 }, W, H, bi);
-  assert.equal(inb.length, 1);
-  assert.equal(C.fadeRects({ x: 300, y: 300, w: 200, h: 200 }, W, H, 0).length, 0, 'a plate never fades');
+  assert.equal(inb.fades.length, 1);
+  assert.equal(C.fadeRects({ x: 300, y: 300, w: 200, h: 200 }, W, H, 0).fades.length, 0, 'a plate never fades');
+  // Eased stops: 1, .8@.25, .45@.5, .15@.8, 0.
+  assert.deepEqual(C.FADE_STOPS, [[0, 1], [0.25, 0.8], [0.5, 0.45], [0.8, 0.15], [1, 0]]);
+});
+
+test('fade: a lone side of 15% or more is the main area and fades; a band at the very edge never fades outward', () => {
+  // Top banner on a 1500x500 header: 100px below = 20% of H -> main side, fades down, capped by the room.
+  const r = C.fadeRects({ x: 0, y: 0, w: 1500, h: 400 }, 1500, 500, 0);
+  assert.equal(r.fades.length, 1);
+  assert.equal(r.fades[0].h, 100, 'capped at the room left');
+  assert.equal(r.solids.length, 0);
+  // 60px below (12%): a sliver, filled solid; no fade at all.
+  const s = C.fadeRects({ x: 0, y: 0, w: 1500, h: 440 }, 1500, 500, 0);
+  assert.equal(s.fades.length, 0);
+  assert.deepEqual(s.solids, [{ x: 0, y: 440, w: 1500, h: 60 }]);
 });
 
 // ---- fit and orientation ----
@@ -280,4 +298,100 @@ test('imageWords reads a shortened title and the cased group name in full', () =
   const w = C.imageWords(L, { title: long, rank: 'Barony of', name: 'Ambient Forest' });
   assert.equal(w[0], long);
   assert.ok(!w.some(x => x.includes('…')), JSON.stringify(w));
+});
+
+// ---- fix round 1 ----
+
+test('photoTextInk: white on the photo; on the colour edge it takes the fill readable ink', () => {
+  const fit = { x: 390, y: 0, w: 300, h: 1920 };   // a portrait photo fitted whole on a story, argent edges
+  const inPhoto = C.photoTextInk({ x: 420, y: 1700, w: 200, h: 30 }, fit, ['#ecebe6']);
+  assert.equal(inPhoto.color, '#ffffff'); assert.equal(inPhoto.on, 'photo');
+  const onEdge = C.photoTextInk({ x: 700, y: 1800, w: 300, h: 30 }, fit, ['#ecebe6']);
+  assert.equal(onEdge.on, 'fill');
+  assert.equal(onEdge.color, '#111111', 'dark credit on argent, not white on white');
+  assert.match(onEdge.halo, /255,255,255/);
+  const straddle = C.photoTextInk({ x: 600, y: 1800, w: 300, h: 30 }, fit, ['#14285a']);
+  assert.equal(straddle.on, 'fill'); assert.equal(straddle.color, '#ffffff');
+  assert.equal(C.photoTextInk({ x: 0, y: 0, w: 10, h: 10 }, null, ['#ecebe6']).color, '#ffffff', 'no fitted rect (fill/blur): photo ink');
+});
+
+test('unorientRect inverts every turn and flip (corners map back through orientFocal)', () => {
+  const W = 4000, H = 3000;
+  for (const rot of [0, 90, 180, 270]) for (const flip of [false, true]) {
+    const d = C.orientDims(W, H, rot);
+    const r = { x: 0.13 * d.w, y: 0.21 * d.h, w: 0.4 * d.w, h: 0.3 * d.h };
+    const o = C.unorientRect(r, W, H, rot, flip);
+    assert.ok(o.x >= -1e-6 && o.y >= -1e-6 && o.x + o.w <= W + 1e-6 && o.y + o.h <= H + 1e-6, 'inside the source ' + rot + flip);
+    const pts = [[o.x, o.y], [o.x + o.w, o.y], [o.x, o.y + o.h], [o.x + o.w, o.y + o.h]]
+      .map(([x, y]) => C.orientFocal(x / W, y / H, rot, flip)).map(p => [p.x * d.w, p.y * d.h]);
+    const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+    const near = (a, b) => Math.abs(a - b) < 1e-6;
+    assert.ok(near(Math.min(...xs), r.x) && near(Math.max(...xs), r.x + r.w), 'x ' + rot + ' ' + flip);
+    assert.ok(near(Math.min(...ys), r.y) && near(Math.max(...ys), r.y + r.h), 'y ' + rot + ' ' + flip);
+  }
+  assert.deepEqual(C.unorientRect({ x: 0, y: 0, w: 3000, h: 1000 }, 4000, 3000, 90, false), { x: 0, y: 0, w: 1000, h: 3000 });
+});
+
+test('rimColor: the mean of the opaque pixels next to transparency; null for a badge with no clear edge', () => {
+  // 20x20: transparent ground, a 12x12 red square (rim) with a gold centre.
+  const d = paint(20, 20, (x, y) => {
+    if (x < 4 || y < 4 || x >= 16 || y >= 16) return [0, 0, 0, 0];
+    if (x >= 7 && x < 13 && y >= 7 && y < 13) return [201, 162, 39];
+    return [216, 40, 26];
+  });
+  assert.equal(C.rimColor(d, 20, 20, 2), '#d8281a');
+  assert.equal(C.rimColor(paint(8, 8, () => [10, 20, 30]), 8, 8, 2), null, 'opaque all over');
+});
+
+// The Crystal Groves phoenix, keyed off its white ground in the studio: its
+// rim as the studio measured it (round2b-fix1 report).
+const PHOENIX_RIM = '#e93d14';
+test('badgeSeparation: the phoenix blends into #FE0000 and gules, stands off azure and navy; edge colour by the fill', () => {
+  const red = C.badgeSeparation(PHOENIX_RIM, ['#fe0000']);
+  assert.equal(red.ok, false); assert.equal(red.edge, '#1b1b1b', 'sable on the light red');
+  const gules = C.badgeSeparation(PHOENIX_RIM, ['#9e1b1e']);
+  assert.equal(gules.ok, false, JSON.stringify(gules)); assert.equal(gules.edge, '#ecebe6', 'argent on dark gules');
+  assert.equal(C.badgeSeparation(PHOENIX_RIM, ['#1f3f7a']).ok, true);
+  assert.equal(C.badgeSeparation(PHOENIX_RIM, ['#14285a']).ok, true);
+  assert.equal(C.badgeSeparation(PHOENIX_RIM, C.toneStops('#9e1b1e')).ok, false, 'tone-on-tone gules too');
+  assert.equal(C.badgeSeparation(null, ['#fe0000']).ok, true, 'unknown rim: no edge');
+  // Red on green of equal luminance (1.6:1) is lost to red-green colour blindness: edged too.
+  assert.equal(C.badgeSeparation(PHOENIX_RIM, ['#1e6b3a']).ok, false, 'vert: isoluminant');
+  for (const t of C.TINCTURES.filter(t => !['gules', 'vert'].includes(t.key))) {
+    assert.equal(C.badgeSeparation(PHOENIX_RIM, [t.hex]).ok, true, 'the phoenix stands off ' + t.key);
+  }
+  assert.equal(C.badgeSeparation('#1f3f7a', ['#1e3a70']).ok, false, 'blue on near-identical blue (ΔE)');
+});
+
+test('heraldry swatches: tuned (hue kept, saturation capped, banner lightness), deduped, the contrasting one first', () => {
+  const sw = C.heraldrySwatches(['#fe0000', '#ff6400', '#c30000', '#ffa300']);
+  assert.ok(sw.length >= 2 && sw.length <= 4);
+  for (const s of sw) {
+    const h = C.hexToHsl(s.hex);
+    assert.ok(h[1] <= 0.751, s.hex + ' saturation ' + h[1]);
+    assert.ok(h[2] >= 0.215 && h[2] <= 0.625, s.hex + ' lightness ' + h[2]);
+    const raw = C.hexToHsl(s.raw);
+    assert.ok(Math.abs(h[0] - raw[0]) < 3, s.hex + ' keeps the hue of ' + s.raw);
+  }
+  assert.equal(sw.filter(s => s.raw === '#c30000' || s.raw === '#fe0000').length, 1, 'the two reds tune to one swatch');
+  assert.equal(sw[0].raw, '#ffa300', 'gold leads: it contrasts most with the red phoenix');
+  assert.equal(C.tuneColor('#fafafa'), '#ecebe6', 'near white is argent');
+  const dark = C.hexToHsl(C.tuneColor('#050505'));
+  assert.ok(dark[2] >= 0.075 && dark[2] <= 0.205);
+  for (const t of C.TINCTURES.filter(t => !t.metal && t.key !== 'sable')) {
+    const h = C.hexToHsl(C.tuneColor(t.hex));
+    assert.ok(h[2] >= 0.215 && h[2] <= 0.425, t.key);
+  }
+});
+
+test('fitArea: a whole-photo fit sits clear of a band, on its larger side', () => {
+  const R = { x: 0, y: 0, w: 1080, h: 1080 };
+  assert.deepEqual(C.fitArea(R, [{ kind: 'band', x: 0, y: 860, w: 1080, h: 160 }]), { x: 0, y: 0, w: 1080, h: 860 });
+  assert.deepEqual(C.fitArea(R, [{ kind: 'band', x: 0, y: 0, w: 1080, h: 160 }]), { x: 0, y: 160, w: 1080, h: 920 });
+  assert.deepEqual(C.fitArea(R, [{ kind: 'panel', x: 0, y: 0, w: 400, h: 1080 }]), R, 'panels already narrow the region');
+  assert.deepEqual(C.fitArea(R, []), R);
+  // Through frameLayout: the lower third's band.
+  const L = C.frameLayout('x_header', 'lower_third', Object.assign({ title: 'Hi' }, base), narrow);
+  const A = C.fitArea(L.photo, L.fills), band = L.fills.find(f => f.kind === 'band');
+  assert.ok(A.y + A.h <= band.y + 1e-6 || A.y >= band.y + band.h - 1e-6, 'clear of the band');
 });

@@ -133,11 +133,11 @@
         return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u];
     }
 
-    // The duotone's dark end: the colour with its HSL lightness held to 28% at
+    // The duotone's dark end: the colour with its HSL lightness held to 22% at
     // most, so a light pick (or, argent) still gives a two-tone with depth.
     function duotoneDark(hex) {
         var h = hexToHsl(hex);
-        return hslToHex(h[0], h[1], Math.min(h[2], 0.28));
+        return hslToHex(h[0], h[1], Math.min(h[2], 0.22));
     }
 
     // Mutates RGBA data in place; alpha is never touched. The look (kind) is
@@ -1482,29 +1482,159 @@
             .map(function (p) { return hexOf(p.c); });
     }
 
-    // The "fade into the photo" fill: past each edge of a band or panel that
-    // does not meet the canvas (or the border's inner edge), a gradient from
-    // the fill's colour to transparent, `len` long (default: 60% of the
-    // fill's thickness, at most 12% of the canvas's short side). The fill
-    // itself, and so every text on it, is unchanged.
-    // -> [{x, y, w, h, x0, y0, x1, y1}] (gradient from (x0,y0) opaque to (x1,y1) clear)
-    function fadeRects(f, W, H, inner, len) {
+    // The "fade into the photo" fill. A band or panel feathers out only
+    // toward the main photo area (the larger side past it), over at least 20%
+    // of the canvas's short side (never more than the room there), with eased
+    // stops (FADE_STOPS). On the other side, a strip of photo under 15% of
+    // the canvas (a sliver that would read as a smudge) is filled solid to
+    // the edge instead; a larger one is left as photo. The fill itself, and
+    // so every text on it, is unchanged. inner: the border's inner edge (0
+    // without one). -> {fades: [{x, y, w, h, x0, y0, x1, y1}] (opaque at
+    // (x0,y0), clear at (x1,y1)), solids: [{x, y, w, h}]}
+    var FADE_STOPS = [[0, 1], [0.25, 0.8], [0.5, 0.45], [0.8, 0.15], [1, 0]];
+    function fadeRects(f, W, H, inner) {
         inner = inner || 0;
         var tol = inner + 1;
-        var out = [];
-        var short = Math.min(W, H);
-        var lv = len > 0 ? len : Math.min(0.6 * f.h, 0.12 * short);
-        var lh = len > 0 ? len : Math.min(0.6 * f.w, 0.12 * short);
-        if (f.w >= W - 2 * tol - 1) {
-            // A full-width band: fade above and/or below.
-            if (f.y > tol) { var t = Math.min(lv, f.y - inner); out.push({ x: f.x, y: f.y - t, w: f.w, h: t, x0: 0, y0: f.y, x1: 0, y1: f.y - t }); }
-            if (f.y + f.h < H - tol) { var bt = Math.min(lv, H - inner - f.y - f.h); out.push({ x: f.x, y: f.y + f.h, w: f.w, h: bt, x0: 0, y0: f.y + f.h, x1: 0, y1: f.y + f.h + bt }); }
-        } else if (f.h >= H - 2 * tol - 1) {
-            // A full-height column: fade into the photo beside it.
-            if (f.x > tol) { var l = Math.min(lh, f.x - inner); out.push({ x: f.x - l, y: f.y, w: l, h: f.h, x0: f.x, y0: 0, x1: f.x - l, y1: 0 }); }
-            if (f.x + f.w < W - tol) { var rt = Math.min(lh, W - inner - f.x - f.w); out.push({ x: f.x + f.w, y: f.y, w: rt, h: f.h, x0: f.x + f.w, y0: 0, x1: f.x + f.w + rt, y1: 0 }); }
+        var out = { fades: [], solids: [] };
+        var len = 0.2 * Math.min(W, H);
+        var band = f.w >= W - 2 * tol - 1, col = !band && f.h >= H - 2 * tol - 1;
+        if (!band && !col) return out;
+        // a = the room before the fill (above / left), b = after it (below / right).
+        var full = band ? H : W, p0 = band ? f.y : f.x, p1 = p0 + (band ? f.h : f.w);
+        var a = Math.max(0, p0 - inner), b = Math.max(0, full - inner - p1);
+        var mainAfter = b > a;
+        var sides = [{ after: false, room: a }, { after: true, room: b }];
+        sides.forEach(function (sd) {
+            if (sd.room <= 0.5) return;
+            var isMain = sd.after === mainAfter;
+            var r;
+            if (sd.room < 0.15 * full) {
+                r = sd.after ? { s: p1, e: full - inner } : { s: inner, e: p0 };
+                out.solids.push(band ? { x: f.x, y: r.s, w: f.w, h: r.e - r.s } : { x: r.s, y: f.y, w: r.e - r.s, h: f.h });
+                return;
+            }
+            if (!isMain) return;
+            var l = Math.min(len, sd.room);
+            var from = sd.after ? p1 : p0, to = sd.after ? p1 + l : p0 - l;
+            var lo = Math.min(from, to);
+            out.fades.push(band
+                ? { x: f.x, y: lo, w: f.w, h: l, x0: 0, y0: from, x1: 0, y1: to }
+                : { x: lo, y: f.y, w: l, h: f.h, x0: from, y0: 0, x1: to, y1: 0 });
+        });
+        return out;
+    }
+
+    // Tuned heraldry swatches: the badge's raw colours brought into a
+    // banner-usable range. Hue kept, saturation capped at 0.75; colours sit
+    // at 22-42% lightness, metals (light, saturated: or) at 45-62%; near
+    // greys become argent (light) or a deep sable (dark). Near-duplicates
+    // after tuning are dropped; the first swatch is the one that contrasts
+    // most with the badge's dominant colour (so a band in it sets the badge
+    // off). palette: raw hexes, most used first. -> [{hex, raw}]
+    function tuneColor(hex) {
+        var h = hexToHsl(hex);
+        if (h[1] < 0.15) {
+            if (h[2] > 0.6) return '#ecebe6';
+            return hslToHex(h[0], h[1], clamp(h[2], 0.08, 0.2));
         }
-        return out.filter(function (r) { return r.w > 0.5 && r.h > 0.5; });
+        var s = Math.min(h[1], 0.75);
+        if (isMetal(hex) && h[0] >= 35 && h[0] <= 65) return hslToHex(h[0], s, clamp(h[2], 0.45, 0.62));
+        return hslToHex(h[0], s, clamp(h[2], 0.22, 0.42));
+    }
+    function heraldrySwatches(palette) {
+        var out = [];
+        (palette || []).forEach(function (raw) {
+            var t = tuneColor(raw), c = parseHex(t);
+            for (var i = 0; i < out.length; i++) {
+                var q = parseHex(out[i].hex);
+                if (Math.hypot(c[0] - q[0], c[1] - q[1], c[2] - q[2]) < 24) return;
+            }
+            out.push({ hex: t, raw: raw.toLowerCase() });
+        });
+        if (out.length > 1) {
+            var dom = palette[0], bi = 0, best = -1;
+            out.forEach(function (o, i) {
+                var d = deltaE(o.hex, dom) + 10 * contrastRatio(o.hex, dom);
+                if (d > best) { best = d; bi = i; }
+            });
+            out.unshift(out.splice(bi, 1)[0]);
+        }
+        return out;
+    }
+
+    // CIE76 colour difference (sRGB -> Lab, D65).
+    function toLab(hex) {
+        var c = parseHex(hex).map(function (v) { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+        var x = (0.4124 * c[0] + 0.3576 * c[1] + 0.1805 * c[2]) / 0.95047;
+        var y = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+        var z = (0.0193 * c[0] + 0.1192 * c[1] + 0.9505 * c[2]) / 1.08883;
+        var fn = function (t) { return t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116; };
+        var fx = fn(x), fy = fn(y), fz = fn(z);
+        return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
+    }
+    function deltaE(a, b) {
+        var p = toLab(a), q = toLab(b);
+        return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+    }
+
+    // The badge's rim colour: the mean of its opaque pixels (alpha >= 200)
+    // within r px of transparency (alpha < 128, or the image edge). RGBA in.
+    // -> '#rrggbb' | null (no transparent edge: an opaque badge on its plate)
+    function rimColor(data, w, h, r) {
+        r = r || 2;
+        var n = 0, R = 0, G = 0, B = 0;
+        var clear = function (x, y) { return x < 0 || y < 0 || x >= w || y >= h || data[(y * w + x) * 4 + 3] < 128; };
+        var sawClear = false;
+        for (var y = 0; y < h; y++) {
+            for (var x = 0; x < w; x++) {
+                var i = (y * w + x) * 4;
+                if (data[i + 3] < 128) { sawClear = true; continue; }
+                if (data[i + 3] < 200) continue;
+                var near = false;
+                for (var dy = -r; dy <= r && !near; dy++) for (var dx = -r; dx <= r; dx++) if (clear(x + dx, y + dy)) { near = true; break; }
+                if (!near) continue;
+                n++; R += data[i]; G += data[i + 1]; B += data[i + 2];
+            }
+        }
+        return n && sawClear ? hexOf([R / n, G / n, B / n]) : null;
+    }
+
+    // Does the badge stand off the fill under it? rim: the mean colour of
+    // the badge's outer edge (its opaque pixels next to transparency). It
+    // fails against any stop closer than ΔE 20 or under 1.6:1 contrast, or
+    // in the same hue family (hues within 30°, both saturated over 0.35)
+    // under 2.5:1 (an orange-red phoenix on gules: ΔE 34, 1.96:1, and it
+    // still sinks in). The fix is a thin fimbriation (edge) in argent on a
+    // dark fill, sable on a light one.
+    // -> {ok, edge, dE, contrast, sameHue} (ok when rim is unknown)
+    function badgeSeparation(rim, stops) {
+        stops = stops && stops.length ? stops : ['#14285a'];
+        var edge = readableText(stops).color === TEXT_LIGHT ? '#ecebe6' : '#1b1b1b';
+        if (!rim) return { ok: true, edge: edge, dE: Infinity, contrast: Infinity, sameHue: false };
+        var dE = Infinity, cr = Infinity, same = false, rh = hexToHsl(rim);
+        stops.forEach(function (st) {
+            var e = deltaE(rim, st), c = contrastRatio(rim, st), sh = hexToHsl(st);
+            var dh = Math.abs(rh[0] - sh[0]);
+            dh = Math.min(dh, 360 - dh);
+            if (dh < 30 && rh[1] > 0.35 && sh[1] > 0.35 && c < 2.5) same = true;
+            dE = Math.min(dE, e); cr = Math.min(cr, c);
+        });
+        return { ok: !(dE < 20 || cr < 1.6 || same), edge: edge, dE: dE, contrast: cr, sameHue: same };
+    }
+
+    // Ink for text set on the photo when the photo may not be under it: with
+    // the colour-edged "whole" fit, a text box not wholly inside the fitted
+    // photo sits (partly) on the banner colour, so it takes that colour's
+    // readable ink, with a halo for the part over the photo. fit: the fitted
+    // photo rect, or null (fill / blurred fits: always photo).
+    // -> {color, halo, on: 'photo' | 'fill'}
+    function photoTextInk(box, fit, stops) {
+        var E = 0.5;
+        if (!fit || (box.x >= fit.x - E && box.y >= fit.y - E && box.x + box.w <= fit.x + fit.w + E && box.y + box.h <= fit.y + fit.h + E)) {
+            return { color: TEXT_LIGHT, halo: 'rgba(0,0,0,0.7)', on: 'photo' };
+        }
+        var r = readableText(stops);
+        return { color: r.color, halo: r.color === TEXT_LIGHT ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255,0.7)', on: 'fill' };
     }
 
     // ---- photo fit and orientation (per size) ----
@@ -1542,6 +1672,33 @@
     function coverCrop(imgW, imgH, R) {
         var s = maxCropSize(imgW, imgH, R.w, R.h);
         return { x: (imgW - s.w) / 2, y: (imgH - s.h) / 2, w: s.w, h: s.h };
+    }
+
+    // The source rect (in the unturned photo) behind a rect of the photo as
+    // a size sees it, turned rot (clockwise) then flipped. W, H: the unturned
+    // photo. Drawn under the inverse transform, this avoids ever building a
+    // turned copy of the master (a full-size canvas).
+    function unorientRect(r, W, H, rot, flip) {
+        var d = orientDims(W, H, rot);
+        var x = flip ? d.w - r.x - r.w : r.x, y = r.y, w = r.w, h = r.h;
+        if (rot === 90) return { x: y, y: H - x - w, w: h, h: w };
+        if (rot === 180) return { x: W - x - w, y: H - y - h, w: w, h: h };
+        if (rot === 270) return { x: W - y - h, y: x, w: h, h: w };
+        return { x: x, y: y, w: w, h: h };
+    }
+
+    // Where a "whole" fit places the photo: the region, less a full-width
+    // band in it (the larger side of the band), so the band never covers it.
+    function fitArea(R, fills) {
+        var out = { x: R.x, y: R.y, w: R.w, h: R.h };
+        (fills || []).forEach(function (f) {
+            if (f.kind !== 'band' || f.w < R.w * 0.9) return;
+            var above = Math.max(0, f.y - out.y), below = Math.max(0, out.y + out.h - (f.y + f.h));
+            if (above <= 0 && below <= 0) return;
+            if (above >= below) out = { x: out.x, y: out.y, w: out.w, h: above };
+            else out = { x: out.x, y: f.y + f.h, w: out.w, h: below };
+        });
+        return out;
     }
 
     // ---- undo / redo ----
@@ -1819,6 +1976,15 @@
         tinctureClash: tinctureClash,
         extractPalette: extractPalette,
         fadeRects: fadeRects,
+        FADE_STOPS: FADE_STOPS,
+        tuneColor: tuneColor,
+        heraldrySwatches: heraldrySwatches,
+        deltaE: deltaE,
+        badgeSeparation: badgeSeparation,
+        rimColor: rimColor,
+        photoTextInk: photoTextInk,
+        unorientRect: unorientRect,
+        fitArea: fitArea,
         orientDims: orientDims,
         orientFocal: orientFocal,
         flipCrop: flipCrop,
