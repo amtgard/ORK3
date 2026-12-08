@@ -17,9 +17,13 @@ require_once __DIR__ . '/imp_db.php';
  *
  * The provider constants (SUITE_MODULE, SUITE_PAGES) ship the Planner: the
  * shell finds this class through ImpSuite::shipped('planner') and draws its
- * nav entry and sub-nav (Plan, Campaigns, and Channels for managers). Sign-off
- * (suitePendingCount/Items) and asks (suiteSharedDown) arrive with the second
- * wave.
+ * nav entry and sub-nav (Plan, Campaigns, and Channels for managers).
+ *
+ * Second wave: sign-off reaches the one pending count and Needs you
+ * (suitePendingCount / suitePendingItems, from ImpPlanReminder::needsYou),
+ * a parent scope's asks to share reach the hub (suiteSharedDown, from
+ * ImpPlanItem::asks) and a studio's context chip (suiteContext answers
+ * Origin 'shared'), and csv() writes the plan export for the CSV route.
  */
 class ImpPlan
 {
@@ -40,6 +44,15 @@ class ImpPlan
 
     /** Most rows suiteRecent() returns. */
     private const RECENT_MAX = 50;
+
+    /** Most rows suitePendingItems() and suiteSharedDown() return. */
+    private const SUITE_LIST_MAX = 100;
+
+    /** A sign-off request is urgent when the item is due within this many hours (or past due). */
+    private const OK_URGENT_HOURS = 24;
+
+    /** The plan export's columns (planner design §7.1). */
+    public const CSV_COLUMNS = ['Date', 'Time', 'Title', 'Type', 'Channels', 'Status', 'Assignee', 'Campaign', 'Event', 'Group'];
 
     /** Social platforms the hub draws with their own icon; everything else is 'other'. */
     private const HUB_CHANNELS = [
@@ -147,19 +160,114 @@ class ImpPlan
     }
 
     // -----------------------------------------------------------------------
+    // Sign-off (the one pending count, Needs you) and asks shared down
+    // -----------------------------------------------------------------------
+
+    /** How many items of [k, p] wait for a manager's OK; 0 for anyone who doesn't manage [k, p]. */
+    public function suitePendingCount(int $k, int $p): int
+    {
+        return count($this->reminder()->needsYou($k, $p));
+    }
+
+    /**
+     * The items of [k, p] waiting for a manager's OK, in the shell's Needs-you
+     * shape, oldest request first: Id, What ('Post waiting for your OK:
+     * “{Title}”'), Who (who asked), Since (server-local, like every other
+     * provider's), Urgent (due within OK_URGENT_HOURS or past due) with
+     * UrgentLabel, Route 'ImpPlan/item/<token>&id=<id>'. [] for anyone who
+     * doesn't manage [k, p].
+     *
+     * @return list<array{Id:int, What:string, Who:string, Since:string, Urgent:bool, UrgentLabel:string, Route:string}>
+     */
+    public function suitePendingItems(int $k, int $p, int $limit): array
+    {
+        $rows = array_slice($this->reminder()->needsYou($k, $p), 0, max(1, min($limit, self::SUITE_LIST_MAX)));
+        if ($rows === []) {
+            return [];
+        }
+        $due = [];
+        $ids = implode(',', array_map(static fn (array $r): int => (int) $r['ItemId'], $rows));
+        foreach ($this->rows('SELECT imp_plan_item_id, due_utc FROM ' . DB_PREFIX . "imp_plan_item WHERE imp_plan_item_id IN ({$ids})") as $r) {
+            $due[(int) $r['imp_plan_item_id']] = (string) $r['due_utc'];
+        }
+        $soon = gmdate('Y-m-d H:i:s', time() + self::OK_URGENT_HOURS * 3600);
+        $now = gmdate('Y-m-d H:i:s');
+        $out = [];
+        foreach ($rows as $r) {
+            $id = (int) $r['ItemId'];
+            $at = $due[$id] ?? '';
+            $urgent = $at !== '' && $at < $soon;
+            $since = strtotime((string) $r['Since'] . ' UTC');
+            $out[] = [
+                'Id' => $id,
+                'What' => 'Post waiting for your OK: “' . $r['Title'] . '”',
+                'Who' => (string) $r['WhoPersona'],
+                'Since' => $since === false ? (string) $r['Since'] : date('Y-m-d H:i:s', $since),
+                'Urgent' => $urgent,
+                'UrgentLabel' => $urgent ? ($at < $now ? 'Past due' : 'Due within a day') : '',
+                'Route' => 'ImpPlan/item/' . (string) $r['Token'] . '&id=' . $id,
+            ];
+        }
+        return $out;
+    }
+
+    /**
+     * The asks to share that scopes above [k, p] offer it, dated $from …
+     * $to, soonest first (ImpPlanItem::asks: not private, not skipped, not
+     * yet adopted or declined by [k, p]): ItemId, Date, Title, Channel (the
+     * hub's coarse channel), SourceName (the asking scope), Kind ('print' for
+     * a print item, else 'image'). [] for a viewer the Planner refuses or a
+     * bad range.
+     *
+     * @return list<array{ItemId:int, Date:string, Title:string, Channel:string, SourceName:string, Kind:string}>
+     */
+    public function suiteSharedDown(int $k, int $p, string $from, string $to, int $limit): array
+    {
+        $asks = $this->items()->asks($k, $p, $from, $to);
+        if ((int) ($asks['Status'] ?? 1) !== 0 || $asks['Asks'] === []) {
+            return [];
+        }
+        $rows = array_slice($asks['Asks'], 0, max(1, min($limit, self::SUITE_LIST_MAX)));
+        $facts = $this->typeAndPlatform(array_map(static fn (array $a): int => (int) $a['SourceItemId'], $rows));
+        $out = [];
+        foreach ($rows as $a) {
+            $id = (int) $a['SourceItemId'];
+            [$type, $platform] = $facts[$id] ?? ['social', ''];
+            $out[] = [
+                'ItemId' => $id,
+                'Date' => (string) $a['Date'],
+                'Title' => (string) $a['Title'],
+                'Channel' => self::hubChannel($type, $platform),
+                'SourceName' => (string) $a['FromName'],
+                'Kind' => $type === 'print' ? 'print' : 'image',
+            ];
+        }
+        return $out;
+    }
+
+    // -----------------------------------------------------------------------
     // Handoff context, planned events, recent work
     // -----------------------------------------------------------------------
 
     /**
-     * The facts a studio's context chip needs for an item of [k, p]; null
-     * when the item is elsewhere or the actor can't open it. (Items offered
-     * down from a parent scope arrive with the second wave.)
+     * The facts a studio's context chip needs for an item of [k, p], or for
+     * an ask to share that a scope above offers [k, p] (Origin 'shared',
+     * SourceName = the asking scope; the shell then offers no "Attach to
+     * plan" and goes back to the Marketing home). null when the item is
+     * neither, or the actor can't open it. A shared item names no PhotoId:
+     * whether a parent's photo may be placed from [k, p] is the studio's
+     * own check when the user picks it.
      */
     public function suiteContext(int $itemId, int $k, int $p): ?array
     {
         $item = $this->itemAt($itemId, $k, $p);
+        $shared = false;
         if (!isset($item['Item'])) {
-            return null;
+            $item = $this->askAt($itemId, $k, $p);
+            if ($item === null) {
+                return null;
+            }
+            $shared = true;
         }
         $it = $item['Item'];
         $type = (string) $it['Type'];
@@ -177,12 +285,14 @@ class ImpPlan
             'Date' => (string) $it['Date'],
             'Channel' => self::hubChannel($type, $platform),
             'ChannelLabel' => $type === 'social' ? implode(', ', $names) : (self::TYPE_LABELS[$type] ?? ''),
-            'Origin' => 'own',
-            'SourceName' => '',
+            'Origin' => $shared ? 'shared' : 'own',
+            'SourceName' => $shared ? (string) $it['ScopeName'] : '',
             'EventId' => (int) $it['EventId'],
-            'PhotoId' => $this->photoOf($itemId),
+            'PhotoId' => $shared ? 0 : $this->photoOf($itemId),
             'SizeKey' => self::sizeKeyOf($type, is_array($it['Details']) ? $it['Details'] : [], $it['Channels']),
-            'OpenRoute' => self::openRoute(ImpAccess::scopeToken($k, $p), $itemId),
+            'OpenRoute' => $shared
+                ? 'ImpPlan/item/' . ImpAccess::scopeToken($k, $p) . '&id=' . $itemId
+                : self::openRoute(ImpAccess::scopeToken($k, $p), $itemId),
         ];
     }
 
@@ -254,6 +364,72 @@ class ImpPlan
     }
 
     // -----------------------------------------------------------------------
+    // The plan export (route ImpPlan/csv)
+    // -----------------------------------------------------------------------
+
+    /**
+     * The plan of [k, p] as CSV text (planner design §7.1): a UTF-8 BOM, the
+     * CSV_COLUMNS header, then one row per item ImpPlanItem::listing() finds
+     * for $filter (from, to, status[], type[], channel_id, assignee_id,
+     * campaign_id, event_detail_id; from/to default to today − 7 … today +
+     * 60, UTC). A private item the actor can't open is left out. Every cell
+     * is quoted and passed through csvSafe(). CRLF line ends.
+     * → Csv, Filename ('plan-{token}-{from}-{to}.csv'), Truncated; the
+     * listing's refusal otherwise.
+     *
+     * @return array{Status:int, Error:string, Csv?:string, Filename?:string, Truncated?:bool}
+     */
+    public function csv(int $k, int $p, array $filter): array
+    {
+        $today = gmdate('Y-m-d');
+        $from = is_string($filter['from'] ?? null) && $filter['from'] !== '' ? $filter['from'] : gmdate('Y-m-d', (int) strtotime($today . ' UTC') - 7 * 86400);
+        $to = is_string($filter['to'] ?? null) && $filter['to'] !== '' ? $filter['to'] : gmdate('Y-m-d', (int) strtotime($today . ' UTC') + 60 * 86400);
+        $filter['from'] = $from;
+        $filter['to'] = $to;
+        $r = $this->items()->listing($k, $p, $filter);
+        if ((int) ($r['Status'] ?? 1) !== 0) {
+            return $r;
+        }
+        $out = "\xEF\xBB\xBF" . self::csvLine(self::CSV_COLUMNS);
+        foreach ($r['Items'] as $c) {
+            if (!isset($c['ItemId'])) {
+                continue;   // the reduced chip of a private item the actor can't open
+            }
+            $type = (string) $c['Type'];
+            $out .= self::csvLine([
+                (string) $c['Date'],
+                (string) $c['Time'],
+                (string) $c['Title'],
+                self::TYPE_LABELS[$type] ?? $type,
+                implode(', ', array_map('strval', $c['ChannelNames'] ?? [])),
+                ImpPlanItem::statusLabel((string) $c['Status']),
+                (string) $c['AssigneePersona'],
+                (string) ($c['CampaignName'] ?? ''),
+                (string) ($c['EventName'] ?? ''),
+                (string) $c['ScopeName'],
+            ]);
+        }
+        return $this->ok([
+            'Csv' => $out,
+            'Filename' => 'plan-' . ImpAccess::scopeToken($k, $p) . '-' . $from . '-' . $to . '.csv',
+            'Truncated' => (bool) $r['Truncated'],
+        ]);
+    }
+
+    /**
+     * One CSV cell made safe from spreadsheet formula injection: text that
+     * starts with =, +, -, @, a tab or a carriage return gets a leading
+     * apostrophe; plain numbers (e.g. -5) are left alone.
+     */
+    public static function csvSafe(string $v): string
+    {
+        if ($v === '' || is_numeric($v)) {
+            return $v;
+        }
+        return strpos("=+-@\t\r", $v[0]) !== false ? "'" . $v : $v;
+    }
+
+    // -----------------------------------------------------------------------
     // Hooks: takedown push, park transfer
     // -----------------------------------------------------------------------
 
@@ -319,6 +495,74 @@ class ImpPlan
             return $this->fail('That item could not be found.');
         }
         return $r;
+    }
+
+    /**
+     * ImpPlanItem::get() for an ask to share that a scope above [k, p]
+     * offers it and [k, p] has neither adopted nor declined (the asks of the
+     * item's own date); null otherwise.
+     */
+    private function askAt(int $itemId, int $k, int $p): ?array
+    {
+        if ($itemId <= 0 || $k < 0 || $p < 0) {
+            return null;
+        }
+        $row = $this->row(
+            'SELECT plan_date FROM ' . DB_PREFIX . 'imp_plan_item WHERE imp_plan_item_id = :id AND ask_share = 1',
+            ['id' => $itemId]
+        );
+        if ($row === null) {
+            return null;
+        }
+        $items = $this->items();
+        $date = (string) $row['plan_date'];
+        $asks = $items->asks($k, $p, $date, $date);
+        if ((int) ($asks['Status'] ?? 1) !== 0
+            || !in_array($itemId, array_map(static fn (array $a): int => (int) $a['SourceItemId'], $asks['Asks']), true)) {
+            return null;
+        }
+        $r = $items->get($itemId);
+        return (int) $r['Status'] === 0 ? $r : null;
+    }
+
+    /**
+     * Each item's type and its first channel's platform (by the channels'
+     * order), in one read.
+     *
+     * @param list<int> $ids
+     * @return array<int, array{0:string, 1:string}>
+     */
+    private function typeAndPlatform(array $ids): array
+    {
+        $ids = array_values(array_filter(array_map('intval', $ids), static fn (int $i): bool => $i > 0));
+        if ($ids === []) {
+            return [];
+        }
+        $px = DB_PREFIX;
+        $out = [];
+        foreach ($this->rows(
+            "SELECT i.imp_plan_item_id, i.type, c.platform
+               FROM {$px}imp_plan_item i
+               LEFT JOIN {$px}imp_plan_item_channel ic ON ic.imp_plan_item_id = i.imp_plan_item_id
+               LEFT JOIN {$px}imp_plan_channel c ON c.imp_plan_channel_id = ic.imp_plan_channel_id
+              WHERE i.imp_plan_item_id IN (" . implode(',', $ids) . ')
+              ORDER BY i.imp_plan_item_id, c.sort_order, c.name, c.imp_plan_channel_id'
+        ) as $r) {
+            $id = (int) $r['imp_plan_item_id'];
+            if (!isset($out[$id])) {
+                $out[$id] = [(string) $r['type'], (string) ($r['platform'] ?? '')];
+            }
+        }
+        return $out;
+    }
+
+    /** @param list<string> $cells one quoted, formula-safe CSV line with CRLF */
+    private static function csvLine(array $cells): string
+    {
+        return implode(',', array_map(
+            static fn (string $v): string => '"' . str_replace('"', '""', self::csvSafe($v)) . '"',
+            $cells
+        )) . "\r\n";
     }
 
     /** The lowest-numbered active library photo behind the item's live attachments; 0 for none. */

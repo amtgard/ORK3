@@ -379,6 +379,103 @@ final class ImpPlanSuiteTest extends TestCase
     }
 
     // -----------------------------------------------------------------------
+    // Second wave: sign-off in Needs you, shared-down asks (Task 82)
+    // -----------------------------------------------------------------------
+
+    public function testItemsAwaitingAnOkReachTheOnePendingCountAndNeedsYou(): void
+    {
+        $c = new ImpPlanChannel();
+        $c->setActor($this->yOfficer);
+        $this->assertSame(0, $c->saveSettings($this->K, $this->Y, ['NeedsOk' => true])['Status']);
+        $post = $this->newPost('Needs an OK', [$this->discord]);
+        $i = new ImpPlanItem();
+        $i->setActor($this->memberY);
+        $this->assertSame('awaiting_ok', $i->setStatus($post, 'ready')['ItemStatus']);
+
+        $this->assertSame(1, $this->impModelAs($this->yOfficer)->queue_counts($this->K, $this->Y)['Modules']['planner'] ?? 0);
+        $this->assertSame(0, $this->impModelAs($this->memberY)->queue_counts($this->K, $this->Y)['Modules']['planner'] ?? 0);
+        $this->assertSame(1, $this->planAs($this->yOfficer)->suitePendingCount($this->K, $this->Y));
+        $this->assertSame(0, $this->planAs($this->memberY)->suitePendingCount($this->K, $this->Y));
+        $this->assertSame(0, $this->planAs($this->yOfficer)->suitePendingCount($this->K, $this->Z));
+
+        $rows = $this->planAs($this->yOfficer)->suitePendingItems($this->K, $this->Y, 10);
+        $this->assertCount(1, $rows);
+        $this->assertSame(['Id', 'What', 'Who', 'Since', 'Urgent', 'UrgentLabel', 'Route'], array_keys($rows[0]));
+        $this->assertSame($post, $rows[0]['Id']);
+        $this->assertStringContainsString('Needs an OK', $rows[0]['What']);
+        $this->assertNotSame('', $rows[0]['Who']);
+        $this->assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', $rows[0]['Since']);
+        $this->assertFalse($rows[0]['Urgent']);                              // a week out
+        $this->assertSame('ImpPlan/item/p' . $this->Y . '&id=' . $post, $rows[0]['Route']);
+        $this->assertSame([], $this->planAs($this->memberY)->suitePendingItems($this->K, $this->Y, 10));
+
+        $needs = $this->suiteAs($this->yOfficer)->needsYou($this->K, $this->Y);
+        $this->assertSame(0, $needs['Status']);
+        $this->assertContains($post, array_column(array_filter($needs['Items'], static fn (array $r): bool => $r['Kind'] === 'planner'), 'Id'));
+
+        // Given the OK, it leaves the queue.
+        $o = new ImpPlanItem();
+        $o->setActor($this->yOfficer);
+        $this->assertSame(0, $o->approve($post)['Status']);
+        $this->assertSame(0, $this->planAs($this->yOfficer)->suitePendingCount($this->K, $this->Y));
+    }
+
+    public function testASharedItemsContextCannotAttach(): void
+    {
+        $kOfficer = $this->player('plsKOff', $this->Y, $this->K);
+        $this->officer($kOfficer, AUTH_KINGDOM, $this->K);
+        $ask = $this->planItem($this->K, 0, $kOfficer, [
+            'title' => 'Kingdom war post', 'plan_date' => $this->localDay(2), 'ask_share' => 1,
+        ]);
+        $notAsk = $this->planItem($this->K, 0, $kOfficer, ['title' => 'Kingdom only', 'plan_date' => $this->localDay(2)]);
+
+        $c = $this->planAs($this->memberY)->suiteContext($ask, $this->K, $this->Y);
+        $this->assertIsArray($c);
+        $this->assertSame('shared', $c['Origin']);
+        $this->assertStringContainsString('plsK', $c['SourceName']);
+        $this->assertSame('Kingdom war post', $c['Title']);
+        $this->assertNull($this->planAs($this->memberY)->suiteContext($notAsk, $this->K, $this->Y));
+        $this->assertNull($this->planAs($this->outsider)->suiteContext($ask, $this->K, $this->Y));
+
+        $chip = $this->suiteAs($this->memberY)->context($this->K, $this->Y, 'image', ['plan' => $ask]);
+        $this->assertFalse($chip['CanAttach']);
+        $this->assertSame('Back to Marketing home', $chip['BackLabel']);
+        $this->assertSame('shared', $chip['Origin']);
+
+        // Declined by the park: no longer offered down.
+        $i = new ImpPlanItem();
+        $i->setActor($this->memberY);
+        $this->assertSame(0, $i->dismissAsk($ask, $this->K, $this->Y)['Status']);
+        $this->assertNull($this->planAs($this->memberY)->suiteContext($ask, $this->K, $this->Y));
+    }
+
+    public function testSuiteSharedDownListsTheAncestorsAsksInRange(): void
+    {
+        $kOfficer = $this->player('plsKOff2', $this->Y, $this->K);
+        $this->officer($kOfficer, AUTH_KINGDOM, $this->K);
+        $post = $this->planItem($this->K, 0, $kOfficer, ['title' => 'Share this', 'plan_date' => $this->localDay(1), 'ask_share' => 1]);
+        $kIg = $this->planChannel($this->K, 0, 'instagram', 'K Insta');
+        $this->pdo->prepare('INSERT INTO ' . DB_PREFIX . "imp_plan_item_channel (imp_plan_item_id, imp_plan_channel_id, caption_override, state)
+                              VALUES (?, ?, '', 'pending')")->execute([$post, $kIg]);
+        $flyer = $this->planItem($this->K, 0, $kOfficer, ['title' => 'Print this', 'type' => 'print', 'status' => 'todo', 'plan_date' => $this->localDay(3), 'ask_share' => 1]);
+        $this->planItem($this->K, 0, $kOfficer, ['title' => 'Too far', 'plan_date' => $this->localDay(30), 'ask_share' => 1]);
+
+        $rows = $this->planAs($this->memberY)->suiteSharedDown($this->K, $this->Y, $this->localDay(0), $this->localDay(6), 10);
+        $this->assertSame([$post, $flyer], array_column($rows, 'ItemId'));
+        $this->assertSame(['ItemId', 'Date', 'Title', 'Channel', 'SourceName', 'Kind'], array_keys($rows[0]));
+        $this->assertSame(['instagram', 'image'], [$rows[0]['Channel'], $rows[0]['Kind']]);
+        $this->assertStringContainsString('plsK', $rows[0]['SourceName']);
+        $this->assertSame(['print', 'print'], [$rows[1]['Channel'], $rows[1]['Kind']]);
+        $this->assertCount(1, $this->planAs($this->memberY)->suiteSharedDown($this->K, $this->Y, $this->localDay(0), $this->localDay(6), 1));
+        $this->assertSame([], $this->planAs($this->outsider)->suiteSharedDown($this->K, $this->Y, $this->localDay(0), $this->localDay(6), 10));
+        $this->assertSame([], $this->planAs($this->memberY)->suiteSharedDown($this->K, $this->Y, 'bad', $this->localDay(6), 10));
+
+        $hub = $this->suiteAs($this->memberY)->hub($this->K, $this->Y);
+        $this->assertSame('From your kingdom', $hub['FromAbove']['Heading']);
+        $this->assertContains($post, array_column($hub['FromAbove']['Items'], 'ItemId'));
+    }
+
+    // -----------------------------------------------------------------------
     // Go-live (Task 64)
     // -----------------------------------------------------------------------
 
@@ -416,6 +513,14 @@ final class ImpPlanSuiteTest extends TestCase
         $p = new ImpPlan();
         $p->setActor($uid);
         return $p;
+    }
+
+    private function impModelAs(int $uid): Model_Imp
+    {
+        require_once DIR_UI . 'model/model.Imp.php';
+        $m = new Model_Imp();
+        $m->session = (object) ['user_id' => $uid];
+        return $m;
     }
 
     private function suiteAs(int $uid): ImpSuite

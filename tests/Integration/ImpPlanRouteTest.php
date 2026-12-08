@@ -28,11 +28,36 @@ final class ImpPlanRouteAjaxProbe extends Controller_ImpPlanAjax
     {
         throw new ImpPlanRouteJsonOut($data);
     }
+
+    /** A test file is not an HTTP upload. */
+    protected function uploaded(string $path): bool
+    {
+        return is_file($path);
+    }
 }
 
 /** Thrown by the page probe instead of redirecting. */
 final class ImpPlanRouteRedirect extends RuntimeException
 {
+}
+
+/** Thrown by the page probe instead of the bare 404. */
+final class ImpPlanRouteNotFound extends RuntimeException
+{
+}
+
+/** Thrown by the page probe instead of streaming a text body. */
+final class ImpPlanRouteSent extends RuntimeException
+{
+    public array $headers;
+    public string $body;
+
+    public function __construct(array $headers, string $body)
+    {
+        parent::__construct('sent');
+        $this->headers = $headers;
+        $this->body = $body;
+    }
 }
 
 /** Controller_ImpPlan whose redirect is thrown and whose file helper is reachable. */
@@ -41,6 +66,16 @@ final class ImpPlanRoutePageProbe extends Controller_ImpPlan
     protected function redirect(string $route): void
     {
         throw new ImpPlanRouteRedirect($route);
+    }
+
+    protected function notFound(): void
+    {
+        throw new ImpPlanRouteNotFound('404');
+    }
+
+    protected function sendText(array $headers, string $body): void
+    {
+        throw new ImpPlanRouteSent($headers, $body);
     }
 
     public static function parseFileArg(string $arg): ?array
@@ -406,6 +441,199 @@ final class ImpPlanRouteTest extends TestCase
 
         $no = $this->reply($this->ajaxAs($this->stranger, ['item_id' => (string) $this->post]), 'item');
         $this->assertSame(3, $no['status']);
+    }
+
+    // -----------------------------------------------------------------------
+    // Second wave (Task 82): feed, CSV, mine, attestations, new actions
+    // -----------------------------------------------------------------------
+
+    public function testFeedRouteAnswers404ForABadToken(): void
+    {
+        foreach (['nothex.ics', str_repeat('a', 40) . '.ics', '', '../' . str_repeat('b', 40)] as $bad) {
+            $c = $this->planPageAs(0);
+            try {
+                $c->feed($bad);
+                $this->fail('No 404 for ' . $bad);
+            } catch (ImpPlanRouteNotFound $e) {
+                $this->assertSame('404', $e->getMessage());
+            }
+        }
+
+        // A live token answers the calendar with no session at all.
+        $on = $this->planModelAs($this->memberY)->feed_enable('scope', $this->K, $this->Y);
+        $this->assertSame(0, $on['Status'], (string) ($on['Error'] ?? ''));
+        $token = basename((string) $on['Url']);
+        $this->assertMatchesRegularExpression('/^[0-9a-f]{40}\.ics$/', $token);
+        try {
+            $this->planPageAs(0)->feed($token);
+            $this->fail('No calendar.');
+        } catch (ImpPlanRouteSent $e) {
+            $this->assertContains('Content-Type: text/calendar; charset=utf-8', $e->headers);
+            $this->assertStringStartsWith('BEGIN:VCALENDAR', $e->body);
+            $this->assertStringContainsString('Park day blast', $e->body);
+        }
+
+        // Turned off: the same URL is a 404.
+        $this->planModelAs($this->memberY)->feed_disable('scope', $this->K, $this->Y);
+        $this->expectException(ImpPlanRouteNotFound::class);
+        $this->planPageAs(0)->feed($token);
+    }
+
+    public function testCsvNeutralizesFormulaCells(): void
+    {
+        $date = gmdate('Y-m-d', time() + 7 * 86400);
+        $this->createItem(['Type' => 'other', 'Title' => '=1+1', 'Date' => $date]);
+        $from = gmdate('Y-m-d');
+        $to = gmdate('Y-m-d', time() + 30 * 86400);
+        $c = $this->planPageAs($this->memberY, ['from' => $from, 'to' => $to]);
+        try {
+            $c->csv('p' . $this->Y);
+            $this->fail('No CSV.');
+        } catch (ImpPlanRouteSent $e) {
+            $this->assertContains('Content-Type: text/csv; charset=utf-8', $e->headers);
+            $this->assertContains('Content-Disposition: attachment; filename="plan-p' . $this->Y . '-' . $from . '-' . $to . '.csv"', $e->headers);
+            $this->assertStringStartsWith("\xEF\xBB\xBF" . '"Date","Time","Title","Type","Channels","Status","Assignee","Campaign","Event","Group"' . "\r\n", $e->body);
+            $this->assertStringContainsString('"\'=1+1"', $e->body);
+            $this->assertStringNotContainsString('",=1+1', $e->body);
+            $this->assertStringContainsString('"Park day blast"', $e->body);
+            $this->assertStringContainsString('"Instagram @plrt"', $e->body);
+        }
+        $this->assertSame("'=1+1", ImpPlan::csvSafe('=1+1'));
+        $this->assertSame("'@SUM(A1)", ImpPlan::csvSafe('@SUM(A1)'));
+        $this->assertSame('-5', ImpPlan::csvSafe('-5'));
+        $this->assertSame('Plain', ImpPlan::csvSafe('Plain'));
+
+        // A stranger gets the refusal page, never a file.
+        $denied = $this->planPageAs($this->stranger, ['from' => $from, 'to' => $to]);
+        $denied->csv('p' . $this->Y);
+        $this->assertStringEndsWith('Imp_denied.tpl', $denied->template);
+    }
+
+    public function testMinePageListsMyItemsAcrossGroups(): void
+    {
+        $mine = $this->createItem(['Type' => 'other', 'Title' => 'My task', 'AssigneeId' => $this->memberY]);
+        $c = $this->planPageAs($this->memberY);
+        $c->mine('p' . $this->Y);
+        $this->assertStringEndsWith('ImpPlan_mine.tpl', $c->template);
+        $this->assertSame('p' . $this->Y, $c->data['Groups'][0]['Token']);
+        $this->assertContains($mine, array_column($c->data['Groups'][0]['Items'], 'ItemId'));
+        $this->assertSame(['On', 'Url'], array_keys($c->data['Feed']));
+        $this->assertFalse($c->data['Feed']['On']);
+
+        $denied = $this->planPageAs($this->stranger);
+        $denied->mine('p' . $this->Y);
+        $this->assertStringEndsWith('Imp_denied.tpl', $denied->template);
+    }
+
+    public function testAttachActionPassesTheTwoAttestationsThrough(): void
+    {
+        $m = $this->planModelAs($this->memberY);
+        $meta = ['Kind' => 'image', 'Origin' => 'upload', 'AttestNoMinors' => true, 'AttestConsent' => false];
+        $this->assertSame('Tick both boxes to attach this image.', $m->asset_attach_file($this->post, $this->planJpeg(), 'image/jpeg', $meta)['Error']);
+
+        $_FILES = ['file' => ['tmp_name' => $this->planJpeg(), 'type' => 'image/jpeg', 'error' => UPLOAD_ERR_OK, 'name' => 'x.jpg']];
+        try {
+            $post = ['item_id' => (string) $this->post, 'kind' => 'image', 'origin' => 'upload', 'attest_no_minors' => '1', 'attest_consent' => '0'];
+            $r = $this->reply($this->ajaxAs($this->memberY, $post), 'attach');
+            $this->assertSame(['status' => 1, 'error' => 'Tick both boxes to attach this image.'], $r);
+
+            $r = $this->reply($this->ajaxAs($this->memberY, ['attest_consent' => '1'] + $post), 'attach');
+            $this->assertSame(0, $r['status'], (string) ($r['error'] ?? ''));
+            $this->assertGreaterThan(0, $r['asset_id']);
+        } finally {
+            $_FILES = [];
+        }
+    }
+
+    public function testSignOffHistoryAndHandOverActions(): void
+    {
+        $this->planModelAs($this->yOfficer)->channel_save_settings($this->K, $this->Y, ['NeedsOk' => true]);
+        $item = $this->createItem(['Type' => 'social', 'Title' => 'Discord blast', 'Caption' => 'Come play',
+            'ChannelIds' => [$this->planChannel($this->K, $this->Y, 'discord', 'Discord @plrt')]]);
+        $this->assertSame('awaiting_ok', $this->planModelAs($this->memberY)->item_set_status($item, 'ready')['ItemStatus']);
+
+        $r = $this->reply($this->ajaxAs($this->memberY, ['item_id' => (string) $item, 'ok' => '1']), 'itemok');
+        $this->assertSame(3, $r['status']);
+        $r = $this->reply($this->ajaxAs($this->yOfficer, ['item_id' => (string) $item, 'ok' => '0', 'note' => '']), 'itemok');
+        $this->assertSame(1, $r['status']);
+        $r = $this->reply($this->ajaxAs($this->yOfficer, ['item_id' => (string) $item, 'ok' => '0', 'note' => 'Say when']), 'itemok');
+        $this->assertSame(['status' => 0, 'item_status' => 'draft'], $r);
+
+        $h = $this->reply($this->ajaxAs($this->memberY, ['item_id' => (string) $item]), 'itemhistory');
+        $this->assertSame(0, $h['status']);
+        $this->assertContains('sent_back', array_column($h['entries'], 'Action'));
+
+        $this->planModelAs($this->memberY)->item_assign($item, $this->memberY);
+        $count = $this->reply($this->ajaxAs($this->yOfficer, [
+            'scope' => 'p' . $this->Y, 'from_id' => (string) $this->memberY, 'to_id' => (string) $this->yOfficer, 'apply' => '0',
+        ]), 'reassign');
+        $this->assertSame(['status' => 0, 'count' => 1], $count);
+        $no = $this->reply($this->ajaxAs($this->memberY, [
+            'scope' => 'p' . $this->Y, 'from_id' => (string) $this->memberY, 'to_id' => (string) $this->yOfficer, 'apply' => '1',
+        ]), 'reassign');
+        $this->assertSame(3, $no['status']);
+    }
+
+    public function testAskFeedOnboardingAndSeriesActions(): void
+    {
+        $kOfficer = $this->player('plRtKO2', $this->Y, $this->K);
+        $this->officer($kOfficer, AUTH_KINGDOM, $this->K, AUTH_CREATE);
+        $date = gmdate('Y-m-d', time() + 5 * 86400);
+        $ask = $this->planItem($this->K, 0, $kOfficer, ['title' => 'Kingdom ask', 'plan_date' => $date, 'ask_share' => 1, 'caption' => 'Share me']);
+        $ask2 = $this->planItem($this->K, 0, $kOfficer, ['title' => 'Kingdom ask 2', 'plan_date' => $date, 'ask_share' => 1]);
+
+        $cal = $this->planModelAs($this->memberY)->calendar_page($this->K, $this->Y, gmdate('Y-m-d'), gmdate('Y-m-d', time() + 30 * 86400));
+        $this->assertSame([$ask, $ask2], array_column($cal['Asks'], 'SourceItemId'));
+        $this->assertArrayHasKey('Cadence', $cal);
+
+        $r = $this->reply($this->ajaxAs($this->memberY, ['scope' => 'p' . $this->Y, 'source_item_id' => (string) $ask]), 'askadopt');
+        $this->assertSame(0, $r['status'], (string) ($r['error'] ?? ''));
+        $this->assertGreaterThan(0, $r['item_id']);
+        $this->assertSame(0, $r['skipped_assets']);
+        $this->assertSame(['status' => 0], $this->reply($this->ajaxAs($this->memberY, ['scope' => 'p' . $this->Y, 'source_item_id' => (string) $ask2]), 'askdismiss'));
+        $this->assertSame([], $this->planModelAs($this->memberY)->item_asks($this->K, $this->Y, gmdate('Y-m-d'), $date)['Asks']);
+
+        $f = $this->reply($this->ajaxAs($this->memberY, ['scope' => 'p' . $this->Y, 'kind' => 'mine', 'op' => 'enable']), 'feed');
+        $this->assertSame(0, $f['status']);
+        $this->assertTrue($f['mine']['On']);
+        $this->assertFalse($f['scope_feed']['On']);
+        $bad = $this->reply($this->ajaxAs($this->memberY, ['scope' => 'p' . $this->Y, 'kind' => 'mine', 'op' => 'explode']), 'feed');
+        $this->assertSame(1, $bad['status']);
+
+        $this->assertSame(['status' => 0], $this->reply($this->ajaxAs($this->memberY, ['scope' => 'p' . $this->Y]), 'onboardingdismiss'));
+        $this->assertTrue($this->planModelAs($this->memberY)->channel_settings($this->K, $this->Y)['Settings']['OnboardingDismissed']);
+
+        $s = $this->reply($this->ajaxAs($this->memberY, [
+            'item_id' => (string) $this->post,
+            'rule' => json_encode(['Rule' => 'weekly', 'IntervalWeeks' => 1, 'Weekday' => 6, 'WeekOfMonth' => 1, 'Until' => gmdate('Y-m-d', time() + 60 * 86400)]),
+        ]), 'seriescreate');
+        $this->assertSame(0, $s['status'], (string) ($s['error'] ?? ''));
+        $this->assertGreaterThan(0, $s['series_id']);
+        $this->assertSame(['status' => 0], $this->reply($this->ajaxAs($this->memberY, ['series_id' => (string) $s['series_id']]), 'seriesstop'));
+        $this->assertSame(1, $this->reply($this->ajaxAs($this->memberY, ['series_id' => '0']), 'seriesstop')['status']);
+    }
+
+    public function testSuggestFromLastTimeAndCampaignResults(): void
+    {
+        $start = gmdate('Y-m-d', time() + 20 * 86400);
+        [, $detailId] = $this->planEvent($this->K, $this->Y, 'Plan route feast', $start, $start);
+        $r = $this->reply($this->ajaxAs($this->memberY, ['scope' => 'p' . $this->Y, 'detail_id' => (string) $detailId, 'previous' => '1']), 'suggest');
+        $this->assertSame(0, $r['status'], (string) ($r['error'] ?? ''));
+        $this->assertSame([], $r['rows']);
+        $this->assertSame('', $r['retro_note']);
+        $this->assertSame('previous', $r['template']);
+
+        $made = $this->planModelAs($this->memberY)->campaign_save($this->K, $this->Y, [
+            'Name' => 'Spring push', 'StartDate' => gmdate('Y-m-d', time() - 10 * 86400), 'EndDate' => gmdate('Y-m-d', time() + 10 * 86400),
+        ]);
+        $this->assertSame(0, $made['Status'], (string) ($made['Error'] ?? ''));
+        $c = $this->reply($this->ajaxAs($this->memberY, ['campaign_id' => (string) $made['CampaignId']]), 'campaign');
+        $this->assertSame(0, $c['status']);
+        $this->assertIsArray($c['results']);
+        $this->assertTrue($c['results']['Started']);
+        $page = $this->planPageAs($this->memberY, ['id' => (string) $made['CampaignId']]);
+        $page->campaign('p' . $this->Y);
+        $this->assertIsArray($page->data['Results']);
     }
 
     // -----------------------------------------------------------------------

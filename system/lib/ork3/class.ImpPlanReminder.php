@@ -29,7 +29,8 @@ require_once __DIR__ . '/imp_plan_base.php';
  *
  * week() is the hub's list (today … today + 6, with an Overdue group
  * first), one next action per row; upNext() and badge() feed the Planner's
- * "Up next" strip and its nav count. needsYou arrives with sign-off.
+ * "Up next" strip and its nav count; needsYou() lists the items waiting for
+ * a manager's OK (the shell's Needs you, through ImpPlan).
  */
 class ImpPlanReminder
 {
@@ -55,6 +56,12 @@ class ImpPlanReminder
 
     /** Most rows week() reads. */
     private const WEEK_MAX = 300;
+
+    /** Most rows needsYou() lists. */
+    private const NEEDS_MAX = 200;
+
+    /** Upnext's Asks counts the asks dated today … today + this many days. */
+    private const ASKS_DAYS = 6;
 
     /** Most candidate items one sweep reads. */
     private const SWEEP_MAX = 500;
@@ -156,6 +163,11 @@ class ImpPlanReminder
      * Rules: closed items get nothing; nothing more than LOOKBACK_DAYS past
      * due; due_soon and due_now are never sent late; Scheduled gets no
      * due_now; the creator hears only when they are not the assignee.
+     *
+     * Sign-off (PL-S7): a due_soon for an item Waiting for OK says so
+     * ("— waiting for an officer's OK"), and one for an item a manager sent
+     * back carries the note (optional row key SendbackNote: "— sent back:
+     * {note}"); otherwise "— not ready yet".
      */
     public static function plan(array $items, int $uid, string $nowUtc): array
     {
@@ -190,7 +202,7 @@ class ImpPlanReminder
                 $soon = null;
                 if ($toAssignee) {
                     if (in_array($status, self::NOT_READY, true) && $due - $day <= $now && $now < $due) {
-                        $soon = ['due_soon', 'Due tomorrow: ' . $title . ' — not ready yet', $link];
+                        $soon = ['due_soon', mb_substr('Due tomorrow: ' . $title . ' — ' . self::notReadyWhy($status, (string) ($it['SendbackNote'] ?? '')), 0, 400), $link];
                     } elseif ($status === 'ready' && $due <= $now && $now < $due + $day) {
                         $soon = ['due_now', 'Time to post: ' . $title, $kit];
                     }
@@ -280,7 +292,7 @@ class ImpPlanReminder
         $hi = gmdate('Y-m-d H:i:s', $t + 86400);
         $rows = $this->rows(
             'SELECT imp_plan_item_id, kingdom_id, park_id, type, title, status, plan_date, due_utc, overdue_utc,
-                    followup_utc, followup_done, assignee_id, created_by
+                    followup_utc, followup_done, assignee_id, created_by, sendback_note
                FROM ' . DB_PREFIX . 'imp_plan_item
               WHERE (assignee_id = :a OR created_by = :c)
                 AND status IN (' . self::quoted(self::OPEN) . ')
@@ -318,6 +330,7 @@ class ImpPlanReminder
                 'Token' => ImpAccess::scopeToken($k, $p),
                 'ScopeName' => $this->scopeName($k, $p),
                 'LocalDate' => (string) $r['plan_date'],
+                'SendbackNote' => (string) $r['sendback_note'],
             ];
         }
         $sent = 0;
@@ -347,8 +360,10 @@ class ImpPlanReminder
      * due, soonest first. Managers also get Nobody (open items due within
      * UPNEXT_DAYS and no more than LOOKBACK_DAYS ago with no assignee, or an
      * assignee who has lost access) and AwaitingOk; for others both are [].
+     * Asks (everyone, PL-S1): how many asks to share from the scopes above
+     * are dated today … today + 6 (UTC) and not yet adopted or declined.
      *
-     * @return array{Status:int, Error:string, Yours?:list<array>, Nobody?:list<array>, AwaitingOk?:list<array>}
+     * @return array{Status:int, Error:string, Yours?:list<array>, Nobody?:list<array>, AwaitingOk?:list<array>, Asks?:int}
      */
     public function upNext(int $k, int $p, ?string $nowUtc = null): array
     {
@@ -394,7 +409,61 @@ class ImpPlanReminder
             );
         }
         $chips = fn (array $rows): array => array_map(fn (array $r): array => $this->chip($r, $k, $p, $now), $rows);
-        return $this->ok(['Yours' => $chips($yours), 'Nobody' => $chips($nobody), 'AwaitingOk' => $chips($awaiting)]);
+        return $this->ok([
+            'Yours' => $chips($yours),
+            'Nobody' => $chips($nobody),
+            'AwaitingOk' => $chips($awaiting),
+            'Asks' => $this->askCount($k, $p, substr($now, 0, 10)),
+        ]);
+    }
+
+    /**
+     * The hub's Needs you rows for [k,p] (planner design §5.7, §10.1 B):
+     * the scope's items Waiting for OK, oldest request first, for a manager
+     * of the scope; [] for anyone else. A private item the manager can't
+     * open is left out (they can't approve it). Since is the UTC time the
+     * item was last saved — the moment it was put up for the OK.
+     *
+     * @return list<array{Kind:string, ItemId:int, Title:string, WhoPersona:string, Since:string, Token:string}>
+     */
+    public function needsYou(int $k, int $p): array
+    {
+        if ($this->actor <= 0 || $k < 0 || $p < 0
+            || (int) $this->need($k, $p)['Status'] !== 0 || !$this->isManagerHere($k, $p)) {
+            return [];
+        }
+        $token = ImpAccess::scopeToken($k, $p);
+        $team = null;
+        $personas = [];
+        $out = [];
+        foreach ($this->rows(
+            'SELECT imp_plan_item_id, title, ok_requested_by, assignee_id, created_by, is_private, updated_at
+               FROM ' . DB_PREFIX . "imp_plan_item
+              WHERE kingdom_id = :k AND park_id = :p AND status = 'awaiting_ok'
+              ORDER BY updated_at, imp_plan_item_id
+              LIMIT " . self::NEEDS_MAX,
+            ['k' => $k, 'p' => $p]
+        ) as $r) {
+            if ((int) $r['is_private'] === 1 && $this->actor !== (int) $r['assignee_id'] && $this->actor !== (int) $r['created_by']) {
+                $team ??= $this->isExactTeam($this->actor, $k, $p);
+                if (!$team) {
+                    continue;
+                }
+            }
+            $who = (int) $r['ok_requested_by'];
+            if ($who > 0 && !isset($personas[$who])) {
+                $personas[$who] = $this->personaOf($who);
+            }
+            $out[] = [
+                'Kind' => 'plan_ok',
+                'ItemId' => (int) $r['imp_plan_item_id'],
+                'Title' => (string) $r['title'],
+                'WhoPersona' => $who > 0 ? $personas[$who] : '',
+                'Since' => (string) $r['updated_at'],
+                'Token' => $token,
+            ];
+        }
+        return $out;
     }
 
     /**
@@ -626,6 +695,29 @@ class ImpPlanReminder
             return in_array($own, ImpPlanChannel::SIZE_KEYS, true) ? $own : (string) $meta['default_size'];
         }
         return '';
+    }
+
+    /** Open asks to share offered to [k,p] dated $today … $today + ASKS_DAYS; 0 when the read is refused. */
+    private function askCount(int $k, int $p, string $today): int
+    {
+        $t = strtotime($today . ' 00:00:00 UTC');
+        if ($t === false) {
+            return 0;
+        }
+        $items = new ImpPlanItem();
+        $items->setActor($this->actor);
+        $r = $items->asks($k, $p, $today, gmdate('Y-m-d', $t + self::ASKS_DAYS * 86400));
+        return (int) ($r['Status'] ?? 1) === 0 ? count($r['Asks']) : 0;
+    }
+
+    /** Why a due_soon item isn't ready: waiting for the OK, sent back (with the note), or simply not ready. */
+    private static function notReadyWhy(string $status, string $sendbackNote): string
+    {
+        if ($status === 'awaiting_ok') {
+            return "waiting for an officer's OK";
+        }
+        $note = trim($sendbackNote);
+        return $note !== '' ? 'sent back: ' . $note : 'not ready yet';
     }
 
     /** @return array<int, true> the first column of $sql's rows, as a set */

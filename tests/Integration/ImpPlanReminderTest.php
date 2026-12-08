@@ -439,6 +439,62 @@ final class ImpPlanReminderTest extends TestCase
     }
 
     // -----------------------------------------------------------------------
+    // Second wave (Task 82): Needs you, asks in Up next, sign-off copy
+    // -----------------------------------------------------------------------
+
+    public function testNeedsYouListsItemsWaitingForAnOkToManagersOnly(): void
+    {
+        $waiting = $this->planItem($this->K, $this->Y, $this->yOfficer, [
+            'title' => 'Waiting post', 'status' => 'awaiting_ok', 'ok_requested_by' => $this->memberY,
+            'updated_at' => '2026-12-05 09:30:00',
+        ]);
+        $this->planItem($this->K, $this->Y, $this->yOfficer, ['title' => 'Just a draft']);
+        $rows = $this->reminderAs($this->yOfficer)->needsYou($this->K, $this->Y);
+        $this->assertCount(1, $rows);
+        $this->assertSame(['Kind', 'ItemId', 'Title', 'WhoPersona', 'Since', 'Token'], array_keys($rows[0]));
+        $this->assertSame(['plan_ok', $waiting, 'Waiting post'], [$rows[0]['Kind'], $rows[0]['ItemId'], $rows[0]['Title']]);
+        $this->assertNotSame('', $rows[0]['WhoPersona']);
+        $this->assertSame('2026-12-05 09:30:00', $rows[0]['Since']);
+        $this->assertSame('p' . $this->Y, $rows[0]['Token']);
+        $this->assertSame([], $this->reminderAs($this->memberY)->needsYou($this->K, $this->Y));
+        $this->assertSame([], $this->reminderAs(0)->needsYou($this->K, $this->Y));
+    }
+
+    public function testUpNextCountsThisWeeksAsksFromAbove(): void
+    {
+        $now = '2026-12-07 12:00:00';
+        $kOfficer = $this->player('plremkoff', $this->Y, $this->K);
+        $this->officer($kOfficer, AUTH_KINGDOM, $this->K);
+        $this->planItem($this->K, 0, $kOfficer, ['title' => 'Share soon', 'plan_date' => '2026-12-09', 'ask_share' => 1]);
+        $this->planItem($this->K, 0, $kOfficer, ['title' => 'Share later', 'plan_date' => '2026-12-20', 'ask_share' => 1]);
+        $u = $this->reminderAs($this->memberY)->upNext($this->K, $this->Y, $now);
+        $this->assertSame(0, $u['Status']);
+        $this->assertSame(1, $u['Asks']);
+        $this->assertSame(0, $this->reminderAs($kOfficer)->upNext($this->K, 0, $now)['Asks']);
+    }
+
+    public function testPlanSaysWhenAnItemWaitsForAnOkOrWasSentBack(): void
+    {
+        $now = '2026-12-07 12:00:00';
+        $out = ImpPlanReminder::plan([$this->rowDue('2026-12-08 10:00:00', ['Status' => 'awaiting_ok'])], $this->memberY, $now);
+        $this->assertSame('due_soon', $out[0]['Kind']);
+        $this->assertSame("Due tomorrow: Item 1 — waiting for an officer's OK", $out[0]['Message']);
+        $out = ImpPlanReminder::plan([$this->rowDue('2026-12-08 10:00:00', ['SendbackNote' => 'Fix the date'])], $this->memberY, $now);
+        $this->assertSame('Due tomorrow: Item 1 — sent back: Fix the date', $out[0]['Message']);
+        $out = ImpPlanReminder::plan([$this->rowDue('2026-12-08 10:00:00')], $this->memberY, $now);
+        $this->assertSame('Due tomorrow: Item 1 — not ready yet', $out[0]['Message']);
+
+        // The sweep reads the note from the item.
+        $this->planItem($this->K, $this->Y, $this->yOfficer, [
+            'title' => 'Sent back post', 'status' => 'draft', 'sendback_note' => 'Use the new logo', 'assignee_id' => $this->memberY,
+            'plan_date' => '2026-12-08', 'has_time' => 1, 'plan_time' => '10:00:00',
+            'due_utc' => '2026-12-08 10:00:00', 'overdue_utc' => '2026-12-08 10:00:00',
+        ]);
+        $this->assertSame(1, $this->reminderAs($this->memberY)->sweepFor($this->memberY, $now)['Sent']);
+        $this->assertContains('Due tomorrow: Sent back post — sent back: Use the new logo', array_column($this->notifications($this->memberY), 'message'));
+    }
+
+    // -----------------------------------------------------------------------
 
     private function reminderAs(int $uid): ImpPlanReminder
     {

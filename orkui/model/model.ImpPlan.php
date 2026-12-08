@@ -3,7 +3,8 @@
 /**
  * Model_ImpPlan — thin snake_case facade over the Marketing Planner lib
  * (planner-design §6; spec §5.7): ImpPlanChannel, ImpPlanItem, ImpPlanAsset,
- * ImpPlanFile, ImpPlanCampaign, ImpPlanAnchor and ImpPlanReminder. No domain
+ * ImpPlanFile, ImpPlanCampaign, ImpPlanAnchor, ImpPlanReminder,
+ * ImpPlanSeries, ImpPlanFeed and the ImpPlan export (item_csv). No domain
  * logic: every method delegates after setting the acting user from the
  * session. It is the only file under orkui/ that names the ImpPlan* classes.
  *
@@ -15,8 +16,10 @@
  * The composing methods (page_boot, sweep, calendar_page, kit_picker,
  * external_entries, event_next_detail) only call the lib and merge arrays.
  *
- * First wave only: sign-off, asks, series, feeds, history, cadence and
- * campaign results arrive with the second wave.
+ * Second wave (Task 82): sign-off, hand-over, asks, my items, history,
+ * series, feeds, cadence, quiet groups, reuse of last time's plan and
+ * campaign results; page_boot also makes recurring items, and
+ * calendar_page fills Asks and Cadence.
  */
 class Model_ImpPlan extends Model
 {
@@ -70,6 +73,18 @@ class Model_ImpPlan extends Model
     public function channel_save_settings(int $k, int $p, array $in): array
     {
         return $this->channels()->saveSettings($k, $p, $in);
+    }
+
+    /** Any role (PL-S15): put the getting-started card away for the scope. → Settings. */
+    public function channel_dismiss_onboarding(int $k, int $p): array
+    {
+        return $this->channels()->dismissOnboarding($k, $p);
+    }
+
+    /** → Weeks [{WeekStart, ChannelId, Name, Platform, Planned, Target}] under target. */
+    public function channel_cadence(int $k, int $p, string $from, string $to): array
+    {
+        return $this->channels()->cadence($k, $p, $from, $to);
     }
 
     /** The one platform limits table (ImpPlanChannel::PLATFORMS). */
@@ -139,6 +154,72 @@ class Model_ImpPlan extends Model
     public function item_bulk_campaign(int $k, int $p, array $itemIds, int $campaignId): array
     {
         return $this->items()->bulkCampaign($k, $p, $itemIds, $campaignId);
+    }
+
+    /** A manager gives the OK. → ItemId, Version, ItemStatus. */
+    public function item_approve(int $itemId): array
+    {
+        return $this->items()->approve($itemId);
+    }
+
+    /** A manager sends it back with a note (required). → ItemId, Version, ItemStatus. */
+    public function item_send_back(int $itemId, string $note): array
+    {
+        return $this->items()->sendBack($itemId, $note);
+    }
+
+    /** Managers. $dryRun only counts. → Count, DryRun. */
+    public function item_reassign_all(int $k, int $p, int $fromId, int $toId, bool $dryRun = true): array
+    {
+        return $this->items()->reassignAll($k, $p, $fromId, $toId, $dryRun);
+    }
+
+    /** Take an ask from above into [k,p]. → ItemId, SkippedAssets, ItemStatus. */
+    public function item_adopt(int $sourceItemId, int $k, int $p): array
+    {
+        return $this->items()->adopt($sourceItemId, $k, $p);
+    }
+
+    /** Decline an ask from above for [k,p]. */
+    public function item_dismiss_ask(int $sourceItemId, int $k, int $p): array
+    {
+        return $this->items()->dismissAsk($sourceItemId, $k, $p);
+    }
+
+    /** → Groups [{Token, ScopeName, Items}], Truncated. */
+    public function item_mine(?string $nowUtc = null): array
+    {
+        return $this->items()->mine($nowUtc);
+    }
+
+    /** → Entries [{At, ActorId, ActorPersona, Action, Detail}]. */
+    public function item_history(int $itemId): array
+    {
+        return $this->items()->history($itemId);
+    }
+
+    /** → Asks [{SourceItemId, FromToken, FromName, Title, Date, Note, HasImage}]. */
+    public function item_asks(int $k, int $p, string $from, string $to): array
+    {
+        return $this->items()->asks($k, $p, $from, $to);
+    }
+
+    /** → Shared, Of, Missing. */
+    public function item_share_stats(int $itemId): array
+    {
+        return $this->items()->shareStats($itemId);
+    }
+
+    /** Managers. → Items (chips waiting for an OK). */
+    public function item_awaiting_ok(int $k, int $p): array
+    {
+        return $this->items()->awaitingOk($k, $p);
+    }
+
+    /** The plan export for the CSV route. $filter as item_list. → Csv (with BOM), Filename, Truncated. */
+    public function item_csv(int $k, int $p, array $filter): array
+    {
+        return $this->plan()->csv($k, $p, $filter);
     }
 
     /** $kit: [{Id, Label}]. → Kit. */
@@ -309,6 +390,12 @@ class Model_ImpPlan extends Model
         return $this->campaigns()->copy($campaignId, $newStart, $newName);
     }
 
+    /** What the ORK saw (PL-S9). → Started, Attendance, FirstTimers, FirstTimersLastYear, Through. */
+    public function campaign_results(int $campaignId, ?string $nowUtc = null): array
+    {
+        return $this->campaigns()->results($campaignId, $nowUtc);
+    }
+
     // -----------------------------------------------------------------------
     // Event anchors and promotion (ImpPlanAnchor)
     // -----------------------------------------------------------------------
@@ -367,6 +454,18 @@ class Model_ImpPlan extends Model
         return $this->anchors()->unplanned($k, $p, $days, $nowUtc);
     }
 
+    /** Last time's plan for this occurrence, as suggestions. → Rows, RetroNote, FromDate, Truncated. */
+    public function anchor_suggest_from_previous(int $detailId, int $k, int $p, ?string $nowUtc = null): array
+    {
+        return $this->anchors()->suggestFromPrevious($detailId, $k, $p, $nowUtc);
+    }
+
+    /** → Quiet, EventNoPlan, NotUsing. */
+    public function anchor_quiet_groups(int $k, int $p, ?string $nowUtc = null): array
+    {
+        return $this->anchors()->quietGroups($k, $p, $nowUtc);
+    }
+
     /** @return array<int, int> eventId => items linked */
     public function anchor_planned_counts(int $k, int $p, array $eventIds): array
     {
@@ -388,14 +487,96 @@ class Model_ImpPlan extends Model
         return $this->reminders()->badge($uid, $k, $p, $nowUtc);
     }
 
+    /** → Overdue, Week (the hub's rows). $today is the caller's local date. */
+    public function reminder_week(int $k, int $p, ?string $nowUtc = null, ?string $today = null): array
+    {
+        return $this->reminders()->week($k, $p, $nowUtc, $today);
+    }
+
+    /** @return list<array{Kind:string, ItemId:int, Title:string, WhoPersona:string, Since:string, Token:string}> */
+    public function reminder_needs_you(int $k, int $p): array
+    {
+        return $this->reminders()->needsYou($k, $p);
+    }
+
+    // -----------------------------------------------------------------------
+    // Recurring items (ImpPlanSeries)
+    // -----------------------------------------------------------------------
+
+    /** $rule: Rule, IntervalWeeks, Weekday, WeekOfMonth, Until. → SeriesId, Created. */
+    public function series_create_from_item(int $itemId, array $rule): array
+    {
+        return $this->series()->createFromItem($itemId, $rule);
+    }
+
+    /** → SeriesId, Created. */
+    public function series_create_for_park_day(int $k, int $p, int $parkdayId, array $channelIds, string $tz): array
+    {
+        return $this->series()->createForParkDay($k, $p, $parkdayId, $channelIds, $tz);
+    }
+
+    public function series_stop(int $seriesId): array
+    {
+        return $this->series()->stop($seriesId);
+    }
+
+    /** → Series. */
+    public function series_list(int $k, int $p): array
+    {
+        return $this->series()->listing($k, $p);
+    }
+
+    /** @return list<array{ParkdayId:int, Date:string, Time:string, Purpose:string}> */
+    public function series_park_day_dates(int $parkId, string $from, string $to): array
+    {
+        return $this->series()->parkDayDates($parkId, $from, $to);
+    }
+
+    // -----------------------------------------------------------------------
+    // Private calendar feeds (ImpPlanFeed)
+    // -----------------------------------------------------------------------
+
+    /** → Mine {On, Url}, Scope {On, Url}. */
+    public function feed_status(int $k, int $p): array
+    {
+        return $this->feeds()->status($k, $p);
+    }
+
+    /** $kind 'mine' | 'scope'. → Kind, On, Url. */
+    public function feed_enable(string $kind, int $k, int $p): array
+    {
+        return $this->feeds()->enable($kind, $k, $p);
+    }
+
+    /** → Kind, On, Url (a new URL). */
+    public function feed_reset(string $kind, int $k, int $p): array
+    {
+        return $this->feeds()->reset($kind, $k, $p);
+    }
+
+    /** → Kind, On. */
+    public function feed_disable(string $kind, int $k, int $p): array
+    {
+        return $this->feeds()->disable($kind, $k, $p);
+    }
+
+    /** No session: the token names the owner, whose access the lib re-checks. ICS text, or null (404). */
+    public function feed_render(string $token): ?string
+    {
+        $o = Ork3::$Lib->impplanfeed;
+        $o->setActor(0);
+        return $o->render($token);
+    }
+
     // -----------------------------------------------------------------------
     // Composing methods
     // -----------------------------------------------------------------------
 
     /**
-     * The lazy jobs of a Planner page: reconcile the scope's takedowns and
-     * sweep the viewer's reminders, at most once per BOOT_EVERY seconds per
-     * session and scope ($this->session->imp_plan_boot). Never throws.
+     * The lazy jobs of a Planner page: reconcile the scope's takedowns, make
+     * the scope's recurring items (ImpPlanSeries::materialize) and sweep the
+     * viewer's reminders, at most once per BOOT_EVERY seconds per session
+     * and scope ($this->session->imp_plan_boot). Never throws.
      */
     public function page_boot(int $k, int $p): void
     {
@@ -419,6 +600,7 @@ class Model_ImpPlan extends Model
             $seen[$key] = $now;
             $this->session->imp_plan_boot = $seen;
             $this->assets()->reconcile($k, $p);
+            $this->series()->materialize($k, $p);
             $this->reminders()->sweepFor($uid);
         } catch (\Throwable $e) {
             error_log('Model_ImpPlan::page_boot: ' . $e->getMessage());
@@ -451,10 +633,12 @@ class Model_ImpPlan extends Model
 
     /**
      * One calendar payload for [$from, $to]: ['Status', 'Error', 'Items',
-     * 'Rollup', 'Bands', 'Events', 'ParkDays', 'Asks' => [], 'External',
-     * 'Truncated']. The items' refusal (no role, bad range) is the answer;
-     * a refused band or anchor read leaves its lists empty. $opt: rollup
-     * (bool), now (UTC override).
+     * 'Rollup', 'Bands', 'Events', 'ParkDays', 'Asks', 'Cadence',
+     * 'External', 'Truncated']. The items' refusal (no role, bad range) is
+     * the answer; a refused band, anchor, ask or cadence read leaves its
+     * list empty. Asks are the asks to share from the scopes above (PL-S1);
+     * Cadence the weeks a channel falls short of its weekly target (PL-S8).
+     * $opt: rollup (bool), now (UTC override).
      */
     public function calendar_page(int $k, int $p, string $from, string $to, array $opt = []): array
     {
@@ -470,6 +654,8 @@ class Model_ImpPlan extends Model
         $bands = $this->campaign_bands($k, $p, $from, $to);
         $anchors = $this->anchor_list($k, $p, $from, $to, $rollup);
         $anchorsOk = (int) ($anchors['Status'] ?? 1) === 0;
+        $asks = $this->item_asks($k, $p, $from, $to);
+        $cadence = $this->channel_cadence($k, $p, $from, $to);
         return [
             'Status' => 0,
             'Error' => '',
@@ -478,7 +664,8 @@ class Model_ImpPlan extends Model
             'Bands' => (int) ($bands['Status'] ?? 1) === 0 ? $bands['Bands'] : [],
             'Events' => $anchorsOk ? $anchors['Events'] : [],
             'ParkDays' => $anchorsOk ? $anchors['ParkDays'] : [],
-            'Asks' => [],
+            'Asks' => (int) ($asks['Status'] ?? 1) === 0 ? $asks['Asks'] : [],
+            'Cadence' => (int) ($cadence['Status'] ?? 1) === 0 ? $cadence['Weeks'] : [],
             'External' => $this->external_entries($k, $p, $from, $to),
             'Truncated' => (bool) $items['Truncated'],
         ];
@@ -630,6 +817,27 @@ class Model_ImpPlan extends Model
     private function reminders(): ImpPlanReminder
     {
         $o = Ork3::$Lib->impplanreminder;
+        $o->setActor($this->uid());
+        return $o;
+    }
+
+    private function series(): ImpPlanSeries
+    {
+        $o = Ork3::$Lib->impplanseries;
+        $o->setActor($this->uid());
+        return $o;
+    }
+
+    private function feeds(): ImpPlanFeed
+    {
+        $o = Ork3::$Lib->impplanfeed;
+        $o->setActor($this->uid());
+        return $o;
+    }
+
+    private function plan(): ImpPlan
+    {
+        $o = Ork3::$Lib->impplan;
         $o->setActor($this->uid());
         return $o;
     }

@@ -15,7 +15,12 @@ require_once __DIR__ . '/imp_page.php';
  * Route=ImpPlan/campaigns/{s}              the scope's campaigns (page 'campaigns')
  * Route=ImpPlan/campaign/{s}&id={id}       one campaign
  * Route=ImpPlan/channels/{s}               the scope's channels and settings (page 'channels', managers)
+ * Route=ImpPlan/mine/{s}                   my items in every group (page 'mine'); {s} draws the header
+ * Route=ImpPlan/csv/{s}&from=&to=[&status=][&type=][&channel_id=][&assignee_id=][&campaign_id=][&event_detail_id=]
+ *                                          the plan as a CSV download (UTF-8 BOM, formula-safe cells)
  * Route=ImpPlan/file/{assetId}.{thumb|full}[&dl=1]   an attachment's bytes
+ * Route=ImpPlan/feed/{token40}.ics         a private calendar feed; no login (the token is the key);
+ *                                          every refusal is the same bare 404
  *
  * {s} is one route segment: 'a' (Amtgard), 'k{id}' or 'p{id}'. Every page
  * goes through the shared ImpPage::impGate(); this controller has no gate of
@@ -29,6 +34,12 @@ class Controller_ImpPlan extends Controller
 
     /** {assetId}.{thumb|full} */
     public const FILE_ARG = '/^([1-9][0-9]{0,9})\.(thumb|full)$/';
+
+    /** {token40}.ics — the lib re-checks everything; this only keeps junk away from it. */
+    public const FEED_ARG = '/^[0-9a-f]{40}\.ics$/';
+
+    /** The statuses the CSV route's &status= may name (comma-separated). */
+    private const STATUSES = ['draft', 'awaiting_ok', 'ready', 'scheduled', 'posted', 'todo', 'in_progress', 'done', 'skipped'];
 
     private const VIEWS = ['month', 'week', 'list'];
 
@@ -130,6 +141,8 @@ class Controller_ImpPlan extends Controller
             'IsManager'   => ($this->data['ImpRole'] ?? '') === 'manager',
             'Uid'         => $this->impUid(),
             'Modules'     => $this->modules(),
+            'Quiet'       => $rollup ? $this->quiet($k, $p) : null,
+            'Feed'        => $this->feedStatus($k, $p),
         ];
     }
 
@@ -278,7 +291,8 @@ class Controller_ImpPlan extends Controller
         $this->template = '../revised-frontend/ImpPlan_campaign.tpl';
         $this->data['Campaign']  = $c;
         $this->data['Access']    = $access;
-        $this->data['Results']   = null;   // campaign results arrive with the second wave
+        $results = $this->ImpPlan->campaign_results($id);
+        $this->data['Results']   = (int) $results['Status'] === 0 ? self::payload($results) : null;
         $this->data['People']    = $this->peopleRows($k, $p);
         $this->data['Events']    = $events;
         $this->data['IsManager'] = ($this->data['ImpRole'] ?? '') === 'manager';
@@ -302,6 +316,84 @@ class Controller_ImpPlan extends Controller
         $this->data['Platforms'] = $this->ImpPlan->channel_platforms();
         $this->data['SizeKeys']  = $this->ImpPlan->channel_size_keys();
         $this->data['People']    = $this->peopleRows($k, $p);
+        $series = $this->ImpPlan->series_list($k, $p);
+        $this->data['Series']    = (int) $series['Status'] === 0 ? $series['Series'] : [];
+    }
+
+    // -----------------------------------------------------------------------
+    // mine — my items in every group (PL-S5); {s} is the scope the header draws
+    // -----------------------------------------------------------------------
+    public function mine($token = null)
+    {
+        if (trim((string) $token, '/') === '') {
+            $this->impLanding('planner');
+            return;
+        }
+        $scope = $this->impGate('ImpPlan/mine', $token, 'planner', 'mine');
+        if ($scope === null) {
+            return;
+        }
+        [$k, $p] = [(int) $scope['kingdom_id'], (int) $scope['park_id']];
+        $this->ImpPlan->page_boot($k, $p);
+        $r = $this->ImpPlan->item_mine();
+        $this->template = '../revised-frontend/ImpPlan_mine.tpl';
+        $this->data['Groups']    = (int) $r['Status'] === 0 ? $r['Groups'] : [];
+        $this->data['Truncated'] = (int) $r['Status'] === 0 && !empty($r['Truncated']);
+        $feed = $this->feedStatus($k, $p);
+        $this->data['Feed']      = $feed !== null ? $feed['Mine'] : ['On' => false, 'Url' => ''];
+    }
+
+    // -----------------------------------------------------------------------
+    // csv — the plan of {s} as a download (same filters as the list view)
+    // -----------------------------------------------------------------------
+    public function csv($token = null)
+    {
+        $scope = $this->impGate('ImpPlan/csv', $token, 'planner', 'plan');
+        if ($scope === null) {
+            return;
+        }
+        [$k, $p] = [(int) $scope['kingdom_id'], (int) $scope['park_id']];
+        $filter = [
+            'from'   => $this->queryDate('from'),
+            'to'     => $this->queryDate('to'),
+            'status' => $this->queryList('status', self::STATUSES),
+            'type'   => $this->queryList('type', self::TYPES),
+        ];
+        foreach (['channel_id', 'assignee_id', 'campaign_id', 'event_detail_id'] as $key) {
+            if (isset($_GET[$key]) && is_scalar($_GET[$key]) && preg_match('/^-?[0-9]{1,10}$/', trim((string) $_GET[$key]))) {
+                $filter[$key] = (int) $_GET[$key];
+            }
+        }
+        $r = $this->ImpPlan->item_csv($k, $p, $filter);
+        if ((int) $r['Status'] !== 0) {
+            $this->impDeny('ImpPlan/csv/' . $scope['token'], (string) $r['Error']);
+            return;
+        }
+        $this->sendText([
+            'Content-Type: text/csv; charset=utf-8',
+            'Content-Disposition: attachment; filename="' . self::safeName((string) $r['Filename']) . '"',
+            'Cache-Control: private, no-store',
+            'X-Content-Type-Options: nosniff',
+        ], (string) $r['Csv']);
+    }
+
+    // -----------------------------------------------------------------------
+    // feed — {token40}.ics: a private calendar feed, read by calendar apps (no session)
+    // -----------------------------------------------------------------------
+    public function feed($arg = null)
+    {
+        $arg = strtolower(trim((string) $arg, '/'));
+        $ics = preg_match(self::FEED_ARG, $arg) === 1 ? $this->ImpPlan->feed_render($arg) : null;
+        if ($ics === null) {
+            $this->notFound();
+            return;
+        }
+        $this->sendText([
+            'Content-Type: text/calendar; charset=utf-8',
+            'Content-Disposition: inline; filename="plan.ics"',
+            'Cache-Control: private, no-cache',
+            'X-Content-Type-Options: nosniff',
+        ], $ics);
     }
 
     // -----------------------------------------------------------------------
@@ -362,6 +454,18 @@ class Controller_ImpPlan extends Controller
             header((string) $h);
         }
         readfile($path);
+        exit;
+    }
+
+    /** Release the session lock, clear buffers, send $headers and $body. */
+    protected function sendText(array $headers, string $body): void
+    {
+        $this->releaseOutput();
+        foreach ($headers as $h) {
+            header((string) $h);
+        }
+        header('Content-Length: ' . strlen($body));
+        echo $body;
         exit;
     }
 
@@ -442,6 +546,20 @@ class Controller_ImpPlan extends Controller
         return ['Events' => $u['Events']];
     }
 
+    /** Quiet groups for the roll-up (PL-S8): Quiet, EventNoPlan, NotUsing; null when refused. */
+    private function quiet(int $k, int $p): ?array
+    {
+        $r = $this->ImpPlan->anchor_quiet_groups($k, $p);
+        return (int) $r['Status'] === 0 ? self::payload($r) : null;
+    }
+
+    /** The viewer's two calendar feeds as seen from [k,p]: Mine {On, Url}, Scope {On, Url}; null when refused. */
+    private function feedStatus(int $k, int $p): ?array
+    {
+        $r = $this->ImpPlan->feed_status($k, $p);
+        return (int) $r['Status'] === 0 ? self::payload($r) : null;
+    }
+
     /** Which sibling modules exist in this build. */
     private function modules(): array
     {
@@ -503,6 +621,16 @@ class Controller_ImpPlan extends Controller
     {
         $v = $_GET[$key] ?? null;
         return is_scalar($v) ? trim((string) $v) : '';
+    }
+
+    /** The comma-separated values of &$key that are in $allowed. @return list<string> */
+    private function queryList(string $key, array $allowed): array
+    {
+        $raw = $this->queryStr($key);
+        if ($raw === '') {
+            return [];
+        }
+        return array_values(array_intersect(array_map('trim', explode(',', $raw)), $allowed));
     }
 
     /** A real Y-m-d date (2000..2100) from the query, else ''. */

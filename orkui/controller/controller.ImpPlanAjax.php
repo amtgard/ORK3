@@ -14,14 +14,13 @@ require_once __DIR__ . '/imp_ajax.php';
  * take `scope` ('a' | 'k{id}' | 'p{id}') need a role there with IMP on;
  * actions on an existing item, asset or campaign take its id and the lib
  * checks access against the record's own scope. Lowercase top-level keys;
- * nested lib rows pass through unchanged (PascalCase). planner-design §7.2,
- * first wave:
+ * nested lib rows pass through unchanged (PascalCase). planner-design §7.2:
  *
  *   calendar          scope, from, to, rollup                     -> calendar (Items, Rollup, Bands, Events,
- *                                                                    ParkDays, Asks, External, Truncated)
+ *                                                                    ParkDays, Asks, Cadence, External, Truncated)
  *   list              scope, from, to, status, type (JSON lists), channel_id, assignee_id, campaign_id,
  *                     event_detail_id                             -> items, truncated
- *   upnext            scope                                       -> up_next {Yours, Nobody, AwaitingOk}, badge
+ *   upnext            scope                                       -> up_next {Yours, Nobody, AwaitingOk, Asks}, badge
  *   item              item_id                                     -> item, access, can_delete
  *   itemsave          scope, item_id (0 = create), version, force, unlock, item (JSON, <= 60000 bytes)
  *                                                                 -> item_id, version, item_status
@@ -33,9 +32,13 @@ require_once __DIR__ . '/imp_ajax.php';
  *   itemduplicate     item_id, shift_days                         -> item_id
  *   itemdelete        item_id                                     -> {}
  *   itembulkcampaign  scope, item_ids (JSON), campaign_id         -> changed
+ *   itemhistory       item_id                                     -> entries
+ *   itemok            item_id, ok ('1' approve | '0' send back), note -> item_status
  *   people            scope                                       -> people
+ *   reassign          scope, from_id, to_id, apply ('0' = count only) -> count
  *   attach            multipart: file, item_id, kind, origin, size_key, alt_text, photo_ids (JSON),
- *                     replace_asset_id, design_id, design_rev     -> asset_id, caption_added, count, ready_ok
+ *                     replace_asset_id, design_id, design_rev, attest_no_minors, attest_consent
+ *                                                                 -> asset_id, caption_added, count, ready_ok
  *   attachdesign      item_id, design_id, design_rev, label, photo_ids (JSON), format_key
  *                                                                 -> asset_id, ready_ok
  *   attachkit         item_id, kit_item_id, label                 -> kit
@@ -47,19 +50,29 @@ require_once __DIR__ . '/imp_ajax.php';
  *   channelarchive    scope, channel_id, archived                 -> {}
  *   channelremove     scope, channel_id                           -> {}
  *   settingssave      scope, default_post_time, needs_ok          -> settings
+ *   onboardingdismiss scope                                       -> {}
  *   campaigns         scope                                       -> campaigns
- *   campaign          campaign_id                                 -> campaign, access, results (null)
+ *   campaign          campaign_id                                 -> campaign, access, results (null when refused)
  *   campaignsave      scope, version, force, campaign (JSON)      -> campaign_id, version
  *   campaigndelete    campaign_id                                 -> {}
  *   campaignretro     campaign_id, note, result ('' = unset)      -> campaign_id, version
  *   campaigncopy      campaign_id, new_start, new_name            -> campaign_id, items, skipped, retro_note
  *   anchor            scope, detail_id                            -> panel
- *   suggest           scope, detail_id, template, tz              -> template, templates, rows, retro_note
+ *   suggest           scope, detail_id, template, tz, previous ('1' = last time's plan)
+ *                                                                 -> template ('previous' then), templates, rows,
+ *                                                                    retro_note, from_date
  *   suggestadd        scope, detail_id, rows (JSON), tz           -> created, item_ids
  *   shift             scope, detail_id                            -> shifted, days
  *   skipremaining     scope, detail_id                            -> skipped
  *   cancelnotice      scope, detail_id, tz                        -> item_id
  *   eventfacts        scope, detail_id                            -> facts
+ *   askadopt          scope, source_item_id                       -> item_id, skipped_assets
+ *   askdismiss        scope, source_item_id                       -> {}
+ *   seriescreate      item_id, rule (JSON)                        -> series_id, created
+ *   parkdayseries     scope, parkday_id, channel_ids (JSON), tz   -> series_id, created
+ *   seriesstop        series_id                                   -> {}
+ *   feed              scope, kind ('mine' | 'scope'), op ('status' | 'enable' | 'reset' | 'disable')
+ *                                                                 -> mine {On, Url}, scope_feed {On, Url}
  */
 class Controller_ImpPlanAjax extends Controller
 {
@@ -69,6 +82,8 @@ class Controller_ImpPlanAjax extends Controller
     private const ITEM_MAX_BYTES = 60000;
 
     private const E_DESIGN = 'Save the design first.';
+
+    private const FEED_OPS = ['status', 'enable', 'reset', 'disable'];
 
     public function __construct($call = null, $id = null)
     {
@@ -103,6 +118,12 @@ class Controller_ImpPlanAjax extends Controller
             ]);
         }
         return $this->ok($r);
+    }
+
+    /** Whether $path is a file PHP received with this request (protected: a test probe replaces it). */
+    protected function uploaded(string $path): bool
+    {
+        return $path !== '' && is_uploaded_file($path);
     }
 
     /** POST $key when it was sent (an empty string counts), else null. */
@@ -294,6 +315,107 @@ class Controller_ImpPlanAjax extends Controller
         $this->jsonOut(['status' => 0, 'changed' => (int) $r['Changed']]);
     }
 
+    public function itemhistory($a = null)
+    {
+        $this->requireLogin();
+        $r = $this->ok($this->ImpPlan->item_history($this->intPost('item_id')));
+        $this->jsonOut(['status' => 0, 'entries' => $r['Entries']]);
+    }
+
+    public function itemok($a = null)
+    {
+        $this->requireLogin();
+        $itemId = $this->intPost('item_id');
+        $r = $this->ok($this->boolPost('ok')
+            ? $this->ImpPlan->item_approve($itemId)
+            : $this->ImpPlan->item_send_back($itemId, $this->strPost('note')));
+        $this->jsonOut(['status' => 0, 'item_status' => (string) $r['ItemStatus']]);
+    }
+
+    public function reassign($a = null)
+    {
+        $uid = $this->requireLogin();
+        [$k, $p] = $this->kp($uid, 'manage');
+        $r = $this->ok($this->ImpPlan->item_reassign_all(
+            $k,
+            $p,
+            $this->intPost('from_id'),
+            $this->intPost('to_id'),
+            !$this->boolPost('apply')
+        ));
+        $this->jsonOut(['status' => 0, 'count' => (int) $r['Count']]);
+    }
+
+    // -----------------------------------------------------------------------
+    // Asks to share from above (PL-S1)
+    // -----------------------------------------------------------------------
+    public function askadopt($a = null)
+    {
+        $uid = $this->requireLogin();
+        [$k, $p] = $this->kp($uid);
+        $r = $this->ok($this->ImpPlan->item_adopt($this->intPost('source_item_id'), $k, $p));
+        $this->jsonOut(['status' => 0, 'item_id' => (int) $r['ItemId'], 'skipped_assets' => (int) ($r['SkippedAssets'] ?? 0)]);
+    }
+
+    public function askdismiss($a = null)
+    {
+        $uid = $this->requireLogin();
+        [$k, $p] = $this->kp($uid);
+        $this->ok($this->ImpPlan->item_dismiss_ask($this->intPost('source_item_id'), $k, $p));
+        $this->jsonOut(['status' => 0]);
+    }
+
+    // -----------------------------------------------------------------------
+    // Recurring items (PL-S3) and calendar feeds (PL-S6)
+    // -----------------------------------------------------------------------
+    public function seriescreate($a = null)
+    {
+        $this->requireLogin();
+        $r = $this->ok($this->ImpPlan->series_create_from_item($this->intPost('item_id'), $this->jsonPost('rule')));
+        $this->jsonOut(['status' => 0, 'series_id' => (int) $r['SeriesId'], 'created' => (int) ($r['Created'] ?? 0)]);
+    }
+
+    public function parkdayseries($a = null)
+    {
+        $uid = $this->requireLogin();
+        [$k, $p] = $this->kp($uid);
+        $r = $this->ok($this->ImpPlan->series_create_for_park_day(
+            $k,
+            $p,
+            $this->intPost('parkday_id'),
+            $this->intList('channel_ids'),
+            $this->strPost('tz')
+        ));
+        $this->jsonOut(['status' => 0, 'series_id' => (int) $r['SeriesId'], 'created' => (int) ($r['Created'] ?? 0)]);
+    }
+
+    public function seriesstop($a = null)
+    {
+        $this->requireLogin();
+        $this->ok($this->ImpPlan->series_stop($this->intPost('series_id')));
+        $this->jsonOut(['status' => 0]);
+    }
+
+    public function feed($a = null)
+    {
+        $uid = $this->requireLogin();
+        [$k, $p] = $this->kp($uid);
+        $op = $this->strPost('op');
+        if (!in_array($op, self::FEED_OPS, true)) {
+            $this->jsonOut(['status' => 1, 'error' => 'Choose what to do with the calendar feed.']);
+        }
+        $kind = $this->strPost('kind');
+        if ($op === 'enable') {
+            $this->ok($this->ImpPlan->feed_enable($kind, $k, $p));
+        } elseif ($op === 'reset') {
+            $this->ok($this->ImpPlan->feed_reset($kind, $k, $p));
+        } elseif ($op === 'disable') {
+            $this->ok($this->ImpPlan->feed_disable($kind, $k, $p));
+        }
+        $r = $this->ok($this->ImpPlan->feed_status($k, $p));
+        $this->jsonOut(['status' => 0, 'mine' => $r['Mine'], 'scope_feed' => $r['Scope']]);
+    }
+
     // -----------------------------------------------------------------------
     // Attachments and Press Kit links
     // -----------------------------------------------------------------------
@@ -317,7 +439,7 @@ class Controller_ImpPlanAjax extends Controller
         if ($err !== UPLOAD_ERR_OK && $err !== UPLOAD_ERR_NO_FILE) {
             $this->jsonOut(['status' => 1, 'error' => 'The upload failed. Please try again.']);
         }
-        if ($err === UPLOAD_ERR_NO_FILE || !is_array($file) || !is_uploaded_file((string) ($file['tmp_name'] ?? ''))) {
+        if ($err === UPLOAD_ERR_NO_FILE || !is_array($file) || !$this->uploaded((string) ($file['tmp_name'] ?? ''))) {
             $this->jsonOut(['status' => 1, 'error' => 'Choose a file to attach.']);
         }
         $r = $this->ok($this->ImpPlan->asset_attach_file(
@@ -333,6 +455,9 @@ class Controller_ImpPlanAjax extends Controller
                 'ReplaceAssetId' => $this->intPost('replace_asset_id'),
                 'DesignId'       => $this->intPost('design_id'),
                 'DesignRev'      => $this->intPost('design_rev'),
+                // An image made elsewhere (origin 'upload'): the lib's rule needs both ticks (PL-S11).
+                'AttestNoMinors' => $this->boolPost('attest_no_minors'),
+                'AttestConsent'  => $this->boolPost('attest_consent'),
             ]
         ));
         $this->jsonOut([
@@ -445,6 +570,14 @@ class Controller_ImpPlanAjax extends Controller
         $this->jsonOut(['status' => 0, 'settings' => $r['Settings'] ?? null]);
     }
 
+    public function onboardingdismiss($a = null)
+    {
+        $uid = $this->requireLogin();
+        [$k, $p] = $this->kp($uid);
+        $this->ok($this->ImpPlan->channel_dismiss_onboarding($k, $p));
+        $this->jsonOut(['status' => 0]);
+    }
+
     // -----------------------------------------------------------------------
     // Campaigns
     // -----------------------------------------------------------------------
@@ -459,8 +592,15 @@ class Controller_ImpPlanAjax extends Controller
     public function campaign($a = null)
     {
         $this->requireLogin();
-        $r = $this->ok($this->ImpPlan->campaign_get($this->intPost('campaign_id')));
-        $this->jsonOut(['status' => 0, 'campaign' => $r['Campaign'], 'access' => (string) ($r['Access'] ?? ''), 'results' => null]);
+        $id = $this->intPost('campaign_id');
+        $r = $this->ok($this->ImpPlan->campaign_get($id));
+        $res = $this->ImpPlan->campaign_results($id);
+        if ((int) ($res['Status'] ?? 1) === 0) {
+            unset($res['Status'], $res['Error']);
+        } else {
+            $res = null;
+        }
+        $this->jsonOut(['status' => 0, 'campaign' => $r['Campaign'], 'access' => (string) ($r['Access'] ?? ''), 'results' => $res]);
     }
 
     public function campaignsave($a = null)
@@ -527,6 +667,17 @@ class Controller_ImpPlanAjax extends Controller
     {
         $uid = $this->requireLogin();
         [$k, $p] = $this->kp($uid);
+        if ($this->boolPost('previous')) {
+            $r = $this->ok($this->ImpPlan->anchor_suggest_from_previous($this->intPost('detail_id'), $k, $p));
+            $this->jsonOut([
+                'status'     => 0,
+                'template'   => 'previous',
+                'templates'  => [],
+                'rows'       => $r['Rows'],
+                'retro_note' => (string) ($r['RetroNote'] ?? ''),
+                'from_date'  => (string) ($r['FromDate'] ?? ''),
+            ]);
+        }
         $r = $this->ok($this->ImpPlan->anchor_suggest(
             $this->intPost('detail_id'),
             $k,
