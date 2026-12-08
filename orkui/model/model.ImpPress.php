@@ -276,6 +276,7 @@ class Model_ImpPress extends Model
             return [];
         }
         $out = [];
+        $designs = [];   // designId => summary|null: one lookup per design, however many rows share it
         $sections = is_array($kit['Sections'] ?? null) ? $kit['Sections'] : [];
         foreach (['documents', 'graphics'] as $sec) {
             foreach (is_array($sections[$sec] ?? null) ? $sections[$sec] : [] as $row) {
@@ -285,7 +286,10 @@ class Model_ImpPress extends Model
                 if ($designId <= 0) {
                     continue;
                 }
-                $design = $this->designs()->summary($designId, $k, $p);
+                if (!array_key_exists($designId, $designs)) {
+                    $designs[$designId] = $this->designs()->summary($designId, $k, $p);
+                }
+                $design = $designs[$designId];
                 if ($design === null || empty($design['IsTemplate']) || (string) $design['Status'] !== 'active') {
                     continue;
                 }

@@ -21,7 +21,10 @@ require_once __DIR__ . '/imp_ajax.php';
  *   savecontact     scope, name, email, phone, reply       -> {contact, checklist}
  *   confirmcontact  scope                                  -> {contact}
  *   savetext        scope, item_id (0 = new), type, title, summary, body (JSON object),
- *                   show_until, review_by, names_officers  -> {item_id, warnings}
+ *                   show_until, review_by, names_officers,
+ *                   event_id, event_detail_id (a new release started from an event;
+ *                   passed on as EventId/EventDetailId — the lib checks the scope)
+ *                                                          -> {item_id, warnings}
  *   publish         item_id, audience, publish_at ('Y-m-d H:i' or '': a manager schedules a
  *                   release or statement)                  -> {item}
  *   requestpublic / unpublish / archive / restore / markreviewed
@@ -221,6 +224,11 @@ class Controller_ImpPressAjax extends Controller
         }
         if (array_key_exists('names_officers', $_POST)) {
             $in['NamesOfficers'] = $this->boolPost('names_officers');
+        }
+        foreach (['event_id' => 'EventId', 'event_detail_id' => 'EventDetailId'] as $field => $key) {
+            if ($this->intPost($field) > 0) {
+                $in[$key] = $this->intPost($field);
+            }
         }
         $r = $this->ok($this->ImpPress->item_save_text($k, $pk, $this->intPost('item_id'), $this->strPost('type'), $in));
         $this->jsonOut(['status' => 0, 'item_id' => (int) $r['ItemId'], 'warnings' => array_values($r['Warnings'] ?? [])]);

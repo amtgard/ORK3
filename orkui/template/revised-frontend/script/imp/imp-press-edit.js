@@ -286,19 +286,35 @@
         var at = publishAt();
         noteEl.textContent = at ? (LATER[audience()] || '').replace('{when}', whenText(at)) : (NOTES[audience()] || '');
     }
+    // The Flatpickr's visible input is read-only, so "Publish now instead" is the
+    // way back from a chosen (or already scheduled) time to publishing now.
+    var publishAtPicker = null;
+    var publishNowBtn = rootEl.querySelector('[data-act="publish-now"]');
+    function scheduleChanged() {
+        if (publishNowBtn) publishNowBtn.hidden = !publishAt();
+        noteAudience();
+    }
+    function clearPublishAt() {
+        if (!publishAtEl) return;
+        if (publishAtPicker && typeof publishAtPicker.clear === 'function') publishAtPicker.clear();
+        else publishAtEl.value = '';
+        scheduleChanged();
+        var shown = (publishAtPicker && publishAtPicker.altInput) || publishAtEl;
+        if (shown && shown.focus) shown.focus();
+    }
     if (publishAtEl) {
         if (typeof root.flatpickr === 'function') {
-            root.flatpickr(publishAtEl, {
+            publishAtPicker = root.flatpickr(publishAtEl, {
                 enableTime: true, dateFormat: 'Y-m-d H:i', altInput: true, altFormat: 'F j, Y \\a\\t h:i K',
                 minDate: 'today', allowInput: false, disableMobile: true,
-                onChange: function () { noteAudience(); }
+                onChange: function () { scheduleChanged(); }
             });
         } else {
             publishAtEl.placeholder = 'YYYY-MM-DD HH:MM';
-            publishAtEl.addEventListener('input', noteAudience);
+            publishAtEl.addEventListener('input', scheduleChanged);
         }
     }
-    noteAudience();
+    scheduleChanged();
 
     rootEl.addEventListener('input', function (ev) {
         var t = ev.target;
@@ -363,6 +379,11 @@
             var fields = dateFields({
                 scope: C.scope, item_id: itemId, type: type, title: titleNow(), summary: val('summary') || '', body: body()
             });
+            // A release started from an event keeps its link to that event (first save only).
+            if (wasNew && T.event && Number(T.event.id) > 0) {
+                fields.event_id = Number(T.event.id);
+                if (Number(T.event.detailId) > 0) fields.event_detail_id = Number(T.event.detailId);
+            }
             return Api.post('ImpPressAjax/savetext', fields).then(function (r) {
                 itemId = Number(r.item_id) || itemId;
                 if (wasNew && itemId) announce(itemId);
@@ -474,6 +495,7 @@
                 confirmOpen(name, btn);
                 return;
             case 'plan-attach': planAttach(btn); return;
+            case 'publish-now': clearPublishAt(); return;
             case 'copy-email': copyEmail(btn, false); return;
             case 'copy-subject': copyEmail(btn, true); return;
             case 'facts-check': factsCheck(btn); return;

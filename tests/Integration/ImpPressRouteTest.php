@@ -866,6 +866,7 @@ final class ImpPressRouteTest extends TestCase
         $pre = $c->data['Prefill'];
         $this->assertIsArray($pre);
         $this->assertSame($own, $pre['EventId']);
+        $this->assertGreaterThan(0, $pre['DetailId'], 'the occurrence of the event, too');
         $this->assertSame('Spring War comes to Austin, TX', $pre['Headline']);
         $this->assertSame(date('Y-m-d'), $pre['Date']);
         $this->assertStringStartsWith('Spring War takes place ', $pre['Body']);
@@ -892,6 +893,16 @@ final class ImpPressRouteTest extends TestCase
         $cfg = $this->pageConfig($html);
         $this->assertContains('Spring War', $cfg['tools']['factStrings']);
         $this->assertTrue($cfg['tools']['prefill']);
+        $this->assertSame(['id' => $own, 'detailId' => $pre['DetailId']], $cfg['tools']['event'], 'the first save sends the event');
+        $this->assertNull($this->pageConfig($this->impRender('ImpPress_edit.tpl', $x->data))['tools']['event']);
+
+        // savetext takes the event along (the lib stores it once it accepts EventId/EventDetailId).
+        $save = $this->reply($this->ajaxAs($this->memberK, [
+            'scope' => 'k' . $this->K, 'item_id' => '0', 'type' => 'release', 'title' => 'Spring War comes to Austin, TX', 'summary' => 'Three days of battle.',
+            'body' => json_encode(['headline' => 'Spring War comes to Austin, TX', 'date' => $pre['Date'], 'body' => $pre['Body']]),
+            'event_id' => (string) $own, 'event_detail_id' => (string) $pre['DetailId'],
+        ]), 'savetext');
+        $this->assertSame(0, $save['status'], (string) ($save['error'] ?? ''));
         $this->assertStringContainsString('That event isn&#039;t on this calendar. This release starts blank.', $this->impRender('ImpPress_edit.tpl', $x->data));
     }
 
@@ -999,6 +1010,30 @@ final class ImpPressRouteTest extends TestCase
 
         $bad = $this->reply($this->ajaxAs($this->kOfficer, ['item_id' => (string) $save['item_id'], 'audience' => 'public', 'publish_at' => 'soon']), 'publish');
         $this->assertSame(1, $bad['status']);
+
+        // The scheduled item's editor offers a way back to publishing now (the picker is read-only).
+        $c = $this->pressPageAs($this->kOfficer, ['item' => (string) $save['item_id']]);
+        $c->edit('k' . $this->K);
+        $html = $this->impRender('ImpPress_edit.tpl', $c->data);
+        $this->assertMatchesRegularExpression('#<button[^>]*data-act="publish-now"(?![^>]*hidden)[^>]*>#', $html, 'shown while a time is set');
+        $this->assertStringContainsString('To publish now, choose Publish now instead, then Publish.', $html);
+        $now = $this->reply($this->ajaxAs($this->kOfficer, ['item_id' => (string) $save['item_id'], 'audience' => 'public', 'publish_at' => '']), 'publish');
+        $this->assertSame(0, $now['status'], (string) ($now['error'] ?? ''));
+        $this->assertSame('live', $now['item']['State'], 'an empty time publishes now');
+
+        $fresh = $this->pressPageAs($this->kOfficer, ['new' => 'statement']);
+        $fresh->edit('k' . $this->K);
+        $this->assertMatchesRegularExpression('#<button[^>]*data-act="publish-now"[^>]*hidden#', $this->impRender('ImpPress_edit.tpl', $fresh->data), 'hidden with no time');
+    }
+
+    public function testDarkModeKeepsTheFactHighlightsVisibleWhileTyping(): void
+    {
+        $css = (string) file_get_contents(dirname(__DIR__, 2) . '/orkui/template/revised-frontend/style/imp-press.css');
+        // orkui.css: `html[data-theme="dark"] #theme_container textarea { background-color: var(--ork-input-bg) }`
+        // carries an id, so the dark partners must name #theme_container too.
+        $this->assertStringContainsString('html[data-theme="dark"] #theme_container .imppk .imppk-hl > textarea.imppk-f:focus { background: transparent; }', $css);
+        $this->assertStringContainsString('html[data-theme="dark"] #theme_container .imppk .imppk-f { background: transparent;', $css);
+        $this->assertStringNotContainsString("\nhtml[data-theme=\"dark\"] .imppk-f:focus", $css, 'a class-only dark rule loses to the id rule');
     }
 
     public function testTheEditorOfAReleaseCarriesItsEmail(): void

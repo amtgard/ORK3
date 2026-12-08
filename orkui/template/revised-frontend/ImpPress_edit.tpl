@@ -244,6 +244,8 @@ $peConfig = [
         'facts' => $peFacts === null ? null : ['asOf' => $peFactsAsOf, 'lines' => $peFactLines],
         'factStrings' => $peFactStrings,
         'prefill' => $pePrefill !== null,
+        // The event a prefilled release is about; the first save sends it (event_id / event_detail_id).
+        'event' => $pePrefill === null ? null : ['id' => (int) ($pePrefill['EventId'] ?? 0), 'detailId' => (int) ($pePrefill['DetailId'] ?? 0)],
     ],
     'plan' => $pePlan,
 ];
@@ -515,9 +517,12 @@ $peRo = !$peCanEdit;
                 <?php if ($peCanSchedule) : ?>
                     <div class="imppk-schedule">
                         <label class="imp-label" for="imppk-publish-at">Publish at <span class="imp-label-opt">(optional: leave empty to publish now)</span></label>
-                        <input type="text" class="imp-input" id="imppk-publish-at" data-datetime value="<?= $peH($pePublishAt) ?>" autocomplete="off">
+                        <div class="imppk-schedule-row">
+                            <input type="text" class="imp-input" id="imppk-publish-at" data-datetime value="<?= $peH($pePublishAt) ?>" autocomplete="off">
+                            <button type="button" class="imp-btn imp-btn-secondary imppk-publish-now" data-act="publish-now"<?= $pePublishAt === '' ? ' hidden' : '' ?>><i class="fas fa-xmark" aria-hidden="true"></i><span>Publish now instead</span></button>
+                        </div>
                         <?php if ($pePublishAt !== '') : ?>
-                            <p class="imp-hint imppk-scheduled-now">Scheduled to go live <?= $peH(date('F j, Y \a\t g:i A', (int) strtotime($pePublishAt))) ?>. Publish again with an empty time to publish now.</p>
+                            <p class="imp-hint imppk-scheduled-now">Scheduled to go live <?= $peH(date('F j, Y \a\t g:i A', (int) strtotime($pePublishAt))) ?>. To publish now, choose Publish now instead, then Publish.</p>
                         <?php endif; ?>
                     </div>
                 <?php endif; ?>

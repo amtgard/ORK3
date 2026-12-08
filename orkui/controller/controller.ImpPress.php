@@ -439,7 +439,7 @@ class Controller_ImpPress extends Controller
      * paragraph "{Name} takes place {dates} at {Place}[, {Address}].", and
      * Show until 30 days after the event ends.
      *
-     * @return array{EventId:int, Name:string, FactStrings:list<string>, Headline:string, Date:string, City:string, Body:string, ShowUntil:string}
+     * @return array{EventId:int, DetailId:int, Name:string, FactStrings:list<string>, Headline:string, Date:string, City:string, Body:string, ShowUntil:string}
      */
     private static function releasePrefill(array $event): array
     {
@@ -455,6 +455,8 @@ class Controller_ImpPress extends Controller
         $last = $endTs > $startTs ? $endTs : $startTs;
         return [
             'EventId' => (int) ($event['EventId'] ?? 0),
+            // An event IS an event: the release keeps a link to this occurrence.
+            'DetailId' => (int) ($event['DetailId'] ?? 0),
             'Name' => $name,
             // The words that came from the ORK, for the editor's highlight layer.
             'FactStrings' => array_values(array_filter([$name, $place, $address, $dates], static fn (string $x): bool => $x !== '')),

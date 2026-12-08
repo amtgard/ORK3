@@ -245,6 +245,9 @@
 .imppk-schedule { display: flex; flex-direction: column; gap: 4px; max-width: 360px; margin: 4px 0 6px; }
 .imppk-schedule .imp-hint { margin: 0; }
 .imppk-scheduled-now { font-weight: 600; }
+.imppk-schedule-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.imppk-schedule-row .imp-input { flex: 1 1 200px; min-width: 0; }
+.imppk-publish-now { flex: 0 0 auto; min-height: 44px; }
 
 .imppk-email-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .imppk-email-said { margin: 0; }
@@ -422,10 +425,13 @@ html[data-theme="dark"] .imppk-drop:focus-within { border-color: var(--ork-link)
 html[data-theme="dark"] .imppk-photo-tile { background: var(--ork-card-bg); border-color: var(--rp-border); color: var(--ork-text); }
 html[data-theme="dark"] .imppk-photo-tile[aria-selected="true"] { border-color: var(--ork-link); box-shadow: 0 0 0 2px var(--ork-link); }
 html[data-theme="dark"] .imppk-doc { background: var(--ork-card-bg); border-color: var(--rp-border); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5); }
-html[data-theme="dark"] .imppk-f { color: var(--ork-text); }
-html[data-theme="dark"] .imppk-f:hover { border-color: var(--rp-border); }
-html[data-theme="dark"] .imppk-f:focus { border-color: var(--ork-link); background: var(--ork-input-bg); }
-html[data-theme="dark"] .imppk-f[readonly]:hover { border-color: transparent; }
+/* orkui.css gives every input and textarea under #theme_container the input fill and
+   border in dark mode, with an id in the selector. These name #theme_container .imppk to
+   out-rank it, so the inline fields stay borderless on the page, as in light mode. */
+html[data-theme="dark"] #theme_container .imppk .imppk-f { background: transparent; border-color: transparent; color: var(--ork-text); }
+html[data-theme="dark"] #theme_container .imppk .imppk-f:hover { border-color: var(--rp-border); }
+html[data-theme="dark"] #theme_container .imppk .imppk-f:focus { border-color: var(--ork-link); background: var(--ork-input-bg); }
+html[data-theme="dark"] #theme_container .imppk .imppk-f[readonly]:hover { border-color: transparent; }
 html[data-theme="dark"] .imppk-f::placeholder { color: var(--ork-text-muted); }
 html[data-theme="dark"] .imppk-quote { border-left-color: var(--rp-border); }
 html[data-theme="dark"] .imppk-appendix { border-top-color: var(--rp-border); }
@@ -437,6 +443,10 @@ html[data-theme="dark"] .imppk-event-link > i { color: var(--ork-text-secondary)
 html[data-theme="dark"] .imppk-here { background: var(--ork-badge-gray-bg); color: var(--ork-badge-gray-text); }
 html[data-theme="dark"] .imppk-here[data-here="shown"] { background: var(--ork-badge-green-bg); color: var(--ork-badge-green-text); }
 html[data-theme="dark"] .imppk-here[data-here="hidden"] { background: var(--ork-badge-orange-bg); color: var(--ork-badge-orange-text); }
+/* Must out-rank the .imppk-f:focus fill above (and orkui.css's id rule), or the body's
+   own background covers the mirror's marks; .imppk-hl:focus-within supplies the fill. */
+html[data-theme="dark"] #theme_container .imppk .imppk-hl > textarea.imppk-f,
+html[data-theme="dark"] #theme_container .imppk .imppk-hl > textarea.imppk-f:focus { background: transparent; }
 html[data-theme="dark"] .imppk-hl:focus-within { background: var(--ork-input-bg); }
 html[data-theme="dark"] .imppk-hl-mirror { color: transparent; }
 html[data-theme="dark"] .imppk-hl-mirror mark { background: var(--ork-badge-yellow-bg); color: transparent; }
