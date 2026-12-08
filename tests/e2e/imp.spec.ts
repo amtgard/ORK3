@@ -232,6 +232,10 @@ test('the kingdom officer turns IMP on from the access page', async () => {
   await officer.page.locator(`.pk-hero-actions a[href*="Imp/index/p${P}"]`).click();
   await expect(officer.page).toHaveURL(new RegExp(`Route=Imp/index/p${P}`));
   await expect(officer.page.locator('.imp-rule')).toContainText('Photos may never show anyone under 18.');
+  // The Marketing shell: the two-level nav (no old tab strip) and the "Working for" switcher.
+  await expect(officer.page.locator('#imp-suite-nav')).toHaveCount(1);
+  await expect(officer.page.locator('.imp-tabs')).toHaveCount(0);
+  await expect(officer.page.locator('.imp-scope')).toContainText('Working for');
 });
 
 test('a plain player sees no Marketing button', async ({ browser }) => {
@@ -322,6 +326,7 @@ test('the photo is now visible from a sibling park', async () => {
 test('open the studio and download the Instagram square', async () => {
   const page = officer.page;
   await page.goto(`./index.php?Route=Imp/studio/p${P}&photo=${run.photoId}`);
+  await expect(page.locator('h1.rp-header-title')).toHaveText('Image Studio');
   const dl = page.locator('#imp-dl');
   await expect(dl).toBeEnabled({ timeout: 30_000 });
   const [download] = await Promise.all([
@@ -339,6 +344,15 @@ test('a minor report hides the photo from library search at once', async () => {
   await page.locator('#imp-panel-form button[type="submit"]').click();
   await expect(page.locator('#imp-lib-status')).toContainText('is hidden everywhere');
   await expect(page.locator(`#imp-grid .imp-tile[data-id="${run.photoId}"]`)).toHaveCount(0);
+
+  // My reports is the library's sub-nav item; it opens in place and lists the report.
+  const myReports = page.locator('a.imp-sub-link[data-imp-page="reports"]');
+  await myReports.click();
+  await expect(myReports).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('#imp-myreports')).toBeVisible();
+  await expect(page.locator('#imp-myreports-body')).toContainText(TITLE);
+  await page.locator('a.imp-sub-link[data-imp-page="browse"]').click();
+  await expect(page.locator('#imp-myreports')).toBeHidden();
 
   await page.fill('#imp-q', TITLE);
   await expect(page.locator('#imp-empty')).toContainText('No photos match these filters.', { timeout: 15_000 });
@@ -377,7 +391,7 @@ test('ImpAjax gates: CSRF token, logged out, IMP off, member on an officer actio
   try {
     const off = await impAjax(page, 'search', search);
     expect(off.status).toBe(3);
-    expect(off.error).toMatch(/^The photo library is not turned on for .+\.$/);
+    expect(off.error).toMatch(/^Marketing tools are not turned on for .+\.$/);
   } finally {
     expect(await impAjax(page, 'setenabled', { scope: `k${K}`, enabled: '1' })).toEqual({ status: 0, enabled: true });
   }

@@ -5,9 +5,11 @@
  * takedown reports filed against photos this scope owns or holds by share.
  *
  * imp-admin.js draws both DataTables from window.ImpConfig and keeps them
- * current through ImpAjax/queue after every decision.
+ * current through ImpAjax/queue after every decision. &share= / &report=
+ * (ImpConfig.focusShare / focusReport) bring that row into view and focus.
+ * $OtherApprovals (Needs-you items from the other Marketing modules) lists
+ * under the two tables with a Review link to each item's own page.
  */
-$impTab = 'queues';
 include __DIR__ . '/Imp_header.tpl';
 
 $impH  = static fn ($s): string => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
@@ -19,6 +21,12 @@ $qIsPark   = (int) $ImpScope['park_id'] > 0;
 $qIsAmtgard = (int) $ImpScope['kingdom_id'] === 0 && !$qIsPark;
 $qShares   = is_array($Shares ?? null) ? array_values($Shares) : null;
 $qTakedowns = is_array($Takedowns ?? null) ? array_values($Takedowns) : [];
+$qOther    = is_array($OtherApprovals ?? null) ? array_values($OtherApprovals) : [];
+/** A positive id from the query string, else 0. */
+$qFocus    = static function (string $name): int {
+    $v = $_GET[$name] ?? '';
+    return is_scalar($v) ? max(0, (int) $v) : 0;
+};
 
 if ($qIsAmtgard) {
     $qShareLede = 'Kingdoms ask to share a photo with all of Amtgard. Approving lets every kingdom and park use it.';
@@ -44,6 +52,9 @@ $impConfig = [
     'libraryUrl' => UIR . 'Imp/index/' . $ImpScope['token'],
     'shares'    => $qShares,
     'takedowns' => $qTakedowns,
+    'otherCount' => count($qOther),
+    'focusShare' => $qFocus('share'),
+    'focusReport' => $qFocus('report'),
 ];
 ?>
 <link rel="stylesheet" href="https://cdn.datatables.net/1.13.8/css/jquery.dataTables.min.css">
@@ -105,10 +116,43 @@ $impConfig = [
                 </table>
             </div>
         </section>
+
+        <?php if ($qOther !== []): ?>
+            <section class="imp-section" aria-labelledby="imp-other-title">
+                <div class="imp-section-head">
+                    <h2 id="imp-other-title">Other approvals <span class="imp-count-pill"><?= count($qOther) ?></span></h2>
+                    <p>Waiting in the other Marketing tools. Each opens where you decide it.</p>
+                </div>
+                <?php /* The report-list layout: what + Review on one line, who and how long underneath. */ ?>
+                <ul class="imp-report-list imp-other-list">
+                    <?php foreach ($qOther as $qItem): ?>
+                        <?php
+                        $qSub = [];
+                        if ((string) ($qItem['Who'] ?? '') !== '') {
+                            $qSub[] = 'from ' . $impH($qItem['Who']);
+                        }
+                        if ((string) ($qItem['Waited'] ?? '') !== '') {
+                            $qSub[] = 'waiting ' . $impH($qItem['Waited']);
+                        }
+                        $qRoute = (string) ($qItem['Route'] ?? '');
+                        ?>
+                        <li>
+                            <span class="imp-report-title"><?= $impH($qItem['What'] ?? '') ?></span>
+                            <?php if ($qRoute !== ''): ?>
+                                <a class="imp-btn imp-btn-secondary" href="<?= $impH(UIR . $qRoute) ?>">Review</a>
+                            <?php endif; ?>
+                            <?php if ($qSub !== []): ?>
+                                <span class="imp-report-sub"><?= implode(' &middot; ', $qSub) ?></span>
+                            <?php endif; ?>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+            </section>
+        <?php endif; ?>
     </div>
 </div><?php /* .imp-root, opened in Imp_header.tpl */ ?>
 
-<script>window.ImpConfig = <?= json_encode($impConfig, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES) ?>;</script>
+<script>window.ImpConfig = <?= json_encode($impConfig, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE) ?>;</script>
 <script src="<?= $impJs('revised.js') ?>"></script>
 <script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
 <script src="<?= $impJs('imp/imp-api.js') ?>"></script>

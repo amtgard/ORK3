@@ -1,5 +1,5 @@
 /*
- * IMP post studio (Imp_studio.tpl).
+ * Image Studio (Imp_studio.tpl), one module of the Marketing suite.
  *
  * One canvas, edited in place: drag to pan the crop, wheel or pinch to zoom,
  * tap the banner title to type over it, tap the badge to move it. Each size
@@ -11,7 +11,11 @@
  * typing fold into one step).
  *
  * Reads window.ImpConfig {uir, csrf, scope, scopeName, photo, badge, phoenix,
- * events, eventId, fontsUrl, uploadUrl, studioUrl}. Needs ImpCore, ImpFonts and ImpApi.
+ * events, eventId, fontsUrl, uploadUrl, studioUrl, context, sizeKey}. Needs
+ * ImpCore, ImpFonts and ImpApi. With the Marketing shell (window.ImpShell) it
+ * registers its unsaved post for the leave guard, emits 'export' after each
+ * export, opens a plan context with the plan's title and date, opens on
+ * &size=, and keeps &plan= and &size= when it rewrites the URL.
  */
 (function () {
     'use strict';
@@ -21,6 +25,8 @@
     var Api = window.ImpApi;
     var canvas = document.getElementById('imp-canvas');
     if (!C || !Core || !Api || !window.ImpFonts || !canvas) return;
+    // The Marketing shell (imp-shell.js); optional, so the studio still runs without it.
+    var Shell = window.ImpShell || null;
     Api.configure(C);
 
     var NAVY = '#14285a';
@@ -165,10 +171,17 @@
     function sealSoon() {
         if (rafId || lookTimer) sealPending = true; else hist.seal();
     }
+    // Unsaved work for the shell's leave guard: set by every recorded edit,
+    // cleared by a successful Download, Download all sizes or Share now.
+    var dirty = false;
     function checkpoint() {
         if (S.editing) return;   // the title editor is one step, taken when it closes
         var j = snapshot();
-        if (histJSON !== null && j !== histJSON) hist.record(histJSON, j, histKey, Date.now());
+        if (histJSON !== null && j !== histJSON) {
+            // A step folded into the previous one (record() false) is still an edit.
+            hist.record(histJSON, j, histKey, Date.now());
+            dirty = true;
+        }
         if (histJSON === null || j !== histJSON) {
             // Only a change to what is drawn makes a rendered share file stale.
             var r = renderPart(j);
@@ -2270,12 +2283,32 @@
             if (!p || p.Status !== 'active') throw new Error(GONE);
             return setPhoto(p, mine).then(function (done) {
                 if (done && window.history && history.replaceState) {
-                    history.replaceState(null, '', C.studioUrl + '&photo=' + p.PhotoId + (C.eventId ? '&event=' + C.eventId : ''));
+                    history.replaceState(null, '', studioUrlFor(p.PhotoId));
                 }
+                if (done) dropPhotoContext(p.PhotoId);
             });
         }).catch(function (e) {
             if (mine === pickSeq) setError(e.message || GONE);
         }).then(function () { setBusy(false, 'photo'); });
+    }
+
+    // The studio's own URL for a photo, keeping the handoff parameters the
+    // page was opened with (&plan= ties it to a plan item, &size= its size).
+    function studioUrlFor(photoId) {
+        var q = new URLSearchParams(window.location.search);
+        var keep = '';
+        ['plan', 'size'].forEach(function (k) {
+            var v = q.get(k);
+            if (v) keep += '&' + k + '=' + encodeURIComponent(v);
+        });
+        return C.studioUrl + '&photo=' + photoId + (C.eventId ? '&event=' + C.eventId : '') + keep;
+    }
+    // A photo context ("Making a post with …") no longer applies once the
+    // studio is on another photo; a plan context stays.
+    function dropPhotoContext(photoId) {
+        if (!C.context || C.context.kind !== 'photo' || +C.context.photoId === +photoId || +C.context.id === +photoId) return;
+        C.context = null;
+        if (Shell && typeof Shell.clearContext === 'function') Shell.clearContext();
     }
 
     // Resolves true once the photo is in the studio; false when a later pick
@@ -2538,6 +2571,21 @@
         els.caption.scrollIntoView({ block: 'nearest', behavior: reduceMotion() ? 'auto' : 'smooth' });
     }
 
+    // Tells the shell (and any listener, e.g. Recently made) what was exported.
+    function exported(job, keys, files) {
+        dirty = false;
+        if (!Shell || typeof Shell.emit !== 'function') return;
+        Shell.emit('export', {
+            module: 'image',
+            kind: 'image',
+            sizes: keys,
+            photoIds: [+job.photo.PhotoId],
+            credit: String(job.photo.Credit || '').trim(),
+            alt: job.doc.alt || altValue(),
+            files: files
+        });
+    }
+
     function failExport(e) {
         if (e && e.name === 'AbortError') return;
         // Only messages written for people are shown; never raw exception text.
@@ -2560,8 +2608,10 @@
         run(function (job) {
             var key = job.doc.size;
             return renderSize(key, job).then(function (b) {
-                save(b, jobName(job) + '-' + key + '.jpg');
+                var name = jobName(job) + '-' + key + '.jpg';
+                save(b, name);
                 afterExport('Downloaded ' + Core.SIZES[key].label + '.', job);
+                exported(job, [key], [{ name: name, blob: b }]);
             });
         });
     });
@@ -2569,18 +2619,23 @@
     els.dlAll.addEventListener('click', function () {
         run(function (job) {
             var files = [];
+            var blobs = [];
             var name = jobName(job);
             // With 14 sizes, "Download all sizes" zips the current size's group.
             var group = groupOf(job.doc.size);
             var keys = SIZE_KEYS.filter(function (k) { return groupOf(k) === group; });
             return keys.reduce(function (p, key) {
-                return p.then(function () { return renderSize(key, job); }).then(blobBytes).then(function (bytes) {
+                return p.then(function () { return renderSize(key, job); }).then(function (b) {
+                    blobs.push({ name: name + '-' + key + '.jpg', blob: b });
+                    return blobBytes(b);
+                }).then(function (bytes) {
                     files.push({ name: name + '-' + key + '.jpg', data: bytes });
                 });
             }, Promise.resolve()).then(function () {
                 var zip = Core.zipStore(files, new Date());
                 save(new Blob([zip], { type: 'application/zip' }), name + '-' + group + '.zip');
                 afterExport('Downloaded every ' + groupLabel(group).toLowerCase() + ' size (' + keys.length + ').', job);
+                exported(job, keys, blobs);
             });
         });
     });
@@ -2641,6 +2696,7 @@
         Promise.resolve(p).then(function () {
             invalidateShare();
             say('Shared ' + Core.SIZES[job.doc.size].label + '.');
+            exported(job, [job.doc.size], [{ name: file.name, blob: file }]);
         }, function (e) {
             if (e && e.name === 'AbortError') { say('Share cancelled.'); return; }
             failExport(e && e.name === 'NotAllowedError' ? userError('Your browser stopped the share. Choose Share again, or use Download.') : e);
@@ -2768,13 +2824,29 @@
     sheetHeight();
     sideHeight();
     toolRowHint();
+    var eventApplied = false;
     if (Array.isArray(C.events) && C.eventId) {
         for (var i = 0; i < C.events.length; i++) {
             if (+C.events[i].id === +C.eventId) {
                 applyEvent(C.events[i]);
+                eventApplied = true;
                 break;
             }
         }
+    }
+    // A plan handoff: the plan item's title and date, unless an event already set them.
+    if (!eventApplied && C.context && C.context.kind === 'plan') {
+        if (C.context.title) {
+            S.doc.title = String(C.context.title);
+            S.doc.titleTouched = true;
+        }
+        if (/^\d{4}-\d{2}-\d{2}$/.test(String(C.context.date || ''))) S.doc.fields.date = String(C.context.date);
+        syncLayoutControls();
+    }
+    // &size= (or the plan item's size): open on that size.
+    if (C.sizeKey && Core.SIZES[C.sizeKey]) switchSize(C.sizeKey);
+    if (Shell && typeof Shell.registerDirty === 'function') {
+        Shell.registerDirty('post', function () { return dirty && !!S.photo; });
     }
     var starting = [loadBadge(), loadFont(S.doc.font)];
     stripSearch();

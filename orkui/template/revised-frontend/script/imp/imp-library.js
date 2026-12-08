@@ -6,11 +6,12 @@
  * tile's row. The panel carries Make a post, Edit, Request share up, Report,
  * and for managers of one of the photo's placements (and ORK admins) Correct
  * credit and Take down (optionally on behalf of someone outside the ORK), each
- * as an inline form. Officers who only see a photo from below get Report. "My reports" in the
- * header lists ImpAjax/myreports.
+ * as an inline form. Officers who only see a photo from below get Report. "My reports", the
+ * library's sub-nav item (a[data-imp-page="reports"] in Imp_header.tpl), opens
+ * #imp-myreports in place and lists ImpAjax/myreports; "Browse" closes it.
  *
  * Reads window.ImpConfig {uir, csrf, scope, scopeName, role, isAdmin,
- * releaseUrl, uploadUrl, studioUrl}. Needs ImpCore, ImpApi, ImpTags and
+ * releaseUrl, uploadUrl, studioUrl, reportsOpen}. Needs ImpCore, ImpApi, ImpTags and
  * revised.js (escHtml, acKeyNav, tnPositionAcFixed).
  */
 (function () {
@@ -65,7 +66,6 @@
         empty: $('imp-empty'),
         more: $('imp-more'),
         moreBtn: $('imp-more-btn'),
-        reportsBtn: $('imp-myreports-btn'),
         reports: $('imp-myreports'),
         reportsBody: $('imp-myreports-body'),
         filtersBtn: $('imp-filters-toggle'),
@@ -841,13 +841,45 @@
         });
     }
 
-    if (els.reportsBtn && els.reports) {
-        els.reportsBtn.addEventListener('click', function () {
-            var opening = els.reports.hidden;
-            els.reports.hidden = !opening;
-            els.reportsBtn.setAttribute('aria-expanded', opening ? 'true' : 'false');
-            if (opening) loadReports();
+    // The sub-nav's Browse and My reports links switch in place (no reload):
+    // My reports opens the section and loads the list, Browse closes it, and
+    // aria-current moves to the clicked link. A modified click (new tab) and
+    // a page without the section keep the plain link.
+    var subLinks = {
+        browse: document.querySelector('a.imp-sub-link[data-imp-page="browse"]'),
+        reports: document.querySelector('a.imp-sub-link[data-imp-page="reports"]')
+    };
+    function showReports(open, focus) {
+        if (!els.reports) return;
+        var was = !els.reports.hidden;
+        els.reports.hidden = !open;
+        ['browse', 'reports'].forEach(function (k) {
+            var a = subLinks[k];
+            if (!a) return;
+            if ((k === 'reports') === open) a.setAttribute('aria-current', 'page');
+            else a.removeAttribute('aria-current');
         });
+        if (open && !was) loadReports();
+        if (open && focus) {
+            var h = $('imp-myreports-title');
+            if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); }
+            els.reports.scrollIntoView({ block: 'nearest', behavior: reduceMotionPref() ? 'auto' : 'smooth' });
+        }
+    }
+    function reduceMotionPref() { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
+    function plainClick(e) { return e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey; }
+    if (els.reports) {
+        ['browse', 'reports'].forEach(function (k) {
+            var a = subLinks[k];
+            if (!a) return;
+            a.addEventListener('click', function (e) {
+                if (!plainClick(e)) return;
+                e.preventDefault();
+                showReports(k === 'reports', k === 'reports');
+                if (k === 'browse') a.focus();
+            });
+        });
+        if (C.reportsOpen) showReports(true, false);
     }
 
     // -------------------------------------------------------------------

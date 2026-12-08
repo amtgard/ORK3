@@ -7,6 +7,12 @@
  * stale row behind. Consequential actions confirm in an inline row or panel
  * that says what will happen; nothing uses native dialogs.
  *
+ * The Marketing shell (ImpShell, from Imp_header.tpl) owns the waiting counts
+ * in the nav; setWaiting() goes through it. Queues: ImpConfig.focusShare /
+ * focusReport bring that row into view and focus it. Access: ImpConfig.staleIds
+ * badge members added by a former officer, and #imp-team-reviewed confirms
+ * the list (ImpAjax/teamreviewed).
+ *
  * Needs ImpApi (imp-api.js), jQuery + DataTables 1.13, and revised.js
  * (escHtml, AUTOCOMPLETE_DEBOUNCE_MS, acKeyNav, tnPositionAcFixed). The Tags
  * page also needs ImpCore and ImpTags.
@@ -194,12 +200,48 @@
 
     function setCount(id, n) { var el = $(id); if (el) el.textContent = String(n); }
 
-    /** The header's Queues-tab badge (Imp_header.tpl); hidden at zero. */
+    /**
+     * The Team & approvals counts in the Marketing nav (every
+     * [data-imp-waiting="team"], the Approvals count #imp-tab-queues-n among
+     * them); hidden at zero. n is this page's shares + takedowns; the other
+     * modules' items (ImpConfig.otherCount) are still waiting, so they count too.
+     */
     function setWaiting(n) {
+        n += Math.max(0, +C.otherCount || 0);
+        if (window.ImpShell && typeof window.ImpShell.setWaiting === 'function') {
+            window.ImpShell.setWaiting(n);
+            return;
+        }
         var el = $('imp-tab-queues-n');
         if (!el) return;
         el.hidden = n < 1;
         el.innerHTML = '<span aria-hidden="true">' + n + '</span><span class="rp-sr-only">, ' + n + ' waiting</span>';
+    }
+
+    /**
+     * Brings the row whose id is `id` into view: turns the DataTable to its
+     * page, marks it .imp-row-focus and focuses its first action. Returns
+     * false when the row is not in the table (already decided).
+     */
+    function focusRow(dt, id) {
+        if (!dt || !(id > 0)) return false;
+        var order = dt.rows({ order: 'applied', search: 'applied' }).indexes().toArray();
+        var pos = -1;
+        for (var i = 0; i < order.length; i++) {
+            var tr0 = dt.row(order[i]).node();
+            if (tr0 && +tr0.getAttribute('data-id') === id) { pos = i; break; }
+        }
+        if (pos < 0) return false;
+        var len = dt.page.len();
+        if (len > 0) dt.page(Math.floor(pos / len)).draw(false);
+        var tr = dt.row(order[pos]).node();
+        if (!tr) return false;
+        tr.classList.add('imp-row-focus');
+        var btn = tr.querySelector('button');
+        if (btn) btn.focus({ preventScroll: true });
+        var reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+        tr.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
+        return true;
     }
 
     /** A section's outcome line: green for done, red for refused. */
@@ -544,6 +586,16 @@
             if (!r) return;
             if (act === 'reinstate' || act === 'remove') openDecision(tr, btn, r, act);
         });
+
+        // ---- &share= / &report=: the row a Needs-you link points at ----
+        // A row that is gone was decided since the link was made: say so in its section.
+        var wantReport = +C.focusReport > 0 ? +C.focusReport : 0;
+        var wantShare = +C.focusShare > 0 ? +C.focusShare : 0;
+        if (wantReport > 0 && !focusRow(reports, wantReport)) {
+            say(reportsMsg, 'That takedown request has already been decided.', 'fa-circle-info');
+        } else if (wantReport === 0 && wantShare > 0 && !focusRow(shares, wantShare)) {
+            say(sharesEl ? sharesMsg : reportsMsg, 'That share request has already been decided.', 'fa-circle-info');
+        }
     }
 
     // =========================================================================
@@ -588,14 +640,41 @@
 
         if (!C.enabled) return;
 
+        // ---- review banner: "Access looks right" ----
+        var reviewed = $('imp-team-reviewed');
+        var reviewBox = $('imp-team-review');
+        if (reviewed && reviewBox) {
+            reviewed.addEventListener('click', function () {
+                var rErr = $('imp-team-review-error');
+                busy(reviewed, true, 'Saving…');
+                Api.post('teamreviewed', { scope: C.scope }).then(function () {
+                    var done = document.createElement('div');
+                    done.className = 'imp-msg imp-msg-ok';
+                    done.setAttribute('role', 'status');
+                    done.setAttribute('tabindex', '-1');
+                    done.innerHTML = '<i class="fas fa-circle-check" aria-hidden="true"></i><span>Marked as reviewed.</span>';
+                    reviewBox.parentNode.replaceChild(done, reviewBox);
+                    done.focus({ preventScroll: true });
+                }, function (e2) {
+                    busy(reviewed, false);
+                    say(rErr, e2.message);
+                });
+            });
+        }
+
         // ---- members ----
         var tableEl = $('imp-members');
         if (!hasDT) { say(error, NO_TABLE); return; }
         var members = C.members || [];
+        var stale = (Array.isArray(C.staleIds) ? C.staleIds : []).map(Number);
+        function isStale(id) { return stale.indexOf(+id) !== -1; }
         var dt = makeTable(tableEl, [
             {
                 cls: 'imp-col-member',
-                html: function (r) { return '<a class="imp-member-link" href="' + esc(C.uir + 'Player/profile/' + r.mundane_id) + '">' + esc(r.persona) + '</a>'; },
+                html: function (r) {
+                    return '<a class="imp-member-link" href="' + esc(C.uir + 'Player/profile/' + r.mundane_id) + '">' + esc(r.persona) + '</a>'
+                        + (isStale(r.mundane_id) ? ' <span class="imp-badge imp-badge-req">Added by a former officer</span>' : '');
+                },
                 sort: function (r) { return String(r.persona).toLowerCase(); }
             },
             { cls: 'imp-col-by', label: 'Added by', html: function (r) { return r.granted_by_persona ? esc(r.granted_by_persona) : '<span class="imp-muted">Unknown</span>'; } },
@@ -646,8 +725,8 @@
             var r = dt.row(tr).data();
             var child = rows.open(tr,
                 '<form class="imp-inline-form imp-child-form">'
-                + '<div class="imp-confirm"><p>Remove ' + esc(r.persona) + '’s access to the photo library for ' + esc(C.scopeName)
-                + '? Photos they uploaded stay in the library.</p>'
+                + '<div class="imp-confirm"><p>Remove ' + esc(r.persona) + '’s access to the Marketing tools for ' + esc(C.scopeName)
+                + '? Photos and work they made stay.</p>'
                 + '<div class="imp-msg imp-msg-error" role="alert" hidden></div>'
                 + '<div class="imp-form-actions">'
                 + '<button type="submit" class="imp-btn imp-btn-danger">Remove access</button>'
@@ -662,7 +741,7 @@
                 busy(submit, true, 'Removing…');
                 var after = { dt: dt, idx: rowIndex(dt, tr), act: 'revoke', heading: $('imp-members-title'), msg: status };
                 Api.post('revoke', { scope: C.scope, mundane_id: r.mundane_id }).then(function () {
-                    note(status, r.persona + ' no longer has access to the photo library for ' + C.scopeName + '.');
+                    note(status, r.persona + ' no longer has access to the Marketing tools for ' + C.scopeName + '.');
                     say(error, '');
                     return refresh(after);
                 }, function (e2) {
@@ -800,7 +879,7 @@
                 picked = null;
                 input.value = '';
                 say(addErr, '');
-                note(status, who.name + ' can now use the photo library for ' + C.scopeName + '.');
+                note(status, who.name + ' can now use the Marketing tools for ' + C.scopeName + '.');
                 say(error, '');
                 // Focus stays in the add field for the next name.
                 return refresh().then(function () { input.focus(); });

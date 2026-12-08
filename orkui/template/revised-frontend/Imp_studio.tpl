@@ -1,6 +1,6 @@
 <?php
 /**
- * IMP post studio (Controller_Imp::studio).
+ * Image Studio (Controller_Imp::studio).
  *
  * One on-canvas editor: a filmstrip of the library at the left, the canvas in
  * the middle (undo / redo / reset all above it, a preview strip of every size
@@ -14,9 +14,11 @@
  *
  * Page data: $Photo (ImpPhoto::get payload or null), $EventId, $Badge
  * (root-relative heraldry URL), $UpcomingEvents ([{id, name, date, place}]),
- * $Wordmark (['Rank' => 'Barony of', 'Name' => 'Ambient Forest']).
+ * $Wordmark (['Rank' => 'Barony of', 'Name' => 'Ambient Forest']), $SizeKey
+ * (the &size= to open on, or ''), and $ImpContext (the plan or photo this
+ * post is for, or null; ImpConfig.context carries it in lowerCamel with
+ * backUrl = UIR + BackRoute). imp-fonts.js is loaded by the header.
  */
-$impTab = 'studio';
 include __DIR__ . '/Imp_header.tpl';
 
 $impH = static fn ($s): string => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
@@ -26,6 +28,18 @@ $impPhoto = is_array($Photo ?? null) ? $Photo : null;
 $impEvents = is_array($UpcomingEvents ?? null) ? $UpcomingEvents : [];
 $impIsAmtgard = (int) $ImpScope['kingdom_id'] === 0 && (int) $ImpScope['park_id'] === 0;
 $impPhoenix = (string) parse_url(HTTP_ASSETS . 'images/clippy_large.png', PHP_URL_PATH);
+// The plan or photo context in lowerCamel (the shape ImpShell.context() returns), BackRoute as backUrl.
+$impCtx = null;
+if (is_array($ImpContext ?? null)) {
+    $impCtx = [];
+    foreach ($ImpContext as $impK => $impV) {
+        if ($impK === 'BackRoute') {
+            $impCtx['backUrl'] = UIR . (string) $impV;
+            continue;
+        }
+        $impCtx[lcfirst((string) $impK)] = $impV;
+    }
+}
 $impConfig = [
     'uir'        => UIR,
     'csrf'       => (string) ($ImpCsrf ?? ''),
@@ -55,6 +69,8 @@ $impConfig = [
     'fontsUrl'   => HTTP_TEMPLATE . 'revised-frontend/style/fonts/',
     'uploadUrl'  => UIR . 'Imp/upload/' . $ImpScope['token'],
     'studioUrl'  => UIR . 'Imp/studio/' . $ImpScope['token'],
+    'context'    => $impCtx,
+    'sizeKey'    => (string) ($SizeKey ?? ''),
 ];
 ?>
     <div class="imp-studio" id="imp-studio">
@@ -447,5 +463,4 @@ $impConfig = [
 <script src="<?= $impJs('revised.js') ?>"></script>
 <script src="<?= $impJs('imp/imp-core.js') ?>"></script>
 <script src="<?= $impJs('imp/imp-api.js') ?>"></script>
-<script src="<?= $impJs('imp/imp-fonts.js') ?>"></script>
 <script src="<?= $impJs('imp/imp-studio.js') ?>"></script>

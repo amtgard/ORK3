@@ -4,11 +4,14 @@
  *
  * The grid, filters and the inline detail panel are drawn by imp-library.js
  * from ImpAjax search/photo; this template is the frame. &photo={id} in the
- * URL opens that photo's panel on load (the upload page lands here).
+ * URL opens that photo's panel on load (the upload page lands here), and
+ * &reports=1 opens My reports (ImpConfig.reportsOpen).
  */
-$impTab = 'library';
-$impHeaderActions = '<button type="button" class="rp-btn-ghost imp-header-btn" id="imp-myreports-btn"'
-    . ' aria-expanded="false" aria-controls="imp-myreports"><i class="fas fa-flag" aria-hidden="true"></i>My reports</button>';
+// The header's one action is Upload; My reports is the sub-nav's "reports" item
+// (imp-library.js opens #imp-myreports in place; &reports=1 opens it on load).
+$impHeaderActions = '<a class="imp-btn imp-btn-primary imp-header-btn" href="'
+    . htmlspecialchars(UIR . 'Imp/upload/' . $ImpScope['token'], ENT_QUOTES, 'UTF-8')
+    . '"><i class="fas fa-upload" aria-hidden="true"></i>Upload</a>';
 include __DIR__ . '/Imp_header.tpl';
 
 $impJs = static fn (string $rel): string => HTTP_TEMPLATE . 'revised-frontend/script/' . $rel
@@ -23,6 +26,7 @@ $impConfig = [
     'releaseUrl' => UIR . 'Imp/release',
     'uploadUrl'  => UIR . 'Imp/upload/' . $ImpScope['token'],
     'studioUrl'  => UIR . 'Imp/studio/' . $ImpScope['token'],
+    'reportsOpen' => !empty($_GET['reports']),
 ];
 ?>
     <section class="imp-myreports" id="imp-myreports" aria-labelledby="imp-myreports-title" hidden>
@@ -94,7 +98,7 @@ $impConfig = [
     </div>
 </div><?php /* .imp-root, opened in Imp_header.tpl */ ?>
 
-<script>window.ImpConfig = <?= json_encode($impConfig, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES) ?>;</script>
+<script>window.ImpConfig = <?= json_encode($impConfig, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE) ?>;</script>
 <script src="<?= $impJs('revised.js') ?>"></script>
 <script src="<?= $impJs('imp/imp-core.js') ?>"></script>
 <script src="<?= $impJs('imp/imp-api.js') ?>"></script>
