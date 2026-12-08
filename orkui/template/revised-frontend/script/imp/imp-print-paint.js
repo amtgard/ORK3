@@ -1,0 +1,498 @@
+/*
+ * ImpPrintPaint: one painter for any Print Studio display list
+ * (print-design §8.6, §9.3). The preview, the design thumbnails and every
+ * export (PDF strips, PNG, screens) draw ImpPrintCore.layout()'s `L` through
+ * paint(), so what the studio shows is what prints.
+ *
+ *   measurer(ctx2d, style) -> measure(text, px, role)
+ *       roles: 'title' (style.font), 'body' (style.bodyFont), 'credit' (the
+ *       body face at ImpFonts.creditWeight), 'caps' (Open Sans 700, glyph by
+ *       glyph, with the CAPS_TRACK tracking the painter sets between glyphs,
+ *       so a tracked line measures exactly as it is drawn).
+ *
+ *   paint(ctx2d, L, assets, opts)
+ *       assets: {photo: CanvasImageSource|null, photoScale (decoded px per
+ *                stored px; informational: the crop is taken on the source's
+ *                own size, which gives the same rectangle), badge:
+ *                CanvasImageSource|null, photos: doc.photos (the refs a photo
+ *                item's `ref` indexes: focus and zoom) or ref: one ref,
+ *                look: the doc's look (style.look) for opts.look === true}
+ *       opts:   {scale (canvas px per layout px), view: {x, y, w, h} (layout
+ *                px drawn at the canvas origin; x and y default to 0),
+ *                clip: {y, h}|null (a strip in layout px: the canvas is
+ *                clipped to it and items that don't meet it are skipped),
+ *                qr: 'draw'|'plate', look: true|false|lookObject,
+ *                guides: false, style: {font, bodyFont} (the doc's style;
+ *                defaults to Open Sans), trace: fn(item, i) (called before
+ *                each item is painted; tests and debugging)}
+ *
+ *   thumb(canvas, doc, ctx, assets) -> L   a small preview fitted and centred
+ *       in the canvas, clipped to the trim, the QR drawn as a plate.
+ *   hit(L, x, y) -> item|null              the topmost editable item at a
+ *       layout point (text with an edit path, the photo, the badge, the QR
+ *       code, the sign arrow), or null on paper and fills.
+ *
+ * Rules: QR modules are fillRect runs at integer canvas pixels, never a
+ * scaled bitmap, and adjacent modules share their pixel edge (no seams);
+ * qr: 'plate' paints only the white plate (the PDF adds vector modules on
+ * top). The photo is drawn from ImpPrintCore.photoCrop(); with a look it is
+ * applied with ImpCore.applyLook to the photo's rectangle only (the preview
+ * passes a pre-looked rendition and look: false); with L.mono the photo is
+ * always set black and white. Tracked caps are set grapheme by grapheme, as
+ * imp-studio.js drawBlock does.
+ *
+ * Every coordinate is mapped by hand (no canvas transform), so a recording
+ * context sees canvas pixels and the QR snaps to whole pixels.
+ * UMD: module.exports in node, root.ImpPrintPaint in the browser.
+ */
+(function (root, factory) {
+    if (typeof module === 'object' && module.exports) {
+        var fonts = null;
+        try { fonts = require('./imp-fonts.js'); } catch (e) { fonts = null; }
+        module.exports = factory(require('./imp-core.js'), require('./imp-print-core.js'), fonts, root);
+    } else {
+        root.ImpPrintPaint = factory(root.ImpCore, root.ImpPrintCore, null, root);
+    }
+})(this, function (ImpCore, PrintCore, nodeFonts, root) {
+    'use strict';
+
+    var CAPS_TRACK = 0.12;            // the tracking ImpPrintCore gives tracked caps (rank, month), per px
+    var INK = '#111111', PAPER = '#ffffff';
+    var PLACEHOLDER = '#c9ced6';      // a photo that hasn't decoded yet
+    var GUIDE_TRIM = 'rgba(17,17,17,0.45)', GUIDE_SAFE = '#1f8fd6';
+    var BASELINE = 0.92;              // first baseline below the line top, per px (as imp-studio.js)
+    var LINE_BOX = 1.2;               // a line's own height, per px (ImpPrintCore's blockH)
+
+    function core() { return ImpCore || (root && root.ImpCore) || null; }
+    function pcore() { return PrintCore || (root && root.ImpPrintCore) || null; }
+    function isObj(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
+    function num(v, def) { return typeof v === 'number' && isFinite(v) ? v : def; }
+
+    // ---- fonts ----
+
+    var FALLBACK_FACE = { key: 'open-sans', family: 'Open Sans', weight: '700' };
+    function fontsLib() { return nodeFonts || (root && root.ImpFonts) || null; }
+    function faceFor(key) {
+        var F = fontsLib();
+        return F && typeof F.byKey === 'function' ? F.byKey(key) : FALLBACK_FACE;
+    }
+    function css(face, px, weight) {
+        var F = fontsLib();
+        if (F && typeof F.css === 'function') return F.css(face, px, weight);
+        return (weight || face.weight) + ' ' + px + 'px "' + face.family + '", "Open Sans", Helvetica, Arial, sans-serif';
+    }
+    function creditWeight(face) {
+        var F = fontsLib();
+        if (F && typeof F.creditWeight === 'function') return F.creditWeight(face);
+        return face.key === 'open-sans' ? '600' : face.weight;
+    }
+    function capsCss(px) { return '700 ' + px + 'px "Open Sans", Helvetica, Arial, sans-serif'; }
+    function graphemes(text) {
+        var C = core();
+        return C && typeof C.graphemes === 'function' ? C.graphemes(text) : Array.from(String(text));
+    }
+    function glyphsWidth(c, g) {
+        var w = 0;
+        for (var i = 0; i < g.length; i++) w += c.measureText(g[i]).width;
+        return w;
+    }
+    // The font a text role is set in, at px.
+    function roleFont(role, px, style) {
+        style = isObj(style) ? style : {};
+        if (role === 'caps') return capsCss(px);
+        if (role === 'title') return css(faceFor(style.font), px);
+        var bf = faceFor(style.bodyFont);
+        return role === 'credit' ? css(bf, px, creditWeight(bf)) : css(bf, px);
+    }
+
+    /** measure(text, px, role) in layout px; see the header for the roles. */
+    function measurer(c, style) {
+        return function (text, px, role) {
+            text = text === null || text === undefined ? '' : String(text);
+            if (!text) return 0;
+            c.font = roleFont(role, px, style);
+            if (role === 'caps') {
+                var g = graphemes(text);
+                return glyphsWidth(c, g) + CAPS_TRACK * px * Math.max(0, g.length - 1);
+            }
+            return c.measureText(text).width;
+        };
+    }
+
+    // ---- geometry ----
+
+    // The vertical extent of an item in layout px, or null when it always paints (borders).
+    function extentY(it) {
+        switch (it.kind) {
+            case 'text': return it.box ? { y0: it.box.y, y1: it.box.y + it.box.h } : null;
+            case 'qr': return { y0: it.y, y1: it.y + it.size };
+            case 'rule': {
+                var hw = num(it.w, 0) / 2;
+                return { y0: Math.min(it.y1, it.y2) - hw, y1: Math.max(it.y1, it.y2) + hw };
+            }
+            case 'border': return null;
+            default: return { y0: it.y, y1: it.y + it.h };
+        }
+    }
+    function meetsStrip(y0, y1, clip) { return !clip || (y0 < clip.y + clip.h && y1 > clip.y); }
+
+    // The box hit() tests for an editable item, or null when the item isn't editable.
+    function hitBox(it) {
+        if (!isObj(it)) return null;
+        if (it.kind === 'text') return it.edit && it.box ? it.box : null;
+        if (it.kind === 'qr') return { x: it.x, y: it.y, w: it.size, h: it.size };
+        if (it.kind === 'photo' || it.kind === 'badge' || it.kind === 'arrow') return { x: it.x, y: it.y, w: it.w, h: it.h };
+        return null;
+    }
+
+    /** The topmost editable item at layout point (x, y), or null. */
+    function hit(L, x, y) {
+        if (!isObj(L) || !Array.isArray(L.items)) return null;
+        for (var i = L.items.length - 1; i >= 0; i--) {
+            var b = hitBox(L.items[i]);
+            if (b && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) return L.items[i];
+        }
+        return null;
+    }
+
+    // ---- painting ----
+
+    // A CSS-angle linear gradient across rect r (canvas px): 0deg runs bottom
+    // to top, 90deg left to right; stops spread evenly (tone: dark foot, light head).
+    function fillStyleFor(c, stops, angle, r) {
+        if (!Array.isArray(stops) || !stops.length) return PAPER;
+        if (stops.length === 1 || typeof c.createLinearGradient !== 'function') return stops[0];
+        var a = num(angle, 0) * Math.PI / 180;
+        var dx = Math.sin(a), dy = -Math.cos(a);
+        var half = (Math.abs(r.w * dx) + Math.abs(r.h * dy)) / 2;
+        var cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+        var g = c.createLinearGradient(cx - dx * half, cy - dy * half, cx + dx * half, cy + dy * half);
+        for (var i = 0; i < stops.length; i++) g.addColorStop(i / (stops.length - 1), stops[i]);
+        return g;
+    }
+
+    function paintFill(c, it, M) {
+        var r = M.rect(it.x, it.y, it.w, it.h);
+        c.fillStyle = fillStyleFor(c, it.stops, it.angle, r);
+        c.fillRect(r.x, r.y, r.w, r.h);
+        if (it.stroke) {
+            var lw = M.pt1;
+            c.strokeStyle = it.stroke;
+            c.lineWidth = lw;
+            c.strokeRect(r.x + lw / 2, r.y + lw / 2, Math.max(0, r.w - lw), Math.max(0, r.h - lw));
+        }
+    }
+
+    function sourceSize(img) {
+        if (!img) return null;
+        var w = num(img.naturalWidth, 0) || num(img.videoWidth, 0) || num(img.width, 0);
+        var h = num(img.naturalHeight, 0) || num(img.videoHeight, 0) || num(img.height, 0);
+        return w > 0 && h > 0 ? { w: w, h: h } : null;
+    }
+    function refFor(it, assets) {
+        if (Array.isArray(assets.photos) && isObj(assets.photos[it.ref])) return assets.photos[it.ref];
+        if (isObj(assets.ref)) return assets.ref;
+        return { fx: 0.5, fy: 0.5, zoom: 1 };
+    }
+
+    function paintPhoto(c, it, assets, M, look) {
+        var r = M.rect(it.x, it.y, it.w, it.h);
+        var img = assets.photo, sz = sourceSize(img);
+        var P = pcore();
+        var crop = sz && P ? P.photoCrop({ Width: sz.w, Height: sz.h }, refFor(it, assets), { w: it.w, h: it.h }) : null;
+        if (!crop) {
+            c.fillStyle = PLACEHOLDER;
+            c.fillRect(r.x, r.y, r.w, r.h);
+            return;
+        }
+        c.drawImage(img, crop.x, crop.y, crop.w, crop.h, r.x, r.y, r.w, r.h);
+        if (look) applyLookTo(c, r, M, look);
+    }
+
+    // The look on the photo's rectangle only (whole canvas pixels, inside the canvas and the strip).
+    function applyLookTo(c, r, M, look) {
+        var C = core();
+        if (!C || typeof C.applyLook !== 'function' || typeof c.getImageData !== 'function' || typeof c.putImageData !== 'function') return;
+        var x0 = Math.max(0, Math.round(r.x)), y0 = Math.max(0, Math.round(r.y));
+        var x1 = Math.round(r.x + r.w), y1 = Math.round(r.y + r.h);
+        if (c.canvas) { x1 = Math.min(x1, c.canvas.width); y1 = Math.min(y1, c.canvas.height); }
+        if (M.clipPx) { y0 = Math.max(y0, Math.round(M.clipPx.y0)); y1 = Math.min(y1, Math.round(M.clipPx.y1)); }
+        if (x1 <= x0 || y1 <= y0) return;
+        try {
+            var data = c.getImageData(x0, y0, x1 - x0, y1 - y0);
+            C.applyLook(data.data, look);
+            c.putImageData(data, x0, y0);
+        } catch (e) { /* a tainted canvas: leave the photo as drawn */ }
+    }
+
+    function paintBadge(c, it, assets, M) {
+        var r = M.rect(it.x, it.y, it.w, it.h);
+        if (it.backing === 'plate') {
+            c.fillStyle = PAPER;
+            c.fillRect(r.x, r.y, r.w, r.h);
+            var pad = Math.min(r.w, r.h) * 0.06;
+            r = { x: r.x + pad, y: r.y + pad, w: r.w - 2 * pad, h: r.h - 2 * pad };
+        }
+        var sz = sourceSize(assets.badge);
+        if (!sz || r.w <= 0 || r.h <= 0) return;
+        var k = Math.min(r.w / sz.w, r.h / sz.h);
+        var w = sz.w * k, h = sz.h * k;
+        c.drawImage(assets.badge, r.x + (r.w - w) / 2, r.y + (r.h - h) / 2, w, h);
+    }
+
+    function paintText(c, it, M, style) {
+        var lines = Array.isArray(it.lines) ? it.lines : [];
+        if (!lines.length) return;
+        var px = num(it.px, 0), lineH = num(it.lineH, px * 1.14), s = M.s;
+        if (!(px > 0)) return;
+        var role = it.face === 'caps' ? 'caps' : (it.role === 'credit' ? 'credit' : (it.face === 'title' ? 'title' : 'body'));
+        c.fillStyle = it.ink || INK;
+        c.textBaseline = 'alphabetic';
+        c.font = roleFont(role, px * s, style);
+        var boxW = it.box ? it.box.w * s : 0;
+        for (var i = 0; i < lines.length; i++) {
+            var top = it.top + i * lineH;
+            if (!meetsStrip(top, top + px * LINE_BOX, M.clip)) continue;
+            var by = M.Y(top + px * BASELINE);
+            if (it.track) {
+                // Tracked caps, glyph by glyph; the tracking gives way before the box does.
+                var g = graphemes(lines[i]);
+                var gw = glyphsWidth(c, g), tr = it.track * px * s;
+                if (g.length > 1 && boxW > 0 && gw + tr * (g.length - 1) > boxW) tr = Math.max(0, (boxW - gw) / (g.length - 1));
+                var w = gw + tr * Math.max(0, g.length - 1);
+                var ax = M.X(it.x);
+                var x = it.align === 'right' ? ax - w : (it.align === 'center' ? ax - w / 2 : ax);
+                c.textAlign = 'left';
+                for (var j = 0; j < g.length; j++) {
+                    c.fillText(g[j], x, by);
+                    x += c.measureText(g[j]).width + tr;
+                }
+            } else {
+                c.textAlign = it.align === 'center' || it.align === 'right' ? it.align : 'left';
+                if (boxW > 0) c.fillText(lines[i], M.X(it.x), by, boxW);
+                else c.fillText(lines[i], M.X(it.x), by);
+            }
+        }
+    }
+
+    // A rounded rectangle path (arcTo: every canvas has it).
+    function roundRectPath(c, x, y, w, h, r) {
+        r = Math.max(0, Math.min(r, w / 2, h / 2));
+        c.beginPath();
+        c.moveTo(x + r, y);
+        c.lineTo(x + w - r, y);
+        c.arcTo(x + w, y, x + w, y + r, r);
+        c.lineTo(x + w, y + h - r);
+        c.arcTo(x + w, y + h, x + w - r, y + h, r);
+        c.lineTo(x + r, y + h);
+        c.arcTo(x, y + h, x, y + h - r, r);
+        c.lineTo(x, y + r);
+        c.arcTo(x, y, x + r, y, r);
+        c.closePath();
+    }
+
+    function paintChip(c, it, M) {
+        var r = M.rect(it.x, it.y, it.w, it.h), lw = M.pt1;
+        c.strokeStyle = it.stroke || INK;
+        c.lineWidth = lw;
+        roundRectPath(c, r.x + lw / 2, r.y + lw / 2, r.w - lw, r.h - lw, num(it.r, 0) * M.s - lw / 2);
+        c.stroke();
+    }
+
+    function paintRule(c, it, M) {
+        c.strokeStyle = it.color || INK;
+        c.lineWidth = num(it.w, 1) * M.s;
+        c.lineCap = 'butt';
+        c.beginPath();
+        c.moveTo(M.X(it.x1), M.Y(it.y1));
+        c.lineTo(M.X(it.x2), M.Y(it.y2));
+        c.stroke();
+    }
+
+    // A block arrow in the unit square pointing right; turned about the centre.
+    var ARROW = [[0, 0.38], [0.55, 0.38], [0.55, 0.12], [1, 0.5], [0.55, 0.88], [0.55, 0.62], [0, 0.62]];
+    var ARROW_TURN = { right: 0, down: 90, left: 180, up: 270, up_right: 315, up_left: 225 };
+    function paintArrow(c, it, M) {
+        var turn = ARROW_TURN[it.dir];
+        if (turn === undefined) return;
+        var r = M.rect(it.x, it.y, it.w, it.h);
+        var side = Math.min(r.w, r.h), cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+        var a = turn * Math.PI / 180, cos = Math.cos(a), sin = Math.sin(a);
+        c.fillStyle = it.color || INK;
+        c.beginPath();
+        for (var i = 0; i < ARROW.length; i++) {
+            var px = (ARROW[i][0] - 0.5) * side, py = (ARROW[i][1] - 0.5) * side;
+            var x = cx + px * cos - py * sin, y = cy + px * sin + py * cos;
+            if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+        }
+        c.closePath();
+        c.fill();
+    }
+
+    // Integer canvas pixels: each module edge is rounded once, so neighbours share it.
+    function paintQr(c, it, M, mode) {
+        var x0 = Math.round(M.X(it.x)), y0 = Math.round(M.Y(it.y));
+        var x1 = Math.round(M.X(it.x + it.size)), y1 = Math.round(M.Y(it.y + it.size));
+        c.fillStyle = it.plate || PAPER;
+        c.fillRect(x0, y0, x1 - x0, y1 - y0);
+        if (mode === 'plate' || !Array.isArray(it.runs) || !it.runs.length || !(it.module > 0)) return;
+        var m = it.module, ox = it.x + num(it.quiet, 0), oy = it.y + num(it.quiet, 0);
+        c.fillStyle = it.dark || INK;
+        for (var i = 0; i < it.runs.length; i++) {
+            var run = it.runs[i];
+            var a = Math.round(M.X(ox + run.x * m)), b = Math.round(M.X(ox + (run.x + run.w) * m));
+            var t = Math.round(M.Y(oy + run.y * m)), u = Math.round(M.Y(oy + (run.y + 1) * m));
+            if (b > a && u > t) c.fillRect(a, t, b - a, u - t);
+        }
+    }
+
+    function paintBorder(c, it, L, M) {
+        var T = L.trim, ins = num(it.inset, 0);
+        if (it.style === 'keyline') {
+            c.strokeStyle = it.color || INK;
+            c.lineWidth = num(it.lw, 1) * M.s;
+            var r = M.rect(ins, ins, T.w - 2 * ins, T.h - 2 * ins);
+            c.strokeRect(r.x, r.y, r.w, r.h);
+        } else if (it.style === 'mat') {
+            // Paper everywhere outside the safe box, out to the bleed.
+            var B = num(L.bleed, 0), W = T.w + 2 * B, H = T.h + 2 * B;
+            var S = L.safe || { x: ins, y: ins, w: T.w - 2 * ins, h: T.h - 2 * ins };
+            c.fillStyle = it.color || PAPER;
+            [
+                [-B, -B, W, S.y + B],
+                [-B, S.y + S.h, W, T.h + B - (S.y + S.h)],
+                [-B, S.y, S.x + B, S.h],
+                [S.x + S.w, S.y, T.w + B - (S.x + S.w), S.h]
+            ].forEach(function (q) {
+                var r = M.rect(q[0], q[1], q[2], q[3]);
+                if (r.w > 0 && r.h > 0) c.fillRect(r.x, r.y, r.w, r.h);
+            });
+        }
+    }
+
+    function paintGuides(c, L, M) {
+        c.save();
+        c.lineWidth = 1;
+        if (typeof c.setLineDash === 'function') c.setLineDash([]);
+        c.strokeStyle = GUIDE_TRIM;
+        var t = M.rect(0, 0, L.trim.w, L.trim.h);
+        c.strokeRect(t.x, t.y, t.w, t.h);
+        if (L.safe) {
+            if (typeof c.setLineDash === 'function') c.setLineDash([6, 4]);
+            c.strokeStyle = GUIDE_SAFE;
+            var s = M.rect(L.safe.x, L.safe.y, L.safe.w, L.safe.h);
+            c.strokeRect(s.x, s.y, s.w, s.h);
+        }
+        c.restore();
+    }
+
+    // The look to apply to the photo: black and white in mono; else the
+    // requested look (opts.look an object, or true with assets.look), unless neutral.
+    function lookFor(L, assets, opts) {
+        if (L.mono) return { kind: 'bw', tint: '', strength: 1, brightness: 0, contrast: 0, saturation: 0, warmth: 0, dark: '' };
+        var lk = opts.look === true ? assets.look : opts.look;
+        if (!isObj(lk)) return null;
+        var C = core();
+        if (C && typeof C.lookIsNeutral === 'function' && C.lookIsNeutral(lk)) return null;
+        if (lk.kind === 'duotone' && !lk.dark) {
+            // The duotone's dark end is the design's fill, as in Image Studio.
+            var band = (L.items || []).filter(function (i) { return i.kind === 'fill' && (i.role === 'band' || i.role === 'panel'); })[0];
+            var copy = {};
+            Object.keys(lk).forEach(function (k) { copy[k] = lk[k]; });
+            copy.dark = band && band.stops ? band.stops[0] : '';
+            lk = copy;
+        }
+        return lk;
+    }
+
+    /** Paints display list L on ctx2d; see the header for assets and opts. */
+    function paint(c, L, assets, opts) {
+        if (!c || !isObj(L) || !Array.isArray(L.items)) return;
+        assets = isObj(assets) ? assets : {};
+        opts = isObj(opts) ? opts : {};
+        var s = num(opts.scale, 1) > 0 ? num(opts.scale, 1) : 1;
+        var view = isObj(opts.view) ? opts.view : {};
+        var vx = num(view.x, 0), vy = num(view.y, 0);
+        var clip = isObj(opts.clip) && num(opts.clip.h, 0) > 0 ? { y: num(opts.clip.y, 0), h: opts.clip.h } : null;
+        var P = pcore();
+        var M = {
+            s: s,
+            X: function (x) { return (x - vx) * s; },
+            Y: function (y) { return (y - vy) * s; },
+            rect: function (x, y, w, h) { return { x: (x - vx) * s, y: (y - vy) * s, w: w * s, h: h * s }; },
+            pt1: (P && typeof P.pt === 'function' ? P.pt(1) : 300 / 72) * s,
+            clip: clip,
+            clipPx: clip ? { y0: (clip.y - vy) * s, y1: (clip.y + clip.h - vy) * s } : null
+        };
+        var style = isObj(opts.style) ? opts.style : {};
+        var qrMode = opts.qr === 'plate' ? 'plate' : 'draw';
+        var look = lookFor(L, assets, opts);
+
+        c.save();
+        if (clip) {
+            var cw = num(view.w, 0) > 0 ? view.w * s : (c.canvas ? c.canvas.width : (L.trim.w + 2 * num(L.bleed, 0)) * s);
+            c.beginPath();
+            c.rect(num(view.w, 0) > 0 ? 0 : M.X(-num(L.bleed, 0)), M.clipPx.y0, cw, clip.h * s);
+            c.clip();
+        }
+        for (var i = 0; i < L.items.length; i++) {
+            var it = L.items[i];
+            if (!isObj(it)) continue;
+            var e = extentY(it);
+            if (e && !meetsStrip(e.y0, e.y1, clip)) continue;
+            if (typeof opts.trace === 'function') opts.trace(it, i);
+            c.save();
+            switch (it.kind) {
+                case 'fill': paintFill(c, it, M); break;
+                case 'photo': paintPhoto(c, it, assets, M, look); break;
+                case 'badge': paintBadge(c, it, assets, M); break;
+                case 'text': paintText(c, it, M, style); break;
+                case 'qr': paintQr(c, it, M, qrMode); break;
+                case 'rule': paintRule(c, it, M); break;
+                case 'arrow': paintArrow(c, it, M); break;
+                case 'chip': paintChip(c, it, M); break;
+                case 'border': paintBorder(c, it, L, M); break;
+                default: break;
+            }
+            c.restore();
+        }
+        if (opts.guides) paintGuides(c, L, M);
+        c.restore();
+    }
+
+    /** A small preview of doc fitted and centred in canvas (QR as a plate); -> L. */
+    function thumb(canvas, doc, ctx, assets) {
+        var P = pcore();
+        if (!canvas || typeof canvas.getContext !== 'function' || !P) return null;
+        var c = canvas.getContext('2d');
+        if (!c) return null;
+        var d = P.normalizeDoc(doc);
+        var L = P.layout(d, ctx, measurer(c, d.style));
+        var W = canvas.width, H = canvas.height;
+        var s = Math.min(W / L.trim.w, H / L.trim.h);
+        if (!(s > 0)) return L;
+        var vw = W / s, vh = H / s;
+        var view = { x: -(vw - L.trim.w) / 2, y: -(vh - L.trim.h) / 2, w: vw, h: vh };
+        assets = isObj(assets) ? assets : {};
+        var a = {
+            photo: assets.photo || null, photoScale: assets.photoScale, badge: assets.badge || null,
+            photos: d.photos, look: assets.look === undefined ? d.style.look : assets.look
+        };
+        c.clearRect(0, 0, W, H);
+        c.save();
+        c.beginPath();
+        c.rect(-view.x * s, -view.y * s, L.trim.w * s, L.trim.h * s);
+        c.clip();
+        paint(c, L, a, { scale: s, view: view, qr: 'plate', look: assets.looked ? false : true, style: d.style });
+        c.restore();
+        return L;
+    }
+
+    return {
+        CAPS_TRACK: CAPS_TRACK,
+        measurer: measurer,
+        paint: paint,
+        thumb: thumb,
+        hit: hit
+    };
+});
