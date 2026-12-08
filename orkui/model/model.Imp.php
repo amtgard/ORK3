@@ -103,6 +103,16 @@ class Model_Imp extends Model
         return $this->access()->members($k, $p);
     }
 
+    /**
+     * Finish a park move whose Marketing rows were left under the old kingdom
+     * (ImpAccess::finishParkMove; managers of the park). Idempotent: with
+     * nothing left to move it answers Status 0 with zero counts.
+     */
+    public function access_finish_park_move(int $parkId): array
+    {
+        return $this->access()->finishParkMove($parkId);
+    }
+
     /** The studio's group lockup lines: ['Rank' => 'Barony of', 'Name' => 'Ambient Forest'] ('' rank for Amtgard). */
     public function access_wordmark(int $k, int $p): array
     {

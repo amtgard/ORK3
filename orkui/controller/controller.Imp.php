@@ -1,11 +1,15 @@
 <?php
 
+require_once __DIR__ . '/imp_page.php';
+
 /**
  * Controller_Imp — IMP (Integrated Marketing Platform) page routes.
  *
- * Route=Imp/index[/{scope}]        photo library (no scope: the viewer's first scope)
+ * Route=Imp[/index]                no scope: the viewer's Marketing landing (first enabled scope's home)
+ * Route=Imp/home/{scope}           Marketing home page (hub)
+ * Route=Imp/index/{scope}[&photo={id}][&reports=1]  photo library
  * Route=Imp/upload/{scope}         upload form
- * Route=Imp/studio/{scope}&photo={id}[&event={id}]  post studio
+ * Route=Imp/studio/{scope}[&photo={id}][&event={id}][&plan={id}][&size={key}]  Image Studio
  * Route=Imp/queues/{scope}         share and takedown queues (managers)
  * Route=Imp/access/{scope}         members and, on [k,0], the enable switch (managers)
  * Route=Imp/tags                   tag vocabulary (ORK admins)
@@ -17,96 +21,93 @@
  * scope must have IMP turned on. The one exception is the access page of a
  * disabled scope: it opens for a manager of that kingdom-level scope
  * (ImpAccess::canToggle) or an ORK admin, so they can turn IMP on. The rule
- * lives in ImpAccess::checkScope(); gate() only translates its answer.
+ * lives in ImpAccess::checkScope(); the shared ImpPage::impGate() only
+ * translates its answer.
  *
- * Every page sets $ImpScope (the resolved scope + 'enabled'), $ImpScopes (the
- * viewer's scopes, for the switcher), $ImpRole ('manager'|'member'), $ImpIsAdmin,
- * $ImpPending (managers: ['Shares','Takedowns','Total'] waiting in the queues,
- * else null) and $ImpCsrf (send as X-CSRF-Token to ImpAjax). Refusals render
- * Imp_denied.tpl with $Error.
+ * Every page sets $ImpScope (the resolved scope + 'enabled'), $ImpShell (the
+ * suite header: module, page, nav, switcher, help), $ImpScopes (the
+ * switcher rows), $ImpRole ('manager'|'member'), $ImpIsAdmin, $ImpPending
+ * (managers: ['Shares','Takedowns','Modules','Total'], else null), $ImpContext
+ * (the handoff chip, or null), $ImpBrand and $ImpCsrf (send as X-CSRF-Token to
+ * ImpAjax). Refusals render Imp_denied.tpl with $Error.
  *
  * Mutations live in Controller_ImpAjax; this controller renders pages and
  * streams files.
  */
 class Controller_Imp extends Controller
 {
+    use ImpPage;
+
     private const SIZES = ['thumb', 'display', 'master'];
+
+    /** Action => [module, page] in the suite shell; index's page is 'reports' with &reports=1. */
+    private const SHELL_PAGES = [
+        'home'   => ['home', 'home'],
+        'index'  => ['library', 'browse'],
+        'upload' => ['library', 'upload'],
+        'studio' => ['image', 'studio'],
+        'queues' => ['team', 'approvals'],
+        'access' => ['team', 'team'],
+    ];
 
     public function __construct($call = null, $id = null)
     {
         parent::__construct($call, $id);
-        $this->load_model('Imp');
-        $this->data['ImpCsrf'] = $this->Imp->csrf_token();
-        $this->data['page_title'] = 'Photo Library';
-    }
-
-    private function uid(): int
-    {
-        return isset($this->session->user_id) ? (int) $this->session->user_id : 0;
-    }
-
-    private function deny(string $route, string $message): void
-    {
-        $this->no_authorization($route, $message);
-        $this->template = '../revised-frontend/Imp_denied.tpl';
+        $this->impBoot();
     }
 
     /**
-     * Log-in, resolve, role and enable checks for a scoped page. Sets the shared
-     * page data and returns the scope, or renders the refusal and returns null.
+     * impGate() for one of this controller's actions (module and page from
+     * SHELL_PAGES), then the action's template. Returns the scope, or null
+     * after rendering the refusal.
      *
      * @return array{kingdom_id:int, park_id:int, name:string, token:string, enabled:bool}|null
      */
     private function gate(string $action, $token, bool $managerOnly = false, bool $isAccessPage = false): ?array
     {
-        $token = trim((string) $token, '/');
-        $route = 'Imp/' . $action . ($token !== '' ? '/' . $token : '');
-        $this->require_login($route);
-        $uid = $this->uid();
-
+        [$module, $page] = self::SHELL_PAGES[$action];
+        if ($action === 'index' && !empty($_GET['reports'])) {
+            $page = 'reports';
+        }
         $need = $isAccessPage ? 'access-page' : ($managerOnly ? 'manage' : 'view');
-        $check = $this->Imp->access_check_scope($uid, $token, $need);
-        if ((int) $check['Status'] !== 0) {
-            $this->deny($route, (string) $check['Error']);
+        $scope = $this->impGate('Imp/' . $action, $token, $module, $page, $need);
+        if ($scope === null) {
             return null;
         }
-        $scope = $check['Scope'];
-        $role = (string) $check['Role'];
-
-        $this->data['ImpScope']   = $scope;
-        $this->data['ImpScopes']  = $this->Imp->access_my_scopes($uid);
-        $this->data['ImpRole']    = $role;
-        $this->data['ImpIsAdmin'] = (bool) $check['IsAdmin'];
-        $this->data['ImpPending'] = $role === 'manager'
-            ? $this->Imp->queue_counts((int) $scope['kingdom_id'], (int) $scope['park_id'])
-            : null;
         $this->template = '../revised-frontend/Imp_' . $action . '.tpl';
         return $scope;
     }
 
     // -----------------------------------------------------------------------
-    // index — the library
+    // home — the Marketing home page (hub). No token: the viewer's landing.
+    // -----------------------------------------------------------------------
+    public function home($token = null)
+    {
+        if (trim((string) $token, '/') === '') {
+            $this->impLanding('home');
+            return;
+        }
+        $scope = $this->gate('home', $token);
+        if ($scope === null) {
+            return;
+        }
+        $hub = $this->Imp->suite_hub((int) $scope['kingdom_id'], (int) $scope['park_id']);
+        $this->data['Hub'] = $hub;
+        // Needs you, the nav count and the hero badge are one number.
+        if (is_array($hub['NeedsYou'] ?? null) && is_array($hub['NeedsYou']['Counts'] ?? null)) {
+            $this->data['ImpPending'] = $hub['NeedsYou']['Counts'];
+            $this->data['ImpShell']['Pending'] = $hub['NeedsYou']['Counts'];
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // index — the library (&reports=1 opens My reports). No token: the
+    // viewer's Marketing landing, like bare Imp.
     // -----------------------------------------------------------------------
     public function index($token = null)
     {
-        $token = trim((string) $token, '/');
-        if ($token === '') {
-            $this->require_login('Imp/index');
-            $scopes = $this->Imp->access_my_scopes($this->uid());
-            foreach ($scopes as $s) {
-                if ($s['enabled']) {
-                    header('Location: ' . UIR . 'Imp/index/' . $s['token']);
-                    exit;
-                }
-            }
-            // Only an ORK admin can hold scopes none of which is on: send them where IMP is turned on.
-            if ($scopes) {
-                header('Location: ' . UIR . 'Imp/access/' . $scopes[0]['token']);
-                exit;
-            }
-            $this->data['ImpNoAccess'] = true;
-            $this->deny('Imp/index', 'The photo library is for officers of kingdoms and parks where it is turned on, '
-                . 'and for the members they add. Ask an officer of your park or kingdom to add you.');
+        if (trim((string) $token, '/') === '') {
+            $this->impLanding('home');
             return;
         }
         $this->gate('index', $token);
@@ -124,12 +125,12 @@ class Controller_Imp extends Controller
         $this->data['ReleaseVersion'] = $this->Imp->photo_release_version();
         // Prefills the credit for "I took this photo"; the session carries no persona.
         $this->load_model('Player');
-        $player = $this->Player->fetch_player($this->uid());
+        $player = $this->Player->fetch_player($this->impUid());
         $this->data['UploaderPersona'] = is_array($player) ? trim((string) ($player['Persona'] ?? '')) : '';
     }
 
     // -----------------------------------------------------------------------
-    // studio — &photo={id} (optional), &event={id} (optional)
+    // studio — &photo={id}, &event={id}, &plan={id}, &size={key} (all optional)
     // -----------------------------------------------------------------------
     public function studio($token = null)
     {
@@ -139,18 +140,33 @@ class Controller_Imp extends Controller
         }
         $k = (int) $scope['kingdom_id'];
         $p = (int) $scope['park_id'];
+        // The handoff (a plan item or a library photo) fills what the URL leaves out.
+        $ctx = $this->impContext($scope, 'image');
         $photoId = (int) ($_GET['photo'] ?? 0);
+        if ($photoId <= 0 && (int) ($ctx['PhotoId'] ?? 0) > 0) {
+            $photoId = (int) $ctx['PhotoId'];
+        }
         $photo = null;
         if ($photoId > 0) {
             $photo = $this->Imp->photo_get($photoId, $k, $p);
             // A manager can still read a hidden photo, but nobody posts one.
             if ($photo === null || empty($photo['CanPost'])) {
-                $this->deny('Imp/studio/' . $scope['token'], 'This photo is no longer available.');
+                $this->impDeny('Imp/studio/' . $scope['token'], 'This photo is no longer available.');
                 return;
             }
         }
         $this->data['Photo']   = $photo;
-        $this->data['EventId'] = max(0, (int) ($_GET['event'] ?? 0));
+        $eventId = max(0, (int) ($_GET['event'] ?? 0));
+        if ($eventId === 0 && (int) ($ctx['EventId'] ?? 0) > 0) {
+            $eventId = (int) $ctx['EventId'];
+        }
+        $this->data['EventId'] = $eventId;
+        $size = $_GET['size'] ?? '';
+        if (is_string($size) && preg_match('/^[a-z0-9_]{1,24}$/', $size)) {
+            $this->data['SizeKey'] = $size;
+        } else {
+            $this->data['SizeKey'] = (string) ($ctx['SizeKey'] ?? '');
+        }
         $this->data['Badge']   = $this->studioBadge($k, $p);
 
         // "Make a post for…": the scope's next events. Amtgard has no calendar of its own.
@@ -222,6 +238,11 @@ class Controller_Imp extends Controller
         }
         $r = $this->Imp->takedown_queue($k, $p);
         $this->data['Takedowns'] = (int) $r['Status'] === 0 ? $r['Takedowns'] : [];
+        // What other modules (Planner sign-off, Press Kit publish) wait on.
+        $r = $this->Imp->suite_needs_you($k, $p);
+        $this->data['OtherApprovals'] = (int) $r['Status'] === 0
+            ? array_values(array_filter($r['Items'], static fn (array $i): bool => !in_array($i['Kind'], ['share', 'takedown'], true)))
+            : [];
     }
 
     // -----------------------------------------------------------------------
@@ -235,10 +256,28 @@ class Controller_Imp extends Controller
         }
         $k = (int) $scope['kingdom_id'];
         $p = (int) $scope['park_id'];
+        // A park move whose Marketing rows were left behind finishes here
+        // (idempotent; nothing to move is a no-op). It never blocks the page.
+        $this->data['ParkMove'] = null;
+        if ($p > 0 && $this->data['ImpRole'] === 'manager') {
+            $r = $this->Imp->access_finish_park_move($p);
+            if ((int) $r['Status'] !== 0) {
+                $this->data['ParkMove'] = ['Error' => (string) $r['Error']];
+            }
+        }
         $this->data['Members'] = $this->Imp->access_members($k, $p);
         // The switch is per kingdom/principality (and Amtgard); a park follows its kingdom.
-        $this->data['ShowEnableToggle'] = $this->Imp->access_can_toggle($this->uid(), $k, $p);
+        $this->data['ShowEnableToggle'] = $this->Imp->access_can_toggle($this->impUid(), $k, $p);
         $this->data['Enabled'] = (bool) $scope['enabled'];
+        $review = null;
+        if (!empty($scope['enabled'])) {
+            $r = $this->Imp->suite_team_review($k, $p);
+            if ((int) $r['Status'] === 0) {
+                unset($r['Status'], $r['Error']);
+                $review = $r;
+            }
+        }
+        $this->data['TeamReview'] = $review;
     }
 
     // -----------------------------------------------------------------------
@@ -246,19 +285,27 @@ class Controller_Imp extends Controller
     // -----------------------------------------------------------------------
     public function tags($p = null)
     {
-        $this->require_login('Imp/tags');
-        $uid = $this->uid();
+        if (!$this->require_login('Imp/tags')) {
+            return;
+        }
+        $uid = $this->impUid();
         if (!$this->Imp->access_is_admin($uid)) {
-            $this->deny('Imp/tags', 'Only ORK administrators can manage photo tags.');
+            $this->impDeny('Imp/tags', 'Only ORK administrators can manage photo tags.');
             return;
         }
         $r = $this->Imp->tag_admin_list();
+        $scope = $this->Imp->access_resolve_scope('a') + ['enabled' => $this->Imp->access_is_enabled(0, 0)];
+        $shell = $this->Imp->suite_page($scope, 'manager', true, 'team', 'tags');
         $this->data['Tags']       = (int) $r['Status'] === 0 ? $r['Tags'] : [];
-        $this->data['ImpScope']   = $this->Imp->access_resolve_scope('a') + ['enabled' => $this->Imp->access_is_enabled(0, 0)];
-        $this->data['ImpScopes']  = $this->Imp->access_my_scopes($uid);
+        $this->data['ImpScope']   = $scope;
         $this->data['ImpRole']    = 'manager';
         $this->data['ImpIsAdmin'] = true;
-        $this->data['ImpPending'] = $this->Imp->queue_counts(0, 0);
+        $this->data['ImpShell']   = $shell;
+        $this->data['ImpScopes']  = $shell['Scopes'];
+        $this->data['ImpPending'] = $shell['Pending'];
+        $this->data['ImpContext'] = null;
+        $this->data['ImpBrand']   = $scope['enabled'] ? $this->Imp->suite_brand(0, 0) : null;
+        $this->data['page_title'] = $shell['PageTitle'];
         $this->template = '../revised-frontend/Imp_tags.tpl';
     }
 
@@ -295,7 +342,7 @@ class Controller_Imp extends Controller
     // -----------------------------------------------------------------------
     public function file($arg = null)
     {
-        $uid = $this->uid();
+        $uid = $this->impUid();
         $path = null;
         if ($uid > 0 && preg_match('/^([1-9][0-9]{0,9})\.(thumb|display|master)$/', trim((string) $arg, '/'), $m)
             && in_array($m[2], self::SIZES, true)) {
