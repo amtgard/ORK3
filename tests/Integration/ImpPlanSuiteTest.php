@@ -487,21 +487,41 @@ final class ImpPlanSuiteTest extends TestCase
         $this->assertSame([
             'plan' => ['label' => 'Plan', 'icon' => 'fa-calendar-days', 'route' => 'ImpPlan/index'],
             'campaigns' => ['label' => 'Campaigns', 'icon' => 'fa-bullhorn', 'route' => 'ImpPlan/campaigns'],
+            'mine' => ['label' => 'My items', 'icon' => 'fa-user-check', 'route' => 'ImpPlan/mine'],
             'channels' => ['label' => 'Channels', 'icon' => 'fa-share-nodes', 'route' => 'ImpPlan/channels', 'manager' => true],
         ], ImpPlan::SUITE_PAGES);
         $this->assertSame('ImpPlan/index/p7&event=5', ImpSuite::route('planner', 'p7', ['event' => 5]));
 
         $nav = ImpSuite::buildNav(['token' => 'p7', 'enabled' => true], 'member', false, ImpSuite::shippedKeys(), [], 'planner', 'plan');
-        $this->assertSame(['plan', 'campaigns'], array_column($nav['Subnav'], 'key'));
+        $this->assertSame(['plan', 'campaigns', 'mine'], array_column($nav['Subnav'], 'key'));
         $this->assertSame('planner', $nav['Nav'][1]['key']);                         // second in the suite nav, after Home
         $this->assertSame('ImpPlan/index/p7', $nav['Nav'][1]['route']);
 
         $mgr = ImpSuite::buildNav(['token' => 'p7', 'enabled' => true], 'manager', false, ImpSuite::shippedKeys(), [], 'planner', 'channels');
-        $this->assertSame(['plan', 'campaigns', 'channels'], array_column($mgr['Subnav'], 'key'));
-        $this->assertSame('ImpPlan/channels/p7', $mgr['Subnav'][2]['route']);
+        $this->assertSame(['plan', 'campaigns', 'mine', 'channels'], array_column($mgr['Subnav'], 'key'));
+        $this->assertSame('ImpPlan/channels/p7', $mgr['Subnav'][3]['route']);
 
         $off = ImpSuite::buildNav(['token' => 'p7', 'enabled' => false], 'member', false, ImpSuite::shippedKeys(), [], 'planner', 'plan');
         $this->assertNotContains('planner', array_column($off['Nav'], 'key'), 'a turned-off scope shows no Planner');
+    }
+
+    // -----------------------------------------------------------------------
+    // My items in the sub-nav (Task 86, Plan Ruling P10)
+    // -----------------------------------------------------------------------
+
+    public function testMyItemsJoinsTheSubNavForEveryone(): void
+    {
+        $nav = ImpSuite::buildNav(['token' => 'p7', 'enabled' => true], 'member', false, ImpSuite::shippedKeys(), [], 'planner', 'mine');
+        $this->assertSame(['plan', 'campaigns', 'mine'], array_column($nav['Subnav'], 'key'));
+        $mine = $nav['Subnav'][2];
+        $this->assertSame('My items', $mine['label']);
+        $this->assertSame('fa-user-check', $mine['icon']);
+        $this->assertSame('ImpPlan/mine/p7', $mine['route']);
+        $this->assertTrue($mine['current']);
+        $this->assertFalse($nav['Subnav'][0]['current']);
+
+        $mgr = ImpSuite::buildNav(['token' => 'k3', 'enabled' => true], 'manager', false, ImpSuite::shippedKeys(), [], 'planner', 'mine');
+        $this->assertSame(['plan', 'campaigns', 'mine', 'channels'], array_column($mgr['Subnav'], 'key'), 'My items sits before the managers-only Channels');
     }
 
     // -----------------------------------------------------------------------

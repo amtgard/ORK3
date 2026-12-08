@@ -17,16 +17,27 @@
  *                     image size, posts a week.
  *   the footer line   "The ORK never posts for you and never needs your
  *                     account password." No password or token field exists.
- *   #impla-settings   the scope's default post time (Flatpickr, altInput).
+ *   #impla-settings   the scope's default post time (Flatpickr, altInput) and
+ *                     "Posts need an officer's OK before Ready" (PL-S7).
+ *   #impla-series     recurring items (PL-S3) as a DataTable: item, how it
+ *                     repeats, the next dates, Active / Stopped, and Stop
+ *                     (its creator or an officer; CanStop) behind an inline
+ *                     confirm row (#impla-seriesstop-tpl).
+ *   #impla-handover   hand-over (PL-S12): "Reassign all of {person}'s open
+ *                     items to…". Count their items asks the lib for a
+ *                     dry-run count first; only the inline confirm
+ *                     #impla-handover-confirm ("Hand over {person}'s items")
+ *                     moves anything.
  *
  * Data: the shell data of ImpPage::impGate() and $Channels (ImpPlanChannel::
  * listing with archived rows), $Settings {DefaultPostTime, NeedsOk,
  * OnboardingDismissed} | null, $Platforms (ImpPlanChannel::PLATFORMS),
- * $SizeKeys, $People.
+ * $SizeKeys, $People, $Series (ImpPlanSeries::listing).
  *
  * window.ImpConfig = {uir, csrf, scope, scopeName, role, planner: {page:
- * 'channels', channels, settings, platforms, sizeKeys, starters}};
- * script-safe (JSON_HEX_TAG, invalid UTF-8 substituted).
+ * 'channels', channels, settings, platforms, sizeKeys, starters, series,
+ * people: [{MundaneId, Persona}]}}; script-safe (JSON_HEX_TAG, invalid UTF-8
+ * substituted).
  */
 include __DIR__ . '/Imp_header.tpl';
 
@@ -56,6 +67,40 @@ $chStarters = array_values(array_filter(
     static fn (string $k): bool => isset($chPlatforms[$k])
 ));
 $chActive = count(array_filter($chChannels, static fn (array $c): bool => !empty($c['Active'])));
+$chNeedsOk = !empty($chSettings['NeedsOk']);
+$chSeries = is_array($Series ?? null) ? array_values(array_filter($Series, static fn ($r): bool => is_array($r) && (int) ($r['SeriesId'] ?? 0) > 0)) : [];
+$chPeople = [];
+foreach (is_array($People ?? null) ? $People : [] as $chP) {
+    if (is_array($chP) && (int) ($chP['MundaneId'] ?? 0) > 0) {
+        $chPeople[] = ['MundaneId' => (int) $chP['MundaneId'], 'Persona' => (string) ($chP['Persona'] ?? '')];
+    }
+}
+
+/** 'Sat, Mar 13' for a Y-m-d date, else ''. */
+$chDay = static function (string $ymd): string {
+    $t = preg_match('/^\d{4}-\d{2}-\d{2}$/', $ymd) ? strtotime($ymd . ' 00:00:00') : false;
+    return $t === false ? '' : date('D, M j', $t);
+};
+/** How a series repeats, in words (ImpPlanSeries rules; Weekday is ISO 1 = Monday … 7 = Sunday). */
+$chRuleWords = static function (array $s): string {
+    $days = [1 => 'Monday', 2 => 'Tuesday', 3 => 'Wednesday', 4 => 'Thursday', 5 => 'Friday', 6 => 'Saturday', 7 => 'Sunday'];
+    $nth = [1 => 'first', 2 => 'second', 3 => 'third', 4 => 'fourth', 5 => 'last'];
+    $day = $days[(int) ($s['Weekday'] ?? 0)] ?? '';
+    switch ((string) ($s['Rule'] ?? '')) {
+        case 'weekly':
+            return $day !== '' ? 'Every ' . $day : 'Every week';
+        case 'every_n_weeks':
+            $n = max(1, (int) ($s['IntervalWeeks'] ?? 1));
+            return ($n === 1 ? 'Every week' : 'Every ' . $n . ' weeks') . ($day !== '' ? ' on ' . $day : '');
+        case 'monthly_weekday':
+            $w = $nth[(int) ($s['WeekOfMonth'] ?? 0)] ?? '';
+            return $w !== '' && $day !== '' ? 'The ' . $w . ' ' . $day . ' of each month' : 'Every month';
+        case 'monthly_day':
+            $d = (int) ($s['MonthDay'] ?? 0);
+            return $d > 0 ? 'Day ' . $d . ' of each month' : 'Every month';
+    }
+    return 'Repeats';
+};
 
 /** A size key read as words until imp-plan-channels.js relabels it from ImpCore.SIZES. */
 $chSizeWords = static fn (string $key): string => $key === '' ? 'None' : ucfirst(str_replace('_', ' ', $key));
@@ -112,6 +157,8 @@ $chConfig = [
         'platforms' => (object) $chPlatforms,
         'sizeKeys' => $chSizes,
         'starters' => $chStarters,
+        'series' => $chSeries,
+        'people' => $chPeople,
     ],
 ];
 ?>
@@ -239,9 +286,127 @@ $chConfig = [
                     <input type="text" class="imp-input impla-time" id="impla-posttime" value="<?= $chH($chTime) ?>" autocomplete="off" aria-describedby="impla-posttime-hint">
                     <p class="imp-hint" id="impla-posttime-hint">Now <?= $chH($chTimeText) ?>. New items and suggested promotion posts start at this time; anyone can change an item's time.</p>
                 </div>
+                <div class="imp-field">
+                    <label class="imp-check impla-needsok" for="impla-needsok">
+                        <input type="checkbox" id="impla-needsok" value="1" aria-describedby="impla-needsok-hint"<?= $chNeedsOk ? ' checked' : '' ?>>
+                        <span>Posts need an officer's OK before Ready</span>
+                    </label>
+                    <p class="imp-hint" id="impla-needsok-hint">When a team member marks a post Ready, it waits in your Needs you list until an officer says OK or sends it back with a note. Officers' own posts don't wait.</p>
+                </div>
                 <div class="imp-msg imp-msg-error" role="alert" hidden></div>
                 <div class="imp-form-actions">
                     <button type="submit" class="imp-btn imp-btn-primary"><i class="fas fa-floppy-disk" aria-hidden="true"></i><span>Save settings</span></button>
+                </div>
+            </form>
+        </section>
+
+        <section class="imp-section" id="impla-series" aria-labelledby="impla-series-title">
+            <div class="imp-section-head">
+                <h2 id="impla-series-title">Recurring items <span class="imp-count-pill"><?= count(array_filter($chSeries, static fn (array $r): bool => !empty($r['Active']))) ?></span></h2>
+                <p>Items that repeat on their own. The plan makes each one about a month ahead; stopping a repeat leaves the items already made.</p>
+            </div>
+            <?php if ($chSeries === []) : ?>
+                <p class="imp-card impla-card impla-empty-line">No recurring items yet. Set one up with <strong>Repeat…</strong> on an item, or from a park day on the calendar.</p>
+            <?php else : ?>
+                <div class="rp-table-area imp-table-area">
+                    <table class="imp-dt impla-dt" id="impla-series-table">
+                        <thead>
+                            <tr>
+                                <th class="imp-col-name">Item</th>
+                                <th class="impla-col-rule">Repeats</th>
+                                <th class="impla-col-next">Next</th>
+                                <th class="impla-col-state">Status</th>
+                                <th class="imp-col-actions"><span class="rp-sr-only">Actions</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        <?php foreach ($chSeries as $chS) :
+                            $chSid = (int) $chS['SeriesId'];
+                            $chOnS = !empty($chS['Active']);
+                            $chLead = (int) ($chS['LeadDays'] ?? 0);
+                            $chUntil = $chDay((string) ($chS['UntilDate'] ?? ''));
+                            $chNext = array_values(array_filter(array_map(
+                                static fn ($d): string => is_string($d) ? $chDay($d) : '',
+                                is_array($chS['NextDates'] ?? null) ? $chS['NextDates'] : []
+                            )));
+                            ?>
+                            <tr data-series="<?= $chSid ?>"<?= $chOnS ? '' : ' class="impla-archived"' ?>>
+                                <td class="imp-col-name" data-label="Item" data-order="<?= $chH($chS['Title'] ?? '') ?>">
+                                    <span class="impla-chname"><i class="fas fa-repeat" aria-hidden="true"></i><?= $chH($chS['Title'] ?? '') ?></span>
+                                    <span class="impla-chlink">
+                                        <?php if ((int) ($chS['ParkdayId'] ?? 0) > 0) : ?>Park day · <?php endif; ?>
+                                        Set up by <?= $chH(($chS['CreatedByPersona'] ?? '') !== '' ? $chS['CreatedByPersona'] : 'someone') ?>
+                                    </span>
+                                </td>
+                                <td class="impla-col-rule" data-label="Repeats">
+                                    <?= $chH($chRuleWords($chS)) ?>
+                                    <?php if ($chLead > 0) : ?><span class="impla-sub">Planned <?= $chLead ?> <?= $chLead === 1 ? 'day' : 'days' ?> before each one</span><?php endif; ?>
+                                    <?php if ($chUntil !== '') : ?><span class="impla-sub">Until <?= $chH($chUntil . ', ' . substr((string) $chS['UntilDate'], 0, 4)) ?></span><?php endif; ?>
+                                </td>
+                                <td class="impla-col-next" data-label="Next">
+                                    <?= $chNext === [] ? '<span class="imp-muted">None</span>' : $chH(implode(' · ', $chNext)) ?>
+                                </td>
+                                <td class="impla-col-state" data-label="Status">
+                                    <?php if ($chOnS) : ?>
+                                        <span class="imp-badge imp-badge-ok"><i class="fas fa-repeat" aria-hidden="true"></i>Repeating</span>
+                                    <?php else : ?>
+                                        <span class="imp-badge imp-badge-opt"><i class="fas fa-circle-stop" aria-hidden="true"></i>Stopped</span>
+                                    <?php endif; ?>
+                                </td>
+                                <td class="imp-col-actions">
+                                    <?php if ($chOnS && !empty($chS['CanStop'])) : ?>
+                                        <div class="imp-row-actions">
+                                            <button type="button" class="imp-btn imp-btn-secondary" data-act="stop" aria-expanded="false" data-tip="No new items are made; the ones already on the plan stay"><i class="fas fa-circle-stop" aria-hidden="true"></i><span>Stop</span></button>
+                                        </div>
+                                    <?php endif; ?>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            <?php endif; ?>
+        </section>
+
+        <section class="imp-section" aria-labelledby="impla-handover-title">
+            <div class="imp-section-head">
+                <h2 id="impla-handover-title">Hand over someone's items</h2>
+                <p>When someone steps down or takes a break, move all of their open items to someone else in one step. Posted and done items keep their name.</p>
+            </div>
+            <form class="imp-card impla-card impla-handover" id="impla-handover" novalidate>
+                <div class="impla-fields">
+                    <div class="imp-field">
+                        <label class="imp-label" for="impla-handover-from">Reassign all of</label>
+                        <select class="imp-input" id="impla-handover-from" required>
+                            <option value="">Choose a person…</option>
+                            <?php foreach ($chPeople as $chP) : ?>
+                                <option value="<?= $chP['MundaneId'] ?>"><?= $chH($chP['Persona']) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                        <p class="imp-hint">Their open items in <?= $chH($chScope['name'] ?? '') ?>.</p>
+                    </div>
+                    <div class="imp-field">
+                        <label class="imp-label" for="impla-handover-to">To</label>
+                        <select class="imp-input" id="impla-handover-to" required>
+                            <option value="">Choose…</option>
+                            <option value="0">Nobody yet (anyone can pick them up)</option>
+                            <?php foreach ($chPeople as $chP) : ?>
+                                <option value="<?= $chP['MundaneId'] ?>"><?= $chH($chP['Persona']) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                </div>
+                <div class="imp-msg imp-msg-error" role="alert" hidden></div>
+                <p class="impla-handover-none" id="impla-handover-none" role="status" aria-live="polite" hidden></p>
+                <div class="imp-form-actions">
+                    <button type="submit" class="imp-btn imp-btn-secondary" id="impla-handover-count"><i class="fas fa-list-check" aria-hidden="true"></i><span>Count their items</span></button>
+                </div>
+                <div class="imp-confirm impla-handover-confirm" id="impla-handover-confirm" hidden>
+                    <p data-fill="question">Hand over these items?</p>
+                    <div class="imp-form-actions">
+                        <button type="button" class="imp-btn imp-btn-primary" data-act="apply"><i class="fas fa-people-arrows" aria-hidden="true"></i><span data-fill="apply">Hand over their items</span></button>
+                        <button type="button" class="imp-btn imp-btn-secondary" data-act="cancel">Cancel</button>
+                    </div>
                 </div>
             </form>
         </section>
@@ -254,6 +419,18 @@ $chConfig = [
                 <div class="imp-form-actions">
                     <button type="submit" class="imp-btn imp-btn-primary">Save channel</button>
                     <button type="button" class="imp-btn imp-btn-secondary" data-act="cancel">Cancel</button>
+                </div>
+            </form>
+        </template>
+        <template id="impla-seriesstop-tpl">
+            <form class="imp-inline-form imp-child-form" data-form="stop">
+                <div class="imp-confirm">
+                    <p data-fill="question">Stop this repeat? Items already on the plan stay; no new ones are made.</p>
+                    <div class="imp-msg imp-msg-error" role="alert" hidden></div>
+                    <div class="imp-form-actions">
+                        <button type="submit" class="imp-btn imp-btn-danger">Stop repeating</button>
+                        <button type="button" class="imp-btn imp-btn-secondary" data-act="cancel">Keep it</button>
+                    </div>
                 </div>
             </form>
         </template>

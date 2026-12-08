@@ -17,7 +17,8 @@ require_once __DIR__ . '/imp_db.php';
  *
  * The provider constants (SUITE_MODULE, SUITE_PAGES) ship the Planner: the
  * shell finds this class through ImpSuite::shipped('planner') and draws its
- * nav entry and sub-nav (Plan, Campaigns, and Channels for managers).
+ * nav entry and sub-nav (Plan, Campaigns, My items, and Channels for
+ * managers).
  *
  * Second wave: sign-off reaches the one pending count and Needs you
  * (suitePendingCount / suitePendingItems, from ImpPlanReminder::needsYou),
@@ -32,10 +33,14 @@ class ImpPlan
     /** The Planner is live in the suite (ImpSuite::shipped('planner')). */
     public const SUITE_MODULE = 'planner';
 
-    /** The sub-nav pages: the calendar, campaigns, and channels (managers only). */
+    /**
+     * The sub-nav pages: the calendar, campaigns, my items in every group
+     * (everyone; PL-S5, plan Ruling P10) and channels (managers only).
+     */
     public const SUITE_PAGES = [
         'plan' => ['label' => 'Plan', 'icon' => 'fa-calendar-days', 'route' => 'ImpPlan/index'],
         'campaigns' => ['label' => 'Campaigns', 'icon' => 'fa-bullhorn', 'route' => 'ImpPlan/campaigns'],
+        'mine' => ['label' => 'My items', 'icon' => 'fa-user-check', 'route' => 'ImpPlan/mine'],
         'channels' => ['label' => 'Channels', 'icon' => 'fa-share-nodes', 'route' => 'ImpPlan/channels', 'manager' => true],
     ];
 

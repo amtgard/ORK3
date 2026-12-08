@@ -17,6 +17,10 @@
  *                    config through ImpPlanCore (status = icon + word + color).
  *   #impla-mix       the channel mix.
  *   #impla-gaps      runs of 7+ quiet days, each with "+ Add a post here".
+ *   #impla-results   "What the ORK saw" (PL-S9), counts only, never names:
+ *                    attendance at the linked events and, for a park or a
+ *                    kingdom, first-time players against the same dates a
+ *                    year earlier. Absent when $Results is null (refused).
  *   #impla-retro     after the end: "How did it go?" (the note and the result
  *                    against the target) while it is due; the saved answer
  *                    afterwards, with Edit.
@@ -25,7 +29,9 @@
  *   #impla-delete    for the creator or a manager, behind an in-page confirm.
  *
  * Data: the shell data of ImpPage::impGate() and $Campaign (ImpPlanCampaign::
- * get), $Access ('edit' | 'read'), $Results (null until the second wave),
+ * get), $Access ('edit' | 'read'), $Results (ImpPlanCampaign::results
+ * without Status/Error: {Started, Attendance, FirstTimers,
+ * FirstTimersLastYear, Through}, or null),
  * $People, $Events (anchors around the range), $IsManager.
  *
  * window.ImpConfig = {uir, csrf, scope, scopeName, role, planner: {page:
@@ -104,6 +110,10 @@ $cpTargetText = $cpTarget > 0 ? $cpTarget . ($cpUnit !== '' ? ' ' . $cpUnit : ''
 $cpItemBase = UIR . 'ImpPlan/item/' . $cpToken . '&new=1';
 // A new item lands on the first day still ahead inside the range.
 $cpAddDate = $cpStart >= $cpToday ? $cpStart : ($cpToday <= $cpEnd ? $cpToday : $cpStart);
+$cpRes = is_array($Results ?? null) ? $Results : null;
+$cpResStarted = $cpRes !== null && !empty($cpRes['Started']);
+$cpResN = static fn ($v): ?int => is_int($v) || (is_string($v) && ctype_digit($v)) ? (int) $v : null;
+$cpResThrough = $cpRes !== null ? (string) ($cpRes['Through'] ?? '') : '';
 $cpMixMax = max(1, ...array_map(static fn (array $m): int => (int) ($m['Count'] ?? 0), $cpMix ?: [['Count' => 1]]));
 
 $cpConfig = [
@@ -300,6 +310,37 @@ $cpConfig = [
                 <?php endif; ?>
             </section>
         </div>
+
+        <?php if ($cpRes !== null) :
+            $cpAtt = $cpResN($cpRes['Attendance'] ?? null);
+            $cpFirst = $cpResN($cpRes['FirstTimers'] ?? null);
+            $cpFirstLast = $cpResN($cpRes['FirstTimersLastYear'] ?? null);
+            ?>
+        <section class="imp-section imp-card impla-card impla-results" id="impla-results" aria-labelledby="impla-results-title">
+            <h2 id="impla-results-title"><i class="fas fa-chart-simple" aria-hidden="true"></i> What the ORK saw</h2>
+            <?php if (!$cpResStarted) : ?>
+                <p class="impla-lede">The ORK counts attendance once the campaign starts.</p>
+            <?php else : ?>
+                <p class="impla-lede">From sign-ins recorded in the ORK, <?= $cpH($cpSpan($cpStart, $cpResThrough !== '' ? $cpResThrough : $cpEnd)) ?><?= $cpResThrough !== '' && $cpResThrough < $cpEnd ? ' (so far)' : '' ?>.</p>
+                <ul class="impla-results-list">
+                    <?php if ($cpAtt !== null) : ?>
+                        <li><strong class="impla-results-n"><?= $cpAtt ?></strong><span><?= $cpAtt === 1 ? 'player' : 'players' ?> attended the linked events</span></li>
+                    <?php elseif ($cpEdit) : ?>
+                        <li class="impla-results-empty">Link an event above to count who came to it.</li>
+                    <?php endif; ?>
+                    <?php if ($cpFirst !== null) : ?>
+                        <li>
+                            <strong class="impla-results-n"><?= $cpFirst ?></strong>
+                            <span><?= $cpFirst === 1 ? 'first-time player' : 'first-time players' ?>: their first sign-in ever, here, during these dates
+                                <?php if ($cpFirstLast !== null) : ?><span class="impla-sub">Same dates last year: <?= $cpFirstLast ?></span><?php endif; ?>
+                            </span>
+                        </li>
+                    <?php endif; ?>
+                </ul>
+            <?php endif; ?>
+            <p class="imp-hint">Counts only, from attendance the ORK already has. No names.</p>
+        </section>
+        <?php endif; ?>
 
         <?php if ($cpEdit && ($cpRetroDue || ($cpEnded && $cpRetroSaved)) || (!$cpEdit && $cpRetroSaved)) : ?>
         <section class="imp-section imp-card impla-card impla-retro" id="impla-retro" aria-labelledby="impla-retro-title">

@@ -24,9 +24,15 @@
  *    starter tick-list (prefilled once, from window.ImpBrand, when the group
  *    has no channels), the DataTable of channels with Edit / Archive / Bring
  *    back / Remove in an inline row under the channel, the Add a channel
- *    form, and the default post time (Flatpickr, altInput). Every write goes
+ *    form, and the settings (default post time with Flatpickr altInput;
+ *    "Posts need an officer's OK before Ready"). Every write goes
  *    through ImpApi to ImpPlanAjax and reloads the page; confirmations are
  *    in-page rows; no native dialogs.
+ *    Second wave (Task 86): the recurring items DataTable with Stop behind
+ *    an inline confirm row (ImpPlanAjax/seriesstop, then reload), and
+ *    hand-over (ImpPlanAjax/reassign): Count their items asks for the
+ *    dry-run count; only the inline confirm's "Hand over {person}'s items"
+ *    applies it.
  */
 (function (root, factory) {
     if (typeof module === 'object' && module.exports) {
@@ -337,6 +343,41 @@
         }
     }
 
+    var seriesEl = $('impla-series-table');
+    var sdt = null;
+    if (seriesEl && jq && jq.fn && jq.fn.DataTable) {
+        try {
+            sdt = jq(seriesEl).DataTable({
+                dom: 'frtip',
+                autoWidth: false,
+                pageLength: 25,
+                order: [],
+                columnDefs: [
+                    { targets: 'imp-col-actions', orderable: false, searchable: false },
+                    { targets: 'impla-col-next', orderable: false }
+                ],
+                language: {
+                    search: '',
+                    searchPlaceholder: 'Filter recurring items',
+                    emptyTable: 'No recurring items yet.',
+                    zeroRecords: 'No recurring items match.',
+                    info: '_START_–_END_ of _TOTAL_',
+                    infoEmpty: '',
+                    infoFiltered: '(of _MAX_)'
+                }
+            });
+            var sfilter = seriesEl.parentNode && seriesEl.parentNode.querySelector('.dataTables_filter input');
+            if (sfilter) sfilter.setAttribute('aria-label', 'Filter recurring items');
+        } catch (e) {
+            sdt = null;
+        }
+    }
+    /** The DataTable that draws $tr's table, or null (plain table). */
+    function dtFor(tr) {
+        var t = tr && tr.closest ? tr.closest('table') : null;
+        return t === seriesEl ? sdt : (t === tableEl ? dt : null);
+    }
+
     var open = null;   // {tr, opener, row, child}
     function closeRow(refocus) {
         if (!open) return;
@@ -357,9 +398,9 @@
         var holder = document.createElement('div');
         holder.className = 'impla-child';
         holder.appendChild(tpl.content.cloneNode(true));
-        var row = null, child = null;
-        if (dt) {
-            row = dt.row(tr);
+        var row = null, child = null, tdt = dtFor(tr);
+        if (tdt) {
+            row = tdt.row(tr);
             row.child(holder, 'imp-child').show();
             child = tr.nextElementSibling;
         } else {
@@ -452,7 +493,122 @@
         });
     }
 
-    // ---- Scope settings: the default post time ----
+    // ---- Recurring items: Stop (its creator or an officer) ----
+
+    var seriesById = {};
+    (Array.isArray(P.series) ? P.series : []).forEach(function (r) {
+        if (isObj(r) && +r.SeriesId > 0) seriesById[+r.SeriesId] = r;
+    });
+    function startStop(tr, btn, r) {
+        var form = openRow(tr, btn, 'impla-seriesstop-tpl');
+        if (!form) return;
+        var q = form.querySelector('[data-fill="question"]');
+        if (q) q.textContent = 'Stop repeating “' + String(r.Title || '') + '”? Items already on the plan stay; no new ones are made.';
+        var submit = form.querySelector('[type="submit"]');
+        if (submit) submit.focus();
+        form.addEventListener('submit', function (ev) {
+            ev.preventDefault();
+            busy(submit, true, 'Stopping…');
+            Api.post('ImpPlanAjax/seriesstop', { series_id: r.SeriesId }).then(reload, function (e) {
+                busy(submit, false);
+                formError(form, e.message);
+            });
+        });
+        form.addEventListener('click', function (ev) {
+            if (ev.target.closest && ev.target.closest('[data-act="cancel"]')) closeRow(true);
+        });
+    }
+    if (seriesEl) {
+        seriesEl.addEventListener('click', function (ev) {
+            var btn = ev.target.closest ? ev.target.closest('button[data-act="stop"]') : null;
+            if (!btn || !seriesEl.contains(btn)) return;
+            var tr = btn.closest('tr[data-series]');
+            var r = tr && seriesById[+tr.getAttribute('data-series')];
+            if (!r) return;
+            if (open && open.tr === tr && open.opener === btn) { closeRow(true); return; }
+            startStop(tr, btn, r);
+        });
+        if (!tableEl) {
+            document.addEventListener('keydown', function (ev) {
+                if (ev.key === 'Escape' && open) closeRow(true);
+            });
+        }
+    }
+
+    // ---- Hand-over: count first, then the inline confirm moves the items ----
+
+    var hoForm = $('impla-handover');
+    if (hoForm) {
+        var hoFrom = $('impla-handover-from'), hoTo = $('impla-handover-to');
+        var hoConfirm = $('impla-handover-confirm'), hoNone = $('impla-handover-none');
+        var hoCount = $('impla-handover-count');
+        var hoPending = null;   // {from, to, count} of the shown count
+        var personaOf = function (sel) {
+            var o = sel && sel.options[sel.selectedIndex];
+            return o ? String(o.textContent || '').trim() : '';
+        };
+        var hoReset = function () {
+            hoPending = null;
+            if (hoConfirm) hoConfirm.hidden = true;
+            if (hoNone) { hoNone.hidden = true; hoNone.textContent = ''; }
+            formError(hoForm, '');
+        };
+        // A count belongs to one pair of people: changing either drops it.
+        [hoFrom, hoTo].forEach(function (sel) { if (sel) sel.addEventListener('change', hoReset); });
+        hoForm.addEventListener('submit', function (ev) {
+            ev.preventDefault();
+            hoReset();
+            var from = hoFrom ? String(hoFrom.value) : '', to = hoTo ? String(hoTo.value) : '';
+            if (!/^[1-9][0-9]*$/.test(from)) { formError(hoForm, 'Choose whose items to hand over.'); return; }
+            if (!/^[0-9]+$/.test(to)) { formError(hoForm, 'Choose who takes them, or Nobody yet.'); return; }
+            if (to === from) { formError(hoForm, 'Choose someone else to take the items.'); return; }
+            var who = personaOf(hoFrom), whom = to === '0' ? '' : personaOf(hoTo);
+            busy(hoCount, true, 'Counting…');
+            Api.post('ImpPlanAjax/reassign', { scope: SCOPE, from_id: +from, to_id: +to, apply: false }).then(function (r) {
+                busy(hoCount, false);
+                var n = +r.count || 0;
+                if (n < 1) {
+                    if (hoNone) { hoNone.textContent = who + ' has no open items here.'; hoNone.hidden = false; }
+                    return;
+                }
+                hoPending = { from: +from, to: +to, count: n, who: who };
+                var items = n === 1 ? '1 open item' : n + ' open items';
+                hoConfirm.querySelector('[data-fill="question"]').textContent = whom
+                    ? 'Hand over ' + who + '’s ' + items + ' to ' + whom + '? Each item’s history notes the change, and ' + whom + ' gets one notice.'
+                    : 'Take ' + who + ' off ' + items + '? They wait for someone to pick them up.';
+                hoConfirm.querySelector('[data-fill="apply"]').textContent = 'Hand over ' + who + '’s items';
+                hoConfirm.hidden = false;
+                var go = hoConfirm.querySelector('[data-act="apply"]');
+                if (go) go.focus();
+            }, function (e) {
+                busy(hoCount, false);
+                formError(hoForm, e.message);
+            });
+        });
+        if (hoConfirm) {
+            hoConfirm.addEventListener('click', function (ev) {
+                var btn = ev.target.closest ? ev.target.closest('button[data-act]') : null;
+                if (!btn) return;
+                if (btn.getAttribute('data-act') === 'cancel') { hoReset(); if (hoCount) hoCount.focus(); return; }
+                if (btn.getAttribute('data-act') !== 'apply' || !hoPending) return;
+                var job = hoPending;
+                busy(btn, true, 'Handing over…');
+                Api.post('ImpPlanAjax/reassign', { scope: SCOPE, from_id: job.from, to_id: job.to, apply: true }).then(function (r) {
+                    busy(btn, false);
+                    var n = +r.count || 0;
+                    hoReset();
+                    hoForm.reset();
+                    say(statusEl, 'Handed over ' + (n === 1 ? '1 item' : n + ' items') + ' from ' + job.who + '.');
+                    if (statusEl && statusEl.scrollIntoView) statusEl.scrollIntoView({ block: 'nearest' });
+                }, function (e) {
+                    busy(btn, false);
+                    formError(hoForm, e.message);
+                });
+            });
+        }
+    }
+
+    // ---- Scope settings: the default post time and officer sign-off ----
 
     var settingsForm = $('impla-settings-form');
     var timeInput = $('impla-posttime');
@@ -473,10 +629,15 @@
             formError(settingsForm, '');
             var btn = settingsForm.querySelector('[type="submit"]');
             busy(btn, true, 'Saving…');
-            Api.post('ImpPlanAjax/settingssave', { scope: SCOPE, default_post_time: t }).then(function () {
+            var okBox = $('impla-needsok');
+            var send = { scope: SCOPE, default_post_time: t };
+            if (okBox) send.needs_ok = !!okBox.checked;
+            Api.post('ImpPlanAjax/settingssave', send).then(function () {
                 busy(btn, false);
                 settle(settingsForm);
-                say(statusEl, 'Saved. New items start at that time.');
+                say(statusEl, okBox && okBox.checked
+                    ? "Saved. New items start at that time, and a member's Ready posts wait for an officer's OK."
+                    : 'Saved. New items start at that time.');
             }, function (e) {
                 busy(btn, false);
                 formError(settingsForm, e.message);

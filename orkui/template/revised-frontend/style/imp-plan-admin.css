@@ -1,6 +1,9 @@
 /* Planner admin pages: Campaigns (ImpPlan_campaigns.tpl), one campaign
-   (ImpPlan_campaign.tpl) and Channels (ImpPlan_channels.tpl), with
-   imp-plan-campaign.js and imp-plan-channels.js (plan Ruling P4).
+   (ImpPlan_campaign.tpl), Channels (ImpPlan_channels.tpl) and My items
+   (ImpPlan_mine.tpl), with imp-plan-campaign.js, imp-plan-channels.js and
+   imp-plan-mine.js (plan Ruling P4). Second-wave rules (Task 86: My items
+   and its feed card, recurring items, hand-over, sign-off, "What the ORK
+   saw") sit in their own block before the dark partners.
    Prefix .impla-. The shared Planner classes (.impl-chip, .impl-status-*,
    .impl-confirm, buttons and form rows) live in imp-plan.css, loaded first;
    this file never redefines them. Reuses imp.css components (.imp-btn,
@@ -289,6 +292,70 @@ a.impla-item-title:hover, a.impla-item-title:focus-visible { text-decoration: un
     .impla-cname { min-height: 44px; }
 }
 
+/* ── Second wave (Task 86) ────────────────────────────────── */
+
+/* My items: the feed card, groups and rows with the post-now actions. */
+.impla-feed h3 { display: flex; align-items: center; gap: 8px; }
+.impla-feed h3 i { color: var(--ork-text-secondary); }
+.impla-feed-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.impla-feed-url { flex: 1 1 280px; min-width: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+.impla-feed-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.impla-feed-copied { margin: 6px 0 0; min-height: 1em; font-size: 13px; color: var(--ork-badge-green-text); }
+.impla-feed-copied:empty { display: none; }
+.impla-feed-confirm { margin: 10px 0 0; max-width: 640px; }
+.impla-feed-error { margin: 10px 0 0; }
+
+.impla-mine-empty p { margin: 0 0 8px; }
+.impla-mine-empty p:first-child { font-weight: 600; }
+.impla-mine-ghead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 6px; }
+.impla-mine-ghead h2 { font-size: 17px; }
+.impla-mine-planlink { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 13px; color: var(--ork-link); text-decoration: none; }
+.impla-mine-planlink:hover, .impla-mine-planlink:focus-visible { text-decoration: underline; }
+.impla-mine-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--ork-divider); }
+.impla-mine-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--ork-divider);
+}
+.impla-mine-main { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
+.impla-mine-title { flex: 1 1 200px; min-width: 0; font-weight: 600; color: var(--ork-text); text-decoration: none; }
+a.impla-mine-title:hover, a.impla-mine-title:focus-visible { text-decoration: underline; }
+.impla-mine-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: 13px; color: var(--ork-text-secondary); }
+.impla-mine-meta i { color: var(--ork-text-muted); }
+.impla-mine-note { font-size: 12px; font-weight: 600; color: var(--ork-badge-yellow-text); }
+.impla-mine-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.impla-mine-private .impla-mine-title { font-weight: 400; color: var(--ork-text-muted); }
+
+/* Channels page: sign-off, recurring items, hand-over. */
+.impla-needsok { min-height: 44px; align-items: center; font-weight: 600; }
+.impla-empty-line { margin: 0; font-size: 14px; color: var(--ork-text-secondary); }
+.impla-col-rule, .impla-col-next { font-size: 13px; }
+.impla-sub { display: block; margin-top: 2px; font-size: 12px; color: var(--ork-text-muted); }
+.impla-handover { max-width: 720px; }
+.impla-handover-none { margin: 0 0 8px; font-size: 13px; color: var(--ork-text-secondary); }
+.impla-handover-confirm { margin: 12px 0 0; }
+
+/* One campaign: What the ORK saw (counts only). */
+.impla-results h2 { display: flex; align-items: center; gap: 8px; font-size: 16px; }
+.impla-results h2 i { color: var(--ork-text-secondary); }
+.impla-results-list { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-wrap: wrap; gap: 12px 32px; }
+.impla-results-list li { display: flex; align-items: baseline; gap: 8px; min-width: 0; font-size: 14px; }
+.impla-results-n { font-size: 26px; line-height: 1; font-weight: 700; color: var(--ork-text); }
+.impla-results-empty { font-size: 13px; color: var(--ork-text-secondary); }
+
+@media (min-width: 768px) {
+    .impla-mine-row { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+    .impla-mine-actions { grid-column: 2; grid-row: 1 / span 2; justify-content: flex-end; }
+}
+
+@media (max-width: 600px) {
+    .impla-feed-actions, .impla-mine-actions { width: 100%; }
+    .impla-feed-actions .imp-btn, .impla-mine-actions .imp-btn { flex: 1 1 auto; justify-content: center; }
+    .impla-results-n { font-size: 22px; }
+}
+
 /* ── Dark mode partners ───────────────────────────────────── */
 
 html[data-theme="dark"] .impla-lede,
@@ -351,3 +418,21 @@ html[data-theme="dark"] .impla-pastdue { color: var(--ork-alert-warning-text); }
 html[data-theme="dark"] .impla-mix-bar { background: var(--ork-bg-secondary); }
 html[data-theme="dark"] .impla-mix-bar > span { background: var(--ork-link); }
 html[data-theme="dark"] .impla-gap-list i { color: var(--ork-alert-warning-text); }
+
+/* Second wave (Task 86) */
+html[data-theme="dark"] .impla-feed h3 i,
+html[data-theme="dark"] .impla-results h2 i,
+html[data-theme="dark"] .impla-mine-meta,
+html[data-theme="dark"] .impla-empty-line,
+html[data-theme="dark"] .impla-handover-none,
+html[data-theme="dark"] .impla-results-empty { color: var(--ork-text-secondary); }
+html[data-theme="dark"] .impla-mine-meta i,
+html[data-theme="dark"] .impla-sub,
+html[data-theme="dark"] .impla-mine-private .impla-mine-title { color: var(--ork-text-muted); }
+html[data-theme="dark"] .impla-mine-title,
+html[data-theme="dark"] .impla-results-n { color: var(--ork-text); }
+html[data-theme="dark"] .impla-mine-planlink { color: var(--ork-link); }
+html[data-theme="dark"] .impla-mine-note { color: var(--ork-badge-yellow-text); }
+html[data-theme="dark"] .impla-feed-copied { color: var(--ork-badge-green-text); }
+html[data-theme="dark"] .impla-mine-list,
+html[data-theme="dark"] .impla-mine-row { border-color: var(--ork-divider); }

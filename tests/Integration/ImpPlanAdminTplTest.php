@@ -7,9 +7,11 @@ use PHPUnit\Framework\TestCase;
 /**
  * The Planner's admin pages (Task 66): the campaign list
  * (ImpPlan_campaigns.tpl), one campaign (ImpPlan_campaign.tpl) and the
- * manager's channels page (ImpPlan_channels.tpl). Rendered from fixture data
- * shaped as Controller_ImpPlan::campaigns / campaign / channels set it; no
- * database.
+ * manager's channels page (ImpPlan_channels.tpl); and (Task 86) My items
+ * (ImpPlan_mine.tpl), the channels page's sign-off setting, recurring items
+ * and hand-over, and the campaign page's "What the ORK saw". Rendered from
+ * fixture data shaped as Controller_ImpPlan::campaigns / campaign / channels
+ * / mine set it; no database.
  */
 final class ImpPlanAdminTplTest extends TestCase
 {
@@ -33,6 +35,7 @@ final class ImpPlanAdminTplTest extends TestCase
         $sub = [
             ['key' => 'plan', 'label' => 'Plan', 'icon' => 'fa-calendar-days', 'route' => 'ImpPlan/index/p7', 'current' => $page === 'plan'],
             ['key' => 'campaigns', 'label' => 'Campaigns', 'icon' => 'fa-bullhorn', 'route' => 'ImpPlan/campaigns/p7', 'current' => $page === 'campaigns'],
+            ['key' => 'mine', 'label' => 'My items', 'icon' => 'fa-user-check', 'route' => 'ImpPlan/mine/p7', 'current' => $page === 'mine'],
         ];
         if ($role === 'manager') {
             $sub[] = ['key' => 'channels', 'label' => 'Channels', 'icon' => 'fa-share-nodes', 'route' => 'ImpPlan/channels/p7', 'current' => $page === 'channels'];
@@ -110,12 +113,12 @@ final class ImpPlanAdminTplTest extends TestCase
         ];
     }
 
-    private function campaignData(string $role, array $campaign, string $access = 'edit'): array
+    private function campaignData(string $role, array $campaign, string $access = 'edit', ?array $results = null): array
     {
         return $this->shell($role, 'campaigns') + [
             'Campaign' => $campaign,
             'Access' => $access,
-            'Results' => null,
+            'Results' => $results,
             'People' => $this->people(),
             'Events' => [
                 ['DetailId' => 501, 'EventId' => 50, 'Name' => 'Spring Faire', 'Start' => '2027-04-17 10:00:00', 'Place' => 'Riverside'],
@@ -159,6 +162,52 @@ final class ImpPlanAdminTplTest extends TestCase
             'Platforms' => $this->platforms(),
             'SizeKeys' => ['ig_square', 'ig_portrait', 'story', 'landscape'],
             'People' => $this->people(),
+            'Series' => [],
+        ];
+    }
+
+    /** One ImpPlanSeries::listing() row. */
+    private function series(array $over = []): array
+    {
+        return $over + [
+            'SeriesId' => 41, 'Rule' => 'weekly', 'IntervalWeeks' => 1, 'Weekday' => 6, 'WeekOfMonth' => 0, 'MonthDay' => 0,
+            'StartDate' => '2027-03-06', 'UntilDate' => '2028-03-04', 'LeadDays' => 0, 'ParkdayId' => 0,
+            'Title' => 'Saturday fighter practice', 'Type' => 'social', 'Private' => false, 'Active' => true,
+            'CreatedBy' => 11, 'CreatedByPersona' => 'Sir Bob', 'CanStop' => true, 'NextDates' => ['2027-03-13', '2027-03-20', '2027-03-27'],
+        ];
+    }
+
+    /** One chip of ImpPlanItem::mine() Groups[].Items. */
+    private function mineChip(array $over = []): array
+    {
+        return $over + [
+            'ItemId' => 301, 'Token' => 'p7', 'ScopeName' => 'Ambient Forest', 'Type' => 'social', 'Title' => 'Save the date',
+            'Status' => 'ready', 'Date' => '2027-04-02', 'HasTime' => true, 'Time' => '18:00', 'Tz' => 'America/Chicago',
+            'DueUtc' => '2027-04-02 23:00:00', 'OverdueUtc' => '2027-04-03 23:00:00', 'PastDue' => false,
+            'AssigneeId' => 12, 'AssigneePersona' => 'Lady Ann', 'Mine' => true, 'CampaignId' => 0, 'EventDetailId' => 0,
+            'Platforms' => ['instagram'], 'ChannelNames' => ['Park Instagram'], 'HasImage' => true,
+            'Private' => false, 'AskShare' => false, 'SourceItemId' => 0,
+        ];
+    }
+
+    private function mineData(?array $groups = null, array $feed = ['On' => false, 'Url' => '']): array
+    {
+        return $this->shell('member', 'mine') + [
+            'Groups' => $groups ?? [
+                ['Token' => 'p7', 'ScopeName' => 'Ambient Forest', 'Items' => [
+                    $this->mineChip(),
+                    $this->mineChip(['ItemId' => 302, 'Title' => 'Park day reminder', 'Status' => 'draft', 'Platforms' => [], 'ChannelNames' => [],
+                        'HasImage' => false, 'PastDue' => true, 'HasTime' => false, 'Time' => '', 'Date' => '2027-03-30']),
+                ]],
+                ['Token' => 'k3', 'ScopeName' => 'Kingdom of the Wetlands', 'Items' => [
+                    $this->mineChip(['ItemId' => 303, 'Token' => 'k3', 'ScopeName' => 'Kingdom of the Wetlands', 'Type' => 'print',
+                        'Title' => 'Coronation flyers', 'Status' => 'in_progress', 'Platforms' => [], 'ChannelNames' => []]),
+                    $this->mineChip(['ItemId' => 304, 'Token' => 'k3', 'ScopeName' => 'Kingdom of the Wetlands', 'Title' => 'Posted last week',
+                        'Status' => 'posted']),
+                ]],
+            ],
+            'Truncated' => false,
+            'Feed' => $feed,
         ];
     }
 
@@ -426,5 +475,209 @@ final class ImpPlanAdminTplTest extends TestCase
         $this->assertStringNotContainsString('</script><b>X', $html);
         $c = $this->config($html);
         $this->assertStringContainsString('</script><b>X', $c['planner']['campaign']['Name']);
+    }
+
+    // -----------------------------------------------------------------------
+    // My items (Task 86, PL-S5, PL-S6)
+    // -----------------------------------------------------------------------
+
+    public function testMinePageListsEveryScopeAndOffersTheFeedControl(): void
+    {
+        $html = $this->impRender('ImpPlan_mine.tpl', $this->mineData());
+        $this->assertSame(2, preg_match_all('#<section[^>]*class="[^"]*impla-mine-group[^"]*"#', $html), 'one block per group');
+        $this->assertStringContainsString('Ambient Forest', $html);
+        $this->assertStringContainsString('Kingdom of the Wetlands', $html);
+        $this->assertNotFalse(strpos($html, 'Coronation flyers'));
+        $this->assertLessThan(strpos($html, 'Coronation flyers'), strpos($html, 'Save the date'), 'groups keep the lib order');
+        $this->assertStringContainsString('ImpPlan/index/k3', $html, "each group links to its own plan");
+        $this->assertStringContainsString('id="impla-feed"', $html);
+        $this->assertStringContainsString('Turn on', $html);
+        $this->assertStringNotContainsString('Copy link', $html, 'no link to copy while the feed is off');
+
+        $url = 'https://ork.example/orkui/index.php?Route=ImpPlan/feed/' . str_repeat('a', 40) . '.ics';
+        $on = $this->impRender('ImpPlan_mine.tpl', $this->mineData(null, ['On' => true, 'Url' => $url]));
+        $this->assertStringContainsString('Copy link', $on);
+        $this->assertStringContainsString('Reset link', $on);
+        $this->assertStringContainsString('Turn off', $on);
+        $this->assertMatchesRegularExpression('#<input[^>]*id="impla-feed-url"[^>]*readonly#', $on);
+        $this->assertStringContainsString(htmlspecialchars($url, ENT_QUOTES), $on);
+        $this->assertStringContainsString('id="impla-feed-confirm"', $on, 'reset and turn off are confirmed in the page');
+        $this->assertStringNotContainsString(' title="', $on);
+    }
+
+    public function testMineRowsCarryThePostNowActions(): void
+    {
+        $html = $this->impRender('ImpPlan_mine.tpl', $this->mineData());
+        $row = static function (int $id) use ($html): string {
+            return preg_match('#<li[^>]*data-item="' . $id . '"[^>]*>.*?</li>#s', $html, $m) === 1 ? $m[0] : '';
+        };
+        $post = $row(301);
+        $this->assertStringContainsString('ImpPlan/item/p7&amp;id=301&amp;kit=1', $post, 'Post now opens the post-now kit');
+        $this->assertStringContainsString('Post now', $post);
+        $this->assertStringContainsString('data-act="skip"', $post);
+        $this->assertStringNotContainsString('data-act="posted"', $post, 'with channels, each place is marked in the kit');
+        $this->assertStringContainsString('Park Instagram', $post);
+        $this->assertStringContainsString('Fri, Apr 2 · 6:00 PM', $post);
+        $this->assertStringContainsString('impl-status-ready', $post);
+
+        $bare = $row(302);
+        $this->assertStringContainsString('data-act="posted"', $bare, 'a post with no channels is marked posted in one tap');
+        $this->assertStringContainsString('Past due', $bare);
+        $this->assertStringContainsString('Tue, Mar 30', $bare);
+
+        $task = $row(303);
+        $this->assertStringContainsString('data-act="done"', $task);
+        $this->assertStringNotContainsString('kit=1', $task);
+        $this->assertStringContainsString('ImpPlan/item/k3&amp;id=303', $task, 'every row opens in its own group');
+
+        $closed = $row(304);
+        $this->assertStringNotContainsString('data-act=', $closed, 'a posted item has nothing left to do');
+        $this->assertStringContainsString('impl-status-posted', $closed);
+    }
+
+    public function testMineSaysSoWhenNothingIsAssigned(): void
+    {
+        $html = $this->impRender('ImpPlan_mine.tpl', $this->mineData([]));
+        $this->assertStringContainsString('Nothing is assigned to you', $html);
+        $this->assertStringContainsString('ImpPlan/index/p7', $html);
+        $this->assertStringContainsString('id="impla-feed"', $html, 'the feed can be turned on before anything is assigned');
+        $trunc = $this->impRender('ImpPlan_mine.tpl', ['Truncated' => true] + $this->mineData());
+        $this->assertStringContainsString('id="impla-mine-truncated"', $trunc);
+    }
+
+    public function testMineScriptsAndStyles(): void
+    {
+        $html = $this->impRender('ImpPlan_mine.tpl', $this->mineData());
+        $this->assertScriptsInOrder($html, ['revised.js', 'imp/imp-core.js', 'imp/imp-api.js', 'imp/imp-plan-core.js', 'imp/imp-plan-mine.js']);
+        $this->assertStringContainsString('style/imp-plan.css', $html);
+        $this->assertStringContainsString('style/imp-plan-admin.css', $html);
+        $c = $this->config($html);
+        $this->assertSame('mine', $c['planner']['page']);
+        $this->assertSame(['On' => false, 'Url' => ''], $c['planner']['feed']);
+        $this->assertSame('p7', $c['scope']);
+    }
+
+    public function testTheMineConfigIsScriptSafe(): void
+    {
+        $groups = [['Token' => 'p7', 'ScopeName' => 'Ambient Forest', 'Items' => [$this->mineChip(['Title' => "</script><b>X \xC3\x28 post"])]]];
+        $html = $this->impRender('ImpPlan_mine.tpl', $this->mineData($groups));
+        $this->assertStringNotContainsString('</script><b>X', $html);
+        $c = $this->config($html);
+        $this->assertStringContainsString('</script><b>X', $c['planner']['groups'][0]['Items'][0]['Title']);
+    }
+
+    // -----------------------------------------------------------------------
+    // Channels page, second wave (Task 86): sign-off, recurring items, hand-over
+    // -----------------------------------------------------------------------
+
+    public function testSettingsOfferOfficerSignOff(): void
+    {
+        $html = $this->impRender('ImpPlan_channels.tpl', $this->channelsData());
+        $this->assertMatchesRegularExpression('#<input[^>]*type="checkbox"[^>]*id="impla-needsok"#', $html);
+        $this->assertStringContainsString("Posts need an officer's OK before Ready", $html);
+        $this->assertDoesNotMatchRegularExpression('#<input[^>]*id="impla-needsok"[^>]*checked#', $html);
+        $on = $this->channelsData();
+        $on['Settings']['NeedsOk'] = true;
+        $this->assertMatchesRegularExpression('#<input[^>]*id="impla-needsok"[^>]*checked#', $this->impRender('ImpPlan_channels.tpl', $on));
+    }
+
+    public function testRecurringItemsAreListedWithStop(): void
+    {
+        $data = $this->channelsData();
+        $data['Series'] = [
+            $this->series(),
+            $this->series(['SeriesId' => 42, 'Rule' => 'monthly_weekday', 'Weekday' => 2, 'WeekOfMonth' => 5, 'Title' => 'Monthly business meeting',
+                'CanStop' => false, 'CreatedByPersona' => 'Lady Ann']),
+            $this->series(['SeriesId' => 43, 'Rule' => 'every_n_weeks', 'IntervalWeeks' => 2, 'Weekday' => 7, 'ParkdayId' => 9, 'LeadDays' => 2,
+                'Title' => 'See you at Ambient Forest Sunday']),
+            $this->series(['SeriesId' => 44, 'Title' => 'Old repeat', 'Active' => false, 'CanStop' => false, 'NextDates' => []]),
+        ];
+        $html = $this->impRender('ImpPlan_channels.tpl', $data);
+        $this->assertStringContainsString('id="impla-series"', $html);
+        $this->assertSame(1, preg_match('#<table[^>]*id="impla-series-table"[^>]*>#', $html, $t));
+        $this->assertStringContainsString('imp-dt', $t[0]);
+        $row = static fn (int $id): string => preg_match('#<tr[^>]*data-series="' . $id . '"[^>]*>.*?</tr>#s', $html, $m) === 1 ? $m[0] : '';
+        $this->assertStringContainsString('Every Saturday', $row(41));
+        $this->assertStringContainsString('Sat, Mar 13', $row(41));
+        $this->assertStringContainsString('data-act="stop"', $row(41));
+        $this->assertStringContainsString('The last Tuesday of each month', $row(42));
+        $this->assertStringNotContainsString('data-act="stop"', $row(42), 'only its creator or an officer can stop it');
+        $this->assertStringContainsString('Every 2 weeks on Sunday', $row(43));
+        $this->assertStringContainsString('2 days before', $row(43));
+        $this->assertStringContainsString('Stopped', $row(44));
+        $this->assertStringNotContainsString('data-act="stop"', $row(44));
+        $this->assertStringContainsString('<template id="impla-seriesstop-tpl">', $html, 'Stop is confirmed in the page');
+        $this->assertStringContainsString('Items already on the plan stay', $html);
+
+        $none = $this->impRender('ImpPlan_channels.tpl', $this->channelsData());
+        $this->assertStringNotContainsString('id="impla-series-table"', $none, 'no empty table');
+        $this->assertStringContainsString('No recurring items', $none);
+    }
+
+    public function testHandOverConfirmsWithACountBeforeItMovesAnything(): void
+    {
+        $html = $this->impRender('ImpPlan_channels.tpl', $this->channelsData());
+        $this->assertSame(1, preg_match('#<form[^>]*id="impla-handover"[^>]*>.*?</form>#s', $html, $f));
+        $this->assertMatchesRegularExpression('#<select[^>]*id="impla-handover-from"#', $f[0]);
+        $this->assertMatchesRegularExpression('#<select[^>]*id="impla-handover-to"#', $f[0]);
+        $this->assertStringContainsString('<option value="12">Lady Ann</option>', $f[0]);
+        $this->assertStringContainsString('Nobody yet', $f[0], 'items can be left for someone to pick up');
+        $this->assertStringContainsString('Count their items', $f[0], 'the first step only counts');
+        $this->assertSame(1, preg_match('#<div[^>]*id="impla-handover-confirm"[^>]*>.*?</div>\s*</div>#s', $f[0], $confirm));
+        $this->assertStringContainsString('hidden', $confirm[0]);
+        $this->assertStringContainsString('data-act="apply"', $confirm[0]);
+        $this->assertStringContainsString('data-act="cancel"', $confirm[0]);
+        $this->assertStringContainsString('data-fill="question"', $confirm[0]);
+        $this->assertStringNotContainsString('confirm(', $html);
+        $this->assertSame('Sir Bob', $this->config($html)['planner']['people'][0]['Persona']);
+    }
+
+    public function testTheSeriesListIsScriptSafe(): void
+    {
+        $data = $this->channelsData();
+        $data['Series'] = [$this->series(['Title' => "</script><b>X \xC3\x28 repeat"])];
+        $html = $this->impRender('ImpPlan_channels.tpl', $data);
+        $this->assertStringNotContainsString('</script><b>X', $html);
+        $this->assertStringContainsString('</script><b>X', $this->config($html)['planner']['series'][0]['Title']);
+    }
+
+    // -----------------------------------------------------------------------
+    // Campaign page, second wave (Task 86): What the ORK saw (PL-S9)
+    // -----------------------------------------------------------------------
+
+    public function testCampaignShowsWhatTheOrkSaw(): void
+    {
+        $results = ['Started' => true, 'Attendance' => 42, 'FirstTimers' => 6, 'FirstTimersLastYear' => 4, 'Through' => '2027-04-20'];
+        $html = $this->impRender('ImpPlan_campaign.tpl', $this->campaignData('member', $this->campaign(), 'edit', $results));
+        $this->assertSame(1, preg_match('#<section[^>]*id="impla-results".*?</section>#s', $html, $r));
+        $this->assertStringContainsString('What the ORK saw', $r[0]);
+        $this->assertStringContainsString('42', $r[0]);
+        $this->assertStringContainsString('attended the linked events', $r[0]);
+        $this->assertStringContainsString('6', $r[0]);
+        $this->assertStringContainsString('first-time players', $r[0]);
+        $this->assertStringContainsString('Same dates last year: 4', $r[0]);
+        $this->assertStringContainsString('Apr 20', $r[0], 'a running campaign says how far the counts go');
+        $this->assertStringContainsString('No names', $r[0]);
+
+        $amtgard = $this->impRender('ImpPlan_campaign.tpl', $this->campaignData(
+            'member',
+            $this->campaign(),
+            'edit',
+            ['Started' => true, 'Attendance' => null, 'FirstTimers' => null, 'FirstTimersLastYear' => null, 'Through' => '2027-04-20']
+        ));
+        $this->assertSame(1, preg_match('#<section[^>]*id="impla-results".*?</section>#s', $amtgard, $a));
+        $this->assertStringNotContainsString('first-time players', $a[0]);
+        $this->assertStringContainsString('Link an event', $a[0]);
+
+        $early = $this->impRender('ImpPlan_campaign.tpl', $this->campaignData(
+            'member',
+            $this->campaign(),
+            'edit',
+            ['Started' => false, 'Attendance' => null, 'FirstTimers' => null, 'FirstTimersLastYear' => null, 'Through' => '']
+        ));
+        $this->assertStringContainsString('once the campaign starts', $early);
+
+        $none = $this->impRender('ImpPlan_campaign.tpl', $this->campaignData('member', $this->campaign()));
+        $this->assertStringNotContainsString('id="impla-results"', $none, 'refused results show nothing');
     }
 }
