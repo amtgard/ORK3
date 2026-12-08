@@ -17,8 +17,9 @@ require_once __DIR__ . '/imp_db.php';
  * Open Sans, and the heraldry chain ending in the Amtgard phoenix.
  *
  * This file holds the reads, the element saves and resets with their change
- * log, the About draft, the suite provider hooks and the pure statics. Marks
- * and the public switch are added by later tasks.
+ * log, the About draft, the suite provider hooks, the pure statics, the
+ * marks (uploads through ImpBrandMedia, settings, removal), the public
+ * switch and the file-serving rule.
  */
 class ImpBrand
 {
@@ -77,6 +78,21 @@ class ImpBrand
 
     private const JSON_COLUMNS = ['palette_json', 'taglines_json', 'hashtags_json', 'handles_json', 'required_json',
         'voice_words_json', 'rules_json'];
+
+    /**
+     * Every mark upload carries this attestation (spec 5.4, Ruling R50):
+     * marks are served to signed-out visitors and placed by Print Studio,
+     * outside the library's no-minors and takedown rules.
+     */
+    public const MARK_ATTEST = 'This is not a photograph of people.';
+
+    private const MARK_KINDS = ['logo', 'wordmark', 'icon', 'heraldry'];
+    private const MARK_VERSIONS = ['full', 'dark', 'mono'];
+    private const VERSION_WORDS = ['full' => 'full-colour', 'dark' => 'for-dark-grounds', 'mono' => 'one-colour'];
+    private const ORK_MARK_NAME = 'Heraldry (from the ORK)';
+    private const E_NO_MARK = 'That mark could not be found.';
+    private const E_ORK_FULL = "The ORK heraldry's full-colour image comes from the ORK profile.";
+    private const E_MARK_SAVE = "The mark couldn't be saved. Please try again.";
 
     private const UNAVAILABLE = "This brand page isn't available.";
 
@@ -398,6 +414,592 @@ class ImpBrand
             default => [],
         };
         return $this->write($k, $p, $element, $empty, true);
+    }
+
+    // =======================================================================
+    // Marks (brand-design 4.2 "Marks")
+    // =======================================================================
+
+    /**
+     * Upload one version of a mark. $markId 0 = a new uploaded mark ($version
+     * must be 'full'; $in: Name, Kind, Internal); -1 = the linked ORK
+     * heraldry (dark|mono only; its settings row is created when missing);
+     * an existing uploaded mark takes full|dark|mono, replacing the version
+     * it already has. Every upload needs $in['Attest'] === true
+     * (MARK_ATTEST). The mark row, the file row, the rev bump and the log row
+     * are one transaction; the new files are removed when it fails and the
+     * replaced version's files only once it has committed.
+     *
+     * @return array{Status:int, Error:string, MarkId?:int, FileId?:int}
+     */
+    public function markUpload(int $k, int $p, int $markId, string $version, array $in, string $tmpPath, string $mime): array
+    {
+        $chk = $this->manageCheck($k, $p);
+        if ($chk !== null) {
+            return $chk;
+        }
+        if (($in['Attest'] ?? null) !== true) {
+            return $this->fail('Confirm this is not a photograph of people.');
+        }
+        if (!in_array($version, self::MARK_VERSIONS, true)) {
+            return $this->fail('Choose a version: full colour, for dark grounds or one colour.');
+        }
+        $px = DB_PREFIX;
+        $new = null;
+        $mark = null;
+        if ($markId === 0) {
+            if ($version !== 'full') {
+                return $this->fail('A new mark starts with its full-colour version.');
+            }
+            $name = self::line($in['Name'] ?? '');
+            if ($name === null || $name === '' || mb_strlen($name) > 40) {
+                return $this->fail('Give the mark a name (40 characters or fewer).');
+            }
+            $kind = $in['Kind'] ?? 'logo';
+            if (!is_string($kind) || !in_array($kind, self::MARK_KINDS, true)) {
+                return $this->fail('Choose a kind of mark: logo, wordmark, icon or heraldry.');
+            }
+            $count = $this->row(
+                "SELECT COUNT(*) AS n, COALESCE(MAX(sort_order), 0) AS top FROM {$px}imp_brand_mark
+                  WHERE kingdom_id = :k AND park_id = :p AND source = 'upload' AND status = 'active'",
+                ['k' => $k, 'p' => $p]
+            );
+            if ((int) ($count['n'] ?? 0) >= self::MAX_MARKS) {
+                return $this->fail('A group can have up to ' . self::MAX_MARKS . ' marks.');
+            }
+            $new = [
+                'name' => $name,
+                'kind' => $kind,
+                'internal' => self::boolIn($in['Internal'] ?? null, false),
+                'sort' => (int) ($count['top'] ?? 0) + 1,
+            ];
+        } elseif ($markId === -1) {
+            if ($version === 'full') {
+                return $this->fail(self::E_ORK_FULL);
+            }
+            if ($this->orkHeraldry($k, $p) === null) {
+                return $this->fail('There is no heraldry on the ORK profile yet.');
+            }
+            $mark = $this->orkMarkRow($k, $p);
+        } else {
+            $mark = $markId > 0 ? $this->markRow($k, $p, $markId) : null;
+            if ($mark === null) {
+                return $this->fail(self::E_NO_MARK);
+            }
+            if ($mark['source'] === 'ork' && $version === 'full') {
+                return $this->fail(self::E_ORK_FULL);
+            }
+        }
+
+        $media = $this->media();
+        $f = $media->process($tmpPath, $mime);
+        if ((int) $f['Status'] !== 0) {
+            return $this->fail((string) $f['Error']);
+        }
+        $old = $mark !== null ? $this->markFileRow((int) $mark['imp_brand_mark_id'], $version) : null;
+        $markName = $new['name'] ?? ($mark !== null ? (string) $mark['name'] : self::ORK_MARK_NAME);
+        $fileFacts = [
+            'version' => $version, 'ext' => $f['Ext'], 'w' => $f['Width'], 'h' => $f['Height'],
+            'transparent' => $f['Transparent'], 'attested' => true, 'attestation' => self::MARK_ATTEST,
+        ];
+
+        $this->db->BeginTrans();
+        try {
+            $ok = $this->ensureRow($k, $p);
+            $id = $mark !== null ? (int) $mark['imp_brand_mark_id'] : 0;
+            if ($ok && $new !== null) {
+                $ok = $this->exec(
+                    "INSERT INTO {$px}imp_brand_mark (kingdom_id, park_id, source, name, kind, internal, status, sort_order, created_by, created_at, updated_at)
+                     VALUES (:k, :p, 'upload', :name, :kind, :internal, 'active', :sort, :actor, NOW(), NOW())",
+                    ['k' => $k, 'p' => $p, 'name' => $new['name'], 'kind' => $new['kind'], 'internal' => $new['internal'] ? 1 : 0,
+                        'sort' => $new['sort'], 'actor' => $this->actor]
+                );
+                $id = $ok ? $this->lastId() : 0;
+            } elseif ($ok && $id === 0) {
+                $id = $this->insertOrkMark($k, $p);
+            }
+            $ok = $ok && $id > 0;
+            if ($ok && $old !== null) {
+                $ok = $this->exec("DELETE FROM {$px}imp_brand_mark_file WHERE imp_brand_mark_file_id = :id", ['id' => (int) $old['imp_brand_mark_file_id']]);
+            }
+            $fileId = 0;
+            if ($ok) {
+                $ok = $this->exec(
+                    "INSERT INTO {$px}imp_brand_mark_file (imp_brand_mark_id, version, file_key, ext, width, height, transparent, bytes, created_by, created_at)
+                     VALUES (:mark, :version, :fkey, :ext, :w, :h, :transparent, :bytes, :actor, NOW())",
+                    ['mark' => $id, 'version' => $version, 'fkey' => $f['FileKey'], 'ext' => $f['Ext'], 'w' => (int) $f['Width'],
+                        'h' => (int) $f['Height'], 'transparent' => $f['Transparent'] ? 1 : 0, 'bytes' => (int) $f['Bytes'], 'actor' => $this->actor]
+                );
+                $fileId = $ok ? $this->lastId() : 0;
+                $ok = $ok && $fileId > 0;
+            }
+            if ($ok && $new === null) {
+                $ok = $this->exec("UPDATE {$px}imp_brand_mark SET updated_at = NOW() WHERE imp_brand_mark_id = :id", ['id' => $id]);
+            }
+            if ($new !== null) {
+                $element = 'mark';
+                $summary = 'Added the mark "' . $markName . '"';
+                $before = null;
+                $after = ['id' => $id, 'name' => $new['name'], 'kind' => $new['kind'], 'internal' => $new['internal'],
+                    'attested' => true, 'attestation' => self::MARK_ATTEST, 'file' => $fileFacts + ['fileId' => $fileId]];
+            } else {
+                $element = 'mark_file';
+                $summary = ($old !== null ? 'Replaced the ' : 'Added the ') . self::VERSION_WORDS[$version] . ' version of "' . $markName . '"';
+                $before = $old === null ? null : ['id' => $id, 'version' => $version, 'fileId' => (int) $old['imp_brand_mark_file_id']];
+                $after = ['id' => $id] + $fileFacts + ['fileId' => $fileId];
+            }
+            $ok = $ok && $this->bumpAndLog($k, $p, $element, $summary, $before, $after);
+            if (!$ok) {
+                $this->db->RollbackTrans();
+                $media->delete((string) $f['FileKey']);
+                error_log("ImpBrand::markUpload: {$version} for mark {$markId} at {$k}:{$p} did not save; rolled back");
+                return $this->fail(self::E_MARK_SAVE);
+            }
+            $this->db->CommitTrans();
+        } catch (Throwable $e) {
+            $this->db->RollbackTrans();
+            $media->delete((string) $f['FileKey']);
+            error_log('ImpBrand::markUpload rolled back: ' . $e->getMessage());
+            return $this->fail(self::E_MARK_SAVE);
+        }
+        if ($old !== null) {
+            $media->delete((string) $old['file_key']);
+        }
+        $this->memo = [];
+        return $this->ok(['MarkId' => $id, 'FileId' => $fileId]);
+    }
+
+    /**
+     * Change a mark's settings. $markId -1 = the linked ORK heraldry (its
+     * settings row is created on the first save). $in: any of Name, Kind,
+     * ClearSpace, MinPx, MinIn, Blazon, Internal. A blazon belongs to
+     * heraldry only; a mark that stops being heraldry loses its blazon.
+     *
+     * @return array{Status:int, Error:string, MarkId?:int}
+     */
+    public function markSave(int $k, int $p, int $markId, array $in): array
+    {
+        $chk = $this->manageCheck($k, $p);
+        if ($chk !== null) {
+            return $chk;
+        }
+        if ($markId === -1) {
+            if ($this->orkHeraldry($k, $p) === null) {
+                return $this->fail('There is no heraldry on the ORK profile yet.');
+            }
+            $mark = $this->orkMarkRow($k, $p);
+        } else {
+            $mark = $markId > 0 ? $this->markRow($k, $p, $markId) : null;
+            if ($mark === null) {
+                return $this->fail(self::E_NO_MARK);
+            }
+        }
+        $isOrk = $mark === null || $mark['source'] === 'ork';
+        $cur = $mark === null
+            ? ['name' => self::ORK_MARK_NAME, 'kind' => 'heraldry', 'clearSpace' => 'small', 'minPx' => 64, 'minIn' => 0.75, 'blazon' => '', 'internal' => false]
+            : self::markSettings($mark);
+        $next = $cur;
+
+        if (array_key_exists('Name', $in)) {
+            $name = self::line($in['Name']);
+            if ($name === null || $name === '' || mb_strlen($name) > 40) {
+                return $this->fail('Give the mark a name (40 characters or fewer).');
+            }
+            $next['name'] = $name;
+        }
+        if (array_key_exists('Kind', $in)) {
+            if (!is_string($in['Kind']) || !in_array($in['Kind'], self::MARK_KINDS, true)) {
+                return $this->fail('Choose a kind of mark: logo, wordmark, icon or heraldry.');
+            }
+            if ($isOrk && $in['Kind'] !== 'heraldry') {
+                return $this->fail('The ORK heraldry is always heraldry.');
+            }
+            $next['kind'] = $in['Kind'];
+        }
+        if (array_key_exists('ClearSpace', $in)) {
+            if (!is_string($in['ClearSpace']) || !array_key_exists($in['ClearSpace'], self::CLEAR_SPACE)) {
+                return $this->fail('Choose a clear space: none, small, medium or large.');
+            }
+            $next['clearSpace'] = $in['ClearSpace'];
+        }
+        if (array_key_exists('MinPx', $in)) {
+            $v = $in['MinPx'];
+            if (!is_numeric($v) || (float) $v !== (float) (int) $v || !in_array((int) $v, self::MIN_PX, true)) {
+                return $this->fail('Choose a minimum size in pixels from the list.');
+            }
+            $next['minPx'] = (int) $v;
+        }
+        if (array_key_exists('MinIn', $in)) {
+            $v = $in['MinIn'];
+            $hit = null;
+            foreach (self::MIN_IN as $allowed) {
+                if (is_numeric($v) && abs((float) $v - $allowed) < 0.001) {
+                    $hit = (float) $allowed;
+                }
+            }
+            if ($hit === null) {
+                return $this->fail('Choose a minimum size in inches from the list.');
+            }
+            $next['minIn'] = $hit;
+        }
+        if (array_key_exists('Internal', $in)) {
+            $internal = self::boolIn($in['Internal'], false);
+            if ($isOrk && $internal) {
+                return $this->fail("The ORK heraldry is public and can't be internal.");
+            }
+            $next['internal'] = $internal;
+        }
+        if (array_key_exists('Blazon', $in)) {
+            $blazon = self::line($in['Blazon']);
+            if ($blazon === null) {
+                return $this->fail(self::SHAPE_ERROR);
+            }
+            if (mb_strlen($blazon) > 500) {
+                return $this->fail('A blazon can be up to 500 characters.');
+            }
+            if ($blazon !== '' && $next['kind'] !== 'heraldry') {
+                return $this->fail('Only heraldry has a blazon.');
+            }
+            $next['blazon'] = $blazon;
+        }
+        if ($next['kind'] !== 'heraldry') {
+            $next['blazon'] = '';
+        }
+        if ($next['internal'] && !$cur['internal'] && $mark !== null && $this->isDesignatedPrimary($k, $p, (int) $mark['imp_brand_mark_id'])) {
+            return $this->fail("The primary mark can't be internal. Make another mark primary first.");
+        }
+        if ($mark !== null && $next === $cur) {
+            return $this->ok(['MarkId' => (int) $mark['imp_brand_mark_id']]);
+        }
+
+        $px = DB_PREFIX;
+        $this->db->BeginTrans();
+        try {
+            $ok = $this->ensureRow($k, $p);
+            $id = $mark !== null ? (int) $mark['imp_brand_mark_id'] : ($ok ? $this->insertOrkMark($k, $p) : 0);
+            $ok = $ok && $id > 0 && $this->exec(
+                "UPDATE {$px}imp_brand_mark
+                    SET name = :name, kind = :kind, clear_space = :cs, min_px = :minpx, min_in = :minin, blazon = :blazon,
+                        internal = :internal, updated_at = NOW()
+                  WHERE imp_brand_mark_id = :id",
+                ['name' => $next['name'], 'kind' => $next['kind'], 'cs' => $next['clearSpace'], 'minpx' => $next['minPx'],
+                    'minin' => number_format($next['minIn'], 2, '.', ''), 'blazon' => $next['blazon'],
+                    'internal' => $next['internal'] ? 1 : 0, 'id' => $id]
+            );
+            $ok = $ok && $this->bumpAndLog($k, $p, 'mark', 'Changed the settings of "' . $next['name'] . '"', ['id' => $id] + $cur, ['id' => $id] + $next);
+            if (!$ok) {
+                $this->db->RollbackTrans();
+                error_log("ImpBrand::markSave: mark {$markId} at {$k}:{$p} did not save; rolled back");
+                return $this->fail(self::E_MARK_SAVE);
+            }
+            $this->db->CommitTrans();
+        } catch (Throwable $e) {
+            $this->db->RollbackTrans();
+            error_log('ImpBrand::markSave rolled back: ' . $e->getMessage());
+            return $this->fail(self::E_MARK_SAVE);
+        }
+        $this->memo = [];
+        return $this->ok(['MarkId' => $id]);
+    }
+
+    /**
+     * $version '' removes the whole mark: status 'removed', file rows deleted,
+     * files unlinked, and the primary designation back to 'auto' when it
+     * named this mark (logged and danger-audited). 'dark' | 'mono' removes
+     * that version only; 'full' alone cannot be removed. $markId -1 = the
+     * linked ORK heraldry's settings row.
+     *
+     * @return array{Status:int, Error:string}
+     */
+    public function markRemove(int $k, int $p, int $markId, string $version = ''): array
+    {
+        $chk = $this->manageCheck($k, $p);
+        if ($chk !== null) {
+            return $chk;
+        }
+        if ($version !== '' && !in_array($version, self::MARK_VERSIONS, true)) {
+            return $this->fail('Choose a version: full colour, for dark grounds or one colour.');
+        }
+        $mark = $markId === -1 ? $this->orkMarkRow($k, $p) : ($markId > 0 ? $this->markRow($k, $p, $markId) : null);
+        if ($mark === null) {
+            return $this->fail(self::E_NO_MARK);
+        }
+        if ($version === 'full') {
+            return $this->fail("The full-colour version can't be removed on its own. Remove the whole mark instead.");
+        }
+        $id = (int) $mark['imp_brand_mark_id'];
+        $name = (string) $mark['name'];
+        $px = DB_PREFIX;
+
+        if ($version !== '') {
+            $file = $this->markFileRow($id, $version);
+            if ($file === null) {
+                return $this->fail("That version isn't there.");
+            }
+            $files = [$file];
+            $element = 'mark_file';
+            $summary = 'Removed the ' . self::VERSION_WORDS[$version] . ' version of "' . $name . '"';
+            $before = ['id' => $id, 'version' => $version, 'fileId' => (int) $file['imp_brand_mark_file_id']];
+            $after = null;
+        } else {
+            $files = $this->rows("SELECT * FROM {$px}imp_brand_mark_file WHERE imp_brand_mark_id = :id", ['id' => $id]);
+            $element = 'mark';
+            $summary = 'Removed the mark "' . $name . '"';
+            $before = ['id' => $id] + self::markSettings($mark) + ['files' => array_map(static fn (array $f) => (string) $f['version'], $files)];
+            $after = ['id' => $id, 'status' => 'removed'];
+        }
+
+        $this->db->BeginTrans();
+        try {
+            $ok = $this->ensureRow($k, $p);
+            if ($version !== '') {
+                $ok = $ok && $this->exec("DELETE FROM {$px}imp_brand_mark_file WHERE imp_brand_mark_file_id = :fid", ['fid' => (int) $files[0]['imp_brand_mark_file_id']])
+                    && $this->exec("UPDATE {$px}imp_brand_mark SET updated_at = NOW() WHERE imp_brand_mark_id = :id", ['id' => $id]);
+            } else {
+                $ok = $ok && $this->exec("UPDATE {$px}imp_brand_mark SET status = 'removed', updated_at = NOW() WHERE imp_brand_mark_id = :id", ['id' => $id])
+                    && $this->exec("DELETE FROM {$px}imp_brand_mark_file WHERE imp_brand_mark_id = :id", ['id' => $id])
+                    && $this->exec(
+                        "UPDATE {$px}imp_brand SET primary_kind = 'auto', primary_mark_id = 0
+                          WHERE kingdom_id = :k AND park_id = :p AND primary_kind = 'mark' AND primary_mark_id = :id",
+                        ['k' => $k, 'p' => $p, 'id' => $id]
+                    );
+            }
+            $ok = $ok && $this->bumpAndLog($k, $p, $element, $summary, $before, $after);
+            if (!$ok) {
+                $this->db->RollbackTrans();
+                error_log("ImpBrand::markRemove: mark {$id} at {$k}:{$p} did not save; rolled back");
+                return $this->fail(self::E_MARK_SAVE);
+            }
+            $this->db->CommitTrans();
+        } catch (Throwable $e) {
+            $this->db->RollbackTrans();
+            error_log('ImpBrand::markRemove rolled back: ' . $e->getMessage());
+            return $this->fail(self::E_MARK_SAVE);
+        }
+        $media = $this->media();
+        foreach ($files as $f) {
+            $media->delete((string) $f['file_key']);
+        }
+        if ($version === '') {
+            $this->audit('brandMarkRemove', ['kingdom_id' => $k, 'park_id' => $p, 'mark_id' => $id], 'imp_brand_mark', $id, $before, $after);
+        }
+        $this->memo = [];
+        return $this->ok();
+    }
+
+    // =======================================================================
+    // The public switch
+    // =======================================================================
+
+    /**
+     * Turn the scope's public brand page on or off. $listed (the link on the
+     * ORK profile) is forced false while the page is off. Logged in the brand
+     * log and the danger audit; a call that changes nothing writes nothing.
+     *
+     * @return array{Status:int, Error:string, On?:bool, Listed?:bool, Url?:string}
+     */
+    public function setPublic(int $k, int $p, bool $on, bool $listed): array
+    {
+        $chk = $this->manageCheck($k, $p);
+        if ($chk !== null) {
+            return $chk;
+        }
+        $listed = $on && $listed;
+        $d = self::decodeRow($this->brandRows([[$k, $p]])[self::key($k, $p)] ?? null);
+        $before = ['on' => $d['public_on'], 'listed' => $d['public_listed']];
+        $after = ['on' => $on, 'listed' => $listed];
+        if ($before !== $after) {
+            $px = DB_PREFIX;
+            $summary = $on
+                ? 'Turned the public brand page on' . ($listed ? ', linked from the profile' : ', not linked from the profile')
+                : 'Turned the public brand page off';
+            $this->db->BeginTrans();
+            try {
+                $ok = $this->ensureRow($k, $p)
+                    && $this->exec(
+                        "UPDATE {$px}imp_brand SET public_on = :pon, public_listed = :plisted, public_by = :actor, public_at = NOW()
+                          WHERE kingdom_id = :k AND park_id = :p",
+                        ['pon' => $on ? 1 : 0, 'plisted' => $listed ? 1 : 0, 'actor' => $this->actor, 'k' => $k, 'p' => $p]
+                    )
+                    && $this->bumpAndLog($k, $p, 'public', $summary, $before, $after);
+                if (!$ok) {
+                    $this->db->RollbackTrans();
+                    error_log("ImpBrand::setPublic: {$k}:{$p} did not save; rolled back");
+                    return $this->fail("The setting couldn't be saved. Please try again.");
+                }
+                $this->db->CommitTrans();
+            } catch (Throwable $e) {
+                $this->db->RollbackTrans();
+                error_log('ImpBrand::setPublic rolled back: ' . $e->getMessage());
+                return $this->fail("The setting couldn't be saved. Please try again.");
+            }
+            $brandId = (int) ($this->row("SELECT imp_brand_id FROM {$px}imp_brand WHERE kingdom_id = :k AND park_id = :p", ['k' => $k, 'p' => $p])['imp_brand_id'] ?? 0);
+            $this->audit('brandPublic', ['kingdom_id' => $k, 'park_id' => $p, 'on' => $on, 'listed' => $listed], 'imp_brand', $brandId, $before, $after);
+            $this->memo = [];
+        }
+        $s = $this->publicState($k, $p);
+        return $this->ok(['On' => $s['On'], 'Listed' => $s['Listed'], 'Url' => $s['Url']]);
+    }
+
+    // =======================================================================
+    // Files
+    // =======================================================================
+
+    /**
+     * May $uid (0 = signed out) be sent this mark file? Never unless the file
+     * row exists, its mark is active and IMP is on for the owner scope. Then:
+     * an ORK admin; anyone with a role at the owner scope; anyone with a role
+     * at an enabled scope whose ladder reaches the owner scope (a member of a
+     * descendant); or anyone at all when the mark is not internal and the
+     * owner's public page is on.
+     */
+    public function canServeFile(int $uid, int $fileId): bool
+    {
+        if ($fileId <= 0) {
+            return false;
+        }
+        $px = DB_PREFIX;
+        $r = $this->row(
+            "SELECT m.kingdom_id, m.park_id, m.internal, m.status
+               FROM {$px}imp_brand_mark_file f
+               JOIN {$px}imp_brand_mark m ON m.imp_brand_mark_id = f.imp_brand_mark_id
+              WHERE f.imp_brand_mark_file_id = :id",
+            ['id' => $fileId]
+        );
+        if ($r === null || (string) $r['status'] !== 'active') {
+            return false;
+        }
+        $k = (int) $r['kingdom_id'];
+        $p = (int) $r['park_id'];
+        $access = $this->access();
+        if (!$access->isEnabled($k, $p)) {
+            return false;
+        }
+        if ($uid > 0) {
+            if ($access->isManager($uid, 0, 0) || $access->roleFor($uid, $k, $p) !== null) {
+                return true;
+            }
+            foreach ($access->myScopes($uid) as $s) {
+                if (!$s['enabled']) {
+                    continue;
+                }
+                foreach ($access->ancestors((int) $s['kingdom_id'], (int) $s['park_id']) as [$ak, $ap]) {
+                    if ($ak === $k && $ap === $p) {
+                        return true;
+                    }
+                }
+            }
+        }
+        if ((int) $r['internal'] === 1) {
+            return false;
+        }
+        $owner = $this->row("SELECT public_on FROM {$px}imp_brand WHERE kingdom_id = :k AND park_id = :p", ['k' => $k, 'p' => $p]);
+        return $owner !== null && (int) $owner['public_on'] === 1;
+    }
+
+    /** @return array{FileKey:string, Ext:string}|null  null when the file or its mark is gone. */
+    public function fileRef(int $fileId): ?array
+    {
+        if ($fileId <= 0) {
+            return null;
+        }
+        $px = DB_PREFIX;
+        $r = $this->row(
+            "SELECT f.file_key, f.ext
+               FROM {$px}imp_brand_mark_file f
+               JOIN {$px}imp_brand_mark m ON m.imp_brand_mark_id = f.imp_brand_mark_id
+              WHERE f.imp_brand_mark_file_id = :id AND m.status = 'active'",
+            ['id' => $fileId]
+        );
+        return $r === null ? null : ['FileKey' => (string) $r['file_key'], 'Ext' => (string) $r['ext'] === 'jpg' ? 'jpg' : 'png'];
+    }
+
+    // -----------------------------------------------------------------------
+    // Mark internals
+    // -----------------------------------------------------------------------
+
+    private function media(): ImpBrandMedia
+    {
+        return Ork3::$Lib->impbrandmedia;
+    }
+
+    /** An active mark of exactly this scope, or null. */
+    private function markRow(int $k, int $p, int $id): ?array
+    {
+        return $this->row(
+            'SELECT * FROM ' . DB_PREFIX . "imp_brand_mark
+              WHERE imp_brand_mark_id = :id AND kingdom_id = :k AND park_id = :p AND status = 'active'",
+            ['id' => $id, 'k' => $k, 'p' => $p]
+        );
+    }
+
+    /** The scope's active settings row for its linked ORK heraldry, or null. */
+    private function orkMarkRow(int $k, int $p): ?array
+    {
+        return $this->row(
+            'SELECT * FROM ' . DB_PREFIX . "imp_brand_mark
+              WHERE kingdom_id = :k AND park_id = :p AND source = 'ork' AND status = 'active'
+              ORDER BY imp_brand_mark_id LIMIT 1",
+            ['k' => $k, 'p' => $p]
+        );
+    }
+
+    /** Insert the linked ORK heraldry's settings row (inside the caller's transaction); its id, or 0. */
+    private function insertOrkMark(int $k, int $p): int
+    {
+        $ok = $this->exec(
+            'INSERT INTO ' . DB_PREFIX . "imp_brand_mark (kingdom_id, park_id, source, name, kind, status, sort_order, created_by, created_at, updated_at)
+             VALUES (:k, :p, 'ork', :name, 'heraldry', 'active', 0, :actor, NOW(), NOW())",
+            ['k' => $k, 'p' => $p, 'name' => self::ORK_MARK_NAME, 'actor' => $this->actor]
+        );
+        return $ok ? $this->lastId() : 0;
+    }
+
+    private function markFileRow(int $markId, string $version): ?array
+    {
+        return $this->row(
+            'SELECT * FROM ' . DB_PREFIX . 'imp_brand_mark_file WHERE imp_brand_mark_id = :id AND version = :version',
+            ['id' => $markId, 'version' => $version]
+        );
+    }
+
+    /** A mark row's editable settings, in markSave()'s terms. */
+    private static function markSettings(array $m): array
+    {
+        $cs = (string) $m['clear_space'];
+        return [
+            'name' => (string) $m['name'],
+            'kind' => (string) $m['kind'],
+            'clearSpace' => array_key_exists($cs, self::CLEAR_SPACE) ? $cs : 'small',
+            'minPx' => (int) $m['min_px'],
+            'minIn' => (float) $m['min_in'],
+            'blazon' => (string) $m['blazon'],
+            'internal' => (int) $m['internal'] === 1,
+        ];
+    }
+
+    private function isDesignatedPrimary(int $k, int $p, int $markId): bool
+    {
+        return $this->row(
+            'SELECT 1 AS hit FROM ' . DB_PREFIX . "imp_brand
+              WHERE kingdom_id = :k AND park_id = :p AND primary_kind = 'mark' AND primary_mark_id = :id",
+            ['k' => $k, 'p' => $p, 'id' => $markId]
+        ) !== null;
+    }
+
+    /** rev + 1 on the scope's row (which must exist) and one log row. Inside the caller's transaction. */
+    private function bumpAndLog(int $k, int $p, string $element, string $summary, $before, $after): bool
+    {
+        $px = DB_PREFIX;
+        return $this->exec(
+            "UPDATE {$px}imp_brand SET rev = rev + 1, updated_at = NOW(), updated_by = :actor WHERE kingdom_id = :k AND park_id = :p",
+            ['actor' => $this->actor, 'k' => $k, 'p' => $p]
+        ) && $this->exec(
+            "INSERT INTO {$px}imp_brand_log (kingdom_id, park_id, actor_id, element, summary, before_json, after_json, created_at)
+             VALUES (:k, :p, :actor, :element, :summary, :before, :after, NOW())",
+            ['k' => $k, 'p' => $p, 'actor' => $this->actor, 'element' => $element, 'summary' => mb_substr($summary, 0, 255),
+                'before' => self::enc($before), 'after' => self::enc($after)]
+        );
     }
 
     // =======================================================================
