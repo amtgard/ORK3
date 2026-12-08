@@ -38,8 +38,12 @@ require_once __DIR__ . '/imp_ajax.php';
  *   list       scope                              -> {designs:[{id, name, job, product, layout, event_id, event_name,
  *                                                     is_template, updated_at, updated_by, rev, doc,
  *                                                     can:{rename, delete, template}}]}
+ *   templates  scope                              -> {templates:[{id, name, job, product, layout, doc, from_token,
+ *                                                     from_name, own}]} (enabled ancestors' first, nearest first,
+ *                                                     then the scope's own)
  *   rename     design_id, name                    -> {name}
  *   delete     design_id                          -> {}
+ *   template   design_id, on (1|0)                -> {is_template} (managers of the design's scope)
  *   duplicate  scope, design_id                   -> {design_id, next:{detail_id, start}|null}
  *
  * Photo detail and the export-time availability check reuse ImpAjax/photo;
@@ -323,8 +327,27 @@ class Controller_ImpPrintAjax extends Controller
         $this->jsonOut(['status' => 0, 'designs' => $designs]);
     }
 
+    public function templates($p = null)
+    {
+        $uid = $this->requireLogin();
+        [$k, $pk] = $this->kp($this->requireScope($uid));
+        $r = $this->ok($this->ImpPrint->design_templates($k, $pk));
+        $templates = array_map(static fn (array $t): array => [
+            'id'         => (int) $t['DesignId'],
+            'name'       => (string) $t['Name'],
+            'job'        => (string) $t['Job'],
+            'product'    => (string) $t['Product'],
+            'layout'     => (string) $t['Layout'],
+            'doc'        => is_array($t['Doc']) && $t['Doc'] !== [] ? $t['Doc'] : (object) [],
+            'from_token' => (string) $t['FromToken'],
+            'from_name'  => (string) $t['FromName'],
+            'own'        => (bool) $t['Own'],
+        ], $r['Templates']);
+        $this->jsonOut(['status' => 0, 'templates' => $templates]);
+    }
+
     // -----------------------------------------------------------------------
-    // rename / delete / duplicate
+    // rename / delete / template / duplicate
     // -----------------------------------------------------------------------
     public function rename($p = null)
     {
@@ -338,6 +361,13 @@ class Controller_ImpPrintAjax extends Controller
         $this->requireLogin();
         $this->ok($this->ImpPrint->design_delete($this->intPost('design_id')));
         $this->jsonOut(['status' => 0]);
+    }
+
+    public function template($p = null)
+    {
+        $this->requireLogin();
+        $r = $this->ok($this->ImpPrint->design_set_template($this->intPost('design_id'), $this->boolPost('on')));
+        $this->jsonOut(['status' => 0, 'is_template' => (bool) $r['IsTemplate']]);
     }
 
     public function duplicate($p = null)

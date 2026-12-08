@@ -91,6 +91,18 @@ class Model_ImpPrint extends Model
         return $this->designs()->delete($designId);
     }
 
+    /** ['Status', 'Error', 'Templates'] — templates open from [k,p]: enabled ancestors' (nearest first), then own. */
+    public function design_templates(int $k, int $p): array
+    {
+        return $this->designs()->templatesFor($k, $p);
+    }
+
+    /** Publish or stop sharing a design as a template (managers of its scope). Payload IsTemplate. */
+    public function design_set_template(int $designId, bool $on): array
+    {
+        return $this->designs()->setTemplate($designId, $on);
+    }
+
     public function design_duplicate(int $designId, int $k, int $p): array
     {
         return $this->designs()->duplicate($designId, $k, $p);

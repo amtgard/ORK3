@@ -17,6 +17,7 @@ use PHPUnit\Framework\TestCase;
 final class ImpDesignTest extends TestCase
 {
     use ImpPrintFixture;
+    use ImpTplRender;
 
     private int $K = 0;
 
@@ -679,6 +680,253 @@ final class ImpDesignTest extends TestCase
         $later = $this->printOccurrence($eventId, ['start' => '+40 days']);
         $r = $this->designAs($this->memberY)->duplicate($id, $this->K, $this->Y);
         $this->assertSame(['DetailId' => $later, 'Start' => date('Y-m-d', (int) strtotime('+40 days'))], $r['Next']);
+    }
+
+    // -----------------------------------------------------------------------
+    // Templates: templatesFor() / setTemplate() and the wider "open from"
+    // -----------------------------------------------------------------------
+
+    private int $kDesign = 0;
+
+    private int $kPlainDesign = 0;
+
+    /** Two designs of kingdom K made by its officer: kDesign (to publish) and kPlainDesign (never a template). */
+    private function kingdomDesigns(): void
+    {
+        $this->kDesign = $this->newDesign($this->kOfficer, $this->K, 0, 'Kingdom recruiting flyer');
+        $this->kPlainDesign = $this->newDesign($this->kOfficer, $this->K, 0, 'Kingdom plain flyer');
+    }
+
+    /** @return list<int> the DesignIds of templatesFor() that are among $ids, in order */
+    private function templateIds(array $templates, array $ids): array
+    {
+        return array_values(array_filter(
+            array_map(static fn (array $t): int => (int) $t['DesignId'], $templates),
+            static fn (int $id): bool => in_array($id, $ids, true)
+        ));
+    }
+
+    public function testATemplateFlowsDownReadOnlyAndOnlyFromEnabledAncestors(): void
+    {
+        $this->kingdomDesigns();
+        $this->assertSame(0, $this->designAs($this->kOfficer)->setTemplate($this->kDesign, true)['Status']);
+        $t = $this->designAs($this->memberY)->templatesFor($this->K, $this->Y)['Templates'];
+        $this->assertSame($this->kDesign, $t[0]['DesignId']);
+        $this->assertFalse($t[0]['Own']);
+        $this->assertSame('k' . $this->K, $t[0]['FromToken']);
+        $this->assertStringContainsString('dsK', $t[0]['FromName']);
+        $this->assertSame('Kingdom recruiting flyer', $t[0]['Name']);
+        $this->assertSame('recruit', $t[0]['Job']);
+        $this->assertSame('letter', $t[0]['Product']);
+        $this->assertSame('photo_hero', $t[0]['Layout']);
+        $this->assertSame(1, $t[0]['Doc']['v']);
+        $this->assertNotContains($this->kPlainDesign, $this->templateIds($t, [$this->kPlainDesign]));
+
+        $g = $this->designAs($this->memberY)->get($this->kDesign, $this->K, $this->Y);
+        $this->assertSame(0, $g['Status'], (string) $g['Error']);
+        $this->assertTrue($g['Design']['IsCopy']);
+        $this->assertTrue($g['Design']['IsTemplate']);
+        $this->assertSame('k' . $this->K, $g['Design']['ScopeToken']);
+        $this->assertSame(['Save' => false, 'Rename' => false, 'Delete' => false, 'Template' => false], $g['Design']['Can']);
+        $this->assertSame('That design could not be found.', $this->designAs($this->memberY)->get($this->kPlainDesign, $this->K, $this->Y)['Error'], 'not a template');
+
+        // A park officer opening the kingdom's template from the park is also read-only.
+        $this->assertFalse($this->getOk($this->yOfficer, $this->kDesign, $this->K, $this->Y)['Design']['Can']['Save']);
+        // Another kingdom's template does not flow sideways.
+        $this->assertSame('That design could not be found.', $this->designAs($this->admin)->get($this->kDesign, $this->K2, 0)['Error']);
+
+        // Stop sharing: gone from below at once.
+        $this->assertSame(0, $this->designAs($this->kOfficer)->setTemplate($this->kDesign, false)['Status']);
+        $this->assertSame([], $this->templateIds($this->designAs($this->memberY)->templatesFor($this->K, $this->Y)['Templates'], [$this->kDesign]));
+        $this->assertSame('That design could not be found.', $this->designAs($this->memberY)->get($this->kDesign, $this->K, $this->Y)['Error']);
+    }
+
+    public function testOnlyOfficersPublishATemplateAndMembersCannotSaveOverOne(): void
+    {
+        $own = $this->newDesign($this->memberY, $this->K, $this->Y, 'My flyer');
+        $r = $this->designAs($this->memberY)->setTemplate($own, true);
+        $this->assertSame(3, $r['Status']);
+        $this->assertSame('Only officers can publish a template.', $r['Error'], 'even the creator');
+        $this->assertSame(0, (int) $this->designRow($own)['is_template']);
+        $this->assertSame(3, $this->designAs($this->stranger)->setTemplate($own, true)['Status']);
+        $this->assertSame(3, $this->designAs($this->memberZ)->setTemplate($own, true)['Status'], 'a member of another park');
+
+        $before = $this->designRow($own);
+        $r = $this->designAs($this->yOfficer)->setTemplate($own, true);
+        $this->assertSame(0, $r['Status'], (string) $r['Error']);
+        $this->assertTrue($r['IsTemplate']);
+        $after = $this->designRow($own);
+        $this->assertSame(1, (int) $after['is_template']);
+        $this->assertSame((int) $before['rev'], (int) $after['rev'], 'publishing is not an edit: an open editor does not conflict');
+        $this->assertSame(1, $this->auditCount('designTemplate', $own));
+        $this->assertSame(0, $this->designAs($this->kOfficer)->setTemplate($own, true)['Status'], 'the kingdom officer manages the park too');
+
+        // The member who made it can no longer save over it, and opens it read-only.
+        $r = $this->designAs($this->memberY)->save($this->K, $this->Y, $this->in('Mine again', $this->docWith(), $own, 1));
+        $this->assertSame(3, $r['Status']);
+        $this->assertSame('Only officers can change a template.', $r['Error']);
+        $this->assertFalse($this->getOk($this->memberY, $own, $this->K, $this->Y)['Design']['Can']['Save']);
+        $this->assertTrue($this->getOk($this->yOfficer, $own, $this->K, $this->Y)['Design']['Can']['Save']);
+
+        // A kingdom template cannot be saved over from a park, not even by an officer there.
+        $this->kingdomDesigns();
+        $this->designAs($this->kOfficer)->setTemplate($this->kDesign, true);
+        $r = $this->designAs($this->yOfficer)->save($this->K, $this->Y, $this->in('Ours now', $this->docWith(), $this->kDesign, 1));
+        $this->assertSame('That design could not be found.', $r['Error']);
+        $this->assertSame('Kingdom recruiting flyer', $this->designName($this->kDesign));
+
+        $this->assertSame(1, $this->designAs($this->yOfficer)->setTemplate(999999999, true)['Status']);
+        $this->designAs($this->yOfficer)->delete($own);
+        $this->assertSame('That design could not be found.', $this->designAs($this->yOfficer)->setTemplate($own, false)['Error'], 'a deleted design');
+    }
+
+    public function testTemplatesForListsNearestAncestorFirstThenOwn(): void
+    {
+        // Parent kingdom PK > principality PR > park PP, all with IMP on.
+        $pk = $this->kingdom('dsPK');
+        $pr = $this->kingdom('dsPR', $pk);
+        $pp = $this->park($pr, 'dsPP');
+        $this->impEnable($pk);
+        $this->impEnable($pr);
+        $pkOfficer = $this->player('dsPKO', $pp, $pr);
+        $this->officer($pkOfficer, AUTH_KINGDOM, $pk, AUTH_CREATE);
+        $prOfficer = $this->player('dsPRO', $pp, $pr);
+        $this->officer($prOfficer, AUTH_KINGDOM, $pr, AUTH_CREATE);
+        $ppOfficer = $this->player('dsPPO', $pp, $pr);
+        $this->officer($ppOfficer, AUTH_PARK, $pp, AUTH_CREATE);
+        $member = $this->player('dsPPM', $pp, $pr);
+        $this->printMember($pr, $pp, $member);
+
+        $parentT = $this->newDesign($pkOfficer, $pk, 0, 'Parent template');
+        $prT = $this->newDesign($prOfficer, $pr, 0, 'Principality template');
+        $ownT = $this->newDesign($ppOfficer, $pr, $pp, 'Park template');
+        $ownPlain = $this->newDesign($ppOfficer, $pr, $pp, 'Park plain');
+        foreach ([[$pkOfficer, $parentT], [$prOfficer, $prT], [$ppOfficer, $ownT]] as [$uid, $id]) {
+            $this->assertSame(0, $this->designAs($uid)->setTemplate($id, true)['Status']);
+        }
+        $all = [$parentT, $prT, $ownT, $ownPlain];
+
+        $t = $this->designAs($member)->templatesFor($pr, $pp)['Templates'];
+        $this->assertSame([$prT, $parentT, $ownT], $this->templateIds($t, $all), 'principality, then its parent kingdom, then own');
+        $byId = array_column($t, null, 'DesignId');
+        $this->assertSame('k' . $pr, $byId[$prT]['FromToken']);
+        $this->assertSame('k' . $pk, $byId[$parentT]['FromToken']);
+        $this->assertFalse($byId[$parentT]['Own']);
+        $this->assertTrue($byId[$ownT]['Own']);
+        $this->assertSame('p' . $pp, $byId[$ownT]['FromToken']);
+
+        $this->assertSame([$parentT, $prT], $this->templateIds($this->designAs($prOfficer)->templatesFor($pr, 0)['Templates'], $all));
+        $this->assertTrue(array_column($this->designAs($prOfficer)->templatesFor($pr, 0)['Templates'], 'Own', 'DesignId')[$prT]);
+
+        // The parent's template opens as a copy from the park, and duplicates into it.
+        $this->assertTrue($this->getOk($member, $parentT, $pr, $pp)['Design']['IsCopy']);
+        $d = $this->designAs($member)->duplicate($parentT, $pr, $pp);
+        $this->assertSame(0, $d['Status'], (string) $d['Error']);
+        $copy = $this->designRow((int) $d['DesignId']);
+        $this->assertSame($pp, (int) $copy['park_id']);
+        $this->assertSame($parentT, (int) $copy['template_source_id']);
+        $this->assertSame(0, (int) $copy['is_template']);
+        // Saving a copy records which template it came from.
+        $s = $this->saveOk($member, $pr, $pp, $this->in('Parent template for PP', $this->docWith(), 0, 0, $prT));
+        $this->assertSame($prT, (int) $this->designRow((int) $s['DesignId'])['template_source_id']);
+
+        $this->assertSame(3, $this->designAs($this->stranger)->templatesFor($pr, $pp)['Status'], 'no role');
+    }
+
+    public function testATemplateOfADisabledAncestorIsNotFound(): void
+    {
+        $pk = $this->kingdom('dsOFF');
+        $pr = $this->kingdom('dsON', $pk);
+        $this->impEnable($pr);   // the parent kingdom has IMP off
+        $prOfficer = $this->player('dsONO', 0, $pr);
+        $this->officer($prOfficer, AUTH_KINGDOM, $pr, AUTH_CREATE);
+        $parentT = $this->printDesign($pk, 0, $prOfficer, ['name' => 'Parent template']);
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'imp_design SET is_template = 1 WHERE imp_design_id = ?')->execute([$parentT]);
+
+        $this->assertSame([], $this->templateIds($this->designAs($prOfficer)->templatesFor($pr, 0)['Templates'], [$parentT]));
+        $this->assertSame('That design could not be found.', $this->designAs($prOfficer)->get($parentT, $pr, 0)['Error']);
+        $this->assertSame('That design could not be found.', $this->designAs($prOfficer)->duplicate($parentT, $pr, 0)['Error']);
+        $this->assertNull($this->designAs($prOfficer)->summary($parentT, $pr, 0));
+
+        $this->impEnable($pk);
+        $this->assertSame([$parentT], $this->templateIds($this->designAs($prOfficer)->templatesFor($pr, 0)['Templates'], [$parentT]));
+        $this->assertSame(0, $this->designAs($prOfficer)->get($parentT, $pr, 0)['Status']);
+    }
+
+    /** The shell data Controller_ImpPrint hands a page of [k,p] (as ImpPrintIndexTplTest builds it). */
+    private function pageData(int $k, int $p, string $role, string $page): array
+    {
+        $token = ImpAccess::scopeToken($k, $p);
+        $urls = ['home' => 'Imp/home/' . $token, 'print' => 'ImpPrint/index/' . $token];
+        return [
+            'ImpScope' => ['kingdom_id' => $k, 'park_id' => $p, 'token' => $token, 'name' => 'Here', 'enabled' => true],
+            'ImpRole' => $role,
+            'ImpIsAdmin' => false,
+            'ImpShell' => [
+                'Module' => ['key' => 'print', 'label' => 'Print Studio', 'title' => 'Print Studio', 'icon' => 'fa-print'],
+                'Page' => $page, 'PageTitle' => 'Print Studio · Marketing', 'Nav' => [], 'Subnav' => [],
+                'Scopes' => [], 'Pending' => null, 'HelpDoc' => 'print', 'HelpTitle' => 'Print Studio', 'HelpRelease' => false,
+                'ShowRule' => false, 'Urls' => $urls,
+            ],
+            'ImpScopes' => [], 'ImpPending' => null, 'ImpContext' => null, 'ImpCsrf' => 'csrf-x', 'ImpBrand' => null,
+        ];
+    }
+
+    /** templatesFor() as Controller_ImpPrint passes it to the pages (without the docs). */
+    private function pageTemplates(int $uid, int $k, int $p): array
+    {
+        return array_map(static function (array $t): array {
+            unset($t['Doc']);
+            return $t;
+        }, $this->designAs($uid)->templatesFor($k, $p)['Templates']);
+    }
+
+    public function testThePagesOfferTheTemplatesAndOfficersPublishThem(): void
+    {
+        $this->kingdomDesigns();
+        $this->designAs($this->kOfficer)->setTemplate($this->kDesign, true);
+        $kName = (string) $this->pdo->query('SELECT name FROM ' . DB_PREFIX . 'kingdom WHERE kingdom_id = ' . $this->K)->fetchColumn();
+
+        // The studio's chooser at park Y: "Start from a template", from the kingdom, opening a copy.
+        $html = $this->impRender('ImpPrint_index.tpl', $this->pageData($this->K, $this->Y, 'member', 'make') + [
+            'Print' => ['Token' => 'p' . $this->Y, 'Level' => 'park', 'Wordmark' => ['Rank' => '', 'Name' => 'Here'],
+                'QrEnv' => ['PublicHost' => 'ork.amtgard.com', 'IsTestServer' => false], 'Open' => [],
+                'Jobs' => ImpPrint::JOBS, 'Products' => ImpPrint::PRODUCTS, 'Layouts' => ImpPrint::LAYOUTS],
+            'Templates' => $this->pageTemplates($this->memberY, $this->K, $this->Y),
+        ]);
+        $this->assertStringContainsString('id="impp-templates"', $html);
+        $this->assertStringContainsString('Start from a template', $html);
+        $this->assertStringContainsString('From ' . htmlspecialchars($kName, ENT_QUOTES), $html);
+        $this->assertStringContainsString('ImpPrint/index/p' . $this->Y . '&amp;template=' . $this->kDesign, $html);
+        $this->assertStringNotContainsString('template=' . $this->kPlainDesign, $html);
+        foreach (['impp-matching', 'Make the matching post', 'impp-gray', 'impp-copy-notes', 'impp-dl-crop', 'Crop marks', 'impp-dl-screens', 'Download for screens'] as $needle) {
+            $this->assertStringContainsString($needle, $html, $needle);
+        }
+        $this->assertStringNotContainsString(' title="', $html, 'tooltips use data-tip');
+        // Nothing to start from: no row.
+        $none = $this->impRender('ImpPrint_index.tpl', $this->pageData($this->K2, 0, 'manager', 'make') + ['Print' => [], 'Templates' => []]);
+        $this->assertStringNotContainsString('id="impp-templates"', $none);
+
+        // Designs at K for its officer: the toggle on every row, pressed on the template.
+        $html = $this->impRender('ImpPrint_designs.tpl', $this->pageData($this->K, 0, 'manager', 'designs') + [
+            'Designs' => $this->designAs($this->kOfficer)->listFor($this->K, 0)['Designs'],
+            'Templates' => $this->pageTemplates($this->kOfficer, $this->K, 0),
+        ]);
+        $this->assertSame(2, substr_count($html, 'data-act="template"'));
+        $this->assertStringContainsString('Stop sharing as a template', $html);
+        $this->assertStringContainsString('Publish as a template', $html);
+        $this->assertStringNotContainsString('Templates from', $html, "a scope's own templates are in its table");
+
+        // Designs at Y for a member: no toggle, and the kingdom's template under "Templates from".
+        $html = $this->impRender('ImpPrint_designs.tpl', $this->pageData($this->K, $this->Y, 'member', 'designs') + [
+            'Designs' => $this->designAs($this->memberY)->listFor($this->K, $this->Y)['Designs'],
+            'Templates' => $this->pageTemplates($this->memberY, $this->K, $this->Y),
+        ]);
+        $this->assertStringNotContainsString('data-act="template"', $html);
+        $this->assertStringContainsString('Templates from ' . htmlspecialchars($kName, ENT_QUOTES), $html);
+        $this->assertStringContainsString('Open a copy', $html);
+        $this->assertStringContainsString('ImpPrint/index/p' . $this->Y . '&amp;template=' . $this->kDesign, $html);
+        $this->assertStringNotContainsString(' title="', $html, 'tooltips use data-tip');
     }
 
     // -----------------------------------------------------------------------

@@ -7,7 +7,8 @@ require_once __DIR__ . '/imp_page.php';
  *
  * Route=ImpPrint[/index]            no scope: the viewer's first Print page, else the Marketing landing
  * Route=ImpPrint/index/{scope}      the studio (page 'make')
- * Route=ImpPrint/designs/{scope}    the scope's saved designs (page 'designs')
+ * Route=ImpPrint/designs/{scope}    the scope's saved designs (page 'designs') and the
+ *                                   templates from above ($Templates)
  *
  * {scope} is one route segment: 'a' (Amtgard), 'k{id}' or 'p{id}'. Every
  * other input is a query parameter (spec §7.1), read here only for its shape:
@@ -75,6 +76,9 @@ class Controller_ImpPrint extends Controller
             'Products' => ImpPrint::PRODUCTS,
             'Layouts'  => ImpPrint::LAYOUTS,
         ];
+        // The chooser's "Start from a template" row: the lib's order (enabled
+        // ancestors' templates first, nearest first, then the scope's own).
+        $this->data['Templates'] = self::templates($this->ImpPrint->design_templates($k, $p));
         // The Planner's handoff object (spec §7.4 item 3): prefill and the
         // attach buttons. The shell's chip above is for display only.
         $planId = $this->queryInt('plan');
@@ -101,6 +105,7 @@ class Controller_ImpPrint extends Controller
             return;
         }
         $this->data['Designs'] = $r['Designs'];
+        $this->data['Templates'] = self::templates($this->ImpPrint->design_templates((int) $scope['kingdom_id'], (int) $scope['park_id']));
     }
 
     // -----------------------------------------------------------------------
@@ -120,6 +125,18 @@ class Controller_ImpPrint extends Controller
     {
         $v = $_GET[$key] ?? null;
         return is_scalar($v) ? trim((string) $v) : '';
+    }
+
+    /** The Templates of a design_templates() reply, without the docs (the pages show names only); [] on a refusal. */
+    private static function templates(array $r): array
+    {
+        if ((int) ($r['Status'] ?? 1) !== 0 || !is_array($r['Templates'] ?? null)) {
+            return [];
+        }
+        return array_map(static function (array $t): array {
+            unset($t['Doc']);
+            return $t;
+        }, array_values(array_filter($r['Templates'], 'is_array')));
     }
 
     /** $value when it is one of $allowed, else ''. */

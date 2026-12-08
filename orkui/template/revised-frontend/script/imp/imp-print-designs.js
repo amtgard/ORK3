@@ -17,6 +17,10 @@
  *      copyKeptText(name)   the status line when a duplicate row closes
  *          without opening the copy (the copy is already saved)
  *      thumbPhotoId(doc) -> the first placed photo's id, or 0
+ *      templateLabel(on), templateTip(on)   the template toggle's words
+ *      templateText(on, name, scopeName, level)   the status line after it:
+ *          a park's template is for the park; a kingdom's (or Amtgard's) is
+ *          for it "and its parks" (print-design §9.11)
  *
  * 2. The page (browser only, when #imppd-root is present): the DataTable
  *    over the PHP-rendered rows (columnDefs target bare class names), the
@@ -24,8 +28,10 @@
  *    ImpPrintPaint.thumb from each design's doc (the photo's thumb file, the
  *    group's mark or the phoenix, the doc's faces), and Rename, Delete and
  *    Duplicate through ImpPrintAjax, each in one inline row under its row
- *    (filled from the page's <template>s). Outcomes show in place and focus
- *    returns to the row. No native dialogs.
+ *    (filled from the page's <template>s). Officers publish a design as a
+ *    template (or stop sharing it) in place through ImpPrintAjax/template;
+ *    the button, its tip and the row's Template badge follow. Outcomes show
+ *    in place and focus returns to the row. No native dialogs.
  */
 (function (root, factory) {
     if (typeof module === 'object' && module.exports) {
@@ -92,6 +98,18 @@
         return 'A copy of “' + String(name == null ? '' : name) + '” is saved. Reload the page to see it in the list.';
     }
 
+    function templateLabel(on) { return on ? 'Stop sharing as a template' : 'Publish as a template'; }
+    function templateTip(on) {
+        return on ? 'Groups below this one stop seeing it. Copies they made stay theirs.'
+            : 'Groups below this one can start from a copy. Only officers here can change it.';
+    }
+    function templateText(on, name, scopeName, level) {
+        var n = '“' + String(name == null ? '' : name) + '”';
+        if (!on) return n + ' is no longer shared as a template. Copies already made are not affected.';
+        var g = String(scopeName == null ? '' : scopeName);
+        return n + ' is now a template for ' + (level === 'park' ? g : g + ' and its parks') + '. Only officers here can change it.';
+    }
+
     function thumbPhotoId(doc) {
         if (!isObj(doc) || !Array.isArray(doc.photos) || !doc.photos.length || !isObj(doc.photos[0])) return 0;
         return posInt(doc.photos[0].id);
@@ -105,6 +123,9 @@
         nextOptionText: nextOptionText,
         deleteText: deleteText,
         copyKeptText: copyKeptText,
+        templateLabel: templateLabel,
+        templateTip: templateTip,
+        templateText: templateText,
         thumbPhotoId: thumbPhotoId
     };
 });
@@ -489,6 +510,41 @@
         });
     }
 
+    // ---- Publish as a template / Stop sharing (officers) ----
+
+    function toggleTemplate(tr, btn, d) {
+        closeRow(false);
+        say(errorEl, '');
+        var on = !d.IsTemplate;
+        busy(btn, true, on ? 'Publishing…' : 'Stopping…');
+        Api.post('ImpPrintAjax/template', { design_id: d.DesignId, on: on ? 1 : 0 }).then(function (r) {
+            busy(btn, false);
+            d.IsTemplate = r.is_template === true;
+            btn.setAttribute('aria-pressed', d.IsTemplate ? 'true' : 'false');
+            btn.setAttribute('data-tip', DC.templateTip(d.IsTemplate));
+            var label = btn.querySelector('span');
+            if (label) label.textContent = DC.templateLabel(d.IsTemplate);
+            var main = tr.querySelector('.impp-dname-main');
+            var badge = tr.querySelector('.impp-dtemplate');
+            if (d.IsTemplate && !badge && main) {
+                badge = document.createElement('span');
+                badge.className = 'imp-badge imp-badge-wait impp-dtemplate';
+                badge.setAttribute('data-tip', 'Parks and groups below this one can start from a copy');
+                badge.innerHTML = '<i class="fas fa-layer-group" aria-hidden="true"></i>Template';
+                main.appendChild(badge);
+            } else if (!d.IsTemplate && badge) {
+                badge.parentNode.removeChild(badge);
+            }
+            if (dt) dt.row(tr).invalidate('dom');
+            say(statusEl, DC.templateText(d.IsTemplate, d.Name, C.scopeName, LEVEL));
+            btn.focus();
+        }, function (e) {
+            busy(btn, false);
+            say(errorEl, e.message);
+            btn.focus();
+        });
+    }
+
     // ---- events ----
 
     if (tableEl) {
@@ -510,6 +566,7 @@
             if (act === 'rename') startRename(tr, btn, d);
             else if (act === 'delete') startDelete(tr, btn, d);
             else if (act === 'duplicate') startDuplicate(tr, btn, d);
+            else if (act === 'template') toggleTemplate(tr, btn, d);
         });
         tableEl.addEventListener('keydown', function (e) {
             if (e.key !== 'Escape' || !open || !closest(e.target, 'tr.imp-child')) return;

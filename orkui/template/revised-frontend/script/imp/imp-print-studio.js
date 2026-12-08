@@ -28,6 +28,20 @@
  *    Share / Share now where the phone can share files; every file goes
  *    through ImpPrintExport.prepare(), then the printing instructions show.
  *
+ *    Second wave (print-design §9.11, §11.2; spec §5.5 SHOULD):
+ *    - A template opens as an unsaved copy (&template=, or a template from
+ *      above by &design=); the chooser links to them (#impp-templates).
+ *    - "See it photocopied" paints the preview through the copier curve
+ *      (ImpPrintPaint photocopy: true) and lists what turns gray on gray
+ *      (ImpPrintCore.photocopyFindings) in #impp-copy-notes.
+ *    - The download sheet: "Crop marks" for a Print-shop PDF (remembered in
+ *      localStorage 'imp.print.out'), and "Download for screens", one JPEG
+ *      1080 px wide (ImpPrintExport.screens) through the same prepare().
+ *    - "Make the matching post" writes the studio handoff (ImpHandoff,
+ *      from 'print', ImpPrintCore.toHandoff) once leaving is settled, then
+ *      ImpShell.go(ImpShell.url('image', {photo, event, from: 'print'})).
+ *      Shown only when Image Studio is shipped; it needs a photo.
+ *
  *    window.ImpPrint = {doc(), setDoc(doc), layout(), save(), exportFile(out),
  *                       lastExport(), slot(), designId(), rev(), photoIds(), title()}
  *    for seam tasks. rev() is the rev of the last save or load.
@@ -642,13 +656,14 @@
         var ref = photoRef();
         var fd = Paint.forDoc(S.doc,
             { photo: ref && S.photoImgId === ref.id ? S.photoImg : null, badge: S.badgeImg },
-            { scale: view.k, view: { x: 0, y: 0, w: T.w, h: T.h }, qr: 'draw', look: true, guides: S.guides });
+            { scale: view.k, view: { x: 0, y: 0, w: T.w, h: T.h }, qr: 'draw', look: true, guides: S.guides, photocopy: S.gray });
         Paint.paint(cctx, L, fd.assets, fd.opts);
         if (S.editing) placeEditor();
         if (S.popKey) placePop();
         els.canvas.setAttribute('aria-label', 'Flyer preview, ' + PC.PRODUCTS[g.product].label + ', ' + g.orient + ': ' + PC.words(L).join(' · '));
         syncPpi(L);
         syncPreflight(L);
+        syncCopyNotes(L);
         syncToolValues();
         scheduleSizes();
         stripSync();
@@ -712,6 +727,25 @@
         if (f.code === 'contrast_low') { openTool('color'); return; }
         if (f.code === 'event_changed') { openTool('details'); return; }
         openTool(TARGET_TOOL[f.target] || 'details');
+    });
+    // "See it photocopied": what a black-and-white copy loses, while the toggle is on.
+    var copyNotes = $('impp-copy-notes'), copyList = $('impp-copy-list'), lastCopyKey = '';
+    function syncCopyNotes(L) {
+        if (!copyNotes || !copyList) return;
+        var list = S.gray && typeof PC.photocopyFindings === 'function' ? PC.photocopyFindings(L) : [];
+        var key = S.gray ? JSON.stringify(list) : '';
+        if (key === lastCopyKey) return;
+        lastCopyKey = key;
+        copyNotes.hidden = !S.gray;
+        copyList.innerHTML = list.length
+            ? list.map(function (f) {
+                return '<li><button type="button" class="impp-copy-fix" data-copy-fix="1"><span>' + esc(f.message) + '</span>'
+                    + '<span class="impp-copy-act">Change the colors</span></button></li>';
+            }).join('')
+            : '<li class="impp-copy-ok"><i class="fas fa-circle-check" aria-hidden="true"></i><span>Every line of words stays readable on a copy.</span></li>';
+    }
+    if (copyList) copyList.addEventListener('click', function (ev) {
+        if (ev.target.closest('[data-copy-fix]')) openTool('color');
     });
     els.preflightBtn.addEventListener('click', function () {
         var open = els.preflight.hidden;
@@ -2149,7 +2183,7 @@
     $('impp-gray').addEventListener('click', function () {
         S.gray = !S.gray;
         this.setAttribute('aria-pressed', S.gray ? 'true' : 'false');
-        els.box.classList.toggle('is-gray', S.gray);
+        redraw();
     });
     $('impp-guides').addEventListener('click', function () {
         S.guides = !S.guides;
@@ -2363,6 +2397,7 @@
     var dl = {
         sheet: $('impp-dl'), btn: $('impp-download'), close: $('impp-dl-close'),
         nupRow: $('impp-dl-nup-row'), nup: $('impp-dl-nup'), nupText: $('impp-dl-nup-text'),
+        cropRow: $('impp-dl-crop-row'), crop: $('impp-dl-crop'), screens: $('impp-dl-screens'),
         pdf: $('impp-dl-pdf'), png: $('impp-dl-png'), share: $('impp-dl-share'), shareNow: $('impp-dl-share-now'),
         big: $('impp-dl-big'), bigText: $('impp-dl-big-text'), bigSave: $('impp-dl-big-save'), bigCancel: $('impp-dl-big-cancel'),
         progress: $('impp-dl-progress'), bar: $('impp-dl-bar'), status: $('impp-dl-status'),
@@ -2380,6 +2415,20 @@
         return r && r.value === 'shop' ? 'shop' : 'home';
     }
     function dlNup() { return dlMode() === 'home' && !dl.nupRow.hidden && dl.nup.checked; }
+    function dlCrop() { return dlMode() === 'shop' && !!dl.crop && !!dl.cropRow && !dl.cropRow.hidden && dl.crop.checked; }
+    // The last download choices (print-design §4): {cropMarks} in 'imp.print.out'.
+    function outPrefs() {
+        var ls = store();
+        try { var o = ls ? JSON.parse(ls.getItem('imp.print.out') || '{}') : {}; return isObj(o) ? o : {}; } catch (e) { return {}; }
+    }
+    function rememberOut(key, value) {
+        var ls = store();
+        if (!ls) return;
+        var o = outPrefs();
+        o[key] = value;
+        try { ls.setItem('imp.print.out', JSON.stringify(o)); } catch (e) { /* a nicety */ }
+    }
+    if (dl.crop) dl.crop.checked = outPrefs().cropMarks === true;
     function dlSay(text) { dl.status.textContent = text || ''; }
     function dlError(msg, fix) {
         DL.fix = fix || null;
@@ -2397,7 +2446,7 @@
     }
     function dlBusy(on) {
         DL.busy = on;
-        [dl.pdf, dl.png, dl.share].forEach(function (b) { b.disabled = on; });
+        [dl.pdf, dl.png, dl.share, dl.screens].forEach(function (b) { if (b) b.disabled = on; });
         dl.sheet.setAttribute('aria-busy', on ? 'true' : 'false');
         if (!on) dl.progress.hidden = true;
     }
@@ -2412,6 +2461,8 @@
             dl.nup.checked = true;
         }
         if (sheet) dl.nupText.textContent = sheet.count + ' to a ' + sheet.paperLabel + ' sheet, with cut lines';
+        if (dl.cropRow) dl.cropRow.hidden = home;
+        if (dl.screens) dl.screens.hidden = !Ex || typeof Ex.screens !== 'function';
         dl.png.hidden = !home;
         dl.share.hidden = !canShare || !!DL.share;
         dl.shareNow.hidden = !DL.share;
@@ -2460,21 +2511,27 @@
         };
     }
     /**
-     * One export: prepare (every check), then the PDF or the PNG.
-     * out: {format: 'pdf'|'png', mode, nup, maxBytes}. -> Promise<file>.
+     * One export: prepare (every check), then the PDF, the PNG or the JPEG
+     * for screens. out: {format: 'pdf'|'png'|'screens', mode, nup, cropMarks,
+     * maxBytes}. -> Promise<file>.
      */
     function exportFile(out) {
         out = isObj(out) ? out : {};
         if (!Ex) return Promise.reject(new Error("Print Studio couldn't make the file. Reload the page and try again."));
         if (!S.doc) return Promise.reject(new Error('There is no design to export.'));
         closeEditor(true);
-        var format = out.format === 'png' ? 'png' : 'pdf';
+        var format = out.format === 'png' || out.format === 'screens' ? out.format : 'pdf';
+        if (format === 'screens' && typeof Ex.screens !== 'function') return Promise.reject(new Error("Print Studio couldn't make the file. Reload the page and try again."));
         var job = null;
         return Ex.prepare(S.doc, exportCtx()).then(function (j) {
             job = j;
-            return format === 'png'
-                ? Ex.png(j, { mode: 'home' }, out.onProgress)
-                : Ex.pdf(j, { mode: out.mode === 'shop' ? 'shop' : 'home', nup: !!out.nup, maxBytes: out.maxBytes > 0 ? out.maxBytes : Ex.MAX_BYTES }, out.onProgress);
+            if (format === 'screens') return Ex.screens(j, out.onProgress);
+            if (format === 'png') return Ex.png(j, { mode: 'home' }, out.onProgress);
+            var shop = out.mode === 'shop';
+            return Ex.pdf(j, {
+                mode: shop ? 'shop' : 'home', nup: !shop && !!out.nup, cropMarks: shop && !!out.cropMarks,
+                maxBytes: out.maxBytes > 0 ? out.maxBytes : Ex.MAX_BYTES
+            }, out.onProgress);
         }).then(function (file) {
             Ex.release(job);
             file.json = job.json;
@@ -2503,8 +2560,11 @@
     // copy, the save nudge, and the shell's 'export' event.
     function delivered(file, how) {
         dlSay((how === 'share' ? 'Shared ' : 'Downloaded ') + file.name + ' (' + sizeText(file.bytes) + ').');
-        var lines = PC.instructions(S.doc, { mode: file.mode, nup: file.nup });
+        var lines = file.kind === 'jpeg'
+            ? ['This JPEG is ' + (file.width || 1080) + ' pixels wide, for a post, an email or a web page. It is not for printing: use the PDF for that.']
+            : PC.instructions(S.doc, { mode: file.mode, nup: file.nup });
         if (file.kind === 'png') lines = ['This PNG is ' + file.dpi + ' dpi at ' + PC.PRODUCTS[file.product].size + '.'].concat(lines);
+        if (file.kind === 'pdf' && file.cropMarks) lines = lines.concat(['The crop marks show the shop where to cut. They sit outside the bleed, so they are trimmed off.']);
         dl.steps.innerHTML = lines.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('');
         dl.caption.hidden = !file.credit;
         dl.captionText.value = file.credit ? Core.captionText(file.credit) : '';
@@ -2545,10 +2605,10 @@
         dl.big.hidden = true;
         DL.pending = null;
         var snapshot = JSON.stringify(S.doc);
-        var mode = format === 'png' ? 'home' : dlMode();
+        var mode = format === 'pdf' ? dlMode() : 'home';
         dlBusy(true);
         dlProgress({ done: 0, total: 1, text: 'Checking the design…' });
-        exportFile({ format: format, mode: mode, nup: format === 'pdf' && dlNup(), onProgress: dlProgress }).then(function (file) {
+        exportFile({ format: format, mode: mode, nup: format === 'pdf' && dlNup(), cropMarks: format === 'pdf' && dlCrop(), onProgress: dlProgress }).then(function (file) {
             dlBusy(false);
             file.json = snapshot;
             if (JSON.stringify(S.doc) !== snapshot) throw dlUserError('You changed the flyer while the file was being made. Choose Download again.');
@@ -2586,6 +2646,8 @@
         r.addEventListener('change', function () { dlStale(); dlSync(); });
     });
     dl.nup.addEventListener('change', dlStale);
+    if (dl.crop) dl.crop.addEventListener('change', function () { rememberOut('cropMarks', dl.crop.checked); dlStale(); });
+    if (dl.screens) dl.screens.addEventListener('click', function () { run('screens', false); });
     dl.pdf.addEventListener('click', function () { run('pdf', false); });
     dl.png.addEventListener('click', function () { run('png', false); });
     dl.share.addEventListener('click', function () { run('pdf', true); });
@@ -2729,6 +2791,44 @@
                 });
             });
         });
+    }
+
+    // ---- "Make the matching post" (Print to Image Studio; spec §7.5, print-design §11.2) ----
+    //
+    // The flyer's photo, focus, title, date, place, font, fill and look go to
+    // Image Studio in sessionStorage (ImpHandoff, from 'print'), written only
+    // once leaving is settled, so Stay leaves nothing behind. Without storage
+    // Image Studio still opens on the same photo and event. A post starts
+    // from a photo, so a flyer without one says so instead.
+
+    var matchBtn = $('impp-matching');
+    function imageUrl(query) {
+        if (!Shell || typeof Shell.url !== 'function') return '';
+        try { return String(Shell.url('image', query) || ''); } catch (e) { return ''; }
+    }
+    function sessionStore() { try { return root.sessionStorage || null; } catch (e) { return null; } }
+    function matchingPost() {
+        var H = root.ImpHandoff;
+        if (!S.doc || !H || typeof H.write !== 'function' || typeof PC.toHandoff !== 'function') return;
+        var ref = photoRef(), rec = photoRec();
+        if (!ref || !rec) {
+            status('A post starts from a photo. Choose one from the strip first.');
+            return;
+        }
+        var h = PC.toHandoff(S.doc, rec);
+        h.scope = SCOPE;
+        var url = imageUrl({ photo: ref.id, event: h.eventId || '', from: 'print' });
+        if (!url) return;
+        var asked = typeof Shell.confirmLeave === 'function' ? Shell.confirmLeave() : Promise.resolve(true);
+        asked.then(function (ok) {
+            if (!ok) return;
+            H.write(sessionStore(), h, Date.now());
+            Shell.go(url);   // leaving is settled: goes without asking again
+        });
+    }
+    if (matchBtn && root.ImpHandoff && imageUrl({})) {
+        matchBtn.hidden = false;
+        matchBtn.addEventListener('click', matchingPost);
     }
 
     // ---- for other modules' scripts (seam tasks) ----

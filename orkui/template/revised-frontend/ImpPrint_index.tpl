@@ -26,8 +26,19 @@
  * Data: the shell data of ImpPage::impGate() and $Print (Controller_ImpPrint:
  * Token, Level, Wordmark {Rank, Name}, QrEnv {PublicHost, IsTestServer},
  * Open {design, template, job, event, detail, photo, product, occ, from},
- * Jobs, Products, Layouts). Designs, events, park days, photos and QR codes
- * are read by the script through ImpPrintAjax.
+ * Jobs, Products, Layouts), and $Templates (ImpDesign::templatesFor without
+ * the docs: DesignId, Name, Job, Product, FromToken, FromName, Own) for the
+ * chooser's "Start from a template" row (#impp-templates): the templates
+ * from above first, each "From {name}", then the scope's own; each a link
+ * to &template={id}, which opens an unsaved copy. Designs, events, park
+ * days, photos and QR codes are read by the script through ImpPrintAjax.
+ *
+ * Second wave (print-design §9.11, §11.2; spec §5.5 SHOULD): "Make the
+ * matching post" (#impp-matching, under Download, shown by the script when
+ * Image Studio is shipped) hands the flyer to Image Studio; "See it
+ * photocopied" paints the preview as a copier would and lists what turns
+ * gray on gray (#impp-copy-notes); the download sheet adds "Crop marks"
+ * (Print shop only) and "Download for screens" (a 1080 px JPEG).
  *
  * window.ImpConfig = {uir, csrf, scope, scopeName, role, print: $Print,
  * plan: $PlanHandoff or null, fontsUrl, phoenix, uploadUrl, designsUrl}; every JSON emission
@@ -68,6 +79,13 @@ $ppUpload = UIR . 'Imp/upload/' . $ppToken;
 // The Planner's handoff (Model_ImpPrint::print_plan): an array only when the
 // page was opened for a plan item this viewer can attach to.
 $ppPlan = is_array($PlanHandoff ?? null) ? $PlanHandoff : null;
+$ppTemplates = is_array($Templates ?? null) ? array_values(array_filter($Templates, 'is_array')) : [];
+// The words ImpPrintCore uses for products (PRODUCTS[].label).
+$ppProducts = [
+    'letter' => 'Letter flyer', 'a4' => 'A4 flyer', 'tabloid' => 'Tabloid poster', 'a3' => 'A3 poster',
+    'half_letter' => 'Half-sheet handbill', 'quarter_letter' => 'Quarter-sheet handbill', 'a5' => 'A5 handbill',
+    'a6' => 'A6 handbill', 'card_us' => 'Pocket card', 'card_iso' => 'Pocket card',
+];
 
 $ppConfig = [
     'uir' => UIR,
@@ -134,6 +152,27 @@ $ppTools = [
                 </button>
 <?php endforeach; ?>
             </div>
+<?php if ($ppTemplates !== []): ?>
+            <section class="impp-templates" id="impp-templates" aria-labelledby="impp-templates-h">
+                <h3 class="impp-templates-h" id="impp-templates-h">Start from a template</h3>
+                <p class="impp-templates-line">A copy opens for you to change. The original stays as it is.</p>
+                <ul class="impp-tpl-list">
+<?php foreach ($ppTemplates as $ppT):
+    $ppTid = (int) ($ppT['DesignId'] ?? 0);
+    $ppTfrom = !empty($ppT['Own']) ? 'Ours' : 'From ' . (string) ($ppT['FromName'] ?? '');
+    $ppTsize = $ppProducts[(string) ($ppT['Product'] ?? '')] ?? '';
+    ?>
+                    <li class="impp-tpl<?= !empty($ppT['Own']) ? ' is-own' : '' ?>">
+                        <a class="impp-tpl-link" href="<?= $ppH(UIR . 'ImpPrint/index/' . $ppToken . '&template=' . $ppTid) ?>" data-template="<?= $ppTid ?>">
+                            <i class="fas fa-layer-group impp-tpl-icon" aria-hidden="true"></i>
+                            <span class="impp-tpl-name"><?= $ppH($ppT['Name'] ?? '') ?></span>
+                            <span class="impp-tpl-from"><?= $ppH($ppTfrom) ?><?= $ppTsize !== '' ? ' · ' . $ppH($ppTsize) : '' ?></span>
+                        </a>
+                    </li>
+<?php endforeach; ?>
+                </ul>
+            </section>
+<?php endif; ?>
 <?php if ($ppDesigns !== ''): ?>
             <p class="impp-chooser-more">
                 <a class="imp-btn imp-btn-secondary" href="<?= $ppH($ppDesigns) ?>" data-imp-guard><i class="fas fa-folder-open" aria-hidden="true"></i><span>Open a saved design</span></a>
@@ -174,6 +213,14 @@ $ppTools = [
                     <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm impp-preflight-btn" id="impp-preflight-btn" aria-expanded="false" aria-controls="impp-preflight"><i class="fas fa-list-check" aria-hidden="true"></i><span>Ready to print?</span><span class="impp-count" id="impp-preflight-count" hidden></span></button>
                     <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm" id="impp-gray" aria-pressed="false" data-tip="How the flyer looks on a black-and-white copier"><i class="fas fa-circle-half-stroke" aria-hidden="true"></i><span>See it photocopied</span></button>
                     <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm" id="impp-guides" aria-pressed="false" data-tip="Keep words and codes inside the blue line"><i class="fas fa-vector-square" aria-hidden="true"></i><span>Show trim and safe area</span></button>
+                </div>
+
+                <div class="imp-msg imp-msg-info impp-copy-notes" id="impp-copy-notes" role="status" aria-live="polite" hidden>
+                    <i class="fas fa-circle-half-stroke" aria-hidden="true"></i>
+                    <div class="impp-copy-body">
+                        <p class="impp-copy-h">This is how a black-and-white copier prints it.</p>
+                        <ul class="impp-copy-list" id="impp-copy-list"></ul>
+                    </div>
                 </div>
 
                 <section class="impp-preflight" id="impp-preflight" aria-labelledby="impp-preflight-h" hidden>
@@ -260,9 +307,14 @@ $ppTools = [
                             <input type="checkbox" id="impp-dl-nup">
                             <span id="impp-dl-nup-text">Several to a sheet, with cut lines</span>
                         </label>
+                        <label class="impp-choice impp-dl-crop" id="impp-dl-crop-row" hidden>
+                            <input type="checkbox" id="impp-dl-crop">
+                            <span><strong>Crop marks</strong><small>Thin lines past the corners that show the shop where to cut. Ask first: some shops add their own.</small></span>
+                        </label>
                         <div class="impp-dl-actions" id="impp-dl-actions">
                             <button type="button" class="imp-btn imp-btn-primary" id="impp-dl-pdf"><i class="fas fa-file-pdf" aria-hidden="true"></i><span>Download PDF</span></button>
                             <button type="button" class="imp-btn imp-btn-secondary" id="impp-dl-png"><i class="fas fa-file-image" aria-hidden="true"></i><span>Download PNG (300 dpi)</span></button>
+                            <button type="button" class="imp-btn imp-btn-secondary" id="impp-dl-screens" hidden><i class="fas fa-display" aria-hidden="true"></i><span>Download for screens (JPEG)</span></button>
                             <button type="button" class="imp-btn imp-btn-secondary" id="impp-dl-share" hidden><i class="fas fa-share-nodes" aria-hidden="true"></i><span>Share</span></button>
                             <button type="button" class="imp-btn imp-btn-primary" id="impp-dl-share-now" hidden><i class="fas fa-share-from-square" aria-hidden="true"></i><span>Share now</span></button>
                         </div>
@@ -315,6 +367,7 @@ $ppTools = [
                     <button type="button" class="imp-btn imp-btn-primary" id="impp-save"><i class="fas fa-floppy-disk" aria-hidden="true"></i><span>Save</span></button>
                     <button type="button" class="imp-btn imp-btn-secondary" id="impp-download" disabled aria-expanded="false" aria-controls="impp-dl" data-tip="A print-ready PDF, or a 300 dpi PNG"><i class="fas fa-download" aria-hidden="true"></i><span>Download</span></button>
                     <p class="impp-save-status" id="impp-save-status" role="status" aria-live="polite"></p>
+                    <button type="button" class="imp-btn imp-btn-secondary impp-matching" id="impp-matching" hidden data-tip="Opens Image Studio on this photo with this flyer's title, colors and look"><i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i><span>Make the matching post</span></button>
 <?php if ($ppPlan !== null): ?>
                     <div class="impp-plan" id="impp-plan" role="group" aria-label="Attach to plan">
                         <button type="button" class="imp-btn imp-btn-secondary" id="impp-plan-attach" disabled><i class="fas fa-paperclip" aria-hidden="true"></i><span>Attach to plan</span></button>

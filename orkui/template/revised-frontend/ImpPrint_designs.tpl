@@ -9,7 +9,14 @@
  * thumbnail <canvas> the script draws from the design's doc: nothing is
  * stored as an image), Made for (the linked event, else the job), Size,
  * Changed (human date, data-order the stored timestamp), By, and Actions:
- * Open, Duplicate, and Rename / Delete only where the row's Can allows them.
+ * Open, Duplicate, Rename / Delete only where the row's Can allows them, and
+ * for officers (Can.Template) "Publish as a template" / "Stop sharing as a
+ * template" (ImpPrintAjax/template; the Template badge follows).
+ *
+ * Below the table, "Templates from {name}": the templates the groups above
+ * share with this one ($Templates where Own is false, grouped by FromName),
+ * each with "Open a copy" (ImpPrint/index/{scope}&template={id}). Opening one
+ * never changes the original.
  *
  * Rename, Delete and Duplicate open an inline row under their row, filled by
  * imp-print-designs.js from the <template>s at the foot of the page:
@@ -22,7 +29,8 @@
  *
  * Data: the shell data of ImpPage::impGate() and $Designs (ImpDesign::listFor:
  * DesignId, Name, Job, Product, Layout, EventId, EventName, IsTemplate,
- * UpdatedAt, UpdatedBy, Rev, Doc, Can {Rename, Delete, Template}).
+ * UpdatedAt, UpdatedBy, Rev, Doc, Can {Rename, Delete, Template}) and
+ * $Templates (ImpDesign::templatesFor without the docs).
  *
  * window.ImpConfig = {uir, csrf, scope, scopeName, role, designs: $Designs,
  * makeUrl, fontsUrl, phoenix}; script-safe (JSON_HEX_TAG, invalid UTF-8
@@ -48,6 +56,16 @@ $pdToken = (string) ($pdScope['token'] ?? 'a');
 $pdRole = (string) ($ImpRole ?? 'member') === 'manager' ? 'manager' : 'member';
 $pdDesigns = is_array($Designs ?? null) ? array_values(array_filter($Designs, 'is_array')) : [];
 $pdMake = UIR . 'ImpPrint/index/' . $pdToken;
+$pdTemplates = is_array($Templates ?? null) ? array_values(array_filter($Templates, 'is_array')) : [];
+// The templates from above, grouped by the group that shares them, nearest first.
+$pdAbove = [];
+foreach ($pdTemplates as $pdT) {
+    if (!empty($pdT['Own'])) {
+        continue;
+    }
+    $pdAbove[(string) ($pdT['FromToken'] ?? '')]['name'] = (string) ($pdT['FromName'] ?? '');
+    $pdAbove[(string) ($pdT['FromToken'] ?? '')]['rows'][] = $pdT;
+}
 $pdPhoenix = defined('HTTP_ASSETS') ? (string) parse_url(HTTP_ASSETS . 'images/clippy_large.png', PHP_URL_PATH) : '';
 
 // The words ImpPrintCore uses for jobs and products (JOBS[].label, PRODUCTS[].label).
@@ -58,7 +76,7 @@ $pdJobs = [
 $pdProducts = [
     'letter' => 'Letter flyer', 'a4' => 'A4 flyer', 'tabloid' => 'Tabloid poster', 'a3' => 'A3 poster',
     'half_letter' => 'Half-sheet handbill', 'quarter_letter' => 'Quarter-sheet handbill', 'a5' => 'A5 handbill',
-    'a6' => 'A6 handbill', 'card_us' => 'Card (3.5 x 2 in)', 'card_iso' => 'Card (85 x 55 mm)',
+    'a6' => 'A6 handbill', 'card_us' => 'Pocket card (3.5 x 2 in)', 'card_iso' => 'Pocket card (85 x 55 mm)',
 ];
 /** 'Nov 30, 2026' from a stored timestamp; '' when it doesn't parse. */
 $pdDate = static function (string $ts): string {
@@ -148,6 +166,9 @@ $pdConfig = [
                                         <?php if (!empty($pdCan['Rename'])) : ?>
                                             <button type="button" class="imp-btn imp-btn-secondary" data-act="rename" aria-expanded="false" data-tip="Change the name"><i class="fas fa-i-cursor" aria-hidden="true"></i><span>Rename</span></button>
                                         <?php endif; ?>
+                                        <?php if (!empty($pdCan['Template'])) : $pdIsT = !empty($pdRow['IsTemplate']); ?>
+                                            <button type="button" class="imp-btn imp-btn-secondary" data-act="template" aria-pressed="<?= $pdIsT ? 'true' : 'false' ?>" data-tip="<?= $pdIsT ? 'Groups below this one stop seeing it. Copies they made stay theirs.' : 'Groups below this one can start from a copy. Only officers here can change it.' ?>"><i class="fas fa-layer-group" aria-hidden="true"></i><span><?= $pdIsT ? 'Stop sharing as a template' : 'Publish as a template' ?></span></button>
+                                        <?php endif; ?>
                                         <?php if (!empty($pdCan['Delete'])) : ?>
                                             <button type="button" class="imp-btn imp-btn-danger-quiet" data-act="delete" aria-expanded="false" data-tip="Remove it from this list"><i class="fas fa-trash-can" aria-hidden="true"></i><span>Delete</span></button>
                                         <?php endif; ?>
@@ -160,6 +181,33 @@ $pdConfig = [
                 </div>
             <?php endif; ?>
         </section>
+
+        <?php foreach ($pdAbove as $pdFromToken => $pdGroup) : ?>
+            <section class="imp-section impp-above" aria-labelledby="imppd-above-<?= $pdH($pdFromToken) ?>">
+                <div class="imp-section-head">
+                    <div>
+                        <h2 id="imppd-above-<?= $pdH($pdFromToken) ?>">Templates from <?= $pdH($pdGroup['name']) ?></h2>
+                        <p>Shared by <?= $pdH($pdGroup['name']) ?> for groups like yours. Open a copy to make it your own; the original stays as it is.</p>
+                    </div>
+                </div>
+                <ul class="impp-tpl-list impp-above-list">
+                    <?php foreach ($pdGroup['rows'] as $pdT) :
+                        $pdTid = (int) ($pdT['DesignId'] ?? 0);
+                        $pdTsize = $pdProducts[(string) ($pdT['Product'] ?? '')] ?? '';
+                        $pdTjob = $pdJobs[(string) ($pdT['Job'] ?? '')] ?? '';
+                        ?>
+                        <li class="impp-tpl">
+                            <span class="impp-tpl-main">
+                                <i class="fas fa-layer-group impp-tpl-icon" aria-hidden="true"></i>
+                                <span class="impp-tpl-name"><?= $pdH($pdT['Name'] ?? '') ?></span>
+                                <span class="impp-tpl-from"><?= $pdH(trim($pdTjob . ($pdTsize !== '' ? ' · ' . $pdTsize : ''), ' ·')) ?></span>
+                            </span>
+                            <a class="imp-btn imp-btn-secondary impp-tpl-open" href="<?= $pdH($pdMake . '&template=' . $pdTid) ?>" data-imp-guard><i class="fas fa-clone" aria-hidden="true"></i><span>Open a copy</span></a>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+            </section>
+        <?php endforeach; ?>
 
         <?php /* The inline rows the script fills ({name}, {date}); never shown as they are. */ ?>
         <template id="imppd-rename-tpl">

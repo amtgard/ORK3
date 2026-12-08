@@ -21,8 +21,11 @@ require_once __DIR__ . '/imp_db.php';
  * Scope predicate (Ruling P20): a park scope is d.park_id = :p; a
  * kingdom-level scope (Amtgard included) is d.kingdom_id = :k AND
  * d.park_id = 0; always module 'print'. A design is "open from" [k,p] when it
- * is active and belongs to [k,p]; Task 78 widens that to an enabled
- * ancestor's template (openFrom()).
+ * is active and either belongs to [k,p] or is a template (is_template = 1)
+ * of one of [k,p]'s ancestors (ImpAccess::ancestors) that has IMP on
+ * (openFrom()). Templates flow down, never sideways or up: an ancestor's
+ * template opens below as an unsaved copy (IsCopy, Can.Save false) and
+ * save() never writes a row outside the scope it is called for.
  */
 class ImpDesign
 {
@@ -44,6 +47,7 @@ class ImpDesign
     private const E_FOUND = 'That design could not be found.';
     private const E_TEMPLATE = 'Only officers can change a template.';
     private const E_OWNER = 'Only the person who made this design or an officer can do that.';
+    private const E_PUBLISH = 'Only officers can publish a template.';
     private const E_SAVE = "The design couldn't be saved. Please try again.";
 
     /** Snapshot keys compared on reopen, in the order changes are listed. */
@@ -291,6 +295,77 @@ class ImpDesign
         return $this->ok(['Designs' => $out]);
     }
 
+    /**
+     * Templates open from [k,p]: the enabled ancestors' (nearest ancestor
+     * first), then the scope's own; newest first within a scope, at most
+     * LIST_LIMIT in all. Payload Templates: list of [DesignId, Name, Job,
+     * Product, Layout, Doc, FromToken, FromName, Own]. One query for the rows.
+     */
+    public function templatesFor(int $k, int $p): array
+    {
+        $gate = $this->gate($k, $p);
+        if ($gate !== null) {
+            return $gate;
+        }
+        // Rung 0 is [k,p] itself; the others count only with IMP on there.
+        $rungs = [];
+        foreach (Ork3::$Lib->impaccess->ancestors($k, $p) as $i => [$ak, $ap]) {
+            if ($i === 0 || Ork3::$Lib->impaccess->isEnabled((int) $ak, (int) $ap)) {
+                $rungs[] = [(int) $ak, (int) $ap];
+            }
+        }
+        $where = [];
+        $bind = ['module' => self::MODULE_PRINT];
+        foreach ($rungs as $i => [$ak, $ap]) {
+            if ($ap > 0) {
+                $where[] = "d.park_id = :p{$i}";
+                $bind['p' . $i] = $ap;
+            } else {
+                $where[] = "(d.kingdom_id = :k{$i} AND d.park_id = 0)";
+                $bind['k' . $i] = $ak;
+            }
+        }
+        $px = DB_PREFIX;
+        $rows = $this->rows(
+            "SELECT d.imp_design_id, d.kingdom_id, d.park_id, d.name, d.job, d.product, d.layout, d.doc, d.updated_at
+               FROM {$px}imp_design d
+              WHERE (" . implode(' OR ', $where) . ") AND d.module = :module AND d.status = 'active' AND d.is_template = 1
+              ORDER BY d.updated_at DESC, d.imp_design_id DESC",
+            $bind
+        );
+        // Rung order: the ancestors nearest first, then the scope's own.
+        $order = [];
+        $names = [];
+        $n = count($rungs);
+        foreach ($rungs as $i => [$ak, $ap]) {
+            $token = ImpAccess::scopeToken($ak, $ap);
+            $order[$token] = $i === 0 ? $n : $i;
+            $scope = Ork3::$Lib->impaccess->resolveScope($token);
+            $names[$token] = $scope === null ? '' : (string) $scope['name'];
+        }
+        $byRung = [];
+        foreach ($rows as $r) {
+            $token = ImpAccess::scopeToken((int) $r['kingdom_id'], (int) $r['park_id']);
+            if (!isset($order[$token])) {
+                continue;   // a park row of a kingdom-level rung: not this scope's
+            }
+            $byRung[$order[$token]][] = [
+                'DesignId' => (int) $r['imp_design_id'],
+                'Name' => (string) $r['name'],
+                'Job' => (string) $r['job'],
+                'Product' => (string) $r['product'],
+                'Layout' => (string) $r['layout'],
+                'Doc' => self::decode((string) $r['doc']),
+                'FromToken' => $token,
+                'FromName' => $names[$token],
+                'Own' => $order[$token] === $n,
+            ];
+        }
+        ksort($byRung);
+        $out = $byRung === [] ? [] : array_merge(...array_values($byRung));
+        return $this->ok(['Templates' => array_slice($out, 0, self::LIST_LIMIT)]);
+    }
+
     // -----------------------------------------------------------------------
     // Rename, delete, duplicate
     // -----------------------------------------------------------------------
@@ -352,6 +427,40 @@ class ImpDesign
         }
         $this->audit('designDelete', ['imp_design_id' => $designId], 'imp_design', $designId, ['status' => 'active'], ['status' => 'deleted']);
         return $this->ok();
+    }
+
+    /**
+     * Publish ($on) or stop sharing a design as a template for its scope and
+     * the scopes below it. Managers of the design's own scope only (IMP on
+     * there). Not an edit: rev and updated_at are left alone, so an editor
+     * open on the design does not conflict. Audited. Payload IsTemplate.
+     */
+    public function setTemplate(int $designId, bool $on): array
+    {
+        $r = $this->activeDesign($designId);
+        if ($r === null) {
+            return $this->fail(self::E_FOUND);
+        }
+        $dk = (int) $r['kingdom_id'];
+        $dp = (int) $r['park_id'];
+        $gate = $this->gate($dk, $dp);
+        if ($gate !== null) {
+            return $gate;
+        }
+        if (!Ork3::$Lib->impaccess->isManager($this->actor, $dk, $dp)) {
+            return $this->denied(self::E_PUBLISH);
+        }
+        $was = (int) $r['is_template'] === 1;
+        if ($was !== $on) {
+            if (!$this->exec(
+                'UPDATE ' . DB_PREFIX . 'imp_design SET is_template = :on WHERE imp_design_id = :id',
+                ['on' => $on ? 1 : 0, 'id' => $designId]
+            )) {
+                return $this->fail("The template couldn't be changed. Please try again.");
+            }
+            $this->audit('designTemplate', ['imp_design_id' => $designId], 'imp_design', $designId, ['is_template' => $was ? 1 : 0], ['is_template' => $on ? 1 : 0]);
+        }
+        return $this->ok(['IsTemplate' => $on]);
     }
 
     /**
@@ -540,10 +649,29 @@ class ImpDesign
         return $p > 0 ? (int) $r['park_id'] === $p : ((int) $r['kingdom_id'] === $k && (int) $r['park_id'] === 0);
     }
 
-    /** Is the design open from [k,p]: active and belonging to [k,p]? (Task 78 adds an enabled ancestor's template.) */
+    /**
+     * Is the design open from [k,p]? Active, and either it belongs to [k,p],
+     * or it is a template of one of [k,p]'s ancestors (not [k,p] itself) that
+     * has IMP on.
+     */
     private function openFrom(array $r, int $k, int $p): bool
     {
-        return (string) $r['status'] === 'active' && $this->ownedBy($r, $k, $p);
+        if ((string) $r['status'] !== 'active') {
+            return false;
+        }
+        if ($this->ownedBy($r, $k, $p)) {
+            return true;
+        }
+        if ((int) $r['is_template'] !== 1 || (string) $r['module'] !== self::MODULE_PRINT) {
+            return false;
+        }
+        $access = Ork3::$Lib->impaccess;
+        foreach (array_slice($access->ancestors($k, $p), 1) as [$ak, $ap]) {
+            if ($this->ownedBy($r, (int) $ak, (int) $ap)) {
+                return $access->isEnabled((int) $ak, (int) $ap);
+            }
+        }
+        return false;
     }
 
     /** @return array<string, mixed>|null */

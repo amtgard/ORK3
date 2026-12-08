@@ -89,6 +89,55 @@ html[data-theme="dark"] .impp-notice-x:hover { background: rgba(255, 255, 255, 0
 .impp-draft-text { flex: 1 1 auto; margin: 0; }
 .impp-draft-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 
+/* "Start from a template" (the chooser) and "Templates from {name}" (Designs). */
+.impp-templates { margin: 20px 0 0; }
+.impp-templates-h {
+    margin: 0 0 4px;
+    color: var(--ork-text);
+    font-size: 16px;
+    font-weight: 700;
+}
+.impp-templates-line { margin: 0 0 10px; font-size: 13px; color: var(--ork-text-secondary); }
+.impp-tpl-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.impp-tpl { min-width: 0; }
+.impp-tpl-link,
+.impp-tpl-main {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr);
+    grid-template-areas: "icon name" "icon from";
+    align-items: center;
+    column-gap: 10px;
+    row-gap: 2px;
+    min-width: 0;
+}
+.imp-root a.impp-tpl-link {
+    min-height: 44px;
+    box-sizing: border-box;
+    padding: 10px 12px;
+    border: 1px solid var(--rp-border);
+    border-radius: 8px;
+    background: var(--ork-card-bg);
+    color: var(--ork-text);
+    text-decoration: none;
+    transition: border-color 0.15s, box-shadow 0.15s;
+}
+.imp-root a.impp-tpl-link:hover { border-color: var(--rp-border-strong); box-shadow: var(--ork-shadow-card-hover); }
+.imp-root a.impp-tpl-link:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: 2px; }
+/* The global dark `a:hover` tint (orkui.css) would recolour the card's words. */
+html[data-theme="dark"] .imp-root a.impp-tpl-link,
+html[data-theme="dark"] .imp-root a.impp-tpl-link:hover { color: var(--ork-text); }
+.impp-tpl-icon { grid-area: icon; color: var(--ork-badge-blue-text); font-size: 16px; text-align: center; }
+.impp-tpl-name { grid-area: name; font-size: 14px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.impp-tpl-from { grid-area: from; font-size: 12px; line-height: 1.4; color: var(--ork-text-secondary); }
+.impp-tpl.is-own .impp-tpl-icon { color: var(--ork-text-muted); }
+
 /* ── The studio ──────────────────────────────────────────── */
 
 .impp-studio[hidden] { display: none; }
@@ -148,6 +197,37 @@ html[data-theme="dark"] .impp-notice-x:hover { background: rgba(255, 255, 255, 0
 .impp-flight-block .impp-flight-btn i { color: var(--ork-badge-red-text); }
 .impp-flight-warn .impp-flight-btn i { color: var(--ork-badge-orange-text); }
 
+/* "See it photocopied": what a black-and-white copy loses. */
+.impp-copy-notes { align-items: flex-start; margin: 0; }
+.impp-copy-notes[hidden] { display: none; }
+.impp-copy-notes > i { margin-top: 3px; }
+.impp-copy-body { flex: 1 1 auto; min-width: 0; }
+.impp-copy-h { margin: 0 0 4px; font-weight: 600; }
+.impp-copy-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.impp-copy-ok { display: flex; gap: 8px; align-items: center; font-size: 13px; }
+.impp-copy-fix {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 10px;
+    width: 100%;
+    min-height: 36px;
+    padding: 4px 6px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 13px;
+    line-height: 1.45;
+    text-align: left;
+    cursor: pointer;
+}
+.impp-copy-fix:hover { background: rgba(0, 0, 0, 0.05); }
+html[data-theme="dark"] .impp-copy-fix:hover { background: rgba(255, 255, 255, 0.08); }
+.impp-copy-fix:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: 1px; }
+.impp-copy-act { font-weight: 600; text-decoration: underline; }
+
 .impp-conflict { align-items: center; margin: 0; }
 .impp-conflict-text { flex: 1 1 auto; margin: 0; }
 .impp-conflict-actions { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -174,8 +254,6 @@ html[data-theme="dark"] .impp-notice-x:hover { background: rgba(255, 255, 255, 0
 html[data-theme="dark"] .impp-canvas { box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5), 0 6px 18px rgba(0, 0, 0, 0.45); }
 .impp-canvas:focus-visible { outline: 3px solid var(--imp-focus); outline-offset: 3px; }
 .impp-canvas.is-dragging { cursor: grabbing; }
-/* "See it photocopied": the preview only, never the files. */
-.impp-canvas-box.is-gray .impp-canvas { filter: grayscale(1) contrast(1.08); }
 .impp-canvas-hint { margin: 0; max-width: 60ch; font-size: 12px; line-height: 1.5; color: var(--ork-text-muted); text-align: center; }
 
 .impp-editor {
@@ -383,6 +461,7 @@ html[data-theme="dark"] .impp-canvas { box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5),
 .impp-exports #impp-save[hidden] { display: none; }
 .impp-save-status { margin: 0; min-height: 0; font-size: 12px; line-height: 1.45; color: var(--ork-text-secondary); }
 .impp-save-status:empty { display: none; }
+.impp-exports .impp-matching[hidden] { display: none; }
 
 /* ── The download sheet (#impp-dl) ───────────────────────── */
 /* In the toolbar's foot above Save and Download; a full-width sheet on a phone. */
@@ -424,7 +503,12 @@ html[data-theme="dark"] .impp-canvas { box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5),
 .impp-dl-mode input { margin-top: 2px; }
 .impp-dl-mode strong { display: block; font-weight: 600; color: var(--ork-text); }
 .impp-dl-mode small { display: block; font-size: 12px; color: var(--ork-text-secondary); }
-.impp-dl-nup[hidden] { display: none; }
+.impp-dl-nup[hidden],
+.impp-dl-crop[hidden] { display: none; }
+.impp-dl-crop { align-items: flex-start; padding-top: 6px; padding-bottom: 6px; }
+.impp-dl-crop input { margin-top: 2px; }
+.impp-dl-crop strong { display: block; font-weight: 600; color: var(--ork-text); }
+.impp-dl-crop small { display: block; font-size: 12px; color: var(--ork-text-secondary); }
 .impp-dl-actions { display: flex; flex-direction: column; gap: 6px; }
 .impp-exports .impp-dl .imp-btn { flex: 0 0 auto; width: 100%; }
 .impp-exports .impp-dl .imp-btn-sm { width: auto; }
@@ -523,10 +607,12 @@ html[data-theme="dark"] .impp-dl .impp-dl-done-h {
     .impp-exports .impp-dl .imp-btn { min-height: 44px; }
     .impp-exports .impp-dl .imp-btn-sm { min-height: 44px; }
     .impp-dl-caption-row .imp-input { min-height: 44px; font-size: 16px; }
+    .impp-copy-fix { min-height: 44px; }
 }
 
 @media (max-width: 600px) {
     .impp-jobs { grid-template-columns: minmax(0, 1fr); }
+    .impp-tpl-list { grid-template-columns: minmax(0, 1fr); }
     .impp-row2 { grid-template-columns: minmax(0, 1fr); }
     .impp-chooser-h { font-size: 18px; }
     .impp-notice, .impp-draft, .impp-conflict { flex-wrap: wrap; }
@@ -609,6 +695,22 @@ html[data-theme="dark"] .imp-root a.impp-dname-text { color: var(--ork-text); }
     font-weight: 600;
 }
 .impp-dnext { margin: 0 0 4px; font-weight: 400; }
+
+/* "Templates from {name}": one card per template with Open a copy. */
+.impp-above-list .impp-tpl {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    padding: 10px 12px;
+    border: 1px solid var(--rp-border);
+    border-radius: 8px;
+    background: var(--ork-card-bg);
+    color: var(--ork-text);
+}
+.impp-above-list .impp-tpl-main { flex: 1 1 160px; }
+.impp-tpl-open { flex: 0 0 auto; white-space: nowrap; }
 .impp-dnext span { color: inherit; }
 
 @media (max-width: 600px) {
@@ -620,6 +722,7 @@ html[data-theme="dark"] .imp-root a.impp-dname-text { color: var(--ork-text); }
     .imp-root a.impp-dname-text { display: inline-flex; align-items: center; min-height: 44px; }
     .impp-drename .imp-input { max-width: none; font-size: 16px; }   /* 16px: no zoom-on-focus in iOS Safari */
     .impp-dform .imp-form-actions .imp-btn { flex: 1 1 calc(50% - 4px); justify-content: center; }
+    .impp-tpl-open { flex: 1 1 100%; justify-content: center; min-height: 44px; }
     /* On a phone the tip would cover the next card; the button's words already say it. */
     #imppd-root .impp-dactions [data-tip]:hover::after { content: none; }
 }
