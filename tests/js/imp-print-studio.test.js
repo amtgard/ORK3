@@ -99,6 +99,21 @@ test('draft records round-trip and refuse junk', () => {
   assert.equal(C.readDraft(null), null);
 });
 
+test('restoreRev keeps a restored draft on the rev it was based on, so a newer save still conflicts', () => {
+  // A's draft was based on rev 3; B saved since, so the server is at 4: Save must post 3.
+  assert.equal(C.restoreRev(3, 4), 3);
+  // Nothing saved since the draft: the server rev stands.
+  assert.equal(C.restoreRev(4, 4), 4);
+  // An old draft with no rev, or junk, never lowers the rev.
+  assert.equal(C.restoreRev(0, 4), 4);
+  assert.equal(C.restoreRev(undefined, 4), 4);
+  assert.equal(C.restoreRev('x', 4), 4);
+  assert.equal(C.restoreRev(-2, 4), 4);
+  // A draft rev ahead of the server (not expected) never raises it.
+  assert.equal(C.restoreRev(7, 4), 4);
+  assert.equal(C.restoreRev('2', '5'), 2);
+});
+
 test('qrTarget turns the doc QR into the server target, or null for no code', () => {
   assert.equal(C.qrTarget({ kind: 'none' }), null);
   assert.deepEqual(C.qrTarget({ kind: 'event', eventId: 5, url: '', vcard: {} }), { kind: 'event', event_id: 5 });

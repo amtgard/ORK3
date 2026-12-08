@@ -182,6 +182,19 @@
         if (!isObj(o) || !isObj(o.doc)) return null;
         return draftRecord(o.doc, o.designId, o.rev, o.name, o.at);
     }
+    /**
+     * The rev a restored draft saves against. A draft keeps the rev its work
+     * started from; when the design was saved again since (draftRev below
+     * serverRev) the editor goes back to the draft's rev, so the next Save
+     * gets the server's conflict answer instead of quietly overwriting the
+     * newer save. A draft with no rev, or one ahead of the server, never
+     * moves it.
+     */
+    function restoreRev(draftRev, serverRev) {
+        var d = Math.floor(+draftRev || 0);
+        var s = Math.max(0, Math.floor(+serverRev || 0));
+        return d > 0 && d < s ? d : s;
+    }
 
     /**
      * What the draft timer does with the stored draft (print-design §8.8, P13):
@@ -342,6 +355,7 @@
         sameDoc: sameDoc,
         draftRecord: draftRecord,
         readDraft: readDraft,
+        restoreRev: restoreRev,
         draftStep: draftStep,
         opensAsCopy: opensAsCopy,
         qrTarget: qrTarget,
@@ -2187,12 +2201,20 @@
             else {
                 var draft = readStoredDraft(design.id);
                 if (draft && !SC.sameDoc(PC.normalizeDoc(draft.doc), S.doc)) {
-                    offerDraft(design.id, 'You have unsaved changes to this design from ' + draftWhen(draft) + '.', function () {
+                    // The draft keeps the rev it started from: when someone saved
+                    // since, the restore goes back to that rev so Save shows the
+                    // conflict bar instead of overwriting their save.
+                    var draftRev = SC.restoreRev(draft.rev, design.rev);
+                    var savedSince = draftRev !== design.rev;
+                    offerDraft(design.id, 'You have unsaved changes to this design from ' + draftWhen(draft) + '.'
+                        + (savedSince ? ' This design was saved again since then.' : ''), function () {
                         // Like the other restores: load the draft's photo records (a photo
                         // picked after the save isn't in r.photos) and take out any that
                         // can no longer be placed.
                         reconcileDraft(draft).then(function (gone) {
                             setDoc(draft.doc, true);
+                            // Only while this is still the design the draft belongs to.
+                            if (S.design && S.design.id === design.id && S.design.rev === design.rev) S.design.rev = draftRev;
                             if (gone.length) notice('dropped', SC.droppedText(gone), 'warning');
                         });
                     });
