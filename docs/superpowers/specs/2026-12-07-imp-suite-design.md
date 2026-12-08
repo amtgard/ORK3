@@ -1,6 +1,6 @@
 # IMP suite — consolidated design spec
 
-Date: 2026-12-07. Branch: `feature/imp-suite` (from `feature/marketing-platform` @ 7515e73e5). Status: design, ready for planning.
+Date: 2026-12-07. Branch: `feature/imp-suite` (from `feature/marketing-platform` @ 7515e73e5). Status: design, revised after the plan-quality, architecture and marketing reviews (2026-12-08; Rulings R40–R56 and the reworded R22 and R23).
 
 IMP is the Integrated Marketing Platform. Today it is one module: a photo library and a post studio. This spec turns it into a suite of six sub-modules behind one frame, and adds four new sub-modules.
 
@@ -82,7 +82,7 @@ Rules:
 `Imp/home/{s}` is a to-do list, not a dashboard. It is rendered on the server from one `ImpSuite::hub()` call. Blocks, in order, each omitted when empty:
 
 1. Needs-you strip (managers with waiting items).
-2. **This week**: Planner items for today plus six days, with an Overdue group first. Each row has one next action (Make the image, Make the flyer, Add the press letter, Mark posted, or Open). Until the Planner is shipped this block is **Coming up**: the scope's next events, each with "Make a post".
+2. **This week**: Planner items for today plus six days, with an Overdue group first. Each row has one next action (Make the image, Make the flyer, Add the press letter, Post now, or Open). **Post now** opens the item's post-now kit and is the action for a Ready or Scheduled post that is due today or past due. Only a row in the Overdue group also carries a small second control, "Did this go out? Mark posted". Marking posted is the record after posting, never a row's primary action (Ruling R42). Until the Planner is shipped this block is **Coming up**: the scope's next events, each with "Make a post".
 3. Quick actions, at most six, only for shipped modules: Make a post, Make a flyer, Upload photos, Plan something, Get our logo & colors, Press kit.
 4. **Needs you** (managers): every item waiting on a manager across the suite.
 5. Your reports (takedown outcomes not yet acknowledged), Team review nudge, Getting-started checklist, Events with nothing planned, From your kingdom, Our brand, Recently made.
@@ -139,7 +139,9 @@ Each new sub-module has its own files and does not add actions to `controller.Im
 | Test fixture | `ImpPlanFixture` | `ImpPrintFixture` | `ImpPressFixture` | `ImpBrandFixture` |
 
 - SQL stays in the lib. Controllers and templates call models only. A module's own model is a model, so this keeps `orkui/model` as the only membrane (Ruling R2).
-- Every page controller uses the shell's `trait ImpPage` (`impBoot`, `impGate`, `impLanding`, `impContext`, `impDeny`, `impUid`). Every Ajax controller uses `trait ImpAjaxBase`. No module writes its own gate.
+- Every page controller uses the shell's `trait ImpPage` (`impBoot`, `impGate`, `impLanding`, `impContext`, `impDeny`, `impUid`). Every Ajax controller uses `trait ImpAjaxBase`. No module writes its own gate. Every method of both traits is `protected`: the router calls any public controller method as an action, so a public helper would be a route (Ruling R55).
+- **Module models are closed.** `Model::__call` forwards an unknown method to a fresh, actor-less lib instance whenever `class.{Name}.php` exists, which is true for `ImpBrand`, `ImpPrint`, `ImpPress` and `ImpPlan`. Each `Model_ImpX` therefore overrides `__call` to throw `BadMethodCallException` and reaches its lib only through the `Ork3::$Lib` singleton after `setActor()`, as `Model_Imp` does (Ruling R55).
+- **JSON inside `<script>`.** Every page config is printed with `json_encode($x, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE)`, the existing `Imp_studio.tpl` pattern. Text a member typed (a title, a caption, a campaign name) can then neither close the script element nor turn the config into `false` (Ruling R47).
 - Every scoped page route takes the scope token as its one route segment. Everything else is a query parameter.
 - Ajax responses are `{status: 0|1|3|5, …}` with lowercase keys. CSRF is the one session token from `Model_Imp::csrf_token()`, sent as `X-CSRF-Token`. A module's script calls its own controller with `ImpApi.post('ImpPlanAjax/itemsave', fields)`: an action that contains `/` is a full route.
 - Sub-modules do not edit `class.ImpSuite.php`, `Imp_header.tpl`, `imp-shell*.js`, `imp.css` or `tests/Support/ImpOrgFixture.php`. Shared files that several modules must touch are listed in section 10 and are edited one task at a time.
@@ -156,7 +158,9 @@ public const SUITE_PAGES  = [                           // top-level pages; the 
 ];
 ```
 
-The shell calls the optional instance methods below through `ImpSuite::ask()`, which catches every `Throwable`, logs it and treats the answer as "nothing". A module bug shows as a missing block, never as a broken page. Each method checks the actor's access to the scope itself, runs at most two indexed queries, and returns route strings without `UIR`.
+A page row may carry `'nav' => false`. Such a **hidden page** is reachable through `ImpSuite::route($key, $token, $query, $page)` but is never listed in the nav, the sub-nav or the page's `Urls` map, and a scope switch on it goes to the module's first page. It is how one module links to another module's editor without hardcoding its URL. The Press Kit declares its editor this way (`'edit' => [..., 'route' => 'ImpPress/edit', 'nav' => false]`, Ruling R41).
+
+The shell calls the optional instance methods below through `ImpSuite::ask()`, which catches every `Throwable`, logs it and treats the answer as "nothing". A module bug shows as a missing block, never as a broken page. Each method checks the actor's access to the scope itself, runs at most two indexed queries, and returns route strings without `UIR`. Providers are shared `Ork3::$Lib` singletons, so `ask()` and the park-transfer hooks set the provider's actor for the call and restore the previous one afterwards (Ruling R55).
 
 | Method | Implemented by | Returns | Used for |
 |---|---|---|---|
@@ -165,10 +169,11 @@ The shell calls the optional instance methods below through `ImpSuite::ask()`, w
 | `suiteRecent(int $k, int $p, int $limit): array` | Print Studio, Planner | `[{Title, UpdatedAt, Route}]` | hub Recently made |
 | `suiteCalendarEntries(int $k, int $p, string $from, string $to): array` | Press Kit | `[{Date, Time, Title, Route, Icon, Kind}]` | read-only chips on the Planner calendar |
 | `suiteProfileLinks(int $k, int $p, int $uid): array` | Brand, Press Kit | `[{Label, Icon, Route}]` | Kingdom and Park profile links |
-| `suitePhotoStatus(int $photoId, string $status): void` | Planner | — | push side of takedown propagation (section 7.8) |
+| `suitePhotoStatus(int $photoId, string $status): void` | Planner; Press Kit (second wave, with publish from a design) | — | push side of takedown propagation (section 7.8) |
 | `suiteParkRows(int $parkId, int $newKingdomId): int` and `suiteParkTransferred(int $parkId, int $newKingdomId): bool` | all four | row count; success | park transfer (section 7.9; not called through `ask()`) |
-| `suiteNavCount`, `suiteWeek`, `suiteMarkPosted`, `suitePlannedEventIds`, `suiteContext`, `suiteSharedDown` | Planner | as `shell-design.md` section 9.2 | hub, nav count, context chip |
+| `suiteNavCount`, `suiteWeek`, `suiteMarkPosted`, `suitePlannedEventIds`, `suiteContext`, `suiteSharedDown` | Planner | as `shell-design.md` section 9.2, except `suiteWeek` rows: `Next` is `make_image`, `make_flyer`, `add_press`, `post_now` or `open` (never `mark_posted`), and each row adds `MarkPosted` (bool) and `KitRoute` (the item's post-now kit) | hub, nav count, context chip |
 | `resolve(int $k, int $p, string $audience): array` | Brand | envelope with `Brand` (section 7.3) | header, hub, every consumer |
+| `pressView(int $k, int $p): array` and `ownFacts(int $k, int $p): array` | Brand | the two actor-free reads of section 7.3 | the Press Kit only (`ImpPressBrand`, `ImpPressKit`); not offered by any model or Ajax action |
 
 ### 4.3 Shared front-end code, and what happens to `imp-core.js`
 
@@ -180,7 +185,7 @@ The shell calls the optional instance methods below through `ImpSuite::ask()`, w
 |---|---|---|---|
 | `imp-core.js` | Image Studio | Pure layout, text fitting, color, looks, crop, zip, credit | Not refactored. One additive change is allowed in this effort: export the existing `fitCredit` function. Every existing export keeps its name, arguments and results. The eight existing suites must pass unedited after every task. |
 | `imp-studio.js` | Image Studio | The post studio page | Its drawing code stays where it is. Two things move out verbatim: the font registry and loaders (to `imp-fonts.js`) and the pixel pass of `keyWhiteGround` (to `ImpBrandCore.keyWhite`; the studio keeps its canvas wrapper). |
-| `imp-fonts.js` (new) | shared | `ImpFonts`: the one font registry (`FONTS`, `GROUPS`, `byKey`, `css`, `creditWeight`, `load`, `state`), each face also carrying `brandable` and `source` | The registry part is pure and node-testable; the loaders need a browser. `ImpBrandCore.FONTS`, `FONT_GROUPS` and `fontByKey` are aliases that read `ImpFonts`. |
+| `imp-fonts.js` (new) | shared | `ImpFonts`: the one font registry (`FONTS`, `GROUPS`, `byKey`, `css`, `creditWeight`, `load`, `state`, and `STATE`, the live load-state map that the studio keeps reading as `fontState`), each face also carrying `brandable` and `source` | The registry part is pure and node-testable; the loaders need a browser. `ImpBrandCore.FONTS`, `FONT_GROUPS` and `fontByKey` are aliases that read `ImpFonts`. |
 | `imp-print-core.js` (new) | Print Studio | `ImpPrintCore`: products, physical-unit type floors, layouts as pure functions returning a display list, preflight, QR geometry | Composes `ImpCore` exports (`fitText`, `fitBox`, `graphemes`, `contrastRatio`, `readableText`, `toneStops`, `applyLook`, `extractPalette`, `initialCrop`, `createHistory`, `altText`, `crc32`, `creditLine`, `fitCredit` and others). Never edits them. |
 | `imp-print-paint.js`, `imp-print-export.js` (new) | Print Studio | Draw a display list; render in strips; write PDF, PNG and screen JPEG | — |
 | `imp-pdf.js` (new) | Print Studio, used by Brand | `ImpPdf`: the suite's only PDF writer. Browser-side, pure, node-tested. Places JPEG and lossless images, filled rectangles and lines; sets TrimBox, BleedBox and document info. Text is rasterized at 300 dpi. | There is no PHP PDF writer. |
@@ -191,10 +196,11 @@ Why this is safe for Image Studio: a flyer and a post share colors, fonts, looks
 ### 4.4 Other shared pieces
 
 - **QR codes.** One lib class, `ImpPrintQr`, wraps `system/lib/phpqrcode`, returns the module matrix (`Size`, `Rows`, error correction Q) and owns every rule about what a code may point to (public routes only, no draft events, warning on a non-production host). The browser draws the matrix as vector rectangles. Brand's brand sheet gets its matrix from the same class.
-- **Public URLs.** `ImpSuite::publicUrl(string $route)` builds every URL that is printed, encoded in a QR code or shown as a public link. It uses the config constant `IMP_PUBLIC_URL` when defined, else `HTTP_UI_REMOTE`.
+- **Public URLs.** `ImpSuite::publicUrl(string $route)` builds every URL that is printed, encoded in a QR code, shown as a public link, or stored for another person (bell notices, calendar-feed links). It uses the config constant `IMP_PUBLIC_URL` when defined. Otherwise it falls back to `HTTP_UI_REMOTE`, with a leading `http://` rewritten to `https://` when the host is a production host (`ImpSuite::PRODUCTION_HOSTS`). `HTTP_UI_REMOTE` follows the request's `Host` header, so the fallback is not a fixed address: `ImpPrintQr` then adds the preflight warning `qr_no_public_base` ("This server has no fixed public address. Ask an ORK admin before printing.") to ORK-made QR targets, and production must define the constant (Ruling R23 as revised, R49). No stored or printed link is built from `UIR`.
+- **Sharing a file on a phone.** `navigator.share({files})` is called synchronously from the tap's own click handler with a `File` that already exists. Nothing asynchronous (a fetch, a render, an `await`) sits between the tap and the call, because WebKit spends the tap's activation otherwise. The Planner's post-now kit prefetches each image when the kit renders; Print Studio renders on **Share** and shares on **Share now**, as Image Studio already does (Ruling R52).
 - **Public page chrome.** The public brand page and the public press page share one partial, `Imp_public_head.tpl`: neutral chrome, the group's full name and primary mark, and one 4px rule in the brand's primary color. No text is ever set on a brand color. Gated tool pages never use brand colors as chrome.
 - **File serving.** Every stored file is under `DIR_IMP`, which nginx already denies, and is served only through an access-checked action (`Imp/file`, `ImpBrand/file`, `ImpPlan/file`, `ImpPress/file`, `ImpPress/photo`, `ImpPress/logo`). Every refusal is the same bare 404.
-- **Uploaded images** are re-encoded by GD in every module (strips metadata, proves the bytes are an image). The 5 MB ceiling applies to every uploaded and stored image in every module. Press Kit documents (PDF, DOCX, ODT) may be up to 8 MB.
+- **Uploaded images** are re-encoded by GD in every module (strips metadata, proves the bytes are an image). An upload that is not a library photo and can reach a public page or a print (a Brand mark, a Press Kit graphic, a Planner image made elsewhere) needs its uploader's attestation first (section 7.8). The 5 MB ceiling applies to every uploaded and stored image in every module. Press Kit documents (PDF, DOCX, ODT) may be up to 8 MB.
 - **Reminders** use the ORK's in-app bell only (`ork_notification`). No module sends email.
 - **Nothing runs on a clock.** Scheduled publishing, expiry, review dates, reminders and takedown side effects are computed when a page is read. No cron job is added.
 
@@ -251,9 +257,9 @@ No change to release, credit, takedown, sharing or search rules. Additions, all 
 |---|---|---|
 | 1 | Shell | Registers unsaved work (`registerDirty('post', …)`); emits `ImpShell.emit('export', …)` after each export; prefills title and date from a plan context; honours `&size=`; keeps `&plan=` and `&size=` in the URL |
 | 2 | Shared | Font registry moves to `imp-fonts.js`; `fitCredit` exported from `imp-core.js` |
-| 3 | Brand (`B-M12`) | Opens on the brand's fill, title font and primary mark; "Your brand" swatch row first; reset reads "Back to brand color" (or "Back to navy" on the floor); "Which mark" list; brand colors first in Tint and Duotone; hashtag row in the caption; clear-space warning; "Your group's brand was updated. Apply it?" bar. `studioBadge()` and the `Badge` page variable are removed; the phoenix stays only as the image-load-error fallback. |
-| 4 | Print Studio | "Make a flyer from this" beside Download; reads a `from=print` handoff (section 7.5) |
-| 5 | Planner (`PL-M6`) | "Attach to plan" and "Attach all sizes this post needs" (section 7.4); "{N} planned posts" in "Make a post for…" |
+| 3 | Brand (`B-M12`) | Opens on the brand's fill, title font and primary mark; "Your brand" swatch row first; reset reads "Back to brand color" (or "Back to navy" on the floor); "Which mark" list; brand colors first in Tint and Duotone; hashtag row in the caption; clear-space warning; "Your group's brand was updated. Apply it?" bar. `studioBadge()` and `ImpConfig.badge` stay as the mark for a page that has no `window.ImpBrand` (Brand's resolve failed or Brand is not shipped), so that case opens exactly as today; a brand object, when present, wins. The phoenix stays as the image-load-error fallback (Ruling R44). |
+| 4 | Print Studio | "Make a flyer from this" beside Download; reads a `from=print` handoff (section 7.5). This task also builds the export row's phone layout: at 600px and under, an optional full-width lead button, then Download and an in-page **More** disclosure holding the rest. |
+| 5 | Planner (`PL-M6`) | "Attach to plan" and "Attach all sizes this post needs" (section 7.4); "{N} planned posts" in "Make a post for…". With a plan context the attach button is the row's only primary button and its lead button; Download becomes secondary. |
 
 Image Studio does not save designs in this release (Ruling R24).
 
@@ -286,6 +292,8 @@ Design essentials:
 - The floor is never empty: navy `#14285a`, Open Sans, and the heraldry chain ending in the Amtgard phoenix. No consumer keeps its own fallback.
 - Brands are resolved live when a page opens, never snapshotted. Exports are frozen by nature.
 - No SVG, no font uploads, no computed CMYK, no stored account credentials. Amtgard's brand ships empty.
+- Every mark upload needs the attestation "This is not a photograph of people." (`ImpBrand::MARK_ATTEST`). Marks are served to signed-out visitors and placed by Print Studio outside the library's no-minors and takedown rules (Ruling R50).
+- The brand sheet PDF is lossless (flate strips through `ImpPdf`, JPEG only where the browser has no `CompressionStream`): its job is to state exact colors and show crisp marks.
 
 Changes from `brand-design.md`:
 
@@ -296,6 +304,7 @@ Changes from `brand-design.md`:
 - The QR matrix for the brand sheet comes from `ImpPrintQr` through `Model_ImpBrand`, not through a method on `Model_Imp`.
 - The profile link reads "Brand" (the Press Kit supplies its own links).
 - The public URL is built by `ImpSuite::publicUrl()`.
+- `ImpBrand` gains two actor-free reads for the Press Kit, `pressView()` and `ownFacts()` (section 7.3, Ruling R40). `Model_ImpBrand::brand_resolve()` accepts only the audiences `member` and `public`.
 
 ### 5.5 Print Studio
 
@@ -322,7 +331,10 @@ Design essentials:
 - The photo crop is stored as focus and zoom so one design reflows to every product.
 - Only library photos, the group's heraldry and Brand marks may be placed. There are no ad-hoc image uploads.
 - Saved designs are data, never images, in the suite-level table `ork_imp_design` (`module = 'print'`). Thumbnails are drawn in the browser. A hidden or removed photo drops out when a design is reopened and blocks export.
-- Saving is explicit, with a local draft and a `rev` conflict check. Delete is a soft delete.
+- Saving is explicit, with a local draft and a `rev` conflict check. Delete is a soft delete. `ImpDesign::summary()` carries the current `Rev` and `ImpDesign::photoIds($designId)` lists the stored photos, so other modules can prove what a design-derived file contains (section 7.4, Ruling R43).
+- The web address printed under a QR code is whole or absent, never cut. It wraps only at URL break points; if it still does not fit, it is left out and preflight warns "The web address didn't fit under the code at this size. People without a camera can't reach it." A cut address is a wrong fact printed 200 times.
+- A new design for a scope with no saved brand starts on the suite's one floor, navy `#14285a` with Open Sans, and the Color panel lists "From your heraldry" first with a one-line nudge. `print-design` §11.4's heraldry-color and Cinzel defaults do not apply (Ruling R51).
+- On a phone the finished file can go to the system share sheet (**Share**, then **Share now**; section 4.4).
 
 Changes from `print-design.md`:
 
@@ -354,23 +366,27 @@ Design essentials:
 
 - Members draft; only managers publish at Public or change a Public item. Text items keep a live body and a draft body.
 - Text is plain text. No Markdown, no HTML.
-- Photos are never uploaded into the kit and the kit never holds a copy of one. Graphics are uploaded with the attestation "This is not a photograph of people."
+- Photos are never uploaded into the kit, and a press photo is a link to the library, never a copy. The one copy the kit can hold is a PDF published from a Print Studio design (second wave); section 7.8 says how a takedown reaches it. Graphics are uploaded with the attestation "This is not a photograph of people."
 - Items flow down the ladder read-only; nothing flows up. A child may hide an inherited item from its own public page.
 - The public page exists only while IMP is on for the scope and its checklist is complete; otherwise it is a plain 404. A Public file link keeps working whenever its item is public, live and unblocked.
+- The public page reads in the order a reporter asks: header (name, heraldry, the accent rule) → one-liner → media contact → **News** (releases and statements together, newest first) → About → fact sheet → press photos → logos with usage notes and the Brand item → documents and graphics → footer. The footer always carries the Press Use link and the line "Ask for a photo to be removed:", followed by the takedown contact when `IMP_TAKEDOWN_CONTACT` is set, else by a link to section 9 of the media release (Ruling R53).
+- The Players downloads page has two frames: a viewer with a role at the scope sees it inside the Marketing shell; any other signed-in player sees the public page chrome.
 - Press Use consent (`press-1.0`) is a separate, versioned, withdrawable grant in its own table. It never alters `release_version` or `credit_required`. Its text is a new legal draft, `docs/legal/amtgard-press-use-v1.md`, and joins the deploy runbook's legal hard gate.
-- A credit-required press photo carries `Photo: {credit}` in its file name, in embedded IPTC fields and in a printed line beside the download, with a second download "With credit on the image" (Ruling R26).
+- A credit-required press photo carries `Photo: {credit}` in its file name, in embedded IPTC fields and in a printed line beside the download, with a second download "With credit on the image", drawn from the full-size file so it is usable in print (Ruling R26).
 
 Changes from `presskit-design.md`:
 
-- **No About item type.** The About section of the kit and of the public page is Brand's About stack (`ImpBrandCore.aboutStack`). `ork_imp_press_item.type` drops `'about'`. The checklist line "Write your About text" links to Brand's About editor and is done when the scope's brand has a short About. The starter draft is Brand's.
-- The checklist's required lines are: IMP on; media contact confirmed; the scope's brand has a short About; the scope has a mark of its own (ORK heraldry on file or a non-internal uploaded mark). "Add something to hand out" stays recommended.
-- **Logos come from Brand.** `ImpPressBrand` reads `ImpBrand::resolve($k, $p, 'member')` and serves mark bytes through `ImpPress/logo` under the press page's own gate, using `ImpBrand::fileRef()` and `ImpBrandMedia::path()`. There is no `pressAssets()` method. On the public page a scope's own non-internal marks show; an ancestor contributes its uploaded primary mark only when that ancestor's own press page is live or its brand page is on, otherwise its ORK heraldry. Usage notes are the non-internal Do and Don't rules plus each mark's clear space and minimum size.
-- **Logo pack and brand sheet** are Brand's `ImpBrandKit.logoZip()` and `ImpBrandKit.sheetPdf()` with `includeInternal: false`, shown as the kit's built-in, non-deletable Brand item marked "Updated {brand.updated}".
+- **No About item type.** The About section of the kit and of the public page is Brand's About stack (`ImpBrandCore.aboutStack`). `ork_imp_press_item.type` drops `'about'`. The checklist line "Write your About text" links to Brand's About editor (its route comes from `ImpSuite::route('brand', …)`) and is done when the scope's brand has a short About. The starter draft is Brand's.
+- The checklist's required lines are: IMP on; media contact confirmed; the scope's brand has a short About; the scope has a mark of its own (ORK heraldry on file or a non-internal uploaded mark). "Add something to hand out" stays recommended. Each line says whether only a manager can finish it (IMP on, media contact, About text). A member sees such an undone line without a link, as "An officer needs to: {label}", and is never sent to a page where they can do nothing.
+- **Logos come from Brand.** The public press page, `ImpPressKit::isLive()` and the profile links run with no signed-in actor, and the press page must work while the brand page is off (Ruling R14). `ImpPressBrand` and `ImpPressKit` therefore read Brand only through the two actor-free methods `ImpBrand::pressView($k, $p)` and `ImpBrand::ownFacts($k, $p)` (section 7.3, Ruling R40), never through `resolve(…, 'member')` (it needs a role and carries internal marks, rules and personas) and never through `own()`. `ImpPressBrand` serves mark bytes through `ImpPress/logo` under the press page's own gate, using `ImpBrand::fileRef()` and `ImpBrandMedia::path()`. There is no `pressAssets()` method. On the public page a scope's own non-internal marks show; an ancestor contributes its uploaded primary mark only when that ancestor's own press page is live or its brand page is on, otherwise its ORK heraldry. Usage notes are the non-internal Do and Don't rules plus each mark's clear space and minimum size.
+- **Logo pack and brand sheet** are Brand's `ImpBrandKit.logoZip()` and `ImpBrandKit.sheetPdf()` with `includeInternal: false`, shown as the kit's built-in, non-deletable Brand item marked "Updated {brand.updated}". The team view passes `window.ImpBrand`. The public page has no header and no member brand: it emits `window.ImpPressBrand`, the press-view brand whose every mark URL is `ImpPress/logo/{token}.{logoKey}.{variant}`, with the brand sheet's QR matrix computed on the server. No URL on the public press page points at `ImpBrand/file/`.
 - **No generated PDF of releases or fact sheets** in this release. The read page has a print stylesheet. `ImpPressPdf` and the `ImpPress/pdf` route are not built.
-- `ImpPress` declares `SUITE_MODULE = 'press'` and implements `suitePendingCount`, `suitePendingItems`, `suiteCalendarEntries`, `suiteProfileLinks`, `suiteParkRows` and `suiteParkTransferred`. It does not edit `Model_Imp::queue_counts`.
+- `ImpPress` declares `SUITE_MODULE = 'press'` and implements `suitePendingCount`, `suitePendingItems`, `suiteCalendarEntries`, `suiteProfileLinks`, `suiteParkRows` and `suiteParkTransferred`, and in the second wave `suitePhotoStatus` (section 7.8). It does not edit `Model_Imp::queue_counts`. Its `SUITE_PAGES` are Kit, Downloads and the hidden `edit` page (section 4.2).
 - Help topic key is `press`. The leave guard is `ImpShell.registerDirty('press item', fn)`. Ajax goes through `ImpApi` with full routes.
 - Uploaded graphics are capped at 5 MB (documents stay at 8 MB). Storage is `DIR_IMP . 'press/{yyyymm}/'`.
 - The "Attach to plan" action on a saved item uses `ImpPlanLink.attachKit()` (section 7.7), not a custom event.
+- `ork_imp_press_item.show_until` and `review_by` stay `DATE NULL` and are cleared with `NULLIF(:v, '')` (section 6.1, Ruling R45).
+- For the Planner, `pickerItems()` and `itemRef()` return `Audience` and a `PublicUrl` that is a link a journalist can open (the item is public, live and unblocked) or `''`.
 
 ### 5.7 Marketing Planner
 
@@ -383,7 +399,7 @@ MUST:
 - `PL-M3` Channels: the group's own accounts, set up by managers. No passwords or tokens, ever.
 - `PL-M4`, `PL-M5` Promotion timelines for ORK events as suggestions the user ticks; "Shift N items" when an event moves; skip and cancellation notice when it is cancelled.
 - `PL-M6` Make the image in Image Studio and attach it back (section 7.4).
-- `PL-M7` Post-now kit: Copy caption, Share image, Open channel, Mark posted.
+- `PL-M7` Post-now kit: Copy caption, Share image, Open channel, Mark posted. Share image works from the first tap on an iPhone: each row's image is prefetched as a file when the kit renders (section 4.4). The item card offers **Post now** whenever the item has a usable image, whatever its status.
 - `PL-M8` Statuses: Draft, Ready, Scheduled, Posted, Skipped for posts; To do, In progress, Done, Skipped for other work. Posted is set only by a person.
 - `PL-M9` Campaigns with a goal, a date range, gap spotting, a retro note and Copy campaign.
 - `PL-M10` Print runs, press outreach, event listings, newsletters and in-person work on the same calendar.
@@ -397,12 +413,12 @@ Design essentials:
 - An item links to an ORK event by `event_calendardetail_id` and `event_id` and remembers its offset from the event's start, so a moved event can shift its plan.
 - Times are wall-clock times with the IANA zone of the browser that set them. The lib stores UTC due times, and all reminder SQL compares against `UTC_TIMESTAMP()`.
 - An attachment remembers the library photos it was made from. Its availability is derived from those photos' status, never stored.
-- Reminders are created lazily when a Planner page loads or the bell is read, de-duplicated by a claim row.
+- Reminders are created lazily when a Planner page loads or the bell is read, de-duplicated by a claim row. Their links are stored for other people, so they are built with `ImpSuite::publicUrl()`; so are the calendar feed's links, and a social post's feed link opens its post-now kit.
 - The roll-up view is read-only for everyone. Officers keep the climbing authority `ImpAccess` already gives them (Ruling R28).
 
 Changes from `planner-design.md`:
 
-- A facade class `ImpPlan` (`Ork3::$Lib->impplan`) declares `SUITE_MODULE = 'planner'` and `SUITE_PAGES`, and implements the shell's `suite*` methods as thin adapters over the Planner's own classes: `suiteWeek` over `ImpPlanReminder::week`, `suiteNavCount` over the badge, `suitePendingCount` / `suitePendingItems` over sign-off items, `suiteSharedDown` over asks, `suiteMarkPosted` over the status rules, `suitePhotoStatus` over `ImpPlanAsset::onPhotoStatus`. The hub's coarse channel value is mapped here (`facebook_page` and `facebook_group` to `facebook`; a print item to `print`; a press item to `press`; everything else to `other`).
+- A facade class `ImpPlan` (`Ork3::$Lib->impplan`) declares `SUITE_MODULE = 'planner'` and `SUITE_PAGES`, and implements the shell's `suite*` methods as thin adapters over the Planner's own classes: `suiteWeek` over `ImpPlanReminder::week` (its `Next` for a Ready or Scheduled post that is due is `post_now`; section 3.2), `suiteNavCount` over the badge, `suitePendingCount` / `suitePendingItems` over sign-off items, `suiteSharedDown` over asks, `suiteMarkPosted` over the status rules, `suitePhotoStatus` over `ImpPlanAsset::onPhotoStatus`. The hub's coarse channel value is mapped here (`facebook_page` and `facebook_group` to `facebook`; a print item to `print`; a press item to `press`; everything else to `other`).
 - `Controller_ImpPlan` uses `ImpPage::impGate()`; it has no gate of its own. `ImpPlan_subnav.tpl` is not built; the shell draws the sub-nav.
 - The landing page accepts the shell's parameters: `&new=1` (opens a new item), `&event={event_id}` (opens that event's next occurrence with Plan promotion) and `&item={id}` (opens the item).
 - In URLs `event` always means `ork_event.event_id`; an occurrence is `detail` (section 7.1). `ImpPlan/item/{s}&new=1&detail={id}` replaces `&event={detailId}`.
@@ -410,7 +426,7 @@ Changes from `planner-design.md`:
 - The studio banner (`#imp-plan-banner`) is not built; the shell chip replaces it. `ImpPlanLink.banner()` is dropped.
 - `window.ImpPlanDirty` is replaced by `ImpShell.registerDirty('plan item', fn)`. `ImpApi.to()` is not added.
 - The takedown hook in `ImpTakedown` and the park-transfer edit in `ImpAccess` are replaced by the shell-owned hooks (sections 7.8, 7.9).
-- Print Studio routes are `ImpPrint/index/{s}` (section 7.1). Press Kit entries come from `ImpPress::pickerItems()` and `ImpPress::itemRef()`; other modules' calendar entries come from `suiteCalendarEntries`. Brand values come from `ImpBrand::resolve()` in the shape of section 7.3.
+- Print Studio routes are `ImpPrint/index/{s}` (section 7.1). Press Kit entries come from `ImpPress::pickerItems()` and `ImpPress::itemRef()`; other modules' calendar entries come from `suiteCalendarEntries`. Brand values come from `window.ImpBrand` in the shape of section 7.3; the item page carries no copy of the brand in its own config (Ruling R10).
 - `ImpPlanLink` gains `attachKit()`.
 - The manager's "Add channels" starter list is prefilled from the brand's own handles when there are any.
 - The item page sets `$impShowRule = true` because it shows and attaches images.
@@ -421,7 +437,7 @@ Changes from `planner-design.md`:
 
 - Prefix `ork_imp_`. InnoDB, `utf8mb4_unicode_ci`. `CREATE TABLE IF NOT EXISTS`. No foreign keys (house style). No seed rows.
 - Scope columns are `kingdom_id INT NOT NULL DEFAULT 0, park_id INT NOT NULL DEFAULT 0`, as everywhere in IMP.
-- Nothing is assigned `null`. Columns are `NOT NULL` with `''`, `0` or `'1000-01-01'`, except `*_at DATETIME NULL` stamps that mean "has not happened".
+- Nothing is assigned `null`. Columns are `NOT NULL` with `''`, `0` or `'1000-01-01'`, except `*_at DATETIME NULL` stamps that mean "has not happened" and two named date columns: `ork_imp_press_item.show_until DATE NULL` and `review_by DATE NULL`, where NULL means "not set". Those two are written as `NULLIF(:v, '')`, so `''` clears them (Ruling R45).
 - **No existing table is altered.** In particular `ork_imp_photo` is untouched; `release_version` and `credit_required` stay immutable.
 - The column definitions are the ones in each module's design file, with the changes listed below.
 
@@ -478,9 +494,11 @@ For each file:
 4. Add one line to `tools/ork-db/manifests/migration-classification.json5`: `{ "class": "S", "render": "full", "notes": "…; CREATE TABLE IF NOT EXISTS, DDL only, idempotent" }`.
 5. Add the file to the migration step of `docs/imp-deploy.md`, after the foundation file.
 
-Before merge, a table or column whose feature did not ship is removed from its file (data must be useful and used). Migrations deploy before code.
+Before merge, a table or column whose feature did not ship is removed from its file (data must be useful and used); the integration task reports each one and a mechanical fix task removes it. Migrations deploy before code.
 
-Deploy additions beyond SQL: the config constants `IMP_PUBLIC_URL` and optional `IMP_TAKEDOWN_CONTACT`; the three new subfolders of `assets/imp/` (already inside the denied and backed-up folder); the Press Use text joining the legal hard gate.
+A task that finds a missing column or index after the tables exist edits the `CREATE TABLE` in its module's file and applies the same change to the two local databases with a one-off `ALTER TABLE` on that one `ork_imp_*` table. It then checks `SHOW CREATE TABLE` against the file, reloads php-fpm and extends the schema test. The `ALTER` is never committed, and no table is dropped (Ruling R48).
+
+Deploy additions beyond SQL: the config constants `IMP_PUBLIC_URL` (required in production) and `IMP_TAKEDOWN_CONTACT`; the three new subfolders of `assets/imp/` (already inside the denied and backed-up folder); the legal hard gate, required before any press page or public brand page is switched on: the media release, the Press Use text and a working `IMP_TAKEDOWN_CONTACT` address (section 9 of the release promises one).
 
 ## 7. Cross-module contracts
 
@@ -503,7 +521,7 @@ All are optional query parameters after the route. Scope switching drops them.
 | `from` | `print` or `studio`: a studio-to-studio handoff is waiting (section 7.5) | Image Studio, Print Studio |
 | `new`, `item` | Start a new item; open an item | Planner landing |
 
-No module hardcodes another module's URL. PHP uses `ImpSuite::route($moduleKey, $token, $query, $page)` (or `Model_Imp::suite_route()`); JavaScript uses `ImpShell.url(moduleKey, query)`. Both return `''` when the module is not shipped, and the caller then renders nothing.
+No module hardcodes another module's URL. PHP uses `ImpSuite::route($moduleKey, $token, $query, $page)` (or `Model_Imp::suite_route()`); JavaScript uses `ImpShell.url(moduleKey, query)`. Both return `''` when the module is not shipped, and the caller then renders nothing. `$page` may name a hidden page (section 4.2), which is how the hub and the Planner reach `ImpPress/edit`.
 
 ### 7.2 JavaScript globals and events
 
@@ -513,6 +531,7 @@ No module hardcodes another module's URL. PHP uses `ImpSuite::route($moduleKey, 
 | `ImpApi` | existing | `post`, `get`, `upload`; an action containing `/` is a full route |
 | `ImpConfig` | each page | Page data. `ImpConfig.plan` is reserved for the Planner handoff object; `ImpConfig.planner` is the Planner's own page data |
 | `ImpBrand` | Brand, emitted by the header | The resolved member brand for the working scope, or absent |
+| `ImpPressBrand`, `ImpPressBrandQr` | Press Kit, emitted by the public press page only | The press-view brand (no internal values; logo URLs under `ImpPress/logo`) and the brand sheet's QR matrix |
 | `ImpBrandCore`, `ImpBrandUi`, `ImpBrandKit` | Brand | Pure contract functions; DOM helpers (copy, swatch, font load, brand-changed watcher, caption helper); brand sheet and logo zip |
 | `ImpFonts` | shared | The font registry and loaders |
 | `ImpPdf` | Print Studio | The PDF writer |
@@ -525,12 +544,17 @@ Bus events on `ImpShell`: `export` (a studio emits it after a successful export,
 
 **Delivery.** PHP: `Ork3::$Lib->impbrand->resolve($k, $p, 'member' | 'public')` returns `['Status', 'Error', 'Brand']`, reached through `Model_ImpBrand::brand_resolve()` or, for the header and hub, through the shell. JavaScript: `window.ImpBrand` on every gated page, emitted once by the header. A page does not repeat the brand inside its own config. Refresh: `ImpBrandAjax/get` with `{scope, etag?}`.
 
+**Actor-free reads for the Press Kit (Ruling R40).** The `member` audience needs a role at the scope, the `public` audience needs the brand page's own switch, and `own()` needs a manager. None of them can serve the public press page. Two lib methods can, and only `ImpPressBrand` and `ImpPressKit` call them; no model or Ajax action offers them:
+
+- `ImpBrand::pressView(int $k, int $p): array` → `['Status', 'Error', 'Brand']`. No actor check. Status 3 unless the scope exists and IMP is on for it. `Brand` is the same `v: 1` object, stripped as the `public` audience is (guarantee 4), with two differences: it does not require the scope's `public_on`, and it keeps every enabled rung's non-internal uploaded marks, each with `from`. Each `sources[token]` row also carries `publicOn`, so the Press Kit can apply the ancestor rule of section 5.6.
+- `ImpBrand::ownFacts(int $k, int $p): array` → `['HasAbout' => bool, 'HasMark' => bool]` for the go-live checklist. No actor check and nothing else returned.
+
 **Shape.** The object in `brand-design.md` section 5 (`v: 1`) is the contract: `scope`, `etag`, `updated`, `own`, `palette[]`, `fill`, `fonts`, `marks[]`, `words`, `voice`, `sources`, `public`, `lastChange`. Guarantees:
 
 1. `palette`, `fill`, `fonts` and `marks` are never empty. `palette[0]` is the primary color and `marks[0]` the primary mark.
 2. Mark URLs are same-origin and root-relative, so canvases never taint.
 3. Every value carries `from`, a key of `sources`. A value is the scope's own when `from === scope.token`.
-4. The `public` audience has no internal marks, notes or rules, and no personas.
+4. The `public` audience and the press view have no internal marks, notes or rules, no personas, and `lastChange` is null.
 5. `words.about[]` holds `{one, short, long, from}` per rung, own first. This is the only About text in the suite.
 6. Hashtags carry no `#`. Required hashtags and required lines are offered prefilled, never forced into anyone's text.
 7. Nothing in the brand can hide, shrink below the existing floor, or recolor a photo credit.
@@ -542,7 +566,7 @@ Bus events on `ImpShell`: `export` (a studio emits it after a successful export,
 | Image Studio | `brandFill`, `brandFonts`, `brandMarkFor`, `brandSwatches`, `dropNear`, `clearSpaceIssue`, `hashtagLine`, `ImpBrandUi.watch` / `changedBar` / `captionHelper` | Defaults only. Anything the user changed stays changed. |
 | Print Studio | The same, with `brandMarkFor(brand, ground, {print: true, mono})` and the version's `master` file; `markDpi`; palette roles for layout slots; `words.requiredLines` as the offered footer; `words.website` as the default QR target | A saved design keeps its own colors; the brand only orders the choices. |
 | Planner | Palette (campaign colors first), `words.hashtags`, names, `voice` ("How we sound" strip), `captionHelper` | The Planner adds no styling of its own. |
-| Press Kit | `aboutStack`, `marks` (through `ImpPressBrand`), `ImpBrandKit.sheetPdf` / `logoZip`, `brand.updated`, primary color for the public accent rule | Nothing is copied or stored. |
+| Press Kit | `aboutStack`, `marks` (through `ImpPressBrand`, from `pressView()`), `ImpBrandKit.sheetPdf` / `logoZip`, `brand.updated`, primary color for the public accent rule | Nothing is copied or stored. The public page never receives the member brand. |
 | Shell | `own.any`, `palette`, `fonts`, `marks[0]` | Hub card and checklist. |
 
 **Quick access.** The header's Brand button opens a panel on every gated page with swatches (tap to copy a hex code), font names, the primary mark download, hashtags (Copy all) and own handles. It reads `window.ImpBrand` and makes no request.
@@ -554,7 +578,7 @@ The same pattern serves Image Studio, Print Studio and the Press Kit editor.
 1. **Deep link.** The Planner (or the hub) links with `ImpSuite::route()`:
    - Image: `Imp/studio/{s}&plan={itemId}&size={key}[&event][&photo][&replace]`
    - Print: `ImpPrint/index/{s}&plan={itemId}&format={key}[&event][&replace]`; reopening a linked design adds `&design={id}`
-   - Press: `ImpPress/edit/{s}&new=release&date={Y-m-d}&plan={itemId}`
+   - Press: `ImpPress/edit/{s}&new=release&date={Y-m-d}&plan={itemId}`, built as `ImpSuite::route('press', $token, ['new' => 'release', 'date' => …, 'plan' => …], 'edit')` through the Press Kit's hidden `edit` page
 2. **Chip.** The receiving controller calls `impContext($scope, '<module key>')`. The shell asks the Planner's `suiteContext()` and draws the chip with "Back to plan". An item offered down from a parent scope gives `CanAttach = false` and "Back to Marketing home".
 3. **Handoff object.** The receiving controller also puts `Model_ImpPlan::item_handoff($itemId, $k, $p, $replace)` into `ImpConfig.plan` and loads `imp-plan-link.js`. It is `null` when the item is not in the scope, the viewer cannot edit it, or it is locked. Otherwise it carries `ItemId`, `Title`, `Kind` (`image`, `print` or `press`), `Sizes`, `Format`, `EventId`, `EventDetailId`, `ReplaceAssetId`, `Remaining` and `BackUrl`.
 4. **Prefill.** A new canvas or document takes the title, date, event and size or format from the handoff object when present, else from the chip context. An event in the URL fills first.
@@ -562,13 +586,14 @@ The same pattern serves Image Studio, Print Studio and the Press Kit editor.
 
 | Call | Used by | Stores |
 |---|---|---|
-| `ImpPlanLink.attach({blob, kind: 'image' \| 'pdf', sizeKey, altText, photoIds, filename})` | Image Studio; Print Studio for a PDF of 5 MB or less | A re-encoded file under `plan/`, with alt text, the server-written credit line and the source photo ids |
-| `ImpPlanLink.attachDesign({designId, label, photoIds, formatKey})` | Print Studio, after a save | A reference row (`kind = 'design'`); never goes stale |
+| `ImpPlanLink.attach({blob, kind: 'image' \| 'pdf', origin: 'studio' \| 'print', sizeKey, altText, photoIds, filename, designId, rev})` | Image Studio; Print Studio for a PDF of 5 MB or less (`origin: 'print'` requires `designId` and `rev`) | A re-encoded file under `plan/`, with alt text, the server-written credit line and the source photo ids |
+| `ImpPlanLink.attachDesign({designId, rev, label, photoIds, formatKey})` | Print Studio, after a save | A reference row (`kind = 'design'`); never goes stale |
 | `ImpPlanLink.attachKit({kitItemId, label})` | Press Kit editor, after a save | A row in `ork_imp_plan_item_kit` |
-| `ImpPlanLink.sizesNeeded()`, `backUrl()`, `done(el, n)` | all | "Attach all sizes this post needs"; the confirmation "Attached to {title}" with "Back to the plan" |
+| `ImpPlanLink.sizesNeeded()`, `backUrl()`, `done(el, n, readyOk)` | all | "Attach all sizes this post needs"; the confirmation "Attached to {title}" with "Back to the plan". Every image, PDF and design attach reply carries `ready_ok`; when it is true the link opens the item's post-now kit (`&kit=1`). |
 
 6. **The server decides.** `ImpPlanAjax/attach` writes the credit line from the photos' own records and refuses when any source photo is not placeable. No studio can attach a taken-down photo or drop a required credit. When the photo is credit-required, `Photo: {credit}` is appended to the item's caption (removable there; the image keeps it).
-7. **Back in the Planner.** The item shows attachments as thumbnails by size with Download, Replace (reopens the studio with the same context plus `&replace=`) and Remove. A design reference shows "Open the design".
+   **Design-derived files (Ruling R43).** A file or reference made from a saved design (`attachDesign`, `attach` with `origin: 'print'`, and section 7.6's publish) carries the design id and the `rev` it was exported from. The server refuses with "Save the design first." when the design is not readable from the target scope or its `rev` differs, and it records the union of the browser's photo ids and `ImpDesign::photoIds($designId)`. The browser's list is never the only source, and the studios disable Attach and Publish while the canvas has unsaved changes. Image Studio has no saved designs (Ruling R24), so its photo ids come from the browser and each is checked as placeable.
+7. **Back in the Planner.** The item shows attachments as thumbnails by size with Download, Replace (reopens the studio with the same context plus `&replace=`) and Remove. A design reference shows "Open the design". The item card shows **Post now**, which opens the post-now kit in place, whenever the item has a usable image (or "image made elsewhere" is ticked), whatever its status. A Draft item that just got its image is one tap from the kit.
 
 ### 7.5 Studio to studio
 
@@ -576,14 +601,14 @@ The same pattern serves Image Studio, Print Studio and the Press Kit editor.
 
 ### 7.6 Print Studio to Press Kit
 
-"Publish to Downloads" on a saved design calls `ImpPressPublish.open({scope, designId, title, photoIds, getPdf, onDone})`. The Press Kit stores the PDF (8 MB ceiling, PDF sniff) as a new document item or a new version of the item that design was published to before, and records the design id and photo ids. If any of those photos is later hidden or removed, the item is withheld and flagged for its managers. A template's kit item links "Customize this for your park" to `ImpPrint/index/{s}&template={designId}`.
+"Publish to Downloads" on a saved design calls `ImpPressPublish.open({scope, designId, rev, title, photoIds, getPdf, onDone})`. The Press Kit stores the PDF (8 MB ceiling, PDF sniff) as a new document item or a new version of the item that design was published to before, and records the design id and the photo ids under the design-derived rule of section 7.4 (the server adds the design's own stored photos). If any of those photos is later hidden, the item is withheld and flagged for its managers. If one is removed, the PDF file itself is deleted (section 7.8). A template's kit item links "Customize this for your park" to `ImpPrint/index/{s}&template={designId}`.
 
 ### 7.7 Planner and Press Kit
 
-- A Planner press item links kit entries picked from `ImpPress::pickerItems($k, $p)`; each shows **Copy download link**. A removed entry reads as unavailable through `ImpPress::itemRef()`.
+- A Planner press item links kit entries picked from `ImpPress::pickerItems($k, $p)`; each shows **Copy download link** when the entry's `PublicUrl` is not empty, and otherwise the note "Not public. Ask an officer to make it public before sending it to the press." A removed entry reads as unavailable through `ImpPress::itemRef()`.
 - A kit item shows "Used in: Pitch to {outlet}, {date}" from the Planner (`Model_ImpPlan::item_kit_uses()`), second wave.
 - Scheduled releases, Show-until dates and Review-by dates appear on the Planner calendar as read-only chips through `suiteCalendarEntries`.
-- "Add the press letter" on a press item opens the Press Kit editor with the plan context (section 7.4).
+- "Add the press letter" on a press item, and on the hub's week row, opens the Press Kit editor with the plan context through the hidden `edit` page (section 7.4).
 
 ### 7.8 Photo rules in every module, and takedowns
 
@@ -593,21 +618,27 @@ Rules that hold wherever a library photo is shown, placed or exported:
 |---|---|---|---|---|
 | Only placeable photos (`active`, visible to the scope) | existing | picker and reopen | server check on attach | picker; live read |
 | Credit-required photo always carries `Photo: {credit}` | on the image | printed at 7 pt or larger, inside trim and safe area, on every copy of an n-up sheet; export refused without it | on the attached image; appended to the caption | file name, IPTC and printed line; optional on-image version |
-| No minors | header line | header line | header line on the item page; attestation for outside images | header line on team pages; graphics attested "not a photograph of people" |
-| A copy is never kept where a takedown cannot reach it | no server state | designs are data; thumbnails drawn live | attachment blocked when any source photo is not active | never holds a copy |
+| No minors | header line | header line; only library photos, heraldry and attested Brand marks can be placed | header line on the item page; attestation for outside images | header line on team pages; graphics attested "not a photograph of people" |
+| A copy is never kept where a takedown cannot reach it | no server state | designs are data; thumbnails drawn live | attachment blocked when any source photo is not active; its file deleted when a photo is removed | press photos are links; a PDF published from a design is withheld while a photo is hidden and its file is deleted when a photo is removed |
+
+Brand marks are not library photos and sit outside takedowns, so every mark upload carries the attestation "This is not a photograph of people." (Ruling R50).
 
 Takedown propagation has two halves:
 
 - **Derived state (the guarantee).** Whether a design, attachment or kit item is usable is computed from `ork_imp_photo.status` every time it is read. Nothing stores a "still fine" flag that could go stale.
-- **Push (the side effects).** After its commit, `ImpTakedown` calls `ImpSuite::photoStatusChanged($photoId, $status)`, which asks every shipped provider's `suitePhotoStatus()`. The Planner uses it to drop unposted items back to Draft and to send the bell notice "A photo you posted on {channel} on {date} was taken down. Please remove that post." The Planner also runs the same pass lazily on page load, so a missed call only delays the notice. A failure here never blocks a takedown.
+- **Push (the side effects).** After its commit, `ImpTakedown` calls `ImpSuite::photoStatusChanged($photoId, $status)`, which asks every shipped provider's `suitePhotoStatus()`. The Planner uses it to drop unposted items back to Draft and to send the bell notice "A photo you posted on {channel} on {date} was taken down. Please remove that post." The Planner also runs the same pass lazily on page load, so a missed call only delays the notice. The Press Kit uses the hook for the one copy it can hold: when a photo becomes `removed`, it deletes the file of every published design PDF that contains the photo and stamps the version deleted. The item stays, blocked, with "Re-export from Print Studio". It runs the same pass lazily when the team view loads (Ruling R46). A failure here never blocks a takedown.
 
 ### 7.9 Park transfer
 
-`ImpAccess::onParkTransferred()` stays the single hook. Inside its existing transaction it:
+`ImpAccess::onParkTransferred()` stays the single hook. `Park::TransferPark` and `Park::SetParkDetails` call it after the park's own move has been committed, so the hook's transaction covers Marketing rows only. It:
 
-1. Adds every shipped provider's `suiteParkRows($parkId, $newKingdomId)` to its "anything to move?" count.
-2. Calls every shipped provider's `suiteParkTransferred($parkId, $newKingdomId)`. A `false` or a thrown error rolls the whole transfer back, as a failure of IMP's own rows does today.
+1. Adds every shipped provider's `suiteParkRows($parkId, $newKingdomId)` to its "anything to move?" count. This runs before the transaction. A provider that throws here is caught and logged and counts as one module with rows, so the transaction path runs and fails cleanly. No exception leaves the hook.
+2. Inside its existing transaction, calls every shipped provider's `suiteParkTransferred($parkId, $newKingdomId)`. A `false` or a thrown error rolls back every Marketing row of the park (IMP's own and every module's), as a failure of IMP's own rows does today. The park itself has already moved.
 3. Deletes the park's `ork_imp_scope_mark` rows.
+
+Providers run as the transferring admin, and their previous actor is restored afterwards.
+
+**Finishing a failed move (Ruling R54).** After a failure the park is in its new kingdom while its Marketing rows still name the old one, and saving the park again does nothing because the kingdom no longer changes. `ImpAccess::finishParkMove(int $parkId)` (managers of the park) reads the park's current kingdom and runs `onParkTransferred()` again; it is idempotent. The park's Team page calls it for a manager and shows an inline notice when rows are still waiting. The failure text names the place: "The park's Marketing data couldn't be moved. Open Marketing → Team for this park to finish the move."
 
 Each provider updates `kingdom_id` on its own park rows and opens no transaction of its own. After a transfer the park keeps its own brand, designs, plan and kit; inherited values and items come from the new ladder on the next read.
 
@@ -618,7 +649,7 @@ Each provider updates `kingdom_id` on its own park rows and opens no transaction
 | Media release (existing) | `Imp/release` | always |
 | Press Use text | `ImpPress/pressuse` | always |
 | Public brand page | `ImpBrand/public/{s}` | IMP on for the scope and the manager's "Share our brand page" switch on |
-| Public press page | `ImpPress/kit/{s}` (items at `ImpPress/read`) | IMP on for the scope and the go-live checklist complete |
+| Public press page | `ImpPress/kit/{s}` (items at `ImpPress/read`) | IMP on for the scope and the go-live checklist complete; it does not need the brand page's switch, and every check runs with no signed-in viewer |
 | Public files | `ImpPress/file`, `ImpPress/photo`, `ImpPress/logo`, `ImpBrand/file` | the item or mark is public and unblocked and its scope has IMP on |
 | Calendar feed | `ImpPlan/feed/{token}.ics` | a valid, unrevoked token; access re-checked per fetch |
 
@@ -638,7 +669,7 @@ Each provider updates `kingdom_id` on its own park rows and opens no transaction
 | 5 | Font registry moved to `imp-fonts.js` (Print) and to `imp-brand-core.js` (Brand) | `imp-fonts.js` is the home; `ImpBrandCore` aliases it | R7 |
 | 6 | Print says `imp-core.js` is not edited; Press Kit needs `fitCredit` exported; Print restates it | One additive export; both consume it | R6 |
 | 7 | Press Kit wants a server-side PDF writer; Print Studio's writer is browser-only | No PHP writer; releases and fact sheets get a print stylesheet | R9 |
-| 8 | Press Kit calls `ImpBrand::pressAssets()` with file paths; Brand offers `resolve()` with URLs | `ImpPressBrand` adapts `resolve()` and serves bytes under its own gate | R13 |
+| 8 | Press Kit calls `ImpBrand::pressAssets()` with file paths; Brand offers `resolve()` with URLs | `ImpPressBrand` adapts Brand's actor-free `pressView()` and serves bytes under its own gate | R13, R40 |
 | 9 | About text exists in Brand (stack) and in the Press Kit (item type) | Brand is the one home | R11 |
 | 10 | Logo pack built by both Brand and the Press Kit | Brand's `ImpBrandKit.logoZip()` only | R13 |
 | 11 | Brand says one public switch shared with the Press Kit; the Press Kit has its own go-live rule | Two independent public pages | R14 |
@@ -651,7 +682,7 @@ Each provider updates `kingdom_id` on its own park rows and opens no transaction
 | 18 | `event` means an event id (Shell, studios) or an occurrence id (Planner) | `event` is the event id; `detail` is the occurrence | R20 |
 | 19 | Planner assumed `Imp/print/{s}`; Print uses `ImpPrint/index/{s}` | `ImpPrint/index/{s}` | R2 |
 | 20 | Takedown hook written into `ImpTakedown` by the Planner alone | One shell hook, any provider | R21 |
-| 21 | Park transfer handled four ways (inside the transaction, after the commit, in `class.Park.php`, by park id only) | One loop inside the existing transaction | R22 |
+| 21 | Park transfer handled four ways (inside the transaction, after the commit, in `class.Park.php`, by park id only) | One loop inside the existing transaction; a failed move is finished from the Team page | R22, R54 |
 | 22 | Help key `imp-press` (Press Kit) against `press` (Shell); modules editing the help whitelist | Shell keys; `ImpSuite::HELP_FILES` is the whitelist | R4 |
 | 23 | Brand inserts its panel into `Imp_header.tpl`; the shell forbids modules editing the header | The shell owns the include line; Brand owns the partial | R8 |
 | 24 | Print reads the brand from `window.ImpBrand` or `ImpConfig.brand`; Brand says the header emits it once | `window.ImpBrand` only | R10 |
@@ -665,8 +696,14 @@ Each provider updates `kingdom_id` on its own park rows and opens no transaction
 | 32 | Brand handles (one per platform) and Planner channels (accounts) both record social accounts | Two lists with different jobs; one-way prefill | R32 |
 | 33 | Print's "logos restricted to some scopes" against Brand's no-locks rule | Not built | R33 |
 | 34 | Three storage subfolders named `brand/`, `plan/`, `docs/` | `brand/`, `plan/`, `press/` | R27 |
-| 35 | Public URLs built from `HTTP_UI_REMOTE` (Brand) or `IMP_PUBLIC_URL` (Print) | `ImpSuite::publicUrl()` | R23 |
+| 35 | Public URLs built from `HTTP_UI_REMOTE` (Brand) or `IMP_PUBLIC_URL` (Print) | `ImpSuite::publicUrl()` | R23, R49 |
 | 36 | Sub-nav drawn by `ImpPlan_subnav.tpl` (Planner) or by the shell | The shell | R4 |
+| 37 | Brand's cleanup removes `studioBadge()`; section 9 keeps today's badge chain for a scope with no brand | The badge chain stays as the no-brand fallback | R44 |
+| 38 | "Never NULL" (section 6.1) against the Press Kit's `show_until IS NULL` | Two named `DATE NULL` columns | R45 |
+| 39 | Press Kit "never holds a copy" against a PDF published from a design | The PDF is deleted when a photo in it is removed | R46 |
+| 40 | Print's heraldry-color and Cinzel defaults for an unbranded scope against the one floor | Navy and Open Sans; heraldry colors one tap away | R51 |
+| 41 | Hub row action "Mark posted" (shell) against the post-now kit as the posting moment (Planner) | "Post now" is primary; "Mark posted" only on overdue rows | R42 |
+| 42 | Planner bell links built from `UIR` against "public URLs come from `publicUrl()`" | `ImpSuite::publicUrl()` for every stored link | R49 |
 
 ## 9. What must stay backwards compatible
 
@@ -696,7 +733,8 @@ The existing Photo Library and Image Studio keep working for anyone with a bookm
 
 - For a scope with no brand anywhere on its ladder, the studio's first render, banner color (navy), font (Open Sans), badge chain (park heraldry, kingdom heraldry, phoenix), swatch rows and reset label are exactly today's.
 - `imp-core.js` keeps every export. Its eight node suites pass unedited.
-- `ImpConfig` keys the studio and library read today stay; new keys are additions.
+- `ImpConfig` keys the studio and library read today stay, `badge` included; new keys are additions.
+- The studio keeps reading the font load state as `fontState`, now an alias of `ImpFonts.STATE`.
 - The export path, credit lock and credit-fit logic are not changed by any module. Attach to plan runs through the same export path.
 
 **Code other code depends on**
@@ -704,7 +742,7 @@ The existing Photo Library and Image Studio keep working for anyone with a bookm
 - `Model_Imp::queue_counts()` keeps its `Shares`, `Takedowns` and `Total` keys.
 - The element id `imp-tab-queues-n` that `imp-admin.js` updates stays on the Approvals count.
 - `tests/Support/ImpOrgFixture.php` keeps its interface; only the shell adds two cleanup deletes.
-- `ImpAccess` method signatures do not change. Gate refusal texts are reworded from "photo library" to "Marketing tools"; status codes and payloads are the same.
+- `ImpAccess` method signatures do not change; `finishParkMove()` is an addition. Gate refusal texts are reworded from "photo library" to "Marketing tools"; status codes and payloads are the same. The park-move failure text and the one sentence in `Park::impMoveWarning()` are reworded to say where the move is finished (section 7.9).
 
 **Intended visible changes** (so they are not mistaken for regressions): the tab strip becomes the two-level nav; "Library for" becomes "Working for"; "Studio" becomes "Image Studio"; the My reports header button becomes a sub-nav item; `tests/e2e/imp.spec.ts` is updated for exactly these.
 
@@ -720,7 +758,7 @@ Shared files are edited by one task at a time, in this order. Parallel work happ
 | 3 | Second wave (SHOULD stories), per module. | parallel, seams serial |
 | 4 | Help guides, deploy runbook, e2e updates, full QA. | serial |
 
-Shared files and who may edit them: `imp-studio.js`, `Imp_studio.tpl`, `controller.Imp.php::studio` (wave 2, section 5.3 order); `imp-library.js`, `Imp_index.tpl`, `Imp_upload.tpl`, `imp-upload.js`, `controller.ImpAjax.php`, `class.ImpPhoto.php::search` (wave 2, Press Kit and Print seams); `class.ImpAccess.php`, `class.ImpTakedown.php`, `controller.Kingdom.php`, `controller.Park.php`, `controller.Event.php` and their templates (shell tasks only); `tests/bootstrap.php`, `migration-classification.json5`, `docs/imp-deploy.md`, `docs/imp-guide.md`, `config.dist.php` (one-line appends).
+Shared files and who may edit them: `imp-studio.js`, `Imp_studio.tpl`, `controller.Imp.php::studio` (wave 2, section 5.3 order); `imp-library.js`, `Imp_index.tpl`, `Imp_upload.tpl`, `imp-upload.js`, `controller.ImpAjax.php`, `class.ImpPhoto.php::search` (wave 2, Press Kit and Print seams); `class.ImpAccess.php`, `class.ImpTakedown.php`, `class.Park.php` (one sentence), `controller.Kingdom.php`, `controller.Park.php`, `controller.Event.php` and their templates (shell tasks only); `imp.css` (shell tasks, plus the export-row phone rules by the studio-to-studio seam); `tests/bootstrap.php`, `migration-classification.json5`, `docs/imp-deploy.md`, `docs/imp-guide.md`, `config.dist.php` (one-line appends).
 
 ## 11. Testing and verification
 
@@ -731,10 +769,14 @@ Shared files and who may edit them: `imp-studio.js`, `Imp_studio.tpl`, `controll
 - **Contract tests** added by this spec:
   - `ImpRouteTest` asserts every URL in section 9 for a member, a manager and an admin fixture.
   - A provider test asserts each shipped provider's `suite*` methods return the shapes of section 4.2, through `ImpSuite::setProviders()` and for real.
-  - A takedown test hides a photo used by a design, a plan attachment, a published design PDF and a press photo, and asserts all four are withheld and the Planner notice is sent once.
-  - A park-transfer test moves a park that has rows in every module and asserts every row follows, and that a provider failure rolls everything back.
+  - A takedown test hides a photo used by a design, a plan attachment, a published design PDF and a press photo, and asserts all four are withheld and the Planner notice is sent once. It then removes the photo and asserts the published PDF's file and the plan attachment's file are gone from disk.
+  - A park-transfer test moves a park that has rows in every module and asserts every row follows, that a provider failure (a `false` and a throw) rolls every Marketing row back without an exception, and that `finishParkMove()` then moves every row.
+  - A signed-out press test: with the checklist complete and the brand page off, the public press page renders with About and a logo, and neither it nor `kit()` contains an `ImpBrand/file/` URL, an internal mark name, an internal rule, a voice note or a persona.
+  - A script-safety test: a plan item title, a design name, a press item title and a campaign name of `</script><b>X` (and an invalid UTF-8 byte) never appear raw in a page, and each page's config still decodes.
+  - A design-derived test: an attach or publish with an empty photo list still records the design's photos; a stale `rev` and another kingdom's design are refused.
   - A no-brand test asserts the floor (navy, Open Sans, phoenix) for a scope with nothing saved on its ladder.
 - **Browser checks near merge**, with a dedicated test account, never the user's accounts: light and dark themes; 390px and desktop; no sideways scroll; 44px targets; the leave bar; each public page logged out, and its 404 after its switch goes off; a scanned QR code from a printed Letter page.
+- **Print output checks**, which only a real render can prove: the Home and Print-shop PDFs open in a PDF viewer with the right page and trim sizes; a Tabloid export at 390px stays under the 4-megapixel strip cap and 25 MB; every cell of an n-up sheet carries the credit; the PNG's physical size reads back as 300 dpi; the smallest QR code scans from 1 m and after a grayscale print; the printing instructions sheet; Share on a phone opens the share sheet on the first tap in the post-now kit and in Print Studio.
 - The full e2e suite runs once near merge, not during build-out.
 
 ## 12. Non-goals
@@ -792,8 +834,8 @@ Each is: what — why — cost if wrong. The user was not available; every decis
 - R19. Ruling: one leave-guard interface (`ImpShell.registerDirty`) and one Ajax form (`ImpApi` with a full route) — three variants were proposed for each — cost if wrong: none.
 - R20. Ruling: in every URL `event` is the ORK event id and `detail` is one occurrence — Image Studio's existing `&event=` already means the event id, and an event is an event — cost if wrong: a link built with only `event` opens the next occurrence, not a past one.
 - R21. Ruling: one takedown hook, `ImpSuite::photoStatusChanged()`, with availability always derived at read time — a stored flag can go stale and a hook can be missed; deriving makes the hook a convenience — cost if wrong: one extra join when an attachment, design or kit item is read.
-- R22. Ruling: park transfer runs every module's update inside the one existing transaction, and any failure rolls the transfer back — a park that moves with half its marketing data is worse than a transfer that must be retried — cost if wrong: a bug in one module's update blocks park transfers until fixed; the error is logged and surfaced as today.
-- R23. Ruling: every public or printed URL is built by `ImpSuite::publicUrl()` from `IMP_PUBLIC_URL`, else `HTTP_UI_REMOTE` — a QR code or press link must not follow whatever host an officer happened to browse on — cost if wrong: production must define one constant; the deploy runbook says so.
+- R22. Ruling (reworded in review): park transfer runs every module's update inside the one existing IMP transaction, and any failure rolls back every Marketing row of the park; the park itself has already moved, and the move is finished from the park's Team page (R54) — the park's own save is committed before the hook runs, so "rolls the transfer back" was never what the code does; a park whose Marketing rows move by halves is worse than one whose rows wait together — cost if wrong: a bug in one module's update leaves a park's Marketing data under its old kingdom until someone opens the Team page; the error is logged and the admin who moved the park is told where to finish.
+- R23. Ruling (extended in review, see R49): every public, printed or stored URL is built by `ImpSuite::publicUrl()` from `IMP_PUBLIC_URL`, else `HTTP_UI_REMOTE` — a QR code or press link must not follow whatever host an officer happened to browse on — cost if wrong: production must define one constant; the deploy runbook says so, and until it does preflight warns on every ORK-made QR code.
 - R24. Ruling: Image Studio does not save designs in this release; `ork_imp_design.module` reserves `'image'` — nobody asked for it and it would mean a second studio rewrite — cost if wrong: "Replace" on a plan image reopens the studio with the item's context, not the exact design.
 
 **Rules and limits**
@@ -816,3 +858,25 @@ Each is: what — why — cost if wrong. The user was not available; every decis
 - R37. Ruling: the suite is called "Marketing" in the UI and "IMP" in code; the modules are Planner, Photo Library, Image Studio, Print Studio, Press Kit and Brand — the Kingdom and Park button already says Marketing, and volunteers do not know the acronym — cost if wrong: label copy only.
 - R38. Ruling: one on/off flag per kingdom governs every module, and unshipped modules are invisible — per-module switches multiply "why can't I see X" questions, and placeholders make the tool look unfinished — cost if wrong: a kingdom that wants only one tool sees them all; `ImpSuite::shipped()` is the one place a later filter would go.
 - R39. Ruling: nothing runs on a clock; all time-based behaviour is computed on read — the ORK has no job runner for IMP — cost if wrong: a reminder or a scheduled release appears at the first page load after its time, not at the exact minute.
+
+**Review revisions (2026-12-08)**
+
+Three reviews read this spec and its plan: plan quality (13 findings), architecture and security (14) and marketing practice (17). Every finding was applied except where a ruling below says otherwise. A finding is cited as PQ-n, A-n or M-n.
+
+- R40. Ruling: the Press Kit reads Brand through two actor-free lib methods, `ImpBrand::pressView()` and `ImpBrand::ownFacts()`; PQ-2's fix (a third `resolve()` audience, `'press'`) is not applied as written, and A-1's fix is — the public press page, `isLive()` and the profile links run with no signed-in viewer, the `member` audience would publish internal marks, rules and personas, and an audience string travels through `Model_ImpBrand::brand_resolve()` and an Ajax action, where a caller could ask for it; a method with two named callers cannot be reached by passing a string — cost if wrong: fold `pressView` into `resolve($k, $p, 'press')`; one caller changes.
+- R41. Ruling: a `SUITE_PAGES` row may be hidden (`'nav' => false`), and the Press Kit's editor is declared that way; the Planner declares no hidden item page (PQ-3's side suggestion is not applied) — the hub and the Planner must reach `ImpPress/edit` with `new`, `date` and `plan` intact without hardcoding its URL, while the hub's Planner rows already carry the Planner's own `OpenRoute` and `KitRoute` — cost if wrong: one more registry line for the Planner.
+- R42. Ruling: the hub's primary action for a Ready or Scheduled post that is due is **Post now**, which opens the post-now kit; "Mark posted" is a small second control on overdue rows only — the success test is "posted from a phone in under a minute", posting happens in the kit, and a one-tap "Mark posted" on the hub records posts that never went out, marks every channel at once and never captures the live-post link a takedown notice needs — cost if wrong: a volunteer who already posted from another app needs one more tap (open the kit, then Mark posted).
+- R43. Ruling: for anything made from a saved design the server names the photos: the request carries the design id and `rev`, a stale or unreadable design is refused with "Save the design first.", and the stored photo list is the union of the browser's ids and `ImpDesign::photoIds()` — a dropped id in the browser would silently break the takedown guarantee and the credit line, and the server already holds the truth — cost if wrong: a volunteer must save before attaching or publishing; one extra tap.
+- R44. Ruling: `studioBadge()` and `ImpConfig.badge` stay as Image Studio's mark when no brand object reaches the page — section 9 forbids changing a no-brand studio, and `window.ImpBrand` is absent whenever Brand's resolve fails; section 9 outranks the section 5.3 cleanup — cost if wrong: one server call kept that a later cleanup can remove.
+- R45. Ruling: `ork_imp_press_item.show_until` and `review_by` are `DATE NULL`, the two named exceptions to section 6.1, written as `NULLIF(:v, '')` — the live and review-due rules already read NULL as "not set", `'1000-01-01'` would read as expired, and `''` is rejected by strict mode — cost if wrong: none; two columns.
+- R46. Ruling: when a photo is removed, the Press Kit deletes the file of every published design PDF that contains it (push through `suitePhotoStatus`, and lazily when the team view loads); while a photo is only hidden the file is withheld and kept — a published PDF is a copy of the photo's pixels, and a removal (the minor-safety case) must reach every copy, as it reaches the library's files and the Planner's attachments — cost if wrong: a reinstated-after-removal photo cannot bring the PDF back; it is re-exported from Print Studio.
+- R47. Ruling: every `<script>` JSON emission uses `JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE`; A-8 is applied except for its `JSON_HEX_APOS | JSON_HEX_QUOT`, which are required only for JSON printed into an HTML attribute (and stay pinned on the brand quick panel) — `JSON_HEX_TAG` is what stops `</script>`, the quote flags protect attribute contexts, and existing source-contract assertions read literal quotes — cost if wrong: add the two flags and change those assertions to decode the config first.
+- R48. Ruling: a schema change after the tables exist is an edit to the `CREATE TABLE` plus a one-off local `ALTER TABLE`, checked with `SHOW CREATE TABLE`; A-14's problem is accepted and its fix (drop and recreate the table) is not — parallel builders share the test database, a dropped table takes their fixture rows with it, and destructive steps are ruled out for this unattended run — cost if wrong: a local table can drift from its file; the `SHOW CREATE TABLE` check and the schema test are the guard.
+- R49. Ruling: links stored for other people (bell notices, feed links) and copied public links are built with `ImpSuite::publicUrl()`, never `UIR`; without `IMP_PUBLIC_URL` the fallback upgrades `http://` to `https://` for a production host, ORK-made QR targets never raise the "not secure" warning, and preflight instead warns that the server has no fixed public address — `HTTP_UI_REMOTE` follows the request's `Host` header, so a crafted header could otherwise put a foreign link in someone else's bell, and a warning on every default flyer teaches volunteers to ignore preflight — cost if wrong: a non-production host that should be https is not upgraded; it defines the constant.
+- R50. Ruling: every Brand mark upload requires the attestation "This is not a photograph of people.", worded by `ImpBrand::MARK_ATTEST`; A-13 is applied except that the sentence is Brand's own constant, not `ImpPress::attestationText()` — marks reach public pages and print outside the library's no-minors and takedown rules, and Brand must not depend on the Press Kit (R11 keeps that dependency one-way) — cost if wrong: two constants hold the same sentence.
+- R51. Ruling: a new flyer for a scope with no saved brand starts on navy and Open Sans, with heraldry colors offered first in the Color panel and a one-line nudge — one floor across both studios is what the no-brand contract and the Image Studio compatibility check require — cost if wrong: unbranded parks' first flyers all look the same until someone taps a heraldry swatch or sets up Brand.
+- R52. Ruling: file sharing on a phone is always called synchronously from the tap with a file that already exists: the post-now kit prefetches each row's image, and Print Studio uses Share then Share now — WebKit refuses a share that follows a fetch or a render, and the kit is the phone-first posting moment — cost if wrong: extra mobile data for kits nobody shares (about one image per channel row).
+- R53. Ruling: the public press page follows the order of the requirement and the module design (one-liner, media contact, News with releases and statements together, About, fact sheet, photos, logos, documents), and its footer always carries the removal line — a reporter's first questions are who this is and what is new, and a statement on a bad-news day must not sit below the fact sheet — cost if wrong: section order and one footer line.
+- R54. Ruling: a failed Marketing move after a park transfer is finished from the park's Team page through `ImpAccess::finishParkMove()`, and a provider that throws while counting fails the move cleanly instead of escaping — the park's own move is already committed, saving the park again does nothing, and with four more modules in the path a failure is more likely than before — cost if wrong: one idempotent call on each Team page load for a park manager.
+- R55. Ruling: module models override `__call` to throw, both controller traits are `protected` throughout, and `ask()` and the hooks restore a provider's actor — the base model forwards unknown methods to an actor-less lib instance, the router treats public methods as actions, and providers are shared singletons; each is a quiet way around the membrane or the audit trail — cost if wrong: three small guards and their tests.
+- R56. Ruling: two fixes land in a different task than the finding named, with the same outcome: the export row's phone layout is built once by the studio-to-studio seam and only used by the Planner seam (M-4), and the Team page's finish-the-move call reaches the lib through a `Model_Imp` method added by the frame task (A-3); no task changes wave — two seam tasks restyling one row would fight, `model.Imp.php` is already taken in the hooks task's wave, and the wave structure must stay file-disjoint — cost if wrong: none for the user; a reviewer finds the change one task away from where the finding pointed.
