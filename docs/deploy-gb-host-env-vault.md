@@ -210,20 +210,69 @@ grep ORK_HEV_WEB_SECRETS .gb/runtime.env
 
 ## Phase 5 — Production deploy
 
-### One-time
+### How production differs from the other gb apps
 
-Follow the checklist in **`.greenblue.example.prod`** (nginx `green`/`blue` site files, `ork3-php8-net`, `.env`, vault phase). Minimum copy:
+- **The checkout is the docroot.** `docker/compose.prod.yml` bind-mounts the checkout at `/var/www/ork.amtgard.com`; `Dockerfile.prod` copies no application code. Player uploads (`assets/`), the GA key and `.env` live in the checkout. So a `git pull` is live at once, both colours serve the same code, and **`gb revert` rolls back the image (nginx config, PHP, memcached), not the code**. Roll code back with git.
+- **The legacy `config.php` keeps working.** While `<checkout>/config.php` exists, production PHP loads it and nothing else, so merging and pulling this change alters nothing on a host that has not been cut over. `.env` and the vault are read only after `ORK3_LEGACY_CONFIG=off` is set in `.env` (or `config.php` is moved away).
+- **php-fpm sees no `ENVIRONMENT`.** The production image bakes none into the pool, and "unset" means production. `ENVIRONMENT=PROD` in the compose file reaches CLI only (cron, `docker exec`).
+- **Health checks use `/healthz.php`**, never a page: a loopback request to a page on a fresh container would cache loopback URLs for every visitor.
+
+### Production cutover (ork-prod), in three steps
+
+Each step is separately reversible. Do not combine them. None needs a maintenance window, but avoid Fridays and weekends.
+
+**Step 0 — host prerequisites (no effect on the running site)**
+
+| Check | ork-prod on 2026-12-04 |
+| --- | --- |
+| `docker compose version` works (gb calls the v2 plugin) | **missing**: only standalone `docker-compose` v2.23.3 is installed |
+| gb toolkit at `/var/gb/generic-green-blue-deployment` | **missing** |
+| `docker network create ork3-php8-net` | **missing** (only the compose-prefixed `ork-blue_ork3-php8-net` exists) |
+| `/etc/nginx/sites-available/{blue,green}` → 29080 / 19080 | present |
+| `/var/log/apps` | present |
+| No config backups, SQL dumps or spare env files in the checkout (the checkout is the docroot) | check before cutover; keep such files outside the checkout |
+
+**Step 1 — switch the deploy tool, keep `config.php`**
+
+1. Pull master (this change). The site keeps running on `config.php`.
+2. `cp .greenblue.example.prod .greenblue`; run `scripts/ork3-secrets-mode.sh plaintext` and uncomment the last line of `.greenblue`.
+3. `cp .env.example.prod .env` and leave `ORK3_LEGACY_CONFIG` commented out. The compose file needs `.env` to exist; PHP does not read it yet. **Never start from `.env.example`**: it sets `ENVIRONMENT=DEV`.
+4. Tell gb which colour is live now, so the first deploy builds the other one:
+   `sudo mkdir -p /var/lib/ork3-greenblue && echo blue | sudo tee /var/lib/ork3-greenblue/active` (use the colour `docker ps` shows).
+5. Remove the legacy cron: `0 7 * * 3 … greenblue.sh` in root's crontab. It rebuilds on its own and ends with `docker system prune -af`, which deletes the image `gb revert` depends on.
+6. Point the cron wrappers at the live colour: in `/usr/local/bin/ork-refresh-weather.sh` and `ork-survey-credit-sweep.sh`, replace the `docker ps … | head -1` lookup with `CONTAINER=$(/var/www/ORK3/scripts/ork-active-container.sh)`. With both colours up, "any running container" is no longer the live one, and each has its own memcached.
+7. `sudo /var/gb/generic-green-blue-deployment/bin/gb /var/www/ORK3 deploy`, then check the site through the public hostname.
+
+Roll back: `gb revert`. The previous colour is still the container the legacy script built.
+
+8. Before the **second** gb deploy, remove that legacy container (`docker rm -f ork3-php8-app-<old colour>`). It belongs to the legacy compose project (`ork-blue` / `ork-green`) but has the name and port gb's slot wants, so the second deploy would stop with "container name already in use". The live colour is not affected by that failure, but nothing new ships until it is removed. Do this once the first gb-built colour has been live long enough that you no longer need the legacy one to revert to.
+
+**Step 2 — move settings from `config.php` to `.env` (plaintext)**
+
+1. Fill `.env` from `config.php`, including the secrets block at the bottom of `.env.example.prod`. `chmod 640 .env; chgrp www-data .env`.
+2. Compare before switching: `docker exec -e ORK3_LEGACY_CONFIG=off <live container> php -r 'require "/var/www/ork.amtgard.com/config/bootstrap.php"; echo HTTP_UI, " ", DB_HOSTNAME, ":", DB_PORT, " cache=", (int) CACHE_ENABLED, "\n";'` must print the values `config.php` has (`https://…/orkui/`, port 24306 on ork-prod, cache 1).
+3. Add `ORK3_LEGACY_CONFIG=off` to `.env`. It takes effect on the next request; `curl -s http://127.0.0.1:<port>/healthz.php` must still say `ok`.
+
+Roll back: delete that line.
+
+**Step 3 — move the secrets into the vault** (Phases C/D below). Install host-env-vault, run `scripts/migrate-ork3-secrets-to-host-store.sh`, switch `scripts/ork3-secrets-mode.sh host-store`, remove the secrets from `.env`, deploy. `scripts/gb-prod-post-command.sh` then fails the deploy unless `/run/secrets/secrets.env` is readable by `www-data`.
+
+**Do not start Step 3 until the render problem below is fixed in gb.** On every deploy gb deletes and recreates `<render root>/ork-web/current` (`lib/hev.sh`, `rm -rf "$dest"`) before it builds the new colour. A running container that bind-mounts that directory keeps the deleted one and sees an empty `/run/secrets`. Seen on apps-aws on 2026-12-04: `amtgard-idp-green` and both `amtgard-idp-gamma-*` containers, started before the 2026-11-30 render, list nothing under `/run/secrets`. ORK3 reads `secrets.env` on every request, so the live colour would lose its database password from the render until the swap (the whole image build), and the previous colour would stay broken as a `gb revert` target. Until gb renders in place, keep ORK3 in plaintext mode (Steps 1 and 2).
+
+### One-time (fresh host)
+
+Follow the checklist at the top of **`.greenblue.example.prod`**. Minimum copy:
 
 ```bash
 sudo git clone … /var/www/ork.amtgard.com
 cd /var/www/ork.amtgard.com
 sudo cp .greenblue.example.prod .greenblue
-sudo cp .env.example .env
+sudo cp .env.example.prod .env   # not .env.example
 ```
 
-Uncomment and set **`GB_HEV_CONFIG`**, **`GB_HEV_VAULT_ROOT`**, and **`GB_HEV_RENDER_ROOT`** in `.greenblue` when the host vault is configured (or pass **`--hev-config`** on the `gb` command line). For **host-store** before SSM, uncomment the **`load-secrets-mode.sh`** source in `.greenblue` after `ork3-secrets-mode.sh host-store`.
+Uncomment and set **`GB_HEV_CONFIG`**, **`GB_HEV_VAULT_ROOT`**, and **`GB_HEV_RENDER_ROOT`** in `.greenblue` when the host vault is configured (or pass **`--hev-config`** on the `gb` command line). For **host-store** before SSM, uncomment the **`load-secrets-mode.sh`** source at the end of `.greenblue` after `ork3-secrets-mode.sh host-store`.
 
-After deploy, **`GB_HOOK_POST_DEPLOY`** runs **`scripts/gb-prod-post-command.sh`**: verifies **`/run/secrets/secrets.env`** on the active slot and curls **`GB_HEALTH_PATH`** (default **`/orkui/`**).
+After deploy, **`GB_HOOK_POST_DEPLOY`** runs **`scripts/gb-prod-post-command.sh`**: when a vault mount is configured it verifies **`/run/secrets/secrets.env`** is readable by `www-data` on the active slot, then curls **`GB_HEALTH_PATH`** (**`/healthz.php`**).
 
 ### Routine deploy
 
@@ -243,7 +292,7 @@ sudo /var/gb/generic-green-blue-deployment/bin/gb /var/www/ork.amtgard.com rever
 
 **Both containers remain running.** Revert only flips which port nginx proxies to. You do not need to rebuild the old color.
 
-The legacy **`greenblue.sh`** script may still exist on old hosts until operators switch to **`gb`**; prefer **`gb`** for new deploys.
+The legacy **`greenblue.sh`** script and its weekly cron must be retired at cutover (step 1 above): its `docker system prune -af` removes the previous slot's image.
 
 ---
 
