@@ -327,6 +327,7 @@ class Controller_Park extends Controller
         // is on and the viewer has an IMP role at this park.
         $this->data['ImpEnabled'] = false;
         $this->data['ImpRole']    = null;
+        $this->data['ImpPending'] = null;
         if ($uid > 0) {
             $this->load_model('Imp');
             $impScope = $this->Imp->access_resolve_scope('p' . (int)$park_id);
@@ -335,6 +336,10 @@ class Controller_Park extends Controller
                 $this->data['ImpRole']    = $this->data['ImpEnabled']
                     ? $this->Imp->access_role_for($uid, (int)$impScope['kingdom_id'], (int)$park_id)
                     : null;
+                // Reports waiting in the park's IMP queue, for a badge on the Marketing button (managers only).
+                if ($this->data['ImpRole'] === 'manager') {
+                    $this->data['ImpPending'] = $this->Imp->queue_counts((int)$impScope['kingdom_id'], (int)$park_id);
+                }
             }
         }
 

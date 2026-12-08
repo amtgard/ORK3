@@ -16,11 +16,13 @@
  * Every page needs login and a role (manager or member) at the scope, and the
  * scope must have IMP turned on. The one exception is the access page of a
  * disabled scope: it opens for a manager of that kingdom-level scope
- * (ImpAccess::canToggle) or an ORK admin, so they can turn IMP on.
+ * (ImpAccess::canToggle) or an ORK admin, so they can turn IMP on. The rule
+ * lives in ImpAccess::checkScope(); gate() only translates its answer.
  *
  * Every page sets $ImpScope (the resolved scope + 'enabled'), $ImpScopes (the
- * viewer's scopes, for the switcher), $ImpRole ('manager'|'member'), $ImpIsAdmin
- * and $ImpCsrf (send as X-CSRF-Token to ImpAjax). Refusals render
+ * viewer's scopes, for the switcher), $ImpRole ('manager'|'member'), $ImpIsAdmin,
+ * $ImpPending (managers: ['Shares','Takedowns','Total'] waiting in the queues,
+ * else null) and $ImpCsrf (send as X-CSRF-Token to ImpAjax). Refusals render
  * Imp_denied.tpl with $Error.
  *
  * Mutations live in Controller_ImpAjax; this controller renders pages and
@@ -62,37 +64,22 @@ class Controller_Imp extends Controller
         $this->require_login($route);
         $uid = $this->uid();
 
-        $scope = $token === '' ? null : $this->Imp->access_resolve_scope($token);
-        if ($scope === null) {
-            $this->deny($route, 'That photo library could not be found.');
+        $need = $isAccessPage ? 'access-page' : ($managerOnly ? 'manage' : 'view');
+        $check = $this->Imp->access_check_scope($uid, $token, $need);
+        if ((int) $check['Status'] !== 0) {
+            $this->deny($route, (string) $check['Error']);
             return null;
         }
-        $k = (int) $scope['kingdom_id'];
-        $p = (int) $scope['park_id'];
-        $role = $this->Imp->access_role_for($uid, $k, $p);
-        if ($role === null) {
-            $this->deny($route, 'You do not have access to the photo library for ' . $scope['name'] . '.');
-            return null;
-        }
-        $isAdmin = $this->Imp->access_is_admin($uid);
-        $enabled = $this->Imp->access_is_enabled($k, $p);
-        // A disabled scope opens only on the access page, and only to someone
-        // who may switch it on there: a manager of [k,0] (canToggle) or an ORK admin.
-        $mayOpenDisabled = $isAccessPage && ($isAdmin || $this->Imp->access_can_toggle($uid, $k, $p));
-        if (!$enabled && !$mayOpenDisabled) {
-            $this->deny($route, 'The photo library is not turned on for ' . $scope['name'] . '.');
-            return null;
-        }
-        if ($managerOnly && $role !== 'manager') {
-            $this->deny($route, 'Only officers of ' . $scope['name'] . ' can open this page.');
-            return null;
-        }
+        $scope = $check['Scope'];
+        $role = (string) $check['Role'];
 
-        $scope['enabled'] = $enabled;
         $this->data['ImpScope']   = $scope;
         $this->data['ImpScopes']  = $this->Imp->access_my_scopes($uid);
         $this->data['ImpRole']    = $role;
-        $this->data['ImpIsAdmin'] = $isAdmin;
+        $this->data['ImpIsAdmin'] = (bool) $check['IsAdmin'];
+        $this->data['ImpPending'] = $role === 'manager'
+            ? $this->Imp->queue_counts((int) $scope['kingdom_id'], (int) $scope['park_id'])
+            : null;
         $this->template = '../revised-frontend/Imp_' . $action . '.tpl';
         return $scope;
     }
@@ -157,7 +144,7 @@ class Controller_Imp extends Controller
         if ($photoId > 0) {
             $photo = $this->Imp->photo_get($photoId, $k, $p);
             // A manager can still read a hidden photo, but nobody posts one.
-            if ($photo === null || $photo['Status'] !== 'active') {
+            if ($photo === null || empty($photo['CanPost'])) {
                 $this->deny('Imp/studio/' . $scope['token'], 'This photo is no longer available.');
                 return;
             }
@@ -271,6 +258,7 @@ class Controller_Imp extends Controller
         $this->data['ImpScopes']  = $this->Imp->access_my_scopes($uid);
         $this->data['ImpRole']    = 'manager';
         $this->data['ImpIsAdmin'] = true;
+        $this->data['ImpPending'] = $this->Imp->queue_counts(0, 0);
         $this->template = '../revised-frontend/Imp_tags.tpl';
     }
 

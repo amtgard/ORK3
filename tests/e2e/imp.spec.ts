@@ -156,6 +156,13 @@ let kingdom: { ctx: BrowserContext; page: Page; uid: number };
 test.beforeAll(async ({ browser }) => {
   run.auditFrom = parseInt(sql('SELECT COALESCE(MAX(danger_audit_id),0) FROM ork_danger_audit') || '0', 10);
   run.wasEnabled = sql(`SELECT COUNT(*) FROM ork_imp_enabled WHERE kingdom_id = ${K}`) !== '0';
+  // Separation of duties only gets tested when the three roles are three different
+  // people and the player starts with no IMP grant: fail loudly otherwise.
+  const ids = [PARK_OFFICER, KINGDOM_OFFICER, PLAYER].map(mundaneId);
+  expect(new Set(ids).size, `the park officer, kingdom officer and player must be different people (${ids.join(', ')}); `
+    + 're-run DEV_TIERS=imp db-migrations/dev-set-test-logins.php').toBe(3);
+  expect(sql(`SELECT COUNT(*) FROM ork_imp_member WHERE mundane_id = ${ids[2]}`),
+    `the player ${PLAYER} already holds an IMP grant; pick another with dev-set-test-logins.php`).toBe('0');
   officer = await login(browser, PARK_OFFICER);
   kingdom = await login(browser, KINGDOM_OFFICER);
   run.actorIds = [officer.uid, kingdom.uid];
@@ -369,7 +376,8 @@ test('ImpAjax gates: CSRF token, logged out, IMP off, member on an officer actio
   expect(await impAjax(page, 'setenabled', { scope: `k${K}`, enabled: '0' })).toEqual({ status: 0, enabled: false });
   try {
     const off = await impAjax(page, 'search', search);
-    expect(off).toEqual({ status: 3, error: 'The photo library is not turned on here.' });
+    expect(off.status).toBe(3);
+    expect(off.error).toMatch(/^The photo library is not turned on for .+\.$/);
   } finally {
     expect(await impAjax(page, 'setenabled', { scope: `k${K}`, enabled: '1' })).toEqual({ status: 0, enabled: true });
   }
@@ -387,8 +395,11 @@ test('ImpAjax gates: CSRF token, logged out, IMP off, member on an officer actio
     }
     await player!.page.goto(`./index.php?Route=Imp/index/p${P}`);
     expect((await impAjax(player!.page, 'search', search)).status).toBe(0);
-    expect(await impAjax(player!.page, 'queue', { scope: `p${P}` })).toEqual({ status: 3, error: 'Only officers can do that.' });
-    expect(await impAjax(player!.page, 'members', { scope: `p${P}` })).toEqual({ status: 3, error: 'Only officers can do that.' });
+    for (const action of ['queue', 'members']) {
+      const r = await impAjax(player!.page, action, { scope: `p${P}` });
+      expect(r.status, action).toBe(3);
+      expect(r.error, action).toMatch(/^Only officers of .+ can do that\.$/);
+    }
   } finally {
     await player?.ctx.close();
     expect(await impAjax(page, 'revoke', { scope: `p${P}`, mundane_id: String(playerUid) })).toEqual({ status: 0 });

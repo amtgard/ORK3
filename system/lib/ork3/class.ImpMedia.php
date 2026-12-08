@@ -19,8 +19,12 @@ class ImpMedia
     public const DISPLAY_EDGE = 1600;
     public const MAX_BYTES = 5242880;
 
-    /** Decoding guard: 5 MB of PNG can expand to gigabytes of pixels. */
-    public const MAX_PIXELS = 50000000;
+    /**
+     * Decoding guard: 5 MB of PNG can expand to gigabytes of pixels. 30 MP
+     * covers every phone camera the browser path sends (it downsizes first);
+     * a 30 MP truecolor decode is about 120 MB before the fit shrinks it.
+     */
+    public const MAX_PIXELS = 30000000;
 
     /** Client labels accepted; image/jpg and image/pjpeg are common JPEG aliases. The sniffed bytes are the real gate. */
     private const MIMES = ['image/jpeg', 'image/jpg', 'image/pjpeg', 'image/png', 'image/webp'];
@@ -30,6 +34,12 @@ class ImpMedia
     private const RENDITION_QUALITY = 82;
 
     private const E_SIZE = 'Photos must be 5 MB or smaller.';
+
+    /** The size-limit message, for callers that refuse an upload before it reaches process(). */
+    public static function sizeError(): string
+    {
+        return self::E_SIZE;
+    }
     private const E_TYPE = 'Upload a JPEG, PNG or WebP photo.';
     private const E_READ = "That file couldn't be read as an image.";
     private const E_SAVE = "The photo couldn't be saved. Please try again.";
@@ -94,12 +104,13 @@ class ImpMedia
             return $this->fail(self::E_READ);
         }
 
+        // Shrink first, so rotating or flattening never works on the full decode.
         if ($info[2] === IMAGETYPE_JPEG) {
+            $gd = $this->fit($gd, self::MAX_EDGE);
             $gd = $this->orient($gd, $tmpPath);
         } else {
-            $gd = $this->flatten($gd);
+            $gd = $this->flatten($gd, self::MAX_EDGE);
         }
-        $gd = $this->fit($gd, self::MAX_EDGE);
 
         $master = $this->encodeMaster($gd);
         if ($master === null) {
@@ -157,15 +168,42 @@ class ImpMedia
         return null;
     }
 
-    /** Removes the master and every rendition of a key. */
-    public function delete(string $fileKey): void
+    /**
+     * Removes the master and every rendition of a key. Returns the paths it
+     * could not unlink (each is error_logged), [] when everything went.
+     *
+     * @return list<string>
+     */
+    public function delete(string $fileKey, int $photoId = 0): array
     {
         if (!self::validKey($fileKey)) {
-            return;
+            return [];
         }
+        $failed = [];
         foreach (glob(self::root() . '[0-9][0-9][0-9][0-9][0-9][0-9]/' . $fileKey . '{.jpg,_*.webp,_*.jpg}', GLOB_BRACE) ?: [] as $f) {
-            @unlink($f);
+            if (!@unlink($f) && file_exists($f)) {
+                $failed[] = $f;
+                error_log('ImpMedia::delete: could not remove ' . $f . ($photoId > 0 ? ' (photo ' . $photoId . ')' : ''));
+            }
         }
+        return $failed;
+    }
+
+    /**
+     * Every stored file, grouped by file key (for the sweep).
+     *
+     * @return array<string, list<array{path:string, mtime:int}>>
+     */
+    public function storedFiles(): array
+    {
+        $out = [];
+        foreach (glob(self::root() . '[0-9][0-9][0-9][0-9][0-9][0-9]/*') ?: [] as $f) {
+            if (!is_file($f) || preg_match('/^([0-9a-f]{32})(?:\.jpg|_(?:display|thumb)\.(?:webp|jpg))$/', basename($f), $m) !== 1) {
+                continue;
+            }
+            $out[$m[1]][] = ['path' => $f, 'mtime' => (int) @filemtime($f)];
+        }
+        return $out;
     }
 
     private static function validKey(string $fileKey): bool
@@ -205,15 +243,26 @@ class ImpMedia
         return $gd;
     }
 
-    /** Composite onto white so transparent areas don't turn black in the JPEG. */
-    private function flatten(\GdImage $gd): \GdImage
+    /**
+     * Composite onto white so transparent areas don't turn black in the JPEG,
+     * downscaling in the same step (never upscaling) so the long edge is at
+     * most $edge.
+     */
+    private function flatten(\GdImage $gd, int $edge): \GdImage
     {
         $w = imagesx($gd);
         $h = imagesy($gd);
-        $out = imagecreatetruecolor($w, $h);
+        $scale = max($w, $h) > $edge ? $edge / max($w, $h) : 1.0;
+        $nw = max(1, (int) round($w * $scale));
+        $nh = max(1, (int) round($h * $scale));
+        $out = imagecreatetruecolor($nw, $nh);
         imagefill($out, 0, 0, imagecolorallocate($out, 255, 255, 255));
         imagealphablending($out, true);
-        imagecopy($out, $gd, 0, 0, 0, 0, $w, $h);
+        if ($scale === 1.0) {
+            imagecopy($out, $gd, 0, 0, 0, 0, $w, $h);
+        } else {
+            imagecopyresampled($out, $gd, 0, 0, 0, 0, $nw, $nh, $w, $h);
+        }
         imagedestroy($gd);
         return $out;
     }

@@ -23,9 +23,21 @@ class ImpPhoto
     private const TITLE_MAX = 120;
     private const CREDIT_MAX = 120;
     private const DESCRIPTION_MAX = 2000;
+    private const CREDIT_REASON_MAX = 500;
+
+    /** Most tags one photo may carry. */
+    public const MAX_TAGS = ImpTag::MAX_PER_PHOTO;
+
+    /** Most photos one person may upload in UPLOAD_WINDOW_HOURS (removed ones count too). */
+    public const UPLOAD_CAP = 60;
+    public const UPLOAD_WINDOW_HOURS = 24;
+
+    /** The file sweep leaves files with no row alone until they are this old (an upload may be mid-save). */
+    public const ORPHAN_MIN_AGE_HOURS = 24;
 
     private const E_CREDIT = "Enter the photographer's name or handle.";
     private const E_DESCRIPTION = 'Keep the description under 2000 characters.';
+    private const E_TAGS = 'Use ' . self::MAX_TAGS . ' tags or fewer.';
 
     public function __construct()
     {
@@ -93,6 +105,13 @@ class ImpPhoto
                 return $this->fail('Confirm all four statements to upload.');
             }
         }
+        if (self::tagCount($in['Tags'] ?? []) > self::MAX_TAGS) {
+            return $this->fail(self::E_TAGS);
+        }
+        if ($this->recentUploads($this->actor) >= self::UPLOAD_CAP) {
+            return $this->fail('You have uploaded ' . self::UPLOAD_CAP . ' photos in the last '
+                . self::UPLOAD_WINDOW_HOURS . ' hours, the most allowed. Please try again tomorrow.');
+        }
         if ($credit === '') {
             $credit = $this->clip($this->personaOf($this->actor), self::CREDIT_MAX);
             // A stored photo never has a blank credit: "Photo: " would print on credit-required posts.
@@ -154,6 +173,10 @@ class ImpPhoto
         if ($r === null || $r['status'] === 'removed') {
             return null;
         }
+        // The viewer must be able to use the scope they look from (role there, IMP on).
+        if ((int) Ork3::$Lib->impaccess->checkScopeAt($this->actor, $viewerK, $viewerP, ImpAccess::NEED_VIEW)['Status'] !== 0) {
+            return null;
+        }
         $placements = $this->placementsOf($r);
         $canManage = $this->managesAny($placements);
         $canEdit = $canManage || ($this->actor > 0 && (int) $r['uploader_id'] === $this->actor);
@@ -197,7 +220,30 @@ class ImpPhoto
             'CanManage' => $canManage,
             // The same rule ImpShare::request() enforces (uploader, or a manager of the highest placement).
             'CanRequestShare' => $r['status'] === 'active' && Ork3::$Lib->impshare->canRequest($this->actor, $photoId),
+            // Only an active photo goes into a post.
+            'CanPost' => $r['status'] === 'active',
+            // Direct removal and credit correction: managers of a placement (where IMP is on) and ORK admins.
+            // Officers who only see the photo from below get "Report" instead.
+            'CanTakeDown' => $this->canTakeDown($this->actor, $photoId),
+            'CanCorrectCredit' => $this->canTakeDown($this->actor, $photoId),
         ];
+    }
+
+    /**
+     * May $uid remove the photo outright or correct its credit? A manager of
+     * one of its placements where IMP is on (roles climb from higher scopes),
+     * or an ORK admin. Officers who only inherit visibility may not.
+     */
+    public function canTakeDown(int $uid, int $photoId): bool
+    {
+        if ($uid <= 0) {
+            return false;
+        }
+        $r = $this->photoRow($photoId);
+        if ($r === null || $r['status'] === 'removed') {
+            return false;
+        }
+        return Ork3::$Lib->impaccess->isManager($uid, 0, 0) || $this->placementRole($uid, $this->placementsOf($r), true);
     }
 
     /** @return list<array{0:int, 1:int}> the owner scope first, then each approved share as [target_kingdom_id, 0] */
@@ -337,10 +383,17 @@ class ImpPhoto
      * match), credit ('required'|'optional'|''), level ('amtgard'|'kingdom'|
      * 'park'|''), mine (bool: uploaded by the actor).
      *
-     * @return array{Photos: list<array<string, mixed>>, Total: int}
+     * The actor must be able to use [k,p] (a role there, IMP on); otherwise
+     * Status 3 with no photos.
+     *
+     * @return array{Status:int, Error:string, Photos: list<array<string, mixed>>, Total: int}
      */
     public function search(int $k, int $p, array $f, int $page = 1, int $per = 48): array
     {
+        $gate = Ork3::$Lib->impaccess->checkScopeAt($this->actor, $k, $p, ImpAccess::NEED_VIEW);
+        if ((int) $gate['Status'] !== 0) {
+            return ['Status' => (int) $gate['Status'], 'Error' => (string) $gate['Error'], 'Photos' => [], 'Total' => 0];
+        }
         $px = DB_PREFIX;
         $page = max(1, $page);
         $per = max(1, min(100, $per));
@@ -446,7 +499,7 @@ class ImpPhoto
             'CreatedAt' => (string) $r['created_at'],
         ], $rows);
 
-        return ['Photos' => $photos, 'Total' => $total];
+        return $this->ok(['Photos' => $photos, 'Total' => $total]);
     }
 
     // -----------------------------------------------------------------------
@@ -474,6 +527,9 @@ class ImpPhoto
             || ($isUploader && $this->placementRole($this->actor, $placements, false));
         if (!$allowed) {
             return $this->denied();
+        }
+        if (array_key_exists('Tags', $in) && self::tagCount($in['Tags']) > self::MAX_TAGS) {
+            return $this->fail(self::E_TAGS);
         }
 
         $set = [];
@@ -529,9 +585,134 @@ class ImpPhoto
         return $tagError === '' ? $this->ok(['PhotoId' => $photoId]) : $this->fail($tagError);
     }
 
+    /**
+     * Correct a wrong photographer credit. Managers of a placement where IMP
+     * is on and ORK admins only (canTakeDown), with a reason; audited with the
+     * old and new credit. The credit choice (credit_required) and the release
+     * terms never change.
+     */
+    public function correctCredit(int $photoId, string $credit, string $reason): array
+    {
+        $r = $this->photoRow($photoId);
+        if ($r === null || $r['status'] === 'removed') {
+            return $this->fail('Unknown photo.');
+        }
+        if (!$this->canTakeDown($this->actor, $photoId)) {
+            return $this->denied();
+        }
+        $credit = $this->clip($credit, self::CREDIT_MAX);
+        if ($credit === '') {
+            return $this->fail(self::E_CREDIT);
+        }
+        $reason = $this->clip($reason, self::CREDIT_REASON_MAX);
+        if ($reason === '') {
+            return $this->fail('Say why the credit is changing.');
+        }
+        $old = (string) $r['photographer_credit'];
+        if ($credit === $old) {
+            return $this->ok(['PhotoId' => $photoId, 'Credit' => $credit]);
+        }
+        if (!$this->exec(
+            'UPDATE ' . DB_PREFIX . 'imp_photo SET photographer_credit = :credit, updated_at = NOW() WHERE imp_photo_id = ' . $photoId,
+            ['credit' => $credit]
+        )) {
+            return $this->fail("The credit couldn't be saved. Please try again.");
+        }
+        $this->audit(
+            'correctCredit',
+            ['imp_photo_id' => $photoId, 'reason' => $reason],
+            'imp_photo',
+            $photoId,
+            ['photographer_credit' => $old],
+            ['photographer_credit' => $credit, 'reason' => $reason]
+        );
+        return $this->ok(['PhotoId' => $photoId, 'Credit' => $credit]);
+    }
+
+    // -----------------------------------------------------------------------
+    // File sweep (bin/imp-sweep-files.php)
+    // -----------------------------------------------------------------------
+
+    /**
+     * Compare the stored files with the photo rows. Reports (and with $apply,
+     * deletes) the files of removed photos and files no row names that are
+     * older than ORPHAN_MIN_AGE_HOURS; reports active or hidden photos whose
+     * master is missing. CLI (or an ORK admin) only.
+     *
+     * @return array{Status:int, Error:string, Applied?:bool, Removed?:list<array>, Orphans?:list<array>, Missing?:list<array>, Failed?:list<string>}
+     */
+    public function fileSweep(bool $apply): array
+    {
+        if (PHP_SAPI !== 'cli' && !Ork3::$Lib->impaccess->isManager($this->actor, 0, 0)) {
+            return $this->denied();
+        }
+        $media = Ork3::$Lib->impmedia;
+        $disk = $media->storedFiles();
+        $rows = [];
+        foreach ($this->rows('SELECT imp_photo_id, file_key, status FROM ' . DB_PREFIX . 'imp_photo') as $r) {
+            $rows[(string) $r['file_key']] = ['PhotoId' => (int) $r['imp_photo_id'], 'Status' => (string) $r['status']];
+        }
+        $cutoff = time() - self::ORPHAN_MIN_AGE_HOURS * 3600;
+        $removed = [];
+        $orphans = [];
+        $missing = [];
+        $failed = [];
+        foreach ($disk as $key => $files) {
+            $row = $rows[$key] ?? null;
+            if ($row !== null && $row['Status'] !== 'removed') {
+                continue;
+            }
+            if ($row === null && max(array_column($files, 'mtime')) > $cutoff) {
+                continue; // maybe an upload still saving its row
+            }
+            $entry = ['FileKey' => $key, 'Files' => count($files)] + ($row === null ? [] : ['PhotoId' => $row['PhotoId']]);
+            if ($row === null) {
+                $orphans[] = $entry;
+            } else {
+                $removed[] = $entry;
+            }
+            if ($apply) {
+                foreach ($media->delete($key) as $f) {
+                    $failed[] = $f;
+                }
+            }
+        }
+        foreach ($rows as $key => $row) {
+            if ($row['Status'] !== 'removed' && $media->path($key, 'master') === null) {
+                $missing[] = ['PhotoId' => $row['PhotoId'], 'FileKey' => $key, 'Status' => $row['Status']];
+            }
+        }
+        return $this->ok(['Applied' => $apply, 'Removed' => $removed, 'Orphans' => $orphans, 'Missing' => $missing, 'Failed' => $failed]);
+    }
+
     // -----------------------------------------------------------------------
     // Internals
     // -----------------------------------------------------------------------
+
+    /** Distinct usable tag names in raw input (as ImpTag::ensure() would keep them). */
+    private static function tagCount($names): int
+    {
+        $seen = [];
+        foreach ((array) $names as $n) {
+            if (is_scalar($n)) {
+                $t = ImpTag::normalize((string) $n);
+                if ($t !== '') {
+                    $seen[$t] = true;
+                }
+            }
+        }
+        return count($seen);
+    }
+
+    /** Photos $uid uploaded in the last UPLOAD_WINDOW_HOURS, whatever their status now. */
+    private function recentUploads(int $uid): int
+    {
+        $r = $this->row(
+            'SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'imp_photo
+              WHERE uploader_id = ' . $uid . ' AND created_at > NOW() - INTERVAL ' . self::UPLOAD_WINDOW_HOURS . ' HOUR'
+        );
+        return $r === null ? 0 : (int) $r['n'];
+    }
 
     /** @return array<string, mixed>|null */
     private function photoRow(int $photoId): ?array

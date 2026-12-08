@@ -384,6 +384,35 @@ final class ImpShareTest extends TestCase
         $this->assertSame([$s], array_column($this->shares->queue($this->k)['Shares'], 'ShareId'));
     }
 
+    /** DR30: pending shares for the queue badge, for the target's managers only. */
+    public function test_pending_count(): void
+    {
+        $this->shares->setActor($this->kOfficer);
+        $base = $this->shares->pendingCount($this->k);
+        $id = $this->photo($this->kxOfficer, $this->k, $this->kx);
+        $this->requestOk($this->kxOfficer, $id, 'k' . $this->k);
+        $this->shares->setActor($this->kOfficer);
+        $this->assertSame($base + 1, $this->shares->pendingCount($this->k));
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "imp_photo SET status = 'hidden' WHERE imp_photo_id = {$id}");
+        $this->assertSame($base, $this->shares->pendingCount($this->k), 'as the queue: active photos only');
+        $this->shares->setActor($this->member);
+        $this->assertSame(0, $this->shares->pendingCount($this->k));
+    }
+
+    /** LL1: history needs a live role; an uploader who lost theirs reads nothing. */
+    public function test_history_needs_a_live_role(): void
+    {
+        $id = $this->photo($this->member, $this->k, 0);
+        $this->shares->setActor($this->member);
+        $this->assertSame([], $this->shares->historyFor($id));
+        $this->enableAmtgard();
+        $this->requestOk($this->member, $id, 'a');
+        $this->shares->setActor($this->member);
+        $this->assertCount(1, $this->shares->historyFor($id));
+        $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'imp_member WHERE mundane_id = ' . $this->member);
+        $this->assertSame([], $this->shares->historyFor($id), 'membership revoked');
+    }
+
     private function shareStatus(int $shareId): string
     {
         return (string) $this->scalar('SELECT status FROM ' . DB_PREFIX . 'imp_share WHERE imp_share_id = ' . $shareId);

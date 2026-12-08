@@ -216,6 +216,12 @@ class Park extends Ork3
                     'old_kingdom_id' => $old_kingdom_id,
                     'new_kingdom_id' => $new_kingdom_id,
                 ]);
+                // IMP stores the kingdom beside the park: carry its photos and members along.
+                if ($old_kingdom_id !== $new_kingdom_id) {
+                    $imp = Ork3::$Lib->impaccess;
+                    $imp->setActor((int)$mundane_id);
+                    $imp->onParkTransferred((int)$request[ 'ParkId' ], $new_kingdom_id);
+                }
                 return Success();
             } else {
                 return InvalidParameter(null, 'There was an issue accessing the park.');

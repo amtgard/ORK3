@@ -5,9 +5,13 @@ require_once __DIR__ . '/imp_db.php';
 /**
  * IMP takedowns. Anyone with a role at a scope that can see a photo may report
  * it; consent, photographer and minor reports hide it at once, pending review.
- * Managers of any scope that can see it may remove it directly. Placement
- * managers (and ORK admins) review open reports: reinstate puts the photo back,
- * remove deletes its files and keeps the row as 'removed'.
+ * Managers of one of the photo's placements (and ORK admins) may remove it
+ * directly, optionally on behalf of someone outside the ORK (the requester's
+ * name, contact and when the request arrived are kept). Placement managers
+ * (and ORK admins) review open reports: reinstate puts the photo back, remove
+ * deletes its files and keeps the row as 'removed'. The photo's uploader and
+ * the report's filer may not reinstate a hide-reason report (ORK admins
+ * excepted), and such a reinstate needs a note.
  */
 class ImpTakedown
 {
@@ -19,6 +23,8 @@ class ImpTakedown
 
     private const DETAILS_MAX = 1000;
     private const NOTE_MAX = 500;
+    private const REQUESTER_NAME_MAX = 120;
+    private const REQUESTER_CONTACT_MAX = 200;
 
     private const E_SAVE = "The report couldn't be saved. Please try again.";
     private const E_DECIDE = "The decision couldn't be saved. Please try again.";
@@ -36,7 +42,7 @@ class ImpTakedown
     /** Report a photo. A HIDE_REASONS report hides it in the same transaction. */
     public function request(int $photoId, string $reason, string $details): array
     {
-        if ($this->photoRow($photoId) === null || !$this->canSee($photoId, false)) {
+        if ($this->photoRow($photoId) === null || !$this->canSee($photoId)) {
             return $this->denied();
         }
         if (!in_array($reason, self::REASONS, true)) {
@@ -112,10 +118,20 @@ class ImpTakedown
     // Direct takedown
     // -----------------------------------------------------------------------
 
-    /** Remove a photo outright. Managers of any scope that can see it; ORK admins anywhere. */
-    public function direct(int $photoId, string $reason, string $note): array
+    /**
+     * Remove a photo outright. Managers of one of its placements where IMP is
+     * on, and ORK admins (ImpPhoto::canTakeDown); officers who only see it
+     * from below file a report instead.
+     *
+     * $onBehalf, when someone outside the ORK asked (a photographer, a person
+     * shown, a parent): RequesterName (required then), RequesterContact and
+     * ReceivedAt ('Y-m-d' or 'Y-m-d H:i', not in the future; '' = unknown).
+     *
+     * @param array{RequesterName?:string, RequesterContact?:string, ReceivedAt?:string} $onBehalf
+     */
+    public function direct(int $photoId, string $reason, string $note, array $onBehalf = []): array
     {
-        if ($this->photoRow($photoId) === null || !$this->canSee($photoId, true)) {
+        if ($this->photoRow($photoId) === null || !Ork3::$Lib->impphoto->canTakeDown($this->actor, $photoId)) {
             return $this->denied();
         }
         if (!in_array($reason, self::REASONS, true)) {
@@ -124,6 +140,10 @@ class ImpTakedown
         $note = $this->clip($note, self::NOTE_MAX);
         if ($reason === 'other' && $note === '') {
             return $this->fail('Say why the photo is coming down.');
+        }
+        $requester = $this->requester($onBehalf);
+        if (isset($requester['Error'])) {
+            return $this->fail($requester['Error']);
         }
         $px = DB_PREFIX;
 
@@ -136,9 +156,15 @@ class ImpTakedown
             }
             $ok = $this->exec(
                 "INSERT INTO {$px}imp_takedown
-                 (imp_photo_id, kind, reason, details, filed_by, filed_at, status, decided_by, decided_at, decision_note)
-                 VALUES (:photo, 'direct', :reason, '', :actor, NOW(), 'removed', :actor2, NOW(), :note)",
-                ['photo' => $photoId, 'reason' => $reason, 'actor' => $this->actor, 'actor2' => $this->actor, 'note' => $note]
+                 (imp_photo_id, kind, reason, details, filed_by, filed_at, status, decided_by, decided_at, decision_note,
+                  requester_name, requester_contact, received_at)
+                 VALUES (:photo, 'direct', :reason, '', :actor, NOW(), 'removed', :actor2, NOW(), :note,
+                  :rname, :rcontact, IF(:rcv = '', NULL, :rcv2))",
+                [
+                    'photo' => $photoId, 'reason' => $reason, 'actor' => $this->actor, 'actor2' => $this->actor, 'note' => $note,
+                    'rname' => $requester['Name'], 'rcontact' => $requester['Contact'],
+                    'rcv' => $requester['ReceivedAt'], 'rcv2' => $requester['ReceivedAt'],
+                ]
             );
             // The photo lock serializes direct takedowns, and only one can land per photo.
             $new = $ok ? $this->row(
@@ -160,18 +186,46 @@ class ImpTakedown
             return $this->fail(self::E_DECIDE);
         }
 
-        // Files can't roll back, so they go only after the commit.
-        Ork3::$Lib->impmedia->delete((string) $photo['file_key']);
+        // Files can't roll back, so they go only after the commit. Leftovers are
+        // logged here and caught by bin/imp-sweep-files.php.
+        $leftover = Ork3::$Lib->impmedia->delete((string) $photo['file_key'], $photoId);
         $id = (int) $new['imp_takedown_id'];
-        $this->audit(
-            'takedownDirect',
-            ['imp_photo_id' => $photoId, 'reason' => $reason],
-            'imp_takedown',
-            $id,
-            ['photo_status' => $photo['status']],
-            ['status' => 'removed', 'photo_status' => 'removed', 'note' => $note]
-        );
-        return $this->ok(['TakedownId' => $id]);
+        $post = ['status' => 'removed', 'photo_status' => 'removed', 'note' => $note];
+        if ($requester['Name'] !== '') {
+            $post += ['requester_name' => $requester['Name'], 'requester_contact' => $requester['Contact'], 'received_at' => $requester['ReceivedAt']];
+        }
+        if ($leftover) {
+            $post['files_not_deleted'] = count($leftover);
+        }
+        $this->audit('takedownDirect', ['imp_photo_id' => $photoId, 'reason' => $reason], 'imp_takedown', $id, ['photo_status' => $photo['status']], $post);
+        return $this->ok(['TakedownId' => $id, 'FilesNotDeleted' => count($leftover)]);
+    }
+
+    /**
+     * The 'on behalf of' fields, validated: ['Name','Contact','ReceivedAt'],
+     * or ['Error' => ...]. All '' when nobody outside was named.
+     */
+    private function requester(array $in): array
+    {
+        $name = $this->clip((string) ($in['RequesterName'] ?? ''), self::REQUESTER_NAME_MAX);
+        $contact = $this->clip((string) ($in['RequesterContact'] ?? ''), self::REQUESTER_CONTACT_MAX);
+        $raw = trim((string) ($in['ReceivedAt'] ?? ''));
+        if ($name === '' && ($contact !== '' || $raw !== '')) {
+            return ['Error' => 'Enter the name of the person who asked.'];
+        }
+        $at = '';
+        if ($raw !== '') {
+            $d = DateTime::createFromFormat('!Y-m-d H:i', $raw) ?: DateTime::createFromFormat('!Y-m-d', $raw);
+            $errors = DateTime::getLastErrors();
+            if ($d === false || ($errors !== false && ($errors['warning_count'] > 0 || $errors['error_count'] > 0))) {
+                return ['Error' => 'Enter the date the request arrived.'];
+            }
+            if ($d->getTimestamp() > time() + 86400) {
+                return ['Error' => "The request can't have arrived in the future."];
+            }
+            $at = $d->format('Y-m-d H:i:s');
+        }
+        return ['Name' => $name, 'Contact' => $contact, 'ReceivedAt' => $at];
     }
 
     // -----------------------------------------------------------------------
@@ -189,22 +243,10 @@ class ImpTakedown
             return $this->denied();
         }
         $px = DB_PREFIX;
-        $bind = [];
-        if ($k === 0 && $p === 0) {
-            $where = '1 = 1';
-        } else {
-            $where = '(ph.owner_kingdom_id = :k AND ph.owner_park_id = :p)';
-            $bind = ['k' => $k, 'p' => $p];
-            if ($p === 0) {
-                $where .= " OR EXISTS (SELECT 1 FROM {$px}imp_share s
-                                        WHERE s.imp_photo_id = ph.imp_photo_id AND s.status = 'approved'
-                                          AND s.target_kingdom_id = :sk)";
-                $bind['sk'] = $k;
-            }
-        }
+        [$where, $bind] = $this->queueWhere($k, $p);
         $rows = $this->rows(
             "SELECT t.imp_takedown_id, t.reason, t.details, t.filed_at, ph.imp_photo_id, ph.title, ph.status AS photo_status,
-                    COALESCE(m.persona, '') AS persona
+                    ph.uploader_id, COALESCE(m.persona, '') AS persona
                FROM {$px}imp_takedown t
                JOIN {$px}imp_photo ph ON ph.imp_photo_id = t.imp_photo_id
                LEFT JOIN {$px}mundane m ON m.mundane_id = t.filed_by
@@ -216,6 +258,8 @@ class ImpTakedown
         $out = [];
         foreach ($rows as $r) {
             $id = (int) $r['imp_photo_id'];
+            // The uploader reviewing a report about their own photo doesn't learn who filed it.
+            $hideFiler = (int) $r['uploader_id'] === $this->actor;
             $out[] = [
                 'TakedownId' => (int) $r['imp_takedown_id'],
                 'PhotoId' => $id,
@@ -223,7 +267,8 @@ class ImpTakedown
                 'ThumbUrl' => $base . 'Imp/file/' . $id . '.thumb',
                 'Reason' => (string) $r['reason'],
                 'Details' => (string) $r['details'],
-                'FiledBy' => (string) $r['persona'],
+                'FiledBy' => $hideFiler ? '' : (string) $r['persona'],
+                'FiledByHidden' => $hideFiler,
                 'FiledAt' => (string) $r['filed_at'],
                 'PhotoStatus' => (string) $r['photo_status'],
             ];
@@ -231,16 +276,65 @@ class ImpTakedown
         return $this->ok(['Takedowns' => $out]);
     }
 
+    /** Open reports in queue($k, $p), for the pending badge; 0 for anyone who may not see that queue. */
+    public function openCount(int $k, int $p): int
+    {
+        if ($k < 0 || $p < 0 || !Ork3::$Lib->impaccess->isManager($this->actor, $k, $p)) {
+            return 0;
+        }
+        [$where, $bind] = $this->queueWhere($k, $p);
+        $r = $this->row(
+            'SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'imp_takedown t
+               JOIN ' . DB_PREFIX . "imp_photo ph ON ph.imp_photo_id = t.imp_photo_id
+              WHERE t.status = 'open' AND t.kind = 'request' AND ph.status <> 'removed' AND ({$where})",
+            $bind
+        );
+        return $r === null ? 0 : (int) $r['n'];
+    }
+
+    /**
+     * Photos placed exactly at [k,p]: owned there, or (kingdom level) shared
+     * in. [0,0] is the ORK admins' queue: every open report.
+     *
+     * @return array{0:string, 1:array<string, int>}
+     */
+    private function queueWhere(int $k, int $p): array
+    {
+        if ($k === 0 && $p === 0) {
+            return ['1 = 1', []];
+        }
+        $where = '(ph.owner_kingdom_id = :k AND ph.owner_park_id = :p)';
+        $bind = ['k' => $k, 'p' => $p];
+        if ($p === 0) {
+            $where .= ' OR EXISTS (SELECT 1 FROM ' . DB_PREFIX . "imp_share s
+                                    WHERE s.imp_photo_id = ph.imp_photo_id AND s.status = 'approved'
+                                      AND s.target_kingdom_id = :sk)";
+            $bind['sk'] = $k;
+        }
+        return [$where, $bind];
+    }
+
     // -----------------------------------------------------------------------
     // Decide
     // -----------------------------------------------------------------------
 
-    /** 'reinstate' or 'remove' an open report. Managers of any placement; ORK admins. */
+    /**
+     * 'reinstate' or 'remove' an open report. Managers of any placement; ORK
+     * admins. A hide-reason report (minor, no consent, photographer) can't be
+     * reinstated by the photo's uploader or the report's filer unless they are
+     * an ORK admin (the refusal is audited), and its reinstate needs a note.
+     */
     public function decide(int $takedownId, string $outcome, string $note): array
     {
         $px = DB_PREFIX;
         $t = $takedownId > 0
-            ? $this->row("SELECT imp_takedown_id, imp_photo_id, reason FROM {$px}imp_takedown WHERE imp_takedown_id = :tid", ['tid' => $takedownId])
+            ? $this->row(
+                "SELECT t.imp_takedown_id, t.imp_photo_id, t.reason, t.filed_by, COALESCE(ph.uploader_id, 0) AS uploader_id
+                   FROM {$px}imp_takedown t
+                   LEFT JOIN {$px}imp_photo ph ON ph.imp_photo_id = t.imp_photo_id
+                  WHERE t.imp_takedown_id = :tid",
+                ['tid' => $takedownId]
+            )
             : null;
         if ($t === null) {
             return $this->fail('Unknown report.');
@@ -253,6 +347,23 @@ class ImpTakedown
             return $this->fail('Choose reinstate or remove.');
         }
         $note = $this->clip($note, self::NOTE_MAX);
+        if ($outcome === 'reinstate' && in_array((string) $t['reason'], self::HIDE_REASONS, true)) {
+            $self = $this->actor === (int) $t['uploader_id'] ? 'uploader' : ($this->actor === (int) $t['filed_by'] ? 'filer' : '');
+            if ($self !== '' && !Ork3::$Lib->impaccess->isManager($this->actor, 0, 0)) {
+                $this->audit(
+                    'takedownReinstateRefused',
+                    ['imp_takedown_id' => $takedownId, 'imp_photo_id' => $photoId, 'reason' => (string) $t['reason'], 'actor_is' => $self],
+                    'imp_takedown',
+                    $takedownId
+                );
+                return $this->denied($self === 'uploader'
+                    ? 'You uploaded this photo, so another officer has to decide whether it comes back.'
+                    : 'You filed this report, so another officer has to decide whether the photo comes back.');
+            }
+            if ($note === '') {
+                return $this->fail('Add a note saying why the photo can come back.');
+            }
+        }
         $status = $outcome === 'reinstate' ? 'reinstated' : 'removed';
 
         $this->db->BeginTrans();
@@ -284,7 +395,7 @@ class ImpTakedown
         }
 
         if ($outcome === 'remove') {
-            Ork3::$Lib->impmedia->delete((string) $photo['file_key']);
+            Ork3::$Lib->impmedia->delete((string) $photo['file_key'], $photoId);
         }
         $photoAfter = (string) $result['PhotoStatus'];
         $this->audit(
@@ -362,12 +473,21 @@ class ImpTakedown
     // -----------------------------------------------------------------------
 
     /**
-     * Mark the photo removed and close its open reports as removed. Run inside
-     * a transaction holding the photo lock; the files go after the commit.
+     * Mark the photo removed, reject its pending share requests and close its
+     * open reports as removed. Run inside a transaction holding the photo
+     * lock; the files go after the commit.
      */
     private function removeLocked(int $photoId, string $note, int $takedownId): bool
     {
         if (!$this->setPhotoStatus($photoId, 'removed')) {
+            return false;
+        }
+        if (!$this->exec(
+            'UPDATE ' . DB_PREFIX . "imp_share
+                SET status = 'rejected', decided_by = :actor, decided_at = NOW(), reason = 'Photo removed'
+              WHERE imp_photo_id = :photo AND status = 'pending'",
+            ['actor' => $this->actor, 'photo' => $photoId]
+        )) {
             return false;
         }
         return $this->exec(
@@ -416,12 +536,12 @@ class ImpTakedown
     }
 
     /**
-     * True when the actor holds a role (a manager role when $managerOnly) at
-     * one of the photo's enabled placements (roles climb from higher scopes,
-     * as on the pages), or at one of their own scopes from which the photo is
-     * visible, hidden included. ORK admins count as managers everywhere.
+     * True when the actor holds a role at one of the photo's enabled
+     * placements (roles climb from higher scopes, as on the pages), or at one
+     * of their own scopes from which the photo is visible, hidden included.
+     * ORK admins count as managers everywhere.
      */
-    private function canSee(int $photoId, bool $managerOnly): bool
+    private function canSee(int $photoId): bool
     {
         if ($this->actor <= 0) {
             return false;
@@ -434,13 +554,10 @@ class ImpTakedown
         }
         // A role at a placement itself, including one that climbs from a higher
         // scope (the same roleFor() the pages gate on).
-        if ($photos->holdsPlacementRole($this->actor, $photoId, $managerOnly)) {
+        if ($photos->holdsPlacementRole($this->actor, $photoId, false)) {
             return true;
         }
         foreach ($access->myScopes($this->actor) as $s) {
-            if ($managerOnly && $s['role'] !== 'manager') {
-                continue;
-            }
             if ($photos->isVisible($photoId, (int) $s['kingdom_id'], (int) $s['park_id'], true)) {
                 return true;
             }

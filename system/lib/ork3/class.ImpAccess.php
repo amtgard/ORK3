@@ -212,6 +212,97 @@ class ImpAccess
     }
 
     // -----------------------------------------------------------------------
+    // The scope gate: the one place that decides who may use a scope
+    // -----------------------------------------------------------------------
+
+    /** Any role; the scope must be on. Library, upload, studio, search, photo. */
+    public const NEED_VIEW = 'view';
+
+    /** Managers; the scope must be on. Queues. */
+    public const NEED_MANAGE = 'manage';
+
+    /** Managers; a disabled scope opens to ORK admins and managers who may switch it on. The access page. */
+    public const NEED_ACCESS_PAGE = 'access-page';
+
+    /** Managers; a disabled scope opens to ORK admins only. Member list, grant, revoke. */
+    public const NEED_MEMBERS = 'members';
+
+    /** Managers; a disabled scope opens to ORK admins and managers who may switch it on. The enable switch. */
+    public const NEED_TOGGLE = 'toggle';
+
+    /**
+     * May $uid use the scope named by route token $token for $need (a NEED_*
+     * constant)? Status 1 for an unknown token or need, 3 when refused; on
+     * success the payload carries Scope (the resolved scope plus 'enabled'
+     * and 'role'), Role, Enabled and IsAdmin.
+     *
+     * The disabled-scope exceptions, by need:
+     *   view, manage     nobody
+     *   access-page      ORK admins, and managers of [k,0] who may switch it on (canToggle)
+     *   members          ORK admins
+     *   toggle           ORK admins, and managers who may switch it on (canToggle)
+     *
+     * @return array{Status:int, Error:string, Scope?:array, Role?:string, Enabled?:bool, IsAdmin?:bool}
+     */
+    public function checkScope(int $uid, string $token, string $need): array
+    {
+        $scope = $this->resolveScope($token);
+        if ($scope === null) {
+            return $this->fail('That photo library could not be found.');
+        }
+        return $this->checkResolved($uid, $scope, $need);
+    }
+
+    /** checkScope() for a scope tuple; Status 1 when [k,p] names no real scope. */
+    public function checkScopeAt(int $uid, int $k, int $p, string $need): array
+    {
+        if ($k < 0 || $p < 0) {
+            return $this->fail('That photo library could not be found.');
+        }
+        $scope = $this->resolveScope(self::scopeToken($k, $p));
+        if ($scope === null || $scope['kingdom_id'] !== $k) {
+            return $this->fail('That photo library could not be found.');
+        }
+        return $this->checkResolved($uid, $scope, $need);
+    }
+
+    private function checkResolved(int $uid, array $scope, string $need): array
+    {
+        $needs = [self::NEED_VIEW, self::NEED_MANAGE, self::NEED_ACCESS_PAGE, self::NEED_MEMBERS, self::NEED_TOGGLE];
+        if (!in_array($need, $needs, true)) {
+            return $this->fail('Unknown access check.');
+        }
+        $k = (int) $scope['kingdom_id'];
+        $p = (int) $scope['park_id'];
+        $name = (string) $scope['name'];
+        $role = $this->roleFor($uid, $k, $p);
+        if ($role === null) {
+            return $this->denied('You do not have access to the photo library for ' . $name . '.');
+        }
+        $enabled = $this->isEnabled($k, $p);
+        $isAdmin = $this->isAdmin($uid);
+        if (!$enabled) {
+            $opens = match ($need) {
+                self::NEED_ACCESS_PAGE, self::NEED_TOGGLE => $isAdmin || $this->canToggle($uid, $k, $p),
+                self::NEED_MEMBERS => $isAdmin,
+                default => false,
+            };
+            if (!$opens) {
+                return $this->denied('The photo library is not turned on for ' . $name . '.');
+            }
+        }
+        if ($need !== self::NEED_VIEW && $role !== 'manager') {
+            return $this->denied('Only officers of ' . $name . ' can do that.');
+        }
+        return $this->ok([
+            'Scope' => $scope + ['enabled' => $enabled, 'role' => $role],
+            'Role' => $role,
+            'Enabled' => $enabled,
+            'IsAdmin' => $isAdmin,
+        ]);
+    }
+
+    // -----------------------------------------------------------------------
     // My scopes
     // -----------------------------------------------------------------------
 
@@ -288,6 +379,9 @@ class ImpAccess
         if (!$this->isManager($this->actor, $k, $p)) {
             return $this->denied();
         }
+        if (!$this->isEnabled($k, $p) && !$this->isAdmin($this->actor)) {
+            return $this->denied('The photo library is not turned on here.');
+        }
         if ($mundaneId <= 0 || $this->row('SELECT mundane_id FROM ' . DB_PREFIX . 'mundane WHERE mundane_id = ' . $mundaneId) === null) {
             return $this->fail('Unknown player.');
         }
@@ -314,6 +408,9 @@ class ImpAccess
         if (!$this->isManager($this->actor, $k, $p)) {
             return $this->denied();
         }
+        if (!$this->isEnabled($k, $p) && !$this->isAdmin($this->actor)) {
+            return $this->denied('The photo library is not turned on here.');
+        }
         if ($mundaneId <= 0) {
             return $this->fail('Unknown player.');
         }
@@ -331,9 +428,18 @@ class ImpAccess
         return $this->ok();
     }
 
-    /** @return list<array{mundane_id:int, persona:string, granted_by_persona:string, granted_at:string}> */
+    /**
+     * The scope's members, for its managers (the access-page rule: a disabled
+     * scope only for ORK admins and managers who may switch it on); [] for
+     * anyone else.
+     *
+     * @return list<array{mundane_id:int, persona:string, granted_by_persona:string, granted_at:string}>
+     */
     public function members(int $k, int $p): array
     {
+        if ((int) $this->checkScopeAt($this->actor, $k, $p, self::NEED_ACCESS_PAGE)['Status'] !== 0) {
+            return [];
+        }
         $px = DB_PREFIX;
         $rows = $this->rows(
             "SELECT im.mundane_id, m.persona, COALESCE(g.persona, '') AS granted_by_persona, im.granted_at
@@ -349,6 +455,48 @@ class ImpAccess
             'granted_by_persona' => (string) $r['granted_by_persona'],
             'granted_at' => (string) $r['granted_at'],
         ], $rows);
+    }
+
+    // -----------------------------------------------------------------------
+    // Park transfers
+    // -----------------------------------------------------------------------
+
+    /**
+     * A park moved to another kingdom (Park::TransferPark): carry its IMP rows
+     * along, so its photos, open reports and members follow it. Photos owned
+     * by the park and its memberships take the new kingdom id; shares and
+     * reports key on the photo, so they follow it. Audited when anything moved.
+     *
+     * @return array{Status:int, Error:string, Photos?:int, Members?:int}
+     */
+    public function onParkTransferred(int $parkId, int $newKingdomId): array
+    {
+        if ($parkId <= 0 || $newKingdomId <= 0) {
+            return $this->fail('Unknown park.');
+        }
+        $px = DB_PREFIX;
+        $photos = $this->row("SELECT COUNT(*) AS n FROM {$px}imp_photo WHERE owner_park_id = {$parkId} AND owner_kingdom_id <> {$newKingdomId}");
+        $members = $this->row("SELECT COUNT(*) AS n FROM {$px}imp_member WHERE park_id = {$parkId} AND kingdom_id <> {$newKingdomId}");
+        $nPhotos = $photos === null ? 0 : (int) $photos['n'];
+        $nMembers = $members === null ? 0 : (int) $members['n'];
+        if ($nPhotos === 0 && $nMembers === 0) {
+            return $this->ok(['Photos' => 0, 'Members' => 0]);
+        }
+        $ok = $this->exec("UPDATE {$px}imp_photo SET owner_kingdom_id = {$newKingdomId}, updated_at = NOW() WHERE owner_park_id = {$parkId}")
+            && $this->exec("UPDATE {$px}imp_member SET kingdom_id = {$newKingdomId} WHERE park_id = {$parkId}");
+        if (!$ok) {
+            error_log("ImpAccess::onParkTransferred: IMP rows for park {$parkId} did not all move to kingdom {$newKingdomId}");
+            return $this->fail("The park's photo library couldn't be moved.");
+        }
+        $this->audit(
+            'parkTransferred',
+            ['park_id' => $parkId, 'kingdom_id' => $newKingdomId],
+            'imp_park',
+            $parkId,
+            null,
+            ['kingdom_id' => $newKingdomId, 'photos' => $nPhotos, 'members' => $nMembers]
+        );
+        return $this->ok(['Photos' => $nPhotos, 'Members' => $nMembers]);
     }
 
     // -----------------------------------------------------------------------

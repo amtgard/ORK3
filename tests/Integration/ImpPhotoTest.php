@@ -295,9 +295,12 @@ final class ImpPhotoTest extends TestCase
 
         $this->assertSame([[$this->k, $this->y], [$this->d, 0]], $this->photos->placements($yPhoto));
         $this->assertTrue($this->photos->isVisible($yPhoto, $this->d, 0));
+        // Searching D needs a role there and IMP on.
+        $this->photos->setActor($this->dOfficer);
+        $this->assertSame(3, $this->photos->search($this->d, 0, [])['Status'], 'IMP is off for D');
+        $this->impEnable($this->d);
         $this->assertContains($yPhoto, $this->ids($this->photos->search($this->d, 0, [])));
 
-        $this->photos->setActor($this->dOfficer);
         $got = $this->photos->get($yPhoto, $this->d, 0);
         $this->assertNotNull($got);
         $this->assertCount(2, $got['Reach']);
@@ -526,6 +529,173 @@ final class ImpPhotoTest extends TestCase
         $this->assertSame([$plain], $this->ids($page1));
         $this->assertSame([$kingdom], $this->ids($page2));
         $this->assertSame(2, $this->photos->search($this->k, $this->y, ['mine' => true], 5, 1)['Total']);
+    }
+
+    /** DR21/LL1: the lib reads check the viewer, not just the controllers. */
+    public function test_reads_check_the_viewer(): void
+    {
+        $kPhoto = $this->createOk($this->kOfficer, $this->k, 0);
+
+        $this->photos->setActor($this->nobody);
+        $r = $this->photos->search($this->k, 0, []);
+        $this->assertSame([3, [], 0], [$r['Status'], $r['Photos'], $r['Total']], 'no role at K');
+        $this->assertNull($this->photos->get($kPhoto, $this->k, 0));
+
+        $this->photos->setActor($this->dOfficer);
+        $this->assertSame(3, $this->photos->search($this->k, $this->y, [])['Status'], "another kingdom's park");
+        $this->assertNull($this->photos->get($kPhoto, $this->k, $this->y));
+        $this->assertSame(1, $this->photos->search($this->d, $this->y, [])['Status'], 'park Y is not in D');
+
+        $this->photos->setActor($this->member);
+        $this->assertSame(0, $this->photos->search($this->k, 0, [])['Status']);
+        $this->assertNotNull($this->photos->get($kPhoto, $this->k, 0));
+        $this->assertSame(3, $this->photos->search($this->k, $this->y, [])['Status'], 'membership does not climb down');
+
+        // IMP switched off: nobody reads, managers included.
+        $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'imp_enabled WHERE kingdom_id = ' . $this->k);
+        $this->photos->setActor($this->kOfficer);
+        $this->assertSame(3, $this->photos->search($this->k, 0, [])['Status']);
+        $this->assertNull($this->photos->get($kPhoto, $this->k, 0));
+    }
+
+    /** DR6/LL3: the capability flags the library and studio follow. */
+    public function test_capability_flags(): void
+    {
+        $kPhoto = $this->createOk($this->member, $this->k, 0);
+
+        $this->photos->setActor($this->kOfficer);
+        $got = $this->photos->get($kPhoto, $this->k, 0);
+        $this->assertSame([true, true, true], [$got['CanPost'], $got['CanTakeDown'], $got['CanCorrectCredit']]);
+
+        // A park officer sees the kingdom's photo from below but manages no placement of it.
+        $this->photos->setActor($this->yOfficer);
+        $got = $this->photos->get($kPhoto, $this->k, $this->y);
+        $this->assertSame([true, false, false], [$got['CanPost'], $got['CanTakeDown'], $got['CanCorrectCredit']]);
+        $this->assertFalse($this->photos->canTakeDown($this->yOfficer, $kPhoto));
+
+        // The uploader (a member) may post and edit, not take down.
+        $this->photos->setActor($this->member);
+        $got = $this->photos->get($kPhoto, $this->k, 0);
+        $this->assertSame([true, true, false], [$got['CanPost'], $got['CanEdit'], $got['CanTakeDown']]);
+
+        // Hidden: managers still read it, nobody posts it.
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "imp_photo SET status = 'hidden' WHERE imp_photo_id = " . $kPhoto);
+        $this->photos->setActor($this->kOfficer);
+        $got = $this->photos->get($kPhoto, $this->k, 0);
+        $this->assertFalse($got['CanPost']);
+        $this->assertTrue($got['CanTakeDown']);
+    }
+
+    /** DR9: a credit correction is for managers and admins, needs a reason, and is audited. */
+    public function test_correct_credit(): void
+    {
+        $id = $this->createOk($this->member, $this->k, 0, ['CreditRequired' => true]);
+
+        $this->photos->setActor($this->member);
+        $this->assertSame(3, $this->photos->correctCredit($id, 'Someone', 'mine')['Status'], 'the uploader may not');
+        $this->photos->setActor($this->yOfficer);
+        $this->assertSame(3, $this->photos->correctCredit($id, 'Someone', 'below')['Status'], 'an officer who only sees it from below');
+
+        $this->photos->setActor($this->kOfficer);
+        $this->assertSame([1, 'Say why the credit is changing.'], array_values(array_intersect_key(
+            $this->photos->correctCredit($id, 'Right Name', '  '),
+            ['Status' => 0, 'Error' => 0]
+        )));
+        $this->assertSame(1, $this->photos->correctCredit($id, '   ', 'blank')['Status']);
+        $r = $this->photos->correctCredit($id, 'Right Name ' . $this->marker, 'The photographer asked.');
+        $this->assertSame([0, 'Right Name ' . $this->marker], [$r['Status'], $r['Credit']]);
+
+        $row = $this->dbRow($id);
+        $this->assertSame('Right Name ' . $this->marker, $row['photographer_credit']);
+        $this->assertSame(1, (int) $row['credit_required'], 'the credit choice never changes');
+        $this->assertSame('amr-1.0', $row['release_version']);
+        $audit = $this->pdo->query('SELECT prior_state, post_state FROM ' . DB_PREFIX . "danger_audit
+            WHERE method_call = 'Imp::correctCredit' AND entity_id = {$id}")->fetchAll(PDO::FETCH_ASSOC);
+        $this->assertCount(1, $audit);
+        $this->assertStringContainsString('Lens of ' . $this->marker, (string) $audit[0]['prior_state']);
+        $this->assertStringContainsString('Right Name ' . $this->marker, (string) $audit[0]['post_state']);
+        $this->assertStringContainsString('The photographer asked.', (string) $audit[0]['post_state']);
+    }
+
+    /** DR34: at most 20 tags per photo, on upload and on edit. */
+    public function test_tag_cap(): void
+    {
+        $many = array_map(fn (int $i): string => 'cap' . $i . '-' . $this->marker, range(1, ImpPhoto::MAX_TAGS + 1));
+        $r = $this->create($this->yOfficer, $this->k, $this->y, ['Tags' => $many]);
+        $this->assertSame([1, 'Use 20 tags or fewer.'], [$r['Status'], $r['Error']]);
+        // Duplicates and blanks don't count against the cap.
+        $ok = array_merge(array_slice($many, 0, ImpPhoto::MAX_TAGS), [$many[0], ' ', strtoupper($many[1])]);
+        $id = $this->createOk($this->yOfficer, $this->k, $this->y, ['Tags' => $ok]);
+        $this->assertCount(ImpPhoto::MAX_TAGS, $this->photos->get($id, $this->k, $this->y)['Tags']);
+
+        $r = $this->photos->update($id, ['Tags' => $many, 'Title' => 'Not saved']);
+        $this->assertSame(1, $r['Status']);
+        $this->assertNotSame('Not saved', $this->dbRow($id)['title'], 'a refused edit writes nothing');
+        $this->assertFalse((new ImpTag())->setPhotoTags($id, $many), 'the tag layer refuses too');
+        $this->assertCount(ImpPhoto::MAX_TAGS, $this->photos->get($id, $this->k, $this->y)['Tags']);
+    }
+
+    /** DR35: 60 uploads per person per 24 hours. */
+    public function test_upload_cap(): void
+    {
+        $ins = $this->pdo->prepare('INSERT INTO ' . DB_PREFIX . "imp_photo
+            (owner_kingdom_id, owner_park_id, uploader_id, title, description, release_version, credit_required,
+             photographer_is_uploader, photographer_credit, attested_at, width, height, file_key, status, created_at, updated_at)
+            VALUES (?, 0, ?, 'Cap', '', 'amr-1.0', 0, 0, 'Lens', NOW(), 10, 10, ?, ?, ?, NOW())");
+        // An old upload doesn't count; removed ones do.
+        $ins->execute([$this->k, $this->member, md5('old' . $this->marker), 'active', date('Y-m-d H:i:s', time() - 25 * 3600)]);
+        for ($i = 1; $i < ImpPhoto::UPLOAD_CAP; $i++) {
+            $ins->execute([$this->k, $this->member, md5($i . $this->marker), $i % 2 ? 'removed' : 'active', date('Y-m-d H:i:s')]);
+        }
+        $this->createOk($this->member, $this->k, 0);
+        $before = $this->photoCount();
+        $r = $this->create($this->member, $this->k, 0);
+        $this->assertSame(1, $r['Status']);
+        $this->assertStringContainsString('60 photos in the last 24 hours', $r['Error']);
+        $this->assertSame($before, $this->photoCount());
+        $this->createOk($this->yOfficer, $this->k, $this->y);
+    }
+
+    /** DR16: the sweep finds removed and orphaned files, and missing masters; only --apply deletes. */
+    public function test_file_sweep(): void
+    {
+        $media = new ImpMedia();
+        $active = $this->createOk($this->yOfficer, $this->k, $this->y);
+        $removed = $this->createOk($this->yOfficer, $this->k, $this->y);
+        $gone = $this->createOk($this->yOfficer, $this->k, $this->y);
+        $removedKey = (string) $this->dbRow($removed)['file_key'];
+        $goneKey = (string) $this->dbRow($gone)['file_key'];
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "imp_photo SET status = 'removed' WHERE imp_photo_id = " . $removed);
+        $media->delete($goneKey);
+
+        // An orphan: files with no row, one fresh, one a day old.
+        $fresh = $media->process($this->jpeg(), 'image/jpeg')['FileKey'];
+        $old = $media->process($this->jpeg(), 'image/jpeg')['FileKey'];
+        foreach (glob(DIR_IMP . '*/' . $old . '*') as $f) {
+            touch($f, time() - 25 * 3600);
+        }
+
+        $this->photos->setActor(0);
+        $dry = $this->photos->fileSweep(false);
+        $this->assertSame(0, $dry['Status']);
+        $this->assertFalse($dry['Applied']);
+        $this->assertContains($removedKey, array_column($dry['Removed'], 'FileKey'));
+        $this->assertContains($old, array_column($dry['Orphans'], 'FileKey'));
+        $this->assertNotContains($fresh, array_column($dry['Orphans'], 'FileKey'), 'a fresh file may be an upload still saving');
+        $this->assertContains($goneKey, array_column($dry['Missing'], 'FileKey'));
+        $this->assertContains($gone, array_column($dry['Missing'], 'PhotoId'));
+        $activeKey = (string) $this->dbRow($active)['file_key'];
+        $this->assertNotContains($activeKey, array_merge(array_column($dry['Removed'], 'FileKey'), array_column($dry['Orphans'], 'FileKey')));
+        $this->assertNotNull($media->path($removedKey, 'master'), 'a dry run deletes nothing');
+
+        $wet = $this->photos->fileSweep(true);
+        $this->assertTrue($wet['Applied']);
+        $this->assertSame([], $wet['Failed']);
+        $this->assertNull($media->path($removedKey, 'master'));
+        $this->assertNull($media->path($old, 'thumb'));
+        $this->assertNotNull($media->path($fresh, 'master'));
+        $this->assertNotNull($media->path($activeKey, 'master'));
+        $media->delete($fresh);
     }
 
     public function test_search_q_is_literal(): void

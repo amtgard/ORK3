@@ -3,9 +3,9 @@
 /**
  * Model_Imp — thin snake_case facade over the IMP (Integrated Marketing
  * Platform) domain classes: ImpAccess, ImpTag, ImpMedia, ImpPhoto, ImpShare
- * and ImpTakedown. No logic: every method is a one-line delegate that first
- * sets the acting user from the session. This is the ONLY place under orkui/
- * that touches those classes.
+ * and ImpTakedown. No domain logic: every method delegates (a few unwrap an
+ * envelope or add two lib counts) after setting the acting user from the
+ * session. This is the ONLY place under orkui/ that touches those classes.
  *
  * Names carry the class as a prefix (access_, tag_, media_, photo_, share_,
  * takedown_) because several classes share method names (request, queue,
@@ -56,6 +56,16 @@ class Model_Imp extends Model
     public function access_role_for(int $uid, int $k, int $p): ?string
     {
         return $this->access()->roleFor($uid, $k, $p);
+    }
+
+    /**
+     * The scope gate (ImpAccess::checkScope): may $uid use scope $token for
+     * $need ('view'|'manage'|'access-page'|'members'|'toggle')? A lib envelope;
+     * on success Scope, Role, Enabled, IsAdmin.
+     */
+    public function access_check_scope(int $uid, string $token, string $need): array
+    {
+        return $this->access()->checkScope($uid, $token, $need);
     }
 
     public function access_is_enabled(int $k, int $p): bool
@@ -163,9 +173,16 @@ class Model_Imp extends Model
         return Ork3::$Lib->impmedia->path($fileKey, $size);
     }
 
-    public function media_delete(string $fileKey): void
+    /** @return list<string> paths that could not be deleted */
+    public function media_delete(string $fileKey): array
     {
-        Ork3::$Lib->impmedia->delete($fileKey);
+        return Ork3::$Lib->impmedia->delete($fileKey);
+    }
+
+    /** The upload size-limit message, for refusals made before the lib sees the file. */
+    public function media_size_error(): string
+    {
+        return ImpMedia::sizeError();
     }
 
     // -----------------------------------------------------------------------
@@ -222,6 +239,17 @@ class Model_Imp extends Model
         return $this->photos()->update($photoId, $in);
     }
 
+    public function photo_correct_credit(int $photoId, string $credit, string $reason): array
+    {
+        return $this->photos()->correctCredit($photoId, $credit, $reason);
+    }
+
+    /** Most tags one photo may carry. */
+    public function photo_max_tags(): int
+    {
+        return ImpPhoto::MAX_TAGS;
+    }
+
     // -----------------------------------------------------------------------
     // ImpShare — share-up requests and decisions
     // -----------------------------------------------------------------------
@@ -255,9 +283,10 @@ class Model_Imp extends Model
         return $this->takedowns()->request($photoId, $reason, $details);
     }
 
-    public function takedown_direct(int $photoId, string $reason, string $note): array
+    /** $onBehalf: RequesterName, RequesterContact, ReceivedAt (see ImpTakedown::direct). */
+    public function takedown_direct(int $photoId, string $reason, string $note, array $onBehalf = []): array
     {
-        return $this->takedowns()->direct($photoId, $reason, $note);
+        return $this->takedowns()->direct($photoId, $reason, $note, $onBehalf);
     }
 
     public function takedown_queue(int $k, int $p): array
@@ -273,6 +302,17 @@ class Model_Imp extends Model
     public function takedown_mine(): array
     {
         return $this->takedowns()->mine();
+    }
+
+    /**
+     * What waits in the scope's queues for the badge: ['Shares' => n,
+     * 'Takedowns' => n, 'Total' => n]. Zeros for anyone who may not review there.
+     */
+    public function queue_counts(int $k, int $p): array
+    {
+        $shares = $p === 0 ? $this->shares()->pendingCount($k) : 0;
+        $takedowns = $this->takedowns()->openCount($k, $p);
+        return ['Shares' => $shares, 'Takedowns' => $takedowns, 'Total' => $shares + $takedowns];
     }
 
     /** @return list<string> */

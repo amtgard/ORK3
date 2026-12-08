@@ -76,19 +76,28 @@ if ($TIERS === 'imp') {
     }
     $KID = (int)$impPark->kingdom_id;
     // IMP managers are CREATE (or ADMIN) authority holders, not ork_officer rows.
+    // The three tiers must be three different people, or the spec stops testing
+    // separation of duties: the park officer holds no kingdom authority, the
+    // kingdom officer is not the park officer, and the player holds no IMP grant.
+    $KINGDOM_CREATE_IDS = "SELECT mundane_id FROM ork_authorization
+                           WHERE kingdom_id=$KID AND park_id=0 AND event_id=0 AND unit_id=0 AND role IN ('create','admin')";
+    $parkOfficer = firstRow(
+        "SELECT m.mundane_id, m.persona, m.username, 'park CREATE' AS scope
+         FROM ork_authorization a JOIN ork_mundane m ON m.mundane_id = a.mundane_id
+         WHERE a.park_id=$PID AND a.role IN ('create','admin') AND LENGTH(m.username) > 0
+           AND m.mundane_id NOT IN ($ORK_ADMIN_IDS)
+           AND m.mundane_id NOT IN ($KINGDOM_CREATE_IDS)
+         ORDER BY m.mundane_id LIMIT 1");
+    $parkOfficerId = $parkOfficer === null ? 0 : (int)$parkOfficer->mundane_id;
     $targets = array(
-        'IMP Park Officer' => firstRow(
-            "SELECT m.mundane_id, m.persona, m.username, 'park CREATE' AS scope
-             FROM ork_authorization a JOIN ork_mundane m ON m.mundane_id = a.mundane_id
-             WHERE a.park_id=$PID AND a.role IN ('create','admin') AND LENGTH(m.username) > 0
-               AND m.mundane_id NOT IN ($ORK_ADMIN_IDS)
-             ORDER BY m.mundane_id LIMIT 1"),
+        'IMP Park Officer' => $parkOfficer,
         'IMP Kingdom Officer' => firstRow(
             "SELECT m.mundane_id, m.persona, m.username, 'kingdom CREATE' AS scope
              FROM ork_authorization a JOIN ork_mundane m ON m.mundane_id = a.mundane_id
              WHERE a.kingdom_id=$KID AND a.park_id=0 AND a.event_id=0 AND a.unit_id=0
                AND a.role IN ('create','admin') AND LENGTH(m.username) > 0
                AND m.mundane_id NOT IN ($ORK_ADMIN_IDS)
+               AND m.mundane_id <> $parkOfficerId
              ORDER BY m.mundane_id LIMIT 1"),
         'IMP Player' => firstRow(
             "SELECT m.mundane_id, m.persona, m.username, 'plain player' AS scope
@@ -96,6 +105,7 @@ if ($TIERS === 'imp') {
              WHERE m.park_id=$PID AND m.active=1 AND m.suspended=0 AND LENGTH(m.username) > 0
                AND m.mundane_id NOT IN (SELECT mundane_id FROM ork_authorization)
                AND m.mundane_id NOT IN (SELECT mundane_id FROM ork_officer)
+               AND m.mundane_id NOT IN (SELECT mundane_id FROM ork_imp_member)
              ORDER BY m.mundane_id LIMIT 1"),
     );
 } else {

@@ -285,6 +285,41 @@ final class ImpMediaTest extends TestCase
         $this->assertSame('Upload a JPEG, PNG or WebP photo.', $r['Error']);
     }
 
+    /** DR16: a delete that can't unlink says which files are left. */
+    public function test_delete_reports_files_it_could_not_remove(): void
+    {
+        $f = $this->tmpFile((string) file_get_contents(self::FIXTURE));
+        $key = $this->ok($this->media->process($f, 'image/jpeg'))['FileKey'];
+        $dir = dirname((string) $this->media->path($key, 'master'));
+        chmod($dir, 0555);
+        try {
+            $left = $this->media->delete($key, 42);
+        } finally {
+            chmod($dir, 0775);
+        }
+        $this->assertCount(3, $left, 'master, display and thumb are all still there');
+        foreach ($left as $p) {
+            $this->assertFileExists($p);
+        }
+        $this->assertSame([], $this->media->delete($key));
+        $this->assertNull($this->media->path($key, 'master'));
+    }
+
+    /** DR35: the decode guard is 30 MP, checked from the header before any decode. */
+    public function test_pixel_cap_is_30_megapixels(): void
+    {
+        $this->assertSame(30000000, ImpMedia::MAX_PIXELS);
+        $gd = imagecreatetruecolor(2, 2);
+        ob_start();
+        imagepng($gd);
+        $png = (string) ob_get_clean();
+        // IHDR width/height sit at bytes 16-23; claim 6000x5001 (just over 30 MP). The CRC isn't checked by the size probe.
+        $big = substr($png, 0, 16) . pack('NN', 6000, 5001) . substr($png, 24);
+        $r = $this->media->process($this->tmpFile($big), 'image/png');
+        $this->assertSame([1, "That file couldn't be read as an image."], [$r['Status'], $r['Error']]);
+        $this->assertSame('Photos must be 5 MB or smaller.', ImpMedia::sizeError());
+    }
+
     public function test_delete_removes_all_variants(): void
     {
         $f = $this->tmpFile((string) file_get_contents(self::FIXTURE));

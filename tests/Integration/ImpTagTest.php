@@ -53,15 +53,15 @@ final class ImpTagTest extends TestCase
         $this->tearDownFixture();
     }
 
-    private function photo(): int
+    private function photo(int $k = 0, string $status = 'active'): int
     {
         $st = $this->pdo->prepare(
             'INSERT INTO ' . DB_PREFIX . "imp_photo
              (owner_kingdom_id, owner_park_id, uploader_id, title, description, release_version, credit_required,
               photographer_is_uploader, photographer_credit, attested_at, width, height, file_key, status, created_at, updated_at)
-             VALUES (?, 0, ?, 'tag test', '', 'amr-1.0', 0, 1, 'Tester', NOW(), 100, 100, ?, 'active', NOW(), NOW())"
+             VALUES (?, 0, ?, 'tag test', '', 'amr-1.0', 0, 1, 'Tester', NOW(), 100, 100, ?, ?, NOW(), NOW())"
         );
-        $st->execute([$this->k, $this->admin, md5(random_bytes(16))]);
+        $st->execute([$k > 0 ? $k : $this->k, $this->admin, md5(random_bytes(16)), $status]);
         return (int) $this->pdo->lastInsertId();
     }
 
@@ -87,9 +87,11 @@ final class ImpTagTest extends TestCase
         $this->tags->ensure(['warrior']);
         $swarm = 'swarm-' . $this->marker;
         [$swarmId] = $this->tags->ensure([$swarm]);
-        // One use on the substring hit, so ordering by uses alone would not keep 'warrior' first in a fresh DB.
+        // One use each (suggest offers only tags in use, or seeded): by uses alone, or by
+        // name, 'swarm-…' would sort first; prefix matches must still lead.
         $photo = $this->photo();
         $this->tags->setPhotoTags($photo, [$swarm]);
+        $this->tags->setPhotoTags($this->photo(), ['warrior']);
 
         $names = array_column($this->tags->suggest('war', 200), 'name');
         $this->assertContains('warrior', $names);
@@ -101,6 +103,47 @@ final class ImpTagTest extends TestCase
                 $this->assertSame(1, $row['uses']);
             }
         }
+    }
+
+    /**
+     * DR34/DR17: a member's typeahead offers only tags on active photos they
+     * can see (plus the seeded vocabulary), and 'uses' counts only those.
+     */
+    public function test_suggest_is_scoped_to_visible_active_photos(): void
+    {
+        $d = $this->kingdom('impTagD');
+        $dOfficer = $this->player('impTagDO', 0, $d);
+        $this->officer($dOfficer, AUTH_KINGDOM, $d, AUTH_CREATE);
+        $nobody = $this->player('impTagN', $this->y, $this->k);
+        $this->impEnable($this->k);
+        $this->impEnable($d);
+
+        $this->tags->setActor($this->kOfficer);
+        $kTag = 'kt-' . $this->marker;
+        $dTag = 'dt-' . $this->marker;
+        $hidTag = 'ht-' . $this->marker;
+        $this->tags->setPhotoTags($this->photo(), [$kTag]);
+        $this->tags->setPhotoTags($this->photo(), [$kTag]);
+        $this->tags->setPhotoTags($this->photo(0, 'hidden'), [$kTag, $hidTag]);
+        $this->tags->setPhotoTags($this->photo(0, 'removed'), [$kTag]);
+        $this->tags->setPhotoTags($this->photo($d), [$dTag]);
+
+        $uses = fn (int $actor): array => array_column(($this->tags->setActor($actor) ?? $this->tags)->suggest($this->marker, 50), 'uses', 'name');
+        $this->assertSame([$kTag => 2], $uses($this->kOfficer), "K sees its own tag, counted on its two active photos; not D's, not one only on a hidden photo");
+        $this->assertSame([$dTag => 1], $uses($dOfficer));
+        $this->assertSame([], $uses($nobody), 'no scope, no suggestions');
+        $this->assertSame([$kTag => 2, $dTag => 1], $uses($this->admin), 'ORK admins: every tag on an active photo');
+
+        // The seeded starter vocabulary stays on offer.
+        if ((string) $this->scalar('SELECT created_by FROM ' . DB_PREFIX . "imp_tag WHERE name = 'warrior'") === '0') {
+            $this->tags->setActor($dOfficer);
+            $this->assertContains('warrior', array_column($this->tags->suggest('warrior'), 'name'));
+        }
+
+        // The admin list counts active photos only.
+        $this->tags->setActor($this->admin);
+        $list = array_column($this->tags->adminList()['Tags'], 'uses', 'name');
+        $this->assertSame([2, 0], [$list[$kTag], $list[$hidTag]]);
     }
 
     public function test_ensure_normalizes_dedupes_and_reuses(): void

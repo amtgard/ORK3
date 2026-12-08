@@ -20,7 +20,8 @@
 --                     ENUM left open so a future 'uploader' needs no new table
 -- ork_imp_enabled     a row present means IMP is on for that kingdom (0 = Amtgard)
 --
--- Idempotent: CREATE TABLE IF NOT EXISTS; INSERT IGNORE seeds. Safe to re-run.
+-- Idempotent: CREATE TABLE IF NOT EXISTS; ADD COLUMN IF NOT EXISTS; INSERT IGNORE seeds.
+-- Safe to re-run.
 
 CREATE TABLE IF NOT EXISTS ork_imp_photo (
   imp_photo_id             INT NOT NULL AUTO_INCREMENT,
@@ -91,10 +92,21 @@ CREATE TABLE IF NOT EXISTS ork_imp_takedown (
   decided_by      INT NOT NULL DEFAULT 0,
   decided_at      DATETIME NULL,
   decision_note   VARCHAR(500) NOT NULL DEFAULT '',
+  requester_name    VARCHAR(120) NOT NULL DEFAULT '',
+  requester_contact VARCHAR(200) NOT NULL DEFAULT '',
+  received_at       DATETIME NULL,
   PRIMARY KEY (imp_takedown_id),
   KEY idx_imp_takedown_photo (imp_photo_id),
   KEY idx_imp_takedown_status (status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- A direct takedown done for someone outside the ORK (a photographer, a person
+-- shown, a parent) records who asked, how to reach them and when the request
+-- arrived. Databases that ran an earlier copy of this file get the columns here.
+ALTER TABLE ork_imp_takedown
+  ADD COLUMN IF NOT EXISTS requester_name    VARCHAR(120) NOT NULL DEFAULT '' AFTER decision_note,
+  ADD COLUMN IF NOT EXISTS requester_contact VARCHAR(200) NOT NULL DEFAULT '' AFTER requester_name,
+  ADD COLUMN IF NOT EXISTS received_at       DATETIME NULL AFTER requester_contact;
 
 CREATE TABLE IF NOT EXISTS ork_imp_member (
   imp_member_id INT NOT NULL AUTO_INCREMENT,

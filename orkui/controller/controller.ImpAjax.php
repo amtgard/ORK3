@@ -11,12 +11,12 @@
  * csrf_token(), handed to pages as $ImpCsrf) in the X-CSRF-Token header. A bad
  * token answers {status:3, csrf:true, error}.
  *
- * Scope: actions that take `scope` (route token 'a' | 'k{id}' | 'p{id}') check
- * that it resolves, that the viewer has a role there, and that IMP is on
- * (ORK admins may act on a disabled scope through grant/revoke/members/
+ * Scope: actions that take `scope` (route token 'a' | 'k{id}' | 'p{id}') ask
+ * ImpAccess::checkScope() whether the viewer may use it (a role there, IMP on;
+ * ORK admins may act on a disabled scope through grant/revoke/members/
  * setenabled, and managers of a disabled [k,0] through setenabled alone, so
- * it can be set up and turned on). The lib's read methods
- * (get, search, isVisible) do not check the viewer, so this seam does.
+ * it can be set up and turned on), and only translate its answer. The lib's
+ * reads (search, get, members, history) check the viewer again themselves.
  *
  * Field encodings (multipart or x-www-form-urlencoded POST):
  *   - booleans: '1' or '0'
@@ -24,7 +24,7 @@
  *   - Attest: a JSON object string of four booleans,
  *     '{"permission":true,"consent":true,"no_minors":true,"release":true}'
  *
- * Actions (POST unless noted; full shapes in the Task 8 report):
+ * Actions (POST unless noted):
  *   upload           multipart photo + scope, Title, Description, Tags, CreditRequired,
  *                    PhotographerIsUploader, PhotographerCredit, Attest, FocalX, FocalY -> {photo_id}
  *   search           scope, q, tags, credit, level, mine, page, per -> {photos, total, page, per}
@@ -34,7 +34,9 @@
  *   sharerequest     photo_id                               -> {share_id, target}
  *   sharedecide      share_id, approve, reason              -> {share_status}
  *   takedownrequest  photo_id, reason, details              -> {takedown_id, hidden}
- *   takedowndirect   photo_id, reason, note                 -> {takedown_id}
+ *   takedowndirect   photo_id, reason, note[, requester_name, requester_contact,
+ *                    received_at ('Y-m-d')]                 -> {takedown_id}
+ *   creditcorrect    photo_id, credit, reason               -> {credit}
  *   takedowndecide   takedown_id, outcome, note             -> {takedown_status, photo_status}
  *   queue            scope                                  -> {shares|null, takedowns}
  *   members          scope                                  -> {members}
@@ -98,32 +100,15 @@ class Controller_ImpAjax extends Controller
     }
 
     /**
-     * POST `scope` -> the resolved scope, after the role and enable checks.
-     * Answers 1 for an unknown scope, 3 for no role / IMP off / not a manager.
+     * POST `scope` -> the resolved scope (with 'enabled' and 'role'), when
+     * ImpAccess::checkScope() lets the viewer use it for $need ('view' |
+     * 'manage' | 'members' | 'toggle'). Its refusal passes through as
+     * status 1 (unknown scope) or 3 (no role, IMP off, not a manager).
      */
-    private function requireScope(int $uid, bool $managerOnly = false, bool $adminMayUseDisabled = false, bool $togglerMayUseDisabled = false): array
+    private function requireScope(int $uid, string $need = 'view'): array
     {
-        $scope = $this->Imp->access_resolve_scope(trim((string) ($_POST['scope'] ?? '')));
-        if ($scope === null) {
-            $this->jsonOut(['status' => 1, 'error' => 'Unknown photo library.']);
-        }
-        $k = (int) $scope['kingdom_id'];
-        $p = (int) $scope['park_id'];
-        $role = $this->Imp->access_role_for($uid, $k, $p);
-        if ($role === null) {
-            $this->jsonOut(['status' => 3, 'error' => 'You do not have access to this photo library.']);
-        }
-        $scope['enabled'] = $this->Imp->access_is_enabled($k, $p);
-        $mayUseDisabled = ($adminMayUseDisabled && $this->Imp->access_is_admin($uid))
-            || ($togglerMayUseDisabled && $this->Imp->access_can_toggle($uid, $k, $p));
-        if (!$scope['enabled'] && !$mayUseDisabled) {
-            $this->jsonOut(['status' => 3, 'error' => 'The photo library is not turned on here.']);
-        }
-        if ($managerOnly && $role !== 'manager') {
-            $this->jsonOut(['status' => 3, 'error' => 'Only officers can do that.']);
-        }
-        $scope['role'] = $role;
-        return $scope;
+        $r = $this->ok($this->Imp->access_check_scope($uid, trim((string) ($_POST['scope'] ?? '')), $need));
+        return $r['Scope'];
     }
 
     /** A lib envelope that failed -> {status:1|3, error}. */
@@ -185,6 +170,17 @@ class Controller_ImpAjax extends Controller
         return array_values(array_map('strval', array_filter($this->jsonPost($key), 'is_scalar')));
     }
 
+    /** The Tags field: a JSON list of at most a photo's tag cap (the lib re-checks after normalizing). */
+    private function postedTags(): array
+    {
+        // 20 tags of 40 characters, quoted and comma-separated, fit well under 2 KB.
+        $tags = array_values(array_map('strval', array_filter($this->jsonPost('Tags', [], 2000), 'is_scalar')));
+        if (count($tags) > $this->Imp->photo_max_tags()) {
+            $this->jsonOut(['status' => 1, 'error' => 'Use ' . $this->Imp->photo_max_tags() . ' tags or fewer.']);
+        }
+        return $tags;
+    }
+
     /** @return list<int> */
     private function intList(string $key): array
     {
@@ -205,13 +201,13 @@ class Controller_ImpAjax extends Controller
         $file = $_FILES['photo'] ?? null;
         // Over post_max_size PHP drops the whole body, scope included: say why first.
         if (!is_array($file) && empty($_POST) && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
-            $this->jsonOut(['status' => 1, 'error' => 'Photos must be 5 MB or smaller.']);
+            $this->jsonOut(['status' => 1, 'error' => $this->Imp->media_size_error()]);
         }
         $scope = $this->requireScope($uid);
 
         $err = is_array($file) ? (int) ($file['error'] ?? UPLOAD_ERR_OK) : UPLOAD_ERR_NO_FILE;
         if ($err === UPLOAD_ERR_INI_SIZE || $err === UPLOAD_ERR_FORM_SIZE) {
-            $this->jsonOut(['status' => 1, 'error' => 'Photos must be 5 MB or smaller.']);
+            $this->jsonOut(['status' => 1, 'error' => $this->Imp->media_size_error()]);
         }
         if ($err !== UPLOAD_ERR_OK && $err !== UPLOAD_ERR_NO_FILE) {
             $this->jsonOut(['status' => 1, 'error' => 'The upload failed. Please try again.']);
@@ -223,7 +219,7 @@ class Controller_ImpAjax extends Controller
         $in = [
             'Title'                  => $this->strPost('Title'),
             'Description'            => $this->strPost('Description'),
-            'Tags'                   => $this->stringList('Tags'),
+            'Tags'                   => $this->postedTags(),
             'CreditRequired'         => $_POST['CreditRequired'] ?? null,
             'PhotographerIsUploader' => $_POST['PhotographerIsUploader'] ?? '0',
             'PhotographerCredit'     => $this->strPost('PhotographerCredit'),
@@ -251,13 +247,13 @@ class Controller_ImpAjax extends Controller
         $page = max(1, $this->intPost('page'));
         $per = $this->intPost('per');
         $per = $per > 0 ? min(100, $per) : 48;
-        $r = $this->Imp->photo_search((int) $scope['kingdom_id'], (int) $scope['park_id'], [
+        $r = $this->ok($this->Imp->photo_search((int) $scope['kingdom_id'], (int) $scope['park_id'], [
             'q'      => $this->strPost('q'),
             'tags'   => $this->stringList('tags'),
             'credit' => $this->strPost('credit'),
             'level'  => $this->strPost('level'),
             'mine'   => $this->boolPost('mine'),
-        ], $page, $per);
+        ], $page, $per));
         $photos = array_map(fn (array $ph): array => [
             'id'              => (int) $ph['PhotoId'],
             'title'           => (string) $ph['Title'],
@@ -324,7 +320,7 @@ class Controller_ImpAjax extends Controller
             }
         }
         if (array_key_exists('Tags', $_POST)) {
-            $in['Tags'] = $this->stringList('Tags');
+            $in['Tags'] = $this->postedTags();
         }
         $this->ok($this->Imp->photo_update($photoId, $in));
         $this->jsonOut(['status' => 0, 'photo_id' => $photoId]);
@@ -360,8 +356,22 @@ class Controller_ImpAjax extends Controller
     public function takedowndirect($p = null)
     {
         $this->requireLogin();
-        $r = $this->ok($this->Imp->takedown_direct($this->intPost('photo_id'), $this->strPost('reason'), $this->strPost('note')));
+        $r = $this->ok($this->Imp->takedown_direct($this->intPost('photo_id'), $this->strPost('reason'), $this->strPost('note'), [
+            'RequesterName'    => $this->strPost('requester_name'),
+            'RequesterContact' => $this->strPost('requester_contact'),
+            'ReceivedAt'       => $this->strPost('received_at'),
+        ]));
         $this->jsonOut(['status' => 0, 'takedown_id' => (int) $r['TakedownId']]);
+    }
+
+    // -----------------------------------------------------------------------
+    // creditcorrect — placement managers and ORK admins (checked in ImpPhoto)
+    // -----------------------------------------------------------------------
+    public function creditcorrect($p = null)
+    {
+        $this->requireLogin();
+        $r = $this->ok($this->Imp->photo_correct_credit($this->intPost('photo_id'), $this->strPost('credit'), $this->strPost('reason')));
+        $this->jsonOut(['status' => 0, 'credit' => (string) $r['Credit']]);
     }
 
     public function takedowndecide($p = null)
@@ -388,7 +398,7 @@ class Controller_ImpAjax extends Controller
     public function queue($p = null)
     {
         $uid = $this->requireLogin();
-        $scope = $this->requireScope($uid, true);
+        $scope = $this->requireScope($uid, 'manage');
         $k = (int) $scope['kingdom_id'];
         $pk = (int) $scope['park_id'];
         $shares = null;
@@ -405,14 +415,14 @@ class Controller_ImpAjax extends Controller
     public function members($p = null)
     {
         $uid = $this->requireLogin();
-        $scope = $this->requireScope($uid, true, true);
+        $scope = $this->requireScope($uid, 'members');
         $this->jsonOut(['status' => 0, 'members' => $this->Imp->access_members((int) $scope['kingdom_id'], (int) $scope['park_id'])]);
     }
 
     public function grant($p = null)
     {
         $uid = $this->requireLogin();
-        $scope = $this->requireScope($uid, true, true);
+        $scope = $this->requireScope($uid, 'members');
         $this->ok($this->Imp->access_grant((int) $scope['kingdom_id'], (int) $scope['park_id'], $this->intPost('mundane_id')));
         $this->jsonOut(['status' => 0]);
     }
@@ -420,7 +430,7 @@ class Controller_ImpAjax extends Controller
     public function revoke($p = null)
     {
         $uid = $this->requireLogin();
-        $scope = $this->requireScope($uid, true, true);
+        $scope = $this->requireScope($uid, 'members');
         $this->ok($this->Imp->access_revoke((int) $scope['kingdom_id'], (int) $scope['park_id'], $this->intPost('mundane_id')));
         $this->jsonOut(['status' => 0]);
     }
@@ -433,7 +443,7 @@ class Controller_ImpAjax extends Controller
     public function setenabled($p = null)
     {
         $uid = $this->requireLogin();
-        $scope = $this->requireScope($uid, true, true, true);
+        $scope = $this->requireScope($uid, 'toggle');
         if ((int) $scope['park_id'] !== 0) {
             $this->jsonOut(['status' => 1, 'error' => 'Parks follow their kingdom: turn the library on or off for the kingdom.']);
         }

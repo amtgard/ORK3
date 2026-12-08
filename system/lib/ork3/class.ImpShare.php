@@ -171,6 +171,21 @@ class ImpShare
         return $this->ok(['Shares' => $out]);
     }
 
+    /** Pending shares in queue($k), for the pending badge; 0 for anyone who may not see that queue. */
+    public function pendingCount(int $k): int
+    {
+        if ($k < 0 || !Ork3::$Lib->impaccess->isManager($this->actor, $k, 0)) {
+            return 0;
+        }
+        $px = DB_PREFIX;
+        $r = $this->row(
+            "SELECT COUNT(*) AS n FROM {$px}imp_share s
+               JOIN {$px}imp_photo p ON p.imp_photo_id = s.imp_photo_id
+              WHERE s.target_kingdom_id = {$k} AND s.status = 'pending' AND p.status = 'active'"
+        );
+        return $r === null ? 0 : (int) $r['n'];
+    }
+
     // -----------------------------------------------------------------------
     // Decide
     // -----------------------------------------------------------------------
@@ -258,8 +273,10 @@ class ImpShare
 
     /**
      * Every share row for the photo, oldest first, so the uploader sees
-     * rejection reasons. Visible to the uploader, managers of any placement,
-     * and managers of any scope a request targeted; [] for anyone else.
+     * rejection reasons. Visible to the uploader while they still hold a role
+     * at one of its placements, and to managers of any placement or of any
+     * scope a request targeted who may still see the photo (ImpPhoto::
+     * canServe); [] for anyone else.
      *
      * @return list<array<string, mixed>>
      */
@@ -297,8 +314,13 @@ class ImpShare
 
     private function mayReadHistory(array $photo, array $rows): bool
     {
+        $photos = Ork3::$Lib->impphoto;
+        $photoId = (int) $photo['imp_photo_id'];
         if ((int) $photo['uploader_id'] === $this->actor) {
-            return true;
+            return $photos->holdsPlacementRole($this->actor, $photoId, false) || $photos->canServe($this->actor, $photoId);
+        }
+        if (!$photos->canServe($this->actor, $photoId)) {
+            return false;
         }
         $access = Ork3::$Lib->impaccess;
         $scopes = $this->placementsOf($photo);

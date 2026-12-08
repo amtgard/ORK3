@@ -17,6 +17,9 @@ class ImpTag
 
     public const MAX_LENGTH = 40;
 
+    /** Most tags one photo may carry (ImpPhoto::MAX_TAGS). */
+    public const MAX_PER_PHOTO = 20;
+
     public function __construct()
     {
         global $DB;
@@ -38,8 +41,15 @@ class ImpTag
     // -----------------------------------------------------------------------
 
     /**
-     * Tags matching $q: prefix matches first, then substring matches; more
-     * uses first within each group. An empty query lists the most-used tags.
+     * Tags matching $q for the actor's typeahead: prefix matches first, then
+     * substring matches; more uses first within each group. An empty query
+     * lists the most-used tags.
+     *
+     * Only tags the actor could meet anyway are offered: those on an active
+     * photo visible from one of the actor's scopes, plus the seeded starter
+     * vocabulary (created_by 0). 'uses' counts those visible active photos.
+     * So a tag planted on one kingdom's photos never reaches another
+     * kingdom's typeahead. ORK admins see every tag on an active photo.
      *
      * @return list<array{id:int, name:string, uses:int}>
      */
@@ -48,23 +58,75 @@ class ImpTag
         $q = self::normalize($q);
         $limit = max(1, min(100, $limit));
         $p = DB_PREFIX;
+        $bind = ['pre' => $q . '%', 'sub' => '%' . $q . '%'];
+        $visible = $this->visibleToActor($bind);
+        if ($visible === null) {
+            return [];
+        }
         // normalize() leaves only [a-z0-9-], so the LIKE patterns carry no wildcards of their own.
         $rows = $this->rows(
-            "SELECT t.imp_tag_id, t.name, COUNT(pt.imp_photo_id) AS uses,
+            "SELECT t.imp_tag_id, t.name, COUNT(ph.imp_photo_id) AS uses,
                     (t.name LIKE :pre) AS is_prefix
                FROM {$p}imp_tag t
                LEFT JOIN {$p}imp_photo_tag pt ON pt.imp_tag_id = t.imp_tag_id
+               LEFT JOIN {$p}imp_photo ph ON ph.imp_photo_id = pt.imp_photo_id AND ph.status = 'active' AND ({$visible})
               WHERE t.name LIKE :sub
-              GROUP BY t.imp_tag_id, t.name
+              GROUP BY t.imp_tag_id, t.name, t.created_by
+             HAVING uses > 0 OR t.created_by = 0
               ORDER BY is_prefix DESC, uses DESC, t.name
               LIMIT {$limit}",
-            ['pre' => $q . '%', 'sub' => '%' . $q . '%']
+            $bind
         );
         return array_map(static fn (array $r): array => [
             'id' => (int) $r['imp_tag_id'],
             'name' => (string) $r['name'],
             'uses' => (int) $r['uses'],
         ], $rows);
+    }
+
+    /**
+     * SQL (on alias ph) for "photo visible from one of the actor's scopes",
+     * adding its binds to $bind: owned at a rung of one of their scopes'
+     * ladders, or shared into a kingdom-level rung. '1 = 1' for ORK admins;
+     * null for an actor with no scope at all.
+     */
+    private function visibleToActor(array &$bind): ?string
+    {
+        if ($this->actor <= 0) {
+            return null;
+        }
+        if ($this->isAdmin()) {
+            return '1 = 1';
+        }
+        $access = Ork3::$Lib->impaccess;
+        $pairs = [];
+        $kingdoms = [];
+        foreach ($access->myScopes($this->actor) as $s) {
+            foreach ($access->ancestors((int) $s['kingdom_id'], (int) $s['park_id']) as [$k, $pk]) {
+                $pairs[(int) $k . ':' . (int) $pk] = [(int) $k, (int) $pk];
+                if ((int) $pk === 0) {
+                    $kingdoms[(int) $k] = (int) $k;
+                }
+            }
+        }
+        if (!$pairs) {
+            return null;
+        }
+        $owner = [];
+        $i = 0;
+        foreach ($pairs as [$k, $pk]) {
+            $owner[] = "(ph.owner_kingdom_id = :vk{$i} AND ph.owner_park_id = :vp{$i})";
+            $bind["vk{$i}"] = $k;
+            $bind["vp{$i}"] = $pk;
+            $i++;
+        }
+        $sql = implode(' OR ', $owner);
+        if ($kingdoms) {
+            $sql .= ' OR EXISTS (SELECT 1 FROM ' . DB_PREFIX . "imp_share vs
+                                  WHERE vs.imp_photo_id = ph.imp_photo_id AND vs.status = 'approved'
+                                    AND vs.target_kingdom_id IN (" . implode(',', array_map('intval', $kingdoms)) . '))';
+        }
+        return $sql;
     }
 
     /**
@@ -102,11 +164,22 @@ class ImpTag
 
     /**
      * Replace the photo's tags with $names (normalized; missing tags are created).
-     * False when the photo's tag rows could not be replaced (they are left as they were).
+     * False when the photo's tag rows could not be replaced (they are left as
+     * they were), and when $names holds more than MAX_PER_PHOTO distinct tags.
      */
     public function setPhotoTags(int $photoId, array $names): bool
     {
         if ($photoId <= 0) {
+            return false;
+        }
+        $distinct = [];
+        foreach ($names as $n) {
+            $n = is_scalar($n) ? self::normalize((string) $n) : '';
+            if ($n !== '') {
+                $distinct[$n] = true;
+            }
+        }
+        if (count($distinct) > self::MAX_PER_PHOTO) {
             return false;
         }
         $ids = $this->ensure($names);
@@ -159,9 +232,10 @@ class ImpTag
         }
         $p = DB_PREFIX;
         $rows = $this->rows(
-            "SELECT t.imp_tag_id, t.name, COUNT(pt.imp_photo_id) AS uses, t.created_at
+            "SELECT t.imp_tag_id, t.name, COUNT(ph.imp_photo_id) AS uses, t.created_at
                FROM {$p}imp_tag t
                LEFT JOIN {$p}imp_photo_tag pt ON pt.imp_tag_id = t.imp_tag_id
+               LEFT JOIN {$p}imp_photo ph ON ph.imp_photo_id = pt.imp_photo_id AND ph.status = 'active'
               GROUP BY t.imp_tag_id, t.name, t.created_at
               ORDER BY t.name"
         );

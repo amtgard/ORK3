@@ -14,7 +14,12 @@ opens with a "DRAFT: pending legal review. Not in force." banner and has open `[
 
 1. counsel has reviewed the release and the open `[COUNSEL: …]` notes are resolved and removed;
 2. the DRAFT banner is gone and the effective date is filled in;
-3. the reviewed text is merged.
+3. the takedown contact is set: a role address (not a person's own mailbox) replaces the
+   `[takedown contact address — set before launch]` placeholder in section 9 of the release and in
+   `orkui/template/revised-frontend/Imp_release.tpl`, and someone reads that mailbox. Officers record
+   a request that arrives there with **Take down → On behalf of someone** on the photo, which keeps
+   who asked, how to reach them and when the request arrived;
+4. the reviewed text is merged.
 
 The code can be deployed before that, since every scope starts off. Turning a scope on is the step
 this gate blocks. If the reviewed text changes the terms, the release version changes too
@@ -30,8 +35,9 @@ show the Marketing button.
 mariadb -u<user> -p <database> < db-migrations/2026-12-07-imp-foundation.sql
 ```
 
-It is idempotent (`CREATE TABLE IF NOT EXISTS`, `INSERT IGNORE` for the 50 seeded tags), so it is
-safe to run again. It creates `ork_imp_photo`, `ork_imp_tag`, `ork_imp_photo_tag`, `ork_imp_share`,
+It is idempotent (`CREATE TABLE IF NOT EXISTS`, `ADD COLUMN IF NOT EXISTS` for the takedown
+requester columns added after the first copy of the file, `INSERT IGNORE` for the 50 seeded tags),
+so it is safe to run again, and a database that ran an earlier copy picks up the new columns. It creates `ork_imp_photo`, `ork_imp_tag`, `ork_imp_photo_tag`, `ork_imp_share`,
 `ork_imp_takedown`, `ork_imp_member` and `ork_imp_enabled`. It does not turn IMP on anywhere.
 
 ## 2. Reload php-fpm after the migration
@@ -117,6 +123,36 @@ Photos are stored on disk, not in the database, at `DIR_IMP`:
   not the images, and a restored database without the folder leaves every photo broken. Restore
   them together.
 
+### File sweep: `bin/imp-sweep-files.php`
+
+A takedown deletes the photo's files right after it commits. If that delete fails (a permission
+change, a killed worker) the files of a photo removed for "minor" or "no consent" stay on disk, and
+the failure only reaches the PHP error log (`ImpMedia::delete: could not remove …`). An upload that
+crashes between writing its files and saving its row leaves files no row names. The sweep finds both:
+
+```bash
+php bin/imp-sweep-files.php            # dry run: lists what it would delete, deletes nothing
+php bin/imp-sweep-files.php --apply    # deletes them
+```
+
+- **Removed photos:** every file of a photo whose row is `removed` is deleted.
+- **Orphans:** files no photo row names are deleted once they are more than 24 hours old (younger
+  ones may belong to an upload that is still saving).
+- **Missing masters:** an active or hidden photo whose master file is gone is reported, never
+  changed. Restore the file from the file backup.
+
+It exits 0 when everything is clean and 1 when a missing master or a failed delete needs a look.
+Run it as the web user (uid 33), which owns the files, from cron:
+
+```bash
+# /etc/cron.d/ork-imp-sweep-files
+40 3 * * * www-data /usr/bin/php /var/www/ORK3/bin/imp-sweep-files.php --apply >> /var/log/ork-imp-sweep-files.log 2>&1
+```
+
+**After any restore** (database or files), run it once without `--apply` and read the report before
+deleting anything: a file backup newer than the database dump shows up as orphans, and an older one
+as missing masters, and both mean the two backups don't match.
+
 ## 6. After the deploy
 
 1. Check a kingdom page. With IMP off, officers see **Admin Tasks → Marketing (IMP)** and nobody
@@ -137,3 +173,5 @@ Photos are stored on disk, not in the database, at `DIR_IMP`:
 - [ ] Upstream proxy body limit ≥ 10 MB
 - [ ] `DIR_IMP` defined in production `config.php`; `assets/imp/` writable by uid 33
 - [ ] `assets/imp/` added to file backups
+- [ ] Takedown contact role address set in the release and `Imp_release.tpl`, and its mailbox monitored
+- [ ] `bin/imp-sweep-files.php --apply` scheduled in cron as uid 33

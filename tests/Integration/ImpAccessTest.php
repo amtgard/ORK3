@@ -179,6 +179,10 @@ final class ImpAccessTest extends TestCase
     public function test_grant_members_revoke(): void
     {
         $this->access->setActor($this->kOfficer);
+        // A disabled scope takes no membership changes, except from an ORK admin.
+        $this->assertSame(3, $this->access->grant($this->k, 0, $this->nobody)['Status'], 'IMP is off for K');
+        $this->assertSame([], $this->access->members($this->k, 0), 'no members yet (the toggler may look)');
+        $this->impEnable($this->k);
         $this->assertSame(0, $this->access->grant($this->k, 0, $this->nobody)['Status']);
         $this->assertSame(0, $this->access->grant($this->k, 0, $this->nobody)['Status'], 'regrant is idempotent');
 
@@ -197,9 +201,146 @@ final class ImpAccessTest extends TestCase
             . ' AND by_whom_id = ' . $this->kOfficer
         ), 'one audited grant');
 
+        // Members are for managers: a plain member reads nothing.
+        $this->access->setActor($this->nobody);
+        $this->assertSame([], $this->access->members($this->k, 0));
+        $this->access->setActor($this->kOfficer);
+
         $this->assertSame(0, $this->access->revoke($this->k, 0, $this->nobody)['Status']);
         $this->assertSame([], $this->access->members($this->k, 0));
         $this->assertNull($this->access->roleFor($this->nobody, $this->k, 0));
+    }
+
+    public function test_admin_changes_members_of_a_disabled_scope(): void
+    {
+        $admin = $this->player('impAdm', $this->y, $this->k);
+        $this->officer($admin, AUTH_ADMIN, 0, AUTH_ADMIN);
+        $this->access->setActor($admin);
+        $this->assertSame(0, $this->access->grant($this->k, 0, $this->nobody)['Status']);
+        $this->assertCount(1, $this->access->members($this->k, 0));
+        $this->assertSame(0, $this->access->revoke($this->k, 0, $this->nobody)['Status']);
+        $this->pdo->exec('DELETE FROM ' . DB_PREFIX . "danger_audit WHERE method_call LIKE 'Imp::%' AND by_whom_id = " . $admin);
+    }
+
+    /**
+     * The one scope gate both controllers use (DR21): role, enable switch, the
+     * disabled-scope exceptions and manager-only needs.
+     */
+    public function test_check_scope_gate(): void
+    {
+        $this->impEnable($this->k);
+        $d = $this->kingdom('impD');
+        $dPark = $this->park($d, 'impDP');
+        $this->impEnable($d);
+        $member = $this->nobody;
+        $this->impGrantMember($this->k, 0, $member);
+        $admin = $this->player('impAdm2', $this->y, $this->k);
+        $this->officer($admin, AUTH_ADMIN, 0, AUTH_ADMIN);
+        $st = fn (int $uid, string $token, string $need): int => (int) $this->access->checkScope($uid, $token, $need)['Status'];
+
+        // Unknown token or need: 1.
+        $this->assertSame(1, $st($this->kOfficer, 'x9', 'view'));
+        $this->assertSame(1, $st($this->kOfficer, '', 'view'));
+        $this->assertSame(1, $st($this->kOfficer, 'k999999999', 'view'));
+        $this->assertSame(1, $st($this->kOfficer, 'k' . $this->k, 'everything'));
+
+        // Own scope: allowed, with the scope, role and flags.
+        $ok = $this->access->checkScope($this->kOfficer, 'k' . $this->k, ImpAccess::NEED_MANAGE);
+        $this->assertSame(0, $ok['Status']);
+        $this->assertSame(['manager', true, false], [$ok['Role'], $ok['Enabled'], $ok['IsAdmin']]);
+        $this->assertSame([$this->k, 0, 'k' . $this->k, true, 'manager'], [
+            $ok['Scope']['kingdom_id'], $ok['Scope']['park_id'], $ok['Scope']['token'], $ok['Scope']['enabled'], $ok['Scope']['role'],
+        ]);
+        $this->assertSame(0, $st($this->kOfficer, 'p' . $this->y, 'view'), 'a kingdom officer reaches its parks');
+
+        // Another kingdom, or its park: 3.
+        $this->assertSame(3, $st($this->kOfficer, 'k' . $d, 'view'));
+        $this->assertSame(3, $st($this->kOfficer, 'p' . $dPark, 'view'));
+        $this->assertSame(3, $st($this->u, 'k' . $d, 'view'));
+        $this->assertSame(3, $st($this->nobody, 'a', 'view'), 'Amtgard: no role');
+
+        // A park in a disabled kingdom-level scope: 3 for every use by its officer.
+        $pOfficer = $this->player('impPO2', $this->x, $this->pr);
+        $this->officer($pOfficer, AUTH_PARK, $this->x, AUTH_CREATE);
+        foreach (self::NEEDS as $need) {
+            $this->assertSame(3, $st($pOfficer, 'p' . $this->x, $need), "park officer, disabled principality, {$need}");
+        }
+
+        // A member on a manager action: 3; viewing: 0.
+        $this->assertSame(0, $st($member, 'k' . $this->k, 'view'));
+        foreach (['manage', 'access-page', 'members', 'toggle'] as $need) {
+            $this->assertSame(3, $st($member, 'k' . $this->k, $need), "member, {$need}");
+        }
+
+        // The disabled principality P: its toggler (the K officer) opens only the access page and the switch.
+        $this->assertSame(3, $st($this->kOfficer, 'k' . $this->pr, 'view'));
+        $this->assertSame(3, $st($this->kOfficer, 'k' . $this->pr, 'manage'));
+        $this->assertSame(3, $st($this->kOfficer, 'k' . $this->pr, 'members'));
+        $this->assertSame(0, $st($this->kOfficer, 'k' . $this->pr, 'access-page'));
+        $this->assertSame(0, $st($this->kOfficer, 'k' . $this->pr, 'toggle'));
+        // ...and nothing at its parks, where there is no switch.
+        $this->assertSame(3, $st($this->kOfficer, 'p' . $this->x, 'access-page'));
+
+        // An ORK admin: members, access page and switch of a disabled scope, but not its library.
+        $this->assertSame(3, $st($admin, 'k' . $this->pr, 'view'));
+        $this->assertSame(3, $st($admin, 'k' . $this->pr, 'manage'));
+        $this->assertSame(0, $st($admin, 'k' . $this->pr, 'members'));
+        $this->assertSame(0, $st($admin, 'p' . $this->x, 'members'));
+        $this->assertSame(0, $st($admin, 'k' . $this->pr, 'access-page'));
+        $this->assertSame(0, $st($admin, 'k' . $this->pr, 'toggle'));
+        $this->assertTrue($this->access->checkScope($admin, 'k' . $d, 'view')['IsAdmin']);
+
+        $this->assertSame(1, (int) $this->access->checkScopeAt($this->kOfficer, $this->pr, $this->y, 'view')['Status'], 'park Y is not in P');
+        $this->assertSame(0, (int) $this->access->checkScopeAt($this->kOfficer, $this->k, $this->y, 'view')['Status']);
+    }
+
+    private const NEEDS = ['view', 'manage', 'access-page', 'members', 'toggle'];
+
+    /** Park transfer (DR15): photos, members and open reports follow the park to its new kingdom. */
+    public function test_park_transfer_carries_imp_rows(): void
+    {
+        $d = $this->kingdom('impTrD');
+        $this->impEnable($this->k);
+        $this->impEnable($d);
+        $this->impGrantMember($this->k, $this->y, $this->nobody);
+        $photo = $this->pdo->prepare('INSERT INTO ' . DB_PREFIX . "imp_photo
+            (owner_kingdom_id, owner_park_id, uploader_id, title, description, release_version, credit_required,
+             photographer_is_uploader, photographer_credit, attested_at, width, height, file_key, status, created_at, updated_at)
+            VALUES (?, ?, ?, 'Transfer', '', 'amr-1.0', 0, 0, 'Lens', NOW(), 10, 10, ?, 'active', NOW(), NOW())");
+        $photo->execute([$this->k, $this->y, $this->u, substr(md5(random_bytes(8)), 0, 32)]);
+        $photoId = (int) $this->pdo->lastInsertId();
+        $this->pdo->prepare('INSERT INTO ' . DB_PREFIX . "imp_takedown (imp_photo_id, kind, reason, details, filed_by, filed_at, status)
+            VALUES (?, 'request', 'inappropriate', '', ?, NOW(), 'open')")->execute([$photoId, $this->nobody]);
+        $dOfficer = $this->player('impTrDO', 0, $d);
+        $this->officer($dOfficer, AUTH_KINGDOM, $d, AUTH_CREATE);
+
+        // The real transfer path: Park::TransferPark moves the park, then calls the IMP hook.
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "park SET kingdom_id = {$d} WHERE park_id = {$this->y}");
+        $this->access->setActor($dOfficer);
+        $r = $this->access->onParkTransferred($this->y, $d);
+        $this->assertSame([0, 1, 1], [$r['Status'], $r['Photos'], $r['Members']]);
+
+        $this->assertSame((string) $d, (string) $this->scalar('SELECT owner_kingdom_id FROM ' . DB_PREFIX . 'imp_photo WHERE imp_photo_id = ' . $photoId));
+        $this->assertSame('member', $this->access->roleFor($this->nobody, $d, $this->y), 'the member keeps access at the moved park');
+        $photos = new ImpPhoto();
+        $photos->setActor($this->nobody);
+        $this->assertContains($photoId, array_column($photos->search($d, $this->y, [])['Photos'], 'PhotoId'), 'library still shows it');
+        $td = new ImpTakedown();
+        $td->setActor($dOfficer);
+        $this->assertCount(
+            1,
+            array_filter($td->queue($d, $this->y)['Takedowns'], static fn (array $t): bool => $t['PhotoId'] === $photoId),
+            "the open report reaches the new kingdom's park queue"
+        );
+        $this->assertSame(1, (int) $this->scalar(
+            'SELECT COUNT(*) FROM ' . DB_PREFIX . "danger_audit WHERE method_call = 'Imp::parkTransferred' AND entity_id = " . $this->y
+        ));
+        $again = $this->access->onParkTransferred($this->y, $d);
+        $this->assertSame([0, 0, 0], [$again['Status'], $again['Photos'], $again['Members']], 'idempotent');
+
+        $this->pdo->exec('DELETE FROM ' . DB_PREFIX . "danger_audit WHERE method_call = 'Imp::parkTransferred' AND entity_id = " . $this->y);
+        $this->pdo->exec('DELETE FROM ' . DB_PREFIX . "imp_takedown WHERE imp_photo_id = {$photoId}");
+        $this->pdo->exec('DELETE FROM ' . DB_PREFIX . "imp_photo WHERE imp_photo_id = {$photoId}");
     }
 
     public function test_bind_accepts_plain_and_colon_prefixed_keys(): void
@@ -233,8 +374,8 @@ final class ImpAccessTest extends TestCase
 
         // ...and may act there.
         $this->access->setActor($this->kOfficer);
-        $this->assertSame(0, $this->access->grant($this->pr, $this->x, $this->nobody)['Status']);
         $this->assertSame(0, $this->access->setEnabled($this->pr, true)['Status']);
+        $this->assertSame(0, $this->access->grant($this->pr, $this->x, $this->nobody)['Status']);
 
         // The reverse does not hold: a principality officer does not manage K.
         $pOfficer = $this->player('impPO', $this->x, $this->pr);

@@ -6,8 +6,9 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * IMP takedowns: member requests (consent, photographer and minor reasons hide
- * the photo at once), direct removals by managers of any scope that can see
- * the photo, the review queue, decisions, and the requester's own list.
+ * the photo at once), direct removals by managers of the photo's placements
+ * (on someone's behalf too), the review queue, decisions (the uploader and
+ * the filer can't reinstate a hide-reason report), and the requester's own list.
  * Org tree: kingdom K with parks Y and Z. Photos are created for real through
  * ImpPhoto::create(); files are deleted in tearDown.
  */
@@ -37,6 +38,9 @@ final class ImpTakedownTest extends TestCase
     /** A player with no IMP role anywhere. */
     private int $stranger = 0;
 
+    /** Member at [K,0] who uploads the K photos the tests report on. */
+    private int $uploader = 0;
+
     private string $marker = '';
 
     /** @var list<string> */
@@ -59,9 +63,11 @@ final class ImpTakedownTest extends TestCase
         $this->member = $this->player('impTdM', $this->y, $this->k);
         $this->member2 = $this->player('impTdM2', $this->y, $this->k);
         $this->stranger = $this->player('impTdS', $this->y, $this->k);
+        $this->uploader = $this->player('impTdU', $this->y, $this->k);
         $st = $this->pdo->prepare('INSERT INTO ' . DB_PREFIX . "imp_member (kingdom_id, park_id, mundane_id, role, granted_by, granted_at) VALUES (?, 0, ?, 'member', 0, NOW())");
         $st->execute([$this->k, $this->member]);
         $st->execute([$this->k, $this->member2]);
+        $st->execute([$this->k, $this->uploader]);
 
         $this->impEnable($this->k);
         $this->marker = substr(md5(random_bytes(8)), 0, 10);
@@ -96,10 +102,10 @@ final class ImpTakedownTest extends TestCase
         return $f;
     }
 
-    /** A photo owned by kingdom K. */
+    /** A photo owned by kingdom K, uploaded by a member (not by the reviewing officer). */
     private function photo(): int
     {
-        return $this->photoAt($this->k, 0, $this->kOfficer);
+        return $this->photoAt($this->k, 0, $this->uploader);
     }
 
     /** A photo owned by scope [k,p], uploaded by $uploader (who needs a role there). */
@@ -207,18 +213,30 @@ final class ImpTakedownTest extends TestCase
         $this->assertSame('active', $this->photoStatus($id));
     }
 
-    public function test_direct_takedown_by_downstream_manager(): void
+    /**
+     * DR6: an officer who only sees the photo from below (park Y, photo owned
+     * by K) may report it but not remove it; a placement manager removes it,
+     * and the removal also rejects its pending shares (DR17).
+     */
+    public function test_direct_takedown_is_for_placement_managers(): void
     {
         $id = $this->photo();
         $key = $this->fileKey($id);
         $media = new ImpMedia();
         $this->assertNotNull($media->path($key, 'master'));
         $open = $this->requestOk($this->member, $id, 'inappropriate');
+        $this->pdo->prepare('INSERT INTO ' . DB_PREFIX . "imp_share (imp_photo_id, target_kingdom_id, status, requested_by, requested_at)
+            VALUES (?, 0, 'pending', ?, NOW())")->execute([$id, $this->uploader]);
 
-        // The park Y officer manages no placement of this K-owned photo, but sees it from Y.
         $this->takedowns->setActor($this->yOfficer);
+        $this->assertSame(3, $this->takedowns->direct($id, 'no_consent', 'Subject asked us in person.')['Status'], 'sees it from below only');
+        $this->assertSame('active', $this->photoStatus($id));
+        $this->requestOk($this->yOfficer, $id, 'inappropriate');
+
+        $this->takedowns->setActor($this->kOfficer);
         $r = $this->takedowns->direct($id, 'no_consent', 'Subject asked us in person.');
         $this->assertSame(0, $r['Status'], (string) ($r['Error'] ?? ''));
+        $this->assertSame(0, $r['FilesNotDeleted']);
         $direct = (int) $r['TakedownId'];
         $this->assertGreaterThan(0, $direct);
 
@@ -227,12 +245,17 @@ final class ImpTakedownTest extends TestCase
         foreach (['master', 'display', 'thumb'] as $size) {
             $this->assertNull($media->path($key, $size), "{$size} file is gone");
         }
-        $row = $this->pdo->query('SELECT kind, status, decided_by, decision_note FROM ' . DB_PREFIX . "imp_takedown WHERE imp_takedown_id = {$direct}")->fetch(PDO::FETCH_ASSOC);
+        $row = $this->pdo->query('SELECT kind, status, decided_by, decision_note, requester_name, received_at FROM ' . DB_PREFIX . "imp_takedown WHERE imp_takedown_id = {$direct}")->fetch(PDO::FETCH_ASSOC);
         $this->assertSame(
-            ['kind' => 'direct', 'status' => 'removed', 'decided_by' => (string) $this->yOfficer, 'decision_note' => 'Subject asked us in person.'],
+            ['kind' => 'direct', 'status' => 'removed', 'decided_by' => (string) $this->kOfficer, 'decision_note' => 'Subject asked us in person.', 'requester_name' => '', 'received_at' => ''],
             array_map('strval', $row)
         );
         $this->assertSame('removed', $this->takedownStatus($open), 'open requests close as removed');
+        $this->assertSame(
+            ['rejected', 'Photo removed', (string) $this->kOfficer],
+            array_values(array_map('strval', $this->pdo->query('SELECT status, reason, decided_by FROM ' . DB_PREFIX . "imp_share WHERE imp_photo_id = {$id}")->fetch(PDO::FETCH_ASSOC))),
+            'its pending share is rejected, not left pending'
+        );
         $this->assertFalse($this->photos->isVisible($id, $this->k, $this->y, true));
         $this->assertSame(1, (int) $this->scalar(
             'SELECT COUNT(*) FROM ' . DB_PREFIX . "danger_audit WHERE method_call = 'Imp::takedownDirect' AND entity_id = {$direct}"
@@ -240,6 +263,102 @@ final class ImpTakedownTest extends TestCase
 
         $again = $this->takedowns->direct($id, 'no_consent', '');
         $this->assertNotSame(0, $again['Status'], 'a removed photo cannot be removed twice');
+    }
+
+    /** DR8: a direct takedown for someone outside the ORK records who asked and when. */
+    public function test_direct_takedown_on_behalf_of_someone(): void
+    {
+        $id = $this->photo();
+        $this->takedowns->setActor($this->kOfficer);
+        $bad = [
+            [['RequesterContact' => 'a@b.example'], 'Enter the name of the person who asked.'],
+            [['RequesterName' => 'Pat', 'ReceivedAt' => 'last week'], 'Enter the date the request arrived.'],
+            [['RequesterName' => 'Pat', 'ReceivedAt' => '2026-02-30'], 'Enter the date the request arrived.'],
+            [['RequesterName' => 'Pat', 'ReceivedAt' => date('Y-m-d', time() + 5 * 86400)], "The request can't have arrived in the future."],
+        ];
+        foreach ($bad as [$who, $error]) {
+            $r = $this->takedowns->direct($id, 'no_consent', '', $who);
+            $this->assertSame([1, $error], [$r['Status'], $r['Error']]);
+        }
+        $this->assertSame('active', $this->photoStatus($id));
+
+        $r = $this->takedowns->direct($id, 'no_consent', 'Email from the subject.', [
+            'RequesterName' => 'Pat Subject', 'RequesterContact' => 'pat@example.invalid', 'ReceivedAt' => '2026-12-01',
+        ]);
+        $this->assertSame(0, $r['Status'], (string) ($r['Error'] ?? ''));
+        $row = $this->pdo->query('SELECT requester_name, requester_contact, received_at FROM ' . DB_PREFIX . 'imp_takedown WHERE imp_takedown_id = ' . (int) $r['TakedownId'])->fetch(PDO::FETCH_ASSOC);
+        $this->assertSame(['requester_name' => 'Pat Subject', 'requester_contact' => 'pat@example.invalid', 'received_at' => '2026-12-01 00:00:00'], $row);
+        $post = (string) $this->scalar('SELECT post_state FROM ' . DB_PREFIX . "danger_audit WHERE method_call = 'Imp::takedownDirect' AND entity_id = " . (int) $r['TakedownId']);
+        $this->assertStringContainsString('Pat Subject', $post);
+    }
+
+    /** DR7: the uploader and the filer can't reinstate a hide-reason report; a note is required. */
+    public function test_reinstate_guards_on_hide_reasons(): void
+    {
+        // The park officer uploads to their park and a member of the park reports it.
+        $parkMember = $this->player('impTdPM', $this->y, $this->k);
+        $this->pdo->prepare('INSERT INTO ' . DB_PREFIX . "imp_member (kingdom_id, park_id, mundane_id, role, granted_by, granted_at) VALUES (?, ?, ?, 'member', 0, NOW())")
+            ->execute([$this->k, $this->y, $parkMember]);
+        $id = $this->photoAt($this->k, $this->y, $this->yOfficer);
+        $t = $this->requestOk($parkMember, $id, 'minor', 'Looks about 15.');
+
+        // The uploader manages the placement, but can't undo a report about their own photo.
+        $r = $this->decide($this->yOfficer, $t, 'reinstate', 'It is fine.');
+        $this->assertSame(3, $r['Status']);
+        $this->assertStringContainsString('You uploaded this photo', $r['Error']);
+        $this->assertSame(['open', 'hidden'], [$this->takedownStatus($t), $this->photoStatus($id)]);
+        $this->assertSame(1, (int) $this->scalar(
+            'SELECT COUNT(*) FROM ' . DB_PREFIX . "danger_audit WHERE method_call = 'Imp::takedownReinstateRefused' AND entity_id = {$t} AND by_whom_id = {$this->yOfficer}"
+        ), 'the refused attempt is audited');
+
+        // ...and sees the report without the filer's name.
+        $this->takedowns->setActor($this->yOfficer);
+        $row = array_values(array_filter($this->takedowns->queue($this->k, $this->y)['Takedowns'], static fn (array $x): bool => $x['TakedownId'] === $t))[0];
+        $this->assertSame(['', true], [$row['FiledBy'], $row['FiledByHidden']]);
+        $this->takedowns->setActor($this->kOfficer);
+        $row = array_values(array_filter($this->takedowns->queue($this->k, $this->y)['Takedowns'], static fn (array $x): bool => $x['TakedownId'] === $t))[0];
+        $this->assertSame(['T11SHARE impTdPM', false], [$row['FiledBy'], $row['FiledByHidden']]);
+
+        // Another manager needs a note.
+        $r = $this->decide($this->kOfficer, $t, 'reinstate', '  ');
+        $this->assertSame([1, 'Add a note saying why the photo can come back.'], [$r['Status'], $r['Error']]);
+        // Removing doesn't (and a non-hiding report reinstates without one).
+        $t2 = $this->requestOk($parkMember, $id, 'inappropriate');
+        $this->assertSame(0, $this->decide($this->kOfficer, $t2, 'reinstate')['Status']);
+
+        // The filer, when a manager, can't reinstate their own hide report either.
+        $id2 = $this->photo();
+        $t3 = $this->requestOk($this->kOfficer, $id2, 'no_consent');
+        $r = $this->decide($this->kOfficer, $t3, 'reinstate', 'Changed my mind.');
+        $this->assertSame(3, $r['Status']);
+        $this->assertStringContainsString('You filed this report', $r['Error']);
+        $this->assertSame(0, $this->decide($this->kOfficer, $t3, 'remove', 'Agreed.')['Status'], 'the filer may still remove');
+
+        // An ORK admin may reinstate even a report on their own upload, with a note.
+        $admin = $this->player('impTdA', $this->y, $this->k);
+        $this->officer($admin, AUTH_ADMIN, 0, AUTH_ADMIN);
+        $id3 = $this->photoAt($this->k, 0, $admin);
+        $t4 = $this->requestOk($this->member, $id3, 'photographer');
+        $this->assertSame(1, $this->decide($admin, $t4, 'reinstate')['Status'], 'note still required');
+        $this->assertSame(0, $this->decide($admin, $t4, 'reinstate', 'Photographer confirmed by email.')['Status']);
+        $this->assertSame('active', $this->photoStatus($id3));
+
+        $this->assertSame(0, $this->decide($this->kOfficer, $t, 'reinstate', 'Checked: an adult.')['Status']);
+        $this->assertSame('active', $this->photoStatus($id));
+    }
+
+    /** DR30: open reports for the queue badge. */
+    public function test_open_count(): void
+    {
+        $id = $this->photo();
+        $this->takedowns->setActor($this->kOfficer);
+        $base = $this->takedowns->openCount($this->k, 0);
+        $this->requestOk($this->member, $id, 'inappropriate');
+        $this->requestOk($this->member2, $id, 'minor');
+        $this->takedowns->setActor($this->kOfficer);
+        $this->assertSame($base + 2, $this->takedowns->openCount($this->k, 0));
+        $this->takedowns->setActor($this->member);
+        $this->assertSame(0, $this->takedowns->openCount($this->k, 0), 'not a manager');
     }
 
     public function test_member_cannot_direct(): void
