@@ -206,6 +206,164 @@ final class ImpPlanIndexTplTest extends TestCase
         $this->assertStringContainsString('</script><b>X', $c['planner']['channels'][0]['Name']);
     }
 
+    // -----------------------------------------------------------------------
+    // Second wave (Task 84): asks, sign-off, last time's plan, print, CSV,
+    // cadence, quiet groups, the calendar feed and getting started
+    // -----------------------------------------------------------------------
+
+    public function testSecondWaveControlsAreRoleAware(): void
+    {
+        $member = $this->impRender('ImpPlan_index.tpl', $this->planIndexData('member'));
+        $manager = $this->impRender('ImpPlan_index.tpl', $this->planIndexData('manager'));
+        $this->assertStringNotContainsString('Waiting for your OK', $member);
+        $this->assertStringContainsString('Waiting for your OK', $manager);
+        foreach (['ImpPlan/csv/', 'id="imp-plan-print"'] as $s) {
+            $this->assertStringContainsString($s, $member);
+        }
+        $this->assertStringContainsString('@media print', file_get_contents(DIR_TEMPLATE . 'revised-frontend/style/imp-plan.css'));
+    }
+
+    public function testTheSignOffQueueShowsItsCountAndASendBackNoteIsRequired(): void
+    {
+        $data = $this->planIndexData('manager');
+        $data['PlanBoot']['UpNext']['AwaitingOk'] = [['ItemId' => 44, 'Title' => 'Feast flyer post', 'Status' => 'awaiting_ok', 'Date' => '2026-12-12', 'Time' => '', 'Token' => 'p7']];
+        $html = $this->impRender('ImpPlan_index.tpl', $data);
+        $this->assertStringContainsString('id="imp-plan-ok"', $html);
+        $this->assertStringContainsString('1 item is waiting for your OK.', $html);
+        $empty = $this->impRender('ImpPlan_index.tpl', $this->planIndexData('manager'));
+        $this->assertStringContainsString('Nothing is waiting for your OK.', $empty);
+        $js = file_get_contents(DIR_TEMPLATE . 'revised-frontend/script/imp/imp-plan-calendar.js');
+        $this->assertStringContainsString("A + 'itemok'", $js);
+        $this->assertStringContainsString('Say what needs changing', $js, 'Send back refuses an empty note in the page');
+    }
+
+    public function testTheCsvLinkDownloadsTheShownMonthFromTheServer(): void
+    {
+        $html = $this->impRender('ImpPlan_index.tpl', $this->planIndexData('member'));
+        $this->assertSame(1, preg_match('#<a [^>]*id="imp-plan-csv"[^>]*>#', $html, $m), 'CSV is a link');
+        $this->assertStringContainsString('href="' . htmlspecialchars(UIR . 'ImpPlan/csv/p7&from=2026-12-01&to=2026-12-31', ENT_QUOTES) . '"', $m[0]);
+        $js = file_get_contents(DIR_TEMPLATE . 'revised-frontend/script/imp/imp-plan-calendar.js');
+        $this->assertStringNotContainsString('new Blob(', $js, 'one CSV: the server route (formula-safe, BOM)');
+        $this->assertStringContainsString('root.print()', $js);
+    }
+
+    public function testThePrintedPageNamesTheGroupAndThePeriod(): void
+    {
+        $html = $this->impRender('ImpPlan_index.tpl', $this->planIndexData('member'));
+        $this->assertSame(1, preg_match('#<p class="impl-print-head"[^>]*>(.*?)</p>#s', $html, $m));
+        $this->assertStringContainsString('Ambient Forest', $m[1]);
+    }
+
+    public function testTheAsksStripOffersAddToOurPlanAndDismiss(): void
+    {
+        $data = $this->planIndexData('member');
+        $data['PlanBoot']['Calendar']['Asks'] = [[
+            'SourceItemId' => 55, 'FromToken' => 'k3', 'FromName' => 'Kingdom of the Wetlands', 'Title' => 'Midwinter recruiting post',
+            'Date' => '2026-12-18', 'Note' => 'Share by Friday', 'HasImage' => true,
+        ]];
+        $html = $this->impRender('ImpPlan_index.tpl', $data);
+        $this->assertSame(1, preg_match('#<section [^>]*id="imp-plan-asks"[^>]*>(.*?)</section>#s', $html, $m));
+        $this->assertStringNotContainsString(' hidden', substr($m[0], 0, (int) strpos($m[0], '>')));
+        foreach (['From Kingdom of the Wetlands', 'Midwinter recruiting post', 'Share by Friday', 'Add to our plan', 'Dismiss', 'data-source="55"'] as $s) {
+            $this->assertStringContainsString($s, $m[1], $s);
+        }
+        $this->assertSame('Midwinter recruiting post', $this->config($html)['planner']['calendar']['Asks'][0]['Title']);
+
+        $none = $this->impRender('ImpPlan_index.tpl', $this->planIndexData('member'));
+        $this->assertSame(1, preg_match('#<section [^>]*id="imp-plan-asks"[^>]*>#', $none, $n));
+        $this->assertStringContainsString(' hidden', $n[0], 'no asks: the strip waits hidden for the script');
+    }
+
+    public function testGettingStartedAsksAboutTheComingEventsAndCanBePutAway(): void
+    {
+        $data = $this->planIndexData('member');
+        $data['PlanBoot']['Onboarding'] = ['Events' => [
+            ['DetailId' => 801, 'EventId' => 80, 'Name' => 'Midwinter Feast', 'Start' => '2026-12-19 10:00:00', 'Place' => ''],
+            ['DetailId' => 802, 'EventId' => 81, 'Name' => 'Spring Coronation', 'Start' => '2027-02-06 09:00:00', 'Place' => ''],
+        ]];
+        $html = $this->impRender('ImpPlan_index.tpl', $data);
+        $this->assertStringContainsString('You have 2 events coming up. Plan promotion for them?', $html);
+        $this->assertStringContainsString('data-act="onboarding-dismiss"', $html);
+        $this->assertStringContainsString('data-detail="801"', $html);
+        $this->assertStringContainsString("A + 'onboardingdismiss'", file_get_contents(DIR_TEMPLATE . 'revised-frontend/script/imp/imp-plan-calendar.js'));
+        $this->assertStringNotContainsString('id="imp-plan-onboarding"', $this->impRender('ImpPlan_index.tpl', $this->planIndexData('member')));
+    }
+
+    public function testOneComingEventReadsInTheSingularAndMembersHaveNoSignOffQueue(): void
+    {
+        $data = $this->planIndexData('member');
+        $data['PlanBoot']['Onboarding'] = ['Events' => [['DetailId' => 801, 'EventId' => 80, 'Name' => 'Midwinter Feast', 'Start' => '2026-12-19 10:00:00', 'Place' => '']]];
+        $html = $this->impRender('ImpPlan_index.tpl', $data);
+        $this->assertStringContainsString('You have 1 event coming up. Plan promotion for it?', $html);
+        $this->assertStringNotContainsString('id="imp-plan-ok"', $html);
+        $js = file_get_contents(DIR_TEMPLATE . 'revised-frontend/script/imp/imp-plan-calendar.js');
+        $this->assertStringContainsString('data-anchor="previous"', $js, 'Copy the plan from {date} sits in the anchor panel');
+    }
+
+    public function testQuietGroupsAreOnlyForScopesWithChildren(): void
+    {
+        $data = $this->planIndexData('manager', ['kingdom_id' => 3, 'park_id' => 0, 'token' => 'k3']);
+        $data['PlanBoot']['Rollup'] = true;
+        $data['PlanBoot']['Quiet'] = ['Quiet' => [['Token' => 'p7', 'Name' => 'Ambient Forest', 'LastItemDate' => '2026-10-02']],
+            'EventNoPlan' => [], 'NotUsing' => 4];
+        $html = $this->impRender('ImpPlan_index.tpl', $data);
+        $this->assertStringContainsString('id="imp-plan-quiet"', $html);
+        $this->assertSame(4, $this->config($html)['planner']['quiet']['NotUsing']);
+
+        $park = $this->impRender('ImpPlan_index.tpl', $this->planIndexData('manager'));
+        $this->assertStringNotContainsString('id="imp-plan-quiet"', $park);
+        $this->assertNull($this->config($park)['planner']['quiet']);
+    }
+
+    public function testTheCadenceStripAndTheGroupFilterAreDrawnByTheScript(): void
+    {
+        $data = $this->planIndexData('member');
+        $data['PlanBoot']['Calendar']['Cadence'] = [['WeekStart' => '2026-12-06', 'ChannelId' => 5, 'Name' => 'Y Insta', 'Platform' => 'instagram', 'Planned' => 1, 'Target' => 2]];
+        $html = $this->impRender('ImpPlan_index.tpl', $data);
+        $this->assertStringContainsString('id="imp-plan-cadence"', $html);
+        $this->assertSame(2, $this->config($html)['planner']['calendar']['Cadence'][0]['Target']);
+        $js = file_get_contents(DIR_TEMPLATE . 'revised-frontend/script/imp/imp-plan-calendar.js');
+        $this->assertStringContainsString('.Cadence', $js, 'the strip reads the server\'s cadence weeks');
+        $this->assertStringContainsString(' this week', $js);
+    }
+
+    public function testCopyLastTimesPlanAsksTheServerForThePreviousOccurrence(): void
+    {
+        $js = file_get_contents(DIR_TEMPLATE . 'revised-frontend/script/imp/imp-plan-calendar.js');
+        $this->assertStringContainsString('Copy the plan from ', $js);
+        $this->assertSame(1, preg_match("#A \+ 'suggest', \{[^}]*previous:#", $js), 'suggest is called with previous');
+        $this->assertStringContainsString("A + 'askadopt'", $js);
+        $this->assertStringContainsString("A + 'askdismiss'", $js);
+    }
+
+    public function testTheCalendarFeedControlIsForThisGroupsPlan(): void
+    {
+        $data = $this->planIndexData('member');
+        $data['PlanBoot']['Feed'] = ['Mine' => ['On' => false, 'Url' => ''], 'Scope' => ['On' => true, 'Url' => 'https://ork.example/index.php?Route=ImpPlan/feed/' . str_repeat('a', 40) . '.ics']];
+        $html = $this->impRender('ImpPlan_index.tpl', $data);
+        $this->assertStringContainsString('id="imp-plan-feed"', $html);
+        $feed = $this->config($html)['planner']['feed'];
+        $this->assertTrue($feed['On']);
+        $this->assertStringEndsWith('.ics', $feed['Url']);
+        $this->assertStringContainsString("kind: 'scope'", file_get_contents(DIR_TEMPLATE . 'revised-frontend/script/imp/imp-plan-calendar.js'));
+
+        $off = $this->impRender('ImpPlan_index.tpl', $this->planIndexData('member'));
+        $this->assertSame(['On' => false, 'Url' => ''], $this->config($off)['planner']['feed']);
+    }
+
+    public function testTheSecondWaveConfigIsScriptSafe(): void
+    {
+        $data = $this->planIndexData('manager');
+        $data['PlanBoot']['Calendar']['Asks'] = [[
+            'SourceItemId' => 55, 'FromToken' => 'k3', 'FromName' => 'Kingdom of the Wetlands', 'Title' => self::SCRIPT_BREAK,
+            'Date' => '2026-12-18', 'Note' => '', 'HasImage' => false,
+        ]];
+        $html = $this->impRender('ImpPlan_index.tpl', $data);
+        $this->assertStringNotContainsString('</script><b>X', $html);
+        $c = $this->config($html);
+        $this->assertStringContainsString('</script><b>X', $c['planner']['calendar']['Asks'][0]['Title']);
+    }
+
     public function testAPageWithoutBootDataStillRenders(): void
     {
         $data = $this->planIndexData('member');

@@ -137,6 +137,43 @@
 .impl-cadence { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--ork-text-muted); }
 .impl-cadence span { display: inline-flex; align-items: center; gap: 6px; }
 
+/* ── Second wave: getting started, asks, quiet groups, sign-off, feed (PL-S1, -S6, -S7, -S8, -S15) ── */
+
+.impl-print-head { display: none; }
+.impl-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-bottom: 6px; }
+.impl-card-head h2 { display: flex; align-items: center; gap: 8px; }
+
+.impl-asks { border-left: 4px solid var(--ork-badge-blue-text); }
+.impl-asks h2 { display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
+.impl-asks-list { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.impl-ask { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding-top: 10px; border-top: 1px solid var(--ork-divider); }
+.impl-ask:first-child { padding-top: 0; border-top: 0; }
+.impl-ask-main { display: flex; flex-direction: column; gap: 3px; flex: 1 1 260px; min-width: 0; }
+.impl-ask-title { font-size: 15px; overflow-wrap: anywhere; }
+.impl-ask-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; color: var(--ork-text-secondary); }
+.impl-ask-meta span { display: inline-flex; align-items: center; gap: 5px; }
+.impl-ask-note { margin: 2px 0 0 !important; padding-left: 10px; border-left: 2px solid var(--ork-border); font-size: 13px; font-style: italic; overflow-wrap: anywhere; }
+
+.impl-quiet h2 { display: flex; align-items: center; gap: 8px; }
+.impl-quiet-list { list-style: none; margin: 0 0 6px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.impl-quiet-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; font-size: 14px; overflow-wrap: anywhere; }
+.impl-quiet-meta { font-size: 13px; color: var(--ork-text-secondary); }
+
+.impl-ok { display: flex; flex-direction: column; gap: 4px; padding-top: 6px; border-top: 1px solid var(--ork-divider); }
+.impl-ok .impl-note { margin: 0; color: var(--ork-text-secondary); }
+.impl-sendback { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+.impl-sendback textarea { min-height: 72px; resize: vertical; }
+.impl-sendback-err { margin: 0; }
+.impl-retro { padding: 6px 10px; border-radius: 6px; background: var(--ork-bg-secondary); }
+
+.impl-feed { padding-top: 6px; border-top: 1px solid var(--ork-divider); font-size: 14px; }
+.impl-feed summary { display: flex; align-items: center; gap: 8px; min-height: 40px; font-weight: 600; cursor: pointer; color: var(--ork-text); }
+.impl-feed summary:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: 2px; }
+.impl-feed .impl-note { color: var(--ork-text-secondary); }
+.impl-feed .impl-actions { margin-top: 8px; }
+.impl-feed .impl-actions .impl-btn { flex: 1 1 auto; }
+#imp-plan-feed-url { width: 100%; box-sizing: border-box; font-size: 13px; }
+
 /* ── Layout: calendar + Up next ──────────────────────────── */
 
 .impl-layout { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 16px; align-items: start; }
@@ -520,6 +557,9 @@
     .impl-icon-btn { min-width: 44px; }
     .impl-field .imp-input { min-height: 44px; font-size: 16px; }
     .impl-up-actions .impl-btn { min-height: 44px; }
+    .impl-feed summary { min-height: 44px; }
+    .impl-ask .impl-actions { width: 100%; }
+    .impl-ask .impl-actions .impl-btn { flex: 1 1 auto; justify-content: center; }
     .impl-toolbar-actions { margin-left: 0; }
     .impl-period { flex-basis: 100%; }
     .impl-label { font-size: 16px; }
@@ -582,6 +622,7 @@
     .imp-header, .imp-suite-nav, .imp-subnav, .imp-context-chip, .imp-leave, .imp-help,
     .impl-toolbar-actions, .impl-period .impl-btn, .impl-views, .impl-rollup-row, .impl-filters, .impl-upnext,
     .impl-onboarding, .impl-nochannels, .impl-empty, .impl-sheet, .impl-menu, .impl-confirm, .impl-msg,
+    .impl-asks, .impl-quiet, .impl-cadence, .impl-feed, .impl-ok,
     .impl-add, .impl-chip-menu-btn, .impl-quick, .impl-agenda, .impl-dayswitch, .impl-col-sel,
     .dataTables_filter, .dataTables_length, .dataTables_paginate, .dataTables_info { display: none !important; }
     .impl-layout { display: block; }
@@ -592,6 +633,9 @@
     .impl-chips { display: flex !important; }
     .impl-dots { display: none !important; }
     .impl-chip-main { color: #000 !important; }
+    .impl-print-head { display: block !important; margin: 0 0 6px; font-size: 14px; font-weight: 700; color: #000 !important; }
+    .impl, .impl-label, .impl-table td, .impl-table th { color: #000 !important; }
+    .impl-table, .impl-table tr, .impl-table td { background: #fff !important; }
 }
 
 /* ── Dark mode partners ──────────────────────────────────── */
@@ -667,6 +711,13 @@ html[data-theme="dark"] .impl-menu-item { color: var(--ork-text); }
 html[data-theme="dark"] .impl-menu-item:hover, html[data-theme="dark"] .impl-menu-item:focus { background: var(--ork-surface-light); }
 html[data-theme="dark"] .impl-menu-item i { color: var(--ork-text-secondary); }
 html[data-theme="dark"] .impl-menu-item[data-danger] { color: var(--ork-alert-danger-text); }
+html[data-theme="dark"] .impl-asks { border-left-color: var(--ork-badge-blue-text); }
+html[data-theme="dark"] .impl-ask, html[data-theme="dark"] .impl-ok, html[data-theme="dark"] .impl-feed { border-color: var(--ork-divider); }
+html[data-theme="dark"] .impl-ask-meta, html[data-theme="dark"] .impl-quiet-meta, html[data-theme="dark"] .impl-ok .impl-note,
+html[data-theme="dark"] .impl-feed .impl-note { color: var(--ork-text-secondary); }
+html[data-theme="dark"] .impl-ask-note { border-left-color: var(--ork-border); }
+html[data-theme="dark"] .impl-retro { background: var(--ork-bg-secondary); }
+html[data-theme="dark"] .impl-feed summary { color: var(--ork-text); }
 @media (max-width: 599px) {
     html[data-theme="dark"] .impl-dot.impl-status-draft, html[data-theme="dark"] .impl-dot.impl-status-todo { color: var(--ork-badge-gray-text); }
     html[data-theme="dark"] .impl-dot.impl-status-awaiting_ok { color: var(--ork-badge-yellow-text); }

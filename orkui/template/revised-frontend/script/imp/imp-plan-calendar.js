@@ -5,7 +5,8 @@
  * Reads window.ImpConfig = {uir, csrf, scope, planner: {view, date, from, to,
  * rollup, canRollup, anchor, anchorPanel, promote, newItem, openItem, token,
  * isManager, uid, channels, itemUrl, tz, calendar, upNext, settings, people,
- * campaigns, filters, modules, channelsUrl, campaignsUrl}}. Guarded: does
+ * campaigns, filters, modules, channelsUrl, campaignsUrl, csvUrl, quiet,
+ * feed}}. Guarded: does
  * nothing unless ImpConfig.planner carries `view` (the '' value means "pick":
  * List under 768px, Month otherwise).
  *
@@ -33,8 +34,23 @@
  * - The anchor sheet #imp-plan-anchor: the event's facts, Plan promotion (the
  *   suggest checklist, then suggestadd), "Shift N items", "Skip remaining
  *   items", "Add a cancellation notice".
- * - Up next: yours (with Past due and Mark posted · Move · Skip), nobody's,
- *   and waiting for an officer's OK (managers).
+ *   "Copy the plan from {date}" (PL-S4) fills the same checklist from the
+ *   event's previous occurrence (suggest with previous).
+ * - Up next: yours (with Past due and Mark posted · Move · Skip) and
+ *   nobody's; for managers the sign-off queue #imp-plan-ok (PL-S7): OK, or
+ *   Send back with a required note (itemok).
+ * - Asks from the scopes above (#imp-plan-asks, PL-S1): Add to our plan
+ *   (askadopt) or Dismiss (askdismiss, behind the confirm bar).
+ * - Getting started (#imp-plan-onboarding, PL-S15): Put this away
+ *   (onboardingdismiss).
+ * - Cadence (#imp-plan-cadence, PL-S8) from the server's Cadence weeks; the
+ *   Quiet groups panel (#imp-plan-quiet) shows with the roll-up.
+ * - Print (window.print with the @media print rules; the printed heading
+ *   names the group and the period) and CSV: a link to the server's
+ *   ImpPlan/csv/{s} route for the period shown (formula-safe, with a BOM),
+ *   carrying the list view's filters.
+ * - The "this group's plan" calendar feed (#imp-plan-feed, PL-S6): turn on,
+ *   copy, reset, turn off.
  * - View, date and roll-up live in the URL (history.pushState); popstate
  *   re-renders, so Back and shared links work. No native dialogs anywhere.
  *
@@ -127,6 +143,7 @@
         cache: null,          // {from, to, rollup, data}
         list: null,           // {from, to, items}
         upNext: P.upNext || null,
+        asks: (P.calendar && P.calendar.Asks) || [],
         filters: { status: '', type: '', channel: '', assignee: '', campaign: '' },
         checked: {},
         busy: false
@@ -267,6 +284,7 @@
         if (covers(S.cache, r)) return Promise.resolve(S.cache.data);
         return Api.post(A + 'calendar', { scope: TOKEN, from: r.from, to: r.to, rollup: S.rollup }).then(function (res) {
             S.cache = { from: r.from, to: r.to, rollup: S.rollup, data: res.calendar || {} };
+            if (Array.isArray(S.cache.data.Asks)) S.asks = S.cache.data.Asks;
             return S.cache.data;
         });
     }
@@ -573,23 +591,37 @@
         });
         h += '</div></div>';
         calEl.innerHTML = h;
-        renderCadence(days, chips);
     }
 
-    /** "Instagram: 1 of 2 this week" for each channel planned under its cadence. */
-    function renderCadence(days, chips) {
+    /**
+     * The quiet cadence hint (PL-S8), from the server's Cadence weeks (a
+     * channel planned under its weekly target): week view "Instagram: 1 of 2
+     * this week"; month view one line per week of the month still to come.
+     * This scope's own channels only, so it hides while a group is chosen.
+     */
+    function renderCadence() {
         var el = $('imp-plan-cadence');
         if (!el) return;
+        var weeks = calData().Cadence || [];
         var lines = [];
-        if (S.view === 'week' && !S.group) {
-            channels.forEach(function (ch) {
-                var want = +ch.CadencePerWeek || 0;
-                if (want <= 0) return;
-                var n = chips.filter(function (c) {
-                    return !c._rollup && c.Status !== 'skipped' && days.indexOf(dateOf(c.Date)) >= 0 && (c.ChannelNames || []).indexOf(ch.Name) >= 0;
-                }).length;
-                if (n < want) lines.push(ch.Name + ': ' + n + ' of ' + want + ' this week');
-            });
+        if (!S.group && weeks.length) {
+            if (S.view === 'week') {
+                var first = Core.weekDays(S.date)[0];
+                weeks.forEach(function (w) {
+                    if (w.WeekStart === first) lines.push(w.Name + ': ' + (+w.Planned) + ' of ' + (+w.Target) + ' this week');
+                });
+            } else if (S.view === 'month') {
+                var ms = Core.monthStart(S.date), me = monthEnd(S.date), thisWeek = Core.weekStart(todayStr()), byWeek = {}, order = [];
+                weeks.forEach(function (w) {
+                    var end = Core.addDays(w.WeekStart, 6);
+                    if (end < ms || w.WeekStart > me || w.WeekStart < thisWeek) return;
+                    if (!byWeek[w.WeekStart]) { byWeek[w.WeekStart] = []; order.push(w.WeekStart); }
+                    byWeek[w.WeekStart].push(w.Name + ' ' + (+w.Planned) + ' of ' + (+w.Target));
+                });
+                order.sort().forEach(function (ws) {
+                    lines.push((ws === thisWeek ? 'This week' : 'Week of ' + Core.fmtWhen(ws, '').replace(/^\w+, /, '')) + ': ' + byWeek[ws].join(' · '));
+                });
+            }
         }
         el.innerHTML = lines.map(function (l) { return '<span><i class="fas fa-wave-square" aria-hidden="true"></i>' + esc(l) + '</span>'; }).join('');
         el.hidden = !lines.length;
@@ -718,7 +750,7 @@
         ['imp-plan-f-assignee', 'assignee'], ['imp-plan-f-campaign', 'campaign']].forEach(function (pair) {
         var el = $(pair[0]);
         if (!el) return;
-        el.addEventListener('change', function () { S.filters[pair[1]] = el.value; renderList(); });
+        el.addEventListener('change', function () { S.filters[pair[1]] = el.value; renderList(); syncCsv(); });
     });
     function checkedIds() { return Object.keys(S.checked).filter(function (k) { return S.checked[k]; }).map(Number); }
     function syncBulk() {
@@ -856,6 +888,46 @@
         var root2 = $('impl-root');
         if (root2) root2.setAttribute('data-view', S.view);
         syncGroups();
+        syncCsv();
+        syncPrintHead();
+    }
+    /** The period a download or print covers: the week shown, else the month (not the grid's spill-over days). */
+    function shownPeriod() {
+        if (S.view === 'week') { var d = Core.weekDays(S.date); return { from: d[0], to: d[6] }; }
+        return { from: Core.monthStart(S.date), to: monthEnd(S.date) };
+    }
+    /** CSV is the server's route (formula-safe cells, BOM): the shown period, plus the list view's filters. */
+    function syncCsv() {
+        var a = $('imp-plan-csv');
+        if (!a || !P.csvUrl) return;
+        var r = shownPeriod(), f = S.filters;
+        var href = String(P.csvUrl) + '&from=' + encodeURIComponent(r.from) + '&to=' + encodeURIComponent(r.to);
+        if (S.view === 'list') {
+            if (f.status) href += '&status=' + encodeURIComponent(f.status);
+            if (f.type) href += '&type=' + encodeURIComponent(f.type);
+            if (f.channel) {
+                var ch = channels.filter(function (c) { return c.Name === f.channel; })[0];
+                if (ch) href += '&channel_id=' + (+ch.ChannelId);
+            }
+            // The server's assignee_id: -1 = me, 0 = nobody yet.
+            if (f.assignee) href += '&assignee_id=' + (f.assignee === 'me' ? -1 : f.assignee === 'none' ? 0 : (+f.assignee || 0));
+            if (f.campaign) href += '&campaign_id=' + (+f.campaign || 0);
+        }
+        a.setAttribute('href', href);
+    }
+    /** The printed page's heading: the group, the period and the chosen roll-up group. */
+    function syncPrintHead() {
+        var el = $('imp-plan-print-head');
+        if (!el) return;
+        var bits = [];
+        if (C.scopeName) bits.push(String(C.scopeName));
+        bits.push('Marketing plan');
+        bits.push(periodLabel());
+        if (S.group) {
+            var sel = $('imp-plan-group'), opt = sel && sel.options[sel.selectedIndex];
+            bits.push(opt ? opt.text : S.group);
+        }
+        el.textContent = bits.join(' · ');
     }
     function syncRollup() {
         var cb = $('imp-plan-rollup');
@@ -863,6 +935,9 @@
         var w = $('imp-plan-group-wrap');
         if (w) w.hidden = !S.rollup;
         if (!S.rollup) S.group = '';
+        // Quiet groups (PL-S8) belong to the roll-up; the server sends them with a roll-up page.
+        var q = $('imp-plan-quiet');
+        if (q) q.hidden = !S.rollup;
     }
     function syncGroups() {
         var sel = $('imp-plan-group');
@@ -885,7 +960,8 @@
         if (S.view === 'month') renderMonth();
         else if (S.view === 'week') renderWeek();
         else renderList();
-        if (S.view !== 'week') renderCadence([], []);
+        renderCadence();
+        renderAsks();
         if (S.view !== 'month') renderAgenda();
         renderEmpty();
         var tr = $('imp-plan-truncated');
@@ -933,34 +1009,8 @@
     }
     var groupSel = $('imp-plan-group');
     if (groupSel) groupSel.addEventListener('change', function () { S.group = groupSel.value; render(); });
-    $('imp-plan-print').addEventListener('click', function () { root.print(); });
-    $('imp-plan-csv').addEventListener('click', downloadCsv);
-
-    function csvCell(v) {
-        var s = Core.csvSafe(v);
-        return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
-    }
-    function downloadCsv() {
-        var r = range();
-        var rows = S.view === 'list' ? listRows() : visibleChips().filter(function (c) { return dateOf(c.Date) >= r.from && dateOf(c.Date) <= r.to; });
-        rows = Core.sortChips(rows).sort(function (a, b) { return a.Date < b.Date ? -1 : a.Date > b.Date ? 1 : 0; });
-        var out = [['Date', 'Time', 'Title', 'Type', 'Channels', 'Status', 'Assigned to', 'Campaign', 'Group']];
-        rows.forEach(function (c) {
-            if (isPrivateStub(c)) { out.push([c.Date, '', 'Private item', '', '', '', '', '', c.ScopeName || '']); return; }
-            var t = own(Core.TYPES, c.Type);
-            out.push([c.Date, c.HasTime ? c.Time : '', c.Title, t ? t.label : c.Type, (c.ChannelNames || []).join(', '),
-                statusBits(c.Status).label, c.AssigneePersona || '', campaignName(c), c.ScopeName || '']);
-        });
-        var text = out.map(function (row) { return row.map(csvCell).join(','); }).join('\r\n');
-        var blob = new Blob(['﻿' + text], { type: 'text/csv;charset=utf-8' });
-        var a = doc.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = 'plan-' + TOKEN + '-' + r.from + '.csv';
-        doc.body.appendChild(a);
-        a.click();
-        root.setTimeout(function () { URL.revokeObjectURL(a.href); a.parentNode.removeChild(a); }, 1000);
-        say('Downloaded ' + plural(rows.length, 'row') + '.');
-    }
+    // Print (PL-S13): the browser's own print, shaped by imp-plan.css's @media print rules.
+    $('imp-plan-print').addEventListener('click', function () { syncPrintHead(); root.print(); });
 
     // -------------------------------------------------------------------
     // Keyboard: the roving-tabindex grid
@@ -1414,26 +1464,36 @@
         h += '<h3 class="impl-sheet-h">Planned for this event</h3>';
         h += items.length ? '<ul class="impl-chips">' + items.map(function (c) { return chipHtml(c, true); }).join('') + '</ul>'
             : '<p class="impl-note">Nothing planned yet.</p>';
-        if (pn.Previous && pn.Previous.Date) {
-            h += '<p class="impl-note"><i class="fas fa-clock-rotate-left" aria-hidden="true"></i> Last time (' + esc(dayLabel(dateOf(pn.Previous.Date))) + '): '
-                + esc(plural(+pn.Previous.Items || 0, 'item')) + ' planned.' + (pn.Previous.RetroNote ? ' Note: ' + esc(pn.Previous.RetroNote) : '') + '</p>';
+        var prev = pn.Previous && pn.Previous.Date ? pn.Previous : null;
+        if (prev) {
+            h += '<p class="impl-note"><i class="fas fa-clock-rotate-left" aria-hidden="true"></i> Last time (' + esc(dayLabel(dateOf(prev.Date))) + '): '
+                + esc(plural(+prev.Items || 0, 'item')) + ' planned.' + (prev.RetroNote ? ' How it went: ' + esc(prev.RetroNote) : '') + '</p>';
         }
         if (ev && !pn.Cancelled) {
             h += '<div class="impl-actions"><button type="button" class="imp-btn imp-btn-primary impl-btn" data-anchor="promote" aria-expanded="false" aria-controls="imp-plan-promo">'
-                + '<i class="fas fa-bullhorn" aria-hidden="true"></i><span>Plan promotion</span></button></div>';
+                + '<i class="fas fa-bullhorn" aria-hidden="true"></i><span>Plan promotion</span></button>'
+                // PL-S4: reuse last time's plan, re-dated to this occurrence (suggestions only).
+                + (prev && +prev.Items > 0 ? '<button type="button" class="imp-btn imp-btn-secondary impl-btn" data-anchor="previous" aria-expanded="false" aria-controls="imp-plan-promo">'
+                    + '<i class="fas fa-copy" aria-hidden="true"></i><span>' + esc('Copy the plan from ' + dayLabel(dateOf(prev.Date))) + '</span></button>' : '')
+                + '</div>';
         }
         h += '<section class="impl-promo" id="imp-plan-promo" aria-label="Promotion timeline" hidden></section>';
         anchorBody.innerHTML = h;
     }
-    function loadSuggest(template) {
+    /** The promotion checklist: a timeline template, or (previous) last time's plan re-dated to this occurrence. */
+    function loadSuggest(template, previous) {
         var box = $('imp-plan-promo');
         if (!box || !anchor) return;
         box.hidden = false;
-        var btn = anchorBody.querySelector('[data-anchor="promote"]');
-        if (btn) btn.setAttribute('aria-expanded', 'true');
-        box.innerHTML = '<p class="impl-loading"><i class="fas fa-spinner fa-spin" aria-hidden="true"></i> Building a timeline…</p>';
+        qa('[data-anchor="promote"], [data-anchor="previous"]', anchorBody).forEach(function (b) {
+            b.setAttribute('aria-expanded', (b.getAttribute('data-anchor') === 'previous') === !!previous ? 'true' : 'false');
+        });
+        box.innerHTML = '<p class="impl-loading"><i class="fas fa-spinner fa-spin" aria-hidden="true"></i> '
+            + (previous ? 'Copying last time’s plan…' : 'Building a timeline…') + '</p>';
         var id = anchor.detailId;
-        Api.post(A + 'suggest', { scope: TOKEN, detail_id: id, template: template || '', tz: TZ }).then(function (r) {
+        var req = previous ? Api.post(A + 'suggest', { scope: TOKEN, detail_id: id, previous: true, tz: TZ })
+            : Api.post(A + 'suggest', { scope: TOKEN, detail_id: id, template: template || '', tz: TZ });
+        req.then(function (r) {
             if (!anchor || anchor.detailId !== id) return;
             anchor.suggest = r;
             renderSuggest();
@@ -1448,7 +1508,16 @@
     function renderSuggest() {
         var box = $('imp-plan-promo'), r = anchor.suggest;
         var rows = r.rows || [];
-        var h = '<h3 class="impl-sheet-h">Promotion timeline</h3><p class="impl-note">Suggestions only: tick what you want, change any date, then add them as drafts.</p>';
+        var h;
+        if (r.template === 'previous') {
+            h = '<h3 class="impl-sheet-h">Last time’s plan</h3><p class="impl-note">'
+                + esc(r.from_date ? 'From ' + dayLabel(dateOf(r.from_date)) + ', moved to this event’s dates. ' : '')
+                + 'Suggestions only: tick what you want, change any date, then add them as drafts.</p>'
+                + (r.retro_note ? '<p class="impl-note impl-retro"><i class="fas fa-comment" aria-hidden="true"></i> How it went last time: ' + esc(r.retro_note) + '</p>' : '');
+            if (!rows.length) h += '<p class="impl-note">Nothing from last time to copy.</p>';
+        } else {
+            h = '<h3 class="impl-sheet-h">Promotion timeline</h3><p class="impl-note">Suggestions only: tick what you want, change any date, then add them as drafts.</p>';
+        }
         if ((r.templates || []).length > 1) {
             h += '<label class="impl-field"><span>Timeline</span><select class="imp-input" data-promo="template">'
                 + r.templates.map(function (t) { return '<option value="' + esc(t.Key) + '"' + (t.Key === r.template ? ' selected' : '') + '>' + esc(t.Label) + '</option>'; }).join('')
@@ -1525,9 +1594,9 @@
             var b = closest(e.target, '[data-anchor]');
             if (!b || !anchor) return;
             var act = b.getAttribute('data-anchor'), id = anchor.detailId, pn = anchor.panel || {};
-            if (act === 'promote') {
+            if (act === 'promote' || act === 'previous') {
                 if (b.getAttribute('aria-expanded') === 'true') { $('imp-plan-promo').hidden = true; b.setAttribute('aria-expanded', 'false'); return; }
-                loadSuggest('');
+                loadSuggest('', act === 'previous');
             } else if (act === 'add') {
                 var rows = tickedRows();
                 if (!rows.length) return;
@@ -1605,10 +1674,107 @@
         if (P.isManager && nobody.length) {
             h += '<h3 class="impl-up-h">Nobody’s on these</h3><ul class="impl-up-list">' + nobody.map(function (c) { return upRow(c, false); }).join('') + '</ul>';
         }
-        if (P.isManager && waiting.length) {
-            h += '<h3 class="impl-up-h">Waiting for your OK</h3><ul class="impl-up-list">' + waiting.map(function (c) { return upRow(c, false); }).join('') + '</ul>';
-        }
         upEl.innerHTML = h;
+        renderOk(waiting);
+    }
+
+    // -------------------------------------------------------------------
+    // Sign-off (PL-S7): managers OK an item, or send it back with a note
+    // -------------------------------------------------------------------
+
+    var okEl = $('imp-plan-ok-list');
+    function okLine(n) {
+        return n === 0 ? 'Nothing is waiting for your OK.' : (n === 1 ? '1 item is waiting for your OK.' : n + ' items are waiting for your OK.');
+    }
+    function renderOk(waiting) {
+        if (!okEl || !P.isManager) return;
+        var count = $('imp-plan-ok-count');
+        if (count) count.textContent = okLine(waiting.length);
+        okEl.innerHTML = waiting.map(function (c) {
+            var hidden = c.Title === 'Private item';
+            return '<li class="impl-up-row impl-ok-row" data-item="' + (+c.ItemId) + '">'
+                + '<div class="impl-up-main">' + statusHtml(c.Status, true)
+                + '<a href="' + esc(itemHref(c.ItemId, c.Token)) + '" class="impl-up-title">' + esc(c.Title) + '</a></div>'
+                + '<div class="impl-up-meta"><span>' + esc(Core.fmtWhen(c.Date, c.Time)) + '</span>'
+                + (c.AssigneePersona ? '<span><i class="fas fa-user" aria-hidden="true"></i> ' + esc(c.AssigneePersona) + '</span>' : '') + '</div>'
+                + (hidden ? '' : '<div class="impl-actions impl-up-actions">'
+                    + '<button type="button" class="imp-btn imp-btn-primary impl-btn" data-ok="yes"><i class="fas fa-check" aria-hidden="true"></i><span>OK</span></button>'
+                    + '<button type="button" class="imp-btn imp-btn-secondary impl-btn" data-ok="back" aria-expanded="false"><i class="fas fa-reply" aria-hidden="true"></i><span>Send back</span></button></div>')
+                + '</li>';
+        }).join('');
+    }
+    function sendBackForm(li) {
+        var f = li.querySelector('.impl-sendback');
+        if (f) { f.querySelector('textarea').focus(); return; }
+        var n = +li.getAttribute('data-item');
+        f = doc.createElement('form');
+        f.className = 'impl-sendback';
+        f.noValidate = true;
+        f.innerHTML = '<label class="impl-field"><span>What needs changing?</span>'
+            + '<textarea class="imp-input" name="note" rows="3" maxlength="300" aria-required="true" id="imp-plan-sendback-' + n + '"></textarea></label>'
+            + '<p class="imp-msg imp-msg-error impl-sendback-err" role="alert" hidden></p>'
+            + '<div class="impl-actions"><button type="submit" class="imp-btn imp-btn-primary impl-btn">Send back</button>'
+            + '<button type="button" class="imp-btn imp-btn-secondary impl-btn" data-ok="cancel">Cancel</button></div>';
+        li.appendChild(f);
+        var toggle = li.querySelector('[data-ok="back"]');
+        if (toggle) toggle.setAttribute('aria-expanded', 'true');
+        f.querySelector('textarea').focus();
+    }
+    function closeSendBack(li) {
+        var f = li.querySelector('.impl-sendback');
+        if (f) f.parentNode.removeChild(f);
+        var toggle = li.querySelector('[data-ok="back"]');
+        if (toggle) { toggle.setAttribute('aria-expanded', 'false'); toggle.focus(); }
+    }
+    function decide(li, ok, note) {
+        var id = +li.getAttribute('data-item'), c = chipById(id) || {};
+        var buttons = qa('button', li);
+        buttons.forEach(function (b) { b.disabled = true; });
+        var req = ok ? Api.post(A + 'itemok', { item_id: id, ok: true })
+            : Api.post(A + 'itemok', { item_id: id, ok: false, note: note });
+        return req.then(function (r) {
+            var now = statusBits(str(r && r.item_status) || (ok ? 'ready' : 'draft')).label;
+            say((ok ? 'OK given: “' : 'Sent back with your note: “') + str(c.Title) + '” is ' + now + ' now.');
+            refresh();
+        }, function (e) {
+            buttons.forEach(function (b) { b.disabled = false; });
+            var err = li.querySelector('.impl-sendback-err');
+            if (err && !ok) { err.textContent = errText(e); err.hidden = false; } else fail(e);
+        });
+    }
+    if (okEl) {
+        okEl.addEventListener('click', function (e) {
+            var b = closest(e.target, '[data-ok]');
+            if (!b) return;
+            var li = closest(b, '[data-item]');
+            if (!li) return;
+            var act = b.getAttribute('data-ok');
+            if (act === 'yes') decide(li, true, '');
+            else if (act === 'back') { if (li.querySelector('.impl-sendback')) closeSendBack(li); else sendBackForm(li); }
+            else if (act === 'cancel') closeSendBack(li);
+        });
+        okEl.addEventListener('submit', function (e) {
+            var f = closest(e.target, '.impl-sendback');
+            if (!f) return;
+            e.preventDefault();
+            var li = closest(f, '[data-item]'), ta = f.querySelector('textarea'), err = f.querySelector('.impl-sendback-err');
+            var note = ta.value.trim();
+            if (!note) {
+                err.textContent = 'Say what needs changing, so they know what to fix.';
+                err.hidden = false;
+                ta.setAttribute('aria-invalid', 'true');
+                ta.focus();
+                return;
+            }
+            ta.removeAttribute('aria-invalid');
+            err.hidden = true;
+            decide(li, false, note);
+        });
+        okEl.addEventListener('keydown', function (e) {
+            if (e.key !== 'Escape') return;
+            var f = closest(e.target, '.impl-sendback');
+            if (f) { e.preventDefault(); e.stopPropagation(); closeSendBack(closest(f, '[data-item]')); }
+        });
     }
     function refreshUpNext() {
         Api.post(A + 'upnext', { scope: TOKEN }).then(function (r) {
@@ -1628,6 +1794,158 @@
                 menuFrom = b;
                 menuItem = id;
                 showMove(c);
+            }
+        });
+    }
+
+    // -------------------------------------------------------------------
+    // Asks from the scopes above (PL-S1): Add to our plan / Dismiss
+    // -------------------------------------------------------------------
+
+    var asksEl = $('imp-plan-asks');
+    function renderAsks() {
+        if (!asksEl) return;
+        var asks = S.asks || [];
+        var from = [];
+        asks.forEach(function (a) { if (from.indexOf(str(a.FromName)) < 0) from.push(str(a.FromName)); });
+        var mixed = from.length > 1;
+        var head = $('imp-plan-asks-from');
+        if (head) head.textContent = from.length === 1 && from[0] ? 'From ' + from[0] : 'From the groups above';
+        var list = $('imp-plan-asks-list');
+        if (list) {
+            list.innerHTML = asks.map(function (a) {
+                return '<li class="impl-ask" data-source="' + (+a.SourceItemId) + '"><div class="impl-ask-main">'
+                    + '<strong class="impl-ask-title">' + esc(a.Title) + '</strong><span class="impl-ask-meta">'
+                    + '<span><i class="fas fa-calendar" aria-hidden="true"></i> ' + esc(dayLabel(dateOf(a.Date))) + '</span>'
+                    + (mixed ? '<span>' + esc('From ' + str(a.FromName)) + '</span>' : '')
+                    + (a.HasImage ? '<span><i class="fas fa-image" aria-hidden="true"></i> Image included</span>' : '') + '</span>'
+                    + (str(a.Note) ? '<p class="impl-ask-note">' + esc(a.Note) + '</p>' : '') + '</div>'
+                    + '<div class="impl-actions">'
+                    + '<button type="button" class="imp-btn imp-btn-primary impl-btn" data-ask="adopt"><i class="fas fa-plus" aria-hidden="true"></i><span>Add to our plan</span></button>'
+                    + '<button type="button" class="imp-btn imp-btn-secondary impl-btn" data-ask="dismiss">Dismiss</button></div></li>';
+            }).join('');
+        }
+        asksEl.hidden = !asks.length;
+    }
+    function dropAsk(id) {
+        S.asks = (S.asks || []).filter(function (a) { return +a.SourceItemId !== +id; });
+        renderAsks();
+    }
+    function askById(id) {
+        return (S.asks || []).filter(function (a) { return +a.SourceItemId === +id; })[0] || {};
+    }
+    if (asksEl) {
+        asksEl.addEventListener('click', function (e) {
+            var b = closest(e.target, '[data-ask]');
+            if (!b) return;
+            var li = closest(b, '[data-source]');
+            if (!li) return;
+            var id = +li.getAttribute('data-source'), a = askById(id), title = str(a.Title);
+            var buttons = qa('button', li);
+            if (b.getAttribute('data-ask') === 'adopt') {
+                buttons.forEach(function (x) { x.disabled = true; });
+                Api.post(A + 'askadopt', { scope: TOKEN, source_item_id: id }).then(function (r) {
+                    var skipped = +(r && r.skipped_assets) || 0;
+                    say('Added “' + title + '” to your plan as a draft. Open it to choose your channels and time.'
+                        + (skipped ? ' ' + plural(skipped, 'image') + ' couldn’t come along: make your own from the item.' : ''));
+                    dropAsk(id);
+                    refresh();
+                }, function (er) {
+                    buttons.forEach(function (x) { x.disabled = false; });
+                    fail(er);
+                });
+            } else {
+                confirmBar('Dismiss “' + title + '”? It won’t be offered to this group again.', 'Dismiss', 'Keep it', false).then(function (ok) {
+                    if (!ok) return;
+                    buttons.forEach(function (x) { x.disabled = true; });
+                    Api.post(A + 'askdismiss', { scope: TOKEN, source_item_id: id }).then(function () {
+                        say('Dismissed. “' + title + '” won’t be offered again.');
+                        dropAsk(id);
+                    }, function (er) {
+                        buttons.forEach(function (x) { x.disabled = false; });
+                        fail(er);
+                    });
+                });
+            }
+        });
+    }
+
+    // -------------------------------------------------------------------
+    // Getting started (PL-S15): put the card away
+    // -------------------------------------------------------------------
+
+    var onboardEl = $('imp-plan-onboarding');
+    if (onboardEl) {
+        onboardEl.addEventListener('click', function (e) {
+            var b = closest(e.target, '[data-act="onboarding-dismiss"]');
+            if (!b) return;
+            e.stopPropagation();
+            b.disabled = true;
+            Api.post(A + 'onboardingdismiss', { scope: TOKEN }).then(function () {
+                onboardEl.hidden = true;
+                say('Put away. Plan promotion any time from an event on the calendar.');
+                var add = $('imp-plan-add');
+                if (add) add.focus();
+            }, function (er) {
+                b.disabled = false;
+                fail(er);
+            });
+        });
+    }
+
+    // -------------------------------------------------------------------
+    // Calendar feed for this group's plan (PL-S6)
+    // -------------------------------------------------------------------
+
+    var feedBody = $('imp-plan-feed-body');
+    var feed = { On: !!(P.feed && P.feed.On && P.feed.Url), Url: str(P.feed && P.feed.Url) };
+    function renderFeed() {
+        if (!feedBody) return;
+        feedBody.innerHTML = feed.On
+            ? '<label class="impl-field"><span>Feed link</span><input type="text" class="imp-input" id="imp-plan-feed-url" readonly value="' + esc(feed.Url) + '"></label>'
+                + '<div class="impl-actions">'
+                + '<button type="button" class="imp-btn imp-btn-primary impl-btn" data-feed="copy"><i class="fas fa-copy" aria-hidden="true"></i><span>Copy link</span></button>'
+                + '<button type="button" class="imp-btn imp-btn-secondary impl-btn" data-feed="reset">Reset link</button>'
+                + '<button type="button" class="imp-btn imp-btn-secondary impl-btn" data-feed="disable">Turn off</button></div>'
+            : '<button type="button" class="imp-btn imp-btn-secondary impl-btn" data-feed="enable"><i class="fas fa-rss" aria-hidden="true"></i><span>Turn on the feed</span></button>';
+    }
+    function feedOp(op, done) {
+        return Api.post(A + 'feed', { scope: TOKEN, op: op, kind: 'scope' }).then(function (r) {
+            var sf = (r && r.scope_feed) || {};
+            feed = { On: !!(sf.On && sf.Url), Url: str(sf.Url) };
+            renderFeed();
+            say(done);
+            var focus = feedBody.querySelector(feed.On ? '[data-feed="copy"]' : '[data-feed="enable"]');
+            if (focus) focus.focus();
+        }, fail);
+    }
+    function copyFeed() {
+        var input = $('imp-plan-feed-url');
+        if (!input) return;
+        var ok = function () { say('Feed link copied. Paste it into your calendar app’s “add by URL”.'); };
+        if (root.navigator && root.navigator.clipboard && root.navigator.clipboard.writeText) {
+            root.navigator.clipboard.writeText(input.value).then(ok, function () { input.focus(); input.select(); say('Select the link and copy it.'); });
+        } else {
+            input.focus();
+            input.select();
+            say('Select the link and copy it.');
+        }
+    }
+    if (feedBody) {
+        feedBody.addEventListener('click', function (e) {
+            var b = closest(e.target, '[data-feed]');
+            if (!b) return;
+            var op = b.getAttribute('data-feed');
+            if (op === 'copy') copyFeed();
+            else if (op === 'enable') feedOp('enable', 'Calendar feed on. Copy the link into your calendar app.');
+            else if (op === 'reset') {
+                confirmBar('Reset the feed link? The old link stops working at once; calendars using it need the new one.', 'Reset link', 'Keep it', false).then(function (ok) {
+                    if (ok) feedOp('reset', 'New feed link made. The old one no longer works.');
+                });
+            } else if (op === 'disable') {
+                confirmBar('Turn off the calendar feed? The link stops working and calendars using it stop updating.', 'Turn off', 'Keep it', false).then(function (ok) {
+                    if (ok) feedOp('disable', 'Calendar feed turned off.');
+                });
             }
         });
     }

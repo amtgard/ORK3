@@ -16,8 +16,17 @@
  *                                        #imp-plan-rollup and the Group filter (only where
  *                                        the scope has children), Add an item, Print, CSV
  *   #imp-plan-filters                    the list view's filters and bulk "Add to campaign"
- *   #imp-plan-upnext                     "Up next": yours, nobody's, waiting for an OK
- *   onboarding / no-channels cards       server-rendered, when they apply
+ *   #imp-plan-print-head                 the printed page's heading (group · period; print only)
+ *   #imp-plan-csv                        a link to ImpPlan/csv/{s}&from=&to= for the period shown
+ *   #imp-plan-upnext                     "Up next": yours, nobody's; for managers the sign-off
+ *                                        queue #imp-plan-ok ("Waiting for your OK", PL-S7) and,
+ *                                        for everyone, the calendar feed #imp-plan-feed (PL-S6)
+ *   #imp-plan-onboarding                 getting started (PL-S15), with Put this away
+ *   #imp-plan-nochannels                 the no-channels card
+ *   #imp-plan-asks                       "From {group}" asks to share (PL-S1): Add to our
+ *                                        plan / Dismiss; hidden (not absent) when there are none
+ *   #imp-plan-quiet                      quiet groups (PL-S8), only when the roll-up sends them
+ *   #imp-plan-cadence                    the cadence hint (PL-S8), drawn by the script
  *   #imp-plan-cal                        the calendar (month grid, week, or list table)
  *   #imp-plan-agenda                     the selected day's agenda (phone month view)
  *   #imp-plan-anchor                     the event side sheet: facts, Plan promotion,
@@ -29,13 +38,15 @@
  * Data: the shell data of ImpPage::impGate() and $PlanBoot (Controller_ImpPlan::
  * index: Token, View, Date, From, To, Rollup, CanRollup, Calendar, UpNext,
  * Settings, Channels, People, Campaigns, Platforms, Onboarding, Anchor,
- * AnchorPanel, Promote, NewItem, OpenItem, Filters, IsManager, Uid, Modules).
+ * AnchorPanel, Promote, NewItem, OpenItem, Filters, IsManager, Uid, Modules,
+ * Quiet, Feed; Calendar carries Asks and Cadence).
  *
  * window.ImpConfig = {uir, csrf, scope, scopeName, role, plan: null,
  * planner: {view, date, from, to, rollup, canRollup, anchor, anchorPanel,
  * promote, newItem, openItem, token, isManager, uid, channels, itemUrl, tz,
  * calendar, upNext, settings, people, campaigns, filters, modules,
- * channelsUrl, campaignsUrl}}. Script-safe: JSON_HEX_TAG and invalid UTF-8
+ * channelsUrl, campaignsUrl, csvUrl, quiet, feed}}. `feed` is this group's
+ * feed {On, Url}; `quiet` is null unless the roll-up sent it. Script-safe: JSON_HEX_TAG and invalid UTF-8
  * substituted. `view` is '' when the URL named none: the script picks List
  * under 768px and Month otherwise.
  */
@@ -81,6 +92,26 @@ $plPageUrl = static function (string $key) use ($plSubnav): string {
     return '';
 };
 
+// Second wave (PL-S1, -S6, -S7, -S8, -S13, -S15).
+$plCal = is_array($plBoot['Calendar'] ?? null) ? $plBoot['Calendar'] : [];
+$plAsks = array_values(array_filter($plArr($plCal['Asks'] ?? null), 'is_array'));
+$plUpNext = is_array($plBoot['UpNext'] ?? null) ? $plBoot['UpNext'] : [];
+$plAwaiting = array_values(array_filter($plArr($plUpNext['AwaitingOk'] ?? null), 'is_array'));
+$plQuiet = $plCanRollup && is_array($plBoot['Quiet'] ?? null) ? $plBoot['Quiet'] : null;
+$plFeedAll = is_array($plBoot['Feed'] ?? null) ? $plBoot['Feed'] : [];
+$plFeed = is_array($plFeedAll['Scope'] ?? null) ? $plFeedAll['Scope'] : [];
+$plFeed = ['On' => !empty($plFeed['On']), 'Url' => (string) ($plFeed['Url'] ?? '')];
+if ($plFeed['Url'] === '') {
+    $plFeed['On'] = false;
+}
+// The month being shown (the CSV link's range; the script keeps it in step with the view).
+$plMonthTs = strtotime(substr($plDate, 0, 7) . '-01') ?: time();
+$plMonthFrom = date('Y-m-01', $plMonthTs);
+$plMonthTo = date('Y-m-t', $plMonthTs);
+$plCsvBase = UIR . 'ImpPlan/csv/' . $plToken;
+$plCsvUrl = $plCsvBase . '&from=' . $plMonthFrom . '&to=' . $plMonthTo;
+$plScopeName = (string) ($plScope['name'] ?? '');
+
 $plConfig = [
     'uir' => UIR,
     'csrf' => (string) ($ImpCsrf ?? ''),
@@ -115,6 +146,9 @@ $plConfig = [
         'modules' => (object) $plArr($plBoot['Modules'] ?? null),
         'channelsUrl' => $plIsManager ? $plPageUrl('channels') : '',
         'campaignsUrl' => $plPageUrl('campaigns'),
+        'csvUrl' => $plCsvBase,
+        'quiet' => $plQuiet,
+        'feed' => $plFeed,
     ],
 ];
 
@@ -123,12 +157,27 @@ $plFmtDay = static function (string $dt): string {
     $ts = strtotime(substr($dt, 0, 10));
     return $ts === false ? '' : date('D, M j', $ts);
 };
+$plPlural = static fn (int $n, string $one, string $many): string => $n . ' ' . ($n === 1 ? $one : $many);
+
+// Asks to share from the scopes above (PL-S1): "From {name}" when they all come from one place.
+$plAskFrom = array_values(array_unique(array_map(static fn (array $a): string => (string) ($a['FromName'] ?? ''), $plAsks)));
+$plAskMixed = count($plAskFrom) > 1;
+$plAskHeading = count($plAskFrom) === 1 && $plAskFrom[0] !== '' ? 'From ' . $plAskFrom[0] : 'From the groups above';
+
+// Sign-off (PL-S7), managers only.
+$plOkCount = count($plAwaiting);
+$plOkLine = $plOkCount === 0 ? 'Nothing is waiting for your OK.'
+    : ($plOkCount === 1 ? '1 item is waiting for your OK.' : $plOkCount . ' items are waiting for your OK.');
+
+// The printed page's heading (PL-S13); the script keeps the period in step with the view.
+$plPrintHead = ($plScopeName !== '' ? $plScopeName . ' · ' : '') . 'Marketing plan · ' . date('F Y', $plMonthTs);
 ?>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
 <link rel="stylesheet" href="https://cdn.datatables.net/1.13.8/css/jquery.dataTables.min.css">
 <link rel="stylesheet" href="<?= $plH($plCss('revised-frontend/style/imp-plan.css')) ?>">
 
     <div class="impl" id="impl-root" data-level="<?= $plH($plLevel) ?>">
+        <p class="impl-print-head" id="imp-plan-print-head"><?= $plH($plPrintHead) ?></p>
         <div class="imp-msg imp-msg-ok impl-msg" id="imp-plan-status" role="status" aria-live="polite" hidden></div>
         <div class="imp-msg imp-msg-error impl-msg" id="imp-plan-error" role="alert" hidden></div>
 
@@ -167,7 +216,7 @@ $plFmtDay = static function (string $dt): string {
             <div class="impl-actions impl-toolbar-actions">
                 <a class="imp-btn imp-btn-primary impl-btn" id="imp-plan-add" href="<?= $plH($plItemUrl . '&new=1') ?>"><i class="fas fa-plus" aria-hidden="true"></i><span>Add an item</span></a>
                 <button type="button" class="imp-btn imp-btn-secondary impl-btn" id="imp-plan-print" data-tip="Print this view"><i class="fas fa-print" aria-hidden="true"></i><span>Print</span></button>
-                <button type="button" class="imp-btn imp-btn-secondary impl-btn" id="imp-plan-csv" data-tip="Download this view as a spreadsheet (CSV)"><i class="fas fa-file-csv" aria-hidden="true"></i><span>CSV</span></button>
+                <a class="imp-btn imp-btn-secondary impl-btn" id="imp-plan-csv" href="<?= $plH($plCsvUrl) ?>" download data-tip="Download this period as a spreadsheet (CSV)"><i class="fas fa-file-csv" aria-hidden="true"></i><span>CSV</span></a>
             </div>
         </div>
 
@@ -185,9 +234,14 @@ $plFmtDay = static function (string $dt): string {
         </div>
 
         <?php if ($plOnboarding !== []) : ?>
+            <?php $plOnN = count($plOnboarding); ?>
             <section class="imp-section impl-card impl-onboarding" id="imp-plan-onboarding" aria-labelledby="imp-plan-onboarding-title">
-                <h2 id="imp-plan-onboarding-title"><i class="fas fa-seedling" aria-hidden="true"></i> Get started: your events are coming up</h2>
-                <p class="impl-lede">Nothing is planned yet. Pick an event and the Planner suggests a promotion timeline you can tick through.</p>
+                <div class="impl-card-head">
+                    <h2 id="imp-plan-onboarding-title"><i class="fas fa-seedling" aria-hidden="true"></i> Getting started</h2>
+                    <button type="button" class="imp-btn imp-btn-secondary impl-btn" data-act="onboarding-dismiss" data-tip="Hide this card. The Planner works the same without it."><i class="fas fa-xmark" aria-hidden="true"></i><span>Put this away</span></button>
+                </div>
+                <p class="impl-lede"><?= $plH('You have ' . $plPlural($plOnN, 'event', 'events') . ' coming up. Plan promotion for ' . ($plOnN === 1 ? 'it' : 'them') . '?') ?></p>
+                <p class="impl-note">Pick an event and the Planner suggests a promotion timeline you can tick through. Nothing is added until you choose.</p>
                 <ul class="impl-onboarding-list">
                     <?php foreach (array_slice($plOnboarding, 0, 5) as $plEv) : ?>
                         <?php if (!is_array($plEv)) {
@@ -213,6 +267,65 @@ $plFmtDay = static function (string $dt): string {
             </section>
         <?php endif; ?>
 
+        <section class="imp-section impl-card impl-asks" id="imp-plan-asks" aria-labelledby="imp-plan-asks-title"<?= $plAsks === [] ? ' hidden' : '' ?>>
+            <h2 id="imp-plan-asks-title"><i class="fas fa-share-from-square" aria-hidden="true"></i> <span id="imp-plan-asks-from"><?= $plH($plAskHeading) ?></span></h2>
+            <p class="impl-note">Asked to share. Add one to your plan as a draft you can change, or dismiss it.</p>
+            <ul class="impl-asks-list" id="imp-plan-asks-list">
+                <?php foreach ($plAsks as $plAsk) : ?>
+                    <li class="impl-ask" data-source="<?= (int) ($plAsk['SourceItemId'] ?? 0) ?>">
+                        <div class="impl-ask-main">
+                            <strong class="impl-ask-title"><?= $plH($plAsk['Title'] ?? '') ?></strong>
+                            <span class="impl-ask-meta">
+                                <span><i class="fas fa-calendar" aria-hidden="true"></i> <?= $plH($plFmtDay((string) ($plAsk['Date'] ?? ''))) ?></span>
+                                <?php if ($plAskMixed) : ?><span><?= $plH('From ' . (string) ($plAsk['FromName'] ?? '')) ?></span><?php endif; ?>
+                                <?php if (!empty($plAsk['HasImage'])) : ?><span><i class="fas fa-image" aria-hidden="true"></i> Image included</span><?php endif; ?>
+                            </span>
+                            <?php if ((string) ($plAsk['Note'] ?? '') !== '') : ?><p class="impl-ask-note"><?= $plH($plAsk['Note']) ?></p><?php endif; ?>
+                        </div>
+                        <div class="impl-actions">
+                            <button type="button" class="imp-btn imp-btn-primary impl-btn" data-ask="adopt"><i class="fas fa-plus" aria-hidden="true"></i><span>Add to our plan</span></button>
+                            <button type="button" class="imp-btn imp-btn-secondary impl-btn" data-ask="dismiss">Dismiss</button>
+                        </div>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+        </section>
+
+        <?php if ($plQuiet !== null) : ?>
+            <?php
+            $plQuietList = array_values(array_filter($plArr($plQuiet['Quiet'] ?? null), 'is_array'));
+            $plNoPlan = array_values(array_filter($plArr($plQuiet['EventNoPlan'] ?? null), 'is_array'));
+            $plNotUsing = (int) ($plQuiet['NotUsing'] ?? 0);
+            ?>
+            <section class="imp-section impl-card impl-quiet" id="imp-plan-quiet" aria-labelledby="imp-plan-quiet-title"<?= $plRollup ? '' : ' hidden' ?>>
+                <h2 id="imp-plan-quiet-title"><i class="fas fa-bell-slash" aria-hidden="true"></i> Quiet groups</h2>
+                <?php if ($plQuietList === [] && $plNoPlan === [] && $plNotUsing === 0) : ?>
+                    <p class="impl-note">Every group using the Planner has something planned for the next two weeks.</p>
+                <?php endif; ?>
+                <?php if ($plQuietList !== []) : ?>
+                    <h3 class="impl-up-h">Nothing planned in the next two weeks</h3>
+                    <ul class="impl-quiet-list">
+                        <?php foreach ($plQuietList as $plQ) : ?>
+                            <li><strong><?= $plH($plQ['Name'] ?? '') ?></strong>
+                                <span class="impl-quiet-meta"><?= (string) ($plQ['LastItemDate'] ?? '') !== '' ? $plH('Last item ' . $plFmtDay((string) $plQ['LastItemDate'])) : 'No items yet' ?></span></li>
+                        <?php endforeach; ?>
+                    </ul>
+                <?php endif; ?>
+                <?php if ($plNoPlan !== []) : ?>
+                    <h3 class="impl-up-h">Events coming up with no plan</h3>
+                    <ul class="impl-quiet-list">
+                        <?php foreach ($plNoPlan as $plQ) : ?>
+                            <li><strong><?= $plH($plQ['Name'] ?? '') ?></strong>
+                                <span class="impl-quiet-meta"><?= $plH((string) ($plQ['EventName'] ?? '') . ' · ' . $plFmtDay((string) ($plQ['Start'] ?? ''))) ?></span></li>
+                        <?php endforeach; ?>
+                    </ul>
+                <?php endif; ?>
+                <?php if ($plNotUsing > 0) : ?>
+                    <p class="impl-note"><?= $plH($plPlural($plNotUsing, 'group hasn’t', 'groups haven’t') . ' started using the Planner yet.') ?></p>
+                <?php endif; ?>
+            </section>
+        <?php endif; ?>
+
         <div class="impl-layout">
             <div class="impl-main">
                 <div class="impl-empty" id="imp-plan-empty" hidden></div>
@@ -227,6 +340,29 @@ $plFmtDay = static function (string $dt): string {
             <aside class="imp-section impl-upnext" id="imp-plan-upnext" aria-labelledby="imp-plan-upnext-title">
                 <h2 id="imp-plan-upnext-title"><i class="fas fa-list-check" aria-hidden="true"></i> Up next</h2>
                 <div id="imp-plan-upnext-body"></div>
+                <?php if ($plIsManager) : ?>
+                    <section class="impl-ok" id="imp-plan-ok" aria-labelledby="imp-plan-ok-title">
+                        <h3 class="impl-up-h" id="imp-plan-ok-title">Waiting for your OK</h3>
+                        <p class="impl-note" id="imp-plan-ok-count" aria-live="polite"><?= $plH($plOkLine) ?></p>
+                        <ul class="impl-up-list" id="imp-plan-ok-list"></ul>
+                    </section>
+                <?php endif; ?>
+                <details class="impl-feed" id="imp-plan-feed">
+                    <summary><i class="fas fa-rss" aria-hidden="true"></i> Calendar feed</summary>
+                    <p class="impl-note">See this group’s plan in Google Calendar, Apple Calendar or Outlook. Anyone with the link can read the titles and times, so keep it to the team.</p>
+                    <div id="imp-plan-feed-body">
+                        <?php if ($plFeed['On']) : ?>
+                            <label class="impl-field"><span>Feed link</span><input type="text" class="imp-input" id="imp-plan-feed-url" readonly value="<?= $plH($plFeed['Url']) ?>"></label>
+                            <div class="impl-actions">
+                                <button type="button" class="imp-btn imp-btn-primary impl-btn" data-feed="copy"><i class="fas fa-copy" aria-hidden="true"></i><span>Copy link</span></button>
+                                <button type="button" class="imp-btn imp-btn-secondary impl-btn" data-feed="reset">Reset link</button>
+                                <button type="button" class="imp-btn imp-btn-secondary impl-btn" data-feed="disable">Turn off</button>
+                            </div>
+                        <?php else : ?>
+                            <button type="button" class="imp-btn imp-btn-secondary impl-btn" data-feed="enable"><i class="fas fa-rss" aria-hidden="true"></i><span>Turn on the feed</span></button>
+                        <?php endif; ?>
+                    </div>
+                </details>
             </aside>
         </div>
 
