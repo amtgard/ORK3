@@ -1,0 +1,574 @@
+/* ============================================================
+   IMP — Marketing home page (Imp_home.tpl; shell-design §8)
+
+   A to-do list: the Needs-you strip, This week (or Coming up), quick
+   actions, Needs you and the smaller nudges. Builds on imp.css (buttons,
+   badges, .imp-count-pill, the h2/h3 resets) inside .imp-root.
+
+   - Colours are --ork-* tokens (or imp.css's --imp-*); every colour rule
+     has an html[data-theme="dark"] twin. Chrome stays neutral: the only
+     group colour on the hub is inside an Our brand swatch chip.
+   - Every action is at least 44px tall; text is at least 12px.
+   - 600px and under: one column, quick actions a 2-column grid, week rows
+     after the third folded behind "Show n more" (M3: what's due and how to
+     start both fit above the fold on a phone).
+   - 900px and up: two columns; .imp-hub-side blocks (quick actions, team
+     review, getting started, our brand) sit in the second. DOM order is
+     unchanged, so keyboard and screen-reader order follow the to-do list.
+   ============================================================ */
+
+.imp-hub {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+}
+.imp-hub > * { min-width: 0; }
+
+@media (min-width: 900px) {
+    .imp-hub {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(260px, 320px);
+        grid-auto-flow: row dense;
+        column-gap: 20px;
+        row-gap: 16px;
+        align-items: start;
+    }
+    .imp-hub > * { grid-column: 1; }
+    /* Each side block spans two main rows, so a tall side card rarely
+       opens a gap in the to-do column. */
+    .imp-hub > .imp-hub-side { grid-column: 2; grid-row: span 2; }
+    .imp-hub > .imp-hub-strip,
+    .imp-hub > .imp-msg { grid-column: 1 / -1; }
+}
+
+/* orkui.css spaces and justifies every <p>; lists keep their bullets. */
+.imp-hub p { margin: 0; text-align: left; }
+.imp-hub ul,
+.imp-hub ol { list-style: none; margin: 0; padding: 0; }
+
+/* ── Links that act like links (44px tall) ─────────────────── */
+
+.imp-hub-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ork-link);
+    text-decoration: none;
+}
+html #theme_container a.imp-hub-link,
+html[data-theme] #theme_container a.imp-hub-link { color: var(--ork-link); }
+html[data-theme="dark"] .imp-hub-link { color: var(--ork-link); }
+.imp-hub-link:hover { text-decoration: underline; }
+.imp-hub-link:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: 2px; border-radius: 4px; }
+html[data-theme="dark"] .imp-hub-link:focus-visible { outline-color: var(--imp-focus); }
+
+/* Every hub button meets the 44px floor (imp.css's base is 36px). */
+.imp-hub .imp-btn { min-height: 44px; }
+.imp-hub .imp-btn-link {
+    min-height: 44px;
+    padding: 0 4px;
+    font-size: 13px;
+    white-space: normal;
+    text-align: left;
+}
+
+/* ── 1. Needs-you strip ────────────────────────────────────── */
+
+.imp-hub-strip {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 8px 14px;
+    border: 1px solid var(--ork-alert-info-border);
+    border-radius: 8px;
+    background: var(--ork-alert-info-bg);
+    color: var(--ork-alert-info-text);
+    font-size: 14px;
+    font-weight: 700;
+    text-decoration: none;
+}
+html #theme_container a.imp-hub-strip,
+html[data-theme] #theme_container a.imp-hub-strip { color: var(--ork-alert-info-text); text-decoration: none; }
+html[data-theme="dark"] .imp-hub-strip {
+    border-color: var(--ork-alert-info-border);
+    background: var(--ork-alert-info-bg);
+    color: var(--ork-alert-info-text);
+}
+.imp-hub-strip:hover span { text-decoration: underline; }
+.imp-hub-strip-arrow { margin-left: auto; }
+.imp-hub-strip:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: 2px; }
+html[data-theme="dark"] .imp-hub-strip:focus-visible { outline-color: var(--imp-focus); }
+
+/* ── Blocks ────────────────────────────────────────────────── */
+
+.imp-hub-block {
+    padding: 14px 16px;
+    border: 1px solid var(--ork-border);
+    border-radius: 8px;
+    background: var(--ork-card-bg);
+    color: var(--ork-text);
+    scroll-margin-top: 16px;
+}
+html[data-theme="dark"] .imp-hub-block {
+    border-color: var(--ork-border);
+    background: var(--ork-card-bg);
+    color: var(--ork-text);
+}
+
+.imp-hub-head {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    margin: 0 0 8px;
+}
+.imp-root .imp-hub-head h2 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.3;
+}
+.imp-root .imp-hub-head h2:focus { outline: none; }
+.imp-root .imp-hub-head h2:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: 2px; border-radius: 4px; }
+html[data-theme="dark"] .imp-root .imp-hub-head h2:focus-visible { outline-color: var(--imp-focus); }
+
+.imp-hub-progress,
+.imp-hub-meta,
+.imp-hub-time {
+    font-size: 12px;
+    color: var(--ork-text-secondary);
+}
+html[data-theme="dark"] .imp-hub-progress,
+html[data-theme="dark"] .imp-hub-meta,
+html[data-theme="dark"] .imp-hub-time { color: var(--ork-text-secondary); }
+
+.imp-hub-lede {
+    margin: 0 0 10px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--ork-text-secondary);
+}
+html[data-theme="dark"] .imp-hub-lede { color: var(--ork-text-secondary); }
+
+.imp-hub-foot { margin: 6px 0 0; }
+
+.imp-hub-block-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    margin: 10px 0 0;
+}
+
+/* role="status" lines: no space until they speak. */
+.imp-hub-status {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ork-badge-green-text);
+}
+html[data-theme="dark"] .imp-hub-status { color: var(--ork-badge-green-text); }
+.imp-hub-status:empty { display: block; height: 0; overflow: hidden; }
+.imp-hub-status:not(:empty) { margin: 0 0 8px; }
+.imp-hub-brand .imp-hub-status:not(:empty) { margin: 8px 0 0; }
+
+/* Inline errors under a row or a block (imp-hub.js fills them). */
+.imp-hub-row-msg {
+    flex-basis: 100%;
+    margin: 6px 0 0;
+    padding: 6px 10px;
+    border: 1px solid var(--ork-alert-danger-border);
+    border-radius: 6px;
+    background: var(--ork-alert-danger-bg);
+    color: var(--ork-alert-danger-text);
+    font-size: 13px;
+    line-height: 1.4;
+}
+html[data-theme="dark"] .imp-hub-row-msg {
+    border-color: var(--ork-alert-danger-border);
+    background: var(--ork-alert-danger-bg);
+    color: var(--ork-alert-danger-text);
+}
+.imp-hub-row-msg .imp-hub-link { min-height: 0; color: inherit; text-decoration: underline; }
+html #theme_container .imp-hub-row-msg a.imp-hub-link,
+html[data-theme] #theme_container .imp-hub-row-msg a.imp-hub-link { color: var(--ork-alert-danger-text); }
+
+/* ── Pills (text and icon, never colour alone) ─────────────── */
+
+.imp-hub-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.4;
+    white-space: nowrap;
+}
+.imp-hub-pill-today { background: var(--ork-badge-blue-bg); color: var(--ork-badge-blue-text); }
+html[data-theme="dark"] .imp-hub-pill-today { background: var(--ork-badge-blue-bg); color: var(--ork-badge-blue-text); }
+.imp-hub-pill-late { background: var(--ork-badge-red-bg); color: var(--ork-badge-red-text); }
+html[data-theme="dark"] .imp-hub-pill-late { background: var(--ork-badge-red-bg); color: var(--ork-badge-red-text); }
+
+/* ── 2. This week / Coming up / Unplanned / From above rows ─ */
+
+.imp-hub-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 10px 0 2px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+.imp-root h3.imp-hub-group { color: var(--ork-text-secondary); }
+html[data-theme="dark"] .imp-root h3.imp-hub-group { color: var(--ork-text-secondary); }
+.imp-root h3.imp-hub-group-late { color: var(--ork-badge-red-text); }
+html[data-theme="dark"] .imp-root h3.imp-hub-group-late { color: var(--ork-badge-red-text); }
+.imp-hub-week-list > .imp-hub-group:first-child { margin-top: 0; }
+
+.imp-hub-row {
+    display: grid;
+    grid-template-columns: minmax(96px, 130px) minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px 14px;
+    padding: 10px 0;
+    border-top: 1px solid var(--ork-divider);
+}
+html[data-theme="dark"] .imp-hub-row { border-top-color: var(--ork-divider); }
+.imp-hub-rows > .imp-hub-row:first-child { border-top: 0; }
+
+.imp-hub-row-late {
+    /* The bar sits in the block's padding so the row's text lines up with the others. */
+    margin-left: -16px;
+    padding-left: 13px;
+    border-left: 3px solid var(--ork-badge-red-text);
+}
+html[data-theme="dark"] .imp-hub-row-late { border-left-color: var(--ork-badge-red-text); }
+
+.imp-hub-when {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 6px;
+    font-size: 13px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.imp-hub-what {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    min-width: 0;
+}
+.imp-hub-channel {
+    flex: 0 0 auto;
+    width: 18px;
+    margin-top: 2px;
+    text-align: center;
+    font-size: 15px;
+    color: var(--ork-text-secondary);
+}
+html[data-theme="dark"] .imp-hub-channel { color: var(--ork-text-secondary); }
+
+.imp-hub-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+.imp-hub-title {
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+.imp-hub-do {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px 10px;
+}
+.imp-hub-row-msg[hidden] { display: none; }
+
+.imp-hub-posted-done {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ork-badge-green-text);
+}
+html[data-theme="dark"] .imp-hub-posted-done { color: var(--ork-badge-green-text); }
+
+.imp-hub-empty p { font-size: 14px; line-height: 1.5; }
+.imp-hub-empty-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 16px;
+    margin-top: 8px;
+}
+
+/* "Show n more" folds rows only on a phone; wider screens show them all. */
+.imp-hub-more { display: none; }
+
+/* ── 3. Quick actions ──────────────────────────────────────── */
+
+.imp-hub-actions {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 8px;
+}
+.imp-hub-action {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 52px;
+    padding: 8px 12px;
+    border: 1px solid var(--ork-border);
+    border-radius: 8px;
+    background: var(--ork-card-bg);
+    color: var(--ork-text);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.3;
+    text-decoration: none;
+    transition: background-color 0.15s, border-color 0.15s;
+}
+html #theme_container a.imp-hub-action,
+html[data-theme] #theme_container a.imp-hub-action { color: var(--ork-text); text-decoration: none; }
+html[data-theme="dark"] .imp-hub-action {
+    border-color: var(--ork-border);
+    background: var(--ork-card-bg);
+    color: var(--ork-text);
+}
+.imp-hub-action i {
+    flex: 0 0 auto;
+    width: 20px;
+    text-align: center;
+    font-size: 16px;
+    color: var(--imp-accent-text);
+}
+html[data-theme="dark"] .imp-hub-action i { color: var(--imp-accent-text); }
+.imp-hub-action:hover {
+    background: var(--ork-bg-secondary);
+    border-color: var(--rp-border-strong);
+}
+html[data-theme="dark"] .imp-hub-action:hover {
+    background: var(--ork-bg-secondary);
+    border-color: var(--rp-border-strong);
+}
+.imp-hub-action:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: 2px; }
+html[data-theme="dark"] .imp-hub-action:focus-visible { outline-color: var(--imp-focus); }
+@media (prefers-reduced-motion: reduce) {
+    .imp-hub-action { transition: none; }
+}
+
+/* ── 4. Needs you · 5. Your reports ────────────────────────── */
+
+.imp-hub-need,
+.imp-hub-news {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    padding: 10px 0;
+    border-top: 1px solid var(--ork-divider);
+}
+html[data-theme="dark"] .imp-hub-need,
+html[data-theme="dark"] .imp-hub-news { border-top-color: var(--ork-divider); }
+.imp-hub-list > li:first-child { border-top: 0; }
+.imp-hub-need .imp-hub-text { flex: 1 1 260px; }
+.imp-hub-need .imp-hub-pill { align-self: flex-start; margin-top: 2px; }
+.imp-hub-why { font-size: 13px; color: var(--ork-text); }
+html[data-theme="dark"] .imp-hub-why { color: var(--ork-text); }
+
+.imp-hub-news { flex-direction: column; align-items: flex-start; gap: 4px; }
+.imp-hub-news-line { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
+.imp-hub-note {
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--ork-text-secondary);
+    overflow-wrap: anywhere;
+}
+html[data-theme="dark"] .imp-hub-note { color: var(--ork-text-secondary); }
+
+/* ── 7. Getting started ────────────────────────────────────── */
+
+.imp-hub-step {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    min-height: 44px;
+    padding: 4px 0;
+}
+.imp-hub-step-icon {
+    flex: 0 0 auto;
+    width: 18px;
+    margin-top: 13px;
+    text-align: center;
+    font-size: 14px;
+    color: var(--ork-text-muted);
+}
+html[data-theme="dark"] .imp-hub-step-icon { color: var(--ork-text-muted); }
+.imp-hub-step-icon.fa-circle { font-size: 8px; margin-top: 18px; }
+.imp-hub-step.is-done .imp-hub-step-icon { color: var(--ork-badge-green-text); }
+html[data-theme="dark"] .imp-hub-step.is-done .imp-hub-step-icon { color: var(--ork-badge-green-text); }
+.imp-hub-step-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ork-link);
+    text-decoration: none;
+}
+html #theme_container a.imp-hub-step-link,
+html[data-theme] #theme_container a.imp-hub-step-link { color: var(--ork-link); }
+html[data-theme="dark"] .imp-hub-step-link { color: var(--ork-link); }
+a.imp-hub-step-link:hover { text-decoration: underline; }
+.imp-hub-step.is-done .imp-hub-step-link { font-weight: 400; color: var(--ork-text-secondary); }
+html #theme_container .imp-hub-step.is-done a.imp-hub-step-link,
+html[data-theme] #theme_container .imp-hub-step.is-done a.imp-hub-step-link { color: var(--ork-text-secondary); }
+.imp-hub-step .imp-hub-meta { margin-top: -10px; padding-bottom: 6px; }
+.imp-hub-dismiss { margin-top: 4px; }
+
+/* ── 10. Our brand ─────────────────────────────────────────── */
+
+.imp-hub-logo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 96px;
+    margin: 0 0 10px;
+    padding: 8px;
+    border: 1px solid var(--ork-border);
+    border-radius: 6px;
+    background: var(--ork-bg-inset);
+}
+html[data-theme="dark"] .imp-hub-logo {
+    border-color: var(--ork-border);
+    background: var(--ork-bg-inset);
+}
+.imp-hub-logo img { max-width: 100%; max-height: 100%; object-fit: contain; }
+
+.imp-hub-swatches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0 0 10px;
+}
+/* A neutral button; the group colour lives only in the chip. */
+.imp-hub-swatch {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 4px 10px 4px 6px;
+    border: 1px solid var(--ork-input-border);
+    border-radius: 999px;
+    background: var(--ork-card-bg);
+    color: var(--ork-text);
+    font: 600 12px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    cursor: pointer;
+    text-transform: lowercase;
+}
+html[data-theme="dark"] .imp-hub-swatch {
+    border-color: var(--ork-input-border);
+    background: var(--ork-card-bg);
+    color: var(--ork-text);
+}
+.imp-hub-swatch:hover { border-color: var(--rp-border-strong); background: var(--ork-bg-secondary); }
+html[data-theme="dark"] .imp-hub-swatch:hover { border-color: var(--rp-border-strong); background: var(--ork-bg-secondary); }
+.imp-hub-swatch:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: 2px; }
+html[data-theme="dark"] .imp-hub-swatch:focus-visible { outline-color: var(--imp-focus); }
+.imp-hub-swatch.is-copied { border-color: var(--ork-badge-green-text); }
+html[data-theme="dark"] .imp-hub-swatch.is-copied { border-color: var(--ork-badge-green-text); }
+.imp-hub-swatch-chip {
+    display: inline-block;
+    width: 28px;
+    height: 28px;
+    border: 1px solid var(--ork-border);
+    border-radius: 50%;
+}
+html[data-theme="dark"] .imp-hub-swatch-chip { border-color: var(--ork-border); }
+
+.imp-hub-fonts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 14px;
+    font-size: 13px;
+    color: var(--ork-text-secondary);
+}
+html[data-theme="dark"] .imp-hub-fonts { color: var(--ork-text-secondary); }
+.imp-hub-fonts strong { color: var(--ork-text); }
+html[data-theme="dark"] .imp-hub-fonts strong { color: var(--ork-text); }
+
+/* ── 11. Recently made ─────────────────────────────────────── */
+
+.imp-hub-recent-link {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 4px 0;
+    border-top: 1px solid var(--ork-divider);
+    color: var(--ork-text);
+    text-decoration: none;
+}
+html #theme_container a.imp-hub-recent-link,
+html[data-theme] #theme_container a.imp-hub-recent-link { color: var(--ork-text); text-decoration: none; }
+html[data-theme="dark"] .imp-hub-recent-link { border-top-color: var(--ork-divider); color: var(--ork-text); }
+.imp-hub-recent-list > li:first-child .imp-hub-recent-link { border-top: 0; }
+.imp-hub-recent-link i { width: 18px; text-align: center; color: var(--ork-text-secondary); }
+html[data-theme="dark"] .imp-hub-recent-link i { color: var(--ork-text-secondary); }
+.imp-hub-recent-link .imp-hub-title { flex: 1 1 auto; min-width: 0; }
+.imp-hub-recent-link:hover .imp-hub-title { text-decoration: underline; }
+.imp-hub-recent-link:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: 2px; }
+html[data-theme="dark"] .imp-hub-recent-link:focus-visible { outline-color: var(--imp-focus); }
+
+/* ── Phone and narrow tablet ───────────────────────────────── */
+
+@media (max-width: 768px) {
+    .imp-hub-row { grid-template-columns: minmax(0, 1fr) auto; }
+    .imp-hub-when { grid-column: 1 / -1; }
+}
+
+@media (max-width: 600px) {
+    .imp-hub { gap: 12px; }
+    .imp-hub-block { padding: 12px; }
+
+    /* Day on top; title and its one action side by side, so three rows
+       and the quick actions fit a 390x844 screen. */
+    .imp-hub-row { gap: 4px 10px; padding: 8px 0; }
+    .imp-hub-row-late { margin-left: -12px; padding-left: 9px; }
+    .imp-hub-do {
+        flex-direction: column;
+        align-items: flex-end;
+        max-width: 150px;
+    }
+    .imp-hub-do .imp-btn { padding: 7px 12px; white-space: normal; text-align: center; }
+    .imp-hub-do .imp-btn-link { text-align: right; }
+    .imp-hub-do .imp-hub-row-msg { max-width: none; }
+
+    /* The first three rows, then "Show n more". */
+    .imp-hub-week-list:not(.is-open) .imp-hub-row-more { display: none; }
+    .imp-hub-more { display: inline-flex; }
+
+    .imp-hub-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .imp-hub-action { min-height: 48px; }
+}
