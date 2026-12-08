@@ -17,15 +17,24 @@
  *                CanvasImageSource|null, photos: doc.photos (the refs a photo
  *                item's `ref` indexes: focus and zoom) or ref: one ref,
  *                look: the doc's look (style.look) for opts.look === true}
+ *       REQUIRED for WYSIWYG: L carries no focus/zoom, look or fonts, so every
+ *       caller (studio preview, PDF and PNG export) must pass
+ *       assets.photos = doc.photos, assets.look = doc.style.look and
+ *       opts.style = doc.style; forDoc(doc, assets, opts) fills them in.
+ *       (fx/fy/zoom on the photo item itself win over assets.photos.)
  *       opts:   {scale (canvas px per layout px), view: {x, y, w, h} (layout
  *                px drawn at the canvas origin; x and y default to 0),
  *                clip: {y, h}|null (a strip in layout px: the canvas is
- *                clipped to it and items that don't meet it are skipped),
+ *                clipped to it and items that don't meet it are skipped;
+ *                text counts 0.6 px of ink past its box on each side),
  *                qr: 'draw'|'plate', look: true|false|lookObject,
  *                guides: false, style: {font, bodyFont} (the doc's style;
  *                defaults to Open Sans), trace: fn(item, i) (called before
  *                each item is painted; tests and debugging)}
  *
+ *   forDoc(doc, assets, opts) -> {assets, opts}  copies of assets and opts
+ *       with photos, look and style taken from the normalized doc wherever
+ *       the caller didn't set them.
  *   thumb(canvas, doc, ctx, assets) -> L   a small preview fitted and centred
  *       in the canvas, clipped to the trim, the QR drawn as a plate.
  *   hit(L, x, y) -> item|null              the topmost editable item at a
@@ -62,6 +71,11 @@
     var GUIDE_TRIM = 'rgba(17,17,17,0.45)', GUIDE_SAFE = '#1f8fd6';
     var BASELINE = 0.92;              // first baseline below the line top, per px (as imp-studio.js)
     var LINE_BOX = 1.2;               // a line's own height, per px (ImpPrintCore's blockH)
+    // Ink past a text box, per px, on each side: script and blackletter faces
+    // (line factors 1.6 to 1.9 in ImpFonts) send swashes above the line top and
+    // descenders ~0.92 + 0.5 px below it. Strip culling widens text by this so
+    // a strip edge in that band still draws the glyphs; the canvas clip is the real bound.
+    var INK_OVERFLOW = 0.6;
 
     function core() { return ImpCore || (root && root.ImpCore) || null; }
     function pcore() { return PrintCore || (root && root.ImpPrintCore) || null; }
@@ -121,10 +135,15 @@
 
     // ---- geometry ----
 
-    // The vertical extent of an item in layout px, or null when it always paints (borders).
+    // The vertical extent of an item in layout px, or null when it always paints
+    // (borders). Text reaches INK_OVERFLOW px past its box on both sides.
     function extentY(it) {
         switch (it.kind) {
-            case 'text': return it.box ? { y0: it.box.y, y1: it.box.y + it.box.h } : null;
+            case 'text': {
+                if (!it.box) return null;
+                var m = INK_OVERFLOW * num(it.px, 0);
+                return { y0: it.box.y - m, y1: it.box.y + it.box.h + m };
+            }
             case 'qr': return { y0: it.y, y1: it.y + it.size };
             case 'rule': {
                 var hw = num(it.w, 0) / 2;
@@ -189,7 +208,12 @@
         var h = num(img.naturalHeight, 0) || num(img.videoHeight, 0) || num(img.height, 0);
         return w > 0 && h > 0 ? { w: w, h: h } : null;
     }
+    // The photo's focus and zoom: on the item itself when the layout carries
+    // them, else doc.photos[it.ref] (assets.photos), else assets.ref, else centred at zoom 1.
     function refFor(it, assets) {
+        if (typeof it.fx === 'number' || typeof it.fy === 'number' || typeof it.zoom === 'number') {
+            return { fx: num(it.fx, 0.5), fy: num(it.fy, 0.5), zoom: num(it.zoom, 1) };
+        }
         if (Array.isArray(assets.photos) && isObj(assets.photos[it.ref])) return assets.photos[it.ref];
         if (isObj(assets.ref)) return assets.ref;
         return { fx: 0.5, fy: 0.5, zoom: 1 };
@@ -250,9 +274,10 @@
         c.textBaseline = 'alphabetic';
         c.font = roleFont(role, px * s, style);
         var boxW = it.box ? it.box.w * s : 0;
+        var over = INK_OVERFLOW * px;
         for (var i = 0; i < lines.length; i++) {
             var top = it.top + i * lineH;
-            if (!meetsStrip(top, top + px * LINE_BOX, M.clip)) continue;
+            if (!meetsStrip(top - over, top + px * LINE_BOX + over, M.clip)) continue;
             var by = M.Y(top + px * BASELINE);
             if (it.track) {
                 // Tracked caps, glyph by glyph; the tracking gives way before the box does.
@@ -460,6 +485,19 @@
         c.restore();
     }
 
+    /** {assets, opts} with doc.photos, doc.style.look and doc.style filled in where unset. */
+    function forDoc(doc, assets, opts) {
+        var d = isObj(doc) ? doc : {};
+        var st = isObj(d.style) ? d.style : {};
+        var a = {}, o = {};
+        Object.keys(isObj(assets) ? assets : {}).forEach(function (k) { a[k] = assets[k]; });
+        Object.keys(isObj(opts) ? opts : {}).forEach(function (k) { o[k] = opts[k]; });
+        if (!Array.isArray(a.photos) && Array.isArray(d.photos)) a.photos = d.photos;
+        if (a.look === undefined && isObj(st.look)) a.look = st.look;
+        if (!isObj(o.style)) o.style = st;
+        return { assets: a, opts: o };
+    }
+
     /** A small preview of doc fitted and centred in canvas (QR as a plate); -> L. */
     function thumb(canvas, doc, ctx, assets) {
         var P = pcore();
@@ -493,6 +531,8 @@
         measurer: measurer,
         paint: paint,
         thumb: thumb,
-        hit: hit
+        hit: hit,
+        forDoc: forDoc,
+        INK_OVERFLOW: INK_OVERFLOW
     };
 });
