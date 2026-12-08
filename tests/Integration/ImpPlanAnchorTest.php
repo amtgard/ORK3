@@ -7,7 +7,8 @@ use PHPUnit\Framework\TestCase;
 /**
  * Marketing Planner anchors (ImpPlanAnchor, planner-design §5.6 read cases,
  * spec PL-M4 / PL-M5): ORK events and park days on the calendar, and the
- * drift a linked item sees when its event moves or is cancelled.
+ * drift a linked item sees when its event moves or is cancelled; reusing
+ * last time's plan (PL-S4) and the quiet-groups signal (PL-S8).
  *
  * Org tree: kingdom K (IMP on) with parks Y and Z; principality P (parent K,
  * IMP on) with park X. A K officer, a Y officer, a member at K, a member at
@@ -656,6 +657,146 @@ final class ImpPlanAnchorTest extends TestCase
     }
 
     // -----------------------------------------------------------------------
+    // Reuse last time's plan (PL-S4)
+    // -----------------------------------------------------------------------
+
+    public function testSuggestFromPreviousCopiesLastOccurrencesPlanAsSuggestionsWithItsRetroNote(): void
+    {
+        [$ig] = $this->channelsY();
+        $gone = $this->planChannel($this->K, $this->Y, 'x', 'Y X (archived)');
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . 'imp_plan_channel SET active = 0 WHERE imp_plan_channel_id = ' . $gone);
+        $start = $this->daysFromToday(60);
+        [$event, $detail] = $this->planEvent($this->K, $this->Y, 'Y Feast', $start . ' 10:00:00', $start . ' 18:00:00');
+        $lastYear = $this->addDays($start, -364);
+        $old = $this->occurrence($event, $this->Y, $lastYear);
+
+        $teaser = $this->planItem($this->K, $this->Y, $this->memberY, $this->link($event, $old, $lastYear, -7) + [
+            'title' => 'Last year\'s teaser', 'caption' => 'See you there', 'status' => 'posted',
+            'has_time' => 1, 'plan_time' => '19:30:00', 'details' => '{"size":"ig_square"}',
+        ]);
+        $this->linkChannel($teaser, $ig);
+        $this->linkChannel($teaser, $gone);
+        $early = $this->planItem($this->K, $this->Y, $this->memberY, $this->link($event, $old, $lastYear, -70) + ['title' => 'Save the date', 'status' => 'posted']);
+        $secret = $this->planItem($this->K, $this->Y, $this->memberY, $this->link($event, $old, $lastYear, -3) + ['title' => 'Surprise knighting', 'is_private' => 1]);
+        $this->planItem($this->K, $this->Y, $this->memberY, $this->link($event, $old, $lastYear, -2) + ['title' => 'Dropped', 'status' => 'skipped']);
+        $this->planItem($this->K, $this->Z, $this->outsider, $this->link($event, $old, $lastYear, -5) + ['title' => 'Z item']);
+        $this->pdo->prepare(
+            'INSERT INTO ' . DB_PREFIX . "imp_plan_campaign (kingdom_id, park_id, name, start_date, end_date, retro_note, created_by, created_at, updated_at)
+             VALUES (?, ?, 'Feast push', ?, ?, 'Post the teaser earlier.', 0, UTC_TIMESTAMP(), UTC_TIMESTAMP())"
+        )->execute([$this->K, $this->Y, $this->addDays($lastYear, -80), $lastYear]);
+        $campaign = (int) $this->pdo->lastInsertId();
+        $this->pdo->prepare('INSERT INTO ' . DB_PREFIX . 'imp_plan_campaign_event (imp_plan_campaign_id, event_calendardetail_id, event_id) VALUES (?, ?, ?)')
+            ->execute([$campaign, $old, $event]);
+
+        $before = $this->itemCount($this->K, $this->Y);
+        $r = $this->anchorAs($this->memberY)->suggestFromPrevious($detail, $this->K, $this->Y);
+        $this->assertSame(0, $r['Status'], (string) ($r['Error'] ?? ''));
+        $this->assertSame($before, $this->itemCount($this->K, $this->Y), 'nothing is created');
+        $this->assertSame('Post the teaser earlier.', $r['RetroNote']);
+        $this->assertSame($lastYear, $r['FromDate']);
+        $this->assertSame(['prev.' . $early, 'prev.' . $teaser, 'prev.' . $secret], array_column($r['Rows'], 'Key'), 'skipped items and other scopes are left out');
+
+        $row = $r['Rows'][1];
+        $this->assertSame($teaser, $row['FromItemId']);
+        $this->assertSame(-7, $row['OffsetDays']);
+        $this->assertSame(-7, $row['Offset']);
+        $this->assertSame(ImpPlanTemplate::offsetLabel(-7), $row['OffsetLabel']);
+        $this->assertSame($this->addDays($start, -7), $row['Date'], 'the same offset from this year\'s start');
+        $this->assertSame('19:30', $row['Time']);
+        $this->assertSame('social', $row['Type']);
+        $this->assertSame('Last year\'s teaser', $row['Title']);
+        $this->assertSame('ig_square', $row['SizeKey']);
+        $this->assertSame([$ig], $row['ChannelIds'], 'only channels still active');
+        $this->assertFalse($row['TooLate']);
+        $this->assertFalse($row['Exists']);
+        $this->assertTrue($r['Rows'][0]['TooLate'], 'seventy days before an event sixty days out');
+        $this->assertSame('', $r['Rows'][0]['Time']);
+
+        // A kingdom officer reading Y by climbed authority never gets the private item.
+        $officer = $this->anchorAs($this->kOfficer)->suggestFromPrevious($detail, $this->K, $this->Y);
+        $this->assertSame(['prev.' . $early, 'prev.' . $teaser], array_column($officer['Rows'], 'Key'));
+
+        // Ticking a row creates it through addSuggested; the next suggestion says it exists.
+        $add = $this->anchorAs($this->memberY)->addSuggested($detail, $this->K, $this->Y, [
+            ['Key' => $row['Key'], 'Date' => $row['Date'], 'Time' => $row['Time'], 'ChannelIds' => $row['ChannelIds']],
+        ], 'UTC');
+        $this->assertSame(0, $add['Status'], (string) ($add['Error'] ?? ''));
+        $copy = $this->itemRow($add['ItemIds'][0]);
+        $this->assertSame('See you there', $copy['caption']);
+        $this->assertSame($detail, (int) $copy['event_calendardetail_id']);
+        $again = $this->anchorAs($this->memberY)->suggestFromPrevious($detail, $this->K, $this->Y);
+        $this->assertTrue($again['Rows'][1]['Exists']);
+
+        // No previous occurrence with items: nothing to copy.
+        [, $fresh] = $this->planEvent($this->K, $this->Y, 'New Feast', $start, $start);
+        $none = $this->anchorAs($this->memberY)->suggestFromPrevious($fresh, $this->K, $this->Y);
+        $this->assertSame(0, $none['Status']);
+        $this->assertSame(['Rows' => [], 'RetroNote' => '', 'FromDate' => ''], array_intersect_key($none, array_flip(['Rows', 'RetroNote', 'FromDate'])));
+
+        $this->assertSame(3, $this->anchorAs($this->outsider)->suggestFromPrevious($detail, $this->K, $this->Y)['Status']);
+        $this->assertSame(1, $this->anchorAs($this->memberY)->suggestFromPrevious(999999999, $this->K, $this->Y)['Status']);
+    }
+
+    // -----------------------------------------------------------------------
+    // Quiet groups (PL-S8)
+    // -----------------------------------------------------------------------
+
+    public function testQuietGroupsNamesChildrenWithNothingPosted(): void
+    {
+        $q = $this->park($this->K, 'ancQ');                          // never used the Planner
+        $retired = $this->park($this->K, 'ancR');
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "park SET active = 'Retired' WHERE park_id = " . $retired);
+
+        // Y: used, nothing in the next 14 days (a skipped item doesn't count), next item in a month.
+        $this->planChannel($this->K, $this->Y, 'instagram', 'Y Instagram');
+        $this->planItem($this->K, $this->Y, $this->memberY, ['plan_date' => $this->daysFromToday(5), 'status' => 'skipped']);
+        $this->planItem($this->K, $this->Y, $this->memberY, ['plan_date' => $this->daysFromToday(30)]);
+        // Z: something in three days, and its event in five days has a plan.
+        $this->planItem($this->K, $this->Z, $this->outsider, ['plan_date' => $this->daysFromToday(3)]);
+        [$eZ, $dZ] = $this->planEvent($this->K, $this->Z, 'Z Day', $this->daysFromToday(5), $this->daysFromToday(5));
+        $this->planItem($this->K, $this->Z, $this->outsider, $this->link($eZ, $dZ, $this->daysFromToday(5), -1));
+        // P (a principality): a channel only.
+        $this->planChannel($this->P, 0, 'discord', 'P Discord');
+        // Events with no plan: X in ten days, Y in twenty; not X's draft, not Y's in forty, not K's own.
+        [, $dX] = $this->planEvent($this->P, $this->X, 'X Demo', $this->daysFromToday(10), $this->daysFromToday(10));
+        $this->planEvent($this->P, $this->X, 'X Draft', $this->daysFromToday(12), $this->daysFromToday(12), 'draft');
+        [, $dY] = $this->planEvent($this->K, $this->Y, 'Y Feast', $this->daysFromToday(20), $this->daysFromToday(20));
+        $this->planEvent($this->K, $this->Y, 'Y Later', $this->daysFromToday(40), $this->daysFromToday(40));
+        [, $dK] = $this->planEvent($this->K, 0, 'K Crown', $this->daysFromToday(8), $this->daysFromToday(8));
+
+        $r = $this->anchorAs($this->memberK)->quietGroups($this->K, 0);
+        $this->assertSame(0, $r['Status'], (string) ($r['Error'] ?? ''));
+        $quiet = array_column($r['Quiet'], null, 'Token');
+        $this->assertEqualsCanonicalizing(['p' . $this->Y, 'k' . $this->P], array_keys($quiet));
+        $this->assertSame($this->daysFromToday(30), $quiet['p' . $this->Y]['LastItemDate']);
+        $this->assertSame('', $quiet['k' . $this->P]['LastItemDate']);
+        $this->assertStringContainsString('ancY', $quiet['p' . $this->Y]['Name']);
+
+        $this->assertSame(['p' . $this->X, 'p' . $this->Y], array_column($r['EventNoPlan'], 'Token'), 'soonest first');
+        $this->assertSame([$dX, $dY], array_column($r['EventNoPlan'], 'DetailId'));
+        $this->assertSame('X Demo', $r['EventNoPlan'][0]['EventName']);
+        $this->assertStringContainsString('ancX', $r['EventNoPlan'][0]['Name']);
+        $this->assertSame(2, $r['NotUsing'], 'X and Q; a retired park is not a child');
+
+        // Parks have no children; outsiders are refused.
+        $park = $this->anchorAs($this->memberY)->quietGroups($this->K, $this->Y);
+        $this->assertSame(0, $park['Status']);
+        $this->assertSame([[], [], 0], [$park['Quiet'], $park['EventNoPlan'], $park['NotUsing']]);
+        $this->assertSame(3, $this->anchorAs($this->outsider)->quietGroups($this->K, 0)['Status']);
+
+        // Amtgard: the kingdoms and principalities where IMP is on.
+        $this->enableAmtgard();
+        $a = $this->anchorAs($this->admin)->quietGroups(0, 0);
+        $this->assertSame(0, $a['Status'], (string) ($a['Error'] ?? ''));
+        $tokens = array_column($a['Quiet'], 'Token');
+        $this->assertContains('k' . $this->P, $tokens);
+        $this->assertNotContains('k' . $this->K, $tokens, 'K has never used the Planner at kingdom level');
+        $this->assertNotContains('p' . $this->Y, $tokens, 'parks are not Amtgard\'s children');
+        $this->assertContains($dK, array_column($a['EventNoPlan'], 'DetailId'));
+        $this->assertGreaterThanOrEqual(1, $a['NotUsing']);
+    }
+
+    // -----------------------------------------------------------------------
     // Helpers
     // -----------------------------------------------------------------------
 
@@ -667,6 +808,13 @@ final class ImpPlanAnchorTest extends TestCase
             $this->planChannel($this->K, $this->Y, 'facebook_group', 'Y Group'),
             $this->planChannel($this->K, $this->Y, 'discord', 'Y Discord'),
         ];
+    }
+
+    private function linkChannel(int $itemId, int $channelId): void
+    {
+        $this->pdo->prepare(
+            'INSERT INTO ' . DB_PREFIX . "imp_plan_item_channel (imp_plan_item_id, imp_plan_channel_id, caption_override, state) VALUES (?, ?, '', 'pending')"
+        )->execute([$itemId, $channelId]);
     }
 
     private function itemCount(int $k, int $p): int

@@ -21,7 +21,8 @@ require_once __DIR__ . '/imp_plan_base.php';
  * page may prefill the starter tick-list from Brand once, which is why a
  * starter row may carry a Link.
  *
- * Not here yet (Task 77): cadence(), dismissOnboarding().
+ * Cadence (PL-S8): a channel's optional weekly target, and the weeks of a
+ * range where the scope has planned fewer posts on it than that.
  */
 class ImpPlanChannel
 {
@@ -67,6 +68,9 @@ class ImpPlanChannel
     public const LINK_MAX = 255;
     public const CADENCE_MAX = 21;
     public const DEFAULT_POST_TIME = '18:00';
+
+    /** Longest range cadence() reads, in days. */
+    public const CADENCE_SPAN_MAX_DAYS = 366;
 
     /** Profile URL patterns for a bare handle; other platforms need a full link. */
     private const HANDLE_URLS = [
@@ -364,6 +368,114 @@ class ImpPlanChannel
             'title' => $this->scopeName($k, $p), 'DefaultPostTime' => $time, 'NeedsOk' => $needsOk,
         ], $k, $p);
         return $this->ok(['Settings' => $this->readSettings($k, $p)]);
+    }
+
+    /**
+     * Need view (any role; PL-S15). The getting-started card is put away for
+     * the scope and does not come back: onboarding_dismissed = 1, upserted
+     * with the defaults when the scope has no settings row yet. Other
+     * settings are untouched. → Settings.
+     */
+    public function dismissOnboarding(int $k, int $p): array
+    {
+        $gate = $this->need($k, $p);
+        if ((int) $gate['Status'] !== 0) {
+            return $gate;
+        }
+        $ok = $this->exec(
+            'INSERT INTO ' . DB_PREFIX . 'imp_plan_setting
+                (kingdom_id, park_id, default_post_time, needs_ok, onboarding_dismissed, updated_by, updated_at)
+             VALUES (:k, :p, :t, 0, 1, :actor, :now)
+             ON DUPLICATE KEY UPDATE onboarding_dismissed = 1',
+            ['k' => $k, 'p' => $p, 't' => self::DEFAULT_POST_TIME . ':00', 'actor' => $this->actor, 'now' => gmdate('Y-m-d H:i:s')]
+        );
+        if (!$ok) {
+            return $this->fail("That couldn't be saved. Please try again.");
+        }
+        return $this->ok(['Settings' => $this->readSettings($k, $p)]);
+    }
+
+    // -----------------------------------------------------------------------
+    // Cadence (PL-S8)
+    // -----------------------------------------------------------------------
+
+    /**
+     * Need view. The weeks (Sunday start, WEEK_START) overlapping [$from,
+     * $to] in which an active channel with a weekly target has fewer planned
+     * posts than the target: Weeks [{WeekStart, ChannelId, Name, Platform,
+     * Planned, Target}], by week, then the channels' order. A whole week
+     * counts even when the range cuts it. Planned counts the channel rows of
+     * the scope's items dated in that week, except skipped items and rows
+     * skipped on that channel. Counts only (a private item counts like any
+     * other; nothing about it is shown). The range is a year at most.
+     */
+    public function cadence(int $k, int $p, string $from, string $to): array
+    {
+        $gate = $this->need($k, $p);
+        if ((int) $gate['Status'] !== 0) {
+            return $gate;
+        }
+        $from = trim($from);
+        $to = trim($to);
+        if (!$this->validDate($from) || !$this->validDate($to) || $to < $from) {
+            return $this->fail('Choose a valid date range.');
+        }
+        $utc = new DateTimeZone('UTC');
+        $first = new DateTimeImmutable($from . ' 00:00:00', $utc);
+        $last = new DateTimeImmutable($to . ' 00:00:00', $utc);
+        if ((int) $first->diff($last)->format('%a') > self::CADENCE_SPAN_MAX_DAYS) {
+            return $this->fail('Choose a range of a year or less.');
+        }
+        $px = DB_PREFIX;
+        $channels = $this->rows(
+            "SELECT imp_plan_channel_id, name, platform, cadence_per_week FROM {$px}imp_plan_channel
+              WHERE kingdom_id = :k AND park_id = :p AND active = 1 AND cadence_per_week > 0
+              ORDER BY sort_order, name, imp_plan_channel_id",
+            ['k' => $k, 'p' => $p]
+        );
+        if ($channels === []) {
+            return $this->ok(['Weeks' => []]);
+        }
+        $back = ((int) $first->format('w') - self::WEEK_START + 7) % 7;
+        $weekStart = $first->modify('-' . $back . ' days');
+        $weekEnd = $last->modify('+' . ((self::WEEK_START + 6 - (int) $last->format('w') + 7) % 7) . ' days');
+
+        $planned = [];
+        foreach ($this->rows(
+            "SELECT ic.imp_plan_channel_id AS ch, i.plan_date AS d, COUNT(*) AS n
+               FROM {$px}imp_plan_item i
+               JOIN {$px}imp_plan_item_channel ic ON ic.imp_plan_item_id = i.imp_plan_item_id
+              WHERE i.kingdom_id = :k AND i.park_id = :p AND i.plan_date BETWEEN :f AND :t
+                AND i.status <> 'skipped' AND ic.state <> 'skipped'
+              GROUP BY ic.imp_plan_channel_id, i.plan_date",
+            ['k' => $k, 'p' => $p, 'f' => $weekStart->format('Y-m-d'), 't' => $weekEnd->format('Y-m-d')]
+        ) as $r) {
+            $d = new DateTimeImmutable((string) $r['d'] . ' 00:00:00', $utc);
+            $wk = $d->modify('-' . (((int) $d->format('w') - self::WEEK_START + 7) % 7) . ' days')->format('Y-m-d');
+            $key = (int) $r['ch'] . '|' . $wk;
+            $planned[$key] = ($planned[$key] ?? 0) + (int) $r['n'];
+        }
+
+        $weeks = [];
+        for ($w = $weekStart; $w <= $weekEnd; $w = $w->modify('+7 days')) {
+            $wk = $w->format('Y-m-d');
+            foreach ($channels as $c) {
+                $id = (int) $c['imp_plan_channel_id'];
+                $target = (int) $c['cadence_per_week'];
+                $n = $planned[$id . '|' . $wk] ?? 0;
+                if ($n < $target) {
+                    $weeks[] = [
+                        'WeekStart' => $wk,
+                        'ChannelId' => $id,
+                        'Name' => (string) $c['name'],
+                        'Platform' => (string) $c['platform'],
+                        'Planned' => $n,
+                        'Target' => $target,
+                    ];
+                }
+            }
+        }
+        return $this->ok(['Weeks' => $weeks]);
     }
 
     // -----------------------------------------------------------------------

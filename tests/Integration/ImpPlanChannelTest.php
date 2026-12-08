@@ -319,6 +319,83 @@ final class ImpPlanChannelTest extends TestCase
         $this->assertSame(2, (int) $this->scalar('SELECT COUNT(*) FROM ' . DB_PREFIX . "imp_plan_log WHERE entity = 'setting' AND action = 'settings' AND park_id = {$this->Y}"));
     }
 
+    public function testAnyRoleDismissesOnboardingOnceForTheScope(): void
+    {
+        // A member (no manager rights) dismisses; nothing else in the settings changes.
+        $this->assertSame(0, $this->channelAs($this->yOfficer)->saveSettings($this->K, $this->Y, ['DefaultPostTime' => '09:30', 'NeedsOk' => true])['Status']);
+        $r = $this->channelAs($this->memberY)->dismissOnboarding($this->K, $this->Y);
+        $this->assertSame(0, $r['Status'], (string) ($r['Error'] ?? ''));
+        $this->assertSame(['DefaultPostTime' => '09:30', 'NeedsOk' => true, 'OnboardingDismissed' => true], $r['Settings']);
+        $this->assertSame(['DefaultPostTime' => '09:30', 'NeedsOk' => true, 'OnboardingDismissed' => true], $this->channelAs($this->yOfficer)->settings($this->K, $this->Y)['Settings']);
+        // Saving settings later never brings the card back.
+        $this->assertSame(0, $this->channelAs($this->yOfficer)->saveSettings($this->K, $this->Y, ['NeedsOk' => false])['Status']);
+        $this->assertTrue($this->channelAs($this->memberY)->settings($this->K, $this->Y)['Settings']['OnboardingDismissed']);
+        // Twice is fine; still one row.
+        $this->assertSame(0, $this->channelAs($this->memberY)->dismissOnboarding($this->K, $this->Y)['Status']);
+        $this->assertSame(1, (int) $this->scalar('SELECT COUNT(*) FROM ' . DB_PREFIX . "imp_plan_setting WHERE kingdom_id = {$this->K} AND park_id = {$this->Y}"));
+
+        // A scope with no settings row yet gets one with the defaults.
+        $r = $this->channelAs($this->kOfficer)->dismissOnboarding($this->K, 0);
+        $this->assertSame(['DefaultPostTime' => '18:00', 'NeedsOk' => false, 'OnboardingDismissed' => true], $r['Settings']);
+        // Only that scope.
+        $this->assertFalse($this->channelAs($this->kOfficer)->settings($this->K, $this->Z)['Settings']['OnboardingDismissed']);
+
+        $this->assertSame(3, $this->channelAs($this->outsider)->dismissOnboarding($this->K, $this->Y)['Status']);
+        $this->assertSame(3, $this->channelAs($this->wOfficer)->dismissOnboarding($this->D, $this->W)['Status'], 'IMP off');
+        $this->assertSame(0, (int) $this->scalar('SELECT COUNT(*) FROM ' . DB_PREFIX . "imp_plan_setting WHERE park_id = {$this->W}"));
+    }
+
+    // -----------------------------------------------------------------------
+    // Cadence (PL-S8)
+    // -----------------------------------------------------------------------
+
+    public function testCadenceCountsPostedItemsByWeek(): void
+    {
+        $c = $this->channelAs($this->yOfficer);
+        $ig = $c->save($this->K, $this->Y, ['Platform' => 'instagram', 'Name' => 'Y Instagram', 'CadencePerWeek' => 2])['ChannelId'];
+        $fb = $c->save($this->K, $this->Y, ['Platform' => 'facebook_group', 'Name' => 'Y Group', 'CadencePerWeek' => 1])['ChannelId'];
+        $dc = $c->save($this->K, $this->Y, ['Platform' => 'discord', 'Name' => 'Y Discord'])['ChannelId'];
+        $old = $c->save($this->K, $this->Y, ['Platform' => 'x', 'Name' => 'Y X', 'CadencePerWeek' => 3])['ChannelId'];
+        $this->assertSame(0, $c->setArchived($this->K, $this->Y, $old, true)['Status']);
+
+        // Week of Sunday 2026-12-06: Instagram twice (posted and a draft: both count), the group only skipped.
+        $this->postOn('2026-12-07', 'posted', [$ig, $dc]);
+        $this->postOn('2026-12-08', 'draft', [$ig, $old]);
+        $this->postOn('2026-12-09', 'skipped', [$fb]);
+        // Week of Sunday 2026-12-13: Instagram once, the group once; a skipped channel row does not count.
+        $this->postOn('2026-12-15', 'ready', [$ig]);
+        $this->postOn('2026-12-16', 'scheduled', [$fb]);
+        $skippedThere = $this->postOn('2026-12-17', 'posted', [$ig]);
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "imp_plan_item_channel SET state = 'skipped' WHERE imp_plan_item_id = {$skippedThere}");
+        // Saturday 2026-12-19 is the last day of that week; Sunday 2026-12-20 starts the next one.
+        $this->postOn('2026-12-20', 'draft', [$fb]);
+
+        $r = $this->channelAs($this->memberY)->cadence($this->K, $this->Y, '2026-12-06', '2026-12-19');
+        $this->assertSame(0, $r['Status'], (string) ($r['Error'] ?? ''));
+        $this->assertSame([
+            ['WeekStart' => '2026-12-06', 'ChannelId' => $fb, 'Name' => 'Y Group', 'Planned' => 0, 'Target' => 1],
+            ['WeekStart' => '2026-12-13', 'ChannelId' => $ig, 'Name' => 'Y Instagram', 'Planned' => 1, 'Target' => 2],
+        ], array_map(static fn (array $w): array => array_intersect_key($w, array_flip(['WeekStart', 'ChannelId', 'Name', 'Planned', 'Target'])), $r['Weeks']));
+
+        // A range inside one week counts the whole week (Sunday start).
+        $mid = $this->channelAs($this->memberY)->cadence($this->K, $this->Y, '2026-12-08', '2026-12-08')['Weeks'];
+        $this->assertSame([['2026-12-06', $fb]], array_map(static fn (array $w): array => [$w['WeekStart'], $w['ChannelId']], $mid));
+        // The next week: the group has its one post, Instagram has none.
+        $next = $this->channelAs($this->memberY)->cadence($this->K, $this->Y, '2026-12-20', '2026-12-26')['Weeks'];
+        $this->assertSame([['2026-12-20', $ig, 0]], array_map(static fn (array $w): array => [$w['WeekStart'], $w['ChannelId'], $w['Planned']], $next));
+
+        // Another scope's items never count here.
+        $this->planItem($this->K, $this->Z, $this->outsider, ['plan_date' => '2026-12-14']);
+        $this->assertCount(2, $this->channelAs($this->memberY)->cadence($this->K, $this->Y, '2026-12-06', '2026-12-19')['Weeks']);
+        // No targets: nothing to say.
+        $this->assertSame([], $this->channelAs($this->kOfficer)->cadence($this->K, 0, '2026-12-06', '2026-12-19')['Weeks']);
+
+        $this->assertSame(1, $this->channelAs($this->memberY)->cadence($this->K, $this->Y, '2026-12-19', '2026-12-06')['Status']);
+        $this->assertSame(1, $this->channelAs($this->memberY)->cadence($this->K, $this->Y, 'nope', '2026-12-06')['Status']);
+        $this->assertSame(1, $this->channelAs($this->memberY)->cadence($this->K, $this->Y, '2026-01-01', '2027-06-01')['Status'], 'over a year');
+        $this->assertSame(3, $this->channelAs($this->outsider)->cadence($this->K, $this->Y, '2026-12-06', '2026-12-19')['Status']);
+    }
+
     // -----------------------------------------------------------------------
     // openUrl (pure)
     // -----------------------------------------------------------------------
@@ -379,6 +456,18 @@ final class ImpPlanChannelTest extends TestCase
         $c = new ImpPlanChannel();
         $c->setActor($uid);
         return $c;
+    }
+
+    /** An item at K/Y dated $date with status $status, on $channelIds (pending rows); → its id. */
+    private function postOn(string $date, string $status, array $channelIds): int
+    {
+        $id = $this->planItem($this->K, $this->Y, $this->memberY, ['plan_date' => $date, 'status' => $status]);
+        foreach ($channelIds as $ch) {
+            $this->pdo->prepare(
+                'INSERT INTO ' . DB_PREFIX . "imp_plan_item_channel (imp_plan_item_id, imp_plan_channel_id, caption_override, state) VALUES (?, ?, '', 'pending')"
+            )->execute([$id, $ch]);
+        }
+        return $id;
     }
 
     /** @return array<string, mixed>|null */

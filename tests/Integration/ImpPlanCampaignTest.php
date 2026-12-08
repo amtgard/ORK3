@@ -9,7 +9,8 @@ use PHPUnit\Framework\TestCase;
  * PL-M9): save with validation and no silent overwrite, counts, channel mix,
  * gaps, the retro note only after the end, Copy campaign, delete that keeps
  * the items, listing, calendar bands and read-only access from an ancestor
- * scope. Results (PL-S9) arrive with Task 77.
+ * scope, and the results the ORK already knows (PL-S9): attendance at the
+ * linked events and first-time players, counts only.
  *
  * Org tree: kingdom K (IMP on) with parks Y and Z. A K officer, a Y officer,
  * a member at K, two members at Y, a member at Z and an outsider.
@@ -28,6 +29,10 @@ final class ImpPlanCampaignTest extends TestCase
     private int $member2Y = 0;
     private int $memberZ = 0;
     private int $outsider = 0;
+    /** Attendance rows this test wrote (removed in tearDown). @var list<int> */
+    private array $attendance = [];
+    /** Set when this test turned IMP on for Amtgard (row 0), so tearDown removes it. */
+    private bool $amtgardEnabledHere = false;
 
     protected function setUp(): void
     {
@@ -55,6 +60,12 @@ final class ImpPlanCampaignTest extends TestCase
     protected function tearDown(): void
     {
         if (isset($this->pdo)) {
+            if ($this->attendance !== []) {
+                $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'attendance WHERE attendance_id IN (' . implode(',', $this->attendance) . ')');
+            }
+            if ($this->amtgardEnabledHere) {
+                $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'imp_enabled WHERE kingdom_id = 0');
+            }
             $this->planCleanup();
             $this->tearDownFixture();
         }
@@ -471,8 +482,113 @@ final class ImpPlanCampaignTest extends TestCase
     }
 
     // -----------------------------------------------------------------------
+    // results (PL-S9)
+    // -----------------------------------------------------------------------
+
+    public function testResultsUseOnlyWhatTheOrkKnows(): void
+    {
+        [$event, $detail] = $this->planEvent($this->K, $this->Y, 'Y Spring Feast', '2026-03-14 10:00:00', '2026-03-14 18:00:00');
+        [, $otherDetail] = $this->planEvent($this->K, $this->Z, 'Z Feast', '2026-03-21', '2026-03-21');
+        $id = $this->campaign('Spring push', '2026-03-01', '2026-03-31');
+        $this->linkEvent($id, $event, $detail);
+
+        $first = $this->player('cmpRes1', $this->Y, $this->K);      // first ever: in range at Y
+        $back = $this->player('cmpRes2', $this->Y, $this->K);       // came before the range (at Z)
+        $atFeast = $this->player('cmpRes3', $this->Y, $this->K);    // first ever: at the linked event
+        $lastYear = $this->player('cmpRes4', $this->Y, $this->K);   // first ever a year earlier
+        $elsewhere = $this->player('cmpRes5', $this->Z, $this->K);  // first ever, at Z
+        $this->attend($first, '2026-03-05', $this->K, $this->Y);
+        $this->attend($first, '2026-03-14', $this->K, $this->Y, $event, $detail);
+        $this->attend($back, '2025-12-01', $this->K, $this->Z);
+        $this->attend($back, '2026-03-14', $this->K, $this->Y, $event, $detail);
+        $this->attend($atFeast, '2026-03-14', $this->K, $this->Y, $event, $detail);
+        $this->attend($lastYear, '2025-03-10', $this->K, $this->Y);
+        $this->attend($lastYear, '2026-03-10', $this->K, $this->Y);
+        $this->attend($elsewhere, '2026-03-06', $this->K, $this->Z);
+        $this->attend($elsewhere, '2026-03-21', $this->K, $this->Z, 0, $otherDetail);   // not a linked event
+
+        $r = $this->as($this->memberY)->results($id, '2026-04-15 12:00:00');
+        $this->assertSame(0, $r['Status'], (string) ($r['Error'] ?? ''));
+        $this->assertTrue($r['Started']);
+        $this->assertSame(3, $r['Attendance'], 'players signed in at the linked event');
+        $this->assertSame(2, $r['FirstTimers'], 'first-ever attendance at Y inside the range');
+        $this->assertSame(1, $r['FirstTimersLastYear'], 'the same range a year earlier');
+        $this->assertSame('2026-03-31', $r['Through']);
+        $this->assertSame(
+            ['Status', 'Error', 'Started', 'Attendance', 'FirstTimers', 'FirstTimersLastYear', 'Through'],
+            array_keys($r),
+            'counts only: no per-person data'
+        );
+
+        // Part-way through: counted to today.
+        $mid = $this->as($this->memberY)->results($id, '2026-03-07 09:00:00');
+        $this->assertSame('2026-03-07', $mid['Through']);
+        $this->assertSame(1, $mid['FirstTimers']);
+        $this->assertSame(0, $mid['FirstTimersLastYear']);
+        // Not started (today is not after the start): nothing yet.
+        $before = $this->as($this->memberY)->results($id, '2026-03-01 23:00:00');
+        $this->assertSame(0, $before['Status']);
+        $this->assertFalse($before['Started']);
+        $this->assertNull($before['Attendance']);
+        $this->assertNull($before['FirstTimers']);
+        $this->assertNull($before['FirstTimersLastYear']);
+
+        // A kingdom campaign counts first-timers anywhere in the kingdom.
+        $kId = $this->campaign('Kingdom push', '2026-03-01', '2026-03-31', [], 0);
+        $k = $this->as($this->memberK)->results($kId, '2026-04-15 12:00:00');
+        $this->assertSame(0, $k['Status'], (string) ($k['Error'] ?? ''));
+        $this->assertNull($k['Attendance'], 'no linked events');
+        $this->assertSame(3, $k['FirstTimers']);
+        $this->assertSame(1, $k['FirstTimersLastYear']);
+
+        // An ancestor reads the park's results; outsiders and other parks do not.
+        $this->assertSame(2, $this->as($this->memberK)->results($id, '2026-04-15 12:00:00')['FirstTimers']);
+        $this->assertSame(3, $this->as($this->outsider)->results($id, '2026-04-15 12:00:00')['Status']);
+        $this->assertSame(3, $this->as($this->memberZ)->results($id, '2026-04-15 12:00:00')['Status']);
+        $this->assertSame(1, $this->as($this->memberY)->results(0)['Status']);
+
+        // Amtgard: attendance at linked events only; no first-timers.
+        $admin = $this->player('cmpResAdm', $this->Y, $this->K);
+        $this->officer($admin, AUTH_ADMIN, 0, AUTH_ADMIN);
+        if ($this->pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . 'imp_enabled WHERE kingdom_id = 0')->fetchColumn() == 0) {
+            $this->impEnable(0);
+            $this->amtgardEnabledHere = true;
+        }
+        $aId = $this->campaign('Amtgard push', '2026-03-01', '2026-03-31', ['kingdom_id' => 0, 'park_id' => 0]);
+        $a = $this->as($admin)->results($aId, '2026-04-15 12:00:00');
+        $this->assertSame(0, $a['Status'], (string) ($a['Error'] ?? ''));
+        $this->assertNull($a['Attendance']);
+        $this->assertNull($a['FirstTimers']);
+        $this->assertNull($a['FirstTimersLastYear']);
+        $this->linkEvent($aId, $event, $detail);
+        $a = $this->as($admin)->results($aId, '2026-04-16 12:00:00');
+        $this->assertSame(3, $a['Attendance']);
+        $this->assertNull($a['FirstTimers']);
+    }
+
+    // -----------------------------------------------------------------------
     // helpers
     // -----------------------------------------------------------------------
+
+    private function linkEvent(int $campaignId, int $eventId, int $detailId): void
+    {
+        $this->pdo->prepare(
+            'INSERT INTO ' . DB_PREFIX . 'imp_plan_campaign_event (imp_plan_campaign_id, event_calendardetail_id, event_id) VALUES (?, ?, ?)'
+        )->execute([$campaignId, $detailId, $eventId]);
+    }
+
+    /** One ork_attendance row (removed in tearDown). */
+    private function attend(int $uid, string $date, int $k, int $p, int $eventId = 0, int $detailId = 0): void
+    {
+        $ts = strtotime($date . ' 00:00:00 UTC');
+        $this->pdo->prepare(
+            'INSERT INTO ' . DB_PREFIX . "attendance
+             (mundane_id, class_id, date, date_year, date_month, date_week3, date_week6, park_id, kingdom_id, event_id,
+              event_calendardetail_id, credits, persona, flavor, note, by_whom_id, entered_at)
+             VALUES (?, 1, ?, ?, ?, 0, 0, ?, ?, ?, ?, 1, '', '', '', 0, UTC_TIMESTAMP())"
+        )->execute([$uid, $date, (int) gmdate('Y', $ts), (int) gmdate('n', $ts), $p, $k, $eventId, $detailId]);
+        $this->attendance[] = (int) $this->pdo->lastInsertId();
+    }
 
     private function as(int $uid): ImpPlanCampaign
     {

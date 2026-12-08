@@ -25,7 +25,10 @@ require_once __DIR__ . '/imp_plan_base.php';
  * occurrence (`current` is ignored). Draft events (any status other than
  * 'published') are anchors only for managers of the event's own scope.
  *
- * Not here yet (later tasks): suggestFromPrevious, quietGroups.
+ * Reuse (PL-S4): suggestFromPrevious() offers last occurrence's plan as
+ * suggestions; quiet groups (PL-S8): quietGroups() names the child scopes
+ * of a kingdom or of Amtgard that have gone quiet or have an event with no
+ * plan.
  */
 class ImpPlanAnchor
 {
@@ -39,6 +42,15 @@ class ImpPlanAnchor
 
     /** Longest range anchors() reads, in days. */
     private const MAX_SPAN_DAYS = 366;
+
+    /** Days ahead quietGroups() looks for a child's planned items. */
+    public const QUIET_DAYS = 14;
+
+    /** Days ahead quietGroups() looks for a child's events without a plan. */
+    public const EVENT_NO_PLAN_DAYS = 30;
+
+    /** Most EventNoPlan rows quietGroups() returns. */
+    private const EVENT_NO_PLAN_MAX = 100;
 
     /** Item statuses that are finished and never move with their event. */
     private const CLOSED = ['posted', 'done', 'skipped'];
@@ -620,6 +632,308 @@ class ImpPlanAnchor
             return $res;
         }
         return $this->ok(['ItemId' => (int) $res['ItemId']]);
+    }
+
+    /**
+     * Reuse last time's plan (PL-S4): the items of [k,p] linked to the latest
+     * earlier occurrence of the same event (the panel's Previous) as
+     * suggestions for this one, in the suggest() row shape. Nothing is
+     * written; the user ticks rows and sends them to addSuggested() with
+     * their Key ('prev.{itemId}').
+     *
+     * Each row keeps the old item's offset from its occurrence's start (the
+     * occurrence's start date when it still exists, else the item's
+     * anchor_date): Key, FromItemId, Offset (= OffsetDays), OffsetLabel,
+     * Date (this occurrence's start + offset), Time (the old item's, '' when
+     * it had none), Type, Title, SizeKey (details.size), ChannelIds (its
+     * channels still active here), ChannelHint (''), AskShare, TooLate (Date
+     * before today, UTC) and Exists (this occurrence already has an item made
+     * from it, or one from the same timeline key). Skipped items are left
+     * out (they were not done last time), and so is a private item the
+     * actor can't open in full. At most MAX_SUGGESTED rows (Truncated says
+     * when there were more), by date.
+     *
+     * RetroNote is the first retro note of this scope's campaigns linked to
+     * the previous occurrence; FromDate is that occurrence's date. With no
+     * previous occurrence: Rows [], RetroNote '', FromDate ''.
+     *
+     * @return array{Status:int, Error:string, Rows?:list<array>, RetroNote?:string, FromDate?:string, Truncated?:bool}
+     */
+    public function suggestFromPrevious(int $detailId, int $k, int $p, ?string $nowUtc = null): array
+    {
+        $ctx = $this->context($detailId, $k, $p);
+        if (isset($ctx['Status'])) {
+            return $ctx;
+        }
+        $event = $ctx['Event'];
+        if ($event === null) {
+            return $this->fail('That event could not be found.');
+        }
+        $empty = ['Rows' => [], 'RetroNote' => '', 'FromDate' => '', 'Truncated' => false];
+        $prev = $this->previousOf($detailId, $k, $p, $ctx);
+        if ($prev === null) {
+            return $this->ok($empty);
+        }
+        $prevDetail = (int) $prev['DetailId'];
+        $live = $this->row(
+            'SELECT event_start FROM ' . DB_PREFIX . 'event_calendardetail WHERE event_calendardetail_id = :d',
+            ['d' => $prevDetail]
+        );
+        $prevStart = $live === null ? '' : substr((string) $live['event_start'], 0, 10);
+        $fromDate = $this->validDate($prevStart) ? $prevStart : (string) $prev['Date'];
+
+        $today = substr($this->nowUtc($nowUtc), 0, 10);
+        $start = substr((string) $event['Start'], 0, 10);
+        $existing = $this->existingKeys($detailId, $k, $p);
+        $activeIds = array_map(static fn (array $c): int => (int) $c['ChannelId'], $this->activeChannels($k, $p));
+        $items = new ImpPlanItem();
+        $items->setActor($this->actor);
+
+        $sources = $this->rows(
+            'SELECT * FROM ' . DB_PREFIX . "imp_plan_item
+              WHERE kingdom_id = :k AND park_id = :p AND event_id = :e AND event_calendardetail_id = :d
+                AND status <> 'skipped'
+              ORDER BY plan_date, has_time, plan_time, imp_plan_item_id",
+            ['k' => $k, 'p' => $p, 'e' => (int) $event['EventId'], 'd' => $prevDetail]
+        );
+        $rows = [];
+        $truncated = false;
+        foreach ($sources as $r) {
+            $id = (int) $r['imp_plan_item_id'];
+            if ((int) $r['is_private'] === 1 && $items->accessFor($id, $this->actor) !== 'edit') {
+                continue;
+            }
+            if (count($rows) >= self::MAX_SUGGESTED) {
+                $truncated = true;
+                break;
+            }
+            $base = $this->validDate($prevStart) ? $prevStart : (string) $r['anchor_date'];
+            $offset = $this->validDate($base) ? $this->daysBetween($base, (string) $r['plan_date']) : (int) $r['anchor_offset_days'];
+            $date = $this->addDays($start, $offset);
+            $details = json_decode((string) $r['details'], true);
+            $key = 'prev.' . $id;
+            $templateKey = (string) $r['template_key'];
+            $rows[] = [
+                'Key' => $key,
+                'FromItemId' => $id,
+                'Offset' => $offset,
+                'OffsetDays' => $offset,
+                'OffsetLabel' => ImpPlanTemplate::offsetLabel($offset),
+                'Date' => $date,
+                'Time' => (int) $r['has_time'] === 1 ? substr((string) $r['plan_time'], 0, 5) : '',
+                'Type' => (string) $r['type'],
+                'Title' => (string) $r['title'],
+                'SizeKey' => is_array($details) && is_string($details['size'] ?? null) ? $details['size'] : '',
+                'ChannelIds' => array_values(array_intersect($this->itemChannelIds($id), $activeIds)),
+                'ChannelHint' => '',
+                'AskShare' => $p === 0 && (int) $r['ask_share'] === 1,
+                'TooLate' => $date < $today,
+                'Exists' => isset($existing[$key]) || ($templateKey !== '' && isset($existing[$templateKey])),
+            ];
+        }
+        return $this->ok([
+            'Rows' => $rows,
+            'RetroNote' => (string) $prev['RetroNote'],
+            'FromDate' => $fromDate,
+            'Truncated' => $truncated,
+        ]);
+    }
+
+    /**
+     * Quiet groups (PL-S8), for a kingdom, a principality or Amtgard; need
+     * view. The children are the roll-up children with IMP on and active:
+     * a kingdom's parks, its principalities and their parks; Amtgard's
+     * kingdoms and principalities. A park has no children (all lists empty).
+     *
+     * Quiet: children that have used the Planner (a channel or an item, ever)
+     * with no item, other than a skipped one, dated in the next QUIET_DAYS
+     * days: [{Token, Name, LastItemDate}] by name; LastItemDate is the latest
+     * date of any such item ('' when none). EventNoPlan: the children's own
+     * published events starting in the next EVENT_NO_PLAN_DAYS days with no
+     * item of that child linked to the occurrence: [{Token, Name, EventName,
+     * DetailId, Start}], soonest first. NotUsing: how many children have
+     * never used the Planner (design Ruling C2).
+     *
+     * @return array{Status:int, Error:string, Quiet?:list<array>, EventNoPlan?:list<array>, NotUsing?:int}
+     */
+    public function quietGroups(int $k, int $p, ?string $nowUtc = null): array
+    {
+        $gate = $this->need($k, $p);
+        if ($gate['Status'] !== 0) {
+            return $gate;
+        }
+        $children = $p > 0 ? [] : $this->childScopes($k);
+        if ($children === []) {
+            return $this->ok(['Quiet' => [], 'EventNoPlan' => [], 'NotUsing' => 0]);
+        }
+        $today = substr($this->nowUtc($nowUtc), 0, 10);
+        $quietEnd = $this->addDays($today, self::QUIET_DAYS);
+        $eventEnd = $this->addDays($today, self::EVENT_NO_PLAN_DAYS);
+        $px = DB_PREFIX;
+        $kingdomIds = implode(',', array_unique(array_map(static fn (array $c): int => $c['k'], $children)));
+
+        $used = [];
+        foreach ($this->rows(
+            "SELECT kingdom_id, park_id FROM {$px}imp_plan_channel WHERE kingdom_id IN ({$kingdomIds}) GROUP BY kingdom_id, park_id"
+        ) as $r) {
+            $used[(int) $r['kingdom_id'] . ':' . (int) $r['park_id']] = true;
+        }
+        $stats = [];
+        foreach ($this->rows(
+            "SELECT kingdom_id, park_id,
+                    MAX(CASE WHEN status <> 'skipped' THEN plan_date END) AS last_date,
+                    SUM(CASE WHEN status <> 'skipped' AND plan_date >= :f AND plan_date < :t THEN 1 ELSE 0 END) AS upcoming
+               FROM {$px}imp_plan_item
+              WHERE kingdom_id IN ({$kingdomIds})
+              GROUP BY kingdom_id, park_id",
+            ['f' => $today, 't' => $quietEnd]
+        ) as $r) {
+            $key = (int) $r['kingdom_id'] . ':' . (int) $r['park_id'];
+            $used[$key] = true;
+            $stats[$key] = ['last' => (string) ($r['last_date'] ?? ''), 'upcoming' => (int) $r['upcoming']];
+        }
+
+        $quiet = [];
+        $notUsing = 0;
+        foreach ($children as $key => $c) {
+            if (!isset($used[$key])) {
+                $notUsing++;
+                continue;
+            }
+            if (($stats[$key]['upcoming'] ?? 0) > 0) {
+                continue;
+            }
+            $quiet[] = ['Token' => $c['token'], 'Name' => $c['name'], 'LastItemDate' => $stats[$key]['last'] ?? ''];
+        }
+        usort($quiet, static fn (array $a, array $b): int => strcasecmp($a['Name'], $b['Name']) ?: strcmp($a['Token'], $b['Token']));
+
+        return $this->ok([
+            'Quiet' => $quiet,
+            'EventNoPlan' => $this->eventsWithoutPlan($children, $today, $eventEnd),
+            'NotUsing' => $notUsing,
+        ]);
+    }
+
+    /**
+     * The roll-up children of [k,0] with IMP on, active, keyed "k:p":
+     * {k, p, token, name}. Kingdom: its parks, its principalities and their
+     * parks. Amtgard: kingdoms and principalities.
+     *
+     * @return array<string, array{k:int, p:int, token:string, name:string}>
+     */
+    private function childScopes(int $k): array
+    {
+        $px = DB_PREFIX;
+        $out = [];
+        $add = static function (int $ck, int $cp, string $name) use (&$out): void {
+            $out[$ck . ':' . $cp] = ['k' => $ck, 'p' => $cp, 'token' => ImpAccess::scopeToken($ck, $cp), 'name' => $name];
+        };
+        if ($k === 0) {
+            foreach ($this->rows(
+                "SELECT k.kingdom_id, k.name FROM {$px}kingdom k
+                   JOIN {$px}imp_enabled en ON en.kingdom_id = k.kingdom_id
+                  WHERE k.kingdom_id > 0 AND k.active = 'Active'
+                  ORDER BY k.name, k.kingdom_id"
+            ) as $r) {
+                $add((int) $r['kingdom_id'], 0, (string) $r['name']);
+            }
+            return $out;
+        }
+        $principalities = [];
+        foreach ($this->rows(
+            "SELECT k.kingdom_id, k.name FROM {$px}kingdom k
+               JOIN {$px}imp_enabled en ON en.kingdom_id = k.kingdom_id
+              WHERE k.parent_kingdom_id = :k AND k.kingdom_id <> :k2 AND k.active = 'Active'
+              ORDER BY k.name, k.kingdom_id",
+            ['k' => $k, 'k2' => $k]
+        ) as $r) {
+            $principalities[] = (int) $r['kingdom_id'];
+            $add((int) $r['kingdom_id'], 0, (string) $r['name']);
+        }
+        $ks = implode(',', array_merge([$k], $principalities));
+        foreach ($this->rows(
+            "SELECT park_id, kingdom_id, name FROM {$px}park
+              WHERE kingdom_id IN ({$ks}) AND active = 'Active'
+              ORDER BY name, park_id"
+        ) as $r) {
+            $add((int) $r['kingdom_id'], (int) $r['park_id'], (string) $r['name']);
+        }
+        return $out;
+    }
+
+    /**
+     * The children's own published events starting in [$from, $to) with no
+     * item of that child linked to the occurrence, soonest first.
+     *
+     * @param array<string, array{k:int, p:int, token:string, name:string}> $children
+     * @return list<array{Token:string, Name:string, EventName:string, DetailId:int, Start:string}>
+     */
+    private function eventsWithoutPlan(array $children, string $from, string $to): array
+    {
+        $parks = [];
+        $kingdoms = [];
+        foreach ($children as $c) {
+            if ($c['p'] > 0) {
+                $parks[] = $c['p'];
+            } else {
+                $kingdoms[] = $c['k'];
+            }
+        }
+        $in = static fn (array $ids): string => implode(',', array_map('intval', $ids ?: [-1]));
+        $px = DB_PREFIX;
+        $rows = $this->rows(
+            "SELECT d.event_calendardetail_id, d.event_start, e.name, e.kingdom_id, e.park_id, ep.kingdom_id AS park_kingdom_id
+               FROM {$px}event_calendardetail d
+               JOIN {$px}event e ON e.event_id = d.event_id
+               LEFT JOIN {$px}park ep ON ep.park_id = e.park_id AND e.park_id > 0
+              WHERE e.status = 'published' AND d.event_start >= :f AND d.event_start < :t
+                AND ((e.park_id > 0 AND e.park_id IN (" . $in($parks) . "))
+                     OR (e.park_id = 0 AND e.kingdom_id IN (" . $in($kingdoms) . ")))
+              ORDER BY d.event_start, d.event_calendardetail_id
+              LIMIT " . self::LIMIT,
+            ['f' => $from, 't' => $to]
+        );
+        if ($rows === []) {
+            return [];
+        }
+        $linked = [];
+        $ids = $in(array_map(static fn (array $r): int => (int) $r['event_calendardetail_id'], $rows));
+        foreach ($this->rows(
+            "SELECT DISTINCT kingdom_id, park_id, event_calendardetail_id FROM {$px}imp_plan_item
+              WHERE event_calendardetail_id IN ({$ids})"
+        ) as $r) {
+            $linked[(int) $r['kingdom_id'] . ':' . (int) $r['park_id'] . ':' . (int) $r['event_calendardetail_id']] = true;
+        }
+        $out = [];
+        foreach ($rows as $r) {
+            $ep = (int) $r['park_id'];
+            $ek = $ep > 0 ? (int) ($r['park_kingdom_id'] ?? 0) : (int) $r['kingdom_id'];
+            $key = $ek . ':' . $ep;
+            $did = (int) $r['event_calendardetail_id'];
+            if (!isset($children[$key]) || isset($linked[$key . ':' . $did])) {
+                continue;
+            }
+            $out[] = [
+                'Token' => $children[$key]['token'],
+                'Name' => $children[$key]['name'],
+                'EventName' => (string) $r['name'],
+                'DetailId' => $did,
+                'Start' => (string) $r['event_start'],
+            ];
+            if (count($out) >= self::EVENT_NO_PLAN_MAX) {
+                break;
+            }
+        }
+        return $out;
+    }
+
+    /** The channel ids an item is on. @return list<int> */
+    private function itemChannelIds(int $itemId): array
+    {
+        return array_map(static fn (array $r): int => (int) $r['imp_plan_channel_id'], $this->rows(
+            'SELECT imp_plan_channel_id FROM ' . DB_PREFIX . 'imp_plan_item_channel WHERE imp_plan_item_id = :id ORDER BY imp_plan_channel_id',
+            ['id' => $itemId]
+        ));
     }
 
     // -----------------------------------------------------------------------

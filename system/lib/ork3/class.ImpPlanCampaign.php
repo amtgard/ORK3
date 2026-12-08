@@ -21,7 +21,9 @@ require_once __DIR__ . '/imp_plan_base.php';
  * refused with Conflict (Ruling A9). Every write is logged in
  * ork_imp_plan_log under entity 'campaign'.
  *
- * Not here yet: results (Task 77).
+ * results() (PL-S9) shows what the ORK already knows, as counts only:
+ * attendance at the linked events and first-time players at the scope,
+ * against the same range a year earlier.
  */
 class ImpPlanCampaign
 {
@@ -49,6 +51,8 @@ class ImpPlanCampaign
     private const NO_DATE = '1000-01-01';
     private const NO_DATETIME = '1000-01-01 00:00:00';
     private const DEFAULT_TIME = '18:00';
+    /** Seconds the first-timer counts stay in Ghettocache. */
+    private const RESULTS_CACHE_SECONDS = 1800;
 
     /** Per-call cache of exact-team answers. @var array<string, bool> */
     private array $exactTeam = [];
@@ -630,6 +634,74 @@ class ImpPlanCampaign
             ];
         }
         return $this->ok(['Bands' => $out]);
+    }
+
+    /**
+     * What the ORK saw (PL-S9), for anyone who may read the campaign (a role
+     * at its scope, or at an ancestor scope). Counts only, never people.
+     *
+     * Started is true once today (UTC) is after StartDate; before that every
+     * count is null and Through is ''. Through = the earlier of today and
+     * EndDate. Attendance: players signed in at the linked occurrences (one
+     * per player per occurrence); null when no event is linked.
+     * FirstTimers: players whose first-ever attendance row anywhere falls in
+     * [StartDate, Through] with a row at the scope in that range (park_id for
+     * a park, kingdom_id for a kingdom or principality); null for Amtgard.
+     * FirstTimersLastYear: the same for the range shifted back a year. The
+     * first-timer counts are cached for 1800 s (Ghettocache).
+     *
+     * @return array{Status:int, Error:string, Started?:bool, Attendance?:?int, FirstTimers?:?int, FirstTimersLastYear?:?int, Through?:string}
+     */
+    public function results(int $campaignId, ?string $nowUtc = null): array
+    {
+        $row = $campaignId > 0 ? $this->loadRow($campaignId) : null;
+        if ($row === null) {
+            return $this->fail('That campaign could not be found.');
+        }
+        [, $refusal] = $this->accessOf($row);
+        if ($refusal !== null) {
+            return $refusal;
+        }
+        $k = (int) $row['kingdom_id'];
+        $p = (int) $row['park_id'];
+        $start = (string) $row['start_date'];
+        $end = (string) $row['end_date'];
+        $today = substr($this->nowUtc($nowUtc), 0, 10);
+        if (!$this->validDate($start) || !$this->validDate($end) || $today <= $start) {
+            return $this->ok([
+                'Started' => false, 'Attendance' => null, 'FirstTimers' => null, 'FirstTimersLastYear' => null, 'Through' => '',
+            ]);
+        }
+        $through = $today < $end ? $today : $end;
+
+        $attendance = null;
+        $linked = $this->row(
+            'SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'imp_plan_campaign_event WHERE imp_plan_campaign_id = :id',
+            ['id' => $campaignId]
+        );
+        if ($linked !== null && (int) $linked['n'] > 0) {
+            $r = $this->row(
+                'SELECT COUNT(DISTINCT a.event_calendardetail_id, a.mundane_id) AS n
+                   FROM ' . DB_PREFIX . 'attendance a
+                   JOIN ' . DB_PREFIX . 'imp_plan_campaign_event ce ON ce.event_calendardetail_id = a.event_calendardetail_id
+                  WHERE ce.imp_plan_campaign_id = :id AND a.event_calendardetail_id > 0 AND a.mundane_id > 0',
+                ['id' => $campaignId]
+            );
+            $attendance = $r === null ? 0 : (int) $r['n'];
+        }
+
+        $first = null;
+        $firstLastYear = null;
+        if ($k > 0 || $p > 0) {
+            [$first, $firstLastYear] = $this->firstTimerCounts($k, $p, $start, $through);
+        }
+        return $this->ok([
+            'Started' => true,
+            'Attendance' => $attendance,
+            'FirstTimers' => $first,
+            'FirstTimersLastYear' => $firstLastYear,
+            'Through' => $through,
+        ]);
     }
 
     /**
@@ -1238,6 +1310,48 @@ class ImpPlanCampaign
         $ch->setActor($this->actor);
         $t = substr((string) ($ch->settings($k, $p)['Settings']['DefaultPostTime'] ?? ''), 0, 5);
         return $this->validTime($t) ? $t : self::DEFAULT_TIME;
+    }
+
+    /**
+     * First-time players at [k,p] in [$from, $to] and in the same range a
+     * year earlier, through Ghettocache. @return array{0:int, 1:int}
+     */
+    private function firstTimerCounts(int $k, int $p, string $from, string $to): array
+    {
+        $cache = isset(Ork3::$Lib->ghettocache) ? Ork3::$Lib->ghettocache : null;
+        $call = 'ImpPlanCampaign.results';
+        $key = $k . '.' . $p . '.' . $from . '.' . $to;
+        if ($cache !== null) {
+            $hit = $cache->get($call, $key, self::RESULTS_CACHE_SECONDS);
+            if (is_array($hit) && count($hit) === 2) {
+                return [(int) $hit[0], (int) $hit[1]];
+            }
+        }
+        $utc = new DateTimeZone('UTC');
+        $yearBack = static fn (string $d): string => (new DateTimeImmutable($d . ' 00:00:00', $utc))->modify('-1 year')->format('Y-m-d');
+        $out = [$this->firstTimers($k, $p, $from, $to), $this->firstTimers($k, $p, $yearBack($from), $yearBack($to))];
+        if ($cache !== null) {
+            $cache->cache($call, $key, $out);
+        }
+        return $out;
+    }
+
+    /**
+     * Players with an attendance row at [k,p] dated in [$from, $to] and no
+     * attendance row anywhere dated before $from: their first-ever sign-in.
+     */
+    private function firstTimers(int $k, int $p, string $from, string $to): int
+    {
+        $px = DB_PREFIX;
+        $where = $p > 0 ? 'a.park_id = :s' : 'a.kingdom_id = :s';
+        $r = $this->row(
+            "SELECT COUNT(DISTINCT a.mundane_id) AS n
+               FROM {$px}attendance a
+              WHERE {$where} AND a.date BETWEEN :f AND :t AND a.mundane_id > 0
+                AND NOT EXISTS (SELECT 1 FROM {$px}attendance b WHERE b.mundane_id = a.mundane_id AND b.date < :f2)",
+            ['s' => $p > 0 ? $p : $k, 'f' => $from, 't' => $to, 'f2' => $from]
+        );
+        return $r === null ? 0 : (int) $r['n'];
     }
 
     /** After the end, with neither a note nor a result saved. */
