@@ -135,6 +135,11 @@ final class ImpPlanHandoffTest extends TestCase
         $this->assertSame($img, $r['ReplaceAssetId']);
         $this->assertSame(9, $r['Remaining']);                                            // the replaced slot is free again
 
+        $pdf = $this->assetRow($this->post, 'pdf');
+        $notImage = $this->itemAs($this->memberY)->handoff($this->post, $this->K, $this->Y, $pdf);
+        $this->assertSame(0, $notImage['ReplaceAssetId']);                               // the studios replace images only
+        $this->assertSame(8, $notImage['Remaining']);
+
         $other = $this->itemAs($this->memberY)->create($this->K, $this->Y, ['Title' => 'Other', 'Date' => '2026-12-19'])['ItemId'];
         $foreign = $this->assetRow($other, 'image');
         $this->assertSame(0, $this->itemAs($this->memberY)->handoff($this->post, $this->K, $this->Y, $foreign)['ReplaceAssetId']);

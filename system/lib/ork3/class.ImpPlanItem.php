@@ -1176,7 +1176,8 @@ class ImpPlanItem
      * want it. Format: a print item's details.format ('' = the studio's
      * default). Remaining: image slots left (10 less the item's images; the
      * asset being replaced does not count). ReplaceAssetId: the given asset
-     * when it belongs to this item, else 0. BackRoute: the item card's route
+     * when it is one of this item's images, else 0 (the studios replace
+     * images only). BackRoute: the item card's route
      * (the model turns it into BackUrl).
      *
      * @return array{ItemId:int, Title:string, DateLabel:string, ChannelsLabel:string, Kind:string, Sizes:list<array{Key:string, Channels:list<string>}>, Format:string, EventId:int, EventDetailId:int, ReplaceAssetId:int, Remaining:int, BackRoute:string}|null
@@ -1233,7 +1234,7 @@ class ImpPlanItem
         $replace = 0;
         if ($replaceAssetId > 0) {
             $a = $this->row(
-                "SELECT imp_plan_asset_id FROM {$px}imp_plan_asset WHERE imp_plan_asset_id = :a AND imp_plan_item_id = :id",
+                "SELECT imp_plan_asset_id FROM {$px}imp_plan_asset WHERE imp_plan_asset_id = :a AND imp_plan_item_id = :id AND kind = 'image'",
                 ['a' => $replaceAssetId, 'id' => $itemId]
             );
             $replace = $a === null ? 0 : $replaceAssetId;
