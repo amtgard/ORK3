@@ -18,6 +18,7 @@ require_once __DIR__ . '/imp_page.php';
  *                                                a non-empty format wins even when it is not a key)
  *   from                                         'studio' (an Image Studio handoff is waiting), else ''
  *   plan, photo                                  also drive the shell's context chip (impContext)
+ *   plan, replace                                the Planner handoff ($PlanHandoff, Model_ImpPrint::print_plan)
  *
  * Both pages go through the shared ImpPage::impGate(). The controller holds
  * no rules: designs, events and photos are read by the page's script through
@@ -74,6 +75,10 @@ class Controller_ImpPrint extends Controller
             'Products' => ImpPrint::PRODUCTS,
             'Layouts'  => ImpPrint::LAYOUTS,
         ];
+        // The Planner's handoff object (spec §7.4 item 3): prefill and the
+        // attach buttons. The shell's chip above is for display only.
+        $planId = $this->queryInt('plan');
+        $this->data['PlanHandoff'] = $planId > 0 ? $this->ImpPrint->print_plan($planId, $k, $p, $this->queryInt('replace')) : null;
     }
 
     // -----------------------------------------------------------------------

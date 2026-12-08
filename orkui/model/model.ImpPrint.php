@@ -103,6 +103,34 @@ class Model_ImpPrint extends Model
     }
 
     // -----------------------------------------------------------------------
+    // The Planner handoff (spec §7.4 item 3)
+    // -----------------------------------------------------------------------
+
+    /**
+     * Model_ImpPlan::item_handoff() for a plan item opened in Print Studio at
+     * [k,p], or null: no item, the Planner is not shipped, the item is not
+     * attachable from here, or anything in the Planner fails (the studio
+     * still opens, without the attach buttons).
+     */
+    public function print_plan(int $planItemId, int $k, int $p, int $replaceAssetId = 0): ?array
+    {
+        if ($planItemId <= 0 || !ImpSuite::shipped('planner')) {
+            return null;
+        }
+        try {
+            if (!class_exists('Model_ImpPlan', false)) {
+                require_once __DIR__ . '/model.ImpPlan.php';
+            }
+            $plan = new Model_ImpPlan();
+            $plan->session = $this->session;
+            $h = $plan->item_handoff($planItemId, $k, $p, max(0, $replaceAssetId));
+            return is_array($h) ? $h : null;
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
+    // -----------------------------------------------------------------------
     // The lib singletons, handed the session user as actor before use
     // -----------------------------------------------------------------------
 

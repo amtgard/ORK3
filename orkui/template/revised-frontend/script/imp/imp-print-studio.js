@@ -29,8 +29,14 @@
  *    through ImpPrintExport.prepare(), then the printing instructions show.
  *
  *    window.ImpPrint = {doc(), setDoc(doc), layout(), save(), exportFile(out),
- *                       lastExport(), slot(), designId(), photoIds(), title()}
- *    for seam tasks.
+ *                       lastExport(), slot(), designId(), rev(), photoIds(), title()}
+ *    for seam tasks. rev() is the rev of the last save or load.
+ *
+ *    Opened for a plan item (ImpConfig.plan, imp-plan-link.js loaded): a new
+ *    design starts from SC.planPrefill(), and "Attach to plan" (a design
+ *    reference) and "Attach this PDF to the plan" (the last PDF, 5 MB or
+ *    less, while the flyer is unchanged since it was exported) go through
+ *    ImpPlanLink, enabled only while the flyer is saved.
  *    ImpShell.registerDirty('flyer', fn); ImpShell.emit('designsaved', {...}).
  */
 (function (root, factory) {
@@ -80,6 +86,35 @@
         var product = productKeys().indexOf(o.product) >= 0 ? o.product : '';
         if (!job) return { mode: 'chooser', job: '', product: '' };
         return { mode: 'job', job: job, product: product };
+    }
+
+    /**
+     * What a new design opened for a plan item starts with (spec §7.4 item 4):
+     * title, date, event and product from the Planner's handoff object
+     * (ImpConfig.plan) when it has them, else from the shell's chip context
+     * (ImpShell.context(), kind 'plan'); an event in the URL fills first.
+     * The handoff's Format wins over &format= (they agree when the Planner
+     * built the link). -> {title, date, eventId, detailId, product}; all
+     * empty / 0 without a plan.
+     */
+    function planPrefill(open, plan, chip) {
+        var o = isObj(open) ? open : {};
+        var h = isObj(plan) && posInt(plan.ItemId) ? plan : null;
+        var c = isObj(chip) && chip.kind === 'plan' ? chip : null;
+        var iso = function (v) { var s = str(v); return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : ''; };
+        var urlEvent = posInt(o.event);
+        var hEvent = h ? posInt(h.EventId) : 0;
+        var eventId = urlEvent || hEvent || (c ? posInt(c.eventId) : 0);
+        var detailId = urlEvent ? posInt(o.detail) : (hEvent ? posInt(h.EventDetailId) : 0);
+        var keys = productKeys();
+        var fmt = h && keys.indexOf(str(h.Format)) >= 0 ? str(h.Format) : '';
+        return {
+            title: (h ? str(h.Title).trim() : '') || (c ? str(c.title).trim() : ''),
+            date: (h ? iso(h.Date) : '') || (c ? iso(c.date) : ''),
+            eventId: eventId,
+            detailId: detailId,
+            product: fmt || (keys.indexOf(str(o.product)) >= 0 ? str(o.product) : '')
+        };
     }
 
     /** True when a brand has no colors of its own (or there is no brand). */
@@ -348,6 +383,7 @@
         PPI_LABELS: PPI_LABELS,
         draftKey: draftKey,
         pickStart: pickStart,
+        planPrefill: planPrefill,
         brandIsFloor: brandIsFloor,
         startLook: startLook,
         conflictText: conflictText,
@@ -382,6 +418,7 @@
     var C = root.ImpConfig || {};
     var P = C.print && typeof C.print === 'object' ? C.print : {};
     var OPEN = P.Open && typeof P.Open === 'object' ? P.Open : {};
+    var PRE = { title: '', date: '', eventId: 0, detailId: 0, product: '' };   // the plan prefill (boot)
 
     function $(id) { return document.getElementById(id); }
     function esc(s) {
@@ -531,6 +568,7 @@
         fontSync();
         redraw();
         if (!keepPanel) refreshPanel();
+        planSync();
     }
     function setDoc(doc, record) {
         var next = PC.normalizeDoc(doc);
@@ -1993,6 +2031,7 @@
     function syncSave() {
         els.save.disabled = saving;
         els.save.querySelector('span').textContent = S.design.id ? 'Save' : 'Save design';
+        planSync();
     }
     function save(nameIn, asCopy) {
         if (saving) return Promise.reject(new Error('A save is already running.'));
@@ -2168,7 +2207,8 @@
             els.chooser.removeAttribute('aria-busy');
             var doc = PC.newDoc(job, {
                 level: LEVEL, scope: SCOPE, photo: S.startPhoto || null, family: remembered(), product: product || '',
-                brand: BRAND, event: evented ? S.event : null, park: S.park
+                brand: BRAND, event: evented ? S.event : null, park: S.park,
+                title: PRE.title, date: PRE.date
             });
             // Ruling R51: an unbranded scope's first flyer is navy with Open Sans for both faces.
             var look = SC.startLook(BRAND);
@@ -2472,6 +2512,7 @@
         dl.saveHint.hidden = !isDirty();
         dl.done.hidden = false;
         Ex.exported(file, { designId: S.design.id });
+        if (file.kind === 'pdf') planOfferPdf(file);
         if (isSheet()) dl.done.scrollIntoView({ block: 'nearest', behavior: reduceMotion() ? 'auto' : 'smooth' });
     }
     function exportFailed(e) {
@@ -2604,6 +2645,92 @@
         dl.btn.disabled = false;
     }
 
+    // ---- attach to plan (spec §7.4 item 5; Ruling R43) ----
+    //
+    // Only when the page was opened for a plan item (ImpConfig.plan, read by
+    // ImpPlanLink). Attach only what was saved: both buttons are disabled,
+    // with "Save the design first.", while the flyer has unsaved changes or
+    // has never been saved; the server checks the design's rev again and
+    // records the design's own photos. The PDF offered is the last one
+    // downloaded or shared, and only while the flyer is still exactly what
+    // it was exported from: any edit hides it until the next export.
+
+    var PLAN_PDF_MAX = 5242880;   // 5 MB, the plan attachment ceiling
+    var PL = {
+        link: root.ImpPlanLink && typeof root.ImpPlanLink.active === 'function' && root.ImpPlanLink.active() ? root.ImpPlanLink : null,
+        btn: $('impp-plan-attach'), note: $('impp-plan-note'), done: $('impp-plan-done'),
+        pdfRow: $('impp-plan-pdf-row'), pdfBtn: $('impp-plan-pdf'), pdfNote: $('impp-plan-pdf-note'), pdfDone: $('impp-plan-pdf-done'),
+        pdf: null, busy: false
+    };
+    var planOn = !!(PL.link && PL.btn && PL.note && PL.done && PL.pdfRow && PL.pdfBtn && PL.pdfNote && PL.pdfDone);
+
+    function planSaved() {
+        if (!S.doc || !(S.design.id > 0) || !(S.design.rev > 0) || isDirty()) return false;
+        return !(Shell && typeof Shell.isDirty === 'function' && Shell.isDirty());
+    }
+    function planSync() {
+        if (!planOn) return;
+        var ok = planSaved();
+        PL.btn.disabled = !ok || PL.busy || saving;
+        PL.note.hidden = ok;
+        if (PL.pdf && (!S.doc || PL.pdf.json !== JSON.stringify(S.doc))) PL.pdf = null;
+        var f = PL.pdf;
+        PL.pdfRow.hidden = !f;
+        if (!f) { PL.pdfDone.hidden = true; return; }
+        var big = !(f.bytes > 0) || f.bytes > PLAN_PDF_MAX;
+        PL.pdfBtn.hidden = big;
+        PL.pdfBtn.disabled = big || !ok || PL.busy || saving;
+        PL.pdfNote.textContent = big ? 'This PDF is over 5 MB. Attach the design instead.' : 'Save the design first.';
+        PL.pdfNote.hidden = !big && ok;
+    }
+    function planOfferPdf(file) {
+        if (!planOn) return;
+        PL.pdf = file && file.blob && typeof file.json === 'string' ? file : null;
+        PL.pdfDone.hidden = true;
+        planSync();
+    }
+    function planFailed(el, e) {
+        el.textContent = (e && e.message) || "That didn't attach. Please try again.";
+        el.hidden = false;
+    }
+    function planRun(el, call) {
+        if (PL.busy) return;
+        if (!planSaved()) { planSync(); return; }
+        PL.busy = true;
+        el.hidden = true;
+        planSync();
+        var req;
+        try { req = Promise.resolve(call()); } catch (e) { req = Promise.reject(e); }
+        req.then(function (reply) {
+            PL.link.done(el, 1, !!(reply && reply.ready_ok === true));
+        }, function (e) {
+            planFailed(el, e);
+        }).then(function () {
+            PL.busy = false;
+            planSync();
+        });
+    }
+    if (planOn) {
+        PL.btn.addEventListener('click', function () {
+            planRun(PL.done, function () {
+                return PL.link.attachDesign({
+                    designId: S.design.id, rev: S.design.rev, label: root.ImpPrint.title(),
+                    photoIds: root.ImpPrint.photoIds(), formatKey: S.doc.product
+                });
+            });
+        });
+        PL.pdfBtn.addEventListener('click', function () {
+            var f = PL.pdf;
+            if (!f) { planSync(); return; }
+            planRun(PL.pdfDone, function () {
+                return PL.link.attach({
+                    blob: f.blob, kind: 'pdf', origin: 'print', designId: S.design.id, rev: S.design.rev,
+                    photoIds: root.ImpPrint.photoIds(), filename: f.name
+                });
+            });
+        });
+    }
+
     // ---- for other modules' scripts (seam tasks) ----
 
     root.ImpPrint = {
@@ -2615,6 +2742,7 @@
         lastExport: function () { return DL.last; },
         slot: function () { return dl.actions; },
         designId: function () { return S.design.id; },
+        rev: function () { return S.design.rev; },
         photoIds: function () { return S.doc ? S.doc.photos.map(function (p) { return p.id; }) : []; },
         title: function () { return S.doc ? (S.doc.text.title.trim() || S.design.name || SC.defaultName(S.doc, today())) : ''; }
     };
@@ -2633,6 +2761,13 @@
     root.addEventListener('resize', onResize);
 
     (function boot() {
+        // Opened for a plan item: the handoff (else the chip) fills a new
+        // design's title, date, event and size; an event in the URL first.
+        if (!int(OPEN.design) && !int(OPEN.template)) {
+            PRE = SC.planPrefill(OPEN, isObj(C.plan) ? C.plan : null, Shell && Shell.context ? Shell.context() : null);
+            if (PRE.eventId) { OPEN.event = PRE.eventId; OPEN.detail = PRE.detailId; }
+            if (PRE.product) OPEN.product = PRE.product;
+        }
         var start = SC.pickStart(OPEN, BRAND);
         var h = OPEN.from === 'studio' ? readHandoff() : null;
         var p;

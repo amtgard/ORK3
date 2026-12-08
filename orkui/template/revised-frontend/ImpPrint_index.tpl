@@ -30,10 +30,16 @@
  * are read by the script through ImpPrintAjax.
  *
  * window.ImpConfig = {uir, csrf, scope, scopeName, role, print: $Print,
- * plan: null, fontsUrl, phoenix, uploadUrl, designsUrl}; every JSON emission
+ * plan: $PlanHandoff or null, fontsUrl, phoenix, uploadUrl, designsUrl}; every JSON emission
  * is script-safe (JSON_HEX_TAG, invalid UTF-8 substituted). The brand is
  * window.ImpBrand (the header's partial); ImpBrandCore always reaches the
  * page: from that partial, or loaded here when $ImpBrand is not an array.
+ *
+ * Opened for a plan item ($PlanHandoff is an array, spec §7.4): imp-plan-link.js
+ * loads before the studio script, "Attach to plan" (#impp-plan) sits under
+ * Save and Download, and "Attach this PDF to the plan" (#impp-plan-pdf-row)
+ * in the download sheet's done panel. The script enables them only while the
+ * design is saved ("Save the design first." otherwise).
  *
  * Print places library photos, so the no-minors line shows ($impShowRule).
  */
@@ -59,6 +65,9 @@ $ppPrint = is_array($Print ?? null) ? $Print : [];
 $ppPhoenix = defined('HTTP_ASSETS') ? (string) parse_url(HTTP_ASSETS . 'images/clippy_large.png', PHP_URL_PATH) : '';
 $ppDesigns = is_file(__DIR__ . '/ImpPrint_designs.tpl') ? UIR . 'ImpPrint/designs/' . $ppToken : '';
 $ppUpload = UIR . 'Imp/upload/' . $ppToken;
+// The Planner's handoff (Model_ImpPrint::print_plan): an array only when the
+// page was opened for a plan item this viewer can attach to.
+$ppPlan = is_array($PlanHandoff ?? null) ? $PlanHandoff : null;
 
 $ppConfig = [
     'uir' => UIR,
@@ -67,7 +76,7 @@ $ppConfig = [
     'scopeName' => (string) ($ppScope['name'] ?? ''),
     'role' => $ppRole,
     'print' => $ppPrint,
-    'plan' => null,
+    'plan' => $ppPlan,
     'fontsUrl' => HTTP_TEMPLATE . 'revised-frontend/style/fonts/',
     'phoenix' => $ppPhoenix,
     'uploadUrl' => $ppUpload,
@@ -285,6 +294,13 @@ $ppTools = [
                                 <span>Save this design so the next officer can find it.</span>
                                 <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm" id="impp-dl-save"><i class="fas fa-floppy-disk" aria-hidden="true"></i><span>Save</span></button>
                             </p>
+<?php if ($ppPlan !== null): ?>
+                            <div class="impp-plan impp-plan-pdf-row" id="impp-plan-pdf-row" role="group" aria-label="Attach this PDF to the plan" hidden>
+                                <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm" id="impp-plan-pdf" disabled><i class="fas fa-paperclip" aria-hidden="true"></i><span>Attach this PDF to the plan</span></button>
+                                <p class="impp-save-status impp-plan-note" id="impp-plan-pdf-note">Save the design first.</p>
+                                <p class="impp-save-status impp-plan-done" id="impp-plan-pdf-done" role="status" aria-live="polite" hidden></p>
+                            </div>
+<?php endif; ?>
                             <div class="impp-export-actions" id="impp-export-actions"></div>
                         </div>
                     </section>
@@ -299,6 +315,13 @@ $ppTools = [
                     <button type="button" class="imp-btn imp-btn-primary" id="impp-save"><i class="fas fa-floppy-disk" aria-hidden="true"></i><span>Save</span></button>
                     <button type="button" class="imp-btn imp-btn-secondary" id="impp-download" disabled aria-expanded="false" aria-controls="impp-dl" data-tip="A print-ready PDF, or a 300 dpi PNG"><i class="fas fa-download" aria-hidden="true"></i><span>Download</span></button>
                     <p class="impp-save-status" id="impp-save-status" role="status" aria-live="polite"></p>
+<?php if ($ppPlan !== null): ?>
+                    <div class="impp-plan" id="impp-plan" role="group" aria-label="Attach to plan">
+                        <button type="button" class="imp-btn imp-btn-secondary" id="impp-plan-attach" disabled><i class="fas fa-paperclip" aria-hidden="true"></i><span>Attach to plan</span></button>
+                        <p class="impp-save-status impp-plan-note" id="impp-plan-note">Save the design first.</p>
+                        <p class="impp-save-status impp-plan-done" id="impp-plan-done" role="status" aria-live="polite" hidden></p>
+                    </div>
+<?php endif; ?>
                 </div>
             </aside>
         </div>
@@ -320,4 +343,7 @@ $ppTools = [
 <script src="<?= $ppH($ppJs('imp/imp-print-paint.js')) ?>"></script>
 <script src="<?= $ppH($ppJs('imp/imp-print-export.js')) ?>"></script>
 <script src="<?= $ppH($ppJs('imp/imp-handoff.js')) ?>"></script>
+<?php if ($ppPlan !== null) : ?>
+<script src="<?= $ppH($ppJs('imp/imp-plan-link.js')) ?>"></script>
+<?php endif; ?>
 <script src="<?= $ppH($ppJs('imp/imp-print-studio.js')) ?>"></script>
