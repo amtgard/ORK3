@@ -160,6 +160,7 @@ html[data-theme="dark"] .imp-suite-nav {
 }
 html[data-theme="dark"] .imp-suite-toggle { background: none; color: var(--ork-text); }
 .imp-suite-toggle:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: -2px; }
+html[data-theme="dark"] .imp-suite-toggle:focus-visible { outline-color: var(--imp-focus); }
 .imp-suite-toggle i { font-size: 13px; opacity: 0.8; }
 .imp-suite-toggle .imp-suite-toggle-caret { margin-left: auto; transition: transform 0.15s; }
 .imp-suite-toggle[aria-expanded="true"] .imp-suite-toggle-caret { transform: rotate(180deg); }
@@ -191,6 +192,7 @@ html[data-theme="dark"] .imp-suite-toggle { background: none; color: var(--ork-t
 }
 .imp-suite-link i { font-size: 12px; opacity: 0.8; }
 .imp-suite-link:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: -2px; }
+html[data-theme="dark"] .imp-suite-link:focus-visible { outline-color: var(--imp-focus); }
 #theme_container .imp-suite-link:hover { background: var(--ork-surface-hover); text-decoration: none; }
 #theme_container .imp-suite-link[aria-current="page"] { border-bottom-color: var(--imp-accent-text); }
 html[data-theme="dark"] #theme_container .imp-suite-link:hover { background: var(--ork-surface-hover); }
@@ -218,7 +220,7 @@ html[data-theme="dark"] .imp-subnav { background: var(--ork-card-bg); border-col
     align-items: center;
     justify-content: center;
     gap: 6px;
-    min-height: 36px;
+    min-height: 44px;   /* touch target at every width (tablets too) */
     padding: 0 14px;
     border: 1px solid var(--ork-input-border);
     border-radius: 999px;
@@ -230,6 +232,7 @@ html[data-theme="dark"] .imp-subnav { background: var(--ork-card-bg); border-col
 }
 .imp-sub-link i { font-size: 12px; opacity: 0.8; }
 .imp-sub-link:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: 2px; }
+html[data-theme="dark"] .imp-sub-link:focus-visible { outline-color: var(--imp-focus); }
 html #theme_container a.imp-sub-link,
 html[data-theme] #theme_container a.imp-sub-link {
     color: var(--ork-text-secondary);
@@ -297,6 +300,7 @@ html[data-theme="dark"] #imp-context.imp-context-chip {
     white-space: nowrap;
 }
 .imp-chip-back:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: 2px; }
+html[data-theme="dark"] .imp-chip-back:focus-visible { outline-color: var(--imp-focus); }
 html #theme_container a.imp-chip-back,
 html[data-theme] #theme_container a.imp-chip-back { color: var(--imp-accent-text); text-decoration: underline; }
 
@@ -340,6 +344,7 @@ html[data-theme="dark"] .imp-leave {
     font-weight: 600;
     color: var(--ork-text);
 }
+html[data-theme="dark"] .imp-root .imp-leave p { color: var(--ork-text); }
 .imp-leave-actions { display: flex; gap: 8px; }
 .imp-leave .imp-btn { min-height: 44px; }
 
@@ -347,6 +352,7 @@ html[data-theme="dark"] .imp-leave {
 .imp-row-focus > td { background: var(--ork-badge-blue-bg); }
 html[data-theme="dark"] .imp-row-focus > td { background: var(--ork-badge-blue-bg); }
 .imp-row-focus { outline: 2px solid var(--imp-focus); outline-offset: -2px; }
+html[data-theme="dark"] .imp-row-focus { outline-color: var(--imp-focus); }
 
 /* Help sheet foot: the release link and the overview button share a row. */
 .imp-help-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; }

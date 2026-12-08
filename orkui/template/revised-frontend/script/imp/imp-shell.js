@@ -22,10 +22,42 @@
  *
  * Behaviour: the suite nav disclosure (phones), the leave guard on
  * a[data-imp-guard] and on the "Working for" switcher, and the Help sheet
- * (one cached reply per topic). No native dialogs and no beforeunload.
+ * (one cached reply per topic, one request in flight per topic). No native
+ * dialogs and no beforeunload.
+ *
+ * The leave guard never trusts aria-current: the current module's nav item
+ * links to the module's landing route, not to the URL in view (the Upload
+ * page under Photo Library, Image Studio opened with &plan=), and even a link
+ * to the exact URL in view reloads the page. While the page is dirty, the
+ * only same-tab link let through without asking is one that stays in the
+ * loaded document (a #fragment of this very URL): see staysInPage.
+ *
+ * Under node the file exports {staysInPage} for tests/js and does nothing else.
  */
 (function (root) {
     'use strict';
+
+    /**
+     * True only when following href from pageHref moves within the loaded
+     * document: the same URL (path and query) with a #fragment, which never
+     * unloads the page. Every other link (another page, the same module's
+     * landing route, the same URL without a fragment) reloads and is guarded.
+     */
+    function staysInPage(href, pageHref) {
+        if (typeof URL !== 'function') return false;
+        try {
+            var to = new URL(String(href == null ? '' : href), String(pageHref));
+            var here = new URL(String(pageHref));
+            if (!to.hash) return false;
+            to.hash = '';
+            here.hash = '';
+            return to.href === here.href;
+        } catch (e) {
+            return false;
+        }
+    }
+
+    if (typeof module === 'object' && module.exports) module.exports = { staysInPage: staysInPage };
 
     var doc = root.document;
     var Core = root.ImpShellCore;
@@ -46,7 +78,7 @@
 
     var D = readData();
     var scope = D.scope || { token: '', name: '', role: 'member', isAdmin: false };
-    var module = D.module || { key: 'home', label: 'Marketing' };
+    var shellModule = D.module || { key: 'home', label: 'Marketing' };
     var urls = D.urls || {};
     var help = D.help || { doc: 'imp', title: '', release: true };
     var ctx = D.context && typeof D.context === 'object' ? D.context : null;
@@ -64,18 +96,32 @@
     var stayBtn = byId('imp-leave-stay');
     var goBtn = byId('imp-leave-go');
     var asking = null;      // {resolve, focusBack} while the bar is up
-    var leaving = false;    // Leave was chosen: never guard again on this page
+    var leaving = false;    // Leave was just chosen and the page is unloading
+    var leavingTimer = 0;
 
     function navigate(url) {
         if (!url) return;
-        leaving = true;
         root.location.assign(url);
     }
+
+    // Leave was chosen: don't ask again while the page unloads. If it never
+    // unloads (a download, a blocked navigation) or comes back from the
+    // back-forward cache, the guard is armed again.
+    function markLeaving() {
+        leaving = true;
+        root.clearTimeout(leavingTimer);
+        leavingTimer = root.setTimeout(function () { leaving = false; }, 2000);
+    }
+    root.addEventListener('pageshow', function () {
+        root.clearTimeout(leavingTimer);
+        leaving = false;
+    });
 
     function settle(ok) {
         var a = asking;
         if (!a) return;
         asking = null;
+        if (ok) markLeaving();
         if (bar) bar.hidden = true;
         if (!ok && a.focusBack && typeof a.focusBack.focus === 'function') a.focusBack.focus();
         a.resolve(ok);
@@ -89,7 +135,7 @@
         if (asking) settle(false);
         return new Promise(function (resolve) {
             asking = { resolve: resolve, focusBack: focusBack || null };
-            barText.textContent = Core.leaveText(module.label, dirty.thing());
+            barText.textContent = Core.leaveText(shellModule.label, dirty.thing());
             bar.hidden = false;
             stayBtn.focus();
         });
@@ -107,7 +153,8 @@
             href: a.getAttribute('href'),
             target: a.getAttribute('target'),
             download: a.hasAttribute('download') ? a.getAttribute('download') : undefined,
-            current: a.getAttribute('aria-current') === 'page'
+            // Never aria-current: see the header note and staysInPage.
+            current: staysInPage(a.getAttribute('href'), root.location.href)
         };
         if (!Core.shouldGuard(link) || !dirty.isDirty()) return;
         e.preventDefault();
@@ -167,6 +214,7 @@
     var helpRelease = byId('imp-help-release');
     var helpOverview = byId('imp-help-overview');
     var helpCache = {};     // requested topic -> {html, key, title, release}
+    var helpPending = {};   // requested topic -> true while its request is in flight
     var helpWant = '';      // the topic the sheet is showing or loading
     var helpOpener = null;
 
@@ -195,6 +243,9 @@
             return;
         }
         helpMsg('Loading the guide…', false);
+        // Reopened before the first reply: that reply renders, no second request.
+        if (helpPending[key]) return;
+        helpPending[key] = true;
         root.fetch((D.uir || '') + 'ImpAjax/help', {
             method: 'POST',
             credentials: 'same-origin',
@@ -205,6 +256,7 @@
             },
             body: 'Doc=' + encodeURIComponent(key)
         }).then(function (r) { return r.json(); }).then(function (d) {
+            helpPending[key] = false;
             if (d && d.status === 0) {
                 helpCache[key] = { html: d.html, key: d.key, title: d.title, release: !!d.release };
                 if (helpWant === key) helpRender(helpCache[key]);
@@ -214,6 +266,7 @@
             helpMsg(d && d.status === 5 ? 'You’ve been signed out — reload the page to sign in again.'
                 : ((d && d.error) || 'Couldn’t load the guide. Try again.'), true);
         }).catch(function () {
+            helpPending[key] = false;
             if (helpWant === key) helpMsg('Couldn’t load the guide. Check your connection and try again.', true);
         });
     }
@@ -305,7 +358,7 @@
 
     root.ImpShell = {
         scope: scope,
-        module: module,
+        module: shellModule,
         page: String(D.page || ''),
         config: function () {
             return {
@@ -344,4 +397,4 @@
         emit: bus.emit,
         openHelp: openHelp
     };
-})(window);
+})(typeof window !== 'undefined' ? window : this);
