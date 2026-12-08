@@ -1,0 +1,368 @@
+<?php
+
+declare(strict_types=1);
+
+use PHPUnit\Framework\TestCase;
+
+/**
+ * The Planner item page (Task 65): ImpPlan_item.tpl, the item card edited in
+ * place and the post-now kit. Rendered from fixture data shaped as
+ * Controller_ImpPlan::item sets it (ImpPlanItem::get rows, the scope's
+ * channels, people and campaigns); no database.
+ */
+final class ImpPlanItemTplTest extends TestCase
+{
+    use ImpTplRender;
+
+    private const EVIL = "</script><b>X\xC3\x28";
+
+    // -----------------------------------------------------------------------
+    // Fixture data
+    // -----------------------------------------------------------------------
+
+    /** The shell data ImpPage::impGate() sets for $role at park 12. */
+    private function shellData(string $role): array
+    {
+        $urls = ['home' => 'Imp/home/p12', 'library' => 'Imp/index/p12', 'planner' => 'ImpPlan/index/p12'];
+        $nav = [];
+        foreach ($urls as $key => $route) {
+            $nav[] = ['key' => $key, 'label' => ucfirst($key), 'icon' => 'fa-house', 'route' => $route, 'current' => $key === 'planner', 'count' => 0];
+        }
+        return [
+            'ImpScope' => ['kingdom_id' => 7, 'park_id' => 12, 'token' => 'p12', 'name' => 'Marsh Park', 'enabled' => true],
+            'ImpRole' => $role,
+            'ImpIsAdmin' => false,
+            'ImpShell' => [
+                'Module' => ['key' => 'planner', 'label' => 'Planner', 'title' => 'Marketing Planner', 'icon' => 'fa-calendar-days'],
+                'Page' => 'plan', 'PageTitle' => 'Planner · Marketing', 'Nav' => $nav,
+                'Subnav' => [
+                    ['key' => 'plan', 'label' => 'Plan', 'icon' => 'fa-calendar-days', 'route' => 'ImpPlan/index/p12', 'current' => true, 'count' => 0],
+                    ['key' => 'campaigns', 'label' => 'Campaigns', 'icon' => 'fa-bullhorn', 'route' => 'ImpPlan/campaigns/p12', 'current' => false, 'count' => 0],
+                ],
+                'Scopes' => [], 'Pending' => null, 'HelpDoc' => 'planner', 'HelpTitle' => 'How the Planner works', 'HelpRelease' => true,
+                'ShowRule' => false, 'Urls' => $urls,
+            ],
+            'ImpScopes' => [],
+            'ImpPending' => null,
+            'ImpContext' => null,
+            'ImpCsrf' => 'csrf-token-x',
+            'ImpBrand' => null,
+        ];
+    }
+
+    /** One item channel row as ImpPlanItem::shapeItem() builds it. */
+    private function itemChannel(int $id, string $name, string $platform, string $state = 'pending', array $over = []): array
+    {
+        return $over + [
+            'ChannelId' => $id, 'Name' => $name, 'Platform' => $platform, 'Icon' => 'fab fa-instagram',
+            'OpenUrl' => 'https://www.instagram.com/marshpark', 'DefaultSize' => 'ig_portrait', 'NeedsImage' => true, 'Active' => true,
+            'CaptionOverride' => '', 'State' => $state, 'PostedBy' => 0, 'PostedByPersona' => '', 'PostedAt' => '', 'PostUrl' => '',
+        ];
+    }
+
+    /** One attachment row as ImpPlanAsset::forItem() builds it. */
+    private function asset(int $id, array $over = []): array
+    {
+        return $over + [
+            'AssetId' => $id, 'Kind' => 'image', 'Origin' => 'studio', 'SizeKey' => 'ig_portrait', 'Width' => 1080, 'Height' => 1350,
+            'Bytes' => 204800, 'AltText' => 'Two fighters cross swords', 'CreditLine' => '', 'RefId' => 0, 'RefLabel' => '',
+            'Blocked' => false, 'Gone' => false,
+        ];
+    }
+
+    /** An Item as ImpPlanItem::get() returns it: a social post at park 12; $over replaces keys. */
+    private function item(array $over = []): array
+    {
+        return $over + [
+            'ItemId' => 501, 'Token' => 'p12', 'ScopeName' => 'Marsh Park', 'KingdomId' => 7, 'ParkId' => 12,
+            'Type' => 'social', 'Title' => 'Park day this Saturday', 'Status' => 'draft', 'Locked' => false,
+            'Date' => '2026-12-12', 'HasTime' => true, 'Time' => '19:00', 'Tz' => 'America/Chicago',
+            'DueUtc' => '2026-12-13 01:00:00', 'OverdueUtc' => '2026-12-13 01:00:00', 'PastDue' => false,
+            'Caption' => 'Come fight with us at Marsh Park!', 'Notes' => 'Ask Fen for the photo.', 'Details' => [],
+            'ImageElsewhere' => false, 'ReadyProblems' => [], 'AssigneeId' => 0, 'AssigneePersona' => '', 'AssigneeLost' => false,
+            'CampaignId' => 0, 'CampaignName' => '', 'CampaignColor' => '', 'CampaignHashtags' => [],
+            'EventId' => 0, 'EventDetailId' => 0, 'AnchorDate' => '', 'AnchorOffsetDays' => 0, 'AnchorName' => '', 'TemplateKey' => '',
+            'Event' => null, 'FollowupDate' => '', 'FollowupDone' => false, 'Private' => false, 'AskShare' => false, 'AskShareNote' => '',
+            'ShareStats' => null, 'SourceItemId' => 0, 'SourceName' => '', 'SeriesId' => 0, 'OkRequestedBy' => 0, 'ApprovedBy' => 0,
+            'ApprovedByPersona' => '', 'ApprovedAt' => '', 'SendbackNote' => '', 'Version' => 3,
+            'CreatedBy' => 41, 'CreatedByPersona' => 'Lady Fen', 'CreatedAt' => '2026-12-01 10:00:00',
+            'UpdatedBy' => 41, 'UpdatedByPersona' => 'Lady Fen', 'UpdatedAt' => '2026-12-02 10:00:00',
+            'Channels' => [$this->itemChannel(7, 'Park Instagram', 'instagram')],
+            'Assets' => [],
+            'Kit' => [],
+        ];
+    }
+
+    private function readyPost(): array
+    {
+        return $this->item(['Status' => 'ready', 'Assets' => [$this->asset(61)]]);
+    }
+
+    /** The data Controller_ImpPlan::item hands the template. */
+    private function itemData(string $role, ?array $item, array $over = []): array
+    {
+        $p = 'index.php?Route=';
+        return $over + $this->shellData($role) + [
+            'Item' => $item,
+            'ItemAccess' => 'edit',
+            'CanDelete' => true,
+            'NewDefaults' => $item === null ? ['Date' => '2026-12-12', 'Type' => '', 'EventDetailId' => 0, 'CampaignId' => 0] : null,
+            'OpenKit' => false,
+            'Channels' => [
+                ['ChannelId' => 7, 'Name' => 'Park Instagram', 'Platform' => 'instagram', 'PlatformLabel' => 'Instagram', 'Icon' => 'fab fa-instagram',
+                    'Link' => '@marshpark', 'OpenUrl' => 'https://www.instagram.com/marshpark', 'DefaultSize' => 'ig_portrait', 'CadencePerWeek' => 0,
+                    'Active' => true, 'SortOrder' => 0, 'NeedsImage' => true, 'InUse' => true],
+                ['ChannelId' => 8, 'Name' => 'Park Discord', 'Platform' => 'discord', 'PlatformLabel' => 'Discord', 'Icon' => 'fab fa-discord',
+                    'Link' => '', 'OpenUrl' => '', 'DefaultSize' => 'landscape', 'CadencePerWeek' => 0,
+                    'Active' => true, 'SortOrder' => 1, 'NeedsImage' => false, 'InUse' => false],
+            ],
+            'People' => [['MundaneId' => 41, 'Persona' => 'Lady Fen', 'Role' => 'member'], ['MundaneId' => 42, 'Persona' => 'Sir Reed', 'Role' => 'manager']],
+            'Campaigns' => [['CampaignId' => 3, 'Name' => 'Spring recruitment', 'Color' => '#2a5d3c']],
+            'Settings' => ['DefaultPostTime' => '18:00', 'NeedsOk' => false, 'OnboardingDismissed' => false],
+            'EventFacts' => null,
+            'KitPicker' => [],
+            'IsManager' => $role === 'manager',
+            'impShowRule' => true,
+            'StudioUrl' => $item !== null ? $p . 'Imp/studio/p12&plan=' . $item['ItemId'] . '&size=ig_portrait' : '',
+            'PrintUrl' => $item !== null ? $p . 'ImpPrint/index/p12&plan=' . $item['ItemId'] . '&format=' : '',
+            'PressUrl' => $item !== null ? $p . 'ImpPress/edit/p12&new=release&date=2026-12-12&plan=' . $item['ItemId'] : '',
+        ];
+    }
+
+    /** window.ImpConfig, decoded; fails when it is missing or not valid JSON. */
+    private function config(string $html): array
+    {
+        $this->assertSame(1, preg_match('#<script>window\.ImpConfig = (.*?);</script>#s', $html, $m), 'window.ImpConfig is printed once');
+        return json_decode($m[1], true, 512, JSON_THROW_ON_ERROR);
+    }
+
+    /** The opening tag of the element with id $id. */
+    private function openTag(string $html, string $id): string
+    {
+        $this->assertSame(1, preg_match('#<[a-z]+[^>]*\bid="' . preg_quote($id, '#') . '"[^>]*>#', $html, $m), "#{$id} is rendered");
+        return $m[0];
+    }
+
+    // -----------------------------------------------------------------------
+    // The page frame and the kit
+    // -----------------------------------------------------------------------
+
+    public function testItemPageShowsTheNoMinorsLineAndTheKitFirstWhenReady(): void
+    {
+        $html = $this->impRender('ImpPlan_item.tpl', $this->itemData('member', $this->readyPost()));
+        $this->assertStringContainsString('Photos may never show anyone under 18.', $html);
+        $this->assertLessThan(strpos($html, 'id="imp-plan-card"'), strpos($html, 'id="imp-plan-kit"'));
+        $this->assertStringNotContainsString(' hidden', $this->openTag($html, 'imp-plan-kit'));
+        $this->assertStringContainsString('Ready to post', $html);
+    }
+
+    public function testTheKitWaitsBehindPostNowOnADraftAndOpensFirstWithKitInTheUrl(): void
+    {
+        $draft = $this->item(['Assets' => [$this->asset(61)]]);
+        $html = $this->impRender('ImpPlan_item.tpl', $this->itemData('member', $draft));
+        $this->assertStringContainsString(' hidden', $this->openTag($html, 'imp-plan-kit'));
+
+        $html = $this->impRender('ImpPlan_item.tpl', $this->itemData('member', $draft, ['OpenKit' => true]));
+        $this->assertStringNotContainsString(' hidden', $this->openTag($html, 'imp-plan-kit'));
+        $this->assertTrue($this->config($html)['planner']['openKit']);
+    }
+
+    public function testPostNowIsOfferedOnADraftItemThatHasAnImage(): void
+    {
+        $html = $this->impRender('ImpPlan_item.tpl', $this->itemData('member', $this->item(['Assets' => [$this->asset(61)]])));
+        $this->assertStringContainsString('id="imp-plan-postnow"', $html);
+        $this->assertStringNotContainsString(' hidden', $this->openTag($html, 'imp-plan-postnow'));
+        $this->assertStringContainsString('Post now', $html);
+
+        $elsewhere = $this->impRender('ImpPlan_item.tpl', $this->itemData('member', $this->item(['ImageElsewhere' => true])));
+        $this->assertStringNotContainsString(' hidden', $this->openTag($elsewhere, 'imp-plan-postnow'));
+
+        $none = $this->impRender('ImpPlan_item.tpl', $this->itemData('member', $this->item()));
+        $this->assertStringContainsString(' hidden', $this->openTag($none, 'imp-plan-postnow'));
+
+        $blocked = $this->impRender('ImpPlan_item.tpl', $this->itemData('member', $this->item(['Assets' => [$this->asset(61, ['Blocked' => true])]])));
+        $this->assertStringContainsString(' hidden', $this->openTag($blocked, 'imp-plan-postnow'));
+    }
+
+    public function testANewItemHasNoKitAndNoPostNow(): void
+    {
+        $html = $this->impRender('ImpPlan_item.tpl', $this->itemData('member', null));
+        $this->assertStringNotContainsString('id="imp-plan-kit"', $html);
+        $this->assertStringNotContainsString('id="imp-plan-postnow"', $html);
+        $this->assertStringContainsString('id="imp-plan-card"', $html);
+        $this->assertStringContainsString('Save the post first', $html);
+        $c = $this->config($html)['planner'];
+        $this->assertNull($c['item']);
+        $this->assertSame('2026-12-12', $c['newDefaults']['Date']);
+    }
+
+    // -----------------------------------------------------------------------
+    // Access
+    // -----------------------------------------------------------------------
+
+    public function testReadAccessRendersNoControls(): void
+    {
+        $item = $this->item(['Token' => 'k7', 'ScopeName' => 'Kingdom of the Wetlands', 'KingdomId' => 7, 'ParkId' => 0, 'Assets' => [$this->asset(61)]]);
+        $html = $this->impRender('ImpPlan_item.tpl', $this->itemData('member', $item, [
+            'ItemAccess' => 'read', 'CanDelete' => false, 'StudioUrl' => '', 'PrintUrl' => '', 'PressUrl' => '',
+        ]));
+        $card = substr($html, (int) strpos($html, 'id="imp-plan-item"'));
+        $this->assertStringNotContainsString('>Save<', $card);
+        $this->assertStringNotContainsString('data-act="save"', $card);
+        $this->assertStringNotContainsString('id="imp-plan-status-control"', $card);
+        $this->assertStringNotContainsString('id="imp-plan-postnow"', $card);
+        $this->assertStringNotContainsString('id="imp-plan-kit"', $card);
+        $this->assertStringNotContainsString('<textarea', $card);
+        $this->assertStringNotContainsString('data-act="delete"', $card);
+        $this->assertStringNotContainsString('>Replace<', $card);
+        $this->assertMatchesRegularExpression('#class="[^"]*impl-item-group[^"]*"[^>]*>.*Kingdom of the Wetlands#s', $card);
+        $this->assertStringContainsString('Come fight with us at Marsh Park!', $card);
+        $this->assertSame('read', $this->config($html)['planner']['access']);
+    }
+
+    public function testEditAccessHasSaveStatusAndDeleteBehindAnInPageConfirm(): void
+    {
+        $html = $this->impRender('ImpPlan_item.tpl', $this->itemData('member', $this->item()));
+        $this->assertStringContainsString('data-act="save"', $html);
+        $this->assertStringContainsString('id="imp-plan-status-control"', $html);
+        $this->assertStringContainsString('data-act="delete"', $html);
+        $this->assertStringContainsString("Delete this item? It's removed from the plan; this can't be undone.", $html);
+        $this->assertStringContainsString(' hidden', $this->openTag($html, 'imp-plan-confirm-delete'));
+
+        $noDelete = $this->impRender('ImpPlan_item.tpl', $this->itemData('member', $this->item(), ['CanDelete' => false]));
+        $this->assertStringNotContainsString('data-act="delete"', $noDelete);
+        $this->assertStringNotContainsString('id="imp-plan-confirm-delete"', $noDelete);
+    }
+
+    public function testALockedItemIsReadOnlyBehindEditAnyway(): void
+    {
+        $html = $this->impRender('ImpPlan_item.tpl', $this->itemData('member', $this->item(['Status' => 'posted', 'Locked' => true]), [
+            'StudioUrl' => '', 'PrintUrl' => '', 'PressUrl' => '',
+        ]));
+        $this->assertStringContainsString('data-act="unlock"', $html);
+        $this->assertStringContainsString('Edit anyway', $html);
+        $this->assertMatchesRegularExpression('#<textarea[^>]*id="imp-plan-caption"[^>]*\bdisabled\b#', $html);
+    }
+
+    // -----------------------------------------------------------------------
+    // Studio links and attachments
+    // -----------------------------------------------------------------------
+
+    public function testStudioLinksAreAbsentWhenTheirUrlIsEmpty(): void
+    {
+        $print = $this->item(['ItemId' => 502, 'Type' => 'print', 'Status' => 'todo', 'Channels' => [], 'Details' => ['quantity' => 50, 'places' => 'Game stores']]);
+        $with = $this->impRender('ImpPlan_item.tpl', $this->itemData('member', $print));
+        $this->assertStringContainsString('Make the flyer', $with);
+        $this->assertStringContainsString('ImpPrint/index/p12&amp;plan=502', $with);
+
+        $without = $this->impRender('ImpPlan_item.tpl', $this->itemData('member', $print, ['PrintUrl' => '']));
+        $this->assertStringNotContainsString('Make the flyer', $without);
+
+        $social = $this->impRender('ImpPlan_item.tpl', $this->itemData('member', $this->item(), ['StudioUrl' => '']));
+        $this->assertStringNotContainsString('Make the image', $social);
+        $socialWith = $this->impRender('ImpPlan_item.tpl', $this->itemData('member', $this->item()));
+        $this->assertStringContainsString('Make the image', $socialWith);
+        $this->assertStringContainsString('Image ready elsewhere', $socialWith);
+    }
+
+    public function testImagesShowBySizeWithDownloadReplaceAndRemove(): void
+    {
+        $html = $this->impRender('ImpPlan_item.tpl', $this->itemData('member', $this->item(['Assets' => [$this->asset(61)]])));
+        $this->assertStringContainsString('ImpPlan/file/61.thumb', $html);
+        $this->assertStringContainsString('ImpPlan/file/61.full&amp;dl=1', $html);
+        $this->assertStringContainsString('Imp/studio/p12&amp;plan=501&amp;size=ig_portrait&amp;replace=61', $html);
+        $this->assertStringContainsString('data-act="asset-remove"', $html);
+        $this->assertStringContainsString('1080×1350', $html);
+    }
+
+    public function testABlockedAttachmentShowsTheTakedownLineWithNoThumbnailOrDownload(): void
+    {
+        $html = $this->impRender('ImpPlan_item.tpl', $this->itemData('member', $this->item(['Assets' => [$this->asset(62, ['Blocked' => true])]])));
+        $this->assertStringContainsString('The photo in this image was taken down. Make a new image.', $html);
+        $this->assertStringNotContainsString('ImpPlan/file/62', $html);
+        $this->assertStringContainsString('Make a new image', $html);
+    }
+
+    public function testALinkedDesignOpensInPrintStudio(): void
+    {
+        $print = $this->item(['ItemId' => 502, 'Type' => 'print', 'Status' => 'todo', 'Channels' => [],
+            'Assets' => [$this->asset(70, ['Kind' => 'design', 'SizeKey' => '', 'RefId' => 88, 'RefLabel' => 'Park day flyer'])]]);
+        $html = $this->impRender('ImpPlan_item.tpl', $this->itemData('member', $print));
+        $this->assertStringContainsString('Park day flyer', $html);
+        $this->assertStringContainsString('Open the design', $html);
+        $this->assertStringContainsString('ImpPrint/index/p12&amp;plan=502&amp;format=&amp;design=88', $html);
+    }
+
+    // -----------------------------------------------------------------------
+    // Press items and the Press Kit
+    // -----------------------------------------------------------------------
+
+    private function pressItem(array $kit): array
+    {
+        return $this->item(['ItemId' => 503, 'Type' => 'press', 'Status' => 'todo', 'Channels' => [],
+            'Details' => ['outlet' => 'Marsh Gazette', 'contact' => 'news@gazette.example'], 'FollowupDate' => '2026-12-20', 'Kit' => $kit]);
+    }
+
+    public function testANonPublicKitItemShowsTheNoteInsteadOfCopyDownloadLink(): void
+    {
+        $html = $this->impRender('ImpPlan_item.tpl', $this->itemData('member', $this->pressItem([
+            ['Id' => 31, 'Label' => 'Fact sheet', 'Available' => true, 'PublicUrl' => 'https://ork.example/orkui/index.php?Route=ImpPress/file/31'],
+            ['Id' => 32, 'Label' => 'Team-only photo', 'Available' => true, 'PublicUrl' => ''],
+        ])));
+        $this->assertSame(1, substr_count($html, 'Copy download link'));
+        $this->assertStringContainsString('data-copy="https://ork.example/orkui/index.php?Route=ImpPress/file/31"', $html);
+        $this->assertStringContainsString('Not public. Ask an officer to make it public before sending it to the press.', $html);
+        $this->assertStringContainsString('Marsh Gazette', $html);
+    }
+
+    public function testThePressLetterLinkNeedsAPressUrl(): void
+    {
+        $with = $this->impRender('ImpPlan_item.tpl', $this->itemData('member', $this->pressItem([])));
+        $this->assertStringContainsString('Add the press letter', $with);
+        $this->assertStringContainsString('ImpPress/edit/p12&amp;new=release&amp;date=2026-12-12&amp;plan=503', $with);
+        $without = $this->impRender('ImpPlan_item.tpl', $this->itemData('member', $this->pressItem([]), ['PressUrl' => '']));
+        $this->assertStringNotContainsString('Add the press letter', $without);
+    }
+
+    // -----------------------------------------------------------------------
+    // Safety
+    // -----------------------------------------------------------------------
+
+    public function testNoPasswordFieldAnywhere(): void
+    {
+        foreach ([
+            $this->itemData('member', $this->readyPost()),
+            $this->itemData('manager', $this->item()),
+            $this->itemData('member', null),
+            $this->itemData('member', $this->pressItem([])),
+        ] as $data) {
+            $html = $this->impRender('ImpPlan_item.tpl', $data);
+            $this->assertStringNotContainsString('type="password"', $html);
+        }
+    }
+
+    public function testTheConfigIsScriptSafeAndCarriesNoBrandOfItsOwn(): void
+    {
+        $item = $this->readyPost();
+        $item['Caption'] = self::EVIL;
+        $html = $this->impRender('ImpPlan_item.tpl', $this->itemData('member', $item));
+        $this->assertStringNotContainsString('</script><b>X', $html);
+        $c = $this->config($html)['planner'];
+        $this->assertStringStartsWith('</script><b>X', $c['item']['Caption']);
+        foreach (['item', 'access', 'canDelete', 'channels', 'people', 'campaigns', 'settings', 'eventFacts', 'kitPicker',
+            'studioUrl', 'printUrl', 'pressUrl', 'isManager', 'uid'] as $key) {
+            $this->assertArrayHasKey($key, $c, $key);
+        }
+        $this->assertArrayNotHasKey('brand', $c);
+        $this->assertSame('item', $c['page']);
+    }
+
+    public function testScriptsLoadCoreBeforeTheItemScriptAndBothStylesheets(): void
+    {
+        $html = $this->impRender('ImpPlan_item.tpl', $this->itemData('member', $this->item()));
+        $this->assertLessThan(strpos($html, 'imp-plan-item.js'), strpos($html, 'imp-plan-core.js'));
+        $this->assertLessThan(strpos($html, 'imp-plan-core.js'), strpos($html, 'imp-api.js'));
+        $this->assertStringContainsString('style/imp-plan.css', $html);
+        $this->assertStringContainsString('style/imp-plan-item.css', $html);
+    }
+}
