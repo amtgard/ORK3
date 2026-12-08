@@ -531,3 +531,93 @@ html[data-theme="dark"] .impp-dl .impp-dl-done-h {
     .impp-chooser-h { font-size: 18px; }
     .impp-notice, .impp-draft, .impp-conflict { flex-wrap: wrap; }
 }
+
+/* ── Designs (ImpPrint_designs.tpl, imp-print-designs.js) ─────
+   The table is imp.css's .imp-dt (one card per row under 600px); this adds
+   the head row, the drawn thumbnails, the action buttons and the inline
+   rows. Thumbnails are canvases drawn from each design's doc. */
+
+.impp-designs-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px 16px;
+}
+.impp-designs-head > div { flex: 1 1 320px; min-width: 0; }
+.impp-designs-head > .imp-btn { flex: 0 0 auto; }
+.impp-designs-empty .imp-btn { margin-top: 4px; }
+
+.impp-dname {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+.impp-dthumb {
+    flex: 0 0 auto;
+    display: block;
+    width: 56px;
+    height: 72px;
+    border: 1px solid var(--rp-border);
+    border-radius: 4px;
+    background: var(--imp-tile-bg);
+}
+.impp-dthumb-failed { opacity: 0.5; }
+.impp-dname-main {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    min-width: 0;
+}
+.imp-root a.impp-dname-text {
+    color: var(--ork-text);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+    text-decoration: none;
+}
+.imp-root a.impp-dname-text:hover { text-decoration: underline; }
+.imp-root a.impp-dname-text:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: 2px; border-radius: 2px; }
+html[data-theme="dark"] .imp-root a.impp-dname-text { color: var(--ork-text); }
+.impp-col-when, .impp-col-size { white-space: nowrap; }
+
+/* Actions: right-anchored; their tips open leftward so none runs off the screen. */
+.impp-dactions .imp-btn { white-space: nowrap; box-sizing: border-box; }   /* the Open link sizes like the buttons */
+/* #imppd-root: outranks revised.css's generic [data-tip]:not(…)×5 rule. */
+#imppd-root .impp-dactions [data-tip]:hover::after {
+    left: auto;
+    right: 0;
+    transform: none;
+    width: max-content;
+    max-width: 240px;
+    white-space: normal;
+    text-align: left;
+}
+
+/* The inline rows (rename, delete, duplicate). */
+.impp-dchild { padding-top: 10px; }
+.impp-dform { max-width: 560px; }
+.impp-drename .imp-input { width: 100%; max-width: 420px; box-sizing: border-box; }
+.impp-dlabel {
+    display: block;
+    margin: 0 0 4px;
+    color: var(--ork-text);
+    font-size: 13px;
+    font-weight: 600;
+}
+.impp-dnext { margin: 0 0 4px; font-weight: 400; }
+.impp-dnext span { color: inherit; }
+
+@media (max-width: 600px) {
+    .impp-designs-head > .imp-btn { width: 100%; justify-content: center; }
+    /* A card: the thumbnail beside the name, a little larger. */
+    .impp-dthumb { width: 64px; height: 82px; }
+    .impp-dactions { flex-wrap: wrap; width: 100%; }
+    .impp-dactions .imp-btn { flex: 1 1 calc(50% - 3px); justify-content: center; min-height: 44px; }
+    .imp-root a.impp-dname-text { display: inline-flex; align-items: center; min-height: 44px; }
+    .impp-drename .imp-input { max-width: none; font-size: 16px; }   /* 16px: no zoom-on-focus in iOS Safari */
+    .impp-dform .imp-form-actions .imp-btn { flex: 1 1 calc(50% - 4px); justify-content: center; }
+    /* On a phone the tip would cover the next card; the button's words already say it. */
+    #imppd-root .impp-dactions [data-tip]:hover::after { content: none; }
+}
