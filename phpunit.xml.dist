@@ -11,6 +11,9 @@
         <testsuite name="unit">
             <directory>tests/Unit</directory>
             <exclude>tests/Unit/OrkDb</exclude>
+            <!-- Boots config/bootstrap.php from scratch in child processes; the
+                 main bootstrap has already booted it. Runs under phpunit.hev-h2.xml.dist. -->
+            <exclude>tests/Unit/BootstrapTest.php</exclude>
         </testsuite>
         <testsuite name="integration">
             <directory>tests/Integration</directory>

@@ -13,7 +13,8 @@
         "CF_API_TOKEN",
         "CARTO_API_KEY",
         "AMAZON_SES_USERNAME",
-        "AMAZON_SES_PASSWORD"
+        "AMAZON_SES_PASSWORD",
+        "SURVEY_EDIT_SECRET"
       ],
       "runtime": [],
       "inject_files": ["ga4-sa.json"],
