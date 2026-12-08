@@ -26,6 +26,14 @@
  * exactly as before: ImpConfig.badge ($Badge: park heraldry, kingdom heraldry,
  * phoenix) is the mark, and ImpConfig.phoenix stays the image-load-error
  * fallback either way. imp-studio-brand.js (pure) loads before imp-studio.js.
+ *
+ * Planner (suite spec §7.4, Task 68): $PlanHandoff (Model_ImpPlan::item_handoff
+ * with BackUrl, or null) is ImpConfig.plan, and only then is imp-plan-link.js
+ * loaded (before imp-studio.js) and are the attach buttons printed: the lead
+ * one is the export row's one primary (.imp-exports-lead) and Download turns
+ * secondary; both start hidden and imp-studio.js shows them. $PlannedCounts
+ * ({eventId: n}) is ImpConfig.planned, for "{N} planned posts" in "Make a post
+ * for…". Without a plan the row is exactly Task 53's.
  */
 include __DIR__ . '/Imp_header.tpl';
 
@@ -48,6 +56,23 @@ if (is_array($ImpContext ?? null)) {
         $impCtx[lcfirst((string) $impK)] = $impV;
     }
 }
+// The Planner seam (Task 68): the plan item's handoff, or null; the planned-item count per event.
+$impPlan = is_array($PlanHandoff ?? null) ? $PlanHandoff : null;
+$impPlanned = [];
+foreach ((is_array($PlannedCounts ?? null) ? $PlannedCounts : []) as $impEv => $impN) {
+    if ((int) $impEv > 0 && (int) $impN > 0) {
+        $impPlanned[(string) (int) $impEv] = (int) $impN;
+    }
+}
+$impPlanSizes = 0;
+if ($impPlan !== null) {
+    foreach ((array) ($impPlan['Sizes'] ?? []) as $impSz) {
+        $impPlanSizes += (is_array($impSz) ? (string) ($impSz['Key'] ?? '') : (string) $impSz) !== '' ? 1 : 0;
+    }
+}
+// With a plan the lead (and the row's one primary) is "Attach all sizes this post
+// needs" when it needs more than one size, else "Attach to plan" (Plan Ruling P21).
+$impPlanLeadAll = $impPlanSizes > 1;
 $impConfig = [
     'uir'        => UIR,
     'csrf'       => (string) ($ImpCsrf ?? ''),
@@ -79,6 +104,8 @@ $impConfig = [
     'studioUrl'  => UIR . 'Imp/studio/' . $ImpScope['token'],
     'context'    => $impCtx,
     'sizeKey'    => (string) ($SizeKey ?? ''),
+    'plan'       => $impPlan,
+    'planned'    => (object) $impPlanned,
 ];
 ?>
     <div class="imp-studio" id="imp-studio">
@@ -480,9 +507,22 @@ $impConfig = [
                      Download, and the in-page More disclosure holding the list; above 600px
                      the list's items sit in the row and More is hidden (Plan Ruling P21). */ ?>
             <div class="imp-exports">
+                <?php if ($impPlan !== null) : /* the attach lead; shown by imp-studio.js when the plan context can attach */ ?>
+                    <?php if ($impPlanLeadAll) : ?>
+                <button type="button" class="imp-btn imp-btn-primary imp-exports-lead" id="imp-plan-attach-all" hidden><i class="fas fa-paperclip" aria-hidden="true"></i><span>Attach all sizes this post needs</span></button>
+                    <?php else : ?>
+                <button type="button" class="imp-btn imp-btn-primary imp-exports-lead" id="imp-plan-attach" hidden><i class="fas fa-paperclip" aria-hidden="true"></i><span>Attach to plan</span></button>
+                <button type="button" class="imp-btn imp-btn-secondary" id="imp-plan-attach-all" hidden><i class="fas fa-paperclip" aria-hidden="true"></i><span>Attach all sizes this post needs</span></button>
+                    <?php endif; ?>
+                <button type="button" class="imp-btn imp-btn-secondary" id="imp-dl"><i class="fas fa-download" aria-hidden="true"></i><span>Download</span></button>
+                <?php else : ?>
                 <button type="button" class="imp-btn imp-btn-primary" id="imp-dl"><i class="fas fa-download" aria-hidden="true"></i><span>Download</span></button>
+                <?php endif; ?>
                 <button type="button" class="imp-btn imp-btn-secondary" id="imp-exports-more" aria-expanded="false" aria-controls="imp-exports-more-list"><i class="fas fa-ellipsis" aria-hidden="true"></i><span>More</span><i class="fas fa-chevron-down imp-exports-more-chev" aria-hidden="true"></i></button>
                 <div class="imp-exports-more-list" id="imp-exports-more-list">
+                    <?php if ($impPlanLeadAll) : /* the other attach button: the current size only */ ?>
+                    <button type="button" class="imp-btn imp-btn-secondary" id="imp-plan-attach" hidden><i class="fas fa-paperclip" aria-hidden="true"></i><span>Attach to plan</span></button>
+                    <?php endif; ?>
                     <button type="button" class="imp-btn imp-btn-secondary" id="imp-dl-all" aria-label="Download all sizes" aria-describedby="imp-dl-all-hint"><i class="fas fa-file-zipper" aria-hidden="true"></i><span class="imp-tool-long">Download all sizes</span><span class="imp-tool-short" aria-hidden="true">All sizes</span></button>
                     <p class="imp-export-hint" id="imp-dl-all-hint"></p>
                     <button type="button" class="imp-btn imp-btn-secondary" id="imp-share" hidden><i class="fas fa-share-nodes" aria-hidden="true"></i><span>Share</span></button>
@@ -492,6 +532,9 @@ $impConfig = [
                     <button type="button" class="imp-btn imp-btn-secondary" id="imp-make-flyer" hidden><i class="fas fa-print" aria-hidden="true"></i><span>Make a flyer from this</span></button>
                 </div>
                 <p class="imp-export-note" id="imp-profile-note" hidden></p>
+                <?php if ($impPlan !== null) : /* ImpPlanLink.done(): "Attached to {Title}" and "Back to the plan" */ ?>
+                <p class="imp-export-note imp-plan-done" id="imp-plan-done" role="status" hidden></p>
+                <?php endif; ?>
             </div>
         </aside>
     </div>
@@ -509,4 +552,7 @@ $impConfig = [
 <?php endif; ?>
 <script src="<?= $impJs('imp/imp-studio-brand.js') ?>"></script>
 <script src="<?= $impJs('imp/imp-handoff.js') ?>"></script>
+<?php if ($impPlan !== null) : ?>
+<script src="<?= $impJs('imp/imp-plan-link.js') ?>"></script>
+<?php endif; ?>
 <script src="<?= $impJs('imp/imp-studio.js') ?>"></script>

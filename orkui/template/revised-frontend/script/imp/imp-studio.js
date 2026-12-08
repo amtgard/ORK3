@@ -30,6 +30,18 @@
  * goes to Print Studio on the same photo and event; &from=print takes Print
  * Studio's handoff at start. The export row's More list is the phone layout
  * (Plan Ruling P21).
+ *
+ * Planner (suite spec §7.4 items 3-6, Task 68): opened for a plan item, the
+ * page has ImpConfig.plan (the handoff) and window.ImpPlanLink. "Attach to
+ * plan" (the current size) and "Attach all sizes this post needs" (the
+ * handoff's sizes, shown when there is more than one) run the same export
+ * path as Download (run, renderSize, the credit lock and fit), then hand each
+ * file to ImpPlanLink.attach and show ImpPlanLink.done. Attaching is only
+ * ever such an explicit tap: nothing here listens for the export event. They
+ * stay hidden when the shell's chip says the context cannot attach
+ * (ImpShell.context().canAttach === false); Download is then the primary
+ * again. ImpConfig.planned ({eventId: n}) adds "{N} planned posts" to the
+ * events in "Make a post for…".
  */
 (function () {
     'use strict';
@@ -47,6 +59,8 @@
     if (!BC || !SB) B = null;
     // The Marketing shell (imp-shell.js); optional, so the studio still runs without it.
     var Shell = window.ImpShell || null;
+    // The Planner's attach interface (imp-plan-link.js), only when the page was opened for a plan item.
+    var Link = window.ImpPlanLink && typeof window.ImpPlanLink.active === 'function' && window.ImpPlanLink.active() ? window.ImpPlanLink : null;
     Api.configure(C);
 
     var NAVY = '#14285a';
@@ -121,7 +135,10 @@
         profileNote: $('imp-profile-note'),
         more: $('imp-exports-more'),
         moreList: $('imp-exports-more-list'),
-        makeFlyer: $('imp-make-flyer')
+        makeFlyer: $('imp-make-flyer'),
+        planAttach: $('imp-plan-attach'),
+        planAttachAll: $('imp-plan-attach-all'),
+        planDone: $('imp-plan-done')
     };
     var ctx = canvas.getContext('2d');
 
@@ -1515,7 +1532,7 @@
 
     function setToolsEnabled(on) {
         tools.forEach(function (name) { var b = toolBtn(name); if (b) b.disabled = !on; });
-        [els.dl, els.dlAll, els.share, els.makeFlyer].forEach(function (b) { if (b) b.disabled = !on || isBusy(); });
+        [els.dl, els.dlAll, els.share, els.makeFlyer, els.planAttach, els.planAttachAll].forEach(function (b) { if (b) b.disabled = !on || isBusy(); });
         if (els.stageBar) els.stageBar.hidden = !on;
         syncHistoryButtons();
     }
@@ -2208,13 +2225,17 @@
         var list = $('imp-event-list');
         if (!list) return;
         var evs = Array.isArray(C.events) ? C.events : [];
+        // The Planner's count of items already planned for each event ({eventId: n}).
+        var planned = C.planned && typeof C.planned === 'object' ? C.planned : {};
         if (!evs.length) {
             list.innerHTML = '<p class="imp-muted">No upcoming events on the calendar for ' + esc(C.scopeName) + '.</p>';
             return;
         }
         list.innerHTML = evs.map(function (e, i) {
+            var n = Math.floor(+planned[e.id] || 0);
+            var count = n > 0 ? '<span class="imp-event-date imp-event-planned">' + n + ' planned post' + (n === 1 ? '' : 's') + '</span>' : '';
             return '<button type="button" class="imp-event-opt" data-i="' + i + '"><span class="imp-event-name">'
-                + esc(e.name) + '</span><span class="imp-event-date">' + esc(shortDate(e.date)) + '</span></button>';
+                + esc(e.name) + '</span>' + count + '<span class="imp-event-date">' + esc(shortDate(e.date)) + '</span></button>';
         }).join('');
         list.addEventListener('click', function (ev) {
             var b = ev.target.closest('.imp-event-opt');
@@ -2530,6 +2551,12 @@
         els.busy.hidden = !(isBusy('photo') || isBusy('font'));
         var ex = exporting();
         if (els.makeFlyer) els.makeFlyer.disabled = isBusy() || !S.photo;   // no spinner: it doesn't export
+        [els.planAttach, els.planAttachAll].forEach(function (b) {
+            if (!b) return;
+            b.disabled = isBusy() || !S.photo;
+            var icon = b.querySelector('i');
+            if (icon) icon.className = ex ? 'fas fa-spinner' : 'fas fa-paperclip';
+        });
         [els.dl, els.dlAll, els.share].forEach(function (b) {
             if (!b) return;
             b.disabled = isBusy() || !S.photo;
@@ -2882,6 +2909,75 @@
             failExport(e && e.name === 'NotAllowedError' ? userError('Your browser stopped the share. Choose Share again, or use Download.') : e);
         });
     });
+
+    // ---- Attach to plan (suite spec §7.4, §9) ----
+    //
+    // The same export path as Download: run() checks the photo and loads the
+    // master, renderSize() draws each size with the credit, and only then is
+    // each JPEG handed to ImpPlanLink.attach, one at a time (the first one
+    // carries the handoff's replace id). The server decides what may be
+    // attached; its refusals are shown as they are.
+    function planSizes() {
+        return Link ? Link.sizesNeeded().filter(function (k) { return !!Core.SIZES[k]; }) : [];
+    }
+    function attachToPlan(keysOf) {
+        if (!Link) return;
+        run(function (job) {
+            var keys = keysOf(job);
+            if (!keys.length) throw userError('There is no size to attach.');
+            var name = jobName(job);
+            var alt = job.doc.alt || altValue();
+            var files = [];
+            var n = 0, readyOk = false;
+            return keys.reduce(function (p, key) {
+                return p.then(function () { return renderSize(key, job); }).then(function (b) {
+                    var file = name + '-' + key + '.jpg';
+                    files.push({ name: file, blob: b });
+                    return Promise.resolve().then(function () {
+                        return Link.attach({ blob: b, kind: 'image', origin: 'studio', sizeKey: key, altText: alt, photoIds: [+job.photo.PhotoId], filename: file });
+                    }).catch(function (e) {
+                        // ImpPlanLink and ImpApi word their errors for people.
+                        throw e && e.message && !e.user ? userError(e.message) : e;
+                    });
+                }).then(function (reply) {
+                    n++;
+                    readyOk = !!(reply && reply.ready_ok);
+                });
+            }, Promise.resolve()).then(function () {
+                afterExport(keys.length > 1 ? 'Attached ' + keys.length + ' sizes to the plan.' : 'Attached ' + Core.SIZES[keys[0]].label + ' to the plan.', job);
+                Link.done(els.planDone, n, readyOk);
+                exported(job, keys, files);
+            }, function (e) {
+                // Some sizes went before one failed: say what is on the plan now.
+                if (n > 0) Link.done(els.planDone, n, false);
+                throw e;
+            });
+        });
+    }
+    (function () {
+        if (!els.planAttach && !els.planAttachAll) return;
+        var ctxNow = Shell && typeof Shell.context === 'function' ? Shell.context() : null;
+        var can = !!Link && !(ctxNow && ctxNow.canAttach === false);
+        if (!can) {
+            // No attaching from here: the row is Task 53's, Download its one primary.
+            [els.planAttach, els.planAttachAll].forEach(function (b) { if (b) b.hidden = true; });
+            els.dl.classList.remove('imp-btn-secondary');
+            els.dl.classList.add('imp-btn-primary');
+            return;
+        }
+        if (els.planAttach) {
+            els.planAttach.hidden = false;
+            els.planAttach.addEventListener('click', function () {
+                attachToPlan(function (job) { return [job.doc.size]; });
+            });
+        }
+        if (els.planAttachAll) {
+            els.planAttachAll.hidden = planSizes().length < 2;
+            els.planAttachAll.addEventListener('click', function () {
+                attachToPlan(function () { return planSizes(); });
+            });
+        }
+    })();
 
     // Copies a text, saying so on the button; falls back to selecting it.
     function copyText(text, btn, field, what) {

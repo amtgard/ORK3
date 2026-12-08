@@ -9,7 +9,7 @@ require_once __DIR__ . '/imp_page.php';
  * Route=Imp/home/{scope}           Marketing home page (hub)
  * Route=Imp/index/{scope}[&photo={id}][&reports=1]  photo library
  * Route=Imp/upload/{scope}         upload form
- * Route=Imp/studio/{scope}[&photo={id}][&event={id}][&plan={id}][&size={key}]  Image Studio
+ * Route=Imp/studio/{scope}[&photo={id}][&event={id}][&plan={id}[&replace={assetId}]][&size={key}]  Image Studio
  * Route=Imp/queues/{scope}         share and takedown queues (managers)
  * Route=Imp/access/{scope}         members and, on [k,0], the enable switch (managers)
  * Route=Imp/tags                   tag vocabulary (ORK admins)
@@ -199,6 +199,41 @@ class Controller_Imp extends Controller
         $this->data['UpcomingEvents'] = $events;
         // The group lockup beside the badge: rank line + name line.
         $this->data['Wordmark'] = $this->Imp->access_wordmark($k, $p);
+        $this->studioPlan($k, $p, array_column($events, 'id'));
+    }
+
+    /**
+     * The Planner's seam into the studio (suite spec §7.4): with &plan= the
+     * item's handoff (ImpConfig.plan; null when the item is not attachable
+     * from this scope by this viewer), and the scope's planned-item counts
+     * for "Make a post for…". The Planner is optional: not shipped, or any
+     * failure in it, leaves the studio exactly as it is without a plan.
+     *
+     * @param list<int> $eventIds
+     */
+    private function studioPlan(int $k, int $p, array $eventIds): void
+    {
+        $this->data['PlanHandoff'] = null;
+        $this->data['PlannedCounts'] = [];
+        if (!$this->Imp->suite_shipped('planner')) {
+            return;
+        }
+        try {
+            if (!isset($this->ImpPlan)) {
+                $this->load_model('ImpPlan');
+            }
+            $planId = is_scalar($_GET['plan'] ?? null) ? (int) $_GET['plan'] : 0;
+            if ($planId > 0) {
+                $replace = is_scalar($_GET['replace'] ?? null) ? max(0, (int) $_GET['replace']) : 0;
+                $this->data['PlanHandoff'] = $this->ImpPlan->item_handoff($planId, $k, $p, $replace);
+            }
+            if ($eventIds !== []) {
+                $this->data['PlannedCounts'] = $this->ImpPlan->anchor_planned_counts($k, $p, $eventIds);
+            }
+        } catch (\Throwable $e) {
+            $this->data['PlanHandoff'] = null;
+            $this->data['PlannedCounts'] = [];
+        }
     }
 
     /**
