@@ -2429,22 +2429,45 @@ class Report extends Ork3
     public function GetAuthorizations($request)
     {
         logtrace("GetAuthorizations", $request);
+        if (!is_array($request)) {
+            $request = array();
+        }
+        $request += array('Type' => null, 'Id' => null, 'Officers' => null, 'Token' => null);
+
+        // A list scoped to one park, kingdom, event or unit is public (the unit
+        // page shows a unit's managers to any visitor). Anything else is the
+        // system-wide list of who holds which permission, site admins included,
+        // and is for a signed-in site admin only. A scoped Type with no real Id
+        // counts as system-wide: "park_id = 0" matches every grant that is not
+        // tied to a park, which is most of the table.
+        $scoped = in_array($request['Type'], array(AUTH_PARK, AUTH_KINGDOM, AUTH_EVENT, AUTH_UNIT), true)
+            && valid_id($request['Id']);
+        if (!$scoped) {
+            $denied = $this->_authorizeGlobalAdmin($request['Token']);
+            if ($denied !== null) {
+                return array('Status' => $denied, 'Authorizations' => array());
+            }
+            $request['Id'] = 0;
+        }
+        $scope_id = (int)$request['Id'];
+
         $restrict_clause = array();
-        switch ($request['Type']) {
+        $order_by = array();
+        switch ($scoped ? $request['Type'] : null) {
             case AUTH_PARK:
-                $restrict_clause[] = "a.park_id = '" . mysql_real_escape_string($request['Id']) . "'";
+                $restrict_clause[] = "a.park_id = " . $scope_id;
                 $order_by[] = "p.name";
                 break;
             case AUTH_KINGDOM:
-                $restrict_clause[] = "a.kingdom_id = '" . mysql_real_escape_string($request['Id']) . "'";
+                $restrict_clause[] = "a.kingdom_id = " . $scope_id;
                 $order_by[] = "k.name";
                 break;
             case AUTH_EVENT:
-                $restrict_clause[] = "a.event_id = '" . mysql_real_escape_string($request['Id']) . "'";
+                $restrict_clause[] = "a.event_id = " . $scope_id;
                 $order_by[] = "e.name";
                 break;
             case AUTH_UNIT:
-                $restrict_clause[] = "a.unit_id = '" . mysql_real_escape_string($request['Id']) . "'";
+                $restrict_clause[] = "a.unit_id = " . $scope_id;
                 $order_by[] = "u.name";
                 break;
             default:
