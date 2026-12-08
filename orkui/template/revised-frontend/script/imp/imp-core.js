@@ -2113,6 +2113,7 @@
         imageWords: imageWords,
         altText: altText,
         fitText: fitText,
+        fitCredit: fitCredit,
         fitBox: fitBox,
         graphemes: graphemes,
         clampText: clampText,

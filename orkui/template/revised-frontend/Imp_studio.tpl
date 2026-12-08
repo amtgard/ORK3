@@ -447,4 +447,5 @@ $impConfig = [
 <script src="<?= $impJs('revised.js') ?>"></script>
 <script src="<?= $impJs('imp/imp-core.js') ?>"></script>
 <script src="<?= $impJs('imp/imp-api.js') ?>"></script>
+<script src="<?= $impJs('imp/imp-fonts.js') ?>"></script>
 <script src="<?= $impJs('imp/imp-studio.js') ?>"></script>
