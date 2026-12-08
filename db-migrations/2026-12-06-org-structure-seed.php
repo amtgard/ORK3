@@ -5,13 +5,14 @@
  * the Amtgard International org chart in the Q2-2025 Executive Director's report:
  *
  *   AICOM body            "Circle of Monarchs" (root)
- *                           +- "Representatives"
  *                           +- (per-kingdom Monarch seats, via SyncKingdomSeats)
  *   Executive Committee     +- "Executive Committee"
  *     body                       +- Chair, Secretary, Burning Lands Representative,
  *                                   Rules Revision Committee, Awards Evaluation Committee
  *   Board of Directors    "Board of Directors" (root, public)
- *     body                  +- "Legal Team"
+ *     body                  +- "President", "Vice President", "Secretary",
+ *                              "Member At Large" (public)
+ *                           +- "Legal Team"
  *   Executive Director's    +- "Executive Director" (can_edit_subtree, public)
  *     Staff body                 +- "Ombudsman" (public)
  *                                +- "Assistant Director - {role}" (public), one per area:
@@ -144,17 +145,20 @@ function org_seed_run($actorId, array $scope = array('type' => 'global', 'id' =>
 
     // Amtgard International org chart, Q2-2025 Executive Director's report (pages 3-4).
     $aicomRoot = $ensure(true, 'aicom', 'Circle of Monarchs', null, array());
-    $ensure(false, 'aicom', 'Representatives', $aicomRoot, array('sort' => 1));
-    $excom = $ensure(false, 'executive-committee', 'Executive Committee', $aicomRoot, array('sort' => 2));
+    $excom = $ensure(false, 'executive-committee', 'Executive Committee', $aicomRoot, array('sort' => 1));
     $i = 0;
     foreach (array('Chair', 'Secretary', 'Burning Lands Representative', 'Rules Revision Committee', 'Awards Evaluation Committee') as $title) {
         $ensure(false, 'executive-committee', $title, $excom, array('sort' => ++$i));
     }
 
     $boardRoot = $ensure(false, 'board-of-directors', 'Board of Directors', null, array('public_office' => 1));
-    $ensure(false, 'board-of-directors', 'Legal Team', $boardRoot, array('sort' => 1));
+    $i = 0;
+    foreach (array('President', 'Vice President', 'Secretary', 'Member At Large') as $title) {
+        $ensure(false, 'board-of-directors', $title, $boardRoot, array('public_office' => 1, 'sort' => ++$i));
+    }
+    $ensure(false, 'board-of-directors', 'Legal Team', $boardRoot, array('sort' => ++$i));
     $ed = $ensure(false, 'executive-director-staff', 'Executive Director', $boardRoot, array(
-        'can_edit_subtree' => 1, 'public_office' => 1, 'contact_email' => 'generalmanager@amtgard.com', 'sort' => 2,
+        'can_edit_subtree' => 1, 'public_office' => 1, 'contact_email' => 'generalmanager@amtgard.com', 'sort' => ++$i,
     ));
     $ensure(false, 'executive-director-staff', 'Ombudsman', $ed, array('public_office' => 1, 'sort' => 1));
 

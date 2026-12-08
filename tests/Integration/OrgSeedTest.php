@@ -35,8 +35,12 @@ final class OrgSeedTest extends TestCase
     private function seatsByTitle(): array
     {
         $out = [];
+        // A title can repeat under different parents (the Board and the Executive
+        // Committee each have a Secretary): keep the first-created seat.
         foreach ((new OrgStore())->_ListSeats($this->fixture->scope()) as $s) {
-            $out[$s['title']] = $s;
+            if (!isset($out[$s['title']]) || $s['seat_id'] < $out[$s['title']]['seat_id']) {
+                $out[$s['title']] = $s;
+            }
         }
 
         return $out;
@@ -72,12 +76,27 @@ final class OrgSeedTest extends TestCase
         $excom = $seats['Executive Committee'];
         $this->assertSame($aicom['seat_id'], $excom['parent_seat_id']);
         $this->assertSame($bodies['executive-committee']['body_id'], $excom['body_id']);
-        $this->assertSame($aicom['seat_id'], $seats['Representatives']['parent_seat_id']);
+        $this->assertArrayNotHasKey('Representatives', $seats);
         foreach (['Chair', 'Secretary', 'Burning Lands Representative', 'Rules Revision Committee', 'Awards Evaluation Committee'] as $t) {
             $this->assertSame($excom['seat_id'], $seats[$t]['parent_seat_id'], $t);
         }
         $this->assertSame($board['seat_id'], $ed['parent_seat_id']);
         $this->assertSame($board['seat_id'], $seats['Legal Team']['parent_seat_id']);
+        $boardKids = [];
+        foreach ($store->_ListSeats($scope) as $s) {
+            if ($s['parent_seat_id'] === $board['seat_id']) {
+                $boardKids[$s['title']] = $s;
+            }
+        }
+        $officers = ['President', 'Vice President', 'Secretary', 'Member At Large'];
+        foreach ($officers as $n => $t) {
+            $this->assertArrayHasKey($t, $boardKids, $t);
+            $this->assertSame($bodies['board-of-directors']['body_id'], $boardKids[$t]['body_id'], $t);
+            $this->assertSame(1, $boardKids[$t]['public_office'], $t);
+            $this->assertSame($n + 1, $boardKids[$t]['sort'], $t);
+        }
+        $this->assertSame(5, $boardKids['Legal Team']['sort']);
+        $this->assertSame(6, $boardKids['Executive Director']['sort']);
         $this->assertSame($ed['seat_id'], $seats['Ombudsman']['parent_seat_id']);
 
         $areas = [
