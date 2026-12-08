@@ -61,6 +61,34 @@ class Model_ImpPress extends Model
         return $this->kits()->isLive($k, $p);
     }
 
+    /**
+     * Lazy officer-change detection (presskit-design R20): the team view
+     * calls it on load, so items naming officers come up for review at the
+     * first visit after a reign change. true when a change was recorded now.
+     */
+    public function kit_sync_officers(int $k, int $p): bool
+    {
+        return $this->kits()->syncOfficers($k, $p);
+    }
+
+    /** Managers. ['Counts', 'Lines', 'AsOf', 'Token'] (S-SHOULD-2). */
+    public function kit_ork_facts(int $k, int $p): array
+    {
+        return $this->kits()->orkFacts($k, $p);
+    }
+
+    /** Any role. ['Event' => {EventId, DetailId, Name, Start, End, City, Province, Address, Place}] (S-SHOULD-4). */
+    public function kit_event_prefill(int $k, int $p, int $eventId): array
+    {
+        return $this->kits()->eventPrefill($k, $p, $eventId);
+    }
+
+    /** Managers. Hide (or show again) an inherited item on [k,p]'s public page. ['Hidden'] */
+    public function kit_hide(int $k, int $p, int $itemId, bool $hidden): array
+    {
+        return $this->kits()->hide($k, $p, $itemId, $hidden);
+    }
+
     /** Press / Downloads links for a kingdom or park profile. */
     public function profile_links(int $k, int $p, int $uid): array
     {
@@ -116,9 +144,10 @@ class Model_ImpPress extends Model
         return $this->items()->setMeta($itemId, $in);
     }
 
-    public function item_publish(int $itemId, string $audience): array
+    /** $at: 'Y-m-d H:i' for a scheduled release or statement (managers), '' = now. */
+    public function item_publish(int $itemId, string $audience, string $at = ''): array
     {
-        return $this->items()->publish($itemId, $audience);
+        return $this->items()->publish($itemId, $audience, $at);
     }
 
     public function item_request_public(int $itemId): array
@@ -149,6 +178,45 @@ class Model_ImpPress extends Model
     public function item_mark_reviewed(int $itemId): array
     {
         return $this->items()->markReviewed($itemId);
+    }
+
+    /** Managers. Write the ORK facts the manager saw ($token) into the fact sheet. ['ItemId', 'Facts'] */
+    public function item_approve_facts(int $k, int $p, string $token): array
+    {
+        return $this->items()->approveFacts($k, $p, $token);
+    }
+
+    /**
+     * Store a PDF of saved design $designId at $rev as a document item (or a
+     * new version of the item it was published to before). $in: ItemId,
+     * Title, Summary, Audience, Note. ['ItemId', 'Version', 'Url', 'Audience', 'Notice']
+     */
+    public function item_publish_from_design(int $k, int $p, int $designId, int $rev, array $photoIds, array $in, string $pdfPath): array
+    {
+        return $this->items()->publishFromDesign($k, $p, $designId, $rev, $photoIds, $in, $pdfPath);
+    }
+
+    /** The scope's items published from $designId, newest first ([] without a role). */
+    public function item_design_items(int $k, int $p, int $designId): array
+    {
+        return $this->items()->designItems($k, $p, $designId);
+    }
+
+    /** Delete the files of [k,p]'s design PDFs whose photos were removed (a missed takedown hook). ['Deleted'] */
+    public function item_reconcile_removed(int $k, int $p): array
+    {
+        return $this->items()->reconcileRemoved($k, $p);
+    }
+
+    /**
+     * "Copy as email" for a release the viewer's team can see:
+     * ['Subject', 'Body'] from the read page's team preview, else null.
+     */
+    public function item_email(int $itemId): ?array
+    {
+        $read = $this->publics()->item($this->uid(), $itemId, true);
+        $email = is_array($read) ? ($read['Email'] ?? null) : null;
+        return is_array($email) && (string) ($read['Item']['Type'] ?? '') === 'release' ? $email : null;
     }
 
     /** ['Awaiting', 'ReviewDue', 'Blocked', 'ContactStale', 'Total'] for the viewer at [k,p]. */
@@ -182,7 +250,52 @@ class Model_ImpPress extends Model
         } catch (\Throwable $e) {
             $kit['BrandQr'] = null;
         }
+        try {
+            $kit['Customize'] = $this->customizeLinks($k, $p, $kit);
+        } catch (\Throwable $e) {
+            $kit['Customize'] = [];
+        }
         return $kit;
+    }
+
+    /**
+     * "Customize this for your park" (spec 7.6): ItemId => the Print Studio
+     * route that copies the template a kit document was published from,
+     * opened at [k,p]. Only for a viewer with a role at [k,p] (a reporter
+     * gets none: they cannot use Print Studio), only for a design that is
+     * still a template readable from [k,p], and only while Print Studio is
+     * shipped.
+     *
+     * @return array<int, string>
+     */
+    private function customizeLinks(int $k, int $p, array $kit): array
+    {
+        $uid = $this->uid();
+        $token = (string) ($kit['Scope']['token'] ?? '');
+        if ($uid <= 0 || $token === '' || !ImpSuite::shipped('print') || !$this->items()->canViewTeam($uid, $k, $p)) {
+            return [];
+        }
+        $out = [];
+        $sections = is_array($kit['Sections'] ?? null) ? $kit['Sections'] : [];
+        foreach (['documents', 'graphics'] as $sec) {
+            foreach (is_array($sections[$sec] ?? null) ? $sections[$sec] : [] as $row) {
+                $id = (int) ($row['ItemId'] ?? 0);
+                $item = $id > 0 ? $this->items()->get($id, $k, $p) : null;
+                $designId = (int) ($item['SourceDesignId'] ?? 0);
+                if ($designId <= 0) {
+                    continue;
+                }
+                $design = $this->designs()->summary($designId, $k, $p);
+                if ($design === null || empty($design['IsTemplate']) || (string) $design['Status'] !== 'active') {
+                    continue;
+                }
+                $route = ImpSuite::route('print', $token, ['template' => $designId]);
+                if ($route !== '') {
+                    $out[$id] = $route;
+                }
+            }
+        }
+        return $out;
     }
 
     /** One release, statement or fact sheet for the read page; null = 404. */
@@ -306,6 +419,14 @@ class Model_ImpPress extends Model
     private function publics(): ImpPressPublic
     {
         $o = Ork3::$Lib->imppresspublic;
+        $o->setActor($this->uid());
+        return $o;
+    }
+
+    /** Print Studio's designs, read only for the "Customize this" link. */
+    private function designs(): ImpDesign
+    {
+        $o = Ork3::$Lib->impdesign;
         $o->setActor($this->uid());
         return $o;
     }

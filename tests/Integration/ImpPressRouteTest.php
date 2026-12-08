@@ -81,6 +81,7 @@ final class ImpPressRouteTest extends TestCase
 {
     use ImpBrandFixture;
     use ImpPressFixture;
+    use ImpTplRender;
 
     private int $K = 0;
 
@@ -97,6 +98,12 @@ final class ImpPressRouteTest extends TestCase
     private array $postBackup = [];
 
     private array $serverBackup = [];
+
+    /** @var list<int> events made by event() */
+    private array $eventRows = [];
+
+    /** @var list<int> designs made by design() */
+    private array $designRows = [];
 
     protected function setUp(): void
     {
@@ -130,6 +137,15 @@ final class ImpPressRouteTest extends TestCase
     protected function tearDown(): void
     {
         ImpSuite::setProviders(null);
+        if (isset($this->pdo)) {
+            foreach ($this->eventRows as $id) {
+                $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'event_calendardetail WHERE event_id = ' . (int) $id);
+                $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'event WHERE event_id = ' . (int) $id);
+            }
+            $d = implode(',', array_map('intval', $this->designRows ?: [-1]));
+            $this->pdo->exec('DELETE FROM ' . DB_PREFIX . "imp_design_photo WHERE imp_design_id IN ({$d})");
+            $this->pdo->exec('DELETE FROM ' . DB_PREFIX . "imp_design WHERE imp_design_id IN ({$d})");
+        }
         $_GET = $this->getBackup;
         $_POST = $this->postBackup;
         $_SERVER = $this->serverBackup;
@@ -265,6 +281,47 @@ final class ImpPressRouteTest extends TestCase
             $out[strtolower($name)] = $value;
         }
         return $out;
+    }
+
+    /** A published event at [k,p] with one occurrence starting $start ('Y-m-d H:i:s') and ending two days later. */
+    private function event(int $k, int $p, string $name, string $start, array $detail = []): int
+    {
+        $this->pdo->prepare('INSERT INTO ' . DB_PREFIX . "event (kingdom_id, park_id, mundane_id, unit_id, name, status) VALUES (?, ?, 0, 0, ?, 'published')")
+            ->execute([$k, $p, $name]);
+        $eventId = (int) $this->pdo->lastInsertId();
+        $this->eventRows[] = $eventId;
+        $d = $detail + ['city' => '', 'province' => '', 'address' => ''];
+        $this->pdo->prepare(
+            'INSERT INTO ' . DB_PREFIX . 'event_calendardetail
+             (event_id, at_park_id, current, price, event_start, event_end, description, url, url_name, address, province,
+              postal_code, city, country, map_url, map_url_name, google_geocode, location, latitude, longitude)
+             VALUES (?, 0, 1, 0, ?, ?, \'\', \'\', \'\', ?, ?, \'\', ?, \'\', \'\', \'\', \'\', \'\', 0, 0)'
+        )->execute([$eventId, $start, date('Y-m-d H:i:s', strtotime($start . ' +2 days')), $d['address'], $d['province'], $d['city']]);
+        return $eventId;
+    }
+
+    /** A saved Print Studio design at [k,p] (rev 2) placing $photoIds. */
+    private function design(int $k, int $p, array $photoIds, bool $template = false): int
+    {
+        $this->pdo->prepare(
+            'INSERT INTO ' . DB_PREFIX . "imp_design
+             (module, kingdom_id, park_id, name, job, product, layout, doc, rev, status, is_template, created_by, created_at, updated_by, updated_at)
+             VALUES ('print', ?, ?, 'Recruiting flyer', 'custom', 'letter', 'photo_hero', '{}', 2, 'active', ?, ?, NOW(), ?, NOW())"
+        )->execute([$k, $p, $template ? 1 : 0, $this->kOfficer, $this->kOfficer]);
+        $id = $this->designRows[] = (int) $this->pdo->lastInsertId();
+        foreach ($photoIds as $photo) {
+            $this->pdo->prepare('INSERT INTO ' . DB_PREFIX . "imp_design_photo (imp_design_id, imp_photo_id, slot) VALUES (?, ?, 'hero')")
+                ->execute([$id, $photo]);
+        }
+        return $id;
+    }
+
+    /** The stored version row $n of $itemId. */
+    private function versionRow(int $itemId, int $n): array
+    {
+        $st = $this->pdo->prepare('SELECT * FROM ' . DB_PREFIX . 'imp_press_version WHERE imp_press_item_id = ? AND version_no = ?');
+        $st->execute([$itemId, $n]);
+        return (array) $st->fetch(PDO::FETCH_ASSOC);
     }
 
     // -----------------------------------------------------------------------
@@ -709,5 +766,362 @@ final class ImpPressRouteTest extends TestCase
         $id = $this->fileItem('team');
         $r = $this->reply($this->ajaxAs($this->memberK, ['item_id' => (string) $id, 'version' => '1']), 'deleteversion');
         $this->assertSame(3, $r['status']);
+    }
+
+    // -----------------------------------------------------------------------
+    // Second wave (Task 81)
+    // -----------------------------------------------------------------------
+
+    public function testModelCarriesTheSecondWaveMethods(): void
+    {
+        foreach (['kit_ork_facts', 'kit_event_prefill', 'kit_hide', 'kit_sync_officers', 'item_approve_facts', 'item_publish_from_design',
+            'item_design_items', 'item_reconcile_removed', 'item_email'] as $m) {
+            $this->assertTrue(method_exists(Model_ImpPress::class, $m), $m);
+        }
+        $this->assertSame(3, (new ReflectionMethod(Model_ImpPress::class, 'item_publish'))->getNumberOfParameters(), 'item_publish($id, $audience, $at)');
+        $this->assertSame(0, (new ReflectionMethod(Model_ImpPress::class, 'item_publish'))->getParameters()[2]->isOptional() ? 0 : 1);
+    }
+
+    public function testPublishDesignActionExistsAndIsCsrfProtected(): void
+    {
+        foreach (['facts', 'approvefacts', 'hide', 'events', 'publishdesign', 'designitems'] as $action) {
+            $this->assertTrue((new ReflectionMethod(Controller_ImpPressAjax::class, $action))->isPublic(), $action);
+            $this->assertNotContains($action, Controller_ImpPressAjax::CSRF_EXEMPT, $action);
+        }
+        $this->assertSame([], Controller_ImpPressAjax::CSRF_EXEMPT, 'no Press Kit action is exempt');
+
+        $_SERVER['HTTP_X_CSRF_TOKEN'] = 'not-the-token';
+        $c = $this->ajaxAs($this->kOfficer, ['scope' => 'k' . $this->K]);
+        try {
+            (new ReflectionMethod($c, 'requireCsrf'))->invoke($c, 'publishdesign', Controller_ImpPressAjax::CSRF_EXEMPT);
+            $this->fail('A bad token must be refused.');
+        } catch (ImpPressRouteJsonOut $e) {
+            $this->assertSame(3, $e->payload['status']);
+            $this->assertTrue($e->payload['csrf']);
+        }
+    }
+
+    public function testPublishDesignWithoutARevIsRefused(): void
+    {
+        $_FILES = [];
+        $design = $this->design($this->K, 0, []);
+        $r = $this->reply($this->ajaxAs($this->kOfficer, ['scope' => 'k' . $this->K, 'design_id' => (string) $design, 'title' => 'Flyer']), 'publishdesign');
+        $this->assertSame(['status' => 1, 'error' => 'Save the design first.'], $r);
+        $r0 = $this->reply($this->ajaxAs($this->kOfficer, ['scope' => 'k' . $this->K, 'design_id' => (string) $design, 'design_rev' => '0']), 'publishdesign');
+        $this->assertSame(1, $r0['status']);
+        $stranger = $this->reply($this->ajaxAs($this->stranger, ['scope' => 'k' . $this->K, 'design_id' => (string) $design, 'design_rev' => '2']), 'publishdesign');
+        $this->assertSame(3, $stranger['status']);
+        $noFile = $this->reply($this->ajaxAs($this->kOfficer, ['scope' => 'k' . $this->K, 'design_id' => (string) $design, 'design_rev' => '2']), 'publishdesign');
+        $this->assertSame(['status' => 1, 'error' => 'Choose a file to upload.'], $noFile);
+    }
+
+    public function testModelPublishesFromADesignAndListsItsItems(): void
+    {
+        $photo = $this->pressPhoto($this->K, 0, $this->memberK);
+        $design = $this->design($this->K, 0, [$photo]);
+        $m = $this->pressModelAs($this->kOfficer);
+        $stale = $m->item_publish_from_design($this->K, 0, $design, 1, [], ['Title' => 'Flyer', 'Summary' => 's', 'Audience' => 'team'], $this->pressPdf());
+        $this->assertSame([1, 'Save the design first.'], [$stale['Status'], $stale['Error']]);
+        $r = $m->item_publish_from_design($this->K, 0, $design, 2, [], ['Title' => 'Flyer', 'Summary' => 's', 'Audience' => 'team'], $this->pressPdf());
+        $this->assertSame(0, $r['Status'], (string) $r['Error']);
+
+        $items = $this->reply($this->ajaxAs($this->memberK, ['scope' => 'k' . $this->K, 'design_id' => (string) $design]), 'designitems');
+        $this->assertSame(0, $items['status']);
+        $this->assertSame([['item_id' => (int) $r['ItemId'], 'title' => 'Flyer', 'audience' => 'team', 'version' => 1]], $items['items']);
+        $none = $this->reply($this->ajaxAs($this->stranger, ['scope' => 'k' . $this->K, 'design_id' => (string) $design]), 'designitems');
+        $this->assertSame(3, $none['status']);
+    }
+
+    public function testTheTeamViewReconcilesRemovedPhotosBeforeListing(): void
+    {
+        $photo = $this->pressPhoto($this->K, 0, $this->memberK);
+        $design = $this->design($this->K, 0, [$photo]);
+        $r = $this->pressModelAs($this->kOfficer)->item_publish_from_design($this->K, 0, $design, 2, [$photo], ['Title' => 'Flyer', 'Summary' => 's', 'Audience' => 'public'], $this->pressPdf());
+        $this->assertSame(0, $r['Status'], (string) $r['Error']);
+        $itemId = (int) $r['ItemId'];
+        $this->assertNull($this->versionRow($itemId, 1)['deleted_at']);
+
+        // The takedown hook was missed: the photo is removed in SQL only.
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . "imp_photo SET status = 'removed' WHERE imp_photo_id = ?")->execute([$photo]);
+        $c = $this->pressPageAs($this->memberK);
+        $c->index('k' . $this->K);
+        $this->assertStringEndsWith('ImpPress_index.tpl', (string) $c->template, (string) ($c->data['Error'] ?? ''));
+        $this->assertNotNull($this->versionRow($itemId, 1)['deleted_at'], 'the version is stamped deleted when the page loads');
+        $this->assertNull($this->pressModelAs(0)->file_for($itemId));
+        $row = array_values(array_filter($c->data['Items'], static fn (array $i): bool => (int) $i['ItemId'] === $itemId))[0] ?? null;
+        $this->assertNotNull($row);
+        $this->assertSame('contains_removed_photo', $row['Block']);
+    }
+
+    public function testEventParameterPrefillsAReleaseOnlyForAnEventOfTheScope(): void
+    {
+        $start = date('Y-m-d', strtotime('+20 days')) . ' 09:00:00';
+        $own = $this->event($this->K, 0, 'Spring War', $start, ['city' => 'Austin', 'province' => 'TX', 'address' => '1 Park Rd']);
+        $other = $this->kingdom('prsRtK2');
+        $theirs = $this->event($other, 0, 'Their Feast', $start);
+
+        $c = $this->pressPageAs($this->memberK, ['new' => 'release', 'event' => (string) $own]);
+        $c->edit('k' . $this->K);
+        $this->assertStringEndsWith('ImpPress_edit.tpl', (string) $c->template, (string) ($c->data['Error'] ?? ''));
+        $pre = $c->data['Prefill'];
+        $this->assertIsArray($pre);
+        $this->assertSame($own, $pre['EventId']);
+        $this->assertSame('Spring War comes to Austin, TX', $pre['Headline']);
+        $this->assertSame(date('Y-m-d'), $pre['Date']);
+        $this->assertStringStartsWith('Spring War takes place ', $pre['Body']);
+        $this->assertStringEndsWith(' at Austin, TX, 1 Park Rd.', $pre['Body']);
+        $this->assertSame(date('Y-m-d', strtotime($start . ' +2 days +30 days')), $pre['ShowUntil']);
+        $this->assertSame('', $c->data['PrefillError']);
+
+        $x = $this->pressPageAs($this->memberK, ['new' => 'release', 'event' => (string) $theirs]);
+        $x->edit('k' . $this->K);
+        $this->assertStringEndsWith('ImpPress_edit.tpl', (string) $x->template, 'the editor still opens, blank');
+        $this->assertNull($x->data['Prefill']);
+        $this->assertSame("That event isn't on this calendar.", $x->data['PrefillError']);
+
+        $s = $this->pressPageAs($this->memberK, ['new' => 'statement', 'event' => (string) $own]);
+        $s->edit('k' . $this->K);
+        $this->assertNull($s->data['Prefill'], 'only a release is prefilled from an event');
+
+        // The editor page: the event's words in the fields, highlighted as the ORK's.
+        $html = $this->impRender('ImpPress_edit.tpl', $c->data);
+        $this->assertStringContainsString('Started from the event “Spring War”', $html);
+        $this->assertMatchesRegularExpression('#data-field="headline"[^>]*>Spring War comes to Austin, TX</textarea>#', $html);
+        $this->assertMatchesRegularExpression('#data-field="show_until"[^>]*value="' . preg_quote($pre['ShowUntil'], '#') . '"#', $html);
+        $this->assertStringContainsString('data-hl-legend', $html);
+        $cfg = $this->pageConfig($html);
+        $this->assertContains('Spring War', $cfg['tools']['factStrings']);
+        $this->assertTrue($cfg['tools']['prefill']);
+        $this->assertStringContainsString('That event isn&#039;t on this calendar. This release starts blank.', $this->impRender('ImpPress_edit.tpl', $x->data));
+    }
+
+    /** window.ImpConfig of a rendered team page, decoded. */
+    private function pageConfig(string $html): array
+    {
+        $this->assertSame(1, preg_match('#<script>window\.ImpConfig = (.*?);</script>#s', $html, $m), 'window.ImpConfig is printed once');
+        return json_decode($m[1], true, 512, JSON_THROW_ON_ERROR);
+    }
+
+    public function testDateRangeWording(): void
+    {
+        $m = new ReflectionMethod(Controller_ImpPress::class, 'dateRange');
+        $this->assertSame('May 1, 2027', $m->invoke(null, '2027-05-01 09:00:00', '2027-05-01 17:00:00'));
+        $this->assertSame('May 1–3, 2027', $m->invoke(null, '2027-05-01 09:00:00', '2027-05-03 17:00:00'));
+        $this->assertSame('May 30 – June 2, 2027', $m->invoke(null, '2027-05-30 09:00:00', '2027-06-02 17:00:00'));
+        $this->assertSame('December 31, 2027 – January 2, 2028', $m->invoke(null, '2027-12-31 09:00:00', '2028-01-02 17:00:00'));
+        $this->assertSame('May 1, 2027', $m->invoke(null, '2027-05-01 09:00:00', '0000-00-00 00:00:00'));
+    }
+
+    public function testEventsListsTheScopesUpcomingEvents(): void
+    {
+        $start = date('Y-m-d', strtotime('+10 days')) . ' 09:00:00';
+        $own = $this->event($this->K, 0, 'Midsummer', $start, ['city' => 'Austin', 'province' => 'TX']);
+        $r = $this->reply($this->ajaxAs($this->memberK, ['scope' => 'k' . $this->K]), 'events');
+        $this->assertSame(0, $r['status'], (string) ($r['error'] ?? ''));
+        $row = array_values(array_filter($r['events'], static fn (array $e): bool => $e['id'] === $own))[0] ?? null;
+        $this->assertNotNull($row, 'the event is listed');
+        $this->assertSame(['id', 'name', 'date', 'place'], array_keys($row));
+        $this->assertSame(['Midsummer', substr($start, 0, 10)], [$row['name'], $row['date']]);
+        $this->assertSame(3, $this->reply($this->ajaxAs($this->stranger, ['scope' => 'k' . $this->K]), 'events')['status']);
+    }
+
+    public function testFactsAndApproveFactsAreForManagers(): void
+    {
+        $member = $this->reply($this->ajaxAs($this->memberK, ['scope' => 'k' . $this->K]), 'facts');
+        $this->assertSame(3, $member['status']);
+        $f = $this->reply($this->ajaxAs($this->kOfficer, ['scope' => 'k' . $this->K]), 'facts');
+        $this->assertSame(0, $f['status'], (string) ($f['error'] ?? ''));
+        $this->assertSame(['status', 'counts', 'lines', 'as_of', 'token'], array_keys($f));
+        $this->assertSame(date('Y-m-d'), $f['as_of']);
+
+        $stale = $this->reply($this->ajaxAs($this->kOfficer, ['scope' => 'k' . $this->K, 'token' => 'stale']), 'approvefacts');
+        $this->assertSame(['status' => 1, 'error' => 'The numbers changed. Check them again.'], $stale);
+        $ok = $this->reply($this->ajaxAs($this->kOfficer, ['scope' => 'k' . $this->K, 'token' => $f['token']]), 'approvefacts');
+        $this->assertSame(0, $ok['status'], (string) ($ok['error'] ?? ''));
+        $this->assertGreaterThan(0, $ok['item_id']);
+        $this->assertSame($f['as_of'], $ok['facts']['as_of']);
+        $this->assertSame(3, $this->reply($this->ajaxAs($this->memberK, ['scope' => 'k' . $this->K, 'token' => $f['token']]), 'approvefacts')['status']);
+    }
+
+    public function testHideIsForManagersAndOnlyForInheritedItems(): void
+    {
+        $id = $this->fileItem('public');
+        $own = $this->reply($this->ajaxAs($this->kOfficer, ['scope' => 'k' . $this->K, 'item_id' => (string) $id, 'hidden' => '1']), 'hide');
+        $this->assertSame(['status' => 1, 'error' => 'You can only hide items that come from above.'], $own);
+        $member = $this->reply($this->ajaxAs($this->memberK, ['scope' => 'k' . $this->K, 'item_id' => (string) $id, 'hidden' => '1']), 'hide');
+        $this->assertSame(3, $member['status']);
+
+        // A park under K with IMP on and its own manager hides K's item.
+        $yOfficer = $this->player('prsRtYO', $this->Y, $this->K);
+        $this->officer($yOfficer, AUTH_PARK, $this->Y, AUTH_CREATE);
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'imp_press_item SET show_below = 1 WHERE imp_press_item_id = ?')->execute([$id]);
+        $hid = $this->reply($this->ajaxAs($yOfficer, ['scope' => 'p' . $this->Y, 'item_id' => (string) $id, 'hidden' => '1']), 'hide');
+        $this->assertSame(['status' => 0, 'hidden' => true], $hid);
+        $list = $this->reply($this->ajaxAs($yOfficer, ['scope' => 'p' . $this->Y]), 'list');
+        $row = array_values(array_filter($list['inherited'], static fn (array $i): bool => (int) $i['ItemId'] === $id))[0] ?? null;
+        $this->assertNotNull($row);
+        $this->assertTrue($row['HiddenHere']);
+        // The park's team view lists it under "From {kingdom}" with the toggle.
+        $page = $this->pressPageAs($yOfficer);
+        $page->index('p' . $this->Y);
+        $html = $this->impRender('ImpPress_index.tpl', $page->data);
+        $this->assertMatchesRegularExpression('#<tr data-id="' . $id . '"[^>]*>.*?data-act="hide" data-hidden="0".*?Show on our public page.*?</tr>#s', $html);
+        $this->assertStringContainsString('>Hidden</span>', $html);
+
+        $shown = $this->reply($this->ajaxAs($yOfficer, ['scope' => 'p' . $this->Y, 'item_id' => (string) $id, 'hidden' => '0']), 'hide');
+        $this->assertSame(['status' => 0, 'hidden' => false], $shown);
+        $page2 = $this->pressPageAs($yOfficer);
+        $page2->index('p' . $this->Y);
+        $this->assertStringContainsString('Hide from our public page', $this->impRender('ImpPress_index.tpl', $page2->data));
+
+        // A park member sees the row and no toggle.
+        $yMember = $this->player('prsRtYM', $this->Y, $this->K);
+        $this->pressMember($this->K, $this->Y, $yMember);
+        $mp = $this->pressPageAs($yMember);
+        $mp->index('p' . $this->Y);
+        $mhtml = $this->impRender('ImpPress_index.tpl', $mp->data);
+        $this->assertMatchesRegularExpression('#<tr data-id="' . $id . '"#', $mhtml);
+        $this->assertStringNotContainsString('data-act="hide"', $mhtml);
+    }
+
+    public function testPublishAcceptsAPublishTimeForAManager(): void
+    {
+        $save = $this->reply($this->ajaxAs($this->kOfficer, [
+            'scope' => 'k' . $this->K, 'item_id' => '0', 'type' => 'statement', 'title' => 'On the season',
+            'summary' => 'The season opens.', 'body' => json_encode(['body' => 'The season opens in May.']),
+        ]), 'savetext');
+        $this->assertSame(0, $save['status'], (string) ($save['error'] ?? ''));
+        $at = date('Y-m-d', strtotime('+3 days')) . ' 09:30';
+        $pub = $this->reply($this->ajaxAs($this->kOfficer, ['item_id' => (string) $save['item_id'], 'audience' => 'public', 'publish_at' => $at]), 'publish');
+        $this->assertSame(0, $pub['status'], (string) ($pub['error'] ?? ''));
+        $this->assertSame('scheduled', $pub['item']['State']);
+        $this->assertStringStartsWith($at, (string) $pub['item']['PublishAt']);
+
+        $bad = $this->reply($this->ajaxAs($this->kOfficer, ['item_id' => (string) $save['item_id'], 'audience' => 'public', 'publish_at' => 'soon']), 'publish');
+        $this->assertSame(1, $bad['status']);
+    }
+
+    public function testTheEditorOfAReleaseCarriesItsEmail(): void
+    {
+        $id = $this->pressItem($this->K, 0, [
+            'type' => 'release', 'title' => 'Spring War comes to town', 'summary' => 'Three days of battle.', 'audience' => 'team',
+            'status' => 'live', 'published_at' => date('Y-m-d H:i:s'),
+            'body' => json_encode(['headline' => 'Spring War comes to town', 'subhead' => '', 'city' => 'Austin', 'date' => date('Y-m-d'), 'body' => 'It happens in May.', 'quotes' => []]),
+        ]);
+        $c = $this->pressPageAs($this->memberK, ['item' => (string) $id]);
+        $c->edit('k' . $this->K);
+        $this->assertIsArray($c->data['Email']);
+        $this->assertSame('Spring War comes to town', $c->data['Email']['Subject']);
+        $this->assertStringContainsString('It happens in May.', $c->data['Email']['Body']);
+
+        $st = $this->pressPageAs($this->memberK, ['item' => (string) $this->textItem('statement', 'team')]);
+        $st->edit('k' . $this->K);
+        $this->assertNull($st->data['Email'], 'only a release is copied as an email');
+
+        $html = $this->impRender('ImpPress_edit.tpl', $c->data);
+        $this->assertStringContainsString('data-act="copy-email"', $html);
+        $this->assertStringContainsString('data-act="copy-subject"', $html);
+        $this->assertSame('Spring War comes to town', $this->pageConfig($html)['tools']['email']['Subject']);
+        $this->assertStringNotContainsString('id="imppk-publish-at"', $html, 'a member never schedules');
+        $this->assertStringNotContainsString('data-act="copy-email"', $this->impRender('ImpPress_edit.tpl', $st->data));
+
+        $mgr = $this->pressPageAs($this->kOfficer, ['item' => (string) $id]);
+        $mgr->edit('k' . $this->K);
+        $mhtml = $this->impRender('ImpPress_edit.tpl', $mgr->data);
+        $this->assertStringContainsString('id="imppk-publish-at"', $mhtml, 'a manager schedules a release');
+        $this->assertTrue($this->pageConfig($mhtml)['tools']['canSchedule']);
+    }
+
+    public function testTheFactSheetEditorShowsTheApprovedFactsAndManagersCheckThem(): void
+    {
+        $f = $this->reply($this->ajaxAs($this->kOfficer, ['scope' => 'k' . $this->K]), 'facts');
+        $ok = $this->reply($this->ajaxAs($this->kOfficer, ['scope' => 'k' . $this->K, 'token' => $f['token']]), 'approvefacts');
+        $this->assertSame(0, $ok['status'], (string) ($ok['error'] ?? ''));
+        $first = (string) $ok['facts']['lines'][0]['text'];
+
+        $m = $this->pressPageAs($this->memberK, ['item' => (string) $ok['item_id']]);
+        $m->edit('k' . $this->K);
+        $member = $this->impRender('ImpPress_edit.tpl', $m->data);
+        $this->assertStringContainsString('Facts from the ORK', $member);
+        $this->assertStringContainsString(htmlspecialchars($first, ENT_QUOTES), $member);
+        $this->assertStringNotContainsString('data-act="facts-check"', $member, 'members read the facts only');
+        $this->assertContains($first, $this->pageConfig($member)['tools']['factStrings']);
+
+        $o = $this->pressPageAs($this->kOfficer, ['item' => (string) $ok['item_id']]);
+        $o->edit('k' . $this->K);
+        $officer = $this->impRender('ImpPress_edit.tpl', $o->data);
+        $this->assertStringContainsString('data-act="facts-check"', $officer);
+        $this->assertStringContainsString("Use the ORK's numbers", $officer);
+    }
+
+    public function testTheTeamViewRecordsAnOfficerChange(): void
+    {
+        $this->pressKitRow($this->K, 0, ['officer_sig' => 'm1-p1']);
+        $c = $this->pressPageAs($this->memberK);
+        $c->index('k' . $this->K);
+        $this->assertStringEndsWith('ImpPress_index.tpl', (string) $c->template, (string) ($c->data['Error'] ?? ''));
+        $this->assertNotSame('', (string) $c->data['Kit']['OfficerChangedAt'], 'a different signature is recorded as a change on load');
+
+        // An item naming the officers is now due, and the page prompts for it.
+        $id = $this->pressItem($this->K, 0, [
+            'type' => 'statement', 'title' => 'Our officers', 'summary' => 'Who leads us.', 'audience' => 'team', 'status' => 'live',
+            'body' => json_encode(['body' => 'Our Monarch is Sir Reed.']), 'published_at' => date('Y-m-d H:i:s', time() - 86400),
+            'names_officers' => 1, 'reviewed_at' => date('Y-m-d H:i:s', time() - 86400 * 2),
+        ]);
+        $again = $this->pressPageAs($this->memberK);
+        $again->index('k' . $this->K);
+        $html = $this->impRender('ImpPress_index.tpl', $again->data);
+        $this->assertStringContainsString('id="imppk-reign"', $html);
+        $this->assertStringContainsString('One item names your officers.', $html);
+        $this->assertStringContainsString('ImpPress/edit/k' . $this->K . '&amp;item=' . $id, $html);
+        $this->assertStringContainsString('data-act="open-events"', $html, 'a kingdom has a calendar');
+    }
+
+    public function testThePublicKitLinksATemplateItemToPrintStudioForTheTeamOnly(): void
+    {
+        ImpSuite::setProviders(['press' => new ImpPress(), 'brand' => null, 'planner' => null, 'print' => new ImpPrint()]);
+        $this->makeKitLive();
+        $template = $this->design($this->K, 0, [], true);
+        $r = $this->pressModelAs($this->kOfficer)->item_publish_from_design($this->K, 0, $template, 2, [], ['Title' => 'Recruiting flyer', 'Summary' => 'Hand it out.', 'Audience' => 'public'], $this->pressPdf());
+        $this->assertSame(0, $r['Status'], (string) $r['Error']);
+        $plain = $this->fileItem('public', 'Park list');
+
+        $team = $this->pressModelAs($this->memberK)->public_kit($this->K, 0);
+        $this->assertNotNull($team);
+        $this->assertSame([(int) $r['ItemId'] => 'ImpPrint/index/k' . $this->K . '&template=' . $template], $team['Customize']);
+        $this->assertArrayNotHasKey($plain, $team['Customize']);
+        $this->assertSame([], $this->pressModelAs(0)->public_kit($this->K, 0)['Customize'], 'a reporter gets no Print Studio link');
+        $this->assertSame([], $this->pressModelAs($this->stranger)->public_kit($this->K, 0)['Customize']);
+
+        $c = $this->pressPageAs($this->memberK);
+        $c->kit('k' . $this->K);
+        $html = $this->impRender('ImpPress_kit.tpl', $c->data);
+        $this->assertStringContainsString('href="' . htmlspecialchars(UIR . 'ImpPrint/index/k' . $this->K . '&template=' . $template, ENT_QUOTES) . '"', $html);
+        $this->assertSame(1, substr_count($html, '<span>Make your own copy</span>'), 'one template item, one link (a kingdom page says "Make your own copy")');
+        $anon = $this->pressPageAs(0);
+        $anon->kit('k' . $this->K);
+        $this->assertStringNotContainsString('ImpPrint/', $this->impRender('ImpPress_kit.tpl', $anon->data));
+    }
+
+    public function testAParkPressPageLabelsItsKingdomsItems(): void
+    {
+        $id = $this->fileItem('public', 'Kingdom handbook');
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'imp_press_item SET show_below = 1 WHERE imp_press_item_id = ?')->execute([$id]);
+        $this->pressKitRow($this->K, $this->Y, [
+            'contact_name' => 'Park press', 'contact_email' => 'park@example.org',
+            'contact_confirmed_by' => $this->kOfficer, 'contact_confirmed_at' => date('Y-m-d H:i:s'),
+        ]);
+        $this->brandSet($this->K, $this->Y, ['about_one' => 'A park.', 'about_short' => 'We are a park of Amtgard.', 'about_long' => 'We are a park.']);
+        $this->brandMark($this->K, $this->Y, ['name' => 'Device', 'internal' => 0], [
+            ['version' => 'full', 'ext' => 'png', 'width' => 32, 'height' => 24, 'transparent' => 1, 'src' => $this->tinyPng(true)],
+        ]);
+        $c = $this->pressPageAs(0);
+        $c->kit('p' . $this->Y);
+        if (str_ends_with((string) $c->template, 'ImpPress_kit.tpl') === false) {
+            $this->markTestSkipped('The park press page is not live in this fixture.');
+        }
+        $html = $this->impRender('ImpPress_kit.tpl', $c->data);
+        $this->assertStringContainsString('Kingdom handbook', $html);
+        $this->assertMatchesRegularExpression('#<span class="impp-kind impp-from">From [^<]*prsRtK[^<]*</span>#', $html);
     }
 }

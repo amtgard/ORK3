@@ -46,5 +46,28 @@ test('slug: accents, symbols, collapsing, length cap', () => {
 
 test('the module does not export the pieces built elsewhere', () => {
   assert.equal(P.logoPackFiles, undefined);
-  assert.equal(P.highlightRanges, undefined);
+});
+
+test('highlightRanges: longest match first, no overlaps, empty strings ignored', () => {
+  assert.deepEqual(P.highlightRanges('more than 40 parks and 40 events', ['40', 'more than 40', '']), [{start: 0, end: 12}, {start: 23, end: 25}]);
+});
+
+test('highlightRanges: every occurrence, sorted by start, case-sensitive', () => {
+  assert.deepEqual(P.highlightRanges('12 parks. 12 parks. Parks.', ['12 parks']), [{start: 0, end: 8}, {start: 10, end: 18}]);
+  assert.deepEqual(P.highlightRanges('Parks and parks', ['parks']), [{start: 10, end: 15}]);
+  assert.deepEqual(P.highlightRanges('b a b', ['a', 'b']), [{start: 0, end: 1}, {start: 2, end: 3}, {start: 4, end: 5}]);
+});
+
+test('highlightRanges: a shorter string inside a longer match is not marked twice', () => {
+  assert.deepEqual(P.highlightRanges('founded in 1983', ['1983', 'founded in 1983', 'in']), [{start: 0, end: 15}]);
+  // Overlapping but not nested: the longer one wins, the shorter one is dropped where it would cross it.
+  assert.deepEqual(P.highlightRanges('abcde', ['abc', 'cde']), [{start: 0, end: 3}]);
+});
+
+test('highlightRanges: bad input is no ranges', () => {
+  assert.deepEqual(P.highlightRanges('', ['a']), []);
+  assert.deepEqual(P.highlightRanges(null, ['a']), []);
+  assert.deepEqual(P.highlightRanges('text', null), []);
+  assert.deepEqual(P.highlightRanges('text', [null, undefined, 42, '']), []);
+  assert.deepEqual(P.highlightRanges('aaaa', ['aa']), [{start: 0, end: 2}, {start: 2, end: 4}]);
 });

@@ -27,9 +27,25 @@
  *
  * A member on a Public item, and anyone on an inherited one, reads it only.
  *
+ * Second wave (presskit-design §8.2, Task 81):
+ * - &new=release&event={id}: $Prefill (Controller_ImpPress::releasePrefill)
+ *   starts the headline, dateline, first paragraph and Show until; the words
+ *   that came from the ORK are highlighted (a mirror layer behind the body,
+ *   ImpPressCore.highlightRanges) under the legend "Highlighted words came
+ *   from the ORK. Change anything." $PrefillError explains a refused event.
+ * - Fact sheet: "Facts from the ORK" (the approved lines, "as of {date}");
+ *   managers get "Check the ORK's numbers" (facts) with the proposed lines
+ *   beside the current ones, "Use the ORK's numbers" (approvefacts) and
+ *   "Add them to the text" (highlighted in the body like the event words).
+ * - Schedule (managers, release or statement): "Publish at" (Flatpickr
+ *   enableTime) beside the audience; the sentence under it says when.
+ * - A saved release: "Copy as email" (subject, blank line, body) and
+ *   "Copy subject" from $Email (Model_ImpPress::item_email).
+ *
  * Data: the shell data of ImpPage::impGate() and $Item (ImpPress::get or
  * null), $Type, $IsNew, $Date, $Plan, $PlanHandoff, $IsManager,
- * $PressUseVersion.
+ * $PressUseVersion, and (second wave, each optional) $Prefill,
+ * $PrefillError, $Email.
  *
  * Opened for a plan item (the Planner's press deep link, Task 70):
  * $PlanHandoff is Model_ImpPlan::item_handoff() (else null). A new release
@@ -41,7 +57,8 @@
  *
  * window.ImpConfig = {uir, csrf, scope, scopeName, role, kitUrl, editBase,
  * attest:{graphic, document}, softWords, press:{item, type, isNew, date,
- * isManager}, plan}; plan is $PlanHandoff or null, and with a plan editBase
+ * isManager}, tools:{canSchedule, publishAt, email, facts, factStrings,
+ * prefill}, plan}; plan is $PlanHandoff or null, and with a plan editBase
  * carries &plan={ItemId} so every reload keeps it. Script-safe (JSON_HEX_TAG,
  * invalid UTF-8 substituted).
  */
@@ -114,10 +131,52 @@ if ($pePlanTitle !== '' && $peHeadline === '') {
 }
 $peSummary = isset($peBody['_summary']) ? $peStr($peBody['_summary']) : $peStr($peItem['Summary'] ?? '');
 $peQuotes = is_array($peBody['quotes'] ?? null) ? array_values(array_filter($peBody['quotes'], 'is_array')) : [];
+// A new release about one of the scope's events starts from its words (S-SHOULD-4).
+$pePrefill = $peNew && $peType === 'release' && is_array($Prefill ?? null) ? $Prefill : null;
+$pePrefillError = $peNew ? $peStr($PrefillError ?? '') : '';
+$peShowUntil = $peStr($peItem['ShowUntil'] ?? '');
+if ($pePrefill !== null) {
+    if ($peHeadline === '') {
+        $peHeadline = $peStr($pePrefill['Headline'] ?? '');
+    }
+    foreach (['city' => 'City', 'body' => 'Body'] as $peK => $peP) {
+        if ($peStr($peBody[$peK] ?? '') === '') {
+            $peBody[$peK] = $peStr($pePrefill[$peP] ?? '');
+        }
+    }
+    if ($peDateIn === '') {
+        $peDateIn = $peStr($pePrefill['Date'] ?? '');
+    }
+    $peShowUntil = $peStr($pePrefill['ShowUntil'] ?? '');
+}
 $peReleaseDate = $peStr($peBody['date'] ?? '');
 if ($peReleaseDate === '') {
     $peReleaseDate = $peDateIn !== '' ? $peDateIn : date('Y-m-d');
 }
+
+// The fact sheet's approved ORK facts: the draft's when a draft is open, else the live ones.
+$peFacts = null;
+foreach ([$peDraft, is_array($peItem['Body'] ?? null) ? $peItem['Body'] : []] as $peB) {
+    if (is_array($peB['facts'] ?? null)) {
+        $peFacts = $peB['facts'];
+        break;
+    }
+}
+$peFactLines = [];
+foreach (is_array($peFacts['lines'] ?? null) ? $peFacts['lines'] : [] as $peL) {
+    $peT = is_array($peL) ? $peStr($peL['text'] ?? '') : '';
+    if ($peT !== '') {
+        $peFactLines[] = $peT;
+    }
+}
+$peFactsAsOf = $peStr($peFacts['as_of'] ?? '');
+// The strings the highlight layer marks: the approved fact lines and an event's own words.
+$peFactStrings = array_values(array_unique(array_merge(
+    $peFactLines,
+    $pePrefill !== null && is_array($pePrefill['FactStrings'] ?? null) ? array_map($peStr, $pePrefill['FactStrings']) : []
+)));
+
+$peEmail = is_array($Email ?? null) && $peType === 'release' ? $Email : null;
 
 // The upload attestations, word for word ImpPress::attestationText('graphic' | 'document').
 $peAttest = [
@@ -147,6 +206,10 @@ if (!in_array($peAudience, $peChoices, true)) {
     $peAudience = 'team';
 }
 
+// Scheduling (S-SHOULD-1): a manager's release or statement; the lib honours nothing else.
+$peCanSchedule = $peManager && in_array($peType, ['release', 'statement'], true);
+$pePublishAt = $peState === 'scheduled' ? substr($peStr($peItem['PublishAt'] ?? ''), 0, 16) : '';
+
 $peVersions = is_array($peItem['Versions'] ?? null) ? array_values(array_filter($peItem['Versions'], 'is_array')) : [];
 $peOldVersions = count(array_filter($peVersions, static fn (array $v): bool => empty($v['Current']) && empty($v['Deleted'])));
 $pePhoto = is_array($peItem['Photo'] ?? null) ? $peItem['Photo'] : [];
@@ -173,6 +236,14 @@ $peConfig = [
         'isNew' => $peNew,
         'date' => $peDateIn,
         'isManager' => $peManager,
+    ],
+    'tools' => [
+        'canSchedule' => $peCanSchedule,
+        'publishAt' => $pePublishAt,
+        'email' => $peEmail,
+        'facts' => $peFacts === null ? null : ['asOf' => $peFactsAsOf, 'lines' => $peFactLines],
+        'factStrings' => $peFactStrings,
+        'prefill' => $pePrefill !== null,
     ],
     'plan' => $pePlan,
 ];
@@ -213,6 +284,11 @@ $peRo = !$peCanEdit;
             <?php if ($peBlocked && $peStr($peItem['BlockText'] ?? '') !== '') : ?>
                 <div class="imp-msg imp-msg-warning" role="note"><?= $peH($peItem['BlockText']) ?></div>
             <?php endif; ?>
+            <?php if ($pePrefill !== null) : ?>
+                <div class="imp-msg imp-msg-info" role="note">Started from the event “<?= $peH($pePrefill['Name'] ?? '') ?>”. Highlighted words came from the ORK. Change anything.</div>
+            <?php elseif ($pePrefillError !== '') : ?>
+                <div class="imp-msg imp-msg-warning" role="note"><?= $peH($pePrefillError) ?> This release starts blank.</div>
+            <?php endif; ?>
             <?php if ($peInherited) : ?>
                 <div class="imp-msg imp-msg-info" role="note">This item comes from <?= $peH($peItem['OwnerName'] ?? '') ?>. Only its own team can change it.</div>
             <?php elseif (!$peCanEdit) : ?>
@@ -233,6 +309,7 @@ $peRo = !$peCanEdit;
                     <span aria-hidden="true">—</span>
                 </div>
                 <?= $peArea('body', $peStr($peBody['body'] ?? ''), 'Body', 'imppk-f-body', 8, 8000, 'Start with who, what, where and when. Leave a blank line between paragraphs.', $peRo) ?>
+                <p class="imp-hint imppk-hl-legend" data-hl-legend hidden><mark class="imppk-hl-key">Highlighted</mark> words came from the ORK. Change anything.</p>
                 <p class="imppk-wc" data-wc-for="body" data-soft="<?= (int) $peSoft['release'] ?>"></p>
                 <div class="imppk-quotes" id="imppk-quotes">
                     <?php foreach ($peQuotes as $peQ) : ?>
@@ -262,7 +339,52 @@ $peRo = !$peCanEdit;
                 <p class="imppk-wc" data-wc-for="body" data-soft="<?= (int) $peSoft['statement'] ?>"></p>
             <?php elseif ($peType === 'factsheet') : ?>
                 <?= $peArea('body', $peStr($peBody['body'] ?? ''), 'Fact sheet', 'imppk-f-body', 10, 6000, "Founded: …\nWhere we play: …\nHow to join: …", $peRo) ?>
+                <p class="imp-hint imppk-hl-legend" data-hl-legend hidden><mark class="imppk-hl-key">Highlighted</mark> words came from the ORK. Change anything.</p>
                 <p class="imppk-wc" data-wc-for="body" data-soft="<?= (int) $peSoft['factsheet'] ?>"></p>
+                <section class="imppk-facts" id="imppk-facts" aria-labelledby="imppk-facts-title">
+                    <h3 id="imppk-facts-title"><i class="fas fa-database" aria-hidden="true"></i> Facts from the ORK</h3>
+                    <?php if ($peFactLines !== []) : ?>
+                        <ul class="imppk-facts-lines" id="imppk-facts-current">
+                            <?php foreach ($peFactLines as $peL) : ?>
+                                <li><?= $peH($peL) ?></li>
+                            <?php endforeach; ?>
+                        </ul>
+                        <?php if ($peFactsAsOf !== '') : ?>
+                            <p class="imp-hint">As of <?= $peH($peDate($peFactsAsOf)) ?>. These lines print on your press page under the fact sheet.</p>
+                        <?php endif; ?>
+                    <?php else : ?>
+                        <p class="imp-hint"><?= $peManager ? 'Your park, player and event counts, straight from the ORK. Check them and use them.' : 'None yet. An officer can add your counts from the ORK.' ?></p>
+                    <?php endif; ?>
+                    <?php if ($peManager && !$peInherited) : ?>
+                        <button type="button" class="imp-btn imp-btn-secondary" data-act="facts-check" aria-expanded="false" aria-controls="imppk-facts-panel"><i class="fas fa-rotate" aria-hidden="true"></i><span><?= $peFactLines !== [] ? 'Update facts' : 'Insert facts' ?></span></button>
+                        <div class="imp-card imppk-facts-panel" id="imppk-facts-panel" hidden>
+                            <p class="imppk-facts-asof" data-facts="asof"></p>
+                            <div class="imppk-facts-compare">
+                                <div>
+                                    <h4>From the ORK now</h4>
+                                    <ul class="imppk-facts-lines" data-facts="proposed"></ul>
+                                </div>
+                                <div>
+                                    <h4>On your fact sheet</h4>
+                                    <ul class="imppk-facts-lines" data-facts="current">
+                                        <?php foreach ($peFactLines as $peL) : ?>
+                                            <li><?= $peH($peL) ?></li>
+                                        <?php endforeach; ?>
+                                        <?php if ($peFactLines === []) : ?>
+                                            <li class="imp-hint">Nothing yet.</li>
+                                        <?php endif; ?>
+                                    </ul>
+                                </div>
+                            </div>
+                            <div class="imp-msg imp-msg-error" role="alert" hidden></div>
+                            <div class="imp-form-actions">
+                                <button type="button" class="imp-btn imp-btn-primary" data-act="facts-use"><i class="fas fa-check" aria-hidden="true"></i><span>Use the ORK's numbers</span></button>
+                                <button type="button" class="imp-btn imp-btn-secondary" data-act="facts-insert" data-tip="Add these lines to the end of your fact sheet text, highlighted"><i class="fas fa-paragraph" aria-hidden="true"></i><span>Add them to the text</span></button>
+                                <button type="button" class="imp-btn imp-btn-secondary" data-act="facts-cancel">Not now</button>
+                            </div>
+                        </div>
+                    <?php endif; ?>
+                </section>
             <?php elseif ($peIsFile) : ?>
                 <label class="imp-label" for="imppk-f-title">Title</label>
                 <input type="text" class="imp-input imppk-f" id="imppk-f-title" data-field="title" maxlength="160" value="<?= $peH($peTitle) ?>"<?= $peRo ? ' readonly' : '' ?>>
@@ -360,7 +482,7 @@ $peRo = !$peCanEdit;
                 </div>
                 <div class="imppk-setting">
                     <label class="imp-label" for="imppk-s-until">Show until <span class="imp-label-opt">(optional)</span></label>
-                    <input type="text" class="imp-input" id="imppk-s-until" data-field="show_until" data-date value="<?= $peH($peItem['ShowUntil'] ?? '') ?>" autocomplete="off"<?= $peRo ? ' readonly' : '' ?>>
+                    <input type="text" class="imp-input" id="imppk-s-until" data-field="show_until" data-date value="<?= $peH($peShowUntil) ?>" autocomplete="off"<?= $peRo ? ' readonly' : '' ?>>
                     <p class="imp-hint">After this day it leaves the press page and downloads and moves to the archive.</p>
                 </div>
                 <div class="imppk-setting">
@@ -390,6 +512,15 @@ $peRo = !$peCanEdit;
                         <label class="imp-check"><input type="radio" name="audience" value="<?= $peH($peA) ?>"<?= $peA === $peAudience ? ' checked' : '' ?>><span><?= $peH($peAudLabels[$peA]) ?></span></label>
                     <?php endforeach; ?>
                 </fieldset>
+                <?php if ($peCanSchedule) : ?>
+                    <div class="imppk-schedule">
+                        <label class="imp-label" for="imppk-publish-at">Publish at <span class="imp-label-opt">(optional: leave empty to publish now)</span></label>
+                        <input type="text" class="imp-input" id="imppk-publish-at" data-datetime value="<?= $peH($pePublishAt) ?>" autocomplete="off">
+                        <?php if ($pePublishAt !== '') : ?>
+                            <p class="imp-hint imppk-scheduled-now">Scheduled to go live <?= $peH(date('F j, Y \a\t g:i A', (int) strtotime($pePublishAt))) ?>. Publish again with an empty time to publish now.</p>
+                        <?php endif; ?>
+                    </div>
+                <?php endif; ?>
                 <p class="imp-hint" id="imppk-publish-note" aria-live="polite"></p>
                 <?php if (!$peManager && !$peIsPublic) : ?>
                     <?php if ($peRequested) : ?>
@@ -448,6 +579,14 @@ $peRo = !$peCanEdit;
                     </div>
                 </div>
             <?php endif; ?>
+        <?php endif; ?>
+
+        <?php if ($peEmail !== null) : ?>
+            <div class="imppk-email-bar" id="imppk-email-bar">
+                <button type="button" class="imp-btn imp-btn-secondary" data-act="copy-email" data-tip="The subject, a blank line, then the release as plain text, ready to paste into an email"><i class="fas fa-envelope" aria-hidden="true"></i><span>Copy as email</span></button>
+                <button type="button" class="imp-btn imp-btn-secondary" data-act="copy-subject"><i class="fas fa-heading" aria-hidden="true"></i><span>Copy subject</span></button>
+                <span class="imp-hint imppk-email-said" role="status" aria-live="polite"></span>
+            </div>
         <?php endif; ?>
 
         <?php if ($pePlan !== null) : ?>

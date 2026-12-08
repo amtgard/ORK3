@@ -9,9 +9,11 @@ require_once __DIR__ . '/imp_page.php';
  *   Route=ImpPress[/index]                    no scope: the viewer's first Press page, else the Marketing landing
  *   Route=ImpPress/index/{s}                  the team view (page 'kit')
  *   Route=ImpPress/edit/{s}&item={id}         one item (the hidden 'edit' page; the sub-nav shows Kit)
- *   Route=ImpPress/edit/{s}&new={factsheet|release|statement}[&date=Y-m-d][&plan={id}]
+ *   Route=ImpPress/edit/{s}&new={factsheet|release|statement}[&date=Y-m-d][&plan={id}][&event={id}]
  *                                             &plan= (the Planner's press deep link) carries the
- *                                             Planner's handoff when the Planner is shipped
+ *                                             Planner's handoff when the Planner is shipped;
+ *                                             &event= starts a release about one of the scope's
+ *                                             events (S-SHOULD-4)
  *
  * Public pages (no login; anything short of a live page is the bare 404):
  *   Route=ImpPress/kit/{s}                    the public press page
@@ -55,6 +57,9 @@ class Controller_ImpPress extends Controller
     private const E_NEW = 'That kind of press kit item cannot be made here.';
     private const E_NO_DOWNLOADS = 'There are no downloads here.';
 
+    /** An event release stays on the press page this long after the event ends (presskit-design §7.1). */
+    private const EVENT_SHOW_DAYS = 30;
+
     public function __construct($call = null, $id = null)
     {
         parent::__construct($call, $id); // loads Model_ImpPress into $this->ImpPress
@@ -76,6 +81,21 @@ class Controller_ImpPress extends Controller
         }
         [$k, $p] = [(int) $scope['kingdom_id'], (int) $scope['park_id']];
         $t = (string) $scope['token'];
+
+        // Before listing (spec §7.8, R46): a design PDF whose photo was removed while the
+        // takedown hook missed it loses its file now; and a reign change since the last
+        // visit is recorded (R20), so items naming officers come up for review. Neither
+        // may stop the page.
+        try {
+            $this->ImpPress->item_reconcile_removed($k, $p);
+        } catch (\Throwable $e) {
+            error_log('Controller_ImpPress::index reconcile: ' . $e->getMessage());
+        }
+        try {
+            $this->ImpPress->kit_sync_officers($k, $p);
+        } catch (\Throwable $e) {
+            error_log('Controller_ImpPress::index officers: ' . $e->getMessage());
+        }
 
         $list = $this->ImpPress->item_team_list($k, $p);
         if ((int) $list['Status'] !== 0) {
@@ -135,7 +155,23 @@ class Controller_ImpPress extends Controller
             $item = $this->existingSingleton($k, $p, $type);
         }
 
+        // A release about one of the scope's events: its starter words (S-SHOULD-4).
+        $prefill = null;
+        $prefillError = '';
+        $eventId = $this->queryInt('event');
+        if ($item === null && $type === 'release' && $eventId > 0) {
+            $ev = $this->ImpPress->kit_event_prefill($k, $p, $eventId);
+            if ((int) $ev['Status'] === 0 && is_array($ev['Event'] ?? null)) {
+                $prefill = self::releasePrefill($ev['Event']);
+            } else {
+                $prefillError = (string) $ev['Error'];
+            }
+        }
+
         $this->template = '../revised-frontend/ImpPress_edit.tpl';
+        $this->data['Prefill']      = $prefill;
+        $this->data['PrefillError'] = $prefillError;
+        $this->data['Email']        = $item !== null && $type === 'release' ? $this->ImpPress->item_email((int) $item['ItemId']) : null;
         $this->data['Item']      = $item;
         $this->data['Type']      = $type;
         $this->data['IsNew']     = $item === null;
@@ -395,6 +431,63 @@ class Controller_ImpPress extends Controller
             error_log('Controller_ImpPress::planHandoff: ' . $e->getMessage());
             return null;
         }
+    }
+
+    /**
+     * The starter of a release about $event (ImpPressKit::eventPrefill's
+     * Event): headline "{Name} comes to {Place}", dateline today, a first
+     * paragraph "{Name} takes place {dates} at {Place}[, {Address}].", and
+     * Show until 30 days after the event ends.
+     *
+     * @return array{EventId:int, Name:string, FactStrings:list<string>, Headline:string, Date:string, City:string, Body:string, ShowUntil:string}
+     */
+    private static function releasePrefill(array $event): array
+    {
+        $name = trim((string) ($event['Name'] ?? ''));
+        $place = trim((string) ($event['Place'] ?? ''));
+        $address = trim((string) ($event['Address'] ?? ''));
+        $start = (string) ($event['Start'] ?? '');
+        $end = (string) ($event['End'] ?? '');
+        $where = $place !== '' ? ' at ' . $place . ($address !== '' ? ', ' . $address : '') : '';
+        $dates = self::dateRange($start, $end);
+        $endTs = strtotime($end) ?: 0;
+        $startTs = strtotime($start) ?: 0;
+        $last = $endTs > $startTs ? $endTs : $startTs;
+        return [
+            'EventId' => (int) ($event['EventId'] ?? 0),
+            'Name' => $name,
+            // The words that came from the ORK, for the editor's highlight layer.
+            'FactStrings' => array_values(array_filter([$name, $place, $address, $dates], static fn (string $x): bool => $x !== '')),
+            'Headline' => $place !== '' ? $name . ' comes to ' . $place : $name,
+            'Date' => date('Y-m-d'),
+            'City' => trim((string) ($event['City'] ?? '')),
+            'Body' => $name . ' takes place' . ($dates !== '' ? ' ' . $dates : '') . $where . '.',
+            'ShowUntil' => $last > 0 ? date('Y-m-d', strtotime('+' . self::EVENT_SHOW_DAYS . ' days', $last)) : '',
+        ];
+    }
+
+    /**
+     * "May 1, 2027", "May 1–3, 2027", "May 30 – June 2, 2027",
+     * "December 31, 2027 – January 2, 2028"; '' when the start doesn't parse.
+     * An end that doesn't parse or is before the start reads as one day.
+     */
+    private static function dateRange(string $start, string $end): string
+    {
+        $s = strtotime($start);
+        if ($s === false || $s <= 0 || substr($start, 0, 4) === '0000') {
+            return '';
+        }
+        $e = substr($end, 0, 4) === '0000' ? false : strtotime($end);
+        if ($e === false || date('Y-m-d', $e) <= date('Y-m-d', $s)) {
+            return date('F j, Y', $s);
+        }
+        if (date('Y', $s) !== date('Y', $e)) {
+            return date('F j, Y', $s) . ' – ' . date('F j, Y', $e);
+        }
+        if (date('n', $s) !== date('n', $e)) {
+            return date('F j', $s) . ' – ' . date('F j, Y', $e);
+        }
+        return date('F j', $s) . '–' . date('j, Y', $e);
     }
 
     /** The scope's existing item of a singleton type (the fact sheet), else null. */

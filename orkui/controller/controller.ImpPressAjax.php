@@ -22,7 +22,8 @@ require_once __DIR__ . '/imp_ajax.php';
  *   confirmcontact  scope                                  -> {contact}
  *   savetext        scope, item_id (0 = new), type, title, summary, body (JSON object),
  *                   show_until, review_by, names_officers  -> {item_id, warnings}
- *   publish         item_id, audience                      -> {item}
+ *   publish         item_id, audience, publish_at ('Y-m-d H:i' or '': a manager schedules a
+ *                   release or statement)                  -> {item}
  *   requestpublic / unpublish / archive / restore / markreviewed
  *                   item_id                                -> {item}
  *   delete          item_id                                -> {}
@@ -38,27 +39,44 @@ require_once __DIR__ . '/imp_ajax.php';
  *   consent         photo_id, on                           -> {press:{Granted, Version, ChangedAt, CanSet, InKits}}
  *   setquota        scope, mb                              -> {quota_bytes} (the lib refuses non-admins)
  *
- * Scheduled publishing (publish_at) is not in this wave: the lib publishes now.
+ * Second wave (S-SHOULD-1, -2, -4, -5, -6):
+ *
+ *   facts           scope (manage)                         -> {counts, lines, as_of, token}
+ *   approvefacts    scope (manage), token                  -> {item_id, facts}
+ *   hide            scope (manage), item_id, hidden        -> {hidden}
+ *   events          scope                                  -> {events:[{id, name, date, place}]}
+ *   publishdesign   multipart file (PDF) + scope, design_id, design_rev, photo_ids (JSON list),
+ *                   item_id, title, summary, audience, note -> {item_id, version, url, edit_url,
+ *                                                              audience, notice}
+ *   designitems     scope, design_id                       -> {items:[{item_id, title, audience, version}]}
+ *
  * Dates arrive as Y-m-d (Flatpickr's real value); '' clears.
  */
 class Controller_ImpPressAjax extends Controller
 {
     use ImpAjaxBase;
 
+    /** Actions that skip the CSRF check: none (every action changes or reads team data). */
+    public const CSRF_EXEMPT = [];
+
     private const PICK_PER = 48;
+
+    /** How many upcoming events "Press release for an event" offers. */
+    private const EVENTS_MAX = 10;
 
     private const MB = 1048576;
 
     private const E_GONE = 'This item is no longer available.';
     private const E_NO_FILE = 'Choose a file to upload.';
     private const E_UPLOAD = 'The upload failed. Please try again.';
+    private const E_DESIGN_SAVE = 'Save the design first.';
 
     public function __construct($call = null, $id = null)
     {
         parent::__construct($call, $id);
         $this->load_model('Imp');
         $this->load_model('ImpPress');
-        $this->requireCsrf(strtolower((string) $this->method));
+        $this->requireCsrf(strtolower((string) $this->method), self::CSRF_EXEMPT);
     }
 
     // -----------------------------------------------------------------------
@@ -84,11 +102,8 @@ class Controller_ImpPressAjax extends Controller
      */
     private function uploadedFile(): array
     {
+        $this->bodyNotDropped();
         $file = $_FILES['file'] ?? null;
-        // Over post_max_size PHP drops the whole body: say why first.
-        if (!is_array($file) && empty($_POST) && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
-            $this->jsonOut(['status' => 1, 'error' => $this->ImpPress->media_size_error()]);
-        }
         $err = is_array($file) ? (int) ($file['error'] ?? UPLOAD_ERR_OK) : UPLOAD_ERR_NO_FILE;
         if ($err === UPLOAD_ERR_INI_SIZE || $err === UPLOAD_ERR_FORM_SIZE) {
             $this->jsonOut(['status' => 1, 'error' => $this->ImpPress->media_size_error()]);
@@ -100,6 +115,14 @@ class Controller_ImpPressAjax extends Controller
             $this->jsonOut(['status' => 1, 'error' => self::E_NO_FILE]);
         }
         return ['tmp' => (string) $file['tmp_name'], 'name' => is_string($file['name'] ?? null) ? $file['name'] : ''];
+    }
+
+    /** Over post_max_size PHP drops the whole body: say why before reading any field. */
+    private function bodyNotDropped(): void
+    {
+        if (!is_array($_FILES['file'] ?? null) && empty($_POST) && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
+            $this->jsonOut(['status' => 1, 'error' => $this->ImpPress->media_size_error()]);
+        }
     }
 
     /** {item} from a lifecycle envelope. */
@@ -206,10 +229,15 @@ class Controller_ImpPressAjax extends Controller
     // -----------------------------------------------------------------------
     // Lifecycle — the lib checks the role at the item's own scope
     // -----------------------------------------------------------------------
+    /** publish_at ('Y-m-d H:i'): a manager's release or statement goes live then; '' publishes now. */
     public function publish($p = null)
     {
         $this->requireLogin();
-        $this->itemOut($this->ImpPress->item_publish($this->intPost('item_id'), $this->strPost('audience')));
+        $this->itemOut($this->ImpPress->item_publish(
+            $this->intPost('item_id'),
+            $this->strPost('audience'),
+            trim($this->strPost('publish_at'))
+        ));
     }
 
     public function requestpublic($p = null)
@@ -362,5 +390,121 @@ class Controller_ImpPressAjax extends Controller
         $photoId = $this->intPost('photo_id');
         $this->ok($this->ImpPress->consent_set($photoId, $this->boolPost('on')));
         $this->jsonOut(['status' => 0, 'press' => $this->ImpPress->consent_state($photoId)]);
+    }
+
+    // -----------------------------------------------------------------------
+    // facts / approvefacts — live ORK numbers for the fact sheet (managers)
+    // -----------------------------------------------------------------------
+    public function facts($p = null)
+    {
+        $uid = $this->requireLogin();
+        [$k, $pk] = $this->kp($this->requireScope($uid, 'manage'));
+        $r = $this->ok($this->ImpPress->kit_ork_facts($k, $pk));
+        $this->jsonOut([
+            'status' => 0,
+            'counts' => $r['Counts'],
+            'lines'  => array_values($r['Lines']),
+            'as_of'  => (string) $r['AsOf'],
+            'token'  => (string) $r['Token'],
+        ]);
+    }
+
+    public function approvefacts($p = null)
+    {
+        $uid = $this->requireLogin();
+        [$k, $pk] = $this->kp($this->requireScope($uid, 'manage'));
+        $r = $this->ok($this->ImpPress->item_approve_facts($k, $pk, trim($this->strPost('token'))));
+        $this->jsonOut(['status' => 0, 'item_id' => (int) $r['ItemId'], 'facts' => $r['Facts']]);
+    }
+
+    // -----------------------------------------------------------------------
+    // hide — an inherited item on this scope's public page (managers)
+    // -----------------------------------------------------------------------
+    public function hide($p = null)
+    {
+        $uid = $this->requireLogin();
+        [$k, $pk] = $this->kp($this->requireScope($uid, 'manage'));
+        $r = $this->ok($this->ImpPress->kit_hide($k, $pk, $this->intPost('item_id'), $this->boolPost('hidden')));
+        $this->jsonOut(['status' => 0, 'hidden' => (bool) $r['Hidden']]);
+    }
+
+    // -----------------------------------------------------------------------
+    // events — "Press release for an event" (shaped as Controller_Imp::studio)
+    // -----------------------------------------------------------------------
+    public function events($p = null)
+    {
+        $uid = $this->requireLogin();
+        $scope = $this->requireScope($uid);
+        [$k, $pk] = $this->kp($scope);
+        $events = [];
+        // Amtgard has no calendar of its own.
+        if ($k > 0 || $pk > 0) {
+            foreach ($this->Imp->events_upcoming($k, $pk, self::EVENTS_MAX) as $e) {
+                $date = substr((string) ($e['NextDate'] ?? ''), 0, 10);
+                if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+                    continue;
+                }
+                $place = trim((string) ($e['AtParkName'] ?? ''));
+                if ($place === '') {
+                    $place = implode(', ', array_filter([trim((string) ($e['City'] ?? '')), trim((string) ($e['Province'] ?? ''))], 'strlen'));
+                }
+                $events[] = ['id' => (int) $e['EventId'], 'name' => (string) $e['Name'], 'date' => $date, 'place' => $place];
+            }
+        }
+        $this->jsonOut(['status' => 0, 'events' => $events]);
+    }
+
+    // -----------------------------------------------------------------------
+    // publishdesign / designitems — Print Studio's "Publish to Downloads"
+    // -----------------------------------------------------------------------
+
+    /**
+     * A PDF of a saved design. design_rev is the revision the PDF was drawn
+     * from; the lib refuses one that is not the stored revision, and a
+     * missing one is refused here, with the same words.
+     */
+    public function publishdesign($p = null)
+    {
+        $uid = $this->requireLogin();
+        $this->bodyNotDropped();
+        $scope = $this->requireScope($uid);
+        [$k, $pk] = $this->kp($scope);
+        $designId = $this->intPost('design_id');
+        $rev = $this->intPost('design_rev');
+        if ($designId <= 0 || $rev <= 0) {
+            $this->jsonOut(['status' => 1, 'error' => self::E_DESIGN_SAVE]);
+        }
+        $file = $this->uploadedFile();
+        $in = [
+            'ItemId'   => $this->intPost('item_id'),
+            'Title'    => $this->strPost('title'),
+            'Summary'  => $this->strPost('summary'),
+            'Audience' => $this->strPost('audience') !== '' ? $this->strPost('audience') : 'team',
+            'Note'     => $this->strPost('note'),
+        ];
+        $r = $this->ok($this->ImpPress->item_publish_from_design($k, $pk, $designId, $rev, $this->intList('photo_ids'), $in, $file['tmp']));
+        $itemId = (int) $r['ItemId'];
+        $this->jsonOut([
+            'status'   => 0,
+            'item_id'  => $itemId,
+            'version'  => (int) $r['Version'],
+            'url'      => UIR . (string) $r['Url'],
+            'edit_url' => UIR . 'ImpPress/edit/' . $scope['token'] . '&item=' . $itemId,
+            'audience' => (string) ($r['Audience'] ?? ''),
+            'notice'   => (string) ($r['Notice'] ?? ''),
+        ]);
+    }
+
+    public function designitems($p = null)
+    {
+        $uid = $this->requireLogin();
+        [$k, $pk] = $this->kp($this->requireScope($uid));
+        $items = array_map(static fn (array $i): array => [
+            'item_id'  => (int) $i['ItemId'],
+            'title'    => (string) $i['Title'],
+            'audience' => (string) $i['Audience'],
+            'version'  => (int) $i['CurrentVersion'],
+        ], $this->ImpPress->item_design_items($k, $pk, $this->intPost('design_id')));
+        $this->jsonOut(['status' => 0, 'items' => array_values($items)]);
     }
 }

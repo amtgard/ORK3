@@ -25,12 +25,25 @@
  *                   make public; members never see it.
  *   #imppk-storage  "{used} of {quota} MB used"; ORK admins change the limit.
  *
+ * Second wave (presskit-design §8.1, Task 81):
+ *   #imppk-reign    the reign-change review prompt: shown when the scope's
+ *                   officers changed (Kit.OfficerChangedAt) and items that
+ *                   name officers are due for review; links each one.
+ *   Add menu        "Press release for an event" (not at Amtgard: no
+ *                   calendar) opens #imppk-events, which lists
+ *                   ImpPressAjax/events as links to &new=release&event={id}.
+ *   State column    a scheduled item says when it goes live.
+ *   From {scope}    one DataTable per ancestor with live items: Title, Type,
+ *                   Audience, "On our press page", Actions (Open, read-only;
+ *                   managers: Hide from / Show on our public page where
+ *                   CanHideHere).
+ *
  * Data: the shell data of ImpPage::impGate() and $Kit, $Checklist, $Items,
  * $Inherited, $ImpPressAttention, $PublicUrl, $DownloadsUrl,
  * $PressUseVersion, $Assets, $IsManager.
  *
  * window.ImpConfig = {uir, csrf, scope, scopeName, role, isAdmin, fontsUrl,
- * attest:{graphic, document}, inherited, attention,
+ * editBase, hasCalendar, attest:{graphic, document}, inherited, attention,
  * press:{kit, checklist, items, assets, publicUrl, downloadsUrl,
  * pressUseVersion, isManager}, plan: null}; script-safe (JSON_HEX_TAG,
  * invalid UTF-8 substituted). The attestation words are ImpPress::
@@ -111,6 +124,19 @@ $pkSections = [
 ];
 $pkTypeLabels = ['factsheet' => 'Fact sheet', 'release' => 'Press release', 'statement' => 'Statement', 'document' => 'Document', 'graphic' => 'Graphic', 'photo' => 'Press photo'];
 
+$pkHasCalendar = $pkToken !== 'a';   // Amtgard has no calendar of its own
+$pkDateTime = static function ($ts): string {
+    $s = is_scalar($ts) ? (string) $ts : '';
+    $t = $s !== '' ? strtotime($s) : false;
+    return $t === false ? '' : date('M j, Y \a\t g:i A', $t);
+};
+// Reign change (S-SHOULD-8): items that name officers and are due since the change.
+$pkOfficerAt = (string) ($pkKit['OfficerChangedAt'] ?? '');
+$pkReign = $pkOfficerAt === '' ? [] : array_values(array_filter(
+    $pkItems,
+    static fn (array $i): bool => !empty($i['NamesOfficers']) && !empty($i['ReviewDue']) && (string) ($i['Status'] ?? '') !== 'archived'
+));
+
 $pkStale = [
     'age' => 'Contact not confirmed this reign — still right?',
     'officers' => 'Your officers changed. Is this still the right press contact?',
@@ -131,6 +157,8 @@ $pkConfig = [
     'role' => $pkManager ? 'manager' : 'member',
     'isAdmin' => $pkAdmin,
     'fontsUrl' => HTTP_TEMPLATE . 'revised-frontend/style/fonts/',
+    'editBase' => $pkEditBase,
+    'hasCalendar' => $pkHasCalendar,
     'attest' => $pkAttest,
     'inherited' => $pkInherited,
     'attention' => $pkAttention,
@@ -214,6 +242,18 @@ $pkLine = static function (array $l) use ($pkH, $pkManager, $pkHere, $pkAnchors)
                 </ul>
             <?php endif; ?>
         </section>
+
+        <?php if ($pkReign !== []) : ?>
+            <section class="imp-msg imp-msg-warning imppk-reign" id="imppk-reign" aria-labelledby="imppk-reign-title">
+                <h2 id="imppk-reign-title"><i class="fas fa-crown" aria-hidden="true"></i> Your officers changed<?= $pkDate($pkOfficerAt) !== '' ? ' on ' . $pkH($pkDate($pkOfficerAt)) : '' ?></h2>
+                <p><?= count($pkReign) === 1 ? 'One item names your officers.' : count($pkReign) . ' items name your officers.' ?> Open each one, check the names and titles, and tap <strong>Still right</strong> or fix it. Nothing was taken down.</p>
+                <ul class="imppk-reign-list">
+                    <?php foreach ($pkReign as $pkR) : ?>
+                        <li><a href="<?= $pkH(UIR . (string) ($pkR['EditUrl'] ?? '')) ?>" data-imp-guard><?= $pkH($pkR['Title'] ?? '') ?> <i class="fas fa-arrow-right" aria-hidden="true"></i></a> <span class="imppk-sub"><?= $pkH($pkTypeLabels[(string) ($pkR['Type'] ?? '')] ?? '') ?></span></li>
+                    <?php endforeach; ?>
+                </ul>
+            </section>
+        <?php endif; ?>
 
         <div class="imppk-cards">
             <section class="imp-card imppk-card imppk-contact" id="imppk-contact" aria-labelledby="imppk-contact-title">
@@ -315,11 +355,26 @@ $pkLine = static function (array $l) use ($pkH, $pkManager, $pkHere, $pkAnchors)
                         <a class="imppk-add-item" role="menuitem" href="<?= $pkH($pkEditBase . '&new=factsheet') ?>" data-imp-guard><i class="fas fa-list-check" aria-hidden="true"></i>Fact sheet</a>
                         <a class="imppk-add-item" role="menuitem" href="<?= $pkH($pkEditBase . '&new=release') ?>" data-imp-guard><i class="fas fa-bullhorn" aria-hidden="true"></i>Press release</a>
                         <a class="imppk-add-item" role="menuitem" href="<?= $pkH($pkEditBase . '&new=statement') ?>" data-imp-guard><i class="fas fa-comment" aria-hidden="true"></i>Statement</a>
+                        <?php if ($pkHasCalendar) : ?>
+                            <button type="button" class="imppk-add-item" role="menuitem" data-act="open-events"><i class="fas fa-calendar-day" aria-hidden="true"></i>Press release for an event</button>
+                        <?php endif; ?>
                         <button type="button" class="imppk-add-item" role="menuitem" data-act="open-upload"><i class="fas fa-file-arrow-up" aria-hidden="true"></i>Document or graphic</button>
                         <button type="button" class="imppk-add-item" role="menuitem" data-act="open-photo"><i class="fas fa-camera" aria-hidden="true"></i>Press photo</button>
                     </div>
                 </div>
             </div>
+
+            <?php if ($pkHasCalendar) : ?>
+                <section class="imp-card imppk-panel imppk-events" id="imppk-events" aria-labelledby="imppk-events-title" hidden>
+                    <h3 id="imppk-events-title">Press release for an event</h3>
+                    <p class="imp-hint">Pick an event from your calendar. The release starts with its name, dates and place, and you change anything.</p>
+                    <ul class="imppk-events-list" id="imppk-events-list" aria-live="polite"></ul>
+                    <div class="imp-msg imp-msg-error" role="alert" hidden></div>
+                    <div class="imp-form-actions">
+                        <button type="button" class="imp-btn imp-btn-secondary" data-act="close-events">Close</button>
+                    </div>
+                </section>
+            <?php endif; ?>
 
             <form class="imp-card imppk-panel" id="imppk-upload-form" aria-labelledby="imppk-upload-title" novalidate hidden>
                 <h3 id="imppk-upload-title">Upload a document or graphic</h3>
@@ -445,6 +500,8 @@ $pkLine = static function (array $l) use ($pkH, $pkManager, $pkHere, $pkAnchors)
                                             <span class="imppk-pill" data-state="<?= $pkH($pkStateKey) ?>"><?= $pkH($pkStateText) ?></span>
                                             <?php if ($pkBlocked && (string) ($pkRow['BlockText'] ?? '') !== '') : ?>
                                                 <span class="imppk-block"><?= $pkH($pkRow['BlockText']) ?></span>
+                                            <?php elseif ($pkState === 'scheduled' && $pkDateTime($pkRow['PublishAt'] ?? '') !== '') : ?>
+                                                <span class="imppk-sub">Goes live <?= $pkH($pkDateTime($pkRow['PublishAt'])) ?></span>
                                             <?php elseif ($pkShowUntil !== '' && $pkState === 'live') : ?>
                                                 <span class="imppk-sub">Until <?= $pkH($pkDate($pkShowUntil)) ?></span>
                                             <?php endif; ?>
@@ -483,15 +540,58 @@ $pkLine = static function (array $l) use ($pkH, $pkManager, $pkHere, $pkAnchors)
             foreach ($pkInherited as $pkRow) {
                 $pkByOwner[(string) ($pkRow['OwnerName'] ?? '')][] = $pkRow;
             }
+            $pkOwnerN = 0;
             foreach ($pkByOwner as $pkOwner => $pkRows) :
+                $pkOwnerN++;
                 ?>
-                <div class="imppk-sec imppk-inherited">
-                    <h3 class="imppk-sec-title"><i class="fas fa-sitemap" aria-hidden="true"></i> From <?= $pkH($pkOwner) ?></h3>
-                    <ul class="imppk-inherited-list">
-                        <?php foreach ($pkRows as $pkRow) : ?>
-                            <li><span class="imp-badge imp-badge-opt">From <?= $pkH($pkOwner) ?></span> <?= $pkH($pkRow['Title'] ?? '') ?> <span class="imppk-sub"><?= $pkH($pkTypeLabels[(string) ($pkRow['Type'] ?? '')] ?? '') ?></span></li>
-                        <?php endforeach; ?>
-                    </ul>
+                <div class="imppk-sec imppk-inherited" id="imppk-from-<?= $pkOwnerN ?>">
+                    <h3 class="imppk-sec-title"><i class="fas fa-sitemap" aria-hidden="true"></i> From <?= $pkH($pkOwner) ?> <span class="imp-count-pill"><?= count($pkRows) ?></span></h3>
+                    <p class="imp-hint imppk-sec-empty">Read-only: only <?= $pkH($pkOwner) ?>'s team can change these. Items they share below can appear on your public press page.</p>
+                    <div class="rp-table-area imp-table-area">
+                        <table class="imp-dt imppk-dt" id="imppk-t-from-<?= $pkOwnerN ?>">
+                            <thead>
+                                <tr>
+                                    <th class="imp-col-name">Title</th>
+                                    <th class="imppk-col-type">Type</th>
+                                    <th class="imppk-col-aud">Audience</th>
+                                    <th class="imppk-col-here" data-tip="Whether this item shows on your own public press page">On our press page</th>
+                                    <th class="imp-col-actions"><span class="rp-sr-only">Actions</span></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                            <?php foreach ($pkRows as $pkRow) :
+                                $pkId = (int) ($pkRow['ItemId'] ?? 0);
+                                $pkTitle = (string) ($pkRow['Title'] ?? '');
+                                $pkHidden = !empty($pkRow['HiddenHere']);
+                                $pkReach = !empty($pkRow['ShowBelow']) && (string) ($pkRow['Audience'] ?? '') === 'public';
+                                $pkHere = !$pkReach ? 'Not shared below' : ($pkHidden ? 'Hidden' : 'Shown');
+                                ?>
+                                <tr data-id="<?= $pkId ?>" data-title="<?= $pkH($pkTitle) ?>">
+                                    <td class="imp-col-name" data-label="Title" data-order="<?= $pkH($pkTitle) ?>">
+                                        <span class="imppk-title-main">
+                                            <span class="imp-badge imp-badge-opt">From <?= $pkH($pkOwner) ?></span>
+                                            <a class="imppk-title" href="<?= $pkH($pkEditBase . '&item=' . $pkId) ?>" data-imp-guard><?= $pkH($pkTitle) ?></a>
+                                        </span>
+                                        <?php if ((string) ($pkRow['Summary'] ?? '') !== '') : ?>
+                                            <span class="imppk-summary"><?= $pkH($pkRow['Summary']) ?></span>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td class="imppk-col-type" data-label="Type"><?= $pkH($pkTypeLabels[(string) ($pkRow['Type'] ?? '')] ?? '') ?></td>
+                                    <td class="imppk-col-aud" data-label="Audience"><?= $pkH($pkAudiences[(string) ($pkRow['Audience'] ?? 'team')] ?? '') ?></td>
+                                    <td class="imppk-col-here" data-label="On our press page"><span class="imppk-here" data-here="<?= $pkReach ? ($pkHidden ? 'hidden' : 'shown') : 'none' ?>"><?= $pkH($pkHere) ?></span></td>
+                                    <td class="imp-col-actions">
+                                        <div class="imp-row-actions imppk-actions">
+                                            <a class="imp-btn imp-btn-secondary" href="<?= $pkH($pkEditBase . '&item=' . $pkId) ?>" data-imp-guard data-tip="Read it. Only its own team can change it"><i class="fas fa-eye" aria-hidden="true"></i><span>Open</span></a>
+                                            <?php if (!empty($pkRow['CanHideHere'])) : ?>
+                                                <button type="button" class="imp-btn imp-btn-secondary" data-act="hide" data-hidden="<?= $pkHidden ? '0' : '1' ?>" data-tip="<?= $pkHidden ? 'Put it back on your public press page' : 'Take it off your public press page. It stays on ' . $pkH($pkOwner) . "'s" ?>"><i class="fas <?= $pkHidden ? 'fa-eye' : 'fa-eye-slash' ?>" aria-hidden="true"></i><span><?= $pkHidden ? 'Show on our public page' : 'Hide from our public page' ?></span></button>
+                                            <?php endif; ?>
+                                        </div>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             <?php endforeach; ?>
         </section>

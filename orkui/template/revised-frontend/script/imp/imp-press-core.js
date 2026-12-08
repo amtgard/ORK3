@@ -8,6 +8,8 @@
  *   ImpPressMedia::sniff on the server is the gate. Its messages match the
  *   server's. Documents (PDF, DOCX, ODT) are capped at 8 MB, graphics (PNG,
  *   JPEG, WebP) at 5 MB (spec Ruling R27).
+ * - highlightRanges finds the ORK-derived words in an editor field, for the
+ *   highlight layer behind it (longest match first, no overlaps).
  * - creditOverlay lays out the "With credit on the image" press download:
  *   a right-aligned credit at the bottom-right margin on a dark plate,
  *   wrapped, never cut, never below the credit floor.
@@ -131,6 +133,36 @@
         };
     }
 
+    // The spans of `text` that came from the ORK (the fact strings), for the
+    // editor's highlight layer: longest string first, each occurrence claimed
+    // only when it overlaps nothing already claimed, case-sensitive; empty and
+    // non-string entries are ignored. Sorted by start: [{start, end}].
+    function highlightRanges(text, factStrings) {
+        var t = typeof text === 'string' ? text : '';
+        if (!t || !Array.isArray(factStrings)) return [];
+        var seen = {};
+        var needles = factStrings.filter(function (f) {
+            if (typeof f !== 'string' || f === '' || seen.hasOwnProperty(f)) return false;
+            seen[f] = true;
+            return true;
+        }).sort(function (a, b) { return b.length - a.length || (a < b ? -1 : a > b ? 1 : 0); });
+        var taken = [];
+        var free = function (s, e) {
+            for (var i = 0; i < taken.length; i++) {
+                if (s < taken[i].end && taken[i].start < e) return false;
+            }
+            return true;
+        };
+        needles.forEach(function (f) {
+            var at = t.indexOf(f);
+            while (at >= 0) {
+                if (free(at, at + f.length)) taken.push({ start: at, end: at + f.length });
+                at = t.indexOf(f, at + 1);
+            }
+        });
+        return taken.sort(function (a, b) { return a.start - b.start; });
+    }
+
     // Same rule as ImpPressText::slug: ASCII lower, [a-z0-9-], collapsed, trimmed; '' -> 'file'.
     var FOLD = { 'ß': 'ss', 'æ': 'ae', 'Æ': 'ae', 'ø': 'o', 'Ø': 'o', 'œ': 'oe', 'Œ': 'oe', 'đ': 'd', 'Đ': 'd', 'ł': 'l', 'Ł': 'l', 'þ': 'th', 'Þ': 'th', 'ð': 'd', 'Ð': 'd' };
     function slug(s, max) {
@@ -154,6 +186,7 @@
         formatBytes: formatBytes,
         fitDims: fitDims,
         creditOverlay: creditOverlay,
+        highlightRanges: highlightRanges,
         slug: slug
     };
 });

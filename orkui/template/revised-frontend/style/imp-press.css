@@ -180,6 +180,87 @@
 
 .imppk-inherited-list { margin: 0; padding-left: 18px; font-size: 14px; }
 
+/* ── Second wave: reign change, events, From {scope} ──────── */
+
+.imppk-reign { display: flex; flex-direction: column; gap: 6px; margin: 0; }
+.imppk-reign h2 { display: flex; align-items: center; gap: 8px; font-size: 16px; }
+.imppk-reign p { margin: 0; font-size: 14px; }
+.imppk-reign-list { margin: 0; padding-left: 18px; font-size: 14px; }
+.imppk-reign-list li { min-height: 32px; padding: 4px 0; }
+.imppk-reign-list a { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; font-weight: 600; overflow-wrap: anywhere; }
+.imppk-reign-list .imppk-sub { display: inline; }
+
+.imppk-events-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.imppk-event-link {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "name go" "meta go";
+    align-items: center;
+    gap: 0 10px;
+    min-height: 44px;
+    padding: 8px 12px;
+    border: 1px solid var(--rp-border);
+    border-radius: 8px;
+    text-decoration: none;
+}
+.imppk-event-name { grid-area: name; font-weight: 600; overflow-wrap: anywhere; }
+.imppk-event-link .imppk-sub { grid-area: meta; }
+.imppk-event-link > i { grid-area: go; }
+.imppk-event-link:hover, .imppk-event-link:focus-visible { background: var(--ork-surface-hover); }
+
+.imppk-here { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+
+/* ── Second wave: the editor ─────────────────────────────── */
+
+/* ORK-derived words: a mirror layer behind the body textarea, same box and font. */
+.imppk-hl { position: relative; border-radius: 4px; }
+.imppk-hl > textarea.imppk-f { position: relative; z-index: 1; background: transparent; }
+.imppk-hl > textarea.imppk-f:focus { background: transparent; }
+.imppk-hl:focus-within { background: var(--ork-input-bg); }
+.imppk-hl-mirror {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    margin: 0;
+    overflow: hidden;
+    color: transparent;
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+    word-wrap: break-word;
+    pointer-events: none;
+}
+.imppk-hl-mirror mark { color: transparent; border-radius: 2px; }
+.imppk-hl-legend { margin: 0; font-size: 12px; }
+.imppk-hl-key { padding: 0 3px; border-radius: 2px; }
+
+.imppk-facts { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--rp-border); display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.imppk-facts h3 { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+.imppk-facts .imp-hint { margin: 0; }
+.imppk-facts-lines { margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.5; }
+.imppk-facts-panel { align-self: stretch; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.imppk-facts-asof { margin: 0; font-size: 13px; font-weight: 600; }
+.imppk-facts-compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.imppk-facts-compare h4 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; }
+
+.imppk-schedule { display: flex; flex-direction: column; gap: 4px; max-width: 360px; margin: 4px 0 6px; }
+.imppk-schedule .imp-hint { margin: 0; }
+.imppk-scheduled-now { font-weight: 600; }
+
+.imppk-email-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.imppk-email-said { margin: 0; }
+
+/* ── Publish to Downloads sheet (imp-press-publish.js; on Print Studio pages).
+      The frame is the shell's .imp-help sheet; these rules lay out its body. ── */
+
+.imppk-sheet [hidden] { display: none !important; }
+.imppk-sheet-form { display: flex; flex-direction: column; gap: 6px; }
+.imppk-sheet-form .imp-label { margin-top: 6px; }
+.imppk-sheet-form .imp-fieldset { margin: 8px 0 0; }
+.imppk-sheet-form .imp-check { min-height: 44px; }
+.imppk-sheet-lede { margin: 0 0 4px; font-size: 14px; }
+.imppk-sheet-done { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.imppk-sheet-done p { margin: 0; }
+
 /* ── Storage ─────────────────────────────────────────────── */
 
 .imppk-meter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 14px; }
@@ -287,6 +368,19 @@
 .imp-root a.imppk-title { color: var(--ork-text); }
 .imppk-appendix { color: var(--ork-text-secondary); }
 
+/* Second wave (light) */
+.imppk-event-link { color: var(--ork-text); background: var(--ork-card-bg); }
+.imppk-event-link > i { color: var(--ork-text-secondary); }
+.imppk-here { background: var(--ork-badge-gray-bg); color: var(--ork-badge-gray-text); }
+.imppk-here[data-here="shown"] { background: var(--ork-badge-green-bg); color: var(--ork-badge-green-text); }
+.imppk-here[data-here="hidden"] { background: var(--ork-badge-orange-bg); color: var(--ork-badge-orange-text); }
+.imppk-hl-mirror mark, .imppk-hl-key { background: var(--ork-badge-yellow-bg); }
+.imppk-hl-key { color: var(--ork-badge-yellow-text); }
+.imppk-facts { border-top-color: var(--rp-border); }
+.imppk-facts-asof { color: var(--ork-text); }
+.imppk-facts-compare h4 { background: none; border: 0; padding: 0; color: var(--ork-text-secondary); }
+.imppk-reign-list a { color: inherit; }
+
 /* ── Dark mode partners ──────────────────────────────────── */
 
 html[data-theme="dark"] .imppk-lede,
@@ -336,6 +430,22 @@ html[data-theme="dark"] .imppk-f::placeholder { color: var(--ork-text-muted); }
 html[data-theme="dark"] .imppk-quote { border-left-color: var(--rp-border); }
 html[data-theme="dark"] .imppk-appendix { border-top-color: var(--rp-border); }
 
+html[data-theme="dark"] .imppk-event-link { color: var(--ork-text); background: var(--ork-card-bg); border-color: var(--rp-border); }
+html[data-theme="dark"] .imppk-event-link:hover,
+html[data-theme="dark"] .imppk-event-link:focus-visible { background: var(--ork-surface-hover); }
+html[data-theme="dark"] .imppk-event-link > i { color: var(--ork-text-secondary); }
+html[data-theme="dark"] .imppk-here { background: var(--ork-badge-gray-bg); color: var(--ork-badge-gray-text); }
+html[data-theme="dark"] .imppk-here[data-here="shown"] { background: var(--ork-badge-green-bg); color: var(--ork-badge-green-text); }
+html[data-theme="dark"] .imppk-here[data-here="hidden"] { background: var(--ork-badge-orange-bg); color: var(--ork-badge-orange-text); }
+html[data-theme="dark"] .imppk-hl:focus-within { background: var(--ork-input-bg); }
+html[data-theme="dark"] .imppk-hl-mirror { color: transparent; }
+html[data-theme="dark"] .imppk-hl-mirror mark { background: var(--ork-badge-yellow-bg); color: transparent; }
+html[data-theme="dark"] .imppk-hl-key { background: var(--ork-badge-yellow-bg); color: var(--ork-badge-yellow-text); }
+html[data-theme="dark"] .imppk-facts { border-top-color: var(--rp-border); }
+html[data-theme="dark"] .imppk-facts-asof { color: var(--ork-text); }
+html[data-theme="dark"] .imppk-facts-compare h4 { background: none; border: 0; padding: 0; color: var(--ork-text-secondary); }
+html[data-theme="dark"] .imppk-reign-list a { color: inherit; }
+
 /* ── Tablet and phone ────────────────────────────────────── */
 
 @media (max-width: 900px) {
@@ -360,6 +470,12 @@ html[data-theme="dark"] .imppk-appendix { border-top-color: var(--rp-border); }
     .imppk-actionbar .imp-btn { flex: 1 1 calc(50% - 4px); justify-content: center; min-height: 44px; }
     .imppk-actionbar-gap { display: none; }
     .imppk-photo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .imppk-facts-compare { grid-template-columns: minmax(0, 1fr); }
+    .imppk-facts-panel .imp-form-actions .imp-btn,
+    .imppk-email-bar .imp-btn,
+    .imppk-sheet-form .imp-form-actions .imp-btn { flex: 1 1 calc(50% - 4px); justify-content: center; min-height: 44px; }
+    .imppk-schedule { max-width: none; }
+    .imppk-schedule .imp-input, .imppk-sheet-form .imp-input { font-size: 16px; }
     .imppk-panel .imp-input, .imppk-contact-form .imp-input, .imppk-settings .imp-input { font-size: 16px; }
     .imppk-panel .imp-form-actions .imp-btn,
     .imppk-contact-form .imp-form-actions .imp-btn { flex: 1 1 calc(50% - 4px); justify-content: center; min-height: 44px; }

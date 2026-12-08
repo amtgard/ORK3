@@ -24,6 +24,20 @@
  * the page reloads with one line saying what happened
  * (sessionStorage 'imppk.flash'). No native dialogs.
  *
+ * Second wave (ImpConfig.tools, Task 81):
+ * - Highlights: the body of a release or fact sheet gets a mirror layer
+ *   behind it whose <mark>s are ImpPressCore.highlightRanges(text,
+ *   factStrings): the words that came from the ORK (an event's name, dates
+ *   and place; the fact lines). The legend shows while anything is marked.
+ * - Facts (managers, fact sheet): "Update facts" posts ImpPressAjax/facts
+ *   and shows the proposed lines beside the current ones; "Use the ORK's
+ *   numbers" saves unsaved work, then posts approvefacts with the token;
+ *   "Add them to the text" appends the lines to the body.
+ * - Schedule (tools.canSchedule): "Publish at" (Flatpickr enableTime) goes
+ *   with publish as publish_at; the sentence under the audience says when.
+ * - Copy as email / Copy subject (tools.email, a saved release): unsaved
+ *   work is saved first and the page reloads, so the copy matches the words.
+ *
  * Opened for a plan item (ImpConfig.plan, Task 70): when
  * ImpPlanLink.active(), "Attach to plan" (#imppk-plan-attach) shows. A tap
  * saves what is unsaved (an editable item), then calls
@@ -50,6 +64,7 @@
     var MAX_QUOTES = 3;
     var CAPTION_MAX = 40;
 
+    var T = C.tools || {};
     var item = P.item || null;
     var type = String(P.type || '');
     var itemId = item ? Number(item.ItemId) || 0 : 0;
@@ -161,8 +176,43 @@
         });
     }
 
+    // ---- ORK-derived words: a highlight mirror behind the body ----
+
+    var factStrings = Array.isArray(T.factStrings) ? T.factStrings.filter(function (f) { return typeof f === 'string' && f; }) : [];
+    var hlArea = (type === 'release' || type === 'factsheet') ? field('body') : null;
+    var hlMirror = null;
+    var hlLegend = rootEl.querySelector('[data-hl-legend]');
+    if (hlArea && hlArea.parentNode && Core && typeof Core.highlightRanges === 'function') {
+        var wrap = doc.createElement('div');
+        wrap.className = 'imppk-hl';
+        hlArea.parentNode.insertBefore(wrap, hlArea);
+        hlMirror = doc.createElement('div');
+        hlMirror.className = 'imppk-hl-mirror imppk-f imppk-f-body';
+        hlMirror.setAttribute('aria-hidden', 'true');
+        wrap.appendChild(hlMirror);
+        wrap.appendChild(hlArea);
+    }
+    function paintHighlights() {
+        if (!hlMirror || !hlArea) return;
+        var text = hlArea.value;
+        var ranges = factStrings.length ? Core.highlightRanges(text, factStrings) : [];
+        hlMirror.textContent = '';
+        var at = 0;
+        ranges.forEach(function (r) {
+            if (r.start > at) hlMirror.appendChild(doc.createTextNode(text.slice(at, r.start)));
+            var m = doc.createElement('mark');
+            m.textContent = text.slice(r.start, r.end);
+            hlMirror.appendChild(m);
+            at = r.end;
+        });
+        // A trailing newline needs a character after it to take up its line.
+        hlMirror.appendChild(doc.createTextNode(text.slice(at) + '\u200b'));
+        if (hlLegend) hlLegend.hidden = ranges.length === 0;
+    }
+
     qa('textarea.imppk-f', rootEl).forEach(grow);
     counts();
+    paintHighlights();
 
     qa('[data-date]', rootEl).forEach(function (el) {
         if (typeof root.flatpickr !== 'function') { if (!el.readOnly) el.type = 'date'; return; }
@@ -212,7 +262,42 @@
         var r = rootEl.querySelector('input[name="audience"]:checked');
         return r ? r.value : 'team';
     }
-    function noteAudience() { if (noteEl) noteEl.textContent = NOTES[audience()] || ''; }
+    var publishAtEl = T.canSchedule ? $('imppk-publish-at') : null;
+    function publishAt() {
+        var v = publishAtEl ? String(publishAtEl.value || '').trim() : '';
+        return /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(v) ? v : '';
+    }
+    function whenText(v) {
+        var m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})$/.exec(v);
+        if (!m) return '';
+        var d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]));
+        try {
+            return d.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })
+                + ' at ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+        } catch (e) { return v; }
+    }
+    var LATER = {
+        team: 'Your Marketing team will see it in the press kit on {when}.',
+        players: 'Players who are signed in will be able to read it from {when}.',
+        public: 'This will appear on the public press page on {when}.'
+    };
+    function noteAudience() {
+        if (!noteEl) return;
+        var at = publishAt();
+        noteEl.textContent = at ? (LATER[audience()] || '').replace('{when}', whenText(at)) : (NOTES[audience()] || '');
+    }
+    if (publishAtEl) {
+        if (typeof root.flatpickr === 'function') {
+            root.flatpickr(publishAtEl, {
+                enableTime: true, dateFormat: 'Y-m-d H:i', altInput: true, altFormat: 'F j, Y \\a\\t h:i K',
+                minDate: 'today', allowInput: false, disableMobile: true,
+                onChange: function () { noteAudience(); }
+            });
+        } else {
+            publishAtEl.placeholder = 'YYYY-MM-DD HH:MM';
+            publishAtEl.addEventListener('input', noteAudience);
+        }
+    }
     noteAudience();
 
     rootEl.addEventListener('input', function (ev) {
@@ -221,6 +306,7 @@
         dirty = true;
         grow(t);
         counts();
+        if (t === hlArea) paintHighlights();
     });
     rootEl.addEventListener('change', function (ev) {
         var t = ev.target;
@@ -360,9 +446,11 @@
             case 'publish':
                 busy(btn, true);
                 saveIfNeeded().then(function (id) {
-                    return Api.post('ImpPressAjax/publish', { item_id: id, audience: audience() }).then(function () {
+                    var at = publishAt();
+                    return Api.post('ImpPressAjax/publish', { item_id: id, audience: audience(), publish_at: at }).then(function (r) {
                         var where = { team: 'for your team', players: 'for signed-in players', public: 'on the public press page' }[audience()] || '';
-                        goWith('Published ' + where + '.', editUrl(id));
+                        var later = at && r && r.item && r.item.State === 'scheduled';
+                        goWith(later ? 'Scheduled ' + where + ' for ' + whenText(at) + '.' : 'Published ' + where + '.', editUrl(id));
                     });
                 }).then(null, function (e) { busy(btn, false); fail(errText(e)); });
                 return;
@@ -386,6 +474,12 @@
                 confirmOpen(name, btn);
                 return;
             case 'plan-attach': planAttach(btn); return;
+            case 'copy-email': copyEmail(btn, false); return;
+            case 'copy-subject': copyEmail(btn, true); return;
+            case 'facts-check': factsCheck(btn); return;
+            case 'facts-use': factsUse(btn); return;
+            case 'facts-insert': factsInsert(); return;
+            case 'facts-cancel': factsOpen(false); return;
             case 'quote-add': addQuote(); return;
             case 'quote-remove': {
                 var row = closest(btn, '[data-quote-row]');
@@ -400,6 +494,129 @@
             case 'deleteversion': versionConfirm(btn); return;
             default:
         }
+    }
+
+    // ---- Copy as email (a saved release) ----
+
+    function copyText(text) {
+        if (root.navigator && root.navigator.clipboard && root.navigator.clipboard.writeText) {
+            return root.navigator.clipboard.writeText(text);
+        }
+        return new Promise(function (resolve, reject) {
+            var ta = doc.createElement('textarea');
+            ta.value = text;
+            ta.setAttribute('readonly', '');
+            ta.style.position = 'fixed';
+            ta.style.top = '-1000px';
+            doc.body.appendChild(ta);
+            ta.select();
+            var ok = false;
+            try { ok = doc.execCommand('copy'); } catch (e) { ok = false; }
+            doc.body.removeChild(ta);
+            if (ok) resolve(); else reject(new Error('copy'));
+        });
+    }
+
+    function copyEmail(btn, subjectOnly) {
+        var mail = T.email || null;
+        var said = rootEl.querySelector('.imppk-email-said');
+        if (!mail) return;
+        if (dirty) {
+            // The email is made from the saved words: save, then come back to copy.
+            busy(btn, true);
+            save().then(function (id) {
+                goWith('Saved. Copy as email now has your latest words.', editUrl(id));
+            }, function (e) { busy(btn, false); fail(errText(e)); });
+            return;
+        }
+        var text = subjectOnly ? String(mail.Subject || '') : String(mail.Subject || '') + '\n\n' + String(mail.Body || '');
+        copyText(text).then(function () {
+            if (said) said.textContent = subjectOnly ? 'Subject copied.' : 'Copied. Paste it into a new email.';
+        }, function () {
+            if (said) said.textContent = "Couldn't copy here. Open Preview and copy the text from there.";
+        });
+    }
+
+    // ---- Facts from the ORK (managers, fact sheet) ----
+
+    var factsPanel = $('imppk-facts-panel');
+    var factsNow = null;   // {lines, as_of, token} from ImpPressAjax/facts
+
+    function factsOpen(open) {
+        if (!factsPanel) return;
+        factsPanel.hidden = !open;
+        var b = rootEl.querySelector('[data-act="facts-check"]');
+        if (b) {
+            b.setAttribute('aria-expanded', open ? 'true' : 'false');
+            if (!open) b.focus();
+        }
+    }
+
+    function fillList(ul, lines) {
+        if (!ul) return;
+        ul.textContent = '';
+        lines.forEach(function (t) {
+            var li = doc.createElement('li');
+            li.textContent = t;
+            ul.appendChild(li);
+        });
+    }
+
+    function lineTexts(lines) {
+        return (Array.isArray(lines) ? lines : []).map(function (l) {
+            return l && typeof l === 'object' ? String(l.text || '') : String(l || '');
+        }).filter(Boolean);
+    }
+
+    function factsCheck(btn) {
+        if (!factsPanel) return;
+        if (!factsPanel.hidden) { factsOpen(false); return; }
+        busy(btn, true);
+        formError(factsPanel, '');
+        Api.post('ImpPressAjax/facts', { scope: C.scope }).then(function (r) {
+            busy(btn, false);
+            factsNow = { lines: lineTexts(r.lines), as_of: String(r.as_of || ''), token: String(r.token || '') };
+            fillList(factsPanel.querySelector('[data-facts="proposed"]'), factsNow.lines);
+            var asof = factsPanel.querySelector('[data-facts="asof"]');
+            if (asof) {
+                var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(factsNow.as_of);
+                var day = m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null;
+                var txt = day ? day.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' }) : factsNow.as_of;
+                asof.textContent = 'Counted from the ORK as of ' + txt + '. Check them before you use them.';
+            }
+            factsOpen(true);
+            var use = factsPanel.querySelector('[data-act="facts-use"]');
+            if (use) use.focus();
+        }, function (e) { busy(btn, false); fail(errText(e)); });
+    }
+
+    function factsUse(btn) {
+        if (!factsNow) return;
+        busy(btn, true);
+        var first = dirty ? save() : Promise.resolve(itemId);
+        first.then(function () {
+            return Api.post('ImpPressAjax/approvefacts', { scope: C.scope, token: factsNow.token });
+        }).then(function (r) {
+            var id = Number(r.item_id) || itemId;
+            goWith('The ORK\'s numbers are on your fact sheet. Publish it to put them on the press page.', editUrl(id));
+        }, function (e) {
+            busy(btn, false);
+            formError(factsPanel, errText(e));
+        });
+    }
+
+    function factsInsert() {
+        if (!factsNow || !hlArea || hlArea.readOnly) return;
+        var add = factsNow.lines.join('\n');
+        if (!add) return;
+        var cur = hlArea.value.replace(/\s+$/, '');
+        hlArea.value = cur ? cur + '\n\n' + add : add;
+        factsNow.lines.forEach(function (t) { if (factStrings.indexOf(t) === -1) factStrings.push(t); });
+        dirty = true;
+        grow(hlArea);
+        counts();
+        paintHighlights();
+        say('Added to the text. Save the draft to keep them.');
     }
 
     function simple(btn, action, done) {

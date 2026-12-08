@@ -31,6 +31,13 @@
  *
  * Text is plain: every body prints as nl2br(htmlspecialchars()) paragraph by
  * paragraph; nothing renders as HTML.
+ *
+ * Second wave (S-SHOULD-5, spec §7.6): an item that comes from an ancestor
+ * (its From is the ancestor's name; '' for the scope's own) carries a
+ * "From {scope}" label in News, the fact sheet, photos and documents. A
+ * document made from a Print Studio template links "Customize this for your
+ * park" to $Kit['Customize'][ItemId] (Model_ImpPress::public_kit fills it
+ * only for a signed-in viewer with a role here, so a reporter never sees it).
  */
 $kpH = static fn ($s): string => htmlspecialchars(is_scalar($s) ? (string) $s : '', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 $kpJs = static function (string $rel): string {
@@ -177,6 +184,14 @@ $kpDocIcon = static function (string $type, string $ext): string {
     return $ext === 'pdf' ? 'fa-file-pdf' : ($ext === 'docx' ? 'fa-file-word' : 'fa-file-lines');
 };
 $kpAboutLengths = [['one', 'One line'], ['short', 'Short'], ['long', 'Long']];
+// Print Studio links for documents made from a template (team viewers only): ItemId => route.
+$kpCustomize = is_array($kpKit['Customize'] ?? null) ? $kpKit['Customize'] : [];
+$kpCustomizeLabel = (int) ($kpScope['park_id'] ?? 0) > 0 ? 'Customize this for your park' : 'Make your own copy';
+/** "From {scope}" for an item that comes from an ancestor; '' for the scope's own. */
+$kpFromTag = static function (array $row) use ($kpStr, $kpH): string {
+    $from = $kpStr($row['From'] ?? '');
+    return $from === '' ? '' : '<span class="impp-kind impp-from">From ' . $kpH($from) . '</span>';
+};
 $kpCopyN = 0;
 
 $impPublicName = $kpName;
@@ -235,6 +250,7 @@ include __DIR__ . '/Imp_public_head.tpl';
                             <p class="impp-meta">
                                 <span class="impp-kind"><?= $kpH($kpTypeLabel[$kpNType] ?? 'News') ?></span>
                                 <?php if ($kpNDate !== ''): ?><span aria-hidden="true"> · </span><time datetime="<?= $kpH(substr($kpStr($kpN['Date'] ?? ''), 0, 10)) ?>"><?= $kpH($kpNDate) ?></time><?php endif; ?>
+                                <?php if ($kpFromTag($kpN) !== ''): ?><span aria-hidden="true"> · </span><?= $kpFromTag($kpN) ?><?php endif; ?>
                             </p>
                             <h3 class="impp-news-title"><a href="<?= $kpH($kpUrl($kpStr($kpN['Url'] ?? ''))) ?>"><?= $kpH($kpN['Title'] ?? '') ?></a></h3>
                             <?php if ($kpStr($kpN['Summary'] ?? '') !== ''): ?>
@@ -285,6 +301,9 @@ include __DIR__ . '/Imp_public_head.tpl';
             <section class="impp-sec impp-facts" id="press-facts" aria-labelledby="press-facts-h">
                 <h2 class="impp-h" id="press-facts-h"><i class="fas fa-list-check" aria-hidden="true"></i>Fact sheet</h2>
                 <div class="impp-card">
+                    <?php if ($kpFromTag($kpFacts) !== ''): ?>
+                        <p class="impp-meta"><?= $kpFromTag($kpFacts) ?></p>
+                    <?php endif; ?>
                     <?php if ($kpStr($kpFacts['Summary'] ?? '') !== ''): ?>
                         <p class="impp-summary"><?= $kpH($kpFacts['Summary']) ?></p>
                     <?php endif; ?>
@@ -330,6 +349,9 @@ include __DIR__ . '/Imp_public_head.tpl';
                                 <?php endif; ?>
                             </figure>
                             <div class="impp-photo-dl">
+                                <?php if ($kpFromTag($kpPh) !== ''): ?>
+                                    <p class="impp-meta"><?= $kpFromTag($kpPh) ?></p>
+                                <?php endif; ?>
                                 <?php if ($kpReq): ?>
                                     <p class="impp-credit"><?= $kpH($kpCredit) ?></p>
                                 <?php elseif ($kpCredit !== ''): ?>
@@ -436,6 +458,11 @@ include __DIR__ . '/Imp_public_head.tpl';
                                 <h3 class="impp-sub"><a href="<?= $kpH($kpUrl($kpStr($kpD['Url'] ?? ''))) ?>" download aria-label="<?= $kpH($kpDTitle . ($kpStr($kpD['Summary'] ?? '') !== '' ? ': ' . $kpStr($kpD['Summary']) : '') . ', ' . strtoupper($kpDExt)) ?>"><?= $kpH($kpDTitle) ?></a></h3>
                                 <?php if ($kpStr($kpD['Summary'] ?? '') !== ''): ?><p class="impp-summary"><?= $kpH($kpD['Summary']) ?></p><?php endif; ?>
                                 <p class="impp-muted"><?= $kpH($kpDFmt) ?></p>
+                                <?php if ($kpFromTag($kpD) !== ''): ?><p class="impp-meta"><?= $kpFromTag($kpD) ?></p><?php endif; ?>
+                                <?php $kpCust = $kpStr($kpCustomize[(int) ($kpD['ItemId'] ?? 0)] ?? ''); ?>
+                                <?php if ($kpCust !== ''): ?>
+                                    <a class="impp-btn impp-btn-quiet" href="<?= $kpH($kpUrl($kpCust)) ?>" aria-label="<?= $kpH($kpCustomizeLabel . ': ' . $kpDTitle . ', in Print Studio') ?>"><i class="fas fa-pen-ruler" aria-hidden="true"></i><span><?= $kpH($kpCustomizeLabel) ?></span></a>
+                                <?php endif; ?>
                             </div>
                         </li>
                     <?php endforeach; ?>

@@ -22,6 +22,11 @@
  *   item, then ImpPressAjax/publish at 'public'.
  * - ORK admins: Change limit (setquota).
  * - Item tables are DataTables (columnDefs target bare class names).
+ * - "Press release for an event" (Add menu; ImpConfig.hasCalendar) opens
+ *   #imppk-events and lists ImpPressAjax/events, each a link to the editor
+ *   at editBase + '&new=release&event={id}'.
+ * - From {scope} tables (managers, where CanHideHere): "Hide from our
+ *   public page" / "Show on our public page" post ImpPressAjax/hide.
  *
  * After a change the page reloads and shows one line saying what happened
  * (sessionStorage 'imppk.flash'). Unsaved panel input is registered with
@@ -260,15 +265,18 @@
         }
     }
 
+    var eventsPanel = $('imppk-events');
+
     function panelOpen(form, open) {
         if (!form) return;
-        [uploadForm, photoForm].forEach(function (f) { if (f && f !== form) f.hidden = true; });
+        [uploadForm, photoForm, eventsPanel].forEach(function (f) { if (f && f !== form) f.hidden = true; });
         form.hidden = !open;
         if (open) {
             menuOpen(false);
             var h = form.querySelector('h3');
             if (h) { h.setAttribute('tabindex', '-1'); h.focus(); }
             if (form === photoForm && !photoState.loaded) photoSearch(1);
+            if (form === eventsPanel && !eventsState.loaded) loadEvents();
         } else {
             if (form === uploadForm) resetUpload();
             if (form === photoForm) dirty.photo = false;
@@ -609,6 +617,85 @@
     }
 
     // -------------------------------------------------------------------
+    // Press release for an event
+    // -------------------------------------------------------------------
+
+    var eventsState = { loaded: false };
+    function fmtDay(ymd) {
+        var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd || ''));
+        if (!m) return '';
+        var d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+        try { return d.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' }); } catch (e) { return ymd; }
+    }
+    function loadEvents() {
+        var list = $('imppk-events-list');
+        if (!list || !eventsPanel) return;
+        eventsState.loaded = true;
+        formError(eventsPanel, '');
+        list.textContent = '';
+        var wait = doc.createElement('li');
+        wait.className = 'imp-hint';
+        wait.textContent = 'Loading your events…';
+        list.appendChild(wait);
+        Api.post('ImpPressAjax/events', { scope: C.scope }).then(function (r) {
+            list.textContent = '';
+            var events = Array.isArray(r.events) ? r.events : [];
+            if (!events.length) {
+                var none = doc.createElement('li');
+                none.className = 'imp-hint';
+                none.textContent = 'No upcoming events on your calendar. Add one on your Kingdom or Park page first.';
+                list.appendChild(none);
+                return;
+            }
+            events.forEach(function (ev) {
+                var li = doc.createElement('li');
+                var a = doc.createElement('a');
+                a.className = 'imppk-event-link';
+                a.href = String(C.editBase || '') + '&new=release&event=' + (Number(ev.id) || 0);
+                a.setAttribute('data-imp-guard', '');
+                var name = doc.createElement('span');
+                name.className = 'imppk-event-name';
+                name.textContent = String(ev.name || '');
+                var meta = doc.createElement('span');
+                meta.className = 'imppk-sub';
+                meta.textContent = [fmtDay(ev.date), String(ev.place || '')].filter(Boolean).join(' · ');
+                var go = doc.createElement('i');
+                go.className = 'fas fa-arrow-right';
+                go.setAttribute('aria-hidden', 'true');
+                a.appendChild(name);
+                a.appendChild(meta);
+                a.appendChild(go);
+                li.appendChild(a);
+                list.appendChild(li);
+            });
+        }, function (e) {
+            eventsState.loaded = false;
+            list.textContent = '';
+            formError(eventsPanel, errText(e));
+        });
+    }
+
+    // -------------------------------------------------------------------
+    // From {scope}: hide or show an inherited item on our public page
+    // -------------------------------------------------------------------
+
+    function onHide(btn) {
+        var tr = closest(btn, 'tr');
+        if (!tr) return;
+        var hide = btn.getAttribute('data-hidden') === '1';
+        var title = tr.getAttribute('data-title') || 'The item';
+        busy(btn, true);
+        Api.post('ImpPressAjax/hide', { scope: C.scope, item_id: Number(tr.getAttribute('data-id')) || 0, hidden: hide }).then(function () {
+            reloadWith(hide
+                ? '“' + title + '” is hidden from your public press page. It stays where it came from.'
+                : '“' + title + '” shows on your public press page again.');
+        }, function (e) {
+            busy(btn, false);
+            fail(errText(e));
+        });
+    }
+
+    // -------------------------------------------------------------------
     // Storage limit (ORK admins)
     // -------------------------------------------------------------------
 
@@ -659,6 +746,9 @@
                 break;
             case 'photo-more': photoSearch(photoState.page + 1); break;
             case 'makepublic': onMakePublic(btn); break;
+            case 'open-events': panelOpen(eventsPanel, true); break;
+            case 'close-events': panelOpen(eventsPanel, false); break;
+            case 'hide': onHide(btn); break;
             case 'quota-edit': quotaOpen(quotaForm ? quotaForm.hidden : false); break;
             case 'quota-cancel': quotaOpen(false); break;
             default: return;
