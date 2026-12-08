@@ -11,8 +11,9 @@ use PHPUnit\Framework\TestCase;
  * takedown and park-transfer hooks reaching the Planner through the shell.
  *
  * Every test runs with ImpSuite::setProviders(['planner' => Ork3::$Lib->impplan])
- * (the facade declares no SUITE_* constants yet); the other providers are
- * pinned "not shipped".
+ * and the other providers pinned "not shipped", except the go-live test,
+ * which uses the real class lookup: the facade declares SUITE_MODULE and
+ * SUITE_PAGES (Task 64), so the Planner ships for real.
  *
  * Org tree: kingdom K (IMP on) with park Y and park Z; kingdom K2 (IMP on).
  * memberY is a member at Y; yOfficer officer of Y; an ORK admin.
@@ -375,6 +376,35 @@ final class ImpPlanSuiteTest extends TestCase
         $plan->suitePhotoStatus(123456789, 'bogus');
         $this->assertSame(0, $plan->suiteParkRows(0, $this->K2));
         $this->assertFalse($plan->suiteParkTransferred(0, $this->K2));
+    }
+
+    // -----------------------------------------------------------------------
+    // Go-live (Task 64)
+    // -----------------------------------------------------------------------
+
+    public function testPlannerIsShippedAndMembersSeeNoChannelsPage(): void
+    {
+        ImpSuite::setProviders(null);   // the real class lookup, not the seam
+        $this->assertTrue(ImpSuite::shipped('planner'));
+        $this->assertSame('planner', ImpPlan::SUITE_MODULE);
+        $this->assertSame([
+            'plan' => ['label' => 'Plan', 'icon' => 'fa-calendar-days', 'route' => 'ImpPlan/index'],
+            'campaigns' => ['label' => 'Campaigns', 'icon' => 'fa-bullhorn', 'route' => 'ImpPlan/campaigns'],
+            'channels' => ['label' => 'Channels', 'icon' => 'fa-share-nodes', 'route' => 'ImpPlan/channels', 'manager' => true],
+        ], ImpPlan::SUITE_PAGES);
+        $this->assertSame('ImpPlan/index/p7&event=5', ImpSuite::route('planner', 'p7', ['event' => 5]));
+
+        $nav = ImpSuite::buildNav(['token' => 'p7', 'enabled' => true], 'member', false, ImpSuite::shippedKeys(), [], 'planner', 'plan');
+        $this->assertSame(['plan', 'campaigns'], array_column($nav['Subnav'], 'key'));
+        $this->assertSame('planner', $nav['Nav'][1]['key']);                         // second in the suite nav, after Home
+        $this->assertSame('ImpPlan/index/p7', $nav['Nav'][1]['route']);
+
+        $mgr = ImpSuite::buildNav(['token' => 'p7', 'enabled' => true], 'manager', false, ImpSuite::shippedKeys(), [], 'planner', 'channels');
+        $this->assertSame(['plan', 'campaigns', 'channels'], array_column($mgr['Subnav'], 'key'));
+        $this->assertSame('ImpPlan/channels/p7', $mgr['Subnav'][2]['route']);
+
+        $off = ImpSuite::buildNav(['token' => 'p7', 'enabled' => false], 'member', false, ImpSuite::shippedKeys(), [], 'planner', 'plan');
+        $this->assertNotContains('planner', array_column($off['Nav'], 'key'), 'a turned-off scope shows no Planner');
     }
 
     // -----------------------------------------------------------------------

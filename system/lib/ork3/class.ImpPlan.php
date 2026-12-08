@@ -15,14 +15,25 @@ require_once __DIR__ . '/imp_db.php';
  * indexed query: suiteRecent() (the actor's latest saved items) and the
  * context's PhotoId (an active library photo behind the item's attachments).
  *
- * The provider constants (SUITE_MODULE, SUITE_PAGES) arrive with the
- * Planner's pages; until then the shell sees this class only through
- * ImpSuite::setProviders(). Sign-off (suitePendingCount/Items) and asks
- * (suiteSharedDown) arrive with the second wave.
+ * The provider constants (SUITE_MODULE, SUITE_PAGES) ship the Planner: the
+ * shell finds this class through ImpSuite::shipped('planner') and draws its
+ * nav entry and sub-nav (Plan, Campaigns, and Channels for managers). Sign-off
+ * (suitePendingCount/Items) and asks (suiteSharedDown) arrive with the second
+ * wave.
  */
 class ImpPlan
 {
     use ImpDb;
+
+    /** The Planner is live in the suite (ImpSuite::shipped('planner')). */
+    public const SUITE_MODULE = 'planner';
+
+    /** The sub-nav pages: the calendar, campaigns, and channels (managers only). */
+    public const SUITE_PAGES = [
+        'plan' => ['label' => 'Plan', 'icon' => 'fa-calendar-days', 'route' => 'ImpPlan/index'],
+        'campaigns' => ['label' => 'Campaigns', 'icon' => 'fa-bullhorn', 'route' => 'ImpPlan/campaigns'],
+        'channels' => ['label' => 'Channels', 'icon' => 'fa-share-nodes', 'route' => 'ImpPlan/channels', 'manager' => true],
+    ];
 
     /** The hub's sentence when one tap can't mark every place a post went. */
     public const E_MANY_CHANNELS = 'This post goes to more than one place. Open it to mark each one.';
