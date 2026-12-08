@@ -362,16 +362,19 @@
 						<i class="fas fa-star"></i> Bonus Credits
 					</button>
 				<?php endif; ?>
+				<?php /* imp-entry:start */ ?>
 				<?php if (!empty($ImpEnabled) && !empty($ImpRole)):
-					// Requests waiting in the IMP queues (managers only; null otherwise).
+					// The one Marketing button, to the scope's home page. Badge = what
+					// waits on this scope's managers (ImpPending is null for members).
 					$_impWaiting = is_array($ImpPending ?? null) ? (int)($ImpPending['Total'] ?? 0) : 0;
-					$_impTip = $_impWaiting === 1 ? '1 request waiting in the photo library queues' : $_impWaiting . ' requests waiting in the photo library queues';
+					$_impTip = $_impWaiting . ' waiting for you in Marketing';
 				?>
-					<a class="pk-btn pk-btn-outline imp-mkt-btn" href="<?= UIR ?>Imp/<?= $_impWaiting > 0 ? 'queues' : 'index' ?>/p<?= (int)$park_id ?>"<?= $_impWaiting > 0 ? ' aria-label="Marketing, ' . $_impTip . '" data-tip="' . $_impTip . '"' : '' ?>>
+					<a class="pk-btn pk-btn-outline imp-mkt-btn" href="<?= UIR ?>Imp/home/p<?= (int)$park_id ?>"<?= $_impWaiting > 0 ? ' aria-label="' . $_impTip . '" data-tip="' . $_impTip . '"' : '' ?>>
 						<i class="fas fa-bullhorn"></i> Marketing
 						<?php if ($_impWaiting > 0): ?><span class="imp-mkt-count" aria-hidden="true"><?= $_impWaiting ?></span><?php endif; ?>
 					</a>
 				<?php endif; ?>
+				<?php /* imp-entry:end */ ?>
 				<?php if (!empty($CanAdminPark)): ?>
 					<button class="pk-btn pk-btn-outline" onclick="pkOpenAwardModal()">
 						<i class="fas fa-medal"></i> Enter Awards
@@ -604,6 +607,14 @@
 					<a href="<?= htmlspecialchars($websiteUrl) ?>" target="_blank" rel="noopener">Website</a>
 				</li>
 				<?php endif; ?>
+				<?php /* imp-entry:start */ ?>
+				<?php foreach (($ImpProfileLinks ?? []) as $_impLink): // Marketing's public surfaces (Press, Downloads, Brand) ?>
+				<li>
+					<span class="pk-link-icon"><i class="fas <?= htmlspecialchars($_impLink['Icon']) ?>"></i></span>
+					<a href="<?= htmlspecialchars(UIR . $_impLink['Route']) ?>"><?= htmlspecialchars($_impLink['Label']) ?></a>
+				</li>
+				<?php endforeach; ?>
+				<?php /* imp-entry:end */ ?>
 				<?php if ($parkMapUrl): ?>
 				<li>
 					<span class="pk-link-icon"><i class="fas fa-map-marker-alt"></i></span>
@@ -867,6 +878,11 @@
 				<?php else: ?>
 					<div class="pk-empty">No park days scheduled</div>
 				<?php endif; ?>
+				<?php /* imp-entry:start */ ?>
+				<?php if (($ImpRecruitUrl ?? '') !== ''): // Print Studio, set up for a recruiting flyer (members only) ?>
+					<a class="pk-recruit-link" href="<?= htmlspecialchars($ImpRecruitUrl) ?>"><i class="fas fa-print" aria-hidden="true"></i> Make a recruiting flyer</a>
+				<?php endif; ?>
+				<?php /* imp-entry:end */ ?>
 				</div><!-- /pk-about-schedule -->
 			</div><!-- /pk-tab-about -->
 
@@ -2846,6 +2862,13 @@ tr:hover .pk-copy-link { opacity: 1; }
 @keyframes pkCopiedFade {
 	0%,70% { opacity: 1; } 100% { opacity: 0; }
 }
+/* ---- Marketing: recruiting flyer link under the park days ---- */
+.pk-recruit-link {
+	display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-top: 4px;
+	font-size: 13px; font-weight: 600; color: var(--ork-link); text-decoration: none;
+}
+.pk-recruit-link:hover, .pk-recruit-link:focus-visible { text-decoration: underline; }
+html[data-theme="dark"] .pk-recruit-link { color: var(--ork-link-bright); }
 </style>
 
 <?php if ($CanAdminPark ?? false): ?>

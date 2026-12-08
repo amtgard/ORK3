@@ -426,6 +426,9 @@ class Controller_Kingdom extends Controller
         // Requests waiting in the kingdom's IMP queues, for a badge on the Marketing button (managers only).
         $this->data['ImpPending']   = $this->data['ImpEnabled'] && $this->data['ImpRole'] === 'manager'
             ? $this->Imp->queue_counts((int)$kingdom_id, 0) : null;
+        // Marketing's profile links ("Press", "Downloads", "Brand"): one shell
+        // call, for every viewer, signed in or not (rows Key, Label, Icon, Route).
+        $this->data['ImpProfileLinks'] = $this->Imp->suite_profile_links((int)$kingdom_id, 0, $uid);
 
         // Kingdom-level configs are read in two places below (QualTest toggles
         // and AwardRecsPublic). Fetch once here — before the qual-tests branch

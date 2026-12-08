@@ -332,7 +332,9 @@ function _cp_trend($cur, $prev, $fmt = 'number') {
 				<li><a href="<?= UIR ?>Admin/stateofamtgard"><i class="fas fa-globe"></i><span>State of Amtgard Report<span class="cp-report-list-desc">Annual recruitment, retention &amp; class data</span></span></a></li>
 				<li><a href="<?= UIR ?>Reports/release_utilization"><i class="fas fa-chart-line"></i><span>Release Feature Utilization<span class="cp-report-list-desc">Adoption metrics by release</span></span></a></li>
 				<li><a href="<?= UIR ?>Survey/index"><i class="fas fa-poll"></i><span>Surveys<span class="cp-report-list-desc">Build and analyse player surveys</span></span></a></li>
-				<li><a href="<?= UIR ?><?= !empty($ImpAmtgardEnabled) ? 'Imp/index/a' : 'Imp/access/a' ?>"><i class="fas fa-bullhorn"></i><span>Marketing (IMP)<span class="cp-report-list-desc">Amtgard stock library, share approvals and takedowns</span></span></a></li>
+				<?php /* imp-entry:start */ ?>
+				<li><a href="<?= UIR ?><?= !empty($ImpAmtgardEnabled) ? 'Imp/home/a' : 'Imp/access/a' ?>"><i class="fas fa-bullhorn"></i><span>Marketing (IMP)<span class="cp-report-list-desc">Amtgard-wide approvals, photo tags and the national press kit</span></span></a></li>
+				<?php /* imp-entry:end */ ?>
 				<li><a href="<?= UIR ?>Imp/tags"><i class="fas fa-tags"></i><span>IMP tags<span class="cp-report-list-desc">Rename, merge and clean up stock photo tags</span></span></a></li>
 			</ul>
 		</div>

@@ -722,6 +722,18 @@ html[data-theme="dark"] .ev-ds-pill.ev-ds-pill-mild{background:#78350f;color:#fd
 html[data-theme="dark"] .ev-ds-pill.ev-ds-pill-severe{background:#7f1d1d;color:#fca5a5;border-color:#b91c1c}
 html[data-theme="dark"] .ev-ds-action-btn{background:rgba(72,187,120,.1);border-color:#276749;color:#68d391}
 html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
+/* ---- Marketing: the hero's Promote menu (moved to <body> and fixed under the button) ---- */
+.ev-imp-menu{position:fixed;z-index:var(--z-dropdown);min-width:220px;max-width:calc(100vw - 16px);padding:6px;background:var(--ork-card-bg);border:1px solid var(--ork-border);border-radius:8px;box-shadow:var(--ork-shadow-dropdown, 0 6px 18px rgba(0,0,0,.18));display:flex;flex-direction:column;gap:2px}
+.ev-imp-menu[hidden]{display:none}
+.ev-imp-menu-item{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:6px;font-size:14px;font-weight:600;color:var(--ork-text);text-decoration:none;white-space:nowrap}
+.ev-imp-menu-item i{width:18px;text-align:center;color:var(--ork-text-muted)}
+.ev-imp-menu-item:hover,.ev-imp-menu-item:focus-visible{background:var(--ork-bg-secondary);outline:none}
+.ev-imp-menu-item:focus-visible{box-shadow:inset 0 0 0 2px var(--ork-link)}
+html[data-theme="dark"] .ev-imp-menu{background:var(--ork-bg-secondary);border-color:var(--ork-border);box-shadow:0 6px 18px rgba(0,0,0,.5)}
+html[data-theme="dark"] .ev-imp-menu-item{color:var(--ork-text)}
+html[data-theme="dark"] .ev-imp-menu-item i{color:var(--ork-text-muted)}
+html[data-theme="dark"] .ev-imp-menu-item:hover,html[data-theme="dark"] .ev-imp-menu-item:focus-visible{background:var(--ork-bg-tertiary)}
+@media (max-width:600px){.ev-imp-menu{min-width:0;width:calc(100vw - 16px)}.ev-imp-menu-item{white-space:normal}}
 </style>
 
 <?php // ---- DRAFT BLOCKED ---- ?>
@@ -832,6 +844,75 @@ html[data-theme="dark"] .ev-ds-action-btn:hover{background:rgba(72,187,120,.2)}
 				<i class="fas fa-eye-slash"></i><span class="ev-hide-draft-label"> Hide as draft</span>
 			</button>
 			<?php endif; ?>
+			<?php /* imp-entry:start */ ?>
+			<?php if (!empty($ImpPromoteActions)): // Marketing: one Promote button, an in-page menu of the shipped modules' actions ?>
+			<button class="ev-btn ev-btn-outline" id="ev-imp-promote" aria-expanded="false" aria-haspopup="menu" aria-controls="ev-imp-menu" type="button">
+				<i class="fas fa-bullhorn" aria-hidden="true"></i> Promote
+			</button>
+			<div class="ev-imp-menu" id="ev-imp-menu" role="menu" aria-labelledby="ev-imp-promote" hidden>
+				<?php foreach ($ImpPromoteActions as $_impAct): ?>
+				<a class="ev-imp-menu-item" role="menuitem" href="<?= htmlspecialchars(UIR . $_impAct['Route']) ?>" data-imp-action="<?= htmlspecialchars($_impAct['Key']) ?>">
+					<i class="fas <?= htmlspecialchars($_impAct['Icon']) ?>" aria-hidden="true"></i> <?= htmlspecialchars($_impAct['Label']) ?>
+				</a>
+				<?php endforeach; ?>
+			</div>
+			<script>
+			(function () {
+				var btn = document.getElementById('ev-imp-promote');
+				var menu = document.getElementById('ev-imp-menu');
+				if (!btn || !menu) return;
+				// Live on <body>: the hero clips overflow and its content is a z-index stacking context.
+				document.body.appendChild(menu);
+				function items() { return Array.prototype.slice.call(menu.querySelectorAll('[role="menuitem"]')); }
+				function place() {
+					var r = btn.getBoundingClientRect();
+					var w = menu.offsetWidth;
+					var left = Math.min(Math.max(8, r.right - w), window.innerWidth - w - 8);
+					menu.style.top = Math.round(r.bottom + 4) + 'px';
+					menu.style.left = Math.round(Math.max(8, left)) + 'px';
+				}
+				function isOpen() { return !menu.hidden; }
+				function open(focusFirst) {
+					menu.hidden = false;
+					btn.setAttribute('aria-expanded', 'true');
+					place();
+					if (focusFirst && items()[0]) items()[0].focus();
+				}
+				function close(returnFocus) {
+					if (!isOpen()) return;
+					menu.hidden = true;
+					btn.setAttribute('aria-expanded', 'false');
+					if (returnFocus) btn.focus();
+				}
+				btn.addEventListener('click', function (e) {
+					e.stopPropagation();
+					if (isOpen()) { close(false); } else { open(e.detail === 0); }
+				});
+				btn.addEventListener('keydown', function (e) {
+					if (e.key === 'ArrowDown') { e.preventDefault(); open(true); }
+				});
+				menu.addEventListener('keydown', function (e) {
+					var list = items();
+					var i = list.indexOf(document.activeElement);
+					if (e.key === 'Escape') { e.preventDefault(); close(true); }
+					else if (e.key === 'ArrowDown') { e.preventDefault(); list[(i + 1) % list.length].focus(); }
+					else if (e.key === 'ArrowUp') { e.preventDefault(); list[(i - 1 + list.length) % list.length].focus(); }
+					else if (e.key === 'Home') { e.preventDefault(); list[0].focus(); }
+					else if (e.key === 'End') { e.preventDefault(); list[list.length - 1].focus(); }
+					else if (e.key === 'Tab') { close(false); }
+				});
+				document.addEventListener('click', function (e) {
+					if (isOpen() && !menu.contains(e.target) && e.target !== btn) close(false);
+				});
+				document.addEventListener('keydown', function (e) {
+					if (e.key === 'Escape' && isOpen()) close(true);
+				});
+				window.addEventListener('resize', function () { if (isOpen()) place(); });
+				window.addEventListener('scroll', function () { if (isOpen()) place(); }, true);
+			})();
+			</script>
+			<?php endif; ?>
+			<?php /* imp-entry:end */ ?>
 			<?php if ($loggedIn && !$isPastEvent): ?>
 			<form method="post" action="<?= UIR ?>Event/detail/<?= $eventId ?>/<?= $detailId ?>/rsvp" style="margin:0;display:inline-flex;gap:6px">
 				<button type="submit" name="status" value="going"
