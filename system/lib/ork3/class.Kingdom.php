@@ -304,7 +304,7 @@ class Kingdom extends Ork3
 
     public function create_kingdom_awards($kingdom_id)
     {
-        $sql = "insert into " . DB_PREFIX . "kingdomaward (kingdom_id, award_id, name, is_title, title_class) select " . mysql_real_escape_string($kingdom_id) .", award_id, name, is_title, title_class from " . DB_PREFIX . "award";
+        $sql = "insert into " . DB_PREFIX . "kingdomaward (kingdom_id, award_id, name, is_title, title_class) select " . (int)$kingdom_id .", award_id, name, is_title, title_class from " . DB_PREFIX . "award";
         $this->db->query($sql);
     }
 

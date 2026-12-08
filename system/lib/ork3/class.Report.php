@@ -229,7 +229,7 @@ class Report extends Ork3
         }
 
         if (valid_id($request['Limit'])) {
-            $limit = " limit " . mysql_real_escape_string($request['Limit']);
+            $limit = " limit " . max(1, (int)$request['Limit']);
         }
 
         $sql = "select t.*, k.name as kingdom_name, k.parent_kingdom_id, park.name as park_name, e.name as event_name, d.event_start
@@ -1929,7 +1929,10 @@ class Report extends Ork3
 
         $name_where = '';
         if (!empty($request['Name'])) {
-            $safeName = str_replace(["'", '%', '_', '\\'], ["\'\'", '\\%', '\\_', '\\\\'], $request['Name']);
+            // LIKE wildcards first (so a typed % or _ matches itself), then the
+            // string escape; the old single str_replace escaped its own backslashes
+            // and turned any apostrophe into a broken query.
+            $safeName = mysql_real_escape_string(addcslashes((string)$request['Name'], '\\%_'));
             $name_where = " and u.name like '%{$safeName}%'";
         }
         $limit_clause = isset($request['Limit']) && is_numeric($request['Limit']) ? 'LIMIT ' . (int)$request['Limit'] : '';
@@ -2280,7 +2283,7 @@ class Report extends Ork3
         if (valid_id($request['UnitId'])) {
             $sql .= " and a.unit_id = '" . mysql_real_escape_string($request['UnitId']) . "'";
         }
-        if (valid_id($request['MundandeId'])) {
+        if (valid_id($request['MundaneId'])) {
             $sql .= " and a.mundane_id = '" . mysql_real_escape_string($request['MundaneId']) . "'";
         }
         if (valid_id($request['ClassId'])) {
@@ -2356,16 +2359,16 @@ class Report extends Ork3
             $sql .= " and a.kingdom_id IN (" . implode(',', array_map('intval', Ork3::$Lib->kingdom->GetStatsKingdomIds($request['KingdomId']))) . ")";
         }
         if (valid_id($request['ParkId'])) {
-            $sql .= " and a.park_id = $request[ParkId]";
+            $sql .= " and a.park_id = " . (int)$request['ParkId'];
         }
         if (valid_id($request['UnitId'])) {
-            $sql .= " and a.unit_id = $request[UnitId]";
+            $sql .= " and a.unit_id = " . (int)$request['UnitId'];
         }
-        if (valid_id($request['MundandeId'])) {
-            $sql .= " and a.mundane_id = $request[MundaneId]";
+        if (valid_id($request['MundaneId'])) {
+            $sql .= " and a.mundane_id = " . (int)$request['MundaneId'];
         }
         if (valid_id($request['ClassId'])) {
-            $sql .= " and a.class_id = $request[ClassId]";
+            $sql .= " and a.class_id = " . (int)$request['ClassId'];
         }
 
         logtrace('AttendanceForDate', array($request, $sql));
@@ -2426,22 +2429,45 @@ class Report extends Ork3
     public function GetAuthorizations($request)
     {
         logtrace("GetAuthorizations", $request);
+        if (!is_array($request)) {
+            $request = array();
+        }
+        $request += array('Type' => null, 'Id' => null, 'Officers' => null, 'Token' => null);
+
+        // A list scoped to one park, kingdom, event or unit is public (the unit
+        // page shows a unit's managers to any visitor). Anything else is the
+        // system-wide list of who holds which permission, site admins included,
+        // and is for a signed-in site admin only. A scoped Type with no real Id
+        // counts as system-wide: "park_id = 0" matches every grant that is not
+        // tied to a park, which is most of the table.
+        $scoped = in_array($request['Type'], array(AUTH_PARK, AUTH_KINGDOM, AUTH_EVENT, AUTH_UNIT), true)
+            && valid_id($request['Id']);
+        if (!$scoped) {
+            $denied = $this->_authorizeGlobalAdmin($request['Token']);
+            if ($denied !== null) {
+                return array('Status' => $denied, 'Authorizations' => array());
+            }
+            $request['Id'] = 0;
+        }
+        $scope_id = (int)$request['Id'];
+
         $restrict_clause = array();
-        switch ($request['Type']) {
+        $order_by = array();
+        switch ($scoped ? $request['Type'] : null) {
             case AUTH_PARK:
-                $restrict_clause[] = "a.park_id = '" . mysql_real_escape_string($request['Id']) . "'";
+                $restrict_clause[] = "a.park_id = " . $scope_id;
                 $order_by[] = "p.name";
                 break;
             case AUTH_KINGDOM:
-                $restrict_clause[] = "a.kingdom_id = '" . mysql_real_escape_string($request['Id']) . "'";
+                $restrict_clause[] = "a.kingdom_id = " . $scope_id;
                 $order_by[] = "k.name";
                 break;
             case AUTH_EVENT:
-                $restrict_clause[] = "a.event_id = '" . mysql_real_escape_string($request['Id']) . "'";
+                $restrict_clause[] = "a.event_id = " . $scope_id;
                 $order_by[] = "e.name";
                 break;
             case AUTH_UNIT:
-                $restrict_clause[] = "a.unit_id = '" . mysql_real_escape_string($request['Id']) . "'";
+                $restrict_clause[] = "a.unit_id = " . $scope_id;
                 $order_by[] = "u.name";
                 break;
             default:
@@ -3445,7 +3471,7 @@ class Report extends Ork3
                             (select mundane_id, sum(monthly_credits) as total_monthly_credits
                                 from
                                     (select
-                							least(sum(credits), " . mysql_real_escape_string($request['MonthlyCreditMaximum']) . ") as monthly_credits, a.mundane_id
+                							least(sum(credits), " . (float)$request['MonthlyCreditMaximum'] . ") as monthly_credits, a.mundane_id
             							from ork_attendance a
             								left join ork_mundane m on a.mundane_id = m.mundane_id
             							where
@@ -3455,7 +3481,7 @@ class Report extends Ork3
                         left join
                             (select mundane_id, sum(daily_credits) as daily_credits, sum(rop_limited_credits) as rop_limited_credits
                                 from
-                                    (select least(" . mysql_real_escape_string($request['MonthlyCreditMaximum']) . ", sum(daily_credits)) as daily_credits, least(" . mysql_real_escape_string($request['MonthlyCreditMaximum']) . ", sum(rop_credits)) rop_limited_credits, mundane_id
+                                    (select least(" . (float)$request['MonthlyCreditMaximum'] . ", sum(daily_credits)) as daily_credits, least(" . (float)$request['MonthlyCreditMaximum'] . ", sum(rop_credits)) rop_limited_credits, mundane_id
                                         from
                                             (select
                         							max(credits) as daily_credits, 1 as rop_credits, a.mundane_id, a.date, a.date_month
