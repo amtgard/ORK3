@@ -28,10 +28,15 @@ require_once __DIR__ . '/imp_plan_base.php';
  * person — a channel marked posted records who and when, and nothing moves an
  * item to Posted because its date has passed.
  *
- * Not here yet: officer sign-off on Ready (Task 76); handoff, linkKit, kitUses
- * and the roll-up reads (Task 61); approve, sendBack, reassignAll, adopt,
- * dismissAsk, mine, history, asks, shareStats (Tasks 76, 80). get() answers
- * 'edit' or refuses; roll-up 'read' and 'suggestion' access arrive with them.
+ * Roll-up (spec PL-M12, Ruling R28): a kingdom-level or Amtgard calendar can
+ * show its child scopes' items read-only, and get() answers 'read' to someone
+ * with a role at an ancestor scope. Officers keep the climbing authority
+ * ImpAccess gives them, so a kingdom officer still edits a park's item — by
+ * its own scope, never through the roll-up.
+ *
+ * Not here yet: officer sign-off on Ready (Task 76); approve, sendBack,
+ * reassignAll, adopt, dismissAsk, mine, history, asks, shareStats (Tasks 76,
+ * 80), and with them the 'suggestion' access level.
  */
 class ImpPlanItem
 {
@@ -62,6 +67,13 @@ class ImpPlanItem
 
     /** Most people people() lists. */
     private const PEOPLE_MAX = 200;
+
+    /** Press Kit links per item, and the longest link label. */
+    private const KIT_MAX = 10;
+    private const KIT_LABEL_MAX = 160;
+
+    /** Most items kitUses() lists. */
+    private const KIT_USES_MAX = 200;
 
     private const ASK_NOTE_MAX = 200;
     private const ANCHOR_NAME_MAX = 100;
@@ -919,19 +931,35 @@ class ImpPlanItem
     // -----------------------------------------------------------------------
 
     /**
-     * One item for the card. → Item (planner-design §5.3 shape), Access
-     * ('edit'), CanDelete. Refused (Status 3) when the actor can't open it.
+     * One item for the card. → Item (planner-design §5.3 shape), Access,
+     * CanDelete. Access is 'edit' (a role at the item's scope, climbed
+     * officer authority included) or 'read' (a role at an ancestor scope
+     * where IMP is on, the item's own scope on too and the item not private:
+     * the roll-up). A reader gets Notes '' and CanDelete false. Unknown item
+     * = Status 1; anyone else = Status 3.
      */
     public function get(int $itemId): array
     {
-        [$row, $refusal] = $this->editable($itemId);
-        if ($refusal !== null) {
-            return $refusal;
+        $row = $itemId > 0 ? $this->loadRow($itemId) : null;
+        if ($row === null) {
+            return $this->fail('That item could not be found.');
+        }
+        $access = $this->accessOf($row, $this->actor);
+        if ($access === '' && $this->readsThroughRollup($row, $this->actor)) {
+            $access = 'read';
+        }
+        if ($access === '') {
+            $gate = $this->need((int) $row['kingdom_id'], (int) $row['park_id']);
+            return (int) $gate['Status'] !== 0 ? $gate : $this->denied('This item is private to its team.');
+        }
+        $item = $this->shapeItem($row);
+        if ($access !== 'edit') {
+            $item['Notes'] = '';
         }
         return $this->ok([
-            'Item' => $this->shapeItem($row),
-            'Access' => 'edit',
-            'CanDelete' => $this->canDelete($row),
+            'Item' => $item,
+            'Access' => $access,
+            'CanDelete' => $access === 'edit' && $this->canDelete($row),
         ]);
     }
 
@@ -939,7 +967,7 @@ class ImpPlanItem
      * $uid's access to the item: 'edit' with a Marketing role at the item's
      * scope (climbed officer authority counts) where IMP is on, except that a
      * private item opens only for its exact-scope team, creator and assignee
-     * (Ruling A11); '' otherwise.
+     * (Ruling A11); 'read' through the roll-up (see get()); '' otherwise.
      */
     public function accessFor(int $itemId, int $uid): string
     {
@@ -947,15 +975,24 @@ class ImpPlanItem
         if ($row === null || $uid <= 0) {
             return '';
         }
-        return $this->accessOf($row, $uid);
+        $access = $this->accessOf($row, $uid);
+        if ($access === '' && $this->readsThroughRollup($row, $uid)) {
+            $access = 'read';
+        }
+        return $access;
     }
 
     /**
      * Need view. The scope's items dated in [$from, $to] (at most 62 days),
      * soonest first, as chips; a private item the actor can't open is the
      * reduced chip {Private, Date, Token, ScopeName}. $opt: now (UTC
-     * override). Roll-up arrives later: Rollup is []. → Items, Rollup,
-     * Truncated (more than 600).
+     * override); rollup — 'none' (default), true or 'children', 'all'.
+     * With roll-up, Rollup holds the child scopes' items in the same range
+     * as read-only chips, each with its own Token and ScopeName: a kingdom
+     * or principality rolls up its parks, its principalities and their
+     * parks; Amtgard rolls up every kingdom and principality ('all' adds
+     * their parks). Parks ignore roll-up; only scopes where IMP is on are
+     * included. → Items, Rollup, Truncated (either list over 600).
      */
     public function calendar(int $k, int $p, string $from, string $to, array $opt = []): array
     {
@@ -979,9 +1016,16 @@ class ImpPlanItem
         );
         $truncated = count($rows) > self::CALENDAR_MAX;
         $rows = array_slice($rows, 0, self::CALENDAR_MAX);
+        $mode = $opt['rollup'] ?? 'none';
+        $mode = $mode === true ? 'children' : (is_string($mode) && in_array($mode, ['children', 'all'], true) ? $mode : 'none');
+        $rollup = [];
+        if ($mode !== 'none' && $p === 0) {
+            [$rollup, $cut] = $this->rollupChips($k, $mode, $from, $to, $now);
+            $truncated = $truncated || $cut;
+        }
         return $this->ok([
             'Items' => $this->chips($rows, $k, $p, $now, false),
-            'Rollup' => [],
+            'Rollup' => $rollup,
             'Truncated' => $truncated,
         ]);
     }
@@ -1114,6 +1158,272 @@ class ImpPlanItem
             }
         }
         return $this->ok(['People' => $out]);
+    }
+
+    // -----------------------------------------------------------------------
+    // Studio handoff (planner-design §10.1 A, spec §7.4 item 3)
+    // -----------------------------------------------------------------------
+
+    /**
+     * What a studio needs to make work for an item and attach it back; null
+     * when the item is not in scope [k,p], the actor can't edit it (a
+     * roll-up reader can't), or it is locked (Posted, Done).
+     *
+     * Kind: 'print' for a print item, 'press' for a press item, else
+     * 'image'. Sizes (image kind only): details.size first, then a listing's
+     * Facebook event size, then each channel's size (its own default, else
+     * its platform's), distinct, each with the names of the channels that
+     * want it. Format: a print item's details.format ('' = the studio's
+     * default). Remaining: image slots left (10 less the item's images; the
+     * asset being replaced does not count). ReplaceAssetId: the given asset
+     * when it belongs to this item, else 0. BackRoute: the item card's route
+     * (the model turns it into BackUrl).
+     *
+     * @return array{ItemId:int, Title:string, DateLabel:string, ChannelsLabel:string, Kind:string, Sizes:list<array{Key:string, Channels:list<string>}>, Format:string, EventId:int, EventDetailId:int, ReplaceAssetId:int, Remaining:int, BackRoute:string}|null
+     */
+    public function handoff(int $itemId, int $k, int $p, int $replaceAssetId = 0): ?array
+    {
+        $row = $itemId > 0 ? $this->loadRow($itemId) : null;
+        if ($row === null || (int) $row['kingdom_id'] !== $k || (int) $row['park_id'] !== $p) {
+            return null;
+        }
+        if (in_array((string) $row['status'], self::LOCKED, true) || $this->accessOf($row, $this->actor) !== 'edit') {
+            return null;
+        }
+        $px = DB_PREFIX;
+        $type = (string) $row['type'];
+        $details = self::cleanDetails($type, self::decodeDetails((string) $row['details']));
+        $kind = $type === 'print' || $type === 'press' ? $type : 'image';
+
+        $channels = $this->rows(
+            "SELECT c.name, c.platform, c.default_size
+               FROM {$px}imp_plan_item_channel ic
+               JOIN {$px}imp_plan_channel c ON c.imp_plan_channel_id = ic.imp_plan_channel_id
+              WHERE ic.imp_plan_item_id = :id
+              ORDER BY c.sort_order, c.name, c.imp_plan_channel_id",
+            ['id' => $itemId]
+        );
+        $sizes = [];
+        if ($kind === 'image') {
+            $want = static function (string $key) use (&$sizes): void {
+                if ($key !== '' && in_array($key, ImpPlanChannel::SIZE_KEYS, true) && !isset($sizes[$key])) {
+                    $sizes[$key] = [];
+                }
+            };
+            $want((string) ($details['size'] ?? ''));
+            if ($type === 'listing' && ($details['venue'] ?? '') === 'facebook_event') {
+                $want('fb_event');
+            }
+            foreach ($channels as $c) {
+                $key = (string) $c['default_size'];
+                if ($key === '') {
+                    $key = (string) (ImpPlanChannel::PLATFORMS[(string) $c['platform']]['default_size'] ?? '');
+                }
+                $want($key);
+                if (isset($sizes[$key])) {
+                    $sizes[$key][] = (string) $c['name'];
+                }
+            }
+        }
+        $sizeList = [];
+        foreach ($sizes as $key => $names) {
+            $sizeList[] = ['Key' => (string) $key, 'Channels' => $names];
+        }
+
+        $replace = 0;
+        if ($replaceAssetId > 0) {
+            $a = $this->row(
+                "SELECT imp_plan_asset_id FROM {$px}imp_plan_asset WHERE imp_plan_asset_id = :a AND imp_plan_item_id = :id",
+                ['a' => $replaceAssetId, 'id' => $itemId]
+            );
+            $replace = $a === null ? 0 : $replaceAssetId;
+        }
+        $n = $this->row(
+            "SELECT COUNT(*) AS n FROM {$px}imp_plan_asset WHERE imp_plan_item_id = :id AND kind = 'image' AND imp_plan_asset_id <> :except",
+            ['id' => $itemId, 'except' => $replace]
+        );
+        $remaining = max(0, ImpPlanAsset::MAX_IMAGES - ($n === null ? 0 : (int) $n['n']));
+
+        return [
+            'ItemId' => $itemId,
+            'Title' => (string) $row['title'],
+            'DateLabel' => self::dateLabel((string) $row['plan_date'], (int) $row['has_time'] === 1 ? (string) $row['plan_time'] : ''),
+            'ChannelsLabel' => implode(', ', array_map(static fn (array $c): string => (string) $c['name'], $channels)),
+            'Kind' => $kind,
+            'Sizes' => $sizeList,
+            'Format' => $type === 'print' ? (string) ($details['format'] ?? '') : '',
+            'EventId' => (int) $row['event_id'],
+            'EventDetailId' => (int) $row['event_calendardetail_id'],
+            'ReplaceAssetId' => $replace,
+            'Remaining' => $remaining,
+            'BackRoute' => 'ImpPlan/item/' . ImpAccess::scopeToken($k, $p) . '&id=' . $itemId,
+        ];
+    }
+
+    // -----------------------------------------------------------------------
+    // Press Kit links (spec §7.7, planner-design §10.1 D)
+    // -----------------------------------------------------------------------
+
+    /**
+     * Edit access; any item type and status. Replaces the item's set of
+     * Press Kit links with $kit ([{Id, Label}], at most 10; a repeated Id
+     * keeps its last Label). A new link must name an entry the actor can see
+     * (ImpPress::itemRef); a link already on the item is kept as it is even
+     * if that entry has since gone out of sight. Label is clipped to 160
+     * characters; '' keeps the current label, or takes the entry's title for
+     * a new link. Content version is not bumped (a link made from the Press
+     * Kit editor must not conflict with an open card). → Kit [{Id, Label}].
+     *
+     * @param list<array{Id:int, Label?:string}> $kit
+     */
+    public function linkKit(int $itemId, array $kit): array
+    {
+        [$row, $refusal] = $this->editable($itemId);
+        if ($refusal !== null) {
+            return $refusal;
+        }
+        $want = [];
+        foreach ($kit as $e) {
+            $id = is_array($e) && isset($e['Id']) && is_numeric($e['Id']) ? (int) $e['Id'] : 0;
+            if ($id <= 0) {
+                return $this->fail('That Press Kit entry could not be found.');
+            }
+            unset($want[$id]);
+            $want[$id] = self::kitLabel($e['Label'] ?? '');
+        }
+        if (count($want) > self::KIT_MAX) {
+            return $this->fail('An item can link ' . self::KIT_MAX . ' Press Kit entries.');
+        }
+        $current = $this->kitLabels($itemId);
+        foreach ($want as $id => $label) {
+            if (isset($current[$id])) {
+                if ($label === '') {
+                    $want[$id] = $current[$id];
+                }
+                continue;
+            }
+            $ref = $this->kitRef($id);
+            if ($ref === null) {
+                return $this->fail('That Press Kit entry could not be found.');
+            }
+            if ($label === '') {
+                $want[$id] = self::kitLabel($ref['Title']);
+            }
+        }
+        $px = DB_PREFIX;
+        $this->db->BeginTrans();
+        try {
+            $ok = true;
+            $drop = array_diff(array_keys($current), array_keys($want));
+            $changed = $drop !== [];
+            if ($drop !== []) {
+                $ok = $this->exec(
+                    "DELETE FROM {$px}imp_plan_item_kit WHERE imp_plan_item_id = :id AND kit_item_id IN (" . implode(',', array_map('intval', $drop)) . ')',
+                    ['id' => $itemId]
+                );
+            }
+            foreach ($want as $id => $label) {
+                if (!$ok) {
+                    break;
+                }
+                if (isset($current[$id]) && $current[$id] === $label) {
+                    continue;
+                }
+                $ok = $this->writeKit($itemId, (int) $id, $label);
+                $changed = true;
+            }
+            if ($ok && $changed) {
+                $this->planLog('item', $itemId, 'update', ['title' => (string) $row['title'], 'fields' => ['Kit']], (int) $row['kingdom_id'], (int) $row['park_id']);
+            }
+            if (!$ok || !$this->db->CommitTrans()) {
+                $this->db->RollbackTrans();
+                return $this->fail("The Press Kit links couldn't be saved. Please try again.");
+            }
+        } catch (Throwable $e) {
+            $this->db->RollbackTrans();
+            error_log('ImpPlanItem::linkKit: ' . $e->getMessage());
+            return $this->fail("The Press Kit links couldn't be saved. Please try again.");
+        }
+        return $this->ok(['Kit' => $this->kitOf($itemId)]);
+    }
+
+    /**
+     * Edit access. Adds one Press Kit link, or relabels it when the item
+     * already has it ('' keeps the label). A new link must name an entry the
+     * actor can see and fit under the cap of 10. → Kit [{Id, Label}].
+     */
+    public function addKit(int $itemId, int $kitItemId, string $label): array
+    {
+        [$row, $refusal] = $this->editable($itemId);
+        if ($refusal !== null) {
+            return $refusal;
+        }
+        if ($kitItemId <= 0) {
+            return $this->fail('That Press Kit entry could not be found.');
+        }
+        $label = self::kitLabel($label);
+        $current = $this->kitLabels($itemId);
+        if (isset($current[$kitItemId])) {
+            if ($label === '' || $label === $current[$kitItemId]) {
+                return $this->ok(['Kit' => $this->kitOf($itemId)]);
+            }
+        } else {
+            if (count($current) >= self::KIT_MAX) {
+                return $this->fail('An item can link ' . self::KIT_MAX . ' Press Kit entries.');
+            }
+            $ref = $this->kitRef($kitItemId);
+            if ($ref === null) {
+                return $this->fail('That Press Kit entry could not be found.');
+            }
+            if ($label === '') {
+                $label = self::kitLabel($ref['Title']);
+            }
+        }
+        if (!$this->writeKit($itemId, $kitItemId, $label)) {
+            return $this->fail("The Press Kit link couldn't be saved. Please try again.");
+        }
+        $this->planLog('item', $itemId, 'update', ['title' => (string) $row['title'], 'fields' => ['Kit']], (int) $row['kingdom_id'], (int) $row['park_id']);
+        return $this->ok(['Kit' => $this->kitOf($itemId)]);
+    }
+
+    /**
+     * The plan items that link Press Kit entry $kitItemId and that the actor
+     * may open (edit or roll-up read), soonest first, at most 200: for the
+     * kit's "Used in: Pitch to {outlet}, {date}". Outlet is a press item's
+     * details.outlet ('' otherwise).
+     *
+     * @return list<array{ItemId:int, Token:string, Title:string, Outlet:string, Date:string}>
+     */
+    public function kitUses(int $kitItemId): array
+    {
+        if ($kitItemId <= 0 || $this->actor <= 0) {
+            return [];
+        }
+        $px = DB_PREFIX;
+        $rows = $this->rows(
+            "SELECT i.* FROM {$px}imp_plan_item_kit k
+               JOIN {$px}imp_plan_item i ON i.imp_plan_item_id = k.imp_plan_item_id
+              WHERE k.kit_item_id = :kit
+              ORDER BY i.plan_date, i.imp_plan_item_id
+              LIMIT " . self::KIT_USES_MAX,
+            ['kit' => $kitItemId]
+        );
+        $out = [];
+        foreach ($rows as $r) {
+            if ($this->accessOf($r, $this->actor) === '' && !$this->readsThroughRollup($r, $this->actor)) {
+                continue;
+            }
+            $type = (string) $r['type'];
+            $details = $type === 'press' ? self::cleanDetails($type, self::decodeDetails((string) $r['details'])) : [];
+            $out[] = [
+                'ItemId' => (int) $r['imp_plan_item_id'],
+                'Token' => ImpAccess::scopeToken((int) $r['kingdom_id'], (int) $r['park_id']),
+                'Title' => (string) $r['title'],
+                'Outlet' => (string) ($details['outlet'] ?? ''),
+                'Date' => (string) $r['plan_date'],
+            ];
+        }
+        return $out;
     }
 
     // -----------------------------------------------------------------------
@@ -1820,13 +2130,7 @@ class ImpPlanItem
         $campaign = (int) $row['imp_plan_campaign_id'] > 0
             ? $this->row("SELECT name, color, hashtags FROM {$px}imp_plan_campaign WHERE imp_plan_campaign_id = :c", ['c' => (int) $row['imp_plan_campaign_id']])
             : null;
-        $kit = [];
-        foreach ($this->rows(
-            "SELECT kit_item_id, label FROM {$px}imp_plan_item_kit WHERE imp_plan_item_id = :id ORDER BY added_at, kit_item_id",
-            ['id' => $id]
-        ) as $r) {
-            $kit[] = ['KitItemId' => (int) $r['kit_item_id'], 'Label' => (string) $r['label']];
-        }
+        $kit = $this->kitOf($id);
         $sourceName = '';
         if ((int) $row['source_item_id'] > 0) {
             $src = $this->row("SELECT kingdom_id, park_id FROM {$px}imp_plan_item WHERE imp_plan_item_id = :s", ['s' => (int) $row['source_item_id']]);
@@ -2008,6 +2312,142 @@ class ImpPlanItem
             $out[] = $chip;
         }
         return $out;
+    }
+
+    // -----------------------------------------------------------------------
+    // Roll-up and Press Kit helpers
+    // -----------------------------------------------------------------------
+
+    /**
+     * $uid reads the item through the roll-up: it is not private, its own
+     * scope has IMP on, and $uid has a role at an ancestor scope (not the
+     * item's own) where IMP is on.
+     */
+    private function readsThroughRollup(array $row, int $uid): bool
+    {
+        if ($uid <= 0 || (int) $row['is_private'] === 1) {
+            return false;
+        }
+        $k = (int) $row['kingdom_id'];
+        $p = (int) $row['park_id'];
+        $access = Ork3::$Lib->impaccess;
+        if (!$access->isEnabled($k, $p)) {
+            return false;
+        }
+        foreach (array_slice($access->ancestors($k, $p), 1) as [$ak, $ap]) {
+            if ((int) $access->checkScopeAt($uid, (int) $ak, (int) $ap, ImpAccess::NEED_VIEW)['Status'] === 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Read-only chips for the child scopes of [k,0] dated in [$from, $to],
+     * soonest first, at most 600 ($mode 'children' | 'all'; see calendar()).
+     * A private item is the reduced chip unless it opens for the actor.
+     *
+     * @return array{0: list<array<string, mixed>>, 1: bool} [chips, truncated]
+     */
+    private function rollupChips(int $k, string $mode, string $from, string $to, string $now): array
+    {
+        $px = DB_PREFIX;
+        $bind = ['f' => $from, 't' => $to];
+        if ($k > 0) {
+            $where = "((i.kingdom_id = :rk AND i.park_id > 0)
+                       OR i.kingdom_id IN (SELECT kc.kingdom_id FROM {$px}kingdom kc
+                                            WHERE kc.parent_kingdom_id = :rk2 AND kc.kingdom_id <> :rk3))";
+            $bind += ['rk' => $k, 'rk2' => $k, 'rk3' => $k];
+        } else {
+            $where = $mode === 'all' ? 'i.kingdom_id > 0' : 'i.kingdom_id > 0 AND i.park_id = 0';
+        }
+        $rows = $this->rows(
+            "SELECT i.* FROM {$px}imp_plan_item i
+              WHERE {$where}
+                AND i.plan_date BETWEEN :f AND :t
+                AND EXISTS (SELECT 1 FROM {$px}imp_enabled e WHERE e.kingdom_id = i.kingdom_id)
+              ORDER BY i.plan_date, i.has_time, i.plan_time, i.imp_plan_item_id
+              LIMIT " . (self::CALENDAR_MAX + 1),
+            $bind
+        );
+        $truncated = count($rows) > self::CALENDAR_MAX;
+        $rows = array_slice($rows, 0, self::CALENDAR_MAX);
+        // chips() works one scope at a time and keeps row order (unfiltered),
+        // so chip each scope's rows and put them back in date order.
+        $groups = [];
+        foreach ($rows as $i => $r) {
+            $groups[(int) $r['kingdom_id'] . ':' . (int) $r['park_id']][$i] = $r;
+        }
+        $out = [];
+        foreach ($groups as $key => $group) {
+            [$gk, $gp] = array_map('intval', explode(':', (string) $key));
+            $chips = $this->chips(array_values($group), $gk, $gp, $now, false);
+            foreach (array_keys($group) as $n => $i) {
+                $out[$i] = $chips[$n];
+            }
+        }
+        ksort($out);
+        return [array_values($out), $truncated];
+    }
+
+    /** @return array<int, string> kit item id => label, in link order */
+    private function kitLabels(int $itemId): array
+    {
+        $out = [];
+        foreach ($this->rows(
+            'SELECT kit_item_id, label FROM ' . DB_PREFIX . 'imp_plan_item_kit WHERE imp_plan_item_id = :id ORDER BY added_at, kit_item_id',
+            ['id' => $itemId]
+        ) as $r) {
+            $out[(int) $r['kit_item_id']] = (string) $r['label'];
+        }
+        return $out;
+    }
+
+    /** @return list<array{Id:int, Label:string}> Item.Kit */
+    private function kitOf(int $itemId): array
+    {
+        $out = [];
+        foreach ($this->kitLabels($itemId) as $id => $label) {
+            $out[] = ['Id' => $id, 'Label' => $label];
+        }
+        return $out;
+    }
+
+    /** Insert or relabel one link row. */
+    private function writeKit(int $itemId, int $kitItemId, string $label): bool
+    {
+        return $this->exec(
+            'INSERT INTO ' . DB_PREFIX . 'imp_plan_item_kit (imp_plan_item_id, kit_item_id, label, added_by, added_at)
+             VALUES (:id, :kit, :label, :by, UTC_TIMESTAMP())
+             ON DUPLICATE KEY UPDATE label = VALUES(label)',
+            ['id' => $itemId, 'kit' => $kitItemId, 'label' => $label, 'by' => $this->actor]
+        );
+    }
+
+    /** The Press Kit entry as the actor sees it (ImpPress::itemRef), or null. */
+    private function kitRef(int $kitItemId): ?array
+    {
+        $press = new ImpPress();
+        $press->setActor($this->actor);
+        return $press->itemRef($kitItemId);
+    }
+
+    private static function kitLabel($v): string
+    {
+        $s = trim(is_scalar($v) ? (string) $v : '');
+        return mb_substr($s, 0, self::KIT_LABEL_MAX);
+    }
+
+    /** 'Thu, Dec 17 · 7:00 PM' (timed) or 'Thu, Dec 17', from the wall-clock date and time. */
+    private static function dateLabel(string $date, string $time): string
+    {
+        $d = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
+        if ($d === false) {
+            return '';
+        }
+        $label = $d->format('D, M j');
+        $t = $time !== '' ? DateTimeImmutable::createFromFormat('!H:i', substr($time, 0, 5)) : false;
+        return $t === false ? $label : $label . ' · ' . $t->format('g:i A');
     }
 
     // -----------------------------------------------------------------------
