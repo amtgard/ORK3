@@ -311,6 +311,14 @@ final class ImpTakedownTest extends TestCase
             'SELECT COUNT(*) FROM ' . DB_PREFIX . "danger_audit WHERE method_call = 'Imp::takedownReinstateRefused' AND entity_id = {$t} AND by_whom_id = {$this->yOfficer}"
         ), 'the refused attempt is audited');
 
+        // The kingdom queue (and its badge) lists it, since only a kingdom officer can settle it.
+        $this->takedowns->setActor($this->kOfficer);
+        $kq = array_values(array_filter($this->takedowns->queue($this->k, 0)['Takedowns'], static fn (array $x): bool => $x['TakedownId'] === $t));
+        $this->assertCount(1, $kq, 'escalated to the kingdom queue');
+        $this->assertTrue($kq[0]['Escalated']);
+        $this->assertSame(count($this->takedowns->queue($this->k, 0)['Takedowns']), $this->takedowns->openCount($this->k, 0));
+        $this->assertStringContainsString('It waits in the queue for T11SHARE impTdK', $r['Error']);
+
         // ...and sees the report without the filer's name.
         $this->takedowns->setActor($this->yOfficer);
         $row = array_values(array_filter($this->takedowns->queue($this->k, $this->y)['Takedowns'], static fn (array $x): bool => $x['TakedownId'] === $t))[0];

@@ -242,18 +242,7 @@ class ImpTakedown
         if ($k < 0 || $p < 0 || !$access->isManager($this->actor, $k, $p)) {
             return $this->denied();
         }
-        $px = DB_PREFIX;
-        [$where, $bind] = $this->queueWhere($k, $p);
-        $rows = $this->rows(
-            "SELECT t.imp_takedown_id, t.reason, t.details, t.filed_at, ph.imp_photo_id, ph.title, ph.status AS photo_status,
-                    ph.uploader_id, COALESCE(m.persona, '') AS persona
-               FROM {$px}imp_takedown t
-               JOIN {$px}imp_photo ph ON ph.imp_photo_id = t.imp_photo_id
-               LEFT JOIN {$px}mundane m ON m.mundane_id = t.filed_by
-              WHERE t.status = 'open' AND t.kind = 'request' AND ph.status <> 'removed' AND ({$where})
-              ORDER BY t.filed_at, t.imp_takedown_id",
-            $bind
-        );
+        $rows = $this->queueRows($k, $p);
         $base = defined('UIR') ? UIR : '';
         $out = [];
         foreach ($rows as $r) {
@@ -271,6 +260,8 @@ class ImpTakedown
                 'FiledByHidden' => $hideFiler,
                 'FiledAt' => (string) $r['filed_at'],
                 'PhotoStatus' => (string) $r['photo_status'],
+                // Sent up from one of the kingdom's parks: the park's officer uploaded the photo and can't reinstate it.
+                'Escalated' => !empty($r['escalated']),
             ];
         }
         return $this->ok(['Takedowns' => $out]);
@@ -282,14 +273,44 @@ class ImpTakedown
         if ($k < 0 || $p < 0 || !Ork3::$Lib->impaccess->isManager($this->actor, $k, $p)) {
             return 0;
         }
+        return count($this->queueRows($k, $p));
+    }
+
+    /**
+     * The rows of queue($k, $p), oldest first: open reports on photos placed
+     * exactly at [k,p], plus, at kingdom level, the hide-reason reports on its
+     * parks' photos that the park can't settle because the photo's uploader
+     * manages that park (and may not reinstate it).
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function queueRows(int $k, int $p): array
+    {
+        $px = DB_PREFIX;
+        $select = "SELECT t.imp_takedown_id, t.reason, t.details, t.filed_at, ph.imp_photo_id, ph.title, ph.status AS photo_status,
+                          ph.uploader_id, ph.owner_kingdom_id, ph.owner_park_id, COALESCE(m.persona, '') AS persona
+                     FROM {$px}imp_takedown t
+                     JOIN {$px}imp_photo ph ON ph.imp_photo_id = t.imp_photo_id
+                     LEFT JOIN {$px}mundane m ON m.mundane_id = t.filed_by
+                    WHERE t.status = 'open' AND t.kind = 'request' AND ph.status <> 'removed'";
         [$where, $bind] = $this->queueWhere($k, $p);
-        $r = $this->row(
-            'SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'imp_takedown t
-               JOIN ' . DB_PREFIX . "imp_photo ph ON ph.imp_photo_id = t.imp_photo_id
-              WHERE t.status = 'open' AND t.kind = 'request' AND ph.status <> 'removed' AND ({$where})",
-            $bind
-        );
-        return $r === null ? 0 : (int) $r['n'];
+        $rows = [];
+        foreach ($this->rows("{$select} AND ({$where})", $bind) as $r) {
+            $rows[(int) $r['imp_takedown_id']] = $r;
+        }
+        if ($k > 0 && $p === 0) {
+            $access = Ork3::$Lib->impaccess;
+            $hide = "'" . implode("','", self::HIDE_REASONS) . "'";
+            foreach ($this->rows("{$select} AND t.reason IN ({$hide}) AND ph.owner_kingdom_id = :k AND ph.owner_park_id > 0", ['k' => $k]) as $r) {
+                $id = (int) $r['imp_takedown_id'];
+                if (!isset($rows[$id]) && $access->isManager((int) $r['uploader_id'], $k, (int) $r['owner_park_id'])) {
+                    $rows[$id] = $r + ['escalated' => true];
+                }
+            }
+        }
+        $rows = array_values($rows);
+        usort($rows, static fn (array $a, array $b): int => [$a['filed_at'], (int) $a['imp_takedown_id']] <=> [$b['filed_at'], (int) $b['imp_takedown_id']]);
+        return $rows;
     }
 
     /**
@@ -329,7 +350,8 @@ class ImpTakedown
         $px = DB_PREFIX;
         $t = $takedownId > 0
             ? $this->row(
-                "SELECT t.imp_takedown_id, t.imp_photo_id, t.reason, t.filed_by, COALESCE(ph.uploader_id, 0) AS uploader_id
+                "SELECT t.imp_takedown_id, t.imp_photo_id, t.reason, t.filed_by, COALESCE(ph.uploader_id, 0) AS uploader_id,
+                        COALESCE(ph.owner_kingdom_id, 0) AS owner_kingdom_id, COALESCE(ph.owner_park_id, 0) AS owner_park_id
                    FROM {$px}imp_takedown t
                    LEFT JOIN {$px}imp_photo ph ON ph.imp_photo_id = t.imp_photo_id
                   WHERE t.imp_takedown_id = :tid",
@@ -356,9 +378,10 @@ class ImpTakedown
                     'imp_takedown',
                     $takedownId
                 );
-                return $this->denied($self === 'uploader'
+                return $this->denied(($self === 'uploader'
                     ? 'You uploaded this photo, so another officer has to decide whether it comes back.'
-                    : 'You filed this report, so another officer has to decide whether the photo comes back.');
+                    : 'You filed this report, so another officer has to decide whether the photo comes back.')
+                    . ' ' . $this->waitsAt($self, (int) $t['owner_kingdom_id'], (int) $t['owner_park_id']));
             }
             if ($note === '') {
                 return $this->fail('Add a note saying why the photo can come back.');
@@ -394,19 +417,23 @@ class ImpTakedown
             return $this->fail(self::E_DECIDE);
         }
 
-        if ($outcome === 'remove') {
-            Ork3::$Lib->impmedia->delete((string) $photo['file_key'], $photoId);
-        }
+        // Files can't roll back, so a removal deletes them only after the commit. Leftovers are
+        // logged, recorded on the audit row and caught by bin/imp-sweep-files.php.
+        $leftover = $outcome === 'remove' ? Ork3::$Lib->impmedia->delete((string) $photo['file_key'], $photoId) : [];
         $photoAfter = (string) $result['PhotoStatus'];
+        $post = ['status' => $status, 'photo_status' => $photoAfter, 'note' => $note];
+        if ($leftover) {
+            $post['files_not_deleted'] = count($leftover);
+        }
         $this->audit(
             'takedownDecide',
             ['imp_takedown_id' => $takedownId, 'imp_photo_id' => $photoId, 'outcome' => $outcome],
             'imp_takedown',
             $takedownId,
             ['status' => 'open', 'photo_status' => $photo['status']],
-            ['status' => $status, 'photo_status' => $photoAfter, 'note' => $note]
+            $post
         );
-        return $this->ok(['TakedownStatus' => $status, 'PhotoStatus' => $photoAfter]);
+        return $this->ok(['TakedownStatus' => $status, 'PhotoStatus' => $photoAfter, 'FilesNotDeleted' => count($leftover)]);
     }
 
     /**
@@ -580,6 +607,26 @@ class ImpTakedown
             }
         }
         return false;
+    }
+
+    /**
+     * Where a hide-reason report the actor may not reinstate waits: a park
+     * photo uploaded by its park's officer goes up to the kingdom's queue
+     * (queueRows), anything else stays in the owner scope's queue for its
+     * other officers; ORK admins see every open report.
+     */
+    private function waitsAt(string $self, int $k, int $p): string
+    {
+        $access = Ork3::$Lib->impaccess;
+        if ($self === 'uploader' && $p > 0) {
+            $p = 0;
+        }
+        if ($k === 0 && $p === 0) {
+            return 'It waits for the ORK administrators.';
+        }
+        $scope = $access->resolveScope(ImpAccess::scopeToken($k, $p));
+        $name = $scope === null ? 'the group that owns the photo' : (string) $scope['name'];
+        return 'It waits in the queue for ' . $name . ', where another officer or an ORK administrator can decide it.';
     }
 
     private function clip(string $s, int $max): string

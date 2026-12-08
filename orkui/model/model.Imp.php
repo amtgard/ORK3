@@ -60,7 +60,7 @@ class Model_Imp extends Model
 
     /**
      * The scope gate (ImpAccess::checkScope): may $uid use scope $token for
-     * $need ('view'|'manage'|'access-page'|'members'|'toggle')? A lib envelope;
+     * $need ('view'|'manage'|'access-page'|'membership'|'toggle')? A lib envelope;
      * on success Scope, Role, Enabled, IsAdmin.
      */
     public function access_check_scope(int $uid, string $token, string $need): array

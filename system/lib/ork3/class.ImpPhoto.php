@@ -180,6 +180,9 @@ class ImpPhoto
         $placements = $this->placementsOf($r);
         $canManage = $this->managesAny($placements);
         $canEdit = $canManage || ($this->actor > 0 && (int) $r['uploader_id'] === $this->actor);
+        // canTakeDown()'s rule, from the placements already in hand.
+        $canTakeDown = $this->actor > 0
+            && (Ork3::$Lib->impaccess->isManager($this->actor, 0, 0) || $this->placementRole($this->actor, $placements, true));
         $placed = $this->placedIn($placements, $viewerK, $viewerP)
             // A manager of [t,0] reviewing a pending share to t sees the active photo from [t,0].
             || ($viewerP === 0 && $r['status'] === 'active' && $this->reviewsPendingShare($this->actor, $photoId, $viewerK));
@@ -224,8 +227,8 @@ class ImpPhoto
             'CanPost' => $r['status'] === 'active',
             // Direct removal and credit correction: managers of a placement (where IMP is on) and ORK admins.
             // Officers who only see the photo from below get "Report" instead.
-            'CanTakeDown' => $this->canTakeDown($this->actor, $photoId),
-            'CanCorrectCredit' => $this->canTakeDown($this->actor, $photoId),
+            'CanTakeDown' => $canTakeDown,
+            'CanCorrectCredit' => $canTakeDown,
         ];
     }
 

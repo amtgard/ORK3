@@ -87,8 +87,11 @@ class ImpTag
     /**
      * SQL (on alias ph) for "photo visible from one of the actor's scopes",
      * adding its binds to $bind: owned at a rung of one of their scopes'
-     * ladders, or shared into a kingdom-level rung. '1 = 1' for ORK admins;
-     * null for an actor with no scope at all.
+     * ladders, or shared into a kingdom-level rung. A kingdom officer also
+     * reaches every park below (roleFor climbs down: they hold a role at each
+     * of the kingdom's parks, and at its principalities and their parks, where
+     * IMP is on), so photos owned anywhere under those kingdoms count too.
+     * '1 = 1' for ORK admins; null for an actor with no scope at all.
      */
     private function visibleToActor(array &$bind): ?string
     {
@@ -101,7 +104,11 @@ class ImpTag
         $access = Ork3::$Lib->impaccess;
         $pairs = [];
         $kingdoms = [];
+        $managed = [];
         foreach ($access->myScopes($this->actor) as $s) {
+            if ($s['role'] === 'manager' && (int) $s['park_id'] === 0 && (int) $s['kingdom_id'] > 0) {
+                $managed[(int) $s['kingdom_id']] = (int) $s['kingdom_id'];
+            }
             foreach ($access->ancestors((int) $s['kingdom_id'], (int) $s['park_id']) as [$k, $pk]) {
                 $pairs[(int) $k . ':' . (int) $pk] = [(int) $k, (int) $pk];
                 if ((int) $pk === 0) {
@@ -121,12 +128,40 @@ class ImpTag
             $i++;
         }
         $sql = implode(' OR ', $owner);
+        $below = $this->kingdomsBelow($managed);
+        if ($below) {
+            $sql .= ' OR ph.owner_kingdom_id IN (' . implode(',', $below) . ')';
+        }
         if ($kingdoms) {
             $sql .= ' OR EXISTS (SELECT 1 FROM ' . DB_PREFIX . "imp_share vs
                                   WHERE vs.imp_photo_id = ph.imp_photo_id AND vs.status = 'approved'
                                     AND vs.target_kingdom_id IN (" . implode(',', array_map('intval', $kingdoms)) . '))';
         }
         return $sql;
+    }
+
+    /**
+     * $kingdomIds plus their principalities (one level of parent_kingdom_id),
+     * keeping only those where IMP is on. Their photos, parks included, are
+     * the ones a manager of those kingdoms can reach.
+     *
+     * @param array<int, int> $kingdomIds
+     * @return list<int>
+     */
+    private function kingdomsBelow(array $kingdomIds): array
+    {
+        if (!$kingdomIds) {
+            return [];
+        }
+        $all = $kingdomIds;
+        $children = $this->rows(
+            'SELECT kingdom_id FROM ' . DB_PREFIX . 'kingdom WHERE parent_kingdom_id IN (' . implode(',', array_map('intval', $kingdomIds)) . ')'
+        );
+        foreach ($children as $r) {
+            $all[(int) $r['kingdom_id']] = (int) $r['kingdom_id'];
+        }
+        $access = Ork3::$Lib->impaccess;
+        return array_values(array_filter($all, static fn (int $k): bool => $k > 0 && $access->isEnabled($k, 0)));
     }
 
     /**

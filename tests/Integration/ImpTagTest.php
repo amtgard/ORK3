@@ -134,6 +134,17 @@ final class ImpTagTest extends TestCase
         $this->assertSame([], $uses($nobody), 'no scope, no suggestions');
         $this->assertSame([$kTag => 2, $dTag => 1], $uses($this->admin), 'ORK admins: every tag on an active photo');
 
+        // A kingdom officer reaches its parks' photos too (roles climb down).
+        $parkTag = 'pt-' . $this->marker;
+        $st = $this->pdo->prepare('INSERT INTO ' . DB_PREFIX . "imp_photo
+             (owner_kingdom_id, owner_park_id, uploader_id, title, description, release_version, credit_required,
+              photographer_is_uploader, photographer_credit, attested_at, width, height, file_key, status, created_at, updated_at)
+             VALUES (?, ?, ?, 'park tag', '', 'amr-1.0', 0, 1, 'Tester', NOW(), 100, 100, ?, 'active', NOW(), NOW())");
+        $st->execute([$this->k, $this->y, $this->admin, md5(random_bytes(16))]);
+        $this->tags->setPhotoTags((int) $this->pdo->lastInsertId(), [$parkTag]);
+        $this->assertSame([$kTag => 2, $parkTag => 1], $uses($this->kOfficer), "the K officer sees park Y's tag");
+        $this->assertSame([$dTag => 1], $uses($dOfficer), "but D's officer doesn't");
+
         // The seeded starter vocabulary stays on offer.
         if ((string) $this->scalar('SELECT created_by FROM ' . DB_PREFIX . "imp_tag WHERE name = 'warrior'") === '0') {
             $this->tags->setActor($dOfficer);
@@ -143,7 +154,7 @@ final class ImpTagTest extends TestCase
         // The admin list counts active photos only.
         $this->tags->setActor($this->admin);
         $list = array_column($this->tags->adminList()['Tags'], 'uses', 'name');
-        $this->assertSame([2, 0], [$list[$kTag], $list[$hidTag]]);
+        $this->assertSame([2, 0, 1], [$list[$kTag], $list[$hidTag], $list[$parkTag]]);
     }
 
     public function test_ensure_normalizes_dedupes_and_reuses(): void

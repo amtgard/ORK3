@@ -268,14 +268,14 @@ final class ImpAccessTest extends TestCase
 
         // A member on a manager action: 3; viewing: 0.
         $this->assertSame(0, $st($member, 'k' . $this->k, 'view'));
-        foreach (['manage', 'access-page', 'members', 'toggle'] as $need) {
+        foreach (['manage', 'access-page', 'membership', 'toggle'] as $need) {
             $this->assertSame(3, $st($member, 'k' . $this->k, $need), "member, {$need}");
         }
 
         // The disabled principality P: its toggler (the K officer) opens only the access page and the switch.
         $this->assertSame(3, $st($this->kOfficer, 'k' . $this->pr, 'view'));
         $this->assertSame(3, $st($this->kOfficer, 'k' . $this->pr, 'manage'));
-        $this->assertSame(3, $st($this->kOfficer, 'k' . $this->pr, 'members'));
+        $this->assertSame(3, $st($this->kOfficer, 'k' . $this->pr, 'membership'));
         $this->assertSame(0, $st($this->kOfficer, 'k' . $this->pr, 'access-page'));
         $this->assertSame(0, $st($this->kOfficer, 'k' . $this->pr, 'toggle'));
         // ...and nothing at its parks, where there is no switch.
@@ -284,8 +284,9 @@ final class ImpAccessTest extends TestCase
         // An ORK admin: members, access page and switch of a disabled scope, but not its library.
         $this->assertSame(3, $st($admin, 'k' . $this->pr, 'view'));
         $this->assertSame(3, $st($admin, 'k' . $this->pr, 'manage'));
-        $this->assertSame(0, $st($admin, 'k' . $this->pr, 'members'));
-        $this->assertSame(0, $st($admin, 'p' . $this->x, 'members'));
+        $this->assertSame(0, $st($admin, 'k' . $this->pr, 'membership'));
+        $this->assertSame(0, $st($admin, 'p' . $this->x, 'membership'));
+        $this->assertSame(1, $st($admin, 'k' . $this->pr, 'members'), 'the old need name is gone');
         $this->assertSame(0, $st($admin, 'k' . $this->pr, 'access-page'));
         $this->assertSame(0, $st($admin, 'k' . $this->pr, 'toggle'));
         $this->assertTrue($this->access->checkScope($admin, 'k' . $d, 'view')['IsAdmin']);
@@ -294,7 +295,7 @@ final class ImpAccessTest extends TestCase
         $this->assertSame(0, (int) $this->access->checkScopeAt($this->kOfficer, $this->k, $this->y, 'view')['Status']);
     }
 
-    private const NEEDS = ['view', 'manage', 'access-page', 'members', 'toggle'];
+    private const NEEDS = ['view', 'manage', 'access-page', 'membership', 'toggle'];
 
     /** Park transfer (DR15): photos, members and open reports follow the park to its new kingdom. */
     public function test_park_transfer_carries_imp_rows(): void
@@ -393,6 +394,92 @@ final class ImpAccessTest extends TestCase
         $this->assertSame(1, (int) $this->scalar(
             'SELECT COUNT(*) FROM ' . DB_PREFIX . 'imp_member WHERE kingdom_id = ' . $this->k . ' AND park_id = 0 AND mundane_id = ' . $this->u
         ));
+    }
+
+    /**
+     * DR15 through the real entry points: Park::TransferPark and a kingdom
+     * change in Park::SetParkDetails both carry the park's IMP rows along, in
+     * one go, rejecting pending shares whose target left the park's ladder.
+     */
+    public function test_transfer_park_moves_imp_rows_and_drops_off_ladder_shares(): void
+    {
+        [$admin, $token, $d, $photoId] = $this->transferSetup('impTrA');
+        $share = $this->pdo->prepare('INSERT INTO ' . DB_PREFIX . "imp_share (imp_photo_id, target_kingdom_id, status, requested_by, requested_at)
+            VALUES (?, ?, 'pending', ?, NOW())");
+        $share->execute([$photoId, $this->k, $this->u]);
+        $toK = (int) $this->pdo->lastInsertId();
+        $share->execute([$photoId, 0, $this->u]);
+        $toAmtgard = (int) $this->pdo->lastInsertId();
+
+        $r = Ork3::$Lib->park->TransferPark(['Token' => $token, 'ParkId' => $this->y, 'KingdomId' => $d]);
+        $this->assertSame(0, (int) $r['Status'], json_encode($r));
+        $this->assertSame((string) $d, (string) $this->scalar('SELECT kingdom_id FROM ' . DB_PREFIX . 'park WHERE park_id = ' . $this->y));
+        $this->assertSame((string) $d, (string) $this->scalar('SELECT owner_kingdom_id FROM ' . DB_PREFIX . 'imp_photo WHERE imp_photo_id = ' . $photoId));
+        $this->assertSame('member', $this->access->roleFor($this->nobody, $d, $this->y));
+        $row = fn (int $id): array => array_map('strval', $this->pdo->query('SELECT status, reason, decided_by FROM ' . DB_PREFIX . "imp_share WHERE imp_share_id = {$id}")->fetch(PDO::FETCH_ASSOC));
+        $this->assertSame(['status' => 'rejected', 'reason' => 'Park moved', 'decided_by' => (string) $admin], $row($toK), 'K is off the new ladder');
+        $this->assertSame('pending', $row($toAmtgard)['status'], 'Amtgard is still on it');
+
+        // The Park audit row carries the IMP result.
+        $post = (string) $this->scalar('SELECT post_state FROM ' . DB_PREFIX . "danger_audit WHERE method_call = 'Park::TransferPark' AND entity_id = {$this->y} ORDER BY danger_audit_id DESC LIMIT 1");
+        $this->assertStringContainsString('"imp"', $post);
+        $this->assertStringContainsString('"Shares":1', $post);
+        $this->assertSame(1, (int) $this->scalar('SELECT COUNT(*) FROM ' . DB_PREFIX . "danger_audit WHERE method_call = 'Imp::parkTransferred' AND entity_id = {$this->y}"));
+
+        $this->transferCleanup($admin, $photoId);
+    }
+
+    public function test_set_park_details_kingdom_change_moves_imp_rows(): void
+    {
+        [$admin, $token, $d, $photoId] = $this->transferSetup('impSpA');
+        $r = Ork3::$Lib->park->SetParkDetails([
+            'Token' => $token, 'ParkId' => $this->y, 'KingdomId' => $d,
+            'Name' => '', 'Abbreviation' => '', 'Active' => '', 'Heraldry' => '',
+        ]);
+        $this->assertSame(0, (int) $r['Status'], json_encode($r));
+        $this->assertSame((string) $d, (string) $this->scalar('SELECT kingdom_id FROM ' . DB_PREFIX . 'park WHERE park_id = ' . $this->y));
+        $this->assertSame((string) $d, (string) $this->scalar('SELECT owner_kingdom_id FROM ' . DB_PREFIX . 'imp_photo WHERE imp_photo_id = ' . $photoId));
+        $this->assertSame((string) $d, (string) $this->scalar('SELECT kingdom_id FROM ' . DB_PREFIX . 'imp_member WHERE park_id = ' . $this->y . ' AND mundane_id = ' . $this->nobody));
+        $post = (string) $this->scalar('SELECT post_state FROM ' . DB_PREFIX . "danger_audit WHERE method_call = 'Park::SetParkDetails' AND entity_id = {$this->y} ORDER BY danger_audit_id DESC LIMIT 1");
+        $this->assertStringContainsString('"imp"', $post);
+
+        // Saving again with the same kingdom moves nothing more.
+        $again = Ork3::$Lib->park->SetParkDetails([
+            'Token' => $token, 'ParkId' => $this->y, 'KingdomId' => $d,
+            'Name' => '', 'Abbreviation' => '', 'Active' => '', 'Heraldry' => '',
+        ]);
+        $this->assertSame(0, (int) $again['Status']);
+        $this->assertSame(1, (int) $this->scalar('SELECT COUNT(*) FROM ' . DB_PREFIX . "danger_audit WHERE method_call = 'Imp::parkTransferred' AND entity_id = {$this->y}"));
+
+        $this->transferCleanup($admin, $photoId);
+    }
+
+    /** @return array{0:int, 1:string, 2:int, 3:int} admin, session token, target kingdom D, a photo owned by park Y */
+    private function transferSetup(string $suffix): array
+    {
+        $admin = $this->player($suffix, $this->y, $this->k);
+        $this->officer($admin, AUTH_ADMIN, 0, AUTH_ADMIN);
+        $token = md5($suffix . bin2hex(random_bytes(8)));
+        $this->pdo->prepare('INSERT INTO ' . DB_PREFIX . 'session (mundane_id, token, created, last_seen, expires)
+            VALUES (?, ?, NOW(), NOW(), NOW() + INTERVAL 1 HOUR)')->execute([$admin, $token]);
+        $d = $this->kingdom($suffix . 'D');
+        $this->impEnable($this->k);
+        $this->impEnable($d);
+        $this->impGrantMember($this->k, $this->y, $this->nobody);
+        $this->pdo->prepare('INSERT INTO ' . DB_PREFIX . "imp_photo
+            (owner_kingdom_id, owner_park_id, uploader_id, title, description, release_version, credit_required,
+             photographer_is_uploader, photographer_credit, attested_at, width, height, file_key, status, created_at, updated_at)
+            VALUES (?, ?, ?, 'Transfer', '', 'amr-1.0', 0, 0, 'Lens', NOW(), 10, 10, ?, 'active', NOW(), NOW())")
+            ->execute([$this->k, $this->y, $this->u, md5(random_bytes(8))]);
+        return [$admin, $token, $d, (int) $this->pdo->lastInsertId()];
+    }
+
+    private function transferCleanup(int $admin, int $photoId): void
+    {
+        $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'session WHERE mundane_id = ' . $admin);
+        $this->pdo->exec('DELETE FROM ' . DB_PREFIX . "danger_audit WHERE (method_call LIKE 'Park::%' OR method_call LIKE 'Imp::%') AND (by_whom_id = {$admin} OR entity_id = {$this->y})");
+        $this->pdo->exec('DELETE FROM ' . DB_PREFIX . "imp_share WHERE imp_photo_id = {$photoId}");
+        $this->pdo->exec('DELETE FROM ' . DB_PREFIX . "imp_photo WHERE imp_photo_id = {$photoId}");
     }
 
     private function impGrantMember(int $k, int $p, int $uid): void

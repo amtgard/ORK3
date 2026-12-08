@@ -13,9 +13,10 @@
  *
  * Scope: actions that take `scope` (route token 'a' | 'k{id}' | 'p{id}') ask
  * ImpAccess::checkScope() whether the viewer may use it (a role there, IMP on;
- * ORK admins may act on a disabled scope through grant/revoke/members/
- * setenabled, and managers of a disabled [k,0] through setenabled alone, so
- * it can be set up and turned on), and only translate its answer. The lib's
+ * on a disabled scope ORK admins may still use members/grant/revoke/
+ * setenabled, and managers of a disabled [k,0] members and setenabled, as on
+ * its access page, so it can be set up and turned on), and only translate
+ * its answer. The lib's
  * reads (search, get, members, history) check the viewer again themselves.
  *
  * Field encodings (multipart or x-www-form-urlencoded POST):
@@ -102,7 +103,7 @@ class Controller_ImpAjax extends Controller
     /**
      * POST `scope` -> the resolved scope (with 'enabled' and 'role'), when
      * ImpAccess::checkScope() lets the viewer use it for $need ('view' |
-     * 'manage' | 'members' | 'toggle'). Its refusal passes through as
+     * 'manage' | 'access-page' | 'membership' | 'toggle'). Its refusal passes through as
      * status 1 (unknown scope) or 3 (no role, IMP off, not a manager).
      */
     private function requireScope(int $uid, string $need = 'view'): array
@@ -415,14 +416,15 @@ class Controller_ImpAjax extends Controller
     public function members($p = null)
     {
         $uid = $this->requireLogin();
-        $scope = $this->requireScope($uid, 'members');
+        // The same rule as the access page that lists them (and as ImpAccess::members()).
+        $scope = $this->requireScope($uid, 'access-page');
         $this->jsonOut(['status' => 0, 'members' => $this->Imp->access_members((int) $scope['kingdom_id'], (int) $scope['park_id'])]);
     }
 
     public function grant($p = null)
     {
         $uid = $this->requireLogin();
-        $scope = $this->requireScope($uid, 'members');
+        $scope = $this->requireScope($uid, 'membership');
         $this->ok($this->Imp->access_grant((int) $scope['kingdom_id'], (int) $scope['park_id'], $this->intPost('mundane_id')));
         $this->jsonOut(['status' => 0]);
     }
@@ -430,7 +432,7 @@ class Controller_ImpAjax extends Controller
     public function revoke($p = null)
     {
         $uid = $this->requireLogin();
-        $scope = $this->requireScope($uid, 'members');
+        $scope = $this->requireScope($uid, 'membership');
         $this->ok($this->Imp->access_revoke((int) $scope['kingdom_id'], (int) $scope['park_id'], $this->intPost('mundane_id')));
         $this->jsonOut(['status' => 0]);
     }

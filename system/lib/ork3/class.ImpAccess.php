@@ -221,11 +221,15 @@ class ImpAccess
     /** Managers; the scope must be on. Queues. */
     public const NEED_MANAGE = 'manage';
 
-    /** Managers; a disabled scope opens to ORK admins and managers who may switch it on. The access page. */
+    /**
+     * Managers; a disabled scope opens to ORK admins and managers who may
+     * switch it on. The access page and its member list (members(), and the
+     * Ajax members action that refreshes it).
+     */
     public const NEED_ACCESS_PAGE = 'access-page';
 
-    /** Managers; a disabled scope opens to ORK admins only. Member list, grant, revoke. */
-    public const NEED_MEMBERS = 'members';
+    /** Managers; a disabled scope opens to ORK admins only. Changing members: grant, revoke. */
+    public const NEED_MEMBERSHIP = 'membership';
 
     /** Managers; a disabled scope opens to ORK admins and managers who may switch it on. The enable switch. */
     public const NEED_TOGGLE = 'toggle';
@@ -239,7 +243,7 @@ class ImpAccess
      * The disabled-scope exceptions, by need:
      *   view, manage     nobody
      *   access-page      ORK admins, and managers of [k,0] who may switch it on (canToggle)
-     *   members          ORK admins
+     *   membership       ORK admins (grant()/revoke() refuse the same way)
      *   toggle           ORK admins, and managers who may switch it on (canToggle)
      *
      * @return array{Status:int, Error:string, Scope?:array, Role?:string, Enabled?:bool, IsAdmin?:bool}
@@ -268,7 +272,7 @@ class ImpAccess
 
     private function checkResolved(int $uid, array $scope, string $need): array
     {
-        $needs = [self::NEED_VIEW, self::NEED_MANAGE, self::NEED_ACCESS_PAGE, self::NEED_MEMBERS, self::NEED_TOGGLE];
+        $needs = [self::NEED_VIEW, self::NEED_MANAGE, self::NEED_ACCESS_PAGE, self::NEED_MEMBERSHIP, self::NEED_TOGGLE];
         if (!in_array($need, $needs, true)) {
             return $this->fail('Unknown access check.');
         }
@@ -284,7 +288,7 @@ class ImpAccess
         if (!$enabled) {
             $opens = match ($need) {
                 self::NEED_ACCESS_PAGE, self::NEED_TOGGLE => $isAdmin || $this->canToggle($uid, $k, $p),
-                self::NEED_MEMBERS => $isAdmin,
+                self::NEED_MEMBERSHIP => $isAdmin,
                 default => false,
             };
             if (!$opens) {
@@ -462,12 +466,16 @@ class ImpAccess
     // -----------------------------------------------------------------------
 
     /**
-     * A park moved to another kingdom (Park::TransferPark): carry its IMP rows
-     * along, so its photos, open reports and members follow it. Photos owned
-     * by the park and its memberships take the new kingdom id; shares and
-     * reports key on the photo, so they follow it. Audited when anything moved.
+     * A park moved to another kingdom (Park::TransferPark, or a kingdom change
+     * through Park::SetParkDetails): carry its IMP rows along, so its photos,
+     * open reports and members follow it. Photos owned by the park and its
+     * memberships take the new kingdom id; reports key on the photo, so they
+     * follow it. A pending share of one of its photos whose target is no
+     * longer on the park's new ladder is rejected ('Park moved'): nobody up
+     * the new ladder would ever see it. One transaction; audited when anything
+     * changed. Call it after the park row carries the new kingdom.
      *
-     * @return array{Status:int, Error:string, Photos?:int, Members?:int}
+     * @return array{Status:int, Error:string, Photos?:int, Members?:int, Shares?:int}
      */
     public function onParkTransferred(int $parkId, int $newKingdomId): array
     {
@@ -475,18 +483,48 @@ class ImpAccess
             return $this->fail('Unknown park.');
         }
         $px = DB_PREFIX;
-        $photos = $this->row("SELECT COUNT(*) AS n FROM {$px}imp_photo WHERE owner_park_id = {$parkId} AND owner_kingdom_id <> {$newKingdomId}");
-        $members = $this->row("SELECT COUNT(*) AS n FROM {$px}imp_member WHERE park_id = {$parkId} AND kingdom_id <> {$newKingdomId}");
-        $nPhotos = $photos === null ? 0 : (int) $photos['n'];
-        $nMembers = $members === null ? 0 : (int) $members['n'];
-        if ($nPhotos === 0 && $nMembers === 0) {
-            return $this->ok(['Photos' => 0, 'Members' => 0]);
+        $ladder = [];
+        foreach ($this->ancestors($newKingdomId, $parkId) as [$k, $p]) {
+            if ((int) $p === 0) {
+                $ladder[] = (int) $k;
+            }
         }
-        $ok = $this->exec("UPDATE {$px}imp_photo SET owner_kingdom_id = {$newKingdomId}, updated_at = NOW() WHERE owner_park_id = {$parkId}")
-            && $this->exec("UPDATE {$px}imp_member SET kingdom_id = {$newKingdomId} WHERE park_id = {$parkId}");
-        if (!$ok) {
-            error_log("ImpAccess::onParkTransferred: IMP rows for park {$parkId} did not all move to kingdom {$newKingdomId}");
-            return $this->fail("The park's photo library couldn't be moved.");
+        $offLadder = "s.status = 'pending' AND s.target_kingdom_id NOT IN (" . implode(',', $ladder) . ')
+                      AND s.imp_photo_id IN (SELECT imp_photo_id FROM ' . $px . "imp_photo WHERE owner_park_id = {$parkId})";
+        $count = function (string $sql): int {
+            $r = $this->row($sql);
+            return $r === null ? 0 : (int) $r['n'];
+        };
+        $nPhotos = $count("SELECT COUNT(*) AS n FROM {$px}imp_photo WHERE owner_park_id = {$parkId} AND owner_kingdom_id <> {$newKingdomId}");
+        $nMembers = $count("SELECT COUNT(*) AS n FROM {$px}imp_member WHERE park_id = {$parkId} AND kingdom_id <> {$newKingdomId}");
+        $nShares = $count("SELECT COUNT(*) AS n FROM {$px}imp_share s WHERE {$offLadder}");
+        if ($nPhotos === 0 && $nMembers === 0 && $nShares === 0) {
+            return $this->ok(['Photos' => 0, 'Members' => 0, 'Shares' => 0]);
+        }
+        $error = "The park's photo library couldn't be moved.";
+        $this->db->BeginTrans();
+        try {
+            $ok = $this->exec("UPDATE {$px}imp_photo SET owner_kingdom_id = {$newKingdomId}, updated_at = NOW() WHERE owner_park_id = {$parkId}")
+                && $this->exec("UPDATE {$px}imp_member SET kingdom_id = {$newKingdomId} WHERE park_id = {$parkId}")
+                && $this->exec(
+                    "UPDATE {$px}imp_share s
+                        SET s.status = 'rejected', s.decided_by = :actor, s.decided_at = NOW(), s.reason = 'Park moved'
+                      WHERE {$offLadder}",
+                    ['actor' => $this->actor]
+                );
+            if (!$ok) {
+                $this->db->RollbackTrans();
+                error_log("ImpAccess::onParkTransferred: IMP rows for park {$parkId} did not move to kingdom {$newKingdomId}; rolled back");
+                return $this->fail($error);
+            }
+            if (!$this->db->CommitTrans()) {
+                error_log("ImpAccess::onParkTransferred: commit failed for park {$parkId}");
+                return $this->fail($error);
+            }
+        } catch (Throwable $e) {
+            $this->db->RollbackTrans();
+            error_log('ImpAccess::onParkTransferred rolled back: ' . $e->getMessage());
+            return $this->fail($error);
         }
         $this->audit(
             'parkTransferred',
@@ -494,9 +532,9 @@ class ImpAccess
             'imp_park',
             $parkId,
             null,
-            ['kingdom_id' => $newKingdomId, 'photos' => $nPhotos, 'members' => $nMembers]
+            ['kingdom_id' => $newKingdomId, 'photos' => $nPhotos, 'members' => $nMembers, 'shares_rejected' => $nShares]
         );
-        return $this->ok(['Photos' => $nPhotos, 'Members' => $nMembers]);
+        return $this->ok(['Photos' => $nPhotos, 'Members' => $nMembers, 'Shares' => $nShares]);
     }
 
     // -----------------------------------------------------------------------

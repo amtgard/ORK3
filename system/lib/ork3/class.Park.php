@@ -185,6 +185,31 @@ class Park extends Ork3
         return $rows;
     }
 
+    /**
+     * After a park's kingdom changed, move its IMP (photo library) rows along
+     * (ImpAccess::onParkTransferred). Null when the kingdom didn't change;
+     * otherwise the IMP envelope, for the audit row.
+     */
+    private function moveImpRows(int $mundaneId, int $parkId, int $oldKingdomId, int $newKingdomId): ?array
+    {
+        if ($parkId <= 0 || $newKingdomId <= 0 || $oldKingdomId === $newKingdomId) {
+            return null;
+        }
+        $imp = Ork3::$Lib->impaccess;
+        $imp->setActor($mundaneId);
+        return $imp->onParkTransferred($parkId, $newKingdomId);
+    }
+
+    /** A Warning (the park still moved) when its IMP rows could not follow it; else null. */
+    private function impMoveWarning(?array $imp): ?array
+    {
+        if ($imp === null || (int)($imp['Status'] ?? 0) === 0) {
+            return null;
+        }
+        return Warning('The park moved, but its photo library could not move with it: ' . (string)($imp['Error'] ?? '')
+            . ' Its photos and members still point at the old kingdom; ask an ORK administrator to fix them.');
+    }
+
     public function TransferPark($request)
     {
         if (($mundane_id = Ork3::$Lib->authorization->IsAuthorized($request[ 'Token' ])) > 0
@@ -211,18 +236,14 @@ class Park extends Ork3
                 foreach ([ $old_kingdom_id, $new_kingdom_id ] as $_kid) {
                     $report->bustKingdomParkAverageCaches((int) $_kid);
                 }
+                // IMP stores the kingdom beside the park: carry its photos and members along.
+                $imp = $this->moveImpRows((int)$mundane_id, (int)$request[ 'ParkId' ], $old_kingdom_id, $new_kingdom_id);
                 Ork3::$Lib->dangeraudit->audit(__CLASS__ . '::' . __FUNCTION__, $request, 'Park', (int)$request['ParkId'], [
                     'park_id'        => (int)$request['ParkId'],
                     'old_kingdom_id' => $old_kingdom_id,
                     'new_kingdom_id' => $new_kingdom_id,
-                ]);
-                // IMP stores the kingdom beside the park: carry its photos and members along.
-                if ($old_kingdom_id !== $new_kingdom_id) {
-                    $imp = Ork3::$Lib->impaccess;
-                    $imp->setActor((int)$mundane_id);
-                    $imp->onParkTransferred((int)$request[ 'ParkId' ], $new_kingdom_id);
-                }
-                return Success();
+                ], $imp === null ? null : [ 'imp' => $imp ]);
+                return $this->impMoveWarning($imp) ?? Success();
             } else {
                 return InvalidParameter(null, 'There was an issue accessing the park.');
             }
@@ -1113,6 +1134,8 @@ class Park extends Ork3
                         'description'  => $this->park->description,
                         'map_url'      => $this->park->map_url,
                     ];
+                    // A kingdom change moves the park's IMP rows too.
+                    $_imp = $this->moveImpRows((int)$mundane_id, (int)$this->park->park_id, (int)$_audit_prior[ 'kingdom_id' ], (int)$this->park->kingdom_id);
                     $_audit_req = $request;
                     unset($_audit_req[ 'Token' ], $_audit_req[ 'GeoCode' ]);
                     $_heraldry_uploaded = !empty($request[ 'Heraldry' ]);
@@ -1135,9 +1158,16 @@ class Park extends Ork3
                         }
                     }
                     if ($_changed) {
-                        Ork3::$Lib->dangeraudit->audit(__CLASS__ . '::' . __FUNCTION__, $_audit_req, 'Park', (int)$this->park->park_id, $_audit_prior, $_audit_post);
+                        Ork3::$Lib->dangeraudit->audit(
+                            __CLASS__ . '::' . __FUNCTION__,
+                            $_audit_req,
+                            'Park',
+                            (int)$this->park->park_id,
+                            $_audit_prior,
+                            $_imp === null ? $_audit_post : $_audit_post + [ 'imp' => $_imp ]
+                        );
                     }
-                    $response = Success($this->park->park_id);
+                    $response = $this->impMoveWarning($_imp) ?? Success($this->park->park_id);
                 } else {
                     $response = InvalidParameter('ParkId could not be found.');
                 }
