@@ -176,6 +176,11 @@ final class ImpPlanChannelTest extends TestCase
         $this->assertTrue($ch['NeedsImage']);
         $this->assertFalse($ch['InUse']);
 
+        // A save that changes nothing succeeds without writing a log row.
+        $same = $c->save($this->K, $this->Y, ['ChannelId' => $id, 'Name' => 'Forest Instagram', 'Platform' => 'instagram']);
+        $this->assertSame(0, $same['Status'], (string) $same['Error']);
+        $this->assertSame($id, $same['ChannelId']);
+
         $actions = $this->pdo->query('SELECT action FROM ' . DB_PREFIX . "imp_plan_log WHERE entity = 'channel' AND entity_id = {$id} ORDER BY imp_plan_log_id")->fetchAll(PDO::FETCH_COLUMN);
         $this->assertSame(['channel_create', 'channel_update'], $actions);
     }
@@ -339,6 +344,15 @@ final class ImpPlanChannelTest extends TestCase
         $this->assertSame('', ImpPlanChannel::openUrl('website', 'https://'));
         $this->assertSame('', ImpPlanChannel::openUrl('website', 'https://exa mple.org'));
         $this->assertSame('', ImpPlanChannel::openUrl('nope', 'https://example.org'));
+
+        // LINK_MAX counts characters, as storage clips them: 255 multibyte
+        // characters (more than 255 bytes) still open; 256 do not.
+        $base = 'https://example.org/';
+        $long = $base . str_repeat('é', ImpPlanChannel::LINK_MAX - strlen($base));
+        $this->assertSame(ImpPlanChannel::LINK_MAX, mb_strlen($long));
+        $this->assertGreaterThan(ImpPlanChannel::LINK_MAX, strlen($long));
+        $this->assertSame($long, ImpPlanChannel::openUrl('website', $long));
+        $this->assertSame('', ImpPlanChannel::openUrl('website', $long . 'é'));
     }
 
     public function testConstants(): void

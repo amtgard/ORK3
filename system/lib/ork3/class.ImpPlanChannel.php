@@ -132,11 +132,22 @@ class ImpPlanChannel
         $px = DB_PREFIX;
 
         if ($old === null) {
-            if ($this->activeCount($k, $p) >= self::MAX_PER_SCOPE) {
-                return $this->fail($this->fullError());
-            }
-            $id = $this->insert($k, $p, $clean, $now);
-            if ($id <= 0) {
+            // Count and insert under one lock on the scope's active rows, so
+            // two managers saving at once can't push the scope past the cap.
+            $this->db->BeginTrans();
+            try {
+                if ($this->activeCount($k, $p, true) >= self::MAX_PER_SCOPE) {
+                    $this->db->RollbackTrans();
+                    return $this->fail($this->fullError());
+                }
+                $id = $this->insert($k, $p, $clean, $now);
+                if ($id <= 0) {
+                    $this->db->RollbackTrans();
+                    return $this->fail("The channel couldn't be saved. Please try again.");
+                }
+                $this->db->CommitTrans();
+            } catch (Throwable $e) {
+                $this->db->RollbackTrans();
                 return $this->fail("The channel couldn't be saved. Please try again.");
             }
             $this->planLog('channel', $id, 'channel_create', ['title' => $clean['name'], 'platform' => $clean['platform']], $k, $p);
@@ -148,6 +159,9 @@ class ImpPlanChannel
             if ((string) $old[$col] !== (string) $clean[$col]) {
                 $changed[] = $col;
             }
+        }
+        if ($changed === []) {
+            return $this->ok(['ChannelId' => $id]);
         }
         $ok = $this->exec(
             "UPDATE {$px}imp_plan_channel
@@ -203,14 +217,14 @@ class ImpPlanChannel
             }
             $clean[] = $c;
         }
-        if ($this->activeCount($k, $p) + count($clean) > self::MAX_PER_SCOPE) {
-            return $this->fail($this->fullError());
-        }
-
         $now = gmdate('Y-m-d H:i:s');
         $ids = [];
         $this->db->BeginTrans();
         try {
+            if ($this->activeCount($k, $p, true) + count($clean) > self::MAX_PER_SCOPE) {
+                $this->db->RollbackTrans();
+                return $this->fail($this->fullError());
+            }
             foreach ($clean as $c) {
                 $id = $this->insert($k, $p, $c, $now);
                 if ($id <= 0) {
@@ -245,14 +259,27 @@ class ImpPlanChannel
         if ($wasActive === !$archived) {
             return $this->ok();
         }
-        if (!$archived && $this->activeCount($k, $p) >= self::MAX_PER_SCOPE) {
-            return $this->fail($this->fullError());
+        $this->db->BeginTrans();
+        try {
+            // Bringing one back counts against the cap: same lock as save().
+            if (!$archived && $this->activeCount($k, $p, true) >= self::MAX_PER_SCOPE) {
+                $this->db->RollbackTrans();
+                return $this->fail($this->fullError());
+            }
+            $ok = $this->exec(
+                'UPDATE ' . DB_PREFIX . 'imp_plan_channel SET active = :active, updated_at = :now
+                  WHERE imp_plan_channel_id = :id AND kingdom_id = :k AND park_id = :p',
+                ['active' => $archived ? 0 : 1, 'now' => gmdate('Y-m-d H:i:s'), 'id' => $channelId, 'k' => $k, 'p' => $p]
+            );
+            if ($ok) {
+                $this->db->CommitTrans();
+            } else {
+                $this->db->RollbackTrans();
+            }
+        } catch (Throwable $e) {
+            $this->db->RollbackTrans();
+            $ok = false;
         }
-        $ok = $this->exec(
-            'UPDATE ' . DB_PREFIX . 'imp_plan_channel SET active = :active, updated_at = :now
-              WHERE imp_plan_channel_id = :id AND kingdom_id = :k AND park_id = :p',
-            ['active' => $archived ? 0 : 1, 'now' => gmdate('Y-m-d H:i:s'), 'id' => $channelId, 'k' => $k, 'p' => $p]
-        );
         if (!$ok) {
             return $this->fail("The channel couldn't be saved. Please try again.");
         }
@@ -355,7 +382,7 @@ class ImpPlanChannel
             return '';
         }
         $link = trim($link);
-        if ($link === '' || strlen($link) > self::LINK_MAX) {
+        if ($link === '' || mb_strlen($link) > self::LINK_MAX) {
             return '';
         }
         if (preg_match('#^https?://#i', $link) === 1) {
@@ -458,10 +485,16 @@ class ImpPlanChannel
         );
     }
 
-    private function activeCount(int $k, int $p): int
+    /**
+     * Active channels in [k,p]. With $lock (inside a transaction) the scope's
+     * active index range is locked FOR UPDATE, so a concurrent insert or
+     * un-archive into the scope waits until this transaction ends.
+     */
+    private function activeCount(int $k, int $p, bool $lock = false): int
     {
         $r = $this->row(
-            'SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'imp_plan_channel WHERE kingdom_id = :k AND park_id = :p AND active = 1',
+            'SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'imp_plan_channel WHERE kingdom_id = :k AND park_id = :p AND active = 1'
+                . ($lock ? ' FOR UPDATE' : ''),
             ['k' => $k, 'p' => $p]
         );
         return $r === null ? 0 : (int) $r['n'];

@@ -29,17 +29,47 @@ final class ImpPlanParityTest extends TestCase
     {
         $js = (string) file_get_contents(self::PLAN_CORE);
         $checked = 0;
-        foreach (['TYPES', 'STATUS'] as $name) {
-            if (!class_exists('ImpPlanItem') || !defined('ImpPlanItem::' . $name)) {
-                continue;
-            }
-            $php = constant('ImpPlanItem::' . $name);
+
+        if ($this->itemConstant('TYPES') !== null) {
+            $php = $this->itemConstant('TYPES');
             $phpKeys = array_is_list($php) ? $php : array_keys($php);
-            $this->assertSame($this->jsObjectKeys($js, $name), $phpKeys, $name);
+            $this->assertSame($this->jsObjectKeys($js, 'TYPES'), $phpKeys, 'TYPES');
             $checked++;
         }
+
+        // planner-design §4.1: POST_STATUSES and TASK_STATUSES both end in the
+        // shared `skipped`; the JS STATUS table lists post, then task, then
+        // skipped (family 'both'). Compare as sets, then each JS family.
+        $post = $this->itemConstant('POST_STATUSES');
+        $task = $this->itemConstant('TASK_STATUSES');
+        if ($post !== null && $task !== null) {
+            $jsStatus = $this->jsStatusFamilies($js);
+            $phpAll = array_values(array_unique(array_merge($post, $task)));
+            $jsAll = array_keys($jsStatus);
+            sort($phpAll);
+            sort($jsAll);
+            $this->assertSame($jsAll, $phpAll, 'STATUS keys = POST_STATUSES ∪ TASK_STATUSES');
+            foreach ($jsStatus as $key => $s) {
+                $expected = in_array($key, $post, true)
+                    ? (in_array($key, $task, true) ? 'both' : 'post')
+                    : 'task';
+                $this->assertSame($expected, $s['family'], 'STATUS.' . $key . '.family');
+            }
+            $open = $this->itemConstant('OPEN');
+            if ($open !== null) {
+                $jsOpen = array_keys(array_filter($jsStatus, static fn (array $s): bool => $s['open']));
+                $phpOpen = array_values($open);
+                sort($jsOpen);
+                sort($phpOpen);
+                $this->assertSame($jsOpen, $phpOpen, 'STATUS.open = ImpPlanItem::OPEN');
+            }
+            $checked++;
+        } elseif ($post !== null || $task !== null) {
+            $this->fail('ImpPlanItem defines only one of POST_STATUSES / TASK_STATUSES.');
+        }
+
         if ($checked === 0) {
-            $this->markTestSkipped('ImpPlanItem::TYPES / STATUS are not built yet.');
+            $this->markTestSkipped('ImpPlanItem::TYPES / POST_STATUSES / TASK_STATUSES are not built yet.');
         }
     }
 
@@ -76,6 +106,35 @@ final class ImpPlanParityTest extends TestCase
         $this->assertSame(1, preg_match('/var SIZES = \{(.*?)\n    \};/s', $js, $m), 'SIZES in imp-core.js');
         preg_match_all('/^\s{8}([a-z0-9_]+):\s*\{/m', $m[1], $keys);
         return $keys[1];
+    }
+
+    /** @return array<mixed>|null ImpPlanItem::$name, or null while it is not built */
+    private function itemConstant(string $name): ?array
+    {
+        if (!class_exists('ImpPlanItem') || !defined('ImpPlanItem::' . $name)) {
+            return null;
+        }
+        $v = constant('ImpPlanItem::' . $name);
+        $this->assertIsArray($v, 'ImpPlanItem::' . $name);
+        return $v;
+    }
+
+    /** @return array<string, array{family: string, open: bool}> each `var STATUS` entry's family and open flag, in order */
+    private function jsStatusFamilies(string $js): array
+    {
+        $this->assertSame(1, preg_match('/var STATUS = \{(.*?)\n    \};/s', $js, $m), 'STATUS in imp-plan-core.js');
+        preg_match_all(
+            "/^\\s{8}([a-z_]+):\\s*\\{[^}]*?family:\\s*'([a-z]+)'[^}]*?open:\\s*(true|false)[^}]*\\}/m",
+            $m[1],
+            $rows,
+            PREG_SET_ORDER
+        );
+        $out = [];
+        foreach ($rows as $r) {
+            $out[$r[1]] = ['family' => $r[2], 'open' => $r[3] === 'true'];
+        }
+        $this->assertSame($this->jsObjectKeys($js, 'STATUS'), array_keys($out), 'every STATUS entry has family and open');
+        return $out;
     }
 
     /** @return list<string> the top-level keys of `var NAME = { ... };` */
