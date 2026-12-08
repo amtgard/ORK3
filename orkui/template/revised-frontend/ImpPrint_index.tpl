@@ -319,4 +319,5 @@ $ppTools = [
 <script src="<?= $ppH($ppJs('imp/imp-print-core.js')) ?>"></script>
 <script src="<?= $ppH($ppJs('imp/imp-print-paint.js')) ?>"></script>
 <script src="<?= $ppH($ppJs('imp/imp-print-export.js')) ?>"></script>
+<script src="<?= $ppH($ppJs('imp/imp-handoff.js')) ?>"></script>
 <script src="<?= $ppH($ppJs('imp/imp-print-studio.js')) ?>"></script>

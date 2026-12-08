@@ -24,6 +24,12 @@
  * font group, the clear-space note, the Hashtags row and the brand-changed
  * bar come from the brand. Fill, font and mark the user changes stay
  * changed (S.brandTouched); Reset all clears that.
+ *
+ * Print Studio (suite spec §7.5): "Make a flyer from this" (shown when
+ * ImpShell.url('print') is not '') writes ImpHandoff with from 'studio' and
+ * goes to Print Studio on the same photo and event; &from=print takes Print
+ * Studio's handoff at start. The export row's More list is the phone layout
+ * (Plan Ruling P21).
  */
 (function () {
     'use strict';
@@ -112,7 +118,10 @@
         captionAlt: $('imp-caption-alt'),
         captionAltCopy: $('imp-caption-alt-copy'),
         copyCaption: $('imp-copy-caption'),
-        profileNote: $('imp-profile-note')
+        profileNote: $('imp-profile-note'),
+        more: $('imp-exports-more'),
+        moreList: $('imp-exports-more-list'),
+        makeFlyer: $('imp-make-flyer')
     };
     var ctx = canvas.getContext('2d');
 
@@ -133,6 +142,7 @@
         lastLayout: null,      // the last frameLayout result drawn in the preview
         badgeUrl: '',          // the mark file the badge was loaded from
         brandTouched: { fill: false, font: false, mark: false },   // brand values the user changed; Reset all clears
+        eventId: +C.eventId > 0 ? +C.eventId : 0,   // the event the post was made for (&event=, or Make a post for…)
         doc: newDoc()
     };
     // What the studio opens on: the brand's fill, title font and mark, or
@@ -1501,7 +1511,7 @@
 
     function setToolsEnabled(on) {
         tools.forEach(function (name) { var b = toolBtn(name); if (b) b.disabled = !on; });
-        [els.dl, els.dlAll, els.share].forEach(function (b) { if (b) b.disabled = !on || isBusy(); });
+        [els.dl, els.dlAll, els.share, els.makeFlyer].forEach(function (b) { if (b) b.disabled = !on || isBusy(); });
         if (els.stageBar) els.stageBar.hidden = !on;
         syncHistoryButtons();
     }
@@ -2182,6 +2192,7 @@
     // date on its tile, so its title is the name alone; other titled layouts
     // keep "Name · Mon D". A layout without a title switches to the Event card.
     function applyEvent(ev) {
+        S.eventId = +ev.id > 0 ? +ev.id : 0;   // the event "Make a flyer from this" carries
         S.doc.fields.date = ev.date || '';
         S.doc.fields.place = String(ev.place || '');
         if (!hasTitle(curLayout())) setLayout('event_card');
@@ -3007,6 +3018,140 @@
         });
     }
 
+    // ---- the export row's More list (phones) ----
+    //
+    // At 600px and under the row is Download and More; More opens the list
+    // that holds the rest. Above 600px the list's items sit in the row (CSS
+    // display: contents) and More is hidden, so its state does not matter.
+    function setMore(open, focusBack) {
+        if (!els.more || !els.moreList) return;
+        els.more.setAttribute('aria-expanded', open ? 'true' : 'false');
+        els.moreList.classList.toggle('is-open', !!open);
+        if (!open && focusBack) els.more.focus();
+    }
+    if (els.more && els.moreList) {
+        els.more.addEventListener('click', function () {
+            setMore(els.more.getAttribute('aria-expanded') !== 'true', false);
+        });
+        els.moreList.addEventListener('keydown', function (ev) {
+            if (ev.key === 'Escape' && els.more.getAttribute('aria-expanded') === 'true') { ev.stopPropagation(); setMore(false, true); }
+        });
+        els.more.addEventListener('keydown', function (ev) {
+            if (ev.key === 'Escape' && els.more.getAttribute('aria-expanded') === 'true') { ev.stopPropagation(); setMore(false, false); }
+        });
+        // A choice from the list closes it; so does a tap anywhere else.
+        els.moreList.addEventListener('click', function (ev) {
+            if (ev.target.closest('button')) setMore(false, false);
+        });
+        document.addEventListener('click', function (ev) {
+            if (els.more.getAttribute('aria-expanded') !== 'true') return;
+            if (els.more.contains(ev.target) || els.moreList.contains(ev.target)) return;
+            setMore(false, false);
+        });
+    }
+
+    // ---- studio to studio (suite spec §7.5, print-design §11.2) ----
+    //
+    // "Make a flyer from this" writes the handoff (photo, crop, title, date,
+    // place, font, banner fill, look) to sessionStorage and goes to Print
+    // Studio on the same photo and event. A page opened with &from=print
+    // takes Print Studio's handoff ("Make the matching post") at start.
+    var Handoff = window.ImpHandoff || null;
+    function session() {
+        try { return window.sessionStorage || null; } catch (e) { return null; }
+    }
+    function printUrl(query) {
+        if (!Shell || typeof Shell.url !== 'function') return '';
+        try { return String(Shell.url('print', query) || ''); } catch (e) { return ''; }
+    }
+    // Where the view's crop is centred, as a point on the unturned photo (0..1).
+    function cropFocus() {
+        var key = S.doc.size, f = fitFor(key);
+        var r = cropFor(key);
+        if (f.rot || f.flip) r = Core.unorientRect(r, S.photo.Width, S.photo.Height, f.rot, f.flip);
+        var fx = (r.x + r.w / 2) / S.photo.Width, fy = (r.y + r.h / 2) / S.photo.Height;
+        if (!isFinite(fx) || !isFinite(fy)) return { fx: clamp(+S.photo.FocalX || 0.5, 0, 1), fy: clamp(+S.photo.FocalY || 0.5, 0, 1) };
+        return { fx: clamp(fx, 0, 1), fy: clamp(fy, 0, 1) };
+    }
+    function studioHandoff() {
+        var d = S.doc, l = d.look;
+        return {
+            from: 'studio',
+            scope: String(C.scope || ''),
+            photoId: +S.photo.PhotoId,
+            focus: cropFocus(),
+            title: String(d.title || ''),
+            eventId: S.eventId,
+            date: /^\d{4}-\d{2}-\d{2}$/.test(String(d.fields.date || '')) ? d.fields.date : '',
+            place: String(d.fields.place || ''),
+            font: d.font,
+            fill: { mode: d.fill.mode, c1: d.fill.c1, c2: d.fill.c2, dir: d.fill.dir },
+            look: {
+                kind: l.kind, tint: l.tint, strength: l.strength, brightness: l.brightness, contrast: l.contrast,
+                saturation: l.saturation || 0, warmth: l.warmth || 0,
+                dark: l.kind === 'duotone' ? hexOk(d.fill.c1, NAVY) : ''
+            }
+        };
+    }
+    if (els.makeFlyer && Handoff && printUrl()) {
+        els.makeFlyer.hidden = false;
+        els.makeFlyer.addEventListener('click', function () {
+            if (!S.photo || isBusy()) return;
+            var url = printUrl({ photo: +S.photo.PhotoId, event: S.eventId || '', from: 'studio' });
+            if (!url) return;
+            // Without storage Print Studio still opens on the same photo and event.
+            Handoff.write(session(), studioHandoff(), Date.now());
+            Shell.go(url);
+        });
+    }
+    // Print Studio's handoff, read once at start. Applied before the photo
+    // loads, so nothing in it has been touched by the user yet; the event and
+    // plan prefills it follows are the page's, not the user's.
+    function takePrintHandoff() {
+        if (!Handoff || !C.photo) return null;
+        var q;
+        try { q = new URLSearchParams(window.location.search); } catch (e) { return null; }
+        if (q.get('from') !== 'print') return null;
+        return Handoff.take(session(), { now: Date.now(), scope: String(C.scope || ''), photoId: +C.photo.PhotoId, want: 'print' });
+    }
+    function applyPrintHandoff(h) {
+        var d = S.doc;
+        var title = String(h.title == null ? '' : h.title).trim();
+        if (title) { d.title = Core.clampText(title, 120); d.titleTouched = true; }
+        if (/^\d{4}-\d{2}-\d{2}$/.test(String(h.date || ''))) d.fields.date = String(h.date);
+        if (typeof h.place === 'string' && h.place.trim()) d.fields.place = h.place.trim().slice(0, 80);
+        if (FONTS.some(function (f) { return f.key === h.font; })) { d.font = h.font; S.brandTouched.font = true; }
+        var hf = h.fill && typeof h.fill === 'object' ? h.fill : null;
+        if (hf) {
+            var c1 = hexOk(hf.c1 || (Array.isArray(hf.stops) ? hf.stops[0] : ''), '');
+            if (c1) {
+                var c2 = hexOk(hf.c2 || (Array.isArray(hf.stops) ? hf.stops[1] : ''), d.fill.c2);
+                d.fill = { mode: FILL_MODES[hf.mode] ? hf.mode : 'solid', c1: c1, c2: c2, dir: hf.dir === 'diagonal' ? 'diagonal' : 'across' };
+                S.brandTouched.fill = true;
+            }
+        }
+        var hl = h.look && typeof h.look === 'object' ? h.look : null;
+        if (hl && LOOKS[hl.kind]) {
+            var n = function (v, lo, hi, dflt) { v = +v; return isFinite(v) ? clamp(v, lo, hi) : dflt; };
+            d.look.kind = hl.kind;
+            d.look.tint = hexOk(hl.tint, d.look.tint);
+            d.look.strength = n(hl.strength, 0, 1, 1);
+            d.look.brightness = n(hl.brightness, -1, 1, 0);
+            d.look.contrast = n(hl.contrast, -1, 1, 0);
+            d.look.saturation = n(hl.saturation, -1, 1, 0);
+            d.look.warmth = n(hl.warmth, -1, 1, 0);
+        }
+        // Each size's first crop centres on the flyer's focus.
+        var hfo = h.focus && typeof h.focus === 'object' ? h.focus : null;
+        if (hfo && isFinite(+hfo.fx) && isFinite(+hfo.fy)) {
+            C.photo.FocalX = clamp(+hfo.fx, 0, 1);
+            C.photo.FocalY = clamp(+hfo.fy, 0, 1);
+        }
+        if (+h.eventId > 0 && !S.eventId) S.eventId = +h.eventId;
+        syncLayoutControls();
+        say('Started from your Print Studio flyer.');
+    }
+
     // ---- start ----
 
     setToolsEnabled(false);
@@ -3034,6 +3179,9 @@
         if (/^\d{4}-\d{2}-\d{2}$/.test(String(C.context.date || ''))) S.doc.fields.date = String(C.context.date);
         syncLayoutControls();
     }
+    // Print Studio's "Make the matching post": its title, date, place, font, fill, look and focus.
+    var printHandoff = takePrintHandoff();
+    if (printHandoff) applyPrintHandoff(printHandoff);
     // &size= (or the plan item's size): open on that size.
     if (C.sizeKey && Core.SIZES[C.sizeKey]) switchSize(C.sizeKey);
     if (Shell && typeof Shell.registerDirty === 'function') {

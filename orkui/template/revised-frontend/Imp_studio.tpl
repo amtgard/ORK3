@@ -475,13 +475,22 @@ $impConfig = [
                 <?php endif; ?>
             </div>
 
+            <?php /* The export row. Download is its one primary button. At 600px and under
+                     the row is: an optional full-width lead button (.imp-exports-lead),
+                     Download, and the in-page More disclosure holding the list; above 600px
+                     the list's items sit in the row and More is hidden (Plan Ruling P21). */ ?>
             <div class="imp-exports">
                 <button type="button" class="imp-btn imp-btn-primary" id="imp-dl"><i class="fas fa-download" aria-hidden="true"></i><span>Download</span></button>
-                <button type="button" class="imp-btn imp-btn-secondary" id="imp-dl-all" aria-label="Download all sizes" aria-describedby="imp-dl-all-hint"><i class="fas fa-file-zipper" aria-hidden="true"></i><span class="imp-tool-long">Download all sizes</span><span class="imp-tool-short" aria-hidden="true">All sizes</span></button>
-                <p class="imp-export-hint" id="imp-dl-all-hint"></p>
-                <button type="button" class="imp-btn imp-btn-secondary" id="imp-share" hidden><i class="fas fa-share-nodes" aria-hidden="true"></i><span>Share</span></button>
-                <button type="button" class="imp-btn imp-btn-primary" id="imp-share-now" hidden><i class="fas fa-paper-plane" aria-hidden="true"></i><span>Share now</span></button>
-                <button type="button" class="imp-btn imp-btn-secondary imp-copy-caption" id="imp-copy-caption" hidden><i class="fas fa-copy" aria-hidden="true"></i><span>Copy caption</span></button>
+                <button type="button" class="imp-btn imp-btn-secondary" id="imp-exports-more" aria-expanded="false" aria-controls="imp-exports-more-list"><i class="fas fa-ellipsis" aria-hidden="true"></i><span>More</span><i class="fas fa-chevron-down imp-exports-more-chev" aria-hidden="true"></i></button>
+                <div class="imp-exports-more-list" id="imp-exports-more-list">
+                    <button type="button" class="imp-btn imp-btn-secondary" id="imp-dl-all" aria-label="Download all sizes" aria-describedby="imp-dl-all-hint"><i class="fas fa-file-zipper" aria-hidden="true"></i><span class="imp-tool-long">Download all sizes</span><span class="imp-tool-short" aria-hidden="true">All sizes</span></button>
+                    <p class="imp-export-hint" id="imp-dl-all-hint"></p>
+                    <button type="button" class="imp-btn imp-btn-secondary" id="imp-share" hidden><i class="fas fa-share-nodes" aria-hidden="true"></i><span>Share</span></button>
+                    <button type="button" class="imp-btn imp-btn-secondary" id="imp-share-now" hidden><i class="fas fa-paper-plane" aria-hidden="true"></i><span>Share now</span></button>
+                    <button type="button" class="imp-btn imp-btn-secondary imp-copy-caption" id="imp-copy-caption" hidden><i class="fas fa-copy" aria-hidden="true"></i><span>Copy caption</span></button>
+                    <?php /* Shown by imp-studio.js when Print Studio is reachable (ImpShell.url('print') is not ''). */ ?>
+                    <button type="button" class="imp-btn imp-btn-secondary" id="imp-make-flyer" hidden><i class="fas fa-print" aria-hidden="true"></i><span>Make a flyer from this</span></button>
+                </div>
                 <p class="imp-export-note" id="imp-profile-note" hidden></p>
             </div>
         </aside>
@@ -499,4 +508,5 @@ $impConfig = [
 <script src="<?= $impJs('imp/imp-brand-core.js') ?>"></script>
 <?php endif; ?>
 <script src="<?= $impJs('imp/imp-studio-brand.js') ?>"></script>
+<script src="<?= $impJs('imp/imp-handoff.js') ?>"></script>
 <script src="<?= $impJs('imp/imp-studio.js') ?>"></script>

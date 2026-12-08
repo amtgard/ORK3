@@ -2257,15 +2257,17 @@
             showChooser();
         });
     }
+    // Image Studio's "Make a flyer from this" (ImpHandoff, imp-handoff.js):
+    // taken once (the key is always removed), and only for this scope and
+    // the photo in the URL, under ten minutes old. null opens the photo and
+    // event from the URL as any deep link does.
     function readHandoff() {
-        try {
-            var raw = root.sessionStorage.getItem('imp.handoff.v1');
-            root.sessionStorage.removeItem('imp.handoff.v1');
-            var h = JSON.parse(raw || 'null');
-            if (!isObj(h) || h.v !== 1 || h.from !== 'studio' || (h.scope && h.scope !== SCOPE)) return null;
-            if (!(Date.now() - Number(h.at) < 10 * 60 * 1000)) return null;
-            return h;
-        } catch (e) { return null; }
+        var H = root.ImpHandoff;
+        if (!H || typeof H.take !== 'function') return null;
+        var store = null;
+        try { store = root.sessionStorage || null; } catch (e) { store = null; }
+        var h = H.take(store, { now: Date.now(), scope: SCOPE, photoId: int(OPEN.photo), want: 'studio' });
+        return isObj(h) ? h : null;
     }
     function startFromHandoff(h) {
         var waits = [];

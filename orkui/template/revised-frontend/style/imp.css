@@ -2342,6 +2342,42 @@ html[data-theme="dark"] .imp-sw[aria-pressed="true"] { box-shadow: 0 0 0 2px var
     #theme_container .imp-root .imp-alt-text { font-size: 16px; }
 }
 
+/* ── Image Studio export row on a phone (Plan Ruling P21): an optional
+      full-width lead button, then Download and More; More opens the list
+      that holds the rest. Above 600px the list's items sit in the row
+      (display: contents) and More is hidden. ── */
+.imp-exports-more-list { display: contents; }
+#imp-exports-more { display: none; }
+.imp-exports .imp-exports-lead { order: -1; }
+@media (max-width: 600px) {
+    .imp-exports .imp-exports-lead { flex: 1 0 100%; min-height: 44px; }
+    .imp-exports #imp-exports-more { display: inline-flex; flex: 1 1 0; min-width: 0; min-height: 44px; }
+    #imp-exports-more .imp-exports-more-chev { font-size: 12px; transition: transform 0.15s ease; }
+    #imp-exports-more[aria-expanded="true"] .imp-exports-more-chev { transform: rotate(180deg); }
+    .imp-exports-more-list { display: none; }
+    .imp-exports-more-list.is-open {
+        display: flex;
+        flex: 1 0 100%;
+        flex-direction: column;
+        gap: 6px;
+        box-sizing: border-box;
+        min-width: 0;
+        padding: 6px;
+        background: var(--ork-card-bg);
+        border: 1px solid var(--ork-border);
+        border-radius: 8px;
+        box-shadow: var(--ork-shadow-card);
+    }
+    html[data-theme="dark"] .imp-exports-more-list.is-open {
+        background: var(--ork-card-bg);
+        border-color: var(--ork-border);
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+    }
+    .imp-exports .imp-exports-more-list.is-open .imp-btn { flex: 0 0 auto; width: 100%; min-height: 44px; justify-content: flex-start; }
+    .imp-exports-more-list .imp-tool-long { display: inline; }
+    .imp-exports-more-list .imp-tool-short { display: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .imp-canvas-busy i { animation-duration: 2.4s; }
 }
