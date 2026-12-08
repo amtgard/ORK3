@@ -564,19 +564,20 @@ class OrgStore extends Ork3
         $this->_bindToday();
         $out = array();
         foreach ($this->_eachRow($this->db->DataSet(
-            'SELECT s.seat_id, s.title, b.name AS body_name, MAX(m.restricted) AS restricted'
+            'SELECT s.seat_id, s.title, b.name AS body_name, b.slug AS body_slug, MAX(m.restricted) AS restricted'
             . ' FROM ' . DB_PREFIX . 'org_holder h'
             . ' JOIN ' . DB_PREFIX . 'org_seat s ON s.seat_id = h.seat_id'
             . ' JOIN ' . DB_PREFIX . 'org_body b ON b.body_id = s.body_id'
             . ' JOIN ' . DB_PREFIX . 'mundane m ON m.mundane_id = h.mundane_id'
             . " WHERE h.mundane_id = :mundane_id AND s.holder_mode = 'manual' AND " . self::CURRENT_SQL
-            . ' GROUP BY s.seat_id, s.title, s.sort, b.name, b.sort, b.body_id'
+            . ' GROUP BY s.seat_id, s.title, s.sort, b.name, b.slug, b.sort, b.body_id'
             . ' ORDER BY b.sort ASC, b.name ASC, b.body_id ASC, s.sort ASC, s.title ASC, s.seat_id ASC'
         )) as $r) {
             $out[] = array(
                 'seat_id'    => (int)$r['seat_id'],
                 'title'      => (string)$r['title'],
                 'body_name'  => (string)$r['body_name'],
+                'body_slug'  => (string)$r['body_slug'],
                 'restricted' => (int)$r['restricted'],
             );
         }

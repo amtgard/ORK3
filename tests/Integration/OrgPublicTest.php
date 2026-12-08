@@ -609,6 +609,23 @@ final class OrgPublicTest extends TestCase
         $this->assertSame([], $this->public->SeatsForPlayer(-5));
     }
 
+    public function testSeatsForPlayerOmitsTheExecutiveDirectorStaffBodyName(): void
+    {
+        $staff = $this->makeBody('executive-director-staff', "Executive Director's Staff", 1);
+        $board = $this->makeBody('board', 'Board of Directors', 2);
+        $ad = $this->makeSeat($staff, 'Assistant Director - Outreach');
+        $member = $this->makeSeat($board, 'Member At Large');
+
+        $p = $this->fixture->createPlayer('pilltitle');
+        $this->hold($ad, $p);
+        $this->hold($member, $p);
+
+        $this->assertSame([
+            ['body' => '', 'title' => 'Assistant Director - Outreach'],
+            ['body' => 'Board of Directors', 'title' => 'Member At Large'],
+        ], $this->public->SeatsForPlayer($p));
+    }
+
     /* ------------------------------------------------------- query bound */
 
     public function testQueryCountDoesNotGrowWithBodiesSeatsOrHolders(): void

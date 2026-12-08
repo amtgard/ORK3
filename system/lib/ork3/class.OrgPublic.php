@@ -59,6 +59,13 @@ class OrgPublic
 {
     private const PROFILE_ROUTE = 'Player/profile/';
 
+    /**
+     * Bodies whose profile pills show the seat title alone: their titles
+     * already name the office ("Executive Director", "Assistant Director -
+     * Outreach"), so the body name only makes the pill too long.
+     */
+    private const PILL_TITLE_ONLY_BODY_SLUGS = array('executive-director-staff');
+
     /** @var OrgStore|null */
     private $_store;
 
@@ -229,7 +236,8 @@ class OrgPublic
     /**
      * The player's current MANUAL seats, for the profile pill. Derived
      * (Monarch) seats and ended terms are excluded; a restricted player gets
-     * nothing.
+     * nothing. `body` is '' for the PILL_TITLE_ONLY_BODY_SLUGS bodies; the
+     * pill then shows the title alone.
      *
      * @return array list of ['body','title']
      */
@@ -243,7 +251,8 @@ class OrgPublic
             if ($r['restricted'] !== 0) {
                 return array();
             }
-            $out[] = array('body' => $r['body_name'], 'title' => $r['title']);
+            $titleOnly = in_array($r['body_slug'], self::PILL_TITLE_ONLY_BODY_SLUGS, true);
+            $out[] = array('body' => $titleOnly ? '' : $r['body_name'], 'title' => $r['title']);
         }
         return $out;
     }

@@ -1309,6 +1309,7 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 					<?php endforeach; ?>
 					</span>
 				<?php endif; ?>
+				<?php if (!empty($OrgSeats)) { $_osPhoenixWhere = 'name'; include __DIR__ . '/_pn_org_phoenix.tpl'; } ?>
 			</h1>
 			<?php
 				$_heroSubParts = [];

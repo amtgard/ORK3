@@ -229,7 +229,53 @@ html[data-theme="dark"] .pn-crumb i {
 .pn-badge-yellow { background: var(--ork-badge-yellow-bg); color: var(--ork-badge-yellow-text); }
 .pn-badge-sub    { opacity: 0.7; font-weight: 400; margin-left: 4px; text-transform: none; letter-spacing: 0; }
 /* Org structure: read-only seat pills + delegate entry link (profile hero). */
-.pn-badge-org-seat   { background: var(--ork-badge-blue-bg); color: var(--ork-badge-blue-text); text-transform: none; letter-spacing: 0.2px; }
+/* Full-colour Amtgard phoenix for org seat holders (_pn_org_phoenix.tpl). Desktop:
+   perched on each seat pill's left end, about twice the pill's height and half
+   outside it; absolutely positioned so the pill keeps the row's height, with the
+   pill's left margin and padding making room. Phones (<=640px, where the badge
+   row wraps and the bird would sit on the row above): the pill birds hide and a
+   single bird sits beside the persona like a knight's belt. */
+.pn-badge-org-seat   { position: relative; margin-left: 1.7em; padding-left: 2.6em; background: var(--ork-badge-blue-bg); color: var(--ork-badge-blue-text); text-transform: none; letter-spacing: 0.2px; }
+.pn-org-phoenix {
+    display: inline-block;
+    cursor: default;
+    background: url(/assets/images/clippy-phoenix-color.svg) center / contain no-repeat;
+}
+/* !important: the generic [data-tip]:not(...)x5 rule sets position:relative. */
+.pn-org-phoenix-pill {
+    position: absolute !important;
+    left: -1.7em;
+    top: 50%;
+    width: 3.85em;   /* the artwork's aspect ratio (1138:1182) at 4em tall */
+    height: 4em;
+    transform: translateY(-50%);
+}
+.pn-org-phoenix-name {
+    display: none;
+    flex-shrink: 0;
+    width: 26px;     /* belt-icon height (27px) at the artwork's aspect ratio */
+    height: 27px;
+}
+/* The generic tip is one centred line in the parent's font; this thank-you is
+   long, so it wraps in plain body type. Pill bird: anchored at its left edge;
+   name bird (right of the persona): anchored at its right edge. */
+.pn-org-phoenix[data-tip]:hover::after {
+    transform: none !important;
+    min-width: 0 !important;
+    width: 240px;
+    white-space: normal !important;
+    font: 400 11px/1.4 "Open Sans", Helvetica, Arial, sans-serif;
+    letter-spacing: normal;
+    text-transform: none;
+    text-shadow: none;
+}
+.pn-org-phoenix-pill[data-tip]:hover::after { left: 0 !important; }
+.pn-org-phoenix-name[data-tip]:hover::after { left: auto !important; right: 0; }
+@media (max-width: 640px) {
+    .pn-org-phoenix-pill { display: none; }
+    .pn-org-phoenix-name { display: inline-block; }
+    .pn-badge-org-seat   { margin-left: 0; padding-left: 7px; }
+}
 .pn-badge-org-manage { background: var(--ork-badge-gray-bg); color: var(--ork-badge-gray-text); text-transform: none; letter-spacing: 0.2px; text-decoration: none; }
 a.pn-badge-org-manage:hover, a.pn-badge-org-manage:focus-visible { background: var(--ork-badge-blue-bg); color: var(--ork-badge-blue-text); text-decoration: none; }
 html[data-theme="dark"] .pn-badge-org-seat   { background: var(--ork-badge-blue-bg); color: var(--ork-badge-blue-text); }
