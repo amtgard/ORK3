@@ -25,6 +25,10 @@ class ImpBrand
 {
     use ImpDb;
 
+    /** The suite provider declaration (go-live): Brand is shipped, its one page is the brand page. */
+    public const SUITE_MODULE = 'brand';
+    public const SUITE_PAGES = ['main' => ['label' => 'Brand', 'icon' => 'fa-palette', 'route' => 'ImpBrand/index']];
+
     public const CONTRACT = 1;
     public const FLOOR_HEX = '#14285a';
     public const MAX_COLORS = 6;

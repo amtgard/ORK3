@@ -369,3 +369,573 @@ html[data-theme="dark"] .imp-bq-link:focus-visible { outline-color: var(--ork-li
     .imp-bchanged-actions .imp-btn,
     .imp-bcap .imp-bcap-btn { min-height: 44px; }
 }
+
+/* ============================================================
+   Brand page (ImpBrand_index.tpl + imp-brand-view.js, B-M1, B-M4 to B-M8)
+   Chrome is tokens only. Brand colours appear only in true-colour
+   samples (swatches, the "Aa" sample, the fill preview and the
+   primary-colour ground), each inside a 1px token border. The light and
+   dark preview grounds are fixed white and near-black on purpose: they
+   show a mark on a real light and a real dark ground in either theme.
+   ============================================================ */
+
+.imp-brand-page { margin: 0 0 32px; }
+.imp-brand-guide { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+
+/* orkui.css boxes every heading and justifies every <p>: undo it here. */
+.imp-brand-guide h2,
+.imp-brand-guide h3,
+.imp-brand-guide h4 {
+    background: none;
+    border: 0;
+    padding: 0;
+    border-radius: 0;
+    text-shadow: none;
+    color: var(--ork-text);
+    text-transform: none;
+    letter-spacing: normal;
+}
+html[data-theme="dark"] .imp-brand-guide h2,
+html[data-theme="dark"] .imp-brand-guide h3,
+html[data-theme="dark"] .imp-brand-guide h4 { background: none; border: 0; color: var(--ork-text); text-shadow: none; }
+.imp-brand-guide p { text-align: left; }
+
+/* The page's one polite status region: visible text once something is said. */
+.imp-root .imp-brand-status {
+    min-height: 0;
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ork-text-secondary);
+}
+html[data-theme="dark"] .imp-root .imp-brand-status { color: var(--ork-text-secondary); }
+.imp-root .imp-brand-status:not(:empty) { margin: 0 0 12px; }
+.imp-brand-noscript { font-size: 14px; color: var(--ork-text); }
+html[data-theme="dark"] .imp-brand-noscript { color: var(--ork-text); }
+
+/* ── Sections ─────────────────────────────────────────────── */
+
+.imp-brand-sec {
+    min-width: 0;
+    padding: 16px 18px 18px;
+    border: 1px solid var(--ork-border);
+    border-radius: var(--ork-radius-lg, 8px);
+    background: var(--ork-card-bg);
+}
+html[data-theme="dark"] .imp-brand-sec { border-color: var(--ork-border); background: var(--ork-card-bg); }
+.imp-brand-sec-head { margin: 0 0 12px; }
+.imp-brand-guide .imp-brand-sec-head h2 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 4px;
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.3;
+}
+.imp-brand-sec-head h2 i { color: var(--ork-text-muted); }
+html[data-theme="dark"] .imp-brand-sec-head h2 i { color: var(--ork-text-muted); }
+.imp-brand-guide .imp-brand-sec-head p {
+    margin: 0;
+    max-width: 75ch;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--ork-text-secondary);
+}
+html[data-theme="dark"] .imp-brand-guide .imp-brand-sec-head p { color: var(--ork-text-secondary); }
+.imp-brand-sec-body { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+
+/* One element of the brand (data-brand-el), with the editors' slot under it. */
+.imp-brand-el { min-width: 0; }
+.imp-brand-el + .imp-brand-el { padding-top: 16px; border-top: 1px solid var(--ork-divider); }
+html[data-theme="dark"] .imp-brand-el + .imp-brand-el { border-top-color: var(--ork-divider); }
+.imp-brand-el-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 10px; }
+.imp-brand-guide .imp-brand-el-title { margin: 0; font-size: 14px; font-weight: 700; line-height: 1.3; }
+.imp-brand-el-body { min-width: 0; }
+.imp-brand-edit-slot:empty { display: none; }
+.imp-brand-edit-btn { margin-left: auto; min-height: 44px; font-size: 13px; }
+
+/* Source chip (ImpBrandCore.sourceChip) and small badges. */
+.imp-brand-src,
+.imp-brand-badge {
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+.imp-brand-src { background: var(--ork-badge-blue-bg); color: var(--ork-badge-blue-text); }
+html[data-theme="dark"] .imp-brand-src { background: var(--ork-badge-blue-bg); color: var(--ork-badge-blue-text); }
+.imp-brand-src.is-default { background: var(--ork-badge-gray-bg); color: var(--ork-badge-gray-text); }
+html[data-theme="dark"] .imp-brand-src.is-default { background: var(--ork-badge-gray-bg); color: var(--ork-badge-gray-text); }
+.imp-brand-src.is-own { background: var(--ork-badge-green-bg); color: var(--ork-badge-green-text); }
+html[data-theme="dark"] .imp-brand-src.is-own { background: var(--ork-badge-green-bg); color: var(--ork-badge-green-text); }
+.imp-brand-badge { background: var(--ork-badge-gray-bg); color: var(--ork-badge-gray-text); }
+html[data-theme="dark"] .imp-brand-badge { background: var(--ork-badge-gray-bg); color: var(--ork-badge-gray-text); }
+.imp-brand-badge.is-primary { background: var(--ork-badge-gold-bg); color: var(--ork-badge-gold-text); }
+html[data-theme="dark"] .imp-brand-badge.is-primary { background: var(--ork-badge-gold-bg); color: var(--ork-badge-gold-text); }
+.imp-brand-badge.is-internal { background: var(--ork-badge-orange-bg); color: var(--ork-badge-orange-text); cursor: help; }
+html[data-theme="dark"] .imp-brand-badge.is-internal { background: var(--ork-badge-orange-bg); color: var(--ork-badge-orange-text); }
+.imp-brand-badge:focus-visible { outline: 2px solid var(--ork-link); outline-offset: 2px; }
+html[data-theme="dark"] .imp-brand-badge:focus-visible { outline-color: var(--ork-link); }
+
+.imp-brand-guide .imp-brand-hint,
+.imp-brand-guide .imp-brand-empty {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--ork-text-secondary);
+}
+html[data-theme="dark"] .imp-brand-guide .imp-brand-hint,
+html[data-theme="dark"] .imp-brand-guide .imp-brand-empty { color: var(--ork-text-secondary); }
+.imp-brand-guide .imp-brand-empty { font-style: italic; }
+.imp-brand-guide .imp-brand-text {
+    margin: 0;
+    max-width: 75ch;
+    font-size: 14px;
+    line-height: 1.55;
+    color: var(--ork-text);
+    overflow-wrap: anywhere;
+}
+html[data-theme="dark"] .imp-brand-guide .imp-brand-text { color: var(--ork-text); }
+.imp-brand-guide .imp-brand-sub { margin: 0 0 6px; font-size: 13px; font-weight: 700; color: var(--ork-text); }
+html[data-theme="dark"] .imp-brand-guide .imp-brand-sub { color: var(--ork-text); }
+
+html #theme_container a.imp-brand-link,
+.imp-brand-link { color: var(--ork-link); overflow-wrap: anywhere; }
+html[data-theme="dark"] #theme_container a.imp-brand-link,
+html[data-theme="dark"] .imp-brand-link { color: var(--ork-link); }
+.imp-brand-link:focus-visible { outline: 2px solid var(--ork-link); outline-offset: 2px; }
+html[data-theme="dark"] .imp-brand-link:focus-visible { outline-color: var(--ork-link); }
+
+/* Guidance grouped by source, in ladder order. */
+.imp-brand-group + .imp-brand-group { margin-top: 12px; }
+.imp-brand-guide .imp-brand-group-h { margin: 0 0 6px; }
+
+.imp-brand-copy { flex: 0 0 auto; align-self: flex-start; }
+.imp-brand-line .imp-brand-copy { align-self: center; }
+.imp-brand-copy.is-small { min-height: 32px; padding: 4px 10px; font-size: 12px; }
+.imp-brand-copy.is-wide { align-self: flex-start; margin: 0 0 10px; }
+.imp-brand-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+
+.imp-brand-facts {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 2px 10px;
+    margin: 0;
+    font-size: 13px;
+}
+.imp-brand-facts dt { margin: 0; font-weight: 600; color: var(--ork-text-secondary); }
+html[data-theme="dark"] .imp-brand-facts dt { color: var(--ork-text-secondary); }
+.imp-brand-facts dd {
+    margin: 0;
+    min-width: 0;
+    color: var(--ork-text);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+html[data-theme="dark"] .imp-brand-facts dd { color: var(--ork-text); }
+
+/* ── Colors (B-M4) ─────────────────────────────────────────── */
+
+.imp-brand-colors {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.imp-brand-color {
+    display: flex;
+    gap: 12px;
+    min-width: 0;
+    margin: 0;
+    padding: 10px;
+    border: 1px solid var(--ork-border);
+    border-radius: var(--ork-radius-md, 6px);
+    background: var(--ork-bg-secondary);
+}
+html[data-theme="dark"] .imp-brand-color { border-color: var(--ork-border); background: var(--ork-bg-secondary); }
+.imp-bsw.imp-bsw-lg { width: 64px; min-width: 64px; height: 64px; flex: 0 0 64px; }
+.imp-brand-color-info { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.imp-brand-guide .imp-brand-color-name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--ork-text);
+    overflow-wrap: anywhere;
+}
+html[data-theme="dark"] .imp-brand-guide .imp-brand-color-name { color: var(--ork-text); }
+.imp-brand-guide .imp-brand-texton {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 2px 0 0;
+    font-size: 13px;
+    color: var(--ork-text);
+}
+html[data-theme="dark"] .imp-brand-guide .imp-brand-texton { color: var(--ork-text); }
+.imp-brand-texton-sample {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 24px;
+    flex: 0 0 32px;
+    border: 1px solid var(--ork-border);
+    border-radius: 4px;
+    font-weight: 700;
+    font-size: 13px;
+}
+html[data-theme="dark"] .imp-brand-texton-sample { border-color: var(--ork-border); }
+.imp-brand-guide .imp-brand-warn {
+    display: flex;
+    gap: 6px;
+    margin: 4px 0 0;
+    padding: 6px 8px;
+    border: 1px solid var(--ork-alert-warning-border);
+    border-radius: 4px;
+    background: var(--ork-alert-warning-bg);
+    color: var(--ork-alert-warning-text);
+    font-size: 12px;
+    line-height: 1.45;
+}
+html[data-theme="dark"] .imp-brand-guide .imp-brand-warn {
+    border-color: var(--ork-alert-warning-border);
+    background: var(--ork-alert-warning-bg);
+    color: var(--ork-alert-warning-text);
+}
+.imp-brand-warn i { margin-top: 2px; }
+
+.imp-brand-fill { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.imp-brand-fill-preview {
+    width: 160px;
+    max-width: 100%;
+    height: 64px;
+    border: 1px solid var(--ork-border);
+    border-radius: var(--ork-radius-md, 6px);
+}
+html[data-theme="dark"] .imp-brand-fill-preview { border-color: var(--ork-border); }
+.imp-brand-fill-text { min-width: 0; }
+.imp-brand-guide .imp-brand-fill-what { margin: 0 0 2px; font-size: 14px; font-weight: 600; color: var(--ork-text); }
+html[data-theme="dark"] .imp-brand-guide .imp-brand-fill-what { color: var(--ork-text); }
+.imp-brand-advice-btn { min-height: 44px; margin-top: 4px; font-size: 13px; }
+.imp-brand-guide .imp-brand-advice {
+    margin: 0;
+    padding: 8px 10px;
+    border: 1px solid var(--ork-alert-info-border);
+    border-radius: 4px;
+    background: var(--ork-alert-info-bg);
+    color: var(--ork-alert-info-text);
+    font-size: 13px;
+}
+html[data-theme="dark"] .imp-brand-guide .imp-brand-advice {
+    border-color: var(--ork-alert-info-border);
+    background: var(--ork-alert-info-bg);
+    color: var(--ork-alert-info-text);
+}
+
+/* ── Marks (B-M5) ──────────────────────────────────────────── */
+
+.imp-brand-marks {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 12px;
+    margin-top: 10px;
+}
+.imp-brand-mark {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    padding: 12px;
+    border: 1px solid var(--ork-border);
+    border-radius: var(--ork-radius-md, 6px);
+    background: var(--ork-bg-secondary);
+}
+html[data-theme="dark"] .imp-brand-mark { border-color: var(--ork-border); background: var(--ork-bg-secondary); }
+.imp-brand-mark.is-primary { border-color: var(--ork-badge-gold-text); }
+html[data-theme="dark"] .imp-brand-mark.is-primary { border-color: var(--ork-badge-gold-text); }
+.imp-brand-mark-head { display: flex; flex-direction: column; gap: 6px; }
+.imp-brand-guide .imp-brand-mark-name { margin: 0; font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
+.imp-brand-mark-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.imp-brand-guide .imp-brand-ver-label { margin: 0 0 4px; font-size: 12px; font-weight: 600; color: var(--ork-text-secondary); }
+html[data-theme="dark"] .imp-brand-guide .imp-brand-ver-label { color: var(--ork-text-secondary); }
+.imp-brand-grounds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.imp-brand-ground {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 72px;
+    padding: 8px;
+    box-sizing: border-box;
+    border: 1px solid var(--ork-border);
+    border-radius: 4px;
+}
+html[data-theme="dark"] .imp-brand-ground { border-color: var(--ork-border); }
+/* True preview grounds, the same in both themes. */
+.imp-brand-ground.is-light { background: #ffffff; }
+html[data-theme="dark"] .imp-brand-ground.is-light { background: #ffffff; }
+.imp-brand-ground.is-dark { background: #111111; }
+html[data-theme="dark"] .imp-brand-ground.is-dark { background: #111111; }
+.imp-brand-ground img { display: block; max-width: 100%; max-height: 100%; object-fit: contain; }
+
+/* The clear-space diagram: the mark in a dashed zone padded by its clear space. */
+.imp-brand-cs { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin: 0; }
+.imp-brand-cs-zone {
+    display: inline-flex;
+    border: 1px dashed var(--ork-text-muted);
+    border-radius: 2px;
+    background: var(--ork-bg-inset);
+}
+html[data-theme="dark"] .imp-brand-cs-zone { border-color: var(--ork-text-muted); background: var(--ork-bg-inset); }
+.imp-brand-cs-zone img { display: block; width: auto; max-width: 200px; outline: 1px solid var(--ork-border); }
+html[data-theme="dark"] .imp-brand-cs-zone img { outline-color: var(--ork-border); }
+.imp-brand-cs figcaption { font-size: 12px; color: var(--ork-text-secondary); }
+html[data-theme="dark"] .imp-brand-cs figcaption { color: var(--ork-text-secondary); }
+.imp-brand-guide .imp-brand-blazon {
+    margin: 0;
+    font: italic 400 15px/1.5 "EB Garamond", Georgia, "Times New Roman", serif;
+    color: var(--ork-text);
+    overflow-wrap: anywhere;
+}
+html[data-theme="dark"] .imp-brand-guide .imp-brand-blazon { color: var(--ork-text); }
+.imp-brand-dl { align-self: flex-start; }
+
+/* ── Fonts (B-M6) ──────────────────────────────────────────── */
+
+.imp-brand-font { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.imp-brand-font-sample {
+    margin: 0;
+    padding: 12px 14px;
+    border: 1px solid var(--ork-border);
+    border-radius: var(--ork-radius-md, 6px);
+    background: var(--ork-bg-secondary);
+    color: var(--ork-text);
+    overflow-wrap: anywhere;
+}
+html[data-theme="dark"] .imp-brand-font-sample { border-color: var(--ork-border); background: var(--ork-bg-secondary); color: var(--ork-text); }
+.imp-brand-font-sample.is-title { display: flex; flex-direction: column; line-height: 1.15; }
+.imp-brand-wm-rank { font-size: 15px; }
+.imp-brand-wm-name { font-size: 28px; font-weight: 700; }
+.imp-brand-guide .imp-brand-font-sample.is-body { font-size: 15px; line-height: 1.5; }
+.imp-brand-guide .imp-brand-font-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0; }
+.imp-brand-font-name { font-size: 14px; font-weight: 700; color: var(--ork-text); }
+html[data-theme="dark"] .imp-brand-font-name { color: var(--ork-text); }
+
+/* ── Words (B-M7) ──────────────────────────────────────────── */
+
+.imp-brand-lines,
+.imp-brand-tags,
+.imp-brand-accounts,
+.imp-brand-voice-words,
+.imp-brand-rules-list { margin: 0; padding: 0; list-style: none; }
+.imp-brand-lines { display: flex; flex-direction: column; gap: 6px; }
+.imp-brand-line {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+    padding: 6px 8px 6px 12px;
+    border: 1px solid var(--ork-border);
+    border-radius: var(--ork-radius-md, 6px);
+}
+html[data-theme="dark"] .imp-brand-line { border-color: var(--ork-border); }
+.imp-brand-line-text { flex: 1 1 auto; min-width: 0; font-size: 14px; color: var(--ork-text); overflow-wrap: anywhere; }
+html[data-theme="dark"] .imp-brand-line-text { color: var(--ork-text); }
+
+.imp-brand-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.imp-brand-tag {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+    max-width: 100%;
+    margin: 0;
+    padding: 4px 10px;
+    border: 1px solid var(--ork-border);
+    border-radius: 999px;
+    background: var(--ork-card-bg);
+}
+html[data-theme="dark"] .imp-brand-tag { border-color: var(--ork-border); background: var(--ork-card-bg); }
+.imp-brand-tag-text { font-size: 14px; font-weight: 600; color: var(--ork-text); overflow-wrap: anywhere; }
+html[data-theme="dark"] .imp-brand-tag-text { color: var(--ork-text); }
+.imp-brand-tag-kind { font-size: 12px; color: var(--ork-text-muted); }
+html[data-theme="dark"] .imp-brand-tag-kind { color: var(--ork-text-muted); }
+.imp-brand-tag.is-required .imp-brand-tag-kind { color: var(--ork-badge-green-text); font-weight: 600; }
+html[data-theme="dark"] .imp-brand-tag.is-required .imp-brand-tag-kind { color: var(--ork-badge-green-text); }
+
+.imp-brand-accounts { display: flex; flex-direction: column; gap: 6px; }
+.imp-brand-account {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    margin: 0;
+    font-size: 14px;
+    color: var(--ork-text);
+}
+html[data-theme="dark"] .imp-brand-account { color: var(--ork-text); }
+.imp-brand-account i { width: 18px; text-align: center; color: var(--ork-text-secondary); }
+html[data-theme="dark"] .imp-brand-account i { color: var(--ork-text-secondary); }
+.imp-brand-account-pl { font-weight: 600; }
+.imp-brand-also { margin-top: 12px; }
+.imp-brand-guide .imp-brand-website { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; font-size: 14px; }
+
+.imp-brand-about {
+    padding: 12px 14px;
+    border: 1px solid var(--ork-border);
+    border-radius: var(--ork-radius-md, 6px);
+}
+html[data-theme="dark"] .imp-brand-about { border-color: var(--ork-border); }
+.imp-brand-about + .imp-brand-about { margin-top: 10px; }
+.imp-brand-about-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 6px; }
+.imp-brand-guide .imp-brand-about-head h4 { margin: 0; font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
+.imp-brand-guide .imp-brand-about-one { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--ork-text-secondary); }
+html[data-theme="dark"] .imp-brand-guide .imp-brand-about-one { color: var(--ork-text-secondary); }
+.imp-brand-about-long { margin-top: 6px; }
+.imp-brand-about-long summary {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ork-link);
+    cursor: pointer;
+}
+html[data-theme="dark"] .imp-brand-about-long summary { color: var(--ork-link); }
+
+/* ── Voice (B-M8) ──────────────────────────────────────────── */
+
+.imp-brand-voice-words { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.imp-brand-voice-word {
+    margin: 0;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: var(--ork-badge-purple-bg);
+    color: var(--ork-badge-purple-text);
+    font-size: 13px;
+    font-weight: 600;
+}
+html[data-theme="dark"] .imp-brand-voice-word { background: var(--ork-badge-purple-bg); color: var(--ork-badge-purple-text); }
+.imp-brand-guide .imp-brand-voice-note .imp-brand-badge { margin-left: 8px; }
+
+.imp-brand-rules { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.imp-brand-guide .imp-brand-rules-h { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 14px; font-weight: 700; }
+.imp-brand-rules-col.is-do .imp-brand-rules-h i,
+.imp-brand-rules-col.is-do .imp-brand-rule-icon { color: var(--ork-badge-green-text); }
+html[data-theme="dark"] .imp-brand-rules-col.is-do .imp-brand-rules-h i,
+html[data-theme="dark"] .imp-brand-rules-col.is-do .imp-brand-rule-icon { color: var(--ork-badge-green-text); }
+.imp-brand-rules-col.is-dont .imp-brand-rules-h i,
+.imp-brand-rules-col.is-dont .imp-brand-rule-icon { color: var(--ork-badge-red-text); }
+html[data-theme="dark"] .imp-brand-rules-col.is-dont .imp-brand-rules-h i,
+html[data-theme="dark"] .imp-brand-rules-col.is-dont .imp-brand-rule-icon { color: var(--ork-badge-red-text); }
+.imp-brand-rules-list { display: flex; flex-direction: column; gap: 8px; }
+.imp-brand-rule { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 0; font-size: 14px; color: var(--ork-text); }
+html[data-theme="dark"] .imp-brand-rule { color: var(--ork-text); }
+.imp-brand-rule-text { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+.imp-brand-rule-tags { display: flex; flex-wrap: wrap; gap: 4px; padding-left: 22px; flex-basis: 100%; }
+
+/* ── Share, switch, footer ────────────────────────────────── */
+
+.imp-brand-share-tools { display: flex; flex-direction: column; gap: 12px; margin: 0 0 12px; }
+.imp-brand-downloads { display: flex; flex-wrap: wrap; gap: 8px; }
+.imp-brand-downloads .imp-btn[aria-busy="true"] { cursor: progress; }
+
+.imp-brand-switch {
+    position: relative;
+    display: inline-flex;
+    align-items: flex-start;
+    gap: 10px;
+    min-height: 44px;
+    padding: 10px 0 0;
+    font-size: 14px;
+    color: var(--ork-text);
+    cursor: pointer;
+}
+html[data-theme="dark"] .imp-brand-switch { color: var(--ork-text); }
+.imp-brand-switch input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    opacity: 0;
+}
+.imp-brand-switch-track {
+    position: relative;
+    flex: 0 0 38px;
+    width: 38px;
+    height: 22px;
+    border: 1px solid var(--ork-input-border);
+    border-radius: 999px;
+    background: var(--ork-bg-tertiary);
+    transition: background 0.15s;
+}
+html[data-theme="dark"] .imp-brand-switch-track { border-color: var(--ork-input-border); background: var(--ork-bg-tertiary); }
+.imp-brand-switch-track::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--ork-card-bg);
+    box-shadow: var(--ork-shadow-card);
+    transition: transform 0.15s;
+}
+html[data-theme="dark"] .imp-brand-switch-track::after { background: var(--ork-card-bg); }
+.imp-brand-switch input:checked + .imp-brand-switch-track { background: var(--ork-link); border-color: var(--ork-link); }
+html[data-theme="dark"] .imp-brand-switch input:checked + .imp-brand-switch-track { background: var(--ork-link); border-color: var(--ork-link); }
+.imp-brand-switch input:checked + .imp-brand-switch-track::after { transform: translateX(16px); }
+.imp-brand-switch input:focus-visible + .imp-brand-switch-track { outline: 2px solid var(--ork-link); outline-offset: 2px; }
+html[data-theme="dark"] .imp-brand-switch input:focus-visible + .imp-brand-switch-track { outline-color: var(--ork-link); }
+.imp-brand-switch-text { display: flex; flex-direction: column; gap: 2px; font-weight: 600; }
+.imp-brand-switch-hint { font-size: 12px; font-weight: 400; color: var(--ork-text-secondary); }
+html[data-theme="dark"] .imp-brand-switch-hint { color: var(--ork-text-secondary); }
+@media (prefers-reduced-motion: reduce) {
+    .imp-brand-switch-track,
+    .imp-brand-switch-track::after { transition: none; }
+}
+.imp-brand-guide .imp-brand-public-line { margin: 0 0 6px; font-size: 14px; color: var(--ork-text); overflow-wrap: anywhere; }
+html[data-theme="dark"] .imp-brand-guide .imp-brand-public-line { color: var(--ork-text); }
+
+.imp-brand-foot {
+    padding: 4px 2px 0;
+    font-size: 12px;
+    color: var(--ork-text-muted);
+}
+html[data-theme="dark"] .imp-brand-foot { color: var(--ork-text-muted); }
+
+/* ── Phones and touch ─────────────────────────────────────── */
+
+@media (pointer: coarse) {
+    .imp-brand-copy.is-small,
+    .imp-brand-dl { min-height: 44px; }
+    .imp-brand-guide a.imp-brand-link { display: inline-flex; align-items: center; min-height: 44px; }
+}
+@media (max-width: 768px) {
+    .imp-brand-sec { padding: 14px 12px 16px; }
+    .imp-brand-marks { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+    .imp-brand-rules { grid-template-columns: minmax(0, 1fr); }   /* Do and Don't stack */
+    .imp-brand-colors { grid-template-columns: minmax(0, 1fr); }
+    .imp-brand-copy.is-small,
+    .imp-brand-dl,
+    .imp-brand-downloads .imp-btn { min-height: 44px; }
+    .imp-brand-downloads .imp-btn { flex: 1 1 100%; }
+    .imp-brand-edit-btn { margin-left: 0; }
+    .imp-brand-wm-name { font-size: 24px; }
+    .imp-brand-line { flex-wrap: wrap; }
+    .imp-brand-guide a.imp-brand-link { display: inline-flex; align-items: center; min-height: 44px; }
+}
