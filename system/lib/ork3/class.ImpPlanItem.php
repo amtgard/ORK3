@@ -24,7 +24,11 @@ require_once __DIR__ . '/imp_plan_base.php';
  *
  * Every write is logged in ork_imp_plan_log; the delete row outlives the item.
  *
- * Not here yet: setStatus / markChannel (Task 50); handoff, linkKit, kitUses
+ * Statuses follow §4.1 (setStatus, markChannel): Posted is set only by a
+ * person — a channel marked posted records who and when, and nothing moves an
+ * item to Posted because its date has passed.
+ *
+ * Not here yet: officer sign-off on Ready (Task 76); handoff, linkKit, kitUses
  * and the roll-up reads (Task 61); approve, sendBack, reassignAll, adopt,
  * dismissAsk, mine, history, asks, shareStats (Tasks 76, 80). get() answers
  * 'edit' or refuses; roll-up 'read' and 'suggestion' access arrive with them.
@@ -617,6 +621,268 @@ class ImpPlanItem
             }
         }
         return $this->ok(['Changed' => $changed]);
+    }
+
+    // -----------------------------------------------------------------------
+    // Status (planner-design §4.1; Posted is set only by a person)
+    // -----------------------------------------------------------------------
+
+    /**
+     * Move an item to $status (§4.1 rules 1–6, 8): the status must belong to
+     * the item's family; leaving Posted / Done needs $unlock ("Edit
+     * anyway"); Ready needs readyProblems() empty (social); Scheduled only
+     * from Ready; Waiting for OK is never set by a caller. Posted on an item
+     * with channels marks every pending channel posted by the actor. Into a
+     * closed status stamps closed_at, out of one clears it. $via names the
+     * surface for the log (item | chip | list | kit | hub). Officer sign-off
+     * (rule 3's second half) arrives with Task 76: a Ready is stored as Ready.
+     * → ItemId, Version, ItemStatus, AwaitingOk (false).
+     */
+    public function setStatus(int $itemId, string $status, bool $unlock = false, string $via = 'item'): array
+    {
+        [$row, $refusal] = $this->editable($itemId);
+        if ($refusal !== null) {
+            return $refusal;
+        }
+        $status = trim($status);
+        $via = self::via($via);
+        $k = (int) $row['kingdom_id'];
+        $p = (int) $row['park_id'];
+
+        $this->db->BeginTrans();
+        try {
+            $row = $this->row(
+                'SELECT * FROM ' . DB_PREFIX . 'imp_plan_item WHERE imp_plan_item_id = :id FOR UPDATE',
+                ['id' => $itemId]
+            );
+            if ($row === null) {
+                $this->db->RollbackTrans();
+                return $this->fail('That item could not be found.');
+            }
+            $from = (string) $row['status'];
+            $type = (string) $row['type'];
+            $family = self::familyOf($type);
+            $error = $this->transitionError($row, $from, $status, $family, $unlock);
+            if ($error !== null) {
+                $this->db->RollbackTrans();
+                return $this->fail($error);
+            }
+            if ($status === $from) {
+                $this->db->RollbackTrans();
+                return $this->ok(['ItemId' => $itemId, 'Version' => (int) $row['version'], 'ItemStatus' => $from, 'AwaitingOk' => false]);
+            }
+            $ok = $this->writeStatus($itemId, $from, $status);
+            if ($ok && $status === 'posted') {
+                // Rule 5: the person who says it went out posted every channel still pending.
+                $ok = $this->exec(
+                    'UPDATE ' . DB_PREFIX . "imp_plan_item_channel
+                        SET state = 'posted', posted_by = :actor, posted_at = UTC_TIMESTAMP(), post_url = ''
+                      WHERE imp_plan_item_id = :id AND state = 'pending'",
+                    ['id' => $itemId, 'actor' => $this->actor]
+                );
+            }
+            if ($ok) {
+                $this->planLog('item', $itemId, 'status', ['title' => (string) $row['title'], 'from' => $from, 'to' => $status, 'via' => $via], $k, $p);
+            }
+            if (!$ok || !$this->db->CommitTrans()) {
+                $this->db->RollbackTrans();
+                return $this->fail("The status couldn't be saved. Please try again.");
+            }
+        } catch (Throwable $e) {
+            $this->db->RollbackTrans();
+            error_log('ImpPlanItem::setStatus: ' . $e->getMessage());
+            return $this->fail("The status couldn't be saved. Please try again.");
+        }
+        return $this->ok(['ItemId' => $itemId, 'Version' => (int) $row['version'] + 1, 'ItemStatus' => $status, 'AwaitingOk' => false]);
+    }
+
+    /**
+     * Mark one channel of the item: $state posted (posted_by = the actor,
+     * posted_at = now, post_url = an http(s) $url or ''), skipped, or pending
+     * (undo). Allowed from any open status, Draft included (Ruling C1), and
+     * on a Skipped item; a Posted / Done item takes only pending, which
+     * reopens it. Then rule 7: when no channel is pending, one posted closes
+     * the item as Posted (Done for other work), all skipped as Skipped; a
+     * channel back to pending on a closed item reopens it to Ready (In
+     * progress for other work). → ItemId, Version, ItemStatus, ChannelState.
+     */
+    public function markChannel(int $itemId, int $channelId, string $state, string $url = '', string $via = 'item'): array
+    {
+        [$row, $refusal] = $this->editable($itemId);
+        if ($refusal !== null) {
+            return $refusal;
+        }
+        $state = trim($state);
+        if (!in_array($state, ['posted', 'skipped', 'pending'], true)) {
+            return $this->fail('Choose posted, skipped or not yet.');
+        }
+        $via = self::via($via);
+        $k = (int) $row['kingdom_id'];
+        $p = (int) $row['park_id'];
+        $px = DB_PREFIX;
+
+        $this->db->BeginTrans();
+        try {
+            $row = $this->row("SELECT * FROM {$px}imp_plan_item WHERE imp_plan_item_id = :id FOR UPDATE", ['id' => $itemId]);
+            if ($row === null) {
+                $this->db->RollbackTrans();
+                return $this->fail('That item could not be found.');
+            }
+            $from = (string) $row['status'];
+            $family = self::familyOf((string) $row['type']);
+            if (in_array($from, self::LOCKED, true) && $state !== 'pending') {
+                $this->db->RollbackTrans();
+                return $this->fail('This item is done. Choose Edit anyway to change it.');
+            }
+            $ch = $this->row(
+                "SELECT ic.state, ic.post_url, c.name
+                   FROM {$px}imp_plan_item_channel ic
+                   JOIN {$px}imp_plan_channel c ON c.imp_plan_channel_id = ic.imp_plan_channel_id
+                  WHERE ic.imp_plan_item_id = :id AND ic.imp_plan_channel_id = :c",
+                ['id' => $itemId, 'c' => $channelId]
+            );
+            if ($ch === null) {
+                $this->db->RollbackTrans();
+                return $this->fail('That channel is not on this item.');
+            }
+            $was = (string) $ch['state'];
+            $link = $this->httpUrl($url, 500);
+            $bind = ['id' => $itemId, 'c' => $channelId];
+            if ($state === 'posted' && $was === 'posted') {
+                // Already posted: keep who and when; a new link may be added.
+                $ok = $link === '' || $this->exec(
+                    "UPDATE {$px}imp_plan_item_channel SET post_url = :u WHERE imp_plan_item_id = :id AND imp_plan_channel_id = :c",
+                    $bind + ['u' => $link]
+                );
+            } elseif ($state === 'posted') {
+                $ok = $this->exec(
+                    "UPDATE {$px}imp_plan_item_channel
+                        SET state = 'posted', posted_by = :actor, posted_at = UTC_TIMESTAMP(), post_url = :u
+                      WHERE imp_plan_item_id = :id AND imp_plan_channel_id = :c",
+                    $bind + ['actor' => $this->actor, 'u' => $link]
+                );
+            } else {
+                $ok = $this->exec(
+                    "UPDATE {$px}imp_plan_item_channel
+                        SET state = :s, posted_by = 0, posted_at = NULL, post_url = ''
+                      WHERE imp_plan_item_id = :id AND imp_plan_channel_id = :c",
+                    $bind + ['s' => $state]
+                );
+            }
+
+            // Rule 7: the channels decide the item.
+            $to = $from;
+            if ($ok) {
+                $states = array_values($this->channelStates($itemId));
+                if (!in_array('pending', $states, true)) {
+                    if (in_array('posted', $states, true)) {
+                        $to = $family === 'post' ? 'posted' : 'done';
+                    } elseif ($states !== []) {
+                        $to = 'skipped';
+                    }
+                } elseif (in_array($from, self::CLOSED, true)) {
+                    $to = $family === 'post' ? 'ready' : 'in_progress';
+                }
+            }
+            if ($ok && $state !== $was) {
+                $action = ['posted' => 'channel_posted', 'skipped' => 'channel_skipped', 'pending' => 'channel_reset'][$state];
+                $this->planLog('item', $itemId, $action, [
+                    'title' => (string) $row['title'], 'channel' => (string) $ch['name'], 'channel_id' => $channelId, 'via' => $via,
+                ], $k, $p);
+            }
+            if ($ok && $to !== $from) {
+                $ok = $this->writeStatus($itemId, $from, $to);
+                if ($ok) {
+                    $this->planLog('item', $itemId, 'status', ['title' => (string) $row['title'], 'from' => $from, 'to' => $to, 'via' => $via], $k, $p);
+                }
+            }
+            if (!$ok || !$this->db->CommitTrans()) {
+                $this->db->RollbackTrans();
+                return $this->fail("The channel couldn't be marked. Please try again.");
+            }
+        } catch (Throwable $e) {
+            $this->db->RollbackTrans();
+            error_log('ImpPlanItem::markChannel: ' . $e->getMessage());
+            return $this->fail("The channel couldn't be marked. Please try again.");
+        }
+        $version = (int) $row['version'] + ($to !== $from ? 1 : 0);
+        return $this->ok(['ItemId' => $itemId, 'Version' => $version, 'ItemStatus' => $to, 'ChannelState' => $state]);
+    }
+
+    /** The label of a status key (§4.1); '' for an unknown key. */
+    public static function statusLabel(string $status): string
+    {
+        return [
+            'draft' => 'Draft',
+            'awaiting_ok' => 'Waiting for OK',
+            'ready' => 'Ready',
+            'scheduled' => 'Scheduled',
+            'posted' => 'Posted',
+            'todo' => 'To do',
+            'in_progress' => 'In progress',
+            'done' => 'Done',
+            'skipped' => 'Skipped',
+        ][$status] ?? '';
+    }
+
+    /** Why $from -> $to is refused for the row (rules 1–4, 6); null when allowed. */
+    private function transitionError(array $row, string $from, string $to, string $family, bool $unlock): ?string
+    {
+        $allowed = $family === 'post' ? self::POST_STATUSES : self::TASK_STATUSES;
+        if (!in_array($to, $allowed, true)) {
+            return $family === 'post' ? 'Choose a status for a post.' : 'Choose a status for this kind of work.';
+        }
+        if ($to === $from) {
+            return null;
+        }
+        if ($to === 'awaiting_ok') {
+            return 'Choose Ready; an officer gives the OK.';
+        }
+        if (in_array($from, self::LOCKED, true) && !$unlock) {
+            return 'This item is done. Choose Edit anyway to change it.';
+        }
+        if ($to === 'ready' && (string) $row['type'] === 'social') {
+            $itemId = (int) $row['imp_plan_item_id'];
+            $problems = self::readyProblems(
+                (string) $row['caption'],
+                $this->platformsOf(array_keys($this->channelStates($itemId))),
+                $this->usableImages($itemId),
+                (int) $row['image_elsewhere'] === 1
+            );
+            if ($problems !== []) {
+                return $problems[0];
+            }
+        }
+        if ($to === 'scheduled' && $from !== 'ready') {
+            return 'Mark it Ready first.';
+        }
+        return null;
+    }
+
+    /** Write $to over $from, bump the version; closed_at follows rule 8. */
+    private function writeStatus(int $itemId, string $from, string $to): bool
+    {
+        $wasClosed = in_array($from, self::CLOSED, true);
+        $isClosed = in_array($to, self::CLOSED, true);
+        $closed = '';
+        if ($isClosed && !$wasClosed) {
+            $closed = ', closed_at = UTC_TIMESTAMP()';
+        } elseif (!$isClosed && $wasClosed) {
+            $closed = ', closed_at = NULL';
+        }
+        return $this->exec(
+            'UPDATE ' . DB_PREFIX . 'imp_plan_item
+                SET status = :s, version = version + 1, updated_by = :u_by, updated_at = :u_at' . $closed . '
+              WHERE imp_plan_item_id = :id',
+            ['s' => $to, 'u_by' => $this->actor, 'u_at' => gmdate('Y-m-d H:i:s'), 'id' => $itemId]
+        );
+    }
+
+    /** The log's surface name: item | chip | list | kit | hub; anything else is item. */
+    private static function via(string $via): string
+    {
+        $via = trim($via);
+        return in_array($via, ['item', 'chip', 'list', 'kit', 'hub'], true) ? $via : 'item';
     }
 
     // -----------------------------------------------------------------------
