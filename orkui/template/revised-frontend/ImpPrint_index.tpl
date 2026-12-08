@@ -52,6 +52,15 @@
  * in the download sheet's done panel. The script enables them only while the
  * design is saved ("Save the design first." otherwise).
  *
+ * Publish to Downloads (Task 83, spec §7.6): when the Press Kit is shipped
+ * and open in this scope (the shell's Urls has 'press'), "Publish to
+ * Downloads" (#impp-publish) sits under Save and Download and the page loads
+ * imp-press-publish.js before the studio script. The script shows the row
+ * only when ImpShell.url('press') is not '', and enables the button only
+ * while the design is saved ("Save the design first." otherwise); the PDF it
+ * hands ImpPressPublish.open() is the home-mode PDF from the normal export
+ * path, so "Ready to print?" and the credit rule apply.
+ *
  * Print places library photos, so the no-minors line shows ($impShowRule).
  */
 $impShowRule = true;
@@ -79,6 +88,10 @@ $ppUpload = UIR . 'Imp/upload/' . $ppToken;
 // The Planner's handoff (Model_ImpPrint::print_plan): an array only when the
 // page was opened for a plan item this viewer can attach to.
 $ppPlan = is_array($PlanHandoff ?? null) ? $PlanHandoff : null;
+// The Press Kit's route in this scope, from the shell (ImpSuite::page Urls):
+// '' when it is not shipped or not open here.
+$ppShellUrls = is_array($ImpShell['Urls'] ?? null) ? $ImpShell['Urls'] : [];
+$ppPress = is_scalar($ppShellUrls['press'] ?? null) ? (string) $ppShellUrls['press'] : '';
 $ppTemplates = is_array($Templates ?? null) ? array_values(array_filter($Templates, 'is_array')) : [];
 // The words ImpPrintCore uses for products (PRODUCTS[].label).
 $ppProducts = [
@@ -368,6 +381,13 @@ $ppTools = [
                     <button type="button" class="imp-btn imp-btn-secondary" id="impp-download" disabled aria-expanded="false" aria-controls="impp-dl" data-tip="A print-ready PDF, or a 300 dpi PNG"><i class="fas fa-download" aria-hidden="true"></i><span>Download</span></button>
                     <p class="impp-save-status" id="impp-save-status" role="status" aria-live="polite"></p>
                     <button type="button" class="imp-btn imp-btn-secondary impp-matching" id="impp-matching" hidden data-tip="Opens Image Studio on this photo with this flyer's title, colors and look"><i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i><span>Make the matching post</span></button>
+<?php if ($ppPress !== ''): ?>
+                    <div class="impp-plan impp-publish" id="impp-publish-row" role="group" aria-label="Publish to Downloads" hidden>
+                        <button type="button" class="imp-btn imp-btn-secondary" id="impp-publish" disabled data-tip="Puts this design's PDF in your Press Kit, ready to download"><i class="fas fa-newspaper" aria-hidden="true"></i><span>Publish to Downloads</span></button>
+                        <p class="impp-save-status impp-plan-note" id="impp-publish-note">Save the design first.</p>
+                        <p class="impp-save-status impp-plan-done" id="impp-publish-done" role="status" aria-live="polite" hidden></p>
+                    </div>
+<?php endif; ?>
 <?php if ($ppPlan !== null): ?>
                     <div class="impp-plan" id="impp-plan" role="group" aria-label="Attach to plan">
                         <button type="button" class="imp-btn imp-btn-secondary" id="impp-plan-attach" disabled><i class="fas fa-paperclip" aria-hidden="true"></i><span>Attach to plan</span></button>
@@ -398,5 +418,8 @@ $ppTools = [
 <script src="<?= $ppH($ppJs('imp/imp-handoff.js')) ?>"></script>
 <?php if ($ppPlan !== null) : ?>
 <script src="<?= $ppH($ppJs('imp/imp-plan-link.js')) ?>"></script>
+<?php endif; ?>
+<?php if ($ppPress !== '') : /* the Press Kit is shipped and open here: its Publish to Downloads sheet */ ?>
+<script src="<?= $ppH($ppJs('imp/imp-press-publish.js')) ?>"></script>
 <?php endif; ?>
 <script src="<?= $ppH($ppJs('imp/imp-print-studio.js')) ?>"></script>

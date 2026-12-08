@@ -583,6 +583,7 @@
         redraw();
         if (!keepPanel) refreshPanel();
         planSync();
+        publishSync();
     }
     function setDoc(doc, record) {
         var next = PC.normalizeDoc(doc);
@@ -2066,6 +2067,7 @@
         els.save.disabled = saving;
         els.save.querySelector('span').textContent = S.design.id ? 'Save' : 'Save design';
         planSync();
+        publishSync();
     }
     function save(nameIn, asCopy) {
         if (saving) return Promise.reject(new Error('A save is already running.'));
@@ -2791,6 +2793,72 @@
                 });
             });
         });
+    }
+
+    // ---- Publish to Downloads (Print to Press Kit; spec §7.6, Task 83) ----
+    //
+    // Shown only when the Press Kit is open in this scope (ImpShell.url('press')
+    // is not '') and its sheet (ImpPressPublish, imp-press-publish.js) is on
+    // the page. Publish only what was saved: the button is disabled, with
+    // "Save the design first.", while the flyer has unsaved changes or has
+    // never been saved, and the sheet gets the saved design's id and rev (the
+    // server refuses any other rev). The PDF is made only when the person
+    // taps Publish in the sheet: the home-mode PDF from the normal export
+    // path (ImpPrintExport.prepare, so "Ready to print?" and the photo credit
+    // rule apply), refused if the flyer changed while the sheet was open.
+
+    var PUB_PDF_MAX = 8388608;   // ImpPressMedia::MAX_BYTES, the sheet's own limit
+    var PUB = {
+        row: $('impp-publish-row'), btn: $('impp-publish'), note: $('impp-publish-note'), done: $('impp-publish-done')
+    };
+    function pressUrl() {
+        if (!Shell || typeof Shell.url !== 'function') return '';
+        try { return String(Shell.url('press') || ''); } catch (e) { return ''; }
+    }
+    var publishOn = !!(PUB.row && PUB.btn && PUB.note && PUB.done && root.ImpPressPublish
+        && typeof root.ImpPressPublish.open === 'function' && pressUrl() !== '');
+
+    function publishSaved() {
+        if (!S.doc || !(S.design.id > 0) || !(S.design.rev > 0) || isDirty()) return false;
+        return !(Shell && typeof Shell.isDirty === 'function' && Shell.isDirty());
+    }
+    function publishSync() {
+        if (!publishOn) return;
+        var ok = publishSaved();
+        PUB.btn.disabled = !ok || saving;
+        PUB.note.hidden = ok;
+        if (!ok) PUB.done.hidden = true;
+    }
+    // The saved flyer's PDF, made only when the sheet asks for it.
+    function publishPdf() {
+        var savedJson = S.doc ? JSON.stringify(S.doc) : '';
+        if (!publishSaved()) return Promise.reject(new Error('Save the design first.'));
+        return exportFile({ format: 'pdf', mode: 'home', nup: false, maxBytes: PUB_PDF_MAX }).then(function (f) {
+            if (!S.doc || f.json !== savedJson || !publishSaved()) throw new Error('Save the design first.');
+            return f.blob;
+        });
+    }
+    function publishDone(r) {
+        var v = Number(r && r.version) || 1;
+        PUB.done.textContent = v > 1 ? 'Published as version ' + v + ' in the Press Kit.' : 'Published to the Press Kit.';
+        PUB.done.hidden = false;
+    }
+    if (PUB.row) PUB.row.hidden = !publishOn;
+    if (publishOn) {
+        PUB.btn.addEventListener('click', function () {
+            if (!publishSaved()) { publishSync(); return; }
+            PUB.done.hidden = true;
+            root.ImpPressPublish.open({
+                scope: SCOPE,
+                designId: root.ImpPrint.designId(),
+                rev: root.ImpPrint.rev(),
+                title: root.ImpPrint.title(),
+                photoIds: root.ImpPrint.photoIds(),
+                getPdf: publishPdf,
+                onDone: publishDone
+            });
+        });
+        publishSync();
     }
 
     // ---- "Make the matching post" (Print to Image Studio; spec §7.5, print-design §11.2) ----
