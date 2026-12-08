@@ -2,13 +2,13 @@
 
 /**
  * Model_Imp — thin snake_case facade over the IMP (Integrated Marketing
- * Platform) domain classes: ImpAccess, ImpTag, ImpMedia, ImpPhoto, ImpShare
- * and ImpTakedown. No domain logic: every method delegates (a few unwrap an
- * envelope or add two lib counts) after setting the acting user from the
+ * Platform) domain classes: ImpAccess, ImpTag, ImpMedia, ImpPhoto, ImpShare,
+ * ImpTakedown and ImpSuite (the suite shell). No domain logic: every method
+ * delegates (a few unwrap an envelope) after setting the acting user from the
  * session. This is the ONLY place under orkui/ that touches those classes.
  *
  * Names carry the class as a prefix (access_, tag_, media_, photo_, share_,
- * takedown_) because several classes share method names (request, queue,
+ * takedown_, suite_) because several classes share method names (request, queue,
  * decide, delete).
  */
 class Model_Imp extends Model
@@ -305,20 +305,132 @@ class Model_Imp extends Model
     }
 
     /**
-     * What waits in the scope's queues for the badge: ['Shares' => n,
-     * 'Takedowns' => n, 'Total' => n]. Zeros for anyone who may not review there.
+     * What waits on the scope's managers, for the badge: ImpSuite::pendingCounts()
+     * — ['Shares' => n, 'Takedowns' => n, 'Modules' => [key => n], 'Total' => n].
+     * Zeros for anyone who may not review there.
      */
     public function queue_counts(int $k, int $p): array
     {
-        $shares = $p === 0 ? $this->shares()->pendingCount($k) : 0;
-        $takedowns = $this->takedowns()->openCount($k, $p);
-        return ['Shares' => $shares, 'Takedowns' => $takedowns, 'Total' => $shares + $takedowns];
+        return $this->suite()->pendingCounts($k, $p);
     }
 
     /** @return list<string> */
     public function takedown_reasons(): array
     {
         return ImpTakedown::REASONS;
+    }
+
+    // -----------------------------------------------------------------------
+    // ImpSuite — the suite shell: header, hub, pending work, marks, hooks
+    // -----------------------------------------------------------------------
+
+    public function suite_page(array $scope, string $role, bool $isAdmin, string $module, string $page): array
+    {
+        return $this->suite()->page($scope, $role, $isAdmin, $module, $page);
+    }
+
+    /** Where Marketing opens for $uid: the first enabled scope's hub, else an access page; null for none. */
+    public function suite_landing_route(int $uid): ?string
+    {
+        return ImpSuite::landingRoute($this->access()->myScopes($uid));
+    }
+
+    /**
+     * $module's first page in the first enabled scope of $uid where the module
+     * opens for their role; null when there is none.
+     */
+    public function suite_module_route(string $module, int $uid): ?string
+    {
+        $m = ImpSuite::module($module);
+        if ($m === null || $m['pages'] === []) {
+            return null;
+        }
+        $first = reset($m['pages']);
+        $needsManager = !empty($m['manager']) || !empty($first['manager']) || !empty($first['admin']);
+        foreach ($this->access()->myScopes($uid) as $s) {
+            if (empty($s['enabled']) || ($needsManager && ($s['role'] ?? '') !== 'manager')) {
+                continue;
+            }
+            $route = ImpSuite::route($module, (string) $s['token']);
+            return $route === '' ? null : $route;
+        }
+        return null;
+    }
+
+    public function suite_shipped(string $module): bool
+    {
+        return ImpSuite::shipped($module);
+    }
+
+    public function suite_route(string $module, string $token, array $query = [], string $page = ''): string
+    {
+        return ImpSuite::route($module, $token, $query, $page);
+    }
+
+    public function suite_hub(int $k, int $p): array
+    {
+        return $this->suite()->hub($k, $p);
+    }
+
+    public function suite_needs_you(int $k, int $p): array
+    {
+        return $this->suite()->needsYou($k, $p);
+    }
+
+    public function suite_context(int $k, int $p, string $module, array $params): ?array
+    {
+        return $this->suite()->context($k, $p, $module, $params);
+    }
+
+    public function suite_mark_posted(int $k, int $p, int $itemId): array
+    {
+        return $this->suite()->markPosted($k, $p, $itemId);
+    }
+
+    public function suite_dismiss(int $k, int $p, string $what): array
+    {
+        return $this->suite()->dismiss($k, $p, $what);
+    }
+
+    public function suite_reports_seen(): array
+    {
+        return $this->suite()->setUserMark('reports_seen');
+    }
+
+    public function suite_team_review(int $k, int $p): array
+    {
+        return $this->suite()->teamReview($k, $p);
+    }
+
+    public function suite_team_reviewed(int $k, int $p): array
+    {
+        return $this->suite()->teamReviewed($k, $p);
+    }
+
+    public function suite_help_doc(string $key): ?array
+    {
+        return ImpSuite::helpDoc($key);
+    }
+
+    /** The member brand for the scope, or null (Brand not shipped, or it refused). */
+    public function suite_brand(int $k, int $p): ?array
+    {
+        return $this->suite()->brand($k, $p);
+    }
+
+    public function suite_profile_links(int $k, int $p, int $uid): array
+    {
+        return $this->suite()->profileLinks($k, $p, $uid);
+    }
+
+    public function suite_event_actions(int $eventId): array
+    {
+        return $this->suite()->eventActions($eventId);
+    }
+
+    public function suite_public_url(string $route): string
+    {
+        return ImpSuite::publicUrl($route);
     }
 
     // -----------------------------------------------------------------------
@@ -418,6 +530,13 @@ class Model_Imp extends Model
     private function takedowns(): ImpTakedown
     {
         $o = Ork3::$Lib->imptakedown;
+        $o->setActor($this->uid());
+        return $o;
+    }
+
+    private function suite(): ImpSuite
+    {
+        $o = Ork3::$Lib->impsuite;
         $o->setActor($this->uid());
         return $o;
     }

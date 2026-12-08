@@ -376,8 +376,478 @@ class ImpSuite
     }
 
     // -----------------------------------------------------------------------
+    // The header, in one call
+    // -----------------------------------------------------------------------
+
+    /**
+     * Everything the shell header needs. $scope is the gate's resolved scope
+     * (kingdom_id, park_id, name, token, enabled); $role the actor's role
+     * there. An unknown $moduleKey is treated as 'home'; an empty $pageKey as
+     * the module's first page.
+     */
+    public function page(array $scope, string $role, bool $isAdmin, string $moduleKey, string $pageKey): array
+    {
+        if (!isset(self::MODULES[$moduleKey]) || !self::shipped($moduleKey)) {
+            $moduleKey = 'home';
+        }
+        $k = (int) ($scope['kingdom_id'] ?? 0);
+        $p = (int) ($scope['park_id'] ?? 0);
+        $token = (string) ($scope['token'] ?? ImpAccess::scopeToken($k, $p));
+        $scope['token'] = $token;
+        $enabled = !empty($scope['enabled']);
+        $isManager = $role === 'manager';
+        $row = self::MODULES[$moduleKey];
+        $module = self::module($moduleKey);
+        if ($pageKey === '' && $module !== null && $module['pages'] !== []) {
+            $pageKey = (string) array_key_first($module['pages']);
+        }
+
+        $pending = $isManager ? $this->pendingCounts($k, $p) : null;
+        $counts = [];
+        if ($pending !== null) {
+            $counts['team'] = $pending['Total'];
+        }
+        if ($enabled) {
+            $counts['planner'] = (int) $this->ask('planner', 'suiteNavCount', [$k, $p], 0);
+        }
+        $nav = self::buildNav($scope, $role, $isAdmin, self::shippedKeys(), $counts, $moduleKey, $pageKey);
+
+        $help = self::helpKeyFor($moduleKey);
+        $doc = self::helpDoc($help);
+
+        return [
+            'Module' => ['key' => $moduleKey, 'label' => $row['label'], 'title' => $row['title'], 'icon' => $row['icon']],
+            'Page' => $pageKey,
+            'PageTitle' => $row['title'] . ' · Marketing',
+            'Nav' => $nav['Nav'],
+            'Subnav' => $nav['Subnav'],
+            'Scopes' => $this->switcher($scope, $role, $pending, $moduleKey, $pageKey),
+            'Pending' => $pending,
+            'HelpDoc' => $help,
+            'HelpTitle' => $doc !== null ? $doc['title'] : 'How Marketing works',
+            'HelpRelease' => $doc !== null ? (bool) $doc['release'] : true,
+            'ShowRule' => (bool) $row['photos'],
+            'Urls' => array_column($nav['Nav'], 'route', 'key'),
+        ];
+    }
+
+    /**
+     * The "Working for" rows: the actor's scopes plus the scope in view (an
+     * admin reaching it by URL), each with its switch route and waiting count
+     * (-1 = not counted: a member scope, a disabled one, or past the cap).
+     */
+    private function switcher(array $scope, string $role, ?array $pending, string $moduleKey, string $pageKey): array
+    {
+        $token = (string) $scope['token'];
+        $list = Ork3::$Lib->impaccess->myScopes($this->actor);
+        $seen = false;
+        foreach ($list as $s) {
+            if ((string) $s['token'] === $token) {
+                $seen = true;
+                break;
+            }
+        }
+        if (!$seen) {
+            $list[] = [
+                'kingdom_id' => (int) ($scope['kingdom_id'] ?? 0),
+                'park_id' => (int) ($scope['park_id'] ?? 0),
+                'name' => (string) ($scope['name'] ?? ''),
+                'token' => $token,
+                'role' => $role,
+                'enabled' => !empty($scope['enabled']),
+            ];
+        }
+        $counted = 0;
+        $out = [];
+        foreach ($list as $s) {
+            $current = (string) $s['token'] === $token;
+            if ($current) {
+                $s['role'] = $role;
+            }
+            $manager = (string) $s['role'] === 'manager';
+            $on = !empty($s['enabled']);
+            $waiting = -1;
+            if ($current) {
+                $waiting = ($pending !== null && $on) ? (int) $pending['Total'] : -1;
+            } elseif ($manager && $on && $counted < self::SWITCHER_COUNT_CAP) {
+                $counted++;
+                $waiting = (int) $this->pendingCounts((int) $s['kingdom_id'], (int) $s['park_id'])['Total'];
+            }
+            $out[] = [
+                'token' => (string) $s['token'],
+                'name' => (string) $s['name'],
+                'role' => (string) $s['role'],
+                'enabled' => $on,
+                'current' => $current,
+                'waiting' => $waiting,
+                'route' => self::switchRoute($moduleKey, $pageKey, $s),
+            ];
+        }
+        return $out;
+    }
+
+    // -----------------------------------------------------------------------
+    // Pending work: the one count behind every badge, and Needs you
+    // -----------------------------------------------------------------------
+
+    /**
+     * ['Shares', 'Takedowns', 'Modules' => [key => n (non-zero only)], 'Total'].
+     * All zeros unless the actor manages [k, p].
+     */
+    public function pendingCounts(int $k, int $p): array
+    {
+        $zero = ['Shares' => 0, 'Takedowns' => 0, 'Modules' => [], 'Total' => 0];
+        if ($k < 0 || $p < 0 || !$this->access()->isManager($this->actor, $k, $p)) {
+            return $zero;
+        }
+        $shares = 0;
+        if ($p === 0) {
+            $share = Ork3::$Lib->impshare;
+            $share->setActor($this->actor);
+            $shares = (int) $share->pendingCount($k);
+        }
+        $takedown = Ork3::$Lib->imptakedown;
+        $takedown->setActor($this->actor);
+        $takedowns = (int) $takedown->openCount($k, $p);
+        $modules = [];
+        foreach ($this->providerKeys() as $key) {
+            $n = $this->ask($key, 'suitePendingCount', [$k, $p], 0);
+            $n = is_numeric($n) ? (int) $n : 0;
+            if ($n > 0) {
+                $modules[$key] = $n;
+            }
+        }
+        return [
+            'Shares' => $shares,
+            'Takedowns' => $takedowns,
+            'Modules' => $modules,
+            'Total' => $shares + $takedowns + array_sum($modules),
+        ];
+    }
+
+    /**
+     * What waits on the managers of [k, p]: takedown reports, share requests
+     * and provider items, urgent first, then oldest. Status 3 unless the actor
+     * manages [k, p]. Total is pendingCounts()['Total'].
+     */
+    public function needsYou(int $k, int $p, int $limit = 20): array
+    {
+        if ($k < 0 || $p < 0 || !$this->access()->isManager($this->actor, $k, $p)) {
+            return $this->denied();
+        }
+        $limit = max(1, $limit);
+        $token = ImpAccess::scopeToken($k, $p);
+        $items = [];
+
+        $takedown = Ork3::$Lib->imptakedown;
+        $takedown->setActor($this->actor);
+        $q = $takedown->queue($k, $p);
+        foreach ((int) ($q['Status'] ?? 1) === 0 ? $q['Takedowns'] : [] as $t) {
+            $urgent = in_array((string) $t['Reason'], ImpTakedown::HIDE_REASONS, true) && (string) $t['PhotoStatus'] === 'hidden';
+            $items[] = [
+                'Kind' => 'takedown',
+                'Id' => (int) $t['TakedownId'],
+                'What' => 'Takedown report: “' . $t['Title'] . '”',
+                'Why' => self::REASON_LABELS[(string) $t['Reason']] ?? '',
+                'Who' => !empty($t['FiledByHidden']) ? '' : (string) $t['FiledBy'],
+                'Since' => (string) $t['FiledAt'],
+                'Urgent' => $urgent,
+                'UrgentLabel' => $urgent ? 'Hiding this photo everywhere' : '',
+                'Route' => self::route('team', $token, ['report' => (int) $t['TakedownId']], 'approvals'),
+            ];
+        }
+
+        if ($p === 0) {
+            $share = Ork3::$Lib->impshare;
+            $share->setActor($this->actor);
+            $q = $share->queue($k);
+            foreach ((int) ($q['Status'] ?? 1) === 0 ? $q['Shares'] : [] as $s) {
+                $items[] = [
+                    'Kind' => 'share',
+                    'Id' => (int) $s['ShareId'],
+                    'What' => 'Share request: “' . $s['Title'] . '” from ' . $s['From'],
+                    'Why' => '',
+                    'Who' => (string) $s['RequestedBy'],
+                    'Since' => (string) $s['RequestedAt'],
+                    'Urgent' => false,
+                    'UrgentLabel' => '',
+                    'Route' => self::route('team', $token, ['share' => (int) $s['ShareId']], 'approvals'),
+                ];
+            }
+        }
+
+        foreach ($this->providerKeys() as $key) {
+            $rows = $this->ask($key, 'suitePendingItems', [$k, $p, $limit], []);
+            if (!is_array($rows)) {
+                continue;
+            }
+            foreach ($rows as $r) {
+                if (is_array($r)) {
+                    $items[] = self::providerItem($key, $r);
+                }
+            }
+        }
+
+        $now = $this->dbNow();
+        foreach ($items as &$it) {
+            $it['Waited'] = self::waited($it['Since'], $now);
+        }
+        unset($it);
+        usort($items, static fn (array $a, array $b): int => [!$a['Urgent'], $a['Since']] <=> [!$b['Urgent'], $b['Since']]);
+        $items = array_slice($items, 0, $limit);
+
+        $counts = $this->pendingCounts($k, $p);
+        return $this->ok([
+            'Items' => $items,
+            'Total' => $counts['Total'],
+            'More' => max(0, $counts['Total'] - count($items)),
+            'Counts' => $counts,
+        ]);
+    }
+
+    /** A provider's Needs-you row, shape-checked: missing keys default, Kind is the module key. */
+    private static function providerItem(string $key, array $r): array
+    {
+        $str = static fn ($v): string => is_scalar($v) ? (string) $v : '';
+        return [
+            'Kind' => $key,
+            'Id' => is_numeric($r['Id'] ?? null) ? (int) $r['Id'] : 0,
+            'What' => $str($r['What'] ?? ''),
+            'Why' => $str($r['Why'] ?? ''),
+            'Who' => $str($r['Who'] ?? ''),
+            'Since' => $str($r['Since'] ?? ''),
+            'Urgent' => !empty($r['Urgent']),
+            'UrgentLabel' => $str($r['UrgentLabel'] ?? ''),
+            'Route' => $str($r['Route'] ?? ''),
+        ];
+    }
+
+    // -----------------------------------------------------------------------
+    // Marks
+    // -----------------------------------------------------------------------
+
+    /** The actor's own mark (USER_MARKS). Status 1 for an unknown mark or no actor. */
+    public function setUserMark(string $mark): array
+    {
+        if (!in_array($mark, self::USER_MARKS, true)) {
+            return $this->fail('Unknown mark.');
+        }
+        if ($this->actor <= 0) {
+            return $this->fail('Sign in first.');
+        }
+        $ok = $this->exec(
+            'INSERT INTO ' . DB_PREFIX . 'imp_user_mark (mundane_id, mark, marked_at)
+             VALUES (:uid, :mark, NOW())
+             ON DUPLICATE KEY UPDATE marked_at = NOW()',
+            ['uid' => $this->actor, 'mark' => $mark]
+        );
+        return $ok ? $this->ok() : $this->fail('Could not save that.');
+    }
+
+    /**
+     * The actor's mark on [k, p] (SCOPE_MARKS). Needs a role there while the
+     * scope is on; 'team_reviewed' needs a manager. Status 1 for an unknown mark.
+     */
+    public function setScopeMark(int $k, int $p, string $mark, string $detail = ''): array
+    {
+        if (!in_array($mark, self::SCOPE_MARKS, true)) {
+            return $this->fail('Unknown mark.');
+        }
+        $need = $mark === 'team_reviewed' ? ImpAccess::NEED_MANAGE : ImpAccess::NEED_VIEW;
+        $gate = $this->access()->checkScopeAt($this->actor, $k, $p, $need);
+        if ((int) $gate['Status'] !== 0) {
+            return ['Status' => (int) $gate['Status'], 'Error' => (string) $gate['Error']];
+        }
+        $ok = $this->exec(
+            'INSERT INTO ' . DB_PREFIX . 'imp_scope_mark (kingdom_id, park_id, mundane_id, mark, detail, marked_at)
+             VALUES (:k, :p, :uid, :mark, :detail, NOW())
+             ON DUPLICATE KEY UPDATE marked_at = NOW(), detail = :detail',
+            ['k' => $k, 'p' => $p, 'uid' => $this->actor, 'mark' => $mark, 'detail' => mb_substr($detail, 0, 64)]
+        );
+        return $ok ? $this->ok() : $this->fail('Could not save that.');
+    }
+
+    /** 'checklist' closes the first-run checklist for [k, p]; 'reports' acknowledges My-report outcomes. */
+    public function dismiss(int $k, int $p, string $what): array
+    {
+        return match ($what) {
+            'checklist' => $this->setScopeMark($k, $p, 'checklist_dismissed'),
+            'reports' => $this->setUserMark('reports_seen'),
+            default => $this->fail('Unknown item.'),
+        };
+    }
+
+    /** When the actor set $mark ('Y-m-d H:i:s'); '' when unset. */
+    public function userMarkAt(string $mark): string
+    {
+        if ($this->actor <= 0 || !in_array($mark, self::USER_MARKS, true)) {
+            return '';
+        }
+        $r = $this->row(
+            'SELECT marked_at FROM ' . DB_PREFIX . 'imp_user_mark WHERE mundane_id = :uid AND mark = :mark',
+            ['uid' => $this->actor, 'mark' => $mark]
+        );
+        return $r === null ? '' : (string) $r['marked_at'];
+    }
+
+    /** Did the actor set $mark on [k, p]? */
+    public function hasScopeMark(int $k, int $p, string $mark): bool
+    {
+        if ($this->actor <= 0 || !in_array($mark, self::SCOPE_MARKS, true)) {
+            return false;
+        }
+        return $this->row(
+            'SELECT 1 AS hit FROM ' . DB_PREFIX . 'imp_scope_mark
+              WHERE kingdom_id = :k AND park_id = :p AND mundane_id = :uid AND mark = :mark',
+            ['k' => $k, 'p' => $p, 'uid' => $this->actor, 'mark' => $mark]
+        ) !== null;
+    }
+
+    // -----------------------------------------------------------------------
+    // Team review
+    // -----------------------------------------------------------------------
+
+    /**
+     * Is the scope's member list due a look? 'officers_changed' when someone
+     * was granted by a person who no longer manages the scope and the last
+     * review saw a different stale set; else 'six_months' when the last review
+     * (or the oldest grant, never reviewed) is older than TEAM_REVIEW_DAYS.
+     * Status 3 unless the actor manages [k, p].
+     */
+    public function teamReview(int $k, int $p): array
+    {
+        if ($k < 0 || $p < 0 || !$this->access()->isManager($this->actor, $k, $p)) {
+            return $this->denied();
+        }
+        $state = $this->teamState($k, $p);
+        $px = DB_PREFIX;
+        $last = $this->row(
+            "SELECT detail, marked_at FROM {$px}imp_scope_mark
+              WHERE kingdom_id = :k AND park_id = :p AND mark = 'team_reviewed'
+              ORDER BY marked_at DESC LIMIT 1",
+            ['k' => $k, 'p' => $p]
+        );
+        $reason = '';
+        if ($state['Stale'] !== [] && ($last === null || (string) $last['detail'] !== $state['Sig'])) {
+            $reason = 'officers_changed';
+        } elseif ($state['Members'] > 0) {
+            $since = $last !== null ? (string) $last['marked_at'] : $state['Oldest'];
+            $cut = $this->row('SELECT DATE_SUB(NOW(), INTERVAL ' . self::TEAM_REVIEW_DAYS . ' DAY) AS cutoff');
+            if ($since !== '' && $cut !== null && $since < (string) $cut['cutoff']) {
+                $reason = 'six_months';
+            }
+        }
+        return $this->ok([
+            'Due' => $reason !== '',
+            'Reason' => $reason,
+            'Stale' => $state['Stale'],
+            'Members' => $state['Members'],
+            'Route' => self::route('team', ImpAccess::scopeToken($k, $p), ['review' => 1], 'team'),
+        ]);
+    }
+
+    /** The actor confirms the member list: a team_reviewed mark carrying the stale-set signature. */
+    public function teamReviewed(int $k, int $p): array
+    {
+        if ($k < 0 || $p < 0 || !$this->access()->isManager($this->actor, $k, $p)) {
+            return $this->denied();
+        }
+        $sig = $this->teamState($k, $p)['Sig'];
+        $r = $this->setScopeMark($k, $p, 'team_reviewed', $sig);
+        if ((int) $r['Status'] !== 0) {
+            return $r;
+        }
+        $this->audit('teamReviewed', ['kingdom_id' => $k, 'park_id' => $p], 'imp_scope_mark', $p > 0 ? $p : $k, null, ['detail' => $sig]);
+        return $this->teamReview($k, $p);
+    }
+
+    /** Stale rows, their signature, the member count and the oldest grant time for [k, p]. */
+    private function teamState(int $k, int $p): array
+    {
+        $px = DB_PREFIX;
+        $rows = $this->rows(
+            "SELECT im.mundane_id, im.granted_by, im.granted_at, COALESCE(m.persona, '') AS persona,
+                    COALESCE(g.persona, '') AS granted_by_persona
+               FROM {$px}imp_member im
+               LEFT JOIN {$px}mundane m ON m.mundane_id = im.mundane_id
+               LEFT JOIN {$px}mundane g ON g.mundane_id = im.granted_by
+              WHERE im.kingdom_id = :k AND im.park_id = :p
+              ORDER BY im.mundane_id",
+            ['k' => $k, 'p' => $p]
+        );
+        $access = $this->access();
+        $managing = [];
+        $stale = [];
+        $oldest = '';
+        foreach ($rows as $r) {
+            $at = (string) $r['granted_at'];
+            if ($oldest === '' || ($at !== '' && $at < $oldest)) {
+                $oldest = $at;
+            }
+            $by = (int) $r['granted_by'];
+            if ($by <= 0) {
+                continue;
+            }
+            if (!isset($managing[$by])) {
+                $managing[$by] = $access->isManager($by, $k, $p);
+            }
+            if (!$managing[$by]) {
+                $stale[] = [
+                    'mundane_id' => (int) $r['mundane_id'],
+                    'persona' => (string) $r['persona'],
+                    'granted_by_persona' => (string) $r['granted_by_persona'],
+                    'granted_at' => $at,
+                ];
+            }
+        }
+        $ids = array_column($stale, 'mundane_id');
+        sort($ids);
+        return [
+            'Stale' => $stale,
+            'Sig' => $ids === [] ? '' : substr(sha1(implode(',', $ids)), 0, 16),
+            'Members' => count($rows),
+            'Oldest' => $oldest,
+        ];
+    }
+
+    // -----------------------------------------------------------------------
+    // Brand
+    // -----------------------------------------------------------------------
+
+    /** The member brand for [k, p] (Brand's resolve() unwrapped); null when Brand is absent or refuses. */
+    public function brand(int $k, int $p): ?array
+    {
+        $r = $this->ask('brand', 'resolve', [$k, $p, 'member'], null);
+        if (!is_array($r) || (int) ($r['Status'] ?? 1) !== 0) {
+            return null;
+        }
+        return is_array($r['Brand'] ?? null) ? $r['Brand'] : null;
+    }
+
+    // -----------------------------------------------------------------------
     // Internals
     // -----------------------------------------------------------------------
+
+    /** The shared ImpAccess, acting as this actor. */
+    private function access(): ImpAccess
+    {
+        $a = Ork3::$Lib->impaccess;
+        $a->setActor($this->actor);
+        return $a;
+    }
+
+    /** @return list<string> shipped provider (non-built-in) module keys, in display order */
+    private function providerKeys(): array
+    {
+        return array_values(array_filter(self::shippedKeys(), static fn (string $k): bool => self::MODULES[$k]['provider'] !== ''));
+    }
+
+    /** The database clock, so waits compare against the same clock that stamped them. */
+    private function dbNow(): string
+    {
+        $r = $this->row('SELECT NOW() AS now');
+        return $r === null ? date('Y-m-d H:i:s') : (string) $r['now'];
+    }
 
     /** A provider module's raw pages: SUITE_PAGES, else one 'main' page at Imp/<key>. */
     private static function providerPages(string $key, array $row): array
