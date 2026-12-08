@@ -26,6 +26,20 @@ class ImpPress
 {
     use ImpDb;
 
+    /**
+     * Press Kit is live in the suite (ImpSuite::shipped('press')): the team
+     * view ('kit') and the Players downloads ('downloads') in the sub-nav, and
+     * the item editor as the hidden 'edit' page. Other modules (the hub, the
+     * Planner) reach the editor only through ImpSuite::route('press', $token,
+     * $query, 'edit'); it is never listed in the nav, the sub-nav or Urls.
+     */
+    public const SUITE_MODULE = 'press';
+    public const SUITE_PAGES = [
+        'kit' => ['label' => 'Kit', 'icon' => 'fa-newspaper', 'route' => 'ImpPress/index'],
+        'downloads' => ['label' => 'Downloads', 'icon' => 'fa-download', 'route' => 'ImpPress/downloads'],
+        'edit' => ['label' => 'Edit', 'icon' => 'fa-pen', 'route' => 'ImpPress/edit', 'nav' => false],
+    ];
+
     public const TYPES = ['factsheet', 'release', 'statement', 'photo', 'document', 'graphic'];
     public const TEXT_TYPES = ['factsheet', 'release', 'statement'];
     public const SINGLETONS = ['factsheet'];
@@ -1667,7 +1681,8 @@ class ImpPress
                 'Deleted' => $deleted,
                 'Current' => $n === (int) $row['current_version'],
                 'Downloads' => $counts[$n] ?? ['Total' => 0, 'Public' => 0, 'Signed' => 0],
-                'Url' => $deleted ? '' : 'ImpPress/file/' . $itemId . '&v=' . $n,
+                // {itemId}.v{n}: Controller_ImpPress::FILE_ARG (a '&v=' query never reaches the version).
+                'Url' => $deleted ? '' : 'ImpPress/file/' . $itemId . '.v' . $n,
             ];
         }
         return $out;
