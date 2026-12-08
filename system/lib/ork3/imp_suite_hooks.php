@@ -13,8 +13,12 @@
  */
 trait ImpSuiteHooks
 {
-    /** Profile-link keys a provider may answer (Plan Ruling P17). */
-    private const PROFILE_LINK_KEYS = ['press', 'downloads', 'brand'];
+    /**
+     * Profile-link keys a provider may answer (Plan Ruling P17). A static
+     * property, not a constant: production runs PHP 8.1, where traits
+     * cannot declare constants.
+     */
+    private static array $profileLinkKeys = ['press', 'downloads', 'brand'];
 
     /**
      * A library photo changed status (hidden, removed, active); tell every
@@ -93,7 +97,7 @@ trait ImpSuiteHooks
                         break;
                     }
                 }
-                if (!$keep || !in_array((string) $row['Key'], self::PROFILE_LINK_KEYS, true)) {
+                if (!$keep || !in_array((string) $row['Key'], self::$profileLinkKeys, true)) {
                     continue;
                 }
                 $out[] = [
