@@ -30,6 +30,16 @@
  * the two Share switches (#imp-brand-public-on "Share our brand page",
  * #imp-brand-public-listed "Show a Brand link on our profile") and
  * imp-brand-edit.js, loaded last. Members get none of these.
+ *
+ * Managers also get the Changes section (S8, #imp-brand-changes, after
+ * Share): a toggle (#imp-brand-changes-btn) over a hidden panel holding the
+ * empty DataTable #imp-brand-log (When, Who, What, Before, After), which
+ * imp-brand-edit.js fills from ImpBrandAjax/log the first time it opens;
+ * DataTables is loaded for managers only. Amtgard-scope managers (S7) also
+ * get <template id="imp-brand-starter-tpl">: ImpBrand::STARTER_RULES as hint
+ * rows, each with an "Add this rule" button (data-starter-add = its index in
+ * ImpBrandPage.starterRules), which the script places under Do and don't.
+ * (Controller_ImpBrand::index passes $BrandStarterRules at Amtgard only.)
  */
 $impShowRule = false;   // Brand never places a photo: no no-minors line here.
 include __DIR__ . '/Imp_header.tpl';
@@ -65,6 +75,16 @@ $bpDraft = $bpRole === 'manager' && is_array($BrandAboutDraft ?? null)
     ? ['base' => (string) ($BrandAboutDraft['base'] ?? ''), 'loaner' => (string) ($BrandAboutDraft['loaner'] ?? '')]
     : null;
 
+// S7: starter rules, {kind: do|dont, text}. The controller hands them over for Amtgard-scope managers only.
+$bpStarters = [];
+if ($bpIsManager && is_array($BrandStarterRules ?? null)) {
+    foreach (array_values($BrandStarterRules) as $bpRule) {
+        if (is_array($bpRule) && is_scalar($bpRule['text'] ?? null) && trim((string) $bpRule['text']) !== '') {
+            $bpStarters[] = ['kind' => ($bpRule['kind'] ?? '') === 'dont' ? 'dont' : 'do', 'text' => (string) $bpRule['text']];
+        }
+    }
+}
+
 $bpConfig = [
     'audience' => 'member',
     'uir' => UIR,
@@ -75,7 +95,7 @@ $bpConfig = [
     'own' => $bpRole === 'manager' && is_array($BrandOwn ?? null) ? $BrandOwn : null,
     'qr' => $bpQr,
     'aboutDraft' => $bpDraft,
-    'starterRules' => $bpRole === 'manager' && is_array($BrandStarterRules ?? null) ? array_values($BrandStarterRules) : [],
+    'starterRules' => $bpStarters,
     'pressUrl' => $bpPress,
     'profileUrl' => $bpProfile,
 ];
@@ -99,6 +119,9 @@ if ($bpIsManager) {
 }
 $bpLevelWord = $bpP > 0 ? 'park' : ($bpK > 0 ? 'kingdom' : 'group');
 ?>
+<?php if ($bpIsManager): ?>
+<link rel="stylesheet" href="https://cdn.datatables.net/1.13.8/css/jquery.dataTables.min.css">
+<?php endif; ?>
 <?php if (!is_array($ImpBrand ?? null) && $bpBrand !== null): ?>
 <link rel="stylesheet" href="<?= $bpH($bpCss('revised-frontend/style/imp-brand.css')) ?>">
 <script>window.ImpBrand = <?= (json_encode($bpBrand, $bpFlags) ?: 'null') ?>;</script>
@@ -161,6 +184,24 @@ $bpLevelWord = $bpP > 0 ? 'park' : ($bpK > 0 ? 'kingdom' : 'group');
                 </div>
             </div>
         </template>
+<?php if ($bpStarters !== []): ?>
+
+        <template id="imp-brand-starter-tpl">
+            <div class="imp-brand-starter" data-starter="root" role="group" aria-labelledby="imp-brand-starter-h">
+                <h4 class="imp-brand-starter-h" id="imp-brand-starter-h"><i class="fas fa-lightbulb" aria-hidden="true"></i>Starter rules</h4>
+                <p class="imp-brand-starter-lede">Suggestions for Amtgard-wide guidance. Nothing is added until you choose it.</p>
+                <ul class="imp-brand-starter-list">
+<?php foreach ($bpStarters as $bpI => $bpRule): ?>
+                    <li class="imp-brand-starter-row is-<?= $bpH($bpRule['kind']) ?>" data-starter-row="<?= (int) $bpI ?>">
+                        <span class="imp-brand-starter-kind"><i class="fas <?= $bpRule['kind'] === 'dont' ? 'fa-xmark' : 'fa-check' ?>" aria-hidden="true"></i><?= $bpRule['kind'] === 'dont' ? 'Don’t' : 'Do' ?></span>
+                        <span class="imp-brand-starter-text"><?= $bpH($bpRule['text']) ?></span>
+                        <button type="button" class="imp-btn imp-btn-secondary imp-brand-starter-add" data-starter-add="<?= (int) $bpI ?>"><i class="fas fa-plus" aria-hidden="true"></i><span>Add this rule</span></button>
+                    </li>
+<?php endforeach; ?>
+                </ul>
+            </div>
+        </template>
+<?php endif; ?>
 <?php endif; ?>
 
         <div class="imp-brand-guide" id="imp-brand-root" data-audience="member">
@@ -214,6 +255,33 @@ $bpLevelWord = $bpP > 0 ? 'park' : ($bpK > 0 ? 'kingdom' : 'group');
                 <div class="imp-brand-sec-body"></div>
             </section>
 
+<?php if ($bpIsManager): ?>
+            <section class="imp-brand-sec imp-brand-changes" id="imp-brand-changes" data-brand-sec="changes" aria-labelledby="imp-brand-h-changes">
+                <div class="imp-brand-sec-head">
+                    <h2 id="imp-brand-h-changes"><i class="fas fa-clock-rotate-left" aria-hidden="true"></i>Changes</h2>
+                    <p>The last 50 changes to this brand: who made them, and what it was before and after. Managers only.</p>
+                </div>
+                <button type="button" class="imp-btn imp-btn-secondary imp-brand-changes-btn" id="imp-brand-changes-btn" aria-expanded="false" aria-controls="imp-brand-changes-panel"><i class="fas fa-chevron-down" aria-hidden="true"></i><span>Show changes</span></button>
+                <div class="imp-brand-changes-panel" id="imp-brand-changes-panel" hidden>
+                    <p class="imp-brand-changes-msg" id="imp-brand-changes-msg" role="status"></p>
+                    <div class="rp-table-area imp-table-area imp-brand-log-area">
+                        <table class="display imp-dt imp-brand-log" id="imp-brand-log">
+                            <thead>
+                                <tr>
+                                    <th class="imp-brand-log-when">When</th>
+                                    <th>Who</th>
+                                    <th>What</th>
+                                    <th class="imp-brand-log-val">Before</th>
+                                    <th class="imp-brand-log-val">After</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+<?php endif; ?>
+
             <footer class="imp-brand-foot" data-brand-sec="foot"></footer>
         </div>
     </div>
@@ -228,5 +296,6 @@ $bpLevelWord = $bpP > 0 ? 'park' : ($bpK > 0 ? 'kingdom' : 'group');
 <script src="<?= $bpH($bpJs('imp/imp-brand-view.js')) ?>"></script>
 <script src="<?= $bpH($bpJs('imp/imp-brand-kit.js')) ?>"></script>
 <?php if ($bpIsManager): ?>
+<script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
 <script src="<?= $bpH($bpJs('imp/imp-brand-edit.js')) ?>"></script>
 <?php endif; ?>

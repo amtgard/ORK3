@@ -194,3 +194,111 @@ test('isText marks the elements whose value posts as plain text', () => {
   ['short_name', 'font_title', 'font_body', 'font_note', 'website'].forEach((k) => assert.equal(E.isText(k), true, k));
   ['palette', 'fill', 'hashtags', 'about', 'voice', 'rules', 'primary_mark'].forEach((k) => assert.equal(E.isText(k), false, k));
 });
+
+// ---- S8: the change list ------------------------------------------------------
+
+test('logRows formats the date for people and keeps before and after as text', () => {
+  const r = E.logRows([{ at: '2026-12-07 14:05:00', persona: 'Sir Example', element: 'palette', summary: 'Colors changed', before: '[]', after: '[{"hex":"#5e2d79"}]' }])[0];
+  assert.equal(r.when, 'Dec 7, 2026, 2:05 PM');
+  assert.equal(r.what, 'Colors changed');
+  assert.equal(r.who, 'Sir Example');
+  assert.equal(typeof r.before, 'string');
+  assert.equal(typeof r.after, 'string');
+  assert.equal(r.before, 'None');
+  assert.equal(r.after, '#5E2D79');
+  assert.equal(r.at, '2026-12-07 14:05:00', 'the raw time stays for sorting');
+});
+
+test('logRows: midnight and noon, unknown people, a missing summary names the element', () => {
+  const rows = E.logRows([
+    { at: '2026-01-02 00:00:00', persona: '', element: 'font_title', summary: '', before: 'null', after: '"cinzel"' },
+    { at: '2026-06-30 12:30:59', persona: 'Lady Y', element: 'rules', summary: 'Rules changed', before: '', after: '' }
+  ]);
+  assert.equal(rows[0].when, 'Jan 2, 2026, 12:00 AM');
+  assert.equal(rows[0].who, 'Someone');
+  assert.equal(rows[0].what, 'Title font');
+  assert.equal(rows[0].before, '');
+  assert.equal(rows[0].after, 'cinzel');
+  assert.equal(rows[1].when, 'Jun 30, 2026, 12:30 PM');
+  assert.equal(rows[1].after, '');
+  assert.deepEqual(E.logRows(null), []);
+  assert.equal(E.logRows([{ at: 'yesterday' }])[0].when, 'yesterday');
+});
+
+test('logValue reads the logged JSON as plain words', () => {
+  assert.equal(E.logValue('[{"name":"Royal Purple","hex":"#5e2d79","role":"primary"},{"name":"Gold","hex":"#c9a227"}]'),
+    'Royal Purple #5E2D79; Gold #C9A227');
+  assert.equal(E.logValue('[{"tag":"Amtgard","required":true}]'), '#Amtgard');
+  assert.equal(E.logValue('[{"platform":"instagram","handle":"ambient","url":""}]'), 'instagram @ambient');
+  assert.equal(E.logValue('[{"kind":"dont","text":"No boffers."},{"kind":"do","text":"Say when."}]'), 'Don’t: No boffers.; Do: Say when.');
+  assert.equal(E.logValue('{"one":"A park.","short":"","long":""}'), 'one: A park.');
+  assert.equal(E.logValue('{"mode":"solid","c1":"c1","c2":"","dir":"across"}'), 'mode: solid, c1: c1, dir: across');
+  assert.equal(E.logValue('{"words":["bold","warm"],"notes":[]}'), 'words: bold, warm');
+  assert.equal(E.logValue('true'), 'Yes');
+  assert.equal(E.logValue('not json'), 'not json');
+  assert.equal(E.logValue('"' + 'x'.repeat(400) + '"').length, 300);
+  assert.ok(E.logValue('"' + 'x'.repeat(400) + '"').endsWith('…'));
+});
+
+// ---- S4: the one-color maker --------------------------------------------------
+
+test('monoCut: more detail keeps more of the mark, within the byte range', () => {
+  assert.equal(E.MONO_DETAIL, 50);
+  const lo = E.monoCut(1), mid = E.monoCut(50), hi = E.monoCut(100);
+  assert.ok(lo < mid && mid < hi);
+  assert.ok(lo >= 1 && hi <= 255);
+  assert.equal(E.monoCut(0), lo, 'clamped to 1');
+  assert.equal(E.monoCut(500), hi, 'clamped to 100');
+  assert.equal(E.monoCut('nope'), mid, 'not a number: the default detail');
+});
+
+test('inkShare is the share of opaque pixels; zero means nothing would print', () => {
+  const data = new Uint8ClampedArray([0, 0, 0, 255, 0, 0, 0, 0, 0, 0, 0, 255, 0, 0, 0, 0]);
+  assert.equal(E.inkShare(data), 0.5);
+  assert.equal(E.inkShare(new Uint8ClampedArray(8)), 0);
+  assert.equal(E.inkShare([]), 0);
+});
+
+test('canMakeMono: a mark with a full-color picture and no one-color version', () => {
+  assert.equal(E.canMakeMono({ versions: { full: { url: '/f.png' }, mono: null } }), true);
+  assert.equal(E.canMakeMono({ versions: { full: { master: '/f.png' } } }), true);
+  assert.equal(E.canMakeMono({ versions: { full: { url: '/f.png' }, mono: { url: '/m.png' } } }), false);
+  assert.equal(E.canMakeMono({ versions: { full: null } }), false);
+  assert.equal(E.canMakeMono(null), false);
+  assert.equal(E.monoSource({ versions: { full: { url: '/d.png', master: '/m.png' } } }), '/m.png');
+  assert.equal(E.monoSource({ versions: { full: { url: '/d.png' } } }), '/d.png');
+});
+
+// ---- S7: starter rules ------------------------------------------------------
+
+const STARTERS = [
+  { kind: 'do', text: 'Write for newcomers: say "fighting practice", not "park day".' },
+  { kind: 'dont', text: "Don't use rank or award abbreviations without spelling them out once." }
+];
+
+test('starterPending hides the starter rules the group already has (case and spaces ignored)', () => {
+  const own = [{ kind: 'do', text: '  write for newcomers: say "fighting practice", not "park day". ' }];
+  assert.deepEqual(E.starterPending(STARTERS, own), [false, true]);
+  assert.deepEqual(E.starterPending(STARTERS, []), [true, true]);
+  assert.deepEqual(E.starterPending(null, null), []);
+});
+
+test('rulesWithStarter appends the hint as an Amtgard-wide rule and keeps the own rules as they were', () => {
+  const own = [{ kind: 'do', text: 'Say when.', below: false, internal: true }];
+  const r = E.rulesWithStarter(own, STARTERS[1]);
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.rules, [
+    { kind: 'do', text: 'Say when.', below: false, internal: true },
+    { kind: 'dont', text: STARTERS[1].text, below: true, internal: false }
+  ]);
+  assert.equal(own.length, 1, 'the input is not changed');
+});
+
+test('rulesWithStarter refuses a repeat and a thirteenth rule', () => {
+  assert.equal(E.rulesWithStarter([{ kind: 'do', text: STARTERS[0].text }], STARTERS[0]).ok, false);
+  const twelve = Array.from({ length: 12 }, (_, i) => ({ kind: 'do', text: 'Rule ' + i }));
+  const full = E.rulesWithStarter(twelve, STARTERS[0]);
+  assert.equal(full.ok, false);
+  assert.equal(full.error, 'A group can have up to 12 rules. Remove one to add this one.');
+  assert.equal(E.rulesWithStarter([], { kind: 'do', text: '' }).ok, false);
+});

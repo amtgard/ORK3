@@ -1342,3 +1342,98 @@ html[data-theme="dark"] .imp-brand-public { border-top-color: var(--ork-divider)
     .imp-brand-line { flex-wrap: wrap; }
     .imp-brand-guide a.imp-brand-link { display: inline-flex; align-items: center; min-height: 44px; }
 }
+
+/* ============================================================
+   Second wave (S4, S7, S8): the one-color maker, starter rules
+   for Amtgard managers, and the Changes section.
+   ============================================================ */
+
+/* ── One-color maker (S4): the upload frame's look, a paper-white preview ── */
+
+.imp-brand-mono-ground { max-width: 240px; }
+/* Paper is white in both themes: the preview shows the real print. */
+.imp-brand-mono-tile { background: #ffffff; }
+html[data-theme="dark"] .imp-brand-mono-tile { background: #ffffff; border-color: var(--ork-border); }
+.imp-brand-mono-canvas { display: block; max-width: 100%; max-height: 100%; }
+.imp-brand-mono-range {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    margin: 0;
+    accent-color: var(--ork-link);
+    cursor: pointer;
+}
+html[data-theme="dark"] .imp-brand-mono-range { accent-color: var(--ork-link); }
+.imp-brand-mono-range:disabled { opacity: 0.55; cursor: not-allowed; }
+.imp-brand-mono .imp-brand-ed-warn[hidden] { display: none; }
+
+/* ── Starter rules (S7): hint rows under "Do and don't" ────── */
+
+.imp-brand-starter {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 12px 0 0;
+    padding: 12px;
+    border: 1px dashed var(--ork-input-border);
+    border-radius: var(--ork-radius-md, 6px);
+    background: var(--ork-bg-secondary);
+}
+html[data-theme="dark"] .imp-brand-starter { border-color: var(--ork-input-border); background: var(--ork-bg-secondary); }
+.imp-brand-starter[hidden] { display: none; }
+.imp-brand-guide .imp-brand-starter-h { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; font-weight: 700; }
+.imp-brand-starter-h i { color: var(--ork-badge-gold-text); }
+html[data-theme="dark"] .imp-brand-starter-h i { color: var(--ork-badge-gold-text); }
+.imp-brand-guide .imp-brand-starter-lede { margin: 0; font-size: 13px; line-height: 1.45; color: var(--ork-text-secondary); }
+html[data-theme="dark"] .imp-brand-guide .imp-brand-starter-lede { color: var(--ork-text-secondary); }
+.imp-brand-starter-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.imp-brand-starter-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    margin: 0;
+    padding: 8px 0 0;
+    border-top: 1px solid var(--ork-divider);
+    font-size: 14px;
+    color: var(--ork-text);
+}
+html[data-theme="dark"] .imp-brand-starter-row { border-top-color: var(--ork-divider); color: var(--ork-text); }
+.imp-brand-starter-row:first-child { padding-top: 0; border-top: 0; }
+.imp-brand-starter-row[hidden] { display: none; }
+.imp-brand-starter-kind { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; font-size: 12px; font-weight: 700; }
+.imp-brand-starter-row.is-do .imp-brand-starter-kind { color: var(--ork-badge-green-text); }
+html[data-theme="dark"] .imp-brand-starter-row.is-do .imp-brand-starter-kind { color: var(--ork-badge-green-text); }
+.imp-brand-starter-row.is-dont .imp-brand-starter-kind { color: var(--ork-badge-red-text); }
+html[data-theme="dark"] .imp-brand-starter-row.is-dont .imp-brand-starter-kind { color: var(--ork-badge-red-text); }
+.imp-brand-starter-text { flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; }
+.imp-brand-starter-add { flex: 0 0 auto; min-height: 44px; }
+.imp-brand-starter-add[aria-busy="true"] { cursor: progress; }
+.imp-brand-starter .imp-brand-ed-error:empty { display: none; }
+
+/* ── Changes (S8): a toggle over the DataTable ─────────────── */
+
+.imp-brand-changes-btn { min-height: 44px; }
+.imp-brand-changes-panel { margin-top: 12px; min-width: 0; }
+.imp-brand-changes-panel[hidden] { display: none; }
+.imp-root .imp-brand-changes-msg { margin: 0; font-size: 13px; color: var(--ork-text-secondary); text-align: left; }
+html[data-theme="dark"] .imp-root .imp-brand-changes-msg { color: var(--ork-text-secondary); }
+.imp-root .imp-brand-changes-msg:not(:empty) { margin: 0 0 8px; }
+.imp-brand-log-area { min-width: 0; }
+.imp-root .rp-table-area table.imp-brand-log tbody td { font-size: 13px; vertical-align: top; }
+.imp-root .rp-table-area table.imp-brand-log td.imp-brand-log-when { white-space: nowrap; }
+.imp-root .rp-table-area table.imp-brand-log td.imp-brand-log-val {
+    max-width: 28ch;
+    overflow-wrap: anywhere;
+    color: var(--ork-text-secondary);
+}
+html[data-theme="dark"] .imp-root .rp-table-area table.imp-brand-log td.imp-brand-log-val { color: var(--ork-text-secondary); }
+
+@media (max-width: 600px) {
+    .imp-brand-mono-ground { max-width: none; }
+    .imp-brand-starter { padding: 10px; }
+    .imp-brand-starter-add { flex: 1 1 100%; justify-content: center; }
+    .imp-brand-changes-btn { width: 100%; justify-content: center; }
+    .imp-root .rp-table-area table.imp-brand-log td.imp-brand-log-when { white-space: normal; }
+    .imp-root .rp-table-area table.imp-brand-log td.imp-brand-log-val { max-width: none; }
+}

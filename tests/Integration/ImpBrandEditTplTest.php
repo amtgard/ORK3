@@ -145,6 +145,71 @@ final class ImpBrandEditTplTest extends TestCase
         $this->assertSame(1, substr_count($html, 'imp-brand-edit.js'));
     }
 
+    /** The same page for an Amtgard-scope manager or member, with the lib's starter rules handed over as the controller does. */
+    private function amtgardPageData(string $role): array
+    {
+        $d = $this->brandPageData($role);
+        $d['ImpScope'] = ['kingdom_id' => 0, 'park_id' => 0, 'token' => 'a', 'name' => 'Amtgard', 'enabled' => true];
+        $d['ImpBrand'] = $d['Brand'] = $this->brand('a');
+        $d['BrandAboutDraft'] = null;
+        $d['BrandStarterRules'] = $role === 'manager' ? ImpBrand::STARTER_RULES : [];
+        return $d;
+    }
+
+    public function testChangesSectionAndStarterRulesAreManagerOnly(): void
+    {
+        $member = $this->impRender('ImpBrand_index.tpl', $this->brandPageData('member'));
+        $park = $this->impRender('ImpBrand_index.tpl', $this->brandPageData('manager'));
+        $amtgard = $this->impRender('ImpBrand_index.tpl', $this->amtgardPageData('manager'));
+        $amtgardMember = $this->impRender('ImpBrand_index.tpl', $this->amtgardPageData('member'));
+
+        foreach ([$member, $amtgardMember] as $html) {
+            $this->assertStringNotContainsString('id="imp-brand-changes"', $html);
+            $this->assertStringNotContainsString('Add this rule', $html);
+            $this->assertStringNotContainsString('jquery.dataTables', $html);
+        }
+
+        $this->assertStringContainsString('id="imp-brand-changes"', $park);
+        $this->assertStringNotContainsString('Add this rule', $park);
+        $this->assertStringNotContainsString('id="imp-brand-starter-tpl"', $park);
+
+        $this->assertStringContainsString('Add this rule', $amtgard);
+        $this->assertSame(count(ImpBrand::STARTER_RULES), substr_count($amtgard, 'Add this rule'));
+        $this->assertStringContainsString('id="imp-brand-changes"', $amtgard);
+        // Each hint is printed escaped, with its index for the script.
+        $this->assertStringContainsString(htmlspecialchars(ImpBrand::STARTER_RULES[0]['text'], ENT_QUOTES), $amtgard);
+        $this->assertMatchesRegularExpression('/<button[^>]*data-starter-add="3"/', $amtgard);
+    }
+
+    public function testTheChangesTableHasTheFiveColumnsAndLoadsOnOpen(): void
+    {
+        $html = $this->impRender('ImpBrand_index.tpl', $this->brandPageData('manager'));
+        $this->assertMatchesRegularExpression('/<section[^>]*id="imp-brand-changes"[^>]*aria-labelledby="imp-brand-h-changes"/', $html);
+        $this->assertMatchesRegularExpression('/<table[^>]*id="imp-brand-log"/', $html);
+        preg_match('/<table[^>]*id="imp-brand-log".*?<\/thead>/s', $html, $m);
+        $this->assertNotEmpty($m);
+        preg_match_all('/<th[^>]*>([^<]*)<\/th>/', $m[0], $th);
+        $this->assertSame(['When', 'Who', 'What', 'Before', 'After'], array_map('trim', $th[1]));
+        // Closed until asked for: the toggle controls a hidden panel.
+        $this->assertMatchesRegularExpression('/<button[^>]*id="imp-brand-changes-btn"[^>]*aria-expanded="false"[^>]*aria-controls="imp-brand-changes-panel"/', $html);
+        $this->assertMatchesRegularExpression('/<div[^>]*id="imp-brand-changes-panel"[^>]*hidden/', $html);
+        // The Changes section comes after Share and before the footer; DataTables loads before the editor.
+        $this->assertGreaterThan(strpos($html, 'data-brand-sec="share"'), strpos($html, 'id="imp-brand-changes"'));
+        $this->assertLessThan(strpos($html, 'data-brand-sec="foot"'), strpos($html, 'id="imp-brand-changes"'));
+        $this->assertLessThan(strpos($html, 'script/imp/imp-brand-edit.js'), strpos($html, 'jquery.dataTables.min.js'));
+        $this->assertSame(1, substr_count($html, 'jquery.dataTables.min.js'));
+    }
+
+    public function testTheEditorOffersTheOneColorMaker(): void
+    {
+        $js = $this->editJs();
+        $this->assertStringContainsString('Make a one-color version', $js);
+        $this->assertStringContainsString("'Detail'", $js);
+        $this->assertStringContainsString("fd.append('version', 'mono')", $js);
+        $this->assertStringContainsString('monoThreshold', $js);
+        $this->assertStringContainsString("post('log'", $js);
+    }
+
     public function testNoTitleTooltipsAndNoNativeDialogs(): void
     {
         $html = $this->impRender('ImpBrand_index.tpl', $this->brandPageData('manager'));

@@ -10,6 +10,10 @@
  *      paletteFromSwatches(hexes) -> [{name, hex, role}]   first is primary
  *      setupDefaults(brand, wordmark) -> {palette, fontTitle, hashtags}
  *      dirty(original, current) -> bool                     values, not identity
+ *      logRows(entries) -> [{when, who, what, before, after, at}]  (S8)
+ *      logValue(json) -> plain words; humanWhen(at) -> 'Dec 7, 2026, 2:05 PM'
+ *      monoCut(detail), inkShare(data), monoSource(mark), canMakeMono(mark)  (S4)
+ *      starterPending(starters, ownRules), rulesWithStarter(ownRules, starter)  (S7)
  *    plus the copy and limit helpers the editors use (setupHeadline,
  *    sourceName, parentSource, resetText, markRemoveText, finishMessage,
  *    markFileCheck, shrinkScale, printWarning, startValue, isText).
@@ -31,6 +35,14 @@
  *    false: Colors, Font, Hashtags & accounts; each step saves as the
  *    manager moves on and can be skipped; "Not now" hides it for the
  *    session. The Share switches post ImpBrandAjax/public.
+ *    S4: a mark with a full-color picture and no one-color version offers
+ *    "Make a one-color version" (ImpBrandCore.monoThreshold behind a
+ *    "Detail" slider with a live preview, uploaded as `mono`).
+ *    S7: Amtgard managers get the starter rules (#imp-brand-starter-tpl)
+ *    as hint rows under "Do and don't", each with "Add this rule", which
+ *    saves `rules` with that entry appended.
+ *    S8: the Changes section (#imp-brand-changes) fills its DataTable from
+ *    ImpBrandAjax/log when it is opened, and again after any save.
  *    Unsaved editor work is registered with ImpShell.registerDirty.
  *
  * No native dialogs; tooltips are data-tip; every node is built with
@@ -340,8 +352,168 @@
         return false;
     }
 
+    // ---- S8: the change list ---------------------------------------------------
+
+    var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    var ELEMENT_NAMES = {
+        short_name: 'Short name', palette: 'Colors', fill: 'Default fill', font_title: 'Title font', font_body: 'Body font',
+        font_note: 'Font note', primary_mark: 'Primary mark', taglines: 'Taglines', hashtags: 'Hashtags', handles: 'Accounts',
+        website: 'Website', about: 'About', required_lines: 'Required lines', voice: 'Voice', rules: 'Do and don’t',
+        mark: 'Marks', public: 'Public page'
+    };
+    var LOG_TEXT_MAX = 300;
+
+    /**
+     * '2026-12-07 14:05:00' -> 'Dec 7, 2026, 2:05 PM'. Built by hand, not
+     * through Intl, so every browser prints the same thing. The time is the
+     * server's, as stored. Anything else comes back unchanged.
+     */
+    function humanWhen(at) {
+        var s = str(at);
+        var m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(s);
+        if (!m || +m[2] < 1 || +m[2] > 12) return s;
+        var h = +m[4];
+        var ap = h < 12 ? 'AM' : 'PM';
+        var h12 = h % 12 === 0 ? 12 : h % 12;
+        return MONTHS[+m[2] - 1] + ' ' + (+m[3]) + ', ' + m[1] + ', ' + h12 + ':' + m[5] + ' ' + ap;
+    }
+
+    function clip(s) {
+        s = str(s);
+        return s.length > LOG_TEXT_MAX ? s.slice(0, LOG_TEXT_MAX - 1) + '…' : s;
+    }
+
+    /** One logged value (a list entry or a whole object) in words. */
+    function itemText(v) {
+        if (v === null || v === undefined) return '';
+        if (typeof v === 'boolean') return v ? 'Yes' : 'No';
+        if (typeof v !== 'object') return str(v);
+        if (Array.isArray(v)) return v.map(itemText).filter(Boolean).join(', ');
+        if (hexOk(v.hex)) return (str(v.name) ? str(v.name) + ' ' : '') + hexOk(v.hex).toUpperCase();
+        if (str(v.tag)) return '#' + str(v.tag).replace(/^#/, '');
+        if (str(v.handle) || (str(v.platform) && str(v.url))) {
+            return (str(v.platform) ? str(v.platform) + ' ' : '') + (str(v.handle) ? '@' + str(v.handle).replace(/^@/, '') : str(v.url));
+        }
+        if (str(v.text)) {
+            var kind = v.kind === 'dont' ? 'Don’t: ' : (v.kind === 'do' ? 'Do: ' : '');
+            return kind + str(v.text);
+        }
+        return Object.keys(v).map(function (k) {
+            var t = itemText(v[k]);
+            return t === '' ? '' : k + ': ' + t;
+        }).filter(Boolean).join(', ');
+    }
+
+    /**
+     * A log entry's before or after (stored as JSON) as plain words: '' for
+     * nothing, 'None' for an empty list, list entries joined with '; ',
+     * colours as 'Name #HEX', hashtags with '#', rules with 'Do:' or 'Don’t:'.
+     * Text that is not JSON is kept as it is. At most 300 characters.
+     */
+    function logValue(json) {
+        var s = str(json).trim();
+        if (s === '' || s === 'null') return '';
+        var v;
+        try { v = JSON.parse(s); } catch (e) { return clip(s); }
+        if (Array.isArray(v)) return v.length ? clip(v.map(itemText).filter(Boolean).join('; ')) : 'None';
+        return clip(itemText(v));
+    }
+
+    /**
+     * ImpBrandAjax/log entries -> rows for the Changes table:
+     * [{when, who, what, before, after, at}]; `when` is for people, `at`
+     * (the stored time) is for sorting.
+     */
+    function logRows(entries) {
+        return list(entries).filter(function (e) { return e && typeof e === 'object'; }).map(function (e) {
+            return {
+                when: humanWhen(e.at),
+                who: str(e.persona).trim() || 'Someone',
+                what: str(e.summary).trim() || ELEMENT_NAMES[str(e.element)] || str(e.element),
+                before: logValue(e.before),
+                after: logValue(e.after),
+                at: str(e.at)
+            };
+        });
+    }
+
+    // ---- S4: the one-color maker -------------------------------------------------
+
+    var MONO_DETAIL = 50;
+
+    /** The "Detail" slider (1-100) -> ImpBrandCore.monoThreshold's cut (22-250): more detail keeps more of the mark. */
+    function monoCut(detail) {
+        var d = +detail;
+        if (!isFinite(d)) d = MONO_DETAIL;
+        d = Math.max(1, Math.min(100, Math.round(d)));
+        return Math.round(20 + d * 2.3);
+    }
+
+    /** Share of pixels left opaque after the threshold (0 = nothing would print). */
+    function inkShare(data) {
+        var n = data ? Math.floor(data.length / 4) : 0;
+        if (!n) return 0;
+        var on = 0;
+        for (var i = 3; i < data.length; i += 4) if (data[i] >= 128) on++;
+        return on / n;
+    }
+
+    /** The picture the maker starts from: the full-color version, its master when there is one. */
+    function monoSource(mark) {
+        var f = mark && mark.versions && mark.versions.full;
+        return f ? str(f.master || f.url) : '';
+    }
+
+    /** "Make a one-color version" shows on a mark with a full-color picture and no one-color version. */
+    function canMakeMono(mark) {
+        return !!(mark && mark.versions && !mark.versions.mono && monoSource(mark));
+    }
+
+    // ---- S7: starter rules ---------------------------------------------------------
+
+    var MAX_RULES = 12;
+
+    function ruleKey(text) { return str(text).trim().replace(/\s+/g, ' ').toLowerCase(); }
+
+    /** For each starter rule: true while the group's own rules don't have it yet. */
+    function starterPending(starters, ownRules) {
+        var have = {};
+        list(ownRules).forEach(function (r) { if (r) have[ruleKey(r.text)] = true; });
+        return list(starters).map(function (s) { return !!(s && ruleKey(s.text) && !have[ruleKey(s.text)]); });
+    }
+
+    /**
+     * The own rules with one starter rule appended (applies everywhere below,
+     * not internal), ready for ImpBrandAjax/save 'rules'. {ok, rules, error}.
+     */
+    function rulesWithStarter(ownRules, starter) {
+        var own = list(ownRules).filter(function (r) { return r && str(r.text).trim(); }).map(function (r) {
+            return { kind: r.kind === 'dont' ? 'dont' : 'do', text: str(r.text), below: r.below !== false, internal: !!r.internal };
+        });
+        var text = str(starter && starter.text).trim();
+        if (!text) return { ok: false, rules: own, error: 'That rule is empty.' };
+        if (!starterPending([starter], own)[0]) return { ok: false, rules: own, error: 'You already have this rule.' };
+        if (own.length >= MAX_RULES) {
+            return { ok: false, rules: own, error: 'A group can have up to ' + MAX_RULES + ' rules. Remove one to add this one.' };
+        }
+        own.push({ kind: starter.kind === 'dont' ? 'dont' : 'do', text: text, below: true, internal: false });
+        return { ok: true, rules: own, error: '' };
+    }
+
     return {
         MAX_BYTES: MAX_BYTES,
+        MONO_DETAIL: MONO_DETAIL,
+        MAX_RULES: MAX_RULES,
+        ELEMENT_NAMES: ELEMENT_NAMES,
+        logRows: logRows,
+        logValue: logValue,
+        humanWhen: humanWhen,
+        monoCut: monoCut,
+        inkShare: inkShare,
+        monoSource: monoSource,
+        canMakeMono: canMakeMono,
+        starterPending: starterPending,
+        rulesWithStarter: rulesWithStarter,
         MAX_SHRINK_TRIES: MAX_SHRINK_TRIES,
         MAX_COLORS: MAX_COLORS,
         RESETTABLE: RESETTABLE,
@@ -395,7 +567,7 @@
         website: 'Website', about: 'About', required_lines: 'Required lines', voice: 'Voice', rules: 'Do and don’t'
     };
 
-    var S = { brand: root.ImpBrand || null, own: P.own || {}, open: null, rootEl: null, status: null, seq: 0 };
+    var S = { brand: root.ImpBrand || null, own: P.own || {}, open: null, rootEl: null, status: null, seq: 0, starter: null, starterErr: null };
 
     // ---- small DOM helpers -------------------------------------------------
 
@@ -515,6 +687,7 @@
                 S.open = null;
             }
         }
+        placeStarters();
     }
 
     function slotFor(element) {
@@ -537,6 +710,7 @@
         if (o.close !== false) closeEditor(true);
         draw();
         syncPublic();
+        changes.stale();
         if (o.message) say(o.message);
         if (o.reopen) {
             var b = editBtn(o.reopen);
@@ -1387,6 +1561,13 @@
                 var up = btn((has ? 'Replace ' : 'Add ') + (v === 'dark' ? '“for dark grounds”' : '“one color”'), 'imp-btn-secondary', 'fa-upload');
                 up.addEventListener('click', function () { openUpload(card, up, m.id, v, m.name); });
                 acts.appendChild(up);
+                if (v === 'mono' && !has && E.canMakeMono(m)) {
+                    var mk1 = btn('Make a one-color version', 'imp-btn-secondary', 'fa-circle-half-stroke');
+                    mk1.setAttribute('data-tip', 'Black only, for photocopies and one-ink printing');
+                    mk1.setAttribute('aria-expanded', 'false');
+                    mk1.addEventListener('click', function () { openMono(card, mk1, m); });
+                    acts.appendChild(mk1);
+                }
                 if (has) {
                     var rmv = btn('Remove ' + (v === 'dark' ? '“for dark grounds”' : '“one color”'), 'imp-btn-danger-quiet', 'fa-trash');
                     rmv.addEventListener('click', function () {
@@ -1505,6 +1686,21 @@
             up.toggle = toggle;
             openPart = up;
             up.focus();
+        }
+
+        function openMono(host, toggle, m) {
+            if (openPart && openPart.toggle === toggle) return;
+            if (!guardPart()) return;
+            var mono = monoFrame(m, function (r, msg) {
+                openPart = null;
+                applyReply(r, { message: msg, reopen: 'primary_mark' });
+            }, function () { closePart(); toggle.focus(); });
+            if (!mono) { err.textContent = 'The one-color maker isn’t available on this page. Please reload it.'; return; }
+            host.appendChild(mono.node);
+            mono.toggle = toggle;
+            toggle.setAttribute('aria-expanded', 'true');
+            openPart = mono;
+            mono.focus();
         }
 
         // New mark
@@ -1757,6 +1953,323 @@
             destroy: clearUrls
         };
     }
+
+    // ---- the one-color maker (S4) -------------------------------------------------
+
+    var MONO_PREVIEW_EDGE = 480;
+
+    /**
+     * "Make a one-color version": the mark's full-color picture through
+     * ImpBrandCore.monoThreshold, with a "Detail" slider and a live preview
+     * on paper white; saved as the mark's `mono` version through the same
+     * upload as a hand-made file. The picture comes from the brand's own
+     * files (same origin), so the canvas can be read. The attestation is
+     * sent because the result is the group's own mark, already on the brand,
+     * reduced to black.
+     */
+    function monoFrame(m, onDone, onCancel) {
+        var core = root.ImpBrandCore;
+        if (!core || typeof core.monoThreshold !== 'function' || !E.canMakeMono(m)) return null;
+        var name = m.name || 'this mark';
+        var node = el('div', 'imp-brand-markup imp-brand-mono');
+        node.setAttribute('role', 'group');
+        node.setAttribute('aria-label', 'Make a one-color version of ' + name);
+        node.appendChild(el('p', 'imp-brand-markup-h', 'Make a one-color version of ' + name));
+        node.appendChild(el('p', 'imp-hint', 'Black only, for photocopies and one-ink printing. Move the slider until the mark reads clearly.'));
+
+        var fig = el('figure', 'imp-brand-markup-ground imp-brand-mono-ground');
+        var tile = el('div', 'imp-brand-markup-tile imp-brand-mono-tile');
+        var cv = doc.createElement('canvas');
+        cv.className = 'imp-brand-mono-canvas';
+        cv.width = 1;
+        cv.height = 1;
+        cv.setAttribute('role', 'img');
+        cv.setAttribute('aria-label', 'Preview of the one-color version');
+        tile.appendChild(cv);
+        fig.appendChild(tile);
+        fig.appendChild(el('figcaption', '', 'On paper'));
+        node.appendChild(fig);
+
+        var range = el('input', 'imp-brand-mono-range');
+        range.type = 'range';
+        range.min = '1';
+        range.max = '100';
+        range.step = '1';
+        range.value = String(E.MONO_DETAIL);
+        range.disabled = true;
+        node.appendChild(field('Detail', range, 'More detail keeps the lighter parts of the mark.'));
+
+        var warn = el('p', 'imp-brand-ed-warn', 'Nothing would print at this detail. Move the slider to the right.');
+        warn.hidden = true;
+        node.appendChild(warn);
+        var err = el('p', 'imp-brand-ed-error');
+        err.setAttribute('role', 'alert');
+        node.appendChild(err);
+        var acts = el('div', 'imp-brand-ed-actions');
+        var save = btn('Save one-color version', 'imp-btn-primary', 'fa-check');
+        save.disabled = true;
+        var cancel = btn('Cancel', 'imp-btn-secondary');
+        acts.appendChild(save);
+        acts.appendChild(cancel);
+        node.appendChild(acts);
+
+        var work = null, workSrc = null, small = null, smallSrc = null, raf = 0, busy = false, ink = 0, gone = false;
+
+        function sync() {
+            range.disabled = busy || !work;
+            save.disabled = busy || !work || ink <= 0;
+            range.setAttribute('aria-valuetext', range.value + ' of 100');
+        }
+        function paint() {
+            raf = 0;
+            if (!small || gone) return;
+            var px = small.getContext('2d').createImageData(small.width, small.height);
+            px.data.set(smallSrc);
+            core.monoThreshold(px.data, E.monoCut(range.value));
+            ink = E.inkShare(px.data);
+            cv.getContext('2d').putImageData(px, 0, 0);
+            warn.hidden = ink > 0;
+            sync();
+        }
+        function schedule() {
+            if (raf) return;
+            raf = root.requestAnimationFrame ? root.requestAnimationFrame(paint) : setTimeout(paint, 16);
+        }
+
+        save.setAttribute('aria-busy', 'true');
+        var img = new root.Image();
+        img.onload = function () {
+            if (gone) return;
+            save.removeAttribute('aria-busy');
+            var w = img.naturalWidth || 1, h = img.naturalHeight || 1;
+            try {
+                var k = Math.min(1, KEY_EDGE / Math.max(w, h));
+                work = canvasOf(img, w * k, h * k);
+                workSrc = new root.Uint8ClampedArray(work.getContext('2d').getImageData(0, 0, work.width, work.height).data);
+                var ks = Math.min(1, MONO_PREVIEW_EDGE / Math.max(w, h));
+                small = canvasOf(img, w * ks, h * ks);
+                smallSrc = new root.Uint8ClampedArray(small.getContext('2d').getImageData(0, 0, small.width, small.height).data);
+            } catch (e) {
+                work = null;
+                err.textContent = 'This picture can’t be changed here. Upload a one-color version instead.';
+                sync();
+                return;
+            }
+            cv.width = small.width;
+            cv.height = small.height;
+            paint();
+        };
+        img.onerror = function () {
+            if (gone) return;
+            save.removeAttribute('aria-busy');
+            err.textContent = 'The mark’s picture couldn’t be loaded. Please reload the page and try again.';
+            sync();
+        };
+        img.src = E.monoSource(m);
+
+        range.addEventListener('input', schedule);
+        range.addEventListener('change', schedule);
+        cancel.addEventListener('click', function () { if (!busy) onCancel(); });
+        save.addEventListener('click', function () {
+            if (busy || !work || ink <= 0) return;
+            var a = api();
+            if (!a) { err.textContent = 'Something went wrong. Please reload the page.'; return; }
+            busy = true;
+            err.textContent = '';
+            save.setAttribute('aria-busy', 'true');
+            sync();
+            var ctx = work.getContext('2d');
+            var full = ctx.createImageData(work.width, work.height);
+            full.data.set(workSrc);
+            core.monoThreshold(full.data, E.monoCut(range.value));
+            ctx.putImageData(full, 0, 0);
+            toBlob(work, 'image/png').then(function (b) {
+                if (!b) throw new Error('The one-color version couldn’t be made. Please try again.');
+                if (b.size > E.MAX_BYTES) throw new Error(E.E_SIZE);
+                var fd = new root.FormData();
+                fd.append('scope', P.scope);
+                fd.append('mark', b, 'mark-mono.png');
+                fd.append('mark_id', String(m.id));
+                fd.append('version', 'mono');
+                fd.append('attest', '1');
+                return a.upload('ImpBrandAjax/markupload', fd);
+            }).then(function (r) {
+                gone = true;
+                onDone(r, 'Made the one-color version of ' + name + '.');
+            }, function (e) {
+                busy = false;
+                save.removeAttribute('aria-busy');
+                // The working canvas holds the thresholded picture now; start the next try from the original.
+                var c2 = work.getContext('2d');
+                var orig = c2.createImageData(work.width, work.height);
+                orig.data.set(workSrc);
+                c2.putImageData(orig, 0, 0);
+                err.textContent = (e && e.message) || 'The one-color version couldn’t be saved. Please try again.';
+                sync();
+            });
+        });
+        sync();
+        return {
+            node: node,
+            focus: function () { if (!range.disabled) range.focus(); else cancel.focus(); },
+            isDirty: function () { return busy; },
+            destroy: function () { gone = true; img.onload = null; img.onerror = null; }
+        };
+    }
+
+    // ---- starter rules for Amtgard managers (S7) ------------------------------------
+
+    /**
+     * The hint rows of #imp-brand-starter-tpl under "Do and don't", each with
+     * "Add this rule". Rules the group already has are hidden; adding saves
+     * `rules` with that entry appended. Never applied by itself (Ruling 13).
+     */
+    function placeStarters() {
+        var starters = list(P.starterRules);
+        if (!starters.length || !S.rootEl) return;
+        if (!S.starter) {
+            var tpl = $('imp-brand-starter-tpl');
+            if (!tpl || !tpl.content) return;
+            var frag = doc.importNode(tpl.content, true);
+            S.starter = frag.querySelector('[data-starter="root"]');
+            if (!S.starter) return;
+            S.starterErr = el('p', 'imp-brand-ed-error');
+            S.starterErr.setAttribute('role', 'alert');
+            S.starter.appendChild(S.starterErr);
+            S.starter.addEventListener('click', onStarterClick);
+        }
+        var box = S.rootEl.querySelector('[data-brand-el="rules"]');
+        if (!box) return;
+        box.insertBefore(S.starter, box.querySelector('.imp-brand-edit-slot'));
+        var pending = E.starterPending(starters, E.startValue('rules', S.own, S.brand));
+        var any = false;
+        Array.prototype.forEach.call(S.starter.querySelectorAll('[data-starter-row]'), function (row) {
+            var on = !!pending[+row.getAttribute('data-starter-row')];
+            row.hidden = !on;
+            any = any || on;
+        });
+        S.starter.hidden = !any;
+    }
+
+    function onStarterClick(e) {
+        var b = e.target && e.target.closest ? e.target.closest('[data-starter-add]') : null;
+        if (!b || b.disabled) return;
+        var i = +b.getAttribute('data-starter-add');
+        var rule = list(P.starterRules)[i];
+        S.starterErr.textContent = '';
+        if (!rule) return;
+        if (S.open && S.open.isDirty()) {
+            S.starterErr.textContent = 'Save or cancel the open editor first.';
+            return;
+        }
+        var res = E.rulesWithStarter(E.startValue('rules', S.own, S.brand), rule);
+        if (!res.ok) { S.starterErr.textContent = res.error; return; }
+        b.disabled = true;
+        b.setAttribute('aria-busy', 'true');
+        post('save', { element: 'rules', value: res.rules }).then(function (r) {
+            b.disabled = false;
+            b.removeAttribute('aria-busy');
+            applyReply(r, { message: 'Added the rule. It shows for every group in Amtgard.' });
+            var next = S.starter && !S.starter.hidden
+                ? S.starter.querySelector('[data-starter-row]:not([hidden]) [data-starter-add]') : null;
+            if (next) next.focus(); else focusEdit('rules');
+        }, function (e2) {
+            b.disabled = false;
+            b.removeAttribute('aria-busy');
+            S.starterErr.textContent = e2.message;
+        });
+    }
+
+    // ---- the change list (S8) ---------------------------------------------------------
+
+    /**
+     * #imp-brand-changes: closed until the manager opens it; the first open
+     * (and the first after any save) fetches ImpBrandAjax/log and draws the
+     * DataTable (When, Who, What, Before, After), newest first.
+     */
+    var changes = (function () {
+        var loaded = false, loading = false, dt = null, btnEl = null, panel = null, msg = null, table = null;
+
+        function setMsg(t) { if (msg) msg.textContent = str(t); }
+
+        function fill(rows) {
+            var jq = root.jQuery;
+            if (dt) { dt.destroy(); dt = null; }
+            var tbody = table.tBodies[0] || table.appendChild(doc.createElement('tbody'));
+            tbody.textContent = '';
+            rows.forEach(function (r) {
+                var tr = doc.createElement('tr');
+                // data-label: the column name each cell shows when the table stacks into cards (imp.css, phones).
+                [['When', 'imp-brand-log-when', r.when], ['Who', '', r.who], ['What', '', r.what],
+                    ['Before', 'imp-brand-log-val', r.before || '—'], ['After', 'imp-brand-log-val', r.after || '—']].forEach(function (c) {
+                    var td = el('td', c[1], c[2]);
+                    td.setAttribute('data-label', c[0]);
+                    if (c[0] === 'When') td.setAttribute('data-order', r.at);
+                    tr.appendChild(td);
+                });
+                tbody.appendChild(tr);
+            });
+            if (jq && jq.fn && jq.fn.DataTable) {
+                dt = jq(table).DataTable({
+                    order: [[0, 'desc']],
+                    pageLength: 10,
+                    lengthChange: false,
+                    autoWidth: false,
+                    language: { emptyTable: 'No changes yet.', search: 'Search changes:' }
+                });
+            } else if (!rows.length) {
+                var tr0 = doc.createElement('tr');
+                var td0 = el('td', 'dataTables_empty', 'No changes yet.');
+                td0.colSpan = 5;
+                tr0.appendChild(td0);
+                tbody.appendChild(tr0);
+            }
+        }
+
+        function load() {
+            if (loading) return;
+            loading = true;
+            setMsg('Loading changes…');
+            post('log', { limit: 50 }).then(function (r) {
+                loading = false;
+                loaded = true;
+                fill(E.logRows(r && r.entries));
+                setMsg('');
+            }, function (e) {
+                loading = false;
+                setMsg(e.message || 'The changes couldn’t be loaded. Close and open the list to try again.');
+            });
+        }
+
+        function isOpen() { return !!(panel && !panel.hidden); }
+
+        function init() {
+            btnEl = $('imp-brand-changes-btn');
+            panel = $('imp-brand-changes-panel');
+            msg = $('imp-brand-changes-msg');
+            table = $('imp-brand-log');
+            if (!btnEl || !panel || !table) return;
+            var label = btnEl.querySelector('span');
+            var ic = btnEl.querySelector('i');
+            btnEl.addEventListener('click', function () {
+                var open = !isOpen();
+                panel.hidden = !open;
+                btnEl.setAttribute('aria-expanded', open ? 'true' : 'false');
+                if (label) label.textContent = open ? 'Hide changes' : 'Show changes';
+                if (ic) ic.className = 'fas ' + (open ? 'fa-chevron-up' : 'fa-chevron-down');
+                if (open && !loaded) load();
+            });
+        }
+
+        return {
+            init: init,
+            /** After a save: refetch now when the list is open, else on the next open. */
+            stale: function () {
+                loaded = false;
+                if (isOpen()) load();
+            }
+        };
+    })();
 
     // ---- guided setup (B-M2) ---------------------------------------------------
 
@@ -2131,6 +2644,7 @@
         if (root.ImpApi && typeof root.ImpApi.configure === 'function') root.ImpApi.configure({ uir: P.uir, csrf: P.csrf });
         draw();
         wirePublic();
+        changes.init();
         setup.init();
         var shell = root.ImpShell;
         if (shell && typeof shell.registerDirty === 'function') {
