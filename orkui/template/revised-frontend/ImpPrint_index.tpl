@@ -19,8 +19,9 @@
  *                  the in-place editor #impp-pop, the live ppi line, the size
  *                  thumbnails), and the tools (Size, Layout, Details, Photo,
  *                  Shield, Look, Font, Color, Border, QR code: one open at a
- *                  time, in place) with Save and a disabled Download pinned at
- *                  the foot. imp-print-studio.js fills every panel from the doc.
+ *                  time, in place) with Save and Download pinned at the foot
+ *                  (Download is enabled by the script and opens the
+ *                  download sheet #impp-dl). imp-print-studio.js fills every panel from the doc.
  *
  * Data: the shell data of ImpPage::impGate() and $Print (Controller_ImpPrint:
  * Token, Level, Wordmark {Rank, Name}, QrEnv {PublicHost, IsTestServer},
@@ -226,6 +227,67 @@ $ppTools = [
                 </div>
 
                 <div class="imp-exports impp-exports">
+<?php /* The download sheet (print-design §9.10): Home or Print-shop, n-up for
+         handbills, PDF / PNG / Share, progress, then the printing instructions.
+         imp-print-studio.js enables Download and runs every export through
+         ImpPrintExport.prepare(). */ ?>
+                    <section class="impp-dl" id="impp-dl" aria-labelledby="impp-dl-h" hidden>
+                        <div class="impp-dl-head">
+                            <h3 class="impp-dl-h" id="impp-dl-h">Download for printing</h3>
+                            <button type="button" class="impp-dl-x" id="impp-dl-close" aria-label="Close" data-tip="Close"><i class="fas fa-xmark" aria-hidden="true"></i></button>
+                        </div>
+                        <fieldset class="impp-dl-modes" id="impp-dl-modes">
+                            <legend class="impp-dl-legend">Where will you print it?</legend>
+                            <label class="impp-choice impp-dl-mode">
+                                <input type="radio" name="impp-dl-mode" value="home" checked>
+                                <span><strong>At home or the office</strong><small>A PDF the size of the paper.</small></span>
+                            </label>
+                            <label class="impp-choice impp-dl-mode">
+                                <input type="radio" name="impp-dl-mode" value="shop">
+                                <span><strong>At a print shop</strong><small>Full bleed, with the trim size set for the shop.</small></span>
+                            </label>
+                        </fieldset>
+                        <label class="impp-choice impp-dl-nup" id="impp-dl-nup-row" hidden>
+                            <input type="checkbox" id="impp-dl-nup">
+                            <span id="impp-dl-nup-text">Several to a sheet, with cut lines</span>
+                        </label>
+                        <div class="impp-dl-actions" id="impp-dl-actions">
+                            <button type="button" class="imp-btn imp-btn-primary" id="impp-dl-pdf"><i class="fas fa-file-pdf" aria-hidden="true"></i><span>Download PDF</span></button>
+                            <button type="button" class="imp-btn imp-btn-secondary" id="impp-dl-png"><i class="fas fa-file-image" aria-hidden="true"></i><span>Download PNG (300 dpi)</span></button>
+                            <button type="button" class="imp-btn imp-btn-secondary" id="impp-dl-share" hidden><i class="fas fa-share-nodes" aria-hidden="true"></i><span>Share</span></button>
+                            <button type="button" class="imp-btn imp-btn-primary" id="impp-dl-share-now" hidden><i class="fas fa-share-from-square" aria-hidden="true"></i><span>Share now</span></button>
+                        </div>
+                        <div class="imp-msg imp-msg-info impp-dl-big" id="impp-dl-big" hidden>
+                            <p class="impp-dl-big-text" id="impp-dl-big-text"></p>
+                            <span class="impp-dl-big-actions">
+                                <button type="button" class="imp-btn imp-btn-primary imp-btn-sm" id="impp-dl-big-save">Save</button>
+                                <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm" id="impp-dl-big-cancel">Cancel</button>
+                            </span>
+                        </div>
+                        <div class="imp-progress impp-dl-progress" id="impp-dl-progress" role="progressbar" aria-label="Making the file" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden><span id="impp-dl-bar"></span></div>
+                        <p class="impp-dl-status" id="impp-dl-status" role="status" aria-live="polite"></p>
+                        <div class="imp-msg imp-msg-error impp-dl-error" id="impp-dl-error" role="alert" hidden>
+                            <i class="fas fa-triangle-exclamation" aria-hidden="true"></i>
+                            <p class="impp-dl-error-text" id="impp-dl-error-text"></p>
+                            <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm" id="impp-dl-error-fix" hidden></button>
+                        </div>
+                        <div class="impp-dl-done" id="impp-dl-done" hidden>
+                            <h4 class="impp-dl-done-h">How to print it</h4>
+                            <ul class="impp-dl-steps" id="impp-dl-steps"></ul>
+                            <div class="impp-dl-caption" id="impp-dl-caption" hidden>
+                                <label class="imp-label" for="impp-dl-caption-text">The photo credit, for your post or email</label>
+                                <div class="impp-dl-caption-row">
+                                    <input type="text" class="imp-input" id="impp-dl-caption-text" readonly>
+                                    <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm" id="impp-dl-copy"><i class="fas fa-copy" aria-hidden="true"></i><span>Copy</span></button>
+                                </div>
+                            </div>
+                            <p class="impp-dl-save-hint" id="impp-dl-save-hint" hidden>
+                                <span>Save this design so the next officer can find it.</span>
+                                <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm" id="impp-dl-save"><i class="fas fa-floppy-disk" aria-hidden="true"></i><span>Save</span></button>
+                            </p>
+                            <div class="impp-export-actions" id="impp-export-actions"></div>
+                        </div>
+                    </section>
                     <div class="impp-save-name" id="impp-save-name" hidden>
                         <label class="imp-label" for="impp-name">Name this design</label>
                         <input type="text" class="imp-input" id="impp-name" maxlength="120" autocomplete="off">
@@ -235,7 +297,7 @@ $ppTools = [
                         </div>
                     </div>
                     <button type="button" class="imp-btn imp-btn-primary" id="impp-save"><i class="fas fa-floppy-disk" aria-hidden="true"></i><span>Save</span></button>
-                    <button type="button" class="imp-btn imp-btn-secondary" id="impp-download" disabled data-tip="Print-ready files arrive in the next update. Save your design to keep it."><i class="fas fa-download" aria-hidden="true"></i><span>Download</span></button>
+                    <button type="button" class="imp-btn imp-btn-secondary" id="impp-download" disabled aria-expanded="false" aria-controls="impp-dl" data-tip="A print-ready PDF, or a 300 dpi PNG"><i class="fas fa-download" aria-hidden="true"></i><span>Download</span></button>
                     <p class="impp-save-status" id="impp-save-status" role="status" aria-live="polite"></p>
                 </div>
             </aside>
@@ -250,9 +312,11 @@ $ppTools = [
 <script src="<?= $ppH($ppJs('revised.js')) ?>"></script>
 <script src="<?= $ppH($ppJs('imp/imp-core.js')) ?>"></script>
 <script src="<?= $ppH($ppJs('imp/imp-api.js')) ?>"></script>
+<script src="<?= $ppH($ppJs('imp/imp-pdf.js')) ?>"></script>
 <?php if (!is_array($ImpBrand ?? null)) : /* no brand object: the header's partial printed nothing, so load ImpBrandCore here */ ?>
 <script src="<?= $ppH($ppJs('imp/imp-brand-core.js')) ?>"></script>
 <?php endif; ?>
 <script src="<?= $ppH($ppJs('imp/imp-print-core.js')) ?>"></script>
 <script src="<?= $ppH($ppJs('imp/imp-print-paint.js')) ?>"></script>
+<script src="<?= $ppH($ppJs('imp/imp-print-export.js')) ?>"></script>
 <script src="<?= $ppH($ppJs('imp/imp-print-studio.js')) ?>"></script>

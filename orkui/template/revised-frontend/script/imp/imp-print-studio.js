@@ -23,11 +23,14 @@
  *    without a pointer. Photos come only from the library (no file control),
  *    the badge only from the group's heraldry, Brand marks or the event's
  *    heraldry. Save is explicit, with a `rev` conflict bar; a local draft per
- *    design is kept in localStorage. Download stays disabled until the export
- *    task wires it.
+ *    design is kept in localStorage. Download opens the download sheet
+ *    (#impp-dl): Home or Print-shop PDF, n-up for handbills, a 300 dpi PNG,
+ *    Share / Share now where the phone can share files; every file goes
+ *    through ImpPrintExport.prepare(), then the printing instructions show.
  *
- *    window.ImpPrint = {doc(), setDoc(doc), layout(), save(), designId(),
- *                       photoIds(), title()}  for seam tasks.
+ *    window.ImpPrint = {doc(), setDoc(doc), layout(), save(), exportFile(out),
+ *                       lastExport(), slot(), designId(), photoIds(), title()}
+ *    for seam tasks.
  *    ImpShell.registerDirty('flyer', fn); ImpShell.emit('designsaved', {...}).
  */
 (function (root, factory) {
@@ -520,6 +523,7 @@
     }
     function afterChange(keepPanel) {
         syncHistory();
+        dlStale();
         scheduleDraft();
         qrSync();
         badgeSync();
@@ -2141,6 +2145,7 @@
         }
         view.key = '';
         syncSave();
+        dlEnable();
         afterChange();
         sheetHeight();
         if (!strip.page && !strip.loading) loadPhotos(true);
@@ -2305,6 +2310,298 @@
         S.chooserDraft = null;
     });
 
+    // ---- the download sheet: print-ready PDF, 300 dpi PNG, share (print-design §9.10) ----
+    //
+    // Every file goes through ImpPrintExport.prepare(): the photos are read
+    // again, the master is fetched, and "Ready to print?" runs; a block or a
+    // photo that was taken down stops it. Nothing here can reach a file
+    // another way.
+
+    var Ex = root.ImpPrintExport || null;
+    var dl = {
+        sheet: $('impp-dl'), btn: $('impp-download'), close: $('impp-dl-close'),
+        nupRow: $('impp-dl-nup-row'), nup: $('impp-dl-nup'), nupText: $('impp-dl-nup-text'),
+        pdf: $('impp-dl-pdf'), png: $('impp-dl-png'), share: $('impp-dl-share'), shareNow: $('impp-dl-share-now'),
+        big: $('impp-dl-big'), bigText: $('impp-dl-big-text'), bigSave: $('impp-dl-big-save'), bigCancel: $('impp-dl-big-cancel'),
+        progress: $('impp-dl-progress'), bar: $('impp-dl-bar'), status: $('impp-dl-status'),
+        error: $('impp-dl-error'), errorText: $('impp-dl-error-text'), errorFix: $('impp-dl-error-fix'),
+        done: $('impp-dl-done'), steps: $('impp-dl-steps'), caption: $('impp-dl-caption'), captionText: $('impp-dl-caption-text'),
+        copy: $('impp-dl-copy'), saveHint: $('impp-dl-save-hint'), save: $('impp-dl-save'), actions: $('impp-export-actions')
+    };
+    els.dlShareNow = dl.shareNow;
+    var DL = { busy: false, last: null, nupKey: '', share: null, pending: null, fix: null };
+    var canShare = !!Ex && Ex.canShareFiles(root.navigator);
+
+    function dlUserError(msg) { var e = new Error(msg); e.user = true; return e; }
+    function dlMode() {
+        var r = document.querySelector('input[name="impp-dl-mode"]:checked');
+        return r && r.value === 'shop' ? 'shop' : 'home';
+    }
+    function dlNup() { return dlMode() === 'home' && !dl.nupRow.hidden && dl.nup.checked; }
+    function dlSay(text) { dl.status.textContent = text || ''; }
+    function dlError(msg, fix) {
+        DL.fix = fix || null;
+        dl.errorText.textContent = msg || '';
+        dl.error.hidden = !msg;
+        dl.errorFix.hidden = !fix;
+        if (fix) dl.errorFix.textContent = fix.label;
+    }
+    function dlProgress(p) {
+        var pct = p && p.total > 0 ? Math.round(100 * Math.min(1, p.done / p.total)) : 0;
+        dl.progress.hidden = false;
+        dl.bar.style.width = pct + '%';
+        dl.progress.setAttribute('aria-valuenow', String(pct));
+        if (p && p.text) dlSay(p.text + (pct ? ' ' + pct + '%' : ''));
+    }
+    function dlBusy(on) {
+        DL.busy = on;
+        [dl.pdf, dl.png, dl.share].forEach(function (b) { b.disabled = on; });
+        dl.sheet.setAttribute('aria-busy', on ? 'true' : 'false');
+        if (!on) dl.progress.hidden = true;
+    }
+    // The n-up choice: handbills only, Home mode only, on by default (per product).
+    function dlSync() {
+        if (!S.doc) return;
+        var sheet = PC.sheetGeom(S.doc.product);
+        var home = dlMode() === 'home';
+        dl.nupRow.hidden = !sheet || !home;
+        if (sheet && DL.nupKey !== S.doc.product) {
+            DL.nupKey = S.doc.product;
+            dl.nup.checked = true;
+        }
+        if (sheet) dl.nupText.textContent = sheet.count + ' to a ' + sheet.paperLabel + ' sheet, with cut lines';
+        dl.png.hidden = !home;
+        dl.share.hidden = !canShare || !!DL.share;
+        dl.shareNow.hidden = !DL.share;
+        dl.saveHint.hidden = !isDirty();
+    }
+    // An edit after a render: the shared file is no longer the flyer on screen.
+    function dlStale() {
+        if (DL.share) {
+            DL.share = null;
+            dl.shareNow.hidden = true;
+            dl.share.hidden = !canShare;
+        }
+        if (DL.pending) { DL.pending = null; dl.big.hidden = true; }
+        if (!dl.sheet.hidden) dlSync();
+    }
+    function dlOpen() {
+        if (S.openTool) closeTool(false);
+        dl.sheet.hidden = false;
+        dl.btn.setAttribute('aria-expanded', 'true');
+        dlSync();
+        var first = document.querySelector('input[name="impp-dl-mode"]:checked');
+        if (first) first.focus({ preventScroll: true });
+        if (isSheet() && !reduceMotion()) dl.sheet.scrollTop = 0;
+    }
+    function dlClose(returnFocus) {
+        dl.sheet.hidden = true;
+        dl.btn.setAttribute('aria-expanded', 'false');
+        if (returnFocus) dl.btn.focus({ preventScroll: true });
+    }
+    function exportCtx() {
+        var t = SC.qrTarget(S.doc.qr);
+        var key = t ? JSON.stringify(t) : '';
+        return {
+            scope: SCOPE, api: Api,
+            fileUrl: function (id, size) { return FILE + id + '.' + size; },
+            level: LEVEL, wordmark: WORDMARK,
+            badgeImg: S.badgeImg, badgeFile: S.badgeFile,
+            qr: key ? S.qr.cache[key] || null : null,
+            fetchQr: function () {
+                if (!t) return Promise.resolve(null);
+                return Api.post('ImpPrintAjax/qr', { scope: SCOPE, target: t }).then(function (r) { S.qr.cache[key] = r.qr; return r.qr; });
+            },
+            eventChanges: S.eventChanges, today: today(),
+            group: WORDMARK.name || C.scopeName || '', title: S.doc.text.title.trim() || S.design.name,
+            designId: S.design.id, fonts: Fonts
+        };
+    }
+    /**
+     * One export: prepare (every check), then the PDF or the PNG.
+     * out: {format: 'pdf'|'png', mode, nup, maxBytes}. -> Promise<file>.
+     */
+    function exportFile(out) {
+        out = isObj(out) ? out : {};
+        if (!Ex) return Promise.reject(new Error("Print Studio couldn't make the file. Reload the page and try again."));
+        if (!S.doc) return Promise.reject(new Error('There is no design to export.'));
+        closeEditor(true);
+        var format = out.format === 'png' ? 'png' : 'pdf';
+        var job = null;
+        return Ex.prepare(S.doc, exportCtx()).then(function (j) {
+            job = j;
+            return format === 'png'
+                ? Ex.png(j, { mode: 'home' }, out.onProgress)
+                : Ex.pdf(j, { mode: out.mode === 'shop' ? 'shop' : 'home', nup: !!out.nup, maxBytes: out.maxBytes > 0 ? out.maxBytes : Ex.MAX_BYTES }, out.onProgress);
+        }).then(function (file) {
+            Ex.release(job);
+            file.json = job.json;
+            DL.last = file;
+            return file;
+        }, function (e) {
+            if (job) Ex.release(job);
+            throw e;
+        });
+    }
+    function download(file) {
+        var url = URL.createObjectURL(file.blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = file.name;
+        a.rel = 'noopener';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+    }
+    function sizeText(bytes) {
+        return bytes >= 1e6 ? (Math.round(bytes / 1e5) / 10) + ' MB' : Math.max(1, Math.round(bytes / 1e3)) + ' KB';
+    }
+    // The file reached the person: the printing instructions, the credit to
+    // copy, the save nudge, and the shell's 'export' event.
+    function delivered(file, how) {
+        dlSay((how === 'share' ? 'Shared ' : 'Downloaded ') + file.name + ' (' + sizeText(file.bytes) + ').');
+        var lines = PC.instructions(S.doc, { mode: file.mode, nup: file.nup });
+        if (file.kind === 'png') lines = ['This PNG is ' + file.dpi + ' dpi at ' + PC.PRODUCTS[file.product].size + '.'].concat(lines);
+        dl.steps.innerHTML = lines.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('');
+        dl.caption.hidden = !file.credit;
+        dl.captionText.value = file.credit ? Core.captionText(file.credit) : '';
+        dl.copy.querySelector('span').textContent = 'Copy';
+        dl.saveHint.hidden = !isDirty();
+        dl.done.hidden = false;
+        Ex.exported(file, { designId: S.design.id });
+        if (isSheet()) dl.done.scrollIntoView({ block: 'nearest', behavior: reduceMotion() ? 'auto' : 'smooth' });
+    }
+    function exportFailed(e) {
+        dl.progress.hidden = true;
+        dlSay('');
+        if (e && e.gone && e.gone.length) {
+            var gone = e.gone.map(Number);
+            dlError(e.message, {
+                label: 'Remove it', fn: function () {
+                    var keep = {};
+                    Object.keys(S.photos).forEach(function (k) { if (gone.indexOf(+k) < 0) keep[k] = S.photos[k]; });
+                    change(function (d) { return PC.reconcile(d, keep).doc; }, null);
+                    gone.forEach(function (id) { delete S.photos[id]; });
+                    dlError('');
+                    dlSay('The photo was taken out. Choose another photo, or download without one.');
+                }
+            });
+            return;
+        }
+        if (e && e.user && e.target) {
+            dlError(e.message, { label: 'Fix it', fn: function () { dlClose(false); openTool(TARGET_TOOL[e.target] || 'details'); } });
+            return;
+        }
+        dlError(e && e.user ? e.message : (e && e.status !== undefined && e.message ? e.message : "The file couldn't be made. Please try again."));
+    }
+    function run(format, share) {
+        if (DL.busy || !S.doc) return;
+        dlError('');
+        dl.done.hidden = true;
+        dl.big.hidden = true;
+        DL.pending = null;
+        var snapshot = JSON.stringify(S.doc);
+        var mode = format === 'png' ? 'home' : dlMode();
+        dlBusy(true);
+        dlProgress({ done: 0, total: 1, text: 'Checking the design…' });
+        exportFile({ format: format, mode: mode, nup: format === 'pdf' && dlNup(), onProgress: dlProgress }).then(function (file) {
+            dlBusy(false);
+            file.json = snapshot;
+            if (JSON.stringify(S.doc) !== snapshot) throw dlUserError('You changed the flyer while the file was being made. Choose Download again.');
+            if (share) {
+                var f = new File([file.blob], file.name, { type: file.mime });
+                if (!navigator.canShare({ files: [f] })) throw dlUserError("This browser can't share this file. Use Download instead.");
+                DL.share = { file: f, meta: file, json: snapshot };
+                dl.share.hidden = true;
+                dl.shareNow.hidden = false;
+                dlSay('Your PDF is ready (' + sizeText(file.bytes) + '). Choose Share now.');
+                dl.shareNow.focus({ preventScroll: true });
+                return;
+            }
+            if (file.kind === 'png' && (PC.PRODUCTS[file.product] || {}).cls === 'poster') {
+                // A poster PNG is big: say how big before anything downloads.
+                DL.pending = file;
+                dl.bigText.textContent = 'This PNG is ' + sizeText(file.bytes) + '.';
+                dl.big.hidden = false;
+                dlSay('');
+                dl.bigSave.focus({ preventScroll: true });
+                return;
+            }
+            download(file);
+            delivered(file, 'download');
+        }).catch(function (e) {
+            dlBusy(false);
+            exportFailed(e);
+        });
+    }
+
+    dl.btn.addEventListener('click', function () { if (dl.sheet.hidden) dlOpen(); else dlClose(true); });
+    dl.close.addEventListener('click', function () { dlClose(true); });
+    dl.sheet.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && !DL.busy) { ev.preventDefault(); dlClose(true); } });
+    document.querySelectorAll('input[name="impp-dl-mode"]').forEach(function (r) {
+        r.addEventListener('change', function () { dlStale(); dlSync(); });
+    });
+    dl.nup.addEventListener('change', dlStale);
+    dl.pdf.addEventListener('click', function () { run('pdf', false); });
+    dl.png.addEventListener('click', function () { run('png', false); });
+    dl.share.addEventListener('click', function () { run('pdf', true); });
+    // Share now hands over the file that already exists, straight from this
+    // tap: WebKit needs the tap to be the share's activation, so nothing
+    // asynchronous may come before navigator.share.
+    els.dlShareNow.addEventListener('click', function () {
+        var sh = DL.share;
+        if (!sh || sh.json !== JSON.stringify(S.doc)) { dlStale(); return; }
+        var data = { files: [sh.file] };
+        if (sh.meta.credit) data.text = Core.captionText(sh.meta.credit);
+        dlError('');
+        var p;
+        try {
+            p = navigator.share(data);
+        } catch (e) {
+            dlError(e && e.name === 'NotAllowedError' ? 'Your browser stopped the share. Choose Share again, or use Download.' : "The file couldn't be shared. Use Download instead.");
+            return;
+        }
+        Promise.resolve(p).then(function () {
+            DL.share = null;
+            dlSync();
+            delivered(sh.meta, 'share');
+        }, function (e) {
+            if (e && e.name === 'AbortError') { dlSay('Share cancelled.'); return; }
+            dlError(e && e.name === 'NotAllowedError' ? 'Your browser stopped the share. Choose Share again, or use Download.' : "The file couldn't be shared. Use Download instead.");
+        });
+    });
+    dl.bigSave.addEventListener('click', function () {
+        var file = DL.pending;
+        DL.pending = null;
+        dl.big.hidden = true;
+        if (!file || file.json !== JSON.stringify(S.doc)) { dlSay('The flyer changed. Choose Download again.'); return; }
+        download(file);
+        delivered(file, 'download');
+    });
+    dl.bigCancel.addEventListener('click', function () {
+        DL.pending = null;
+        dl.big.hidden = true;
+        dlSay('Nothing was downloaded.');
+    });
+    dl.errorFix.addEventListener('click', function () { var f = DL.fix; if (f) f.fn(); });
+    dl.copy.addEventListener('click', function () {
+        var text = dl.captionText.value;
+        var done = function () { dl.copy.querySelector('span').textContent = 'Copied'; dlSay('Credit copied.'); };
+        var fallback = function () { dl.captionText.select(); dlSay('Select the credit and copy it.'); };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback);
+        else fallback();
+    });
+    dl.save.addEventListener('click', function () {
+        dlClose(false);
+        els.save.click();
+    });
+    // Download stays disabled until the export engine is on the page.
+    function dlEnable() {
+        if (!Ex) return;
+        dl.btn.disabled = false;
+    }
+
     // ---- for other modules' scripts (seam tasks) ----
 
     root.ImpPrint = {
@@ -2312,6 +2609,9 @@
         setDoc: function (doc) { if (S.doc) setDoc(doc, true); },
         layout: function () { return S.doc ? (S.L || layoutOf(S.doc)) : null; },
         save: function (name) { return save(name); },
+        exportFile: function (out) { return exportFile(out); },
+        lastExport: function () { return DL.last; },
+        slot: function () { return dl.actions; },
         designId: function () { return S.design.id; },
         photoIds: function () { return S.doc ? S.doc.photos.map(function (p) { return p.id; }) : []; },
         title: function () { return S.doc ? (S.doc.text.title.trim() || S.design.name || SC.defaultName(S.doc, today())) : ''; }
