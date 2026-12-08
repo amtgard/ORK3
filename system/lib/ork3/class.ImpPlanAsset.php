@@ -3,18 +3,31 @@
 require_once __DIR__ . '/imp_plan_base.php';
 
 /**
- * Marketing Planner attachments (planner-design §5.4): the images, PDFs and
- * Print Studio design references on a plan item, and (later) takedown
- * propagation.
+ * Marketing Planner attachments (planner-design §5.4, spec PL-M6 / PL-M13,
+ * §7.4 items 5–6, §7.8): the images, PDFs and Print Studio design references
+ * on a plan item, and takedown propagation.
  *
  * An attachment remembers the library photos it was made from
  * (ork_imp_plan_asset_photo). Its availability is derived, never stored
  * (Ruling A5): an asset is Blocked when it is flagged gone or any of those
- * photos is missing or not 'active'.
+ * photos is missing or not 'active'. `gone` is the only stored flag and is set
+ * only when a source photo is removed for good and the file is deleted.
  *
- * First pass (Task 46): forItem() for ImpPlanItem::get and deleteForItem() for
- * ImpPlanItem::delete. Attaching, serving, copying and the takedown hooks
- * arrive with Task 55.
+ * The server decides (§7.4 item 6): the credit line is written from the
+ * photos' own rows (the client's idea of it is ignored), every source photo
+ * must still be placeable in the item's scope, and anything made from a saved
+ * Print Studio design must name the design and the rev it came from; the
+ * stored photo list is the union of the browser's ids and the design's own
+ * (Ruling R43), so a dropped id in the browser can't break the takedown
+ * guarantee or the credit line.
+ *
+ * Takedowns have two halves: the hook (onPhotoStatus, called through
+ * ImpSuite::photoStatusChanged after ImpTakedown commits) and the lazy pass
+ * (reconcile, on every Planner page). Both drop unposted items back to Draft
+ * and tell each person who marked a channel posted, once per channel.
+ *
+ * Not here (Task 80): Origin 'upload' with its two attestations, and
+ * copyToItem.
  */
 class ImpPlanAsset
 {
@@ -26,11 +39,312 @@ class ImpPlanAsset
     /** PDF and design attachments per item. */
     public const MAX_OTHER = 5;
 
+    /** Most library photos one attachment may name from the browser. */
+    public const MAX_PHOTOS = 12;
+
+    public const E_LOCKED = 'This item is done. Choose Edit anyway first.';
+    public const E_PHOTO = 'A photo in this image is no longer available. Make a new image.';
+    public const E_DESIGN = 'Save the design first.';
+    public const E_IMAGES = 'An item can hold 10 images.';
+    public const E_OTHER = 'An item can hold 5 PDFs and designs.';
+
+    /** The takedown bell copy (§4.6), exact. */
+    public const TAKEDOWN_COPY = 'A photo you posted on {channel} on {date} was taken down. Please remove that post.';
+
+    /** Statuses a takedown drops back to Draft. */
+    private const RESET_FROM = ['ready', 'scheduled', 'awaiting_ok'];
+
+    private const LABEL_MAX = 160;
+    private const ALT_MAX = 1000;
+    private const CREDIT_MAX = 500;
+    private const USES_MAX = 200;
+    private const LINK_MAX = 255;
+
     public function __construct()
     {
         global $DB;
         $this->db = $DB;
     }
+
+    // -----------------------------------------------------------------------
+    // Attach
+    // -----------------------------------------------------------------------
+
+    /**
+     * Attach an image or PDF to the item. Edit access; a Posted / Done item is
+     * refused. $meta: Kind (image|pdf), Origin (studio|print), SizeKey,
+     * AltText, PhotoIds (≤ 12), ReplaceAssetId (an asset of this item: the new
+     * one takes its place and the old row and file go), and for Origin print
+     * the DesignId and DesignRev it was exported from. Rules in the order of
+     * §5.4: count, placeable photos, store, server-written credit, insert in
+     * one transaction, caption append (social items), log.
+     * → AssetId, CaptionAdded, Count (images now on the item), ReadyOk.
+     */
+    public function attachFile(int $itemId, string $tmpPath, string $clientMime, array $meta): array
+    {
+        [$item, $refusal] = $this->editableItem($itemId);
+        if ($refusal !== null) {
+            return $refusal;
+        }
+        $k = (int) $item['kingdom_id'];
+        $p = (int) $item['park_id'];
+        $kind = trim((string) ($meta['Kind'] ?? ''));
+        if (!in_array($kind, ['image', 'pdf'], true)) {
+            return $this->fail('Attach an image or a PDF.');
+        }
+        $origin = trim((string) ($meta['Origin'] ?? ''));
+        if (!in_array($origin, ['studio', 'print'], true)) {
+            return $this->fail('Attach from Image Studio or Print Studio.');
+        }
+        $sizeKey = self::key((string) ($meta['SizeKey'] ?? ''));
+        $alt = $this->clip((string) ($meta['AltText'] ?? ''), self::ALT_MAX);
+        $photoIds = self::idList($meta['PhotoIds'] ?? []);
+        if ($photoIds === null) {
+            return $this->fail('An attachment can use at most 12 photos.');
+        }
+        if ($origin === 'print') {
+            $design = $this->savedDesign((int) ($meta['DesignId'] ?? 0), (int) ($meta['DesignRev'] ?? -1), $k, $p);
+            if ($design === null) {
+                return $this->fail(self::E_DESIGN);
+            }
+            $photoIds = self::union($photoIds, $design['PhotoIds']);
+        }
+        $replaceId = max(0, (int) ($meta['ReplaceAssetId'] ?? 0));
+        if ($replaceId > 0 && $this->assetOf($replaceId, $itemId) === null) {
+            return $this->fail('That attachment is not on this item.');
+        }
+
+        // 1. Count.
+        $countError = $this->countError($itemId, $kind, $replaceId);
+        if ($countError !== null) {
+            return $this->fail($countError);
+        }
+        // 2. Every source photo still placeable in the item's scope.
+        if (!$this->placeable($photoIds, $k, $p)) {
+            return $this->fail(self::E_PHOTO);
+        }
+        // 3. Store (re-encoded image, or a sniffed PDF).
+        $files = new ImpPlanFile();
+        $stored = $kind === 'image' ? $files->storeImage($tmpPath, $clientMime) : $files->storePdf($tmpPath);
+        if ((int) $stored['Status'] !== 0) {
+            return $this->fail((string) $stored['Error']);
+        }
+        $fileKey = (string) $stored['FileKey'];
+        // 4. The credit line, from the photos' own rows.
+        $credit = $this->creditLine($photoIds);
+
+        // 5–7. One transaction: the row, its photo links, the replaced row, the caption, the log.
+        $px = DB_PREFIX;
+        $oldKey = '';
+        $captionAdded = false;
+        $this->db->BeginTrans();
+        try {
+            $item = $this->row("SELECT * FROM {$px}imp_plan_item WHERE imp_plan_item_id = :id FOR UPDATE", ['id' => $itemId]);
+            $error = null;
+            $old = null;
+            if ($item === null) {
+                $error = 'That item could not be found.';
+            } elseif (in_array((string) $item['status'], ImpPlanItem::LOCKED, true)) {
+                $error = self::E_LOCKED;
+            } elseif ($replaceId > 0 && ($old = $this->assetOf($replaceId, $itemId)) === null) {
+                $error = 'That attachment is not on this item.';
+            } else {
+                $error = $this->countError($itemId, $kind, $replaceId);
+            }
+            if ($error !== null) {
+                $this->db->RollbackTrans();
+                $files->delete($fileKey);
+                return $this->fail($error);
+            }
+            $sort = $old !== null ? (int) $old['sort_order'] : $this->nextSort($itemId);
+            $ok = $this->exec(
+                "INSERT INTO {$px}imp_plan_asset
+                    (imp_plan_item_id, kind, origin, size_key, file_key, width, height, bytes, alt_text, credit_line,
+                     ref_id, ref_label, gone, sort_order, created_by, created_at)
+                 VALUES (:item, :kind, :origin, :size, :fkey, :w, :h, :bytes, :alt, :credit, 0, '', 0, :sort, :by, :at)",
+                [
+                    'item' => $itemId, 'kind' => $kind, 'origin' => $origin, 'size' => $sizeKey, 'fkey' => $fileKey,
+                    'w' => (int) ($stored['Width'] ?? 0), 'h' => (int) ($stored['Height'] ?? 0), 'bytes' => (int) $stored['Bytes'],
+                    'alt' => $alt, 'credit' => $credit, 'sort' => $sort, 'by' => $this->actor, 'at' => gmdate('Y-m-d H:i:s'),
+                ]
+            );
+            $assetId = $ok ? $this->lastId() : 0;
+            $ok = $assetId > 0 && $this->linkPhotos($assetId, $photoIds);
+            if ($ok && $old !== null) {
+                $oldKey = (string) $old['file_key'];
+                $ok = $this->deleteRow($replaceId);
+            }
+            if ($ok) {
+                [$ok, $captionAdded] = $this->appendCredit($item, $credit);
+            }
+            if ($ok) {
+                $this->planLog('item', $itemId, 'attach', [
+                    'title' => (string) $item['title'], 'asset_id' => $assetId, 'kind' => $kind, 'size_key' => $sizeKey,
+                ] + ($replaceId > 0 ? ['replaced' => $replaceId] : []), $k, $p);
+            }
+            if (!$ok || !$this->db->CommitTrans()) {
+                $this->db->RollbackTrans();
+                $files->delete($fileKey);
+                return $this->fail("The file couldn't be attached. Please try again.");
+            }
+        } catch (Throwable $e) {
+            $this->db->RollbackTrans();
+            $files->delete($fileKey);
+            error_log('ImpPlanAsset::attachFile: ' . $e->getMessage());
+            return $this->fail("The file couldn't be attached. Please try again.");
+        }
+        if ($oldKey !== '') {
+            $files->delete($oldKey);
+        }
+        return $this->ok([
+            'AssetId' => $assetId,
+            'CaptionAdded' => $captionAdded,
+            'Count' => $this->imageCount($itemId),
+            'ReadyOk' => $this->readyOk($itemId),
+        ]);
+    }
+
+    /**
+     * A reference to a saved Print Studio design (kind design, origin print).
+     * Edit access; a Posted / Done item is refused. The design must be
+     * readable from the item's scope, active, and at $rev ("Save the design
+     * first." otherwise); the stored photos are the union of $photoIds and the
+     * design's own, each placeable here. One reference per (item, design):
+     * attaching again updates the label, format, credit and photo links.
+     * → AssetId, ReadyOk.
+     */
+    public function attachDesign(int $itemId, int $designId, int $rev, string $label, array $photoIds, string $formatKey = ''): array
+    {
+        [$item, $refusal] = $this->editableItem($itemId);
+        if ($refusal !== null) {
+            return $refusal;
+        }
+        $k = (int) $item['kingdom_id'];
+        $p = (int) $item['park_id'];
+        $client = self::idList($photoIds);
+        if ($client === null) {
+            return $this->fail('An attachment can use at most 12 photos.');
+        }
+        $design = $this->savedDesign($designId, $rev, $k, $p);
+        if ($design === null) {
+            return $this->fail(self::E_DESIGN);
+        }
+        $ids = self::union($client, $design['PhotoIds']);
+        if (!$this->placeable($ids, $k, $p)) {
+            return $this->fail(self::E_PHOTO);
+        }
+        $label = $this->clip($label, self::LABEL_MAX);
+        if ($label === '') {
+            $label = $this->clip((string) $design['Name'], self::LABEL_MAX);
+        }
+        $formatKey = self::key($formatKey);
+        $credit = $this->creditLine($ids);
+
+        $px = DB_PREFIX;
+        $this->db->BeginTrans();
+        try {
+            $item = $this->row("SELECT * FROM {$px}imp_plan_item WHERE imp_plan_item_id = :id FOR UPDATE", ['id' => $itemId]);
+            if ($item === null || in_array((string) $item['status'], ImpPlanItem::LOCKED, true)) {
+                $this->db->RollbackTrans();
+                return $this->fail($item === null ? 'That item could not be found.' : self::E_LOCKED);
+            }
+            $existing = $this->row(
+                "SELECT imp_plan_asset_id FROM {$px}imp_plan_asset
+                  WHERE imp_plan_item_id = :item AND kind = 'design' AND ref_id = :ref
+                  ORDER BY imp_plan_asset_id LIMIT 1",
+                ['item' => $itemId, 'ref' => $designId]
+            );
+            if ($existing !== null) {
+                $assetId = (int) $existing['imp_plan_asset_id'];
+                $ok = $this->exec(
+                    "UPDATE {$px}imp_plan_asset
+                        SET ref_label = :label, size_key = :size, credit_line = :credit, gone = 0
+                      WHERE imp_plan_asset_id = :id",
+                    ['label' => $label, 'size' => $formatKey, 'credit' => $credit, 'id' => $assetId]
+                ) && $this->exec("DELETE FROM {$px}imp_plan_asset_photo WHERE imp_plan_asset_id = :id", ['id' => $assetId]);
+            } else {
+                $error = $this->countError($itemId, 'design', 0);
+                if ($error !== null) {
+                    $this->db->RollbackTrans();
+                    return $this->fail($error);
+                }
+                $ok = $this->exec(
+                    "INSERT INTO {$px}imp_plan_asset
+                        (imp_plan_item_id, kind, origin, size_key, file_key, credit_line, ref_id, ref_label, gone, sort_order, created_by, created_at)
+                     VALUES (:item, 'design', 'print', :size, '', :credit, :ref, :label, 0, :sort, :by, :at)",
+                    [
+                        'item' => $itemId, 'size' => $formatKey, 'credit' => $credit, 'ref' => $designId, 'label' => $label,
+                        'sort' => $this->nextSort($itemId), 'by' => $this->actor, 'at' => gmdate('Y-m-d H:i:s'),
+                    ]
+                );
+                $assetId = $ok ? $this->lastId() : 0;
+                $ok = $assetId > 0;
+            }
+            $ok = $ok && $this->linkPhotos($assetId, $ids);
+            if ($ok) {
+                [$ok] = $this->appendCredit($item, $credit);
+            }
+            if ($ok) {
+                $this->planLog('item', $itemId, 'attach', [
+                    'title' => (string) $item['title'], 'asset_id' => $assetId, 'kind' => 'design', 'size_key' => $formatKey, 'design_id' => $designId,
+                ], $k, $p);
+            }
+            if (!$ok || !$this->db->CommitTrans()) {
+                $this->db->RollbackTrans();
+                return $this->fail("The design couldn't be attached. Please try again.");
+            }
+        } catch (Throwable $e) {
+            $this->db->RollbackTrans();
+            error_log('ImpPlanAsset::attachDesign: ' . $e->getMessage());
+            return $this->fail("The design couldn't be attached. Please try again.");
+        }
+        return $this->ok(['AssetId' => $assetId, 'ReadyOk' => $this->readyOk($itemId)]);
+    }
+
+    /**
+     * Remove an attachment: its row, photo links and file. Edit access; a
+     * Posted / Done item is refused like any other edit. Never touches the
+     * caption. Logs asset_remove. → AssetId, Count (images left).
+     */
+    public function remove(int $assetId): array
+    {
+        $asset = $assetId > 0
+            ? $this->row('SELECT * FROM ' . DB_PREFIX . 'imp_plan_asset WHERE imp_plan_asset_id = :id', ['id' => $assetId])
+            : null;
+        if ($asset === null) {
+            return $this->fail('That attachment could not be found.');
+        }
+        $itemId = (int) $asset['imp_plan_item_id'];
+        [$item, $refusal] = $this->editableItem($itemId);
+        if ($refusal !== null) {
+            return $refusal;
+        }
+        $this->db->BeginTrans();
+        try {
+            $ok = $this->deleteRow($assetId);
+            if ($ok) {
+                $this->planLog('item', $itemId, 'asset_remove', [
+                    'title' => (string) $item['title'], 'asset_id' => $assetId, 'kind' => (string) $asset['kind'],
+                ], (int) $item['kingdom_id'], (int) $item['park_id']);
+            }
+            if (!$ok || !$this->db->CommitTrans()) {
+                $this->db->RollbackTrans();
+                return $this->fail("The attachment couldn't be removed. Please try again.");
+            }
+        } catch (Throwable $e) {
+            $this->db->RollbackTrans();
+            error_log('ImpPlanAsset::remove: ' . $e->getMessage());
+            return $this->fail("The attachment couldn't be removed. Please try again.");
+        }
+        if ((string) $asset['file_key'] !== '') {
+            (new ImpPlanFile())->delete((string) $asset['file_key']);
+        }
+        return $this->ok(['AssetId' => $assetId, 'Count' => $this->imageCount($itemId)]);
+    }
+
+    // -----------------------------------------------------------------------
+    // Reads
+    // -----------------------------------------------------------------------
 
     /**
      * The item's attachments for Item.Assets, in sort order: [{AssetId, Kind,
@@ -95,6 +409,220 @@ class ImpPlanAsset
     }
 
     /**
+     * May $uid receive the asset's bytes? False when it has no file (a design
+     * reference, a gone asset) or is blocked by a source photo; otherwise
+     * whether $uid can open its item (ImpPlanItem::accessFor).
+     */
+    public function canServe(int $uid, int $assetId): bool
+    {
+        if ($uid <= 0 || $assetId <= 0) {
+            return false;
+        }
+        $a = $this->row(
+            'SELECT imp_plan_item_id, file_key, gone FROM ' . DB_PREFIX . 'imp_plan_asset WHERE imp_plan_asset_id = :id',
+            ['id' => $assetId]
+        );
+        if ($a === null || (string) $a['file_key'] === '' || (int) $a['gone'] === 1 || $this->isBlocked($assetId)) {
+            return false;
+        }
+        return $this->items()->accessFor((int) $a['imp_plan_item_id'], $uid) !== '';
+    }
+
+    /**
+     * The stored file of an asset: Path, Mime (image/jpeg | application/pdf),
+     * Name ({slug of the item title}-{size_key}.jpg|pdf). $variant: full |
+     * thumb (images only). Null when there is no such file. No access check:
+     * callers ask canServe() first.
+     *
+     * @return array{Path:string, Mime:string, Name:string}|null
+     */
+    public function file(int $assetId, string $variant): ?array
+    {
+        if ($assetId <= 0 || !in_array($variant, ['full', 'thumb'], true)) {
+            return null;
+        }
+        $px = DB_PREFIX;
+        $a = $this->row(
+            "SELECT a.kind, a.file_key, a.size_key, i.title
+               FROM {$px}imp_plan_asset a
+               JOIN {$px}imp_plan_item i ON i.imp_plan_item_id = a.imp_plan_item_id
+              WHERE a.imp_plan_asset_id = :id",
+            ['id' => $assetId]
+        );
+        if ($a === null || (string) $a['file_key'] === '' || (string) $a['kind'] === 'design') {
+            return null;
+        }
+        $isPdf = (string) $a['kind'] === 'pdf';
+        if ($isPdf && $variant === 'thumb') {
+            return null;
+        }
+        $path = (new ImpPlanFile())->path((string) $a['file_key'], $variant);
+        if ($path === null) {
+            return null;
+        }
+        $size = (string) $a['size_key'];
+        return [
+            'Path' => $path,
+            'Mime' => $isPdf ? 'application/pdf' : 'image/jpeg',
+            'Name' => self::slug((string) $a['title']) . ($size !== '' ? '-' . $size : '') . ($isPdf ? '.pdf' : '.jpg'),
+        ];
+    }
+
+    /**
+     * Items whose attachments were made from the photo, that the actor may
+     * open (§10.1 C): [{ItemId, Token, ScopeName, Title, Date, Status}],
+     * soonest first, at most 200.
+     *
+     * @return list<array{ItemId:int, Token:string, ScopeName:string, Title:string, Date:string, Status:string}>
+     */
+    public function usesOfPhoto(int $photoId): array
+    {
+        if ($photoId <= 0 || $this->actor <= 0) {
+            return [];
+        }
+        $px = DB_PREFIX;
+        $rows = $this->rows(
+            "SELECT DISTINCT i.imp_plan_item_id, i.kingdom_id, i.park_id, i.title, i.plan_date, i.status
+               FROM {$px}imp_plan_asset_photo ap
+               JOIN {$px}imp_plan_asset a ON a.imp_plan_asset_id = ap.imp_plan_asset_id
+               JOIN {$px}imp_plan_item i ON i.imp_plan_item_id = a.imp_plan_item_id
+              WHERE ap.imp_photo_id = :photo
+              ORDER BY i.plan_date, i.imp_plan_item_id
+              LIMIT " . self::USES_MAX,
+            ['photo' => $photoId]
+        );
+        $items = $this->items();
+        $names = [];
+        $out = [];
+        foreach ($rows as $r) {
+            $itemId = (int) $r['imp_plan_item_id'];
+            if ($items->accessFor($itemId, $this->actor) === '') {
+                continue;
+            }
+            $k = (int) $r['kingdom_id'];
+            $p = (int) $r['park_id'];
+            $token = ImpAccess::scopeToken($k, $p);
+            if (!isset($names[$token])) {
+                $names[$token] = $this->scopeName($k, $p);
+            }
+            $out[] = [
+                'ItemId' => $itemId,
+                'Token' => $token,
+                'ScopeName' => $names[$token],
+                'Title' => (string) $r['title'],
+                'Date' => (string) $r['plan_date'],
+                'Status' => (string) $r['status'],
+            ];
+        }
+        return $out;
+    }
+
+    // -----------------------------------------------------------------------
+    // Takedown propagation
+    // -----------------------------------------------------------------------
+
+    /**
+     * The takedown hook (called through ImpSuite::photoStatusChanged after
+     * ImpTakedown commits; no access check). The photo's stored status is the
+     * truth ($status names the change; a missing row counts as removed):
+     * - hidden / removed: items in Ready, Scheduled or Waiting for OK that use
+     *   it drop to Draft (log takedown_reset); each posted channel of those
+     *   items tells its poster once ("takedown" ledger, ref = channel id);
+     *   for removed, the files are deleted and the assets flagged gone.
+     * - active (reinstated): the takedown ledger rows of items that are no
+     *   longer blocked are cleared so a later takedown notifies again; nobody
+     *   is told.
+     * → Reset, Notified.
+     */
+    public function onPhotoStatus(int $photoId, string $status): array
+    {
+        if ($photoId <= 0 || !in_array($status, ['hidden', 'removed', 'active'], true)) {
+            return $this->ok(['Reset' => 0, 'Notified' => 0]);
+        }
+        $px = DB_PREFIX;
+        $photo = $this->row("SELECT status FROM {$px}imp_photo WHERE imp_photo_id = :id", ['id' => $photoId]);
+        $actual = $photo === null ? 'removed' : (string) $photo['status'];
+        $itemIds = array_map(
+            static fn (array $r): int => (int) $r['imp_plan_item_id'],
+            $this->rows(
+                "SELECT DISTINCT a.imp_plan_item_id
+                   FROM {$px}imp_plan_asset_photo ap
+                   JOIN {$px}imp_plan_asset a ON a.imp_plan_asset_id = ap.imp_plan_asset_id
+                  WHERE ap.imp_photo_id = :photo
+                  ORDER BY a.imp_plan_item_id",
+                ['photo' => $photoId]
+            )
+        );
+        if ($itemIds === []) {
+            return $this->ok(['Reset' => 0, 'Notified' => 0]);
+        }
+        if ($actual === 'active') {
+            $this->clearTakedownLedger($itemIds);
+            return $this->ok(['Reset' => 0, 'Notified' => 0]);
+        }
+        $keys = [];
+        if ($actual === 'removed') {
+            $keys = $this->markGone($this->rows(
+                "SELECT a.imp_plan_asset_id, a.file_key
+                   FROM {$px}imp_plan_asset_photo ap
+                   JOIN {$px}imp_plan_asset a ON a.imp_plan_asset_id = ap.imp_plan_asset_id
+                  WHERE ap.imp_photo_id = :photo AND a.gone = 0",
+                ['photo' => $photoId]
+            ));
+        }
+        [$reset, $notified] = $this->propagate($itemIds);
+        $this->deleteFiles($keys);
+        return $this->ok(['Reset' => $reset, 'Notified' => $notified]);
+    }
+
+    /**
+     * The lazy pass for one scope (every Planner page; need view): assets of
+     * a removed photo lose their files and are flagged gone, items with a
+     * blocked asset in Ready, Scheduled or Waiting for OK drop to Draft, and
+     * posted channels of items with a blocked asset that have not had their
+     * takedown notice get it. A missed hook only delays the notice.
+     * → Reset, Notified.
+     */
+    public function reconcile(int $k, int $p): array
+    {
+        $gate = $this->need($k, $p);
+        if ((int) $gate['Status'] !== 0) {
+            return $gate;
+        }
+        $px = DB_PREFIX;
+        [$where, $bind] = $p > 0 ? ['i.park_id = :p', ['p' => $p]] : ['i.kingdom_id = :k AND i.park_id = 0', ['k' => $k]];
+        $keys = $this->markGone($this->rows(
+            "SELECT DISTINCT a.imp_plan_asset_id, a.file_key
+               FROM {$px}imp_plan_item i
+               JOIN {$px}imp_plan_asset a ON a.imp_plan_item_id = i.imp_plan_item_id
+               JOIN {$px}imp_plan_asset_photo ap ON ap.imp_plan_asset_id = a.imp_plan_asset_id
+               LEFT JOIN {$px}imp_photo ph ON ph.imp_photo_id = ap.imp_photo_id
+              WHERE {$where} AND a.gone = 0
+                AND (ph.imp_photo_id IS NULL OR ph.status = 'removed')",
+            $bind
+        ));
+        $itemIds = array_map(
+            static fn (array $r): int => (int) $r['imp_plan_item_id'],
+            $this->rows(
+                "SELECT DISTINCT i.imp_plan_item_id
+                   FROM {$px}imp_plan_item i
+                   JOIN {$px}imp_plan_asset a ON a.imp_plan_item_id = i.imp_plan_item_id
+                  WHERE {$where}
+                    AND (a.gone = 1 OR EXISTS (
+                        SELECT 1 FROM {$px}imp_plan_asset_photo ap
+                          LEFT JOIN {$px}imp_photo ph ON ph.imp_photo_id = ap.imp_photo_id
+                         WHERE ap.imp_plan_asset_id = a.imp_plan_asset_id
+                           AND (ph.imp_photo_id IS NULL OR ph.status <> 'active')))
+                  ORDER BY i.imp_plan_item_id",
+                $bind
+            )
+        );
+        [$reset, $notified] = $itemIds === [] ? [0, 0] : $this->propagate($itemIds);
+        $this->deleteFiles($keys);
+        return $this->ok(['Reset' => $reset, 'Notified' => $notified]);
+    }
+
+    /**
      * Delete the item's asset rows and their photo links; the stored files
      * are left for the caller to unlink (ImpPlanFile::delete) after its own
      * commit, so a rollback never leaves a row pointing at a missing file.
@@ -126,5 +654,436 @@ class ImpPlanAsset
             return $this->fail("The item's attachments couldn't be removed. Please try again.");
         }
         return $this->ok(['FileKeys' => array_values(array_unique($keys))]);
+    }
+
+    // -----------------------------------------------------------------------
+    // Internals
+    // -----------------------------------------------------------------------
+
+    /**
+     * The item row when the actor may edit it and it is not Posted / Done,
+     * else the refusal: [row, null] or [null, envelope]. Unknown item =
+     * Status 1; no access = Status 3 (the scope gate's own refusal first).
+     *
+     * @return array{0: ?array, 1: ?array}
+     */
+    private function editableItem(int $itemId): array
+    {
+        $row = $itemId > 0
+            ? $this->row('SELECT * FROM ' . DB_PREFIX . 'imp_plan_item WHERE imp_plan_item_id = :id', ['id' => $itemId])
+            : null;
+        if ($row === null) {
+            return [null, $this->fail('That item could not be found.')];
+        }
+        $gate = $this->need((int) $row['kingdom_id'], (int) $row['park_id']);
+        if ((int) $gate['Status'] !== 0) {
+            return [null, $gate];
+        }
+        if ($this->items()->accessFor($itemId, $this->actor) !== 'edit') {
+            return [null, $this->denied('This item is private to its team.')];
+        }
+        if (in_array((string) $row['status'], ImpPlanItem::LOCKED, true)) {
+            return [null, $this->fail(self::E_LOCKED)];
+        }
+        return [$row, null];
+    }
+
+    private function items(): ImpPlanItem
+    {
+        $i = new ImpPlanItem();
+        $i->setActor($this->actor);
+        return $i;
+    }
+
+    /**
+     * A saved design readable from [k,p] at exactly $rev: ['Name', 'PhotoIds']
+     * (the design's own stored photos), or null — unknown, deleted, another
+     * scope's, a different rev, or Print Studio not installed.
+     *
+     * @return array{Name:string, PhotoIds:list<int>}|null
+     */
+    private function savedDesign(int $designId, int $rev, int $k, int $p): ?array
+    {
+        if ($designId <= 0 || !class_exists('ImpDesign', false)) {
+            return null;
+        }
+        $d = new ImpDesign();
+        $d->setActor($this->actor);
+        $s = $d->summary($designId, $k, $p);
+        if ($s === null || (string) $s['Status'] !== 'active' || (int) $s['Rev'] !== $rev) {
+            return null;
+        }
+        return [
+            'Name' => (string) $s['Name'],
+            'PhotoIds' => array_values(array_map('intval', (array) $s['PhotoIds'])),
+        ];
+    }
+
+    /** Every photo passes ImpPhoto::isVisible for [k,p] (active and placed there). */
+    private function placeable(array $photoIds, int $k, int $p): bool
+    {
+        foreach ($photoIds as $id) {
+            if (!Ork3::$Lib->impphoto->isVisible((int) $id, $k, $p)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Rule 4: "Photo: {credit}" for each credit-required photo, distinct lines
+     * joined with "\n", from the photos' own rows.
+     */
+    private function creditLine(array $photoIds): string
+    {
+        if ($photoIds === []) {
+            return '';
+        }
+        $lines = [];
+        foreach ($this->rows(
+            'SELECT photographer_credit FROM ' . DB_PREFIX . 'imp_photo
+              WHERE imp_photo_id IN (' . implode(',', array_map('intval', $photoIds)) . ') AND credit_required = 1
+              ORDER BY imp_photo_id'
+        ) as $r) {
+            $credit = trim((string) $r['photographer_credit']);
+            if ($credit !== '') {
+                $lines['Photo: ' . $credit] = true;
+            }
+        }
+        return mb_substr(implode("\n", array_keys($lines)), 0, self::CREDIT_MAX);
+    }
+
+    /**
+     * Rule 6, inside the caller's transaction on a locked item row: for a
+     * social item, each credit line not already in the caption is appended on
+     * its own line, and likewise in every non-empty channel caption; the
+     * version is bumped when anything changed. → [ok, added].
+     *
+     * @return array{0: bool, 1: bool}
+     */
+    private function appendCredit(array $item, string $credit): array
+    {
+        if ($credit === '' || (string) $item['type'] !== 'social') {
+            return [true, false];
+        }
+        $px = DB_PREFIX;
+        $itemId = (int) $item['imp_plan_item_id'];
+        $lines = explode("\n", $credit);
+        $ok = true;
+        $added = false;
+        $caption = self::withLines((string) $item['caption'], $lines);
+        if ($caption !== (string) $item['caption']) {
+            $added = true;
+            $ok = $this->exec(
+                "UPDATE {$px}imp_plan_item SET caption = :c WHERE imp_plan_item_id = :id",
+                ['c' => $caption, 'id' => $itemId]
+            );
+        }
+        foreach ($this->rows(
+            "SELECT imp_plan_channel_id, caption_override FROM {$px}imp_plan_item_channel
+              WHERE imp_plan_item_id = :id AND caption_override <> ''",
+            ['id' => $itemId]
+        ) as $r) {
+            $next = self::withLines((string) $r['caption_override'], $lines);
+            if ($ok && $next !== (string) $r['caption_override']) {
+                $added = true;
+                $ok = $this->exec(
+                    "UPDATE {$px}imp_plan_item_channel SET caption_override = :c
+                      WHERE imp_plan_item_id = :id AND imp_plan_channel_id = :ch",
+                    ['c' => $next, 'id' => $itemId, 'ch' => (int) $r['imp_plan_channel_id']]
+                );
+            }
+        }
+        if ($ok && $added) {
+            $ok = $this->exec(
+                "UPDATE {$px}imp_plan_item SET version = version + 1, updated_by = :u_by, updated_at = :u_at
+                  WHERE imp_plan_item_id = :id",
+                ['u_by' => $this->actor, 'u_at' => gmdate('Y-m-d H:i:s'), 'id' => $itemId]
+            );
+        }
+        return [$ok, $added];
+    }
+
+    /** $text with each line it doesn't already contain appended on its own line. */
+    private static function withLines(string $text, array $lines): string
+    {
+        foreach ($lines as $line) {
+            $line = trim((string) $line);
+            if ($line === '' || str_contains($text, $line)) {
+                continue;
+            }
+            $text = rtrim($text) === '' ? $line : rtrim($text) . "\n" . $line;
+        }
+        return $text;
+    }
+
+    /** Rule 1 for a new $kind asset on the item, not counting $exceptId; null when it fits. */
+    private function countError(int $itemId, string $kind, int $exceptId): ?string
+    {
+        $images = $kind === 'image';
+        $r = $this->row(
+            'SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'imp_plan_asset
+              WHERE imp_plan_item_id = :item AND imp_plan_asset_id <> :except AND kind ' . ($images ? "= 'image'" : "<> 'image'"),
+            ['item' => $itemId, 'except' => $exceptId]
+        );
+        $n = $r === null ? 0 : (int) $r['n'];
+        if ($images) {
+            return $n >= self::MAX_IMAGES ? self::E_IMAGES : null;
+        }
+        return $n >= self::MAX_OTHER ? self::E_OTHER : null;
+    }
+
+    /** An asset row of this item, or null. */
+    private function assetOf(int $assetId, int $itemId): ?array
+    {
+        return $this->row(
+            'SELECT * FROM ' . DB_PREFIX . 'imp_plan_asset WHERE imp_plan_asset_id = :id AND imp_plan_item_id = :item',
+            ['id' => $assetId, 'item' => $itemId]
+        );
+    }
+
+    private function nextSort(int $itemId): int
+    {
+        $r = $this->row(
+            'SELECT COALESCE(MAX(sort_order), 0) AS m FROM ' . DB_PREFIX . 'imp_plan_asset WHERE imp_plan_item_id = :item',
+            ['item' => $itemId]
+        );
+        return ($r === null ? 0 : (int) $r['m']) + 1;
+    }
+
+    private function linkPhotos(int $assetId, array $photoIds): bool
+    {
+        foreach ($photoIds as $photoId) {
+            if (!$this->exec(
+                'INSERT IGNORE INTO ' . DB_PREFIX . 'imp_plan_asset_photo (imp_plan_asset_id, imp_photo_id) VALUES (:a, :ph)',
+                ['a' => $assetId, 'ph' => (int) $photoId]
+            )) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Delete an asset row and its photo links (no file). */
+    private function deleteRow(int $assetId): bool
+    {
+        return $this->exec('DELETE FROM ' . DB_PREFIX . 'imp_plan_asset_photo WHERE imp_plan_asset_id = :id', ['id' => $assetId])
+            && $this->exec('DELETE FROM ' . DB_PREFIX . 'imp_plan_asset WHERE imp_plan_asset_id = :id', ['id' => $assetId]);
+    }
+
+    /** The asset has a linked photo that is missing or not active. */
+    private function isBlocked(int $assetId): bool
+    {
+        $px = DB_PREFIX;
+        return $this->row(
+            "SELECT 1 AS hit FROM {$px}imp_plan_asset_photo ap
+               LEFT JOIN {$px}imp_photo ph ON ph.imp_photo_id = ap.imp_photo_id
+              WHERE ap.imp_plan_asset_id = :id AND (ph.imp_photo_id IS NULL OR ph.status <> 'active')
+              LIMIT 1",
+            ['id' => $assetId]
+        ) !== null;
+    }
+
+    private function imageCount(int $itemId): int
+    {
+        $r = $this->row(
+            'SELECT COUNT(*) AS n FROM ' . DB_PREFIX . "imp_plan_asset WHERE imp_plan_item_id = :item AND kind = 'image'",
+            ['item' => $itemId]
+        );
+        return $r === null ? 0 : (int) $r['n'];
+    }
+
+    /** The item now passes ImpPlanItem::readyProblems (caption, and a usable image where a channel needs one). */
+    private function readyOk(int $itemId): bool
+    {
+        $px = DB_PREFIX;
+        $item = $this->row("SELECT caption, image_elsewhere FROM {$px}imp_plan_item WHERE imp_plan_item_id = :id", ['id' => $itemId]);
+        if ($item === null) {
+            return false;
+        }
+        $platforms = array_map(
+            static fn (array $r): string => (string) $r['platform'],
+            $this->rows(
+                "SELECT c.platform FROM {$px}imp_plan_item_channel ic
+                   JOIN {$px}imp_plan_channel c ON c.imp_plan_channel_id = ic.imp_plan_channel_id
+                  WHERE ic.imp_plan_item_id = :id",
+                ['id' => $itemId]
+            )
+        );
+        $usable = 0;
+        foreach ($this->forItem($itemId) as $a) {
+            if ($a['Kind'] === 'image' && !$a['Blocked']) {
+                $usable++;
+            }
+        }
+        return ImpPlanItem::readyProblems((string) $item['caption'], $platforms, $usable, (int) $item['image_elsewhere'] === 1) === [];
+    }
+
+    /**
+     * Flag the given assets gone (file_key emptied) and return their file
+     * keys for deleteFiles() once the rows say so.
+     *
+     * @param list<array<string, mixed>> $assets rows with imp_plan_asset_id, file_key
+     * @return list<string>
+     */
+    private function markGone(array $assets): array
+    {
+        $keys = [];
+        foreach ($assets as $a) {
+            $ok = $this->exec(
+                "UPDATE " . DB_PREFIX . "imp_plan_asset SET gone = 1, file_key = '' WHERE imp_plan_asset_id = :id",
+                ['id' => (int) $a['imp_plan_asset_id']]
+            );
+            if ($ok && (string) $a['file_key'] !== '') {
+                $keys[] = (string) $a['file_key'];
+            }
+        }
+        return $keys;
+    }
+
+    private function deleteFiles(array $keys): void
+    {
+        if ($keys === []) {
+            return;
+        }
+        $files = new ImpPlanFile();
+        foreach (array_unique($keys) as $key) {
+            $files->delete($key);
+        }
+    }
+
+    /**
+     * Steps 2–3 for items that carry a blocked asset: reset the open ready
+     * family to Draft, then the takedown notice for each posted channel that
+     * has not had one. → [reset, notified].
+     *
+     * @param list<int> $itemIds
+     * @return array{0:int, 1:int}
+     */
+    private function propagate(array $itemIds): array
+    {
+        $px = DB_PREFIX;
+        $in = implode(',', array_map('intval', $itemIds));
+        $family = "'" . implode("', '", self::RESET_FROM) . "'";
+        $reset = 0;
+        foreach ($this->rows(
+            "SELECT imp_plan_item_id, kingdom_id, park_id, title, status
+               FROM {$px}imp_plan_item
+              WHERE imp_plan_item_id IN ({$in}) AND status IN ({$family})"
+        ) as $r) {
+            $itemId = (int) $r['imp_plan_item_id'];
+            $ok = $this->exec(
+                "UPDATE {$px}imp_plan_item
+                    SET status = 'draft', version = version + 1, updated_by = :u_by, updated_at = :u_at
+                  WHERE imp_plan_item_id = :id AND status IN ({$family})",
+                ['u_by' => $this->actor, 'u_at' => gmdate('Y-m-d H:i:s'), 'id' => $itemId]
+            );
+            if ($ok) {
+                $reset++;
+                $this->planLog('item', $itemId, 'takedown_reset', [
+                    'title' => (string) $r['title'], 'from' => (string) $r['status'], 'to' => 'draft',
+                ], (int) $r['kingdom_id'], (int) $r['park_id']);
+            }
+        }
+
+        $reminder = new ImpPlanReminder();
+        $reminder->setActor($this->actor);
+        $notified = 0;
+        foreach ($this->rows(
+            "SELECT ic.imp_plan_item_id, ic.imp_plan_channel_id, ic.posted_by, ic.posted_at, ic.post_url,
+                    c.name, i.kingdom_id, i.park_id
+               FROM {$px}imp_plan_item_channel ic
+               JOIN {$px}imp_plan_channel c ON c.imp_plan_channel_id = ic.imp_plan_channel_id
+               JOIN {$px}imp_plan_item i ON i.imp_plan_item_id = ic.imp_plan_item_id
+               LEFT JOIN {$px}imp_plan_notice n
+                      ON n.imp_plan_item_id = ic.imp_plan_item_id AND n.kind = 'takedown'
+                     AND n.ref = ic.imp_plan_channel_id AND n.mundane_id = ic.posted_by
+              WHERE ic.imp_plan_item_id IN ({$in}) AND ic.state = 'posted' AND ic.posted_by > 0
+                AND n.imp_plan_notice_id IS NULL
+              ORDER BY ic.imp_plan_item_id, ic.imp_plan_channel_id"
+        ) as $r) {
+            $itemId = (int) $r['imp_plan_item_id'];
+            $ts = strtotime((string) $r['posted_at'] . ' UTC');
+            $message = strtr(self::TAKEDOWN_COPY, [
+                '{channel}' => (string) $r['name'],
+                '{date}' => $ts === false ? substr((string) $r['posted_at'], 0, 10) : gmdate('j M Y', $ts),
+            ]);
+            $link = $this->httpUrl((string) $r['post_url'], self::LINK_MAX);
+            if ($link === '') {
+                $link = ImpSuite::publicUrl(
+                    'ImpPlan/item/' . ImpAccess::scopeToken((int) $r['kingdom_id'], (int) $r['park_id']) . '&id=' . $itemId
+                );
+            }
+            if ($reminder->notifyOnce($itemId, 'takedown', (int) $r['imp_plan_channel_id'], (int) $r['posted_by'], $message, $link)) {
+                $notified++;
+            }
+        }
+        return [$reset, $notified];
+    }
+
+    /**
+     * Reinstatement: drop the takedown ledger rows of the items that no
+     * longer carry a blocked asset, so a later takedown notifies again.
+     *
+     * @param list<int> $itemIds
+     */
+    private function clearTakedownLedger(array $itemIds): void
+    {
+        foreach ($itemIds as $itemId) {
+            $stillBlocked = false;
+            foreach ($this->forItem($itemId) as $a) {
+                if ($a['Blocked']) {
+                    $stillBlocked = true;
+                    break;
+                }
+            }
+            if (!$stillBlocked) {
+                $this->exec(
+                    'DELETE FROM ' . DB_PREFIX . "imp_plan_notice WHERE imp_plan_item_id = :id AND kind = 'takedown'",
+                    ['id' => $itemId]
+                );
+            }
+        }
+    }
+
+    /**
+     * Positive, distinct photo ids in input order; null when more than
+     * MAX_PHOTOS were sent.
+     *
+     * @return list<int>|null
+     */
+    private static function idList($in): ?array
+    {
+        $out = [];
+        foreach (is_array($in) ? $in : [] as $v) {
+            $id = is_numeric($v) ? (int) $v : 0;
+            if ($id > 0) {
+                $out[$id] = $id;
+            }
+        }
+        return count($out) > self::MAX_PHOTOS ? null : array_values($out);
+    }
+
+    /** @return list<int> the sorted union of two id lists */
+    private static function union(array $a, array $b): array
+    {
+        $ids = array_values(array_unique(array_map('intval', array_merge($a, $b))));
+        sort($ids);
+        return array_values(array_filter($ids, static fn (int $i): bool => $i > 0));
+    }
+
+    /** A size or format key: [a-z0-9_], at most 24; anything else is ''. */
+    private static function key(string $s): string
+    {
+        $s = trim($s);
+        return preg_match('/^[a-z0-9_]{1,24}$/', $s) === 1 ? $s : '';
+    }
+
+    /** A file-name slug of the item title; 'attachment' when nothing is left. */
+    private static function slug(string $title): string
+    {
+        $s = strtolower(trim((string) preg_replace('/[^A-Za-z0-9]+/', '-', $title), '-'));
+        $s = trim(substr($s, 0, 60), '-');
+        return $s === '' ? 'attachment' : $s;
     }
 }
