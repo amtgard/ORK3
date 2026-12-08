@@ -8,6 +8,13 @@
  * product and family switches, reconciling taken-down photos, and the
  * studio-to-studio handoff.
  *
+ * Part 2: layouts as display lists (`layout()`; no text ever sits on the
+ * photo, every text at or above its floor, the drop order, the cut
+ * fallback), the enforced photo credit (`creditBlocked` instead of a
+ * credit under 7 pt), photo crop and the resolution meter, QR sizing,
+ * matrices and runs (the printed address whole or absent, never cut),
+ * the "Ready to print?" preflight and the printing instructions.
+ *
  * Units: pixels at 300 dpi with the origin at the trim box's top-left; the
  * bleed lies outside (negative coordinates). Sheet, crop-mark and cut-line
  * geometry is in points (1/72 in), origin at the sheet's top-left.
@@ -1218,6 +1225,1076 @@
         return normalizeDoc(d);
     }
 
+    // =====================================================================
+    // Part 2: photos, credit, QR geometry, layouts as display lists,
+    // preflight and printing instructions (print-design §9.2–§9.8).
+    // =====================================================================
+
+    var INK = '#111111', PAPER = '#ffffff';
+    var EPS = 1e-6;
+    var LK = 1.14, LK_TITLE = 1.08;   // line height per px: body, title
+
+    function blockH(n, px, lineK) { return n ? (n - 1) * px * lineK + px * 1.2 : 0; }
+    function fitsWhole(fit, text) { return fit.lines.join('').replace(/\s/g, '') === String(text).replace(/\s/g, ''); }
+    function rect(x, y, w, h) { return { x: x, y: y, w: Math.max(0, w), h: Math.max(0, h) }; }
+    function insetR(r, a) { return rect(r.x + a, r.y + a, r.w - 2 * a, r.h - 2 * a); }
+    function interR(a, b) {
+        var x0 = Math.max(a.x, b.x), y0 = Math.max(a.y, b.y);
+        return rect(x0, y0, Math.min(a.x + a.w, b.x + b.w) - x0, Math.min(a.y + a.h, b.y + b.h) - y0);
+    }
+    function clamp01(v) { return v < 0 ? 0 : (v > 1 ? 1 : v); }
+
+    // A face's size factors from the ImpFonts registry (1 when it isn't loaded).
+    function faceOf(key) {
+        var F = fontsLib();
+        if (F && Array.isArray(F.FONTS)) {
+            for (var i = 0; i < F.FONTS.length; i++) {
+                var f = F.FONTS[i];
+                if (f && f.key === key) return { scale: f.scale || 1, creditScale: f.creditScale || f.scale || 1 };
+            }
+        }
+        return { scale: 1, creditScale: 1 };
+    }
+
+    // A record out of the photo map: an object keyed by id, or a Map.
+    function photoIn(map, id) {
+        if (!map) return null;
+        if (typeof map.get === 'function') {
+            var v = map.get(id);
+            if (v === undefined) v = map.get(String(id));
+            return isObj(v) ? v : null;
+        }
+        return isObj(map) && Object.prototype.hasOwnProperty.call(map, String(id)) && isObj(map[id]) ? map[id] : null;
+    }
+    function photoDims(photo) {
+        if (!isObj(photo)) return null;
+        var w = num(pick(photo, 'Width', 'width'), 0, 1e6, 0), h = num(pick(photo, 'Height', 'height'), 0, 1e6, 0);
+        return w > 0 && h > 0 ? { w: w, h: h } : null;
+    }
+
+    // ---- photo crop and resolution (print-design §9.6) ----
+
+    /** The source rectangle a slot shows: the largest slot-ratio rect in the photo, divided by zoom (1..4), centred on (fx, fy), clamped inside. */
+    function photoCrop(photo, ref, slot) {
+        var d = photoDims(photo);
+        if (!d || !isObj(slot) || !(slot.w > 0) || !(slot.h > 0)) return null;
+        var r = slot.w / slot.h;
+        var bw = d.w / d.h > r ? d.h * r : d.w, bh = d.w / d.h > r ? d.h : d.w / r;
+        var z = num(isObj(ref) ? ref.zoom : 1, 1, 4, 1);
+        var w = bw / z, h = bh / z;
+        var fx = num(isObj(ref) ? ref.fx : 0.5, 0, 1, 0.5), fy = num(isObj(ref) ? ref.fy : 0.5, 0, 1, 0.5);
+        var x = Math.min(Math.max(fx * d.w - w / 2, 0), d.w - w);
+        var y = Math.min(Math.max(fy * d.h - h / 2, 0), d.h - h);
+        return { x: x, y: y, w: w, h: h };
+    }
+    function refCopy(ref) {
+        var o = {};
+        if (isObj(ref)) Object.keys(ref).forEach(function (k) { o[k] = ref[k]; });
+        return o;
+    }
+    /** Moves the focus by fractions of the photo's size; -> a new ref, focus clamped to 0..1. */
+    function panPhoto(ref, dxFrac, dyFrac) {
+        var o = refCopy(ref);
+        o.fx = clamp01(num(o.fx, 0, 1, 0.5) + num(dxFrac, -2, 2, 0));
+        o.fy = clamp01(num(o.fy, 0, 1, 0.5) + num(dyFrac, -2, 2, 0));
+        return o;
+    }
+    /** Multiplies the zoom; -> a new ref, zoom clamped to 1..4. */
+    function zoomPhoto(ref, factor) {
+        var o = refCopy(ref);
+        var z = num(o.zoom, 1, 4, 1) * num(factor, 0, 100, 1);
+        o.zoom = z < 1 ? 1 : (z > 4 ? 4 : z);
+        return o;
+    }
+    /** Pixels per inch the photo prints at in a slot (slot in layout px at 300 dpi). */
+    function effectivePpi(photo, ref, slot) {
+        var c = photoCrop(photo, ref, slot);
+        return c ? PX * c.w / slot.w : 0;
+    }
+    var PPI_LABELS = { sharp: 'Sharp', fine: 'Fine from a step back', soft: 'Soft up close', small: 'Too small' };
+    /** 'sharp' | 'fine' | 'soft' | 'small'; posters are seen from further away. */
+    function ppiBand(ppi, cls) {
+        var t = cls === 'poster' ? [150, 100, 75] : [200, 150, 100];
+        var v = num(ppi, -Infinity, Infinity, 0);
+        return v >= t[0] ? 'sharp' : (v >= t[1] ? 'fine' : (v >= t[2] ? 'soft' : 'small'));
+    }
+    /** The picker's badge: the band at zoom 1, focus centred. */
+    function photoFitness(photo, slot, cls) {
+        return ppiBand(effectivePpi(photo, { fx: 0.5, fy: 0.5, zoom: 1 }, slot), cls);
+    }
+    /** {ppi, band, maxIn}: maxIn is the largest size (in) the mark prints at 150 ppi, one decimal. */
+    function badgeAdvice(badgePx, boxPx, cls) {
+        var bp = num(badgePx, 0, 1e6, 0), box = num(boxPx, 0, 1e6, 0);
+        var ppi = box > 0 ? PX * bp / box : 0;
+        return { ppi: Math.round(ppi), band: ppiBand(ppi, cls), maxIn: Math.floor(bp / 150 * 10) / 10 };
+    }
+
+    // ---- credit (print-design §9.5) ----
+
+    function creditReq(photo) {
+        if (!isObj(photo)) return false;
+        var v = photo.CreditRequired !== undefined ? photo.CreditRequired : (photo.credit_required !== undefined ? photo.credit_required : photo.creditRequired);
+        return v === true || v === 1 || v === '1';
+    }
+    /** '' or 'Photo: {credit}': always for a credit-required photo, else only when doc.credit.show. */
+    function creditFor(photo, doc) {
+        if (!isObj(photo)) return '';
+        var c = str(pick(photo, 'Credit', 'credit')).trim();
+        if (!c) return '';
+        var show = isObj(doc) && isObj(doc.credit) && doc.credit.show === true;
+        return creditReq(photo) || show ? ImpCore.creditLine(c) : '';
+    }
+
+    // ---- QR geometry (print-design §9.7) ----
+
+    var QR_FLOOR_IN = { card_us: 1, card_iso: 1, quarter_letter: 1, a6: 1, half_letter: 1.5, a5: 1.5, letter: 2, a4: 2, tabloid: 3, a3: 3 };
+    var QR_SIZE_K = { S: 0.8, M: 1, L: 1.3 };
+    var QR_URL_LINES = 3;
+
+    /** The QR box floor in inches: by product, and 3 in for every table sign. */
+    function qrFloorIn(productKey, job) {
+        if (job === 'table_sign') return 3;
+        return QR_FLOOR_IN[productKey] || 2;
+    }
+    /** The QR box side in px (quiet zone included): M is the floor, L 1.3 x, S 0.8 x. */
+    function qrBoxPx(productKey, job, size) {
+        return Math.round(inch(qrFloorIn(productKey, job) * (QR_SIZE_K[size] || 1)));
+    }
+    function qrMatrix(m) {
+        if (!isObj(m)) return null;
+        var rows = Array.isArray(m.rows) ? m.rows : (Array.isArray(m.Rows) ? m.Rows : null);
+        if (!rows || !rows.length) return null;
+        var n = num(m.n !== undefined ? m.n : m.Size, 1, 177, rows.length);
+        if (n !== rows.length) return null;
+        return { n: n, rows: rows };
+    }
+    function qrMatrices(src) {
+        if (!isObj(src)) return null;
+        var mx = isObj(src.matrix) ? src.matrix : (isObj(src.Matrix) ? src.Matrix : src);
+        var q = qrMatrix(pick(mx, 'q', 'Q')), m = qrMatrix(pick(mx, 'm', 'M'));
+        return q || m ? { q: q, m: m } : null;
+    }
+    /**
+     * The matrix and module size for a box: module = floor(box / (n + 8)) px
+     * (4 quiet modules a side; the remainder goes to the quiet zone). Q first;
+     * M when a Q module is under 0.5 mm and M's is larger. null without one.
+     */
+    function qrPick(matrices, boxPx) {
+        var mats = qrMatrices(matrices);
+        var box = Math.floor(num(boxPx, 0, 1e6, 0));
+        if (!mats || !(box > 0)) return null;
+        function geomOf(level, m) {
+            var module = Math.floor(box / (m.n + 8));
+            return { level: level, n: m.n, rows: m.rows, module: module, quiet: Math.floor((box - module * m.n) / 2), size: box };
+        }
+        if (!mats.q) return geomOf('M', mats.m);
+        var a = geomOf('Q', mats.q);
+        if (a.module < mm(0.5) && mats.m) {
+            var b = geomOf('M', mats.m);
+            if (b.module > a.module) return b;
+        }
+        return a;
+    }
+    function dark(v) { return v === '1' || v === 1 || v === true; }
+    /** Horizontal runs of dark modules, [{x, y, w}] in module units, from rows of '0'/'1' strings (or arrays). */
+    function qrRuns(rows) {
+        var out = [];
+        (Array.isArray(rows) ? rows : []).forEach(function (row, y) {
+            var cells = typeof row === 'string' ? row.split('') : (Array.isArray(row) ? row : []);
+            var x = 0;
+            while (x < cells.length) {
+                if (!dark(cells[x])) { x++; continue; }
+                var s = x;
+                while (x < cells.length && dark(cells[x])) x++;
+                out.push({ x: s, y: y, w: x - s });
+            }
+        });
+        return out;
+    }
+    // The QR reply as the studio holds it: ImpPrintAjax/qr's {kind, payload,
+    // opens, matrix:{q,m}, warnings} or a bare {q, m, payload}.
+    function qrReply(src) {
+        if (!isObj(src)) return null;
+        var kind = str(pick(src, 'kind', 'Kind'));
+        var opens = pick(src, 'opens', 'Opens');
+        var payload = str(pick(src, 'payload', 'Payload'));
+        var url = opens !== undefined ? str(opens) : (kind !== 'vcard' && /^https?:\/\//i.test(payload) ? payload : '');
+        if (kind === 'vcard') url = '';
+        var warnings = list(pick(src, 'warnings', 'Warnings')).filter(isObj).map(function (w) {
+            return { code: str(pick(w, 'code', 'Code')), message: str(pick(w, 'message', 'Message')) };
+        }).filter(function (w) { return w.code; });
+        return { mats: qrMatrices(src), url: url, warnings: warnings };
+    }
+
+    // An address broken only after / ? = & . (never mid-token). null when a
+    // token is wider than the line or the lines run past maxLines.
+    function urlLines(m, s, W, px, maxLines) {
+        var toks = s.match(/[^\/?=&.]+[\/?=&.]*|[\/?=&.]+/g) || [];
+        var lines = [], line = '';
+        for (var i = 0; i < toks.length; i++) {
+            var cand = line + toks[i];
+            if (m(cand, px) <= W + EPS) { line = cand; continue; }
+            if (!line || m(toks[i], px) > W + EPS) return null;
+            lines.push(line);
+            line = toks[i];
+        }
+        if (line) lines.push(line);
+        return lines.length <= maxLines ? lines : null;
+    }
+    function fitUrl(m, s, W, maxH, maxLines, start, floor) {
+        for (var px = start; ; px = Math.max(floor, px - 2)) {
+            var lines = urlLines(m, s, W, px, maxLines);
+            if (lines && blockH(lines.length, px, LK) <= maxH + EPS) return { px: px, lines: lines, cut: false };
+            if (px <= floor) return null;
+        }
+    }
+
+    // ---- layout (print-design §9.2–§9.4) ----
+
+    var DROP_ORDER = ['wordmark', 'claims', 'tagline', 'host'];
+    var HERO_SHARE = { S: 0.55, M: 0.6, L: 0.65 };
+    var BADGE_U = { S: 9, M: 12, L: 15 };
+
+    /**
+     * The display list of a design (print-design §9.3). ctx: {level,
+     * wordmark:{rank,name}, badge:{w,h}|null, photos:{id:{Width, Height,
+     * Credit, CreditRequired}}, qr: the QR reply or {q, m, payload}|null}.
+     * measure(text, px, face) -> width in layout px. opts: {creditFloorPx,
+     * geom} (geom: a pageGeom-shaped page, for tests and odd sizes).
+     */
+    function layout(doc, ctx, measure, opts) {
+        var d = normalizeDoc(doc);
+        ctx = isObj(ctx) ? ctx : {};
+        opts = isObj(opts) ? opts : {};
+        var g = isObj(opts.geom) && isObj(opts.geom.trim) && isObj(opts.geom.safe) ? opts.geom : pageGeom(d.product, d.orient);
+        var F = FLOORS[isObj(opts.geom) && FLOORS[opts.geom.floors] ? opts.geom.floors : floorKey(d.product, d.job)];
+        var cls = g.cls || 'sheet';
+        var meas = typeof measure === 'function' ? measure : function (t, px) { return String(t).length * px * 0.55; };
+        function M(face) { return function (t, px) { return meas(t, px, face); }; }
+        var mTitle = M('title'), mBody = M('body'), mCredit = M('credit'), mCaps = M('caps');
+        function mFor(face) { return face === 'title' ? mTitle : (face === 'caps' ? mCaps : mBody); }
+
+        var tf = faceOf(d.style.font), bf = faceOf(d.style.bodyFont);
+        var fl = {
+            titlePx: pt(F.title), bodyPx: pt(F.body), capsPx: pt(F.caps),
+            creditPx: Math.max(pt(F.credit) * bf.creditScale, num(opts.creditFloorPx, 0, 1e6, 0))
+        };
+        var sz = {
+            title: Math.max(fl.titlePx, pt(F.titleStart) * d.style.titleScale * tf.scale),
+            body: Math.max(fl.bodyPx, pt(F.bodyStart) * bf.scale),
+            caps: Math.max(fl.capsPx, pt(F.caps) * 1.2)
+        };
+        sz.credit = Math.max(fl.creditPx, sz.body);
+
+        var T = g.trim, B = g.bleed, SF = g.safe;
+        var u = Math.min(T.w, T.h) / 100;
+        var pad = Math.round(3 * u);
+        var gap = Math.round(fl.bodyPx * 0.6);
+        var mono = d.style.mono === true, isMat = d.style.border === 'mat';
+        var frame = isMat ? rect(SF.x, SF.y, SF.w, SF.h) : rect(0, 0, T.w, T.h);
+        var TS = d.style.border === 'keyline' ? insetR(SF, Math.round(pt(4))) : SF;
+
+        // colours (§9.3)
+        var fillStops = d.style.fill.mode === 'tone' ? ImpCore.toneStops(d.style.fill.stops[0]) : d.style.fill.stops.slice();
+        var stop0 = fillStops[0];
+        function areaOf(stops) {
+            var ink = mono ? INK : ImpCore.readableText(stops).color;
+            var on = stops[0], worst = Infinity;
+            stops.forEach(function (s) { var c = ImpCore.contrastRatio(ink, s); if (c < worst) { worst = c; on = s; } });
+            return { stops: stops, ink: ink, on: on };
+        }
+        var BAND = areaOf(mono ? [PAPER] : fillStops);
+        var PAPER_AREA = { stops: [PAPER], ink: INK, on: PAPER };
+        var onPaper = !mono && ImpCore.contrastRatio(stop0, PAPER) >= 4.5 ? stop0 : INK;   // fill-coloured ink on paper
+        var ruleColor = !mono && ImpCore.contrastRatio(stop0, PAPER) >= 3 ? stop0 : INK;
+        function accentOn(area) {
+            var a = d.style.accent;
+            return !mono && a && ImpCore.contrastRatio(a, area.on) >= 4.5 ? a : area.ink;
+        }
+
+        var L = {
+            product: d.product, orient: g.orient || d.orient, layout: d.layout, job: d.job, cls: cls,
+            geom: g, trim: { w: T.w, h: T.h }, bleed: B, safe: { x: SF.x, y: SF.y, w: SF.w, h: SF.h },
+            items: [], photoRect: null, credit: null, creditBlocked: false, dropped: [], cut: [],
+            qr: null, badge: null, mono: mono,
+            floors: { bodyPx: fl.bodyPx, titlePx: fl.titlePx, capsPx: fl.capsPx, creditPx: fl.creditPx }
+        };
+        function push(it) { L.items.push(it); return it; }
+        function drop(key) { if (L.dropped.indexOf(key) < 0) L.dropped.push(key); }
+        function cutRole(role) { if (L.cut.indexOf(role) < 0) L.cut.push(role); }
+
+        function fillItem(r, role, stops) {
+            var it = { kind: 'fill', x: r.x, y: r.y, w: r.w, h: r.h, stops: mono ? [PAPER] : stops.slice(), angle: d.style.fill.angle, role: role };
+            if (mono && role !== 'paper' && role !== 'plate') it.stroke = INK;
+            return push(it);
+        }
+        // A background reaches past every trim edge it touches by the bleed (not inside a mat).
+        function bg(r) {
+            if (isMat) return r;
+            var x0 = r.x, y0 = r.y, x1 = r.x + r.w, y1 = r.y + r.h;
+            if (x0 <= EPS) x0 = -B;
+            if (y0 <= EPS) y0 = -B;
+            if (x1 >= T.w - EPS) x1 = T.w + B;
+            if (y1 >= T.h - EPS) y1 = T.h + B;
+            return rect(x0, y0, x1 - x0, y1 - y0);
+        }
+        function inner(r) { return interR(insetR(r, pad), TS); }
+
+        function textItem(role, fit, face, box, align, ink, on, edit, lineK, track) {
+            var x = align === 'center' ? box.x + box.w / 2 : (align === 'right' ? box.x + box.w : box.x);
+            var it = {
+                kind: 'text', role: role, lines: fit.lines.slice(), px: fit.px, lineH: fit.px * lineK, align: align,
+                x: x, top: box.y, box: { x: box.x, y: box.y, w: box.w, h: box.h }, ink: ink, on: on,
+                face: face, track: track || 0, cut: !!fit.cut, edit: edit
+            };
+            if (it.cut) cutRole(role);
+            return push(it);
+        }
+        function widest(m, lines, px) {
+            var w = 0;
+            lines.forEach(function (l) { w = Math.max(w, m(l, px)); });
+            return w;
+        }
+
+        // ---- blocks: {role(s), drop, fit(k, W, maxH) -> {h, cut, roles, place(x, y)}} ----
+        // k runs 0 (every size at its floor) .. 1 (every size at its start).
+        var NONE = { h: 0, cut: false, roles: [], place: function () {} };
+
+        function textBlock(role, text, face, start, floor, maxLines, o) {
+            text = str(text).trim();
+            if (!text) return null;
+            o = o || {};
+            var lk = face === 'title' ? LK_TITLE : LK, m = mFor(face);
+            start = Math.max(start, floor);
+            return {
+                roles: [role], drop: o.drop || null,
+                fit: function (k, W, maxH) {
+                    var f = ImpCore.fitBox(m, text, W, maxH === undefined ? 1e9 : maxH, maxLines, floor + (start - floor) * k, floor, lk);
+                    if (!f.lines.length) return { h: 0, cut: true, roles: [role], place: function () {} };
+                    var h = blockH(f.lines.length, f.px, lk);
+                    return {
+                        h: h, cut: !!f.cut, roles: f.cut ? [role] : [],
+                        place: function (x, y) {
+                            textItem(role, f, face, rect(x, y, W, h), o.align || 'left', o.ink || o.area.ink, o.area.on, o.edit, lk, o.track);
+                        }
+                    };
+                }
+            };
+        }
+
+        // The group name (rank in tracked caps over the name) as a block of its own.
+        function wordmarkBlock(area, align) {
+            var wm = wordmark();
+            if (!wm) return null;
+            var lk = LK;
+            return {
+                roles: ['rank', 'name'], drop: 'wordmark',
+                fit: function (k, W, maxH) {
+                    var lim = maxH === undefined ? 1e9 : maxH;
+                    var r = wm.rank ? ImpCore.fitBox(mCaps, wm.rank, W, lim, 1, fl.capsPx + (sz.caps - fl.capsPx) * k, fl.capsPx, lk) : null;
+                    var rh = r && r.lines.length ? blockH(1, r.px, lk) : 0;
+                    var ns = Math.max(fl.bodyPx, sz.body * 1.3);
+                    var n = ImpCore.fitBox(mTitle, wm.name, W, Math.max(0, lim - rh), 2, fl.bodyPx + (ns - fl.bodyPx) * k, fl.bodyPx, LK_TITLE);
+                    if (!n.lines.length) return { h: 0, cut: true, roles: ['rank', 'name'], place: function () {} };
+                    var nh = blockH(n.lines.length, n.px, LK_TITLE);
+                    var cut = !!n.cut || !!(r && r.cut);
+                    return {
+                        h: rh + nh, cut: cut, roles: cut ? ['name'] : [],
+                        place: function (x, y) {
+                            if (rh) textItem('rank', r, 'caps', rect(x, y, W, rh), align || 'left', area.ink, area.on, 'wordmark', lk, 0.12);
+                            textItem('name', n, 'title', rect(x, y + rh, W, nh), align || 'left', area.ink, area.on, 'wordmark', LK_TITLE);
+                        }
+                    };
+                }
+            };
+        }
+        function wordmark() {
+            if (!d.style.wordmark || !isObj(ctx.wordmark)) return null;
+            var name = str(ctx.wordmark.name).trim(), rank = str(ctx.wordmark.rank).trim();
+            return name ? { name: name, rank: rank } : null;
+        }
+        function badgeDims() {
+            var b = ctx.badge;
+            if (!d.style.badge.show || !isObj(b) || !(b.w > 0) || !(b.h > 0)) return null;
+            return { w: b.w, h: b.h, ar: b.w / b.h };
+        }
+        function badgeItem(x, y, w, h) {
+            var it = push({ kind: 'badge', x: x, y: y, w: w, h: h, backing: 'none' });
+            if (!L.badge) L.badge = it;
+            return it;
+        }
+        // Rank and name fitted into a fixed box, or null when they don't fit whole.
+        function fitMarkText(W, H, align, k) {
+            var wm = wordmark();
+            if (!wm || W <= 0 || H <= 0) return null;
+            k = k === undefined ? 1 : k;
+            var ns = Math.max(fl.bodyPx, sz.body * 1.4);
+            var r = wm.rank ? ImpCore.fitBox(mCaps, wm.rank, W, H, 1, fl.capsPx + (sz.caps - fl.capsPx) * k, fl.capsPx, LK) : null;
+            if (r && (r.cut || !r.lines.length)) r = null;
+            var rh = r ? blockH(1, r.px, LK) + Math.round(gap / 3) : 0;
+            var n = ImpCore.fitBox(mTitle, wm.name, W, H - rh, 2, fl.bodyPx + (ns - fl.bodyPx) * k, fl.bodyPx, LK_TITLE);
+            if (n.cut || !n.lines.length) return null;
+            var nh = blockH(n.lines.length, n.px, LK_TITLE);
+            return {
+                h: rh + nh,
+                place: function (x, y, area) {
+                    if (r) textItem('rank', r, 'caps', rect(x, y, W, blockH(1, r.px, LK)), align, area.ink, area.on, 'wordmark', LK, 0.12);
+                    textItem('name', n, 'title', rect(x, y + rh, W, nh), align, area.ink, area.on, 'wordmark', LK_TITLE);
+                }
+            };
+        }
+
+        // The badge with the group name beside it, at the top of a text column.
+        // The row is as tall as the taller of the two, so the name is the
+        // first thing the drop order takes (the badge stays): the block's
+        // `without` is the badge alone.
+        function badgeRowBlock(area) {
+            var bd = badgeDims();
+            if (!bd) return wordmarkBlock(area);
+            var right = d.style.badge.side === 'right';
+            function row(withName) {
+                return {
+                    roles: withName ? ['rank', 'name'] : [], drop: withName ? 'wordmark' : null,
+                    without: withName ? row(false) : null,
+                    fit: function (k, W, maxH) {
+                        var bh = BADGE_U[d.style.badge.size] * u * (0.6 + 0.4 * k);
+                        var bw = bh * Math.min(2, Math.max(0.5, bd.ar));
+                        if (bw > W * 0.45) { bh *= W * 0.45 / bw; bw = W * 0.45; }
+                        var lim = maxH === undefined ? 1e9 : maxH;
+                        if (bh > lim + EPS) return { h: 0, cut: withName, roles: withName ? ['name'] : [], place: function () {} };
+                        var mt = withName ? fitMarkText(W - bw - gap, lim, right ? 'right' : 'left', k) : null;
+                        var h = Math.max(bh, mt ? mt.h : 0);
+                        var lost = withName && !mt;
+                        return {
+                            h: h, cut: lost, roles: lost ? ['name'] : [],
+                            place: function (x, y) {
+                                var aw = bh * Math.min(bd.ar, bw / bh);   // the art fits the box
+                                badgeItem(right ? x + W - aw : x, y + (h - bh) / 2, aw, bh);
+                                if (mt) mt.place(right ? x : x + bw + gap, y + (h - mt.h) / 2, area);
+                            }
+                        };
+                    }
+                };
+            }
+            return row(!!wordmark());
+        }
+
+        // The badge large and centred with the group name under it, filling a panel.
+        function markPanel(R, area, frac) {
+            var bd = badgeDims();
+            var bw = 0, bh = 0;
+            if (bd) {
+                bw = R.w * (frac || 0.5);
+                bh = bw / bd.ar;
+                if (bh > R.h * 0.55) { bh = R.h * 0.55; bw = bh * bd.ar; }
+            }
+            var mt = fitMarkText(R.w, R.h - (bd ? bh + gap : 0), 'center');
+            if (!mt && wordmark()) drop('wordmark');
+            var total = bh + (bd && mt ? gap : 0) + (mt ? mt.h : 0);
+            var y = R.y + (R.h - total) / 2;
+            if (bd) { badgeItem(R.x + (R.w - bw) / 2, y, bw, bh); y += bh + gap; }
+            if (mt) mt.place(R.x, y, area);
+        }
+        // The badge at the left of a header band with the group name beside it.
+        function markRow(R, area) {
+            var bd = badgeDims();
+            var bw = 0, bh = R.h;
+            if (bd) {
+                bw = bh * bd.ar;
+                if (bw > R.w * 0.3) { bw = R.w * 0.3; bh = bw / bd.ar; }
+                badgeItem(R.x, R.y + (R.h - bh) / 2, bw, bh);
+            }
+            var tx = R.x + (bd ? bw + gap : 0), tw = R.w - (bd ? bw + gap : 0);
+            var mt = fitMarkText(tw, R.h, 'left');
+            if (mt) mt.place(tx, R.y + (R.h - mt.h) / 2, area);
+            else if (wordmark()) drop('wordmark');
+        }
+
+        // Claim chips: outlined pills that flow onto rows.
+        function chipsBlock(area) {
+            var labels = d.text.claims.map(function (k) { return CLAIMS[k]; }).filter(Boolean);
+            if (!labels.length) return null;
+            var start = Math.max(fl.bodyPx, sz.body);
+            var stroke = mono ? INK : accentOn(area);
+            return {
+                roles: ['claim'], drop: 'claims',
+                fit: function (k, W, maxH) {
+                    var px = fl.bodyPx + (start - fl.bodyPx) * k;
+                    var pX = Math.round(px * 0.6), pY = Math.round(px * 0.3), gc = Math.round(px * 0.4);
+                    var ch = px * 1.2 + 2 * pY;
+                    var rows = [], row = [], rw = 0, lost = false;
+                    labels.forEach(function (lab) {
+                        var lw = mBody(lab, px), cw = lw + 2 * pX;
+                        if (cw > W + EPS) { lost = true; return; }
+                        if (row.length && rw + gc + cw > W + EPS) { rows.push(row); row = []; rw = 0; }
+                        row.push({ lab: lab, lw: lw, cw: cw });
+                        rw += (row.length > 1 ? gc : 0) + cw;
+                    });
+                    if (row.length) rows.push(row);
+                    var lim = maxH === undefined ? 1e9 : maxH;
+                    while (rows.length && rows.length * ch + (rows.length - 1) * gc > lim + EPS) { rows.pop(); lost = true; }
+                    if (!rows.length) return { h: 0, cut: true, roles: ['claim'], place: function () {} };
+                    var h = rows.length * ch + (rows.length - 1) * gc;
+                    return {
+                        h: h, cut: lost, roles: lost ? ['claim'] : [],
+                        place: function (x, y) {
+                            rows.forEach(function (r, ri) {
+                                var cx = x, cy = y + ri * (ch + gc);
+                                r.forEach(function (c) {
+                                    push({ kind: 'chip', x: cx, y: cy, w: c.cw, h: ch, r: ch / 2, stroke: stroke });
+                                    textItem('claim', { px: px, lines: [c.lab], cut: false }, 'body', rect(cx + pX, cy + pY, c.lw, px * 1.2), 'left', area.ink, area.on, 'text.claims', LK);
+                                    cx += c.cw + gc;
+                                });
+                            });
+                            if (lost) cutRole('claim');
+                        }
+                    };
+                }
+            };
+        }
+
+        // A rule in the fill colour (type_only, under the tagline).
+        function ruleBlock() {
+            var lw = pt(1.5);
+            return {
+                roles: [], drop: null,
+                fit: function (k, W, maxH) {
+                    if (maxH !== undefined && lw > maxH) return NONE;
+                    return { h: lw, cut: false, roles: [], place: function (x, y) { push({ kind: 'rule', x1: x, y1: y + lw / 2, x2: x + Math.min(W, 30 * u), y2: y + lw / 2, w: lw, color: ruleColor }); } };
+                }
+            };
+        }
+
+        // event_card: a paper date tile with the title and place to its right.
+        function headerBlock(area) {
+            var tile = dateTile(d.when);
+            var title = textBlock('title', d.text.title, 'title', sz.title, fl.titlePx, 3, { area: area, edit: 'text.title' });
+            var pl = placeLines(d.place).join(', ');
+            var place = textBlock('place', pl, 'body', sz.body * 1.1, fl.bodyPx, 2, { area: area, edit: 'place' });
+            if (!tile.day) return [title, place];
+            var tileInk = mono ? INK : onPaper;
+            return [{
+                roles: ['title', 'place', 'day', 'mon'], drop: null,
+                fit: function (k, W, maxH) {
+                    var ts = Math.min(22 * u, W * 0.4);
+                    var lim = maxH === undefined ? 1e9 : maxH;
+                    if (ts > lim + EPS) return { h: 0, cut: true, roles: ['title', 'place', 'day', 'mon'], place: function () {} };
+                    var tw = W - ts - gap;
+                    var tr = title ? title.fit(k, tw, maxH) : NONE;
+                    var pr = place ? place.fit(k, tw, maxH === undefined ? undefined : Math.max(0, lim - tr.h - gap)) : NONE;
+                    if (maxH !== undefined && tr.h + (pr.h ? gap + pr.h : 0) > lim + EPS) pr = { h: 0, cut: true, roles: ['place'], place: function () {} };
+                    var dayF = ImpCore.fitBox(mTitle, tile.day, ts * 0.84, ts * 0.56, 1, Math.max(fl.bodyPx, ts * 0.5), fl.bodyPx, LK);
+                    var monF = ImpCore.fitBox(mCaps, tile.mon, ts * 0.84, ts * 0.26, 1, Math.max(fl.capsPx, ts * 0.2), fl.capsPx, LK);
+                    var h = Math.max(ts, tr.h + (pr.h ? gap + pr.h : 0));
+                    var roles = [].concat(tr.roles, pr.roles);
+                    return {
+                        h: h, cut: tr.cut || pr.cut, roles: roles,
+                        place: function (x, y) {
+                            var t = fillItem(rect(x, y, ts, ts), 'tile', [PAPER]);
+                            if (!mono && area === PAPER_AREA) t.stroke = ruleColor;
+                            if (dayF.lines.length) textItem('day', dayF, 'title', rect(x + ts * 0.08, y + ts * 0.08, ts * 0.84, blockH(1, dayF.px, LK)), 'center', tileInk, PAPER, 'when', LK);
+                            if (monF.lines.length) textItem('mon', monF, 'caps', rect(x + ts * 0.08, y + ts * 0.66, ts * 0.84, blockH(1, monF.px, LK)), 'center', tileInk, PAPER, 'when', LK, 0.12);
+                            tr.place(x + ts + gap, y);
+                            if (pr.h) pr.place(x + ts + gap, y + tr.h + gap);
+                            pr.roles.forEach(cutRole);
+                        }
+                    };
+                }
+            }];
+        }
+
+        function detailBlocks(area, withPlace) {
+            var out = [];
+            function add(role, text, edit, k) {
+                var b = textBlock(role, text, 'body', sz.body * (k || 1), fl.bodyPx, 2, { area: area, edit: edit });
+                if (b) b.group = 'details';
+                out.push(b);
+            }
+            add('date', dateText(d.when), 'when', 1.15);
+            add('time', timeText(d.when), 'when');
+            if (withPlace) placeLines(d.place).forEach(function (l) { add('place', l, 'place'); });
+            add('fee', feeText(d.text.fee), 'fee');
+            d.schedule.filter(function (s) { return s.on; }).slice(0, SCHEDULE_ON_MAX).forEach(function (s) { add('schedule', scheduleLine(s, d.when.h24), 'schedule'); });
+            return out;
+        }
+
+        // ---- stacking a column, with the drop order and the cut fallback ----
+
+        // The space above a block: the details block's lines sit closer together.
+        function gapAfter(prev, b) { return !prev ? 0 : (prev.group && prev.group === b.group ? Math.round(gap * 0.3) : gap); }
+        function measureStack(bl, W, k) {
+            var res = bl.map(function (b) { return b.fit(k, W); });
+            var tot = 0, prev = null;
+            res.forEach(function (r, i) { if (r.h > 0) { tot += r.h + gapAfter(prev, bl[i]); prev = bl[i]; } });
+            return { res: res, total: tot };
+        }
+        function fitStack(bl, W, H) {
+            var p = measureStack(bl, W, 1);
+            if (p.total <= H + EPS) return p;
+            var best = measureStack(bl, W, 0);
+            if (best.total > H + EPS) return null;
+            var lo = 0, hi = 1;
+            for (var i = 0; i < 7; i++) {
+                var mid = (lo + hi) / 2, pm = measureStack(bl, W, mid);
+                if (pm.total <= H + EPS) { best = pm; lo = mid; } else hi = mid;
+            }
+            return best;
+        }
+        function placeStack(R, bl, res) {
+            var y = R.y, prev = null;
+            res.forEach(function (r, i) {
+                r.roles.forEach(cutRole);
+                if (!(r.h > 0)) return;
+                var g0 = gapAfter(prev, bl[i]);
+                var last = i === res.length - 1 && bl[i].roles[0] === 'footer';
+                r.place(R.x, last ? R.y + R.h - r.h : y + g0);
+                y += r.h + g0;
+                prev = bl[i];
+            });
+        }
+        // Lays blocks top-down in R. Overflow drops, in order, the group name,
+        // the claim chips, the tagline and the host line (those present); what
+        // still doesn't fit is cut at its floor, the later blocks first.
+        function stack(R, blocks) {
+            var bl = blocks.filter(Boolean);
+            if (!bl.length || R.w <= 0) { bl.forEach(function (b) { b.roles.forEach(cutRole); }); return; }
+            var drops = DROP_ORDER.filter(function (k) { return bl.some(function (b) { return b.drop === k; }); });
+            var use = bl;
+            for (var nd = 0; nd <= drops.length; nd++) {
+                var set = drops.slice(0, nd);
+                use = bl.map(function (b) { return b.drop && set.indexOf(b.drop) >= 0 ? (b.without || null) : b; }).filter(Boolean);
+                var p = fitStack(use, R.w, R.h);
+                if (p) { set.forEach(drop); placeStack(R, use, p.res); return; }
+            }
+            drops.forEach(drop);
+            var y = R.y, rem = R.h, prev = null, full = false;
+            use.forEach(function (b) {
+                var g0 = gapAfter(prev, b);
+                if (full || rem - g0 <= EPS) { full = true; b.roles.forEach(cutRole); return; }
+                var r = b.fit(0, R.w);
+                if (r.h > 0 && r.h + g0 <= rem + EPS) {
+                    r.roles.forEach(cutRole);
+                    r.place(R.x, y + g0);
+                } else {
+                    r = b.fit(0, R.w, rem - g0);
+                    b.roles.forEach(cutRole);
+                    full = true;
+                    if (!(r.h > 0) || r.h > rem - g0 + EPS) return;
+                    r.place(R.x, y + g0);
+                }
+                y += r.h + g0;
+                rem -= r.h + g0;
+                prev = b;
+            });
+        }
+
+        // ---- the QR block (§9.7) ----
+
+        var QRR = d.qr.kind !== 'none' ? qrReply(ctx.qr) : null;
+        function qrDark() {
+            return !mono && ImpCore.contrastRatio(stop0, PAPER) >= 7 ? stop0 : INK;
+        }
+        function qrItem(x, y, size) {
+            var pk = QRR ? qrPick(QRR.mats, size) : null;
+            var it = {
+                kind: 'qr', x: Math.floor(x), y: Math.floor(y), size: size,
+                n: pk ? pk.n : 0, module: pk ? pk.module : 0, quiet: pk ? pk.quiet : 0, level: pk ? pk.level : '',
+                dark: qrDark(), plate: PAPER, runs: pk ? qrRuns(pk.rows) : [], pending: !pk
+            };
+            L.qr = push(it);
+            return it;
+        }
+        function qrSide(C, maxFracW) {
+            var qs = qrBoxPx(d.product, d.job, d.qr.size);
+            if (qs > C.h) qs = Math.floor(C.h);
+            if (qs > C.w * maxFracW) qs = Math.floor(C.w * maxFracW);
+            return Math.max(0, qs);
+        }
+        function urlText() { return QRR && QRR.url ? shortUrl(QRR.url) : ''; }
+        function fitQrUrl(W, maxH) {
+            var s = urlText();
+            if (!s) return null;
+            var f = maxH > 0 ? fitUrl(mBody, s, W, maxH, QR_URL_LINES, Math.max(fl.bodyPx, sz.body * 0.9), fl.bodyPx) : null;
+            if (!f) drop('qrurl');
+            return f;
+        }
+        // Column mode: the call to action above the plate, the address under
+        // it, bottom-right of C; the text column is what's left of it.
+        function qrColumn(C, area) {
+            var qs = qrSide(C, 0.6);
+            if (!(qs > 0)) return C;
+            var avail = C.h - qs;
+            var cta = str(d.text.cta).trim();
+            var ctaMin = cta ? blockH(1, fl.bodyPx, LK) + gap : 0;
+            var uf = fitQrUrl(qs, avail - ctaMin - gap);
+            var uh = uf ? blockH(uf.lines.length, uf.px, LK) : 0;
+            var plateY = C.y + C.h - qs - (uf ? uh + gap : 0);
+            var qx = C.x + C.w - qs;
+            var q = qrItem(qx, plateY, qs);
+            if (uf) textItem('qrurl', uf, 'body', rect(qx, plateY + qs + gap, qs, uh), 'center', area.ink, area.on, 'qr', LK);
+            if (cta) {
+                var ch = q.y - gap - C.y;
+                var cf = ch > 0 ? ImpCore.fitBox(mBody, cta, qs, ch, 3, sz.body, fl.bodyPx, LK) : { lines: [], cut: true };
+                if (cf.lines.length) {
+                    var h = blockH(cf.lines.length, cf.px, LK);
+                    textItem('cta', cf, 'body', rect(qx, q.y - gap - h, qs, h), 'center', accentOn(area), area.on, 'text.cta', LK);
+                } else cutRole('cta');
+            }
+            return rect(C.x, C.y, C.w - qs - gap, C.h);
+        }
+        // Row mode (table sign): the plate bottom-right with the address under
+        // it and the call to action to its left; the text stack is above.
+        function qrRow(C, area) {
+            var qs = qrSide(C, 0.5);
+            if (!(qs > 0)) return C;
+            var uf = fitQrUrl(qs, C.h * 0.25);
+            var uh = uf ? blockH(uf.lines.length, uf.px, LK) : 0;
+            var top = C.y + C.h - qs - (uf ? uh + gap : 0);
+            var qx = C.x + C.w - qs;
+            var q = qrItem(qx, top, qs);
+            if (uf) textItem('qrurl', uf, 'body', rect(qx, q.y + qs + gap, qs, uh), 'center', area.ink, area.on, 'qr', LK);
+            var cta = str(d.text.cta).trim();
+            var cw = qx - gap - C.x;
+            if (cta) {
+                var cf = cw > 0 ? ImpCore.fitBox(mBody, cta, cw, qs, 3, Math.max(fl.bodyPx, sz.body * 1.6), fl.bodyPx, LK) : { lines: [], cut: true };
+                if (cf.lines.length) {
+                    var h = blockH(cf.lines.length, cf.px, LK);
+                    textItem('cta', cf, 'body', rect(C.x, q.y + (qs - h) / 2, cw, h), 'right', accentOn(area), area.on, 'text.cta', LK);
+                } else cutRole('cta');
+            }
+            return rect(C.x, C.y, C.w, Math.min(top, q.y) - gap - C.y);
+        }
+
+        // ---- the credit slot, reserved first (§9.5) ----
+
+        var ref = d.photos[0] || null;
+        var pdata = ref ? photoIn(ctx.photos, ref.id) : null;
+        var hasPhoto = !!(LAYOUTS[d.layout].photo && ref && photoDims(pdata));
+        var creditText = hasPhoto ? creditFor(pdata, d) : '';
+        var creditRequired = hasPhoto && creditReq(pdata) && !!creditText;
+
+        // Reserves the credit strip along the top or bottom of C; returns what's left.
+        function creditSlot(C, at, align, area, titleMin) {
+            if (!creditText) return C;
+            var cf = ImpCore.fitCredit(mCredit, creditText, C.w, sz.credit, fl.creditPx);
+            var whole = cf.lines.length > 0 && fitsWhole(cf, creditText) && cf.px >= fl.creditPx - EPS;
+            var ch = whole ? blockH(cf.lines.length, cf.px, LK) : Infinity;
+            if (!whole || ch + titleMin > C.h + EPS) {
+                if (creditRequired) L.creditBlocked = true;
+                else drop('credit');
+                return C;
+            }
+            var box = rect(C.x, at === 'top' ? C.y : C.y + C.h - ch, C.w, ch);
+            var ink = area.ink, on = area.on;
+            if (ImpCore.contrastRatio(ink, on) < 4.5) {
+                var m = Math.round(cf.px * 0.25);
+                fillItem(rect(box.x - m, box.y - m, box.w + 2 * m, box.h + 2 * m), 'plate', [PAPER]);
+                ink = INK; on = PAPER;
+            }
+            L.credit = textItem('credit', cf, 'body', box, align, ink, on, 'credit', LK);
+            return at === 'top' ? rect(C.x, C.y + ch + gap, C.w, C.h - ch - gap) : rect(C.x, C.y, C.w, C.h - ch - gap);
+        }
+        function titleMinH() { return str(d.text.title).trim() ? blockH(1, fl.titlePx, LK_TITLE) + gap : 0; }
+
+        // The content of a band or panel: credit, QR block, then the stack.
+        function content(C, o) {
+            var area = o.area;
+            if (o.credit) C = creditSlot(C, o.creditAt, o.creditAlign, area, titleMinH());
+            if (d.qr.kind !== 'none') C = o.qr === 'row' ? qrRow(C, area) : qrColumn(C, area);
+            stack(C, o.blocks(area));
+        }
+        function flyerBlocks(o) {
+            return function (area) {
+                var bl = [];
+                if (o.badgeRow) bl.push(badgeRowBlock(area));
+                if (o.header) bl = bl.concat(headerBlock(area));
+                else bl.push(textBlock('title', d.text.title, 'title', sz.title, fl.titlePx, 3, { area: area, edit: 'text.title' }));
+                bl.push(textBlock('tagline', d.text.tagline, 'body', sz.body * 1.15, fl.bodyPx, 2, { area: area, edit: 'text.tagline', drop: 'tagline' }));
+                if (o.rule) bl.push(ruleBlock());
+                bl = bl.concat(detailBlocks(area, !o.header));
+                bl.push(chipsBlock(area));
+                bl.push(textBlock('host', d.text.host, 'body', sz.body, fl.bodyPx, 2, { area: area, edit: 'text.host', drop: 'host' }));
+                bl.push(textBlock('extra', d.text.extra, 'body', sz.body, fl.bodyPx, 2, { area: area, edit: 'text.extra' }));
+                bl.push(textBlock('footer', d.text.footer, 'body', sz.body * 0.9, fl.bodyPx, 2, { area: area, edit: 'text.footer' }));
+                return bl;
+            };
+        }
+
+        // ---- the layouts (§9.4) ----
+
+        var portraitArr = T.h >= T.w;
+
+        function photoArea(r) {
+            var pr = bg(r);
+            L.photoRect = { x: pr.x, y: pr.y, w: pr.w, h: pr.h };
+            push({ kind: 'photo', x: pr.x, y: pr.y, w: pr.w, h: pr.h, ref: 0 });
+        }
+        function hero(isEvent) {
+            var top, rest;
+            if (portraitArr) {
+                var share = isEvent ? 0.45 : HERO_SHARE[d.style.hero];
+                top = rect(frame.x, frame.y, frame.w, frame.h * share);
+                rest = rect(frame.x, frame.y + top.h, frame.w, frame.h - top.h);
+            } else {
+                top = rect(frame.x, frame.y, frame.w * (isEvent ? 0.4 : 0.45), frame.h);
+                rest = rect(frame.x + top.w, frame.y, frame.w - top.w, frame.h);
+            }
+            var area;
+            if (hasPhoto) {
+                photoArea(top);
+                fillItem(bg(rest), 'band', BAND.stops);
+                area = BAND;
+            } else {
+                fillItem(bg(top), 'panel', BAND.stops);
+                markPanel(inner(top), BAND, 0.4);
+                area = PAPER_AREA;
+            }
+            content(inner(rest), {
+                area: area, credit: hasPhoto,
+                creditAt: portraitArr ? 'top' : 'bottom', creditAlign: portraitArr ? 'right' : 'left',
+                qr: 'column', blocks: flyerBlocks({ badgeRow: hasPhoto, header: isEvent })
+            });
+        }
+        function typeOnly() {
+            var head, rest;
+            if (portraitArr) {
+                head = rect(frame.x, frame.y, frame.w, frame.h * 0.18);
+                rest = rect(frame.x, frame.y + head.h, frame.w, frame.h - head.h);
+                fillItem(bg(head), 'band', BAND.stops);
+                markRow(inner(head), BAND);
+            } else {
+                head = rect(frame.x, frame.y, frame.w * 0.28, frame.h);
+                rest = rect(frame.x + head.w, frame.y, frame.w - head.w, frame.h);
+                fillItem(bg(head), 'panel', BAND.stops);
+                markPanel(inner(head), BAND, 0.6);
+            }
+            content(inner(rest), { area: PAPER_AREA, credit: false, qr: 'column', blocks: flyerBlocks({ rule: true }) });
+        }
+        function tableSign() {
+            var left = rect(frame.x, frame.y, frame.w * 0.38, frame.h);
+            var right = rect(frame.x + left.w, frame.y, frame.w - left.w, frame.h);
+            fillItem(bg(left), 'panel', BAND.stops);
+            markPanel(inner(left), BAND, 0.6);
+            content(inner(right), {
+                area: PAPER_AREA, credit: false, qr: 'row',
+                blocks: function (area) {
+                    return [
+                        textBlock('title', d.text.title, 'title', sz.title, fl.titlePx, 3, { area: area, edit: 'text.title' }),
+                        textBlock('tagline', d.text.tagline, 'body', sz.body * 1.3, fl.bodyPx, 2, { area: area, edit: 'text.tagline', drop: 'tagline' }),
+                        textBlock('footer', d.text.footer, 'body', sz.body * 0.9, fl.bodyPx, 2, { area: area, edit: 'text.footer' })
+                    ];
+                }
+            });
+        }
+        function siteSign() {
+            var head = rect(frame.x, frame.y, frame.w, frame.h * 0.16);
+            fillItem(bg(head), 'band', BAND.stops);
+            markRow(inner(head), BAND);
+            var A = inner(rect(frame.x, frame.y + head.h, frame.w, frame.h - head.h));
+            if (d.qr.kind !== 'none') A = qrRow(A, PAPER_AREA);
+            var ft = str(d.text.footer).trim();
+            if (ft && A.h > 0) {
+                var ff = ImpCore.fitBox(mBody, ft, A.w, A.h * 0.2, 2, Math.max(fl.bodyPx, sz.body * 0.9), fl.bodyPx, LK);
+                if (ff.lines.length) {
+                    var fh = blockH(ff.lines.length, ff.px, LK);
+                    textItem('footer', ff, 'body', rect(A.x, A.y + A.h - fh, A.w, fh), 'left', INK, PAPER, 'text.footer', LK);
+                    A = rect(A.x, A.y, A.w, A.h - fh - gap);
+                } else cutRole('footer');
+            }
+            var word = str(d.text.sign.word).trim();
+            var dir = d.text.sign.arrow;
+            var horiz = dir === 'left' || dir === 'up_left' || dir === 'right' || dir === 'up_right';
+            var vert = dir === 'up' || dir === 'down';
+            var aS = dir ? Math.min(0.22 * T.h, A.h * 0.4, A.w * 0.3) : 0;
+            var color = mono ? INK : onPaper;
+            if (!word) {
+                if (dir && aS > 0) push({ kind: 'arrow', x: A.x + (A.w - aS) / 2, y: A.y + (A.h - aS) / 2, w: aS, h: aS, dir: dir, color: color });
+                return;
+            }
+            var Wd = Math.min(0.86 * SF.w, A.w - (horiz ? aS + gap : 0));
+            var Hb = A.h - (vert ? aS + gap : 0);
+            if (!(Wd > 0) || !(Hb > 0)) { cutRole('sign'); return; }
+            // The largest size that sets the word on one line within the width.
+            var maxPx = Math.max(fl.titlePx, Math.min(Hb / 1.2, T.h * 0.3));
+            var lo = fl.titlePx, hi = maxPx;
+            if (mTitle(word, lo) <= Wd) {
+                if (mTitle(word, hi) <= Wd) lo = hi;
+                else for (var i = 0; i < 24; i++) { var mid = (lo + hi) / 2; if (mTitle(word, mid) <= Wd) lo = mid; else hi = mid; }
+            }
+            var wf = ImpCore.fitBox(mTitle, word, Wd, Hb, 2, lo, fl.titlePx, LK_TITLE);
+            if (!wf.lines.length) { cutRole('sign'); return; }
+            var wW = Math.min(Wd, widest(mTitle, wf.lines, wf.px)), wH = blockH(wf.lines.length, wf.px, LK_TITLE);
+            var gw = horiz ? aS + gap + wW : wW;
+            var gh = vert ? aS + gap + wH : Math.max(wH, horiz ? aS : 0);
+            var want = dir === 'up' ? 0.45 * T.h - aS - gap : 0.45 * T.h;
+            var gy = Math.max(A.y, Math.min(want, A.y + A.h - gh));
+            var gx = A.x + (A.w - gw) / 2;
+            var wx = gx, wy = gy, ax = gx, ay = gy;
+            if (horiz) {
+                var left = dir === 'left' || dir === 'up_left';
+                wx = left ? gx + aS + gap : gx;
+                ax = left ? gx : gx + wW + gap;
+                wy = gy + (gh - wH) / 2;
+                ay = gy + (gh - aS) / 2;
+            } else if (dir === 'up') {
+                ax = gx + (wW - aS) / 2; ay = gy; wy = gy + aS + gap;
+            } else if (dir === 'down') {
+                ax = gx + (wW - aS) / 2; ay = gy + wH + gap;
+            }
+            textItem('sign', wf, 'title', rect(wx, wy, wW, wH), 'center', color, PAPER, 'text.sign.word', LK_TITLE);
+            if (dir && aS > 0) push({ kind: 'arrow', x: ax, y: ay, w: aS, h: aS, dir: dir, color: color });
+        }
+
+        // The page: paper under everything, then the layout, then the border.
+        fillItem(rect(-B, -B, T.w + 2 * B, T.h + 2 * B), 'paper', [PAPER]);
+        if (d.layout === 'photo_hero') hero(false);
+        else if (d.layout === 'event_card') hero(true);
+        else if (d.layout === 'type_only') typeOnly();
+        else if (d.layout === 'table_sign') tableSign();
+        else siteSign();
+        if (d.style.border === 'keyline') push({ kind: 'border', style: 'keyline', inset: SF.x, lw: pt(1), color: mono ? INK : ruleColor });
+        else if (isMat) push({ kind: 'border', style: 'mat', inset: SF.x, lw: 0, color: PAPER });
+        return L;
+    }
+
+    // ---- words (alt text, PDF metadata) ----
+
+    var READING = ['rank', 'name', 'sign', 'title', 'tagline', 'day', 'mon', 'date', 'time', 'place', 'fee', 'schedule', 'claim', 'host', 'extra', 'cta', 'qrurl', 'footer', 'credit'];
+    /** The texts of a display list in reading order (the date tile is left out when the date line is there). */
+    function words(L) {
+        var texts = (isObj(L) ? list(L.items) : []).filter(function (i) { return isObj(i) && i.kind === 'text' && list(i.lines).length; });
+        var hasDate = texts.some(function (t) { return t.role === 'date'; });
+        texts = texts.map(function (t, i) { return { t: t, i: i, r: READING.indexOf(t.role) }; })
+            .filter(function (e) { return !(hasDate && (e.t.role === 'day' || e.t.role === 'mon')); });
+        texts.sort(function (a, b) { return (a.r - b.r) || (a.t.box.y - b.t.box.y) || (a.t.box.x - b.t.box.x) || (a.i - b.i); });
+        return texts.map(function (e) { return e.t.lines.join(e.t.role === 'qrurl' ? '' : ' '); });
+    }
+
+    // ---- preflight (print-design §9.8) ----
+
+    var FIELD_NAMES = {
+        title: 'title', tagline: 'tagline', date: 'date', time: 'time', place: 'place', fee: 'fee', host: 'host line',
+        schedule: 'schedule', claim: 'claims', extra: 'extra line', cta: 'call to action', qrurl: 'web address',
+        rank: 'group name', name: 'group name', day: 'date', mon: 'date', sign: 'sign word', footer: 'footer', credit: 'credit'
+    };
+    var DROPPED_NAMES = { wordmark: 'the group name', claims: 'the claims', tagline: 'the tagline', host: 'the host line', credit: 'the photo credit' };
+    function andList(a) { return a.length <= 1 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
+
+    /**
+     * The "Ready to print?" list: [{code, level:'block'|'warn', message,
+     * target}], blocks first. ctx: {today, photos, qr (the reply, with
+     * warnings), badge, eventChanges}.
+     */
+    function preflight(doc, L, ctx) {
+        var d = normalizeDoc(doc);
+        ctx = isObj(ctx) ? ctx : {};
+        L = isObj(L) ? L : { items: [], dropped: [], cut: [] };
+        var items = list(L.items);
+        var cls = L.cls || (PRODUCTS[d.product] || {}).cls || 'sheet';
+        var out = [];
+        function add(code, level, message, target) { out.push({ code: code, level: level, message: message, target: target }); }
+
+        if (L.creditBlocked) add('credit_unfit', 'block', "This size is too small to carry the photographer's credit. Choose a larger size or a photo that doesn't require credit.", 'credit');
+        var gone = d.photos.some(function (p) { return !photoIn(ctx.photos, p.id); });
+        if (gone) add('photo_gone', 'block', 'This photo is no longer available. Choose another photo.', 'photo');
+        var q = isObj(L.qr) ? L.qr : null;
+        var qrOn = d.qr.kind !== 'none';
+        var tiny = !!(q && !q.pending && q.module > 0 && q.module < mm(0.33));
+        if (tiny) add('qr_module_tiny', 'block', 'The QR code is too dense to print at this size. Make it larger or use a shorter address.', 'qr');
+        if (qrOn && (!q || q.pending)) add('qr_wait', 'block', 'The QR code is still loading. Check your connection and try again.', 'qr');
+
+        // photo resolution
+        var ph = items.filter(function (i) { return isObj(i) && i.kind === 'photo'; })[0];
+        if (ph && !gone) {
+            var ref = d.photos[ph.ref || 0];
+            var pd = ref ? photoIn(ctx.photos, ref.id) : null;
+            if (pd) {
+                var ppi = effectivePpi(pd, ref, { w: ph.w, h: ph.h });
+                var band = ppiBand(ppi, cls);
+                if (band === 'soft') add('photo_soft', 'warn', 'The photo will print soft up close (' + Math.round(ppi) + ' ppi). Zoom out or pick a sharper photo.', 'photo');
+                if (band === 'small') add('photo_small', 'warn', 'The photo is too small for this size (' + Math.round(ppi) + ' ppi) and will look blurry.', 'photo');
+            }
+        }
+        // badge resolution
+        if (isObj(L.badge) && isObj(ctx.badge) && ctx.badge.w > 0) {
+            var ba = badgeAdvice(ctx.badge.w, L.badge.w, cls);
+            if (ba.band === 'soft' || ba.band === 'small') add('badge_soft', 'warn', 'Your heraldry is small. It prints sharp up to ' + ba.maxIn + ' in.', 'badge');
+        }
+        // cut and dropped text
+        var cutRoles = [];
+        items.forEach(function (i) { if (isObj(i) && i.kind === 'text' && i.cut && cutRoles.indexOf(i.role) < 0) cutRoles.push(i.role); });
+        list(L.cut).forEach(function (r) { if (cutRoles.indexOf(r) < 0) cutRoles.push(r); });
+        var cutFields = [];
+        cutRoles.forEach(function (r) {
+            var f = FIELD_NAMES[r] || r;
+            if (cutFields.indexOf(f) >= 0) return;
+            cutFields.push(f);
+            add('text_cut', 'warn', "Some of the " + f + " didn't fit. Shorten it or choose a larger size.", r);
+        });
+        var dropped = list(L.dropped).filter(function (k) { return k !== 'qrurl'; });
+        if (dropped.length) add('text_dropped', 'warn', "There wasn't room for " + andList(dropped.map(function (k) { return DROPPED_NAMES[k] || k; })) + ' at this size.', dropped[0]);
+        if (list(L.dropped).indexOf('qrurl') >= 0) add('qrurl_dropped', 'warn', "The web address didn't fit under the code at this size. People without a camera can't reach it.", 'qr');
+
+        // dates and places
+        var eventJob = EVENT_JOBS.indexOf(d.job) >= 0;
+        var w = d.when;
+        if (w.mode === 'auto' && w.start && isoOk(ctx.today) && (w.end || w.start) < ctx.today) add('event_past', 'warn', 'This date has already passed.', 'date');
+        if (eventJob && (w.mode === 'manual' ? !w.manual.trim() : !w.start)) add('event_no_date', 'warn', 'This flyer has no date.', 'date');
+        if ((eventJob || d.job === 'recruit') && !placeLines(d.place).length) add('event_no_place', 'warn', 'This flyer has no place.', 'place');
+        var changes = list(ctx.eventChanges).map(function (c) { return eventChangeText(c); }).filter(Boolean);
+        if (changes.length) add('event_changed', 'warn', 'The event changed since this design was saved: ' + changes.join('; ') + '.', 'title');
+        if (w.mode === 'manual') add('date_manual', 'warn', "You wrote the date yourself, so the weekday isn't checked. Read it once more.", 'date');
+
+        // QR size and the server's warnings
+        if (q && !q.pending) {
+            var floorPx = qrBoxPx(d.product, d.job, 'M');
+            if (q.size < floorPx - 0.5 || (!tiny && q.module < mm(0.5))) {
+                add('qr_below_floor', 'warn', 'The QR code is small for this size. It may not scan from ' + (cls === 'poster' ? '2 m' : '1 m') + ' away.', 'qr');
+            }
+        }
+        var reply = qrOn ? qrReply(ctx.qr) : null;
+        if (reply) reply.warnings.forEach(function (x) { add(x.code, 'warn', x.message, 'qr'); });
+
+        // contrast (luminance, so red on blue that photocopies gray on gray is caught)
+        var seen = [];
+        items.forEach(function (i) {
+            if (!isObj(i) || i.kind !== 'text' || !hex(i.ink) || !hex(i.on)) return;
+            var min = (i.role === 'title' || i.role === 'sign') ? 3 : 4.5;
+            if (ImpCore.contrastRatio(i.ink, i.on) >= min || seen.indexOf(i.role) >= 0) return;
+            seen.push(i.role);
+            add('contrast_low', 'warn', 'The ' + (FIELD_NAMES[i.role] || i.role) + ' is hard to read on this color, and harder on a black-and-white copy.', i.role);
+        });
+
+        return out.filter(function (f) { return f.level === 'block'; }).concat(out.filter(function (f) { return f.level !== 'block'; }));
+    }
+
+    // ---- printing instructions (§9.9) ----
+
+    var PAPER_NAMES = {
+        letter: 'Letter (8.5 x 11 in)', a4: 'A4 (210 x 297 mm)', tabloid: 'Tabloid (11 x 17 in)', a3: 'A3 (297 x 420 mm)',
+        half_letter: 'Half Letter (5.5 x 8.5 in)', quarter_letter: 'Quarter Letter (4.25 x 5.5 in)',
+        a5: 'A5 (148 x 210 mm)', a6: 'A6 (105 x 148 mm)', card_us: 'Card (3.5 x 2 in)', card_iso: 'Card (85 x 55 mm)'
+    };
+    /** The lines for the download confirmation. out: {mode:'home'|'shop', nup: bool}. */
+    function instructions(doc, out) {
+        var d = normalizeDoc(doc);
+        out = isObj(out) ? out : {};
+        var p = PRODUCTS[d.product];
+        var shop = out.mode === 'shop';
+        var sheet = !shop && out.nup ? sheetGeom(d.product) : null;
+        var lines = ['Print at Actual size (100%), not Fit to page.'];
+        lines.push('Paper: ' + (sheet ? PAPER_NAMES[sheet.paper] : (PAPER_NAMES[d.product] || p.label)) + '.');
+        if (sheet) {
+            lines.push('Cut along the gray lines.');
+            lines.push('Saves paper and ink: ' + sheet.count + ' flyers per sheet.');
+        }
+        if (shop) lines.push('Tell the shop: full bleed, trim to ' + p.size + '.');
+        if (d.qr.kind !== 'none') lines.push('Print one copy and scan it with your phone before you print the rest.');
+        if (p.cls === 'poster') lines.push('Paper tip: matte 80 lb / 120 gsm cover; gloss glares under store lights.');
+        if (p.cls === 'handbill') lines.push('Paper tip: regular copy paper is fine.');
+        return lines;
+    }
+
     return {
         // tables
         PRODUCTS: PRODUCTS,
@@ -1272,6 +2349,27 @@
         reconcile: reconcile,
         eventChangeText: eventChangeText,
         toHandoff: toHandoff,
-        fromHandoff: fromHandoff
+        fromHandoff: fromHandoff,
+        // photo and badge
+        PPI_LABELS: PPI_LABELS,
+        photoCrop: photoCrop,
+        panPhoto: panPhoto,
+        zoomPhoto: zoomPhoto,
+        effectivePpi: effectivePpi,
+        ppiBand: ppiBand,
+        photoFitness: photoFitness,
+        badgeAdvice: badgeAdvice,
+        // credit
+        creditFor: creditFor,
+        // QR
+        qrPick: qrPick,
+        qrRuns: qrRuns,
+        qrFloorIn: qrFloorIn,
+        qrBoxPx: qrBoxPx,
+        // layout and checks
+        layout: layout,
+        words: words,
+        preflight: preflight,
+        instructions: instructions
     };
 });
