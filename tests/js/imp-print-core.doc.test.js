@@ -132,6 +132,16 @@ test('newDoc: the QR default is the brand\'s website when the brand has one (Rul
   assert.equal(P.newDoc('event_poster', { level: 'park', brand: BRAND }).qr.kind, 'event');
 });
 
+test('newDoc: a brand website read from the ORK record is offered, never preselected (Ruling P18)', () => {
+  const ork = Object.assign({}, BRAND, { words: Object.assign({}, BRAND.words, { website: 'https://x.example.org', websiteFrom: 'ork' }) });
+  for (const job of ['recruit', 'table_sign']) {
+    const d = P.newDoc(job, { level: 'park', brand: ork });
+    assert.deepEqual([d.qr.kind, d.qr.url], ['scope', ''], job);
+  }
+  const own = Object.assign({}, BRAND, { words: Object.assign({}, BRAND.words, { websiteFrom: 'own' }) });
+  assert.deepEqual([P.newDoc('recruit', { level: 'park', brand: own }).qr.kind, P.newDoc('recruit', { level: 'park', brand: own }).qr.url], ['url', 'https://rivermoor.example.org']);
+});
+
 test('newDoc output is already normal', () => {
   for (const job of Object.keys(P.JOBS)) {
     const d = P.newDoc(job, { level: 'park', photo: PHOTO, event: EVENT, park: PARK, brand: BRAND });
@@ -284,6 +294,15 @@ test('applyPark: place from the park, the first three in-person days on, online 
   assert.equal(d.qr.kind, 'scope');
 });
 
+test('applyPark: a day that cannot be written in words does not take an on slot', () => {
+  const day = (id, rec, wd, md) => ({ ParkDayId: id, Recurrence: rec, WeekDay: wd, WeekOfMonth: 0, MonthDay: md, WeekInterval: 0, Time: '13:00', Purpose: 'park-day', Description: '', Online: false, Alternate: false, Place: '' });
+  const park = Object.assign({}, PARK, { Days: [day(1, 'weekly', 'None', 0), day(2, 'monthly', '', 0), day(3, 'weekly', 'Saturday', 0), day(4, 'weekly', 'Sunday', 0), day(5, 'weekly', 'Monday', 0)] });
+  const d = P.applyPark(P.newDoc('recruit', { level: 'kingdom' }), park);
+  assert.deepEqual(d.schedule.map(s => [s.id, s.on]), [[1, false], [2, false], [3, true], [4, true], [5, true]]);
+  assert.equal(P.scheduleLine(d.schedule[0]), '');
+  assert.equal(P.scheduleLine(d.schedule[1]), '');
+});
+
 // ---- products ----
 
 test('switchProduct and switchFamily keep the content', () => {
@@ -378,6 +397,22 @@ test('applyBrand: a brand at its floor is treated as no brand', () => {
   const d = P.applyBrand(P.newDoc('recruit', ctx), floor, false);
   assert.deepEqual(d.style.fill, { mode: 'solid', stops: [NAVY], angle: 0 });
   assert.equal(d.style.font, 'open-sans');
+});
+
+test('applyBrand: a floor brand keeps its fonts, required lines and own website; fill, accent and mark stay at the floor', () => {
+  const floor = {
+    palette: [{ key: 'c1', hex: NAVY, role: 'primary', from: 'default' }], fill: { mode: 'solid', c1: NAVY, stops: [NAVY], angle: 90 },
+    fonts: { title: { key: 'cinzel' }, body: { key: 'eb-garamond' } }, marks: [{ id: 41, kind: 'logo', primary: true, versions: {} }],
+    words: { website: 'https://own.example.org', websiteFrom: 'own', requiredLines: [{ text: 'Amtgard is a registered trademark.' }] }
+  };
+  const d = P.applyBrand(P.newDoc('recruit', ctx), floor, false);
+  assert.deepEqual(d.style.fill, { mode: 'solid', stops: [NAVY], angle: 0 });
+  assert.deepEqual([d.style.accent, d.style.badge.mark], ['', '']);
+  assert.deepEqual([d.style.font, d.style.bodyFont], ['cinzel', 'eb-garamond']);
+  assert.equal(d.text.footer, 'Amtgard is a registered trademark.');
+  assert.deepEqual([d.qr.kind, d.qr.url], ['url', 'https://own.example.org']);
+  const ork = P.applyBrand(P.newDoc('recruit', ctx), Object.assign({}, floor, { words: { website: 'https://x.example.org', websiteFrom: 'ork' } }), false);
+  assert.deepEqual([ork.qr.kind, ork.qr.url], ['scope', '']);
 });
 
 // ---- event changes ----

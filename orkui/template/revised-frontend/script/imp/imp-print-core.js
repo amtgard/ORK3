@@ -961,7 +961,11 @@
         return normalizeDoc(d);
     }
 
-    /** Fills a recruiting doc from the park: place, schedule (the first three in-person days on, online days off) and the fill source. */
+    /**
+     * Fills a recruiting doc from the park: place, schedule (the first three
+     * in-person days that can be written in words on, online days and days
+     * scheduleLine cannot word off) and the fill source.
+     */
     function applyPark(doc, park) {
         var d = normalizeDoc(doc);
         if (!isObj(park)) return d;
@@ -970,7 +974,7 @@
         var on = 0;
         d.schedule = (Array.isArray(days) ? days : []).map(schedEntry).filter(Boolean).slice(0, SCHEDULE_MAX);
         d.schedule.forEach(function (s) {
-            s.on = !s.online && on < SCHEDULE_ON_MAX;
+            s.on = !s.online && on < SCHEDULE_ON_MAX && scheduleLine(s) !== '';
             if (s.on) on++;
         });
         d.fill = { kind: 'park', eventId: 0, detailId: 0, parkId: int(pick(park, 'ParkId', 'parkId'), 0, 2147483647), snapshot: null };
@@ -996,16 +1000,21 @@
     }
 
     /**
-     * Applies a brand (null or a floor brand: navy and Open Sans). Fill and
-     * accent, fonts and the badge mark change unless the user touched them
-     * (force overrides and clears the touch); an auto-chosen event mark stays
-     * unless forced. With a real brand: an empty footer takes the required
-     * lines, and an untouched recruiting or table-sign QR code takes the
-     * brand's website (Ruling P18). Returns a new doc.
+     * Applies a brand (null: navy and Open Sans). Fill and accent, fonts and
+     * the badge mark change unless the user touched them (force overrides and
+     * clears the touch); an auto-chosen event mark stays unless forced. A
+     * brand at its floor (no colors of its own) gives the navy fill, no accent
+     * and no mark, but its fonts (Open Sans when unset), required footer lines
+     * and own website still apply. With any brand: an empty footer takes the
+     * required lines, and an untouched recruiting or table-sign QR code takes
+     * the brand's website when the scope saved it itself (Ruling P18; a
+     * website read from the ORK park or kingdom record, websiteFrom 'ork', is
+     * offered, never preselected). Returns a new doc.
      */
     function applyBrand(doc, brand, force) {
         var d = normalizeDoc(doc);
-        var floor = !isObj(brand) || brandIsFloor(brand);
+        var hasBrand = isObj(brand);
+        var floor = !hasBrand || brandIsFloor(brand);
         var st = d.style;
         force = force === true;
         if (!st.fillTouched || force) {
@@ -1016,7 +1025,7 @@
             st.fillTouched = false;
         }
         if (!st.fontTouched || force) {
-            var fonts = !floor && isObj(brand.fonts) ? brand.fonts : {};
+            var fonts = hasBrand && isObj(brand.fonts) ? brand.fonts : {};
             var tk = isObj(fonts.title) ? fonts.title.key : '', bk = isObj(fonts.body) ? fonts.body.key : '';
             st.font = fontOk(tk) ? tk : FLOOR_FONT;
             st.bodyFont = fontOk(bk) ? bk : FLOOR_FONT;
@@ -1032,14 +1041,14 @@
             st.badge.mark = mark;
             st.badge.markTouched = false;
         }
-        if (!floor) {
+        if (hasBrand) {
             var words = isObj(brand.words) ? brand.words : {};
             if (!d.text.footer) {
                 var lines = list(words.requiredLines).map(function (l) { return str(isObj(l) ? l.text : l).trim(); }).filter(Boolean);
                 d.text.footer = ImpCore.clampText(lines.join(' · '), 200);
             }
             var site = str(words.website).trim();
-            if (/^https?:\/\/\S+$/i.test(site) && !d.qr.touched && P18_JOBS.indexOf(d.job) >= 0 &&
+            if (/^https?:\/\/\S+$/i.test(site) && str(words.websiteFrom) !== 'ork' && !d.qr.touched && P18_JOBS.indexOf(d.job) >= 0 &&
                 (d.qr.kind === 'scope' || (d.qr.kind === 'url' && !d.qr.url))) {
                 d.qr.kind = 'url';
                 d.qr.url = ImpCore.clampText(site, 2000);
