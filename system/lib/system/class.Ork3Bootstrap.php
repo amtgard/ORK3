@@ -25,18 +25,34 @@ final class Ork3BootstrapConfig
         $isTest = $environment === 'TEST';
         $isDev = $environment === 'DEV';
 
+        // A production install that still has its hand-written config.php keeps
+        // running on it, byte for byte, until that file is retired. This is what
+        // makes the bootstrap safe to deploy ahead of the host cutover.
+        if (!$isTest && !$isDev && self::loadLegacyConfig($repoRoot)) {
+            return;
+        }
+
         date_default_timezone_set('America/Chicago');
         define('CONFIG', true);
 
-        error_reporting(E_ALL);
-        ini_set('display_errors', $isTest ? '0' : '1');
+        // Production shows visitors nothing and reports nothing, as the legacy
+        // production config did; ORK3_DISPLAY_ERRORS=1 turns both back on.
+        $showErrors = self::envFlag('ORK3_DISPLAY_ERRORS', $isDev);
+        if ($isTest || $isDev || $showErrors) {
+            error_reporting(E_ALL);
+        } else {
+            error_reporting(0);
+        }
+        ini_set('display_errors', $showErrors ? '1' : '0');
 
         $_SERVER['HTTP_HOST'] ??= 'localhost';
 
         if ($isTest || $isDev) {
             define('ORK_DIST_NAME', '');
         } else {
-            define('ORK_DIST_NAME', self::envNonEmpty('ORK_DIST_NAME', 'ork'));
+            // An explicitly empty ORK_DIST_NAME means "served from the docroot"
+            // (ork.amtgard.com); only an unset one falls back to the /ork prefix.
+            define('ORK_DIST_NAME', trim(self::env('ORK_DIST_NAME') ?? 'ork', '/'));
         }
 
         $scheme = self::resolveHttpScheme($isTest, $isDev);
@@ -44,7 +60,7 @@ final class Ork3BootstrapConfig
         $distPrefix = ORK_DIST_NAME === '' ? '' : '/' . ORK_DIST_NAME;
 
         self::defineHttpUrls($scheme, $host, $distPrefix, $isTest, $isDev);
-        self::defineDirectoryConstants($repoRoot);
+        self::defineDirectoryConstants($repoRoot, $isTest);
         self::defineStageConstants($isTest, $isDev);
         self::defineSharedConstants($isTest);
 
@@ -66,12 +82,16 @@ final class Ork3BootstrapConfig
         if ($isTest) {
             return 'http';
         }
-        if ($isDev) {
-            return (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
-                || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https') ? 'https' : 'http';
+
+        // ORK3_HTTP_SCHEME pins it for hosts whose proxy does not forward the
+        // scheme (production terminates TLS two hops upstream).
+        $pinned = strtolower(self::envNonEmpty('ORK3_HTTP_SCHEME', ''));
+        if ($pinned === 'http' || $pinned === 'https') {
+            return $pinned;
         }
 
-        return 'http';
+        return (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+            || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https') ? 'https' : 'http';
     }
 
     private static function defineHttpUrls(
@@ -86,6 +106,10 @@ final class Ork3BootstrapConfig
         define('HTTP_UI_REMOTE', $scheme . '://' . $host . $distPrefix . '/orkui/');
         define('HTTP_TEMPLATE', HTTP_UI . 'template/');
         define('HTTP_ASSETS', $scheme . '://' . $host . $distPrefix . '/assets/');
+        // Tests get their own survey image folder: the integration suite unlinks
+        // image files during cleanup and its sandbox image ids overlap the dev
+        // site's, so sharing assets/survey/ deleted dev uploads.
+        define('HTTP_SURVEY_IMAGE', HTTP_ASSETS . ($isTest ? 'survey-test/' : 'survey/'));
 
         if ($isTest || $isDev) {
             define('HTTP_WAIVERS', $scheme . '://' . $host . '/assets/waivers/');
@@ -118,7 +142,7 @@ final class Ork3BootstrapConfig
         define('HTTPS_UI', 'https://' . $host . $distPrefix . '/orkui/');
     }
 
-    private static function defineDirectoryConstants(string $repoRoot): void
+    private static function defineDirectoryConstants(string $repoRoot, bool $isTest): void
     {
         define('DIR_BASENAME', $repoRoot . '/');
         define('DIR_SERVICE', DIR_BASENAME . 'orkservice/');
@@ -128,6 +152,7 @@ final class Ork3BootstrapConfig
         define('DIR_TMP', DIR_ASSETS . 'tmp/');
         define('DIR_WAIVERS', DIR_ASSETS . 'waivers/');
         define('DIR_HERALDRY', DIR_ASSETS . 'heraldry/');
+        define('DIR_SURVEY_IMAGE', DIR_ASSETS . ($isTest ? 'survey-test/' : 'survey/'));
         define('DIR_PLAYER_IMAGE', DIR_ASSETS . 'players/');
         define('DIR_PLAYER_HERALDRY', DIR_HERALDRY . 'player/');
         define('DIR_PARK_HERALDRY', DIR_HERALDRY . 'park/');
@@ -173,6 +198,7 @@ final class Ork3BootstrapConfig
             define('IDP_API_URL', 'http://host.docker.internal:37080');
             define('IDP_CLIENT_ID', 'ork3_dev');
             define('IDP_CLIENT_SECRET', 'test-secret');
+            define('SURVEY_EDIT_SECRET', 'test-only-survey-edit-secret-0123456789abcdef');
         } elseif ($isDev) {
             $dbProfile = strtolower(self::envNonEmpty('ORK3_DB_PROFILE', 'prod'));
             if ($dbProfile === 'dev') {
@@ -203,21 +229,27 @@ final class Ork3BootstrapConfig
             define('IDP_API_URL', 'http://host.docker.internal:37080');
             define('IDP_CLIENT_ID', 'ork3_dev');
             define('IDP_CLIENT_SECRET', self::envNonEmpty('IDP_CLIENT_SECRET', ''));
+            define(
+                'SURVEY_EDIT_SECRET',
+                self::envNonEmpty('SURVEY_EDIT_SECRET', 'dev-only-survey-edit-secret-0123456789abcdef')
+            );
         } else {
             define('DB_HOSTNAME', self::envNonEmpty('DB_HOSTNAME', 'mysql.amtgard.com'));
-            define('DB_PORT', 3306);
+            define('DB_PORT', (int) self::envNonEmpty('DB_PORT', '3306'));
             define('DB_USERNAME', self::envNonEmpty('DB_USERNAME', ''));
             define('DB_PASSWORD', self::envNonEmpty('DB_PASSWORD', ''));
             define('DB_DATABASE', self::envNonEmpty('DB_DATABASE', 'DB_DATABASE'));
             define('CACHE_HOST', self::envNonEmpty('CACHE_HOST', 'ork.amtgard.com'));
             define('LOGIN_TIMEOUT', 30 * 24 * 60 * 60);
             define('APP_STAGE', self::envNonEmpty('APP_STAGE', 'PROD'));
-            define('SETUP_ADMIN_EMAIL', 'amtgardinc@gmail.com');
-            define('CACHE_ENABLED', false);
-            define('IDP_BASE_URL', 'https://idp.amtgard.com');
-            define('IDP_API_URL', 'https://idp.amtgard.com');
+            define('SETUP_ADMIN_EMAIL', self::envNonEmpty('SETUP_ADMIN_EMAIL', 'amtgardinc@gmail.com'));
+            define('CACHE_ENABLED', self::envFlag('CACHE_ENABLED', false));
+            define('IDP_BASE_URL', self::envNonEmpty('IDP_BASE_URL', 'https://idp.amtgard.com'));
+            define('IDP_API_URL', self::envNonEmpty('IDP_API_URL', 'https://idp.amtgard.com'));
             define('IDP_CLIENT_ID', self::envNonEmpty('IDP_CLIENT_ID', ''));
             define('IDP_CLIENT_SECRET', self::envNonEmpty('IDP_CLIENT_SECRET', ''));
+            // Empty turns survey "Update my answers" off (see class.SurveyResponse.php).
+            define('SURVEY_EDIT_SECRET', self::envNonEmpty('SURVEY_EDIT_SECRET', ''));
         }
 
         define('CUSTOM_CSS', HTTP_TEMPLATE . 'default/style/custom.css');
@@ -242,6 +274,8 @@ final class Ork3BootstrapConfig
         define('BEHOLD_KEY', self::envNonEmpty('BEHOLD_KEY', ''));
         define('CF_API_TOKEN', self::envNonEmpty('CF_API_TOKEN', ''));
         define('CF_ZONE_ID', self::envNonEmpty('CF_ZONE_ID', ''));
+        // The weekly recap reads these as constants first, then from the environment.
+        define('GA4_PROPERTY_ID', self::envNonEmpty('GA4_PROPERTY_ID', ''));
         define('CARTO_API_KEY', self::envNonEmpty('CARTO_API_KEY', ''));
 
         define('AMAZON_SES_HOST', self::envNonEmpty('AMAZON_SES_HOST', ''));
@@ -300,8 +334,20 @@ final class Ork3BootstrapConfig
             }
         }
 
-        $ga4Inject = $repoRoot . '/files/ga4-sa.json';
-        if (is_file($ga4Inject)) {
+        // host-env-vault renders inject files under <mount>/files/; a checkout may
+        // also carry one at files/ga4-sa.json. An explicit GA4_SA_KEY_PATH wins.
+        $ga4Inject = null;
+        $ga4Candidates = [$repoRoot . '/files/ga4-sa.json'];
+        if ($secretsDir !== null) {
+            $ga4Candidates[] = $secretsDir . '/files/ga4-sa.json';
+        }
+        foreach ($ga4Candidates as $candidate) {
+            if (is_file($candidate)) {
+                $ga4Inject = $candidate;
+                break;
+            }
+        }
+        if ($ga4Inject !== null) {
             $current = self::env('GA4_SA_KEY_PATH');
             if ($current === null || $current === '') {
                 putenv('GA4_SA_KEY_PATH=' . $ga4Inject);
@@ -310,6 +356,43 @@ final class Ork3BootstrapConfig
                 self::recordTrace('bootstrap_ga4_inject_path_set', 'GA4_SA_KEY_PATH');
             }
         }
+    }
+
+    /**
+     * Loads the legacy production config.php when one is present.
+     *
+     * ORK3_LEGACY_CONFIG=off skips it (the vault cutover sets this, or simply
+     * moves the file away); any other non-empty value is the path to use
+     * instead of <repo>/config.php.
+     */
+    private static function loadLegacyConfig(string $repoRoot): bool
+    {
+        $setting = self::envNonEmpty('ORK3_LEGACY_CONFIG', '');
+        if (in_array(strtolower($setting), ['off', '0', 'false', 'no'], true)) {
+            self::recordTrace('bootstrap_legacy_config_disabled');
+
+            return false;
+        }
+
+        $path = $setting !== '' ? $setting : $repoRoot . '/config.php';
+        if (!is_file($path)) {
+            return false;
+        }
+
+        require_once $path;
+        self::recordTrace('bootstrap_legacy_config_loaded');
+
+        return defined('CONFIG');
+    }
+
+    private static function envFlag(string $key, bool $default): bool
+    {
+        $value = self::env($key);
+        if ($value === null || trim($value) === '') {
+            return $default;
+        }
+
+        return in_array(strtolower(trim($value)), ['1', 'true', 'yes', 'on'], true);
     }
 
     private static function recordTrace(string $event, ?string $detail = null): void

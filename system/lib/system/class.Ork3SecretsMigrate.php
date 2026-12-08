@@ -24,6 +24,7 @@ final class Ork3SecretsMigrate
         'CARTO_API_KEY',
         'AMAZON_SES_USERNAME',
         'AMAZON_SES_PASSWORD',
+        'SURVEY_EDIT_SECRET',
     ];
 
     /**

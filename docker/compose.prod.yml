@@ -6,13 +6,21 @@ services:
     working_dir: /var/www
     restart: unless-stopped
     volumes:
-      - ./.env:/var/www/ork.amtgard.com/.env:ro
+      # ORK3 serves the checkout itself, as the legacy docker-compose.php8-app.*
+      # files did. Dockerfile.prod copies no application code, and player
+      # uploads (assets/), the GA key and .env all live in the checkout, so an
+      # image-only container would start empty and lose uploads on every swap.
+      # Consequence: both slots run the same code. A slot swap replaces the
+      # image (nginx config, PHP, memcached); `gb revert` does not roll code back.
+      - .:/var/www/ork.amtgard.com
       - ${ORK_HEV_WEB_SECRETS:-./.local/empty-secrets}:/run/secrets:ro
       - ${HOST_ENV_VAULT_RUNTIME_DIR:-./.local/empty-runtime}:/run/host-env-vault:ro
       - /var/log/apps/ork.amtgard.com:/var/log
     env_file:
       - .env
     environment:
+      # Read by CLI (cron, docker exec) only. php-fpm never sees it: the image
+      # bakes no env[ENVIRONMENT] into the pool, and "unset" means production.
       - ENVIRONMENT=PROD
       - HOST_ENV_SECRETS_DIR=/run/secrets
       - HOST_ENV_VAULT_RUNTIME_DIR=/run/host-env-vault

@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# GB_HOOK_POST_DEPLOY (prod): verify secrets mount and HTTP on the active slot (no sandbox).
+# GB_HOOK_POST_DEPLOY (prod): verify the active slot after the nginx flip.
+#   - the vault secrets file is mounted AND readable by php-fpm's user
+#     (skipped in plaintext mode, where no vault mount is configured)
+#   - PHP, config and database answer on the slot's port
 set -euo pipefail
 
-ROOT="${GB_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 STATE_FILE="${GB_STATE_FILE:-${GB_STATE_DIR:-/var/lib/ork3-greenblue}/active}"
 
 active="green"
@@ -26,16 +28,22 @@ case "$active" in
         ;;
 esac
 
-if ! docker exec "$container" test -f /run/secrets/secrets.env 2>/dev/null; then
-    echo "gb-prod-post-command: missing /run/secrets/secrets.env in ${container}" >&2
-    echo "gb-prod-post-command: check HEV render, GB_HEV_MOUNT_MAP, and compose secrets volume" >&2
-    exit 1
+secrets="skipped (no vault mount configured)"
+if [[ -n "${GB_HEV_MOUNT_MAP:-}" ]]; then
+    # Root can read anything; php-fpm runs as www-data, and that is who needs it.
+    if ! docker exec -u www-data "$container" test -r /run/secrets/secrets.env 2>/dev/null; then
+        echo "gb-prod-post-command: /run/secrets/secrets.env is missing or not readable by www-data in ${container}" >&2
+        echo "gb-prod-post-command: check HEV render, GB_HEV_MOUNT_MAP, and the compose secrets volume" >&2
+        exit 1
+    fi
+    secrets="ok"
 fi
 
-health_path="${GB_HEALTH_PATH:-/orkui/}"
-if ! curl -sfI "http://127.0.0.1:${port}${health_path}" >/dev/null; then
+# healthz.php, not a page: see the comment in that file (cache poisoning).
+health_path="${GB_HEALTH_PATH:-/healthz.php}"
+if ! body="$(curl -sf --max-time 10 "http://127.0.0.1:${port}${health_path}")"; then
     echo "gb-prod-post-command: HTTP check failed http://127.0.0.1:${port}${health_path}" >&2
     exit 1
 fi
 
-echo "gb-prod-post-command: OK active=${active} container=${container} port=${port} secrets=ok"
+echo "gb-prod-post-command: OK active=${active} container=${container} port=${port} secrets=${secrets} health=${body%%$'\n'*}"
