@@ -2280,7 +2280,7 @@ class Report extends Ork3
         if (valid_id($request['UnitId'])) {
             $sql .= " and a.unit_id = '" . mysql_real_escape_string($request['UnitId']) . "'";
         }
-        if (valid_id($request['MundandeId'])) {
+        if (valid_id($request['MundaneId'])) {
             $sql .= " and a.mundane_id = '" . mysql_real_escape_string($request['MundaneId']) . "'";
         }
         if (valid_id($request['ClassId'])) {
@@ -2356,16 +2356,16 @@ class Report extends Ork3
             $sql .= " and a.kingdom_id IN (" . implode(',', array_map('intval', Ork3::$Lib->kingdom->GetStatsKingdomIds($request['KingdomId']))) . ")";
         }
         if (valid_id($request['ParkId'])) {
-            $sql .= " and a.park_id = $request[ParkId]";
+            $sql .= " and a.park_id = " . (int)$request['ParkId'];
         }
         if (valid_id($request['UnitId'])) {
-            $sql .= " and a.unit_id = $request[UnitId]";
+            $sql .= " and a.unit_id = " . (int)$request['UnitId'];
         }
-        if (valid_id($request['MundandeId'])) {
-            $sql .= " and a.mundane_id = $request[MundaneId]";
+        if (valid_id($request['MundaneId'])) {
+            $sql .= " and a.mundane_id = " . (int)$request['MundaneId'];
         }
         if (valid_id($request['ClassId'])) {
-            $sql .= " and a.class_id = $request[ClassId]";
+            $sql .= " and a.class_id = " . (int)$request['ClassId'];
         }
 
         logtrace('AttendanceForDate', array($request, $sql));
