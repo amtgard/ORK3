@@ -1,0 +1,423 @@
+/* Print Studio (ImpPrint_index.tpl, imp-print-studio.js).
+   The studio frame reuses imp.css's Image Studio grid (.imp-studio, .imp-strip,
+   .imp-stage, .imp-toolbar, .imp-tool, .imp-pop, the 700px bottom sheet);
+   this file adds only the impp-* parts: the job chooser, the canvas and its
+   in-place editors, the size row, "Ready to print?", the photo tiles' fitness
+   badges and the panel controls. --ork-* / --rp-* / --imp-* tokens only;
+   every color rule has its html[data-theme="dark"] partner where the token
+   doesn't already switch. Breakpoints 600 / 700 (the sheet) / 900. */
+
+.impp { display: flex; flex-direction: column; gap: 12px; }
+.impp-noscript { margin: 0; padding: 12px; color: var(--ork-text-secondary); font-size: 14px; }
+
+/* ── Notices ─────────────────────────────────────────────── */
+
+.impp-notices { display: flex; flex-direction: column; gap: 8px; }
+.impp-notices:empty { display: none; }
+.impp-notice { align-items: center; margin: 0; }
+.impp-notice-text { flex: 1 1 auto; margin: 0; min-width: 0; }
+.impp-notice-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.impp-notice-actions:empty { display: none; }
+.impp-notice-x {
+    flex: 0 0 auto;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    opacity: 0.75;
+}
+.impp-notice-x:hover { opacity: 1; background: rgba(0, 0, 0, 0.06); }
+html[data-theme="dark"] .impp-notice-x:hover { background: rgba(255, 255, 255, 0.08); }
+.impp-notice-x:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: 1px; opacity: 1; }
+
+/* ── The job chooser ─────────────────────────────────────── */
+
+.impp-chooser[hidden] { display: none; }
+.impp-chooser[aria-busy="true"] .impp-job { cursor: progress; opacity: 0.7; }
+.impp-chooser-h {
+    margin: 4px 0 12px;
+    color: var(--ork-text);
+    font-size: 20px;
+    font-weight: 700;
+}
+.impp-jobs {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 12px;
+}
+.impp-job {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr);
+    grid-template-areas: "icon name" "icon line";
+    align-items: start;
+    column-gap: 12px;
+    row-gap: 4px;
+    min-height: 88px;
+    padding: 14px;
+    border: 1px solid var(--rp-border);
+    border-radius: 8px;
+    background: var(--ork-card-bg);
+    color: var(--ork-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.15s, box-shadow 0.15s;
+}
+.impp-job[hidden] { display: none; }
+.impp-job:hover { border-color: var(--rp-border-strong); box-shadow: var(--ork-shadow-card-hover); }
+.impp-job:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: 2px; }
+.impp-job-icon {
+    grid-area: icon;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 8px;
+    background: var(--ork-badge-blue-bg);
+    color: var(--ork-badge-blue-text);
+    font-size: 18px;
+}
+.impp-job-name { grid-area: name; font-size: 15px; font-weight: 700; line-height: 1.3; }
+.impp-job-line { grid-area: line; font-size: 13px; line-height: 1.4; color: var(--ork-text-secondary); }
+.impp-chooser-more { margin: 16px 0 0; }
+.impp-draft { align-items: center; }
+.impp-draft-text { flex: 1 1 auto; margin: 0; }
+.impp-draft-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* ── The studio ──────────────────────────────────────────── */
+
+.impp-studio[hidden] { display: none; }
+.impp-stage { display: flex; flex-direction: column; gap: 10px; }
+.impp-stage-bar { display: flex; flex-wrap: wrap; gap: 6px; }
+.impp-stage-bar .imp-btn { min-height: 36px; }
+.impp-stage-bar .imp-btn[aria-pressed="true"] { border-color: var(--imp-focus); color: var(--ork-text); background: var(--ork-bg-secondary); }
+
+.impp-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    margin-left: 6px;
+    padding: 0 6px;
+    border-radius: 10px;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1;
+    box-sizing: border-box;
+}
+.impp-count[hidden] { display: none; }
+.impp-count.is-warn { background: var(--ork-badge-orange-bg); color: var(--ork-badge-orange-text); }
+.impp-count.is-block { background: var(--ork-badge-red-bg); color: var(--ork-badge-red-text); }
+
+.impp-preflight {
+    padding: 10px 12px;
+    border: 1px solid var(--rp-border);
+    border-radius: 8px;
+    background: var(--ork-card-bg);
+}
+.impp-preflight[hidden] { display: none; }
+.impp-preflight-h { margin: 0 0 8px; font-size: 14px; font-weight: 700; color: var(--ork-text); }
+.impp-preflight-ok { display: flex; gap: 8px; align-items: center; margin: 0; font-size: 13px; color: var(--ork-badge-green-text); }
+.impp-preflight-ok[hidden] { display: none; }
+.impp-preflight-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.impp-flight-btn {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 10px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--ork-text);
+    font: 13px/1.45 "Open Sans", Helvetica, Arial, sans-serif;
+    text-align: left;
+    cursor: pointer;
+    box-sizing: border-box;
+}
+.impp-flight-btn:hover { background: var(--ork-surface-hover); }
+.impp-flight-btn:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: -2px; }
+.impp-flight-btn i { margin-top: 2px; }
+.impp-flight-block .impp-flight-btn i { color: var(--ork-badge-red-text); }
+.impp-flight-warn .impp-flight-btn i { color: var(--ork-badge-orange-text); }
+
+.impp-conflict { align-items: center; margin: 0; }
+.impp-conflict-text { flex: 1 1 auto; margin: 0; }
+.impp-conflict-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* The canvas on a neutral ground; the editors sit over it. */
+.impp-canvas-area {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 20px;
+    background: var(--ork-bg-inset);
+    border: 1px solid var(--rp-border);
+    border-radius: 8px;
+}
+.impp-canvas-box { position: relative; line-height: 0; }
+.impp-canvas {
+    display: block;
+    background: #ffffff;   /* the paper itself: white in both themes, like the print */
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.18), 0 6px 18px rgba(15, 23, 42, 0.12);
+    touch-action: none;
+    cursor: default;
+}
+html[data-theme="dark"] .impp-canvas { box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5), 0 6px 18px rgba(0, 0, 0, 0.45); }
+.impp-canvas:focus-visible { outline: 3px solid var(--imp-focus); outline-offset: 3px; }
+.impp-canvas.is-dragging { cursor: grabbing; }
+/* "See it photocopied": the preview only, never the files. */
+.impp-canvas-box.is-gray .impp-canvas { filter: grayscale(1) contrast(1.08); }
+.impp-canvas-hint { margin: 0; max-width: 60ch; font-size: 12px; line-height: 1.5; color: var(--ork-text-muted); text-align: center; }
+
+.impp-editor {
+    position: absolute;
+    z-index: 5;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    outline: 2px dashed var(--imp-focus);
+    outline-offset: 2px;
+    resize: none;
+    overflow: hidden;
+    white-space: pre-wrap;
+    box-sizing: border-box;
+}
+.impp-editor[hidden] { display: none; }
+
+.impp-pop {
+    position: absolute;
+    z-index: 20;
+    width: min(340px, 92vw);
+    padding: 12px 14px;
+    border: 1px solid var(--rp-border-strong);
+    border-radius: 8px;
+    background: var(--ork-card-bg);
+    color: var(--ork-text);
+    box-shadow: var(--ork-shadow-card);
+    line-height: 1.4;
+    font-size: 13px;
+    box-sizing: border-box;
+}
+.impp-pop[hidden] { display: none; }
+.impp-pop-h { margin: 0 0 10px; font-size: 14px; font-weight: 700; }
+.impp-pop-actions { display: flex; justify-content: flex-end; margin-top: 10px; }
+
+.impp-ppi { margin: 0; font-size: 13px; color: var(--ork-text-secondary); text-align: center; }
+.impp-ppi[hidden] { display: none; }
+.impp-ppi::before {
+    content: "";
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 6px;
+    border-radius: 50%;
+    background: var(--ork-badge-gray-text);
+    vertical-align: 1px;
+}
+.impp-ppi[data-band="sharp"]::before { background: var(--ork-badge-green-text); }
+.impp-ppi[data-band="fine"]::before { background: var(--ork-badge-blue-text); }
+.impp-ppi[data-band="soft"]::before { background: var(--ork-badge-orange-text); }
+.impp-ppi[data-band="small"]::before { background: var(--ork-badge-red-text); }
+
+/* One thumbnail per size of the paper family. */
+.impp-sizes { display: flex; flex-direction: column; gap: 8px; }
+.impp-sizes-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.impp-sizes-h { margin: 0; font-size: 13px; font-weight: 700; color: var(--ork-text-secondary); }
+.impp-sizes-row { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 6px; scrollbar-width: thin; }
+.impp-size {
+    display: flex;
+    flex: 0 0 auto;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    width: 104px;
+    min-height: 44px;
+    padding: 8px 6px;
+    border: 1px solid var(--rp-border);
+    border-radius: 8px;
+    background: var(--ork-card-bg);
+    color: var(--ork-text);
+    font: inherit;
+    cursor: pointer;
+}
+.impp-size:hover { border-color: var(--rp-border-strong); }
+.impp-size:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: 2px; }
+.impp-size[aria-pressed="true"] { border-color: var(--imp-focus); box-shadow: 0 0 0 1px var(--imp-focus); }
+.impp-size-thumb { width: 72px; height: 72px; }
+.impp-size-name { font-size: 12px; font-weight: 600; line-height: 1.25; text-align: center; }
+.impp-size-dim { font-size: 12px; color: var(--ork-text-muted); }
+
+/* ── The photo strip ─────────────────────────────────────── */
+
+.impp-check { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 13px; color: var(--ork-text); cursor: pointer; }
+.impp-check input { width: 18px; height: 18px; margin: 0; flex: 0 0 auto; accent-color: var(--imp-btn-bg); }
+.impp-check input:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: 2px; }
+.impp-check input:disabled + span { color: var(--ork-text-muted); }
+.impp-fit-only { min-height: 36px; font-size: 12px; }
+
+.impp-tile { position: relative; }
+.impp-tile-none {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    color: var(--ork-text-secondary);
+    font-size: 12px;
+    font-weight: 600;
+}
+.impp-fit {
+    position: absolute;
+    left: 4px;
+    bottom: 4px;
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.4;
+    background: var(--ork-badge-gray-bg);
+    color: var(--ork-badge-gray-text);
+}
+.impp-fit[data-band="sharp"] { background: var(--ork-badge-green-bg); color: var(--ork-badge-green-text); }
+.impp-fit[data-band="fine"] { background: var(--ork-badge-blue-bg); color: var(--ork-badge-blue-text); }
+.impp-fit[data-band="soft"] { background: var(--ork-badge-orange-bg); color: var(--ork-badge-orange-text); }
+.impp-fit[data-band="small"] { background: var(--ork-badge-red-bg); color: var(--ork-badge-red-text); }
+.impp-more { width: 100%; min-height: 44px; }
+.impp-upload-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ork-link);
+    text-decoration: none;
+}
+.impp-upload-link:hover { text-decoration: underline; }
+.impp-upload-link:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: 2px; }
+
+/* ── Panels ──────────────────────────────────────────────── */
+
+.impp-panel-body { display: flex; flex-direction: column; gap: 10px; }
+.impp-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.impp-field .imp-label { margin: 0; }
+.impp-field .imp-hint { margin: 2px 0 0; }
+.impp-field .imp-input { width: 100%; min-height: 40px; box-sizing: border-box; }
+.impp-row2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.impp-group { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--ork-divider); }
+.impp-group-h { margin: 0; font-size: 13px; font-weight: 700; color: var(--ork-text); }
+.impp-seg-set, .impp-choices { margin: 0; padding: 0; border: 0; min-width: 0; }
+.impp-seg-set legend, .impp-choices legend { margin-bottom: 6px; }
+.impp-choices { display: flex; flex-direction: column; }
+.impp-choice {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 6px;
+    border-radius: 6px;
+    font-size: 13px;
+    color: var(--ork-text);
+    cursor: pointer;
+}
+.impp-choice:hover { background: var(--ork-surface-hover); }
+.impp-choice input { width: 18px; height: 18px; margin: 0; flex: 0 0 auto; accent-color: var(--imp-btn-bg); }
+.impp-choice input:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: 2px; }
+.impp-range { width: 100%; min-height: 32px; accent-color: var(--imp-btn-bg); }
+.impp-color {
+    width: 64px;
+    height: 44px;
+    padding: 2px;
+    border: 1px solid var(--ork-input-border);
+    border-radius: 6px;
+    background: var(--ork-input-bg);
+    cursor: pointer;
+}
+.impp-swatches { margin: 0; }
+.impp-sw { width: 36px; height: 36px; }
+.impp-nudge,
+.impp-credit-lock,
+.impp-advice {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    margin: 0;
+    padding: 8px 10px;
+    border-radius: 6px;
+    font-size: 13px;
+    line-height: 1.45;
+}
+.impp-nudge { display: block; background: var(--ork-alert-info-bg); color: var(--ork-alert-info-text); }
+.impp-credit-lock { background: var(--ork-bg-secondary); color: var(--ork-text); }
+.impp-advice { background: var(--ork-alert-warning-bg); color: var(--ork-alert-warning-text); }
+.impp-credit-lock i, .impp-advice i { margin-top: 3px; }
+.impp-link { color: var(--ork-link); font-weight: 600; }
+.impp-link:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: 2px; }
+
+/* The QR panel's live part. */
+.impp-qr-opens { margin: 10px 0 0; font-size: 13px; line-height: 1.45; color: var(--ork-text); }
+.impp-qr-opens[hidden] { display: none; }
+.impp-qr-opens-h { display: block; font-weight: 600; color: var(--ork-text-secondary); }
+.impp-qr-link { color: var(--ork-link); overflow-wrap: anywhere; }
+.impp-qr-test { margin-top: 8px; min-height: 44px; }
+.impp-qr-test[hidden] { display: none; }
+.impp-qr-warn { margin: 8px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.impp-qr-warn:empty { display: none; }
+.impp-qr-warn li { display: flex; gap: 8px; font-size: 13px; line-height: 1.45; color: var(--ork-alert-warning-text); }
+.impp-qr-warn li i { margin-top: 3px; }
+
+/* Save and its name field, pinned at the toolbar's foot. */
+.impp-save-name { display: flex; flex-direction: column; gap: 6px; }
+.impp-save-name[hidden] { display: none; }
+.impp-save-name-actions { display: flex; gap: 6px; }
+.impp-save-name-actions .imp-btn { flex: 1 1 0; }
+.impp-exports #impp-save[hidden] { display: none; }
+.impp-save-status { margin: 0; min-height: 0; font-size: 12px; line-height: 1.45; color: var(--ork-text-secondary); }
+.impp-save-status:empty { display: none; }
+
+/* ── Narrower screens ────────────────────────────────────── */
+
+@media (max-width: 900px) {
+    .impp-canvas-area { padding: 12px; }
+}
+
+@media (max-width: 700px) {
+    .impp-canvas-area { padding: 0; background: none; border: 0; }
+    .impp-stage-bar .imp-btn { min-height: 44px; }
+    /* The in-place editor becomes a sheet above the tool sheet. */
+    .impp-pop {
+        position: fixed;
+        left: 0;
+        right: 0;
+        top: auto;
+        bottom: var(--imp-sheet-h, 120px);
+        width: auto;
+        max-height: 50vh;
+        overflow-y: auto;
+        border-width: 1px 0 0;
+        border-radius: 12px 12px 0 0;
+        z-index: 960;
+        line-height: 1.4;
+    }
+    .impp-pop .imp-btn { min-height: 44px; }
+    .impp-sw { width: 44px; height: 44px; }
+    .impp-field .imp-input { min-height: 44px; font-size: 16px; }   /* 16px: no zoom-on-focus in iOS Safari */
+    .impp-exports .impp-save-status { flex: 1 0 100%; }
+    .impp-exports .impp-save-name { flex: 1 0 100%; }
+}
+
+@media (max-width: 600px) {
+    .impp-jobs { grid-template-columns: minmax(0, 1fr); }
+    .impp-row2 { grid-template-columns: minmax(0, 1fr); }
+    .impp-chooser-h { font-size: 18px; }
+    .impp-notice, .impp-draft, .impp-conflict { flex-wrap: wrap; }
+}

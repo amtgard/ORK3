@@ -18,6 +18,10 @@ class ImpPrint
 {
     use ImpDb;
 
+    /** Print Studio is live in the suite (ImpSuite::shipped('print')); Task 52 adds the 'designs' page. */
+    public const SUITE_MODULE = 'print';
+    public const SUITE_PAGES = ['make' => ['label' => 'Make', 'icon' => 'fa-print', 'route' => 'ImpPrint/index']];
+
     public const JOBS = ['recruit', 'event_poster', 'event_handbill', 'table_sign', 'site_sign', 'custom'];
 
     public const PRODUCTS = ['letter', 'a4', 'tabloid', 'a3', 'half_letter', 'quarter_letter', 'a5', 'a6', 'card_us', 'card_iso'];

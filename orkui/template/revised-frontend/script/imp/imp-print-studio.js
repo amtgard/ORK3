@@ -1,0 +1,2229 @@
+/*
+ * Print Studio (ImpPrint_index.tpl): flyers, posters, handbills and signs,
+ * made in the browser (spec §5.5; print-design §8.1, §8.8, §9.11).
+ *
+ * Two parts in one file:
+ *
+ * 1. ImpPrintStudioCore (pure; module.exports under node, for
+ *    tests/js/imp-print-studio.test.js): the local-draft key and record,
+ *    where the page starts (pickStart), the unbranded first look
+ *    (startLook, Ruling R51), the conflict and notice sentences, the ppi
+ *    line, a design's default name, doc comparison, the QR target the
+ *    server is asked for, and the Ajax payloads mapped to the shapes
+ *    ImpPrintCore reads (photoOf, eventOf, parkOf).
+ *
+ * 2. The page (browser only, when #impp-root is present): the job chooser,
+ *    then the studio. One doc (ImpPrintCore's design document) is the only
+ *    state that is saved; every control changes it through change(), which
+ *    also records history (ImpCore.createHistory). The preview is
+ *    ImpPrintCore.layout() painted by ImpPrintPaint.paint() once per frame.
+ *    Every text on the canvas edits in place (#impp-editor), structured
+ *    values (date and time, place, fee, schedule, claims, arrow) in the
+ *    in-place editor #impp-pop; the Details panel reaches every one of them
+ *    without a pointer. Photos come only from the library (no file control),
+ *    the badge only from the group's heraldry, Brand marks or the event's
+ *    heraldry. Save is explicit, with a `rev` conflict bar; a local draft per
+ *    design is kept in localStorage. Download stays disabled until the export
+ *    task wires it.
+ *
+ *    window.ImpPrint = {doc(), setDoc(doc), layout(), save(), designId(),
+ *                       photoIds(), title()}  for seam tasks.
+ *    ImpShell.registerDirty('flyer', fn); ImpShell.emit('designsaved', {...}).
+ */
+(function (root, factory) {
+    if (typeof module === 'object' && module.exports) {
+        module.exports = factory(require('./imp-print-core.js'), root);
+    } else {
+        root.ImpPrintStudioCore = factory(root.ImpPrintCore, root);
+    }
+})(this, function (PrintCore, root) {
+    'use strict';
+
+    var NAVY = '#14285a', NAVY_C2 = '#3a6db5', FLOOR_FONT = 'open-sans';
+    var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    var PPI_LABELS = { sharp: 'Sharp', fine: 'Fine from a step back', soft: 'Soft up close', small: 'Too small' };
+
+    function pc() { return PrintCore || (root && root.ImpPrintCore) || null; }
+    function isObj(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
+    function str(v) { return v === null || v === undefined ? '' : String(v); }
+    function posInt(v) {
+        var n = typeof v === 'number' ? v : (typeof v === 'string' && /^\d{1,10}$/.test(v.trim()) ? Number(v) : NaN);
+        return isFinite(n) && n > 0 ? Math.floor(n) : 0;
+    }
+    function hexOk(v) {
+        var s = str(v).trim().toLowerCase();
+        return /^#[0-9a-f]{6}$/.test(s) ? s : '';
+    }
+    function jobKeys() { var P = pc(); return P ? P.JOB_KEYS : ['recruit', 'event_poster', 'event_handbill', 'table_sign', 'site_sign', 'custom']; }
+    function productKeys() { var P = pc(); return P ? P.PRODUCT_KEYS : []; }
+
+    /** localStorage key of the draft for a design in a scope: 'imp.print.draft.v1.<scope>.<id|new>'. */
+    function draftKey(scope, designId) {
+        var id = posInt(designId);
+        return 'imp.print.draft.v1.' + str(scope) + '.' + (id ? String(id) : 'new');
+    }
+
+    /**
+     * Where the page starts: a design or a template wins, then a job (an
+     * event alone starts an event poster), else the chooser. A job or
+     * product the engine doesn't know is dropped.
+     * -> {mode: 'chooser'|'design'|'job', job, product}
+     */
+    function pickStart(open, brand) {
+        var o = isObj(open) ? open : {};
+        if (posInt(o.design) || posInt(o.template)) return { mode: 'design', job: '', product: '' };
+        var job = jobKeys().indexOf(o.job) >= 0 ? o.job : '';
+        if (!job && posInt(o.event)) job = 'event_poster';
+        var product = productKeys().indexOf(o.product) >= 0 ? o.product : '';
+        if (!job) return { mode: 'chooser', job: '', product: '' };
+        return { mode: 'job', job: job, product: product };
+    }
+
+    /** True when a brand has no colors of its own (or there is no brand). */
+    function brandIsFloor(brand) {
+        var BC = root && root.ImpBrandCore;
+        if (!isObj(brand)) return true;
+        if (BC && typeof BC.brandIsFloor === 'function') return !!BC.brandIsFloor(brand);
+        var p = Array.isArray(brand.palette) ? brand.palette[0] : null;
+        return !p || p.from === 'default';
+    }
+
+    /**
+     * The first look of a new design (spec §5.5, Ruling R51): an unbranded
+     * scope (no brand, or a brand at its floor) starts on navy with Open Sans
+     * for both faces and the Color panel's nudge; a branded scope on its own
+     * fill and faces. fill is the studios' {mode, c1, c2, dir} shape.
+     */
+    function startLook(brand) {
+        if (brandIsFloor(brand)) {
+            return { fill: { mode: 'solid', c1: NAVY, c2: NAVY_C2, dir: 'across' }, titleFont: FLOOR_FONT, bodyFont: FLOOR_FONT, nudge: true };
+        }
+        var f = isObj(brand.fill) ? brand.fill : {};
+        var c1 = hexOk(f.c1) || hexOk(brand.palette[0] && brand.palette[0].hex) || NAVY;
+        var fonts = isObj(brand.fonts) ? brand.fonts : {};
+        var tk = isObj(fonts.title) && str(fonts.title.key) ? str(fonts.title.key) : FLOOR_FONT;
+        var bk = isObj(fonts.body) && str(fonts.body.key) ? str(fonts.body.key) : FLOOR_FONT;
+        return {
+            fill: { mode: f.mode === 'tone' || f.mode === 'custom' ? f.mode : 'solid', c1: c1, c2: hexOk(f.c2) || NAVY_C2, dir: f.dir === 'diagonal' ? 'diagonal' : 'across' },
+            titleFont: tk, bodyFont: bk, nudge: false
+        };
+    }
+
+    /** The save-conflict sentence. */
+    function conflictText(who, when) {
+        var w = str(who).trim() || 'Someone';
+        var t = str(when).trim() || 'just now';
+        return w + ' saved this design ' + t + '. Save yours as a copy, or reload theirs.';
+    }
+
+    /** How long ago, from milliseconds: 'just now', '5 minutes ago', '2 hours ago', 'earlier today', 'earlier'. */
+    function agoText(ms) {
+        var m = Math.floor((+ms || 0) / 60000);
+        if (!(m > 0)) return 'just now';
+        if (m < 60) return m + (m === 1 ? ' minute ago' : ' minutes ago');
+        var h = Math.floor(m / 60);
+        if (h < 24) return h + (h === 1 ? ' hour ago' : ' hours ago');
+        return 'earlier';
+    }
+
+    /** The reopen notice for photos the server took out of a design. */
+    function droppedText(ids) {
+        var n = Array.isArray(ids) ? ids.length : 0;
+        if (!n) return '';
+        return n === 1 ? '1 photo was taken down and removed from this design.' : n + ' photos were taken down and removed from this design.';
+    }
+
+    /** The live line under the canvas: '244 ppi at this size · Sharp'. */
+    function ppiLine(ppi, band) {
+        var v = Math.round(+ppi || 0);
+        if (!(v > 0) || !PPI_LABELS[band]) return '';
+        return v + ' ppi at this size · ' + PPI_LABELS[band];
+    }
+
+    function jobLabel(job) {
+        var P = pc();
+        return P && P.JOBS && P.JOBS[job] ? P.JOBS[job].label : '';
+    }
+    function shortDate(iso) {
+        var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(str(iso));
+        if (!m || +m[2] < 1 || +m[2] > 12) return '';
+        return MONTHS[+m[2] - 1] + ' ' + (+m[3]) + ', ' + m[1];
+    }
+
+    /** A new design's name: its title, else the job and today's date ('Site sign, Dec 8, 2026'), else 'Flyer'. */
+    function defaultName(doc, today) {
+        var d = isObj(doc) ? doc : {};
+        var t = isObj(d.text) ? str(d.text.title).replace(/\s+/g, ' ').trim() : '';
+        if (t) return t.length > 120 ? t.slice(0, 120) : t;
+        var label = jobLabel(d.job);
+        if (!label) return 'Flyer';
+        var day = shortDate(today);
+        return day ? label + ', ' + day : label;
+    }
+
+    // JSON with object keys sorted, so equal docs compare equal whatever their key order.
+    function canon(v) {
+        if (Array.isArray(v)) return '[' + v.map(canon).join(',') + ']';
+        if (isObj(v)) return '{' + Object.keys(v).sort().map(function (k) { return JSON.stringify(k) + ':' + canon(v[k]); }).join(',') + '}';
+        return JSON.stringify(v === undefined ? null : v);
+    }
+    /** True when two docs hold the same content. */
+    function sameDoc(a, b) { return canon(a) === canon(b); }
+
+    /** The localStorage draft record. */
+    function draftRecord(doc, designId, rev, name, at) {
+        return { doc: doc, designId: posInt(designId), rev: Math.max(0, Math.floor(+rev || 0)), name: str(name), at: str(at) };
+    }
+    /** A stored draft, or null when it is missing or not a draft. */
+    function readDraft(raw) {
+        if (typeof raw !== 'string' || !raw) return null;
+        var o;
+        try { o = JSON.parse(raw); } catch (e) { return null; }
+        if (!isObj(o) || !isObj(o.doc)) return null;
+        return draftRecord(o.doc, o.designId, o.rev, o.name, o.at);
+    }
+
+    /** The doc's QR choice as ImpPrintAjax/qr's target, or null when there is nothing to encode. */
+    function qrTarget(qr) {
+        var q = isObj(qr) ? qr : {};
+        switch (q.kind) {
+            case 'event': {
+                var id = posInt(q.eventId);
+                return id ? { kind: 'event', event_id: id } : null;
+            }
+            case 'scope': return { kind: 'scope' };
+            case 'website': return { kind: 'website' };
+            case 'url': {
+                var u = str(q.url).trim();
+                return u ? { kind: 'url', url: u } : null;
+            }
+            case 'vcard': {
+                var v = isObj(q.vcard) ? q.vcard : {};
+                var out = { org: str(v.org).trim(), email: str(v.email).trim(), phone: str(v.phone).trim(), url: str(v.url).trim() };
+                return out.org && (out.email || out.phone || out.url) ? { kind: 'vcard', vcard: out } : null;
+            }
+            default: return null;
+        }
+    }
+
+    function pick(o, a, b) { return o[a] !== undefined ? o[a] : o[b]; }
+    function numOr(v, def) { var n = Number(v); return isFinite(n) ? n : def; }
+
+    /** A photo from the photos action ({id, w, h, …}) or ImpPhoto::get ({PhotoId, Width, …}) in one shape; null without an id. */
+    function photoOf(row) {
+        if (!isObj(row)) return null;
+        var id = posInt(pick(row, 'PhotoId', 'id'));
+        if (!id) return null;
+        var cr = pick(row, 'CreditRequired', 'credit_required');
+        return {
+            PhotoId: id,
+            Title: str(pick(row, 'Title', 'title')),
+            Credit: str(pick(row, 'Credit', 'credit')),
+            CreditRequired: cr === true || cr === 1 || cr === '1',
+            Width: numOr(pick(row, 'Width', 'w'), 0),
+            Height: numOr(pick(row, 'Height', 'h'), 0),
+            FocalX: numOr(pick(row, 'FocalX', 'focal_x'), 0.5),
+            FocalY: numOr(pick(row, 'FocalY', 'focal_y'), 0.5),
+            Thumb: str(pick(row, 'Thumb', 'thumb'))
+        };
+    }
+
+    /** ImpPrintAjax/event's {id, detail_id, start_time, …} in the camelCase applyEvent reads; null without an id. */
+    function eventOf(e) {
+        if (!isObj(e)) return null;
+        var id = posInt(pick(e, 'id', 'eventId'));
+        if (!id) return null;
+        var host = isObj(e.host) ? e.host : {};
+        var fee = e.fee === null || e.fee === undefined || e.fee === '' ? null : numOr(e.fee, null);
+        return {
+            eventId: id,
+            detailId: posInt(pick(e, 'detail_id', 'detailId')),
+            name: str(e.name),
+            draft: e.draft === true,
+            past: e.past === true,
+            start: str(e.start),
+            end: str(e.end),
+            startTime: str(pick(e, 'start_time', 'startTime')),
+            endTime: str(pick(e, 'end_time', 'endTime')),
+            place: isObj(e.place) ? e.place : {},
+            fee: fee !== null && fee > 0 ? fee : null,
+            host: { line: str(host.line) },
+            heraldry: str(e.heraldry),
+            qrUrl: str(pick(e, 'qr_url', 'qrUrl')),
+            next: isObj(e.next) ? { detailId: posInt(e.next.detail_id), start: str(e.next.start) } : null,
+            snapshot: isObj(e.snapshot) ? e.snapshot : null
+        };
+    }
+
+    /** ImpPrintAjax/park's {id, days:[{week_day, …}]} in the shape applyPark reads; null without an id. */
+    function parkOf(p) {
+        if (!isObj(p)) return null;
+        var id = posInt(pick(p, 'id', 'parkId'));
+        if (!id) return null;
+        return {
+            parkId: id,
+            name: str(p.name), address: str(p.address), city: str(p.city), province: str(p.province),
+            website: str(p.website), orkUrl: str(p.ork_url),
+            days: (Array.isArray(p.days) ? p.days : []).filter(isObj).map(function (d) {
+                return {
+                    id: posInt(d.id),
+                    recurrence: str(d.recurrence),
+                    weekDay: str(pick(d, 'week_day', 'weekDay')),
+                    weekOfMonth: numOr(pick(d, 'week_of_month', 'weekOfMonth'), 0),
+                    monthDay: numOr(pick(d, 'month_day', 'monthDay'), 0),
+                    weekInterval: numOr(pick(d, 'week_interval', 'weekInterval'), 0),
+                    time: str(d.time),
+                    purpose: str(d.purpose),
+                    description: str(d.description),
+                    online: d.online === true,
+                    alternate: d.alternate === true,
+                    place: str(d.place)
+                };
+            })
+        };
+    }
+
+    /** The value at a dotted doc path ('text.sign.word'), or undefined. */
+    function getPath(obj, path) {
+        var parts = str(path).split('.');
+        var o = obj;
+        for (var i = 0; i < parts.length; i++) {
+            if (!isObj(o)) return undefined;
+            o = o[parts[i]];
+        }
+        return o;
+    }
+    /** Sets a dotted doc path in place, making the objects on the way; returns obj. */
+    function setPath(obj, path, value) {
+        var parts = str(path).split('.');
+        var o = obj;
+        for (var i = 0; i < parts.length - 1; i++) {
+            if (!isObj(o[parts[i]])) o[parts[i]] = {};
+            o = o[parts[i]];
+        }
+        o[parts[parts.length - 1]] = value;
+        return obj;
+    }
+
+    return {
+        NAVY: NAVY,
+        PPI_LABELS: PPI_LABELS,
+        draftKey: draftKey,
+        pickStart: pickStart,
+        brandIsFloor: brandIsFloor,
+        startLook: startLook,
+        conflictText: conflictText,
+        agoText: agoText,
+        droppedText: droppedText,
+        ppiLine: ppiLine,
+        defaultName: defaultName,
+        sameDoc: sameDoc,
+        draftRecord: draftRecord,
+        readDraft: readDraft,
+        qrTarget: qrTarget,
+        photoOf: photoOf,
+        eventOf: eventOf,
+        parkOf: parkOf,
+        getPath: getPath,
+        setPath: setPath
+    };
+});
+
+/* ===================================================================== */
+/* The page                                                              */
+/* ===================================================================== */
+(function (root) {
+    'use strict';
+    if (typeof module === 'object' && module.exports) return;   // node: the pure core only
+    if (typeof document === 'undefined' || !document.getElementById('impp-root')) return;
+    var SC = root.ImpPrintStudioCore, PC = root.ImpPrintCore, Paint = root.ImpPrintPaint, Core = root.ImpCore, Api = root.ImpApi;
+    var Fonts = root.ImpFonts || null, BC = root.ImpBrandCore || null, Shell = root.ImpShell || null;
+    var C = root.ImpConfig || {};
+    var P = C.print && typeof C.print === 'object' ? C.print : {};
+    var OPEN = P.Open && typeof P.Open === 'object' ? P.Open : {};
+
+    function $(id) { return document.getElementById(id); }
+    function esc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+    }
+    function isObj(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
+    function clone(v) { return JSON.parse(JSON.stringify(v)); }
+    function int(v) { var n = parseInt(v, 10); return isFinite(n) && n > 0 ? n : 0; }
+
+    var notices = $('impp-notices');
+    if (!SC || !PC || !Paint || !Core || !Api) {
+        if (notices) notices.innerHTML = '<div class="imp-msg imp-msg-error"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i><p>Print Studio couldn\'t start. Reload the page to try again.</p></div>';
+        return;
+    }
+    Api.configure({ uir: C.uir || '', csrf: C.csrf || '' });
+    if (Fonts && C.fontsUrl) Fonts.configure({ fontsUrl: C.fontsUrl });
+
+    var SCOPE = String(C.scope || 'a');
+    var LEVEL = ['park', 'kingdom', 'amtgard'].indexOf(P.Level) >= 0 ? P.Level : (SCOPE.charAt(0) === 'p' ? 'park' : (SCOPE.charAt(0) === 'k' ? 'kingdom' : 'amtgard'));
+    var MANAGER = C.role === 'manager';
+    var WM = isObj(P.Wordmark) ? P.Wordmark : {};
+    var WORDMARK = { rank: String(WM.Rank || ''), name: String(WM.Name || C.scopeName || '') };
+    var BRAND = isObj(root.ImpBrand) ? root.ImpBrand : null;
+    var FILE = String(C.uir || '') + 'Imp/file/';
+    var JOB_KEYS = PC.JOB_KEYS;
+    var LOOKS = [['none', 'Original'], ['sepia', 'Sepia'], ['bw', 'Black & white'], ['tint', 'Tint'], ['duotone', 'Duotone']];
+    var ARROW_LABELS = { '': 'No arrow', left: 'Left', right: 'Right', up: 'Up', down: 'Down', up_left: 'Up and left', up_right: 'Up and right' };
+    var QR_LABELS = { event: "This event's page", scope: 'Our ORK page', website: 'Our website', url: 'Any web address', vcard: 'Contact card', none: 'No code' };
+    var SIZE_LABELS = { S: 'Small', M: 'Medium', L: 'Large' };
+    var TAGLINE_OWN = '__own__';
+
+    var els = {
+        root: $('impp-root'), chooser: $('impp-chooser'), studio: $('impp-studio'),
+        canvas: $('impp-canvas'), box: $('impp-canvas-box'), area: $('impp-canvas-area'),
+        editor: $('impp-editor'), pop: $('impp-pop'), popH: $('impp-pop-h'), popBody: $('impp-pop-body'),
+        ppi: $('impp-ppi'), sizesRow: $('impp-sizes-row'), toolbar: $('impp-toolbar'),
+        save: $('impp-save'), saveStatus: $('impp-save-status'), saveName: $('impp-save-name'), name: $('impp-name'),
+        conflict: $('impp-conflict'), conflictText: $('impp-conflict-text'),
+        preflightBtn: $('impp-preflight-btn'), preflight: $('impp-preflight'), preflightList: $('impp-preflight-list'),
+        preflightOk: $('impp-preflight-ok'), preflightCount: $('impp-preflight-count'),
+        stripList: $('impp-strip-list'), stripNote: $('impp-strip-note'), stripQ: $('impp-strip-q'), fitOnly: $('impp-fit-only'),
+        draft: $('impp-draft'), draftText: $('impp-draft-text')
+    };
+    var cctx = els.canvas.getContext('2d');
+    var mctx = document.createElement('canvas').getContext('2d');
+
+    var S = {
+        doc: null,
+        startJson: '',           // the doc the studio opened on (Reset all)
+        savedJson: '',           // the doc as last saved or loaded (dirty check)
+        design: { id: 0, name: '', rev: 0, templateSourceId: 0 },
+        photos: {},              // id -> SC.photoOf record: the photo map layout, reconcile and preflight read
+        photoImg: null, photoImgId: 0,
+        badgeImg: null, badgeUrl: '', badgeDims: null, badgePalette: [], badgeFile: null,
+        qr: { cache: {}, errors: {}, timer: 0, want: '', inflight: '' },
+        event: null, events: null, park: null, eventChanges: [],
+        L: null, editing: null, popKey: '', openTool: '', guides: false, gray: false
+    };
+    var hist = Core.createHistory({ limit: 100, window: 900 });
+
+    // ---- small UI helpers ----
+
+    function isSheet() { return window.matchMedia('(max-width: 700px)').matches; }
+    function reduceMotion() { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
+    function today() {
+        var d = new Date();
+        return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
+    function status(text) { if (els.saveStatus) els.saveStatus.textContent = text || ''; }
+
+    /** One notice in #impp-notices: kind info|warning|error|success, actions [{label, fn, primary}]. -> the element. */
+    function notice(key, text, kind, actions) {
+        clearNotice(key);
+        var div = document.createElement('div');
+        div.className = 'imp-msg imp-msg-' + (kind || 'info') + ' impp-notice';
+        div.setAttribute('data-notice', key);
+        var icon = kind === 'error' || kind === 'warning' ? 'fa-triangle-exclamation' : (kind === 'success' ? 'fa-circle-check' : 'fa-circle-info');
+        div.innerHTML = '<i class="fas ' + icon + '" aria-hidden="true"></i><p class="impp-notice-text"></p><span class="impp-notice-actions"></span>'
+            + '<button type="button" class="impp-notice-x" aria-label="Dismiss" data-tip="Dismiss"><i class="fas fa-xmark" aria-hidden="true"></i></button>';
+        div.querySelector('.impp-notice-text').textContent = text;
+        var acts = div.querySelector('.impp-notice-actions');
+        (actions || []).forEach(function (a) {
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'imp-btn imp-btn-sm ' + (a.primary ? 'imp-btn-primary' : 'imp-btn-secondary');
+            b.textContent = a.label;
+            b.addEventListener('click', function () { a.fn(div); });
+            acts.appendChild(b);
+        });
+        div.querySelector('.impp-notice-x').addEventListener('click', function () { clearNotice(key); });
+        notices.appendChild(div);
+        return div;
+    }
+    function clearNotice(key) {
+        var old = notices.querySelector('[data-notice="' + key + '"]');
+        if (old) old.parentNode.removeChild(old);
+    }
+    function failNotice(key, e) { notice(key, (e && e.message) || 'Something went wrong. Please try again.', 'error'); }
+
+    function loadImage(url) {
+        return new Promise(function (resolve, reject) {
+            var img = new Image();
+            img.decoding = 'async';
+            img.onload = function () { resolve(img); };
+            img.onerror = function () { reject(new Error('image')); };
+            img.src = url;
+        });
+    }
+
+    // ---- the doc: one way in (normalize), one way to change (change) ----
+
+    function photoRef() { return S.doc && S.doc.photos.length ? S.doc.photos[0] : null; }
+    function photoRec() { var r = photoRef(); return r ? S.photos[r.id] || null : null; }
+    function geom() { return PC.pageGeom(S.doc.product, S.doc.orient); }
+
+    /**
+     * Changes the doc: mut(copy) edits a copy (or returns a new doc), which is
+     * normalized and recorded as one undo step (steps with the same key inside
+     * the history window merge, so typing is one step). -> true when it changed.
+     */
+    function change(mut, key) {
+        if (!S.doc) return false;
+        var before = JSON.stringify(S.doc);
+        var d = clone(S.doc);
+        var r = mut(d);
+        var next = PC.normalizeDoc(r && typeof r === 'object' ? r : d);
+        var after = JSON.stringify(next);
+        if (after === before) return false;
+        S.doc = next;
+        hist.record(before, after, key || null, Date.now());
+        afterChange();
+        return true;
+    }
+    function afterChange(keepPanel) {
+        syncHistory();
+        scheduleDraft();
+        qrSync();
+        badgeSync();
+        photoSync();
+        fontSync();
+        redraw();
+        if (!keepPanel) refreshPanel();
+    }
+    function setDoc(doc, record) {
+        var next = PC.normalizeDoc(doc);
+        if (record && S.doc) hist.record(JSON.stringify(S.doc), JSON.stringify(next), null, Date.now());
+        S.doc = next;
+        afterChange();
+    }
+    function syncHistory() {
+        $('impp-undo').disabled = !hist.canUndo();
+        $('impp-redo').disabled = !hist.canRedo();
+    }
+    function undo() {
+        var prev = hist.undo(JSON.stringify(S.doc));
+        if (prev === null) return;
+        S.doc = JSON.parse(prev);
+        afterChange();
+    }
+    function redo() {
+        var next = hist.redo(JSON.stringify(S.doc));
+        if (next === null) return;
+        S.doc = JSON.parse(next);
+        afterChange();
+    }
+    function isDirty() { return !!S.doc && JSON.stringify(S.doc) !== S.savedJson && !SC.sameDoc(S.doc, JSON.parse(S.savedJson || 'null')); }
+
+    // ---- drawing ----
+
+    var view = { key: '', cssW: 0, cssH: 0, k: 1, T: null };
+    var rafId = 0;
+
+    function layoutCtx(doc) {
+        var t = SC.qrTarget((doc || S.doc).qr);
+        return {
+            level: LEVEL, wordmark: WORDMARK, badge: S.badgeDims, photos: S.photos,
+            qr: t ? S.qr.cache[JSON.stringify(t)] || null : null
+        };
+    }
+    function layoutOf(doc) { return PC.layout(doc, layoutCtx(doc), Paint.measurer(mctx, doc.style)); }
+
+    function fitCanvas() {
+        var g = geom(), T = g.trim;
+        var cs = getComputedStyle(els.area);
+        var areaW = els.area.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+        var top = els.box.getBoundingClientRect().top;
+        var maxH = isSheet() ? (S.sheetRoom || Math.max(240, window.innerHeight * 0.58)) : Math.max(380, Math.min(window.innerHeight - Math.max(top, 0) - 90, 1400));
+        var w = Math.max(160, Math.min(areaW, 1400));
+        var h = w * T.h / T.w;
+        if (h > maxH) { h = maxH; w = h * T.w / T.h; }
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        view.cssW = Math.round(w);
+        view.cssH = Math.round(h);
+        els.canvas.style.width = view.cssW + 'px';
+        els.canvas.style.height = view.cssH + 'px';
+        els.canvas.width = Math.round(view.cssW * dpr);
+        els.canvas.height = Math.round(view.cssH * dpr);
+        view.k = els.canvas.width / T.w;
+        view.T = T;
+        view.key = S.doc.product + '|' + S.doc.orient + '|' + Math.round(areaW) + '|' + (isSheet() ? 1 : 0);
+    }
+
+    function draw() {
+        rafId = 0;
+        if (!S.doc || els.studio.hidden) return;
+        var g = geom();
+        if (view.key.indexOf(S.doc.product + '|' + S.doc.orient + '|') !== 0 || !view.T) fitCanvas();
+        var L = layoutOf(S.doc);
+        S.L = L;
+        var T = view.T;
+        cctx.setTransform(1, 0, 0, 1, 0, 0);
+        cctx.clearRect(0, 0, els.canvas.width, els.canvas.height);
+        var ref = photoRef();
+        var fd = Paint.forDoc(S.doc,
+            { photo: ref && S.photoImgId === ref.id ? S.photoImg : null, badge: S.badgeImg },
+            { scale: view.k, view: { x: 0, y: 0, w: T.w, h: T.h }, qr: 'draw', look: true, guides: S.guides });
+        Paint.paint(cctx, L, fd.assets, fd.opts);
+        if (S.editing) placeEditor();
+        if (S.popKey) placePop();
+        els.canvas.setAttribute('aria-label', 'Flyer preview, ' + PC.PRODUCTS[g.product].label + ', ' + g.orient + ': ' + PC.words(L).join(' · '));
+        syncPpi(L);
+        syncPreflight(L);
+        syncToolValues();
+        scheduleSizes();
+        stripSync();
+    }
+    function redraw() { if (!rafId) rafId = window.requestAnimationFrame(draw); }
+
+    // The live resolution line (PS-11).
+    function syncPpi(L) {
+        var it = (L.items || []).filter(function (i) { return i.kind === 'photo'; })[0];
+        var rec = photoRec(), ref = photoRef();
+        var text = '';
+        if (it && rec && ref) {
+            var ppi = PC.effectivePpi(rec, ref, { w: it.w, h: it.h });
+            var band = PC.ppiBand(ppi, L.cls);
+            text = SC.ppiLine(ppi, band);
+            els.ppi.setAttribute('data-band', band);
+        } else {
+            els.ppi.removeAttribute('data-band');
+        }
+        if (els.ppi.textContent !== text) els.ppi.textContent = text;
+        els.ppi.hidden = !text;
+    }
+
+    // "Ready to print?" (PS-20): the count on the button and the list.
+    var lastFlightKey = '';
+    function preflightList(L) {
+        return PC.preflight(S.doc, L, {
+            today: today(), photos: S.photos, qr: layoutCtx().qr, badge: S.badgeFile || S.badgeDims, eventChanges: S.eventChanges
+        });
+    }
+    function syncPreflight(L) {
+        var list = preflightList(L);
+        var key = JSON.stringify(list);
+        if (key === lastFlightKey) return;
+        lastFlightKey = key;
+        var blocks = list.filter(function (f) { return f.level === 'block'; }).length;
+        els.preflightCount.hidden = !list.length;
+        els.preflightCount.textContent = String(list.length);
+        els.preflightCount.className = 'impp-count' + (blocks ? ' is-block' : ' is-warn');
+        els.preflightCount.setAttribute('aria-label', list.length === 1 ? '1 thing to check' : list.length + ' things to check');
+        els.preflightOk.hidden = list.length > 0;
+        els.preflightList.innerHTML = list.map(function (f, i) {
+            return '<li class="impp-flight impp-flight-' + esc(f.level) + '"><button type="button" class="impp-flight-btn" data-flight="' + i + '">'
+                + '<i class="fas ' + (f.level === 'block' ? 'fa-circle-xmark' : 'fa-triangle-exclamation') + '" aria-hidden="true"></i>'
+                + '<span class="rp-sr-only">' + (f.level === 'block' ? 'Must fix: ' : 'Check: ') + '</span>'
+                + '<span>' + esc(f.message) + '</span></button></li>';
+        }).join('');
+        els.preflightList.__items = list;
+    }
+    // A preflight line opens the tool that fixes it.
+    var TARGET_TOOL = {
+        credit: 'photo', photo: 'photo', qr: 'qr', qrurl: 'qr', badge: 'shield', date: 'details', time: 'details', place: 'details',
+        title: 'details', tagline: 'details', fee: 'details', host: 'details', schedule: 'details', claim: 'details', claims: 'details',
+        extra: 'details', footer: 'details', cta: 'qr', sign: 'details', wordmark: 'shield', rank: 'shield', name: 'shield', day: 'details', mon: 'details'
+    };
+    els.preflightList.addEventListener('click', function (ev) {
+        var b = ev.target.closest('[data-flight]');
+        if (!b) return;
+        var f = (els.preflightList.__items || [])[+b.getAttribute('data-flight')];
+        if (!f) return;
+        if (f.code === 'contrast_low') { openTool('color'); return; }
+        if (f.code === 'event_changed') { openTool('details'); return; }
+        openTool(TARGET_TOOL[f.target] || 'details');
+    });
+    els.preflightBtn.addEventListener('click', function () {
+        var open = els.preflight.hidden;
+        els.preflight.hidden = !open;
+        els.preflightBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+
+    // ---- the size thumbnails under the canvas ----
+
+    var sizesTimer = 0;
+    function familyOf(product) { return (PC.PRODUCTS[product] || {}).family || 'us'; }
+    function sizesFor(doc) {
+        var fam = familyOf(doc.product);
+        return PC.PRODUCT_KEYS.filter(function (k) {
+            return PC.PRODUCTS[k].family === fam && PC.switchProduct(doc, k).product === k;
+        });
+    }
+    function scheduleSizes() {
+        clearTimeout(sizesTimer);
+        sizesTimer = setTimeout(renderSizes, 250);
+    }
+    function renderSizes() {
+        if (!S.doc) return;
+        var fam = familyOf(S.doc.product);
+        document.querySelectorAll('input[name="impp-family"]').forEach(function (r) { r.checked = r.value === fam; });
+        var keys = sizesFor(S.doc);
+        var sig = keys.join(',') + '|' + S.doc.product;
+        if (els.sizesRow.getAttribute('data-sig') !== sig) {
+            els.sizesRow.setAttribute('data-sig', sig);
+            els.sizesRow.innerHTML = keys.map(function (k) {
+                var p = PC.PRODUCTS[k];
+                return '<button type="button" class="impp-size" data-product="' + esc(k) + '" aria-pressed="' + (k === S.doc.product ? 'true' : 'false') + '">'
+                    + '<canvas class="impp-size-thumb" width="72" height="72" aria-hidden="true"></canvas>'
+                    + '<span class="impp-size-name">' + esc(p.label) + '</span><span class="impp-size-dim">' + esc(p.size) + '</span></button>';
+            }).join('');
+        }
+        var ref = photoRef();
+        var assets = { photo: ref && S.photoImgId === ref.id ? S.photoImg : null, badge: S.badgeImg };
+        els.sizesRow.querySelectorAll('.impp-size').forEach(function (b) {
+            var k = b.getAttribute('data-product');
+            var cv = b.querySelector('canvas');
+            var d = PC.switchProduct(S.doc, k);
+            try { Paint.thumb(cv, d, layoutCtx(d), assets); } catch (e) { /* a thumbnail is a nicety */ }
+        });
+    }
+    els.sizesRow.addEventListener('click', function (ev) {
+        var b = ev.target.closest('[data-product]');
+        if (!b) return;
+        setProduct(b.getAttribute('data-product'));
+    });
+    document.querySelectorAll('input[name="impp-family"]').forEach(function (r) {
+        r.addEventListener('change', function () {
+            if (!r.checked) return;
+            try { localStorage.setItem('imp.print.paper', r.value); } catch (e) { /* private mode */ }
+            change(function (d) { return PC.switchFamily(d, r.value); }, null);
+        });
+    });
+    function setProduct(k) {
+        change(function (d) { return PC.switchProduct(d, k); }, null);
+    }
+
+    // ---- assets: the photo, the badge, the faces, the QR code ----
+
+    var photoSeq = 0;
+    function photoSync() {
+        var ref = photoRef();
+        if (!ref) { S.photoImg = null; S.photoImgId = 0; return; }
+        if (S.photoImgId === ref.id || S.photoWant === ref.id) return;
+        var id = ref.id, seq = ++photoSeq;
+        S.photoWant = id;
+        loadImage(FILE + id + '.display').catch(function () { return loadImage(FILE + id + '.thumb'); }).then(function (img) {
+            if (seq !== photoSeq) return;
+            S.photoImg = img;
+            S.photoImgId = id;
+            S.photoWant = 0;
+            redraw();
+        }, function () {
+            if (seq !== photoSeq) return;
+            S.photoWant = 0;
+            notice('photo-load', "This photo couldn't be loaded. Check your connection, or choose another photo.", 'warning');
+        });
+    }
+
+    /**
+     * The badge's file: the event's heraldry when chosen; else the brand's
+     * mark (picked or primary) in the version that suits the ground, its
+     * master file (spec §7.3); else the phoenix. -> {url, w, h} (w, h: the
+     * file's own size when the brand knows it).
+     */
+    function badgeSource() {
+        var st = S.doc.style;
+        if (st.badge.mark === 'event' && S.event && S.event.heraldry) return { url: S.event.heraldry, w: 0, h: 0 };
+        if (BRAND && BC && typeof BC.brandMarkFor === 'function') {
+            var ground = st.mono ? '#ffffff' : (st.fill.stops[0] || SC.NAVY);
+            var m = BC.brandMarkFor(BRAND, ground, { print: true, mono: !!st.mono, markId: st.badge.mark && st.badge.mark !== 'event' ? st.badge.mark : null });
+            var f = m && m.file;
+            if (f && (f.master || f.url)) return { url: String(f.master || f.url), w: +f.w || 0, h: +f.h || 0 };
+        }
+        return { url: String(C.phoenix || ''), w: 0, h: 0 };
+    }
+    var badgeSeq = 0;
+    function badgeSync() {
+        if (!S.doc) return;
+        var src = badgeSource();
+        if (!src.url) { S.badgeImg = null; S.badgeDims = null; S.badgeUrl = ''; return; }
+        if (src.url === S.badgeUrl) return;
+        S.badgeUrl = src.url;
+        var seq = ++badgeSeq;
+        loadImage(src.url).catch(function () {
+            return C.phoenix && C.phoenix !== src.url ? loadImage(C.phoenix) : null;
+        }).then(function (img) {
+            if (seq !== badgeSeq) return;
+            S.badgeImg = img || null;
+            S.badgeDims = img ? { w: img.naturalWidth, h: img.naturalHeight } : null;
+            S.badgeFile = img ? { w: src.w || img.naturalWidth, h: src.h || img.naturalHeight } : null;
+            S.badgePalette = img ? heraldryColors(img) : [];
+            if (S.openTool === 'color' || S.openTool === 'shield') refreshPanel(true);
+            redraw();
+        }, function () {
+            if (seq !== badgeSeq) return;
+            S.badgeImg = null;
+            S.badgeDims = null;
+        });
+    }
+    // The heraldry's own colors, tuned for a band (Image Studio's "From your heraldry").
+    function heraldryColors(img) {
+        try {
+            var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+            var k = Math.min(1, 96 / Math.max(w, h));
+            var cv = document.createElement('canvas');
+            cv.width = Math.max(1, Math.round(w * k));
+            cv.height = Math.max(1, Math.round(h * k));
+            var x = cv.getContext('2d', { willReadFrequently: true });
+            x.drawImage(img, 0, 0, cv.width, cv.height);
+            var data = x.getImageData(0, 0, cv.width, cv.height).data;
+            return Core.heraldrySwatches(Core.extractPalette(data, 5)) || [];
+        } catch (e) {
+            return [];
+        }
+    }
+
+    var fontWant = '';
+    function fontSync() {
+        if (!Fonts || !S.doc) return;
+        var keys = [S.doc.style.font, S.doc.style.bodyFont];
+        var sig = keys.join('|');
+        if (sig === fontWant) return;
+        fontWant = sig;
+        keys.forEach(function (k) {
+            if (Fonts.state(k) === 'ready') return;
+            Fonts.load(k).then(function () {
+                if (Fonts.state(k) === 'failed') notice('font', Fonts.byKey(k).label + " couldn't load, so it shows in Open Sans.", 'warning');
+                redraw();
+            });
+        });
+    }
+
+    // The QR code: asked for when the target changes (debounced), cached by target.
+    function qrSync() {
+        var t = SC.qrTarget(S.doc.qr);
+        var key = t ? JSON.stringify(t) : '';
+        S.qr.want = key;
+        clearTimeout(S.qr.timer);
+        if (!key || S.qr.cache[key] || S.qr.errors[key] || S.qr.inflight === key) { syncQrPanel(); return; }
+        S.qr.timer = setTimeout(function () {
+            S.qr.inflight = key;
+            Api.post('ImpPrintAjax/qr', { scope: SCOPE, target: t }).then(function (r) {
+                S.qr.cache[key] = r.qr;
+                delete S.qr.errors[key];
+            }, function (e) {
+                if (e && (e.offline || e.signedOut)) failNotice('qr', e);
+                else S.qr.errors[key] = (e && e.message) || "That address can't be made into a code.";
+            }).then(function () {
+                if (S.qr.inflight === key) S.qr.inflight = '';
+                syncQrPanel();
+                redraw();
+            });
+        }, 400);
+        syncQrPanel();
+    }
+
+    // ---- on the canvas: drag and pinch the photo, tap to edit ----
+
+    var pointers = {};
+    var gesture = null;
+
+    function toLayout(ev) {
+        var r = els.canvas.getBoundingClientRect();
+        return { x: (ev.clientX - r.left) * view.T.w / r.width, y: (ev.clientY - r.top) * view.T.h / r.height };
+    }
+    function photoItem() { return S.L ? (S.L.items || []).filter(function (i) { return i.kind === 'photo'; })[0] || null : null; }
+
+    // Pans the photo by a canvas drag; the focus stays where the crop can actually reach.
+    function panBy(dxCss, dyCss) {
+        var it = photoItem(), rec = photoRec(), ref = photoRef();
+        if (!it || !rec || !ref || !rec.Width) return;
+        var crop = PC.photoCrop(rec, ref, { w: it.w, h: it.h });
+        if (!crop) return;
+        var perCss = view.T.w / view.cssW;                 // layout px per CSS px
+        var dxSrc = -dxCss * perCss * crop.w / it.w, dySrc = -dyCss * perCss * crop.h / it.h;
+        change(function (d) {
+            var cx = Math.min(Math.max(crop.x + dxSrc, 0), rec.Width - crop.w) + crop.w / 2;
+            var cy = Math.min(Math.max(crop.y + dySrc, 0), rec.Height - crop.h) + crop.h / 2;
+            d.photos[0].fx = Math.round(cx / rec.Width * 10000) / 10000;
+            d.photos[0].fy = Math.round(cy / rec.Height * 10000) / 10000;
+        }, 'photo-move');
+    }
+    function zoomBy(factor) {
+        if (!photoRef()) return;
+        change(function (d) { d.photos[0] = PC.zoomPhoto(d.photos[0], factor); }, 'photo-zoom');
+    }
+
+    els.canvas.addEventListener('pointerdown', function (ev) {
+        if (!S.doc || S.editing) return;
+        if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+        els.canvas.setPointerCapture(ev.pointerId);
+        pointers[ev.pointerId] = { x: ev.clientX, y: ev.clientY };
+        var ids = Object.keys(pointers);
+        if (ids.length === 1) {
+            var p = toLayout(ev);
+            var it = S.L ? Paint.hit(S.L, p.x, p.y) : null;
+            gesture = { kind: 'pan', onPhoto: !!it && it.kind === 'photo', sx: ev.clientX, sy: ev.clientY, lx: ev.clientX, ly: ev.clientY, t: Date.now(), moved: false };
+        } else if (ids.length === 2) {
+            var a = pointers[ids[0]], b = pointers[ids[1]];
+            gesture = { kind: 'pinch', d: Math.hypot(a.x - b.x, a.y - b.y) || 1, moved: true };
+        }
+    });
+    els.canvas.addEventListener('pointermove', function (ev) {
+        if (!S.doc) return;
+        if (!pointers[ev.pointerId]) {
+            if (ev.pointerType === 'mouse' && S.L) {
+                var p = toLayout(ev), it = Paint.hit(S.L, p.x, p.y);
+                els.canvas.style.cursor = !it ? '' : (it.kind === 'photo' ? 'grab' : (it.kind === 'text' && /^text\./.test(it.edit) && it.edit !== 'text.claims' ? 'text' : 'pointer'));
+            }
+            return;
+        }
+        pointers[ev.pointerId] = { x: ev.clientX, y: ev.clientY };
+        if (!gesture) return;
+        if (gesture.kind === 'pan') {
+            if (Math.abs(ev.clientX - gesture.sx) > 5 || Math.abs(ev.clientY - gesture.sy) > 5) gesture.moved = true;
+            if (gesture.moved && gesture.onPhoto) {
+                els.canvas.classList.add('is-dragging');
+                panBy(ev.clientX - gesture.lx, ev.clientY - gesture.ly);
+            }
+            gesture.lx = ev.clientX;
+            gesture.ly = ev.clientY;
+        } else if (gesture.kind === 'pinch') {
+            var ids = Object.keys(pointers);
+            if (ids.length < 2) return;
+            var a = pointers[ids[0]], b = pointers[ids[1]];
+            var dd = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+            zoomBy(dd / gesture.d);
+            gesture.d = dd;
+        }
+    });
+    function endPointer(ev) {
+        if (!pointers[ev.pointerId]) return;
+        delete pointers[ev.pointerId];
+        var g = gesture;
+        if (Object.keys(pointers).length) return;
+        gesture = null;
+        els.canvas.classList.remove('is-dragging');
+        hist.seal();
+        if (g && g.kind === 'pan' && !g.moved && ev.type === 'pointerup' && Date.now() - g.t < 700) tapAt(toLayout(ev));
+    }
+    els.canvas.addEventListener('pointerup', endPointer);
+    els.canvas.addEventListener('pointercancel', endPointer);
+    els.canvas.addEventListener('wheel', function (ev) {
+        if (!S.L || !photoRef()) return;
+        var p = toLayout(ev), it = Paint.hit(S.L, p.x, p.y);
+        if (!it || it.kind !== 'photo') return;
+        ev.preventDefault();
+        var dy = ev.deltaMode === 1 ? ev.deltaY * 16 : ev.deltaY;
+        zoomBy(Math.exp(-dy * 0.0015));
+    }, { passive: false });
+    els.canvas.addEventListener('keydown', function (ev) {
+        if (!S.doc) return;
+        var step = ev.shiftKey ? 60 : 15, k = ev.key;
+        if (k === 'ArrowLeft') panBy(step, 0);
+        else if (k === 'ArrowRight') panBy(-step, 0);
+        else if (k === 'ArrowUp') panBy(0, step);
+        else if (k === 'ArrowDown') panBy(0, -step);
+        else if (k === '+' || k === '=') zoomBy(1.1);
+        else if (k === '-' || k === '_') zoomBy(1 / 1.1);
+        else if (k === 'Enter') {
+            var t = S.L && (S.L.items || []).filter(function (i) { return i.kind === 'text' && (i.edit === 'text.title' || i.edit === 'text.sign.word'); })[0];
+            if (t) openEditor(t); else openTool('details');
+        } else return;
+        ev.preventDefault();
+    });
+
+    // What a tap on the canvas does, by the item under it (print-design §8.1, 3).
+    var POP_KEYS = ['when', 'place', 'fee', 'schedule', 'text.claims'];
+    function tapAt(p) {
+        var it = S.L ? Paint.hit(S.L, p.x, p.y) : null;
+        if (!it) { closePop(); return; }
+        if (it.kind === 'badge') { flipBadge(); return; }
+        if (it.kind === 'arrow') { openPop('arrow', it); return; }
+        if (it.kind === 'qr') { openTool('qr'); return; }
+        if (it.kind === 'photo') { if (!isSheet()) openTool('photo'); return; }
+        if (it.kind !== 'text') return;
+        if (POP_KEYS.indexOf(it.edit) >= 0) openPop(it.edit, it);
+        else if (it.edit === 'qr') openTool('qr');
+        else if (it.edit === 'credit') openTool('photo');
+        else if (it.edit === 'wordmark') openTool('shield');
+        else if (/^text\./.test(it.edit)) openEditor(it);
+    }
+    function flipBadge() {
+        change(function (d) { d.style.badge.side = d.style.badge.side === 'right' ? 'left' : 'right'; }, null);
+        status('The shield moved to the ' + S.doc.style.badge.side + '.');
+    }
+
+    // ---- the inline text editor over the tapped words ----
+
+    var MAX_LEN = { 'text.title': 120, 'text.tagline': 160, 'text.host': 160, 'text.extra': 160, 'text.cta': 80, 'text.footer': 200, 'text.sign.word': 40 };
+    function itemFor(path) {
+        return S.L ? (S.L.items || []).filter(function (i) { return i.kind === 'text' && i.edit === path; })[0] || null : null;
+    }
+    function placeEditor() {
+        var ed = S.editing;
+        var it = itemFor(ed.path) || ed.item;
+        if (!it) return;
+        var sc = view.cssW / view.T.w;
+        var face = it.face === 'title' ? S.doc.style.font : (it.face === 'caps' ? 'open-sans' : S.doc.style.bodyFont);
+        var f = Fonts ? Fonts.byKey(face) : { family: 'Open Sans', weight: '400' };
+        var st = els.editor.style;
+        var b = it.box;
+        st.left = (b.x * sc) + 'px';
+        st.top = (b.y * sc) + 'px';
+        st.width = Math.max(80, b.w * sc) + 'px';
+        st.minHeight = Math.max(32, b.h * sc) + 'px';
+        st.font = Fonts ? Fonts.css(f, it.px * sc) : (it.px * sc) + 'px "Open Sans", sans-serif';
+        st.lineHeight = (it.lineH * sc) + 'px';
+        st.textAlign = it.align;
+        st.color = it.ink;
+        st.background = it.on || '#ffffff';
+        st.caretColor = it.ink;
+    }
+    function openEditor(it) {
+        closePop();
+        if (isSheet()) closeTool();
+        var path = it.edit;
+        S.editing = { path: path, item: it, before: String(SC.getPath(S.doc, path) || '') };
+        els.editor.value = S.editing.before;
+        els.editor.setAttribute('maxlength', String(MAX_LEN[path] || 200));
+        els.editor.setAttribute('aria-label', 'Edit the ' + (path === 'text.sign.word' ? 'sign word' : path.replace('text.', '')));
+        els.editor.hidden = false;
+        placeEditor();
+        els.editor.focus();
+        els.editor.select();
+    }
+    function closeEditor(keep) {
+        var ed = S.editing;
+        if (!ed) return;
+        S.editing = null;
+        els.editor.hidden = true;
+        if (!keep) change(function (d) { SC.setPath(d, ed.path, ed.before); }, 'edit:' + ed.path);
+        hist.seal();
+        redraw();
+        els.canvas.focus({ preventScroll: true });
+    }
+    els.editor.addEventListener('input', function () {
+        if (!S.editing) return;
+        var path = S.editing.path;
+        var v = els.editor.value.replace(/[\r\n]+/g, ' ');
+        if (v !== els.editor.value) els.editor.value = v;
+        change(function (d) { SC.setPath(d, path, v); }, 'edit:' + path);
+    });
+    els.editor.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter') { ev.preventDefault(); closeEditor(true); }
+        else if (ev.key === 'Escape') { ev.preventDefault(); closeEditor(false); }
+    });
+    els.editor.addEventListener('blur', function () { if (S.editing) closeEditor(true); });
+
+    // ---- the in-place editor for structured values ----
+
+    var POP_TITLES = { when: 'Date and time', place: 'Place', fee: 'Site fee', schedule: 'Park days', 'text.claims': 'What to promise', arrow: 'Arrow' };
+    function openPop(key, it) {
+        closeEditor(true);
+        S.popKey = key;
+        S.popItem = it || null;
+        els.popH.textContent = POP_TITLES[key] || '';
+        els.popBody.innerHTML = editorHtml(key, 'pop');
+        els.popBody.setAttribute('data-editor', key);
+        els.pop.hidden = false;
+        mountPickers(els.popBody);
+        placePop();
+        var first = els.popBody.querySelector('input, select, button');
+        if (first) first.focus({ preventScroll: true });
+    }
+    function placePop() {
+        if (!S.popKey || isSheet()) { els.pop.style.left = els.pop.style.top = ''; return; }
+        var it = S.popItem && S.popItem.kind === 'text' ? (itemFor(S.popItem.edit) || S.popItem) : S.popItem;
+        var sc = view.cssW / view.T.w;
+        var b = it ? (it.box || { x: it.x, y: it.y, w: it.w, h: it.h }) : { x: 0, y: 0, w: 0, h: 0 };
+        var w = els.pop.offsetWidth || 320;
+        var left = Math.min(Math.max(0, b.x * sc), Math.max(0, view.cssW - w));
+        var top = (b.y + b.h) * sc + 8;
+        if (top + els.pop.offsetHeight > view.cssH + 120 && b.y * sc - els.pop.offsetHeight - 8 > 0) top = b.y * sc - els.pop.offsetHeight - 8;
+        els.pop.style.left = left + 'px';
+        els.pop.style.top = top + 'px';
+    }
+    function closePop(returnFocus) {
+        if (!S.popKey) return;
+        unmountPickers(els.popBody);
+        S.popKey = '';
+        S.popItem = null;
+        els.pop.hidden = true;
+        els.popBody.innerHTML = '';
+        hist.seal();
+        if (returnFocus) els.canvas.focus({ preventScroll: true });
+    }
+    $('impp-pop-done').addEventListener('click', function () { closePop(true); });
+    els.pop.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') { ev.preventDefault(); closePop(true); } });
+    document.addEventListener('pointerdown', function (ev) {
+        if (S.popKey && !els.pop.contains(ev.target) && ev.target !== els.canvas && !(ev.target.closest && ev.target.closest('.flatpickr-calendar'))) closePop();
+    });
+
+    // ---- editors shared by the pop and the panels ----
+    // Every control carries data-f (the field it edits); one handler applies them all.
+
+    var uid = 0;
+    function fid(p) { return 'impp-f-' + p + '-' + (++uid); }
+    function textField(f, label, value, opts) {
+        opts = opts || {};
+        var id = fid('t');
+        return '<div class="impp-field"><label class="imp-label" for="' + id + '">' + esc(label) + '</label>'
+            + '<input type="' + (opts.type || 'text') + '" class="imp-input" id="' + id + '" data-f="' + esc(f) + '" value="' + esc(value) + '"'
+            + (opts.max ? ' maxlength="' + opts.max + '"' : '') + (opts.placeholder ? ' placeholder="' + esc(opts.placeholder) + '"' : '')
+            + (opts.fp ? ' data-fp="' + opts.fp + '"' : '') + (opts.inputmode ? ' inputmode="' + opts.inputmode + '"' : '')
+            + (opts.step ? ' step="' + opts.step + '" min="0"' : '') + ' autocomplete="off">'
+            + (opts.hint ? '<p class="imp-hint">' + esc(opts.hint) + '</p>' : '') + '</div>';
+    }
+    function checkField(f, label, on, opts) {
+        opts = opts || {};
+        return '<label class="impp-check"><input type="checkbox" data-f="' + esc(f) + '"' + (on ? ' checked' : '') + (opts.disabled ? ' disabled' : '')
+            + '><span>' + esc(label) + '</span></label>';
+    }
+    function segField(f, legend, choices, value) {
+        var name = fid('seg');
+        return '<fieldset class="imp-fieldset impp-seg-set"><legend class="imp-label">' + esc(legend) + '</legend><div class="imp-segment" role="radiogroup">'
+            + choices.map(function (c) {
+                return '<label class="imp-seg"><input type="radio" name="' + name + '" data-f="' + esc(f) + '" value="' + esc(c[0]) + '"'
+                    + (String(c[0]) === String(value) ? ' checked' : '') + '><span>' + esc(c[1]) + '</span></label>';
+            }).join('') + '</div></fieldset>';
+    }
+    function choiceList(f, legend, choices, value) {
+        var name = fid('ch');
+        return '<fieldset class="imp-fieldset impp-choices"><legend class="imp-label">' + esc(legend) + '</legend>'
+            + choices.map(function (c) {
+                return '<label class="impp-choice"><input type="radio" name="' + name + '" data-f="' + esc(f) + '" value="' + esc(c[0]) + '"'
+                    + (String(c[0]) === String(value) ? ' checked' : '') + '><span>' + esc(c[1]) + '</span></label>';
+            }).join('') + '</fieldset>';
+    }
+    function selectField(f, label, choices, value) {
+        var id = fid('s');
+        return '<div class="impp-field"><label class="imp-label" for="' + id + '">' + esc(label) + '</label><select class="imp-input" id="' + id + '" data-f="' + esc(f) + '">'
+            + choices.map(function (c) {
+                if (c.group) return '<optgroup label="' + esc(c.group) + '">' + c.items.map(opt).join('') + '</optgroup>';
+                return opt(c);
+            }).join('') + '</select></div>';
+        function opt(c) { return '<option value="' + esc(c[0]) + '"' + (String(c[0]) === String(value) ? ' selected' : '') + '>' + esc(c[1]) + '</option>'; }
+    }
+
+    /** The editor for a structured value ('when', 'place', 'fee', 'schedule', 'text.claims', 'arrow'). */
+    function editorHtml(key) {
+        var d = S.doc, w = d.when;
+        switch (key) {
+            case 'when': {
+                var manual = w.mode === 'manual';
+                var h = '';
+                if (manual) {
+                    h += textField('when.manual', 'The date, as it should print', w.manual, { max: 80, hint: "The weekday won't be checked." });
+                } else {
+                    h += '<div class="impp-row2">' + textField('when.start', 'First day', w.start, { fp: 'date' }) + textField('when.end', 'Last day (optional)', w.end, { fp: 'date' }) + '</div>';
+                    h += '<div class="impp-row2">' + textField('when.startTime', w.startTime ? 'Starts at' : 'Add a time', w.startTime, { fp: 'time' })
+                        + textField('when.endTime', 'Ends at (optional)', w.endTime, { fp: 'time' }) + '</div>';
+                    h += checkField('when.showYear', 'Show the year', w.showYear) + checkField('when.h24', '24-hour times', w.h24);
+                }
+                h += checkField('when.manualMode', 'Write the date myself', manual);
+                return h;
+            }
+            case 'place':
+                return textField('place.name', 'Place name', d.place.name, { max: 120 }) + textField('place.address', 'Street address', d.place.address, { max: 120 })
+                    + '<div class="impp-row2">' + textField('place.city', 'City', d.place.city, { max: 120 }) + textField('place.province', 'State or province', d.place.province, { max: 120 }) + '</div>';
+            case 'fee': {
+                var fee = d.text.fee;
+                return '<div class="impp-row2">' + textField('fee.amount', 'Amount', fee ? String(fee.amount) : '', { type: 'number', step: '0.01', inputmode: 'decimal', placeholder: 'No fee' })
+                    + textField('fee.label', 'Label', fee ? fee.label : 'Site fee', { max: 40 }) + '</div>'
+                    + (fee ? '<button type="button" class="imp-btn imp-btn-secondary imp-btn-sm" data-act="fee-none">No fee line</button>' : '');
+            }
+            case 'schedule': {
+                if (!d.schedule.length) return '<p class="imp-hint">No park days yet. ' + (LEVEL === 'park' ? 'Use "Fill from our park days" in Details.' : '') + '</p>';
+                var on = d.schedule.filter(function (s) { return s.on; }).length;
+                return '<p class="imp-hint">Up to three show on the flyer.</p>' + d.schedule.map(function (s, i) {
+                    var line = PC.scheduleLine(s, w.h24) || 'This park day can\'t be written out';
+                    return checkField('sched.' + i, line, s.on, { disabled: !s.on && on >= 3 });
+                }).join('');
+            }
+            case 'text.claims':
+                return '<p class="imp-hint">Only what is true for your group.</p>' + Object.keys(PC.CLAIMS).map(function (k) {
+                    return checkField('claim.' + k, PC.CLAIMS[k], d.text.claims.indexOf(k) >= 0);
+                }).join('');
+            case 'arrow':
+                return choiceList('text.sign.arrow', 'Arrow', PC.ARROWS.map(function (a) { return [a, ARROW_LABELS[a]]; }), d.text.sign.arrow);
+            default:
+                return '';
+        }
+    }
+
+    // Flatpickr on the date and time fields (altInput: the human date; the value stays ISO).
+    function mountPickers(scope) {
+        if (typeof root.flatpickr !== 'function') return;
+        scope.querySelectorAll('input[data-fp]').forEach(function (el) {
+            var time = el.getAttribute('data-fp') === 'time';
+            var opts = time
+                ? { enableTime: true, noCalendar: true, dateFormat: 'H:i', altInput: true, altFormat: 'h:i K', allowInput: false }
+                : { dateFormat: 'Y-m-d', altInput: true, altFormat: 'l, F j, Y', allowInput: false };
+            opts.onChange = function () { setField(el); };
+            try { root.flatpickr(el, opts); } catch (e) { /* the plain input still works */ }
+            // The visible alt input carries the label's id, so the label still names it.
+            if (el._flatpickr && el._flatpickr.altInput) {
+                el._flatpickr.altInput.id = el.id + '-alt';
+                var lab = scope.querySelector('label[for="' + el.id + '"]');
+                if (lab) lab.setAttribute('for', el.id + '-alt');
+                if (el.value) el._flatpickr.altInput.setAttribute('data-has', '1');
+            }
+        });
+    }
+    function unmountPickers(scope) {
+        if (!scope) return;
+        scope.querySelectorAll('input[data-fp]').forEach(function (el) { if (el._flatpickr) el._flatpickr.destroy(); });
+    }
+
+    /** Applies one control's value to the doc. */
+    function setField(el) {
+        var f = el.getAttribute('data-f');
+        if (!f) return;
+        var v = el.type === 'checkbox' ? el.checked : el.value;
+        var key = el.type === 'text' || el.type === 'number' || el.type === 'url' || el.type === 'email' || el.type === 'tel' || el.type === 'range' ? f : null;
+        var m;
+        if (f === 'when.manualMode') {
+            change(function (d) {
+                d.when.mode = v ? 'manual' : 'auto';
+                if (v && !d.when.manual) d.when.manual = PC.dateText(d.when);
+            }, null);
+            rerenderEditors();
+            return;
+        }
+        if ((m = /^sched\.(\d+)$/.exec(f))) {
+            change(function (d) { if (d.schedule[+m[1]]) d.schedule[+m[1]].on = !!v; }, null);
+            rerenderEditors();
+            return;
+        }
+        if ((m = /^claim\.(\w+)$/.exec(f))) {
+            change(function (d) {
+                var c = d.text.claims.filter(function (k) { return k !== m[1]; });
+                if (v) c.push(m[1]);
+                d.text.claims = c;
+            }, null);
+            return;
+        }
+        if (f === 'fee.amount' || f === 'fee.label') {
+            change(function (d) {
+                var fee = d.text.fee || { amount: 0, label: 'Site fee', symbol: '$' };
+                if (f === 'fee.amount') fee.amount = v === '' ? 0 : Number(v);
+                else fee.label = v;
+                d.text.fee = fee.amount > 0 ? fee : (f === 'fee.label' && d.text.fee ? fee : null);
+            }, key);
+            return;
+        }
+        if (f === 'product') { setProduct(v); return; }
+        if (f === 'family') {
+            try { localStorage.setItem('imp.print.paper', v); } catch (e) { /* private mode */ }
+            change(function (d) { return PC.switchFamily(d, v); }, null);
+            return;
+        }
+        if (f === 'orient') { change(function (d) { d.orient = v; var o = PC.layoutsFor(d.product, v, d.job); if (o.indexOf(d.layout) < 0) d.layout = o[0] || d.layout; }, null); return; }
+        if (f === 'layout') { change(function (d) { d.layout = v; d.style.layoutTouched = true; }, null); return; }
+        if (f === 'style.font' || f === 'style.bodyFont') { change(function (d) { SC.setPath(d, f, v); d.style.fontTouched = true; }, null); return; }
+        if (f === 'style.badge.mark') { change(function (d) { d.style.badge.mark = v; d.style.badge.markTouched = true; }, null); return; }
+        if (f === 'style.fill.mode') { setFillMode(v); return; }
+        if (f === 'style.fill.c2') { change(function (d) { var s = d.style.fill.stops; d.style.fill = { mode: 'custom', stops: [s[0], v], angle: 90 }; d.style.fillTouched = true; }, 'fill-c2'); return; }
+        if (f === 'style.titleScale') { change(function (d) { d.style.titleScale = Number(v) / 100; }, key); return; }
+        if (f === 'style.look.kind') {
+            change(function (d) {
+                d.style.look.kind = v;
+                if (v === 'tint' && !d.style.look.tint) d.style.look.tint = d.style.fill.stops[0];
+            }, null);
+            return;
+        }
+        if (f === 'style.look.brightness' || f === 'style.look.contrast') { change(function (d) { SC.setPath(d, f, Number(v) / 100); }, key); return; }
+        if (f === 'photo.zoom') { change(function (d) { if (d.photos[0]) d.photos[0].zoom = Number(v) / 100; }, key); return; }
+        if (f === 'tagline.pick') {
+            if (v === TAGLINE_OWN) { S.taglineOwn = true; refreshPanel(); return; }
+            S.taglineOwn = false;
+            change(function (d) { d.text.tagline = v; }, null);
+            return;
+        }
+        if (f === 'event.pick') { fillFromEvent(String(v)); return; }
+        if (/^qr\./.test(f)) {
+            change(function (d) {
+                SC.setPath(d, f, v);
+                d.qr.touched = true;
+                if (f === 'qr.kind' && v === 'event' && !d.qr.eventId) d.qr.eventId = d.fill.eventId || (S.event ? S.event.eventId : 0);
+            }, key);
+            if (f === 'qr.kind') refreshPanel();
+            return;
+        }
+        if (f === 'when.start' || f === 'when.end' || f === 'when.startTime' || f === 'when.endTime') {
+            change(function (d) { SC.setPath(d, f, v); }, key);
+            return;
+        }
+        if (f === 'credit.show' || f === 'when.showYear' || f === 'when.h24' || f === 'style.badge.show' || f === 'style.wordmark' || f === 'style.mono') {
+            change(function (d) { SC.setPath(d, f, !!v); }, null);
+            return;
+        }
+        // Plain strings and choices: text.*, place.*, when.manual, style.hero/border/badge.size/badge.side, text.sign.*.
+        change(function (d) { SC.setPath(d, f, v); }, key);
+    }
+    function onFieldEvent(ev) {
+        var el = ev.target;
+        if (!el || !el.getAttribute || !el.getAttribute('data-f') || (el.hasAttribute('data-fp') && el._flatpickr)) return;
+        var typing = el.tagName === 'INPUT' && /^(text|number|url|email|tel|search)$/.test(el.type);
+        if (ev.type === 'input' && !typing && el.type !== 'range') return;
+        if (ev.type === 'change' && (typing || el.type === 'range')) return;
+        setField(el);
+    }
+    function rerenderEditors() {
+        if (S.popKey) {
+            var k = S.popKey, it = S.popItem;
+            unmountPickers(els.popBody);
+            els.popBody.innerHTML = editorHtml(k);
+            mountPickers(els.popBody);
+            S.popItem = it;
+        }
+        refreshPanel();
+    }
+    function onEditorClick(ev) {
+        var b = ev.target.closest && ev.target.closest('[data-act]');
+        if (!b) return;
+        var act = b.getAttribute('data-act');
+        if (act === 'fee-none') { change(function (d) { d.text.fee = null; }, null); rerenderEditors(); }
+        else if (actions[act]) actions[act](b);
+    }
+    [els.popBody, els.toolbar].forEach(function (scope) {
+        scope.addEventListener('input', onFieldEvent);
+        scope.addEventListener('change', onFieldEvent);
+        scope.addEventListener('click', onEditorClick);
+    });
+    // Panel and pop buttons with data-act (filled in below).
+    var actions = {};
+
+    // ---- the tools: one panel open at a time, in place (a bottom sheet on a phone) ----
+
+    var TOOLS = ['size', 'layout', 'details', 'photo', 'shield', 'look', 'font', 'color', 'border', 'qr'];
+    function panelBody(name) { return $('impp-b-' + name); }
+
+    function openTool(name) {
+        if (S.openTool === name) { refreshPanel(); return; }
+        closeTool();
+        closePop();
+        var p = $('impp-p-' + name), b = $('impp-t-' + name);
+        if (!p || !b) return;
+        S.openTool = name;
+        renderPanel(name);
+        p.hidden = false;
+        b.setAttribute('aria-expanded', 'true');
+        els.studio.classList.toggle('has-sheet-open', isSheet());
+        if (!isSheet()) {
+            var list = b.closest('.imp-tools'), tool = b.parentNode;
+            var top = tool.offsetTop - list.offsetTop, bottom = top + tool.offsetHeight;
+            list.scrollTop = Math.min(top, Math.max(list.scrollTop, bottom - list.clientHeight));
+        }
+        if (name === 'details') ensureDetailsData();
+        if (name === 'qr' && LEVEL === 'park' && !S.park) loadPark(false);
+        var first = p.querySelector('input:checked, input, select, button');
+        if (first) first.focus({ preventScroll: true });
+        sheetHeight();
+        sheetFit(true);
+    }
+    // The bottom of a fixed or sticky bar over the top of the screen (the site's phone menu).
+    function topCover() {
+        var e = document.elementFromPoint(window.innerWidth / 2, 2);
+        for (; e && e !== document.body; e = e.parentElement) {
+            var pos = getComputedStyle(e).position;
+            if (pos === 'fixed' || pos === 'sticky') return Math.max(0, e.getBoundingClientRect().bottom);
+        }
+        return 0;
+    }
+    // On a phone an open sheet covers the lower screen: the flyer shrinks to the
+    // room above it and scrolls to the top, so every change stays in view.
+    function sheetFit(open) {
+        var was = S.sheetRoom || 0;
+        S.sheetRoom = 0;
+        if (open && isSheet() && S.openTool) {
+            var p = $('impp-p-' + S.openTool);
+            var cover = topCover();
+            S.sheetRoom = Math.max(160, (p ? p.getBoundingClientRect().top : window.innerHeight) - cover - 16);
+            fitCanvas();
+            draw();
+            window.scrollBy({ top: els.box.getBoundingClientRect().top - cover - 6, behavior: reduceMotion() ? 'auto' : 'smooth' });
+        } else if (was) {
+            fitCanvas();
+            draw();
+        }
+    }
+    function closeTool(returnFocus) {
+        if (!S.openTool) return;
+        var name = S.openTool;
+        S.openTool = '';
+        var p = $('impp-p-' + name), b = $('impp-t-' + name);
+        unmountPickers(panelBody(name));
+        if (p) p.hidden = true;
+        if (b) b.setAttribute('aria-expanded', 'false');
+        els.studio.classList.remove('has-sheet-open');
+        hist.seal();
+        sheetFit(false);
+        if (returnFocus && b) b.focus();
+    }
+    TOOLS.forEach(function (name) {
+        var b = $('impp-t-' + name);
+        if (!b) return;
+        b.addEventListener('click', function () { if (S.openTool === name) closeTool(); else openTool(name); });
+        [b, $('impp-p-' + name)].forEach(function (el) {
+            if (el) el.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && S.openTool === name) { ev.preventDefault(); closeTool(true); } });
+        });
+    });
+    // On a phone the sheet closes on a tap outside it.
+    document.addEventListener('pointerdown', function (ev) {
+        if (!S.openTool || !isSheet()) return;
+        var p = $('impp-p-' + S.openTool), b = $('impp-t-' + S.openTool);
+        if ((p && p.contains(ev.target)) || (b && b.contains(ev.target))) return;
+        if (ev.target.closest && ev.target.closest('.flatpickr-calendar')) return;
+        closeTool();
+    });
+    function sheetHeight() {
+        els.studio.style.setProperty('--imp-sheet-h', (isSheet() ? els.toolbar.offsetHeight : 0) + 'px');
+    }
+
+    /** Re-renders the open panel, unless the person is typing in it; focus returns to the same control. */
+    function refreshPanel(force) {
+        var name = S.openTool;
+        if (!name) return;
+        var body = panelBody(name);
+        var a = document.activeElement;
+        var inBody = a && body.contains(a);
+        if (!force && inBody && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && /^(text|number|url|email|tel|search|range)$/.test(a.type)))) return;
+        var f = inBody ? a.getAttribute('data-f') : null, val = inBody ? a.value : null;
+        renderPanel(name);
+        if (f) {
+            var same = body.querySelector('[data-f="' + f + '"][value="' + (window.CSS && CSS.escape ? CSS.escape(val) : val) + '"]') || body.querySelector('[data-f="' + f + '"]');
+            if (same) same.focus({ preventScroll: true });
+        }
+    }
+    function renderPanel(name) {
+        var body = panelBody(name);
+        if (!body || !S.doc) return;
+        unmountPickers(body);
+        body.innerHTML = (PANELS[name] || function () { return ''; })();
+        mountPickers(body);
+        if (name === 'qr') syncQrPanel();
+    }
+
+    function productChoices() {
+        return sizesFor(S.doc).map(function (k) { return [k, PC.PRODUCTS[k].label + ' (' + PC.PRODUCTS[k].size + ')']; });
+    }
+    function orientChoices() {
+        var p = PC.PRODUCTS[S.doc.product];
+        return (p ? p.orients : []).filter(function (o) { return PC.layoutsFor(S.doc.product, o, S.doc.job).length; })
+            .map(function (o) { return [o, o === 'portrait' ? 'Tall' : 'Wide']; });
+    }
+    function fontChoices() {
+        if (!Fonts) return [['open-sans', 'Open Sans']];
+        var out = [];
+        if (BRAND && BRAND.fonts) {
+            var mine = [];
+            ['title', 'body'].forEach(function (r) {
+                var f = BRAND.fonts[r];
+                if (f && f.key && !mine.some(function (m) { return m[0] === f.key; })) mine.push([f.key, Fonts.byKey(f.key).label]);
+            });
+            if (mine.length) out.push({ group: 'Your brand', items: mine });
+        }
+        Fonts.GROUPS.forEach(function (g) {
+            var items = Fonts.FONTS.filter(function (f) { return f.group === g.key; }).map(function (f) { return [f.key, f.label]; });
+            if (items.length) out.push({ group: g.label, items: items });
+        });
+        return out;
+    }
+    function markChoices() {
+        var out = [['', LEVEL === 'amtgard' ? 'Our mark' : 'Our heraldry']];
+        if (S.event && S.event.heraldry) out.push(['event', "The event's heraldry"]);
+        if (BRAND && Array.isArray(BRAND.marks)) BRAND.marks.forEach(function (m, i) {
+            if (!m || !m.id || i === 0 || m.internal) return;
+            out.push([String(m.id), String(m.name || 'Mark')]);
+        });
+        return out;
+    }
+    function qrKinds() {
+        var out = [];
+        if (PC.JOBS[S.doc.job] && (S.doc.job === 'event_poster' || S.doc.job === 'event_handbill' || S.doc.qr.kind === 'event' || S.doc.fill.eventId)) out.push('event');
+        out.push('scope');
+        if (LEVEL === 'park' && (S.doc.qr.kind === 'website' || (S.park && S.park.website))) out.push('website');
+        out.push('url', 'vcard', 'none');
+        return out;
+    }
+    function swatch(hex, tip) {
+        return '<button type="button" class="imp-sw impp-sw" data-act="color" data-hex="' + esc(hex) + '" data-tip="' + esc(tip) + '" aria-label="' + esc(tip)
+            + '" aria-pressed="' + (S.doc.style.fill.stops[0] === hex ? 'true' : 'false') + '" style="background:' + esc(hex) + '"></button>';
+    }
+
+    var PANELS = {
+        size: function () {
+            var fam = familyOf(S.doc.product);
+            var h = segField('family', 'Paper', [['us', 'US sizes'], ['iso', 'A sizes']], fam);
+            h += choiceList('product', 'Size', productChoices(), S.doc.product);
+            var os = orientChoices();
+            if (os.length > 1) h += segField('orient', 'Orientation', os, S.doc.orient);
+            return h;
+        },
+        layout: function () {
+            var offered = PC.layoutsFor(S.doc.product, S.doc.orient, S.doc.job);
+            var h = choiceList('layout', 'Layout', offered.map(function (k) { return [k, PC.LAYOUTS[k].label]; }), S.doc.layout);
+            if (PC.LAYOUTS[S.doc.layout] && PC.LAYOUTS[S.doc.layout].photo && S.doc.photos.length) {
+                h += segField('style.hero', 'Photo share', [['S', 'Smaller'], ['M', 'Medium'], ['L', 'Larger']], S.doc.style.hero);
+            }
+            h += '<div class="impp-field"><label class="imp-label" for="impp-title-scale">Title size</label>'
+                + '<input type="range" id="impp-title-scale" class="impp-range" min="80" max="140" step="5" data-f="style.titleScale" value="' + Math.round(S.doc.style.titleScale * 100) + '"></div>';
+            return h;
+        },
+        details: function () {
+            var d = S.doc, job = d.job, h = '';
+            var evented = job === 'event_poster' || job === 'event_handbill';
+            if (evented && LEVEL !== 'amtgard') {
+                var evs = S.events;
+                h += '<div class="impp-group" id="impp-event-fill"><p class="impp-group-h">Fill from an event</p>';
+                if (evs === null) h += '<p class="imp-hint">Loading your events…</p>';
+                else if (!evs.length) h += '<p class="imp-hint">No upcoming events at ' + esc(C.scopeName || 'this group') + '. Fill in the details yourself.</p>';
+                else {
+                    h += selectField('event.pick', 'Event', [['0', 'Choose an event']].concat(evs.map(function (e) {
+                        return [String(e.id) + ':' + String(e.detail_id), e.name + (e.start ? ' · ' + e.start : '') + (e.draft ? ' (draft)' : '')];
+                    })), d.fill.kind === 'event' ? d.fill.eventId + ':' + d.fill.detailId : '0');
+                }
+                h += '</div>';
+            }
+            if (job === 'recruit' && LEVEL === 'park') {
+                h += '<div class="impp-group"><p class="impp-group-h">Fill from our park days</p>'
+                    + '<button type="button" class="imp-btn imp-btn-secondary imp-btn-sm" data-act="park-fill"><i class="fas fa-calendar-week" aria-hidden="true"></i>'
+                    + (d.fill.kind === 'park' ? 'Fill again from the ORK' : 'Fill from the ORK') + '</button>';
+                if (d.schedule.length) h += editorHtml('schedule');
+                h += '</div>';
+            }
+            if (job === 'site_sign') {
+                var word = d.text.sign.word;
+                var known = PC.SIGN_WORDS.indexOf(word) >= 0;
+                h += selectField('text.sign.word', 'Sign', PC.SIGN_WORDS.map(function (w) { return [w, w]; }).concat(known ? [] : [[word, word]]), word);
+                h += textField('text.sign.word', 'Or your own word', word, { max: 40 });
+                h += editorHtml('arrow');
+            } else {
+                h += textField('text.title', job === 'table_sign' ? 'Headline' : 'Title', d.text.title, { max: 120, placeholder: 'Your headline' });
+                var own = S.taglineOwn || (d.text.tagline && PC.TAGLINES.indexOf(d.text.tagline) < 0);
+                h += selectField('tagline.pick', '"What is Amtgard" line', [['', 'None']].concat(PC.TAGLINES.map(function (t) { return [t, t]; })).concat([[TAGLINE_OWN, 'Write my own']]),
+                    own ? TAGLINE_OWN : d.text.tagline);
+                if (own) h += textField('text.tagline', 'Your line', d.text.tagline, { max: 160 });
+            }
+            if (job !== 'site_sign') h += '<div class="impp-group"><p class="impp-group-h">What to promise</p>' + editorHtml('text.claims') + '</div>';
+            if (evented || job === 'custom') h += '<div class="impp-group"><p class="impp-group-h">Date and time</p>' + editorHtml('when') + '</div>';
+            if (evented || job === 'recruit' || job === 'custom') h += '<div class="impp-group"><p class="impp-group-h">Place</p>' + editorHtml('place') + '</div>';
+            if (evented) h += '<div class="impp-group"><p class="impp-group-h">Site fee</p>' + editorHtml('fee') + '</div>';
+            if (job !== 'site_sign') {
+                h += textField('text.host', 'Host line', d.text.host, { max: 160 });
+                h += textField('text.extra', 'One more line', d.text.extra, { max: 160 });
+            }
+            h += textField('text.footer', 'Footer', d.text.footer, { max: 200 });
+            return h;
+        },
+        photo: function () {
+            var rec = photoRec(), ref = photoRef();
+            if (!rec || !ref) return '<p class="imp-hint">Choose a photo from the strip' + (isSheet() ? ' above the flyer' : '') + '. Only photos from the library can go on a flyer.</p>';
+            var h = '<div class="impp-field"><label class="imp-label" for="impp-zoom">Zoom</label>'
+                + '<input type="range" id="impp-zoom" class="impp-range" min="100" max="400" step="5" data-f="photo.zoom" value="' + Math.round(ref.zoom * 100) + '"></div>';
+            h += '<div class="imp-pop-actions"><button type="button" class="imp-btn imp-btn-secondary imp-btn-sm" data-act="photo-centre"><i class="fas fa-crosshairs" aria-hidden="true"></i>Centre on the subject</button>'
+                + '<button type="button" class="imp-btn imp-btn-secondary imp-btn-sm" data-act="photo-none"><i class="fas fa-ban" aria-hidden="true"></i>No photo</button></div>';
+            if (rec.CreditRequired) {
+                h += '<p class="impp-credit-lock"><i class="fas fa-lock" aria-hidden="true"></i><span>The photographer asked for credit, so every flyer shows "' + esc(Core.creditLine(rec.Credit)) + '".</span></p>';
+            } else if (rec.Credit) {
+                h += checkField('credit.show', 'Show "' + Core.creditLine(rec.Credit) + '"', S.doc.credit.show);
+            }
+            return h;
+        },
+        shield: function () {
+            var st = S.doc.style.badge;
+            var h = checkField('style.badge.show', 'Show the shield', st.show);
+            if (st.show) {
+                var marks = markChoices();
+                if (marks.length > 1) h += selectField('style.badge.mark', 'Which mark', marks, st.mark);
+                h += segField('style.badge.size', 'Size', [['S', 'Small'], ['M', 'Medium'], ['L', 'Large']], st.size);
+                h += segField('style.badge.side', 'Side', [['left', 'Left'], ['right', 'Right']], st.side);
+            }
+            h += checkField('style.wordmark', 'Show the group name', S.doc.style.wordmark);
+            var advice = badgeAdvice();
+            if (advice) {
+                h += '<p class="impp-advice"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i><span>' + esc(advice) + '</span></p>';
+                if (st.size !== 'S') h += '<button type="button" class="imp-btn imp-btn-secondary imp-btn-sm" data-act="badge-small">Use the small size</button>';
+                var bu = MANAGER && Shell ? Shell.url('brand') : '';
+                if (bu) h += ' <a class="impp-link" href="' + esc(bu) + '" data-imp-guard>Add a larger file in Brand</a>';
+            }
+            return h;
+        },
+        look: function () {
+            var lk = S.doc.style.look;
+            var h = choiceList('style.look.kind', 'Look', LOOKS, lk.kind);
+            h += '<div class="impp-field"><label class="imp-label" for="impp-bright">Brightness</label><input type="range" id="impp-bright" class="impp-range" min="-50" max="50" step="5" data-f="style.look.brightness" value="' + Math.round(lk.brightness * 100) + '"></div>';
+            h += '<div class="impp-field"><label class="imp-label" for="impp-contrast">Contrast</label><input type="range" id="impp-contrast" class="impp-range" min="-50" max="50" step="5" data-f="style.look.contrast" value="' + Math.round(lk.contrast * 100) + '"></div>';
+            h += checkField('style.mono', 'Photocopy-friendly (black ink on white)', S.doc.style.mono);
+            return h;
+        },
+        font: function () {
+            return selectField('style.font', 'Title', fontChoices(), S.doc.style.font) + selectField('style.bodyFont', 'Words', fontChoices(), S.doc.style.bodyFont);
+        },
+        color: function () {
+            var floor = SC.brandIsFloor(BRAND);
+            var h = '';
+            var herald = (S.badgePalette || []).map(function (sw) { return swatch(sw.hex, 'From your heraldry (' + String(sw.raw || sw.hex).toUpperCase() + ')'); }).join('');
+            var brandRow = !floor && BC ? BC.brandSwatches(BRAND).map(function (sw) { return swatch(sw.hex, sw.label); }).join('') : '';
+            function row(title, body) { return body ? '<p class="imp-pop-sub">' + esc(title) + '</p><div class="imp-swatches impp-swatches">' + body + '</div>' : ''; }
+            if (floor) {
+                var bu = MANAGER && Shell ? Shell.url('brand') : '';
+                h += '<p class="impp-nudge">Your group has no brand colors yet. Pick one from your heraldry.'
+                    + (bu ? ' <a class="impp-link" href="' + esc(bu) + '" data-imp-guard>Set up your brand</a>' : '') + '</p>';
+                h += row('From your heraldry', herald);
+            } else {
+                h += row('Your brand', brandRow);
+                h += row('From your heraldry', herald);
+            }
+            h += row('Tinctures', Core.TINCTURES.map(function (t) { return swatch(t.hex, t.label + ' (' + t.hint + ')'); }).join(''));
+            var cid = fid('c');
+            h += '<div class="impp-field impp-custom"><label class="imp-label" for="' + cid + '">Custom</label><input type="color" id="' + cid + '" class="impp-color" data-act-color="1" value="' + esc(S.doc.style.fill.stops[0]) + '"></div>';
+            h += segField('style.fill.mode', 'Fill', [['solid', 'Solid'], ['tone', 'Tone on tone'], ['custom', 'Two colors']], S.doc.style.fill.mode);
+            if (S.doc.style.fill.mode === 'custom') {
+                var c2 = fid('c2');
+                h += '<div class="impp-field"><label class="imp-label" for="' + c2 + '">Second color</label><input type="color" id="' + c2 + '" class="impp-color" data-f="style.fill.c2" value="' + esc(S.doc.style.fill.stops[1] || '#3a6db5') + '"></div>';
+            }
+            if (S.doc.style.fillTouched) {
+                h += '<button type="button" class="imp-btn imp-btn-secondary imp-btn-sm imp-pop-reset" data-act="color-reset">' + (floor ? 'Back to navy' : 'Back to brand color') + '</button>';
+            }
+            return h;
+        },
+        border: function () {
+            return choiceList('style.border', 'Border', [['none', 'None'], ['keyline', 'Thin line'], ['mat', 'Mat (a white edge for home printers)']], S.doc.style.border);
+        },
+        qr: function () {
+            var q = S.doc.qr;
+            var h = choiceList('qr.kind', 'The code opens', qrKinds().map(function (k) { return [k, QR_LABELS[k]]; }), q.kind);
+            if (q.kind === 'url') h += textField('qr.url', 'Web address', q.url, { type: 'url', max: 300, placeholder: 'https://' });
+            if (q.kind === 'event' && S.events && S.events.length && !q.eventId) h += '<p class="imp-hint">Choose the event under Details first.</p>';
+            if (q.kind === 'vcard') {
+                h += textField('qr.vcard.org', 'Group name', q.vcard.org, { max: 80 }) + textField('qr.vcard.email', 'Email', q.vcard.email, { type: 'email', max: 120 })
+                    + textField('qr.vcard.phone', 'Phone', q.vcard.phone, { type: 'tel', max: 30 }) + textField('qr.vcard.url', 'Website', q.vcard.url, { type: 'url', max: 300 });
+                h += '<p class="imp-hint">Everyone who scans this gets these details. Use a group email or page, not your personal number.</p>';
+            }
+            if (q.kind !== 'none') {
+                h += segField('qr.size', 'Size', [['S', 'Small'], ['M', 'Medium'], ['L', 'Large']], q.size);
+                h += textField('text.cta', 'Words beside the code', S.doc.text.cta, { max: 80 });
+            }
+            return h;
+        }
+    };
+
+    // The QR panel's live part: what the code opens, the test link, the server's warnings.
+    function syncQrPanel() {
+        var opens = $('impp-qr-opens'), link = $('impp-qr-link'), test = $('impp-qr-test'), warn = $('impp-qr-warn');
+        if (!opens || !S.doc) return;
+        var t = SC.qrTarget(S.doc.qr), key = t ? JSON.stringify(t) : '';
+        var r = key ? S.qr.cache[key] : null, err = key ? S.qr.errors[key] : '';
+        var url = r && r.kind !== 'vcard' ? String(r.opens || r.payload || '') : '';
+        opens.hidden = !r;
+        if (r) {
+            if (url) { link.textContent = url; link.href = url; link.hidden = false; }
+            else {
+                var fl = r.fields || {};
+                link.hidden = true;
+                opens.querySelector('.impp-qr-opens-h').textContent = 'This code saves a contact: ' + [fl.org, fl.email, fl.phone, fl.url].filter(Boolean).join(' · ');
+            }
+            if (url) opens.querySelector('.impp-qr-opens-h').textContent = 'This code opens:';
+        }
+        test.hidden = !url;
+        if (url) test.href = url;
+        var lines = [];
+        if (S.doc.qr.kind !== 'none' && !key) lines.push(S.doc.qr.kind === 'event' ? 'Choose the event first.' : (S.doc.qr.kind === 'url' ? 'Type the web address the code should open.' : 'Add a group name and an email, phone or website.'));
+        if (err) lines.push(err);
+        if (key && !r && !err) lines.push('Making the code…');
+        if (r) (r.warnings || []).forEach(function (w) { lines.push(w.message); });
+        warn.innerHTML = lines.map(function (l) { return '<li><i class="fas fa-circle-info" aria-hidden="true"></i><span>' + esc(l) + '</span></li>'; }).join('');
+    }
+
+    function badgeAdvice() {
+        if (!S.L || !S.L.badge || !S.badgeFile) return '';
+        var a = PC.badgeAdvice(S.badgeFile.w, S.L.badge.w, S.L.cls);
+        if (a.band !== 'soft' && a.band !== 'small') return '';
+        return 'Your heraldry is small (' + S.badgeFile.w + ' px). It prints sharp up to ' + a.maxIn + ' in.';
+    }
+
+    // Short values on the tool rows.
+    function syncToolValues() {
+        var d = S.doc;
+        var vals = {
+            size: PC.PRODUCTS[d.product].label,
+            layout: (PC.LAYOUTS[d.layout] || {}).label || '',
+            details: '',
+            photo: photoRec() ? photoRec().Title || 'Library photo' : 'None',
+            shield: d.style.badge.show ? (d.style.badge.side === 'right' ? 'Right' : 'Left') : 'Off',
+            look: (LOOKS.filter(function (l) { return l[0] === d.style.look.kind; })[0] || ['', ''])[1] + (d.style.mono ? ', copier' : ''),
+            font: Fonts ? Fonts.byKey(d.style.font).label : '',
+            color: '',
+            border: { none: 'None', keyline: 'Thin line', mat: 'Mat' }[d.style.border],
+            qr: QR_LABELS[d.qr.kind] || ''
+        };
+        TOOLS.forEach(function (k) {
+            var el = $('impp-v-' + k);
+            if (!el) return;
+            if (k === 'color') {
+                el.innerHTML = '<span class="imp-swatch" style="background:' + esc(d.style.fill.stops[0]) + '"></span>';
+                return;
+            }
+            if (el.textContent !== vals[k]) el.textContent = vals[k];
+        });
+    }
+
+    function setFillMode(mode) {
+        change(function (d) {
+            var s = d.style.fill.stops;
+            d.style.fill = mode === 'custom' ? { mode: 'custom', stops: [s[0], s[1] || '#3a6db5'], angle: 90 } : { mode: mode, stops: [s[0]], angle: mode === 'tone' ? 0 : d.style.fill.angle };
+            d.style.fillTouched = true;
+        }, null);
+    }
+    actions.color = function (b) {
+        var hex = b.getAttribute('data-hex');
+        change(function (d) {
+            var s = d.style.fill.stops.slice();
+            s[0] = hex;
+            d.style.fill = { mode: d.style.fill.mode, stops: d.style.fill.mode === 'custom' ? s : [hex], angle: d.style.fill.angle };
+            d.style.fillTouched = true;
+        }, null);
+    };
+    actions['color-reset'] = function () {
+        change(function (d) {
+            d.style.fillTouched = false;
+            var b = PC.applyBrand(d, SC.brandIsFloor(BRAND) ? null : BRAND, false);
+            d.style.fill = b.style.fill;
+            d.style.accent = b.style.accent;
+            d.style.fillTouched = false;
+        }, null);
+    };
+    els.toolbar.addEventListener('input', function (ev) {
+        var el = ev.target;
+        if (!el || !el.hasAttribute || !el.hasAttribute('data-act-color')) return;
+        var hex = String(el.value || '').toLowerCase();
+        change(function (d) {
+            var s = d.style.fill.stops.slice();
+            s[0] = hex;
+            d.style.fill = { mode: d.style.fill.mode, stops: d.style.fill.mode === 'custom' ? s : [hex], angle: d.style.fill.angle };
+            d.style.fillTouched = true;
+        }, 'fill-custom');
+    });
+    actions['photo-centre'] = function () {
+        var rec = photoRec();
+        if (!rec) return;
+        change(function (d) { d.photos[0].fx = rec.FocalX; d.photos[0].fy = rec.FocalY; d.photos[0].zoom = 1; }, null);
+    };
+    actions['photo-none'] = function () { choosePhoto(0); };
+    actions['badge-small'] = function () { change(function (d) { d.style.badge.size = 'S'; }, null); };
+    actions['park-fill'] = function () { loadPark(true); };
+
+    // ---- the photo strip: library photos only, with print-fitness badges (PS-10) ----
+
+    var strip = { q: '', page: 0, total: 0, rows: [], loading: false, seq: 0, timer: 0 };
+    var FIT_LABELS = { sharp: 'Sharp', fine: 'Fine', soft: 'Soft', small: 'Too small' };
+
+    function stripSlot() {
+        if (S.L && S.L.photoRect) return { w: S.L.photoRect.w, h: S.L.photoRect.h, cls: S.L.cls };
+        var g = geom();
+        return { w: g.trim.w, h: g.trim.h * 0.6, cls: g.cls };
+    }
+    function loadPhotos(reset) {
+        if (reset) { strip.page = 0; strip.rows = []; strip.total = 0; }
+        var seq = ++strip.seq;
+        strip.loading = true;
+        renderStrip();
+        return Api.post('ImpPrintAjax/photos', { scope: SCOPE, q: strip.q, page: strip.page + 1, per: 48 }).then(function (r) {
+            if (seq !== strip.seq) return;
+            strip.page = r.page;
+            strip.total = r.total;
+            (r.photos || []).forEach(function (row) {
+                var rec = SC.photoOf(row);
+                if (rec && !strip.rows.some(function (x) { return x.PhotoId === rec.PhotoId; })) strip.rows.push(rec);
+            });
+        }, function (e) {
+            if (seq === strip.seq) failNotice('photos', e);
+        }).then(function () {
+            if (seq !== strip.seq) return;
+            strip.loading = false;
+            renderStrip();
+            // "Print-ready for this size" keeps fetching until 12 tiles show or the results end.
+            if (els.fitOnly.checked && visibleRows().length < 12 && strip.rows.length < strip.total && strip.page < 20) loadPhotos(false);
+        });
+    }
+    function visibleRows() {
+        var slot = stripSlot();
+        return strip.rows.filter(function (rec) { return !els.fitOnly.checked || PC.photoFitness(rec, slot, slot.cls) !== 'small'; });
+    }
+    function renderStrip() {
+        var slot = stripSlot();
+        var cur = photoRef() ? photoRef().id : 0;
+        var rows = visibleRows();
+        var h = '<button type="button" class="imp-strip-item impp-tile impp-tile-none" role="listitem" data-photo="0" aria-pressed="' + (cur ? 'false' : 'true') + '">'
+            + '<i class="fas fa-ban" aria-hidden="true"></i><span>No photo</span></button>';
+        h += rows.map(function (rec) {
+            var band = PC.photoFitness(rec, slot, slot.cls);
+            var label = (rec.Title || 'Photo') + ', ' + FIT_LABELS[band].toLowerCase() + ' at this size';
+            return '<button type="button" class="imp-strip-item impp-tile" role="listitem" data-photo="' + rec.PhotoId + '" aria-pressed="' + (cur === rec.PhotoId ? 'true' : 'false') + '"'
+                + ' aria-label="' + esc(label) + '" data-tip="' + esc(label) + '">'
+                + '<img src="' + esc(rec.Thumb || (FILE + rec.PhotoId + '.thumb')) + '" alt="" loading="lazy">'
+                + '<span class="impp-fit" data-band="' + esc(band) + '">' + esc(FIT_LABELS[band]) + '</span></button>';
+        }).join('');
+        if (!strip.loading && strip.rows.length < strip.total) h += '<button type="button" class="imp-btn imp-btn-secondary imp-btn-sm impp-more" data-more="1">More photos</button>';
+        els.stripList.innerHTML = h;
+        var note = '';
+        if (strip.loading) note = 'Loading photos…';
+        else if (!strip.rows.length) note = strip.q ? 'No photos match.' : 'No photos in the library yet.';
+        else if (!rows.length) note = 'No photo is large enough for this size. Turn off "Print-ready" to see them all.';
+        els.stripNote.textContent = note;
+        els.stripNote.hidden = !note;
+    }
+    els.stripList.addEventListener('click', function (ev) {
+        if (ev.target.closest('[data-more]')) { loadPhotos(false); return; }
+        var b = ev.target.closest('[data-photo]');
+        if (!b) return;
+        choosePhoto(int(b.getAttribute('data-photo')));
+    });
+    els.stripQ.addEventListener('input', function () {
+        clearTimeout(strip.timer);
+        strip.timer = setTimeout(function () { strip.q = els.stripQ.value.trim(); loadPhotos(true); }, 300);
+    });
+    els.fitOnly.addEventListener('change', function () { renderStrip(); if (els.fitOnly.checked) loadPhotos(false); });
+
+    function layoutFor(d, withPhoto) {
+        if (d.style.layoutTouched) return d.layout;
+        var offered = PC.layoutsFor(d.product, d.orient, d.job);
+        var want = PC.JOBS[d.job].layouts[withPhoto ? 0 : 1];
+        return offered.indexOf(want) >= 0 ? want : d.layout;
+    }
+    function choosePhoto(id) {
+        clearNotice('photo-load');
+        if (!id) {
+            change(function (d) { d.photos = []; d.layout = layoutFor(d, false); }, null);
+        } else {
+            var rec = S.photos[id] || strip.rows.filter(function (x) { return x.PhotoId === id; })[0];
+            if (!rec) return;
+            S.photos[id] = rec;
+            change(function (d) {
+                d.photos = [{ slot: 'hero', id: id, fx: rec.FocalX, fy: rec.FocalY, zoom: 1 }];
+                d.layout = layoutFor(d, true);
+            }, null);
+            if (rec.CreditRequired) status('This photo needs credit, so the flyer shows "' + Core.creditLine(rec.Credit) + '".');
+        }
+        renderStrip();
+    }
+
+    // ---- reading the ORK: events, one event, the park ----
+
+    function ensureDetailsData() {
+        var evented = S.doc.job === 'event_poster' || S.doc.job === 'event_handbill';
+        if (evented && S.events === null && LEVEL !== 'amtgard' && !S.eventsLoading) {
+            S.eventsLoading = true;
+            Api.post('ImpPrintAjax/events', { scope: SCOPE }).then(function (r) {
+                S.events = r.events || [];
+            }, function (e) {
+                S.events = [];
+                failNotice('events', e);
+            }).then(function () {
+                S.eventsLoading = false;
+                if (S.openTool === 'details') refreshPanel(true);
+            });
+        }
+    }
+    function fetchEvent(eventId, detailId) {
+        return Api.post('ImpPrintAjax/event', { scope: SCOPE, event_id: eventId, detail_id: detailId || 0 }).then(function (r) {
+            return SC.eventOf(r.event);
+        });
+    }
+    function fillFromEvent(v) {
+        var parts = String(v).split(':');
+        var id = int(parts[0]), det = int(parts[1]);
+        if (!id) return;
+        status('Filling from the event…');
+        fetchEvent(id, det).then(function (ev) {
+            if (!ev) return;
+            S.event = ev;
+            S.eventChanges = [];
+            clearNotice('event-changed');
+            change(function (d) { return PC.applyEvent(d, ev); }, null);
+            status('Filled from ' + ev.name + '.');
+            if (ev.draft) notice('event-draft', 'This event is still a draft. People who look it up won\'t see it until it\'s published.', 'warning');
+        }, function (e) { status(''); failNotice('event', e); });
+    }
+    function loadPark(apply) {
+        return Api.post('ImpPrintAjax/park', { scope: SCOPE }).then(function (r) {
+            S.park = SC.parkOf(r.park);
+            if (apply && S.park) {
+                change(function (d) { return PC.applyPark(d, S.park); }, null);
+                status(S.park.days.length ? 'Filled the place and park days from the ORK.' : 'Filled the place from the ORK. This park has no park days listed.');
+            }
+            if (S.openTool === 'qr' || S.openTool === 'details') refreshPanel(true);
+            return S.park;
+        }, function (e) { if (apply) failNotice('park', e); return null; });
+    }
+    function fetchPhoto(id) {
+        return Api.post('photo', { scope: SCOPE, photo_id: id }).then(function (r) {
+            var rec = SC.photoOf(r.photo);
+            if (rec && r.photo && r.photo.CanPost !== false) {
+                if (!rec.Thumb && r.urls) rec.Thumb = r.urls.thumb;
+                S.photos[rec.PhotoId] = rec;
+                return rec;
+            }
+            return null;
+        }, function () { return null; });
+    }
+
+    function stripSync() {
+        var s = stripSlot();
+        var sig = Math.round(s.w) + 'x' + Math.round(s.h) + s.cls + '|' + (photoRef() ? photoRef().id : 0);
+        if (sig === strip.sig) return;
+        strip.sig = sig;
+        renderStrip();
+    }
+
+    // ---- the local draft (one per design, per scope) ----
+
+    var draftTimer = 0;
+    function store() { try { return root.localStorage || null; } catch (e) { return null; } }
+    function scheduleDraft() {
+        clearTimeout(draftTimer);
+        draftTimer = setTimeout(writeDraft, 800);
+    }
+    function writeDraft() {
+        var ls = store();
+        if (!ls || !S.doc) return;
+        var key = SC.draftKey(SCOPE, S.design.id);
+        try {
+            if (!isDirty()) { ls.removeItem(key); return; }
+            ls.setItem(key, JSON.stringify(SC.draftRecord(S.doc, S.design.id, S.design.rev, S.design.name, new Date().toISOString())));
+        } catch (e) { /* storage full or off: the draft is a safety net only */ }
+    }
+    function readStoredDraft(id) {
+        var ls = store();
+        try { return ls ? SC.readDraft(ls.getItem(SC.draftKey(SCOPE, id))) : null; } catch (e) { return null; }
+    }
+    function dropDraft(id) {
+        var ls = store();
+        try { if (ls) ls.removeItem(SC.draftKey(SCOPE, id)); } catch (e) { /* nothing to do */ }
+    }
+    function draftWhen(rec) {
+        var t = Date.parse(rec.at);
+        if (!isFinite(t)) return 'earlier';
+        return new Date(t).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+    }
+
+    // ---- saving (explicit), conflicts, the leave guard ----
+
+    var saving = false;
+    function syncSave() {
+        els.save.disabled = saving;
+        els.save.querySelector('span').textContent = S.design.id ? 'Save' : 'Save design';
+    }
+    function save(nameIn, asCopy) {
+        if (saving) return Promise.reject(new Error('A save is already running.'));
+        if (!S.doc) return Promise.reject(new Error('There is no design to save.'));
+        closeEditor(true);
+        var id = asCopy ? 0 : S.design.id;
+        var name = String(nameIn || S.design.name || SC.defaultName(S.doc, today())).trim().slice(0, 120) || 'Flyer';
+        var sent = JSON.stringify(S.doc);
+        saving = true;
+        syncSave();
+        status('Saving…');
+        return Api.post('ImpPrintAjax/save', {
+            scope: SCOPE, design_id: id, name: name, doc: S.doc, rev: asCopy ? 0 : S.design.rev, template_source_id: S.design.templateSourceId
+        }).then(function (r) {
+            var oldId = S.design.id;
+            S.design = { id: r.design_id, name: name, rev: r.rev, templateSourceId: S.design.templateSourceId };
+            var dropped = (r.dropped || []).map(Number);
+            if (dropped.length) {
+                change(function (d) {
+                    d.photos = d.photos.filter(function (p) { return dropped.indexOf(p.id) < 0; });
+                    if (!d.photos.length) d.layout = layoutFor(d, false);
+                }, null);
+                dropped.forEach(function (pid) { delete S.photos[pid]; });
+                notice('dropped', SC.droppedText(dropped), 'warning');
+            }
+            // Anything typed while the save was in flight stays unsaved.
+            S.savedJson = dropped.length ? JSON.stringify(S.doc) : sent;
+            dropDraft(oldId);
+            dropDraft(r.design_id);
+            if (JSON.stringify(S.doc) !== S.savedJson) scheduleDraft();
+            els.conflict.hidden = true;
+            if (root.history && root.history.replaceState) {
+                try { root.history.replaceState(null, '', String(C.uir || '') + 'ImpPrint/index/' + SCOPE + '&design=' + r.design_id); } catch (e) { /* the URL is a convenience */ }
+            }
+            status(asCopy ? 'Saved as "' + name + '".' : 'Saved.');
+            if (Shell && Shell.emit) {
+                Shell.emit('designsaved', {
+                    module: 'print', designId: r.design_id, title: name, name: name, job: S.doc.job, product: S.doc.product,
+                    photoIds: S.doc.photos.map(function (p) { return p.id; })
+                });
+            }
+            return { design_id: r.design_id, rev: r.rev };
+        }, function (e) {
+            if (e && e.data && e.data.conflict) {
+                status('');
+                showConflict();
+            } else {
+                status((e && e.message) || 'The design wasn\'t saved. Please try again.');
+            }
+            throw e;
+        }).then(function (v) { saving = false; syncSave(); return v; }, function (e) { saving = false; syncSave(); throw e; });
+    }
+    function showConflict() {
+        els.conflictText.textContent = SC.conflictText('', '');
+        els.conflict.hidden = false;
+        Api.post('ImpPrintAjax/get', { scope: SCOPE, design_id: S.design.id }).then(function (r) {
+            var at = Date.parse(String(r.design.updated_at || '').replace(' ', 'T'));
+            els.conflictText.textContent = SC.conflictText(r.design.updated_by, isFinite(at) ? SC.agoText(Date.now() - at) : '');
+        }, function () { /* the plain sentence stands */ });
+    }
+    $('impp-conflict-copy').addEventListener('click', function () {
+        save((S.design.name || SC.defaultName(S.doc, today())) + ' (copy)', true).catch(function () { /* status shows it */ });
+    });
+    $('impp-conflict-reload').addEventListener('click', function () {
+        var id = S.design.id;
+        dropDraft(id);
+        els.conflict.hidden = true;
+        openDesign(id, false);
+    });
+
+    function askName() {
+        els.name.value = S.design.name || SC.defaultName(S.doc, today());
+        els.saveName.hidden = false;
+        els.save.hidden = true;
+        els.name.focus();
+        els.name.select();
+    }
+    function hideName() {
+        els.saveName.hidden = true;
+        els.save.hidden = false;
+    }
+    els.save.addEventListener('click', function () {
+        if (!S.design.id && !S.design.name) { askName(); return; }
+        save().catch(function () { /* status shows it */ });
+    });
+    $('impp-name-ok').addEventListener('click', function () {
+        var n = els.name.value.trim();
+        if (!n) { els.name.focus(); status('Give the design a name.'); return; }
+        hideName();
+        save(n).catch(function () { /* status shows it */ });
+    });
+    $('impp-name-cancel').addEventListener('click', function () { hideName(); els.save.focus(); });
+    els.name.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter') { ev.preventDefault(); $('impp-name-ok').click(); }
+        else if (ev.key === 'Escape') { ev.preventDefault(); $('impp-name-cancel').click(); }
+    });
+
+    // ---- the stage bar ----
+
+    $('impp-undo').addEventListener('click', undo);
+    $('impp-redo').addEventListener('click', redo);
+    $('impp-reset').addEventListener('click', function () {
+        if (!S.startJson) return;
+        change(function () { return JSON.parse(S.startJson); }, null);
+        status('Back to how this flyer started. Undo brings your changes back.');
+    });
+    $('impp-gray').addEventListener('click', function () {
+        S.gray = !S.gray;
+        this.setAttribute('aria-pressed', S.gray ? 'true' : 'false');
+        els.box.classList.toggle('is-gray', S.gray);
+    });
+    $('impp-guides').addEventListener('click', function () {
+        S.guides = !S.guides;
+        this.setAttribute('aria-pressed', S.guides ? 'true' : 'false');
+        redraw();
+    });
+    document.addEventListener('keydown', function (ev) {
+        if (!S.doc || els.studio.hidden || !(ev.ctrlKey || ev.metaKey) || String(ev.key).toLowerCase() !== 'z') return;
+        var t = ev.target;
+        // Text fields keep their own undo; switches and choices don't have one.
+        if (t && (t.tagName === 'TEXTAREA' || t.isContentEditable || (t.tagName === 'INPUT' && /^(text|number|url|email|tel|search)$/.test(t.type)))) return;
+        ev.preventDefault();
+        if (ev.shiftKey) redo(); else undo();
+    });
+
+    // ---- starting: the chooser, a job, a saved design, a handoff ----
+
+    var dirtyRegistered = false;
+    function enterStudio(doc, design) {
+        S.doc = PC.normalizeDoc(doc);
+        S.design = design || { id: 0, name: '', rev: 0, templateSourceId: 0 };
+        S.startJson = S.savedJson = JSON.stringify(S.doc);
+        hist.clear();
+        els.chooser.hidden = true;
+        els.studio.hidden = false;
+        if (!dirtyRegistered && Shell && Shell.registerDirty) {
+            dirtyRegistered = true;
+            Shell.registerDirty('flyer', isDirty);
+        }
+        view.key = '';
+        syncSave();
+        afterChange();
+        sheetHeight();
+        if (!strip.page && !strip.loading) loadPhotos(true);
+    }
+    function remembered() {
+        var ls = store();
+        try { return ls && ls.getItem('imp.print.paper') === 'iso' ? 'iso' : 'us'; } catch (e) { return 'us'; }
+    }
+    function startJob(job, product) {
+        var evented = job === 'event_poster' || job === 'event_handbill';
+        var waits = [];
+        if (int(OPEN.photo) && !S.startPhoto) waits.push(fetchPhoto(int(OPEN.photo)).then(function (rec) {
+            S.startPhoto = rec;
+            if (!rec) notice('photo-gone', 'That photo is no longer available. Choose another from the strip.', 'warning');
+        }));
+        if (evented && int(OPEN.event) && !S.event) waits.push(fetchEvent(int(OPEN.event), int(OPEN.detail)).then(function (ev) { S.event = ev; }, function (e) { failNotice('event', e); }));
+        if (job === 'recruit' && LEVEL === 'park' && !S.park) waits.push(loadPark(false));
+        els.chooser.setAttribute('aria-busy', 'true');
+        return Promise.all(waits).then(function () {
+            els.chooser.removeAttribute('aria-busy');
+            var doc = PC.newDoc(job, {
+                level: LEVEL, scope: SCOPE, photo: S.startPhoto || null, family: remembered(), product: product || '',
+                brand: BRAND, event: evented ? S.event : null, park: S.park
+            });
+            // Ruling R51: an unbranded scope's first flyer is navy with Open Sans for both faces.
+            var look = SC.startLook(BRAND);
+            if (look.nudge) { doc.style.font = 'open-sans'; doc.style.bodyFont = 'open-sans'; }
+            enterStudio(doc, null);
+            if (evented && !S.event && LEVEL !== 'amtgard') openTool('details');
+            if (S.event && S.event.draft) notice('event-draft', "This event is still a draft. People who look it up won't see it until it's published.", 'warning');
+        });
+    }
+    function openDesign(id, asTemplate) {
+        status('');
+        els.chooser.setAttribute('aria-busy', 'true');
+        return Api.post('ImpPrintAjax/get', { scope: SCOPE, design_id: id }).then(function (r) {
+            els.chooser.removeAttribute('aria-busy');
+            var photos = {};
+            Object.keys(r.photos || {}).forEach(function (k) {
+                var rec = SC.photoOf(r.photos[k]);
+                if (rec) { if (!rec.Thumb) rec.Thumb = FILE + rec.PhotoId + '.thumb'; photos[rec.PhotoId] = rec; }
+            });
+            S.photos = photos;
+            var rc = PC.reconcile(r.doc, photos);
+            var dropped = (r.dropped || []).map(Number);
+            rc.dropped.forEach(function (x) { if (dropped.indexOf(x) < 0) dropped.push(x); });
+            S.event = r.event ? SC.eventOf(r.event) : null;
+            S.eventChanges = r.event_changes || [];
+            var dz = r.design;
+            var copy = !!(dz.is_copy || asTemplate);
+            var design = copy
+                ? { id: 0, name: (dz.name + ' for ' + (C.scopeName || '')).trim(), rev: 0, templateSourceId: dz.id }
+                : { id: dz.id, name: dz.name, rev: dz.rev, templateSourceId: dz.template_source_id || 0 };
+            enterStudio(rc.doc, design);
+            if (dropped.length) notice('dropped', SC.droppedText(dropped), 'warning');
+            if (r.event_gone) notice('event-gone', 'The event this flyer was made for no longer exists.', 'warning');
+            else if (S.eventChanges.length && S.event) {
+                var lines = S.eventChanges.map(function (c) { return PC.eventChangeText(c); }).filter(Boolean);
+                notice('event-changed', 'The event changed since this design was saved: ' + lines.join('; ') + '.', 'info', [{
+                    label: 'Update the flyer', primary: true, fn: function () {
+                        change(function (d) { return PC.applyEvent(d, S.event); }, null);
+                        S.eventChanges = [];
+                        clearNotice('event-changed');
+                        status('Updated from the event. Undo puts it back.');
+                    }
+                }]);
+            }
+            if (copy) status('This is your own copy. Saving it keeps the original as it is.');
+            // A later occurrence (&occ=) is applied at once, unsaved.
+            if (!copy && int(OPEN.occ) && S.doc.fill.eventId) {
+                fetchEvent(S.doc.fill.eventId, int(OPEN.occ)).then(function (ev) {
+                    if (!ev) return;
+                    S.event = ev;
+                    change(function (d) { return PC.applyEvent(d, ev); }, null);
+                    status('Filled with the ' + (ev.start || 'next') + ' date. Save to keep it.');
+                }, function (e) { failNotice('event', e); });
+            }
+            var draft = copy ? null : readStoredDraft(design.id);
+            if (draft && !SC.sameDoc(PC.normalizeDoc(draft.doc), S.doc)) {
+                notice('draft', 'You have unsaved changes to this design from ' + draftWhen(draft) + '.', 'info', [
+                    { label: 'Restore', primary: true, fn: function () { setDoc(draft.doc, true); clearNotice('draft'); } },
+                    { label: 'Discard', fn: function () { dropDraft(design.id); clearNotice('draft'); } }
+                ]);
+            }
+        }, function (e) {
+            els.chooser.removeAttribute('aria-busy');
+            failNotice('design', e);
+            showChooser();
+        });
+    }
+    function readHandoff() {
+        try {
+            var raw = root.sessionStorage.getItem('imp.handoff.v1');
+            root.sessionStorage.removeItem('imp.handoff.v1');
+            var h = JSON.parse(raw || 'null');
+            if (!isObj(h) || h.v !== 1 || h.from !== 'studio' || (h.scope && h.scope !== SCOPE)) return null;
+            if (!(Date.now() - Number(h.at) < 10 * 60 * 1000)) return null;
+            return h;
+        } catch (e) { return null; }
+    }
+    function startFromHandoff(h) {
+        var waits = [];
+        var pid = int(h.photoId) || int(OPEN.photo);
+        if (pid) waits.push(fetchPhoto(pid).then(function (rec) { S.startPhoto = rec; }));
+        if (int(h.eventId)) waits.push(fetchEvent(int(h.eventId), 0).then(function (ev) { S.event = ev; }, function () { S.event = null; }));
+        return Promise.all(waits).then(function () {
+            var doc = PC.fromHandoff(h, { level: LEVEL, scope: SCOPE, photo: S.startPhoto || null, brand: BRAND, event: S.event, family: remembered() });
+            enterStudio(doc, null);
+            status('Started from your Image Studio post.');
+        });
+    }
+    function showChooser() {
+        els.studio.hidden = true;
+        els.chooser.hidden = false;
+        var offered = PC.jobsFor(LEVEL);
+        els.chooser.querySelectorAll('.impp-job').forEach(function (b) { b.hidden = offered.indexOf(b.getAttribute('data-job')) < 0; });
+        var draft = readStoredDraft(0);
+        els.draft.hidden = !draft;
+        if (draft) els.draftText.textContent = 'You have unsaved work from ' + draftWhen(draft) + '.';
+        S.chooserDraft = draft;
+    }
+    els.chooser.addEventListener('click', function (ev) {
+        var b = ev.target.closest('.impp-job');
+        if (!b || els.chooser.getAttribute('aria-busy') === 'true') return;
+        startJob(b.getAttribute('data-job'), String(OPEN.product || '')).catch(function (e) { failNotice('start', e); });
+    });
+    $('impp-draft-restore').addEventListener('click', function () {
+        var d = S.chooserDraft;
+        if (!d) return;
+        var go = function () {
+            enterStudio(PC.normalizeDoc(d.doc), { id: 0, name: d.name || '', rev: 0, templateSourceId: 0 });
+            S.savedJson = '';   // restored work is unsaved
+            scheduleDraft();
+        };
+        var refs = (d.doc.photos || []).map(function (p) { return int(p && p.id); }).filter(Boolean);
+        Promise.all(refs.map(fetchPhoto)).then(function (recs) {
+            var gone = refs.filter(function (id, i) { return !recs[i]; });
+            if (gone.length) d.doc = PC.reconcile(d.doc, S.photos).doc;
+            go();
+            if (gone.length) notice('dropped', SC.droppedText(gone), 'warning');
+        });
+    });
+    $('impp-draft-discard').addEventListener('click', function () {
+        dropDraft(0);
+        els.draft.hidden = true;
+        S.chooserDraft = null;
+    });
+
+    // ---- for other modules' scripts (seam tasks) ----
+
+    root.ImpPrint = {
+        doc: function () { return S.doc ? clone(S.doc) : null; },
+        setDoc: function (doc) { if (S.doc) setDoc(doc, true); },
+        layout: function () { return S.doc ? (S.L || layoutOf(S.doc)) : null; },
+        save: function (name) { return save(name); },
+        designId: function () { return S.design.id; },
+        photoIds: function () { return S.doc ? S.doc.photos.map(function (p) { return p.id; }) : []; },
+        title: function () { return S.doc ? (S.doc.text.title.trim() || S.design.name || SC.defaultName(S.doc, today())) : ''; }
+    };
+
+    // ---- resize, then go ----
+
+    var resizeTimer = 0;
+    function onResize() {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(function () {
+            sheetHeight();
+            if (S.doc && !els.studio.hidden) { fitCanvas(); draw(); }
+        }, 80);
+    }
+    if (root.ResizeObserver) new root.ResizeObserver(onResize).observe(els.area);
+    root.addEventListener('resize', onResize);
+
+    (function boot() {
+        var start = SC.pickStart(OPEN, BRAND);
+        var h = OPEN.from === 'studio' ? readHandoff() : null;
+        var p;
+        if (h) p = startFromHandoff(h);
+        else if (start.mode === 'design') p = openDesign(int(OPEN.design) || int(OPEN.template), !int(OPEN.design));
+        else if (start.mode === 'job') p = startJob(start.job, start.product);
+        else { showChooser(); p = Promise.resolve(); }
+        p.catch(function (e) { failNotice('start', e); showChooser(); });
+    })();
+})(this);

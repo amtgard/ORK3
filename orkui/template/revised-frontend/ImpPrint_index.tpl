@@ -1,0 +1,258 @@
+<?php
+/**
+ * Print Studio (Controller_ImpPrint::index, page 'make'): flyers, posters,
+ * handbills and signs, made in the browser (print-design §8.1, spec §5.5).
+ *
+ * Two regions:
+ *   #impp-chooser  "What are you making?": one button per job (the script
+ *                  hides the ones ImpPrintCore.jobsFor(level) doesn't offer at
+ *                  this scope), "Open a saved design" when the Designs page
+ *                  exists, and the restorable local draft (#impp-draft).
+ *   #impp-studio   laid out like Image Studio (imp.css .imp-studio grid, the
+ *                  same phone bottom sheet): the photo strip (#impp-strip:
+ *                  search, "Print-ready for this size", a "No photo" tile,
+ *                  tiles with print-fitness badges, a link to the library's
+ *                  Upload page; never a file control), the stage (conflict
+ *                  bar, Undo / Redo / Reset all, "Ready to print?" with its
+ *                  count, "See it photocopied", "Show trim and safe area",
+ *                  the canvas with the inline text editor #impp-editor and
+ *                  the in-place editor #impp-pop, the live ppi line, the size
+ *                  thumbnails), and the tools (Size, Layout, Details, Photo,
+ *                  Shield, Look, Font, Color, Border, QR code: one open at a
+ *                  time, in place) with Save and a disabled Download pinned at
+ *                  the foot. imp-print-studio.js fills every panel from the doc.
+ *
+ * Data: the shell data of ImpPage::impGate() and $Print (Controller_ImpPrint:
+ * Token, Level, Wordmark {Rank, Name}, QrEnv {PublicHost, IsTestServer},
+ * Open {design, template, job, event, detail, photo, product, occ, from},
+ * Jobs, Products, Layouts). Designs, events, park days, photos and QR codes
+ * are read by the script through ImpPrintAjax.
+ *
+ * window.ImpConfig = {uir, csrf, scope, scopeName, role, print: $Print,
+ * plan: null, fontsUrl, phoenix, uploadUrl, designsUrl}; every JSON emission
+ * is script-safe (JSON_HEX_TAG, invalid UTF-8 substituted). The brand is
+ * window.ImpBrand (the header's partial); ImpBrandCore always reaches the
+ * page: from that partial, or loaded here when $ImpBrand is not an array.
+ *
+ * Print places library photos, so the no-minors line shows ($impShowRule).
+ */
+$impShowRule = true;
+include __DIR__ . '/Imp_header.tpl';
+
+$ppH = static fn ($s): string => htmlspecialchars(is_scalar($s) ? (string) $s : '', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+// Cache-busted asset URLs; a file not on disk still gets its tag (v=0).
+$ppJs = static function (string $rel): string {
+    $file = DIR_TEMPLATE . 'revised-frontend/script/' . $rel;
+    return HTTP_TEMPLATE . 'revised-frontend/script/' . $rel . '?v=' . (is_file($file) ? filemtime($file) : 0);
+};
+$ppCss = static function (string $rel): string {
+    $file = DIR_TEMPLATE . $rel;
+    return HTTP_TEMPLATE . $rel . '?v=' . (is_file($file) ? filemtime($file) : 0);
+};
+$ppFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE;
+
+$ppScope = is_array($ImpScope ?? null) ? $ImpScope : ['token' => 'a', 'name' => 'Amtgard', 'kingdom_id' => 0, 'park_id' => 0];
+$ppToken = (string) ($ppScope['token'] ?? 'a');
+$ppRole = (string) ($ImpRole ?? 'member') === 'manager' ? 'manager' : 'member';
+$ppPrint = is_array($Print ?? null) ? $Print : [];
+$ppPhoenix = defined('HTTP_ASSETS') ? (string) parse_url(HTTP_ASSETS . 'images/clippy_large.png', PHP_URL_PATH) : '';
+$ppDesigns = is_file(__DIR__ . '/ImpPrint_designs.tpl') ? UIR . 'ImpPrint/designs/' . $ppToken : '';
+$ppUpload = UIR . 'Imp/upload/' . $ppToken;
+
+$ppConfig = [
+    'uir' => UIR,
+    'csrf' => (string) ($ImpCsrf ?? ''),
+    'scope' => $ppToken,
+    'scopeName' => (string) ($ppScope['name'] ?? ''),
+    'role' => $ppRole,
+    'print' => $ppPrint,
+    'plan' => null,
+    'fontsUrl' => HTTP_TEMPLATE . 'revised-frontend/style/fonts/',
+    'phoenix' => $ppPhoenix,
+    'uploadUrl' => $ppUpload,
+    'designsUrl' => $ppDesigns,
+];
+
+// The chooser: [job key, label, icon, one line]. The labels are ImpPrintCore.JOBS's.
+$ppJobs = [
+    ['recruit', 'Recruit for my park', 'fa-people-group', 'A flyer for the library board, the game store and the campus.'],
+    ['event_poster', 'Event poster', 'fa-calendar-day', 'Your event’s name, date and place, filled from the ORK.'],
+    ['event_handbill', 'Event handbill', 'fa-copy', 'Small flyers to hand out, four to a sheet.'],
+    ['table_sign', 'Demo table sign', 'fa-sign-hanging', 'A sign for your demo table, with a big QR code.'],
+    ['site_sign', 'Site sign', 'fa-signs-post', 'Registration, Troll, Parking or Feast, with an arrow.'],
+    ['custom', 'Flyer or poster', 'fa-file-lines', 'A flyer or poster for Amtgard as a whole.'],
+];
+
+// [key, long name, short name, icon]
+$ppTools = [
+    ['size', 'Size', 'Size', 'fa-ruler-combined'],
+    ['layout', 'Layout', 'Layout', 'fa-table-cells-large'],
+    ['details', 'Details', 'Details', 'fa-pen-to-square'],
+    ['photo', 'Photo', 'Photo', 'fa-image'],
+    ['shield', 'Shield', 'Shield', 'fa-shield-halved'],
+    ['look', 'Look', 'Look', 'fa-wand-magic-sparkles'],
+    ['font', 'Font', 'Font', 'fa-font'],
+    ['color', 'Color', 'Color', 'fa-palette'],
+    ['border', 'Border', 'Border', 'fa-border-all'],
+    ['qr', 'QR code', 'QR', 'fa-qrcode'],
+];
+?>
+<link rel="stylesheet" href="<?= $ppH($ppCss('revised-frontend/style/imp-print.css')) ?>">
+
+    <div class="impp" id="impp-root">
+        <noscript><p class="impp-noscript">Turn on JavaScript to make a flyer.</p></noscript>
+
+        <div class="impp-notices" id="impp-notices" role="status" aria-live="polite"></div>
+
+        <section class="impp-chooser" id="impp-chooser" aria-labelledby="impp-chooser-h">
+            <div class="imp-msg imp-msg-info impp-draft" id="impp-draft" hidden>
+                <i class="fas fa-clock-rotate-left" aria-hidden="true"></i>
+                <p class="impp-draft-text" id="impp-draft-text"></p>
+                <span class="impp-draft-actions">
+                    <button type="button" class="imp-btn imp-btn-primary imp-btn-sm" id="impp-draft-restore">Restore</button>
+                    <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm" id="impp-draft-discard">Discard</button>
+                </span>
+            </div>
+
+            <h2 class="impp-chooser-h" id="impp-chooser-h">What are you making?</h2>
+            <div class="impp-jobs" id="impp-jobs">
+<?php foreach ($ppJobs as [$ppKey, $ppLabel, $ppIcon, $ppLine]): ?>
+                <button type="button" class="impp-job" data-job="<?= $ppH($ppKey) ?>">
+                    <i class="fas <?= $ppH($ppIcon) ?> impp-job-icon" aria-hidden="true"></i>
+                    <span class="impp-job-name"><?= $ppH($ppLabel) ?></span>
+                    <span class="impp-job-line"><?= $ppH($ppLine) ?></span>
+                </button>
+<?php endforeach; ?>
+            </div>
+<?php if ($ppDesigns !== ''): ?>
+            <p class="impp-chooser-more">
+                <a class="imp-btn imp-btn-secondary" href="<?= $ppH($ppDesigns) ?>" data-imp-guard><i class="fas fa-folder-open" aria-hidden="true"></i><span>Open a saved design</span></a>
+            </p>
+<?php endif; ?>
+        </section>
+
+        <div class="imp-studio impp-studio" id="impp-studio" hidden>
+            <aside class="imp-strip impp-strip" id="impp-strip" aria-label="Photos">
+                <div class="imp-search imp-strip-search">
+                    <i class="fas fa-search" aria-hidden="true"></i>
+                    <label class="rp-sr-only" for="impp-strip-q">Search photos</label>
+                    <input type="search" class="imp-input" id="impp-strip-q" placeholder="Search photos" autocomplete="off">
+                </div>
+                <label class="impp-check impp-fit-only">
+                    <input type="checkbox" id="impp-fit-only">
+                    <span>Print-ready for this size</span>
+                </label>
+                <div class="imp-strip-list impp-strip-list" id="impp-strip-list" role="list" aria-label="Photos to print"></div>
+                <p class="imp-strip-note" id="impp-strip-note" aria-live="polite" hidden></p>
+                <a class="impp-upload-link" href="<?= $ppH($ppUpload) ?>" data-imp-guard><i class="fas fa-cloud-arrow-up" aria-hidden="true"></i><span>Upload a photo</span></a>
+            </aside>
+
+            <section class="imp-stage impp-stage" aria-label="Flyer">
+                <div class="imp-msg imp-msg-warning impp-conflict" id="impp-conflict" role="alert" hidden>
+                    <i class="fas fa-triangle-exclamation" aria-hidden="true"></i>
+                    <p class="impp-conflict-text" id="impp-conflict-text"></p>
+                    <span class="impp-conflict-actions">
+                        <button type="button" class="imp-btn imp-btn-primary imp-btn-sm" id="impp-conflict-copy">Save as a copy</button>
+                        <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm" id="impp-conflict-reload">Reload theirs</button>
+                    </span>
+                </div>
+
+                <div class="imp-stage-bar impp-stage-bar" id="impp-stage-bar" role="group" aria-label="Edit history and checks">
+                    <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm" id="impp-undo" aria-keyshortcuts="Control+Z Meta+Z" data-tip="Undo (Ctrl or Cmd + Z)" disabled><i class="fas fa-rotate-left" aria-hidden="true"></i><span>Undo</span></button>
+                    <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm" id="impp-redo" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z" data-tip="Redo (Shift + Ctrl or Cmd + Z)" disabled><i class="fas fa-rotate-right" aria-hidden="true"></i><span>Redo</span></button>
+                    <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm" id="impp-reset" data-tip="Back to how this flyer started. Undo brings it back."><i class="fas fa-arrows-rotate" aria-hidden="true"></i><span>Reset all</span></button>
+                    <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm impp-preflight-btn" id="impp-preflight-btn" aria-expanded="false" aria-controls="impp-preflight"><i class="fas fa-list-check" aria-hidden="true"></i><span>Ready to print?</span><span class="impp-count" id="impp-preflight-count" hidden></span></button>
+                    <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm" id="impp-gray" aria-pressed="false" data-tip="How the flyer looks on a black-and-white copier"><i class="fas fa-circle-half-stroke" aria-hidden="true"></i><span>See it photocopied</span></button>
+                    <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm" id="impp-guides" aria-pressed="false" data-tip="Keep words and codes inside the blue line"><i class="fas fa-vector-square" aria-hidden="true"></i><span>Show trim and safe area</span></button>
+                </div>
+
+                <section class="impp-preflight" id="impp-preflight" aria-labelledby="impp-preflight-h" hidden>
+                    <h3 class="impp-preflight-h" id="impp-preflight-h">Ready to print?</h3>
+                    <p class="impp-preflight-ok" id="impp-preflight-ok" hidden><i class="fas fa-circle-check" aria-hidden="true"></i>Everything checks out.</p>
+                    <ul class="impp-preflight-list" id="impp-preflight-list"></ul>
+                </section>
+
+                <div class="impp-canvas-area" id="impp-canvas-area">
+                    <div class="impp-canvas-box" id="impp-canvas-box">
+                        <canvas id="impp-canvas" class="impp-canvas" tabindex="0" role="application" aria-roledescription="flyer editor"
+                                aria-label="Flyer preview" aria-describedby="impp-canvas-hint"></canvas>
+                        <textarea class="impp-editor" id="impp-editor" rows="1" spellcheck="true" aria-label="Edit the words" hidden></textarea>
+                        <div class="impp-pop" id="impp-pop" role="dialog" aria-modal="false" aria-labelledby="impp-pop-h" hidden>
+                            <p class="impp-pop-h" id="impp-pop-h"></p>
+                            <div class="impp-pop-body" id="impp-pop-body"></div>
+                            <div class="impp-pop-actions">
+                                <button type="button" class="imp-btn imp-btn-primary imp-btn-sm" id="impp-pop-done">Done</button>
+                            </div>
+                        </div>
+                    </div>
+                    <p class="impp-canvas-hint" id="impp-canvas-hint">Tap any words to change them, the date or place to edit it, or the shield to move it to the other side. Drag or pinch the photo to frame it. With the preview selected, the arrow keys move the photo, + and &minus; zoom, and Enter edits the title.</p>
+                </div>
+
+                <p class="impp-ppi" id="impp-ppi" aria-live="polite"></p>
+
+                <div class="impp-sizes" id="impp-sizes" role="group" aria-labelledby="impp-sizes-h">
+                    <div class="impp-sizes-top">
+                        <p class="impp-sizes-h" id="impp-sizes-h">Sizes</p>
+                        <div class="imp-segment impp-family" role="radiogroup" aria-label="Paper sizes">
+                            <label class="imp-seg"><input type="radio" name="impp-family" value="us"><span>US sizes</span></label>
+                            <label class="imp-seg"><input type="radio" name="impp-family" value="iso"><span>A sizes</span></label>
+                        </div>
+                    </div>
+                    <div class="impp-sizes-row" id="impp-sizes-row"></div>
+                </div>
+            </section>
+
+            <aside class="imp-toolbar impp-toolbar" id="impp-toolbar" aria-label="Flyer tools">
+                <div class="imp-tools impp-tools" id="impp-tools">
+<?php foreach ($ppTools as [$ppKey, $ppLong, $ppShort, $ppIcon]): ?>
+                    <div class="imp-tool">
+                        <button type="button" class="imp-tool-btn" id="impp-t-<?= $ppH($ppKey) ?>" data-tool="<?= $ppH($ppKey) ?>" aria-expanded="false" aria-controls="impp-p-<?= $ppH($ppKey) ?>">
+                            <i class="fas <?= $ppH($ppIcon) ?>" aria-hidden="true"></i><span class="imp-tool-name"><span class="imp-tool-long"><?= $ppH($ppLong) ?></span><span class="imp-tool-short"><?= $ppH($ppShort) ?></span></span><span class="imp-tool-val" id="impp-v-<?= $ppH($ppKey) ?>"></span><i class="fas fa-chevron-down imp-tool-chev" aria-hidden="true"></i>
+                        </button>
+                        <div class="imp-pop impp-panel" id="impp-p-<?= $ppH($ppKey) ?>" role="group" aria-label="<?= $ppH($ppLong) ?>" hidden>
+                            <p class="imp-pop-title"><?= $ppH($ppLong) ?></p>
+                            <div class="impp-panel-body" id="impp-b-<?= $ppH($ppKey) ?>"></div>
+<?php if ($ppKey === 'qr'): ?>
+                            <p class="impp-qr-opens" id="impp-qr-opens" hidden>
+                                <span class="impp-qr-opens-h">This code opens:</span>
+                                <a class="impp-qr-link" id="impp-qr-link" href="#" target="_blank" rel="noopener"></a>
+                            </p>
+                            <a class="imp-btn imp-btn-secondary impp-qr-test" id="impp-qr-test" href="#" target="_blank" rel="noopener" hidden><i class="fas fa-up-right-from-square" aria-hidden="true"></i><span>Test this code</span></a>
+                            <ul class="impp-qr-warn" id="impp-qr-warn"></ul>
+<?php endif; ?>
+                        </div>
+                    </div>
+<?php endforeach; ?>
+                </div>
+
+                <div class="imp-exports impp-exports">
+                    <div class="impp-save-name" id="impp-save-name" hidden>
+                        <label class="imp-label" for="impp-name">Name this design</label>
+                        <input type="text" class="imp-input" id="impp-name" maxlength="120" autocomplete="off">
+                        <div class="impp-save-name-actions">
+                            <button type="button" class="imp-btn imp-btn-primary" id="impp-name-ok">Save</button>
+                            <button type="button" class="imp-btn imp-btn-secondary" id="impp-name-cancel">Cancel</button>
+                        </div>
+                    </div>
+                    <button type="button" class="imp-btn imp-btn-primary" id="impp-save"><i class="fas fa-floppy-disk" aria-hidden="true"></i><span>Save</span></button>
+                    <button type="button" class="imp-btn imp-btn-secondary" id="impp-download" disabled data-tip="Print-ready files arrive in the next update. Save your design to keep it."><i class="fas fa-download" aria-hidden="true"></i><span>Download</span></button>
+                    <p class="impp-save-status" id="impp-save-status" role="status" aria-live="polite"></p>
+                </div>
+            </aside>
+        </div>
+    </div>
+</div><?php /* .imp-root, opened in Imp_header.tpl */ ?>
+
+<script>window.ImpConfig = <?= (json_encode($ppConfig, $ppFlags) ?: 'null') ?>;</script>
+<?php /* The house date picker (Flatpickr, altInput), the same CDN pair as Image Studio. */ ?>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+<script src="<?= $ppH($ppJs('revised.js')) ?>"></script>
+<script src="<?= $ppH($ppJs('imp/imp-core.js')) ?>"></script>
+<script src="<?= $ppH($ppJs('imp/imp-api.js')) ?>"></script>
+<?php if (!is_array($ImpBrand ?? null)) : /* no brand object: the header's partial printed nothing, so load ImpBrandCore here */ ?>
+<script src="<?= $ppH($ppJs('imp/imp-brand-core.js')) ?>"></script>
+<?php endif; ?>
+<script src="<?= $ppH($ppJs('imp/imp-print-core.js')) ?>"></script>
+<script src="<?= $ppH($ppJs('imp/imp-print-paint.js')) ?>"></script>
+<script src="<?= $ppH($ppJs('imp/imp-print-studio.js')) ?>"></script>

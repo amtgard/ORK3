@@ -7,8 +7,10 @@ use PHPUnit\Framework\TestCase;
 /**
  * ImpPrint as a suite provider: suiteRecent() for the hub's "Recently made",
  * and the park-transfer pair suiteParkRows() / suiteParkTransferred() run
- * through ImpAccess::onParkTransferred(). Print Studio is not live yet (no
- * SUITE_MODULE), so the provider is set with ImpSuite::setProviders().
+ * through ImpAccess::onParkTransferred(). Print Studio is live (Task 44:
+ * SUITE_MODULE and SUITE_PAGES on ImpPrint); testPrintIsShipped checks the
+ * real class lookup, the other cases pin the provider with
+ * ImpSuite::setProviders() as before.
  * Org: kingdom K with parks Y and Z, kingdom K2 (both IMP on).
  */
 final class ImpPrintSuiteTest extends TestCase
@@ -80,6 +82,16 @@ final class ImpPrintSuiteTest extends TestCase
     public function testTheSeamShipsPrint(): void
     {
         $this->assertTrue(ImpSuite::shipped('print'));
+    }
+
+    public function testPrintIsShipped(): void
+    {
+        ImpSuite::setProviders(null);   // the real class lookup, not the seam
+        $this->assertTrue(ImpSuite::shipped('print'));
+        $this->assertSame('ImpPrint/index/p1&event=5', ImpSuite::route('print', 'p1', ['event' => 5]));
+        $this->assertSame('print', ImpPrint::SUITE_MODULE);
+        $this->assertSame(['make' => ['label' => 'Make', 'icon' => 'fa-print', 'route' => 'ImpPrint/index']], ImpPrint::SUITE_PAGES);
+        $this->assertSame('Make', ImpSuite::module('print')['pages']['make']['label']);
     }
 
     public function testSuiteRecentListsOnlyTheActorsDesignsInTheScope(): void
