@@ -5,7 +5,8 @@
  * The grid, filters and the inline detail panel are drawn by imp-library.js
  * from ImpAjax search/photo; this template is the frame. &photo={id} in the
  * URL opens that photo's panel on load (the upload page lands here), and
- * &reports=1 opens My reports (ImpConfig.reportsOpen).
+ * &reports=1 opens My reports (ImpConfig.reportsOpen). imp-press-library.js
+ * adds the Press block (Press Use, Add to press kit) to the photo panel.
  */
 // The header's one action is Upload; My reports is the sub-nav's "reports" item
 // (imp-library.js opens #imp-myreports in place; &reports=1 opens it on load).
@@ -75,6 +76,16 @@ $impConfig = [
                     </label>
                 </div>
             </div>
+            <div class="rp-filter-card">
+                <div class="rp-filter-card-header"><i class="fas fa-newspaper" aria-hidden="true"></i>Press</div>
+                <div class="rp-filter-card-body">
+                    <label class="imp-check imp-check-mine">
+                        <input type="checkbox" id="imp-filter-press">
+                        <span>Press use allowed</span>
+                    </label>
+                    <p class="imp-hint">The uploader agreed that news media may use the photo.</p>
+                </div>
+            </div>
         </aside>
 
         <section class="rp-table-area" aria-label="Photos">
@@ -103,4 +114,6 @@ $impConfig = [
 <script src="<?= $impJs('imp/imp-core.js') ?>"></script>
 <script src="<?= $impJs('imp/imp-api.js') ?>"></script>
 <script src="<?= $impJs('imp/imp-tags.js') ?>"></script>
+<script src="<?= $impJs('imp/imp-press-core.js') ?>"></script>
+<script src="<?= $impJs('imp/imp-press-library.js') ?>"></script>
 <script src="<?= $impJs('imp/imp-library.js') ?>"></script>

@@ -384,7 +384,8 @@ class ImpPhoto
      *
      * $f: q (title, description, credit or tag text), tags (every one must
      * match), credit ('required'|'optional'|''), level ('amtgard'|'kingdom'|
-     * 'park'|''), mine (bool: uploaded by the actor).
+     * 'park'|''), mine (bool: uploaded by the actor), press (bool: Press Use
+     * granted and not withdrawn).
      *
      * The actor must be able to use [k,p] (a role there, IMP on); otherwise
      * Status 3 with no photos.
@@ -462,6 +463,10 @@ class ImpPhoto
         };
         if (!empty($f['mine'])) {
             $where[] = 'ph.uploader_id = ' . (int) $this->actor;
+        }
+        // Press Use granted (presskit-design S5): a withdrawn grant (granted = 0) leaves the filter.
+        if (!empty($f['press'])) {
+            $where[] = "EXISTS (SELECT 1 FROM {$px}imp_photo_press pp WHERE pp.imp_photo_id = ph.imp_photo_id AND pp.granted = 1)";
         }
 
         $sqlWhere = implode(' AND ', $where);

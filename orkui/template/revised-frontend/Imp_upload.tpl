@@ -4,7 +4,8 @@
  *
  * One page: the photo and its focal point on top, then the details, the
  * photographer, the Amtgard Media Release credit choice and the four
- * attestations ($Attestation, rendered from ImpPhoto::attestationText()).
+ * attestations ($Attestation, rendered from ImpPhoto::attestationText()),
+ * then the optional, unchecked Press Use checkbox ($PressUseVersion).
  * imp-upload.js downsizes oversized photos in the browser, keeps the submit
  * button disabled until everything required is filled, and posts to
  * ImpAjax/upload.
@@ -16,6 +17,7 @@ $impJs = static fn (string $rel): string => HTTP_TEMPLATE . 'revised-frontend/sc
     . '?v=' . filemtime(DIR_TEMPLATE . 'revised-frontend/script/' . $rel);
 $impAttest = is_array($Attestation ?? null) ? $Attestation : [];
 $impPersona = (string) ($UploaderPersona ?? '');
+$impPressVersion = (string) ($PressUseVersion ?? '');
 $impConfig = [
     'uir'        => UIR,
     'csrf'       => (string) ($ImpCsrf ?? ''),
@@ -125,6 +127,13 @@ $impConfig = [
                         <span><?= $impH($text) ?></span>
                     </label>
                 <?php endforeach; ?>
+                <?php /* Press Use (presskit-design §8.6): optional, unchecked, not an attestation. */ ?>
+                <label class="imp-check imp-check-press">
+                    <input type="checkbox" name="PressUse" id="imp-press-use" value="1">
+                    <span>Also allow news media to use this photo for coverage of Amtgard (Press Use<?= $impPressVersion !== '' ? ', ' . $impH($impPressVersion) : '' ?>).
+                        <strong>Optional.</strong> You can change this later.
+                        <a class="imp-link" href="<?= UIR ?>ImpPress/pressuse" target="_blank" rel="noopener">Read the Press Use terms <i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i></a></span>
+                </label>
             </div>
         </section>
 

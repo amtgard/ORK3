@@ -4,6 +4,7 @@
  * Search + filters -> ImpAjax/search, a thumbnail grid paged by "Load more",
  * and an inline detail panel (ImpAjax/photo) that opens under the clicked
  * tile's row. The panel carries Make a post, Make a flyer, Edit, Request share up, Report,
+ * the Press block (imp-press-library.js: Press Use and Add to press kit, when loaded),
  * and for managers of one of the photo's placements (and ORK admins) Correct
  * credit and Take down (optionally on behalf of someone outside the ORK), each
  * as an inline form. Officers who only see a photo from below get Report. "My reports", the
@@ -59,6 +60,7 @@
         q: $('imp-q'),
         tags: $('imp-filter-tags'),
         mine: $('imp-filter-mine'),
+        press: $('imp-filter-press'),
         count: $('imp-count'),
         clear: $('imp-clear'),
         error: $('imp-lib-error'),
@@ -79,7 +81,7 @@
         });
     }
 
-    var state = { q: '', tags: [], credit: '', level: '', mine: false, page: 1, total: 0 };
+    var state = { q: '', tags: [], credit: '', level: '', mine: false, press: false, page: 1, total: 0 };
     var searchSeq = 0;
 
     function show(el, html) {
@@ -95,7 +97,7 @@
     // -------------------------------------------------------------------
 
     function filtersActive() {
-        return !!(state.q || state.tags.length || state.credit || state.level || state.mine);
+        return !!(state.q || state.tags.length || state.credit || state.level || state.mine || state.press);
     }
 
     function radioValue(name) {
@@ -110,7 +112,7 @@
         els.count.textContent = state.total === 0 ? ''
             : (n < state.total ? 'Showing ' + n + ' of ' + plural(state.total, 'photo', 'photos') : plural(state.total, 'photo', 'photos'));
         els.clear.hidden = !filtersActive();
-        var nf = state.tags.length + (state.credit ? 1 : 0) + (state.level ? 1 : 0) + (state.mine ? 1 : 0);
+        var nf = state.tags.length + (state.credit ? 1 : 0) + (state.level ? 1 : 0) + (state.mine ? 1 : 0) + (state.press ? 1 : 0);
         if (els.filtersN) els.filtersN.textContent = nf ? String(nf) : '';
         els.more.hidden = n >= state.total;
         if (state.total === 0) {
@@ -164,6 +166,7 @@
             credit: state.credit,
             level: state.level,
             mine: state.mine,
+            press: state.press,
             page: page,
             per: PER
         }).then(function (d) {
@@ -220,13 +223,17 @@
         });
     });
     els.mine.addEventListener('change', function () { state.mine = els.mine.checked; search(false); });
+    if (els.press) {
+        els.press.addEventListener('change', function () { state.press = els.press.checked; search(false); });
+    }
 
     function clearFilters() {
         els.q.value = '';
         tagFilter.set([]);
         els.mine.checked = false;
+        if (els.press) els.press.checked = false;
         document.querySelectorAll('input[name="imp-credit"][value=""], input[name="imp-level"][value=""]').forEach(function (r) { r.checked = true; });
-        state.q = ''; state.tags = []; state.credit = ''; state.level = ''; state.mine = false;
+        state.q = ''; state.tags = []; state.credit = ''; state.level = ''; state.mine = false; state.press = false;
         search(false);
     }
     els.clear.addEventListener('click', clearFilters);
@@ -428,6 +435,22 @@
             + '</dl></div>';
         panel.setAttribute('aria-labelledby', 'imp-panel-title');
         panel.removeAttribute('aria-label');
+        // The Press block (imp-press-library.js), only when that module's script is on the page.
+        if (window.ImpPressLibrary && typeof window.ImpPressLibrary.mount === 'function') {
+            ImpPressLibrary.mount(panel, {
+                photo: p,
+                press: d.press,
+                scope: C.scope,
+                role: C.role,
+                onChange: reloadPanel
+            });
+        }
+    }
+
+    /** The Press block's onChange: redraw the panel from the server (the block keeps its own success line). */
+    function reloadPanel() {
+        if (!panel) return Promise.resolve();
+        return loadPanel(false);
     }
 
     function formSlot() { return panel ? panel.querySelector('#imp-panel-form') : null; }

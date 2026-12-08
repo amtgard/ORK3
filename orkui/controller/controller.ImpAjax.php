@@ -28,10 +28,11 @@ require_once __DIR__ . '/imp_ajax.php';
  *
  * Actions (POST unless noted):
  *   upload           multipart photo + scope, Title, Description, Tags, CreditRequired,
- *                    PhotographerIsUploader, PhotographerCredit, Attest, FocalX, FocalY -> {photo_id}
- *   search           scope, q, tags, credit, level, mine, page, per -> {photos, total, page, per}
+ *                    PhotographerIsUploader, PhotographerCredit, Attest, FocalX, FocalY[, PressUse]
+ *                    -> {photo_id[, press_error]} (a Press Use failure never fails the upload)
+ *   search           scope, q, tags, credit, level, mine, press, page, per -> {photos, total, page, per}
  *   tagsuggest       GET q[, limit]                         -> {tags:[{name,uses}]}
- *   photo            scope, photo_id                        -> {photo, history, urls}
+ *   photo            scope, photo_id                        -> {photo, history, press, urls}
  *   update           photo_id + any of Title, Description, Tags, FocalX, FocalY -> {photo_id}
  *   sharerequest     photo_id                               -> {share_id, target}
  *   sharedecide      share_id, approve, reason              -> {share_status}
@@ -69,6 +70,8 @@ class Controller_ImpAjax extends Controller
     {
         parent::__construct($call, $id);
         $this->load_model('Imp');
+        // Press Use (presskit-design S3/S4): consent on upload and in the photo payload.
+        $this->load_model('ImpPress');
         $this->requireCsrf(strtolower((string) $this->method), self::CSRF_EXEMPT);
     }
 
@@ -134,7 +137,16 @@ class Controller_ImpAjax extends Controller
             (string) $file['tmp_name'],
             (string) ($file['type'] ?? '')
         ));
-        $this->jsonOut(['status' => 0, 'photo_id' => (int) $r['PhotoId']]);
+        $photoId = (int) $r['PhotoId'];
+        $out = ['status' => 0, 'photo_id' => $photoId];
+        // Optional Press Use: a consent failure never fails the upload; it rides beside photo_id.
+        if ($this->boolPost('PressUse')) {
+            $c = $this->ImpPress->consent_set($photoId, true);
+            if ((int) ($c['Status'] ?? 1) !== 0) {
+                $out['press_error'] = (string) (($c['Error'] ?? '') !== '' ? $c['Error'] : 'Press use could not be saved. You can allow it from the photo.');
+            }
+        }
+        $this->jsonOut($out);
     }
 
     // -----------------------------------------------------------------------
@@ -153,6 +165,7 @@ class Controller_ImpAjax extends Controller
             'credit' => $this->strPost('credit'),
             'level'  => $this->strPost('level'),
             'mine'   => $this->boolPost('mine'),
+            'press'  => $this->boolPost('press'),
         ], $page, $per));
         $photos = array_map(fn (array $ph): array => [
             'id'              => (int) $ph['PhotoId'],
@@ -198,6 +211,7 @@ class Controller_ImpAjax extends Controller
             'status'  => 0,
             'photo'   => $photo,
             'history' => $this->Imp->share_history_for($photoId),
+            'press'   => $this->ImpPress->consent_state($photoId),
             'urls'    => [
                 'thumb'   => $this->fileUrl($photoId, 'thumb'),
                 'display' => $this->fileUrl($photoId, 'display'),

@@ -11,6 +11,10 @@
  * statements are in, the form posts multipart to ImpAjax/upload and goes to
  * the library with the new photo's panel open.
  *
+ * The optional Press Use checkbox (#imp-press-use) is sent as PressUse; a
+ * press_error in the reply (the photo is uploaded either way) is shown with a
+ * link to the photo instead of the automatic redirect.
+ *
  * Reads window.ImpConfig {uir, csrf, scope, persona, libraryUrl, attestKeys}.
  */
 (function () {
@@ -67,7 +71,8 @@
         submit: $('imp-submit'),
         missing: $('imp-missing'),
         progress: $('imp-progress'),
-        submitError: $('imp-submit-error')
+        submitError: $('imp-submit-error'),
+        pressUse: $('imp-press-use')
     };
 
     var state = {
@@ -424,7 +429,9 @@
             PhotographerCredit: els.credit.value.trim(),
             Attest: attest,
             FocalX: state.fx.toFixed(4),
-            FocalY: state.fy.toFixed(4)
+            FocalY: state.fy.toFixed(4),
+            // Optional Press Use (presskit-design §8.6): '1' or '0', never an attestation.
+            PressUse: !!(els.pressUse && els.pressUse.checked)
         });
 
         state.uploading = true;
@@ -433,7 +440,18 @@
         setProgress(0);
         Api.upload('upload', fd, setProgress).then(function (d) {
             els.submit.innerHTML = '<i class="fas fa-circle-check" aria-hidden="true"></i>Uploaded';
-            window.location.href = C.libraryUrl + '&photo=' + encodeURIComponent(d.photo_id);
+            var photoUrl = C.libraryUrl + '&photo=' + encodeURIComponent(d.photo_id);
+            if (d.press_error) {
+                // The photo is in; only the optional Press Use failed. Say so before leaving.
+                els.progress.hidden = true;
+                els.submitError.innerHTML = '<i class="fas fa-circle-exclamation" aria-hidden="true"></i><span>'
+                    + esc('Your photo was uploaded, but press use was not saved: ' + d.press_error
+                        + ' You can allow press use from the photo later.')
+                    + ' <a class="imp-link" href="' + esc(photoUrl) + '">Open the photo</a></span>';
+                els.submitError.hidden = false;
+                return;
+            }
+            window.location.href = photoUrl;
         }, function (err) {
             state.uploading = false;
             els.progress.hidden = true;

@@ -130,6 +130,9 @@ class Controller_Imp extends Controller
         }
         $this->data['Attestation']    = $this->Imp->photo_attestation_text();
         $this->data['ReleaseVersion'] = $this->Imp->photo_release_version();
+        // The optional Press Use checkbox names the terms version it grants (presskit-design S6).
+        $this->load_model('ImpPress');
+        $this->data['PressUseVersion'] = $this->ImpPress->consent_version();
         // Prefills the credit for "I took this photo"; the session carries no persona.
         $this->load_model('Player');
         $player = $this->Player->fetch_player($this->impUid());
