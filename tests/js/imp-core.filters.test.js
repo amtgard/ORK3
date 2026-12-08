@@ -5,10 +5,17 @@ const C = require('../../orkui/template/revised-frontend/script/imp/imp-core.js'
 const px = (...rgba) => new Uint8ClampedArray(rgba);
 const look = (o) => Object.assign({ kind: 'none', tint: '#14285a', strength: 1, brightness: 0, contrast: 0 }, o);
 
-test('sepia of pure white is [255,255,239] (clamped and rounded); alpha untouched', () => {
-  const d = px(255, 255, 255, 200);
+test('sepia is a warm split tone: white to cream, black to umber, alpha untouched', () => {
+  const d = px(255, 255, 255, 200, 0, 0, 0, 255);
   C.applyLook(d, look({ kind: 'sepia' }));
-  assert.deepEqual(Array.from(d), [255, 255, 239, 200]);
+  assert.deepEqual(Array.from(d), [247, 234, 208, 200, 46, 31, 20, 255]);
+});
+
+test('sepia mid-grey is warm (red over blue) and not muddy (well above black)', () => {
+  const d = px(128, 128, 128, 255);
+  C.applyLook(d, look({ kind: 'sepia' }));
+  assert.ok(d[0] > d[1] && d[1] > d[2], 'warm: ' + Array.from(d));
+  assert.ok(d[0] >= 150 && d[2] >= 70, 'mid-tone keeps its weight: ' + Array.from(d));
 });
 
 test('bw of pure red is luminance 54 on every channel', () => {

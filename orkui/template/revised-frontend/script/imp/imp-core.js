@@ -2,7 +2,9 @@
  * ImpCore: pure-logic helpers for the IMP post studio and upload page.
  *
  * Crop math, pixel looks, text fitting, credit rules, tag normalization, the
- * downsize step plan and a store-only zip writer. No DOM, no canvas, no
+ * downsize step plan and a store-only zip writer; colour (tone-on-tone,
+ * tinctures, the heraldry palette), photo fit and orientation, undo history,
+ * layout issues and alt text. No DOM, no canvas, no
  * network: callers pass in pixel arrays, a measure function and byte arrays.
  */
 (function (root, factory) {
@@ -118,29 +120,58 @@
         return isFinite(v) ? clamp(v, lo, hi) : dflt;
     }
 
-    // Mutates RGBA data in place; alpha is never touched. The look is mixed in
-    // by strength (default 1); brightness then contrast are applied after it.
-    // Tint maps luminance onto black -> tint colour -> white.
-    // Writes go straight into the Uint8ClampedArray, which clamps and rounds.
+    // Warm split-tone sepia: shadows to a warm umber, mid-tones to a tan,
+    // highlights to cream (a three-stop luminance ramp; the old matrix
+    // muddied the mid-tones). Duotone: shadows to the chosen dark (the banner
+    // colour, darkened to 28% L at most), highlights to a warm off-white.
+    var SEPIA_RAMP = [[46, 31, 20], [160, 118, 74], [247, 234, 208]];
+    var DUO_LIGHT = '#f3ecdf';
+
+    function ramp3(stops, t) {
+        var a, b, u;
+        if (t <= 0.5) { a = stops[0]; b = stops[1]; u = t / 0.5; } else { a = stops[1]; b = stops[2]; u = (t - 0.5) / 0.5; }
+        return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u];
+    }
+
+    // The duotone's dark end: the colour with its HSL lightness held to 28% at
+    // most, so a light pick (or, argent) still gives a two-tone with depth.
+    function duotoneDark(hex) {
+        var h = hexToHsl(hex);
+        return hslToHex(h[0], h[1], Math.min(h[2], 0.28));
+    }
+
+    // Mutates RGBA data in place; alpha is never touched. The look (kind) is
+    // mixed in by strength (default 1); then saturation (-1..1), warmth
+    // (-1..1), brightness then contrast. kinds: none | sepia (warm split tone)
+    // | bw | tint (black -> tint -> white) | duotone (look.dark -> warm
+    // off-white). Writes go straight into the Uint8ClampedArray, which clamps
+    // and rounds.
     function applyLook(data, look) {
         look = look || {};
         var kind = look.kind || 'none';
         var s = num(look.strength, 0, 1, 1);
         var b = num(look.brightness, -1, 1, 0) * 255;
         var c = num(look.contrast, -1, 1, 0) * 255;
+        var sat = num(look.saturation, -1, 1, 0);
+        var warm = num(look.warmth, -1, 1, 0);
         var f = (259 * (c + 255)) / (255 * (259 - c));
         var tc = parseHex(look.tint);
+        var dd = parseHex(duotoneDark(look.dark || '#14285a')), dl = parseHex(DUO_LIGHT);
         var hasLook = kind !== 'none' && s > 0;
-        if (!hasLook && b === 0 && c === 0) return data;
+        if (!hasLook && b === 0 && c === 0 && sat === 0 && warm === 0) return data;
 
         for (var i = 0; i + 3 < data.length; i += 4) {
             var r = data[i], g = data[i + 1], bl = data[i + 2];
             if (hasLook) {
-                var nr, ng, nb, L;
+                var nr, ng, nb, L, q;
                 if (kind === 'sepia') {
-                    nr = 0.393 * r + 0.769 * g + 0.189 * bl;
-                    ng = 0.349 * r + 0.686 * g + 0.168 * bl;
-                    nb = 0.272 * r + 0.534 * g + 0.131 * bl;
+                    q = ramp3(SEPIA_RAMP, (0.2126 * r + 0.7152 * g + 0.0722 * bl) / 255);
+                    nr = q[0]; ng = q[1]; nb = q[2];
+                } else if (kind === 'duotone') {
+                    L = (0.2126 * r + 0.7152 * g + 0.0722 * bl) / 255;
+                    nr = dd[0] + (dl[0] - dd[0]) * L;
+                    ng = dd[1] + (dl[1] - dd[1]) * L;
+                    nb = dd[2] + (dl[2] - dd[2]) * L;
                 } else if (kind === 'bw') {
                     nr = ng = nb = 0.2126 * r + 0.7152 * g + 0.0722 * bl;
                 } else if (kind === 'tint') {
@@ -164,6 +195,13 @@
                 g = g + (ng - g) * s;
                 bl = bl + (nb - bl) * s;
             }
+            if (sat !== 0) {
+                var Y = 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+                r = Y + (r - Y) * (1 + sat);
+                g = Y + (g - Y) * (1 + sat);
+                bl = Y + (bl - Y) * (1 + sat);
+            }
+            if (warm !== 0) { r += 40 * warm; g += 8 * warm; bl -= 40 * warm; }
             if (b !== 0) { r += b; g += b; bl += b; }
             if (c !== 0) {
                 r = clamp(r, 0, 255); g = clamp(g, 0, 255); bl = clamp(bl, 0, 255);
@@ -176,6 +214,38 @@
             data[i + 2] = bl;
         }
         return data;
+    }
+
+    // Is the look a no-op (the preview can then draw the photo as it is)?
+    function lookIsNeutral(l) {
+        l = l || {};
+        return (!l.kind || l.kind === 'none' || !(l.strength > 0)) && !+l.brightness && !+l.contrast && !+l.saturation && !+l.warmth;
+    }
+
+    // The legibility scrim over the photo region R: a black gradient rising
+    // from the bottom (or falling from the top) over 60% of the region, or a
+    // flat wash ('full'). amount 0..0.8. -> {x0,y0,x1,y1, rect, stops:[[t, alpha]]} | null
+    function scrimSpec(mode, amount, R) {
+        var a = num(amount, 0, 0.8, 0);
+        if (!R || !(a > 0) || (mode !== 'bottom' && mode !== 'top' && mode !== 'full')) return null;
+        if (mode === 'full') {
+            return { rect: { x: R.x, y: R.y, w: R.w, h: R.h }, x0: R.x, y0: R.y, x1: R.x, y1: R.y + R.h, stops: [[0, a], [1, a]] };
+        }
+        var h = R.h * 0.6;
+        var stops = [[0, a], [0.4, a * 0.62], [1, 0]];
+        if (mode === 'bottom') {
+            return { rect: { x: R.x, y: R.y + R.h - h, w: R.w, h: h }, x0: R.x, y0: R.y + R.h, x1: R.x, y1: R.y + R.h - h, stops: stops };
+        }
+        return { rect: { x: R.x, y: R.y, w: R.w, h: h }, x0: R.x, y0: R.y, x1: R.x, y1: R.y + h, stops: stops };
+    }
+
+    // The vignette over R: a radial darkening from 45% of the half-diagonal
+    // out to the corners. amount 0..1 -> {cx, cy, r0, r1, rect, stops} | null
+    function vignetteSpec(amount, R) {
+        var a = num(amount, 0, 1, 0);
+        if (!R || !(a > 0)) return null;
+        var r1 = Math.hypot(R.w, R.h) / 2;
+        return { cx: R.x + R.w / 2, cy: R.y + R.h / 2, r0: r1 * 0.45, r1: r1, rect: { x: R.x, y: R.y, w: R.w, h: R.h }, stops: [[0, 0], [1, 0.7 * a]] };
     }
 
     // ---- text ----
@@ -1300,6 +1370,292 @@
         return { color: light ? TEXT_LIGHT : TEXT_DARK, shadow: (light ? wl : wd) < 4.5, contrast: light ? wl : wd };
     }
 
+    // ---- colour: HSL, tone-on-tone, tinctures, heraldry palette ----
+
+    function hexOf(rgb) {
+        return '#' + rgb.map(function (v) { var h = Math.round(clamp(v, 0, 255)).toString(16); return h.length < 2 ? '0' + h : h; }).join('');
+    }
+
+    /** '#rrggbb' -> [h 0..360, s 0..1, l 0..1] */
+    function hexToHsl(hex) {
+        var c = parseHex(hex), r = c[0] / 255, g = c[1] / 255, b = c[2] / 255;
+        var mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn, h = 0, s = 0;
+        if (d > 0) {
+            s = d / (1 - Math.abs(2 * l - 1));
+            if (mx === r) h = 60 * (((g - b) / d) % 6);
+            else if (mx === g) h = 60 * ((b - r) / d + 2);
+            else h = 60 * ((r - g) / d + 4);
+            if (h < 0) h += 360;
+        }
+        return [h, s, l];
+    }
+
+    function hslToHex(h, s, l) {
+        s = clamp(s, 0, 1); l = clamp(l, 0, 1);
+        var c = (1 - Math.abs(2 * l - 1)) * s, hp = ((h % 360) + 360) % 360 / 60, x = c * (1 - Math.abs((hp % 2) - 1)), m = l - c / 2;
+        var rgb = hp < 1 ? [c, x, 0] : hp < 2 ? [x, c, 0] : hp < 3 ? [0, c, x] : hp < 4 ? [0, x, c] : hp < 5 ? [x, 0, c] : [c, 0, x];
+        return hexOf(rgb.map(function (v) { return (v + m) * 255; }));
+    }
+
+    // Tone-on-tone: one hue, darker -> lighter, `spread` of HSL lightness
+    // apart (0.08..0.12, default 0.10), centred on the colour and kept inside
+    // 2..98%. -> [darker, lighter]
+    function toneStops(hex, spread) {
+        var sp = num(spread, 0.08, 0.12, 0.1);
+        var h = hexToHsl(hex);
+        var lo = h[2] - sp / 2, hi = h[2] + sp / 2;
+        if (lo < 0.02) { hi += 0.02 - lo; lo = 0.02; }
+        if (hi > 0.98) { lo -= hi - 0.98; hi = 0.98; }
+        return [hslToHex(h[0], h[1], lo), hslToHex(h[0], h[1], hi)];
+    }
+
+    // The heraldic tinctures, tuned for screens and for text on them. The
+    // metals (or, argent) take dark text; the colours take light text.
+    var TINCTURES = [
+        { key: 'or', label: 'Or', hint: 'gold', hex: '#c9a227', metal: true },
+        { key: 'argent', label: 'Argent', hint: 'silver', hex: '#ecebe6', metal: true },
+        { key: 'gules', label: 'Gules', hint: 'red', hex: '#9e1b1e', metal: false },
+        { key: 'azure', label: 'Azure', hint: 'blue', hex: '#1f3f7a', metal: false },
+        { key: 'vert', label: 'Vert', hint: 'green', hex: '#1e6b3a', metal: false },
+        { key: 'purpure', label: 'Purpure', hint: 'purple', hex: '#5e2d79', metal: false },
+        { key: 'sable', label: 'Sable', hint: 'black', hex: '#1b1b1b', metal: false }
+    ];
+
+    // A colour reads as a metal when it is light (relative luminance >= 0.3:
+    // or, argent and their tints); everything darker is a colour.
+    function isMetal(hex) { return luminance(hex) >= 0.3; }
+
+    function nearestTincture(hex) {
+        var c = parseHex(hex), best = TINCTURES[0], bd = Infinity;
+        TINCTURES.forEach(function (t) {
+            var q = parseHex(t.hex), d = Math.pow(c[0] - q[0], 2) + Math.pow(c[1] - q[1], 2) + Math.pow(c[2] - q[2], 2);
+            if (d < bd) { bd = d; best = t; }
+        });
+        return best;
+    }
+
+    // The rule of tincture for text on the fill: light text (argent) on a
+    // metal, or dark text (sable) on a colour, is a clash. The text colour is
+    // the one readableText picks, so a clash means a mid-tone (or a gradient
+    // that spans a metal and a colour) where neither reads cleanly. A warning,
+    // never a block. -> {clash, text, textMetal, on: [{hex, metal, name}]}
+    function tinctureClash(stops) {
+        stops = stops && stops.length ? stops : ['#14285a'];
+        var rt = readableText(stops);
+        var textMetal = rt.color === TEXT_LIGHT;
+        var on = stops.map(function (h) { return { hex: h, metal: isMetal(h), name: nearestTincture(h).label }; });
+        var bad = on.filter(function (o) { return o.metal === textMetal; });
+        return { clash: bad.length > 0, text: rt.color, textMetal: textMetal, on: on, bad: bad };
+    }
+
+    // Up to `max` (3..5) colours of a heraldry badge, most used first: RGBA
+    // in; transparent, near-transparent and near-white pixels (the ground) are
+    // ignored. Pixels are binned at 5 bits a channel; each pick is its bin's
+    // mean, and later bins within a short RGB distance of a pick fold into it.
+    // Colours under 3% of the device are dropped. -> ['#rrggbb', ...]
+    function extractPalette(data, max) {
+        max = Math.max(1, Math.min(5, max | 0 || 5));
+        var bins = {}, n = 0;
+        for (var i = 0; i + 3 < data.length; i += 4) {
+            if (data[i + 3] < 200) continue;
+            var r = data[i], g = data[i + 1], b = data[i + 2];
+            if (Math.min(r, g, b) >= 232) continue;
+            var key = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
+            var e = bins[key] || (bins[key] = { n: 0, r: 0, g: 0, b: 0 });
+            e.n++; e.r += r; e.g += g; e.b += b;
+            n++;
+        }
+        if (!n) return [];
+        var list = Object.keys(bins).map(function (k) { var e = bins[k]; return { n: e.n, c: [e.r / e.n, e.g / e.n, e.b / e.n] }; })
+            .sort(function (a, b) { return b.n - a.n; });
+        var picks = [];
+        list.forEach(function (e) {
+            for (var j = 0; j < picks.length; j++) {
+                var p = picks[j].c;
+                if (Math.hypot(p[0] - e.c[0], p[1] - e.c[1], p[2] - e.c[2]) < 56) { picks[j].n += e.n; return; }
+            }
+            picks.push({ n: e.n, c: e.c });
+        });
+        return picks.filter(function (p) { return p.n / n >= 0.03; })
+            .sort(function (a, b) { return b.n - a.n; })
+            .slice(0, max)
+            .map(function (p) { return hexOf(p.c); });
+    }
+
+    // The "fade into the photo" fill: past each edge of a band or panel that
+    // does not meet the canvas (or the border's inner edge), a gradient from
+    // the fill's colour to transparent, `len` long (default: 60% of the
+    // fill's thickness, at most 12% of the canvas's short side). The fill
+    // itself, and so every text on it, is unchanged.
+    // -> [{x, y, w, h, x0, y0, x1, y1}] (gradient from (x0,y0) opaque to (x1,y1) clear)
+    function fadeRects(f, W, H, inner, len) {
+        inner = inner || 0;
+        var tol = inner + 1;
+        var out = [];
+        var short = Math.min(W, H);
+        var lv = len > 0 ? len : Math.min(0.6 * f.h, 0.12 * short);
+        var lh = len > 0 ? len : Math.min(0.6 * f.w, 0.12 * short);
+        if (f.w >= W - 2 * tol - 1) {
+            // A full-width band: fade above and/or below.
+            if (f.y > tol) { var t = Math.min(lv, f.y - inner); out.push({ x: f.x, y: f.y - t, w: f.w, h: t, x0: 0, y0: f.y, x1: 0, y1: f.y - t }); }
+            if (f.y + f.h < H - tol) { var bt = Math.min(lv, H - inner - f.y - f.h); out.push({ x: f.x, y: f.y + f.h, w: f.w, h: bt, x0: 0, y0: f.y + f.h, x1: 0, y1: f.y + f.h + bt }); }
+        } else if (f.h >= H - 2 * tol - 1) {
+            // A full-height column: fade into the photo beside it.
+            if (f.x > tol) { var l = Math.min(lh, f.x - inner); out.push({ x: f.x - l, y: f.y, w: l, h: f.h, x0: f.x, y0: 0, x1: f.x - l, y1: 0 }); }
+            if (f.x + f.w < W - tol) { var rt = Math.min(lh, W - inner - f.x - f.w); out.push({ x: f.x + f.w, y: f.y, w: rt, h: f.h, x0: f.x + f.w, y0: 0, x1: f.x + f.w + rt, y1: 0 }); }
+        }
+        return out.filter(function (r) { return r.w > 0.5 && r.h > 0.5; });
+    }
+
+    // ---- photo fit and orientation (per size) ----
+
+    // The image's size once rotated by rot (0 | 90 | 180 | 270, clockwise).
+    function orientDims(w, h, rot) {
+        return rot === 90 || rot === 270 ? { w: h, h: w } : { w: w, h: h };
+    }
+
+    // The focal point (fractions) after a clockwise rotation, then a
+    // horizontal flip (in the rotated image).
+    function orientFocal(fx, fy, rot, flip) {
+        fx = isFinite(fx) ? clamp(fx, 0, 1) : 0.5;
+        fy = isFinite(fy) ? clamp(fy, 0, 1) : 0.5;
+        var x = fx, y = fy;
+        if (rot === 90) { x = 1 - fy; y = fx; } else if (rot === 180) { x = 1 - fx; y = 1 - fy; } else if (rot === 270) { x = fy; y = 1 - fx; }
+        if (flip) x = 1 - x;
+        return { x: x, y: y };
+    }
+
+    // The same view, mirrored: a crop of the image flipped horizontally.
+    function flipCrop(crop, imgW) {
+        return { x: clamp(imgW - crop.x - crop.w, 0, Math.max(0, imgW - crop.w)), y: crop.y, w: crop.w, h: crop.h };
+    }
+
+    // The whole image scaled to fit inside R (letterboxed), centred.
+    function fitRect(imgW, imgH, R) {
+        var k = Math.min(R.w / imgW, R.h / imgH);
+        var w = imgW * k, h = imgH * k;
+        return { x: R.x + (R.w - w) / 2, y: R.y + (R.h - h) / 2, w: w, h: h };
+    }
+
+    // The centred source rect of the image with R's shape (the blurred
+    // extension behind a fitted photo covers R with it).
+    function coverCrop(imgW, imgH, R) {
+        var s = maxCropSize(imgW, imgH, R.w, R.h);
+        return { x: (imgW - s.w) / 2, y: (imgH - s.h) / 2, w: s.w, h: s.h };
+    }
+
+    // ---- undo / redo ----
+
+    // A history of snapshots (strings, e.g. JSON of the studio's doc). After
+    // each change the caller records (before, after, key, time): a change
+    // with the same key as the last one within `window` ms (a drag, a slider,
+    // typing) folds into that step; seal() ends the fold (pointer up).
+    function createHistory(opt) {
+        opt = opt || {};
+        var limit = opt.limit > 0 ? opt.limit : 100;
+        var win = opt.window > 0 ? opt.window : 1000;
+        var undo = [], redo = [], lastKey = null, lastT = -Infinity;
+        return {
+            record: function (before, after, key, t) {
+                if (before === after) return false;
+                t = +t || 0;
+                if (key && key === lastKey && t - lastT <= win) { lastT = t; redo.length = 0; return false; }
+                undo.push(before);
+                if (undo.length > limit) undo.shift();
+                redo.length = 0;
+                lastKey = key || null;
+                lastT = t;
+                return true;
+            },
+            undo: function (current) {
+                if (!undo.length) return null;
+                redo.push(current);
+                lastKey = null;
+                return undo.pop();
+            },
+            redo: function (current) {
+                if (!redo.length) return null;
+                undo.push(current);
+                lastKey = null;
+                return redo.pop();
+            },
+            seal: function () { lastKey = null; },
+            clear: function () { undo.length = 0; redo.length = 0; lastKey = null; },
+            canUndo: function () { return undo.length > 0; },
+            canRedo: function () { return redo.length > 0; }
+        };
+    }
+
+    // ---- what a layout lost, and the words on the image ----
+
+    function squash(t) { return String(t == null ? '' : t).replace(/\s+/g, '').toLowerCase(); }
+
+    // The texts a layout was asked to set but shortened (ellipsized or cut)
+    // or left out. want: {title, subtitle, place, rank, award}.
+    // -> [{role, kind: 'shortened'|'dropped'}]
+    function layoutIssues(L, want) {
+        want = want || {};
+        var info = LAYOUT_BY_KEY[L.layout] || { fields: [] };
+        var roles = { title: 'title', subtitle: 'subtitle', place: 'place', rank: 'awardRank', award: 'award' };
+        var out = [];
+        Object.keys(roles).forEach(function (field) {
+            var text = String(want[field] || '').trim();
+            if (!text || info.fields.indexOf(field) < 0) return;
+            var role = roles[field];
+            var b = null;
+            for (var i = 0; i < L.texts.length; i++) if (L.texts[i].role === role) { b = L.texts[i]; break; }
+            if (!b || !b.lines.length) out.push({ role: field, kind: 'dropped' });
+            else if (b.cut || squash(b.lines.join(' ')) !== squash(text)) out.push({ role: field, kind: 'shortened' });
+        });
+        return out;
+    }
+
+    // The words set on the image, in reading order: title, subtitle, award
+    // rank and award, date, place, group name (rank + name), credit.
+    // full: {role: text} the whole source text for a role that is on the
+    // image (so a title shortened to fit, or caps set from "Kingdom of", is
+    // read out as written).
+    function imageWords(L, full) {
+        var by = {};
+        full = full || {};
+        (L.texts || []).forEach(function (b) {
+            if (!b.lines.length) return;
+            if (by[b.role] && full[b.role]) return;
+            var t = full[b.role] ? String(full[b.role]) : b.lines.join(' ');
+            (by[b.role] = by[b.role] || []).push(t.replace(/\s+/g, ' ').trim());
+        });
+        var one = function (r) { return (by[r] || []).join(' '); };
+        var out = [];
+        ['title', 'subtitle', 'awardRank', 'award'].forEach(function (r) { if (one(r)) out.push(one(r)); });
+        var date = [one('day'), one('mon')].filter(Boolean).join(' ');
+        if (date) out.push(date);
+        if (one('place')) out.push(one('place'));
+        var group = [one('rank'), one('name')].filter(Boolean).join(' ');
+        if (group) out.push(group);
+        if (one('credit')) out.push(one('credit'));
+        return out;
+    }
+
+    // Alt text for a post: what the photo shows (its description, else its
+    // title, cut at a word near 220 characters), a few of its tags, then the
+    // words on the image, quoted. o: {description, photoTitle, tags[], words[]}
+    function altText(o) {
+        o = o || {};
+        var base = String(o.description || '').replace(/\s+/g, ' ').trim() || String(o.photoTitle || '').replace(/\s+/g, ' ').trim();
+        if (base.length > 220) base = base.slice(0, 220).replace(/\s+\S*$/, '') + ELLIPSIS;
+        if (!base) base = 'A photo';
+        if (!/[.!?…]$/.test(base)) base += '.';
+        var parts = [base];
+        var tags = (o.tags || []).map(function (t) { return String(t && t.name != null ? t.name : t).replace(/-/g, ' ').trim(); })
+            .filter(Boolean).slice(0, 6);
+        if (tags.length) parts.push('Shows: ' + tags.join(', ') + '.');
+        var seen = {};
+        var words = (o.words || []).map(function (w) { return String(w || '').replace(/\s+/g, ' ').trim(); })
+            .filter(function (w) { var k = w.toLowerCase(); if (!w || seen[k]) return false; seen[k] = 1; return true; });
+        if (words.length) parts.push('Text on the image: ' + words.map(function (w) { return '“' + w + '”'; }).join(', ') + '.');
+        return parts.join(' ');
+    }
+
     // ---- credit ----
 
     function creditRequired(photo) {
@@ -1449,6 +1805,29 @@
         panCrop: panCrop,
         zoomCrop: zoomCrop,
         applyLook: applyLook,
+        lookIsNeutral: lookIsNeutral,
+        scrimSpec: scrimSpec,
+        vignetteSpec: vignetteSpec,
+        duotoneDark: duotoneDark,
+        DUO_LIGHT: DUO_LIGHT,
+        hexToHsl: hexToHsl,
+        hslToHex: hslToHex,
+        toneStops: toneStops,
+        TINCTURES: TINCTURES,
+        isMetal: isMetal,
+        nearestTincture: nearestTincture,
+        tinctureClash: tinctureClash,
+        extractPalette: extractPalette,
+        fadeRects: fadeRects,
+        orientDims: orientDims,
+        orientFocal: orientFocal,
+        flipCrop: flipCrop,
+        fitRect: fitRect,
+        coverCrop: coverCrop,
+        createHistory: createHistory,
+        layoutIssues: layoutIssues,
+        imageWords: imageWords,
+        altText: altText,
         fitText: fitText,
         fitBox: fitBox,
         LAYOUTS: LAYOUTS,

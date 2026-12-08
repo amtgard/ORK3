@@ -5,7 +5,10 @@
  * tap the banner title to type over it, tap the badge to move it. Each size
  * keeps its own crop. The preview draws the display rendition; exports draw
  * the master (fetched on the first export) through the same render code, so
- * the downloaded JPEG matches what was on screen.
+ * the downloaded JPEG matches what was on screen. The preview strip under the
+ * canvas draws every size of the group through that code too. Every edit is
+ * in S.doc; undo/redo snapshots it after each change (drags, sliders and
+ * typing fold into one step).
  *
  * Reads window.ImpConfig {uir, csrf, scope, scopeName, photo, badge, phoenix,
  * events, eventId, fontsUrl, uploadUrl, studioUrl}. Needs ImpCore and ImpApi.
@@ -30,7 +33,9 @@
         for (var i = 0; i < Core.SIZE_GROUPS.length; i++) if (Core.SIZE_GROUPS[i].key === g) return Core.SIZE_GROUPS[i].label;
         return g;
     }
-    var LOOKS = { none: 'Original', sepia: 'Sepia', bw: 'Black & white', tint: 'Tint' };
+    var LOOKS = { none: 'Original', sepia: 'Sepia', bw: 'Black & white', tint: 'Tint', duotone: 'Duotone' };
+    var FILL_MODES = { solid: 'Solid', tone: 'Tone on tone', fade: 'Fade into photo', custom: 'Two colors' };
+    var FITS = { fill: 'Fill', blur: 'Whole, blurred', solid: 'Whole, color' };
     // The union of the Scrollery's hands and signature hands
     // (system/lib/ork3/data/scroll-recipes.php) and the player-profile name
     // fonts (Playernew_index.tpl), plus the page's Open Sans.
@@ -138,7 +143,20 @@
         dl: $('imp-dl'),
         dlAll: $('imp-dl-all'),
         share: $('imp-share'),
-        creditCtl: $('imp-credit-ctl')
+        shareNow: $('imp-share-now'),
+        creditCtl: $('imp-credit-ctl'),
+        stageBar: $('imp-stage-bar'),
+        undo: $('imp-undo'),
+        redo: $('imp-redo'),
+        resetAll: $('imp-reset-all'),
+        sizes: $('imp-sizes'),
+        sizesRow: $('imp-sizes-row'),
+        alt: $('imp-alt'),
+        altCopy: $('imp-alt-copy'),
+        altAuto: $('imp-alt-auto'),
+        captionCredit: $('imp-caption-credit'),
+        captionAlt: $('imp-caption-alt'),
+        captionAltCopy: $('imp-caption-alt-copy')
     };
     var ctx = canvas.getContext('2d');
 
@@ -146,14 +164,14 @@
 
     // Runtime state (images, busy flags) lives on S; everything the user
     // edits lives in S.doc, plain JSON-safe data, so it can be snapshotted
-    // and restored whole (docSnapshot / docRestore: the hook for undo/redo).
+    // and restored whole (checkpoint / docRestore: undo and redo).
     var S = {
         photo: null,           // {PhotoId, Title, Credit, CreditRequired, FocalX, FocalY, Width, Height, Status}
         display: null,         // HTMLImageElement (display rendition)
         looked: null,          // canvas: display with the look applied (preview source)
         master: null,          // ImageBitmap|HTMLImageElement, loaded on the first export
         masterFor: 0,          // photo id the master belongs to
-        badge: null,           // {img, opaque, flat}
+        badge: null,           // {img, opaque, flat, palette}
         editing: false,
         busy: false,
         lastLayout: null,      // the last frameLayout result drawn in the preview
@@ -163,7 +181,9 @@
         return {
             size: 'ig_square',
             crops: {},             // size key -> crop in master pixels
-            look: { kind: 'none', tint: '#3a6db5', strength: 1, brightness: 0, contrast: 0 },
+            // scrim: auto (bottom on No frame and Badge watermark) | off | bottom | top | full
+            look: { kind: 'none', tint: '#3a6db5', strength: 1, brightness: 0, contrast: 0, saturation: 0, warmth: 0, vignette: 0, scrim: 'auto', scrimAmount: 0.45 },
+            fits: {},              // size key -> {mode: fill|blur|solid, flip, rot}; crops follow the orientation
             layouts: {},           // size key -> the layout chosen on that size
             lastLayout: 'lower_third',
             sides: {},             // layout -> 'left'|'right' once moved; until then automatic
@@ -172,19 +192,81 @@
             band: 'M',
             border: { style: 'none', color: 'banner' },
             font: 'open-sans',
-            fill: { mode: 'solid', c1: NAVY, c2: '#3a6db5', dir: 'across' },
+            fill: { mode: 'solid', c1: NAVY, c2: '#3a6db5', dir: 'across' },   // mode: solid | tone | fade | custom
             credit: true,
             title: '',
             titleTouched: false,
-            fields: { subtitle: '', place: '', date: '', rank: '', award: '' }
+            fields: { subtitle: '', place: '', date: '', rank: '', award: '' },
+            alt: ''                // the alt text as edited; '' = written from the post
         };
     }
-    function docSnapshot() { return JSON.parse(JSON.stringify(S.doc)); }
-    function docRestore(d) {
-        S.doc = JSON.parse(JSON.stringify(d));
+
+    // ---- undo / redo (ImpCore.createHistory over JSON snapshots of S.doc) ----
+
+    // draw() calls checkpoint(): a doc that differs from the last snapshot is
+    // one step. Handlers that fire continuously (drags, sliders, typing) mark
+    // a key first, so the burst folds into one step; pointer up seals it.
+    var hist = Core.createHistory({ limit: 100, window: 900 });
+    var histJSON = null;
+    var histKey = null;
+    function mark(key) { histKey = key; }
+    function checkpoint() {
+        if (S.editing) return;   // the title editor is one step, taken when it closes
+        var j = JSON.stringify(S.doc);
+        if (histJSON !== null && j !== histJSON) {
+            hist.record(histJSON, j, histKey, Date.now());
+            invalidateShare();
+        }
+        histJSON = j;
+        histKey = null;
+        syncHistoryButtons();
+    }
+    function historyBaseline() {
+        hist.clear();
+        histJSON = JSON.stringify(S.doc);
+        histKey = null;
+        syncHistoryButtons();
+    }
+    function syncHistoryButtons() {
+        if (els.undo) els.undo.disabled = !S.photo || !hist.canUndo();
+        if (els.redo) els.redo.disabled = !S.photo || !hist.canRedo();
+        if (els.resetAll) els.resetAll.disabled = !S.photo;
+    }
+    function docRestore(json, msg) {
+        histJSON = json;
+        S.doc = JSON.parse(json);
         syncControls();
         rebuildLooked();
         if (S.photo) { fitCanvas(); draw(); }
+        loadFont(S.doc.font).then(function () { if (S.photo) draw(); });
+        say(msg);
+    }
+    function undo() {
+        if (!S.photo) return;
+        if (S.editing) closeEditor(true);
+        checkpoint();
+        var prev = hist.undo(histJSON);
+        if (prev !== null) docRestore(prev, 'Undone.');
+    }
+    function redo() {
+        if (!S.photo) return;
+        if (S.editing) closeEditor(true);
+        checkpoint();
+        var next = hist.redo(histJSON);
+        if (next !== null) docRestore(next, 'Redone.');
+    }
+    function resetAll() {
+        if (!S.photo) return;
+        if (S.editing) closeEditor(true);
+        var d = newDoc();
+        d.size = S.doc.size;
+        d.title = S.photo.Title;
+        S.doc = d;
+        syncControls();
+        rebuildLooked();
+        fitCanvas();
+        draw();
+        say('Every size is back to the defaults. Undo brings your changes back.');
     }
 
     function size() { return Core.SIZES[S.doc.size]; }
@@ -337,7 +419,32 @@
             var opaque = isOpaque(img);
             var keyed = opaque ? keyWhiteGround(img) : null;
             S.badge = keyed ? { img: keyed, opaque: false } : { img: img, opaque: opaque };
+            badgeColors(S.badge);
+            renderHeraldry();
         }, function () { S.badge = null; });
+    }
+
+    // The badge's own colours (the "From your heraldry" swatches) and whether
+    // it is flat art (the default soft shadow). The badge is same-origin
+    // (root-relative), so reading its pixels never taints a canvas; if a
+    // browser refuses anyway, the swatches are just left out.
+    function badgeColors(b) {
+        b.palette = [];
+        b.flat = false;
+        try {
+            var src = b.img, w = src.naturalWidth || src.width, h = src.naturalHeight || src.height;
+            var k = Math.min(1, 96 / Math.max(w, h));
+            var c = document.createElement('canvas');
+            c.width = Math.max(1, Math.round(w * k));
+            c.height = Math.max(1, Math.round(h * k));
+            var x = c.getContext('2d', { willReadFrequently: true });
+            x.drawImage(src, 0, 0, c.width, c.height);
+            var d = x.getImageData(0, 0, c.width, c.height).data;
+            b.palette = Core.extractPalette(d, 5);
+            b.flat = Core.isFlatArt(d);
+        } catch (e) {
+            b.palette = [];
+        }
     }
 
     // Root-relative, like the badge: a www/apex, http(s) or proxy origin
@@ -353,23 +460,81 @@
 
     // ---- looks ----
 
-    function lookIsNeutral(l) {
-        return (l.kind === 'none' || !(l.strength > 0)) && !l.brightness && !l.contrast;
+    // The look as ImpCore applies it: the duotone's dark end is the banner colour.
+    function lookFor() {
+        var l = S.doc.look;
+        return {
+            kind: l.kind, tint: l.tint, strength: l.strength, brightness: l.brightness, contrast: l.contrast,
+            saturation: l.saturation || 0, warmth: l.warmth || 0, dark: hexOk(S.doc.fill.c1, NAVY)
+        };
     }
 
     function rebuildLooked() {
+        orientCache = [];
         if (!S.display) { S.looked = null; return; }
         var w = S.display.naturalWidth, h = S.display.naturalHeight;
         var c = S.looked && S.looked.width === w && S.looked.height === h ? S.looked : document.createElement('canvas');
         c.width = w; c.height = h;
         var x = c.getContext('2d', { willReadFrequently: true });
         x.drawImage(S.display, 0, 0);
-        if (!lookIsNeutral(S.doc.look)) {
+        var lk = lookFor();
+        if (!Core.lookIsNeutral(lk)) {
             var data = x.getImageData(0, 0, w, h);
-            Core.applyLook(data.data, S.doc.look);
+            Core.applyLook(data.data, lk);
             x.putImageData(data, 0, 0);
         }
         S.looked = c;
+    }
+
+    // ---- photo fit and orientation (per size) ----
+
+    function fitFor(key) {
+        var f = S.doc.fits[key] || {};
+        return {
+            mode: f.mode === 'blur' || f.mode === 'solid' ? f.mode : 'fill',
+            flip: !!f.flip,
+            rot: f.rot === 90 || f.rot === 180 || f.rot === 270 ? f.rot : 0
+        };
+    }
+    function setFit(key, patch) {
+        var f = fitFor(key);
+        Object.keys(patch).forEach(function (k) { f[k] = patch[k]; });
+        S.doc.fits[key] = f;
+    }
+    // The photo as this size sees it: rotated and flipped. {w, h, fx, fy}
+    function od(key) {
+        var f = fitFor(key);
+        var d = Core.orientDims(S.photo.Width, S.photo.Height, f.rot);
+        var p = Core.orientFocal(S.photo.FocalX, S.photo.FocalY, f.rot, f.flip);
+        return { w: d.w, h: d.h, fx: p.x, fy: p.y };
+    }
+    // A source (the looked display canvas or the master) turned and flipped
+    // for a size; cached per source and orientation.
+    var orientCache = [];
+    function orientedSrc(src, f) {
+        if (!f.rot && !f.flip) return src;
+        for (var i = 0; i < orientCache.length; i++) {
+            var e = orientCache[i];
+            if (e.src === src && e.rot === f.rot && e.flip === f.flip) return e.canvas;
+        }
+        var w = src.naturalWidth || src.width, h = src.naturalHeight || src.height;
+        var d = Core.orientDims(w, h, f.rot);
+        var c = document.createElement('canvas');
+        c.width = d.w; c.height = d.h;
+        var x = c.getContext('2d');
+        if (f.flip) { x.translate(d.w, 0); x.scale(-1, 1); }
+        if (f.rot === 90) { x.translate(d.w, 0); x.rotate(Math.PI / 2); } else if (f.rot === 180) { x.translate(d.w, d.h); x.rotate(Math.PI); } else if (f.rot === 270) { x.translate(0, d.h); x.rotate(-Math.PI / 2); }
+        x.drawImage(src, 0, 0);
+        orientCache.push({ src: src, rot: f.rot, flip: f.flip, canvas: c });
+        if (orientCache.length > 6) orientCache.shift();
+        return c;
+    }
+    // The legibility scrim: Auto puts it at the bottom on the frameless layouts.
+    function scrimMode(key) {
+        var v = S.doc.look.scrim;
+        if (v === 'off' || v === 'bottom' || v === 'top' || v === 'full') return v;
+        var lay = layoutFor(key);
+        return lay === 'none' || lay === 'watermark' ? 'bottom' : 'off';
     }
 
     // ---- layout (output pixels; the same for preview and export) ----
@@ -419,7 +584,9 @@
     function sideFor(lay, key) {
         var s = S.doc.sides[lay];
         if (s === 'left' || s === 'right') return s;
-        return S.photo ? Core.autoSide(cropFor(key), S.photo.FocalX, S.photo.Width) : 'left';
+        if (!S.photo) return 'left';
+        var o = od(key);
+        return Core.autoSide(cropFor(key), o.fx, o.w);
     }
 
     function wordmark() {
@@ -458,9 +625,20 @@
         }, measureWith(c));
     }
 
+    // The banner fill's colour stops: solid and fade are one colour (fade
+    // only feathers past the fill's edge), tone-on-tone two shades of it,
+    // two colours the custom pair.
     function fillStops() {
-        var f = S.doc.fill;
-        return f.mode === 'gradient' ? [hexOk(f.c1, NAVY), hexOk(f.c2, NAVY)] : [hexOk(f.c1, NAVY)];
+        var f = S.doc.fill, c1 = hexOk(f.c1, NAVY);
+        if (f.mode === 'tone') return Core.toneStops(c1);
+        if (f.mode === 'custom' || f.mode === 'gradient') return [c1, hexOk(f.c2, NAVY)];
+        return [c1];
+    }
+    function fillCss() {
+        var f = S.doc.fill, st = fillStops();
+        if (f.mode === 'tone') return 'linear-gradient(180deg, ' + st[1] + ', ' + st[0] + ')';
+        if (st.length > 1) return 'linear-gradient(' + (f.dir === 'diagonal' ? '135deg' : '90deg') + ', ' + st[0] + ', ' + st[1] + ')';
+        return st[0];
     }
 
     // ---- drawing ----
@@ -468,17 +646,29 @@
     // The banner colour over a rect (band, panel, plate or the crest card's tint).
     function fillFor(c, r) {
         var f = S.doc.fill;
-        if (f.mode !== 'gradient') return hexOk(f.c1, NAVY);
+        var st = fillStops();
+        if (st.length < 2) return st[0];
         var g;
+        if (f.mode === 'tone') {
+            // Lighter at the top, a shade darker at the foot.
+            g = c.createLinearGradient(0, r.y, 0, r.y + r.h);
+            g.addColorStop(0, st[1]);
+            g.addColorStop(1, st[0]);
+            return g;
+        }
         if (f.dir === 'diagonal') {
             var t = (r.w + r.h) / 2;
             g = c.createLinearGradient(r.x, r.y, r.x + t, r.y + t);
         } else {
             g = c.createLinearGradient(r.x, 0, r.x + r.w, 0);
         }
-        g.addColorStop(0, hexOk(f.c1, NAVY));
-        g.addColorStop(1, hexOk(f.c2, NAVY));
+        g.addColorStop(0, st[0]);
+        g.addColorStop(1, st[1]);
         return g;
+    }
+    function rgba(hex, a) {
+        var n = parseInt(hexOk(hex, NAVY).slice(1), 16);
+        return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
     }
 
     function roundRect(c, x, y, w, h, r) {
@@ -495,16 +685,12 @@
     // size crop's scale and centred on it. The crest card draws it soft: small,
     // then scaled back up. src: the preview's display canvas or the master;
     // scale: source pixels per photo pixel.
+    // Fit modes (per size): Fill draws the crop; the whole-photo fits draw
+    // the entire (oriented) photo letterboxed in the region, over a soft
+    // blur of it (blur) or the banner colour (solid, painted under it by
+    // paintSolid after the look). The crop is left as it was.
     var blurCanvas = null;
-    function drawPhoto(c, key, L, src, scale) {
-        var R = L.photo;
-        var sc = Core.regionCrop(cropFor(key), L.W, L.H, R, { x: S.photo.FocalX * S.photo.Width, y: S.photo.FocalY * S.photo.Height });
-        c.imageSmoothingEnabled = true;
-        c.imageSmoothingQuality = 'high';
-        if (!L.blur) {
-            c.drawImage(src, sc.x * scale, sc.y * scale, sc.w * scale, sc.h * scale, R.x, R.y, R.w, R.h);
-            return;
-        }
+    function softDraw(c, src, sc, scale, R) {
         var tw = Math.max(8, Math.round(R.w / 28)), th = Math.max(8, Math.round(R.h / 28));
         if (!blurCanvas) blurCanvas = document.createElement('canvas');
         blurCanvas.width = tw * 4; blurCanvas.height = th * 4;
@@ -513,6 +699,78 @@
         b.drawImage(src, sc.x * scale, sc.y * scale, sc.w * scale, sc.h * scale, 0, 0, tw, th);
         b.drawImage(blurCanvas, 0, 0, tw, th, 0, 0, tw * 4, th * 4);
         c.drawImage(blurCanvas, 0, 0, tw * 4, th * 4, R.x, R.y, R.w, R.h);
+    }
+    function drawPhoto(c, key, L, src, scale) {
+        var R = L.photo, f = fitFor(key), o = od(key);
+        var s = orientedSrc(src, f);
+        c.imageSmoothingEnabled = true;
+        c.imageSmoothingQuality = 'high';
+        if (L.blur || f.mode === 'fill') {
+            var sc = Core.regionCrop(cropFor(key), L.W, L.H, R, { x: o.fx * o.w, y: o.fy * o.h });
+            if (L.blur) softDraw(c, s, sc, scale, R);
+            else c.drawImage(s, sc.x * scale, sc.y * scale, sc.w * scale, sc.h * scale, R.x, R.y, R.w, R.h);
+            return;
+        }
+        if (f.mode === 'blur') {
+            softDraw(c, s, Core.coverCrop(o.w, o.h, R), scale, R);
+            c.save();
+            c.fillStyle = 'rgba(0,0,0,0.18)';
+            c.fillRect(R.x, R.y, R.w, R.h);
+            c.restore();
+        }
+        var P = Core.fitRect(o.w, o.h, R);
+        c.drawImage(s, 0, 0, o.w * scale, o.h * scale, P.x, P.y, P.w, P.h);
+    }
+    function paintSolid(c, key, L) {
+        if (L.blur || fitFor(key).mode !== 'solid') return;
+        var R = L.photo;
+        c.save();
+        c.globalCompositeOperation = 'destination-over';
+        c.fillStyle = fillFor(c, R);
+        c.fillRect(R.x, R.y, R.w, R.h);
+        c.restore();
+    }
+    // The vignette and the legibility scrim, over the photo region, under the frame.
+    function gradStops(g, stops) {
+        stops.forEach(function (st) { g.addColorStop(st[0], 'rgba(0,0,0,' + st[1] + ')'); });
+        return g;
+    }
+    function drawOverlays(c, key, L) {
+        var R = L.photo, lk = S.doc.look;
+        var v = Core.vignetteSpec(lk.vignette, R);
+        if (v) {
+            c.save();
+            c.fillStyle = gradStops(c.createRadialGradient(v.cx, v.cy, v.r0, v.cx, v.cy, v.r1), v.stops);
+            c.fillRect(v.rect.x, v.rect.y, v.rect.w, v.rect.h);
+            c.restore();
+        }
+        var sp = Core.scrimSpec(scrimMode(key), lk.scrimAmount, R);
+        if (sp) {
+            c.save();
+            c.fillStyle = gradStops(c.createLinearGradient(sp.x0, sp.y0, sp.x1, sp.y1), sp.stops);
+            c.fillRect(sp.rect.x, sp.rect.y, sp.rect.w, sp.rect.h);
+            c.restore();
+        }
+    }
+
+    // One path for the preview, the size strip and every export: the photo,
+    // the look (export only: the preview's source is already looked), the
+    // solid fit's colour, the vignette and scrim, the frame, then (preview
+    // only) the guides. Returns the layout.
+    function paint(c, key, k, src, scale, mode) {
+        var L = layout(c, key);
+        drawPhoto(c, key, L, src, scale);
+        var lk = lookFor();
+        if (mode === 'export' && !Core.lookIsNeutral(lk)) {
+            var data = c.getImageData(0, 0, L.W, L.H);
+            Core.applyLook(data.data, lk);
+            c.putImageData(data, 0, 0);
+        }
+        paintSolid(c, key, L);
+        drawOverlays(c, key, L);
+        drawFrame(c, L, k, mode === 'preview');
+        if (mode === 'preview') drawGuides(c, key, k);
+        return L;
     }
 
     // Text colour by what it sits on: the banner colour (white or near-black,
@@ -667,6 +925,23 @@
     // Draws the frame over a photo already on the canvas: fills, the award
     // card's rule, the border, the date tile, the text, then the badge.
     function drawFrame(c, L, k, preview) {
+        // Fade into the photo: the band or panel feathers out past its edges.
+        if (S.doc.fill.mode === 'fade') {
+            var c1 = hexOk(S.doc.fill.c1, NAVY), inner = L.border && !L.border.circle ? L.border.inner : 0;
+            L.fills.forEach(function (f) {
+                if (f.kind !== 'band' && f.kind !== 'panel') return;
+                Core.fadeRects(f, L.W, L.H, inner).forEach(function (r) {
+                    var g = c.createLinearGradient(r.x0, r.y0, r.x1, r.y1);
+                    g.addColorStop(0, rgba(c1, 1));
+                    g.addColorStop(0.45, rgba(c1, 0.55));
+                    g.addColorStop(1, rgba(c1, 0));
+                    c.save();
+                    c.fillStyle = g;
+                    c.fillRect(r.x, r.y, r.w, r.h);
+                    c.restore();
+                });
+            });
+        }
         L.fills.forEach(function (f) {
             c.save();
             if (f.kind === 'tint') c.globalAlpha = f.alpha;
@@ -762,12 +1037,13 @@
     var view = { cssW: 0, cssH: 0, k: 1 };
     var rafId = 0;
 
+    // A size's crop (in its oriented photo): stored once panned or zoomed,
+    // else the largest crop centred on the focal point (not stored, so
+    // looking at a size is never an undo step).
     function cropFor(key) {
-        if (!S.doc.crops[key]) {
-            var z = Core.SIZES[key];
-            S.doc.crops[key] = Core.initialCrop(S.photo.Width, S.photo.Height, z.w, z.h, S.photo.FocalX, S.photo.FocalY);
-        }
-        return S.doc.crops[key];
+        if (S.doc.crops[key]) return S.doc.crops[key];
+        var z = Core.SIZES[key], o = od(key);
+        return Core.initialCrop(o.w, o.h, z.w, z.h, o.fx, o.fy);
     }
 
     function fitCanvas() {
@@ -801,19 +1077,20 @@
     function draw() {
         rafId = 0;
         if (!S.photo || !S.display) return;
+        checkpoint();
         var z = size();
         var r = S.display.naturalWidth / S.photo.Width;
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         ctx.setTransform(view.k, 0, 0, view.k, 0, 0);
-        var L = layout(ctx, S.doc.size);
-        drawPhoto(ctx, S.doc.size, L, S.looked || S.display, r);
-        drawFrame(ctx, L, view.k, true);
-        drawGuides(ctx, S.doc.size, view.k);
+        var L = paint(ctx, S.doc.size, view.k, S.looked || S.display, r, 'preview');
         S.lastLayout = L;
         canvas.setAttribute('aria-label', 'Post preview, ' + z.label + ': ' + (S.doc.title || S.photo.Title || 'untitled')
             + (L.credit ? '. ' + L.credit.lines.join(' ') : ''));
         if (S.editing) placeEditor();
+        syncPhotoControls();
+        syncAlt();
+        scheduleSizes();
     }
 
     function redraw() { if (!rafId) rafId = window.requestAnimationFrame(draw); }
@@ -821,6 +1098,7 @@
     var lookTimer = 0;
     function lookChanged() {
         updateToolValues();
+        invalidateShare();
         if (lookTimer) return;
         lookTimer = window.requestAnimationFrame(function () {
             lookTimer = 0;
@@ -852,18 +1130,30 @@
         return null;
     }
 
+    // The whole-photo fits show all of it: nothing to move.
+    var fitNoted = 0;
+    function canMove() {
+        if (fitFor(S.doc.size).mode === 'fill') return true;
+        if (Date.now() - fitNoted > 4000) say('This size shows the whole photo. Choose Fill under Photo to move or zoom it.');
+        fitNoted = Date.now();
+        return false;
+    }
     function panBy(dxCss, dyCss) {
-        var crop = cropFor(S.doc.size);
-        S.doc.crops[S.doc.size] = Core.panCrop(crop, -dxCss * crop.w / view.cssW, -dyCss * crop.h / view.cssH, S.photo.Width, S.photo.Height);
+        if (!canMove()) return;
+        var crop = cropFor(S.doc.size), o = od(S.doc.size);
+        S.doc.crops[S.doc.size] = Core.panCrop(crop, -dxCss * crop.w / view.cssW, -dyCss * crop.h / view.cssH, o.w, o.h);
+        mark('crop:' + S.doc.size);
         redraw();
     }
     function zoomAt(factor, clientX, clientY) {
-        var crop = cropFor(S.doc.size);
+        if (!canMove()) return;
+        var crop = cropFor(S.doc.size), o = od(S.doc.size);
         var z = size();
         var rect = canvas.getBoundingClientRect();
         var fx = clientX == null ? 0.5 : clamp((clientX - rect.left) / rect.width, 0, 1);
         var fy = clientY == null ? 0.5 : clamp((clientY - rect.top) / rect.height, 0, 1);
-        S.doc.crops[S.doc.size] = Core.zoomCrop(crop, factor, crop.x + fx * crop.w, crop.y + fy * crop.h, S.photo.Width, S.photo.Height, z.w, z.h);
+        S.doc.crops[S.doc.size] = Core.zoomCrop(crop, factor, crop.x + fx * crop.w, crop.y + fy * crop.h, o.w, o.h, z.w, z.h);
+        mark('crop:' + S.doc.size);
         redraw();
     }
 
@@ -914,6 +1204,7 @@
         if (!Object.keys(pointers).length) {
             gesture = null;
             canvas.classList.remove('is-dragging');
+            hist.seal();   // the next drag is its own step
             if (g && g.kind === 'pan' && !g.moved && ev.type === 'pointerup' && Date.now() - g.t < 600) {
                 var h = hit(toOutput(ev));
                 if (h === 'badge') flipBadge();
@@ -1069,7 +1360,7 @@
 
     // ---- toolbar ----
 
-    var tools = ['size', 'layout', 'shield', 'look', 'font', 'color', 'border', 'event'];
+    var tools = ['size', 'layout', 'photo', 'shield', 'look', 'font', 'color', 'border', 'alt', 'event'];
     var openTool = null;
 
     function pop(name) { return $('imp-p-' + name); }
@@ -1082,6 +1373,7 @@
         var p = pop(name), b = toolBtn(name);
         if (p) p.hidden = true;
         if (b) b.setAttribute('aria-expanded', 'false');
+        toolRowHint();
         if (returnFocus && b) b.focus();
     }
 
@@ -1091,6 +1383,7 @@
         if (!p || !b) return;
         openTool = name;
         p.hidden = false;
+        toolRowHint();
         b.setAttribute('aria-expanded', 'true');
         // In the sidebar the section opens in place under its row. Scroll the
         // sidebar's tool list to show as much of it as fits, never hiding the row.
@@ -1136,24 +1429,29 @@
     function setToolsEnabled(on) {
         tools.forEach(function (name) { var b = toolBtn(name); if (b) b.disabled = !on; });
         [els.dl, els.dlAll, els.share].forEach(function (b) { if (b) b.disabled = !on || S.busy; });
+        if (els.stageBar) els.stageBar.hidden = !on;
+        syncHistoryButtons();
     }
 
     function updateToolValues() {
         var z = size();
         $('imp-v-size').textContent = z.label;
-        $('imp-v-look').textContent = LOOKS[S.doc.look.kind] + (S.doc.look.brightness || S.doc.look.contrast ? ', adjusted' : '');
+        var lk = S.doc.look;
+        $('imp-v-look').textContent = (LOOKS[lk.kind] || LOOKS.none) + (lk.brightness || lk.contrast || lk.saturation || lk.warmth || lk.vignette ? ', adjusted' : '');
+        var ft = fitFor(S.doc.size);
+        $('imp-v-photo').textContent = FITS[ft.mode] + (ft.flip ? ', flipped' : '') + (ft.rot ? ', ' + ft.rot + '\u00b0' : '');
+        $('imp-v-alt').textContent = S.doc.alt ? 'Edited' : 'Auto';
         $('imp-v-layout').textContent = layoutInfo(curLayout()).label;
         var sh = S.doc.shield;
         $('imp-v-shield').textContent = SH_SIZES[sh.size] + (layoutInfo(curLayout()).band ? ', ' + SH_PLACES[sh.placement] : '');
         $('imp-v-border').textContent = BORDERS[S.doc.border.style];
         $('imp-v-font').textContent = fontByKey(S.doc.font).label;
-        $('imp-v-color').textContent = S.doc.fill.mode === 'gradient' ? 'Gradient' : 'Solid';
+        $('imp-v-color').textContent = FILL_MODES[S.doc.fill.mode] || 'Solid';
         var g = groupOf(S.doc.size), n = SIZE_KEYS.filter(function (k) { return groupOf(k) === g; }).length;
         $('imp-dl-all-hint').textContent = n > 1 ? 'Zips the ' + n + ' ' + groupLabel(g).toLowerCase() + ' sizes.' : 'Zips the ' + groupLabel(g).toLowerCase().replace(/s$/, '') + '.';
-        var sw = $('imp-v-swatch');
-        sw.style.background = S.doc.fill.mode === 'gradient'
-            ? 'linear-gradient(' + (S.doc.fill.dir === 'diagonal' ? '135deg' : '90deg') + ', ' + S.doc.fill.c1 + ', ' + S.doc.fill.c2 + ')'
-            : S.doc.fill.c1;
+        $('imp-v-swatch').style.background = fillCss();
+        syncTinctureWarn();
+        syncSwatchPressed();
     }
 
     // Size: grouped; each size restores its own crop and frame.
@@ -1179,54 +1477,85 @@
         }).join('');
         list.addEventListener('change', function (ev) {
             if (ev.target.name !== 'imp-size') return;
-            S.doc.size = ev.target.value;
-            syncLayoutControls();
-            updateToolValues();
-            fitCanvas();
-            draw();
+            switchSize(ev.target.value);
         });
     })();
 
     caretUpdates.push(moreCaret($('imp-size-list')));
 
-    // Look
+    // Look: the photo's treatment (kind + strength), the scrim and vignette
+    // (overlays, no pixel rebuild), and the warmth, saturation, brightness
+    // and contrast adjustments.
+    var LOOK_SLIDERS = {
+        'imp-strength': { key: 'strength', k: 100, out: 'imp-strength-out', fmt: function (v) { return v + '%'; }, rebuild: true },
+        'imp-scrim-amt': { key: 'scrimAmount', k: 100, out: 'imp-scrim-out', fmt: function (v) { return v + '%'; } },
+        'imp-vignette': { key: 'vignette', k: 100, out: 'imp-vignette-out', fmt: function (v) { return v + '%'; } },
+        'imp-warmth': { key: 'warmth', k: 100, out: 'imp-warmth-out', rebuild: true },
+        'imp-sat': { key: 'saturation', k: 100, out: 'imp-sat-out', rebuild: true },
+        'imp-bright': { key: 'brightness', k: 100, out: 'imp-bright-out', rebuild: true },
+        'imp-contrast': { key: 'contrast', k: 100, out: 'imp-contrast-out', rebuild: true }
+    };
+    function signed(v) { return (v > 0 ? '+' : '') + v; }
+    function syncLookControls() {
+        var l = S.doc.look, p = pop('look');
+        var r = p.querySelector('input[name="imp-look"][value="' + l.kind + '"]');
+        if (r) r.checked = true;
+        r = p.querySelector('input[name="imp-scrim"][value="' + (l.scrim || 'auto') + '"]');
+        if (r) r.checked = true;
+        $('imp-tint').value = hexOk(l.tint, '#3a6db5');
+        Object.keys(LOOK_SLIDERS).forEach(function (id) {
+            var d = LOOK_SLIDERS[id], el = $(id);
+            if (!el) return;
+            var v = Math.round((+l[d.key] || 0) * d.k);
+            if (document.activeElement !== el) el.value = v;
+            $(d.out).textContent = (d.fmt || signed)(+el.value);
+        });
+        show($('imp-tint-row'), l.kind === 'tint');
+        show($('imp-duo-hint'), l.kind === 'duotone');
+        show($('imp-strength-row'), l.kind !== 'none');
+        show($('imp-scrim-row'), scrimMode(S.doc.size) !== 'off');
+    }
     (function () {
-        var tint = $('imp-tint'), strength = $('imp-strength'), bright = $('imp-bright'), contrast = $('imp-contrast');
-        function outputs() {
-            $('imp-strength-out').textContent = strength.value + '%';
-            $('imp-bright-out').textContent = (bright.value > 0 ? '+' : '') + bright.value;
-            $('imp-contrast-out').textContent = (contrast.value > 0 ? '+' : '') + contrast.value;
-            show($('imp-tint-row'), S.doc.look.kind === 'tint');
-            show($('imp-strength-row'), S.doc.look.kind !== 'none');
-        }
-        pop('look').addEventListener('change', function (ev) {
-            if (ev.target.name === 'imp-look') {
-                S.doc.look.kind = ev.target.value;
+        var p = pop('look');
+        p.addEventListener('change', function (ev) {
+            var t = ev.target;
+            if (t.name === 'imp-look') {
+                S.doc.look.kind = t.value;
                 // One click gives the full look; the slider softens it.
                 S.doc.look.strength = 1;
-                strength.value = 100;
+                syncLookControls();
+                lookChanged();
+            } else if (t.name === 'imp-scrim') {
+                S.doc.look.scrim = t.value;
+                syncLookControls();
+                updateToolValues();
+                draw();
             }
-            outputs();
-            lookChanged();
         });
-        pop('look').addEventListener('input', function (ev) {
-            if (ev.target === tint) S.doc.look.tint = hexOk(tint.value, NAVY);
-            else if (ev.target === strength) S.doc.look.strength = strength.value / 100;
-            else if (ev.target === bright) S.doc.look.brightness = bright.value / 100;
-            else if (ev.target === contrast) S.doc.look.contrast = contrast.value / 100;
-            else return;
-            outputs();
-            lookChanged();
+        p.addEventListener('input', function (ev) {
+            var t = ev.target, d = LOOK_SLIDERS[t.id];
+            if (t.id === 'imp-tint') {
+                S.doc.look.tint = hexOk(t.value, NAVY);
+                mark('look:tint');
+                lookChanged();
+                return;
+            }
+            if (!d) return;
+            S.doc.look[d.key] = t.value / d.k;
+            $(d.out).textContent = (d.fmt || signed)(+t.value);
+            mark('look:' + d.key);
+            if (d.rebuild) lookChanged(); else { updateToolValues(); redraw(); }
         });
+        // A slider let go is the end of its step.
+        p.addEventListener('change', function (ev) { if (LOOK_SLIDERS[ev.target.id]) hist.seal(); });
         $('imp-look-reset').addEventListener('click', function () {
-            S.doc.look = { kind: 'none', tint: hexOk(tint.value, NAVY), strength: 1, brightness: 0, contrast: 0 };
-            strength.value = 100; bright.value = 0; contrast.value = 0;
-            var r = pop('look').querySelector('input[name="imp-look"][value="none"]');
-            if (r) r.checked = true;
-            outputs();
+            var keep = S.doc.look.tint;
+            S.doc.look = newDoc().look;
+            S.doc.look.tint = keep;
+            syncLookControls();
             lookChanged();
+            say('The look is back to the original photo.');
         });
-        outputs();
     })();
 
     // Layout: a picker of mini diagrams, the text fields the layout uses, the
@@ -1297,6 +1626,7 @@
         if (ev.target.name === 'imp-layout') {
             setLayout(ev.target.value);
             syncLayoutControls();
+            syncLookControls();   // the Auto scrim follows the layout
             say('Layout: ' + layoutInfo(ev.target.value).label + '.');
         } else if (ev.target.name === 'imp-band') {
             S.doc.band = ev.target.value;
@@ -1318,6 +1648,7 @@
         } else {
             return;
         }
+        mark('field:' + id);
         redraw();
     });
     $('imp-edit-title').addEventListener('click', function () { openEditor(); });
@@ -1354,6 +1685,7 @@
     pop('shield').addEventListener('input', function (ev) {
         if (ev.target.id !== 'imp-sh-color') return;
         S.doc.shield.color = hexOk(ev.target.value, '#ffffff');
+        mark('shield:color');
         redraw();
     });
     $('imp-flip-badge').addEventListener('click', flipBadge);
@@ -1442,41 +1774,179 @@
 
     caretUpdates.push(moreCaret($('imp-font-list')));
 
-    // Banner color
+    // Banner color: solid, tone on tone, fade into the photo or two colours;
+    // the tincture swatches, the heraldry's own colours, a custom pick, and a
+    // warning (never a block) when the text breaks the rule of tincture.
+    function swatchHtml(hex, tip) {
+        return '<button type="button" class="imp-sw" data-hex="' + esc(hex) + '" data-tip="' + esc(tip) + '" aria-label="' + esc(tip)
+            + '" aria-pressed="false" style="background:' + esc(hex) + '"></button>';
+    }
+    function renderHeraldry() {
+        var el = $('imp-heraldry'), h = $('imp-herald-h');
+        var pal = S.badge && S.badge.palette ? S.badge.palette : [];
+        if (!el || !h) return;
+        el.innerHTML = pal.map(function (hex) {
+            return swatchHtml(hex, 'Your heraldry: ' + hex.toUpperCase() + ', near ' + Core.nearestTincture(hex).label.toLowerCase());
+        }).join('');
+        el.hidden = h.hidden = !pal.length;
+        syncSwatchPressed();
+    }
+    function syncSwatchPressed() {
+        var c1 = hexOk(S.doc.fill.c1, NAVY).toLowerCase();
+        Array.prototype.forEach.call(document.querySelectorAll('#imp-p-color .imp-sw'), function (b) {
+            b.setAttribute('aria-pressed', b.getAttribute('data-hex').toLowerCase() === c1 ? 'true' : 'false');
+        });
+    }
+    function syncTinctureWarn() {
+        var el = $('imp-tinct-warn');
+        if (!el) return;
+        var r = Core.tinctureClash(fillStops());
+        el.hidden = !r.clash;
+        if (!r.clash) { el.textContent = ''; return; }
+        var on = r.bad.map(function (b) { return b.hex.toUpperCase(); }).join(' and ');
+        el.innerHTML = '<i class="fas fa-triangle-exclamation" aria-hidden="true"></i><span>'
+            + (r.textMetal
+                ? 'White text on ' + esc(on) + ' is metal on metal: it breaks the rule of tincture and may be hard to read. A darker color fixes it.'
+                : 'Dark text on ' + esc(on) + ' is color on color: it breaks the rule of tincture and may be hard to read. A lighter or darker shade fixes it.')
+            + '</span>';
+    }
+    function syncColorControls() {
+        var f = S.doc.fill, p = pop('color');
+        if (f.mode === 'gradient') f.mode = 'custom';
+        var r = p.querySelector('input[name="imp-fill"][value="' + f.mode + '"]');
+        if (r) r.checked = true;
+        r = p.querySelector('input[name="imp-dir"][value="' + f.dir + '"]');
+        if (r) r.checked = true;
+        $('imp-c1').value = hexOk(f.c1, NAVY);
+        $('imp-c2').value = hexOk(f.c2, NAVY);
+        var two = f.mode === 'custom';
+        show($('imp-c2-row'), two);
+        show($('imp-dir-row'), two);
+        $('imp-c1-label').textContent = two ? 'From' : 'Color';
+        syncSwatchPressed();
+        syncTinctureWarn();
+    }
+    function colorChanged() {
+        updateToolValues();
+        // The duotone's dark end is the banner colour.
+        if (S.doc.look.kind === 'duotone') lookChanged(); else redraw();
+    }
     (function () {
         var c1 = $('imp-c1'), c2 = $('imp-c2');
-        function sync() {
-            var grad = S.doc.fill.mode === 'gradient';
-            show($('imp-c2-row'), grad);
-            show($('imp-dir-row'), grad);
-            $('imp-c1-label').textContent = grad ? 'From' : 'Color';
-        }
+        $('imp-tinctures').innerHTML = Core.TINCTURES.map(function (t) {
+            return swatchHtml(t.hex, t.label + ' (' + t.hint + ')');
+        }).join('');
+        pop('color').addEventListener('click', function (ev) {
+            var b = ev.target.closest('.imp-sw');
+            if (!b) return;
+            S.doc.fill.c1 = hexOk(b.getAttribute('data-hex'), NAVY);
+            syncColorControls();
+            colorChanged();
+            say('Banner color: ' + b.getAttribute('data-tip') + '.');
+        });
         pop('color').addEventListener('change', function (ev) {
             if (ev.target.name === 'imp-fill') S.doc.fill.mode = ev.target.value;
             else if (ev.target.name === 'imp-dir') S.doc.fill.dir = ev.target.value;
+            else if (ev.target === c1 || ev.target === c2) { hist.seal(); return; }
             else return;
-            sync();
-            updateToolValues();
-            redraw();
+            syncColorControls();
+            colorChanged();
         });
         pop('color').addEventListener('input', function (ev) {
             if (ev.target === c1) S.doc.fill.c1 = hexOk(c1.value, NAVY);
             else if (ev.target === c2) S.doc.fill.c2 = hexOk(c2.value, NAVY);
             else return;
-            updateToolValues();
-            redraw();
+            mark('color:' + ev.target.id);
+            syncSwatchPressed();
+            colorChanged();
         });
         $('imp-color-reset').addEventListener('click', function () {
             S.doc.fill = { mode: 'solid', c1: NAVY, c2: S.doc.fill.c2, dir: S.doc.fill.dir };
-            c1.value = NAVY;
-            var r = pop('color').querySelector('input[name="imp-fill"][value="solid"]');
-            if (r) r.checked = true;
-            sync();
-            updateToolValues();
-            redraw();
+            syncColorControls();
+            colorChanged();
         });
-        sync();
+        syncColorControls();
     })();
+
+    // Photo: fit, flip, rotate and reset the crop, for the current size.
+    function syncPhotoControls() {
+        var f = fitFor(S.doc.size), p = pop('photo');
+        var r = p.querySelector('input[name="imp-fit"][value="' + f.mode + '"]');
+        if (r) r.checked = true;
+        $('imp-flip').setAttribute('aria-pressed', f.flip ? 'true' : 'false');
+        $('imp-reset-crop').disabled = !S.doc.crops[S.doc.size] || f.mode !== 'fill';
+    }
+    function photoChanged(msg) {
+        syncPhotoControls();
+        updateToolValues();
+        draw();
+        if (msg) say(msg);
+    }
+    (function () {
+        pop('photo').addEventListener('change', function (ev) {
+            if (ev.target.name !== 'imp-fit') return;
+            setFit(S.doc.size, { mode: ev.target.value });
+            photoChanged(size().label + ': ' + FITS[ev.target.value] + '.');
+        });
+        $('imp-flip').addEventListener('click', function () {
+            if (!S.photo) return;
+            var key = S.doc.size, f = fitFor(key), o = od(key);
+            // Keep the same part of the photo in view, mirrored.
+            if (S.doc.crops[key]) S.doc.crops[key] = Core.flipCrop(S.doc.crops[key], o.w);
+            setFit(key, { flip: !f.flip });
+            photoChanged(f.flip ? 'Photo unflipped.' : 'Photo flipped.');
+        });
+        $('imp-rotate').addEventListener('click', function () {
+            if (!S.photo) return;
+            var key = S.doc.size, f = fitFor(key);
+            delete S.doc.crops[key];
+            setFit(key, { rot: (f.rot + 90) % 360 });
+            photoChanged('Photo turned to ' + fitFor(key).rot + '\u00b0.');
+        });
+        $('imp-reset-crop').addEventListener('click', function () {
+            delete S.doc.crops[S.doc.size];
+            photoChanged('Crop reset for ' + size().label + '.');
+        });
+    })();
+
+    // Alt text: written from the photo and the words on the post until it is
+    // edited (in the section, or under the caption after an export).
+    function altAuto(L) {
+        if (!S.photo || !L) return '';
+        var d = S.doc, w = d.showName ? wordmark() : null;
+        var full = { title: d.title, subtitle: d.fields.subtitle, place: d.fields.place, award: d.fields.award, awardRank: d.fields.rank };
+        if (w) { full.rank = w.rank; full.name = w.name; }
+        return Core.altText({ description: S.photo.Description, photoTitle: S.photo.Title, tags: S.photo.Tags, words: Core.imageWords(L, full) });
+    }
+    function altValue() { return S.doc.alt || altAuto(S.lastLayout); }
+    function syncAlt() {
+        var v = altValue();
+        [els.alt, els.captionAlt].forEach(function (el) {
+            if (el && document.activeElement !== el && el.value !== v) el.value = v;
+        });
+        if (els.altAuto) els.altAuto.disabled = !S.doc.alt;
+        var tv = $('imp-v-alt');
+        if (tv) tv.textContent = S.doc.alt ? 'Edited' : 'Auto';
+    }
+    [els.alt, els.captionAlt].forEach(function (el) {
+        if (!el) return;
+        el.addEventListener('input', function () {
+            var v = el.value.replace(/\s+/g, ' ').trim();
+            S.doc.alt = v && v !== altAuto(S.lastLayout) ? el.value : '';
+            mark('alt');
+            checkpoint();
+            var other = el === els.alt ? els.captionAlt : els.alt;
+            if (other) other.value = el.value;
+            if (els.altAuto) els.altAuto.disabled = !S.doc.alt;
+            $('imp-v-alt').textContent = S.doc.alt ? 'Edited' : 'Auto';
+        });
+    });
+    if (els.altAuto) els.altAuto.addEventListener('click', function () {
+        S.doc.alt = '';
+        checkpoint();
+        syncAlt();
+        say('Alt text written again from the post.');
+    });
 
     // Make a post for…
     /** 'YYYY-MM-DD' -> 'Dec 7' */
@@ -1521,6 +1991,87 @@
             say('Title set to ' + S.doc.title + '.');
         });
     })();
+
+    // Switches the canvas to another size (the size list and the preview strip).
+    function switchSize(key) {
+        if (!Core.SIZES[key]) return;
+        if (S.editing) closeEditor(true);
+        S.doc.size = key;
+        var r = $('imp-size-list').querySelector('input[name="imp-size"][value="' + key + '"]');
+        if (r) r.checked = true;
+        syncLayoutControls();
+        syncPhotoControls();
+        syncLookControls();
+        updateToolValues();
+        fitCanvas();
+        draw();
+    }
+
+    // ---- preview strip: every size of the current group ----
+
+    var sizesTimer = 0;
+    function scheduleSizes() {
+        clearTimeout(sizesTimer);
+        sizesTimer = setTimeout(renderSizes, gesture ? 260 : 80);
+    }
+    var ISSUE_WORDS = { title: 'the title', subtitle: 'the subtitle', place: 'the place', rank: 'the rank line', award: 'the award' };
+    function issueText(list) {
+        return list.map(function (i) {
+            return ISSUE_WORDS[i.role] + (i.kind === 'dropped' ? " doesn't fit and is left out" : ' is shortened to fit');
+        }).join('; ');
+    }
+    function renderSizes() {
+        if (!S.photo || !S.display || !els.sizesRow) return;
+        var g = groupOf(S.doc.size);
+        var keys = SIZE_KEYS.filter(function (k) { return groupOf(k) === g; });
+        var row = els.sizesRow;
+        if (row.getAttribute('data-group') !== g) {
+            row.setAttribute('data-group', g);
+            row.innerHTML = keys.map(function (k) {
+                var z = Core.SIZES[k];
+                return '<button type="button" class="imp-size-tb' + (z.circle ? ' is-circle' : '') + '" data-size="' + k + '" aria-pressed="false">'
+                    + '<span class="imp-size-tb-frame"><canvas aria-hidden="true"></canvas>'
+                    + '<span class="imp-size-tb-flag" hidden><i class="fas fa-triangle-exclamation" aria-hidden="true"></i></span></span>'
+                    + '<span class="imp-size-tb-label">' + esc(z.label) + '</span></button>';
+            }).join('');
+        }
+        els.sizes.hidden = false;
+        var r = S.display.naturalWidth / S.photo.Width;
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var want = { title: S.doc.title, subtitle: S.doc.fields.subtitle, place: S.doc.fields.place, rank: S.doc.fields.rank, award: S.doc.fields.award };
+        keys.forEach(function (key) {
+            var b = row.querySelector('[data-size="' + key + '"]');
+            if (!b) return;
+            var z = Core.SIZES[key];
+            var hCss = 68, wCss = hCss * z.w / z.h;
+            if (wCss > 160) { wCss = 160; hCss = wCss * z.h / z.w; }
+            var cv = b.querySelector('canvas');
+            cv.style.width = Math.round(wCss) + 'px';
+            cv.style.height = Math.round(hCss) + 'px';
+            cv.width = Math.round(wCss * dpr);
+            cv.height = Math.round(hCss * dpr);
+            var x = cv.getContext('2d');
+            var k = cv.width / z.w;
+            x.setTransform(k, 0, 0, k, 0, 0);
+            var L = paint(x, key, k, S.looked || S.display, r, 'thumb');
+            var iss = Core.layoutIssues(L, want);
+            var flag = b.querySelector('.imp-size-tb-flag');
+            flag.hidden = !iss.length;
+            var cur = key === S.doc.size;
+            b.setAttribute('aria-pressed', cur ? 'true' : 'false');
+            b.classList.toggle('has-issue', !!iss.length);
+            var text = iss.length ? issueText(iss) : '';
+            if (text) b.setAttribute('data-tip', text.charAt(0).toUpperCase() + text.slice(1) + '.'); else b.removeAttribute('data-tip');
+            b.setAttribute('aria-label', z.label + (text ? ': ' + text : '') + (cur ? ', showing' : ''));
+        });
+    }
+    if (els.sizesRow) els.sizesRow.addEventListener('click', function (ev) {
+        var b = ev.target.closest('.imp-size-tb');
+        if (!b) return;
+        var key = b.getAttribute('data-size');
+        if (key !== S.doc.size) switchSize(key);
+        say(Core.SIZES[key].label + '.');
+    });
 
     // ---- filmstrip ----
 
@@ -1595,6 +2146,8 @@
         var photo = {
             PhotoId: +p.PhotoId,
             Title: String(p.Title || ''),
+            Description: String(p.Description || ''),
+            Tags: Array.isArray(p.Tags) ? p.Tags.map(function (t) { return String(t && t.name != null ? t.name : t); }) : [],
             Credit: String(p.Credit || ''),
             CreditRequired: !!p.CreditRequired,
             FocalX: +p.FocalX,
@@ -1614,13 +2167,20 @@
             S.master = null;
             S.masterFor = 0;
             S.doc.crops = {};
+            S.doc.fits = {};
+            S.doc.alt = '';
             S.doc.credit = true;
+            orientCache = [];
+            invalidateShare();
             if (!S.doc.titleTouched || S.doc.title === prevTitle) {
                 S.doc.title = photo.Title;
                 S.doc.titleTouched = false;
             }
             rebuildLooked();
             renderCreditControl();
+            syncPhotoControls();
+            // A new photo starts a new history (crops belong to a photo).
+            historyBaseline();
             els.empty.hidden = true;
             els.box.hidden = false;
             els.hint.hidden = false;
@@ -1701,14 +2261,7 @@
         var x = c.getContext('2d', { willReadFrequently: true });
         var m = S.master;
         var mw = m.naturalWidth || m.width;
-        var L = layout(x, key);
-        drawPhoto(x, key, L, m, mw / S.photo.Width);
-        if (!lookIsNeutral(S.doc.look)) {
-            var data = x.getImageData(0, 0, z.w, z.h);
-            Core.applyLook(data.data, S.doc.look);
-            x.putImageData(data, 0, 0);
-        }
-        drawFrame(x, L, 1, false);
+        paint(x, key, 1, m, mw / S.photo.Width, 'export');
         return new Promise(function (resolve, reject) {
             c.toBlob(function (b) { if (b) resolve(b); else reject(new Error('blob')); }, 'image/jpeg', JPEG_Q);
         });
@@ -1736,13 +2289,17 @@
         });
     }
 
+    // After an export: the caption (when there is a credit) and the alt text.
     function afterExport(what) {
         var credit = S.photo && String(S.photo.Credit || '').trim();
+        if (els.captionCredit) els.captionCredit.hidden = !credit;
         if (credit) {
             els.captionText.value = Core.captionText(credit);
-            els.caption.hidden = false;
             els.captionCopy.querySelector('span').textContent = 'Copy';
         }
+        if (els.captionAltCopy) els.captionAltCopy.querySelector('span').textContent = 'Copy';
+        syncAlt();
+        els.caption.hidden = false;
         say(what);
     }
 
@@ -1798,38 +2355,93 @@
         canShareFiles = false;
     }
     els.share.hidden = !canShareFiles;
+    // Share renders the file first; "Share now" then calls navigator.share
+    // straight from its own click (WebKit needs the user's tap to be the
+    // share's activation, so nothing async may come before it). Any edit
+    // after the render hides it again.
+    var shareFile = null;
+    function invalidateShare() {
+        shareFile = null;
+        if (els.shareNow) els.shareNow.hidden = true;
+    }
     els.share.addEventListener('click', function () {
         run(function () {
             return renderSize(S.doc.size).then(function (b) {
                 var file = new File([b], baseName() + '-' + S.doc.size + '.jpg', { type: 'image/jpeg' });
                 if (!navigator.canShare({ files: [file] })) throw userError("This browser can't share this image. Use Download instead.");
-                var credit = S.photo && String(S.photo.Credit || '').trim();
-                var data = { files: [file] };
-                if (credit) data.text = Core.captionText(credit);
-                return navigator.share(data).then(function () { afterExport('Shared ' + size().label + '.'); }, function (e) {
-                    if (e && e.name === 'AbortError') { afterExport(''); return; }
-                    if (e && e.name === 'NotAllowedError') throw userError('Your browser stopped the share. Try Share again, or use Download.');
-                    throw e;
-                });
+                shareFile = file;
+                afterExport(size().label + ' is ready. Choose Share now.');
+                if (els.shareNow) {
+                    els.shareNow.hidden = false;
+                    els.shareNow.focus({ preventScroll: true });
+                }
             });
         });
     });
+    if (els.shareNow) els.shareNow.addEventListener('click', function () {
+        var file = shareFile;
+        if (!file || !S.photo) { invalidateShare(); return; }
+        var credit = String(S.photo.Credit || '').trim();
+        var data = { files: [file] };
+        if (credit) data.text = Core.captionText(credit);
+        setError('');
+        var p;
+        try {
+            p = navigator.share(data);
+        } catch (e) {
+            failExport(e && e.name === 'NotAllowedError' ? userError('Your browser stopped the share. Choose Share again, or use Download.') : e);
+            return;
+        }
+        Promise.resolve(p).then(function () {
+            invalidateShare();
+            say('Shared ' + size().label + '.');
+        }, function (e) {
+            if (e && e.name === 'AbortError') { say('Share cancelled.'); return; }
+            failExport(e && e.name === 'NotAllowedError' ? userError('Your browser stopped the share. Choose Share again, or use Download.') : e);
+        });
+    });
 
-    els.captionCopy.addEventListener('click', function () {
-        var text = els.captionText.value;
+    // Copies a text, saying so on the button; falls back to selecting it.
+    function copyText(text, btn, field, what) {
         var done = function () {
-            els.captionCopy.querySelector('span').textContent = 'Copied';
-            say('Caption copied.');
+            btn.querySelector('span').textContent = 'Copied';
+            say(what + ' copied.');
+        };
+        var fallback = function () {
+            if (field) field.select();
+            say('Select the ' + what.toLowerCase() + ' and copy it.');
         };
         if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(text).then(done, function () {
-                els.captionText.select();
-                say('Select the caption and copy it.');
-            });
+            navigator.clipboard.writeText(text).then(done, fallback);
         } else {
-            els.captionText.select();
-            try { document.execCommand('copy'); done(); } catch (e) { say('Select the caption and copy it.'); }
+            if (field) field.select();
+            try { document.execCommand('copy'); done(); } catch (e) { fallback(); }
         }
+    }
+    [[els.altCopy, els.alt], [els.captionAltCopy, els.captionAlt]].forEach(function (pair) {
+        if (!pair[0]) return;
+        pair[0].addEventListener('click', function () { copyText(pair[1] ? pair[1].value : altValue(), pair[0], pair[1], 'Alt text'); });
+    });
+
+    // Undo, redo, reset all: buttons, and Ctrl/Cmd+Z, Shift+Ctrl/Cmd+Z (or
+    // Ctrl+Y) anywhere but in a text field (which keeps its own undo).
+    if (els.undo) els.undo.addEventListener('click', undo);
+    if (els.redo) els.redo.addEventListener('click', redo);
+    if (els.resetAll) els.resetAll.addEventListener('click', resetAll);
+    document.addEventListener('keydown', function (ev) {
+        if (!(ev.ctrlKey || ev.metaKey) || ev.altKey) return;
+        var key = String(ev.key || '').toLowerCase();
+        if (key !== 'z' && key !== 'y') return;
+        var t = ev.target;
+        if (t && (t.isContentEditable || t.tagName === 'TEXTAREA'
+            || (t.tagName === 'INPUT' && /^(text|search|date|email|number|url|tel|password)$/i.test(t.type)))) return;
+        if (!S.photo) return;
+        ev.preventDefault();
+        if (key === 'y' || ev.shiftKey) redo(); else undo();
+    });
+
+    els.captionCopy.addEventListener('click', function () {
+        copyText(els.captionText.value, els.captionCopy, els.captionText, 'Caption');
     });
 
     // ---- phone bottom sheet height ----
@@ -1839,7 +2451,9 @@
     var toolRow = document.querySelector('.imp-tools');
     function toolRowHint() {
         if (!toolRow) return;
-        var more = isSheet() && toolRow.scrollWidth - toolRow.scrollLeft - toolRow.clientWidth > 4;
+        // Never while a section is open: the mask would clip its sheet too
+        // (the sheet is a fixed-position child of the row).
+        var more = isSheet() && !openTool && toolRow.scrollWidth - toolRow.scrollLeft - toolRow.clientWidth > 4;
         toolRow.classList.toggle('has-more', more);
     }
     if (toolRow) toolRow.addEventListener('scroll', toolRowHint, { passive: true });
@@ -1884,21 +2498,16 @@
             if (r) r.checked = true;
         };
         pick($('imp-size-list'), 'imp-size', d.size);
-        pick(pop('look'), 'imp-look', d.look.kind);
-        $('imp-tint').value = hexOk(d.look.tint, '#3a6db5');
-        $('imp-strength').value = Math.round(d.look.strength * 100);
-        $('imp-bright').value = Math.round(d.look.brightness * 100);
-        $('imp-contrast').value = Math.round(d.look.contrast * 100);
         pick($('imp-font-list'), 'imp-font', d.font);
-        pick(pop('color'), 'imp-fill', d.fill.mode);
-        pick(pop('color'), 'imp-dir', d.fill.dir);
-        $('imp-c1').value = hexOk(d.fill.c1, NAVY);
-        $('imp-c2').value = hexOk(d.fill.c2, NAVY);
+        syncLookControls();
+        syncColorControls();
+        syncPhotoControls();
         syncLayoutControls();
         syncShieldControls();
         syncBorderControls();
         renderCreditControl();
         updateToolValues();
+        syncAlt();
     }
 
     // ---- start ----
