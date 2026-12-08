@@ -211,6 +211,29 @@ final class ImpSuiteHooksTest extends TestCase
         $this->assertSame(0, $this->markCount($this->Y));
     }
 
+    public function testFinishParkMoveOnAParkThatNeverMovedKeepsItsLiveMarks(): void
+    {
+        ImpSuite::setProviders(['planner' => null, 'print' => null, 'press' => null, 'brand' => null]);
+        $this->mark($this->K, $this->Y);
+        $r = $this->accessAs($this->yOfficer)->finishParkMove($this->Y);
+        $this->assertSame(0, $r['Status'], (string) $r['Error']);
+        $this->assertSame([0, 0, 0, 0, 0], [$r['Photos'], $r['Members'], $r['Shares'], $r['Marks'], $r['Modules']]);
+        $this->assertSame(1, $this->markCount($this->Y));
+        $this->assertSame(0, $this->parkTransferAudits($this->Y));
+    }
+
+    public function testParkTransferKeepsAMarkAlreadyUnderTheNewKingdom(): void
+    {
+        ImpSuite::setProviders(['planner' => null, 'print' => null, 'press' => null, 'brand' => null]);
+        $this->mark($this->K, $this->Y);
+        $this->mark($this->K2, $this->Y);
+        $r = Ork3::$Lib->impaccess->onParkTransferred($this->Y, $this->K2);
+        $this->assertSame(0, $r['Status'], (string) $r['Error']);
+        $this->assertSame(1, $r['Marks']);
+        $this->assertSame(1, $this->markCount($this->Y));
+        $this->assertSame(1, (int) $this->scalar('SELECT COUNT(*) FROM ' . DB_PREFIX . "imp_scope_mark WHERE park_id = {$this->Y} AND kingdom_id = {$this->K2}"));
+    }
+
     public function testAParkWithOnlyProviderRowsStillMoves(): void
     {
         $calls = new ArrayObject();
@@ -267,32 +290,54 @@ final class ImpSuiteHooksTest extends TestCase
             }
         };
         $this->grantMember($this->K, $this->Y, $this->memberY);
+        $this->makePhoto($this->K, $this->Y, $this->memberY);
+        $this->mark($this->K, $this->Y);
         // The park row already names K2 (Park::TransferPark committed it); the hook failed.
         $this->pdo->exec('UPDATE ' . DB_PREFIX . "park SET kingdom_id = {$this->K2} WHERE park_id = {$this->Y}");
         ImpSuite::setProviders(['print' => $failing]);
         $this->assertSame(1, Ork3::$Lib->impaccess->onParkTransferred($this->Y, $this->K2)['Status']);
         $this->assertSame($this->K, $this->memberRowKingdom($this->Y, $this->memberY));
 
-        ImpSuite::setProviders(['print' => new class () {
+        // Rows of its own until it has moved them; none after.
+        $moved = new ArrayObject();
+        ImpSuite::setProviders(['planner' => null, 'press' => null, 'brand' => null, 'print' => new class ($moved) {
+            public function __construct(public ArrayObject $moved)
+            {
+            }
+
             public function suiteParkRows(int $p, int $k): int
             {
-                return 1;
+                return count($this->moved) > 0 ? 0 : 1;
             }
 
             public function suiteParkTransferred(int $p, int $k): bool
             {
+                $this->moved[] = [$p, $k];
                 return true;
             }
         }]);
+        // A mark left under the old kingdom is orphaned; one under the new kingdom is live.
+        $this->mark($this->K2, $this->Y);
         $yOfficer = $this->accessAs($this->yOfficer);
         $r = $yOfficer->finishParkMove($this->Y);
         $this->assertSame(0, $r['Status'], (string) $r['Error']);
         $this->assertSame(1, $r['Members']);
+        $this->assertSame(1, $r['Photos']);
+        $this->assertSame(1, $r['Marks']);
+        $this->assertSame(1, $r['Modules']);
         $this->assertSame($this->K2, $this->memberRowKingdom($this->Y, $this->memberY));
+        $this->assertSame(1, $this->markCount($this->Y));
+        $audits = $this->parkTransferAudits($this->Y);
 
         $again = $yOfficer->finishParkMove($this->Y);
-        $this->assertSame(0, $again['Status']);
-        $this->assertSame(0, $again['Members']);
+        $this->assertSame(0, $again['Status'], (string) $again['Error']);
+        $this->assertSame(
+            [0, 0, 0, 0, 0],
+            [$again['Photos'], $again['Members'], $again['Shares'], $again['Marks'], $again['Modules']]
+        );
+        $this->assertCount(1, $moved, 'the no-op call must not run the move again');
+        $this->assertSame(1, $this->markCount($this->Y));
+        $this->assertSame($audits, $this->parkTransferAudits($this->Y), 'the no-op call writes no audit row');
 
         $this->assertSame(3, $this->accessAs($this->memberY)->finishParkMove($this->Y)['Status']);
         $this->assertSame(3, $this->accessAs($this->stranger)->finishParkMove($this->Y)['Status']);
@@ -445,6 +490,11 @@ final class ImpSuiteHooksTest extends TestCase
     {
         $this->pdo->prepare('INSERT INTO ' . DB_PREFIX . "imp_scope_mark (kingdom_id, park_id, mundane_id, mark, detail, marked_at) VALUES (?, ?, ?, 'team_reviewed', '', NOW())")
             ->execute([$k, $p, $this->yOfficer]);
+    }
+
+    private function parkTransferAudits(int $p): int
+    {
+        return (int) $this->scalar('SELECT COUNT(*) FROM ' . DB_PREFIX . "danger_audit WHERE method_call LIKE 'Imp::parkTransferred%' AND entity_id = {$p}");
     }
 
     private function markCount(int $p): int

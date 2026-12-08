@@ -473,7 +473,9 @@ class ImpAccess
      * key on the photo, so they follow it. A pending share of one of its
      * photos whose target is no longer on the park's new ladder is rejected
      * ('Park moved'): nobody up the new ladder would ever see it. The park's
-     * scope marks (checklist, team review) are dropped. Every shipped module
+     * scope marks (checklist, team review) left under its old kingdom are
+     * dropped; marks under the new kingdom are the park's live ones and stay
+     * (finishParkMove() runs this on every Team page load). Every shipped module
      * re-homes its own rows through ImpSuite::parkTransferred() inside the
      * same transaction, so a module failure rolls back every Marketing row of
      * the park (the park's own move is already committed by the caller; it is
@@ -538,7 +540,8 @@ class ImpAccess
         $nPhotos = $count("SELECT COUNT(*) AS n FROM {$px}imp_photo WHERE owner_park_id = {$parkId} AND owner_kingdom_id <> {$newKingdomId}");
         $nMembers = $count("SELECT COUNT(*) AS n FROM {$px}imp_member WHERE park_id = {$parkId} AND kingdom_id <> {$newKingdomId}");
         $nShares = $count("SELECT COUNT(*) AS n FROM {$px}imp_share s WHERE {$offLadder}");
-        $nMarks = $count("SELECT COUNT(*) AS n FROM {$px}imp_scope_mark WHERE park_id = {$parkId}");
+        // A mark keys on (kingdom_id, park_id): only rows under an old kingdom are orphaned.
+        $nMarks = $count("SELECT COUNT(*) AS n FROM {$px}imp_scope_mark WHERE park_id = {$parkId} AND kingdom_id <> {$newKingdomId}");
         // A module that throws while counting counts as one module with rows:
         // the transaction path runs and fails cleanly.
         $countOk = true;
@@ -564,7 +567,10 @@ class ImpAccess
                       WHERE {$offLadder}",
                     ['actor' => $this->actor]
                 )
-                && $this->exec("DELETE FROM {$px}imp_scope_mark WHERE park_id = :p", ['p' => $parkId])
+                && $this->exec(
+                    "DELETE FROM {$px}imp_scope_mark WHERE park_id = :p AND kingdom_id <> :k",
+                    ['p' => $parkId, 'k' => $newKingdomId]
+                )
                 && $suite->parkTransferred($parkId, $newKingdomId);
             if (!$ok) {
                 $this->db->RollbackTrans();

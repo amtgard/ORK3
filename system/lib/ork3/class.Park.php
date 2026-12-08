@@ -186,8 +186,8 @@ class Park extends Ork3
     }
 
     /**
-     * After a park's kingdom changed, move its IMP (photo library) rows along
-     * (ImpAccess::onParkTransferred). Null when the kingdom didn't change;
+     * After a park's kingdom changed, move its Marketing rows (the photo
+     * library and every Marketing module) along (ImpAccess::onParkTransferred). Null when the kingdom didn't change;
      * otherwise the IMP envelope, for the audit row.
      */
     private function moveImpRows(int $mundaneId, int $parkId, int $oldKingdomId, int $newKingdomId): ?array
@@ -206,7 +206,7 @@ class Park extends Ork3
         }
     }
 
-    /** A Warning (the park still moved) when its IMP rows could not follow it; else null. */
+    /** A Warning (the park still moved) when its Marketing rows could not follow it; else null. */
     private function impMoveWarning(?array $imp): ?array
     {
         if ($imp === null || (int)($imp['Status'] ?? 0) === 0) {
