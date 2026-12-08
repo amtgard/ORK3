@@ -41,7 +41,8 @@
  *
  * window.ImpConfig = {uir, csrf, scope, scopeName, role, kitUrl, editBase,
  * attest:{graphic, document}, softWords, press:{item, type, isNew, date,
- * isManager}, plan}; plan is $PlanHandoff or null. Script-safe (JSON_HEX_TAG,
+ * isManager}, plan}; plan is $PlanHandoff or null, and with a plan editBase
+ * carries &plan={ItemId} so every reload keeps it. Script-safe (JSON_HEX_TAG,
  * invalid UTF-8 substituted).
  */
 $impShowRule = true;
@@ -101,8 +102,9 @@ $pePlan = is_array($PlanHandoff ?? null) ? $PlanHandoff : null;
 $peDraft = is_array($peItem['DraftBody'] ?? null) ? $peItem['DraftBody'] : [];
 $peBody = $peDraft !== [] ? $peDraft : (is_array($peItem['Body'] ?? null) ? $peItem['Body'] : []);
 $peTitle = isset($peBody['_title']) ? $peStr($peBody['_title']) : $peStr($peItem['Title'] ?? '');
-// A new item opened for a plan item starts with the plan item's title.
-$pePlanTitle = $peNew && $pePlan !== null ? $peStr($pePlan['Title'] ?? '') : '';
+// A new release or statement opened for a plan item starts with the plan item's title
+// (never a fact sheet: that is the scope's one standing document, not a plan item's).
+$pePlanTitle = $peNew && $pePlan !== null && in_array($peType, ['release', 'statement'], true) ? $peStr($pePlan['Title'] ?? '') : '';
 if ($pePlanTitle !== '' && $peTitle === '') {
     $peTitle = $pePlanTitle;
 }
@@ -161,7 +163,8 @@ $peConfig = [
     'scopeName' => $peScopeName,
     'role' => $peManager ? 'manager' : 'member',
     'kitUrl' => $peKitUrl,
-    'editBase' => UIR . 'ImpPress/edit/' . $peToken,
+    // Every reload (Publish, Save, version changes) keeps the plan context: &plan= rides along.
+    'editBase' => UIR . 'ImpPress/edit/' . $peToken . ($pePlan !== null && (int) ($pePlan['ItemId'] ?? 0) > 0 ? '&plan=' . (int) $pePlan['ItemId'] : ''),
     'attest' => $peAttest,
     'softWords' => $peSoft,
     'press' => [
@@ -448,7 +451,7 @@ $peRo = !$peCanEdit;
         <?php endif; ?>
 
         <?php if ($pePlan !== null) : ?>
-            <div class="imppk-plan-bar" id="imppk-plan-bar">
+            <div class="imppk-plan-bar imp-form-actions" id="imppk-plan-bar">
                 <button type="button" class="imp-btn imp-btn-secondary" id="imppk-plan-attach" data-act="plan-attach" data-tip="Link this item to the plan item, so the plan offers Copy, Download and Link for it" hidden><i class="fas fa-calendar-plus" aria-hidden="true"></i><span>Attach to plan</span></button>
                 <div class="imp-msg imp-msg-ok imppk-plan-done" id="imppk-plan-done" role="status" hidden></div>
             </div>

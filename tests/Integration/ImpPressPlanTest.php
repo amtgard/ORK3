@@ -101,6 +101,44 @@ final class ImpPressPlanTest extends TestCase
         // A new release starts with the plan item's title and the asked date.
         $this->assertMatchesRegularExpression('#data-field="headline"[^>]*>Pitch the Gazette</textarea>#', $html);
         $this->assertMatchesRegularExpression('#data-field="date"[^>]*value="2026-12-10"#', $html);
+        // Every reload (Publish, Save, version changes) keeps the plan: editBase carries &plan=.
+        $this->assertSame(UIR . 'ImpPress/edit/k' . $this->K . '&plan=' . $this->pressPlanItem, $config['editBase']);
+        $this->assertMatchesRegularExpression('#class="imppk-plan-bar imp-form-actions"#', $html);
+    }
+
+    public function testAfterPublishTheReloadedEditorKeepsThePlan(): void
+    {
+        // Publish reloads as editBase + &item={id}; the saved item opened that way is still in the plan.
+        $kit = $this->liveRelease();
+        $c = $this->pressPageAs($this->memberK, ['item' => (string) $kit, 'plan' => (string) $this->pressPlanItem]);
+        $c->edit('k' . $this->K);
+        $this->assertStringEndsWith('ImpPress_edit.tpl', $c->template);
+        $this->assertSame($this->pressPlanItem, $c->data['PlanHandoff']['ItemId']);
+
+        $html = $this->impRender('ImpPress_edit.tpl', $c->data);
+        $config = $this->config($html);
+        $this->assertSame($this->pressPlanItem, $config['plan']['ItemId']);
+        $this->assertSame(UIR . 'ImpPress/edit/k' . $this->K . '&plan=' . $this->pressPlanItem, $config['editBase']);
+        $this->assertStringContainsString('imp-plan-link.js', $html);
+        $this->assertStringContainsString('id="imppk-plan-attach"', $html);
+        // A saved item keeps its own words: no plan title over them.
+        $this->assertMatchesRegularExpression('#data-field="headline"[^>]*>Spring war</textarea>#', $html);
+    }
+
+    public function testThePlanTitleStartsAStatementButNeverAFactSheet(): void
+    {
+        $c = $this->pressPageAs($this->memberK, ['new' => 'statement', 'plan' => (string) $this->pressPlanItem]);
+        $c->edit('k' . $this->K);
+        $html = $this->impRender('ImpPress_edit.tpl', $c->data);
+        $this->assertMatchesRegularExpression('#data-field="title"[^>]*value="Pitch the Gazette"#', $html);
+
+        $c = $this->pressPageAs($this->kOfficer, ['new' => 'factsheet', 'plan' => (string) $this->pressPlanItem]);
+        $c->edit('k' . $this->K);
+        $this->assertTrue($c->data['IsNew']);
+        $this->assertSame($this->pressPlanItem, $c->data['PlanHandoff']['ItemId']);
+        $html = $this->impRender('ImpPress_edit.tpl', $c->data);
+        $this->assertDoesNotMatchRegularExpression('#data-field="[^"]*"[^>]*(value="Pitch the Gazette"|>Pitch the Gazette</textarea>)#', $html);
+        $this->assertMatchesRegularExpression('#id="imppk-edit-title"[^>]*>New fact sheet<#', $html);
     }
 
     public function testWithoutAPlanNothingOfThePlannerIsLoaded(): void
@@ -113,6 +151,8 @@ final class ImpPressPlanTest extends TestCase
         $this->assertStringNotContainsString('imp-plan-link.js', $html);
         $this->assertStringNotContainsString('imppk-plan-attach', $html);
         $this->assertMatchesRegularExpression('#data-field="headline"[^>]*></textarea>#', $html);
+        $this->assertSame(UIR . 'ImpPress/edit/k' . $this->K, $this->config($html)['editBase']);
+        $this->assertStringNotContainsString('&plan=', $this->config($html)['editBase']);
     }
 
     public function testNoPlannerNoHandoff(): void
@@ -122,7 +162,10 @@ final class ImpPressPlanTest extends TestCase
         $c->edit('k' . $this->K);
         $this->assertStringEndsWith('ImpPress_edit.tpl', $c->template);
         $this->assertNull($c->data['PlanHandoff']);
-        $this->assertStringNotContainsString('imp-plan-link.js', $this->impRender('ImpPress_edit.tpl', $c->data));
+        $html = $this->impRender('ImpPress_edit.tpl', $c->data);
+        $this->assertStringNotContainsString('imp-plan-link.js', $html);
+        // No handoff, no plan on the reloads either.
+        $this->assertStringNotContainsString('&plan=', $this->config($html)['editBase']);
     }
 
     public function testAPlanItemTheViewerCannotEditGivesNoHandoff(): void

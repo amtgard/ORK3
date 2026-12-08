@@ -122,6 +122,7 @@
         Shell.registerDirty('press item', function () { return dirty || replaceDirty; });
     }
 
+    // editBase already carries &plan= when the editor was opened for a plan item.
     function editUrl(id) { return String(C.editBase || '') + '&item=' + id; }
 
     function goWith(text, url) {
@@ -339,6 +340,9 @@
         }).then(function () {
             busy(btn, false);
             if (errorEl) errorEl.hidden = true;
+            // Ruling: readyOk is always false here. A press item is not a post, so a kit
+            // link never changes post readiness and there is no post-now kit to open
+            // (attachkit answers {kit} only, no ready_ok).
             Link.done(planDone, 1, false);
         }, function (e) { busy(btn, false); fail(errText(e)); });
     }
