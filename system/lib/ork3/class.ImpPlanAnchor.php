@@ -7,9 +7,14 @@ require_once __DIR__ . '/imp_plan_base.php';
  * ORK events and park days a scope's calendar is planned around, and the
  * drift a linked item sees when its event moves or is cancelled.
  *
- * Read-only: this class never writes. It reads ork_event,
- * ork_event_calendardetail, ork_park, ork_kingdom, ork_parkday (through
- * ImpPlanSeries) and the scope's own ork_imp_plan_item rows.
+ * Reads ork_event, ork_event_calendardetail, ork_park, ork_kingdom,
+ * ork_parkday (through ImpPlanSeries), ork_attendance and the scope's own
+ * ork_imp_plan_* rows. Promotion planning (panel, suggest, addSuggested,
+ * shift, skipRemaining, cancellationNotice) writes only the scope's own
+ * items: new ones through ImpPlanItem::create, status changes through
+ * ImpPlanItem::setStatus, and the shift / anchor_published columns here.
+ * Suggestions are never created automatically: nothing is written until
+ * addSuggested() is called with the rows the user ticked.
  *
  * In every payload EventId is ork_event.event_id and DetailId is the
  * occurrence, ork_event_calendardetail.event_calendardetail_id (Ruling R20).
@@ -20,8 +25,7 @@ require_once __DIR__ . '/imp_plan_base.php';
  * occurrence (`current` is ignored). Draft events (any status other than
  * 'published') are anchors only for managers of the event's own scope.
  *
- * Not here yet (later tasks): panel, suggest, suggestFromPrevious,
- * addSuggested, shift, skipRemaining, cancellationNotice, quietGroups.
+ * Not here yet (later tasks): suggestFromPrevious, quietGroups.
  */
 class ImpPlanAnchor
 {
@@ -233,6 +237,713 @@ class ImpPlanAnchor
             $out[(int) $r['event_id']] = (int) $r['n'];
         }
         return $out;
+    }
+
+    // -----------------------------------------------------------------------
+    // Promotion planning (PL-M4 / PL-M5)
+    // -----------------------------------------------------------------------
+
+    /**
+     * The anchor panel for one occurrence at [k,p]. Need view; the occurrence
+     * must be an anchor here, or have items of this scope linked to it (so a
+     * deleted or unpublished event still opens).
+     *
+     * Panel: Event (the anchor row plus Price, or null when it is not visible
+     * any more), AnchorName, Items (chips of this scope's linked items),
+     * Moved (null | {Old, New, Days, Count}), ShiftDays, ShiftCount,
+     * Cancelled, OpenCount, Previous (null | {DetailId, Date, Items,
+     * RetroNote}), Attendance (null | int, after the event's end) and
+     * Templates ([{Key, Label}]).
+     *
+     * Viewing a published event marks this scope's linked items as having
+     * seen it published (anchor_published = 1), so a later unpublish reads
+     * as a cancellation.
+     *
+     * @return array{Status:int, Error:string, Panel?:array}
+     */
+    public function panel(int $detailId, int $k, int $p, ?string $nowUtc = null): array
+    {
+        $ctx = $this->context($detailId, $k, $p);
+        if (isset($ctx['Status'])) {
+            return $ctx;
+        }
+        $now = $this->nowUtc($nowUtc);
+        $event = $ctx['Event'];
+        $linked = $ctx['Linked'];
+
+        if ($event !== null && !$event['Draft'] && $linked !== []) {
+            $this->exec(
+                'UPDATE ' . DB_PREFIX . 'imp_plan_item SET anchor_published = 1
+                  WHERE kingdom_id = :k AND park_id = :p AND event_calendardetail_id = :d AND anchor_published = 0',
+                ['k' => $k, 'p' => $p, 'd' => $detailId]
+            );
+        }
+
+        $moved = $ctx['Cancelled'] ? null : $this->movedOf($linked, $ctx['NewDate']);
+        $open = array_filter($linked, static fn (array $r): bool => !in_array((string) $r['status'], self::CLOSED, true));
+
+        return $this->ok(['Panel' => [
+            'Event' => $event,
+            'AnchorName' => $ctx['Name'],
+            'Items' => $this->chipsOf($detailId, $k, $p, $linked, $now),
+            'Moved' => $moved,
+            'ShiftDays' => $moved === null ? 0 : $moved['Days'],
+            'ShiftCount' => $moved === null ? 0 : $moved['Count'],
+            'Cancelled' => $ctx['Cancelled'],
+            'OpenCount' => count($open),
+            'Previous' => $this->previousOf($detailId, $k, $p, $ctx),
+            'Attendance' => $this->attendanceOf($detailId, $event, $now),
+            'Templates' => self::templateList(),
+        ]]);
+    }
+
+    /**
+     * A promotion timeline for one visible occurrence: suggestions only,
+     * nothing is written. $templateKey '' picks one from the event's type and
+     * length (ImpPlanTemplate::pick). Kingdom-only rows are dropped at a park.
+     *
+     * Rows: Key, Offset (= OffsetDays), OffsetLabel, Date (event start +
+     * offset), Time ('' = the scope's default post time), Type, Title,
+     * SizeKey, ChannelIds (the hint resolved against the scope's active
+     * channels), ChannelHint, AskShare, TooLate (Date before today, UTC) and
+     * Exists (this scope already has an item for the occurrence with that
+     * key). The client pre-ticks rows that are neither TooLate nor Exists.
+     *
+     * @return array{Status:int, Error:string, Template?:string, Templates?:list<array>, Rows?:list<array>}
+     */
+    public function suggest(int $detailId, int $k, int $p, string $templateKey = '', ?string $nowUtc = null): array
+    {
+        $gate = $this->need($k, $p);
+        if ($gate['Status'] !== 0) {
+            return $gate;
+        }
+        $event = $this->visibleEvent($detailId, $k, $p);
+        if ($event === null) {
+            return $this->fail('That event could not be found.');
+        }
+        $templateKey = trim($templateKey);
+        if ($templateKey === '') {
+            $templateKey = ImpPlanTemplate::pick((string) $event['Type'], (bool) $event['MultiDay']);
+        } elseif (!isset(self::templateLabels()[$templateKey])) {
+            return $this->fail('Choose a timeline.');
+        }
+        $today = substr($this->nowUtc($nowUtc), 0, 10);
+        $start = substr((string) $event['Start'], 0, 10);
+        $vars = $this->titleVars($event, $k, $p);
+        $channels = $this->activeChannels($k, $p);
+        $existing = $this->existingKeys($detailId, $k, $p);
+
+        $rows = [];
+        foreach (ImpPlanTemplate::rows($templateKey, $p > 0) as $t) {
+            $date = $this->addDays($start, (int) $t['offset']);
+            $rows[] = [
+                'Key' => (string) $t['key'],
+                'Offset' => (int) $t['offset'],
+                'OffsetDays' => (int) $t['offset'],
+                'OffsetLabel' => ImpPlanTemplate::offsetLabel((int) $t['offset']),
+                'Date' => $date,
+                'Time' => (string) $t['time'],
+                'Type' => (string) $t['type'],
+                'Title' => ImpPlanTemplate::title((string) $t['title'], $vars),
+                'SizeKey' => (string) $t['size'],
+                'ChannelIds' => ImpPlanTemplate::resolveChannels((string) $t['channels'], $channels),
+                'ChannelHint' => (string) $t['channels'],
+                'AskShare' => $p === 0 && (bool) $t['ask_share'],
+                'TooLate' => $date < $today,
+                'Exists' => isset($existing[(string) $t['key']]),
+            ];
+        }
+        return $this->ok([
+            'Template' => $templateKey,
+            'Templates' => self::templateList(),
+            'Rows' => $rows,
+        ]);
+    }
+
+    /**
+     * Create the promotion rows the user ticked, linked to the occurrence.
+     * Need view; the occurrence must be visible from [k,p]. $rows (1 to
+     * MAX_SUGGESTED): {Key, Date, Time, ChannelIds[], Title?}. The server
+     * looks every Key up again — a template row this scope may use, or
+     * 'prev.{itemId}', an item of this scope linked to another occurrence of
+     * the same event — and takes the type, default title, size, hints,
+     * details and AskShare from there; the client gives only the date, time,
+     * channels and an edited title. A Date before today (in $tz) is refused:
+     * the calendar never fills with items that are overdue on arrival.
+     *
+     * Every row is checked before anything is written, and the items are
+     * created through ImpPlanItem::create (the same validation) in one
+     * transaction: any refusal writes nothing. A key this scope already has
+     * for the occurrence is skipped, not duplicated. Each item is a Draft
+     * (To do for other work), timed (the row's time, else the template's,
+     * else the scope's default post time), with template_key = Key.
+     *
+     * @return array{Status:int, Error:string, Created?:int, ItemIds?:list<int>}
+     */
+    public function addSuggested(int $detailId, int $k, int $p, array $rows, string $tz): array
+    {
+        $gate = $this->need($k, $p);
+        if ($gate['Status'] !== 0) {
+            return $gate;
+        }
+        $event = $this->visibleEvent($detailId, $k, $p);
+        if ($event === null) {
+            return $this->fail('That event could not be found.');
+        }
+        if ($rows === []) {
+            return $this->fail('Tick at least one item to add.');
+        }
+        if (count($rows) > self::MAX_SUGGESTED) {
+            return $this->fail('Add up to ' . self::MAX_SUGGESTED . ' items at a time.');
+        }
+        $zone = $this->zone($tz);
+        $today = (new DateTimeImmutable('now', $zone))->format('Y-m-d');
+        $vars = $this->titleVars($event, $k, $p);
+        $templates = $this->templateRowsFor($p);
+        $activeIds = array_map(static fn (array $c): int => (int) $c['ChannelId'], $this->activeChannels($k, $p));
+        $existing = $this->existingKeys($detailId, $k, $p);
+        $defaultTime = $this->defaultTime($k, $p);
+
+        $inputs = [];
+        foreach (array_values($rows) as $i => $r) {
+            $n = $i + 1;
+            if (!is_array($r) || !is_string($r['Key'] ?? null)) {
+                return $this->fail('Row ' . $n . ': choose an item from the timeline.');
+            }
+            $key = trim($r['Key']);
+            $source = $templates[$key] ?? $this->previousItemRow($key, (int) $event['EventId'], $detailId, $k, $p);
+            if ($source === null) {
+                return $this->fail('Row ' . $n . ': that timeline item is not available here.');
+            }
+            $date = is_string($r['Date'] ?? null) ? trim($r['Date']) : '';
+            if (!$this->validDate($date)) {
+                return $this->fail('Row ' . $n . ': choose a date.');
+            }
+            if ($date < $today) {
+                return $this->fail('Row ' . $n . ': that date has passed. Choose today or later.');
+            }
+            $time = is_string($r['Time'] ?? null) ? trim($r['Time']) : '';
+            if ($time !== '' && !$this->validTime($time)) {
+                return $this->fail('Row ' . $n . ': choose a valid time.');
+            }
+            $ids = $r['ChannelIds'] ?? [];
+            if (!is_array($ids)) {
+                return $this->fail('Row ' . $n . ': unknown channel.');
+            }
+            $channelIds = [];
+            foreach ($ids as $id) {
+                if (!is_numeric($id) || !in_array((int) $id, $activeIds, true)) {
+                    return $this->fail('Row ' . $n . ': unknown channel.');
+                }
+                $channelIds[(int) $id] = true;
+            }
+            if (isset($existing[$key]) || isset($inputs[$key])) {
+                continue;   // already planned for this occurrence: never a duplicate
+            }
+            $title = is_string($r['Title'] ?? null) ? $this->clip($r['Title'], ImpPlanTemplate::TITLE_MAX) : '';
+            $inputs[$key] = $this->itemInput($key, $source, $vars, $detailId, $date, $time, $defaultTime, $zone->getName(), array_keys($channelIds), $title, $p);
+        }
+
+        $items = new ImpPlanItem();
+        $items->setActor($this->actor);
+        $created = [];
+        $this->db->BeginTrans();
+        try {
+            foreach ($inputs as $in) {
+                $res = $items->create($k, $p, $in);
+                if ((int) $res['Status'] !== 0) {
+                    $this->db->RollbackTrans();
+                    return $res;
+                }
+                $created[] = (int) $res['ItemId'];
+            }
+            if (!$this->db->CommitTrans()) {
+                $this->db->RollbackTrans();
+                return $this->fail("The items couldn't be added. Please try again.");
+            }
+        } catch (Throwable $e) {
+            $this->db->RollbackTrans();
+            error_log('ImpPlanAnchor::addSuggested: ' . $e->getMessage());
+            return $this->fail("The items couldn't be added. Please try again.");
+        }
+        return $this->ok(['Created' => count($created), 'ItemIds' => $created]);
+    }
+
+    /**
+     * The event moved: every open item of [k,p] linked to the occurrence that
+     * still sits at the old date moves with it, keeping its offset
+     * (plan_date = new start date + anchor_offset_days), its UTC due columns
+     * recomputed and its due reminders cleared, logged as 'shift'. Closed
+     * items (posted, done, skipped) never move: they only take the new
+     * anchor_date, with anchor_offset_days kept equal to plan_date -
+     * anchor_date. Need view; refused when the event is gone or has not moved.
+     *
+     * @return array{Status:int, Error:string, Shifted?:int, Days?:int}
+     */
+    public function shift(int $detailId, int $k, int $p): array
+    {
+        $ctx = $this->context($detailId, $k, $p);
+        if (isset($ctx['Status'])) {
+            return $ctx;
+        }
+        if ($ctx['Cancelled'] || $ctx['NewDate'] === '') {
+            return $this->fail('This event was cancelled, so there is nothing to shift.');
+        }
+        $moved = $this->movedOf($ctx['Linked'], $ctx['NewDate']);
+        if ($moved === null) {
+            return $this->fail("The event hasn't moved.");
+        }
+        $new = $ctx['NewDate'];
+        $defaultTime = $this->defaultTime($k, $p);
+        $shifted = [];
+
+        $this->db->BeginTrans();
+        try {
+            foreach ($ctx['Linked'] as $r) {
+                $id = (int) $r['imp_plan_item_id'];
+                if ((string) $r['anchor_date'] === $new) {
+                    continue;
+                }
+                if (in_array((string) $r['status'], self::CLOSED, true)) {
+                    $ok = $this->exec(
+                        'UPDATE ' . DB_PREFIX . 'imp_plan_item SET anchor_date = :a, anchor_offset_days = :o WHERE imp_plan_item_id = :id',
+                        ['a' => $new, 'o' => $this->daysBetween($new, (string) $r['plan_date']), 'id' => $id]
+                    );
+                } else {
+                    $date = $this->addDays($new, (int) $r['anchor_offset_days']);
+                    $due = ImpPlanItem::dueUtc($date, (int) $r['has_time'] === 1, substr((string) $r['plan_time'], 0, 5), (string) $r['tz'], $defaultTime);
+                    $ok = $this->exec(
+                        'UPDATE ' . DB_PREFIX . 'imp_plan_item
+                            SET plan_date = :d, due_utc = :due, overdue_utc = :over, tz = :tz, anchor_date = :a,
+                                version = version + 1, updated_by = :u_by, updated_at = :u_at
+                          WHERE imp_plan_item_id = :id',
+                        [
+                            'd' => $date, 'due' => $due['DueUtc'], 'over' => $due['OverdueUtc'], 'tz' => $due['Tz'], 'a' => $new,
+                            'u_by' => $this->actor, 'u_at' => gmdate('Y-m-d H:i:s'), 'id' => $id,
+                        ]
+                    );
+                    if ($ok) {
+                        $this->planLog('item', $id, 'shift', [
+                            'title' => (string) $r['title'], 'days' => $this->daysBetween((string) $r['plan_date'], $date),
+                            'from' => (string) $r['plan_date'], 'to' => $date,
+                        ], $k, $p);
+                        $shifted[] = $id;
+                    }
+                }
+                if (!$ok) {
+                    $this->db->RollbackTrans();
+                    return $this->fail("The items couldn't be shifted. Please try again.");
+                }
+            }
+            if (!$this->db->CommitTrans()) {
+                $this->db->RollbackTrans();
+                return $this->fail("The items couldn't be shifted. Please try again.");
+            }
+        } catch (Throwable $e) {
+            $this->db->RollbackTrans();
+            error_log('ImpPlanAnchor::shift: ' . $e->getMessage());
+            return $this->fail("The items couldn't be shifted. Please try again.");
+        }
+        $reminder = new ImpPlanReminder();
+        $reminder->setActor($this->actor);
+        foreach ($shifted as $id) {
+            $reminder->clearDue($id);
+        }
+        return $this->ok(['Shifted' => count($shifted), 'Days' => (int) $moved['Days']]);
+    }
+
+    /**
+     * Every open item of [k,p] linked to the occurrence becomes Skipped,
+     * through ImpPlanItem::setStatus (log 'status', via 'chip'); a private
+     * item the actor can't open is left alone. Need view; the occurrence must
+     * be an anchor here or have linked items.
+     *
+     * @return array{Status:int, Error:string, Skipped?:int}
+     */
+    public function skipRemaining(int $detailId, int $k, int $p): array
+    {
+        $ctx = $this->context($detailId, $k, $p);
+        if (isset($ctx['Status'])) {
+            return $ctx;
+        }
+        $items = new ImpPlanItem();
+        $items->setActor($this->actor);
+        $skipped = 0;
+        foreach ($ctx['Linked'] as $r) {
+            if (in_array((string) $r['status'], self::CLOSED, true)) {
+                continue;
+            }
+            $res = $items->setStatus((int) $r['imp_plan_item_id'], 'skipped', false, 'chip');
+            if ((int) $res['Status'] === 0 && ($res['ItemStatus'] ?? '') === 'skipped') {
+                $skipped++;
+            }
+        }
+        return $this->ok(['Skipped' => $skipped]);
+    }
+
+    /**
+     * A Draft social post telling people the event is cancelled: dated today
+     * in $tz, no time, titled "Cancelled: {anchor name}", with the caption
+     * starter "{anchor name} on {old date} is cancelled. We're sorry for the
+     * change — watch this space for news." and linked to nothing. Need view;
+     * the occurrence must be an anchor here or have linked items.
+     *
+     * @return array{Status:int, Error:string, ItemId?:int}
+     */
+    public function cancellationNotice(int $detailId, int $k, int $p, string $tz): array
+    {
+        $ctx = $this->context($detailId, $k, $p);
+        if (isset($ctx['Status'])) {
+            return $ctx;
+        }
+        $zone = $this->zone($tz);
+        $old = $this->commonAnchorDate($ctx['Linked']);
+        if ($old === '') {
+            $old = $ctx['NewDate'];
+        }
+        $name = $ctx['Name'] !== '' ? $ctx['Name'] : 'Our event';
+        $when = $this->validDate($old) ? ' on ' . (new DateTimeImmutable($old . ' 00:00:00', new DateTimeZone('UTC')))->format('l, F j') : '';
+        $items = new ImpPlanItem();
+        $items->setActor($this->actor);
+        $res = $items->create($k, $p, [
+            'Type' => 'social',
+            'Title' => ImpPlanTemplate::title('Cancelled: ' . $name, []),
+            'Date' => (new DateTimeImmutable('now', $zone))->format('Y-m-d'),
+            'Time' => '',
+            'Tz' => $zone->getName(),
+            'Caption' => $name . $when . " is cancelled. We're sorry for the change — watch this space for news.",
+        ]);
+        if ((int) $res['Status'] !== 0) {
+            return $res;
+        }
+        return $this->ok(['ItemId' => (int) $res['ItemId']]);
+    }
+
+    // -----------------------------------------------------------------------
+    // Promotion planning helpers
+    // -----------------------------------------------------------------------
+
+    /**
+     * What the planning calls share about one occurrence at [k,p]: Event (the
+     * visible anchor or null), Linked (this scope's item rows linked to it,
+     * soonest first), Name (the event's, else the newest snapshot on an
+     * item), NewDate (the occurrence's start date; '' when gone), Cancelled.
+     * A refusal envelope (with Status) when the actor has no view access, or
+     * the occurrence is neither visible nor linked.
+     */
+    private function context(int $detailId, int $k, int $p): array
+    {
+        $gate = $this->need($k, $p);
+        if ($gate['Status'] !== 0) {
+            return $gate;
+        }
+        $event = $detailId > 0 ? $this->visibleEvent($detailId, $k, $p) : null;
+        $linked = $detailId > 0 ? $this->rows(
+            'SELECT * FROM ' . DB_PREFIX . 'imp_plan_item
+              WHERE kingdom_id = :k AND park_id = :p AND event_calendardetail_id = :d
+              ORDER BY plan_date, has_time, plan_time, imp_plan_item_id',
+            ['k' => $k, 'p' => $p, 'd' => $detailId]
+        ) : [];
+        if ($event === null && $linked === []) {
+            return $this->fail('That event could not be found.');
+        }
+        $live = $this->row(
+            'SELECT d.event_start, e.event_id AS live_event_id, e.status
+               FROM ' . DB_PREFIX . 'event_calendardetail d
+               LEFT JOIN ' . DB_PREFIX . 'event e ON e.event_id = d.event_id
+              WHERE d.event_calendardetail_id = :d',
+            ['d' => $detailId]
+        );
+        $gone = $live === null || (int) ($live['live_event_id'] ?? 0) <= 0;
+        $seen = false;
+        foreach ($linked as $r) {
+            $seen = $seen || (int) $r['anchor_published'] === 1;
+        }
+        $cancelled = $gone || ((string) $live['status'] !== 'published' && $seen);
+
+        $name = $event !== null ? (string) $event['Name'] : '';
+        if ($name === '') {
+            $newest = null;
+            foreach ($linked as $r) {
+                if ((string) $r['anchor_name'] !== '' && ($newest === null || (string) $r['updated_at'] > (string) $newest['updated_at'])) {
+                    $newest = $r;
+                }
+            }
+            $name = $newest === null ? '' : (string) $newest['anchor_name'];
+        }
+        return [
+            'Event' => $event,
+            'Linked' => $linked,
+            'Name' => $name,
+            'NewDate' => $gone ? '' : substr((string) $live['event_start'], 0, 10),
+            'Cancelled' => $cancelled,
+            'EventId' => $event !== null ? (int) $event['EventId'] : (int) ($linked[0]['event_id'] ?? 0),
+        ];
+    }
+
+    /**
+     * Moved for the linked rows against the occurrence's start date: null
+     * when no open item sits at another date; else Old (the most common
+     * stale anchor_date among them), New, Days (New - Old) and Count (the
+     * open items that would move).
+     *
+     * @return array{Old:string, New:string, Days:int, Count:int}|null
+     */
+    private function movedOf(array $linked, string $new): ?array
+    {
+        if (!$this->validDate($new)) {
+            return null;
+        }
+        $stale = [];
+        foreach ($linked as $r) {
+            $a = (string) $r['anchor_date'];
+            if (!in_array((string) $r['status'], self::CLOSED, true) && $a !== $new && $this->validDate($a)) {
+                $stale[] = $r;
+            }
+        }
+        if ($stale === []) {
+            return null;
+        }
+        $old = $this->commonAnchorDate($stale);
+        return ['Old' => $old, 'New' => $new, 'Days' => $this->daysBetween($old, $new), 'Count' => count($stale)];
+    }
+
+    /** The most common valid anchor_date among the rows (the earliest on a tie); '' when none. */
+    private function commonAnchorDate(array $rows): string
+    {
+        $counts = [];
+        foreach ($rows as $r) {
+            $a = (string) $r['anchor_date'];
+            if ($this->validDate($a)) {
+                $counts[$a] = ($counts[$a] ?? 0) + 1;
+            }
+        }
+        if ($counts === []) {
+            return '';
+        }
+        ksort($counts);
+        arsort($counts);   // stable since PHP 8.0: the earliest date wins a tie
+        return (string) array_key_first($counts);
+    }
+
+    /** Chips of the linked items, through ImpPlanItem::listing filtered to the occurrence. */
+    private function chipsOf(int $detailId, int $k, int $p, array $linked, string $now): array
+    {
+        if ($linked === []) {
+            return [];
+        }
+        $dates = array_map(static fn (array $r): string => (string) $r['plan_date'], $linked);
+        $from = min($dates);
+        $to = max($dates);
+        if ($this->daysBetween($from, $to) > ImpPlanItem::RANGE_MAX_DAYS) {
+            $to = $this->addDays($from, ImpPlanItem::RANGE_MAX_DAYS);
+        }
+        $items = new ImpPlanItem();
+        $items->setActor($this->actor);
+        $r = $items->listing($k, $p, ['from' => $from, 'to' => $to, 'event_detail_id' => $detailId, 'now' => $now]);
+        return (int) $r['Status'] === 0 ? $r['Items'] : [];
+    }
+
+    /**
+     * The latest earlier occurrence of the same event that has items in this
+     * scope: {DetailId, Date, Items, RetroNote}; RetroNote is the first
+     * non-empty retro note of this scope's campaigns linked to it.
+     */
+    private function previousOf(int $detailId, int $k, int $p, array $ctx): ?array
+    {
+        $eventId = (int) $ctx['EventId'];
+        $before = $ctx['NewDate'] !== '' ? $ctx['NewDate'] : $this->commonAnchorDate($ctx['Linked']);
+        if ($eventId <= 0 || !$this->validDate($before)) {
+            return null;
+        }
+        $r = $this->row(
+            'SELECT i.event_calendardetail_id AS did, MAX(i.anchor_date) AS anchor, COUNT(*) AS n
+               FROM ' . DB_PREFIX . 'imp_plan_item i
+              WHERE i.kingdom_id = :k AND i.park_id = :p AND i.event_id = :e
+                AND i.event_calendardetail_id > 0 AND i.event_calendardetail_id <> :d AND i.anchor_date < :before
+              GROUP BY i.event_calendardetail_id
+              ORDER BY anchor DESC, did DESC
+              LIMIT 1',
+            ['k' => $k, 'p' => $p, 'e' => $eventId, 'd' => $detailId, 'before' => $before]
+        );
+        if ($r === null) {
+            return null;
+        }
+        $note = $this->row(
+            'SELECT c.retro_note FROM ' . DB_PREFIX . 'imp_plan_campaign c
+               JOIN ' . DB_PREFIX . 'imp_plan_campaign_event ce ON ce.imp_plan_campaign_id = c.imp_plan_campaign_id
+              WHERE c.kingdom_id = :k AND c.park_id = :p AND ce.event_calendardetail_id = :d AND TRIM(c.retro_note) <> \'\'
+              ORDER BY c.imp_plan_campaign_id
+              LIMIT 1',
+            ['k' => $k, 'p' => $p, 'd' => (int) $r['did']]
+        );
+        return [
+            'DetailId' => (int) $r['did'],
+            'Date' => (string) $r['anchor'],
+            'Items' => (int) $r['n'],
+            'RetroNote' => $note === null ? '' : (string) $note['retro_note'],
+        ];
+    }
+
+    /** Players signed in at the occurrence, once it has ended; null before that or when it is not visible. */
+    private function attendanceOf(int $detailId, ?array $event, string $now): ?int
+    {
+        if ($event === null || (string) $event['End'] > $now) {
+            return null;
+        }
+        $r = $this->row(
+            'SELECT COUNT(DISTINCT mundane_id) AS n FROM ' . DB_PREFIX . 'attendance WHERE event_calendardetail_id = :d',
+            ['d' => $detailId]
+        );
+        return $r === null ? 0 : (int) $r['n'];
+    }
+
+    /** Timeline choices a user may pick: every template but the park-day one (ImpPlanSeries uses it). @return array<string, string> */
+    private static function templateLabels(): array
+    {
+        $out = ImpPlanTemplate::LABELS;
+        unset($out['parkday']);
+        return $out;
+    }
+
+    /** @return list<array{Key:string, Label:string}> */
+    private static function templateList(): array
+    {
+        $out = [];
+        foreach (self::templateLabels() as $key => $label) {
+            $out[] = ['Key' => $key, 'Label' => $label];
+        }
+        return $out;
+    }
+
+    /** Every template row a scope may add, by key (kingdom-only rows dropped at a park). @return array<string, array> */
+    private function templateRowsFor(int $p): array
+    {
+        $out = [];
+        foreach (array_keys(self::templateLabels()) as $key) {
+            foreach (ImpPlanTemplate::rows($key, $p > 0) as $row) {
+                $out[(string) $row['key']] = ['kind' => 'template'] + $row;
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * 'prev.{itemId}': an item of [k,p] linked to another occurrence of the
+     * same event (planner-design §5.6, PL-S4), as a source row; else null.
+     */
+    private function previousItemRow(string $key, int $eventId, int $detailId, int $k, int $p): ?array
+    {
+        if ($eventId <= 0 || preg_match('/^prev\.(\d{1,10})$/', $key, $m) !== 1) {
+            return null;
+        }
+        $r = $this->row(
+            'SELECT * FROM ' . DB_PREFIX . 'imp_plan_item
+              WHERE imp_plan_item_id = :id AND kingdom_id = :k AND park_id = :p AND event_id = :e
+                AND event_calendardetail_id > 0 AND event_calendardetail_id <> :d',
+            ['id' => (int) $m[1], 'k' => $k, 'p' => $p, 'e' => $eventId, 'd' => $detailId]
+        );
+        return $r === null ? null : ['kind' => 'previous'] + $r;
+    }
+
+    /** The ImpPlanItem::create input for one checked row. */
+    private function itemInput(string $key, array $src, array $vars, int $detailId, string $date, string $time, string $defaultTime, string $tz, array $channelIds, string $title, int $p): array
+    {
+        if ($src['kind'] === 'previous') {
+            $details = json_decode((string) $src['details'], true);
+            $srcTime = (int) $src['has_time'] === 1 ? substr((string) $src['plan_time'], 0, 5) : '';
+            return [
+                'Type' => (string) $src['type'],
+                'Title' => $title !== '' ? $title : (string) $src['title'],
+                'Date' => $date,
+                'Time' => $time !== '' ? $time : ($srcTime !== '' ? $srcTime : $defaultTime),
+                'Tz' => $tz,
+                'ChannelIds' => $channelIds,
+                'Caption' => (string) $src['caption'],
+                'Details' => is_array($details) ? $details : [],
+                'ImageElsewhere' => 0,
+                'TemplateKey' => $key,
+                'EventDetailId' => $detailId,
+                'AskShare' => $p === 0 && (int) $src['ask_share'] === 1,
+            ];
+        }
+        $details = (array) $src['details'];
+        foreach (['size' => 'size', 'hint' => 'hint', 'assign_hint' => 'assign_hint'] as $from => $to) {
+            if ((string) $src[$from] !== '') {
+                $details[$to] = (string) $src[$from];
+            }
+        }
+        $rowTime = (string) $src['time'];
+        return [
+            'Type' => (string) $src['type'],
+            'Title' => $title !== '' ? $title : ImpPlanTemplate::title((string) $src['title'], $vars),
+            'Date' => $date,
+            'Time' => $time !== '' ? $time : ($rowTime !== '' ? $rowTime : $defaultTime),
+            'Tz' => $tz,
+            'ChannelIds' => $channelIds,
+            'Details' => $details,
+            'TemplateKey' => $key,
+            'EventDetailId' => $detailId,
+            'AskShare' => $p === 0 && (bool) $src['ask_share'],
+        ];
+    }
+
+    /** Title variables for an anchor: event, place, weekday (of its start), park (the park scope's name, else the place). */
+    private function titleVars(array $event, int $k, int $p): array
+    {
+        $ts = strtotime((string) $event['Start']);
+        return [
+            'event' => (string) $event['Name'],
+            'place' => (string) $event['Place'],
+            'weekday' => $ts === false ? '' : date('l', $ts),
+            'park' => $p > 0 ? $this->scopeName($k, $p) : (string) $event['Place'],
+        ];
+    }
+
+    /** The scope's active channels (ChannelId, Platform, Active), for resolveChannels and row checks. */
+    private function activeChannels(int $k, int $p): array
+    {
+        $ch = new ImpPlanChannel();
+        $ch->setActor($this->actor);
+        $r = $ch->listing($k, $p);
+        return (int) $r['Status'] === 0 ? (array) $r['Channels'] : [];
+    }
+
+    /** template_key values this scope already has for the occurrence. @return array<string, true> */
+    private function existingKeys(int $detailId, int $k, int $p): array
+    {
+        $out = [];
+        foreach ($this->rows(
+            'SELECT DISTINCT template_key FROM ' . DB_PREFIX . "imp_plan_item
+              WHERE kingdom_id = :k AND park_id = :p AND event_calendardetail_id = :d AND template_key <> ''",
+            ['k' => $k, 'p' => $p, 'd' => $detailId]
+        ) as $r) {
+            $out[(string) $r['template_key']] = true;
+        }
+        return $out;
+    }
+
+    /** The scope's default post time ('H:i'); '18:00' when unset. */
+    private function defaultTime(int $k, int $p): string
+    {
+        $ch = new ImpPlanChannel();
+        $ch->setActor($this->actor);
+        $t = (string) ($ch->settings($k, $p)['Settings']['DefaultPostTime'] ?? '');
+        return $this->validTime($t) ? $t : '18:00';
+    }
+
+    /** A time zone by name; UTC when the name is empty or unknown. */
+    private function zone(string $tz): DateTimeZone
+    {
+        $tz = trim($tz);
+        if ($tz !== '') {
+            try {
+                return new DateTimeZone($tz);
+            } catch (Throwable $e) {
+                // fall through to UTC
+            }
+        }
+        return new DateTimeZone('UTC');
     }
 
     // -----------------------------------------------------------------------
@@ -501,5 +1212,11 @@ class ImpPlanAnchor
         $da = new DateTimeImmutable($a . ' 00:00:00', new DateTimeZone('UTC'));
         $db = new DateTimeImmutable($b . ' 00:00:00', new DateTimeZone('UTC'));
         return (int) $da->diff($db)->format('%r%a');
+    }
+
+    /** $date (Y-m-d) plus $days whole days. */
+    private function addDays(string $date, int $days): string
+    {
+        return (new DateTimeImmutable($date . ' 00:00:00', new DateTimeZone('UTC')))->modify(($days >= 0 ? '+' : '') . $days . ' days')->format('Y-m-d');
     }
 }

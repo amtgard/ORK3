@@ -320,8 +320,325 @@ final class ImpPlanAnchorTest extends TestCase
     }
 
     // -----------------------------------------------------------------------
+    // Promotion planning: suggest / addSuggested
+    // -----------------------------------------------------------------------
+
+    public function testSuggestIsOnlyASuggestion(): void
+    {
+        [$ig, $group, $discord] = $this->channelsY();
+        [, $detail] = $this->planEvent($this->K, $this->Y, 'Y Feast', '2026-12-10 10:00:00', '2026-12-10 18:00:00');
+        $before = $this->itemCount($this->K, $this->Y);
+
+        $r = $this->anchorAs($this->memberY)->suggest($detail, $this->K, $this->Y, '', '2026-11-01 12:00:00');
+        $this->assertSame(0, $r['Status']);
+        $this->assertSame($before, $this->itemCount($this->K, $this->Y), 'suggesting writes nothing');
+        $this->assertSame('day', $r['Template'], 'a one-day event of no special type');
+        $this->assertContains(['Key' => 'major', 'Label' => 'Major event'], $r['Templates']);
+        $this->assertNotContains('parkday', array_column($r['Templates'], 'Key'));
+        $this->assertSame(['day.1', 'day.2', 'day.3', 'day.4', 'day.5'], array_column($r['Rows'], 'Key'));
+
+        $row = $r['Rows'][0];
+        foreach (['Key', 'Offset', 'OffsetLabel', 'Date', 'Type', 'Title', 'SizeKey', 'ChannelIds', 'TooLate', 'Exists'] as $key) {
+            $this->assertArrayHasKey($key, $row);
+        }
+        $this->assertSame(-21, $row['Offset']);
+        $this->assertSame('3 weeks before', $row['OffsetLabel']);
+        $this->assertSame('2026-11-19', $row['Date']);
+        $this->assertSame('social', $row['Type']);
+        $this->assertSame('Announce Y Feast', $row['Title']);
+        $this->assertSame('ig_portrait', $row['SizeKey']);
+        $this->assertEqualsCanonicalizing([$ig, $group], $row['ChannelIds'], 'feed = every feed channel');
+        $this->assertFalse($row['TooLate']);
+        $this->assertFalse($row['Exists']);
+        $this->assertSame('Reminder: Y Feast next Thursday', $r['Rows'][2]['Title']);
+        $this->assertEqualsCanonicalizing([$ig, $group, $discord], $r['Rows'][2]['ChannelIds']);
+        $this->assertSame('Tomorrow! · Y Feast', $r['Rows'][3]['Title']);
+        $this->assertSame([], $r['Rows'][1]['ChannelIds'], 'a listing has no channels');
+        $this->assertSame('listing', $r['Rows'][1]['Type']);
+
+        // A day before the event, the 3-weeks-out row is too late; the day-before row is not.
+        $late = $this->anchorAs($this->memberY)->suggest($detail, $this->K, $this->Y, '', '2026-12-09 12:00:00')['Rows'];
+        $this->assertTrue($late[0]['TooLate']);
+        $this->assertFalse($late[3]['TooLate'], 'due today is not too late');
+        $this->assertSame($before, $this->itemCount($this->K, $this->Y));
+
+        // A chosen template; kingdom-only rows are dropped at a park.
+        $major = $this->anchorAs($this->memberY)->suggest($detail, $this->K, $this->Y, 'major', '2026-11-01 12:00:00');
+        $this->assertSame('major', $major['Template']);
+        $this->assertNotContains('major.5', array_column($major['Rows'], 'Key'));
+        $this->assertNotContains('major.11', array_column($major['Rows'], 'Key'));
+        $this->assertSame('8 weeks before', $major['Rows'][0]['OffsetLabel']);
+
+        [, $dK] = $this->planEvent($this->K, 0, 'K Crown', '2026-12-12', '2026-12-13');
+        $k = $this->anchorAs($this->memberK)->suggest($dK, $this->K, 0, '', '2026-11-01 12:00:00');
+        $this->assertSame('major', $k['Template'], 'a multi-day event');
+        $this->assertContains('major.5', array_column($k['Rows'], 'Key'));
+        $this->assertTrue($k['Rows'][array_search('major.5', array_column($k['Rows'], 'Key'), true)]['AskShare']);
+
+        // Refusals.
+        $this->assertSame(1, $this->anchorAs($this->memberY)->suggest($detail, $this->K, $this->Y, 'nope')['Status']);
+        $this->assertSame(1, $this->anchorAs($this->memberY)->suggest($detail, $this->K, $this->Y, 'parkday')['Status']);
+        [, $dZ] = $this->planEvent($this->K, $this->Z, 'Z Day', '2026-12-06', '2026-12-06');
+        $this->assertSame(1, $this->anchorAs($this->memberY)->suggest($dZ, $this->K, $this->Y)['Status'], 'not an anchor at Y');
+        $this->assertSame(3, $this->anchorAs($this->outsider)->suggest($detail, $this->K, $this->Y)['Status']);
+    }
+
+    public function testAddSuggestedCreatesDraftsWithOffsetsAndRevalidates(): void
+    {
+        [$ig, $group] = $this->channelsY();
+        $foreign = $this->planChannel($this->K, $this->Z, 'instagram', 'Z Instagram');
+        $start = $this->daysFromToday(60);
+        [$event, $detail] = $this->planEvent($this->K, $this->Y, 'Y Feast', $start . ' 10:00:00', $start . ' 18:00:00');
+        $d1 = $this->addDays($start, -21);
+        $d4 = $this->addDays($start, -1);
+        $a = $this->anchorAs($this->memberY);
+        $before = $this->itemCount($this->K, $this->Y);
+
+        // Unknown keys, kingdom-only rows at a park, foreign channels, past dates and too many rows: nothing is written.
+        $good = ['Key' => 'day.1', 'Date' => $d1, 'Time' => '', 'ChannelIds' => [$ig]];
+        foreach ([
+            'unknown key' => [$good, ['Key' => 'day.99', 'Date' => $d4, 'Time' => '', 'ChannelIds' => []]],
+            'kingdom only' => [$good, ['Key' => 'major.5', 'Date' => $d4, 'Time' => '', 'ChannelIds' => []]],
+            'foreign channel' => [$good, ['Key' => 'day.4', 'Date' => $d4, 'Time' => '', 'ChannelIds' => [$foreign]]],
+            'past date' => [$good, ['Key' => 'day.4', 'Date' => $this->daysFromToday(-1), 'Time' => '', 'ChannelIds' => []]],
+            'bad date' => [['Key' => 'day.4', 'Date' => 'soon', 'Time' => '', 'ChannelIds' => []]],
+            'none' => [],
+            'too many' => array_fill(0, ImpPlanAnchor::MAX_SUGGESTED + 1, $good),
+        ] as $why => $rows) {
+            $this->assertSame(1, $a->addSuggested($detail, $this->K, $this->Y, $rows, 'America/Chicago')['Status'], $why);
+            $this->assertSame($before, $this->itemCount($this->K, $this->Y), $why . ': nothing written');
+        }
+        $this->assertSame(3, $this->anchorAs($this->outsider)->addSuggested($detail, $this->K, $this->Y, [$good], 'UTC')['Status']);
+
+        $r = $a->addSuggested($detail, $this->K, $this->Y, [
+            $good + ['Title' => 'Announce it, our way'],
+            ['Key' => 'day.2', 'Date' => $d1, 'Time' => '', 'ChannelIds' => []],
+            ['Key' => 'day.4', 'Date' => $d4, 'Time' => '19:30', 'ChannelIds' => [$ig, $group]],
+        ], 'America/Chicago');
+        $this->assertSame(0, $r['Status'], (string) ($r['Error'] ?? ''));
+        $this->assertSame(3, $r['Created']);
+        $this->assertCount(3, $r['ItemIds']);
+
+        [$i1, $i2, $i4] = array_map(fn (int $id): array => $this->itemRow($id), $r['ItemIds']);
+        $this->assertSame('draft', $i1['status']);
+        $this->assertSame('Announce it, our way', $i1['title'], 'the user\'s edited title wins');
+        $this->assertSame('day.1', $i1['template_key']);
+        $this->assertSame($detail, (int) $i1['event_calendardetail_id']);
+        $this->assertSame($event, (int) $i1['event_id']);
+        $this->assertSame(-21, (int) $i1['anchor_offset_days']);
+        $this->assertSame($start, $i1['anchor_date']);
+        $this->assertSame(1, (int) $i1['has_time'], 'untimed rows take the scope\'s default post time');
+        $this->assertSame('18:00:00', $i1['plan_time']);
+        $this->assertSame('America/Chicago', $i1['tz']);
+        $this->assertSame('ig_portrait', json_decode($i1['details'], true)['size']);
+        $this->assertSame([$ig], $this->channelIdsOf((int) $i1['imp_plan_item_id']));
+
+        $this->assertSame('todo', $i2['status'], 'a listing is other work');
+        $this->assertSame('listing', $i2['type']);
+        $this->assertSame('Create the Facebook event · Y Feast', $i2['title']);
+        $this->assertSame('facebook_event', json_decode($i2['details'], true)['venue']);
+
+        $this->assertSame(-1, (int) $i4['anchor_offset_days']);
+        $this->assertSame('19:30:00', $i4['plan_time']);
+        $this->assertSame('Tomorrow! · Y Feast', $i4['title']);
+
+        // A second suggest marks them as already planned; adding one again creates nothing.
+        $rows = $a->suggest($detail, $this->K, $this->Y)['Rows'];
+        $this->assertSame([true, true, false, true, false], array_column($rows, 'Exists'));
+        $again = $a->addSuggested($detail, $this->K, $this->Y, [$good], 'UTC');
+        $this->assertSame(0, $again['Status']);
+        $this->assertSame(0, $again['Created']);
+        $this->assertSame($before + 3, $this->itemCount($this->K, $this->Y));
+    }
+
+    public function testNoCalendarEverFillsWithOverdueAutoItems(): void
+    {
+        $this->channelsY();
+        $start = $this->daysFromToday(2);
+        [, $detail] = $this->planEvent($this->K, $this->Y, 'Soon Feast', $start . ' 10:00:00', $start . ' 18:00:00');
+        $today = gmdate('Y-m-d');
+        $rows = $this->anchorAs($this->memberY)->suggest($detail, $this->K, $this->Y)['Rows'];
+        $this->assertNotEmpty($rows);
+        foreach ($rows as $row) {
+            $this->assertSame($row['Date'] < $today, $row['TooLate'], $row['Key']);
+        }
+        $this->assertTrue($rows[0]['TooLate'], 'three weeks before an event two days out');
+
+        $before = $this->itemCount($this->K, $this->Y);
+        $r = $this->anchorAs($this->memberY)->addSuggested($detail, $this->K, $this->Y, [
+            ['Key' => 'day.1', 'Date' => $rows[0]['Date'], 'Time' => '', 'ChannelIds' => []],
+        ], 'UTC');
+        $this->assertSame(1, $r['Status']);
+        $this->assertSame($before, $this->itemCount($this->K, $this->Y));
+    }
+
+    // -----------------------------------------------------------------------
+    // Promotion planning: panel / shift / skip / cancellation notice
+    // -----------------------------------------------------------------------
+
+    public function testPanelShowsTheEventItsItemsAndPublishesTheLink(): void
+    {
+        [$event, $detail] = $this->planEvent($this->K, $this->Y, 'Y Feast', '2026-12-10', '2026-12-10');
+        $open = $this->planItem($this->K, $this->Y, $this->memberY, $this->link($event, $detail, '2026-12-10', -7));
+        $this->planItem($this->K, $this->Z, $this->outsider, $this->link($event, $detail, '2026-12-10', -3));
+
+        $r = $this->anchorAs($this->memberY)->panel($detail, $this->K, $this->Y, '2026-12-01 12:00:00');
+        $this->assertSame(0, $r['Status']);
+        $p = $r['Panel'];
+        foreach (['Event', 'Items', 'Moved', 'ShiftDays', 'ShiftCount', 'Cancelled'] as $key) {
+            $this->assertArrayHasKey($key, $p);
+        }
+        $this->assertSame($event, $p['Event']['EventId']);
+        $this->assertSame('Y Feast', $p['AnchorName']);
+        $this->assertSame([$open], array_column($p['Items'], 'ItemId'), 'this scope\'s linked items only');
+        $this->assertNull($p['Moved']);
+        $this->assertSame(0, $p['ShiftCount']);
+        $this->assertFalse($p['Cancelled']);
+        $this->assertSame(1, $p['OpenCount']);
+        $this->assertNotEmpty($p['Templates']);
+        $this->assertSame(1, (int) $this->itemRow($open)['anchor_published'], 'the panel saw the event published');
+
+        $this->assertSame(3, $this->anchorAs($this->outsider)->panel($detail, $this->K, $this->Y)['Status']);
+        [, $dZ] = $this->planEvent($this->K, $this->Z, 'Z Day', '2026-12-06', '2026-12-06');
+        $this->assertSame(1, $this->anchorAs($this->memberY)->panel($dZ, $this->K, $this->Y)['Status'], 'not an anchor at Y, nothing linked');
+    }
+
+    public function testShiftMovesOpenItemsNeverPostedOnes(): void
+    {
+        [$event, $detail] = $this->planEvent($this->K, $this->Y, 'Y Feast', '2026-12-10', '2026-12-10');
+        $draft = $this->planItem($this->K, $this->Y, $this->memberY, $this->link($event, $detail, '2026-12-10', -7));
+        $todo = $this->planItem($this->K, $this->Y, $this->memberY, $this->link($event, $detail, '2026-12-10', -1) + ['type' => 'print', 'status' => 'todo']);
+        $posted = $this->planItem($this->K, $this->Y, $this->memberY, $this->link($event, $detail, '2026-12-10', -7) + ['status' => 'posted']);
+        $this->pdo->prepare(
+            'INSERT INTO ' . DB_PREFIX . "imp_plan_notice (imp_plan_item_id, mundane_id, kind, ref, claim, sent_at) VALUES (?, ?, 'due_soon', 0, 'anchortest', UTC_TIMESTAMP())"
+        )->execute([$draft, $this->memberY]);
+        $dueBefore = $this->itemRow($draft)['due_utc'];
+
+        $this->assertSame(1, $this->anchorAs($this->memberY)->shift($detail, $this->K, $this->Y)['Status'], 'nothing has moved yet');
+
+        $this->moveEvent($detail, '2026-12-17');                                              // 7 days later
+        $p = $this->anchorAs($this->memberY)->panel($detail, $this->K, $this->Y)['Panel'];
+        $this->assertSame(['Old' => '2026-12-10', 'New' => '2026-12-17', 'Days' => 7, 'Count' => 2], $p['Moved']);
+        $this->assertSame(7, $p['ShiftDays']);
+        $this->assertSame(2, $p['ShiftCount']);
+
+        $this->assertSame(3, $this->anchorAs($this->outsider)->shift($detail, $this->K, $this->Y)['Status']);
+        $r = $this->anchorAs($this->memberY)->shift($detail, $this->K, $this->Y);
+        $this->assertSame(0, $r['Status'], (string) ($r['Error'] ?? ''));
+        $this->assertSame([2, 7], [$r['Shifted'], $r['Days']]);
+
+        $this->assertSame('2026-12-10', $this->itemRow($draft)['plan_date']);
+        $this->assertSame('2026-12-16', $this->itemRow($todo)['plan_date']);
+        $this->assertSame('2026-12-03', $this->itemRow($posted)['plan_date'], 'a posted item never moves');
+        foreach ([$draft, $todo, $posted] as $id) {
+            $this->assertSame('2026-12-17', $this->itemRow($id)['anchor_date']);
+        }
+        $this->assertSame(-7, (int) $this->itemRow($draft)['anchor_offset_days']);
+        $this->assertSame(-14, (int) $this->itemRow($posted)['anchor_offset_days'], 'the offset stays plan_date - anchor_date');
+        $this->assertNotSame($dueBefore, $this->itemRow($draft)['due_utc']);
+        $this->assertSame(0, (int) $this->pdo->query(
+            'SELECT COUNT(*) FROM ' . DB_PREFIX . 'imp_plan_notice WHERE imp_plan_item_id = ' . $draft
+        )->fetchColumn(), 'due reminders are cleared');
+        $this->assertSame(2, (int) $this->pdo->query(
+            'SELECT COUNT(*) FROM ' . DB_PREFIX . "imp_plan_log WHERE action = 'shift' AND entity_id IN ({$draft}, {$todo})"
+        )->fetchColumn());
+
+        $after = $this->anchorAs($this->memberY)->panel($detail, $this->K, $this->Y)['Panel'];
+        $this->assertNull($after['Moved']);
+        $this->assertSame(0, $after['ShiftCount']);
+        $this->assertSame(1, $this->anchorAs($this->memberY)->shift($detail, $this->K, $this->Y)['Status']);
+    }
+
+    public function testSkipRemainingAndTheCancellationNotice(): void
+    {
+        [$event, $detail] = $this->planEvent($this->K, $this->Y, 'Y Feast', '2026-12-10', '2026-12-10');
+        $seen = ['anchor_published' => 1];
+        $a = $this->planItem($this->K, $this->Y, $this->memberY, $this->link($event, $detail, '2026-12-10', -7) + $seen);
+        $b = $this->planItem($this->K, $this->Y, $this->memberY, $this->link($event, $detail, '2026-12-10', -1) + $seen + ['status' => 'ready']);
+        $posted = $this->planItem($this->K, $this->Y, $this->memberY, $this->link($event, $detail, '2026-12-10', -14) + $seen + ['status' => 'posted']);
+
+        // Unpublished after it was seen published reads as cancelled.
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "event SET status = 'draft' WHERE event_id = " . $event);
+        $p = $this->anchorAs($this->memberY)->panel($detail, $this->K, $this->Y)['Panel'];
+        $this->assertTrue($p['Cancelled']);
+        $this->assertNull($p['Moved']);
+
+        $this->deleteEvent($event);
+        $r = $this->anchorAs($this->memberY)->panel($detail, $this->K, $this->Y);
+        $this->assertSame(0, $r['Status'], 'a deleted event still opens through its linked items');
+        $p = $r['Panel'];
+        $this->assertTrue($p['Cancelled']);
+        $this->assertNull($p['Event']);
+        $this->assertSame('Linked event', $p['AnchorName']);
+        $this->assertSame(2, $p['OpenCount']);
+        $this->assertCount(3, $p['Items']);
+
+        $this->assertSame(3, $this->anchorAs($this->outsider)->skipRemaining($detail, $this->K, $this->Y)['Status']);
+        $r = $this->anchorAs($this->memberY)->skipRemaining($detail, $this->K, $this->Y);
+        $this->assertSame(0, $r['Status']);
+        $this->assertSame(2, $r['Skipped']);
+        foreach ([$a, $b] as $id) {
+            $this->assertSame('skipped', $this->itemRow($id)['status']);
+            $this->assertNotNull($this->itemRow($id)['closed_at']);
+        }
+        $this->assertSame('posted', $this->itemRow($posted)['status']);
+        $this->assertSame(0, $this->anchorAs($this->memberY)->skipRemaining($detail, $this->K, $this->Y)['Skipped']);
+
+        $before = $this->itemCount($this->K, $this->Y);
+        $r = $this->anchorAs($this->memberY)->cancellationNotice($detail, $this->K, $this->Y, 'America/Chicago');
+        $this->assertSame(0, $r['Status'], (string) ($r['Error'] ?? ''));
+        $this->assertSame($before + 1, $this->itemCount($this->K, $this->Y));
+        $n = $this->itemRow($r['ItemId']);
+        $this->assertSame('social', $n['type']);
+        $this->assertSame('draft', $n['status']);
+        $this->assertSame('Cancelled: Linked event', $n['title']);
+        $this->assertSame('Linked event on Thursday, December 10 is cancelled. We\'re sorry for the change — watch this space for news.', $n['caption']);
+        $this->assertSame(0, (int) $n['event_calendardetail_id'], 'linked to nothing');
+        $this->assertSame(0, (int) $n['has_time']);
+        $this->assertSame((new DateTimeImmutable('now', new DateTimeZone('America/Chicago')))->format('Y-m-d'), $n['plan_date']);
+
+        $this->assertSame(3, $this->anchorAs($this->outsider)->cancellationNotice($detail, $this->K, $this->Y, 'UTC')['Status']);
+        $this->assertSame(1, $this->anchorAs($this->memberY)->cancellationNotice(999999999, $this->K, $this->Y, 'UTC')['Status']);
+    }
+
+    // -----------------------------------------------------------------------
     // Helpers
     // -----------------------------------------------------------------------
+
+    /** Y's channels: Instagram, a Facebook group and Discord. @return array{0:int, 1:int, 2:int} */
+    private function channelsY(): array
+    {
+        return [
+            $this->planChannel($this->K, $this->Y, 'instagram', 'Y Instagram'),
+            $this->planChannel($this->K, $this->Y, 'facebook_group', 'Y Group'),
+            $this->planChannel($this->K, $this->Y, 'discord', 'Y Discord'),
+        ];
+    }
+
+    private function itemCount(int $k, int $p): int
+    {
+        $st = $this->pdo->prepare('SELECT COUNT(*) FROM ' . DB_PREFIX . 'imp_plan_item WHERE kingdom_id = ? AND park_id = ?');
+        $st->execute([$k, $p]);
+        return (int) $st->fetchColumn();
+    }
+
+    /** @return list<int> */
+    private function channelIdsOf(int $itemId): array
+    {
+        return array_map('intval', $this->pdo->query(
+            'SELECT imp_plan_channel_id FROM ' . DB_PREFIX . 'imp_plan_item_channel WHERE imp_plan_item_id = ' . $itemId . ' ORDER BY imp_plan_channel_id'
+        )->fetchAll(PDO::FETCH_COLUMN));
+    }
+
+    private function daysFromToday(int $days): string
+    {
+        return gmdate('Y-m-d', strtotime(gmdate('Y-m-d') . ' 00:00:00 UTC') + $days * 86400);
+    }
+
+    private function addDays(string $date, int $days): string
+    {
+        return gmdate('Y-m-d', strtotime($date . ' 00:00:00 UTC') + $days * 86400);
+    }
 
     private function anchorAs(int $uid): ImpPlanAnchor
     {
