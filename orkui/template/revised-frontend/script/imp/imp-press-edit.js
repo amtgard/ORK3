@@ -23,6 +23,13 @@
  * Unsaved work is ImpShell.registerDirty('press item', fn). After a change
  * the page reloads with one line saying what happened
  * (sessionStorage 'imppk.flash'). No native dialogs.
+ *
+ * Opened for a plan item (ImpConfig.plan, Task 70): when
+ * ImpPlanLink.active(), "Attach to plan" (#imppk-plan-attach) shows. A tap
+ * saves what is unsaved (an editable item), then calls
+ * ImpPlanLink.attachKit({kitItemId, label: title}) and fills
+ * #imppk-plan-done with ImpPlanLink.done(). Attaching is only ever that
+ * explicit tap: saving never attaches.
  */
 (function (root) {
     'use strict';
@@ -305,6 +312,38 @@
     }
 
     // -------------------------------------------------------------------
+    // Attach to plan (the Planner's press deep link)
+    // -------------------------------------------------------------------
+
+    var Link = root.ImpPlanLink;
+    var planOn = !!(Link && typeof Link.active === 'function' && Link.active());
+    var canSave = !!rootEl.querySelector('[data-act="save"], [data-act="publish"]');
+    var planBtn = $('imppk-plan-attach');
+    var planDone = $('imppk-plan-done');
+    if (planBtn) planBtn.hidden = !planOn || (itemId === 0 && !canSave);
+
+    function planLabel() {
+        var t = titleNow();
+        if (t) return t;
+        var h = $('imppk-edit-title');
+        return h ? String(h.textContent || '').trim() : '';
+    }
+
+    function planAttach(btn) {
+        if (!planOn) return;
+        busy(btn, true);
+        if (planDone) planDone.hidden = true;
+        var first = canSave ? saveIfNeeded() : Promise.resolve(itemId);
+        first.then(function (id) {
+            return Link.attachKit({ kitItemId: id, label: planLabel() });
+        }).then(function () {
+            busy(btn, false);
+            if (errorEl) errorEl.hidden = true;
+            Link.done(planDone, 1, false);
+        }, function (e) { busy(btn, false); fail(errText(e)); });
+    }
+
+    // -------------------------------------------------------------------
     // Actions
     // -------------------------------------------------------------------
 
@@ -342,6 +381,7 @@
             case 'delete':
                 confirmOpen(name, btn);
                 return;
+            case 'plan-attach': planAttach(btn); return;
             case 'quote-add': addQuote(); return;
             case 'quote-remove': {
                 var row = closest(btn, '[data-quote-row]');

@@ -10,6 +10,8 @@ require_once __DIR__ . '/imp_page.php';
  *   Route=ImpPress/index/{s}                  the team view (page 'kit')
  *   Route=ImpPress/edit/{s}&item={id}         one item (the hidden 'edit' page; the sub-nav shows Kit)
  *   Route=ImpPress/edit/{s}&new={factsheet|release|statement}[&date=Y-m-d][&plan={id}]
+ *                                             &plan= (the Planner's press deep link) carries the
+ *                                             Planner's handoff when the Planner is shipped
  *
  * Public pages (no login; anything short of a live page is the bare 404):
  *   Route=ImpPress/kit/{s}                    the public press page
@@ -139,6 +141,7 @@ class Controller_ImpPress extends Controller
         $this->data['IsNew']     = $item === null;
         $this->data['Date']      = $this->queryDate('date');
         $this->data['Plan']      = $this->queryInt('plan');
+        $this->data['PlanHandoff'] = $this->planHandoff($this->data['Plan'], $k, $p);
         $this->data['IsManager'] = ($this->data['ImpRole'] ?? '') === 'manager';
         $this->data['PressUseVersion'] = $this->ImpPress->consent_version();
     }
@@ -370,6 +373,28 @@ class Controller_ImpPress extends Controller
     {
         $ua = $_SERVER['HTTP_USER_AGENT'] ?? '';
         return is_string($ua) ? $ua : '';
+    }
+
+    /**
+     * The Planner's handoff for plan item $planId opened at [k,p] (spec §7.4,
+     * Press deep link): Model_ImpPlan::item_handoff() when the Planner is
+     * shipped, else null. Null too when the item is not attachable from here
+     * or the Planner fails: the editor then works as it does without a plan.
+     */
+    private function planHandoff(int $planId, int $k, int $p): ?array
+    {
+        if ($planId <= 0 || !$this->Imp->suite_shipped('planner')) {
+            return null;
+        }
+        try {
+            if (!isset($this->ImpPlan)) {
+                $this->load_model('ImpPlan');
+            }
+            return $this->ImpPlan->item_handoff($planId, $k, $p);
+        } catch (\Throwable $e) {
+            error_log('Controller_ImpPress::planHandoff: ' . $e->getMessage());
+            return null;
+        }
     }
 
     /** The scope's existing item of a singleton type (the fact sheet), else null. */

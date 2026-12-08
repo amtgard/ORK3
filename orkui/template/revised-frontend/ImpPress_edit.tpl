@@ -28,11 +28,20 @@
  * A member on a Public item, and anyone on an inherited one, reads it only.
  *
  * Data: the shell data of ImpPage::impGate() and $Item (ImpPress::get or
- * null), $Type, $IsNew, $Date, $Plan, $IsManager, $PressUseVersion.
+ * null), $Type, $IsNew, $Date, $Plan, $PlanHandoff, $IsManager,
+ * $PressUseVersion.
+ *
+ * Opened for a plan item (the Planner's press deep link, Task 70):
+ * $PlanHandoff is Model_ImpPlan::item_handoff() (else null). A new release
+ * or statement then starts with the plan item's title, and the page carries
+ * "Attach to plan" (#imppk-plan-attach, hidden until imp-press-edit.js sees
+ * ImpPlanLink.active()) and its confirmation line (#imppk-plan-done).
+ * imp-plan-link.js loads only then, before imp-press-edit.js. The shell's
+ * context chip is the only banner.
  *
  * window.ImpConfig = {uir, csrf, scope, scopeName, role, kitUrl, editBase,
  * attest:{graphic, document}, softWords, press:{item, type, isNew, date,
- * isManager}, plan: null}; Task 70 fills plan. Script-safe (JSON_HEX_TAG,
+ * isManager}, plan}; plan is $PlanHandoff or null. Script-safe (JSON_HEX_TAG,
  * invalid UTF-8 substituted).
  */
 $impShowRule = true;
@@ -86,11 +95,21 @@ $peIsPublic = $peAudience === 'public' && $peStatus !== 'draft';
 $peRequested = !$peNew && !empty($peItem['PublicRequested']);
 $peKitUrl = UIR . 'ImpPress/index/' . $peToken;
 $peDateIn = (string) ($Date ?? '');
+$pePlan = is_array($PlanHandoff ?? null) ? $PlanHandoff : null;
 
 // The text the editor opens with: the draft when there is one, else the live words.
 $peDraft = is_array($peItem['DraftBody'] ?? null) ? $peItem['DraftBody'] : [];
 $peBody = $peDraft !== [] ? $peDraft : (is_array($peItem['Body'] ?? null) ? $peItem['Body'] : []);
 $peTitle = isset($peBody['_title']) ? $peStr($peBody['_title']) : $peStr($peItem['Title'] ?? '');
+// A new item opened for a plan item starts with the plan item's title.
+$pePlanTitle = $peNew && $pePlan !== null ? $peStr($pePlan['Title'] ?? '') : '';
+if ($pePlanTitle !== '' && $peTitle === '') {
+    $peTitle = $pePlanTitle;
+}
+$peHeadline = $peStr($peBody['headline'] ?? '');
+if ($pePlanTitle !== '' && $peHeadline === '') {
+    $peHeadline = $pePlanTitle;
+}
 $peSummary = isset($peBody['_summary']) ? $peStr($peBody['_summary']) : $peStr($peItem['Summary'] ?? '');
 $peQuotes = is_array($peBody['quotes'] ?? null) ? array_values(array_filter($peBody['quotes'], 'is_array')) : [];
 $peReleaseDate = $peStr($peBody['date'] ?? '');
@@ -152,7 +171,7 @@ $peConfig = [
         'date' => $peDateIn,
         'isManager' => $peManager,
     ],
-    'plan' => null,
+    'plan' => $pePlan,
 ];
 
 /** An auto-growing plain-text field bound to body part $field. */
@@ -200,7 +219,7 @@ $peRo = !$peCanEdit;
 
         <form class="imppk-doc imppk-doc-<?= $peH($peType) ?>" id="imppk-doc" novalidate>
             <?php if ($peType === 'release') : ?>
-                <?= $peArea('headline', $peStr($peBody['headline'] ?? ''), 'Headline', 'imppk-f-headline', 1, 160, 'Headline', $peRo) ?>
+                <?= $peArea('headline', $peHeadline, 'Headline', 'imppk-f-headline', 1, 160, 'Headline', $peRo) ?>
                 <?= $peArea('subhead', $peStr($peBody['subhead'] ?? ''), 'Subheading (optional)', 'imppk-f-subhead', 1, 240, 'Subheading (optional)', $peRo) ?>
                 <div class="imppk-dateline">
                     <label class="rp-sr-only" for="imppk-f-city">City</label>
@@ -428,6 +447,13 @@ $peRo = !$peCanEdit;
             <?php endif; ?>
         <?php endif; ?>
 
+        <?php if ($pePlan !== null) : ?>
+            <div class="imppk-plan-bar" id="imppk-plan-bar">
+                <button type="button" class="imp-btn imp-btn-secondary" id="imppk-plan-attach" data-act="plan-attach" data-tip="Link this item to the plan item, so the plan offers Copy, Download and Link for it" hidden><i class="fas fa-calendar-plus" aria-hidden="true"></i><span>Attach to plan</span></button>
+                <div class="imp-msg imp-msg-ok imppk-plan-done" id="imppk-plan-done" role="status" hidden></div>
+            </div>
+        <?php endif; ?>
+
         <?php if ($peType === 'release' && !$peRo) : ?>
             <template id="imppk-quote-tpl">
                 <figure class="imppk-quote" data-quote-row>
@@ -447,4 +473,7 @@ $peRo = !$peCanEdit;
 <script src="<?= $peH($peJs('imp/imp-core.js')) ?>"></script>
 <script src="<?= $peH($peJs('imp/imp-api.js')) ?>"></script>
 <script src="<?= $peH($peJs('imp/imp-press-core.js')) ?>"></script>
+<?php if ($pePlan !== null) : ?>
+<script src="<?= $peH($peJs('imp/imp-plan-link.js')) ?>"></script>
+<?php endif; ?>
 <script src="<?= $peH($peJs('imp/imp-press-edit.js')) ?>"></script>
