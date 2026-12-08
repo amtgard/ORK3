@@ -44,6 +44,10 @@
  * ImpPlanLink.attachKit({kitItemId, label: title}) and fills
  * #imppk-plan-done with ImpPlanLink.done(). Attaching is only ever that
  * explicit tap: saving never attaches.
+ *
+ * "Used in" (Task 87): each #imppk-used-in [data-plan-item] row becomes a
+ * guarded link into the Planner, ImpShell.url('planner', {item}); with no
+ * Planner in the shell the row stays plain text.
  */
 (function (root) {
     'use strict';
@@ -834,6 +838,21 @@
             var opener = rootEl.querySelector('[aria-controls="' + b.id + '"]');
             if (opener) { opener.setAttribute('aria-expanded', 'false'); opener.focus(); }
         });
+    });
+
+    // "Used in: Pitch to {outlet}, {date}": each row links into the Planner.
+    qa('#imppk-used-in [data-plan-item]', rootEl).forEach(function (row) {
+        var planId = Number(row.getAttribute('data-plan-item')) || 0;
+        var href = planId > 0 && Shell && typeof Shell.url === 'function'
+            ? root.ImpShell.url('planner', { item: planId }) : '';
+        if (!href) return;
+        var a = doc.createElement('a');
+        a.className = 'imp-link imppk-used-row';
+        a.href = href;
+        a.setAttribute('data-imp-guard', '');
+        a.setAttribute('data-plan-item', String(planId));
+        a.textContent = row.textContent;
+        row.parentNode.replaceChild(a, row);
     });
 
     rootEl.setAttribute('data-ready', '1');

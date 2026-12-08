@@ -178,6 +178,7 @@ class Controller_ImpPress extends Controller
         $this->data['Date']      = $this->queryDate('date');
         $this->data['Plan']      = $this->queryInt('plan');
         $this->data['PlanHandoff'] = $this->planHandoff($this->data['Plan'], $k, $p);
+        $this->data['PlanUses']  = $item !== null ? $this->planUses((int) $item['ItemId']) : [];
         $this->data['IsManager'] = ($this->data['ImpRole'] ?? '') === 'manager';
         $this->data['PressUseVersion'] = $this->ImpPress->consent_version();
     }
@@ -430,6 +431,30 @@ class Controller_ImpPress extends Controller
         } catch (\Throwable $e) {
             error_log('Controller_ImpPress::planHandoff: ' . $e->getMessage());
             return null;
+        }
+    }
+
+    /**
+     * "Used in: Pitch to {outlet}, {date}" (spec §7.7, planner-design §10.1
+     * D): Model_ImpPlan::item_kit_uses() — the plan items the viewer may read
+     * that link kit item $kitItemId. [] when the Planner is not shipped, and
+     * when it fails: the editor never depends on it.
+     *
+     * @return list<array{ItemId:int, Token:string, Title:string, Outlet:string, Date:string}>
+     */
+    private function planUses(int $kitItemId): array
+    {
+        if ($kitItemId <= 0 || !$this->Imp->suite_shipped('planner')) {
+            return [];
+        }
+        try {
+            if (!isset($this->ImpPlan)) {
+                $this->load_model('ImpPlan');
+            }
+            return array_values($this->ImpPlan->item_kit_uses($kitItemId));
+        } catch (\Throwable $e) {
+            error_log('Controller_ImpPress::planUses: ' . $e->getMessage());
+            return [];
         }
     }
 

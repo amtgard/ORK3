@@ -32,7 +32,10 @@ require_once __DIR__ . '/imp_ajax.php';
  *                    -> {photo_id[, press_error]} (a Press Use failure never fails the upload)
  *   search           scope, q, tags, credit, level, mine, press, page, per -> {photos, total, page, per}
  *   tagsuggest       GET q[, limit]                         -> {tags:[{name,uses}]}
- *   photo            scope, photo_id                        -> {photo, history, press, urls}
+ *   photo            scope, photo_id                        -> {photo, history, press, urls, plan_uses}
+ *                    (plan_uses: Model_ImpPlan::asset_uses_of_photo(), the plan items the viewer
+ *                    may read that use the photo, [{ItemId, Token, ScopeName, Title, Date, Status}];
+ *                    [] when the Planner is not shipped or fails)
  *   update           photo_id + any of Title, Description, Tags, FocalX, FocalY -> {photo_id}
  *   sharerequest     photo_id                               -> {share_id, target}
  *   sharedecide      share_id, approve, reason              -> {share_status}
@@ -217,7 +220,29 @@ class Controller_ImpAjax extends Controller
                 'display' => $this->fileUrl($photoId, 'display'),
                 'master'  => $this->fileUrl($photoId, 'master'),
             ],
+            'plan_uses' => $this->planUses($photoId),
         ]);
+    }
+
+    /**
+     * "Used in the plan" (spec §5.2, planner-design §10.1 C): the plan items
+     * the viewer may read that use $photoId. [] when the Planner is not
+     * shipped, and when it fails: the panel never depends on it.
+     */
+    private function planUses(int $photoId): array
+    {
+        if ($photoId <= 0 || !$this->Imp->suite_shipped('planner')) {
+            return [];
+        }
+        try {
+            if (!isset($this->ImpPlan)) {
+                $this->load_model('ImpPlan');
+            }
+            return array_values($this->ImpPlan->asset_uses_of_photo($photoId));
+        } catch (\Throwable $e) {
+            error_log('Controller_ImpAjax::planUses: ' . $e->getMessage());
+            return [];
+        }
     }
 
     // -----------------------------------------------------------------------

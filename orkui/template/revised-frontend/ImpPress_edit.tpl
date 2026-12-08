@@ -45,7 +45,13 @@
  * Data: the shell data of ImpPage::impGate() and $Item (ImpPress::get or
  * null), $Type, $IsNew, $Date, $Plan, $PlanHandoff, $IsManager,
  * $PressUseVersion, and (second wave, each optional) $Prefill,
- * $PrefillError, $Email.
+ * $PrefillError, $Email, $PlanUses.
+ *
+ * "Used in" (Task 87): $PlanUses is Model_ImpPlan::item_kit_uses() (the
+ * plan items the viewer may read that link this kit item; [] without the
+ * Planner). Each row reads "Pitch to {outlet}, {date}" ("{title}, {date}"
+ * with no outlet) and carries data-plan-item; imp-press-edit.js turns it
+ * into a link into the Planner through the shell.
  *
  * Opened for a plan item (the Planner's press deep link, Task 70):
  * $PlanHandoff is Model_ImpPlan::item_handoff() (else null). A new release
@@ -114,6 +120,7 @@ $peRequested = !$peNew && !empty($peItem['PublicRequested']);
 $peKitUrl = UIR . 'ImpPress/index/' . $peToken;
 $peDateIn = (string) ($Date ?? '');
 $pePlan = is_array($PlanHandoff ?? null) ? $PlanHandoff : null;
+$peUses = is_array($PlanUses ?? null) ? array_values(array_filter($PlanUses, 'is_array')) : [];
 
 // The text the editor opens with: the draft when there is one, else the live words.
 $peDraft = is_array($peItem['DraftBody'] ?? null) ? $peItem['DraftBody'] : [];
@@ -290,6 +297,18 @@ $peRo = !$peCanEdit;
                 <div class="imp-msg imp-msg-info" role="note">Started from the event “<?= $peH($pePrefill['Name'] ?? '') ?>”. Highlighted words came from the ORK. Change anything.</div>
             <?php elseif ($pePrefillError !== '') : ?>
                 <div class="imp-msg imp-msg-warning" role="note"><?= $peH($pePrefillError) ?> This release starts blank.</div>
+            <?php endif; ?>
+            <?php if ($peUses !== []) : ?>
+                <p class="imp-hint imppk-used-in" id="imppk-used-in"><i class="fas fa-calendar-days" aria-hidden="true"></i> Used in:
+                    <?php foreach ($peUses as $peUi => $peUse) : ?>
+                        <?php
+                        $peUseOutlet = $peStr($peUse['Outlet'] ?? '');
+                        $peUseText = ($peUseOutlet !== '' ? 'Pitch to ' . $peUseOutlet : $peStr($peUse['Title'] ?? ''))
+                            . ($peDate($peUse['Date'] ?? '') !== '' ? ', ' . $peDate($peUse['Date'] ?? '') : '');
+                        ?>
+                        <?= $peUi > 0 ? '&middot; ' : '' ?><span class="imppk-used-row" data-plan-item="<?= (int) ($peUse['ItemId'] ?? 0) ?>"><?= $peH($peUseText) ?></span>
+                    <?php endforeach; ?>
+                </p>
             <?php endif; ?>
             <?php if ($peInherited) : ?>
                 <div class="imp-msg imp-msg-info" role="note">This item comes from <?= $peH($peItem['OwnerName'] ?? '') ?>. Only its own team can change it.</div>

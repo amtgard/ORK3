@@ -361,6 +361,24 @@
             + (h.Reason ? '<br>Reason: ' + esc(h.Reason) : '') + '</li>';
     }
 
+    /**
+     * "Used in the plan" (ImpAjax/photo plan_uses: only the plan items this
+     * viewer may read). Each row links into the Planner through the shell; with
+     * no Planner here the row is plain text.
+     */
+    function planUsesHtml(uses) {
+        if (!uses || !uses.length) return '';
+        var canLink = window.ImpShell && typeof window.ImpShell.url === 'function';
+        return '<dt>Used in the plan</dt><dd><ul class="imp-plan-uses">' + uses.map(function (u) {
+            var label = esc(u.Title) + (u.Date ? ', ' + esc(niceDate(u.Date)) : '');
+            var href = canLink ? ImpShell.url('planner', { item: u.ItemId }) : '';
+            var where = u.ScopeName && u.Token !== C.scope ? ' <span class="imp-muted">(' + esc(u.ScopeName) + ')</span>' : '';
+            return '<li>' + (href
+                ? '<a class="imp-link" data-imp-guard href="' + esc(href) + '">' + label + '</a>'
+                : label) + where + '</li>';
+        }).join('') + '</ul></dd>';
+    }
+
     function renderPanel() {
         dropEditTags();
         var d = panelData;
@@ -431,6 +449,7 @@
             + '<dt>Tags</dt><dd>' + tagsHtml + '</dd>'
             + '<dt>Can be used by</dt><dd>' + reachHtml + '</dd>'
             + (p.Width ? '<dt>Size</dt><dd>' + p.Width + ' &times; ' + p.Height + ' px</dd>' : '')
+            + planUsesHtml(d.plan_uses)
             + (history.length ? '<dt>Share history</dt><dd><ul class="imp-history">' + history.map(historyItem).join('') + '</ul></dd>' : '')
             + '</dl></div>';
         panel.setAttribute('aria-labelledby', 'imp-panel-title');
