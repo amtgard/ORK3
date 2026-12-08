@@ -1911,7 +1911,7 @@
         if (creditRequired()) {
             el.innerHTML = '<p class="imp-credit-lock" tabindex="0" data-tip="' + esc(CREDIT_TIP) + '">'
                 + '<i class="fas fa-lock" aria-hidden="true"></i><span>Credit shown: <strong>' + esc(creditText()) + '</strong></span>'
-                + '<span class="imp-sr">. ' + esc(CREDIT_TIP) + '.</span></p>';
+                + '<span class="rp-sr-only">. ' + esc(CREDIT_TIP) + '.</span></p>';
             return;
         }
         el.innerHTML = '<label class="imp-check"><input type="checkbox" id="imp-credit-on"' + (S.doc.credit ? ' checked' : '')
@@ -2332,7 +2332,7 @@
                 var on = S.photo && +S.photo.PhotoId === +p.id;
                 return '<div role="listitem"><button type="button" class="imp-strip-item" data-id="' + (+p.id) + '" aria-pressed="'
                     + (on ? 'true' : 'false') + '"><img src="' + esc(p.thumb) + '" alt="" loading="lazy" decoding="async">'
-                    + '<span class="imp-sr">' + esc(p.title) + (p.credit ? ', Photo: ' + esc(p.credit) : '') + '</span></button></div>';
+                    + '<span class="rp-sr-only">' + esc(p.title) + (p.credit ? ', Photo: ' + esc(p.credit) : '') + '</span></button></div>';
             }).join('');
             var note = '';
             if (!photos.length) {

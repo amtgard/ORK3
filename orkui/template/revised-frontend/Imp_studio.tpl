@@ -61,7 +61,7 @@ $impConfig = [
         <aside class="imp-strip" aria-label="Photos">
             <div class="imp-search imp-strip-search">
                 <i class="fas fa-search" aria-hidden="true"></i>
-                <label class="imp-sr" for="imp-strip-q">Search photos</label>
+                <label class="rp-sr-only" for="imp-strip-q">Search photos</label>
                 <input type="search" class="imp-input" id="imp-strip-q" placeholder="Search photos" autocomplete="off">
             </div>
             <div class="imp-strip-list" id="imp-strip-list" role="list" aria-label="Photos to post"></div>
@@ -116,7 +116,7 @@ $impConfig = [
                     </div>
                 </div>
             </section>
-            <p class="imp-sr" id="imp-studio-status" role="status" aria-live="polite"></p>
+            <p class="rp-sr-only" id="imp-studio-status" role="status" aria-live="polite"></p>
         </section>
 
         <aside class="imp-toolbar imp-side" id="imp-toolbar" aria-label="Post settings">

@@ -198,9 +198,14 @@
 					<i class="fas fa-star"></i> Bonus Credits
 				</button>
 			<?php endif; ?>
-			<?php if (!empty($ImpEnabled) && !empty($ImpRole)): ?>
-				<a class="kn-btn kn-btn-outline" href="<?= UIR ?>Imp/index/k<?= (int)$kingdom_id ?>">
+			<?php if (!empty($ImpEnabled) && !empty($ImpRole)):
+				// Requests waiting in the IMP queues (managers only; null otherwise).
+				$_impWaiting = is_array($ImpPending ?? null) ? (int)($ImpPending['Total'] ?? 0) : 0;
+				$_impTip = $_impWaiting === 1 ? '1 request waiting in the photo library queues' : $_impWaiting . ' requests waiting in the photo library queues';
+			?>
+				<a class="kn-btn kn-btn-outline imp-mkt-btn" href="<?= UIR ?>Imp/<?= $_impWaiting > 0 ? 'queues' : 'index' ?>/k<?= (int)$kingdom_id ?>"<?= $_impWaiting > 0 ? ' aria-label="Marketing, ' . $_impTip . '" data-tip="' . $_impTip . '"' : '' ?>>
 					<i class="fas fa-bullhorn"></i> Marketing
+					<?php if ($_impWaiting > 0): ?><span class="imp-mkt-count" aria-hidden="true"><?= $_impWaiting ?></span><?php endif; ?>
 				</a>
 			<?php endif; ?>
 			<a class="kn-btn kn-btn-outline" href="#" onclick="knActivateTab('map');return false;">

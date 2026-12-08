@@ -1,7 +1,7 @@
 /*
  * ImpTags: the typeahead tag-chip input (upload, photo edit, library filter).
  *
- *   var t = ImpTags.attach(inputEl, { allowCreate: bool, onChange: fn(list<string>) });
+ *   var t = ImpTags.attach(inputEl, { allowCreate: bool, max: int?, onChange: fn(list<string>) });
  *   t.get()      -> list<string>   current tags, normalized, in entry order
  *   t.set(list)  -> void           replace the tags (does not call onChange)
  *   t.destroy()  -> void           remove the dropdown from <body>
@@ -19,6 +19,9 @@
  *   ArrowDown      moves into the list; Enter there adds the highlighted row.
  *   Backspace      on an empty input removes the last chip.
  *   Escape         closes the list.
+ * max (optional; photo forms pass ImpTags.MAX_PER_PHOTO, the server's cap):
+ * once that many tags are in, adding another is refused with a visible note
+ * until one is removed.
  * Needs ImpCore (imp-core.js) and ImpApi (imp-api.js).
  */
 (function (root) {
@@ -27,6 +30,7 @@
     var OPEN = 'kn-ac-open';
     var ITEM = '.kn-ac-item';
     var seq = 0;
+    var MAX_PER_PHOTO = 20;      // ImpTag::MAX_PER_PHOTO
 
     function esc(s) {
         if (typeof root.escHtml === 'function') return root.escHtml(s);
@@ -43,6 +47,7 @@
         opts = opts || {};
         var allowCreate = !!opts.allowCreate;
         var onChange = typeof opts.onChange === 'function' ? opts.onChange : function () {};
+        var max = opts.max > 0 ? +opts.max : 0;
         var norm = root.ImpCore.normalizeTag;
         var id = 'imp-tags-' + (++seq);
 
@@ -58,12 +63,32 @@
         var chips = document.createElement('span');
         chips.className = 'imp-tags-chips';
         var live = document.createElement('span');
-        live.className = 'imp-sr';
+        live.className = 'rp-sr-only';
         live.setAttribute('aria-live', 'polite');
         inputEl.parentNode.insertBefore(box, inputEl);
         box.appendChild(chips);
         box.appendChild(inputEl);
         box.appendChild(live);
+        var limitNote = null;
+        if (max) {
+            limitNote = document.createElement('p');
+            limitNote.className = 'imp-hint imp-tags-limit';
+            limitNote.id = id + '-limit';
+            limitNote.hidden = true;
+            limitNote.textContent = 'That’s the most a photo can have: ' + max + ' tags. Remove one to add another.';
+            box.parentNode.insertBefore(limitNote, box.nextSibling);
+        }
+        function full() { return max > 0 && tags.length >= max; }
+        /** Show the limit note while the box is full (or, with force, on a refused add). */
+        function syncLimit(force) {
+            if (!limitNote) return;
+            var show = full() && (force || !limitNote.hidden);
+            limitNote.hidden = !show;
+            var ids = (inputEl.getAttribute('aria-describedby') || '').split(/\s+/).filter(function (x) { return x && x !== limitNote.id; });
+            if (show) ids.push(limitNote.id);
+            if (ids.length) inputEl.setAttribute('aria-describedby', ids.join(' '));
+            else inputEl.removeAttribute('aria-describedby');
+        }
 
         var results = document.createElement('div');
         results.className = 'kn-ac-results imp-ac';
@@ -96,6 +121,7 @@
 
         function changed() {
             renderChips();
+            syncLimit(false);
             onChange(tags.slice());
         }
 
@@ -111,6 +137,11 @@
             if (!n) return false;
             if (tags.indexOf(n) !== -1) {
                 live.textContent = n + ' is already added.';
+                return false;
+            }
+            if (full()) {
+                syncLimit(true);
+                live.textContent = 'Not added: a photo can have ' + max + ' tags at most.';
                 return false;
             }
             tags.push(n);
@@ -180,6 +211,7 @@
             if (!html && q && !allowCreate) {
                 html = '<div class="imp-ac-empty">No tags match “' + esc(q) + '”.</div>';
             }
+            if (full() && q) html = '<div class="imp-ac-empty">A photo can have ' + max + ' tags at most. Remove one to add another.</div>';
             results.innerHTML = html;
             if (html && document.activeElement === inputEl) open(); else close();
         }
@@ -289,6 +321,7 @@
                     if (n && tags.indexOf(n) === -1) tags.push(n);
                 });
                 renderChips();
+                if (limitNote) syncLimit(false);
             },
             destroy: function () {
                 window.removeEventListener('resize', reposition);
@@ -297,9 +330,10 @@
                 clearTimeout(timer);
                 latest++;
                 if (results.parentNode) results.parentNode.removeChild(results);
+                if (limitNote && limitNote.parentNode) limitNote.parentNode.removeChild(limitNote);
             }
         };
     }
 
-    root.ImpTags = { attach: attach };
+    root.ImpTags = { attach: attach, MAX_PER_PHOTO: MAX_PER_PHOTO };
 })(window);

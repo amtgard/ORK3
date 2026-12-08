@@ -54,7 +54,6 @@ $impConfig = [
 <link rel="stylesheet" href="https://cdn.datatables.net/1.13.8/css/jquery.dataTables.min.css">
 
     <div class="imp-admin">
-        <div class="imp-msg imp-msg-ok" id="imp-a-status" role="status" hidden></div>
         <div class="imp-msg imp-msg-error" id="imp-a-error" role="alert" hidden></div>
 
         <?php if ($aToggle): ?>
@@ -111,6 +110,7 @@ $impConfig = [
                     <h2 id="imp-members-title">Members <span class="imp-count-pill" id="imp-members-n"><?= count($aMembers) ?></span></h2>
                     <p>Members can use the photo library for <?= $impH($aName) ?>, upload photos and make posts. Officers of <?= $impH($aName) ?> have access without being added.</p>
                 </div>
+                <div class="imp-msg imp-msg-ok imp-section-msg" id="imp-a-status" role="status" hidden></div>
 
                 <form class="imp-add-member" id="imp-add-form" autocomplete="off">
                     <label class="imp-label" for="imp-add-q">Add a member</label>
@@ -136,7 +136,7 @@ $impConfig = [
                                 <th class="imp-col-member">Member</th>
                                 <th class="imp-col-by">Added by</th>
                                 <th class="imp-col-when">Added</th>
-                                <th class="imp-col-actions"><span class="imp-sr">Actions</span></th>
+                                <th class="imp-col-actions"><span class="rp-sr-only">Actions</span></th>
                             </tr>
                         </thead>
                         <tbody></tbody>

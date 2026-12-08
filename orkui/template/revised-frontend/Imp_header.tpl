@@ -5,7 +5,7 @@
  * imp-root">; the including page closes it.
  *
  * Reads the page data Controller_Imp::gate() sets: $ImpScope, $ImpScopes,
- * $ImpRole, $ImpIsAdmin. The including page sets, before the include:
+ * $ImpRole, $ImpIsAdmin, $ImpPending (managers: the Queues tab's count). The including page sets, before the include:
  *   $impTab           'library' | 'upload' | 'studio' | 'queues' | 'access' | 'tags'
  *   $impHeaderActions optional HTML for the header's right-hand side (the
  *                     Help button, which opens docs/imp-guide.md, always follows it)
@@ -21,6 +21,7 @@ $impIsAdmin = !empty($ImpIsAdmin);
 $impTab     = (string) ($impTab ?? 'library');
 $impToken   = (string) $impScope['token'];
 $impIsMgr   = $impRole === 'manager';
+$impWaiting = $impIsMgr && is_array($ImpPending ?? null) ? (int) ($ImpPending['Total'] ?? 0) : 0;
 
 $impH = static fn ($s): string => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
 
@@ -118,6 +119,9 @@ $impCss = static fn (string $rel): string => HTTP_TEMPLATE . $rel . '?v=' . file
             } ?>
             <a class="imp-tab" href="<?= $impH($href) ?>"<?= $key === $impTab ? ' aria-current="page"' : '' ?>>
                 <i class="fas <?= $icon ?>" aria-hidden="true"></i><?= $label ?>
+                <?php if ($key === 'queues' && $impIsMgr): ?>
+                    <span class="imp-tab-count" id="imp-tab-queues-n"<?= $impWaiting > 0 ? '' : ' hidden' ?>><span aria-hidden="true"><?= $impWaiting ?></span><span class="rp-sr-only">, <?= $impWaiting ?> waiting</span></span>
+                <?php endif; ?>
             </a>
         <?php endforeach; ?>
     </nav>

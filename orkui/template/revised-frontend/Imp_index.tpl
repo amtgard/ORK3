@@ -39,7 +39,7 @@ $impConfig = [
             <div class="rp-filter-card">
                 <div class="rp-filter-card-header"><i class="fas fa-tags" aria-hidden="true"></i>Tags</div>
                 <div class="rp-filter-card-body">
-                    <label class="imp-sr" for="imp-filter-tags">Filter by tag</label>
+                    <label class="rp-sr-only" for="imp-filter-tags">Filter by tag</label>
                     <input type="text" id="imp-filter-tags" placeholder="Type a tag&hellip;">
                     <p class="imp-hint">Photos must have every tag you pick.</p>
                 </div>
@@ -48,7 +48,7 @@ $impConfig = [
                 <div class="rp-filter-card-header"><i class="fas fa-at" aria-hidden="true"></i>Credit</div>
                 <div class="rp-filter-card-body">
                     <fieldset class="imp-segment">
-                        <legend class="imp-sr">Credit</legend>
+                        <legend class="rp-sr-only">Credit</legend>
                         <label class="imp-seg"><input type="radio" name="imp-credit" value="" checked><span>Any</span></label>
                         <label class="imp-seg"><input type="radio" name="imp-credit" value="required"><span>Credit required</span></label>
                         <label class="imp-seg"><input type="radio" name="imp-credit" value="optional"><span>Credit optional</span></label>
@@ -59,7 +59,7 @@ $impConfig = [
                 <div class="rp-filter-card-header"><i class="fas fa-sitemap" aria-hidden="true"></i>Uploaded by</div>
                 <div class="rp-filter-card-body">
                     <fieldset class="imp-segment">
-                        <legend class="imp-sr">Owner level</legend>
+                        <legend class="rp-sr-only">Owner level</legend>
                         <label class="imp-seg"><input type="radio" name="imp-level" value="" checked><span>Any group</span></label>
                         <label class="imp-seg"><input type="radio" name="imp-level" value="amtgard"><span>Amtgard</span></label>
                         <label class="imp-seg"><input type="radio" name="imp-level" value="kingdom"><span>Kingdoms</span></label>
@@ -76,7 +76,7 @@ $impConfig = [
         <section class="rp-table-area" aria-label="Photos">
             <div class="imp-search">
                 <i class="fas fa-search" aria-hidden="true"></i>
-                <label class="imp-sr" for="imp-q">Search photos</label>
+                <label class="rp-sr-only" for="imp-q">Search photos</label>
                 <input type="search" class="imp-input" id="imp-q" placeholder="Search titles, tags, descriptions and credits" autocomplete="off">
             </div>
             <div class="imp-results-bar">

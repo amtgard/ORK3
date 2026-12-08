@@ -53,7 +53,6 @@ $impConfig = [
             The queue for <strong><?= $impH($qName) ?></strong>.
             Decisions are logged against your account.
         </p>
-        <div class="imp-msg imp-msg-ok" id="imp-q-status" role="status" hidden></div>
         <div class="imp-msg imp-msg-error" id="imp-q-error" role="alert" hidden></div>
 
         <?php if ($qShares !== null): ?>
@@ -62,6 +61,7 @@ $impConfig = [
                     <h2 id="imp-shares-title">Share requests <span class="imp-count-pill" id="imp-shares-n"><?= count($qShares) ?></span></h2>
                     <p><?= $impH($qShareLede) ?> Rejecting sends your reason to the uploader.</p>
                 </div>
+                <div class="imp-msg imp-msg-ok imp-section-msg" id="imp-shares-msg" role="status" hidden></div>
                 <div class="rp-table-area imp-table-area">
                     <table class="imp-dt" id="imp-shares" style="width:100%">
                         <thead>
@@ -70,7 +70,7 @@ $impConfig = [
                                 <th class="imp-col-from">From</th>
                                 <th class="imp-col-when">Requested</th>
                                 <th class="imp-col-credit">Credit</th>
-                                <th class="imp-col-actions"><span class="imp-sr">Decision</span></th>
+                                <th class="imp-col-actions"><span class="rp-sr-only">Decision</span></th>
                             </tr>
                         </thead>
                         <tbody></tbody>
@@ -89,6 +89,7 @@ $impConfig = [
                 <h2 id="imp-reports-title">Takedown requests <span class="imp-count-pill" id="imp-reports-n"><?= count($qTakedowns) ?></span></h2>
                 <p><?= $impH($qReportLede) ?></p>
             </div>
+            <div class="imp-msg imp-msg-ok imp-section-msg" id="imp-reports-msg" role="status" hidden></div>
             <div class="rp-table-area imp-table-area">
                 <table class="imp-dt" id="imp-reports" style="width:100%">
                     <thead>
@@ -97,7 +98,7 @@ $impConfig = [
                             <th class="imp-col-reason">Reason</th>
                             <th class="imp-col-details">Details</th>
                             <th class="imp-col-when">Filed</th>
-                            <th class="imp-col-actions"><span class="imp-sr">Decision</span></th>
+                            <th class="imp-col-actions"><span class="rp-sr-only">Decision</span></th>
                         </tr>
                     </thead>
                     <tbody></tbody>

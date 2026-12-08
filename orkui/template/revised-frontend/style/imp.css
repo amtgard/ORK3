@@ -58,13 +58,9 @@ html[data-theme="dark"] .imp-root h3 {
 
 .imp-root ::selection { background: rgba(49, 130, 206, 0.25); }
 
-.imp-sr {
-    position: absolute !important;
-    width: 1px; height: 1px;
-    padding: 0; margin: -1px;
-    overflow: hidden; clip: rect(0 0 0 0);
-    white-space: nowrap; border: 0;
-}
+/* Visually hidden text uses the shared .rp-sr-only (reports.css). Keep it
+   absolute even where an IMP component rule positions the element. */
+.imp-root .rp-sr-only { position: absolute !important; }
 
 /* ── Header: scope switcher ───────────────────────────────── */
 
@@ -169,6 +165,21 @@ html #theme_container a.imp-btn-secondary,
 html[data-theme] #theme_container a.imp-btn-secondary { color: var(--ork-text-secondary); text-decoration: none; }
 
 .imp-tab:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: -2px; }
+/* Requests waiting on the Queues tab. */
+.imp-tab-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 10px;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1;
+    background: var(--ork-badge-red-bg);
+    color: var(--ork-badge-red-text);
+}
 .imp-tab i { font-size: 12px; opacity: 0.8; }
 
 /* The no-minors line: the shell's context strip, closing off the header block. */
@@ -1575,6 +1586,7 @@ html[data-theme="dark"] .imp-swatch { border-color: rgba(255, 255, 255, 0.35); }
         width: 1px; height: 1px;
         margin: -1px; padding: 0;
         overflow: hidden; clip: rect(0 0 0 0);
+        clip-path: inset(50%);
         white-space: nowrap; border: 0;
     }
 }

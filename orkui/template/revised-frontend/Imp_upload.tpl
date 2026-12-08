@@ -34,7 +34,7 @@ $impConfig = [
                     <i class="fas fa-cloud-arrow-up" aria-hidden="true"></i>
                     <strong>Choose a photo or drop it here</strong>
                     <span>JPEG, PNG or WebP. Photos over 5 MB are made smaller for you before they upload.</span>
-                    <input type="file" id="imp-file" class="imp-sr" accept="image/jpeg,image/png,image/webp">
+                    <input type="file" id="imp-file" class="rp-sr-only" accept="image/jpeg,image/png,image/webp">
                 </label>
                 <div class="imp-preview-wrap" id="imp-preview-wrap" hidden>
                     <div class="imp-preview" id="imp-preview" tabindex="0" role="group"
@@ -46,7 +46,7 @@ $impConfig = [
                     <div class="imp-preview-bar">
                         <span><i class="fas fa-crosshairs" aria-hidden="true"></i>
                             Tap the subject. Post crops start centered on it.
-                            <span class="imp-sr" id="imp-focal-readout" aria-live="polite"></span></span>
+                            <span class="rp-sr-only" id="imp-focal-readout" aria-live="polite"></span></span>
                         <button type="button" class="imp-btn imp-btn-secondary" id="imp-change">Choose a different photo</button>
                     </div>
                 </div>
@@ -80,7 +80,7 @@ $impConfig = [
             <div class="imp-card-head"><h2 id="imp-up-who-h">Photographer</h2></div>
             <div class="imp-card-body">
                 <fieldset class="imp-fieldset">
-                    <legend class="imp-sr">Who took this photo?</legend>
+                    <legend class="rp-sr-only">Who took this photo?</legend>
                     <label class="imp-check"><input type="radio" name="imp-who" value="1"><span>I took this photo</span></label>
                     <label class="imp-check"><input type="radio" name="imp-who" value="0"><span>Someone else took it</span></label>
                 </fieldset>
@@ -102,7 +102,7 @@ $impConfig = [
             </div>
             <div class="imp-card-body">
                 <fieldset class="imp-radio-cards">
-                    <legend class="imp-sr">Credit choice</legend>
+                    <legend class="rp-sr-only">Credit choice</legend>
                     <label class="imp-radio-card">
                         <input type="radio" name="imp-creq" value="1">
                         <span><strong>Credit required</strong><span>Every post shows the photographer's credit</span></span>
@@ -131,11 +131,12 @@ $impConfig = [
 
         <div class="imp-msg imp-msg-error" id="imp-submit-error" role="alert" hidden></div>
         <div class="imp-submit-bar">
-            <button type="submit" class="imp-btn imp-btn-primary" id="imp-submit" disabled aria-describedby="imp-missing">
+            <button type="submit" class="imp-btn imp-btn-primary" id="imp-submit" aria-describedby="imp-missing">
                 <i class="fas fa-upload" aria-hidden="true"></i>Upload photo
             </button>
-            <p class="imp-missing" id="imp-missing" aria-live="polite"></p>
-            <div class="imp-progress" id="imp-progress" hidden><span></span></div>
+            <p class="imp-missing" id="imp-missing"></p>
+            <div class="imp-progress" id="imp-progress" role="progressbar" aria-label="Upload progress"
+                 aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden><span></span></div>
         </div>
     </form>
 </div><?php /* .imp-root, opened in Imp_header.tpl */ ?>

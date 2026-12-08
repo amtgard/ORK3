@@ -4,10 +4,12 @@
  * Pick or drop a photo; if it is over 5 MB or has a long edge over 4000px it
  * is redrawn on a canvas (long edge <= 4000px) and re-encoded as JPEG, stepping
  * through ImpCore.downsizePlan(attempt) until it fits. A click, tap or arrow
- * key on the preview sets the focal point. The submit button stays disabled
- * until the photo, title, photographer, credit choice and all four statements
- * are in; then the form posts multipart to ImpAjax/upload and goes to the
- * library with the new photo's panel open.
+ * key on the preview sets the focal point. The submit button stays enabled
+ * (a disabled button leaves the tab order); a line under it lists what is
+ * still needed, and submitting early says so and focuses the first missing
+ * control. Once the photo, title, photographer, credit choice and all four
+ * statements are in, the form posts multipart to ImpAjax/upload and goes to
+ * the library with the new photo's panel open.
  *
  * Reads window.ImpConfig {uir, csrf, scope, persona, libraryUrl, attestKeys}.
  */
@@ -79,7 +81,7 @@
         pickSeq: 0
     };
 
-    var tags = window.ImpTags.attach($('imp-tags'), { allowCreate: true });
+    var tags = window.ImpTags.attach($('imp-tags'), { allowCreate: true, max: window.ImpTags.MAX_PER_PHOTO });
 
     // -------------------------------------------------------------------
     // Photo: pick, decode, downsize, preview
@@ -332,17 +334,24 @@
 
     function attestBoxes() { return form.querySelectorAll('input[name="imp-attest"]'); }
 
+    /** What is still needed, in form order, as labels (see firstMissing for the control). */
     function missing() {
+        return missingItems().map(function (m) { return m.label; });
+    }
+
+    function missingItems() {
         var out = [];
-        if (!state.blob) out.push(state.preparing ? 'the photo to finish preparing' : 'a photo');
-        if (!els.title.value.trim()) out.push('a title');
+        if (!state.blob) {
+            out.push({ label: state.preparing ? 'the photo to finish preparing' : 'a photo', el: state.preparing ? null : els.file });
+        }
+        if (!els.title.value.trim()) out.push({ label: 'a title', el: els.title });
         var who = radio('imp-who');
-        if (!who) out.push('who took it');
-        else if (who === '0' && !els.credit.value.trim()) out.push("the photographer's name");
-        if (!radio('imp-creq')) out.push('the credit choice');
-        var open = 0;
-        attestBoxes().forEach(function (b) { if (!b.checked) open++; });
-        if (open) out.push(open === 1 ? '1 statement to confirm' : open + ' statements to confirm');
+        if (!who) out.push({ label: 'who took it', el: form.querySelector('input[name="imp-who"]') });
+        else if (who === '0' && !els.credit.value.trim()) out.push({ label: "the photographer's name", el: els.credit });
+        if (!radio('imp-creq')) out.push({ label: 'the credit choice', el: form.querySelector('input[name="imp-creq"]') });
+        var open = [];
+        attestBoxes().forEach(function (b) { if (!b.checked) open.push(b); });
+        if (open.length) out.push({ label: open.length === 1 ? '1 statement to confirm' : open.length + ' statements to confirm', el: open[0] });
         return out;
     }
 
@@ -354,8 +363,14 @@
     function sync() {
         if (state.uploading) return;
         var m = missing();
-        els.submit.disabled = m.length > 0;
+        els.submit.disabled = false;
+        els.submit.setAttribute('aria-disabled', m.length ? 'true' : 'false');
         els.missing.textContent = m.length ? 'Still needed: ' + listText(m) + '.' : '';
+        // The early-submit message goes once everything is in.
+        if (!m.length && els.submitError.getAttribute('data-kind') === 'missing') {
+            say(els.submitError, '', '');
+            els.submitError.removeAttribute('data-kind');
+        }
     }
 
     form.addEventListener('input', sync);
@@ -368,6 +383,12 @@
     function setProgress(f) {
         els.progress.hidden = false;
         els.progress.firstElementChild.style.width = Math.round(f * 100) + '%';
+        // Screen readers hear it in 10% steps, not every byte event.
+        var step = Math.min(100, Math.floor(f * 10) * 10);
+        if (els.progress.getAttribute('aria-valuenow') !== String(step)) {
+            els.progress.setAttribute('aria-valuenow', String(step));
+            els.progress.setAttribute('aria-valuetext', f < 1 ? step + '% uploaded' : 'Saving');
+        }
         els.submit.innerHTML = f < 1
             ? '<i class="fas fa-spinner" aria-hidden="true"></i>Uploading ' + Math.round(f * 100) + '%'
             : '<i class="fas fa-spinner" aria-hidden="true"></i>Saving…';
@@ -375,8 +396,18 @@
 
     form.addEventListener('submit', function (e) {
         e.preventDefault();
-        if (state.uploading || missing().length) { sync(); return; }
+        if (state.uploading) return;
+        var need = missingItems();
+        if (need.length) {
+            sync();
+            say(els.submitError, 'fa-circle-exclamation', 'Before uploading, add ' + listText(need.map(function (m) { return m.label; })) + '.');
+            els.submitError.setAttribute('data-kind', 'missing');
+            // The file input sits inside the drop zone, which shows the focus ring.
+            if (need[0].el) need[0].el.focus();
+            return;
+        }
         say(els.submitError, '', '');
+        els.submitError.removeAttribute('data-kind');
         var attest = {};
         (C.attestKeys || []).forEach(function (k) { attest[k] = false; });
         attestBoxes().forEach(function (b) { attest[b.value] = b.checked; });

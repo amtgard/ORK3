@@ -492,7 +492,7 @@
             + '<div class="imp-form-actions"><button type="submit" class="imp-btn imp-btn-primary">Save changes</button>'
             + '<button type="button" class="imp-btn imp-btn-secondary" data-act="cancel">Cancel</button></div>'
             + '</form>';
-        editTags = window.ImpTags.attach(slot.querySelector('#imp-edit-tags'), { allowCreate: true });
+        editTags = window.ImpTags.attach(slot.querySelector('#imp-edit-tags'), { allowCreate: true, max: window.ImpTags.MAX_PER_PHOTO });
         editTags.set(p.Tags || []);
         var form = slot.querySelector('form');
         form.addEventListener('submit', function (e) {

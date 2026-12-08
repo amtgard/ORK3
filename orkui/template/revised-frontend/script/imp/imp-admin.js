@@ -29,6 +29,8 @@
         inappropriate: "It's inappropriate",
         other: 'Something else'
     };
+    // Reasons that hide the photo while open; reinstating over them needs a note.
+    var HIDE_REASONS = ['minor', 'no_consent', 'photographer'];
     var NO_TABLE = "The table couldn't load. Reload the page to try again.";
 
     // ---- helpers ------------------------------------------------------------
@@ -187,19 +189,72 @@
             Array.prototype.forEach.call(root.querySelectorAll('button[data-label]'), function (b) { busy(b, false); });
         });
         say(errEl, "The list couldn't be updated: " + e.message + ' Reload the page to see the current state.');
+        if (errEl && errEl.scrollIntoView) errEl.scrollIntoView({ block: 'nearest' });
     }
 
     function setCount(id, n) { var el = $(id); if (el) el.textContent = String(n); }
+
+    /** The header's Queues-tab badge (Imp_header.tpl); hidden at zero. */
+    function setWaiting(n) {
+        var el = $('imp-tab-queues-n');
+        if (!el) return;
+        el.hidden = n < 1;
+        el.innerHTML = '<span aria-hidden="true">' + n + '</span><span class="rp-sr-only">, ' + n + ' waiting</span>';
+    }
+
+    /** A section's outcome line: green for done, red for refused. */
+    function note(el, text, isError) {
+        if (!el) return;
+        el.classList.toggle('imp-msg-ok', !isError);
+        el.classList.toggle('imp-msg-error', !!isError);
+        say(el, text, isError ? 'fa-circle-exclamation' : 'fa-circle-check');
+    }
+
+    /** Where tr sits among the rows on the current page (-1 if gone). */
+    function rowIndex(dt, tr) {
+        return dt ? dt.rows({ page: 'current' }).nodes().toArray().indexOf(tr) : -1;
+    }
+
+    /**
+     * After a decision redraws the table: put focus back on the same action in
+     * the row now at the decided index (or the last row), or on the section
+     * heading when the table is empty, and bring the section's outcome line
+     * into view when it fits on screen with the focused control.
+     */
+    function settle(dt, idx, act, heading, msgEl) {
+        var nodes = dt ? dt.rows({ page: 'current' }).nodes().toArray() : [];
+        var target = null;
+        if (nodes.length) {
+            var tr = nodes[Math.min(Math.max(idx, 0), nodes.length - 1)];
+            target = tr.querySelector('[data-act="' + act + '"]') || tr.querySelector('button');
+        }
+        if (!target && heading) {
+            heading.setAttribute('tabindex', '-1');
+            target = heading;
+        }
+        if (target) target.focus();
+        if (!msgEl || msgEl.hidden) return;
+        var m = msgEl.getBoundingClientRect();
+        var t = target ? target.getBoundingClientRect() : m;
+        if (m.top < 0 && t.bottom - m.top < window.innerHeight * 0.9) msgEl.scrollIntoView({ block: 'nearest' });
+        else if (!target) msgEl.scrollIntoView({ block: 'nearest' });
+    }
 
     // =========================================================================
     // Queues
     // =========================================================================
 
     function queuesPage() {
-        var status = $('imp-q-status');
         var error = $('imp-q-error');
         var sharesEl = $('imp-shares');
         var reportsEl = $('imp-reports');
+        var sharesMsg = $('imp-shares-msg');
+        var reportsMsg = $('imp-reports-msg');
+        /** The outcome goes in the decided section; the other section's line is cleared. */
+        function outcome(el, text, isError) {
+            [sharesMsg, reportsMsg].forEach(function (m) { if (m && m !== el) say(m, ''); });
+            note(el, text, isError);
+        }
         if (!hasDT) { say(error, NO_TABLE); return; }
 
         function photoCell(r, badge) {
@@ -268,7 +323,17 @@
                 cls: 'imp-col-details', label: 'Details',
                 html: function (r) { return r.Details ? '<span class="imp-q-details">' + esc(r.Details) + '</span>' : '<span class="imp-muted">No details given</span>'; }
             },
-            { cls: 'imp-col-when', label: 'Filed', html: function (r) { return who(r.FiledBy, r.FiledAt); }, sort: function (r) { return r.FiledAt; } },
+            {
+                cls: 'imp-col-when', label: 'Filed',
+                html: function (r) {
+                    if (!r.FiledByHidden) return who(r.FiledBy, r.FiledAt);
+                    return '<span class="imp-q-who imp-muted">Reporter hidden</span>'
+                        + '<span class="imp-sub">You uploaded this photo</span>'
+                        + '<span class="imp-sub">' + esc(niceDate(r.FiledAt)) + '</span>';
+                },
+                text: function (r) { return (r.FiledByHidden ? 'Reporter hidden' : (r.FiledBy || '')) + ' ' + niceDate(r.FiledAt); },
+                sort: function (r) { return r.FiledAt; }
+            },
             {
                 cls: 'imp-col-actions', sortable: false,
                 html: function () {
@@ -290,13 +355,25 @@
         var reportRows = childRows(reports);
         escapeCloses(reportsEl, reportRows, '[data-act="remove"]');
 
-        function refresh() {
+        /**
+         * Reload both tables. after (optional) = {dt, idx, act, heading, msg}:
+         * where focus goes once the rows are redrawn.
+         */
+        function refresh(after) {
             return Api.post('queue', { scope: C.scope }).then(function (d) {
                 if (shares) { shareRows.close(); replaceRows(shares, d.shares || []); setCount('imp-shares-n', (d.shares || []).length); }
                 reportRows.close();
                 replaceRows(reports, d.takedowns || []);
                 setCount('imp-reports-n', (d.takedowns || []).length);
+                setWaiting((d.shares || []).length + (d.takedowns || []).length);
+                if (after) settle(after.dt, after.idx, after.act, after.heading, after.msg);
             }, function (e) { refreshFailed(error, [sharesEl, reportsEl], e); });
+        }
+        function afterShare(tr, act) {
+            return { dt: shares, idx: rowIndex(shares, tr), act: act, heading: $('imp-shares-title'), msg: sharesMsg };
+        }
+        function afterReport(tr, act) {
+            return { dt: reports, idx: rowIndex(reports, tr), act: act, heading: $('imp-reports-title'), msg: reportsMsg };
         }
 
         function rowData(dt, tr) { return dt.row(tr).data(); }
@@ -325,30 +402,33 @@
                 e.preventDefault();
                 if (!text.value.trim()) return;
                 busy(submit, true, 'Rejecting…');
+                var after = afterShare(tr, 'reject');
                 Api.post('sharedecide', { share_id: r.ShareId, approve: false, reason: text.value.trim() }).then(function () {
-                    say(status, 'The share request for ' + quote(r.Title) + ' was rejected. The uploader can see your reason.');
+                    outcome(sharesMsg, 'The share request for ' + quote(r.Title) + ' was rejected. The uploader can see your reason.');
                     say(error, '');
-                    return refresh();
+                    return refresh(after);
                 }, function (e2) {
                     busy(submit, false);
                     say(form.querySelector('.imp-msg-error'), e2.message);
-                    if (/already decided/i.test(e2.message)) refresh();
+                    if (/already decided/i.test(e2.message)) refresh(after);
                 });
             });
             text.focus();
         }
 
-        function approve(btn, r) {
+        function approve(tr, btn, r) {
             busy(btn, true, 'Approving…');
+            var after = afterShare(tr, 'approve');
             Api.post('sharedecide', { share_id: r.ShareId, approve: true }).then(function () {
-                say(status, quote(r.Title) + ' is approved. '
+                outcome(sharesMsg, quote(r.Title) + ' is approved. '
                     + (C.isAmtgard ? 'Every kingdom and park can use it now.' : 'Every park in ' + C.scopeName + ' can use it now.'));
                 say(error, '');
-                return refresh();
+                return refresh(after);
             }, function (e) {
                 busy(btn, false);
-                say(error, e.message);
-                if (/already decided/i.test(e.message)) refresh();
+                outcome(sharesMsg, e.message, true);
+                if (/already decided/i.test(e.message)) refresh(after);
+                else btn.focus();
             });
         }
 
@@ -367,30 +447,38 @@
                 if (!tr) return;
                 var r = rowData(shares, tr);
                 if (!r) return;
-                if (act === 'approve') approve(btn, r);
+                if (act === 'approve') approve(tr, btn, r);
                 else if (act === 'reject') openReject(tr, btn, r);
             });
         }
 
         // ---- takedown actions ----
-        function openDecision(tr, btn, r, outcome) {
+        function openDecision(tr, btn, r, act) {
             if (reportRows.isOpenFor(tr) && btn.getAttribute('aria-expanded') === 'true') {
                 reportRows.close();
                 btn.focus();
                 return;
             }
-            var remove = outcome === 'remove';
+            var remove = act === 'remove';
+            // Reinstating over a reason that hides the photo needs a note (the server refuses without one).
+            var needsNote = !remove && HIDE_REASONS.indexOf(r.Reason) !== -1;
             var fid = 'imp-note-' + r.TakedownId;
             var lead = remove
                 ? 'Remove ' + quote(r.Title) + ' for every group? Downloads already made can’t be recalled, and this can’t be undone.'
                 : 'Reinstate ' + quote(r.Title) + ' and close this report?'
                     + (r.PhotoStatus === 'hidden' ? ' The photo becomes visible again, unless another report is still holding it.' : ' The photo stays in the library.');
             var child = reportRows.open(tr,
-                '<form class="imp-inline-form imp-child-form" data-form="decide">'
+                '<form class="imp-inline-form imp-child-form" data-form="decide" novalidate>'
                 + '<div class="imp-confirm' + (remove ? '' : ' imp-confirm-info') + '"><p>' + esc(lead) + '</p></div>'
-                + '<label class="imp-label" for="' + fid + '">Note to the person who reported it <span class="imp-label-opt">(optional)</span></label>'
-                + '<textarea class="imp-textarea" id="' + fid + '" maxlength="500"></textarea>'
-                + '<p class="imp-hint">They see it under My reports in the library.</p>'
+                + '<label class="imp-label" for="' + fid + '">'
+                + (needsNote ? 'Why can the photo come back?' : 'Note to the person who reported it')
+                + ' <span class="imp-label-opt">(' + (needsNote ? 'required' : 'optional') + ')</span></label>'
+                + '<textarea class="imp-textarea" id="' + fid + '" maxlength="500"' + (needsNote ? ' required aria-describedby="' + fid + '-hint"' : '') + '></textarea>'
+                + '<p class="imp-hint"' + (needsNote ? ' id="' + fid + '-hint"' : '') + '>'
+                + (needsNote
+                    ? 'This report says ' + esc(String(REASONS[r.Reason] || r.Reason).toLowerCase()) + '. Say how you checked. The person who reported it sees your note under My reports in the library.'
+                    : 'They see it under My reports in the library.')
+                + '</p>'
                 + '<div class="imp-msg imp-msg-error" role="alert" hidden></div>'
                 + '<div class="imp-form-actions">'
                 + (remove
@@ -401,26 +489,37 @@
             btn.setAttribute('aria-expanded', 'true');
             if (!child) return;
             var form = child.querySelector('form');
-            var note = form.querySelector('textarea');
+            var noteEl = form.querySelector('textarea');
             var submit = form.querySelector('[type="submit"]');
+            noteEl.addEventListener('input', function () {
+                if (noteEl.value.trim()) { noteEl.removeAttribute('aria-invalid'); say(form.querySelector('.imp-msg-error'), ''); }
+            });
             form.addEventListener('submit', function (e) {
                 e.preventDefault();
+                if (needsNote && !noteEl.value.trim()) {
+                    say(form.querySelector('.imp-msg-error'), 'Add a note saying why the photo can come back.');
+                    noteEl.setAttribute('aria-invalid', 'true');
+                    noteEl.focus();
+                    return;
+                }
                 busy(submit, true, remove ? 'Removing…' : 'Reinstating…');
-                Api.post('takedowndecide', { takedown_id: r.TakedownId, outcome: outcome, note: note.value.trim() }).then(function (d) {
+                var after = afterReport(tr, act);
+                Api.post('takedowndecide', { takedown_id: r.TakedownId, outcome: act, note: noteEl.value.trim() }).then(function (d) {
                     var msg;
                     if (remove) msg = quote(r.Title) + ' was removed from every group’s library.';
                     else if (d.photo_status === 'hidden') msg = 'The report on ' + quote(r.Title) + ' is closed. The photo stays hidden while another report on it is open.';
                     else msg = 'The report on ' + quote(r.Title) + ' is closed and the photo is in the library.';
-                    say(status, msg);
+                    outcome(reportsMsg, msg);
                     say(error, '');
-                    return refresh();
+                    return refresh(after);
                 }, function (e2) {
                     busy(submit, false);
                     say(form.querySelector('.imp-msg-error'), e2.message);
-                    if (/already decided/i.test(e2.message)) refresh();
+                    if (/already decided/i.test(e2.message)) refresh(after);
                 });
             });
-            submit.focus();
+            if (needsNote) noteEl.focus();
+            else submit.focus();
         }
 
         reportsEl.addEventListener('click', function (e) {
@@ -514,12 +613,14 @@
 
         function isMember(id) { return members.some(function (m) { return m.mundane_id === id; }); }
 
-        function refresh() {
+        /** Reload the members; after (optional) = where focus goes, as in the queues. */
+        function refresh(after) {
             return Api.post('members', { scope: C.scope }).then(function (d) {
                 members = d.members || [];
                 rows.close();
                 replaceRows(dt, members);
                 setCount('imp-members-n', members.length);
+                if (after) settle(after.dt, after.idx, after.act, after.heading, after.msg);
             }, function (e) { refreshFailed(error, [tableEl, form], e); });
         }
 
@@ -553,10 +654,11 @@
             form.addEventListener('submit', function (ev) {
                 ev.preventDefault();
                 busy(submit, true, 'Removing…');
+                var after = { dt: dt, idx: rowIndex(dt, tr), act: 'revoke', heading: $('imp-members-title'), msg: status };
                 Api.post('revoke', { scope: C.scope, mundane_id: r.mundane_id }).then(function () {
-                    say(status, r.persona + ' no longer has access to the photo library for ' + C.scopeName + '.');
+                    note(status, r.persona + ' no longer has access to the photo library for ' + C.scopeName + '.');
                     say(error, '');
-                    return refresh();
+                    return refresh(after);
                 }, function (e2) {
                     busy(submit, false);
                     say(form.querySelector('.imp-msg-error'), e2.message);
@@ -692,9 +794,10 @@
                 picked = null;
                 input.value = '';
                 say(addErr, '');
-                say(status, who.name + ' can now use the photo library for ' + C.scopeName + '.');
+                note(status, who.name + ' can now use the photo library for ' + C.scopeName + '.');
                 say(error, '');
-                return refresh();
+                // Focus stays in the add field for the next name.
+                return refresh().then(function () { input.focus(); });
             }, function (e2) {
                 busy(addBtn, false);
                 say(addErr, e2.message);
@@ -1035,7 +1138,7 @@
             renaming = { tr: tr, id: id };
             var fid = 'imp-rename-' + id;
             td.innerHTML = '<form class="imp-rename" novalidate>'
-                + '<label class="imp-sr" for="' + fid + '">New name for ' + esc(t.name) + '</label>'
+                + '<label class="rp-sr-only" for="' + fid + '">New name for ' + esc(t.name) + '</label>'
                 + '<input type="text" class="imp-input" id="' + fid + '" value="' + esc(t.name) + '" maxlength="60" autocapitalize="none" spellcheck="false">'
                 + '<p class="imp-hint" data-role="rename-hint" hidden></p>'
                 + '<div data-role="rename-confirm" hidden></div>'

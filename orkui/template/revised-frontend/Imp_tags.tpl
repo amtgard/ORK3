@@ -60,11 +60,11 @@ $impConfig = [
                 <table class="imp-dt" id="imp-tags" style="width:100%">
                     <thead>
                         <tr>
-                            <th class="imp-col-pick"><span class="imp-sr">Select</span></th>
+                            <th class="imp-col-pick"><span class="rp-sr-only">Select</span></th>
                             <th class="imp-col-name">Tag</th>
                             <th class="imp-col-uses">Photos</th>
                             <th class="imp-col-when">Created</th>
-                            <th class="imp-col-actions"><span class="imp-sr">Actions</span></th>
+                            <th class="imp-col-actions"><span class="rp-sr-only">Actions</span></th>
                         </tr>
                     </thead>
                     <tbody></tbody>
