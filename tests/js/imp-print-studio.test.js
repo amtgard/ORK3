@@ -200,3 +200,25 @@ test('a new design on an unbranded scope reaches the canvas on navy and Open San
   assert.equal(n.style.font, 'open-sans');
   assert.equal(n.style.bodyFont, 'open-sans');
 });
+
+test('draftStep: a clean start never touches a stored draft (the new draft survives startJob without edits)', () => {
+  // enterStudio schedules a draft write on every start; a clean doc this session never wrote leaves the key alone.
+  assert.equal(C.draftStep(false, false, false), 'none');
+  // An open Restore / Discard offer holds every write, dirty or not.
+  assert.equal(C.draftStep(true, true, false), 'none');
+  assert.equal(C.draftStep(false, true, true), 'none');
+  // Dirty work is written; once written, a doc back at its saved state clears its own draft.
+  assert.equal(C.draftStep(true, false, false), 'write');
+  assert.equal(C.draftStep(true, false, true), 'write');
+  assert.equal(C.draftStep(false, false, true), 'remove');
+});
+
+test('opensAsCopy: a copy, a template, or a design the person may not save opens as an unsaved copy', () => {
+  const mine = { id: 44, is_copy: false, can: { save: true } };
+  assert.equal(C.opensAsCopy(mine, false), false);
+  assert.equal(C.opensAsCopy(mine, true), true, '&template= always copies');
+  assert.equal(C.opensAsCopy({ id: 44, is_copy: true, can: { save: false } }, false), true);
+  assert.equal(C.opensAsCopy({ id: 9, is_copy: false, is_template: true, can: { save: false } }, false), true, 'a member opening a template by &design=');
+  assert.equal(C.opensAsCopy({ id: 44, is_copy: false }, false), false, 'no can block: the server decides on save');
+  assert.equal(C.opensAsCopy(null, false), false);
+});

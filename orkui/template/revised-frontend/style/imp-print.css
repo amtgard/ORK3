@@ -410,6 +410,8 @@ html[data-theme="dark"] .impp-canvas { box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5),
     }
     .impp-pop .imp-btn { min-height: 44px; }
     .impp-sw { width: 44px; height: 44px; }
+    .impp-notice-x { width: 44px; height: 44px; }
+    .impp-fit-only, .impp-range { min-height: 44px; }
     .impp-field .imp-input { min-height: 44px; font-size: 16px; }   /* 16px: no zoom-on-focus in iOS Safari */
     .impp-exports .impp-save-status { flex: 1 0 100%; }
     .impp-exports .impp-save-name { flex: 1 0 100%; }

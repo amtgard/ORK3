@@ -183,6 +183,28 @@
         return draftRecord(o.doc, o.designId, o.rev, o.name, o.at);
     }
 
+    /**
+     * What the draft timer does with the stored draft (print-design §8.8, P13):
+     * 'write' dirty work; 'remove' only a draft this session wrote once the doc
+     * is back at its saved state; else 'none'. A clean start never touches a
+     * draft left by an earlier visit, and an open Restore / Discard offer
+     * (held) holds every write until the person answers it.
+     */
+    function draftStep(dirty, held, owned) {
+        if (held) return 'none';
+        if (dirty) return 'write';
+        return owned ? 'remove' : 'none';
+    }
+    /**
+     * True when ImpPrintAjax/get's design opens as an unsaved copy: a copy,
+     * a template opened with &template=, or a design the server says this
+     * person may not save (a member opening a template by &design=).
+     */
+    function opensAsCopy(design, asTemplate) {
+        if (!isObj(design)) return false;
+        return !!(asTemplate || design.is_copy || (isObj(design.can) && design.can.save === false));
+    }
+
     /** The doc's QR choice as ImpPrintAjax/qr's target, or null when there is nothing to encode. */
     function qrTarget(qr) {
         var q = isObj(qr) ? qr : {};
@@ -320,6 +342,8 @@
         sameDoc: sameDoc,
         draftRecord: draftRecord,
         readDraft: readDraft,
+        draftStep: draftStep,
+        opensAsCopy: opensAsCopy,
         qrTarget: qrTarget,
         photoOf: photoOf,
         eventOf: eventOf,
@@ -393,6 +417,8 @@
         doc: null,
         startJson: '',           // the doc the studio opened on (Reset all)
         savedJson: '',           // the doc as last saved or loaded (dirty check)
+        draftHeld: false,        // a Restore / Discard offer is open: the stored draft is left alone
+        draftOwned: false,       // this session wrote the stored draft of the current design
         design: { id: 0, name: '', rev: 0, templateSourceId: 0 },
         photos: {},              // id -> SC.photoOf record: the photo map layout, reconcile and preflight read
         photoImg: null, photoImgId: 0,
@@ -439,6 +465,8 @@
     function clearNotice(key) {
         var old = notices.querySelector('[data-notice="' + key + '"]');
         if (old) old.parentNode.removeChild(old);
+        // Answering or dismissing a draft offer lets this session's work be kept again.
+        if (old && key === 'draft' && S.draftHeld) { S.draftHeld = false; scheduleDraft(); }
     }
     function failNotice(key, e) { notice(key, (e && e.message) || 'Something went wrong. Please try again.', 'error'); }
 
@@ -1877,9 +1905,13 @@
         var ls = store();
         if (!ls || !S.doc) return;
         var key = SC.draftKey(SCOPE, S.design.id);
+        var step = SC.draftStep(isDirty(), S.draftHeld, S.draftOwned);
         try {
-            if (!isDirty()) { ls.removeItem(key); return; }
-            ls.setItem(key, JSON.stringify(SC.draftRecord(S.doc, S.design.id, S.design.rev, S.design.name, new Date().toISOString())));
+            if (step === 'remove') { ls.removeItem(key); S.draftOwned = false; }
+            else if (step === 'write') {
+                ls.setItem(key, JSON.stringify(SC.draftRecord(S.doc, S.design.id, S.design.rev, S.design.name, new Date().toISOString())));
+                S.draftOwned = true;
+            }
         } catch (e) { /* storage full or off: the draft is a safety net only */ }
     }
     function readStoredDraft(id) {
@@ -1894,6 +1926,47 @@
         var t = Date.parse(rec.at);
         if (!isFinite(t)) return 'earlier';
         return new Date(t).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+    }
+    /**
+     * Offers a stored draft of design `id` with Restore / Discard. Until the
+     * person answers (or dismisses the notice) no draft is written or cleared,
+     * so a reload before answering still finds it.
+     */
+    function offerDraft(id, text, restore) {
+        notice('draft', text, 'info', [
+            { label: 'Restore', primary: true, fn: function () { clearNotice('draft'); restore(); } },
+            { label: 'Discard', fn: function () { dropDraft(id); clearNotice('draft'); } }
+        ]);
+        S.draftHeld = true;
+    }
+    /** Photos a draft places that can no longer be placed are taken out. -> Promise of [ids gone]. */
+    function reconcileDraft(d) {
+        var refs = (d.doc.photos || []).map(function (p) { return int(p && p.id); }).filter(Boolean);
+        return Promise.all(refs.map(fetchPhoto)).then(function (recs) {
+            var gone = refs.filter(function (id, i) { return !recs[i]; });
+            if (gone.length) d.doc = PC.reconcile(d.doc, S.photos).doc;
+            return gone;
+        });
+    }
+    /**
+     * A new design was started (a job, a deep link, a handoff, a copy) while
+     * unsaved work from an earlier new design is stored: offer it instead of
+     * letting the new start write over it.
+     */
+    function offerNewDraft() {
+        var d = readStoredDraft(0);
+        if (!d || SC.sameDoc(PC.normalizeDoc(d.doc), S.doc)) return;
+        offerDraft(0, 'You have unsaved work on another new design from ' + draftWhen(d) + '.', function () {
+            reconcileDraft(d).then(function (gone) {
+                S.design = { id: 0, name: d.name || '', rev: 0, templateSourceId: 0 };
+                setDoc(d.doc, true);   // Undo goes back to what this visit started on
+                S.savedJson = '';      // restored work is unsaved
+                syncSave();
+                scheduleDraft();
+                if (gone.length) notice('dropped', SC.droppedText(gone), 'warning');
+                status('Restored your unsaved work. Undo goes back to the new design.');
+            });
+        });
     }
 
     // ---- saving (explicit), conflicts, the leave guard ----
@@ -1919,19 +1992,27 @@
             var oldId = S.design.id;
             S.design = { id: r.design_id, name: name, rev: r.rev, templateSourceId: S.design.templateSourceId };
             var dropped = (r.dropped || []).map(Number);
+            var strip = function (d) {
+                d.photos = d.photos.filter(function (p) { return dropped.indexOf(p.id) < 0; });
+                if (!d.photos.length) d.layout = layoutFor(d, false);
+                return d;
+            };
+            // What the server stored is the sent doc less the dropped photos.
+            // Anything typed while the save was in flight stays unsaved.
+            var stored = dropped.length ? JSON.stringify(PC.normalizeDoc(strip(JSON.parse(sent)))) : sent;
+            // Saving removes this design's draft. An unanswered offer of another
+            // new design's work is not this design's: it stays stored, offered next time.
+            if (oldId || !S.draftHeld) dropDraft(oldId);
+            dropDraft(r.design_id);
+            S.draftOwned = false;
+            S.savedJson = stored;
+            clearNotice('draft');
             if (dropped.length) {
-                change(function (d) {
-                    d.photos = d.photos.filter(function (p) { return dropped.indexOf(p.id) < 0; });
-                    if (!d.photos.length) d.layout = layoutFor(d, false);
-                }, null);
+                change(strip, null);
                 dropped.forEach(function (pid) { delete S.photos[pid]; });
                 notice('dropped', SC.droppedText(dropped), 'warning');
             }
-            // Anything typed while the save was in flight stays unsaved.
-            S.savedJson = dropped.length ? JSON.stringify(S.doc) : sent;
-            dropDraft(oldId);
-            dropDraft(r.design_id);
-            if (JSON.stringify(S.doc) !== S.savedJson) scheduleDraft();
+            if (isDirty()) scheduleDraft();
             els.conflict.hidden = true;
             if (root.history && root.history.replaceState) {
                 try { root.history.replaceState(null, '', String(C.uir || '') + 'ImpPrint/index/' + SCOPE + '&design=' + r.design_id); } catch (e) { /* the URL is a convenience */ }
@@ -2034,6 +2115,9 @@
         S.doc = PC.normalizeDoc(doc);
         S.design = design || { id: 0, name: '', rev: 0, templateSourceId: 0 };
         S.startJson = S.savedJson = JSON.stringify(S.doc);
+        clearNotice('draft');
+        S.draftHeld = false;
+        S.draftOwned = false;
         hist.clear();
         els.chooser.hidden = true;
         els.studio.hidden = false;
@@ -2071,6 +2155,7 @@
             var look = SC.startLook(BRAND);
             if (look.nudge) { doc.style.font = 'open-sans'; doc.style.bodyFont = 'open-sans'; }
             enterStudio(doc, null);
+            offerNewDraft();
             if (evented && !S.event && LEVEL !== 'amtgard') openTool('details');
             if (S.event && S.event.draft) notice('event-draft', "This event is still a draft. People who look it up won't see it until it's published.", 'warning');
         });
@@ -2092,11 +2177,19 @@
             S.event = r.event ? SC.eventOf(r.event) : null;
             S.eventChanges = r.event_changes || [];
             var dz = r.design;
-            var copy = !!(dz.is_copy || asTemplate);
+            var copy = SC.opensAsCopy(dz, asTemplate);
             var design = copy
                 ? { id: 0, name: (dz.name + ' for ' + (C.scopeName || '')).trim(), rev: 0, templateSourceId: dz.id }
                 : { id: dz.id, name: dz.name, rev: dz.rev, templateSourceId: dz.template_source_id || 0 };
             enterStudio(rc.doc, design);
+            // The stored draft is read and offered before anything (&occ=) can change the doc.
+            if (copy) offerNewDraft();
+            else {
+                var draft = readStoredDraft(design.id);
+                if (draft && !SC.sameDoc(PC.normalizeDoc(draft.doc), S.doc)) {
+                    offerDraft(design.id, 'You have unsaved changes to this design from ' + draftWhen(draft) + '.', function () { setDoc(draft.doc, true); });
+                }
+            }
             if (dropped.length) notice('dropped', SC.droppedText(dropped), 'warning');
             if (r.event_gone) notice('event-gone', 'The event this flyer was made for no longer exists.', 'warning');
             else if (S.eventChanges.length && S.event) {
@@ -2110,7 +2203,10 @@
                     }
                 }]);
             }
-            if (copy) status('This is your own copy. Saving it keeps the original as it is.');
+            if (copy) {
+                status((dz.can && dz.can.save === false && !dz.is_copy && !asTemplate ? 'Only a manager can change this one. ' : '')
+                    + 'This is your own copy. Saving it keeps the original as it is.');
+            }
             // A later occurrence (&occ=) is applied at once, unsaved.
             if (!copy && int(OPEN.occ) && S.doc.fill.eventId) {
                 fetchEvent(S.doc.fill.eventId, int(OPEN.occ)).then(function (ev) {
@@ -2119,13 +2215,6 @@
                     change(function (d) { return PC.applyEvent(d, ev); }, null);
                     status('Filled with the ' + (ev.start || 'next') + ' date. Save to keep it.');
                 }, function (e) { failNotice('event', e); });
-            }
-            var draft = copy ? null : readStoredDraft(design.id);
-            if (draft && !SC.sameDoc(PC.normalizeDoc(draft.doc), S.doc)) {
-                notice('draft', 'You have unsaved changes to this design from ' + draftWhen(draft) + '.', 'info', [
-                    { label: 'Restore', primary: true, fn: function () { setDoc(draft.doc, true); clearNotice('draft'); } },
-                    { label: 'Discard', fn: function () { dropDraft(design.id); clearNotice('draft'); } }
-                ]);
             }
         }, function (e) {
             els.chooser.removeAttribute('aria-busy');
@@ -2151,6 +2240,7 @@
         return Promise.all(waits).then(function () {
             var doc = PC.fromHandoff(h, { level: LEVEL, scope: SCOPE, photo: S.startPhoto || null, brand: BRAND, event: S.event, family: remembered() });
             enterStudio(doc, null);
+            offerNewDraft();
             status('Started from your Image Studio post.');
         });
     }
@@ -2172,16 +2262,10 @@
     $('impp-draft-restore').addEventListener('click', function () {
         var d = S.chooserDraft;
         if (!d) return;
-        var go = function () {
+        reconcileDraft(d).then(function (gone) {
             enterStudio(PC.normalizeDoc(d.doc), { id: 0, name: d.name || '', rev: 0, templateSourceId: 0 });
             S.savedJson = '';   // restored work is unsaved
             scheduleDraft();
-        };
-        var refs = (d.doc.photos || []).map(function (p) { return int(p && p.id); }).filter(Boolean);
-        Promise.all(refs.map(fetchPhoto)).then(function (recs) {
-            var gone = refs.filter(function (id, i) { return !recs[i]; });
-            if (gone.length) d.doc = PC.reconcile(d.doc, S.photos).doc;
-            go();
             if (gone.length) notice('dropped', SC.droppedText(gone), 'warning');
         });
     });
