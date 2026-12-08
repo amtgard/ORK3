@@ -414,11 +414,12 @@ final class ImpPlanRouteTest extends TestCase
 
     public function testPlayerProfileSweepsRemindersBeforeTheBellIsRead(): void
     {
-        $src = (string) file_get_contents(DIR_UI . 'controller/controller.Player.php');
-        $hook = "try { \$this->load_model('ImpPlan'); \$this->ImpPlan->sweep(); } catch (\\Throwable \$e) {}";
+        // Whitespace-blind: the commit hook's formatter splits the one-line try over several lines.
+        $src = (string) preg_replace('/\s+/', '', (string) file_get_contents(DIR_UI . 'controller/controller.Player.php'));
+        $hook = "try{\$this->load_model('ImpPlan');\$this->ImpPlan->sweep();}catch(\\Throwable\$e){}";
         $at = strpos($src, $hook);
         $this->assertNotFalse($at);
-        $this->assertLessThan(strpos($src, '$this->Notification->get_for_user($uid, 20)'), $at);
+        $this->assertLessThan(strpos($src, '$this->Notification->get_for_user($uid,20)'), $at);
     }
 
     // -----------------------------------------------------------------------
