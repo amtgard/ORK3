@@ -2187,7 +2187,15 @@
             else {
                 var draft = readStoredDraft(design.id);
                 if (draft && !SC.sameDoc(PC.normalizeDoc(draft.doc), S.doc)) {
-                    offerDraft(design.id, 'You have unsaved changes to this design from ' + draftWhen(draft) + '.', function () { setDoc(draft.doc, true); });
+                    offerDraft(design.id, 'You have unsaved changes to this design from ' + draftWhen(draft) + '.', function () {
+                        // Like the other restores: load the draft's photo records (a photo
+                        // picked after the save isn't in r.photos) and take out any that
+                        // can no longer be placed.
+                        reconcileDraft(draft).then(function (gone) {
+                            setDoc(draft.doc, true);
+                            if (gone.length) notice('dropped', SC.droppedText(gone), 'warning');
+                        });
+                    });
                 }
             }
             if (dropped.length) notice('dropped', SC.droppedText(dropped), 'warning');
