@@ -11,7 +11,8 @@
  * Page data: $OrgIsAdmin, $OrgScope, $OrgForest (seat forest, emails already
  * stripped by the controller), $OrgBodies, $OrgKingdoms (admin only), $OrgCsrf,
  * $OrgToday (server org date, Y-m-d).
- * The tree, holders table and modals are driven by default/script/org-structure.js.
+ * The tree, the holders dock (bottom-right panel) and the modals are driven by
+ * default/script/org-structure.js.
  */
 $osIsAdmin  = !empty($OrgIsAdmin);
 $osForest   = is_array($OrgForest ?? null) ? $OrgForest : [];
@@ -76,9 +77,9 @@ $osConfig = [
 		</span>
 	</div>
 
-	<div class="os-msg" id="os-page-msg" role="status" aria-live="polite" style="margin-top:12px"></div>
+	<div class="os-msg" id="os-page-msg" role="status" aria-live="polite" style="margin-top:8px"></div>
 
-	<div class="rp-body" style="margin-top:16px">
+	<div class="rp-body" style="margin-top:10px">
 
 		<div class="rp-sidebar">
 			<?php if ($osIsAdmin) { ?>
@@ -94,19 +95,19 @@ $osConfig = [
 				<div class="rp-filter-card-header"><i class="fas fa-book-open"></i> About This Tool</div>
 				<div class="rp-filter-card-body">
 					<div class="rp-col-guide-item">
-						<span class="rp-col-guide-name"><span class="os-badge os-badge-flag"><i class="fas fa-user-shield"></i> Delegates subtree</span></span>
+						<span class="rp-col-guide-name"><span class="os-flag"><i class="fas fa-user-shield"></i></span> Delegates</span>
 						<span class="rp-col-guide-desc">Current holders may edit the seats beneath this one.</span>
 					</div>
 					<div class="rp-col-guide-item">
-						<span class="rp-col-guide-name"><span class="os-badge os-badge-public"><i class="fas fa-landmark"></i> Public office</span></span>
+						<span class="rp-col-guide-name"><span class="os-flag"><i class="fas fa-landmark"></i></span> Public</span>
 						<span class="rp-col-guide-desc">Holders' real names are shown unless they have opted out.</span>
 					</div>
 					<div class="rp-col-guide-item">
-						<span class="rp-col-guide-name"><span class="os-badge os-badge-derived"><i class="fas fa-crown"></i> From ORK officers</span></span>
+						<span class="rp-col-guide-name"><span class="os-hname os-hname-derived"><i class="fas fa-crown"></i> From ORK officers</span></span>
 						<span class="rp-col-guide-desc">Derived seat: the holder is the kingdom's current Monarch, read from ORK.</span>
 					</div>
 					<div class="rp-col-guide-item">
-						<span class="rp-col-guide-name"><span class="os-badge os-badge-scheduled"><i class="far fa-clock"></i> Scheduled</span></span>
+						<span class="rp-col-guide-name"><span class="os-hname os-hname-sched"><i class="far fa-clock"></i> Scheduled</span></span>
 						<span class="rp-col-guide-desc">A holder whose term has not started yet.</span>
 					</div>
 				</div>
@@ -122,43 +123,67 @@ $osConfig = [
 						<button type="button" class="os-btn" id="os-collapse-all"><i class="fas fa-angle-double-up"></i> Collapse</button>
 					</div>
 				</div>
-				<ul class="os-tree" id="os-tree" role="tree"></ul>
+				<div class="os-grid">
+					<div class="os-grid-head">
+						<div class="os-cell os-c-seat"><span class="os-head-tip" tabindex="0" data-tip="A position in the organisation. Indentation shows who reports to whom; top-level rows are organisational subdivisions, not seats.">Seat</span></div>
+						<div class="os-cell os-c-body"><span class="os-head-tip" tabindex="0" data-tip="The governing body the seat belongs to, such as the Board of Directors or the Executive Director's Staff.">Body</span></div>
+						<div class="os-cell os-c-holders"><span class="os-head-tip" tabindex="0" data-tip="Who holds the seat now. A clock marks a holder whose term has not started; a crown marks a Monarch read from ORK officer data.">Holders</span></div>
+						<div class="os-cell os-c-flag"><span class="os-head-tip" tabindex="0" data-tip="Public office: holders' real names are shown publicly unless they have opted out.">Public</span></div>
+						<div class="os-cell os-c-flag"><span class="os-head-tip" tabindex="0" data-tip="Delegates subtree: the seat's current holders may manage the seats beneath it.">Delegates</span></div>
+						<div class="os-cell os-node-actions"><span class="os-sr">Actions</span></div>
+					</div>
+					<ul class="os-tree" id="os-tree" role="tree" aria-label="Seats"></ul>
+				</div>
 			</div>
 
-			<div class="os-card" id="os-holders-card">
-				<div class="os-card-head">
-					<div>
-						<div class="os-card-title"><i class="fas fa-users"></i> <span id="os-holders-title">Holders</span></div>
-						<div class="os-card-sub" id="os-holders-sub">Select a seat to see its holders.</div>
-					</div>
-					<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
-						<div class="rp-view-toggle os-view-toggle" id="os-view-toggle" style="display:none">
-							<button type="button" class="rp-view-btn rp-view-btn-active" data-view="current">Current &amp; scheduled</button>
-							<button type="button" class="rp-view-btn" data-view="history">History</button>
-						</div>
-						<button type="button" class="os-btn os-btn-primary" id="os-assign" style="display:none"><i class="fas fa-user-plus"></i> Assign holder</button>
-					</div>
-				</div>
-				<div id="os-monarch" style="display:none"></div>
-				<div class="rp-table-area os-holders-area" id="os-holders-area" style="display:none">
-					<table class="display os-holders-table" id="os-holders-table">
-						<thead>
-							<tr>
-								<th class="os-col-player">Player</th>
-								<th class="os-col-start">Start</th>
-								<th class="os-col-end">End</th>
-								<th class="os-col-contact">Contact</th>
-								<th class="os-col-status">Status</th>
-								<th class="os-col-actions">Actions</th>
-							</tr>
-						</thead>
-						<tbody></tbody>
-					</table>
-				</div>
-				<p class="os-card-sub" id="os-history-note" style="display:none;margin:8px 0 0"></p>
-			</div>
 		</div>
 	</div>
+
+
+	<!-- ============ Holders dock (Gmail-style panel, bottom right) ============
+	     Opened by a seat row's "Manage holders" button; the holder/vacate
+	     modals open above it. -->
+	<section class="os-dock" id="os-dock" role="dialog" aria-modal="false" aria-labelledby="os-holders-title" hidden>
+		<div class="os-dock-head" id="os-dock-head">
+			<div class="os-dock-titles">
+				<div class="os-dock-title"><i class="fas fa-users"></i> <span id="os-holders-title">Holders</span></div>
+				<div class="os-dock-sub" id="os-holders-sub"></div>
+			</div>
+			<div class="os-dock-ctrls">
+				<button type="button" class="os-dock-ctrl" id="os-dock-min" aria-expanded="true" aria-controls="os-dock-body" aria-label="Minimise"><i class="fas fa-minus"></i></button>
+				<button type="button" class="os-dock-ctrl" id="os-dock-close" aria-label="Close holders panel"><i class="fas fa-times"></i></button>
+			</div>
+		</div>
+		<div class="os-dock-body" id="os-dock-body">
+			<div class="os-dock-bar">
+				<div class="rp-view-toggle os-view-toggle" id="os-view-toggle">
+					<button type="button" class="rp-view-btn rp-view-btn-active" data-view="current">Current &amp; scheduled</button>
+					<button type="button" class="rp-view-btn" data-view="history">History</button>
+				</div>
+				<button type="button" class="os-btn os-btn-primary" id="os-assign" style="display:none"><i class="fas fa-user-plus"></i> Assign holder</button>
+			</div>
+			<div class="os-holders-area" id="os-holders-area">
+				<table class="display os-holders-table" id="os-holders-table">
+					<thead>
+						<tr>
+							<th class="os-col-player">Player</th>
+							<th class="os-col-start">Start</th>
+							<th class="os-col-end">End</th>
+							<th class="os-col-contact">Contact</th>
+							<th class="os-col-status">Status</th>
+							<th class="os-col-actions">Actions</th>
+						</tr>
+					</thead>
+					<tbody></tbody>
+				</table>
+			</div>
+			<div class="os-dock-empty" id="os-dock-empty" hidden>
+				<i class="fas fa-user-slash" aria-hidden="true"></i>
+				<span id="os-dock-empty-text">Nobody holds this seat.</span>
+			</div>
+			<p class="os-card-sub" id="os-history-note" style="display:none;margin:6px 0 0"></p>
+		</div>
+	</section>
 
 	<!-- ============ Seat modal (add / edit) ============ -->
 	<div class="os-overlay" id="os-seat-overlay" role="dialog" aria-modal="true" aria-labelledby="os-seat-title">

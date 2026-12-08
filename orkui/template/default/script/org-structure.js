@@ -25,7 +25,8 @@
         index: {},          // seat id -> {node, parentId, depth}
         order: [],          // seat ids in tree order
         collapsed: {},
-        selected: 0,
+        selected: 0,        // seat shown in the holders dock (0 = dock closed)
+        dockMin: false,
         view: 'current'
     };
     var dt = null;
@@ -50,6 +51,55 @@
     function todayIso() {
         return C.today || '';
     }
+
+    /* ---------------- tooltips ----------------
+       One fixed-position tip for every [data-tip] in the tool: above the
+       trigger, flipped below when there is no room, and clamped to the
+       viewport so it never clips at the screen edges or inside the grid. */
+    var tip = document.createElement('div');
+    tip.className = 'os-tip';
+    tip.id = 'os-tip';
+    tip.setAttribute('role', 'tooltip');
+    document.body.appendChild(tip);
+    var tipFor = null;
+    function tipShow(el) {
+        var text = el.getAttribute('data-tip');
+        if (!text) return;
+        tipFor = el;
+        tip.textContent = text;
+        tip.style.left = '0px'; tip.style.top = '0px';
+        tip.classList.add('os-tip-show');
+        var r = el.getBoundingClientRect(), t = tip.getBoundingClientRect();
+        var vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight, m = 8, gap = 6;
+        var left = r.left + r.width / 2 - t.width / 2;
+        left = Math.max(m, Math.min(left, vw - t.width - m));
+        var top = r.top - t.height - gap;
+        if (top < m) top = r.bottom + gap;                     // no room above: go below
+        if (top + t.height > vh - m) top = Math.max(m, vh - t.height - m);
+        tip.style.left = Math.round(left) + 'px';
+        tip.style.top = Math.round(top) + 'px';
+        el.setAttribute('aria-describedby', 'os-tip');
+    }
+    function tipHide() {
+        if (tipFor) tipFor.removeAttribute('aria-describedby');
+        tipFor = null;
+        tip.classList.remove('os-tip-show');
+    }
+    function tipTarget(e) {
+        var el = e.target && e.target.closest ? e.target.closest('[data-tip]') : null;
+        return el && gid('os-root').contains(el) ? el : null;
+    }
+    document.addEventListener('mouseover', function (e) {
+        var el = tipTarget(e);
+        if (el === tipFor) return;
+        if (el) tipShow(el); else tipHide();
+    });
+    document.addEventListener('focusin', function (e) { var el = tipTarget(e); if (el) tipShow(el); else tipHide(); });
+    document.addEventListener('focusout', tipHide);
+    document.addEventListener('mousedown', tipHide, true);
+    window.addEventListener('scroll', tipHide, true);
+    window.addEventListener('resize', tipHide);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && tipFor) tipHide(); });
 
     /* ---------------- messages ---------------- */
 
@@ -132,6 +182,20 @@
         }
         return '';
     }
+    /* Each body gets a hue from a fixed palette, by body_id order, so a body
+       keeps its colour when others are added or re-sorted. */
+    var BODY_HUES = [215, 160, 270, 28, 335, 95, 190, 48, 0, 245];
+    // Pill lightness per hue, so white pill text clears 4.5:1 on every hue.
+    var BODY_PILL_L = { 160: 27, 95: 27, 190: 30, 48: 29 };
+    function bodyVars(id) {
+        var h = bodyHue(id);
+        return h === null ? '' : '--os-bh:' + h + ';--os-bl:' + (BODY_PILL_L[h] || 34) + '%';
+    }
+    function bodyHue(id) {
+        var ids = state.bodies.map(function (b) { return b.body_id; }).sort(function (a, b) { return a - b; });
+        var i = ids.indexOf(id);
+        return i < 0 ? null : BODY_HUES[i % BODY_HUES.length];
+    }
     function isDescendant(rootId, id) {
         var e = state.index[id];
         while (e && e.parentId) {
@@ -143,49 +207,102 @@
     function holdsMonarchSeat(n) {
         return (n.children || []).some(function (c) { return c.holder_mode === 'officer' || holdsMonarchSeat(c); });
     }
+    /* Seats whose holders are managed in the dock: not derived (Monarch) seats,
+       not top-level seats. */
+    function hasHolderDock(n) {
+        var e = n && state.index[n.id];
+        return !!(e && e.parentId && n.holder_mode !== 'officer');
+    }
     function currentHolders(n) { return (n.holders || []).filter(function (h) { return !h.scheduled; }); }
     function scheduledHolders(n) { return (n.holders || []).filter(function (h) { return h.scheduled; }); }
 
     /* ---------------- tree ---------------- */
 
+    /* Holders column: every current holder by name, scheduled ones marked with
+       a clock; derived seats show the kingdom's current Monarch. */
+    var HOLDER_LIMIT = 4;
+    /* Small out-tab link to a player's ORK profile (opens a new tab). */
+    function profileLink(mundaneId, persona) {
+        var id = parseInt(mundaneId, 10) || 0;
+        if (!id) return '';
+        var label = 'Open ' + persona + '\'s ORK profile in a new tab';
+        return '<a class="os-plink" href="' + esc(C.uir + 'Player/profile/' + id) + '" target="_blank" rel="noopener"'
+            + ' data-tip="' + esc(label) + '" aria-label="' + esc(label) + '">'
+            + '<i class="fas fa-external-link-alt" aria-hidden="true"></i></a>';
+    }
+    function holdersCellHtml(n, topLevel) {
+        if (n.holder_mode === 'officer') {
+            return '<span class="os-holder"><span class="os-hname os-hname-derived" data-tip="From ORK officers: the kingdom\'s current Monarch">'
+                + '<i class="fas fa-crown" aria-hidden="true"></i> '
+                + (n.monarch ? esc(n.monarch.persona) + '</span>' + profileLink(n.monarch.mundane_id, n.monarch.persona)
+                             : '<span class="os-vacant">Vacant</span></span>') + '</span>';
+        }
+        var list = currentHolders(n).map(function (h) {
+                return '<span class="os-holder"><span class="os-hname">' + esc(h.persona) + '</span>' + profileLink(h.mundane_id, h.persona) + '</span>';
+            })
+            .concat(scheduledHolders(n).map(function (h) {
+                return '<span class="os-holder"><span class="os-hname os-hname-sched" data-tip="Scheduled: starts ' + esc(fmtDate(h.start_date)) + '">'
+                    + '<i class="far fa-clock" aria-hidden="true"></i> ' + esc(h.persona) + '</span>' + profileLink(h.mundane_id, h.persona) + '</span>';
+            }));
+        if (!list.length) return topLevel ? '' : '<span class="os-vacant">Vacant</span>';
+        var more = list.length - HOLDER_LIMIT;
+        if (more > 1) list = list.slice(0, HOLDER_LIMIT).concat('<span class="os-hmore">+' + more + ' more</span>');
+        return list.join('');
+    }
+
+    function flagCell(on, icon, tip) {
+        return on ? '<span class="os-flag" data-tip="' + tip + '"><i class="fas fa-' + icon + '" aria-hidden="true"></i><span class="os-sr">' + tip + '</span></span>' : '';
+    }
+
     function nodeHtml(n) {
         var hasKids = n.children && n.children.length;
         var collapsed = !!state.collapsed[n.id];
         var derived = n.holder_mode === 'officer';
-        var cls = 'os-node' + (n.editable ? '' : ' os-readonly') + (state.selected === n.id ? ' os-selected' : '');
-        var h = '<li role="treeitem"' + (hasKids ? ' aria-expanded="' + (collapsed ? 'false' : 'true') + '"' : '') + '>';
-        h += '<div class="' + cls + '" data-id="' + n.id + '" tabindex="0">';
+        var depth = state.index[n.id] ? state.index[n.id].depth : 0;
+        var topLevel = depth === 0;
+        var cls = 'os-node' + (topLevel ? ' os-node-top' : '') + (n.editable ? '' : ' os-readonly') + (state.selected === n.id ? ' os-selected' : '');
+        var h = '<li role="treeitem" aria-level="' + (depth + 1) + '"' + (hasKids ? ' aria-expanded="' + (collapsed ? 'false' : 'true') + '"' : '') + '>';
+        var bv = bodyVars(n.body_id);
+        if (bv) cls += ' os-tinted';
+        h += '<div class="' + cls + '" data-id="' + n.id + '" tabindex="0" style="--os-depth:' + depth + (bv ? ';' + bv : '') + '">';
+
+        // Seat
+        h += '<div class="os-cell os-c-seat">';
         if (hasKids) {
-            h += '<button type="button" class="os-toggle" data-act="toggle" aria-label="' + (collapsed ? 'Expand' : 'Collapse') + '">'
+            h += '<button type="button" class="os-toggle" data-act="toggle" aria-label="' + (collapsed ? 'Expand' : 'Collapse') + ' ' + esc(n.title) + '">'
                + '<i class="fas fa-chevron-' + (collapsed ? 'right' : 'down') + '"></i></button>';
         } else {
             h += '<span class="os-toggle-spacer"></span>';
         }
-        h += '<div class="os-node-main"><span class="os-node-title">' + esc(n.title) + '</span>';
+        h += '<span class="os-node-title">' + esc(n.title) + '</span>';
+        if (!n.editable) h += '<span class="os-ro" data-tip="Read-only for you"><i class="fas fa-lock" aria-hidden="true"></i><span class="os-sr">Read-only</span></span>';
+        h += '</div>';
+
+        // Body, holders, flags
         var bn = bodyName(n.body_id);
-        if (bn) h += '<span class="os-badge os-badge-body">' + esc(bn) + '</span>';
-        if (derived) {
-            h += '<span class="os-badge os-badge-derived"><i class="fas fa-crown"></i> From ORK officers</span>';
-            h += '<span class="os-node-count">' + (n.monarch ? esc(n.monarch.persona) : 'Vacant') + '</span>';
-        } else {
-            var cur = currentHolders(n).length, sch = scheduledHolders(n).length;
-            h += '<span class="os-node-count">' + cur + (cur === 1 ? ' holder' : ' holders')
-               + (sch ? ' &middot; ' + sch + ' scheduled' : '') + '</span>';
+        h += '<div class="os-cell os-c-body"' + (bn ? ' data-tip="' + esc(bn) + '"' : '') + '>'
+            + (bn ? '<span class="os-body-pill">' + esc(bn) + '</span>' : '') + '</div>';
+        h += '<div class="os-cell os-c-holders">' + holdersCellHtml(n, topLevel) + '</div>';
+        h += '<div class="os-cell os-c-flag">' + flagCell(n.public_office, 'landmark', 'Public office') + '</div>';
+        h += '<div class="os-cell os-c-flag">' + flagCell(n.can_edit_subtree, 'user-shield', 'Delegates subtree') + '</div>';
+
+        // Actions
+        h += '<div class="os-cell os-node-actions">';
+        if (hasHolderDock(n)) {
+            var hl = n.editable ? 'Manage holders' : 'View holders';
+            h += '<button type="button" class="os-icon-btn os-holders-btn' + (state.selected === n.id ? ' os-active' : '') + '" data-act="holders" data-tip="' + hl + '" aria-label="' + hl + ' of ' + esc(n.title) + '"'
+               + (state.selected === n.id ? ' aria-pressed="true"' : '') + '><i class="fas fa-user-plus"></i></button>';
         }
-        if (n.can_edit_subtree) h += '<span class="os-badge os-badge-flag"><i class="fas fa-user-shield"></i> Delegates subtree</span>';
-        if (n.public_office) h += '<span class="os-badge os-badge-public"><i class="fas fa-landmark"></i> Public office</span>';
-        if (!n.editable) h += '<span class="os-badge os-badge-ro"><i class="fas fa-lock"></i> Read-only</span>';
-        h += '</div><div class="os-node-actions">';
-        if (n.can_add_children) h += '<button type="button" class="os-icon-btn" data-act="add" data-tip="Add a seat beneath" aria-label="Add a seat beneath"><i class="fas fa-plus"></i></button>';
+        if (n.can_add_children) h += '<button type="button" class="os-icon-btn" data-act="add" data-tip="Add a seat beneath" aria-label="Add a seat beneath ' + esc(n.title) + '"><i class="fas fa-plus"></i></button>';
         if (n.editable) {
-            h += '<button type="button" class="os-icon-btn" data-act="edit" data-tip="Edit seat" aria-label="Edit seat"><i class="fas fa-pen"></i></button>';
-            if (!derived) h += '<button type="button" class="os-icon-btn" data-act="move" data-tip="Move under another seat" aria-label="Move seat"><i class="fas fa-arrows-alt"></i></button>';
+            h += '<button type="button" class="os-icon-btn" data-act="edit" data-tip="Edit seat" aria-label="Edit ' + esc(n.title) + '"><i class="fas fa-pen"></i></button>';
+            if (!derived) h += '<button type="button" class="os-icon-btn" data-act="move" data-tip="Move under another seat" aria-label="Move ' + esc(n.title) + '"><i class="fas fa-arrows-alt"></i></button>';
             if (derived) {
                 // Monarch seats mirror ORK officer data: never deleted here.
             } else if (holdsMonarchSeat(n)) {
                 h += '<span class="os-icon-btn os-danger os-disabled" data-tip="A Monarch seat sits beneath this one, and Monarch seats cannot be deleted or moved." aria-disabled="true"><i class="fas fa-trash-alt"></i></span>';
             } else {
-                h += '<button type="button" class="os-icon-btn os-danger" data-act="delete" data-tip="Delete seat" aria-label="Delete seat"><i class="fas fa-trash-alt"></i></button>';
+                h += '<button type="button" class="os-icon-btn os-danger" data-act="delete" data-tip="Delete seat" aria-label="Delete ' + esc(n.title) + '"><i class="fas fa-trash-alt"></i></button>';
             }
         }
         h += '</div></div>';
@@ -211,7 +328,7 @@
         if (!el) return;
         if (!state.bodies.length) { el.innerHTML = '<li><span class="os-card-sub">No bodies yet.</span></li>'; return; }
         el.innerHTML = state.bodies.map(function (b) {
-            return '<li><span>' + esc(b.name) + '<span class="os-body-slug">' + esc(b.slug) + '</span></span>'
+            return '<li style="' + bodyVars(b.body_id) + '"><span class="os-body-swatch" aria-hidden="true"></span><span class="os-body-label">' + esc(b.name) + '<span class="os-body-slug">' + esc(b.slug) + '</span></span>'
                 + '<button type="button" class="os-icon-btn" data-body="' + b.body_id + '" data-tip="Edit body" aria-label="Edit body ' + esc(b.name) + '"><i class="fas fa-pen"></i></button></li>';
         }).join('');
     }
@@ -224,16 +341,20 @@
         if (dt || !$ || !$.fn || !$.fn.dataTable) return dt;
         dt = $('#os-holders-table').DataTable({
             data: [],
+            // A seat has a handful of holders: no filter or sort chrome; rows
+            // arrive pre-sorted (newest term first) from renderHolders().
             paging: false,
             info: false,
-            searching: true,
-            order: [[1, 'desc']],
+            searching: false,
+            ordering: false,
             autoWidth: false,
-            language: { emptyTable: 'No holders.', zeroRecords: 'No matching holders.', search: 'Filter:' },
+            dom: 't',
+            language: { emptyTable: 'No holders.' },
             columns: [
                 { data: 'persona', render: function (d, type, h) {
                     if (type !== 'display') return d;
                     return '<a class="os-holder-name" href="' + esc(C.uir + 'Player/profile/' + h.mundane_id) + '">' + esc(d) + '</a>'
+                        + profileLink(h.mundane_id, d)
                         + (h.bio ? '<span class="os-holder-sub">' + esc(h.bio.length > 80 ? h.bio.slice(0, 80) + '…' : h.bio) + '</span>' : '');
                 } },
                 { data: 'start_date', render: function (d, type) { return type === 'display' ? esc(fmtDate(d)) : d; } },
@@ -262,8 +383,7 @@
                 } }
             ],
             columnDefs: [
-                { targets: 'os-col-actions', orderable: false, searchable: false, className: 'dt-right' },
-                { targets: 'os-col-contact', searchable: false }
+                { targets: 'os-col-actions', className: 'dt-right' }
             ]
         });
         return dt;
@@ -285,65 +405,81 @@
 
     function renderHolders() {
         var n = seat(state.selected);
-        var title = gid('os-holders-title'), sub = gid('os-holders-sub');
-        var toggle = gid('os-view-toggle'), assign = gid('os-assign');
-        var area = gid('os-holders-area'), mon = gid('os-monarch');
-        var note = gid('os-history-note');
-        var truncated = !!(n && n.holder_mode !== 'officer' && state.view === 'history' && n.history_truncated);
-        if (note) {
-            note.style.display = truncated ? '' : 'none';
-            note.textContent = truncated
-                ? 'Showing the ' + (n.history || []).length + ' most recently ended terms. Older terms are kept but not listed here.'
-                : '';
-        }
-        if (!n) {
+        var dock = gid('os-dock');
+        gid('os-root').classList.toggle('os-has-dock', !!(n && hasHolderDock(n)) && !state.dockMin);
+        if (!n || !hasHolderDock(n)) {
             state.selected = 0;
-            title.textContent = 'Holders';
-            sub.textContent = 'Select a seat to see its holders.';
-            toggle.style.display = 'none'; assign.style.display = 'none';
-            area.style.display = 'none'; mon.style.display = 'none';
+            dock.hidden = true;
+            dock.classList.remove('os-dock-open');
             return;
         }
+        var wasHidden = dock.hidden;
+        dock.hidden = false;
+        dock.classList.toggle('os-dock-min', state.dockMin);
+        gid('os-dock-body').hidden = state.dockMin;
+        var minBtn = gid('os-dock-min');
+        minBtn.setAttribute('aria-expanded', state.dockMin ? 'false' : 'true');
+        minBtn.setAttribute('aria-label', state.dockMin ? 'Expand' : 'Minimise');
+        minBtn.innerHTML = '<i class="fas fa-' + (state.dockMin ? 'chevron-up' : 'minus') + '"></i>';
+        if (wasHidden) {
+            // next frame so the slide-up transition runs
+            requestAnimationFrame(function () { dock.classList.add('os-dock-open'); });
+        }
+
+        var title = gid('os-holders-title'), sub = gid('os-holders-sub');
+        var toggle = gid('os-view-toggle'), assign = gid('os-assign');
+        var note = gid('os-history-note');
+        var truncated = !!(state.view === 'history' && n.history_truncated);
+        note.style.display = truncated ? '' : 'none';
+        note.textContent = truncated
+            ? 'Showing the ' + (n.history || []).length + ' most recently ended terms. Older terms are kept but not listed here.'
+            : '';
         title.textContent = n.title;
         var bn = bodyName(n.body_id);
         sub.textContent = (bn ? bn + ' · ' : '') + (n.editable ? 'You can edit this seat.' : 'Read-only for you.');
-        if (n.holder_mode === 'officer') {
-            toggle.style.display = 'none'; assign.style.display = 'none'; area.style.display = 'none';
-            mon.style.display = '';
-            mon.innerHTML = '<div class="os-monarch"><i class="fas fa-crown"></i><div>'
-                + (n.monarch
-                    ? '<a class="os-holder-name" href="' + esc(C.uir + 'Player/profile/' + n.monarch.mundane_id) + '">' + esc(n.monarch.persona) + '</a>'
-                      + '<span class="os-holder-sub">Monarch of ' + esc(n.monarch.kingdom_name) + '</span>'
-                    : '<span class="os-holder-name">No current Monarch on record</span>')
-                + '</div><span class="os-badge os-badge-derived" style="margin-left:auto"><i class="fas fa-crown"></i> From ORK officers</span></div>'
-                + '<p class="os-card-sub" style="margin:8px 0 0">This seat is derived: its holder comes from ORK officer data and cannot be assigned here.</p>';
-            return;
-        }
-        mon.style.display = 'none';
-        toggle.style.display = '';
-        area.style.display = '';
         assign.style.display = n.editable ? '' : 'none';
         Array.prototype.forEach.call(toggle.querySelectorAll('[data-view]'), function (b) {
             b.classList.toggle('rp-view-btn-active', b.getAttribute('data-view') === state.view);
         });
-        var rows = state.view === 'history' ? (n.history || []) : (n.holders || []);
+        var hist = state.view === 'history';
+        var key = hist ? 'end_date' : 'start_date';
+        var rows = (hist ? (n.history || []) : (n.holders || [])).slice().sort(function (a, b) {
+            return String(b[key] || '9999-12-31') < String(a[key] || '9999-12-31') ? -1 : 1;
+        });
+        var empty = !rows.length;
+        gid('os-holders-area').hidden = empty;
+        gid('os-dock-empty').hidden = !empty;
+        gid('os-dock-empty-text').textContent = hist ? 'No past holders.'
+            : (n.editable ? 'Nobody holds this seat yet. Use Assign holder to add someone.' : 'Nobody holds this seat.');
         var t = ensureTable();
-        if (t) {
-            t.settings()[0].oLanguage.sEmptyTable = state.view === 'history' ? 'No past holders.' : 'Nobody holds this seat.';
-            t.clear().rows.add(rows).draw();
-        }
+        if (t) t.clear().rows.add(rows).draw();
+    }
+
+    var dockReturn = null;   // element to refocus when the dock closes
+    function openDock(id, trigger) {
+        var same = state.selected === id;
+        state.selected = id;
+        state.dockMin = false;
+        if (!same) state.view = 'current';
+        dockReturn = trigger || null;
+        renderTree();
+        renderHolders();
+        setTimeout(function () { var c = gid('os-dock-close'); if (c) c.focus(); }, 30);
+    }
+    function closeDock() {
+        var id = state.selected;
+        state.selected = 0;
+        renderTree();
+        renderHolders();
+        var back = dockReturn && document.body.contains(dockReturn) ? dockReturn
+            : document.querySelector('.os-node[data-id="' + id + '"] [data-act="holders"]');
+        dockReturn = null;
+        if (back && back.focus) back.focus();
     }
 
     function renderAll() {
         reindex();
-        if (state.selected && !seat(state.selected)) state.selected = 0;
-        if (!state.selected && state.order.length) {
-            // Start on the first seat the actor can edit, else the first seat.
-            for (var i = 0; i < state.order.length; i++) {
-                if (seat(state.order[i]).editable) { state.selected = state.order[i]; break; }
-            }
-            if (!state.selected) state.selected = state.order[0];
-        }
+        if (state.selected && !hasHolderDock(seat(state.selected))) state.selected = 0;
         renderTree();
         renderBodies();
         renderHolders();
@@ -376,7 +512,12 @@
         });
     });
     document.addEventListener('keydown', function (e) {
-        if (e.key !== 'Escape' || !openStack.length) return;
+        if (e.key !== 'Escape') return;
+        if (!openStack.length) {
+            var dk = gid('os-dock');
+            if (!dk.hidden && dk.contains(document.activeElement)) closeDock();
+            return;
+        }
         var ac = document.querySelector('.os-overlay.os-open .kn-ac-results.kn-ac-open');
         if (ac) { ac.classList.remove('kn-ac-open'); return; }
         closeModal();
@@ -770,23 +911,22 @@
 
     gid('os-tree').addEventListener('click', function (e) {
         var row = e.target.closest ? e.target.closest('.os-node') : null;
-        if (!row) return;
+        if (!row || e.target.closest('a[href]')) return;   // profile links open their own tab
         var id = parseInt(row.getAttribute('data-id'), 10), n = seat(id);
         if (!n) return;
         var btn = e.target.closest('[data-act]');
         var act = btn ? btn.getAttribute('data-act') : '';
         if (act === 'toggle') { state.collapsed[id] = !state.collapsed[id]; renderTree(); return; }
+        if (act === 'holders') {
+            if (state.selected === id && !state.dockMin) closeDock(); else openDock(id, btn);
+            return;
+        }
         if (act === 'add') { openSeat(id, null); return; }
         if (act === 'edit') { openSeat(0, n); return; }
         if (act === 'move') { openMove(n); return; }
         if (act === 'delete') { askDelete(n); return; }
-        if (state.selected !== id) {
-            state.selected = id; state.view = 'current'; renderTree(); renderHolders();
-            // Stacked layout: the holders panel sits below the whole tree.
-            if (window.matchMedia && window.matchMedia('(max-width: 900px)').matches) {
-                gid('os-holders-card').scrollIntoView({ block: 'start', behavior: 'smooth' });
-            }
-        }
+        // A plain row click opens the dock for seats that have one.
+        if (!btn && hasHolderDock(n) && state.selected !== id) openDock(id, row);
     });
     gid('os-tree').addEventListener('keydown', function (e) {
         if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('os-node')) {
@@ -806,6 +946,12 @@
         renderHolders();
     });
     gid('os-assign').addEventListener('click', function () { openHolder(null); });
+    gid('os-dock-close').addEventListener('click', closeDock);
+    gid('os-dock-min').addEventListener('click', function () { state.dockMin = !state.dockMin; renderHolders(); });
+    gid('os-dock-head').addEventListener('click', function (e) {
+        // Gmail-style: clicking the title bar of a minimised dock restores it.
+        if (state.dockMin && !(e.target.closest && e.target.closest('button'))) { state.dockMin = false; renderHolders(); }
+    });
     gid('os-holders-table').addEventListener('click', function (e) {
         var b = e.target.closest ? e.target.closest('[data-hact]') : null;
         if (!b) return;
