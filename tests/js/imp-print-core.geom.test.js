@@ -16,8 +16,8 @@ test('units: 300 px per inch, 72 pt per inch, 25.4 mm per inch', () => {
 
 // ---- products ----
 
-test('part 1 ships the eight flyer, poster and handbill products', () => {
-  assert.deepEqual(P.PRODUCT_KEYS, ['letter', 'a4', 'tabloid', 'a3', 'half_letter', 'quarter_letter', 'a5', 'a6']);
+test('the ten products: flyers, posters, handbills, then the two pocket cards', () => {
+  assert.deepEqual(P.PRODUCT_KEYS, ['letter', 'a4', 'tabloid', 'a3', 'half_letter', 'quarter_letter', 'a5', 'a6', 'card_us', 'card_iso']);
   for (const k of P.PRODUCT_KEYS) assert.equal(P.PRODUCTS[k].key, k);
 });
 
@@ -300,4 +300,118 @@ test('stripPlan: split strips are multiples of 16 high, every strip but the last
 
 test('a small region is one strip', () => {
   assert.deepEqual(P.stripPlan({ x: 0, y: 0, w: 1000, h: 800 }, 4e6), [{ y: 0, h: 800, overlap: 0 }]);
+});
+
+// ---- pocket cards (print-design §9.1, Task 73) ----
+
+test('pocket cards tile a Letter sheet with cells the size of the trim', () => { const g = P.sheetGeom('card_us'); assert.equal(g.count, 10); });
+
+test('pocket cards: landscape only, 3.5 x 2 in and 85 x 55 mm, with a narrow bleed and safe margin', () => {
+  for (const [key, w, h, edge, family] of [['card_us', 3.5, 2, 0.125, 'us'], ['card_iso', 85 * MM, 55 * MM, 3 * MM, 'iso']]) {
+    const p = P.PRODUCTS[key];
+    assert.deepEqual(p.orients, ['landscape'], key);
+    assert.equal(p.cls, 'card');
+    assert.equal(p.family, family);
+    assert.equal(p.label, 'Pocket card');
+    assert.equal(P.floorKey(key, 'event_handbill'), 'card');
+    const g = P.pageGeom(key, 'portrait');
+    assert.equal(g.orient, 'landscape', 'portrait falls back to the one orientation');
+    assert.ok(near(g.trim.w, w * 300) && near(g.trim.h, h * 300), JSON.stringify(g.trim));
+    assert.ok(near(g.bleed, edge * 300));
+    assert.ok(near(g.safe.x, edge * 300) && near(g.safe.y, edge * 300));
+    assert.ok(near(g.safe.w, (w - 2 * edge) * 300) && near(g.safe.h, (h - 2 * edge) * 300));
+  }
+  assert.equal(P.PRODUCTS.card_us.size, '3.5 x 2 in');
+  assert.equal(P.PRODUCTS.card_iso.size, '85 x 55 mm');
+  assert.equal(P.FAMILY_TWIN.card_us, 'card_iso');
+  assert.equal(P.FAMILY_TWIN.card_iso, 'card_us');
+});
+
+test('pocket card shop viewports add the bleed on every side', () => {
+  const us = P.viewport(P.pageGeom('card_us', 'landscape'), 'shop');
+  assert.deepEqual([us.pxW, us.pxH], [1125, 675]);
+  const iso = P.viewport(P.pageGeom('card_iso', 'landscape'), 'shop');
+  assert.deepEqual([iso.pxW, iso.pxH], [1075, 720]);
+});
+
+for (const [key, paper] of [['card_us', 'letter'], ['card_iso', 'a4']]) {
+  test(`sheetGeom ${key}: ten cards, 2 x 5 on ${paper} portrait, centred, disjoint, cut along the outer edges too`, () => {
+    const s = P.sheetGeom(key);
+    const g = P.pageGeom(key, 'landscape');
+    assert.equal(s.paper, paper);
+    assert.equal(s.orient, 'portrait');
+    assert.ok(s.sheetPt.h > s.sheetPt.w);
+    assert.deepEqual([s.cols, s.rows, s.count, s.cells.length], [2, 5, 10, 10]);
+    for (const c of s.cells) {
+      assert.ok(inside(c, s.sheetPt), JSON.stringify(c));
+      assert.ok(near(c.w, g.trimPt.w) && near(c.h, g.trimPt.h), 'a cell is the landscape trim');
+    }
+    for (let i = 0; i < s.cells.length; i++) for (let j = i + 1; j < s.cells.length; j++) assert.equal(overlap(s.cells[i], s.cells[j]), false);
+    const minX = Math.min(...s.cells.map(c => c.x)), maxX = Math.max(...s.cells.map(c => c.x + c.w));
+    const minY = Math.min(...s.cells.map(c => c.y)), maxY = Math.max(...s.cells.map(c => c.y + c.h));
+    assert.ok(near(minX, s.sheetPt.w - maxX) && near(minY, s.sheetPt.h - maxY), 'centred');
+    assert.ok(minX > 0 && minY > 0, 'cards leave sheet margins');
+    // Every grid line, outer edges included: cols + 1 vertical, rows + 1 horizontal.
+    const v = s.cutLines.filter(l => near(l.x1, l.x2));
+    const h = s.cutLines.filter(l => near(l.y1, l.y2));
+    assert.equal(v.length, 3); assert.equal(h.length, 6);
+    assert.ok(v.some(l => near(l.x1, minX)) && v.some(l => near(l.x1, maxX)));
+    assert.ok(h.some(l => near(l.y1, minY)) && h.some(l => near(l.y1, maxY)));
+    for (const l of s.cutLines) for (const [x, y] of [[l.x1, l.y1], [l.x2, l.y2]]) assert.ok(x >= -1e-9 && x <= s.sheetPt.w + 1e-9 && y >= -1e-9 && y <= s.sheetPt.h + 1e-9);
+  });
+}
+
+test('pocket card instructions: the sheet paper, cut lines and ten cards per sheet', () => {
+  const doc = P.normalizeDoc({ v: 1, job: 'event_handbill', product: 'card_us', orient: 'landscape', layout: 'event_card', qr: { kind: 'none' } });
+  assert.equal(doc.product, 'card_us');
+  const lines = P.instructions(doc, { mode: 'home', nup: true });
+  assert.ok(lines.includes('Paper: Letter (8.5 x 11 in).'), lines.join(' | '));
+  assert.ok(lines.includes('Cut along the gray lines.'));
+  assert.ok(lines.includes('Saves paper and ink: 10 cards per sheet.'), lines.join(' | '));
+  assert.ok(P.instructions(doc, { mode: 'shop' }).includes('Tell the shop: full bleed, trim to 3.5 x 2 in.'));
+});
+
+// A pocket card carries its QR code at the 1 in floor beside the photo; a
+// required credit long enough to squeeze the code under it is blocked instead.
+const CARD_QR = { q: { n: 25, rows: Array.from({ length: 25 }, (_, y) => Array.from({ length: 25 }, (_, x) => ((x + y) % 3 ? '0' : '1')).join('')) }, m: null, payload: 'https://amtgard.com/x' };
+function cardDoc(layout, photo) {
+  return P.normalizeDoc({
+    v: 1, job: 'event_handbill', product: 'card_us', orient: 'landscape', layout,
+    photos: photo ? [{ slot: 'hero', id: 9, fx: 0.5, fy: 0.5, zoom: 1 }] : [],
+    text: { title: 'Spring War', cta: P.CTA.event },
+    when: { mode: 'auto', start: '2027-06-11', end: '2027-06-13', startTime: '10:00', endTime: '17:00' },
+    place: { name: 'Old Mill Park', city: 'Rivermoor', province: 'TX' },
+    qr: { kind: 'url', url: 'https://amtgard.com/x', size: 'M', touched: true }
+  });
+}
+const cardMeasure = (t, px, role) => String(t).length * px * (role === 'title' ? 0.62 : 0.5);
+function cardCtx(credit) {
+  return { level: 'park', wordmark: { rank: 'Barony of', name: 'Rivermoor' }, badge: { w: 600, h: 700 }, photos: { 9: { Width: 4000, Height: 3000, Credit: credit, CreditRequired: 1 } }, qr: CARD_QR };
+}
+
+test('a pocket card keeps its QR code at the 1 in floor beside the photo', () => {
+  for (const key of ['card_us', 'card_iso']) for (const layout of ['photo_hero', 'event_card']) {
+    const d = cardDoc(layout, true); d.product = key;
+    const L = P.layout(d, cardCtx('Jo Smith'), cardMeasure);
+    assert.equal(L.creditBlocked, false, key + ' ' + layout);
+    assert.ok(L.qr.size >= P.qrBoxPx(key, 'event_handbill', 'M') - 1, key + ' ' + layout + ' ' + L.qr.size);
+    assert.equal(L.credit.lines.join(' '), 'Photo: Jo Smith');
+    const ph = L.items.find(i => i.kind === 'photo');
+    assert.ok(ph.w + ph.x > 0.25 * L.trim.w, 'the photo keeps a real share of the card');
+  }
+});
+
+test('a required credit that would push the code under its floor blocks instead of shrinking the code', () => {
+  const L = P.layout(cardDoc('event_card', true), cardCtx('A'.repeat(120)), cardMeasure);
+  assert.equal(L.creditBlocked, true);
+  assert.ok(L.qr.size >= P.qrBoxPx('card_us', 'event_handbill', 'M') - 1);
+  assert.equal(P.preflight(cardDoc('event_card', true), L, { photos: cardCtx('').photos, qr: CARD_QR })[0].code, 'credit_unfit');
+});
+
+test('larger products keep their photo share: the QR rule only narrows a panel that needs it', () => {
+  const d = cardDoc('photo_hero', false);
+  d.product = 'letter'; d.orient = 'landscape'; d.job = 'event_poster';
+  const L = P.layout(P.normalizeDoc(d), { level: 'park', wordmark: { rank: '', name: 'Rivermoor' }, badge: null, photos: {}, qr: CARD_QR }, cardMeasure);
+  const panel = L.items.find(i => i.kind === 'fill' && i.role === 'panel');
+  assert.ok(near(panel.x + panel.w, L.trim.w * 0.45, 1e-6), JSON.stringify(panel));
 });

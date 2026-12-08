@@ -520,3 +520,100 @@ test('thumb fits the page in the canvas and draws the QR as a plate', () => {
   const qrMods = ctx.calls.filter(c => c.op === 'fillRect' && c.fillStyle === L.qr.dark && c.args[2] < 10);
   assert.equal(qrMods.length, 0);
 });
+
+// ---- "See it photocopied" (PS-22, Task 73) ----
+
+const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+function pixelsOf(colors) {
+  const d = new Uint8ClampedArray(colors.length * 4);
+  colors.forEach((h, i) => { const [r, g, b] = hexRgb(h); d.set([r, g, b, 255], i * 4); });
+  return d;
+}
+
+test('photocopy: the painted page turns into stepped gray, the way a black-and-white copier prints it', () => {
+  const { doc, L } = layoutFor({ photo: true, qr: true });
+  const ctx = fakeCtx({ pixels: true, width: 300, height: 400 });
+  const written = [];
+  ctx.putImageData = function (img, x, y) { written.push({ img, x, y }); ctx.calls.push({ op: 'putImageData', args: [img, x, y] }); };
+  const scale = 0.1;
+  Paint.paint(ctx, L, { photo: fakeImage(1600, 1200), photos: doc.photos }, paintOpts(ctx, { scale, view: { x: 0, y: 0, w: L.trim.w, h: L.trim.h }, look: false, photocopy: true }));
+  const reads = ctx.calls.filter(c => c.op === 'getImageData');
+  assert.equal(reads.length, 1, 'one read of the whole page, after every item');
+  assert.deepEqual(reads[0].args, [0, 0, Math.round(L.trim.w * scale), Math.round(L.trim.h * scale)]);
+  const last = ctx.calls.map(c => c.op).lastIndexOf('putImageData');
+  assert.ok(last > ctx.calls.map(c => c.op).lastIndexOf('fillRect'), 'the copy pass runs after the items are painted');
+  const d = written[written.length - 1].img.data;
+  const levels = new Set(Paint.COPY_LEVELS);
+  for (let i = 0; i < d.length; i += 4) {
+    assert.ok(d[i] === d[i + 1] && d[i + 1] === d[i + 2], 'gray');
+    assert.ok(levels.has(d[i]), 'one of the copier steps: ' + d[i]);
+    assert.equal(d[i + 3], 255, 'alpha kept');
+  }
+});
+
+test('photocopy in a strip only touches the strip, and is off unless asked for', () => {
+  const { doc, L } = layoutFor({ photo: true });
+  const ctx = fakeCtx({ pixels: true, width: 300, height: 400 });
+  Paint.paint(ctx, L, { photo: fakeImage(1600, 1200), photos: doc.photos }, paintOpts(ctx, { scale: 0.1, view: { x: 0, y: 1000, w: L.trim.w, h: 500 }, clip: { y: 1000, h: 500 }, look: false, photocopy: true }));
+  const r = ctx.calls.filter(c => c.op === 'getImageData');
+  assert.deepEqual(r[r.length - 1].args, [0, 0, Math.round(L.trim.w * 0.1), 50]);
+  const off = fakeCtx({ pixels: true });
+  Paint.paint(off, L, { photo: fakeImage(1600, 1200), photos: doc.photos }, paintOpts(off, { scale: 0.1, look: false }));
+  assert.equal(off.calls.filter(c => c.op === 'getImageData').length, 0);
+});
+
+test('photocopyData: paper stays white, ink stays black, light colours drop out and red on blue turns gray on gray', () => {
+  const d = pixelsOf(['#ffffff', '#111111', '#ffff99', '#c00000', '#003399']);
+  Paint.photocopyData(d);
+  const g = [0, 4, 8, 12, 16].map(i => d[i]);
+  assert.equal(g[0], 255);
+  assert.equal(g[1], 17);
+  assert.equal(g[2], 255, 'pale yellow drops out like paper');
+  assert.equal(g[3], g[4], 'red and blue copy to the same gray');
+  // A ramp copies to at most four steps.
+  const ramp = new Uint8ClampedArray(256 * 4);
+  for (let v = 0; v < 256; v++) ramp.set([v, v, v, 255], v * 4);
+  Paint.photocopyData(ramp);
+  const seen = new Set();
+  for (let i = 0; i < ramp.length; i += 4) seen.add(ramp[i]);
+  assert.deepEqual([...seen].sort((a, b) => a - b), Paint.COPY_LEVELS.slice().sort((a, b) => a - b));
+});
+
+test('the preview and the photocopy check agree on every colour', () => {
+  for (const h of ['#ffffff', '#111111', '#14285a', '#f39c12', '#c0392b', '#808080', '#2e7d32', '#ffeb3b']) {
+    const d = pixelsOf([h]);
+    Paint.photocopyData(d);
+    assert.equal(d[0], Math.round(17 + P.copyGray(h) * 238), h);
+  }
+  assert.equal(P.copyGray('#ffffff'), 1);
+  assert.equal(P.copyGray('#111111'), 0);
+  assert.equal(P.copyGray('not a colour'), null);
+});
+
+function textL(items, extra) {
+  return Object.assign({ items: items.map((t) => Object.assign({ kind: 'text', lines: ['x'], box: { x: 0, y: 0, w: 10, h: 10 } }, t)), mono: false }, extra || {});
+}
+test('photocopyFindings: text that turns gray on gray on a copy, once per field', () => {
+  const f = P.photocopyFindings(textL([
+    { role: 'title', ink: '#ffffff', on: '#f39c12' },          // white on orange: a light gray on white
+    { role: 'date', ink: '#c00000', on: '#003399' },           // red on blue: one gray
+    { role: 'time', ink: '#c00000', on: '#003399' },           // the same pair: its own field
+    { role: 'day', ink: '#c00000', on: '#003399' },            // 'date' again: listed once
+    { role: 'place', ink: '#111111', on: '#ffffff' },          // fine
+    { role: 'cta', ink: '#ffffff', on: '#14285a' }             // fine: navy copies black
+  ]));
+  assert.deepEqual(f.map(x => x.code), ['copy_text_faint', 'copy_text_faint', 'copy_text_faint']);
+  assert.deepEqual(f.map(x => x.target), ['title', 'date', 'time']);
+  assert.equal(f[0].message, 'On a black-and-white copy the title turns gray on gray. A darker or lighter color keeps it readable.');
+  assert.deepEqual(Object.keys(f[0]).sort(), ['code', 'message', 'target']);
+});
+
+test('photocopyFindings: a real layout on navy copies cleanly; Photocopy-friendly always does', () => {
+  const { L } = layoutFor({ photo: true, credit: 'Jo Smith', qr: true, claims: true });
+  assert.deepEqual(P.photocopyFindings(L), []);
+  const orange = layoutFor({ photo: true, credit: 'Jo Smith', qr: true, style: { fill: { mode: 'solid', stops: ['#f39c12'], angle: 0 } } }).L;
+  const mono = layoutFor({ photo: true, credit: 'Jo Smith', qr: true, mono: true, style: { fill: { mode: 'solid', stops: ['#f39c12'], angle: 0 } } }).L;
+  assert.deepEqual(P.photocopyFindings(mono), []);
+  assert.deepEqual(P.photocopyFindings(null), []);
+  assert.ok(Array.isArray(P.photocopyFindings(orange)));
+});

@@ -15,6 +15,13 @@
  * matrices and runs (the printed address whole or absent, never cut),
  * the "Ready to print?" preflight and the printing instructions.
  *
+ * Second wave (Task 73): the pocket cards (`card_us`, `card_iso`: landscape,
+ * ten to a sheet, cut on every grid edge), the QR block keeping its floor on
+ * them (the landscape photo share narrows when the panel needs it; a
+ * required credit that would squeeze the code blocks instead), and "See it
+ * photocopied": copyTone / copyGray (the copier's stepped gray) and
+ * photocopyFindings(L) -> [{code, message, target}].
+ *
  * Units: pixels at 300 dpi with the origin at the trim box's top-left; the
  * bleed lies outside (negative coordinates). Sheet, crop-mark and cut-line
  * geometry is in points (1/72 in), origin at the sheet's top-left.
@@ -85,20 +92,23 @@
         a4: { key: 'a4', label: 'A4', w: 210 * 72 / 25.4, h: 297 * 72 / 25.4 }
     };
 
-    function product(key, label, family, cls, floors, sw, sh, orients, nup) {
+    // safe: the safe margin in the family's unit when it is not the usual
+    // 0.25 in / 6 mm (pocket cards: 0.125 in / 3 mm).
+    function product(key, label, family, cls, floors, sw, sh, orients, nup, safe) {
         var iso = family === 'iso';
         var u = iso ? mm : inch;
         return {
             key: key, label: label, family: family, cls: cls, floors: floors,
             w: u(sw), h: u(sh), orients: orients,
-            safe: iso ? mm(6) : inch(0.25),
+            safe: safe > 0 ? u(safe) : (iso ? mm(6) : inch(0.25)),
             bleed: iso ? mm(3) : inch(0.125),
-            size: sw + ' x ' + sh + (iso ? ' mm' : ' in'),
+            // As the shop reads it: long side first for a landscape-only product.
+            size: (orients.length === 1 && orients[0] === 'landscape' ? sh + ' x ' + sw : sw + ' x ' + sh) + (iso ? ' mm' : ' in'),
             nup: nup || null
         };
     }
 
-    var BOTH = ['portrait', 'landscape'], PORTRAIT = ['portrait'];
+    var BOTH = ['portrait', 'landscape'], PORTRAIT = ['portrait'], LANDSCAPE = ['landscape'];
     var PRODUCTS = {
         letter: product('letter', 'Letter flyer', 'us', 'sheet', 'sheet', 8.5, 11, BOTH),
         a4: product('a4', 'A4 flyer', 'iso', 'sheet', 'sheet', 210, 297, BOTH),
@@ -107,9 +117,13 @@
         half_letter: product('half_letter', 'Half-sheet handbill', 'us', 'handbill', 'handbill', 5.5, 8.5, PORTRAIT, { paper: 'letter', orient: 'landscape', cols: 2, rows: 1 }),
         quarter_letter: product('quarter_letter', 'Quarter-sheet handbill', 'us', 'handbill', 'handbill_small', 4.25, 5.5, PORTRAIT, { paper: 'letter', orient: 'portrait', cols: 2, rows: 2 }),
         a5: product('a5', 'A5 handbill', 'iso', 'handbill', 'handbill', 148, 210, PORTRAIT, { paper: 'a4', orient: 'landscape', cols: 2, rows: 1 }),
-        a6: product('a6', 'A6 handbill', 'iso', 'handbill', 'handbill_small', 105, 148, PORTRAIT, { paper: 'a4', orient: 'portrait', cols: 2, rows: 2 })
+        a6: product('a6', 'A6 handbill', 'iso', 'handbill', 'handbill_small', 105, 148, PORTRAIT, { paper: 'a4', orient: 'portrait', cols: 2, rows: 2 }),
+        // Pocket cards: landscape only (the short side first, as every row), ten to a
+        // sheet with cut lines on the grid's outer edges too (cards leave sheet margins).
+        card_us: product('card_us', 'Pocket card', 'us', 'card', 'card', 2, 3.5, LANDSCAPE, { paper: 'letter', orient: 'portrait', cols: 2, rows: 5, outer: true }, 0.125),
+        card_iso: product('card_iso', 'Pocket card', 'iso', 'card', 'card', 55, 85, LANDSCAPE, { paper: 'a4', orient: 'portrait', cols: 2, rows: 5, outer: true }, 3)
     };
-    var PRODUCT_KEYS = ['letter', 'a4', 'tabloid', 'a3', 'half_letter', 'quarter_letter', 'a5', 'a6'];
+    var PRODUCT_KEYS = ['letter', 'a4', 'tabloid', 'a3', 'half_letter', 'quarter_letter', 'a5', 'a6', 'card_us', 'card_iso'];
     var FAMILY_TWIN = {
         letter: 'a4', a4: 'letter', tabloid: 'a3', a3: 'tabloid',
         half_letter: 'a5', a5: 'half_letter', quarter_letter: 'a6', a6: 'quarter_letter',
@@ -1999,7 +2013,14 @@
         // The content of a band or panel: credit, QR block, then the stack.
         function content(C, o) {
             var area = o.area;
-            if (o.credit) C = creditSlot(C, o.creditAt, o.creditAlign, area, titleMinH());
+            if (o.credit) {
+                // The credit must leave the QR block room at its floor too: beside the
+                // text in a column (the taller of the two), above it in a row. A
+                // required credit that can't is blocked rather than the code shrunk.
+                var qrH = d.qr.kind !== 'none' ? Math.min(qrBoxPx(d.product, d.job, d.qr.size), qrBoxPx(d.product, d.job, 'M')) + gap : 0;
+                var need = o.qr === 'row' ? titleMinH() + qrH : Math.max(titleMinH(), qrH);
+                C = creditSlot(C, o.creditAt, o.creditAlign, area, need);
+            }
             if (d.qr.kind !== 'none') C = o.qr === 'row' ? qrRow(C, area) : qrColumn(C, area);
             stack(C, o.blocks(area));
         }
@@ -2029,6 +2050,16 @@
             L.photoRect = { x: pr.x, y: pr.y, w: pr.w, h: pr.h };
             push({ kind: 'photo', x: pr.x, y: pr.y, w: pr.w, h: pr.h, ref: 0 });
         }
+        // The landscape photo share, narrowed only when the panel would be too
+        // narrow for the QR block at its size (qrColumn keeps the plate to 60%
+        // of the column): a pocket card keeps its 1 in code. Never under 30%.
+        function landShare(share) {
+            if (d.qr.kind === 'none') return share;
+            var right = Math.min(frame.x + frame.w - pad, TS.x + TS.w);
+            var need = qrBoxPx(d.product, d.job, d.qr.size) / 0.6 + 1;
+            var most = (right - pad - need - frame.x) / frame.w;
+            return Math.max(0.3, Math.min(share, most));
+        }
         function hero(isEvent) {
             var top, rest;
             if (portraitArr) {
@@ -2036,7 +2067,7 @@
                 top = rect(frame.x, frame.y, frame.w, frame.h * share);
                 rest = rect(frame.x, frame.y + top.h, frame.w, frame.h - top.h);
             } else {
-                top = rect(frame.x, frame.y, frame.w * (isEvent ? 0.4 : 0.45), frame.h);
+                top = rect(frame.x, frame.y, frame.w * landShare(isEvent ? 0.4 : 0.45), frame.h);
                 rest = rect(frame.x + top.w, frame.y, frame.w - top.w, frame.h);
             }
             var area;
@@ -2268,6 +2299,46 @@
         return out.filter(function (f) { return f.level === 'block'; }).concat(out.filter(function (f) { return f.level !== 'block'; }));
     }
 
+    // ---- "See it photocopied" (PS-22) ----
+    // A black-and-white copier sees lightness only (luma, Rec. 601 weights on
+    // the sRGB values, as a scanner does), drops pale tones to paper, prints
+    // dark ones solid and renders the rest as a few coarse grays. copyTone is
+    // that curve; ImpPrintPaint's photocopy preview applies it per pixel and
+    // photocopyFindings reads the same steps, so the check matches the preview.
+
+    var COPY_BLACK = 0.2, COPY_WHITE = 0.85, COPY_STEPS = 3;
+    /** A lightness 0..1 -> the copied gray 0 (toner) .. 1 (paper), in COPY_STEPS steps. */
+    function copyTone(luma) {
+        var t = clamp01((num(luma, 0, 1, 0) - COPY_BLACK) / (COPY_WHITE - COPY_BLACK));
+        return Math.round(t * COPY_STEPS) / COPY_STEPS;
+    }
+    /** '#rrggbb' -> its copied gray (0..1), or null for anything else. */
+    function copyGray(color) {
+        var h = hex(color);
+        if (!h) return null;
+        var r = parseInt(h.slice(1, 3), 16), g = parseInt(h.slice(3, 5), 16), b = parseInt(h.slice(5, 7), 16);
+        return copyTone((0.299 * r + 0.587 * g + 0.114 * b) / 255);
+    }
+    /**
+     * What a black-and-white copy loses, for the "See it photocopied" toggle:
+     * [{code, message, target}], one per field whose ink and background copy
+     * less than two gray steps apart. Photocopy-friendly (mono) copies cleanly.
+     */
+    function photocopyFindings(L) {
+        if (!isObj(L) || L.mono === true) return [];
+        var out = [], fields = [];
+        list(L.items).forEach(function (i) {
+            if (!isObj(i) || i.kind !== 'text' || !list(i.lines).length) return;
+            var a = copyGray(i.ink), b = copyGray(i.on);
+            if (a === null || b === null || Math.abs(a - b) >= 0.5) return;
+            var f = FIELD_NAMES[i.role] || i.role;
+            if (fields.indexOf(f) >= 0) return;
+            fields.push(f);
+            out.push({ code: 'copy_text_faint', message: 'On a black-and-white copy the ' + f + ' turns gray on gray. A darker or lighter color keeps it readable.', target: i.role });
+        });
+        return out;
+    }
+
     // ---- printing instructions (§9.9) ----
 
     var PAPER_NAMES = {
@@ -2286,7 +2357,7 @@
         lines.push('Paper: ' + (sheet ? PAPER_NAMES[sheet.paper] : (PAPER_NAMES[d.product] || p.label)) + '.');
         if (sheet) {
             lines.push('Cut along the gray lines.');
-            lines.push('Saves paper and ink: ' + sheet.count + ' flyers per sheet.');
+            lines.push('Saves paper and ink: ' + sheet.count + (p.cls === 'card' ? ' cards' : ' flyers') + ' per sheet.');
         }
         if (shop) lines.push('Tell the shop: full bleed, trim to ' + p.size + '.');
         if (d.qr.kind !== 'none') lines.push('Print one copy and scan it with your phone before you print the rest.');
@@ -2324,6 +2395,9 @@
         viewport: viewport,
         sheetGeom: sheetGeom,
         cropMarks: cropMarks,
+        copyTone: copyTone,
+        copyGray: copyGray,
+        photocopyFindings: photocopyFindings,
         regions: regions,
         stripPlan: stripPlan,
         // words

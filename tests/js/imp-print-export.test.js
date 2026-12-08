@@ -174,14 +174,16 @@ test('pngScale: whole size up to 16 megapixels, scaled down above', () => {
   const s = X.pngScale(3300, 5100);
   assert.ok(s < 1 && Math.round(3300 * s) * Math.round(5100 * s) <= 16e6 + 10000);
 });
-test('pdfInfo: title, group, credit then the words, Amtgard and the job label', () => {
+test('pdfInfo: title, group, credit then the words; with no required credit the keywords are Amtgard and the job label', () => {
   const info = X.pdfInfo({ doc: docFor({}), L, title: 'Spring War', group: 'Barony of Rivermoor', credits: ['Photo: Jo Smith'] });
   assert.equal(info.title, 'Spring War');
   assert.equal(info.author, 'Barony of Rivermoor');
   assert.equal(info.creator, 'ORK Print Studio');
-  assert.deepEqual(info.keywords, ['Amtgard', 'Event poster']);
+  assert.equal(info.keywords, 'Amtgard; Event poster', 'no photo map: no placed credit-required photo is known');
   assert.ok(info.subject.startsWith('Photo: Jo Smith · '));
   assert.ok(info.subject.indexOf('Spring War') > 0);
+  assert.equal(info.Subject, info.subject);
+  assert.equal(info.Title, 'Spring War');
 });
 test('the file names follow ImpPrintCore.fileName', () => {
   assert.equal(X.fileNameFor({ group: 'Barony of Rivermoor', title: 'Spring War', doc: docFor({ job: 'event_handbill', product: 'quarter_letter', layout: 'event_card' }) }, 'pdf', 'home', true),
@@ -235,4 +237,131 @@ test('assemble: the images tile the cell exactly (no gap between regions)', () =
   const area = draws.reduce((a, d) => a + d[0] * d[1], 0);
   // JPEG strips overlap by a few rows, so the drawn area is the page or a hair more.
   assert.ok(area >= 612 * 792 - 1 && area < 612 * 792 * 1.01, String(area));
+});
+
+// ---- Task 73: crop marks, credit in the PDF properties, "For screens" ----
+
+const C = require(path.join(DIR, 'imp-core.js'));
+const cardL = P.layout(P.normalizeDoc(Object.assign(docFor({ job: 'event_handbill', layout: 'event_card' }), { product: 'card_us', orient: 'landscape' })), ctxFor({}), measure);
+
+test('crop marks nest: media contains bleed contains trim, and marks sit outside the bleed', () => {
+  for (const lay of [L, tabloidL, quarterL, cardL]) {
+    const plan = X.planPdf(lay, { mode: 'shop', nup: false, cropMarks: true });
+    const p = plan.pages[0];
+    const [tx0, ty0, tx1, ty1] = p.trimBox, [bx0, by0, bx1, by1] = p.bleedBox;
+    assert.ok(0 < bx0 && bx0 < tx0 && tx1 < bx1 && bx1 < p.wPt, lay.product);
+    assert.ok(0 < by0 && by0 < ty0 && ty1 < by1 && by1 < p.hPt, lay.product);
+    assert.equal(plan.cropMarks, true);
+    assert.equal(p.marks.length, 8);
+    assert.deepEqual(plan.marks, p.marks);
+    for (const m of p.marks) {
+      for (const [x, y] of [[m.x1, m.y1], [m.x2, m.y2]]) {
+        assert.equal(x > bx0 + 1e-9 && x < bx1 - 1e-9 && y > by0 + 1e-9 && y < by1 - 1e-9, false, 'a mark inside the bleed');
+        assert.ok(x >= 0 && x <= p.wPt && y >= 0 && y <= p.hPt, 'a mark off the page');
+      }
+    }
+    // The piece (trim plus bleed) is drawn once, filling the bleed box.
+    assert.deepEqual(p.cells, [{ x: bx0, y: by0, w: bx1 - bx0, h: by1 - by0 }]);
+    assert.equal(p.cutLines.length, 0);
+  }
+});
+test('crop marks grow the Letter page by 18 pt a side past the bleed', () => {
+  const p = X.planPdf(L, { mode: 'shop', nup: false, cropMarks: true }).pages[0];
+  assert.deepEqual([p.wPt, p.hPt], [666, 846]);
+  assert.deepEqual(p.trimBox, [27, 27, 639, 819]);
+  assert.deepEqual(p.bleedBox, [18, 18, 648, 828]);
+});
+test('crop marks are a Print-shop option: Home mode and plans without the option have none', () => {
+  const home = X.planPdf(L, { mode: 'home', nup: false, cropMarks: true });
+  assert.equal(home.cropMarks, false);
+  assert.deepEqual(home.pages[0].marks, []);
+  assert.deepEqual([home.pages[0].wPt, home.pages[0].hPt], [612, 792]);
+  const sheet = X.planPdf(quarterL, { mode: 'home', nup: true, cropMarks: true });
+  assert.equal(sheet.pages[0].marks.length, 0);
+  const shop = X.planPdf(L, { mode: 'shop', nup: false });
+  assert.equal(shop.cropMarks, false);
+  assert.deepEqual([shop.pages[0].wPt, shop.pages[0].hPt], [630, 810]);
+});
+test('assemble: the crop-mark page writes its boxes and eight 0.25 pt black marks', () => {
+  const plan = X.planPdf(L, { mode: 'shop', nup: false, cropMarks: true });
+  const parts = partsFor(plan);
+  const s = latin(X.assemble(plan, parts, { title: 'x' }, new Date(0)));
+  assert.match(s, /\/MediaBox \[0 0 666 846\] \/TrimBox \[27 27 639 819\] \/BleedBox \[18 18 648 828\]/);
+  const marks = s.match(/0\.25 w 0 G [\d. ]+ m [\d. ]+ l S/g) || [];
+  assert.equal(marks.length, 8, s.slice(0, 0));
+  assert.equal((s.match(/ Do Q/g) || []).length, parts.length, 'the piece once');
+});
+test('a pocket card sheet in Home mode: ten copies of the card with cut lines on every grid edge', () => {
+  const plan = X.planPdf(cardL, { mode: 'home', nup: true });
+  const p = plan.pages[0];
+  assert.equal(plan.nup, true);
+  assert.equal(p.cells.length, 10);
+  assert.equal(p.cutLines.length, 9);
+  p.cells.forEach((c) => { assert.ok(Math.abs(c.w - 252) < 1e-9 && Math.abs(c.h - 144) < 1e-9); });
+  assert.equal(X.fileNameFor({ group: 'Rivermoor', title: 'Spring War', doc: { product: 'card_us', job: 'event_handbill' } }, 'pdf', 'home', true), 'rivermoor-spring-war-card-us-10up-home.pdf');
+});
+
+function jobFor(o) {
+  const doc = docFor(o);
+  const ctx = ctxFor(o);
+  return { doc, L: P.layout(doc, ctx, measure), layoutCtx: ctx, photos: ctx.photos, title: 'Spring War', group: 'Barony of Rivermoor' };
+}
+test('the PDF properties carry every required credit', () => {
+  const job = jobFor({});
+  assert.equal(X.pdfInfo(job).Keywords, 'Photo: Jo Smith');
+  assert.equal(X.pdfInfo(job).keywords, 'Photo: Jo Smith', 'the same string goes to the writer');
+  // Subject: the words of the piece, the credit first.
+  const info = X.pdfInfo(job);
+  assert.equal(info.Subject, P.words(job.L).filter((w) => w !== 'Photo: Jo Smith').reduce((a, w) => a + ' · ' + w, 'Photo: Jo Smith'));
+  // Every placed credit-required photo, once each; a photo whose credit is optional is not a keyword even
+  // when shown, and a photo the doc lists but the layout didn't place carries nothing.
+  const two = jobFor({});
+  two.doc.photos.push({ slot: 'extra', id: 12, fx: 0.5, fy: 0.5, zoom: 1 }, { slot: 'extra', id: 14, fx: 0.5, fy: 0.5, zoom: 1 }, { slot: 'extra', id: 9, fx: 0.5, fy: 0.5, zoom: 1 }, { slot: 'extra', id: 15, fx: 0.5, fy: 0.5, zoom: 1 });
+  two.photos = Object.assign({}, two.photos, { 12: { Credit: 'Ana Ruiz', CreditRequired: true }, 14: { Credit: 'Optional Olaf', CreditRequired: false }, 15: { Credit: 'Not Placed', CreditRequired: true } });
+  two.doc.credit = { show: true };
+  two.L = Object.assign({}, two.L, { items: two.L.items.concat([1, 2, 3].map((ref) => ({ kind: 'photo', x: 0, y: 0, w: 10, h: 10, ref }))) });
+  assert.equal(X.pdfInfo(two).Keywords, 'Photo: Jo Smith; Photo: Ana Ruiz');
+  // No photo: the keywords fall back to Amtgard and the job label.
+  assert.equal(X.pdfInfo(jobFor({ photo: false })).Keywords, 'Amtgard; Event poster');
+});
+test('assemble writes the credit into the PDF Info dictionary', () => {
+  const job = jobFor({});
+  const plan = X.planPdf(job.L, { mode: 'home', nup: false });
+  const s = latin(X.assemble(plan, partsFor(plan), X.pdfInfo(job), new Date(0)));
+  assert.match(s, /\/Keywords \(Photo: Jo Smith\)/);
+  assert.match(s, /\/Subject \(Photo: Jo Smith · |\/Subject <FEFF/);
+});
+
+test('the screens JPEG keeps a required credit at or above the screen floor', () => {
+  for (const o of [{}, { product: 'tabloid' }, { job: 'event_handbill', product: 'quarter_letter', layout: 'event_card' }]) {
+    const job = jobFor(o);
+    const sc = X.screensLayout(job, measure);
+    assert.equal(sc.W, 1080);
+    assert.equal(sc.H, Math.round(1080 * sc.L.trim.h / sc.L.trim.w));
+    assert.ok(Math.abs(sc.scale - 1080 / sc.L.trim.w) < 1e-12);
+    assert.ok(sc.floorPx >= C.CREDIT_FLOOR * sc.L.trim.w / 1080 - 1e-9);
+    assert.equal(sc.L.creditBlocked, false);
+    assert.equal(sc.L.credit.lines.join(' '), 'Photo: Jo Smith');
+    assert.ok(sc.L.credit.px * sc.scale >= C.CREDIT_FLOOR - 1e-9, 'credit px on screen ' + sc.L.credit.px * sc.scale);
+    // The print layout's credit can be smaller than that on a Letter page seen at 1080 wide.
+    if (!o.product) assert.ok(job.L.credit.px * sc.scale < C.CREDIT_FLOOR);
+  }
+});
+test('screens: the floor never goes under the print floor, and a credit that cannot reach it blocks', () => {
+  assert.ok(Math.abs(X.screensFloorPx(2550) - 26 * 2550 / 1080) < 1e-9);
+  assert.ok(Math.abs(X.screensFloorPx(1050, 1.2) - 26 * 1050 / 1080 * 1.2) < 1e-9);
+  assert.equal(X.SCREENS_WIDTH, 1080);
+  assert.equal(X.SCREENS_QUALITY, 0.92);
+  const card = jobFor({ job: 'event_handbill', layout: 'event_card' });
+  card.doc = P.normalizeDoc(Object.assign({}, card.doc, { product: 'card_us', orient: 'landscape' }));
+  const sc = X.screensLayout(card, measure);
+  assert.ok(sc.L.credit.px >= P.pt(7) - 1e-9, 'a card keeps its print floor (larger than the screen one)');
+  // A credit long enough to fit at the print floor but not at the screen floor: the screen copy blocks.
+  const long = jobFor({});
+  long.photos = { 9: { Width: 6000, Height: 4000, Credit: 'Bo '.repeat(300).trim(), CreditRequired: 1 } };
+  long.layoutCtx = Object.assign({}, long.layoutCtx, { photos: long.photos });
+  long.doc = P.normalizeDoc(Object.assign({}, long.doc, { orient: 'landscape' }));
+  assert.equal(P.layout(long.doc, long.layoutCtx, measure).creditBlocked, false, 'it prints');
+  assert.equal(X.screensLayout(long, measure).L.creditBlocked, true, 'but not for screens');
+  assert.match(X.SCREENS_CREDIT, /^The photographer's credit doesn't fit large enough to read on a screen\./);
 });

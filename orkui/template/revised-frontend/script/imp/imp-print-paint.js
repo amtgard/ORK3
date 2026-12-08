@@ -30,7 +30,14 @@
  *                qr: 'draw'|'plate', look: true|false|lookObject,
  *                guides: false, style: {font, bodyFont} (the doc's style;
  *                defaults to Open Sans), trace: fn(item, i) (called before
- *                each item is painted; tests and debugging)}
+ *                each item is painted; tests and debugging), photocopy:
+ *                true ("See it photocopied", PS-22: after the items, the
+ *                drawn area (the strip, when clipped) is turned into the
+ *                stepped gray of a black-and-white copier, through
+ *                ImpPrintCore.copyTone; guides stay in colour)}
+ *
+ *   photocopyData(rgba)  the same copier pass on raw RGBA bytes, in place;
+ *       COPY_LEVELS: the gray bytes it can write (#111111 toner to paper).
  *
  *   forDoc(doc, assets, opts) -> {assets, opts}  copies of assets and opts
  *       with photos, look and style taken from the normalized doc wherever
@@ -76,6 +83,8 @@
     // descenders ~0.92 + 0.5 px below it. Strip culling widens text by this so
     // a strip edge in that band still draws the glyphs; the canvas clip is the real bound.
     var INK_OVERFLOW = 0.6;
+
+    var COPY_INK = 17;                // #111111: the darkest a copy prints (the house ink)
 
     function core() { return ImpCore || (root && root.ImpCore) || null; }
     function pcore() { return PrintCore || (root && root.ImpPrintCore) || null; }
@@ -430,6 +439,53 @@
         return lk;
     }
 
+    // ---- "See it photocopied" ----
+
+    // The copier curve as a table: luma byte -> gray byte (built on first use from ImpPrintCore.copyTone).
+    var copyLut = null;
+    function copyTable() {
+        if (copyLut) return copyLut;
+        var P = pcore();
+        var t = new Uint8Array(256);
+        for (var y = 0; y < 256; y++) {
+            var tone = P && typeof P.copyTone === 'function' ? P.copyTone(y / 255) : (y >= 128 ? 1 : 0);
+            t[y] = Math.round(COPY_INK + tone * (255 - COPY_INK));
+        }
+        copyLut = t;
+        return t;
+    }
+    /** The gray bytes a copy can print, darkest first. */
+    function copyLevels() {
+        var t = copyTable(), seen = [];
+        for (var i = 0; i < 256; i++) if (seen.indexOf(t[i]) < 0) seen.push(t[i]);
+        return seen.sort(function (a, b) { return a - b; });
+    }
+    /** RGBA bytes -> the copier's stepped gray, in place (alpha kept). */
+    function photocopyData(d) {
+        var t = copyTable();
+        for (var i = 0; i + 3 < d.length; i += 4) {
+            var v = t[(299 * d[i] + 587 * d[i + 1] + 114 * d[i + 2] + 500) / 1000 | 0];
+            d[i] = d[i + 1] = d[i + 2] = v;
+        }
+        return d;
+    }
+    // The copier pass over what paint() drew: the view (or the canvas), the strip rows when clipped.
+    function photocopyCanvas(c, view, M) {
+        if (typeof c.getImageData !== 'function' || typeof c.putImageData !== 'function') return;
+        var cw = c.canvas ? c.canvas.width : Infinity, ch = c.canvas ? c.canvas.height : Infinity;
+        var x1 = num(view.w, 0) > 0 ? Math.round(view.w * M.s) : cw;
+        var y0 = 0, y1 = num(view.h, 0) > 0 ? Math.round(view.h * M.s) : ch;
+        if (M.clipPx) { y0 = Math.max(0, Math.round(M.clipPx.y0)); y1 = Math.round(M.clipPx.y1); }
+        x1 = Math.min(x1, cw);
+        y1 = Math.min(y1, ch);
+        if (!(x1 > 0) || !(y1 > y0) || !isFinite(x1) || !isFinite(y1)) return;
+        try {
+            var img = c.getImageData(0, y0, x1, y1 - y0);
+            photocopyData(img.data);
+            c.putImageData(img, 0, y0);
+        } catch (e) { /* a tainted canvas: the preview stays in colour */ }
+    }
+
     /** Paints display list L on ctx2d; see the header for assets and opts. */
     function paint(c, L, assets, opts) {
         if (!c || !isObj(L) || !Array.isArray(L.items)) return;
@@ -481,6 +537,7 @@
             }
             c.restore();
         }
+        if (opts.photocopy === true) photocopyCanvas(c, view, M);
         if (opts.guides) paintGuides(c, L, M);
         c.restore();
     }
@@ -533,6 +590,8 @@
         thumb: thumb,
         hit: hit,
         forDoc: forDoc,
-        INK_OVERFLOW: INK_OVERFLOW
+        INK_OVERFLOW: INK_OVERFLOW,
+        photocopyData: photocopyData,
+        COPY_LEVELS: copyLevels()
     };
 });

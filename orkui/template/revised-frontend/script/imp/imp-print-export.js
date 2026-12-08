@@ -14,9 +14,15 @@
  *       ctx: {scope, api (ImpApi), fileUrl(id, size), level, wordmark,
  *             badgeImg, badgeFile, qr (the reply), fetchQr() -> Promise<reply>,
  *             eventChanges, today, group, title, designId, fonts (ImpFonts)}
- *   pdf(job, {mode: 'home'|'shop', nup, maxBytes: 25e6}, onProgress) -> Promise<file>
+ *   pdf(job, {mode: 'home'|'shop', nup, cropMarks, maxBytes: 25e6}, onProgress) -> Promise<file>
+ *       cropMarks (Print shop only): the page grows 18 pt a side past the
+ *       bleed for eight 0.25 pt marks (ImpPrintCore.cropMarks).
  *   png(job, {mode: 'home'}, onProgress) -> Promise<file>
- *       file = {blob, name, mime, kind: 'pdf'|'png', bytes, product, mode,
+ *   screens(job, onProgress) -> Promise<file>   "For screens": one JPEG
+ *       1080 px wide (quality 0.92), laid out again with the credit floor
+ *       raised to Image Studio's (opts.creditFloorPx), so the credit reads in
+ *       a feed; a required credit that can't reach it rejects.
+ *       file = {blob, name, mime, kind: 'pdf'|'png'|'jpeg', bytes, product, mode,
  *               nup, dpi, alt, credit, photoIds, title}
  *       onProgress({done, total, text}): strips done over strips total.
  *   exported(file, extra)   ImpShell.emit('export', {module: 'print', ...})
@@ -24,20 +30,27 @@
  *   release(job)            frees the decoded master.
  *
  * Pure (node-tested in tests/js/imp-print-export.test.js):
- *   planPdf(L, {mode, nup}) -> {mode, nup, product, viewport, pages: [{wPt,
- *       hPt, trimBox, bleedBox, cells: [{x, y, w, h}], cutLines, cut}],
- *       regions, strips, qr: {color, rects}}
+ *   planPdf(L, {mode, nup, cropMarks}) -> {mode, nup, cropMarks, marks,
+ *       product, viewport, pages: [{wPt, hPt, trimBox, bleedBox, cells:
+ *       [{x, y, w, h}], cutLines, cut, marks, markLw}], regions, strips,
+ *       qr: {color, rects}}
  *       Points, origin at the page's top-left. Regions and strips are in
  *       whole output pixels of the viewport (ImpPrintCore.regions and
  *       stripPlan, at most 4 megapixels a strip); the QR runs are rectangles
  *       in output pixels, drawn as vectors on every copy.
  *   assemble(plan, parts, info, date) -> Uint8Array   the PDF (ImpPdf): every
  *       part once as an image object, drawn in every cell, then the QR
- *       rectangles per cell, then the cut lines.
+ *       rectangles per cell, then the cut lines and the crop marks.
  *   canExport(findings, photos) -> {ok, reason}; goneIds(photos) -> [id]
  *   canShareFiles(nav) -> bool    navigator.canShare({files}) answers true.
  *   pickQuality({bpp, jpegPx, otherBytes, budget}), nextQuality(q),
  *   pngScale(pxW, pxH), pdfInfo(job), fileNameFor(job, ext, mode, nup)
+ *   pdfInfo: Subject = the credit line(s) then the words of the piece;
+ *       Keywords = "Photo: {credit}" for every placed credit-required photo
+ *       (joined with "; "), or "Amtgard; {job label}" when there is none.
+ *       Both lower-case (ImpPdf.create) and Info-dictionary keys.
+ *   screensFloorPx(trimW, creditScale), screensLayout(job, measure) ->
+ *       {L, floorPx, W, H, scale}
  *
  * Every photo strip is a JPEG (0.95, stepped down only to stay under the
  * size budget); everything else is lossless (flate with the PNG Up
@@ -65,11 +78,13 @@
     var MASTER_EDGE = 6000;
     var PT_PER_PX = 72 / 300;
     var CREATOR = 'ORK Print Studio';
+    var SCREENS_WIDTH = 1080, SCREENS_QUALITY = 0.92;
 
     var PHOTO_GONE = 'A photo in this design was taken down. Remove it to continue.';
     var RETRY = "Couldn't load the photo. Check your connection and try again.";
     var TOO_LARGE = "This device couldn't make a file this large. Try again on a computer, or choose a smaller size.";
     var BROKEN = "Print Studio couldn't make the file. Reload the page and try again.";
+    var SCREENS_CREDIT = "The photographer's credit doesn't fit large enough to read on a screen. Choose a photo with a shorter credit, or share the PDF instead.";
 
     function core() { return ImpCore || (root && root.ImpCore) || null; }
     function pc() { return PrintCore || (root && root.ImpPrintCore) || null; }
@@ -121,8 +136,10 @@
         var vp = P.viewport(g, mode);
         var tw = g.trimPt.w, th = g.trimPt.h, b = g.bleedPt || 0;
         var sheet = mode === 'home' && out.nup ? P.sheetGeom(L.product) : null;
-        // A sheet's cells are the product's portrait trim: only a design that matches uses it.
+        // A sheet's cells are the product's own trim: only a design that matches uses it.
         if (sheet && !(Math.abs(sheet.cells[0].w - tw) < 0.5 && Math.abs(sheet.cells[0].h - th) < 0.5)) sheet = null;
+        // Crop marks are a Print-shop option (one piece at trim plus bleed, Ruling P11).
+        var cm = mode === 'shop' && out.cropMarks ? P.cropMarks(g) : null;
         var page;
         if (sheet) {
             page = {
@@ -131,12 +148,20 @@
                 cutLines: sheet.cutLines.map(function (l) { return { x1: l.x1, y1: l.y1, x2: l.x2, y2: l.y2 }; }),
                 cut: { w: sheet.cut.w, gray: sheet.cut.gray, extend: sheet.cut.extend }
             };
+        } else if (cm) {
+            var bb = cm.bleedBox;
+            page = {
+                wPt: cm.pagePt.w, hPt: cm.pagePt.h, trimBox: cm.trimBox.slice(), bleedBox: bb.slice(),
+                cells: [{ x: bb[0], y: bb[1], w: bb[2] - bb[0], h: bb[3] - bb[1] }], cutLines: [], cut: null,
+                marks: cm.marks.map(function (l) { return { x1: l.x1, y1: l.y1, x2: l.x2, y2: l.y2 }; }), markLw: cm.lw
+            };
         } else if (mode === 'shop') {
             var pw = tw + 2 * b, ph = th + 2 * b;
             page = { wPt: pw, hPt: ph, trimBox: [b, b, b + tw, b + th], bleedBox: [0, 0, pw, ph], cells: [{ x: 0, y: 0, w: pw, h: ph }], cutLines: [], cut: null };
         } else {
             page = { wPt: tw, hPt: th, trimBox: null, bleedBox: null, cells: [{ x: 0, y: 0, w: tw, h: th }], cutLines: [], cut: null };
         }
+        if (!page.marks) page.marks = [];
         var regions = P.regions(L, vp);
         var strips = [];
         regions.forEach(function (r, i) {
@@ -145,7 +170,7 @@
             });
         });
         return {
-            mode: mode, nup: !!sheet, product: L.product, viewport: vp,
+            mode: mode, nup: !!sheet, cropMarks: !!cm, marks: page.marks, product: L.product, viewport: vp,
             pages: [page], regions: regions, strips: strips, qr: qrPlan(L, vp)
         };
     }
@@ -176,6 +201,7 @@
             });
             var cut = pg.cut || { w: 0.5, gray: 0.6 };
             pg.cutLines.forEach(function (l) { page.line(l.x1, l.y1, l.x2, l.y2, { width: cut.w, gray: cut.gray }); });
+            (pg.marks || []).forEach(function (l) { page.line(l.x1, l.y1, l.x2, l.y2, { width: pg.markLw || 0.25, gray: 0 }); });
         });
         return doc.bytes();
     }
@@ -230,23 +256,94 @@
         return a > PNG_MAX_PX ? Math.sqrt(PNG_MAX_PX / a) : 1;
     }
 
-    /** Info for the PDF: title, group, the credit line(s) then the words, Amtgard and the job label. */
+    // The photos the layout placed (photo items' refs into doc.photos), or
+    // every photo in the doc when there is no layout yet.
+    function placedRefs(job) {
+        var d = isObj(job.doc) ? job.doc : {};
+        var refs = Array.isArray(d.photos) ? d.photos : [];
+        if (!isObj(job.L) || !Array.isArray(job.L.items)) return refs.filter(isObj);
+        var out = [];
+        job.L.items.forEach(function (it) {
+            if (!isObj(it) || it.kind !== 'photo') return;
+            var r = refs[+it.ref || 0];
+            if (isObj(r) && out.indexOf(r) < 0) out.push(r);
+        });
+        return out;
+    }
+    function photoMapOf(job) {
+        if (isObj(job.photos)) return job.photos;
+        return isObj(job.layoutCtx) && isObj(job.layoutCtx.photos) ? job.layoutCtx.photos : {};
+    }
+    /** "Photo: {credit}" for every placed credit-required photo, once each, in doc order. */
+    function requiredCredits(job) {
+        var P = pc(), map = photoMapOf(job), out = [];
+        placedRefs(job).forEach(function (r) {
+            // creditFor with the switch off answers only for a credit-required photo.
+            var c = P.creditFor(map[r.id], { credit: { show: false } });
+            if (c && out.indexOf(c) < 0) out.push(c);
+        });
+        return out;
+    }
+
+    /**
+     * Info for the PDF: Title (the design's title), Author (the group),
+     * Subject (the credit line(s) then the words of the piece), Keywords
+     * (every placed required credit, PS-26; else Amtgard and the job label),
+     * Creator. Lower-case keys feed ImpPdf.create; the Info-dictionary keys
+     * are the same values.
+     */
     function pdfInfo(job) {
         job = isObj(job) ? job : {};
         var P = pc();
         var d = isObj(job.doc) ? job.doc : {};
         var J = P.JOBS[d.job];
         var words = job.L ? P.words(job.L) : [];
-        var credits = Array.isArray(job.credits) ? job.credits.filter(Boolean) : [];
+        var credits = Array.isArray(job.credits) ? job.credits.filter(Boolean)
+            : placedRefs(job).map(function (r) { return P.creditFor(photoMapOf(job)[r.id], d); }).filter(function (c, i, a) { return c && a.indexOf(c) === i; });
         // The credit is first; the words on the piece repeat it, so it is not listed twice.
         words = words.filter(function (w) { return credits.indexOf(w) < 0; });
-        return {
+        var required = requiredCredits(job);
+        var info = {
             title: str(job.title).trim() || (J ? J.label : 'Flyer'),
             author: str(job.group).trim(),
             subject: credits.concat(words).join(' · '),
-            keywords: ['Amtgard'].concat(J ? [J.label] : []),
+            keywords: required.length ? required.join('; ') : ['Amtgard'].concat(J ? [J.label] : []).join('; '),
             creator: CREATOR
         };
+        info.Title = info.title;
+        info.Author = info.author;
+        info.Subject = info.subject;
+        info.Keywords = info.keywords;
+        info.Creator = info.creator;
+        return info;
+    }
+
+    /** "For screens": Image Studio's credit floor (CREDIT_FLOOR at 1080 wide) in layout px of a trim trimW wide. */
+    function screensFloorPx(trimW, creditScale) {
+        var C = core();
+        var floor = C && C.CREDIT_FLOOR > 0 ? C.CREDIT_FLOOR : 26;
+        return floor * (+trimW || 0) / SCREENS_WIDTH * (creditScale > 0 ? creditScale : 1);
+    }
+    function creditScaleOf(style, fonts) {
+        var F = fonts || (root && root.ImpFonts) || null;
+        if (!F || typeof F.byKey !== 'function') return 1;
+        var face = F.byKey(isObj(style) ? style.bodyFont : '');
+        return face && face.creditScale > 0 ? face.creditScale : 1;
+    }
+    /**
+     * The doc laid out again for one 1080 px wide image of the Home viewport
+     * (the trim), with the credit floor raised so it reads in a feed (the
+     * print floor still holds where it is larger). -> {L, floorPx, W, H, scale}
+     */
+    function screensLayout(job, measure) {
+        job = isObj(job) ? job : {};
+        var P = pc();
+        var d = P.normalizeDoc(job.doc);
+        var g = P.pageGeom(d.product, d.orient);
+        var floorPx = screensFloorPx(g.trim.w, creditScaleOf(d.style, job.fonts));
+        var L = P.layout(d, job.layoutCtx || {}, measure, { creditFloorPx: floorPx });
+        var scale = SCREENS_WIDTH / L.trim.w;
+        return { L: L, floorPx: floorPx, W: SCREENS_WIDTH, H: Math.max(1, Math.round(L.trim.h * scale)), scale: scale };
     }
 
     function fileNameFor(job, ext, mode, nup) {
@@ -468,7 +565,7 @@
         var mode = out.mode === 'shop' ? 'shop' : 'home';
         var maxBytes = out.maxBytes > 0 ? out.maxBytes : MAX_BYTES;
         var budget = Math.min(TARGET_BYTES, maxBytes * 0.88);
-        var plan = planPdf(job.L, { mode: mode, nup: !!out.nup });
+        var plan = planPdf(job.L, { mode: mode, nup: !!out.nup, cropMarks: !!out.cropMarks });
         var K = makeCanvas();
         var hasDeflate = typeof root.CompressionStream === 'function' && typeof root.Response === 'function';
         var total = plan.strips.length + 1, done = 0;
@@ -571,7 +668,7 @@
             var blob = new Blob([bytes], { type: 'application/pdf' });
             return {
                 blob: blob, name: fileNameFor(job, 'pdf', mode, plan.nup), mime: 'application/pdf', kind: 'pdf',
-                bytes: bytes.length, product: job.doc.product, mode: mode, nup: plan.nup, dpi: 300,
+                bytes: bytes.length, product: job.doc.product, mode: mode, nup: plan.nup, cropMarks: plan.cropMarks, dpi: 300,
                 alt: job.alt, credit: job.credit, photoIds: job.photoIds.slice(), title: info.title, quality: q || 0
             };
         }).then(function (file) {
@@ -622,6 +719,50 @@
         }, function (e) { throw e && e.user ? e : userError(TOO_LARGE); });
     }
 
+    /** "For screens": one JPEG 1080 px wide at 0.92, the credit at the screen floor; -> Promise<file>. */
+    function screens(job, onProgress) {
+        if (!job || !job.doc || !job.layoutCtx) return Promise.reject(userError(BROKEN));
+        var P = pc(), C = core(), Pt = painter();
+        function tick(done, text) {
+            if (typeof onProgress === 'function') { try { onProgress({ done: done, total: 2, text: text }); } catch (e) { /* nicety */ } }
+        }
+        tick(0, 'Drawing the image…');
+        var sc = null;
+        return yieldUi().then(function () {
+            var cv = document.createElement('canvas');
+            var c = cv.getContext('2d');
+            if (!c) throw userError(TOO_LARGE);
+            sc = screensLayout(job, Pt.measurer(c, job.doc.style));
+            if (sc.L.creditBlocked) throw userError(SCREENS_CREDIT, { code: 'credit_unfit', target: 'credit' });
+            cv.width = sc.W;
+            cv.height = sc.H;
+            c.fillStyle = '#ffffff';
+            c.fillRect(0, 0, sc.W, sc.H);
+            var m = job.master, rec = job.photos ? job.photos[job.masterFor] : null;
+            var mw = m ? (m.naturalWidth || m.width) : 0;
+            var fd = Pt.forDoc(job.doc,
+                { photo: m, photoScale: m && rec && rec.Width ? mw / rec.Width : 1, badge: job.badge },
+                { scale: sc.scale, view: { x: 0, y: 0, w: sc.L.trim.w, h: sc.L.trim.h }, clip: null, qr: 'draw', look: true, guides: false });
+            Pt.paint(c, sc.L, fd.assets, fd.opts);
+            tick(1, 'Saving the image…');
+            return toBlob(cv, 'image/jpeg', SCREENS_QUALITY).then(function (b) {
+                cv.width = cv.height = 1;
+                return blobBytes(b);
+            });
+        }).then(function (bytes) {
+            tick(2, 'Done.');
+            var info = pdfInfo(job);
+            var placed = placedRefs({ doc: job.doc, L: sc.L }).map(function (r) { return job.photos ? job.photos[r.id] : null; }).filter(Boolean);
+            var p0 = placed[0] || {};
+            var alt = C.altText({ description: p0.Description, photoTitle: p0.Title, tags: p0.Tags || [], words: P.words(sc.L) });
+            return {
+                blob: new Blob([bytes], { type: 'image/jpeg' }), name: fileNameFor(job, 'jpg', 'screens', false), mime: 'image/jpeg', kind: 'jpeg',
+                bytes: bytes.length, product: job.doc.product, mode: 'screens', nup: false, dpi: 0, width: sc.W, height: sc.H,
+                alt: alt, credit: job.credit || '', photoIds: (job.photoIds || []).slice(), title: info.title
+            };
+        }, function (e) { throw e && e.user ? e : userError(TOO_LARGE); });
+    }
+
     /** Tells the shell bus a file reached the person (downloaded or shared). */
     function exported(file, extra) {
         var Shell = root && root.ImpShell;
@@ -646,6 +787,9 @@
         QUALITIES: QUALITIES,
         MAX_STRIP_PX: MAX_STRIP_PX,
         MAX_BYTES: MAX_BYTES,
+        SCREENS_WIDTH: SCREENS_WIDTH,
+        SCREENS_QUALITY: SCREENS_QUALITY,
+        SCREENS_CREDIT: SCREENS_CREDIT,
         // pure
         planPdf: planPdf,
         assemble: assemble,
@@ -657,10 +801,13 @@
         pngScale: pngScale,
         pdfInfo: pdfInfo,
         fileNameFor: fileNameFor,
+        screensFloorPx: screensFloorPx,
+        screensLayout: screensLayout,
         // browser
         prepare: prepare,
         pdf: pdf,
         png: png,
+        screens: screens,
         exported: exported,
         release: release
     };
