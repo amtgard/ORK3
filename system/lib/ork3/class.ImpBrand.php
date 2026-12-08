@@ -16,8 +16,9 @@ require_once __DIR__ . '/imp_db.php';
  * and ORK heraldry count whatever its switch. The floor is never empty: navy,
  * Open Sans, and the heraldry chain ending in the Amtgard phoenix.
  *
- * This file holds the reads and the pure statics. Saves, marks, the log and
- * the public switch are added by later tasks.
+ * This file holds the reads, the element saves and resets with their change
+ * log, the About draft, the suite provider hooks and the pure statics. Marks
+ * and the public switch are added by later tasks.
  */
 class ImpBrand
 {
@@ -257,6 +258,816 @@ class ImpBrand
             'Listed' => (int) $row['public_listed'] === 1,
             'Url' => ImpSuite::publicUrl('ImpBrand/public/' . ImpAccess::scopeToken($k, $p)),
         ];
+    }
+
+    /**
+     * The scope's change log, newest first. Managers only.
+     *
+     * @return array{Status:int, Error:string, Entries?:list<array{at:string, persona:string, element:string, summary:string, before:string, after:string}>}
+     */
+    public function log(int $k, int $p, int $limit = 50): array
+    {
+        $chk = $this->manageCheck($k, $p);
+        if ($chk !== null) {
+            return $chk;
+        }
+        $limit = max(1, min(200, $limit));
+        $px = DB_PREFIX;
+        $rows = $this->rows(
+            "SELECT l.created_at, COALESCE(m.persona, '') AS persona, l.element, l.summary, l.before_json, l.after_json
+               FROM {$px}imp_brand_log l
+               LEFT JOIN {$px}mundane m ON m.mundane_id = l.actor_id
+              WHERE l.kingdom_id = :k AND l.park_id = :p
+              ORDER BY l.imp_brand_log_id DESC
+              LIMIT {$limit}",
+            ['k' => $k, 'p' => $p]
+        );
+        $entries = [];
+        foreach ($rows as $r) {
+            $entries[] = [
+                'at' => (string) $r['created_at'],
+                'persona' => (string) $r['persona'],
+                'element' => (string) $r['element'],
+                'summary' => (string) $r['summary'],
+                'before' => (string) $r['before_json'],
+                'after' => (string) $r['after_json'],
+            ];
+        }
+        return $this->ok(['Entries' => $entries]);
+    }
+
+    /**
+     * S1: a starter About for a park. Base: "{park} is a chapter of the
+     * {kingdom} of Amtgard, a live-action combat and fantasy game." then
+     * " We meet {days} at {place}." when the park has in-person park days,
+     * then " Newcomers are welcome." Loaner is the optional sentence the
+     * editor's checkbox adds. Parks only (Status 1); managers only.
+     *
+     * @return array{Status:int, Error:string, Base?:string, Loaner?:string}
+     */
+    public function draftAbout(int $k, int $p): array
+    {
+        if ($p <= 0) {
+            return $this->fail('An About draft is written for parks only.');
+        }
+        $chk = $this->manageCheck($k, $p);
+        if ($chk !== null) {
+            return $chk;
+        }
+        $px = DB_PREFIX;
+        $text = $this->names($k, $p)['fullName'] . ' is a chapter of the ' . $this->names($k, 0)['fullName']
+            . ' of Amtgard, a live-action combat and fantasy game.';
+
+        $days = [];
+        $rows = $this->rows(
+            "SELECT week_day, time FROM {$px}parkday
+              WHERE park_id = :p AND online = 0 AND week_day <> 'None'
+              ORDER BY FIELD(week_day, 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'), time",
+            ['p' => $p]
+        );
+        foreach ($rows as $r) {
+            $t = strtotime('2000-01-01 ' . (string) $r['time']);
+            $phrase = $r['week_day'] . 's' . ($t !== false ? ' at ' . date('g:i A', $t) : '');
+            $days[$phrase] = true;
+        }
+        if ($days !== []) {
+            $list = array_keys($days);
+            $last = array_pop($list);
+            $when = $list === [] ? $last : implode(', ', $list) . ' and ' . $last;
+            $park = $this->row("SELECT city, province FROM {$px}park WHERE park_id = :p", ['p' => $p]) ?? [];
+            $place = implode(', ', array_filter(
+                [self::str($park['city'] ?? ''), self::str($park['province'] ?? '')],
+                static fn (string $s) => $s !== ''
+            ));
+            $text .= ' We meet ' . $when . ($place !== '' ? ' at ' . $place : '') . '.';
+        }
+        $text .= ' Newcomers are welcome.';
+        return $this->ok(['Base' => $text, 'Loaner' => ' Loaner gear is available.']);
+    }
+
+    // =======================================================================
+    // Writes
+    // =======================================================================
+
+    /** Plain words for each element in log summaries. */
+    private const ELEMENT_WORDS = [
+        'short_name' => 'the short name', 'palette' => 'the colors', 'fill' => 'the fill', 'font_title' => 'the title font',
+        'font_body' => 'the body font', 'font_note' => 'the font note', 'primary_mark' => 'the primary mark',
+        'taglines' => 'the taglines', 'hashtags' => 'the hashtags', 'handles' => 'the accounts', 'website' => 'the website',
+        'about' => 'the About text', 'required_lines' => 'the required lines', 'voice' => 'the voice',
+        'rules' => "the do and don't rules",
+    ];
+
+    private const SHAPE_ERROR = "That value can't be saved.";
+
+    /**
+     * Save one element of the scope's own brand (brand-design 4.2 element
+     * table; about is {one, short, long}). Managers of [k,p] with IMP on.
+     * A value equal to the stored one answers ok and writes nothing; a
+     * change is one UPDATE (rev + 1) and one log row, in one transaction.
+     *
+     * @param mixed $value decoded JSON, shape per element
+     * @return array{Status:int, Error:string, Element?:string, Summary?:string}
+     */
+    public function save(int $k, int $p, string $element, $value): array
+    {
+        if (!in_array($element, self::ELEMENTS, true)) {
+            return $this->fail('Unknown brand element.');
+        }
+        $chk = $this->manageCheck($k, $p);
+        if ($chk !== null) {
+            return $chk;
+        }
+        return $this->write($k, $p, $element, $value, false);
+    }
+
+    /** Clears the scope's own value of a RESETTABLE element so the ancestor's applies again. */
+    public function reset(int $k, int $p, string $element): array
+    {
+        if (!in_array($element, self::RESETTABLE, true)) {
+            return $this->fail("That part of the brand can't be reset.");
+        }
+        $chk = $this->manageCheck($k, $p);
+        if ($chk !== null) {
+            return $chk;
+        }
+        $empty = match ($element) {
+            'fill' => null,
+            'font_title', 'font_body' => '',
+            'primary_mark' => ['kind' => 'auto', 'id' => 0],
+            default => [],
+        };
+        return $this->write($k, $p, $element, $empty, true);
+    }
+
+    // =======================================================================
+    // Suite provider hooks (spec 4.2, 7.9, 7.10)
+    // =======================================================================
+
+    /** Brand and mark rows of the park still under another kingdom. */
+    public function suiteParkRows(int $parkId, int $newKingdomId): int
+    {
+        if ($parkId <= 0) {
+            return 0;
+        }
+        $px = DB_PREFIX;
+        $r = $this->row(
+            "SELECT (SELECT COUNT(*) FROM {$px}imp_brand WHERE park_id = :p1 AND kingdom_id <> :k1)
+                  + (SELECT COUNT(*) FROM {$px}imp_brand_mark WHERE park_id = :p2 AND kingdom_id <> :k2) AS n",
+            ['p1' => $parkId, 'k1' => $newKingdomId, 'p2' => $parkId, 'k2' => $newKingdomId]
+        );
+        return $r === null ? 0 : (int) $r['n'];
+    }
+
+    /**
+     * Re-home the park's brand row (rev + 1), marks and log under the new
+     * kingdom. Runs inside ImpAccess::onParkTransferred()'s transaction and
+     * opens none of its own. Inherited values come from the new ladder on the
+     * next resolve.
+     */
+    public function suiteParkTransferred(int $parkId, int $newKingdomId): bool
+    {
+        if ($parkId <= 0 || $newKingdomId <= 0) {
+            return false;
+        }
+        $px = DB_PREFIX;
+        // Each named parameter is bound once per statement.
+        $b = ['p' => $parkId, 'k' => $newKingdomId, 'k2' => $newKingdomId];
+        $ok = $this->exec("UPDATE {$px}imp_brand SET kingdom_id = :k, rev = rev + 1 WHERE park_id = :p AND kingdom_id <> :k2", $b)
+            && $this->exec("UPDATE {$px}imp_brand_mark SET kingdom_id = :k WHERE park_id = :p AND kingdom_id <> :k2", $b)
+            && $this->exec("UPDATE {$px}imp_brand_log SET kingdom_id = :k WHERE park_id = :p AND kingdom_id <> :k2", $b);
+        $this->memo = [];
+        return $ok;
+    }
+
+    /** The "Brand" profile link, only while the brand page is on and listed. Works with no actor. */
+    public function suiteProfileLinks(int $k, int $p, int $uid): array
+    {
+        $s = $this->publicState($k, $p);
+        if (!$s['On'] || !$s['Listed']) {
+            return [];
+        }
+        return [['Key' => 'brand', 'Label' => 'Brand', 'Icon' => 'fa-palette', 'Route' => 'ImpBrand/public/' . ImpAccess::scopeToken($k, $p)]];
+    }
+
+    // -----------------------------------------------------------------------
+    // Write internals
+    // -----------------------------------------------------------------------
+
+    /** null when the actor manages [k,p] with IMP on; else the failure envelope. */
+    private function manageCheck(int $k, int $p): ?array
+    {
+        $chk = Ork3::$Lib->impaccess->checkScopeAt($this->actor, $k, $p, ImpAccess::NEED_MANAGE);
+        if ((int) $chk['Status'] !== 0) {
+            return ['Status' => (int) $chk['Status'], 'Error' => (string) $chk['Error']];
+        }
+        return null;
+    }
+
+    private function write(int $k, int $p, string $element, $value, bool $isReset): array
+    {
+        $row = $this->brandRows([[$k, $p]])[self::key($k, $p)] ?? null;
+        $d = self::decodeRow($row);
+        $before = self::elementValue($element, $d);
+        $clean = $this->cleanElement($k, $p, $element, $value, $d);
+        if (isset($clean['Error'])) {
+            return $this->fail($clean['Error']);
+        }
+        $after = $clean['Value'];
+        $beforeJson = self::enc($before);
+        $afterJson = self::enc($after);
+        if ($beforeJson === $afterJson) {
+            return $this->ok(['Element' => $element, 'Summary' => 'No change']);
+        }
+        $summary = self::summary($element, $after, $isReset);
+
+        $px = DB_PREFIX;
+        $sets = [];
+        $bind = ['k' => $k, 'p' => $p, 'actor' => $this->actor];
+        foreach ($clean['Cols'] as $col => $v) {
+            $sets[] = "{$col} = :v_{$col}";
+            $bind['v_' . $col] = $v;
+        }
+        $this->db->BeginTrans();
+        try {
+            $ok = $this->ensureRow($k, $p)
+                && $this->exec(
+                    "UPDATE {$px}imp_brand SET " . implode(', ', $sets) . ', rev = rev + 1, updated_at = NOW(), updated_by = :actor
+                      WHERE kingdom_id = :k AND park_id = :p',
+                    $bind
+                )
+                && $this->exec(
+                    "INSERT INTO {$px}imp_brand_log (kingdom_id, park_id, actor_id, element, summary, before_json, after_json, created_at)
+                     VALUES (:k, :p, :actor, :element, :summary, :before, :after, NOW())",
+                    ['k' => $k, 'p' => $p, 'actor' => $this->actor, 'element' => $element, 'summary' => $summary,
+                        'before' => $beforeJson, 'after' => $afterJson]
+                );
+            if (!$ok) {
+                $this->db->RollbackTrans();
+                error_log("ImpBrand::save: {$element} for {$k}:{$p} did not save; rolled back");
+                return $this->fail("The brand couldn't be saved. Please try again.");
+            }
+            $this->db->CommitTrans();
+        } catch (Throwable $e) {
+            $this->db->RollbackTrans();
+            error_log('ImpBrand::save rolled back: ' . $e->getMessage());
+            return $this->fail("The brand couldn't be saved. Please try again.");
+        }
+        $this->memo = [];
+        return $this->ok(['Element' => $element, 'Summary' => $summary]);
+    }
+
+    /** The only insert path for a scope's brand row; every JSON column starts as '[]'. */
+    private function ensureRow(int $k, int $p): bool
+    {
+        $px = DB_PREFIX;
+        $cols = implode(', ', self::JSON_COLUMNS);
+        $vals = implode(', ', array_fill(0, count(self::JSON_COLUMNS), "'[]'"));
+        return $this->exec(
+            "INSERT INTO {$px}imp_brand (kingdom_id, park_id, {$cols}, created_at, updated_at)
+             VALUES (:k, :p, {$vals}, NOW(), NOW())
+             ON DUPLICATE KEY UPDATE imp_brand_id = imp_brand_id",
+            ['k' => $k, 'p' => $p]
+        );
+    }
+
+    private static function enc($v): string
+    {
+        return (string) json_encode($v, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+    }
+
+    /** The element's current value from a decoded row, in the shape cleanElement() produces. */
+    private static function elementValue(string $element, array $d)
+    {
+        return match ($element) {
+            'short_name' => $d['short_name'],
+            'palette' => $d['palette'],
+            'fill' => $d['fill'],
+            'font_title' => $d['title_font'],
+            'font_body' => $d['body_font'],
+            'font_note' => $d['font_note'],
+            'primary_mark' => ['kind' => $d['primary_kind'], 'id' => $d['primary_kind'] === 'mark' ? $d['primary_mark_id'] : 0],
+            'taglines' => $d['taglines'],
+            'hashtags' => $d['hashtags'],
+            'handles' => $d['handles'],
+            'website' => $d['website'],
+            'about' => ['one' => $d['about_one'], 'short' => $d['about_short'], 'long' => $d['about_long']],
+            'required_lines' => $d['required'],
+            'voice' => ['words' => $d['voice_words'], 'note' => $d['voice_note'], 'internal' => $d['voice_internal'], 'below' => $d['voice_below']],
+            'rules' => $d['rules'],
+        };
+    }
+
+    private static function summary(string $element, $after, bool $isReset): string
+    {
+        $words = self::ELEMENT_WORDS[$element];
+        if ($isReset) {
+            return 'Reset ' . $words . ' to the inherited value';
+        }
+        if ($after === [] || $after === '' || $after === null) {
+            return 'Cleared ' . $words;
+        }
+        $n = is_array($after) && array_is_list($after) ? count($after) : 0;
+        return match ($element) {
+            'palette' => 'Changed the colors (' . $n . ($n === 1 ? ' color)' : ' colors)'),
+            'taglines', 'hashtags', 'handles', 'required_lines', 'rules' => 'Changed ' . $words . ' (' . $n . ')',
+            'primary_mark' => $after['kind'] === 'auto' ? 'Set the primary mark to automatic' : 'Changed the primary mark',
+            default => 'Changed ' . $words,
+        };
+    }
+
+    /**
+     * Validate and normalize one element's value.
+     *
+     * @return array{Error:string}|array{Value:mixed, Cols:array<string, string|int>}
+     */
+    private function cleanElement(int $k, int $p, string $element, $value, array $d): array
+    {
+        $err = static fn (string $e): array => ['Error' => $e];
+        $done = static fn ($v, array $cols): array => ['Value' => $v, 'Cols' => $cols];
+
+        switch ($element) {
+            case 'short_name':
+            case 'font_note':
+            case 'website':
+                $s = self::line($value);
+                if ($s === null) {
+                    return $err(self::SHAPE_ERROR);
+                }
+                if ($element === 'short_name') {
+                    return mb_strlen($s) > 30 ? $err('A short name can be up to 30 characters.') : $done($s, ['short_name' => $s]);
+                }
+                if ($element === 'font_note') {
+                    return mb_strlen($s) > 200 ? $err('A font note can be up to 200 characters.') : $done($s, ['font_note' => $s]);
+                }
+                if ($s !== '' && self::cleanUrl($s, true) === '') {
+                    return $err('Links must start with https://');
+                }
+                return $done($s, ['website' => $s]);
+
+            case 'font_title':
+            case 'font_body':
+                $s = self::line($value);
+                if ($s === null) {
+                    return $err(self::SHAPE_ERROR);
+                }
+                if ($s !== '' && !in_array($s, self::FONT_KEYS, true)) {
+                    return $err("That font isn't available for brands.");
+                }
+                return $done($s, [$element === 'font_title' ? 'title_font' : 'body_font' => $s]);
+
+            case 'palette':
+                return $this->cleanPalette($value, $d);
+
+            case 'fill':
+                return self::cleanFill($value, $d);
+
+            case 'primary_mark':
+                return $this->cleanPrimary($k, $p, $value);
+
+            case 'taglines':
+                $list = self::lines($value);
+                if ($list === null) {
+                    return $err(self::SHAPE_ERROR);
+                }
+                if (count($list) > self::MAX_TAGLINES) {
+                    return $err('You can have up to 3 taglines.');
+                }
+                foreach ($list as $t) {
+                    if (mb_strlen($t) > 80) {
+                        return $err('Each tagline can be up to 80 characters.');
+                    }
+                }
+                return $done($list, ['taglines_json' => self::enc($list)]);
+
+            case 'hashtags':
+                return self::cleanHashtags($value);
+
+            case 'handles':
+                return self::cleanHandles($value);
+
+            case 'about':
+                if (!is_array($value)) {
+                    return $err(self::SHAPE_ERROR);
+                }
+                $one = self::line($value['one'] ?? '');
+                $short = self::line($value['short'] ?? '');
+                $long = self::para($value['long'] ?? '');
+                if ($one === null || $short === null || $long === null) {
+                    return $err(self::SHAPE_ERROR);
+                }
+                if (mb_strlen($one) > 200) {
+                    return $err('A one-line About can be up to 200 characters.');
+                }
+                if (mb_strlen($short) > 300) {
+                    return $err('A short About can be up to 300 characters.');
+                }
+                if (mb_strlen($long) > 1200) {
+                    return $err('A long About can be up to 1,200 characters.');
+                }
+                return $done(['one' => $one, 'short' => $short, 'long' => $long], ['about_one' => $one, 'about_short' => $short, 'about_long' => $long]);
+
+            case 'required_lines':
+                $items = self::textItems($value);
+                if ($items === null) {
+                    return $err(self::SHAPE_ERROR);
+                }
+                if (count($items) > self::MAX_REQUIRED) {
+                    return $err('You can have up to 3 required lines.');
+                }
+                $out = [];
+                foreach ($items as $it) {
+                    if (mb_strlen($it['text']) > 160) {
+                        return $err('A required line can be up to 160 characters.');
+                    }
+                    $out[] = ['text' => $it['text'], 'below' => self::boolIn($it['raw']['below'] ?? null, true)];
+                }
+                return $done($out, ['required_json' => self::enc($out)]);
+
+            case 'voice':
+                if (!is_array($value)) {
+                    return $err(self::SHAPE_ERROR);
+                }
+                $words = self::lines($value['words'] ?? []);
+                $note = self::para($value['note'] ?? '');
+                if ($words === null || $note === null) {
+                    return $err(self::SHAPE_ERROR);
+                }
+                if (count($words) > self::MAX_VOICE_WORDS) {
+                    return $err('You can have up to 5 voice words.');
+                }
+                foreach ($words as $w) {
+                    if (mb_strlen($w) > 20) {
+                        return $err('Voice words can be up to 20 characters each.');
+                    }
+                }
+                if (mb_strlen($note) > 600) {
+                    return $err('A voice note can be up to 600 characters.');
+                }
+                $internal = self::boolIn($value['internal'] ?? null, false);
+                $below = self::boolIn($value['below'] ?? null, false);
+                return $done(
+                    ['words' => $words, 'note' => $note, 'internal' => $internal, 'below' => $below],
+                    ['voice_words_json' => self::enc($words), 'voice_note' => $note, 'voice_internal' => (int) $internal, 'voice_below' => (int) $below]
+                );
+
+            case 'rules':
+                $items = self::textItems($value);
+                if ($items === null) {
+                    return $err(self::SHAPE_ERROR);
+                }
+                if (count($items) > self::MAX_RULES) {
+                    return $err('You can have up to 12 rules.');
+                }
+                $out = [];
+                foreach ($items as $it) {
+                    $kind = $it['raw']['kind'] ?? '';
+                    if (!in_array($kind, ['do', 'dont'], true)) {
+                        return $err("Choose Do or Don't for each rule.");
+                    }
+                    if (mb_strlen($it['text']) > 200) {
+                        return $err('A rule can be up to 200 characters.');
+                    }
+                    $out[] = [
+                        'kind' => $kind,
+                        'text' => $it['text'],
+                        'below' => self::boolIn($it['raw']['below'] ?? null, true),
+                        'internal' => self::boolIn($it['raw']['internal'] ?? null, false),
+                    ];
+                }
+                return $done($out, ['rules_json' => self::enc($out)]);
+        }
+        return $err('Unknown brand element.');
+    }
+
+    private function cleanPalette($value, array $d): array
+    {
+        if ($value === null) {
+            $value = [];
+        }
+        if (!is_array($value)) {
+            return ['Error' => self::SHAPE_ERROR];
+        }
+        $value = array_values($value);
+        if (count($value) > self::MAX_COLORS) {
+            return ['Error' => 'A palette can have up to 6 colors.'];
+        }
+        $entries = [];
+        $primaries = 0;
+        $secondaries = 0;
+        foreach ($value as $c) {
+            if (!is_array($c)) {
+                return ['Error' => self::SHAPE_ERROR];
+            }
+            $name = self::line($c['name'] ?? '');
+            if ($name === null || $name === '' || mb_strlen($name) > 30) {
+                return ['Error' => 'Give each color a name (30 characters or fewer).'];
+            }
+            $hex = is_string($c['hex'] ?? null) ? strtolower(trim($c['hex'])) : '';
+            if (preg_match('/^#[0-9a-f]{6}$/D', $hex) !== 1) {
+                return ['Error' => "That isn't a color code. Use six letters or numbers, like #5E2D79."];
+            }
+            $role = $c['role'] ?? '';
+            if (!in_array($role, ['primary', 'secondary', 'accent'], true)) {
+                return ['Error' => 'Choose a role for each color: Primary, Secondary or Accent.'];
+            }
+            $print = self::line($c['print'] ?? '');
+            if ($print === null || mb_strlen($print) > 60) {
+                return ['Error' => 'A print match can be up to 60 characters.'];
+            }
+            $primaries += $role === 'primary' ? 1 : 0;
+            $secondaries += $role === 'secondary' ? 1 : 0;
+            $key = is_string($c['key'] ?? null) ? trim($c['key']) : '';
+            $entries[] = ['key' => $key, 'name' => $name, 'hex' => $hex, 'role' => $role, 'print' => $print];
+        }
+        if ($entries !== [] && $primaries !== 1) {
+            return ['Error' => 'Choose one Primary color.'];
+        }
+        if ($secondaries > 1) {
+            return ['Error' => 'Only one color can be Secondary.'];
+        }
+        // Kept keys first (valid and unique), then the lowest unused c{n} for the rest.
+        $used = [];
+        foreach ($entries as $i => $e) {
+            if (preg_match('/^c[1-9][0-9]?$/D', $e['key']) === 1 && !isset($used[$e['key']])) {
+                $used[$e['key']] = true;
+            } else {
+                $entries[$i]['key'] = '';
+            }
+        }
+        foreach ($entries as $i => $e) {
+            if ($e['key'] === '') {
+                for ($n = 1; isset($used['c' . $n]); $n++) {
+                }
+                $entries[$i]['key'] = 'c' . $n;
+                $used['c' . $n] = true;
+            }
+        }
+        // Stored order: primary, secondary, then accents in the given order.
+        $rank = ['primary' => 0, 'secondary' => 1, 'accent' => 2];
+        usort($entries, static fn (array $a, array $b) => $rank[$a['role']] <=> $rank[$b['role']]);
+
+        $cols = ['palette_json' => self::enc($entries)];
+        $fill = $d['fill'];
+        if ($fill !== null) {
+            $keys = array_column($entries, 'key');
+            $gone = !in_array($fill['c1'], $keys, true) || ($fill['mode'] === 'custom' && !in_array($fill['c2'], $keys, true));
+            if ($gone) {
+                $cols['fill_json'] = '';
+            }
+        }
+        return ['Value' => $entries, 'Cols' => $cols];
+    }
+
+    private static function cleanFill($value, array $d): array
+    {
+        if ($value === null || $value === '' || $value === []) {
+            return ['Value' => null, 'Cols' => ['fill_json' => '']];
+        }
+        if (!is_array($value)) {
+            return ['Error' => self::SHAPE_ERROR];
+        }
+        if ($d['palette'] === []) {
+            return ['Error' => 'Add your colors first.'];
+        }
+        $mode = $value['mode'] ?? '';
+        if (!in_array($mode, ['solid', 'tone', 'custom'], true)) {
+            return ['Error' => 'Choose a fill: solid, tone or custom.'];
+        }
+        $keys = array_column($d['palette'], 'key');
+        $c1 = is_string($value['c1'] ?? null) ? $value['c1'] : '';
+        $c2 = is_string($value['c2'] ?? null) ? $value['c2'] : '';
+        if (!in_array($c1, $keys, true) || ($mode === 'custom' && (!in_array($c2, $keys, true) || $c2 === $c1))) {
+            return ['Error' => 'Pick the fill from your own colors.'];
+        }
+        $fill = ['mode' => $mode, 'c1' => $c1, 'c2' => $mode === 'custom' ? $c2 : '', 'dir' => ($value['dir'] ?? '') === 'diagonal' ? 'diagonal' : 'across'];
+        return ['Value' => $fill, 'Cols' => ['fill_json' => self::enc($fill)]];
+    }
+
+    private function cleanPrimary(int $k, int $p, $value): array
+    {
+        if (!is_array($value)) {
+            return ['Error' => self::SHAPE_ERROR];
+        }
+        $kind = $value['kind'] ?? '';
+        $id = is_numeric($value['id'] ?? null) ? (int) $value['id'] : 0;
+        if ($kind === 'auto') {
+            return ['Value' => ['kind' => 'auto', 'id' => 0], 'Cols' => ['primary_kind' => 'auto', 'primary_mark_id' => 0]];
+        }
+        if ($kind === 'ork') {
+            if ($this->orkHeraldry($k, $p) === null) {
+                return ['Error' => 'There is no heraldry on the ORK profile yet.'];
+            }
+            return ['Value' => ['kind' => 'ork', 'id' => 0], 'Cols' => ['primary_kind' => 'ork', 'primary_mark_id' => 0]];
+        }
+        if ($kind !== 'mark') {
+            return ['Error' => 'Choose automatic, the ORK heraldry or one of your own marks.'];
+        }
+        $px = DB_PREFIX;
+        $m = $id > 0 ? $this->row(
+            "SELECT m.internal FROM {$px}imp_brand_mark m
+               JOIN {$px}imp_brand_mark_file f ON f.imp_brand_mark_id = m.imp_brand_mark_id AND f.version = 'full'
+              WHERE m.imp_brand_mark_id = :id AND m.kingdom_id = :k AND m.park_id = :p
+                AND m.source = 'upload' AND m.status = 'active'
+              LIMIT 1",
+            ['id' => $id, 'k' => $k, 'p' => $p]
+        ) : null;
+        if ($m === null) {
+            return ['Error' => 'Choose one of your own marks.'];
+        }
+        if ((int) $m['internal'] === 1) {
+            return ['Error' => "An internal mark can't be the primary mark."];
+        }
+        return ['Value' => ['kind' => 'mark', 'id' => $id], 'Cols' => ['primary_kind' => 'mark', 'primary_mark_id' => $id]];
+    }
+
+    private static function cleanHashtags($value): array
+    {
+        if ($value === null) {
+            $value = [];
+        }
+        if (!is_array($value)) {
+            return ['Error' => self::SHAPE_ERROR];
+        }
+        $rows = [];
+        foreach ($value as $h) {
+            $h = is_string($h) ? ['tag' => $h] : $h;
+            if (!is_array($h)) {
+                return ['Error' => self::SHAPE_ERROR];
+            }
+            $raw = self::line($h['tag'] ?? '');
+            if ($raw === null) {
+                return ['Error' => self::SHAPE_ERROR];
+            }
+            if ($raw !== '') {
+                $rows[] = ['raw' => $raw, 'h' => $h];
+            }
+        }
+        if (count($rows) > self::MAX_HASHTAGS) {
+            return ['Error' => 'You can have up to 10 hashtags.'];
+        }
+        $out = [];
+        $seen = [];
+        foreach ($rows as $r) {
+            $tag = self::cleanHashtag($r['raw']);
+            if ($tag === null) {
+                return ['Error' => 'Hashtags use letters, numbers and underscores only, with no spaces.'];
+            }
+            if (isset($seen[strtolower($tag)])) {
+                return ['Error' => 'You already have #' . $tag . '.'];
+            }
+            $seen[strtolower($tag)] = true;
+            $out[] = ['tag' => $tag, 'required' => self::boolIn($r['h']['required'] ?? null, false), 'below' => self::boolIn($r['h']['below'] ?? null, true)];
+        }
+        return ['Value' => $out, 'Cols' => ['hashtags_json' => self::enc($out)]];
+    }
+
+    private static function cleanHandles($value): array
+    {
+        if ($value === null) {
+            $value = [];
+        }
+        if (!is_array($value)) {
+            return ['Error' => self::SHAPE_ERROR];
+        }
+        $out = [];
+        $seen = [];
+        foreach ($value as $h) {
+            if (!is_array($h)) {
+                return ['Error' => self::SHAPE_ERROR];
+            }
+            $platform = $h['platform'] ?? '';
+            if (!in_array($platform, self::PLATFORMS, true)) {
+                return ['Error' => 'Choose a platform from the list.'];
+            }
+            if (isset($seen[$platform])) {
+                return ['Error' => 'One account per platform.'];
+            }
+            $seen[$platform] = true;
+            $label = self::PLATFORM_LABELS[$platform];
+            $handle = self::line($h['handle'] ?? '');
+            $url = self::line($h['url'] ?? '');
+            if ($handle === null || $url === null) {
+                return ['Error' => self::SHAPE_ERROR];
+            }
+            if (str_starts_with($handle, '@')) {
+                $handle = substr($handle, 1);
+            }
+            if ($handle === '' && $url === '') {
+                return ['Error' => 'Add the account name or a link for ' . $label . '.'];
+            }
+            if ($handle !== '') {
+                $good = $platform === 'discord'
+                    ? mb_strlen($handle) <= 60 && preg_match('/[<>]/', $handle) !== 1
+                    : preg_match('/^[A-Za-z0-9._-]{1,60}$/D', $handle) === 1;
+                if (!$good) {
+                    return ['Error' => $platform === 'discord'
+                        ? 'A Discord name can be up to 60 characters, without < or >.'
+                        : 'Account names use letters, numbers, dots, dashes and underscores (up to 60).'];
+                }
+            }
+            if ($url !== '') {
+                if (self::cleanUrl($url, true) === '') {
+                    return ['Error' => 'Links must start with https://'];
+                }
+            } else {
+                $url = self::defaultHandleUrl($platform, $handle);
+            }
+            $out[] = ['platform' => $platform, 'handle' => $handle, 'url' => $url];
+        }
+        return ['Value' => $out, 'Cols' => ['handles_json' => self::enc($out)]];
+    }
+
+    /**
+     * One line of member text: invalid UTF-8 scrubbed, control characters
+     * removed, whitespace runs collapsed to one space, trimmed. null when the
+     * value is not a scalar (or null, which reads as '').
+     */
+    private static function line($v): ?string
+    {
+        if ($v === null) {
+            return '';
+        }
+        if (!is_scalar($v) || is_bool($v)) {
+            return null;
+        }
+        $s = mb_scrub((string) $v, 'UTF-8');
+        $s = (string) preg_replace('/(?![\t\n\r\f\v])\p{Cc}/u', '', $s);
+        return trim((string) preg_replace('/\s+/u', ' ', $s));
+    }
+
+    /** Multi-line member text: line breaks kept (as \n, at most one blank line), other control characters removed, trimmed. */
+    private static function para($v): ?string
+    {
+        if ($v === null) {
+            return '';
+        }
+        if (!is_scalar($v) || is_bool($v)) {
+            return null;
+        }
+        $s = mb_scrub((string) $v, 'UTF-8');
+        $s = str_replace(["\r\n", "\r"], "\n", $s);
+        $s = str_replace("\t", ' ', $s);
+        $s = (string) preg_replace('/(?!\n)\p{Cc}/u', '', $s);
+        $s = (string) preg_replace("/\n{3,}/", "\n\n", $s);
+        return trim($s);
+    }
+
+    /** A list of single lines with blanks dropped; null when the value is not a list of scalars. */
+    private static function lines($v): ?array
+    {
+        if ($v === null) {
+            return [];
+        }
+        if (!is_array($v)) {
+            return null;
+        }
+        $out = [];
+        foreach ($v as $item) {
+            $s = self::line($item);
+            if ($s === null) {
+                return null;
+            }
+            if ($s !== '') {
+                $out[] = $s;
+            }
+        }
+        return $out;
+    }
+
+    /** Rows with a 'text' (a bare string is a row with that text), blanks dropped: [{text, raw}]; null on a bad shape. */
+    private static function textItems($v): ?array
+    {
+        if ($v === null) {
+            return [];
+        }
+        if (!is_array($v)) {
+            return null;
+        }
+        $out = [];
+        foreach ($v as $item) {
+            $item = is_string($item) ? ['text' => $item] : $item;
+            if (!is_array($item)) {
+                return null;
+            }
+            $text = self::line($item['text'] ?? '');
+            if ($text === null) {
+                return null;
+            }
+            if ($text !== '') {
+                $out[] = ['text' => $text, 'raw' => $item];
+            }
+        }
+        return $out;
+    }
+
+    /** A checkbox-ish value: null = $default; true, 1, '1', 'true', 'on' = true; anything else false. */
+    private static function boolIn($v, bool $default): bool
+    {
+        if ($v === null) {
+            return $default;
+        }
+        return $v === true || $v === 1 || $v === '1' || $v === 'true' || $v === 'on';
     }
 
     // =======================================================================
