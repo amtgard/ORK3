@@ -8,7 +8,7 @@
  * (Size, Layout, Photo, Shield, Look, Font, Banner color, Border, Alt text and,
  * for kingdoms and parks, "Make a post for…", each opening in place, one at a
  * time) with Download, Download all sizes and Share (then Share now) pinned at
- * its foot. Under 960px the filmstrip folds into a row above
+ * its foot. At 900px and under the filmstrip folds into a row above
  * the canvas; on a phone the sidebar becomes a bottom sheet. imp-studio.js
  * draws everything; this template is the frame and the tool panels.
  *
@@ -79,13 +79,13 @@ $impConfig = [
 
             <div class="imp-canvas-area" id="imp-canvas-area">
                 <div class="imp-canvas-box" id="imp-canvas-box" hidden>
-                    <canvas id="imp-canvas" tabindex="0" role="img" aria-label="Post preview"
+                    <canvas id="imp-canvas" tabindex="0" role="application" aria-roledescription="post editor" aria-label="Post preview"
                             aria-describedby="imp-canvas-hint"></canvas>
                     <div class="imp-title-edit" id="imp-title-edit" contenteditable="true" role="textbox"
                          aria-label="Banner title" spellcheck="true" hidden></div>
                     <div class="imp-canvas-busy" id="imp-canvas-busy" hidden><i class="fas fa-spinner" aria-hidden="true"></i></div>
                 </div>
-                <p class="imp-canvas-hint" id="imp-canvas-hint" hidden>Drag to move the photo, scroll or pinch to zoom. Tap the title to change it, or the shield to move it to the other side.</p>
+                <p class="imp-canvas-hint" id="imp-canvas-hint" hidden>Drag to move the photo, scroll or pinch to zoom. Tap the title to change it, or the shield to move it to the other side. With the preview selected, the arrow keys move the photo (Shift for bigger steps), + and &minus; zoom, and Enter edits the title.</p>
                 <div class="imp-empty" id="imp-stage-empty">
                     <i class="fas fa-image" aria-hidden="true"></i>
                     <p>Pick a photo from the strip to start your post.</p>
@@ -98,6 +98,7 @@ $impConfig = [
             </div>
 
             <section class="imp-caption" id="imp-caption" aria-labelledby="imp-caption-h" hidden>
+                <div class="imp-msg imp-msg-ok" id="imp-export-ok" hidden></div>
                 <div id="imp-caption-credit">
                     <h2 id="imp-caption-h" class="imp-caption-h">Caption for your post</h2>
                     <p class="imp-hint">Paste it with the image so the photographer is credited.</p>
@@ -159,7 +160,7 @@ $impConfig = [
                                 <input type="text" class="imp-input" id="imp-f-subtitle" maxlength="100" autocomplete="off">
                             </div>
                             <div class="imp-field" data-field="date">
-                                <label for="imp-f-date">Date</label>
+                                <label for="imp-f-date" id="imp-f-date-l">Date</label>
                                 <input type="date" class="imp-input" id="imp-f-date">
                             </div>
                             <div class="imp-field" data-field="place">
@@ -432,12 +433,17 @@ $impConfig = [
                 <p class="imp-export-hint" id="imp-dl-all-hint"></p>
                 <button type="button" class="imp-btn imp-btn-secondary" id="imp-share" hidden><i class="fas fa-share-nodes" aria-hidden="true"></i><span>Share</span></button>
                 <button type="button" class="imp-btn imp-btn-primary" id="imp-share-now" hidden><i class="fas fa-paper-plane" aria-hidden="true"></i><span>Share now</span></button>
+                <button type="button" class="imp-btn imp-btn-secondary imp-copy-caption" id="imp-copy-caption" hidden><i class="fas fa-copy" aria-hidden="true"></i><span>Copy caption</span></button>
+                <p class="imp-export-note" id="imp-profile-note" hidden></p>
             </div>
         </aside>
     </div>
 </div><?php /* .imp-root, opened in Imp_header.tpl */ ?>
 
 <script>window.ImpConfig = <?= json_encode($impConfig, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE) ?>;</script>
+<?php /* The house date picker (Flatpickr, altInput) for the Date field; same CDN pair as the other revised-frontend pages. */ ?>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
 <script src="<?= $impJs('revised.js') ?>"></script>
 <script src="<?= $impJs('imp/imp-core.js') ?>"></script>
 <script src="<?= $impJs('imp/imp-api.js') ?>"></script>

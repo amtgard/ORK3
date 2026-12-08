@@ -375,7 +375,7 @@ test('fitBox: steps down to fit the height, then keeps the lines that fit', () =
 test('X header: panels keep their proportions of the full canvas; only text and the badge clear the avatar', () => {
   assert.deepEqual(C.contentBox('x_header'), { x: 0, y: 0, w: 1500, h: 500 });
   const A = C.avoidRect('x_header');
-  assert.deepEqual(A, { x: 0, y: 350, w: 330, h: 150 });
+  assert.deepEqual(A, { x: 0, y: 350, w: 330, h: 150, kind: 'avatar' });
   for (const side of ['left', 'right']) {
     const o = { title: 'Ditch Battle', subtitle: 'Saturday muster', credit: 'Photo: Jenna', side, badge: { w: 100, h: 100 }, wordmark: WORDMARKS[2] };
     const sp = C.frameLayout('x_header', 'side_panel', o, narrow);

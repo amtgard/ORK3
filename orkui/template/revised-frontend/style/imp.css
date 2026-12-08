@@ -1419,7 +1419,7 @@ html[data-theme] #theme_container .imp-root a.imp-member-link { font-weight: 600
 /* ── Post studio ──────────────────────────────────────────────
    Three columns: filmstrip | canvas | editing sidebar. The canvas takes
    the centre; the sidebar is sticky, its tools open in place (one at a
-   time) and the exports are pinned at its foot. Under 960px the
+   time) and the exports are pinned at its foot. At 900px and under the
    filmstrip becomes a row above the canvas; on a phone the sidebar is a
    bottom sheet and its panels open above it. The canvas itself is the
    editor: imp-studio.js draws the photo, banner, badge and text on it. */
@@ -1690,6 +1690,20 @@ html[data-theme="dark"] .imp-size-opt input:checked ~ .imp-size-thumb .imp-size-
 .imp-more-caret.is-shown { display: flex; }
 .imp-more-caret:hover { color: var(--ork-text); }
 .imp-export-hint { margin: -2px 0 2px; font-size: 12px; line-height: 1.4; text-align: center !important; color: var(--ork-text-muted); }
+/* Profile picture with a required credit: the bio/post reminder. */
+.imp-root .imp-export-note {
+    box-sizing: border-box;
+    min-width: 0;
+    margin: 0;
+    padding: 6px 8px;
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--ork-alert-warning-text);
+    background: var(--ork-alert-warning-bg);
+    border: 1px solid var(--ork-alert-warning-border);
+    border-radius: 6px;
+}
+.imp-root .imp-export-note[hidden] { display: none; }
 .imp-font-sample { font-size: 16px; line-height: 1.25; color: var(--ork-text); }
 
 /* Layout picker: a grid of mini diagrams (photo outline, colour fill, shield). */
@@ -1850,6 +1864,12 @@ html[data-theme="dark"] .imp-layout-icon { color: var(--imp-focus); }
 }
 .imp-root .imp-caption-h { margin: 0 0 2px; font-size: 14px; font-weight: 700; }
 .imp-caption .imp-hint { margin: 0 0 8px; }
+/* After an export the page scrolls the caption into view: clear of the
+   phone's bottom sheet, which --imp-sheet-h measures. */
+.imp-caption { scroll-margin: 12px 0 calc(var(--imp-sheet-h, 0px) + 12px); }
+.imp-caption > .imp-msg-ok { margin: 0 0 12px; }
+/* An export is running: the photo can't change under it. */
+.imp-strip-list.is-held .imp-strip-item { opacity: 0.55; cursor: progress; }
 .imp-caption-row { display: flex; gap: 8px; }
 .imp-caption-row .imp-input { flex: 1 1 auto; min-width: 0; }
 
@@ -1993,8 +2013,9 @@ html[data-theme="dark"] .imp-sw[aria-pressed="true"] { box-shadow: 0 0 0 2px var
 }
 
 /* Medium: three columns don't fit, so the filmstrip folds into a row above
-   the canvas and the sidebar keeps the right-hand column. */
-@media (max-width: 959px) {
+   the canvas and the sidebar keeps the right-hand column (the house 900px
+   breakpoint, as the library page and the .rp-* shell). */
+@media (max-width: 900px) {
     .imp-studio {
         grid-template-columns: minmax(0, 1fr) 272px;
         grid-template-areas: "strip side" "stage side";
@@ -2019,17 +2040,8 @@ html[data-theme="dark"] .imp-sw[aria-pressed="true"] { box-shadow: 0 0 0 2px var
         gap: 10px;
         padding-bottom: calc(var(--imp-sheet-h, 120px) + 12px);
     }
-    .imp-strip { position: static; max-height: none; padding: 8px; }
+    /* The filmstrip row comes from the 900px block (it applies here too). */
     .imp-strip-search .imp-input { min-height: 44px; }
-    .imp-strip-list {
-        grid-template-columns: none;
-        grid-auto-flow: column;
-        grid-auto-columns: 78px;
-        overflow-x: auto;
-        overflow-y: hidden;
-    }
-    .imp-strip-list > div { min-width: 0; }
-    .imp-strip-item { width: 78px; }
 
     .imp-canvas-area { padding: 0; background: none; border: 0; }
     .imp-canvas-hint { padding: 0 8px; }
@@ -2088,8 +2100,14 @@ html[data-theme="dark"] .imp-sw[aria-pressed="true"] { box-shadow: 0 0 0 2px var
     .imp-tool-val,
     .imp-tool-long { display: none; }
     .imp-tool-short { display: inline; }
-    .imp-exports { flex-direction: row; flex-wrap: nowrap; padding: 0; border-top: 0; }
+    .imp-exports { flex-direction: row; flex-wrap: wrap; padding: 0; border-top: 0; }
     .imp-exports .imp-btn { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 7px 8px; }
+    /* After an export: Copy caption gets its own row, always in reach. */
+    .imp-exports .imp-copy-caption,
+    .imp-exports .imp-export-note { flex: 1 0 100%; }
+    /* An open section: room below the canvas so it can scroll to the top
+       above the sheet (imp-studio.js sizes the canvas to fit). */
+    .imp-studio.has-sheet-open { padding-bottom: calc(var(--imp-sheet-h, 120px) + 100vh); }
 
     .imp-pop {
         position: fixed;
@@ -2103,7 +2121,7 @@ html[data-theme="dark"] .imp-sw[aria-pressed="true"] { box-shadow: 0 0 0 2px var
         bottom: var(--imp-sheet-h, 120px);
         width: auto;
         max-width: none;
-        max-height: 55vh;
+        max-height: 45vh;
         overflow-y: auto;
         border-width: 1px 0 0;
         border-radius: 12px 12px 0 0;

@@ -15,23 +15,28 @@
 
     // Output sizes, in display order. group: 'posts' | 'covers' | 'profile'.
     // safe: the centred area every device shows (preview guide only; the frame
-    // is laid out inside it). avoid: the rect (fractions of the canvas) the
-    // platform's own profile picture covers (X header: bottom-left); no text
-    // or badge goes there, while bands and panels keep their full-canvas shape. circle: the platform crops to a circle (preview
-    // guide only; the frame is laid out inside the circle's inscribed square).
-    // frame: the size's own default frame, when it is not the studio's.
+    // is laid out inside it): YouTube's TV-to-phone safe area, and the
+    // Facebook covers' centre (a phone crops about 265 px off each side).
+    // avoid: the rect (fractions of the canvas) the platform draws over:
+    // kind 'avatar' is the page's own profile picture (X and LinkedIn:
+    // bottom-left), kind 'rail' the Story/Reels action buttons (right edge,
+    // lower half). No text or badge goes there, while bands and panels keep
+    // their full-canvas shape. circle: the platform crops to a circle
+    // (preview guide only; the frame is laid out inside the circle's
+    // inscribed square). frame: the size's own default frame, when it is not
+    // the studio's.
     var SIZES = {
         ig_square: { w: 1080, h: 1080, label: 'Instagram square', group: 'posts' },
         ig_portrait: { w: 1080, h: 1350, label: 'Instagram portrait', group: 'posts' },
-        story: { w: 1080, h: 1920, label: 'Story / Reel', group: 'posts' },
+        story: { w: 1080, h: 1920, label: 'Story / Reel', group: 'posts', avoid: { x: 0.85, y: 0.45, w: 0.15, h: 0.55, kind: 'rail' } },
         landscape: { w: 1200, h: 630, label: 'Facebook / X landscape', group: 'posts' },
         ig_landscape: { w: 1080, h: 566, label: 'Instagram landscape', group: 'posts' },
         pinterest: { w: 1000, h: 1500, label: 'Pinterest pin', group: 'posts' },
-        fb_cover: { w: 1640, h: 624, label: 'Facebook page cover', group: 'covers' },
+        fb_cover: { w: 1640, h: 624, label: 'Facebook page cover', group: 'covers', safe: { w: 1110, h: 624 } },
         fb_event: { w: 1920, h: 1005, label: 'Facebook event cover', group: 'covers' },
-        fb_group: { w: 1640, h: 856, label: 'Facebook group cover', group: 'covers' },
-        x_header: { w: 1500, h: 500, label: 'X / Twitter header', group: 'covers', avoid: { x: 0, y: 0.7, w: 0.22, h: 0.3 } },
-        linkedin_banner: { w: 1584, h: 396, label: 'LinkedIn banner', group: 'covers' },
+        fb_group: { w: 1640, h: 856, label: 'Facebook group cover', group: 'covers', safe: { w: 1110, h: 856 } },
+        x_header: { w: 1500, h: 500, label: 'X / Twitter header', group: 'covers', avoid: { x: 0, y: 0.7, w: 0.22, h: 0.3, kind: 'avatar' } },
+        linkedin_banner: { w: 1584, h: 396, label: 'LinkedIn banner', group: 'covers', avoid: { x: 0, y: 0.45, w: 0.25, h: 0.55, kind: 'avatar' } },
         yt_banner: { w: 2560, h: 1440, label: 'YouTube channel banner', group: 'covers', safe: { w: 1546, h: 423 } },
         discord_banner: { w: 960, h: 540, label: 'Discord server banner', group: 'covers' },
         profile: { w: 1080, h: 1080, label: 'Profile picture', group: 'profile', circle: true, frame: 'none' }
@@ -54,11 +59,33 @@
         return { x: 0, y: 0, w: z.w, h: z.h };
     }
 
-    // The canvas rect a platform covers with its own profile picture, or null.
+    // The canvas rect a platform draws over (its profile picture, or the
+    // Story's action rail), or null. {x, y, w, h, kind}
     function avoidRect(sizeKey) {
         var z = SIZES[sizeKey];
         if (!z || !z.avoid) return null;
-        return { x: Math.round(z.avoid.x * z.w), y: Math.round(z.avoid.y * z.h), w: Math.round(z.avoid.w * z.w), h: Math.round(z.avoid.h * z.h) };
+        return {
+            x: Math.round(z.avoid.x * z.w), y: Math.round(z.avoid.y * z.h),
+            w: Math.round(z.avoid.w * z.w), h: Math.round(z.avoid.h * z.h), kind: z.avoid.kind || 'avatar'
+        };
+    }
+
+    function rectsOverlap(a, b) { return !!a && !!b && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h; }
+
+    // The largest part of R clear of A (with a gap g): R cut above A, or to
+    // the left or the right of it, whichever keeps the most area. R when they
+    // don't meet; null when nothing is left.
+    function clearOf(R, A, g) {
+        if (!rectsOverlap(R, A)) return R;
+        g = g || 0;
+        var cands = [
+            { x: R.x, y: R.y, w: R.w, h: A.y - g - R.y },                          // above
+            { x: R.x, y: R.y, w: A.x - g - R.x, h: R.h },                          // to its left
+            { x: A.x + A.w + g, y: R.y, w: R.x + R.w - (A.x + A.w + g), h: R.h }  // to its right
+        ].filter(function (c) { return c.w > 0 && c.h > 0; });
+        if (!cands.length) return null;
+        cands.sort(function (a, b) { return b.w * b.h - a.w * a.h; });
+        return cands[0];
     }
 
     var ELLIPSIS = '…';
@@ -250,7 +277,33 @@
 
     // ---- text ----
 
-    // Greedy word wrap; a word wider than maxW is hard-broken by characters.
+    // A string's user-perceived characters (grapheme clusters): an emoji, a
+    // flag or a letter with its combining marks is one. Every break, clamp
+    // and glyph-by-glyph draw goes by these, never by UTF-16 code units, so
+    // no line ever ends in half a surrogate pair. Intl.Segmenter where the
+    // engine has it; else code points (Array.from keeps pairs whole).
+    var segmenter = null;
+    try {
+        if (typeof Intl === 'object' && Intl.Segmenter) segmenter = new Intl.Segmenter('und', { granularity: 'grapheme' });
+    } catch (e) { segmenter = null; }
+    function graphemes(text) {
+        var s = String(text == null ? '' : text);
+        if (!s) return [];
+        if (segmenter) {
+            var out = [];
+            var it = segmenter.segment(s)[Symbol.iterator]();
+            for (var r = it.next(); !r.done; r = it.next()) out.push(r.value.segment);
+            return out;
+        }
+        return Array.from(s);
+    }
+    // The first n graphemes of a string (a length clamp that never splits one).
+    function clampText(text, n) {
+        var g = graphemes(text);
+        return g.length > n ? g.slice(0, n).join('') : String(text == null ? '' : text);
+    }
+
+    // Greedy word wrap; a word wider than maxW is hard-broken between graphemes.
     function wrapWords(measure, words, maxW, px) {
         var lines = [];
         var line = '';
@@ -260,11 +313,15 @@
             if (measure(cand, px) <= maxW) { line = cand; continue; }
             if (line) lines.push(line);
             line = '';
-            while (measure(w, px) > maxW && w.length > 1) {
-                var n = 1;
-                while (n < w.length && measure(w.slice(0, n + 1), px) <= maxW) n++;
-                lines.push(w.slice(0, n));
-                w = w.slice(n);
+            if (measure(w, px) > maxW) {
+                var g = graphemes(w);
+                while (g.length > 1 && measure(g.join(''), px) > maxW) {
+                    var n = 1;
+                    while (n < g.length && measure(g.slice(0, n + 1).join(''), px) <= maxW) n++;
+                    lines.push(g.slice(0, n).join(''));
+                    g = g.slice(n);
+                }
+                w = g.join('');
             }
             line = w;
         }
@@ -273,10 +330,9 @@
     }
 
     function ellipsize(measure, text, maxW, px) {
-        var s = text;
-        while (s && measure(s + ELLIPSIS, px) > maxW) s = s.slice(0, -1);
-        s = s.replace(/\s+$/, '');
-        return s + ELLIPSIS;
+        var g = graphemes(text);
+        while (g.length && measure(g.join('') + ELLIPSIS, px) > maxW) g.pop();
+        return g.join('').replace(/\s+$/, '') + ELLIPSIS;
     }
 
     // Steps the size down 2px at a time (ending exactly at minPx) until the text
@@ -332,6 +388,7 @@
     var SHIELD_K = { S: 0.8, M: 1, L: 1.22 };
     var BREAK_K = { S: 1.6, M: 1.7, L: 1.8 };  // breaking out: x band height
     var TITLE_LEAD = 1.4;     // the title is always at least 1.4x any group-name text
+    var CREDIT_FLOOR = 26;    // the credit's smallest size at s = 1 (2.4% of 1080)
 
     // Legibility floors at 1080 (scaled by s): any text 16, tracked caps 20,
     // a band's kicker rank 22 and name 30; lockup names 22.
@@ -722,9 +779,11 @@
         var tScale = opts.titleScale > 0 ? opts.titleScale : 1;
         var cScale = opts.creditScale > 0 ? opts.creditScale : 1;
         // Posts scale from the width (up to 1.6x the height, so a landscape post
-        // reads on a phone); wide covers (2.2:1 and wider) from their height.
+        // reads on a phone); wide covers (2.2:1 and wider, as a box or as the
+        // whole canvas: a Facebook page cover's centre is a narrower box of a
+        // wide cover) from their height.
         var ratio = box.w / box.h;
-        var wide = ratio >= 2.2;
+        var wide = ratio >= 2.2 || W / H >= 2.2;
         var s = Math.min(box.w, box.h * (size.group !== 'covers' ? 1.6 : (wide ? 2.1 : 1.25))) / 1080;
         var short = Math.min(box.w, box.h);
         var story = sizeKey === 'story';
@@ -735,8 +794,9 @@
             credit: mCredit,
             name: function (t, px) { return measure(t, px, 'name'); },
             sub: function (t, px) { return measure(t, px, 'sub'); },
-            rank: function (t, px) { return measure(t, px, 'rank') + (t.length > 1 ? RANK_TRACK * px * (t.length - 1) : 0); },
-            capsName: function (t, px) { return measure(t, px, 'capsname') + (t.length > 1 ? RANK_TRACK * px * (t.length - 1) : 0); }
+            // Tracking is added between graphemes, as drawn (one gap fewer than glyphs).
+            rank: function (t, px) { var n = graphemes(t).length; return measure(t, px, 'rank') + (n > 1 ? RANK_TRACK * px * (n - 1) : 0); },
+            capsName: function (t, px) { var n = graphemes(t).length; return measure(t, px, 'capsname') + (n > 1 ? RANK_TRACK * px * (n - 1) : 0); }
         };
         var m = 0.05 * short;
         // The border: half a grid margin in. Content keeps clear of its inner edge.
@@ -775,11 +835,17 @@
             reserveTop: story ? 0.1 * box.h : 0,
             reserveBottom: story ? 0.2 * box.h : 0
         };
-        var creditMinPx = Math.round(16 * s * cScale);
+        // The credit's floor: 2.4% of the 1080 grid (26 px on a square post,
+        // about 9 CSS px at phone-feed width), raised for small-x-height faces.
+        var creditMinPx = Math.round(CREDIT_FLOOR * s * cScale);
+        // Only when a long credit in a large face can't fit the layout at that
+        // floor does it go down to the old hard floor (16 at 1080): never dropped.
+        var creditHardPx = Math.min(creditMinPx, Math.round(16 * s * cScale));
+        o.creditMin = creditMinPx;
         o.creditFit = function (maxW, start) {
             if (!o.credit) return null;
-            var st = Math.max(creditMinPx, Math.round((start || 22) * s * cScale));
-            return fitCredit(mCredit, o.credit, maxW, st, creditMinPx);
+            var st = Math.max(o.creditMin, Math.round((start || 28) * s * cScale));
+            return fitCredit(mCredit, o.credit, maxW, st, o.creditMin);
         };
         o.geoBox = box;
         function build(lbox) {
@@ -788,7 +854,7 @@
                 photo: { x: 0, y: 0, w: W, h: H }, blur: false, fills: [], border: border,
                 banner: null, title: null, credit: null, badge: null, tile: null,
                 texts: [], rules: [], wordmark: null,
-                creditMinPx: creditMinPx, floors: floors(s), cut: false, retryC: false
+                creditMinPx: o.creditMin, floors: floors(s), cut: false, retryC: false
             };
             if (LAYOUT_BY_KEY[layout].band) bandLayout(L, o);
             else if (layout === 'side_panel') panelLayout(L, o, false);
@@ -799,18 +865,49 @@
             else markLayout(L, o);
             return L;
         }
-        var L = build(box);
         // A group name too long for the wide band's lockup: the kicker instead.
-        if (L.retryC) { o.forceC = true; L = build(box); }
-        // Something under the platform's profile picture: lay the text and badge
-        // out right of it (bands and panels keep their full-canvas proportions).
+        function buildFor(b) {
+            var R = build(b);
+            if (R.retryC && !o.forceC) { o.forceC = true; R = build(b); }
+            return R;
+        }
+        // Something under what the platform draws over the post (its profile
+        // picture, the Story's action rail): lay the text and badge out in
+        // the largest part of the box clear of it (bands and panels keep
+        // their full-canvas proportions).
         var A = avoidRect(sizeKey);
-        var hitsA = function (R) { return R && R.x < A.x + A.w && A.x < R.x + R.w && R.y < A.y + A.h && A.y < R.y + R.h; };
-        if (A && (hitsA(L.badge) || L.texts.some(function (t) { return hitsA(t.box); }))) {
-            o.avoid = A;
-            var ax = A.x + A.w;
-            L = build({ x: Math.max(box.x, ax), y: box.y, w: box.x + box.w - Math.max(box.x, ax), h: box.h });
-            if (L.retryC && !o.forceC) { o.forceC = true; L = build(L.box); }
+        function place() {
+            var R = buildFor(box);
+            if (A && (rectsOverlap(R.badge, A) || R.texts.some(function (t) { return rectsOverlap(t.box, A); }))) {
+                o.avoid = A;
+                var cb = clearOf(box, A, 0);
+                if (cb) R = buildFor(cb);
+            }
+            return R;
+        }
+        var L = place();
+        // The credit comes before the group name: when a long credit in a
+        // large face can't fit beside or under it, the name goes.
+        if (L.credit && o.wordmark && !creditInside(L, bi, box, A)) {
+            o.wordmark = null;
+            o.forceC = false;
+            o.avoid = null;
+            L = place();
+        }
+        // Still too big: the credit may go down to the hard floor.
+        if (L.credit && o.creditMin > creditHardPx && !creditInside(L, bi, box, A)) {
+            o.creditMin = creditHardPx;
+            o.forceC = false;
+            o.avoid = null;
+            L = place();
+        }
+        // Still no room beside what the platform draws over the post (a side
+        // panel under a LinkedIn avatar): the other side.
+        if (L.credit && A && !creditInside(L, bi, box, A)) {
+            side = o.side = side === 'left' ? 'right' : 'left';
+            o.forceC = false;
+            o.avoid = null;
+            L = place();
         }
 
         // With a border, bands and panels stop at its inner edge (as in the
@@ -828,6 +925,24 @@
     }
 
     function addText(L, b) { if (b && b.lines.length) L.texts.push(b); return b; }
+
+    // Is the credit inside the content box B (and the border's inner edge,
+    // the band when there is one, and the fill it is set on), clear of what
+    // the platform draws over the post (A), the badge and every other text?
+    function within(b, x0, y0, x1, y1) { var e = 1e-6; return b.x >= x0 - e && b.y >= y0 - e && b.x + b.w <= x1 + e && b.y + b.h <= y1 + e; }
+    function creditInside(L, bi, B, A) {
+        var b = L.credit.box;
+        if (rectsOverlap(b, A)) return false;
+        var x0 = B.x, y0 = B.y, x1 = B.x + B.w, y1 = B.y + B.h;
+        if (L.border && !L.border.circle) {
+            x0 = Math.max(x0, bi); y0 = Math.max(y0, bi); x1 = Math.min(x1, L.W - bi); y1 = Math.min(y1, L.H - bi);
+        }
+        if (L.banner) { y0 = Math.max(y0, L.banner.y0); y1 = Math.min(y1, L.banner.y1); }
+        if (!within(b, x0, y0, x1, y1)) return false;
+        // Clear of the badge and every other text.
+        if (rectsOverlap(b, L.badge) || L.texts.some(function (t) { return t !== L.credit && t.lines.length && rectsOverlap(b, t.box); })) return false;
+        return L.credit.ink !== 'fill' || L.fills.some(function (f) { return f.kind !== 'tint' && within(b, f.x, f.y, f.x + f.w, f.y + f.h); });
+    }
 
     // ---- band layouts: lower third, top banner, event card ----
     // The group name: on wide sizes (1.5:1 and wider) a horizontal lockup (A)
@@ -1037,8 +1152,9 @@
             x: panel.x + m, y: panel.y + m + (across ? o.reserveTop : 0),
             w: panel.w - 2 * m, h: panel.h - 2 * m - o.reserveBottom - (across ? o.reserveTop : 0)
         };
-        // The panel's text stops above the profile picture when it shares its columns.
-        if (o.avoid && R.x < o.avoid.x + o.avoid.w && o.avoid.x < R.x + R.w) R.h = Math.min(R.h, o.avoid.y - m - R.y);
+        // The panel's text keeps clear of what the platform draws over it
+        // (stopping above a profile picture, or short of the Story's rail).
+        if (o.avoid) R = clearOf(R, o.avoid, m) || { x: R.x, y: R.y, w: R.w, h: 0 };
         var short = Math.min(box.w, box.h);
         stack(L, o, R, {
             align: split ? 'center' : 'left',
@@ -1330,8 +1446,8 @@
             // The credit takes the corner away from the badge and only the width beside it.
             var corner = wm ? (o.side === 'left' ? 'right' : 'left') : 'right';
             var room = box.w - 2 * m - (g ? g.w + 24 * s : 0);
-            var start = Math.round((wm ? 26 : 22) * s * o.cScale);
-            var f = fitCredit(ms.credit, o.credit, room, start, Math.min(start, L.creditMinPx));
+            var start = Math.max(L.creditMinPx, Math.round((wm ? 30 : 26) * s * o.cScale));
+            var f = fitCredit(ms.credit, o.credit, room, start, L.creditMinPx);
             var h = blockH(f.lines.length, f.px, 1.2);
             var ax = corner === 'right' ? box.x + box.w - m : box.x + m;
             L.credit = addText(L, textBlock(ms.credit, f, f.px * 1.2, corner, ax, Math.max(box.y, bottom - h), 'credit', 'photo'));
@@ -1958,6 +2074,8 @@
         SIZE_GROUPS: SIZE_GROUPS,
         contentBox: contentBox,
         avoidRect: avoidRect,
+        clearOf: clearOf,
+        CREDIT_FLOOR: CREDIT_FLOOR,
         initialCrop: initialCrop,
         panCrop: panCrop,
         zoomCrop: zoomCrop,
@@ -1996,6 +2114,8 @@
         altText: altText,
         fitText: fitText,
         fitBox: fitBox,
+        graphemes: graphemes,
+        clampText: clampText,
         LAYOUTS: LAYOUTS,
         frameLayout: frameLayout,
         regionCrop: regionCrop,

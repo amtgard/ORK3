@@ -65,8 +65,8 @@ test('frameLayout: a 120-character credit stays on the canvas and clear of the b
 test('frameLayout: a short credit stays on one line at its start size; a long one shrinks before it wraps', () => {
   const short = C.frameLayout('ig_square', 'banner_left', { title: 'Ditch Battle', credit: 'Photo: Sparrow', side: 'left', badge: { w: 100, h: 100 } }, measure);
   assert.equal(short.credit.lines.length, 1);
-  // 70 characters: too wide at the start size, fits one line a little smaller.
-  const mid = C.frameLayout('ig_square', 'banner_left', { title: 'Ditch Battle', credit: CREDIT.slice(0, 70), side: 'left', badge: { w: 100, h: 100 } }, measure);
+  // 54 characters: too wide at the start size, fits one line a little smaller.
+  const mid = C.frameLayout('ig_square', 'banner_left', { title: 'Ditch Battle', credit: CREDIT.slice(0, 54), side: 'left', badge: { w: 100, h: 100 } }, measure);
   assert.ok(mid.credit.px < short.credit.px, 'shrinks');
   assert.equal(mid.credit.lines.length, 1, 'before it wraps');
   // 127 characters: would need to go under the floor on one line, so it wraps instead.

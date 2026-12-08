@@ -25,6 +25,12 @@
 
     var NAVY = '#14285a';
     var GONE = 'This photo is no longer available.';
+    var TOO_LARGE = "This photo is too large to make on this device. Try again in a desktop browser.";
+    var SWITCHED = 'The photo changed while the image was being made, so nothing was saved. Choose it again.';
+    // The master is decoded no larger than this on its long edge (about 24 MP
+    // of RGBA at 6000 x 4000, never the full 50 MP original), which is far
+    // more than the largest export (2560 px) needs.
+    var MASTER_EDGE = 6000;
     var CREDIT_TIP = "This photo's release requires credit on every post";
     var JPEG_Q = 0.92;
     var SIZE_KEYS = Object.keys(Core.SIZES);
@@ -156,7 +162,9 @@
         altAuto: $('imp-alt-auto'),
         captionCredit: $('imp-caption-credit'),
         captionAlt: $('imp-caption-alt'),
-        captionAltCopy: $('imp-caption-alt-copy')
+        captionAltCopy: $('imp-caption-alt-copy'),
+        copyCaption: $('imp-copy-caption'),
+        profileNote: $('imp-profile-note')
     };
     var ctx = canvas.getContext('2d');
 
@@ -169,11 +177,11 @@
         photo: null,           // {PhotoId, Title, Credit, CreditRequired, FocalX, FocalY, Width, Height, Status}
         display: null,         // HTMLImageElement (display rendition)
         looked: null,          // canvas: display with the look applied (preview source)
-        master: null,          // ImageBitmap|HTMLImageElement, loaded on the first export
+        master: null,          // ImageBitmap|HTMLImageElement, loaded on the first export (bounded, see MASTER_EDGE)
         masterFor: 0,          // photo id the master belongs to
         badge: null,           // {img, opaque, flat, palette}
         editing: false,
-        busy: false,
+        busy: {},              // reason ('photo' | 'font' | 'export') -> count; one reason can't clear another
         lastLayout: null,      // the last frameLayout result drawn in the preview
         doc: newDoc()
     };
@@ -590,9 +598,11 @@
     // glyph exactly as drawText sets it (ImpCore adds the tracking).
     function roleWeight(f, role) { return role === 'credit' || role === 'sub' ? creditWeight(f) : null; }
     function rankCss(px) { return '700 ' + px + 'px "Open Sans", Helvetica, Arial, sans-serif'; }
+    // Tracked caps are set grapheme by grapheme (an emoji or an accented
+    // letter is one glyph, never two halves), measured exactly as drawn.
     function glyphsWidth(c, text) {
-        var w = 0;
-        for (var i = 0; i < text.length; i++) w += c.measureText(text.charAt(i)).width;
+        var w = 0, g = Core.graphemes(text);
+        for (var i = 0; i < g.length; i++) w += c.measureText(g[i]).width;
         return w;
     }
     function measureWith(c) {
@@ -863,13 +873,13 @@
             c.textAlign = 'left';
             var tr = b.track * b.px;
             for (i = 0; i < lines.length; i++) {
-                var t = lines[i];
-                var w = glyphsWidth(c, t) + tr * Math.max(0, t.length - 1);
+                var g = Core.graphemes(lines[i]);
+                var w = glyphsWidth(c, lines[i]) + tr * Math.max(0, g.length - 1);
                 var x = b.align === 'right' ? b.x - w : (b.align === 'center' ? b.x - w / 2 : b.x);
                 y = b.top + b.px * 0.92 + i * b.lineH;
-                for (var j = 0; j < t.length; j++) {
-                    c.fillText(t.charAt(j), x, y);
-                    x += c.measureText(t.charAt(j)).width + tr;
+                for (var j = 0; j < g.length; j++) {
+                    c.fillText(g[j], x, y);
+                    x += c.measureText(g[j]).width + tr;
                 }
             }
         } else {
@@ -1084,7 +1094,8 @@
     }
 
     // Preview-only guides, drawn after the frame and never in an export: the
-    // YouTube safe area, the X header's profile picture, and the circle a
+    // safe area (YouTube, the Facebook covers' phone crop), the X and
+    // LinkedIn profile picture, the Story's action rail, and the circle a
     // profile picture is cropped to.
     function drawGuides(c, key, k) {
         var z = Core.SIZES[key];
@@ -1104,12 +1115,14 @@
         }
         var A = Core.avoidRect(key);
         if (A) {
-            // X shows the profile picture over the header's bottom-left
-            // (ImpCore.avoidRect keeps text and the badge out of it).
+            // ImpCore.avoidRect keeps text and the badge out of it. X and
+            // LinkedIn show the profile picture over the bottom-left; a Story
+            // its action buttons down the right.
             var ar = Math.min(A.w, A.h * 2) / 2;
             c.save();
             c.beginPath();
-            c.arc(A.x + A.w / 2, A.y + A.h, ar, 0, Math.PI * 2);
+            if (A.kind === 'rail') c.rect(A.x, A.y, A.w, A.h);
+            else c.arc(A.x + A.w / 2, A.y + A.h, ar, 0, Math.PI * 2);
             c.fillStyle = 'rgba(0,0,0,0.45)';
             c.fill();
             c.setLineDash([12, 8]);
@@ -1164,7 +1177,7 @@
         // 10% over the first-screen fit: a short scroll shows the rest while the
         // sticky sidebar (edit tools + exports) stays in view beside it.
         var maxH = Math.max(360, Math.min((window.innerHeight - areaTop - below) * 1.1, 1400));
-        if (isSheet()) maxH = Math.max(260, window.innerHeight * 0.62);
+        if (isSheet()) maxH = sheetRoom || Math.max(260, window.innerHeight * 0.62);
         var w = Math.max(160, Math.min(areaW, 1600));
         var h = w * z.h / z.w;
         if (h > maxH) { h = maxH; w = h * z.w / z.h; }
@@ -1405,8 +1418,9 @@
 
     els.edit.addEventListener('input', function () {
         var t = els.edit.textContent.replace(/\s+/g, ' ');
-        if (t.length > 120) {
-            t = t.slice(0, 120);
+        // 120 characters as people count them (an emoji is one, never split).
+        if (Core.graphemes(t).length > 120) {
+            t = Core.clampText(t, 120);
             els.edit.textContent = t;
             // Rewriting the text resets the caret: put it back at the end.
             var r = document.createRange();
@@ -1479,7 +1493,41 @@
         if (p) p.hidden = true;
         if (b) b.setAttribute('aria-expanded', 'false');
         toolRowHint();
+        sheetFit(false);
         if (returnFocus && b) b.focus();
+    }
+
+    // On a phone an open section is a sheet over the lower screen: the canvas
+    // shrinks to the room above it and scrolls to the top, so every change
+    // made in the sheet stays in view. sheetRoom: the CSS px left for it.
+    var sheetRoom = 0;
+    // The bottom of a fixed or sticky page bar over the top of the screen (the
+    // site's phone menu), so the canvas scrolls to just under it.
+    function topCover() {
+        var e = document.elementFromPoint(window.innerWidth / 2, 2);
+        for (; e && e !== document.body; e = e.parentElement) {
+            var pos = getComputedStyle(e).position;
+            if (pos === 'fixed' || pos === 'sticky') return Math.max(0, e.getBoundingClientRect().bottom);
+        }
+        return 0;
+    }
+    function sheetFit(open) {
+        var was = sheetRoom;
+        sheetRoom = 0;
+        els.studio.classList.toggle('has-sheet-open', !!open && isSheet());
+        if (open && isSheet() && S.photo && !els.box.hidden) {
+            var p = pop(openTool);
+            var top = p ? p.getBoundingClientRect().top : window.innerHeight;
+            var cover = topCover();
+            sheetRoom = Math.max(160, top - cover - 12);
+        }
+        if (!S.photo || els.box.hidden || (!was && !sheetRoom)) return;
+        fitCanvas();
+        draw();
+        if (sheetRoom) {
+            var y = els.box.getBoundingClientRect().top - cover - 6;
+            window.scrollBy({ top: y, behavior: reduceMotion() ? 'auto' : 'smooth' });
+        }
     }
 
     function openPop(name) {
@@ -1504,6 +1552,7 @@
         caretUpdates.forEach(function (u) { u(); });
         var first = p.querySelector('input:checked, input, button');
         if (first) first.focus({ preventScroll: true });
+        sheetFit(true);
     }
 
     function isSheet() { return window.matchMedia('(max-width: 700px)').matches; }
@@ -1528,12 +1577,14 @@
         if (!openTool || !isSheet()) return;
         var p = pop(openTool), b = toolBtn(openTool);
         if ((p && p.contains(ev.target)) || (b && b.contains(ev.target))) return;
+        // The date picker's calendar hangs off the body, but belongs to the sheet.
+        if (ev.target.closest && ev.target.closest('.flatpickr-calendar')) return;
         closeAllPops();
     });
 
     function setToolsEnabled(on) {
         tools.forEach(function (name) { var b = toolBtn(name); if (b) b.disabled = !on; });
-        [els.dl, els.dlAll, els.share].forEach(function (b) { if (b) b.disabled = !on || S.busy; });
+        [els.dl, els.dlAll, els.share].forEach(function (b) { if (b) b.disabled = !on || isBusy(); });
         if (els.stageBar) els.stageBar.hidden = !on;
         syncHistoryButtons();
     }
@@ -1557,6 +1608,19 @@
         $('imp-v-swatch').style.background = fillCss();
         syncTinctureWarn();
         syncSwatchPressed();
+        syncProfileNote();
+    }
+
+    // A profile picture shows as a small avatar, where no burned-in credit
+    // can be read. The credit stays on the image (the release asks for it),
+    // and the studio asks for it in the bio or the post too.
+    function syncProfileNote() {
+        var el = els.profileNote;
+        if (!el) return;
+        var on = S.doc.size === 'profile' && showCredit();
+        el.hidden = !on;
+        el.textContent = on ? 'Too small to read as an avatar: put \u201c' + creditText() + '\u201d in your bio or the post as well.' : '';
+        if (S.photo) sheetHeight();
     }
 
     // Size: grouped; each size restores its own crop and frame.
@@ -1611,8 +1675,9 @@
         Object.keys(LOOK_SLIDERS).forEach(function (id) {
             var d = LOOK_SLIDERS[id], el = $(id);
             if (!el) return;
-            var v = Math.round((+l[d.key] || 0) * d.k);
-            if (document.activeElement !== el) el.value = v;
+            // Set even while focused: a slider has no caret to lose, and after
+            // undo a stale value would be re-applied by the next arrow key.
+            el.value = Math.round((+l[d.key] || 0) * d.k);
             $(d.out).textContent = (d.fmt || signed)(+el.value);
         });
         show($('imp-tint-row'), l.kind === 'tint');
@@ -1703,9 +1768,32 @@
         var map = { rank: d.fields.rank, name: d.title, award: d.fields.award, subtitle: d.fields.subtitle, date: d.fields.date, place: d.fields.place };
         Object.keys(map).forEach(function (k) {
             var el = $('imp-f-' + k);
-            if (el && document.activeElement !== el && el.value !== map[k]) el.value = map[k];
+            if (!el || document.activeElement === el || el.value === map[k]) return;
+            if (el._flatpickr) el._flatpickr.setDate(map[k] || [], false);   // keeps the readable field in step
+            else el.value = map[k];
         });
     }
+    // Date: the house Flatpickr (a readable "June 14, 2026" field over the
+    // ISO value the layout reads). Without it the native date input stays.
+    (function () {
+        var el = $('imp-f-date');
+        if (!el || typeof window.flatpickr !== 'function') return;
+        var fp = window.flatpickr(el, {
+            altInput: true, altFormat: 'F j, Y', dateFormat: 'Y-m-d', disableMobile: true,
+            onChange: function (sel, iso) {
+                S.doc.fields.date = iso || '';
+                mark('field:imp-f-date');
+                redraw();
+                sealSoon();
+            }
+        });
+        if (fp && fp.altInput) {
+            fp.altInput.id = 'imp-f-date-alt';
+            var lab = $('imp-f-date-l');
+            if (lab) lab.htmlFor = 'imp-f-date-alt';
+            fp.altInput.setAttribute('autocomplete', 'off');
+        }
+    })();
     function syncLayoutControls() {
         var lay = curLayout(), info = layoutInfo(lay);
         var r = pop('layout').querySelector('input[name="imp-layout"][value="' + lay + '"]');
@@ -2275,6 +2363,7 @@
         if (S.photo && +S.photo.PhotoId === id) return;
         pickPhoto(id);
     });
+    var HOLD = 'Wait for the image to finish, then pick another photo.';
 
     function markStrip() {
         var items = els.strip.querySelectorAll('.imp-strip-item');
@@ -2283,23 +2372,37 @@
         }
     }
 
+    // The last photo asked for wins: a slower answer for an earlier tap is
+    // dropped (pickSeq), so quick taps never end on the wrong photo.
+    var pickSeq = 0;
     function pickPhoto(id) {
+        // An export is bound to the photo it started on: no switching under it.
+        if (exporting()) { say(HOLD); return; }
+        var mine = ++pickSeq;
         setError('');
         setBusy(true, 'photo');
         Api.post('photo', { scope: C.scope, photo_id: id }).then(function (d) {
+            if (mine !== pickSeq) return;
             var p = d.photo;
             if (!p || p.Status !== 'active') throw new Error(GONE);
-            return setPhoto(p).then(function () {
-                if (window.history && history.replaceState) {
+            return setPhoto(p, mine).then(function (done) {
+                if (done && window.history && history.replaceState) {
                     history.replaceState(null, '', C.studioUrl + '&photo=' + p.PhotoId + (C.eventId ? '&event=' + C.eventId : ''));
                 }
             });
         }).catch(function (e) {
-            setError(e.message || GONE);
+            if (mine === pickSeq) setError(e.message || GONE);
         }).then(function () { setBusy(false, 'photo'); });
     }
 
-    function setPhoto(p) {
+    // Resolves true once the photo is in the studio; false when a later pick
+    // (token) or a running export means it must not replace the current one.
+    function dropMaster() {
+        if (S.master && S.master.close) { try { S.master.close(); } catch (e) { /* already closed */ } }
+        S.master = null;
+        S.masterFor = 0;
+    }
+    function setPhoto(p, token) {
         var photo = {
             PhotoId: +p.PhotoId,
             Title: String(p.Title || ''),
@@ -2314,6 +2417,7 @@
             Status: String(p.Status || 'active')
         };
         return loadImage(fileUrl(photo.PhotoId, 'display')).then(function (img) {
+            if ((token && token !== pickSeq) || exporting()) return false;
             if (!(photo.Width > 0 && photo.Height > 0)) {
                 photo.Width = img.naturalWidth;
                 photo.Height = img.naturalHeight;
@@ -2321,8 +2425,8 @@
             var prevTitle = S.photo ? S.photo.Title : '';
             S.photo = photo;
             S.display = img;
-            S.master = null;
-            S.masterFor = 0;
+            dropMaster();
+            showOk('');
             S.doc.crops = {};
             S.doc.fits = {};
             S.doc.alt = '';
@@ -2346,7 +2450,9 @@
             updateToolValues();
             fitCanvas();
             draw();
+            return true;
         }, function () {
+            if (token && token !== pickSeq) return false;
             throw new Error(GONE);
         });
     }
@@ -2359,27 +2465,74 @@
         s = s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60).replace(/-+$/, '');
         return s || 'amtgard-post';
     }
-    function baseName() { return slug(S.doc.title || (S.photo && S.photo.Title)); }
 
+    // Busy is counted per reason, so a font or photo load finishing never
+    // clears an export's busy (or the other way round). Exports wait for all
+    // of them; the spinner over the canvas shows for photo and font loads.
+    function isBusy(why) { return why ? (S.busy[why] || 0) > 0 : Object.keys(S.busy).some(function (k) { return S.busy[k] > 0; }); }
+    function exporting() { return isBusy('export'); }
     function setBusy(on, why) {
-        S.busy = !!on;
-        els.busy.hidden = !(on && (why === 'photo' || why === 'font'));
+        S.busy[why] = Math.max(0, (S.busy[why] || 0) + (on ? 1 : -1));
+        els.busy.hidden = !(isBusy('photo') || isBusy('font'));
+        var ex = exporting();
         [els.dl, els.dlAll, els.share].forEach(function (b) {
             if (!b) return;
-            b.disabled = on || !S.photo;
+            b.disabled = isBusy() || !S.photo;
             var icon = b.querySelector('i');
-            if (on && why === 'export') {
-                if (icon) icon.className = 'fas fa-spinner';
-            } else if (icon) {
-                icon.className = 'fas ' + ({ 'imp-dl': 'fa-download', 'imp-dl-all': 'fa-file-zipper', 'imp-share': 'fa-share-nodes' })[b.id];
-            }
+            if (icon) icon.className = ex ? 'fas fa-spinner' : 'fas ' + ({ 'imp-dl': 'fa-download', 'imp-dl-all': 'fa-file-zipper', 'imp-share': 'fa-share-nodes' })[b.id];
         });
+        // While an export runs the photo can't change under it: the strip is held.
+        if (els.strip) {
+            els.strip.setAttribute('aria-busy', ex ? 'true' : 'false');
+            els.strip.classList.toggle('is-held', ex);
+        }
     }
+
+    // ---- one export = one photo ----
+    //
+    // run() takes a job: the photo and a copy of S.doc as they are at the
+    // click (and the font they need). ready() checks the photo is still
+    // ours to post and loads its master into the job; every size of the
+    // export (one, a zip, or a share) is rendered from that job, never from
+    // live state, so a photo switch, a font load or an edit made while it
+    // runs can't mix one photo's pixels with another's credit or settings.
+    function makeJob() {
+        return {
+            photo: S.photo,                          // replaced (never mutated) by setPhoto
+            doc: JSON.parse(JSON.stringify(S.doc)),
+            render: renderJSON,                      // what was drawn: a later edit makes a share file stale
+            master: null
+        };
+    }
+    function sameJob(job) { return !!S.photo && S.photo.PhotoId === job.photo.PhotoId; }
 
     // Is the photo still ours to post, and is the master loaded? Every export
     // asks the server first, so a photo taken down in another tab stops here.
-    function ready() {
-        var id = S.photo.PhotoId;
+    function decodeMaster(blob, photo) {
+        if (!/^image\//i.test(blob.type || 'image/')) return Promise.reject(userError(GONE));   // an HTML error page is not a photo
+        if (!window.createImageBitmap) {
+            var url = URL.createObjectURL(blob);
+            return loadImage(url).then(function (img) { URL.revokeObjectURL(url); return img; }, function () {
+                URL.revokeObjectURL(url);
+                throw userError(TOO_LARGE);
+            });
+        }
+        // Decoded at a bounded size (MASTER_EDGE on the long side): renderSize
+        // reads the decoded width, so the paint scale always matches.
+        var k = Math.min(1, MASTER_EDGE / Math.max(photo.Width, photo.Height));
+        var opts = k < 1 ? { resizeWidth: Math.max(1, Math.round(photo.Width * k)), resizeHeight: Math.max(1, Math.round(photo.Height * k)), resizeQuality: 'high' } : undefined;
+        var p;
+        try { p = opts ? createImageBitmap(blob, opts) : createImageBitmap(blob); } catch (e) { p = Promise.reject(e); }
+        return p.catch(function () {
+            // A browser without the resize options: try plain once more.
+            return opts ? createImageBitmap(blob) : Promise.reject(new Error('decode'));
+        }).catch(function () {
+            // Out of memory, or a body that won't decode: not "removed".
+            throw userError(TOO_LARGE);
+        });
+    }
+    function ready(job) {
+        var id = job.photo.PhotoId;
         return Api.post('photo', { scope: C.scope, photo_id: id }).then(function (d) {
             if (!d.photo || d.photo.Status !== 'active') throw userError(GONE);
             if (S.master && S.masterFor === id) return S.master;
@@ -2389,39 +2542,52 @@
             }, function () {
                 throw userError(RETRY);   // network failure (TypeError)
             }).then(function (blob) {
-                if (window.createImageBitmap) return createImageBitmap(blob);
-                var url = URL.createObjectURL(blob);
-                return loadImage(url).then(function (img) { URL.revokeObjectURL(url); return img; });
+                return decodeMaster(blob, job.photo);
             }).then(function (img) {
+                // Kept for the next export only while the studio is still on this photo.
+                if (!sameJob(job)) {
+                    if (img.close) img.close();
+                    throw userError(SWITCHED);
+                }
+                dropMaster();
                 S.master = img;
                 S.masterFor = id;
                 return img;
-            }, function (e) {
-                // A body that won't decode (an HTML error page, a truncated file) is not a photo we can post.
-                throw e && e.user ? e : userError(GONE);
             });
         }, function (e) {
             // status 1 is "not visible from here"; signed-out, IMP-off and offline keep ImpApi's words.
             throw e && e.status !== 1 && e.message ? userError(e.message) : userError(GONE);
         }).then(function (m) {
-            // The rank line is always Open Sans.
-            return Promise.all([loadFont(S.doc.font), loadFont('open-sans')]).then(function () { return m; });
+            job.master = m;
+            // The job's face, and Open Sans (the rank line), before anything is drawn.
+            return Promise.all([loadFont(job.doc.font), loadFont('open-sans')]).then(function () { return job; });
         });
     }
 
-    function renderSize(key) {
+    // Draws with the job's photo and doc in place of the live ones. paint()
+    // is synchronous, so nothing else can run (or see the swap) in between.
+    function withJob(job, fn) {
+        var photo = S.photo, doc = S.doc;
+        S.photo = job.photo;
+        S.doc = job.doc;
+        try { return fn(); } finally { S.photo = photo; S.doc = doc; }
+    }
+
+    function renderSize(key, job) {
+        if (!sameJob(job) || S.masterFor !== job.photo.PhotoId) return Promise.reject(userError(SWITCHED));
         var z = Core.SIZES[key];
         var c = document.createElement('canvas');
         c.width = z.w;
         c.height = z.h;
         var x = c.getContext('2d', { willReadFrequently: true });
-        var m = S.master;
+        var m = job.master;
         var mw = m.naturalWidth || m.width;
-        paint(x, key, 1, m, mw / S.photo.Width, 'export');
+        withJob(job, function () { paint(x, key, 1, m, mw / job.photo.Width, 'export'); });
         return new Promise(function (resolve, reject) {
             c.toBlob(function (b) { if (b) resolve(b); else reject(new Error('blob')); }, 'image/jpeg', JPEG_Q);
         });
     }
+    function jobName(job) { return slug(job.doc.title || job.photo.Title); }
 
     function save(blob, name) {
         var url = URL.createObjectURL(blob);
@@ -2445,18 +2611,36 @@
         });
     }
 
-    // After an export: the caption (when there is a credit) and the alt text.
-    function afterExport(what) {
-        var credit = S.photo && String(S.photo.Credit || '').trim();
+    // After an export: a visible confirmation, the caption (when there is a
+    // credit) and the alt text, scrolled into view (on a phone they would
+    // otherwise sit behind the sheet), and "Copy caption" in the pinned
+    // export row.
+    function reduceMotion() { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
+    function showOk(text) {
+        var el = $('imp-export-ok');
+        if (!el) return;
+        el.hidden = !text;
+        el.innerHTML = text ? '<i class="fas fa-circle-check" aria-hidden="true"></i><span>' + esc(text) + '</span>' : '';
+        if (!text && els.copyCaption) els.copyCaption.hidden = true;
+    }
+    function afterExport(what, job) {
+        var credit = String(job.photo.Credit || '').trim();
         if (els.captionCredit) els.captionCredit.hidden = !credit;
         if (credit) {
             els.captionText.value = Core.captionText(credit);
             els.captionCopy.querySelector('span').textContent = 'Copy';
         }
+        if (els.copyCaption) {
+            els.copyCaption.hidden = !credit;
+            els.copyCaption.querySelector('span').textContent = 'Copy caption';
+        }
         if (els.captionAltCopy) els.captionAltCopy.querySelector('span').textContent = 'Copy';
         syncAlt();
         els.caption.hidden = false;
+        showOk(what + (credit ? ' Paste the caption with it so the photographer is credited.' : ''));
+        sheetHeight();
         say(what);
+        els.caption.scrollIntoView({ block: 'nearest', behavior: reduceMotion() ? 'auto' : 'smooth' });
     }
 
     function failExport(e) {
@@ -2467,38 +2651,41 @@
     }
 
     function run(task) {
-        if (!S.photo || S.busy) return;
+        if (!S.photo || isBusy()) return;
         if (S.editing) closeEditor(true);
         if (isSheet()) closeAllPops();
+        checkpoint();
         setError('');
+        var job = makeJob();
         setBusy(true, 'export');
-        ready().then(task).catch(failExport).then(function () { setBusy(false, 'export'); });
+        ready(job).then(task).catch(failExport).then(function () { setBusy(false, 'export'); });
     }
 
     els.dl.addEventListener('click', function () {
-        run(function () {
-            return renderSize(S.doc.size).then(function (b) {
-                save(b, baseName() + '-' + S.doc.size + '.jpg');
-                afterExport('Downloaded ' + size().label + '.');
+        run(function (job) {
+            var key = job.doc.size;
+            return renderSize(key, job).then(function (b) {
+                save(b, jobName(job) + '-' + key + '.jpg');
+                afterExport('Downloaded ' + Core.SIZES[key].label + '.', job);
             });
         });
     });
 
     els.dlAll.addEventListener('click', function () {
-        run(function () {
+        run(function (job) {
             var files = [];
-            var name = baseName();
+            var name = jobName(job);
             // With 14 sizes, "Download all sizes" zips the current size's group.
-            var group = groupOf(S.doc.size);
+            var group = groupOf(job.doc.size);
             var keys = SIZE_KEYS.filter(function (k) { return groupOf(k) === group; });
             return keys.reduce(function (p, key) {
-                return p.then(function () { return renderSize(key); }).then(blobBytes).then(function (bytes) {
+                return p.then(function () { return renderSize(key, job); }).then(blobBytes).then(function (bytes) {
                     files.push({ name: name + '-' + key + '.jpg', data: bytes });
                 });
             }, Promise.resolve()).then(function () {
                 var zip = Core.zipStore(files, new Date());
                 save(new Blob([zip], { type: 'application/zip' }), name + '-' + group + '.zip');
-                afterExport('Downloaded every ' + groupLabel(group).toLowerCase() + ' size (' + keys.length + ').');
+                afterExport('Downloaded every ' + groupLabel(group).toLowerCase() + ' size (' + keys.length + ').', job);
             });
         });
     });
@@ -2515,19 +2702,24 @@
     // straight from its own click (WebKit needs the user's tap to be the
     // share's activation, so nothing async may come before it). Any edit
     // after the render hides it again.
-    var shareFile = null;
+    var shareFile = null, shareJob = null;
     function invalidateShare() {
         shareFile = null;
+        shareJob = null;
         if (els.shareNow) els.shareNow.hidden = true;
         if (els.share) els.share.hidden = !canShareFiles;
     }
     els.share.addEventListener('click', function () {
-        run(function () {
-            return renderSize(S.doc.size).then(function (b) {
-                var file = new File([b], baseName() + '-' + S.doc.size + '.jpg', { type: 'image/jpeg' });
+        run(function (job) {
+            var key = job.doc.size;
+            return renderSize(key, job).then(function (b) {
+                // An edit (or a size switch) while it rendered: this file is not the post on screen.
+                if (renderJSON !== job.render || S.doc.size !== key) throw userError('You changed the post while it was being made. Choose Share again.');
+                var file = new File([b], jobName(job) + '-' + key + '.jpg', { type: 'image/jpeg' });
                 if (!navigator.canShare({ files: [file] })) throw userError("This browser can't share this image. Use Download instead.");
                 shareFile = file;
-                afterExport(size().label + ' is ready. Choose Share now.');
+                shareJob = job;
+                afterExport(Core.SIZES[key].label + ' is ready. Choose Share now.', job);
                 if (els.shareNow) {
                     // Share now takes Share's place (the phone row has room for one).
                     els.shareNow.hidden = false;
@@ -2538,9 +2730,9 @@
         });
     });
     if (els.shareNow) els.shareNow.addEventListener('click', function () {
-        var file = shareFile;
-        if (!file || !S.photo) { invalidateShare(); return; }
-        var credit = String(S.photo.Credit || '').trim();
+        var file = shareFile, job = shareJob;
+        if (!file || !job || !sameJob(job)) { invalidateShare(); return; }
+        var credit = String(job.photo.Credit || '').trim();
         var data = { files: [file] };
         if (credit) data.text = Core.captionText(credit);
         setError('');
@@ -2553,7 +2745,7 @@
         }
         Promise.resolve(p).then(function () {
             invalidateShare();
-            say('Shared ' + size().label + '.');
+            say('Shared ' + Core.SIZES[job.doc.size].label + '.');
         }, function (e) {
             if (e && e.name === 'AbortError') { say('Share cancelled.'); return; }
             failExport(e && e.name === 'NotAllowedError' ? userError('Your browser stopped the share. Choose Share again, or use Download.') : e);
@@ -2601,6 +2793,10 @@
 
     els.captionCopy.addEventListener('click', function () {
         copyText(els.captionText.value, els.captionCopy, els.captionText, 'Caption');
+    });
+    // The same caption from the pinned export row (always in reach on a phone).
+    if (els.copyCaption) els.copyCaption.addEventListener('click', function () {
+        copyText(els.captionText.value, els.copyCaption, els.captionText, 'Caption');
     });
 
     // ---- phone bottom sheet height ----
