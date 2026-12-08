@@ -30,6 +30,16 @@ class Model_Admin extends Model
         return $this->Report->GetNewPlayerAttendanceByKingdom(array('StartDate' => $start_date, 'EndDate' => $end_date, 'AttendanceType' => $attendance_type));
     }
 
+    public function get_new_player_return_rate($start_date, $end_date)
+    {
+        return $this->Report->GetNewPlayerReturnRate(array('StartDate' => $start_date, 'EndDate' => $end_date));
+    }
+
+    public function get_finder_summary($days = 30)
+    {
+        return (new APIModel('FinderStats'))->Summary($days);
+    }
+
     public function get_active_kingdoms_summary($attendance_type = 'all')
     {
         return $this->Report->GetActiveKingdomsSummary(array('AttendanceType' => $attendance_type));

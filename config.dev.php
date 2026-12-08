@@ -16,6 +16,15 @@ define('ORK_DIST_NAME', '');
 $_scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
     || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https') ? 'https' : 'http';
 
+// Front door / ORK host split (system/lib/system/class.HostSplit.php). Off
+// unless BOTH are set; staging sets them in .stage.env. Both hosts share one
+// memcached key prefix (CACHE_HOST below), so a page edited on the app host
+// busts the copy the front-door host serves.
+if (getenv('ORK3_APP_HOST') && getenv('ORK3_FRONTDOOR_HOST')) {
+    define('ORK_APP_HOST', getenv('ORK3_APP_HOST'));
+    define('ORK_FRONTDOOR_HOST', getenv('ORK3_FRONTDOOR_HOST'));
+}
+
 define('HTTP_SERVICE', $_scheme . '://' . $_SERVER['HTTP_HOST'] . '/orkservice/');
 define('HTTP_UI', $_scheme . '://' . $_SERVER['HTTP_HOST'] . '/orkui/');
 define('HTTP_UI_REMOTE', $_scheme . '://' . $_SERVER['HTTP_HOST'] . '/orkui/');

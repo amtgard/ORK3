@@ -562,6 +562,24 @@ class Weather extends Ork3
     }
 
     /**
+     * The stored forecast rows for these parks, exactly as they sit in the
+     * table: no age check at all (for_park() / for_parks() drop rows that are
+     * too old to show and blank stale current conditions). The half-hourly
+     * cron keeps the rows fresh. The caller decides how old is too old
+     * ('fetched_at' is on each row).
+     *
+     * @param int[] $park_ids
+     * @return array<int, array<string, mixed>> park id => row
+     */
+    public function stored_for_parks(array $park_ids)
+    {
+        $ids = array_values(array_filter(array_map('intval', $park_ids), function ($i) {
+            return $i > 0;
+        }));
+        return empty($ids) ? array() : $this->read_rows($ids);
+    }
+
+    /**
      * Resolve a park's coordinates with fallback: prefer the scalar lat/lng
      * columns, then parse the `location` blob (Google geocode response, same
      * source the park map uses). A surprising number of high-traffic parks

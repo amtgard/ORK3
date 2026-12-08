@@ -22,9 +22,10 @@ class Sitemap extends Ork3
             return $cache;
         }
 
-        $sitemaps = array(UIR . 'Sitemap/core');
+        $app = self::Bases()['app'];
+        $sitemaps = array($app . 'Sitemap/site', $app . 'Sitemap/core');
         for ($p = 1; $p <= $this->PlayersPageCount(); $p++) {
-            $sitemaps[] = UIR . 'Sitemap/players/' . $p;
+            $sitemaps[] = $app . 'Sitemap/players/' . $p;
         }
 
         return Ork3::$Lib->ghettocache->cache(__CLASS__ . '.index', $key, ork_sitemap_index_xml($sitemaps));
@@ -38,6 +39,102 @@ class Sitemap extends Ork3
         return max(1, (int)ceil($count / self::PLAYERS_PER_PAGE));
     }
 
+    /**
+     * Where each half of the site is addressed. On a split deployment
+     * (class.HostSplit.php) the front door and the ORK answer on different
+     * hostnames, and a sitemap must name each page on the hostname that serves
+     * it, whichever hostname the crawler fetched the sitemap from. That also
+     * keeps these cached documents the same for every requester.
+     *
+     * @return array{app:string,front:string,origin:string} route bases ending in
+     *         "Route=", and the front door's scheme+host ('' when UIR is relative)
+     */
+    public static function Bases($uir = null, $appHost = null, $frontHost = null)
+    {
+        $uir       = $uir ?? (defined('UIR') ? UIR : '/orkui/index.php?Route=');
+        $appHost   = $appHost ?? HostSplit::appHost();
+        $frontHost = $frontHost ?? HostSplit::frontDoorHost();
+
+        $onHost = function ($host) use ($uir) {
+            return (string)preg_replace('#^(https?://)[^/]+#i', '${1}' . $host, $uir);
+        };
+        $split = $appHost !== '' && $frontHost !== ''
+            && HostSplit::normalize($appHost) !== HostSplit::normalize($frontHost);
+        $front = $split ? $onHost($frontHost) : $uir;
+
+        return array(
+            'app'    => $split ? $onHost($appHost) : $uir,
+            'front'  => $front,
+            'origin' => preg_match('#^https?://[^/]+#i', $front, $m) ? $m[0] : '',
+        );
+    }
+
+    /**
+     * The front door: the home page, every published site-wide page, the news
+     * index and its posts, and the home of each published kingdom or park site.
+     * These are the pages a newcomer is meant to land on.
+     */
+    public function SiteXml()
+    {
+        $key = Ork3::$Lib->ghettocache->key(array('sitemap-site'));
+        if (($cache = Ork3::$Lib->ghettocache->get(__CLASS__ . '.site', $key, self::CACHE_TTL)) !== false) {
+            return $cache;
+        }
+
+        $bases = self::Bases();
+        $urls  = array();
+
+        try {
+            $cms  = new CmsPage();
+            $home = $cms->GetHomePage();
+            if (!empty($home)) {
+                $urls[] = array('loc' => $bases['front'], 'lastmod' => (string)($home['updated_at'] ?? ''));
+            }
+            $pages = $cms->ListPages(array('status' => 'published', 'scope_type' => 'global', 'scope_id' => 0, 'limit' => 1000));
+            foreach ((array)$pages as $pg) {
+                $slug = trim((string)($pg['slug'] ?? ''));
+                if ($slug === '' || $slug === 'home') {
+                    continue;
+                }
+                $urls[] = array(
+                    'loc'     => $bases['front'] . 'Page/view/' . rawurlencode($slug),
+                    'lastmod' => (string)($pg['updated_at'] ?? ''),
+                );
+            }
+
+            $posts = (new CmsPost())->ListPosts(array('scope_type' => 'global', 'scope_id' => 0, 'limit' => 1000));
+            $rows  = is_array($posts['rows'] ?? null) ? $posts['rows'] : array();
+            if (!empty($rows)) {
+                $urls[] = array('loc' => $bases['front'] . 'Blog', 'lastmod' => (string)($rows[0]['updated_at'] ?? ''));
+            }
+            foreach ($rows as $po) {
+                $slug = trim((string)($po['slug'] ?? ''));
+                if ($slug !== '') {
+                    $urls[] = array(
+                        'loc'     => $bases['front'] . 'Blog/post/' . rawurlencode($slug),
+                        'lastmod' => (string)($po['updated_at'] ?? ($po['published_at'] ?? '')),
+                    );
+                }
+            }
+
+            // Kingdom and park sites live at /k/{slug} and /p/{slug}; without a
+            // known origin (a relative UIR) there is no address to give.
+            if ($bases['origin'] !== '') {
+                $sites = new CmsSite();
+                foreach (array('kingdom' => 'k', 'park' => 'p') as $scope => $prefix) {
+                    foreach ($sites->PublishedSlugMapByScope($scope) as $slug) {
+                        $urls[] = array('loc' => $bases['origin'] . '/' . $prefix . '/' . rawurlencode((string)$slug));
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+            // No CMS tables on this deployment yet: an empty, valid sitemap.
+            $urls = array();
+        }
+
+        return Ork3::$Lib->ghettocache->cache(__CLASS__ . '.site', $key, ork_sitemap_xml($urls));
+    }
+
     public function CoreXml()
     {
         $key = Ork3::$Lib->ghettocache->key(array('sitemap-core'));
@@ -45,15 +142,16 @@ class Sitemap extends Ork3
             return $cache;
         }
 
+        $uir = self::Bases()['app'];
         $urls = array(
-            array('loc' => UIR . 'Recap/trends'),
+            array('loc' => $uir . 'Recap/trends'),
         );
 
         $this->db->Clear();
         $rs = $this->db->DataSet("SELECT park_id, modified FROM " . DB_PREFIX . "park WHERE active = 'Active'");
         if ($rs && $rs->Size() > 0) {
             while ($rs->Next()) {
-                $urls[] = array('loc' => UIR . 'Park/profile/' . (int)$rs->park_id, 'lastmod' => $rs->modified);
+                $urls[] = array('loc' => $uir . 'Park/profile/' . (int)$rs->park_id, 'lastmod' => $rs->modified);
             }
         }
 
@@ -61,7 +159,7 @@ class Sitemap extends Ork3
         $rs = $this->db->DataSet("SELECT kingdom_id, modified FROM " . DB_PREFIX . "kingdom WHERE active = 'Active'");
         if ($rs && $rs->Size() > 0) {
             while ($rs->Next()) {
-                $urls[] = array('loc' => UIR . 'Kingdom/profile/' . (int)$rs->kingdom_id, 'lastmod' => $rs->modified);
+                $urls[] = array('loc' => $uir . 'Kingdom/profile/' . (int)$rs->kingdom_id, 'lastmod' => $rs->modified);
             }
         }
 
@@ -78,7 +176,7 @@ class Sitemap extends Ork3
         if ($rs && $rs->Size() > 0) {
             while ($rs->Next()) {
                 $urls[] = array(
-                    'loc' => UIR . 'Event/detail/' . (int)$rs->event_id . '/' . (int)$rs->event_calendardetail_id,
+                    'loc' => $uir . 'Event/detail/' . (int)$rs->event_id . '/' . (int)$rs->event_calendardetail_id,
                     'lastmod' => $rs->modified,
                 );
             }
@@ -88,7 +186,7 @@ class Sitemap extends Ork3
         $rs = $this->db->DataSet("SELECT week_start, computed_at FROM " . DB_PREFIX . "weekly_recap");
         if ($rs && $rs->Size() > 0) {
             while ($rs->Next()) {
-                $urls[] = array('loc' => UIR . 'Recap/index/' . $rs->week_start, 'lastmod' => $rs->computed_at);
+                $urls[] = array('loc' => $uir . 'Recap/index/' . $rs->week_start, 'lastmod' => $rs->computed_at);
             }
         }
 
@@ -111,6 +209,7 @@ class Sitemap extends Ork3
         // ORDER BY keeps page boundaries stable between the pages' separate
         // cache fills; a player created mid-day shifts pages at worst, and a
         // sitemap is a hint, not a contract.
+        $uir = self::Bases()['app'];
         $urls = array();
         $this->db->Clear();
         $rs = $this->db->DataSet(
@@ -120,7 +219,7 @@ class Sitemap extends Ork3
         );
         if ($rs && $rs->Size() > 0) {
             while ($rs->Next()) {
-                $urls[] = array('loc' => UIR . 'Player/profile/' . (int)$rs->mundane_id);
+                $urls[] = array('loc' => $uir . 'Player/profile/' . (int)$rs->mundane_id);
             }
         }
 

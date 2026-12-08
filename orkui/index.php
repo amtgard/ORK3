@@ -29,7 +29,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'HEAD') {
  *
  * 1. The system searches for the controller in .../controller and instantiates the class as $C
  * 2. $C->$request($action, $additional_params) is called on the controller
- * 3. $C->view() is called, with the default template being .../template/<default|selected template set>/<optional kingdom template/<controller>[_request[_action]].tpl
+ * 3. $C->render() is called, with the default template being .../template/<default|selected template set>/<optional kingdom template/<controller>[_request[_action]].tpl
  * 1. view() instantes a View class from .../view as {$controller}_{$view} to which all of the builtin controller $__data is passed prior to output
  * 2. view() wraps the local Controller template (.../template/<default|selected template set>/<optional kingdom template/{controller}.tpl) around the output and hands it back to the Controller
  * 3. view() substitutes the selected language strings .../language/controller.lang, .../language/controller_request.lang, .../language/controller_request_action.lang
@@ -43,6 +43,42 @@ $Request = new Request();
 
 if (empty($_REQUEST[ 'Route' ])) {
     $_REQUEST[ 'Route' ] = '';
+}
+
+// One app, two hostnames (class.HostSplit.php): the front door on one, the ORK
+// on the other. Off unless the config defines both hosts. A GET is redirected
+// with 302. Anything else aimed at an ORK page on the front-door host (a login
+// form posted there by hand) is sent on with 307, method and body intact, so
+// nothing of the ORK ever answers there; a non-GET for a front-door page on the
+// app host is left to answer where it landed.
+if (HostSplit::configured()) {
+    $_split = HostSplit::decide(
+        (string) ($_SERVER['HTTP_HOST'] ?? ''),
+        (string) $_REQUEST['Route'],
+        isset($Session->user_id) && (int) $Session->user_id > 0,
+        HostSplit::appHost(),
+        HostSplit::frontDoorHost()
+    );
+    if ($_split['action'] === HostSplit::REROUTE) {
+        $_REQUEST['Route'] = $_split['route'];
+    } elseif (
+        $_split['action'] === HostSplit::REDIRECT
+        && (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET'
+            || HostSplit::normalize($_split['host']) === HostSplit::normalize(HostSplit::appHost()))
+    ) {
+        $_splitScheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+            || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https') ? 'https' : 'http';
+        // The destination depends on who is asking, so no shared cache may keep it.
+        header('Cache-Control: private, no-store');
+        header('Location: ' . HostSplit::redirectUrl(
+            $_splitScheme,
+            $_split['host'],
+            (string) ($_SERVER['REQUEST_URI'] ?? '/'),
+            (string) $_REQUEST['Route'],
+            (string) $_split['route']
+        ), true, ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET' ? 302 : 307);
+        exit;
+    }
 }
 
 // Redirect legacy index routes to their profile equivalents
@@ -117,7 +153,7 @@ if (file_exists(DIR_CONTROLLER . 'controller.' . trim($route[ 0 ]) . '.php')) {
 }
 $Session->times['Route Complete'] = time();
 
-$CONTENT = $C->view();
+$CONTENT = $C->render();
 
 $Session->times['Composite'] = time();
 

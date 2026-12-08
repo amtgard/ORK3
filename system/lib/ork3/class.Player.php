@@ -2701,6 +2701,15 @@ class Player extends Ork3
                 'to'   => $to_player['Player'],
             ];
 
+            // Org seats and consent reference ork_mundane ON DELETE CASCADE:
+            // hand them to the destination FIRST, so the source row's delete
+            // below cannot wipe seat terms or history. If that fails, stop
+            // before anything else changes rather than lose them.
+            $_org_merge = Ork3::$Lib->orgstore->_MergePlayer((int)$fromMundane['id'], (int)$toMundane['id']);
+            if (empty($_org_merge['ok'])) {
+                return InvalidParameter("The player's org seat holdings could not be moved, so the merge was not done.");
+            }
+
             // Memories and audit rows follow the survivor. Done first, and checked: if
             // one write fails, stop before anything else changes or the source row goes.
             $_lf = (int)$fromMundane['id'];
@@ -2859,6 +2868,26 @@ class Player extends Ork3
                 $_merge_prior,
                 ($_merged['Status']['Status'] == 0) ? $_merged['Player'] : null
             );
+            // The org part of the merge: which terms moved, which were folded
+            // into the destination's overlapping term, which were dropped.
+            if (empty($_org_merge['skipped'])) {
+                Ork3::$Lib->dangeraudit->audit(
+                    __CLASS__ . "::" . __FUNCTION__ . ':OrgHoldings',
+                    ['FromMundaneId' => (int)$fromMundane['id'], 'ToMundaneId' => (int)$toMundane['id']],
+                    'Player',
+                    $request['FromMundaneId'],
+                    null,
+                    $_org_merge
+                );
+                try {
+                    CmsRenderCache::BustOrg('global', 0);
+                    foreach ($_org_merge['scopes'] as $_scope) {
+                        CmsRenderCache::BustOrg($_scope['type'], $_scope['id']);
+                    }
+                } catch (\Throwable $e) {
+                    // A cache failure must never fail a committed merge.
+                }
+            }
             return Success();
         } else {
             return NoAuthorization();
@@ -6254,6 +6283,29 @@ class Player extends Ork3
     }
 
     /**
+     * Display name for the front-door member bar: the persona when the player has
+     * one, otherwise their given name. Empty string when the player has no row.
+     */
+    public function GetViewerDisplayName(int $mundaneId): string
+    {
+        if (!valid_id($mundaneId)) {
+            return '';
+        }
+        $this->db->Clear();
+        $rs = $this->db->DataSet(
+            'SELECT persona, given_name FROM ' . DB_PREFIX . 'mundane WHERE mundane_id = '
+            . (int) $mundaneId . ' LIMIT 1'
+        );
+        if ($rs && $rs->Next()) {
+            return trim((string) $rs->persona) !== ''
+                ? (string) $rs->persona
+                : (string) $rs->given_name;
+        }
+
+        return '';
+    }
+
+    /**
      * Record that the user dismissed the What's New modal (T-WN-01).
      */
     public function DismissWhatsNew(int $mundaneId, string $version): array
@@ -6279,13 +6331,17 @@ class Player extends Ork3
      */
     public function GetWhatsNewSeen(int $mundaneId, string $version): bool
     {
-        if (!valid_id($mundaneId) || $version === '') {
+        if (!valid_id($mundaneId)) {
+            return false;
+        }
+        $version = preg_replace('/[^a-zA-Z0-9_\-]/', '', $version);
+        if ($version === '') {
             return false;
         }
         $this->db->Clear();
         $rs = $this->db->DataSet(
             'SELECT 1 FROM ' . DB_PREFIX . "whats_new_seen WHERE mundane_id = " . (int) $mundaneId
-            . " AND version = '" . mysql_real_escape_string($version) . "' LIMIT 1"
+            . " AND version = '" . $version . "' LIMIT 1"
         );
 
         return (bool) ($rs && $rs->Next());

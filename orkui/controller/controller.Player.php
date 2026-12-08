@@ -580,6 +580,19 @@ class Controller_Player extends Controller
         $this->data['IsOwnProfile']    = $uid === (int)$id && !$legendView['IsLegend'];
         $this->data['Player']['ParkName'] = $this->session->park_name;
 
+        // Org structure: the viewer's OWN public-staff-page sharing choices and
+        // the CSRF token for PlayerAjax/setorgconsent. Own profile only.
+        $this->load_model('OrgStructure');
+        $this->data = array_merge($this->data, self::org_consent_page_data(
+            $this->OrgStructure,
+            $uid,
+            (int)$id,
+            $uid > 0 && $uid === (int)$id ? $this->_csrfToken() : ''
+        ));
+        // Org structure: seat pills (one seats_for_player call) and the
+        // delegate "Manage org structure" link (own profile + tool access).
+        $this->data = array_merge($this->data, self::org_profile_data($this->OrgStructure, $uid, (int)$id));
+
         // Awards planned on future courts: only for a logged-in viewer who is not looking at
         // their own profile (an officer is not spoiled on a surprise award). The lookup is
         // skipped outright otherwise, and Court filters it to the courts the viewer manages.
@@ -712,6 +725,55 @@ class Controller_Player extends Controller
         }
     }
 
+
+    /**
+     * Profile page data for the "Public staff pages" consent controls.
+     * Present only when the signed-in viewer is looking at their own profile:
+     * the values always come from own_consent($uid) (the session user), never
+     * from the viewed id. Anyone else gets nulls and no token.
+     *
+     * @return array{OrgConsent:?array{name:?int,email:?int}, OrgConsentCsrf:string}
+     */
+    public static function org_consent_page_data($org, int $uid, int $profileId, string $csrf): array
+    {
+        $none = ['OrgConsent' => null, 'OrgConsentCsrf' => ''];
+        if ($uid <= 0 || $uid !== $profileId || $csrf === '') {
+            return $none;
+        }
+        try {
+            $c = $org->own_consent($uid);
+        } catch (\Throwable $e) {
+            // Org tables missing (code ahead of the migration) or any org
+            // failure: no consent form, never a broken profile.
+            return $none;
+        }
+        return [
+            'OrgConsent'     => ['name' => $c['name'] ?? null, 'email' => $c['email'] ?? null],
+            'OrgConsentCsrf' => $csrf,
+        ];
+    }
+
+    /**
+     * Profile hero data for org structure: the viewed player's current manual
+     * seats (ONE seats_for_player call; restricted players come back empty
+     * from the lib) and whether to show the "Manage org structure" link.
+     * The link is for the viewer's OWN profile only, and only when the session
+     * user has tool access (ORK admin or a can_edit_subtree seat holder).
+     *
+     * @return array{OrgSeats:array, OrgToolLink:bool}
+     */
+    public static function org_profile_data($org, int $uid, int $profileId): array
+    {
+        try {
+            $seats = $profileId > 0 ? $org->seats_for_player($profileId) : [];
+            $link = $uid > 0 && $uid === $profileId && (bool)$org->has_tool_access($uid);
+        } catch (\Throwable $e) {
+            // Org tables missing (code ahead of the migration) or any org
+            // failure: no pills and no link, silently (as the CMS blocks do).
+            return ['OrgSeats' => [], 'OrgToolLink' => false];
+        }
+        return ['OrgSeats' => is_array($seats) ? $seats : [], 'OrgToolLink' => $link];
+    }
 
     public function reconcile($id = null)
     {

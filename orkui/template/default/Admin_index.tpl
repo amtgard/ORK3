@@ -33,6 +33,7 @@
 		<li><a href='<?=UIR ?>Admin/topparks'>Top Parks by Attendance</a></li>
 		<li><a href='<?=UIR ?>Admin/parkactivity'>Park Activity</a></li>
 		<li><a href='<?=UIR ?>Admin/new_player_attendance'>New Player Attendance</a></li>
+		<li><a href='<?=UIR ?>Admin/recruitment'>Recruitment</a></li>
 		<li><a href='<?=UIR ?>Reports/release_utilization'>Release Feature Utilization</a></li>
 	</ul>
 </div>

@@ -147,9 +147,9 @@
 	// check, and HasAuthority returns false for AUTH_PARK with id 0, so an ORK
 	// admin viewing a player who has no park would be locked out of their own
 	// admin surface. The unscoped-admin check covers that case.
-	$canSeeAccount = $canSeePrivate
-		|| (isset($this->__session->user_id)
-			&& Ork3::$Lib->authorization->HasAuthority($this->__session->user_id, AUTH_ADMIN, 0, AUTH_ADMIN));
+	// $NavIsOrkAdmin is the same unscoped HasAuthority(AUTH_ADMIN, 0, AUTH_ADMIN)
+	// probe, already resolved by Controller::__construct for the nav.
+	$canSeeAccount = $canSeePrivate || !empty($NavIsOrkAdmin);
 
 	// Historical ladder flags from domain (Controller_Player::profile via get_reconcile_suggestions)
 	$hasHistorical = !empty($HasHistorical) && $canEditAwards;
@@ -928,6 +928,35 @@ html[data-theme="dark"] .pn-bonus-badge{background:#4a3f12;color:#fbd38d}
 /* Shared section heading + checkbox toggle label inside Design panels */
 .pn-section-heading{font-size:13px;font-weight:700;color:#2d3748;margin-bottom:12px;background:transparent;border:none;padding:0;border-radius:0;text-shadow:none}
 .pn-section-toggle-label{display:flex;align-items:center;gap:10px;cursor:pointer;font-size:13px;font-weight:600;color:#4a5568}
+/* Design → Name: "Public staff pages" sharing choices (own profile only) */
+.pn-orgc{margin-top:18px;padding-top:16px;border-top:1px solid var(--ork-divider)}
+.pn-orgc-intro{margin:0 0 12px;font-size:12px;line-height:1.5;color:#718096}
+.pn-orgc-field{border:none;margin:0 0 14px;padding:0;min-width:0}
+.pn-orgc-field:last-child{margin-bottom:0}
+.pn-orgc-legend{padding:0;margin:0 0 6px;font-size:13px;font-weight:600;color:#4a5568}
+.pn-orgc-seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--ork-input-border,#cbd5e0);border-radius:6px;overflow:hidden;background:var(--ork-input-bg,#fff)}
+.pn-orgc-opt{position:relative;margin:0;cursor:pointer}
+.pn-orgc-opt + .pn-orgc-opt{border-left:1px solid var(--ork-input-border,#cbd5e0)}
+.pn-orgc-opt input{position:absolute;opacity:0;width:1px;height:1px;margin:0;pointer-events:none}
+.pn-orgc-opt span{display:block;padding:7px 14px;font-size:13px;font-weight:600;color:#4a5568;line-height:1.3;white-space:nowrap}
+.pn-orgc-opt:hover span{background:rgba(66,153,225,0.08)}
+.pn-orgc-opt input:checked + span{background:#ebf4ff;color:#2c5282;box-shadow:inset 0 -2px 0 var(--pn-accent,#4299e1)}
+.pn-orgc-opt input:focus-visible + span{outline:2px solid var(--pn-accent,#4299e1);outline-offset:-2px}
+.pn-orgc-field:disabled .pn-orgc-opt{cursor:progress;opacity:.7}
+.pn-orgc-hint{font-size:12px;line-height:1.5;color:#718096;margin-top:6px}
+.pn-orgc-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.pn-orgc-status{font-size:12px;font-weight:600;line-height:1.4}
+.pn-orgc-status-busy{color:#718096}
+.pn-orgc-status-ok{color:#276749}
+.pn-orgc-status-err{color:#c53030}
+.pn-orgc-restricted{margin:0 0 12px;padding:8px 10px;font-size:12px;line-height:1.5;background:#fef5e7;border:1px solid #f6ad55;border-radius:6px;color:#7b341e}
+.pn-orgc-restricted i{margin-right:4px}
+@media(max-width:480px){
+	.pn-orgc-seg{display:flex;flex:1 1 100%}
+	.pn-orgc-status{flex:1 1 100%;min-height:1.4em}
+	.pn-orgc-opt{flex:1 1 0}
+	.pn-orgc-opt span{padding:9px 6px;text-align:center}
+}
 /* Design modal title icon + About → Show Beltline toggle (theme-aware) */
 .pn-modal-title-icon{margin-right:8px;color:var(--pn-accent,#2c5282)}
 .pn-about-beltline-toggle{margin-top:16px;padding-top:16px;border-top:1px solid var(--ork-divider)}
@@ -1087,6 +1116,17 @@ html[data-theme="dark"] .pn-amtpride-swatch[data-tip]:hover::after { background:
 html[data-theme="dark"] .pn-amtpride-swatch[data-tip]:hover::before { border-top-color: var(--ork-text); }
 html[data-theme="dark"] .pn-section-heading { color: var(--ork-text); }
 html[data-theme="dark"] .pn-section-toggle-label { color: var(--ork-text-secondary); }
+html[data-theme="dark"] .pn-orgc { border-top-color: var(--ork-border); }
+html[data-theme="dark"] .pn-orgc-intro,
+html[data-theme="dark"] .pn-orgc-hint,
+html[data-theme="dark"] .pn-orgc-status-busy { color: var(--ork-text-muted); }
+html[data-theme="dark"] .pn-orgc-legend { color: var(--ork-text-secondary); }
+html[data-theme="dark"] .pn-orgc-opt span { color: var(--ork-text-secondary); }
+html[data-theme="dark"] .pn-orgc-opt:hover span { background: rgba(255,255,255,0.05); }
+html[data-theme="dark"] .pn-orgc-opt input:checked + span { background: rgba(99,179,237,0.18); color: var(--ork-text); }
+html[data-theme="dark"] .pn-orgc-status-ok { color: #9ae6b4; }
+html[data-theme="dark"] .pn-orgc-status-err { color: #feb2b2; }
+html[data-theme="dark"] .pn-orgc-restricted { background: rgba(246,173,85,0.12); border-color: rgba(246,173,85,0.45); color: #fbd38d; }
 
 /* Design modal title icon + About→Beltline toggle */
 /* .pn-modal-title-icon already uses --pn-accent via the light rule; no dark override needed */
@@ -1329,6 +1369,7 @@ html[data-theme="dark"] .pna-notif-clearall { color: #718096; }
 				<?php if ($IsOrkAdmin): ?>
 					<span class="pn-badge pn-badge-purple"><i class="fas fa-cog"></i> ORK Administrator</span>
 				<?php endif; ?>
+				<?php include __DIR__ . '/_pn_org_seats.tpl'; ?>
 				<?php endif; // $isLegend ?>
 			</div>
 			<?php if ($isSuspended): ?>
@@ -4118,6 +4159,7 @@ html[data-theme="dark"] #pn-qual-overlay input[type="date"] { accent-color: #63b
 						</label>
 					</div>
 				</div>
+				<?php if ($isOwnProfile) { $OrgConsentRestricted = $_isRestricted; include __DIR__ . '/_pn_org_consent.tpl'; } ?>
 			</div>
 
 			<!-- Photo Focus Panel -->
@@ -4615,7 +4657,9 @@ var PnConfig = {
 	customTitleAwardId: <?= (int)($CustomTitleAwardId ?? 0) ?>,
 	isOwnProfile:     <?= !empty($isOwnProfile) ? 'true' : 'false' ?>,
 	canEditDesign:    <?= (!empty($isOwnProfile) || !empty($ViewerIsOrkAdmin)) ? 'true' : 'false' ?>,
-	kingdomUrl:       <?= json_encode(UIR . 'Kingdom/profile/' . (int)($KingdomId ?? 0)) ?>,
+	orgConsentEnabled: <?= (!empty($isOwnProfile) && is_array($OrgConsent ?? null) && !empty($OrgConsentCsrf)) ? 'true' : 'false' ?>,
+	orgConsentCsrf:   <?= json_encode(!empty($isOwnProfile) ? (string)($OrgConsentCsrf ?? '') : '', JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>,
+	kingdomUrl:      <?= json_encode(UIR . 'Kingdom/profile/' . (int)($KingdomId ?? 0)) ?>,
 	classToParagon:   <?= json_encode($ClassParagonMap) ?>,
 	classLevelThresholds: <?= json_encode(array_values($ClassLevelThresholds ?? [])) ?>,
 	heldAwardIds:     <?= json_encode(array_keys($pnHeldAwardIds)) ?>,
@@ -4850,6 +4894,92 @@ var PnBannerConfig = {
 	}
 	if (personaEl && PnConfig.aboutPersona) personaEl.innerHTML = renderMd(PnConfig.aboutPersona);
 	if (storyEl && PnConfig.aboutStory) storyEl.innerHTML = renderMd(PnConfig.aboutStory);
+})();
+
+// ---- Org structure: "Public staff pages" sharing choices (own profile only) ----
+// Each choice saves on change: POST form-encoded to PlayerAjax/setorgconsent
+// with X-CSRF-Token, sending only the changed field. 'default' clears the
+// choice (NULL). The radio flips immediately and reverts if the save fails.
+// One save at a time: the whole section is disabled while a save is in
+// flight, and a successful save re-syncs BOTH choices from the server.
+(function() {
+	if (!PnConfig.orgConsentEnabled) return;
+	var LABELS  = { 'default': 'Default', '1': 'Share', '0': "Don't share" };
+	var NETWORK = 'Your choice could not be saved. Check your connection and try again.';
+	var section = document.getElementById('pn-orgc');
+	if (!section) return;
+	var fieldsets = Array.prototype.slice.call(section.querySelectorAll('.pn-orgc-field'));
+	var byField = {};
+	var timers  = {};
+	var busy    = false;
+	fieldsets.forEach(function(fs) { byField[fs.getAttribute('data-field')] = fs; });
+	function toVal(v) { return (v === null || v === undefined) ? 'default' : String(v); }
+	function setStatus(fs, msg, kind) {
+		var f = fs.getAttribute('data-field');
+		var status = fs.querySelector('.pn-orgc-status');
+		clearTimeout(timers[f]);
+		status.textContent = msg;
+		status.className = 'pn-orgc-status' + (kind ? ' pn-orgc-status-' + kind : '');
+		if (kind === 'ok') {
+			timers[f] = setTimeout(function() { status.textContent = ''; status.className = 'pn-orgc-status'; }, 3000);
+		}
+	}
+	function select(fs, val) {
+		var r = fs.querySelector('input[type="radio"][value="' + val + '"]');
+		if (r) r.checked = true;
+		fs.setAttribute('data-current', val);
+	}
+	function setBusy(on) {
+		busy = on;
+		section.classList.toggle('pn-orgc-busy', on);
+		fieldsets.forEach(function(fs) { fs.disabled = on; });
+	}
+	function ServerError(msg) { this.serverMessage = msg; }
+	fieldsets.forEach(function(fs) {
+		var field = fs.getAttribute('data-field');
+		fs.addEventListener('change', function(e) {
+			var input = e.target;
+			if (!input || input.type !== 'radio') return;
+			var prev = fs.getAttribute('data-current') || 'default';
+			var next = input.value;
+			if (busy) { select(fs, prev); return; }
+			if (next === prev) return;
+			select(fs, next);
+			setBusy(true);
+			setStatus(fs, 'Saving\u2026', 'busy');
+			var body = new URLSearchParams();
+			body.append(field, next);
+			fetch(PnConfig.uir + 'PlayerAjax/setorgconsent', {
+				method: 'POST',
+				credentials: 'same-origin',
+				headers: {
+					'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+					'X-CSRF-Token': PnConfig.orgConsentCsrf
+				},
+				body: body.toString()
+			})
+			.then(function(r) {
+				return r.json().catch(function() { throw new ServerError(''); });
+			})
+			.then(function(d) {
+				if (!d || !d.ok) throw new ServerError((d && d.error) || '');
+				var c = d.consent || {};
+				Object.keys(byField).forEach(function(f) {
+					if (Object.prototype.hasOwnProperty.call(c, f)) select(byField[f], toVal(c[f]));
+				});
+				var val = fs.getAttribute('data-current');
+				setStatus(fs, 'Saved: ' + (LABELS[val] || val) + '.', 'ok');
+			})
+			.catch(function(err) {
+				select(fs, prev);
+				var msg = (err instanceof ServerError && err.serverMessage) ? err.serverMessage : NETWORK;
+				setStatus(fs, msg, 'err');
+			})
+			.then(function() {
+				setBusy(false);
+			});
+		});
+	});
 })();
 
 // ---- Photo Focus (precise pixel positioning) ----

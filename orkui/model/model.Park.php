@@ -85,6 +85,33 @@ class Model_Park extends Model
         return $this->Heraldry->RemoveParkHeraldry($request);
     }
 
+    /** Active parks near a point, nearest first: see Park::NearbyParks(). */
+    public function nearby_parks(array $request): array
+    {
+        return (array) $this->Park->NearbyParks($request);
+    }
+
+    /** The finder for a typed province or state, or null when the text is a place to look up. */
+    public function parks_in_region(string $text, int $limit): ?array
+    {
+        if (Park::FinderRegion($text) === null) {
+            return null;
+        }
+        return (array) $this->Park->ParksInRegion(array('region' => $text, 'limit' => $limit));
+    }
+
+    /** Count one park finder search (a coarse map cell only): see FinderStats::Record(). */
+    public function record_finder_search(string $method, float $lat, float $lng, ?float $nearestMiles): void
+    {
+        (new APIModel('FinderStats'))->Record($method, $lat, $lng, $nearestMiles);
+    }
+
+    /** A typed place to coordinates: see Map::LocatePlace(). */
+    public function locate_place(string $place): array
+    {
+        return (array) (new APIModel('Map'))->LocatePlace(array('place' => $place));
+    }
+
     public function get_parkday_type_for_date(int $park_id, string $date): array
     {
         return $this->Park->GetParkDayTypeForDate($park_id, $date);

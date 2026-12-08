@@ -228,6 +228,29 @@ html[data-theme="dark"] .pn-crumb i {
 .pn-badge-gold   { background: var(--ork-badge-gold-bg); color: var(--ork-badge-gold-text); }
 .pn-badge-yellow { background: var(--ork-badge-yellow-bg); color: var(--ork-badge-yellow-text); }
 .pn-badge-sub    { opacity: 0.7; font-weight: 400; margin-left: 4px; text-transform: none; letter-spacing: 0; }
+/* Org structure: read-only seat pills + delegate entry link (profile hero). */
+/* An org seat pill carries the landmark icon in Amtgard orange and a thank-you
+   tooltip. The generic tip is one centred line in the parent's font; this one is
+   long, so it wraps in plain body type, anchored at the pill's left edge. */
+.pn-badge-org-seat   { background: var(--ork-badge-blue-bg); color: var(--ork-badge-blue-text); text-transform: none; letter-spacing: 0.2px; cursor: default; }
+.pn-badge-org-seat i { color: #d9480f; }
+html[data-theme="dark"] .pn-badge-org-seat i { color: #fb923c; }
+.pn-badge-org-seat[data-tip]:hover::after {
+    left: 0 !important;
+    transform: none !important;
+    min-width: 0 !important;
+    width: 240px;
+    white-space: normal !important;
+    font: 400 11px/1.4 "Open Sans", Helvetica, Arial, sans-serif;
+    letter-spacing: normal;
+    text-transform: none;
+    text-shadow: none;
+}
+.pn-badge-org-manage { background: var(--ork-badge-gray-bg); color: var(--ork-badge-gray-text); text-transform: none; letter-spacing: 0.2px; text-decoration: none; }
+a.pn-badge-org-manage:hover, a.pn-badge-org-manage:focus-visible { background: var(--ork-badge-blue-bg); color: var(--ork-badge-blue-text); text-decoration: none; }
+html[data-theme="dark"] .pn-badge-org-seat   { background: var(--ork-badge-blue-bg); color: var(--ork-badge-blue-text); }
+html[data-theme="dark"] #theme_container a.pn-badge-org-manage { background: var(--ork-badge-gray-bg); color: var(--ork-badge-gray-text); text-decoration: none; }
+html[data-theme="dark"] #theme_container a.pn-badge-org-manage:hover, html[data-theme="dark"] #theme_container a.pn-badge-org-manage:focus-visible { background: var(--ork-badge-blue-bg); color: var(--ork-badge-blue-text); }
 
 .pn-suspended-detail {
     color: rgba(255,255,255,0.8);
@@ -1987,6 +2010,20 @@ html[data-theme="dark"] .ork-award-print-run-link:visited {
     flex-direction: column;
     gap: 8px;
     align-items: flex-end;
+}
+/* The hero clips its overflow (rounded corners, banner image) and these buttons
+   sit at its right edge, so the generic centred tooltip is cut off on the right.
+   Anchor it to the button's right edge and let it wrap instead.
+   !important: the generic [data-tip] rule has higher specificity. */
+.kn-hero-actions [data-tip]:hover::after {
+    left: auto !important;
+    right: 0 !important;
+    transform: none !important;
+    min-width: 0 !important;
+    width: max-content;
+    max-width: 240px !important;
+    white-space: normal !important;
+    text-align: left;
 }
 .kn-btn {
     display: inline-block;
