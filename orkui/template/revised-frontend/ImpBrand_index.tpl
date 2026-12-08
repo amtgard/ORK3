@@ -22,7 +22,14 @@
  * from the shell's Urls (the Press Kit's nav route when it is shipped and
  * open here), else ''. Every JSON emission is script-safe.
  *
- * Managers' editors (imp-brand-edit.js) are added by a later task.
+ * Managers (B-M2, B-M3, B-M5, B-M11) also get, in markup so they exist
+ * before the script runs: the guided-setup banner frame (#imp-brand-setup,
+ * hidden until imp-brand-edit.js decides to show it), the mark-upload frame
+ * (<template id="imp-brand-markup-tpl">: the attestation ImpBrand::MARK_ATTEST
+ * and the file control and Upload button, both disabled until it is ticked),
+ * the two Share switches (#imp-brand-public-on "Share our brand page",
+ * #imp-brand-public-listed "Show a Brand link on our profile") and
+ * imp-brand-edit.js, loaded last. Members get none of these.
  */
 $impShowRule = false;   // Brand never places a photo: no no-minors line here.
 include __DIR__ . '/Imp_header.tpl';
@@ -44,6 +51,7 @@ $bpK = (int) ($bpScope['kingdom_id'] ?? 0);
 $bpP = (int) ($bpScope['park_id'] ?? 0);
 $bpToken = (string) ($bpScope['token'] ?? 'a');
 $bpRole = (string) ($ImpRole ?? 'member') === 'manager' ? 'manager' : 'member';
+$bpIsManager = $bpRole === 'manager';
 $bpBrand = is_array($Brand ?? null) ? $Brand : null;
 $bpUrls = is_array($ImpShell['Urls'] ?? null) ? $ImpShell['Urls'] : [];
 $bpPress = is_scalar($bpUrls['press'] ?? null) && (string) $bpUrls['press'] !== '' ? UIR . (string) $bpUrls['press'] : '';
@@ -80,6 +88,16 @@ $bpSections = [
     ['words', 'Words', 'fa-quote-left', 'Names, taglines, hashtags, accounts and the About text to reuse.'],
     ['voice', 'Voice', 'fa-comment-dots', 'How we sound, and what to do and avoid.'],
 ];
+
+// Managers: the saved public-page state for the two Share switches (own values first).
+$bpPublic = ['on' => false, 'listed' => false];
+if ($bpIsManager) {
+    $bpPubSrc = is_array($BrandOwn['public'] ?? null) ? $BrandOwn['public']
+        : (is_array($bpBrand['public'] ?? null) ? $bpBrand['public'] : []);
+    $bpPublic['on'] = !empty($bpPubSrc['on']);
+    $bpPublic['listed'] = $bpPublic['on'] && !empty($bpPubSrc['listed']);
+}
+$bpLevelWord = $bpP > 0 ? 'park' : ($bpK > 0 ? 'kingdom' : 'group');
 ?>
 <?php if (!is_array($ImpBrand ?? null) && $bpBrand !== null): ?>
 <link rel="stylesheet" href="<?= $bpH($bpCss('revised-frontend/style/imp-brand.css')) ?>">
@@ -92,6 +110,58 @@ $bpSections = [
         <p class="imp-brand-status" id="imp-brand-status" role="status" aria-live="polite"></p>
 
         <noscript><p class="imp-brand-noscript"><?= $bpH($bpBrand['scope']['fullName'] ?? ($bpScope['name'] ?? '')) ?>: turn on JavaScript to see this brand guide.</p></noscript>
+
+<?php if ($bpIsManager): ?>
+        <section class="imp-brand-setup" id="imp-brand-setup" aria-labelledby="imp-brand-setup-h" hidden>
+            <h2 class="imp-brand-setup-h" id="imp-brand-setup-h"><i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i>Make this brand your own</h2>
+            <div class="imp-brand-setup-body"></div>
+        </section>
+
+        <template id="imp-brand-markup-tpl">
+            <div class="imp-brand-markup" data-markup="root">
+                <p class="imp-brand-markup-note"><i class="fas fa-circle-info" aria-hidden="true"></i><span>Logos and heraldry only. Photos go in the Photo Library. Only upload marks your group has the right to use.</span></p>
+                <label class="imp-check imp-brand-attest">
+                    <input type="checkbox" data-markup="attest" required>
+                    <span>This is not a photograph of people.</span>
+                </label>
+                <div class="imp-field">
+                    <label class="imp-label" for="imp-brand-mark-file">Image file</label>
+                    <input type="file" class="imp-brand-file" id="imp-brand-mark-file" data-markup="file" accept="image/png,image/jpeg,image/webp" aria-describedby="imp-brand-mark-file-hint" disabled>
+                    <p class="imp-hint" id="imp-brand-mark-file-hint">PNG, JPEG or WebP. Images over 5 MB are made smaller for you. Tick the box above first.</p>
+                </div>
+                <div class="imp-brand-markup-preview" data-markup="preview" hidden></div>
+                <label class="imp-check" data-markup="keyrow" hidden>
+                    <input type="checkbox" data-markup="key">
+                    <span>Remove the white background</span>
+                </label>
+                <p class="imp-brand-ed-warn" data-markup="warn" hidden></p>
+                <div class="imp-brand-markup-fields" data-markup="fields">
+                    <div class="imp-field">
+                        <label class="imp-label" for="imp-brand-mark-name">Name</label>
+                        <input type="text" class="imp-input" id="imp-brand-mark-name" data-markup="name" maxlength="40" autocomplete="off">
+                    </div>
+                    <div class="imp-field">
+                        <label class="imp-label" for="imp-brand-mark-kind">Kind</label>
+                        <select class="imp-input" id="imp-brand-mark-kind" data-markup="kind">
+                            <option value="logo">Logo</option>
+                            <option value="wordmark">Wordmark</option>
+                            <option value="icon">Icon</option>
+                            <option value="heraldry">Heraldry</option>
+                        </select>
+                    </div>
+                    <label class="imp-check">
+                        <input type="checkbox" data-markup="internal">
+                        <span>Internal: hidden from the public page and the brand sheet</span>
+                    </label>
+                </div>
+                <p class="imp-brand-ed-error" data-markup="error" role="alert"></p>
+                <div class="imp-brand-ed-actions">
+                    <button type="button" class="imp-btn imp-btn-primary" data-markup="upload" disabled><i class="fas fa-upload" aria-hidden="true"></i>Upload</button>
+                    <button type="button" class="imp-btn imp-btn-secondary" data-markup="cancel">Cancel</button>
+                </div>
+            </div>
+        </template>
+<?php endif; ?>
 
         <div class="imp-brand-guide" id="imp-brand-root" data-audience="member">
             <?php foreach ($bpSections as [$bpKey, $bpTitle, $bpIcon, $bpLede]): ?>
@@ -121,6 +191,25 @@ $bpSections = [
                             <span class="imp-brand-switch-hint">The sheet is then headed “Internal: not for distribution” and internal logos join the zip.</span>
                         </span>
                     </label>
+<?php if ($bpIsManager): ?>
+                    <div class="imp-brand-public" id="imp-brand-public" role="group" aria-labelledby="imp-brand-public-h">
+                        <h3 class="imp-brand-public-h" id="imp-brand-public-h">Public brand page</h3>
+                        <label class="imp-brand-switch" for="imp-brand-public-on">
+                            <input type="checkbox" id="imp-brand-public-on" role="switch"<?= $bpPublic['on'] ? ' checked' : '' ?>>
+                            <span class="imp-brand-switch-track" aria-hidden="true"></span>
+                            <span class="imp-brand-switch-text">Share our brand page
+                                <span class="imp-brand-switch-hint">Anyone with the link can see this guide and download the sheet and logos. Internal notes and internal marks stay private.</span>
+                            </span>
+                        </label>
+                        <label class="imp-brand-switch" for="imp-brand-public-listed">
+                            <input type="checkbox" id="imp-brand-public-listed" role="switch"<?= $bpPublic['listed'] ? ' checked' : '' ?><?= $bpPublic['on'] ? '' : ' disabled' ?>>
+                            <span class="imp-brand-switch-track" aria-hidden="true"></span>
+                            <span class="imp-brand-switch-text">Show a Brand link on our profile
+                                <span class="imp-brand-switch-hint">Adds a Brand link to the <?= $bpH($bpLevelWord) ?> profile while the page is shared.</span>
+                            </span>
+                        </label>
+                    </div>
+<?php endif; ?>
                 </div>
                 <div class="imp-brand-sec-body"></div>
             </section>
@@ -138,3 +227,6 @@ $bpSections = [
 <script src="<?= $bpH($bpJs('imp/imp-brand-sheet.js')) ?>"></script>
 <script src="<?= $bpH($bpJs('imp/imp-brand-view.js')) ?>"></script>
 <script src="<?= $bpH($bpJs('imp/imp-brand-kit.js')) ?>"></script>
+<?php if ($bpIsManager): ?>
+<script src="<?= $bpH($bpJs('imp/imp-brand-edit.js')) ?>"></script>
+<?php endif; ?>
