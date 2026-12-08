@@ -411,8 +411,10 @@ final class ImpAccessTest extends TestCase
         $share->execute([$photoId, 0, $this->u]);
         $toAmtgard = (int) $this->pdo->lastInsertId();
 
+        Ork3::$Lib->impaccess->setActor($this->kOfficer);
         $r = Ork3::$Lib->park->TransferPark(['Token' => $token, 'ParkId' => $this->y, 'KingdomId' => $d]);
         $this->assertSame(0, (int) $r['Status'], json_encode($r));
+        $this->assertSame($this->kOfficer, Ork3::$Lib->impaccess->actor(), 'the shared IMP actor is restored');
         $this->assertSame((string) $d, (string) $this->scalar('SELECT kingdom_id FROM ' . DB_PREFIX . 'park WHERE park_id = ' . $this->y));
         $this->assertSame((string) $d, (string) $this->scalar('SELECT owner_kingdom_id FROM ' . DB_PREFIX . 'imp_photo WHERE imp_photo_id = ' . $photoId));
         $this->assertSame('member', $this->access->roleFor($this->nobody, $d, $this->y));

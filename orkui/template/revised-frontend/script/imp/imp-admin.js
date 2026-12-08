@@ -258,7 +258,9 @@
         if (!hasDT) { say(error, NO_TABLE); return; }
 
         function photoCell(r, badge) {
-            var href = C.libraryUrl + '&photo=' + r.PhotoId;
+            // An escalated report's photo lives in one of the kingdom's parks, not here: open it there.
+            var base = r.Escalated && r.OwnerToken ? (C.uir || '') + 'Imp/index/' + r.OwnerToken : C.libraryUrl;
+            var href = base + '&photo=' + r.PhotoId;
             return '<a class="imp-q-photo" href="' + esc(href) + '">'
                 + '<img class="imp-q-thumb" src="' + esc(r.ThumbUrl) + '" alt="" loading="lazy" width="72" height="54">'
                 + '<span class="imp-q-title">' + esc(r.Title) + '</span></a>'
@@ -312,9 +314,13 @@
             {
                 cls: 'imp-col-photo',
                 html: function (r) {
-                    return photoCell(r, r.PhotoStatus === 'hidden'
+                    return photoCell(r, (r.PhotoStatus === 'hidden'
                         ? '<span class="imp-badge imp-badge-wait">Hidden while under review</span>'
-                        : '<span class="imp-badge imp-badge-opt">Still visible</span>');
+                        : '<span class="imp-badge imp-badge-opt">Still visible</span>')
+                        + (r.Escalated && r.OwnerName
+                            ? '<span class="imp-badge imp-badge-req">From '
+                                + esc(r.OwnerName) + '</span>'
+                            : ''));
                 },
                 sort: function (r) { return String(r.Title).toLowerCase(); }
             },

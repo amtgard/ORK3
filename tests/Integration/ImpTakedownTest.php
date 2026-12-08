@@ -316,6 +316,16 @@ final class ImpTakedownTest extends TestCase
         $kq = array_values(array_filter($this->takedowns->queue($this->k, 0)['Takedowns'], static fn (array $x): bool => $x['TakedownId'] === $t));
         $this->assertCount(1, $kq, 'escalated to the kingdom queue');
         $this->assertTrue($kq[0]['Escalated']);
+        // It isn't placed at the kingdom, so it opens from its owner's library, which the K officer reaches.
+        $this->assertSame('p' . $this->y, $kq[0]['OwnerToken']);
+        $this->assertStringStartsWith('T11SHARE impTdY', $kq[0]['OwnerName'], 'for the "From {park}" badge');
+        $this->photos->setActor($this->kOfficer);
+        $this->assertNull($this->photos->get($id, $this->k, 0), 'not visible from the kingdom scope');
+        $owner = (new ImpAccess())->resolveScope($kq[0]['OwnerToken']);
+        $this->assertNotNull($owner);
+        $seen = $this->photos->get($id, (int) $owner['kingdom_id'], (int) $owner['park_id']);
+        $this->assertNotNull($seen, 'the kingdom officer opens it through the returned token');
+        $this->assertSame('hidden', $seen['Status']);
         $this->assertSame(count($this->takedowns->queue($this->k, 0)['Takedowns']), $this->takedowns->openCount($this->k, 0));
         $this->assertStringContainsString('It waits in the queue for T11SHARE impTdK', $r['Error']);
 

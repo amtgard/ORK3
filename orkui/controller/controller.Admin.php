@@ -159,7 +159,8 @@ class Controller_Admin extends Controller
                         'KingdomId' => $kingdom_id
                     ));
                 if ($r['Status'] == 0) {
-                    $this->data['Message'] = 'Park transferred to  ' . $this->data['KingdomName'];
+                    $this->data['Message'] = 'Park transferred to  ' . $this->data['KingdomName']
+                        . (is_string($r['Detail'] ?? null) && $r['Detail'] !== '' ? '. ' . htmlspecialchars($r['Detail'], ENT_QUOTES, 'UTF-8') : '');
                     $this->request->clear('Admin_transferpark');
                 } elseif ($r['Status'] == 5) {
                     $this->no_authorization("Admin/transferpark/$kingdom_id");
@@ -2427,7 +2428,8 @@ class Controller_Admin extends Controller
                 'Abbreviation' => $new_abbr,
             ]);
             echo ($r['Status'] == 0)
-                ? json_encode(['status' => 0])
+                // A Warning (Status 0) carries what didn't follow the park, e.g. its photo library.
+                ? json_encode(['status' => 0] + (is_string($r['Detail'] ?? null) && $r['Detail'] !== '' ? ['warning' => $r['Detail']] : []))
                 : json_encode(['status' => $r['Status'], 'error' => rtrim(($r['Error'] ?? 'Error') . ': ' . ($r['Detail'] ?? ''), ': ')]);
 
         } elseif ($action === 'mergeunit') {

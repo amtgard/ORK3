@@ -430,7 +430,8 @@ class Controller_KingdomAjax extends Controller
             $new_abbr = preg_replace('/[^A-Za-z0-9]/', '', strtoupper(trim($_POST['Abbreviation'] ?? '')));
             $r = $this->Park->TransferPark(['Token' => $this->session->token, 'ParkId' => $park_id, 'KingdomId' => $dest_kingdom_id, 'Abbreviation' => $new_abbr]);
             if ($r['Status'] == 0) {
-                echo json_encode(['status' => 0]);
+                // A Warning (Status 0) carries what didn't follow the park, e.g. its photo library.
+                echo json_encode(['status' => 0] + (is_string($r['Detail'] ?? null) && $r['Detail'] !== '' ? ['warning' => $r['Detail']] : []));
             } else {
                 echo json_encode(['status' => $r['Status'], 'error' => rtrim(($r['Error'] ?? 'Error') . ': ' . ($r['Detail'] ?? ''), ': ')]);
             }

@@ -223,12 +223,12 @@ class ImpAccess
 
     /**
      * Managers; a disabled scope opens to ORK admins and managers who may
-     * switch it on. The access page and its member list (members(), and the
-     * Ajax members action that refreshes it).
+     * switch it on. The access page (and ImpAccess::members(), which it
+     * renders).
      */
     public const NEED_ACCESS_PAGE = 'access-page';
 
-    /** Managers; a disabled scope opens to ORK admins only. Changing members: grant, revoke. */
+    /** Managers; a disabled scope opens to ORK admins only. Membership over Ajax: the member list, grant, revoke. */
     public const NEED_MEMBERSHIP = 'membership';
 
     /** Managers; a disabled scope opens to ORK admins and managers who may switch it on. The enable switch. */

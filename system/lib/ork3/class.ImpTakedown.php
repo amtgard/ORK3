@@ -245,7 +245,15 @@ class ImpTakedown
         $rows = $this->queueRows($k, $p);
         $base = defined('UIR') ? UIR : '';
         $out = [];
+        $names = [];
         foreach ($rows as $r) {
+            // Where the photo lives: an escalated park photo isn't placed at the kingdom,
+            // so the queue links to the owner's library (the kingdom officer's role climbs there).
+            $ownerToken = ImpAccess::scopeToken((int) $r['owner_kingdom_id'], (int) $r['owner_park_id']);
+            if (!isset($names[$ownerToken])) {
+                $scope = $access->resolveScope($ownerToken);
+                $names[$ownerToken] = $scope === null ? '' : (string) $scope['name'];
+            }
             $id = (int) $r['imp_photo_id'];
             // The uploader reviewing a report about their own photo doesn't learn who filed it.
             $hideFiler = (int) $r['uploader_id'] === $this->actor;
@@ -262,6 +270,8 @@ class ImpTakedown
                 'PhotoStatus' => (string) $r['photo_status'],
                 // Sent up from one of the kingdom's parks: the park's officer uploaded the photo and can't reinstate it.
                 'Escalated' => !empty($r['escalated']),
+                'OwnerToken' => $ownerToken,
+                'OwnerName' => $names[$ownerToken],
             ];
         }
         return $this->ok(['Takedowns' => $out]);

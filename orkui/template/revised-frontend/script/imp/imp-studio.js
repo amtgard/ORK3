@@ -2236,7 +2236,8 @@
         d.crop = S.doc.crops[key] || null;
         d.fit = S.doc.fits[key] || null;
         d.layout = layoutFor(key);
-        d.v = [S.photo.PhotoId, lookedVer, !!S.badge, fontState[S.doc.font] || ''];
+        // The credit is part of every size; a correction picked up at export repaints the strip.
+        d.v = [S.photo.PhotoId, lookedVer, !!S.badge, fontState[S.doc.font] || '', S.photo.Credit, !!S.photo.CreditRequired];
         return JSON.stringify(d);
     }
     function renderSizes() {
@@ -2538,7 +2539,15 @@
             // A manager may have corrected the credit since this studio opened:
             // the export always carries the credit the server holds now.
             job.photo = Object.assign({}, job.photo, { Credit: d.photo.Credit, CreditRequired: !!d.photo.CreditRequired });
-            if (S.photo && S.photo.PhotoId === id) { S.photo.Credit = d.photo.Credit; S.photo.CreditRequired = !!d.photo.CreditRequired; }
+            if (S.photo && S.photo.PhotoId === id
+                && (S.photo.Credit !== d.photo.Credit || S.photo.CreditRequired !== !!d.photo.CreditRequired)) {
+                S.photo.Credit = d.photo.Credit;
+                S.photo.CreditRequired = !!d.photo.CreditRequired;
+                // Show the corrected credit: the control (lock or checkbox) and the preview.
+                renderCreditControl();
+                redraw();
+                scheduleSizes();
+            }
             if (S.master && S.masterFor === id) return S.master;
             return fetch(fileUrl(id, 'master'), { credentials: 'same-origin', cache: 'no-store' }).then(function (r) {
                 if (!r.ok) throw userError(GONE);

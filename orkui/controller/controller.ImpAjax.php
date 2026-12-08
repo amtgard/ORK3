@@ -14,9 +14,8 @@
  * Scope: actions that take `scope` (route token 'a' | 'k{id}' | 'p{id}') ask
  * ImpAccess::checkScope() whether the viewer may use it (a role there, IMP on;
  * on a disabled scope ORK admins may still use members/grant/revoke/
- * setenabled, and managers of a disabled [k,0] members and setenabled, as on
- * its access page, so it can be set up and turned on), and only translate
- * its answer. The lib's
+ * setenabled, and managers of a disabled [k,0] setenabled alone, so it can be
+ * set up and turned on), and only translate its answer. The lib's
  * reads (search, get, members, history) check the viewer again themselves.
  *
  * Field encodings (multipart or x-www-form-urlencoded POST):
@@ -416,8 +415,8 @@ class Controller_ImpAjax extends Controller
     public function members($p = null)
     {
         $uid = $this->requireLogin();
-        // The same rule as the access page that lists them (and as ImpAccess::members()).
-        $scope = $this->requireScope($uid, 'access-page');
+        // On a disabled scope, ORK admins only (the access page hides the list there for anyone else).
+        $scope = $this->requireScope($uid, 'membership');
         $this->jsonOut(['status' => 0, 'members' => $this->Imp->access_members((int) $scope['kingdom_id'], (int) $scope['park_id'])]);
     }
 

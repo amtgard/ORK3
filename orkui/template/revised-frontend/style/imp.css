@@ -271,6 +271,8 @@ html[data-theme="dark"] .imp-btn-danger-quiet { color: #feb2b2; }
     margin: 0 0 12px;
 }
 .imp-msg[hidden] { display: none; }
+/* A queue or access section's outcome line, between its heading and its table. */
+.imp-section-msg { margin: 4px 0 12px; }
 .imp-msg i { margin-top: 2px; }
 .imp-msg-error   { background: var(--ork-alert-danger-bg);  border-color: var(--ork-alert-danger-border);  color: var(--ork-alert-danger-text); }
 .imp-msg-info    { background: var(--ork-alert-info-bg);    border-color: var(--ork-alert-info-border);    color: var(--ork-alert-info-text); }

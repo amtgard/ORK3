@@ -209,7 +209,13 @@ Some extra care applies to the three reasons that hide a photo (consent, photogr
 - **A note is required to reinstate.** Say how you checked; the person who reported it sees
   your note under **My reports**.
 - **You can't reinstate it if you uploaded the photo or filed the report yourself.** Another
-  manager has to decide (ORK admins are the exception). The attempt is logged.
+  manager has to decide (ORK admins are the exception). The attempt is logged, and the message
+  says where the report waits:
+  - **A park officer's own upload** goes up to the **kingdom's** queue as well, marked
+    **From {park}**, since the park's officers may be the only ones who'd otherwise see it. A
+    kingdom officer opens the photo from there (it opens in the park's library) and decides.
+  - **Anything else** waits in the queue of the group that owns the photo, for one of its
+    other officers. ORK admins can decide any report.
 - **The uploader doesn't see who reported their photo.** If you uploaded it, the queue shows
   "Reporter hidden" instead of a name.
 
@@ -306,7 +312,7 @@ Nothing you make in the studio is saved on the ORK. A refresh starts over.
 | My upload says "Photos must be 5 MB or smaller." | The ORK couldn't shrink it enough in your browser. Export a smaller copy and try again. |
 | Can I change the credit on a photo? | A manager can fix the photographer's name with **Correct credit**. Whether credit is required is locked at upload; to change that, have it taken down and upload it again. |
 | Someone outside the ORK wants their photo removed. | A manager of a group the photo belongs to can take it down directly and record who asked. Anyone else can report it and choose the reason that fits; the photo is hidden at once for consent, photographer and minor reports. |
-| Why can't I reinstate a photo I uploaded? | For consent, photographer and minor reports, someone other than the uploader or the reporter has to decide. Ask another manager. |
+| Why can't I reinstate a photo I uploaded? | For consent, photographer and minor reports, someone other than the uploader or the reporter has to decide. If you're a park officer and uploaded it to your park, the report also goes to your kingdom's queue for a kingdom officer; otherwise another officer of the group that owns the photo (or an ORK admin) decides. |
 | Why can't I add more tags? | A photo can have up to 20 tags. Remove one to add another. |
 | Can a park in another kingdom use our photo? | Only once it has been shared up to Amtgard-wide. Until then it stays with your kingdom and the places below it. |
 | Can a fork or another ORK server use these photos? | No. The release grants nothing to anyone outside Amtgard. |

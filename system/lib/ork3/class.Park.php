@@ -195,9 +195,15 @@ class Park extends Ork3
         if ($parkId <= 0 || $newKingdomId <= 0 || $oldKingdomId === $newKingdomId) {
             return null;
         }
+        // The lib singleton is shared: restore whoever was acting on it before.
         $imp = Ork3::$Lib->impaccess;
+        $prior = $imp->actor();
         $imp->setActor($mundaneId);
-        return $imp->onParkTransferred($parkId, $newKingdomId);
+        try {
+            return $imp->onParkTransferred($parkId, $newKingdomId);
+        } finally {
+            $imp->setActor($prior);
+        }
     }
 
     /** A Warning (the park still moved) when its IMP rows could not follow it; else null. */

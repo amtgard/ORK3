@@ -1273,10 +1273,11 @@ html[data-theme="dark"] .cp-warning { background: #744210; border-color: #975a16
 			}
 			var btn = this;
 			cpPost(UIR + 'Admin/ajax/transferpark', postData,
-				btn, 'cp-tp-feedback', function() {
+				btn, 'cp-tp-feedback', function(r) {
 					cpShowFeedback('cp-tp-feedback',
 						'Park transferred. <a href="' + UIR + 'Park/profile/' + parkId + '">View park</a> · ' +
-						'<a href="' + UIR + 'Kingdom/profile/' + kingdomId + '">View kingdom</a>', true);
+						'<a href="' + UIR + 'Kingdom/profile/' + kingdomId + '">View kingdom</a>' +
+						(r && r.warning ? '<br>' + cpEsc(r.warning) : ''), true);
 					tpReset(true);
 				});
 		});

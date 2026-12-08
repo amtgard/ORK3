@@ -25,6 +25,12 @@ trait ImpDb
         $this->actor = $uid;
     }
 
+    /** The acting user setActor() last named (0 for none), so a caller can restore it. */
+    public function actor(): int
+    {
+        return $this->actor;
+    }
+
     /** @return list<array<string, mixed>> */
     private function rows(string $sql, array $bind = []): array
     {
