@@ -1,0 +1,1875 @@
+<?php
+
+require_once __DIR__ . '/imp_plan_base.php';
+
+/**
+ * Marketing Planner items (planner-design §5.3, spec PL-M2 / PL-M10 /
+ * PL-M14): the social posts, print runs, press outreach, listings,
+ * newsletters and in-person work on a scope's calendar.
+ *
+ * Items belong to the scope, not to a person: any member creates and edits;
+ * deleting is for the creator or a manager of the scope. Content saves carry
+ * the version the editor loaded and a stale one is refused with Conflict (no
+ * silent overwrite, Ruling A9); move and assign are single-field writes that
+ * still bump the version, so a stale card can't quietly put the old date or
+ * person back.
+ *
+ * Times (Ruling A4): the item keeps its wall-clock date, time and the IANA
+ * zone of the browser that set it; the lib stores due_utc / overdue_utc
+ * beside them and every reminder compares those with UTC_TIMESTAMP().
+ *
+ * An item links to an ORK event by both ids (event_id and
+ * event_calendardetail_id) and remembers the event's start date and its own
+ * offset from it, so a moved event can shift its plan.
+ *
+ * Every write is logged in ork_imp_plan_log; the delete row outlives the item.
+ *
+ * Not here yet: setStatus / markChannel (Task 50); handoff, linkKit, kitUses
+ * and the roll-up reads (Task 61); approve, sendBack, reassignAll, adopt,
+ * dismissAsk, mine, history, asks, shareStats (Tasks 76, 80). get() answers
+ * 'edit' or refuses; roll-up 'read' and 'suggestion' access arrive with them.
+ */
+class ImpPlanItem
+{
+    use ImpPlanBase;
+
+    public const TYPES = ['social', 'print', 'press', 'listing', 'newsletter', 'in_person', 'other'];
+    public const POST_STATUSES = ['draft', 'awaiting_ok', 'ready', 'scheduled', 'posted', 'skipped'];
+    public const TASK_STATUSES = ['todo', 'in_progress', 'done', 'skipped'];
+    public const OPEN = ['draft', 'awaiting_ok', 'ready', 'scheduled', 'todo', 'in_progress'];
+    public const CLOSED = ['posted', 'done', 'skipped'];
+    public const LOCKED = ['posted', 'done'];
+
+    public const TITLE_MAX = 160;
+    public const CAPTION_MAX = 5000;
+    public const NOTES_MAX = 2000;
+    public const MAX_CHANNELS = 12;
+    public const RANGE_MAX_DAYS = 366;
+    public const LIST_MAX = 500;
+
+    /** Longest calendar() range, in days. */
+    private const CALENDAR_MAX_DAYS = 62;
+
+    /** Most chips calendar() returns. */
+    private const CALENDAR_MAX = 600;
+
+    /** Most items one bulkCampaign() call changes. */
+    private const BULK_MAX = 200;
+
+    /** Most people people() lists. */
+    private const PEOPLE_MAX = 200;
+
+    private const ASK_NOTE_MAX = 200;
+    private const ANCHOR_NAME_MAX = 100;
+    private const NO_DATE = '1000-01-01';
+    private const NO_DATETIME = '1000-01-01 00:00:00';
+    private const DEFAULT_TIME = '18:00';
+
+    /** Statuses a social item leaves for Draft when it is no longer ready. */
+    private const READY_FAMILY = ['ready', 'scheduled', 'awaiting_ok'];
+
+    /**
+     * The details JSON per type (§4.3); '*' applies to every type. Rule:
+     * [str, max] | [int, min, max] | [enum, values] | [url, max] | [date] |
+     * [set, values] | [size].
+     */
+    private const DETAIL_SCHEMA = [
+        'print' => [
+            'quantity' => ['int', 0, 100000],
+            'places' => ['str', 500],
+            'cost' => ['str', 60],
+            'format' => ['str', 24],
+            'hang_by' => ['date'],
+        ],
+        'press' => [
+            'outlet' => ['str', 120],
+            'contact' => ['str', 200],
+            'outcome' => ['enum', ['', 'no_reply', 'declined', 'interested', 'covered']],
+            'coverage_url' => ['url', 500],
+        ],
+        'listing' => [
+            'venue' => ['enum', ['facebook_event', 'meetup', 'community_calendar', 'store_board', 'other']],
+            'venue_name' => ['str', 120],
+            'link' => ['url', 500],
+        ],
+        'in_person' => [
+            'place' => ['str', 160],
+            'staffing' => ['str', 300],
+            'bring' => ['set', ['flyers', 'loaner_gear', 'signup_sheet']],
+            'bring_other' => ['str', 200],
+        ],
+        '*' => [
+            'size' => ['size'],
+            'hint' => ['enum', ['', 'library_upload']],
+            'assign_hint' => ['str', 60],
+        ],
+    ];
+
+    /** Input key => the columns it writes (for the change log). */
+    private const FIELD_COLUMNS = [
+        'Type' => ['type'],
+        'Title' => ['title'],
+        'Caption' => ['caption'],
+        'Notes' => ['notes'],
+        'Details' => ['details'],
+        'ImageElsewhere' => ['image_elsewhere'],
+        'CampaignId' => ['imp_plan_campaign_id'],
+        'EventDetailId' => ['event_calendardetail_id', 'event_id'],
+        'FollowupDate' => ['followup_date'],
+        'Private' => ['is_private'],
+        'AskShare' => ['ask_share'],
+        'AskShareNote' => ['ask_share_note'],
+        'TemplateKey' => ['template_key'],
+        'SeriesId' => ['imp_plan_series_id'],
+    ];
+
+    /** Per-call caches. @var array<string, bool> */
+    private array $exactTeam = [];
+
+    public function __construct()
+    {
+        global $DB;
+        $this->db = $DB;
+    }
+
+    public function setActor(int $uid): void
+    {
+        $this->actor = $uid;
+        $this->exactTeam = [];
+    }
+
+    // -----------------------------------------------------------------------
+    // Writes
+    // -----------------------------------------------------------------------
+
+    /**
+     * Need view at [k,p]. $in: Title and Date required; Type (default
+     * social), Time ('H:i' or '' = any time), Tz, ChannelIds, ChannelCaptions
+     * {channelId: text}, Caption, Notes, Details, ImageElsewhere, AssigneeId,
+     * CampaignId, EventDetailId, FollowupDate, Private, AskShare (kingdom and
+     * Amtgard items only), AskShareNote, TemplateKey, SeriesId. Starts as
+     * Draft (social) or To do. → ItemId, Version (1), ItemStatus.
+     */
+    public function create(int $k, int $p, array $in): array
+    {
+        $gate = $this->need($k, $p);
+        if ((int) $gate['Status'] !== 0) {
+            return $gate;
+        }
+        $prep = $this->prepare($in, null, $k, $p);
+        if (isset($prep['Error'])) {
+            return $this->fail($prep['Error']);
+        }
+        $cols = $prep['cols'];
+        $cols['status'] = self::familyOf($cols['type']) === 'post' ? 'draft' : 'todo';
+        $now = gmdate('Y-m-d H:i:s');
+        $cols += [
+            'kingdom_id' => $k, 'park_id' => $p, 'version' => 1,
+            'created_by' => $this->actor, 'created_at' => $now, 'updated_by' => $this->actor, 'updated_at' => $now,
+        ];
+
+        $this->db->BeginTrans();
+        try {
+            $id = $this->insertItem($cols);
+            $ok = $id > 0 && $this->writeChannels($id, $prep['channels'] ?? [], $prep['captions'] ?? [], []);
+            if ($ok) {
+                $this->planLog('item', $id, 'create', ['title' => $cols['title'], 'type' => $cols['type']], $k, $p);
+            }
+            if (!$ok || !$this->db->CommitTrans()) {
+                $this->db->RollbackTrans();
+                return $this->fail("The item couldn't be saved. Please try again.");
+            }
+        } catch (Throwable $e) {
+            $this->db->RollbackTrans();
+            error_log('ImpPlanItem::create: ' . $e->getMessage());
+            return $this->fail("The item couldn't be saved. Please try again.");
+        }
+        if ((int) $cols['assignee_id'] > 0) {
+            $this->reminder()->notifyAssigned($id, (int) $cols['assignee_id']);
+        }
+        return $this->ok(['ItemId' => $id, 'Version' => 1, 'ItemStatus' => $cols['status']]);
+    }
+
+    /**
+     * Edit an item: the keys of create(), only those present change. A
+     * locked item (posted, done) needs $unlock; a $version other than the
+     * stored one is refused with Conflict (By, At, Version) unless $force.
+     * A social item that was Ready / Scheduled / Waiting for OK drops to Draft
+     * when it is no longer ready; a type change is allowed only from Draft or
+     * To do and maps the status across families. → ItemId, Version,
+     * ItemStatus.
+     */
+    public function update(int $itemId, array $in, int $version, bool $force = false, bool $unlock = false): array
+    {
+        [$row, $refusal] = $this->editable($itemId);
+        if ($refusal !== null) {
+            return $refusal;
+        }
+        $k = (int) $row['kingdom_id'];
+        $p = (int) $row['park_id'];
+
+        $this->db->BeginTrans();
+        try {
+            $row = $this->row(
+                'SELECT * FROM ' . DB_PREFIX . 'imp_plan_item WHERE imp_plan_item_id = :id FOR UPDATE',
+                ['id' => $itemId]
+            );
+            if ($row === null) {
+                $this->db->RollbackTrans();
+                return $this->fail('That item could not be found.');
+            }
+            $status = (string) $row['status'];
+            if (in_array($status, self::LOCKED, true) && !$unlock) {
+                $this->db->RollbackTrans();
+                return $this->fail('This item is done. Choose Edit anyway to change it.');
+            }
+            $current = (int) $row['version'];
+            if ($version !== $current && !$force) {
+                $this->db->RollbackTrans();
+                return $this->conflict($row);
+            }
+            $prep = $this->prepare($in, $row, $k, $p);
+            if (isset($prep['Error'])) {
+                $this->db->RollbackTrans();
+                return $this->fail($prep['Error']);
+            }
+            $cols = $prep['cols'];
+
+            // A type change: only from Draft / To do; the status follows the family.
+            $newStatus = $status;
+            if ($cols['type'] !== (string) $row['type']) {
+                if (!in_array($status, ['draft', 'todo'], true)) {
+                    $this->db->RollbackTrans();
+                    return $this->fail('The type can change only while the item is a Draft or To do.');
+                }
+                $newStatus = self::familyOf($cols['type']) === 'post' ? 'draft' : 'todo';
+            }
+
+            // The channel set after this save.
+            $existing = $this->channelStates($itemId);
+            $finalIds = $prep['channels'] ?? array_keys($existing);
+            if (isset($prep['channels'])) {
+                foreach ($existing as $cid => $state) {
+                    if ($state === 'posted' && !in_array($cid, $finalIds, true)) {
+                        $finalIds[] = $cid;   // posted rows stay
+                    }
+                }
+            }
+
+            // Ready -> Draft when a social item is no longer ready.
+            if ($cols['type'] === 'social' && in_array($newStatus, self::READY_FAMILY, true)) {
+                $problems = self::readyProblems(
+                    (string) $cols['caption'],
+                    $this->platformsOf($finalIds),
+                    $this->usableImages($itemId),
+                    (int) $cols['image_elsewhere'] === 1
+                );
+                if ($problems !== []) {
+                    $newStatus = 'draft';
+                }
+            }
+
+            $changed = [];
+            foreach ($cols as $c => $v) {
+                if ((string) $row[$c] !== (string) $v) {
+                    $changed[$c] = $v;
+                }
+            }
+            if ($newStatus !== $status) {
+                $changed['status'] = $newStatus;
+            }
+            $channelsChanged = $this->channelsDiffer($existing, $prep['channels'] ?? null, $prep['captions'] ?? []);
+            if ($changed === [] && !$channelsChanged) {
+                $this->db->RollbackTrans();
+                return $this->ok(['ItemId' => $itemId, 'Version' => $current, 'ItemStatus' => $status]);
+            }
+
+            $ok = $this->updateItem($itemId, $changed)
+                && $this->writeChannels($itemId, $prep['channels'] ?? null, $prep['captions'] ?? [], $existing);
+            if ($ok) {
+                $this->logUpdate($itemId, $row, $changed, $channelsChanged, $k, $p, (string) $cols['title']);
+            }
+            if (!$ok || !$this->db->CommitTrans()) {
+                $this->db->RollbackTrans();
+                return $this->fail("The item couldn't be saved. Please try again.");
+            }
+        } catch (Throwable $e) {
+            $this->db->RollbackTrans();
+            error_log('ImpPlanItem::update: ' . $e->getMessage());
+            return $this->fail("The item couldn't be saved. Please try again.");
+        }
+        if (isset($changed['plan_date']) || isset($changed['plan_time']) || isset($changed['has_time']) || isset($changed['tz'])) {
+            $this->reminder()->clearDue($itemId);
+        }
+        if (isset($changed['assignee_id']) && (int) $changed['assignee_id'] > 0) {
+            $this->reminder()->notifyAssigned($itemId, (int) $changed['assignee_id']);
+        }
+        return $this->ok(['ItemId' => $itemId, 'Version' => $current + 1, 'ItemStatus' => $newStatus]);
+    }
+
+    /**
+     * Move an item to $date. $time: null keeps the time, '' clears it, 'H:i'
+     * sets it; $tz '' keeps the stored zone. Refused for locked items.
+     * Recomputes the UTC columns and the event offset and drops the item's
+     * due-reminder ledger rows, so the new date reminds again. → ItemId,
+     * Version, Date.
+     */
+    public function move(int $itemId, string $date, ?string $time = null, string $tz = ''): array
+    {
+        [$row, $refusal] = $this->editable($itemId);
+        if ($refusal !== null) {
+            return $refusal;
+        }
+        if (in_array((string) $row['status'], self::LOCKED, true)) {
+            return $this->fail('This item is done. Choose Edit anyway to change it.');
+        }
+        $date = trim($date);
+        if (!$this->validDate($date)) {
+            return $this->fail('Choose a date.');
+        }
+        $hasTime = (int) $row['has_time'] === 1;
+        $planTime = substr((string) $row['plan_time'], 0, 5);
+        if ($time !== null) {
+            $time = trim($time);
+            if ($time === '') {
+                $hasTime = false;
+                $planTime = '00:00';
+            } elseif ($this->validTime($time)) {
+                $hasTime = true;
+                $planTime = $time;
+            } else {
+                return $this->fail('Choose a valid time.');
+            }
+        }
+        $k = (int) $row['kingdom_id'];
+        $p = (int) $row['park_id'];
+        $due = self::dueUtc($date, $hasTime, $planTime, trim($tz) !== '' ? trim($tz) : (string) $row['tz'], $this->defaultTime($k, $p));
+        $set = [
+            'plan_date' => $date,
+            'has_time' => $hasTime ? 1 : 0,
+            'plan_time' => $planTime . ':00',
+            'tz' => $due['Tz'],
+            'due_utc' => $due['DueUtc'],
+            'overdue_utc' => $due['OverdueUtc'],
+        ];
+        if ((int) $row['event_calendardetail_id'] > 0 && $this->validDate((string) $row['anchor_date'])) {
+            $set['anchor_offset_days'] = self::daysBetween((string) $row['anchor_date'], $date);
+        }
+        $from = $this->whenLabel($row);
+        if (!$this->updateItem($itemId, $set)) {
+            return $this->fail("The item couldn't be moved. Please try again.");
+        }
+        $this->reminder()->clearDue($itemId);
+        $this->planLog('item', $itemId, 'move', [
+            'title' => (string) $row['title'], 'from' => $from, 'to' => $this->whenLabel($set),
+        ], $k, $p);
+        return $this->ok(['ItemId' => $itemId, 'Version' => (int) $row['version'] + 1, 'Date' => $date]);
+    }
+
+    /**
+     * Assign the item ($assigneeId 0 = nobody). The person needs a Marketing
+     * role at the item's scope; a new assignee other than the actor gets the
+     * 'assigned' bell notice. → ItemId, Version, AssigneeId.
+     */
+    public function assign(int $itemId, int $assigneeId): array
+    {
+        [$row, $refusal] = $this->editable($itemId);
+        if ($refusal !== null) {
+            return $refusal;
+        }
+        if ($assigneeId < 0) {
+            return $this->fail('Choose a person.');
+        }
+        $k = (int) $row['kingdom_id'];
+        $p = (int) $row['park_id'];
+        $old = (int) $row['assignee_id'];
+        if ($old === $assigneeId) {
+            return $this->ok(['ItemId' => $itemId, 'Version' => (int) $row['version'], 'AssigneeId' => $assigneeId]);
+        }
+        if ($assigneeId > 0 && ($err = $this->assigneeError($assigneeId, $k, $p)) !== '') {
+            return $this->fail($err);
+        }
+        if (!$this->updateItem($itemId, ['assignee_id' => $assigneeId])) {
+            return $this->fail("The item couldn't be saved. Please try again.");
+        }
+        $this->planLog('item', $itemId, 'assign', ['title' => (string) $row['title'], 'from' => $old, 'to' => $assigneeId], $k, $p);
+        if ($assigneeId > 0) {
+            $this->reminder()->notifyAssigned($itemId, $assigneeId);
+        }
+        return $this->ok(['ItemId' => $itemId, 'Version' => (int) $row['version'] + 1, 'AssigneeId' => $assigneeId]);
+    }
+
+    /**
+     * Copy an item in the same scope, $shiftDays later (7 = "Duplicate to
+     * next week"): its content, active channels with their captions,
+     * campaign, event link (offset recomputed), details, privacy and
+     * ask-to-share. Not copied: status (back to Draft / To do), posted
+     * states, attachments, Press Kit links, approval, assignee, adoption
+     * source, series and template key. → ItemId, Version (1), ItemStatus.
+     */
+    public function duplicate(int $itemId, int $shiftDays = 0): array
+    {
+        [$row, $refusal] = $this->editable($itemId);
+        if ($refusal !== null) {
+            return $refusal;
+        }
+        if ($shiftDays < -self::RANGE_MAX_DAYS || $shiftDays > self::RANGE_MAX_DAYS) {
+            return $this->fail('Choose a shift of a year or less.');
+        }
+        $k = (int) $row['kingdom_id'];
+        $p = (int) $row['park_id'];
+        $date = self::addDays((string) $row['plan_date'], $shiftDays);
+        if (!$this->validDate($date)) {
+            return $this->fail('Choose a date.');
+        }
+        $hasTime = (int) $row['has_time'] === 1;
+        $defaultTime = $this->defaultTime($k, $p);
+        $due = self::dueUtc($date, $hasTime, substr((string) $row['plan_time'], 0, 5), (string) $row['tz'], $defaultTime);
+        $followup = self::NO_DATE;
+        $followupUtc = self::NO_DATETIME;
+        if ($this->validDate((string) $row['followup_date'])) {
+            $followup = self::addDays((string) $row['followup_date'], $shiftDays);
+            if ($this->validDate($followup)) {
+                $followupUtc = self::dueUtc($followup, false, '', $due['Tz'], $defaultTime)['DueUtc'];
+            } else {
+                $followup = self::NO_DATE;
+            }
+        }
+        $linked = (int) $row['event_calendardetail_id'] > 0 && $this->validDate((string) $row['anchor_date']);
+        $now = gmdate('Y-m-d H:i:s');
+        $cols = [
+            'kingdom_id' => $k,
+            'park_id' => $p,
+            'type' => (string) $row['type'],
+            'title' => (string) $row['title'],
+            'status' => self::familyOf((string) $row['type']) === 'post' ? 'draft' : 'todo',
+            'plan_date' => $date,
+            'has_time' => $hasTime ? 1 : 0,
+            'plan_time' => (string) $row['plan_time'],
+            'tz' => $due['Tz'],
+            'due_utc' => $due['DueUtc'],
+            'overdue_utc' => $due['OverdueUtc'],
+            'caption' => (string) $row['caption'],
+            'notes' => (string) $row['notes'],
+            'details' => (string) $row['details'],
+            'image_elsewhere' => (int) $row['image_elsewhere'],
+            'assignee_id' => 0,
+            'imp_plan_campaign_id' => (int) $row['imp_plan_campaign_id'],
+            'event_id' => $linked ? (int) $row['event_id'] : 0,
+            'event_calendardetail_id' => $linked ? (int) $row['event_calendardetail_id'] : 0,
+            'anchor_date' => $linked ? (string) $row['anchor_date'] : self::NO_DATE,
+            'anchor_offset_days' => $linked ? self::daysBetween((string) $row['anchor_date'], $date) : 0,
+            'anchor_name' => $linked ? (string) $row['anchor_name'] : '',
+            'anchor_published' => $linked ? (int) $row['anchor_published'] : 0,
+            'followup_date' => $followup,
+            'followup_utc' => $followupUtc,
+            'is_private' => (int) $row['is_private'],
+            'ask_share' => (int) $row['ask_share'],
+            'ask_share_note' => (string) $row['ask_share_note'],
+            'version' => 1,
+            'created_by' => $this->actor,
+            'created_at' => $now,
+            'updated_by' => $this->actor,
+            'updated_at' => $now,
+        ];
+        $channels = [];
+        $captions = [];
+        foreach ($this->rows(
+            'SELECT ic.imp_plan_channel_id, ic.caption_override
+               FROM ' . DB_PREFIX . 'imp_plan_item_channel ic
+               JOIN ' . DB_PREFIX . 'imp_plan_channel c ON c.imp_plan_channel_id = ic.imp_plan_channel_id
+              WHERE ic.imp_plan_item_id = :id AND c.active = 1 AND c.kingdom_id = :k AND c.park_id = :p
+              ORDER BY ic.imp_plan_channel_id',
+            ['id' => $itemId, 'k' => $k, 'p' => $p]
+        ) as $c) {
+            $cid = (int) $c['imp_plan_channel_id'];
+            $channels[] = $cid;
+            $captions[$cid] = (string) $c['caption_override'];
+        }
+
+        $this->db->BeginTrans();
+        try {
+            $id = $this->insertItem($cols);
+            $ok = $id > 0 && $this->writeChannels($id, $channels, $captions, []);
+            if ($ok) {
+                $this->planLog('item', $id, 'create', ['title' => $cols['title'], 'type' => $cols['type'], 'duplicate_of' => $itemId], $k, $p);
+            }
+            if (!$ok || !$this->db->CommitTrans()) {
+                $this->db->RollbackTrans();
+                return $this->fail("The copy couldn't be saved. Please try again.");
+            }
+        } catch (Throwable $e) {
+            $this->db->RollbackTrans();
+            error_log('ImpPlanItem::duplicate: ' . $e->getMessage());
+            return $this->fail("The copy couldn't be saved. Please try again.");
+        }
+        return $this->ok(['ItemId' => $id, 'Version' => 1, 'ItemStatus' => $cols['status']]);
+    }
+
+    /**
+     * Delete an item: its creator or a manager of the scope. One
+     * transaction removes the channel rows, Press Kit links, reminder ledger
+     * rows, dismissals naming it as their source, attachment rows and photo
+     * links, and the item; the attachment files are unlinked after the
+     * commit. Series occurrence rows stay (a deleted occurrence is not made
+     * again). The log row (with the title) outlives the item.
+     */
+    public function delete(int $itemId): array
+    {
+        [$row, $refusal] = $this->editable($itemId);
+        if ($refusal !== null) {
+            return $refusal;
+        }
+        $k = (int) $row['kingdom_id'];
+        $p = (int) $row['park_id'];
+        if (!$this->canDelete($row)) {
+            return $this->denied('Only the person who made this item or an officer can delete it.');
+        }
+        $px = DB_PREFIX;
+        $assets = new ImpPlanAsset();
+        $assets->setActor($this->actor);
+        $keys = [];
+        $this->db->BeginTrans();
+        try {
+            $locked = $this->row("SELECT imp_plan_item_id FROM {$px}imp_plan_item WHERE imp_plan_item_id = :id FOR UPDATE", ['id' => $itemId]);
+            if ($locked === null) {
+                $this->db->RollbackTrans();
+                return $this->fail('That item could not be found.');
+            }
+            $bind = ['id' => $itemId];
+            $gone = $assets->deleteForItem($itemId);
+            $ok = (int) $gone['Status'] === 0
+                && $this->exec("DELETE FROM {$px}imp_plan_item_channel WHERE imp_plan_item_id = :id", $bind)
+                && $this->exec("DELETE FROM {$px}imp_plan_item_kit WHERE imp_plan_item_id = :id", $bind)
+                && $this->exec("DELETE FROM {$px}imp_plan_notice WHERE imp_plan_item_id = :id", $bind)
+                && $this->exec("DELETE FROM {$px}imp_plan_dismissal WHERE source_item_id = :id", $bind)
+                && $this->exec("DELETE FROM {$px}imp_plan_item WHERE imp_plan_item_id = :id", $bind);
+            if ($ok) {
+                $keys = (array) ($gone['FileKeys'] ?? []);
+                $this->planLog('item', $itemId, 'delete', ['title' => (string) $row['title'], 'type' => (string) $row['type']], $k, $p);
+            }
+            if (!$ok || !$this->db->CommitTrans()) {
+                $this->db->RollbackTrans();
+                return $this->fail("The item couldn't be deleted. Please try again.");
+            }
+        } catch (Throwable $e) {
+            $this->db->RollbackTrans();
+            error_log('ImpPlanItem::delete: ' . $e->getMessage());
+            return $this->fail("The item couldn't be deleted. Please try again.");
+        }
+        if ($keys !== []) {
+            $files = new ImpPlanFile();
+            foreach ($keys as $key) {
+                $left = $files->delete((string) $key);
+                if ($left !== []) {
+                    error_log('ImpPlanItem::delete: could not remove ' . implode(', ', $left));
+                }
+            }
+        }
+        return $this->ok(['ItemId' => $itemId]);
+    }
+
+    /**
+     * Set ($campaignId > 0, a campaign of this scope) or clear (0) the
+     * campaign on up to 200 items of [k,p]. Ids of other scopes, and private
+     * items the actor can't open, are skipped. → Changed.
+     *
+     * @param list<int> $itemIds
+     */
+    public function bulkCampaign(int $k, int $p, array $itemIds, int $campaignId): array
+    {
+        $gate = $this->need($k, $p);
+        if ((int) $gate['Status'] !== 0) {
+            return $gate;
+        }
+        $ids = [];
+        foreach ($itemIds as $v) {
+            if (is_numeric($v) && (int) $v > 0) {
+                $ids[(int) $v] = true;
+            }
+        }
+        $ids = array_keys($ids);
+        if (count($ids) > self::BULK_MAX) {
+            return $this->fail('Choose up to ' . self::BULK_MAX . ' items.');
+        }
+        if ($campaignId < 0 || ($campaignId > 0 && !$this->campaignIn($campaignId, $k, $p))) {
+            return $this->fail('Unknown campaign.');
+        }
+        if ($ids === []) {
+            return $this->ok(['Changed' => 0]);
+        }
+        $rows = $this->rows(
+            'SELECT imp_plan_item_id, title, is_private, created_by, assignee_id
+               FROM ' . DB_PREFIX . 'imp_plan_item
+              WHERE kingdom_id = :k AND park_id = :p AND imp_plan_campaign_id <> :c
+                AND imp_plan_item_id IN (' . implode(',', $ids) . ')',
+            ['k' => $k, 'p' => $p, 'c' => $campaignId]
+        );
+        $changed = 0;
+        foreach ($rows as $r) {
+            if (!$this->canSeePrivate($r, $k, $p)) {
+                continue;
+            }
+            $id = (int) $r['imp_plan_item_id'];
+            if ($this->updateItem($id, ['imp_plan_campaign_id' => $campaignId])) {
+                $changed++;
+                $this->planLog('item', $id, 'update', ['title' => (string) $r['title'], 'fields' => ['CampaignId']], $k, $p);
+            }
+        }
+        return $this->ok(['Changed' => $changed]);
+    }
+
+    // -----------------------------------------------------------------------
+    // Reads
+    // -----------------------------------------------------------------------
+
+    /**
+     * One item for the card. → Item (planner-design §5.3 shape), Access
+     * ('edit'), CanDelete. Refused (Status 3) when the actor can't open it.
+     */
+    public function get(int $itemId): array
+    {
+        [$row, $refusal] = $this->editable($itemId);
+        if ($refusal !== null) {
+            return $refusal;
+        }
+        return $this->ok([
+            'Item' => $this->shapeItem($row),
+            'Access' => 'edit',
+            'CanDelete' => $this->canDelete($row),
+        ]);
+    }
+
+    /**
+     * $uid's access to the item: 'edit' with a Marketing role at the item's
+     * scope (climbed officer authority counts) where IMP is on, except that a
+     * private item opens only for its exact-scope team, creator and assignee
+     * (Ruling A11); '' otherwise.
+     */
+    public function accessFor(int $itemId, int $uid): string
+    {
+        $row = $itemId > 0 ? $this->loadRow($itemId) : null;
+        if ($row === null || $uid <= 0) {
+            return '';
+        }
+        return $this->accessOf($row, $uid);
+    }
+
+    /**
+     * Need view. The scope's items dated in [$from, $to] (at most 62 days),
+     * soonest first, as chips; a private item the actor can't open is the
+     * reduced chip {Private, Date, Token, ScopeName}. $opt: now (UTC
+     * override). Roll-up arrives later: Rollup is []. → Items, Rollup,
+     * Truncated (more than 600).
+     */
+    public function calendar(int $k, int $p, string $from, string $to, array $opt = []): array
+    {
+        $gate = $this->need($k, $p);
+        if ((int) $gate['Status'] !== 0) {
+            return $gate;
+        }
+        if (!$this->validDate($from) || !$this->validDate($to) || $to < $from) {
+            return $this->fail('Choose a valid date range.');
+        }
+        if (self::daysBetween($from, $to) > self::CALENDAR_MAX_DAYS) {
+            return $this->fail('Choose a range of ' . self::CALENDAR_MAX_DAYS . ' days or less.');
+        }
+        $now = $this->nowUtc(isset($opt['now']) && is_string($opt['now']) ? $opt['now'] : null);
+        $rows = $this->rows(
+            'SELECT * FROM ' . DB_PREFIX . 'imp_plan_item
+              WHERE kingdom_id = :k AND park_id = :p AND plan_date BETWEEN :f AND :t
+              ORDER BY plan_date, has_time, plan_time, imp_plan_item_id
+              LIMIT ' . (self::CALENDAR_MAX + 1),
+            ['k' => $k, 'p' => $p, 'f' => $from, 't' => $to]
+        );
+        $truncated = count($rows) > self::CALENDAR_MAX;
+        $rows = array_slice($rows, 0, self::CALENDAR_MAX);
+        return $this->ok([
+            'Items' => $this->chips($rows, $k, $p, $now, false),
+            'Rollup' => [],
+            'Truncated' => $truncated,
+        ]);
+    }
+
+    /**
+     * Need view. The scope's items as list rows (chip + CampaignName,
+     * EventName), soonest first, at most 500. $filter: from, to (default
+     * today − 7 … today + 60; at most 366 days), status[], type[], channel_id,
+     * assignee_id (−1 = the actor, 0 = nobody), campaign_id, event_detail_id,
+     * now. A private item the actor can't open is a reduced chip, and is
+     * left out whenever a filter other than the dates is set. → Items,
+     * Truncated.
+     */
+    public function listing(int $k, int $p, array $filter): array
+    {
+        $gate = $this->need($k, $p);
+        if ((int) $gate['Status'] !== 0) {
+            return $gate;
+        }
+        $now = $this->nowUtc(isset($filter['now']) && is_string($filter['now']) ? $filter['now'] : null);
+        $today = substr($now, 0, 10);
+        $from = isset($filter['from']) && is_string($filter['from']) && $filter['from'] !== '' ? $filter['from'] : self::addDays($today, -7);
+        $to = isset($filter['to']) && is_string($filter['to']) && $filter['to'] !== '' ? $filter['to'] : self::addDays($today, 60);
+        if (!$this->validDate($from) || !$this->validDate($to) || $to < $from) {
+            return $this->fail('Choose a valid date range.');
+        }
+        if (self::daysBetween($from, $to) > self::RANGE_MAX_DAYS) {
+            return $this->fail('Choose a range of a year or less.');
+        }
+        $where = ['i.kingdom_id = :k', 'i.park_id = :p', 'i.plan_date BETWEEN :f AND :t'];
+        $bind = ['k' => $k, 'p' => $p, 'f' => $from, 't' => $to];
+        $filtered = false;
+
+        $statuses = array_values(array_unique(array_merge(self::POST_STATUSES, self::TASK_STATUSES)));
+        foreach (['status' => $statuses, 'type' => self::TYPES] as $key => $allowed) {
+            if (!isset($filter[$key]) || !is_array($filter[$key]) || $filter[$key] === []) {
+                continue;
+            }
+            $vals = array_values(array_intersect($allowed, array_map(static fn ($v): string => is_scalar($v) ? (string) $v : '', $filter[$key])));
+            $where[] = $vals === [] ? '0 = 1' : 'i.' . $key . " IN ('" . implode("','", $vals) . "')";
+            $filtered = true;
+        }
+        if (isset($filter['channel_id']) && (int) $filter['channel_id'] > 0) {
+            $where[] = 'EXISTS (SELECT 1 FROM ' . DB_PREFIX . 'imp_plan_item_channel fc
+                                 WHERE fc.imp_plan_item_id = i.imp_plan_item_id AND fc.imp_plan_channel_id = :fch)';
+            $bind['fch'] = (int) $filter['channel_id'];
+            $filtered = true;
+        }
+        if (isset($filter['assignee_id']) && is_numeric($filter['assignee_id']) && (int) $filter['assignee_id'] >= -1) {
+            $a = (int) $filter['assignee_id'];
+            $where[] = 'i.assignee_id = :fas';
+            $bind['fas'] = $a === -1 ? $this->actor : $a;
+            $filtered = true;
+        }
+        foreach (['campaign_id' => 'imp_plan_campaign_id', 'event_detail_id' => 'event_calendardetail_id'] as $key => $col) {
+            if (isset($filter[$key]) && is_numeric($filter[$key]) && (int) $filter[$key] >= 0 && (string) $filter[$key] !== '') {
+                $where[] = 'i.' . $col . ' = :f' . $key;
+                $bind['f' . $key] = (int) $filter[$key];
+                $filtered = true;
+            }
+        }
+        $rows = $this->rows(
+            'SELECT i.*, COALESCE(c.name, \'\') AS campaign_name
+               FROM ' . DB_PREFIX . 'imp_plan_item i
+               LEFT JOIN ' . DB_PREFIX . 'imp_plan_campaign c ON c.imp_plan_campaign_id = i.imp_plan_campaign_id
+              WHERE ' . implode(' AND ', $where) . '
+              ORDER BY i.plan_date, i.has_time, i.plan_time, i.imp_plan_item_id
+              LIMIT ' . (self::LIST_MAX + 1),
+            $bind
+        );
+        $truncated = count($rows) > self::LIST_MAX;
+        $rows = array_slice($rows, 0, self::LIST_MAX);
+        return $this->ok(['Items' => $this->chips($rows, $k, $p, $now, true, $filtered), 'Truncated' => $truncated]);
+    }
+
+    /**
+     * Need view. Who can be assigned at [k,p]: the scope's ork_imp_member
+     * rows plus its exact-scope officers (for Amtgard, ORK admins), each kept
+     * only while they hold a role there, sorted by persona, at most 200.
+     * → People [{MundaneId, Persona, Role}].
+     */
+    public function people(int $k, int $p): array
+    {
+        $gate = $this->need($k, $p);
+        if ((int) $gate['Status'] !== 0) {
+            return $gate;
+        }
+        $px = DB_PREFIX;
+        $found = [];
+        foreach ($this->rows(
+            "SELECT im.mundane_id, m.persona FROM {$px}imp_member im
+               JOIN {$px}mundane m ON m.mundane_id = im.mundane_id
+              WHERE im.kingdom_id = :k AND im.park_id = :p",
+            ['k' => $k, 'p' => $p]
+        ) as $r) {
+            $found[(int) $r['mundane_id']] = trim((string) $r['persona']);
+        }
+        if ($p > 0) {
+            $scope = 'a.park_id = :p';
+            $bind = ['p' => $p];
+        } elseif ($k > 0) {
+            $scope = 'a.kingdom_id = :k AND a.park_id = 0';
+            $bind = ['k' => $k];
+        } else {
+            $scope = "a.role = 'admin' AND a.kingdom_id = 0 AND a.park_id = 0";
+            $bind = [];
+        }
+        foreach ($this->rows(
+            "SELECT DISTINCT a.mundane_id, m.persona FROM {$px}authorization a
+               JOIN {$px}mundane m ON m.mundane_id = a.mundane_id
+              WHERE a.role IN ('create', 'admin') AND a.unit_id = 0 AND a.event_id = 0 AND {$scope}
+              LIMIT 1000",
+            $bind
+        ) as $r) {
+            $found[(int) $r['mundane_id']] = trim((string) $r['persona']);
+        }
+        uasort($found, static fn (string $a, string $b): int => strcasecmp($a, $b));
+        $out = [];
+        foreach ($found as $uid => $persona) {
+            if ($uid <= 0) {
+                continue;
+            }
+            $role = Ork3::$Lib->impaccess->roleFor($uid, $k, $p);
+            if ($role === null) {
+                continue;
+            }
+            $out[] = ['MundaneId' => $uid, 'Persona' => $persona, 'Role' => $role];
+            if (count($out) >= self::PEOPLE_MAX) {
+                break;
+            }
+        }
+        return $this->ok(['People' => $out]);
+    }
+
+    // -----------------------------------------------------------------------
+    // Park transfer
+    // -----------------------------------------------------------------------
+
+    /**
+     * A park moved kingdoms: its Planner rows (settings, channels, campaigns,
+     * items, series, log, dismissals, scope feeds) take the new kingdom id.
+     * Opens no transaction (the caller holds one); false when any UPDATE
+     * failed.
+     */
+    public function onParkTransferred(int $parkId, int $newKingdomId): bool
+    {
+        if ($parkId <= 0 || $newKingdomId <= 0) {
+            return false;
+        }
+        foreach (self::parkTables() as $t) {
+            if (!$this->exec(
+                'UPDATE ' . DB_PREFIX . $t . ' SET kingdom_id = :k WHERE park_id = :p AND kingdom_id <> :k2',
+                ['k' => $newKingdomId, 'p' => $parkId, 'k2' => $newKingdomId]
+            )) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** How many Planner rows of the park onParkTransferred() would re-home into $newKingdomId. */
+    public function parkRowCount(int $parkId, int $newKingdomId): int
+    {
+        if ($parkId <= 0) {
+            return 0;
+        }
+        $n = 0;
+        foreach (self::parkTables() as $t) {
+            $r = $this->row(
+                'SELECT COUNT(*) AS n FROM ' . DB_PREFIX . $t . ' WHERE park_id = :p AND kingdom_id <> :k',
+                ['p' => $parkId, 'k' => $newKingdomId]
+            );
+            $n += $r === null ? 0 : (int) $r['n'];
+        }
+        return $n;
+    }
+
+    // -----------------------------------------------------------------------
+    // Pure
+    // -----------------------------------------------------------------------
+
+    /**
+     * The UTC due and overdue times of a local date. Zone: $tz when it is a
+     * valid zone name, else UTC (returned as Tz). Due = the date at $time
+     * (timed) or at $defaultTime (untimed; '18:00' when that is not a time);
+     * Overdue = Due when timed, else the next local midnight.
+     *
+     * @return array{DueUtc:string, OverdueUtc:string, Tz:string}
+     */
+    public static function dueUtc(string $date, bool $hasTime, string $time, string $tz, string $defaultTime): array
+    {
+        $zoneName = self::zoneName($tz);
+        $zone = new DateTimeZone($zoneName);
+        $utc = new DateTimeZone('UTC');
+        $default = self::hhmm($defaultTime) ?? self::DEFAULT_TIME;
+        $at = $hasTime ? (self::hhmm($time) ?? $default) : $default;
+        $local = DateTimeImmutable::createFromFormat('!Y-m-d H:i', $date . ' ' . $at, $zone);
+        $day = DateTimeImmutable::createFromFormat('!Y-m-d', $date, $zone);
+        if ($local === false || $day === false || $local->format('Y-m-d') !== $date && $day->format('Y-m-d') !== $date) {
+            return ['DueUtc' => self::NO_DATETIME, 'OverdueUtc' => self::NO_DATETIME, 'Tz' => $zoneName];
+        }
+        $due = $local->setTimezone($utc)->format('Y-m-d H:i:s');
+        $overdue = $hasTime ? $due : $day->modify('+1 day')->setTimezone($utc)->format('Y-m-d H:i:s');
+        return ['DueUtc' => $due, 'OverdueUtc' => $overdue, 'Tz' => $zoneName];
+    }
+
+    /**
+     * What stops a social item from being Ready: a blank caption (PHP trim
+     * set), and — when any channel's platform needs an image — no usable
+     * image and no "Image ready elsewhere". Caption first. Shared with
+     * imp-plan-core.js through tests/js/fixtures/imp-plan-ready.json.
+     *
+     * @param list<string> $platforms platform keys of the selected channels
+     * @return list<string>
+     */
+    public static function readyProblems(string $caption, array $platforms, int $usableImages, bool $imageElsewhere): array
+    {
+        $out = [];
+        if (trim($caption) === '') {
+            $out[] = 'Add a caption first.';
+        }
+        $needsImage = false;
+        foreach ($platforms as $key) {
+            if (is_string($key) && (ImpPlanChannel::PLATFORMS[$key]['needs_image'] ?? false) === true) {
+                $needsImage = true;
+                break;
+            }
+        }
+        if ($needsImage && $usableImages < 1 && !$imageElsewhere) {
+            $out[] = 'Add the image, or tick "Image ready elsewhere".';
+        }
+        return $out;
+    }
+
+    /**
+     * The details JSON for a type (§4.3): only the type's keys and the
+     * shared ones (size, hint, assign_hint), strings trimmed and clipped,
+     * numbers clamped; an invalid value (a non-http(s) URL, an unknown
+     * choice, a bad date, a non-scalar) drops its key.
+     */
+    public static function cleanDetails(string $type, array $in): array
+    {
+        $schema = (self::DETAIL_SCHEMA[$type] ?? []) + self::DETAIL_SCHEMA['*'];
+        $out = [];
+        foreach ($schema as $key => $rule) {
+            if (!array_key_exists($key, $in)) {
+                continue;
+            }
+            $v = $in[$key];
+            $kind = $rule[0];
+            if ($kind === 'set') {
+                if (is_array($v)) {
+                    $given = array_map(static fn ($x): string => is_scalar($x) ? (string) $x : '', $v);
+                    $out[$key] = array_values(array_intersect($rule[1], $given));
+                }
+                continue;
+            }
+            if (!is_scalar($v) || is_bool($v)) {
+                continue;
+            }
+            $s = trim((string) $v);
+            switch ($kind) {
+                case 'str':
+                    $out[$key] = mb_substr($s, 0, $rule[1]);
+                    break;
+                case 'int':
+                    if (preg_match('/^-?\d{1,12}$/', $s) === 1) {
+                        $out[$key] = max($rule[1], min($rule[2], (int) $s));
+                    }
+                    break;
+                case 'enum':
+                    if (in_array($s, $rule[1], true)) {
+                        $out[$key] = $s;
+                    }
+                    break;
+                case 'size':
+                    if ($s === '' || in_array($s, ImpPlanChannel::SIZE_KEYS, true)) {
+                        $out[$key] = $s;
+                    }
+                    break;
+                case 'url':
+                    if ($s === '' || self::isHttpUrl($s, $rule[1])) {
+                        $out[$key] = $s;
+                    }
+                    break;
+                case 'date':
+                    if ($s === '' || self::isDate($s)) {
+                        $out[$key] = $s;
+                    }
+                    break;
+            }
+        }
+        return $out;
+    }
+
+    // -----------------------------------------------------------------------
+    // Input
+    // -----------------------------------------------------------------------
+
+    /**
+     * Validate $in over the current row ($old; null = create) and compute
+     * every column it decides, the UTC columns and event offset included.
+     *
+     * @return array{cols: array<string, mixed>, channels?: list<int>, captions?: array<int, string>}|array{Error: string}
+     */
+    private function prepare(array $in, ?array $old, int $k, int $p): array
+    {
+        $c = $old !== null ? [
+            'type' => (string) $old['type'],
+            'title' => (string) $old['title'],
+            'plan_date' => (string) $old['plan_date'],
+            'has_time' => (int) $old['has_time'],
+            'plan_time' => (string) $old['plan_time'],
+            'tz' => (string) $old['tz'],
+            'caption' => (string) $old['caption'],
+            'notes' => (string) $old['notes'],
+            'details' => (string) $old['details'],
+            'image_elsewhere' => (int) $old['image_elsewhere'],
+            'assignee_id' => (int) $old['assignee_id'],
+            'imp_plan_campaign_id' => (int) $old['imp_plan_campaign_id'],
+            'event_id' => (int) $old['event_id'],
+            'event_calendardetail_id' => (int) $old['event_calendardetail_id'],
+            'anchor_date' => (string) $old['anchor_date'],
+            'anchor_offset_days' => (int) $old['anchor_offset_days'],
+            'anchor_name' => (string) $old['anchor_name'],
+            'anchor_published' => (int) $old['anchor_published'],
+            'followup_date' => (string) $old['followup_date'],
+            'is_private' => (int) $old['is_private'],
+            'ask_share' => (int) $old['ask_share'],
+            'ask_share_note' => (string) $old['ask_share_note'],
+            'template_key' => (string) $old['template_key'],
+            'imp_plan_series_id' => (int) $old['imp_plan_series_id'],
+        ] : [
+            'type' => 'social', 'title' => '', 'plan_date' => '', 'has_time' => 0, 'plan_time' => '00:00:00', 'tz' => '',
+            'caption' => '', 'notes' => '', 'details' => '{}', 'image_elsewhere' => 0, 'assignee_id' => 0,
+            'imp_plan_campaign_id' => 0, 'event_id' => 0, 'event_calendardetail_id' => 0, 'anchor_date' => self::NO_DATE,
+            'anchor_offset_days' => 0, 'anchor_name' => '', 'anchor_published' => 0, 'followup_date' => self::NO_DATE,
+            'is_private' => 0, 'ask_share' => 0, 'ask_share_note' => '', 'template_key' => '', 'imp_plan_series_id' => 0,
+        ];
+        $has = static fn (string $key): bool => array_key_exists($key, $in);
+
+        if ($has('Type')) {
+            $type = trim(self::str($in['Type']));
+            if (!in_array($type, self::TYPES, true)) {
+                return ['Error' => 'Choose a type.'];
+            }
+            $c['type'] = $type;
+        }
+        if ($has('Title') || $old === null) {
+            $c['title'] = $this->clip(self::str($in['Title'] ?? ''), self::TITLE_MAX);
+            if ($c['title'] === '') {
+                return ['Error' => 'Give the item a title.'];
+            }
+        }
+        if ($has('Date') || $old === null) {
+            $date = trim(self::str($in['Date'] ?? ''));
+            if (!$this->validDate($date)) {
+                return ['Error' => 'Choose a date.'];
+            }
+            $c['plan_date'] = $date;
+        }
+        if ($has('Time')) {
+            $time = trim(self::str($in['Time']));
+            if ($time === '') {
+                $c['has_time'] = 0;
+                $c['plan_time'] = '00:00:00';
+            } elseif ($this->validTime($time)) {
+                $c['has_time'] = 1;
+                $c['plan_time'] = $time . ':00';
+            } else {
+                return ['Error' => 'Choose a valid time.'];
+            }
+        }
+        if ($has('Tz')) {
+            $c['tz'] = trim(self::str($in['Tz']));
+        }
+        if ($has('Caption')) {
+            $c['caption'] = $this->clip(self::str($in['Caption']), self::CAPTION_MAX);
+        }
+        if ($has('Notes')) {
+            $c['notes'] = $this->clip(self::str($in['Notes']), self::NOTES_MAX);
+        }
+        if ($has('Details') || $has('Type')) {
+            $source = $has('Details') && is_array($in['Details']) ? $in['Details'] : self::decodeDetails((string) $c['details']);
+            $json = json_encode((object) self::cleanDetails($c['type'], $source), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+            $c['details'] = $json === false ? '{}' : $json;
+        }
+        if ($has('ImageElsewhere')) {
+            $c['image_elsewhere'] = self::flag($in['ImageElsewhere']) ? 1 : 0;
+        }
+        if ($has('AssigneeId')) {
+            $a = (int) (is_numeric($in['AssigneeId']) ? $in['AssigneeId'] : -1);
+            if ($a < 0) {
+                return ['Error' => 'Choose a person.'];
+            }
+            if ($a > 0 && $a !== (int) $c['assignee_id'] && ($err = $this->assigneeError($a, $k, $p)) !== '') {
+                return ['Error' => $err];
+            }
+            $c['assignee_id'] = $a;
+        }
+        if ($has('CampaignId')) {
+            $cid = (int) (is_numeric($in['CampaignId']) ? $in['CampaignId'] : -1);
+            if ($cid < 0 || ($cid > 0 && $cid !== (int) $c['imp_plan_campaign_id'] && !$this->campaignIn($cid, $k, $p))) {
+                return ['Error' => 'Unknown campaign.'];
+            }
+            $c['imp_plan_campaign_id'] = $cid;
+        }
+        if ($has('EventDetailId')) {
+            $did = (int) (is_numeric($in['EventDetailId']) ? $in['EventDetailId'] : -1);
+            if ($did < 0) {
+                return ['Error' => 'Unknown event.'];
+            }
+            if ($did === 0) {
+                $c['event_id'] = 0;
+                $c['event_calendardetail_id'] = 0;
+                $c['anchor_date'] = self::NO_DATE;
+                $c['anchor_name'] = '';
+                $c['anchor_published'] = 0;
+            } elseif ($did !== (int) $c['event_calendardetail_id']) {
+                $e = $this->anchor()->visibleEvent($did, $k, $p);
+                if ($e === null) {
+                    return ['Error' => 'Unknown event.'];
+                }
+                $c['event_id'] = (int) $e['EventId'];
+                $c['event_calendardetail_id'] = $did;
+                $c['anchor_date'] = substr((string) $e['Start'], 0, 10);
+                $c['anchor_name'] = $this->clip((string) $e['Name'], self::ANCHOR_NAME_MAX);
+                $c['anchor_published'] = !empty($e['Draft']) ? 0 : 1;
+            }
+        }
+        if ($has('FollowupDate')) {
+            $f = trim(self::str($in['FollowupDate']));
+            if ($f !== '' && !$this->validDate($f)) {
+                return ['Error' => 'Choose a valid follow-up date.'];
+            }
+            $c['followup_date'] = $f === '' ? self::NO_DATE : $f;
+        }
+        if ($has('Private')) {
+            $c['is_private'] = self::flag($in['Private']) ? 1 : 0;
+        }
+        if ($has('AskShare')) {
+            $c['ask_share'] = self::flag($in['AskShare']) ? 1 : 0;
+        }
+        if ($p > 0) {
+            $c['ask_share'] = 0;   // ask-to-share is for kingdom-level and Amtgard items
+        }
+        if ($has('AskShareNote')) {
+            $c['ask_share_note'] = $this->clip(self::str($in['AskShareNote']), self::ASK_NOTE_MAX);
+        }
+        if ($has('TemplateKey')) {
+            $key = trim(self::str($in['TemplateKey']));
+            $c['template_key'] = preg_match('/^[a-z0-9_.\-]{0,32}$/', $key) === 1 ? $key : '';
+        }
+        if ($has('SeriesId')) {
+            $c['imp_plan_series_id'] = max(0, (int) (is_numeric($in['SeriesId']) ? $in['SeriesId'] : 0));
+        }
+
+        // Derived: UTC columns, follow-up time, event offset.
+        $defaultTime = $this->defaultTime($k, $p);
+        $due = self::dueUtc($c['plan_date'], (int) $c['has_time'] === 1, substr((string) $c['plan_time'], 0, 5), (string) $c['tz'], $defaultTime);
+        $c['tz'] = $due['Tz'];
+        $c['due_utc'] = $due['DueUtc'];
+        $c['overdue_utc'] = $due['OverdueUtc'];
+        $c['followup_utc'] = $this->validDate((string) $c['followup_date'])
+            ? self::dueUtc((string) $c['followup_date'], false, '', $due['Tz'], $defaultTime)['DueUtc']
+            : self::NO_DATETIME;
+        $c['anchor_offset_days'] = (int) $c['event_calendardetail_id'] > 0 && $this->validDate((string) $c['anchor_date'])
+            ? self::daysBetween((string) $c['anchor_date'], (string) $c['plan_date'])
+            : 0;
+
+        $out = ['cols' => $c];
+
+        // Channels: active channels of this scope (or already on the item), at most 12.
+        $captionsIn = $has('ChannelCaptions') && is_array($in['ChannelCaptions']) ? $in['ChannelCaptions'] : null;
+        if ($has('ChannelIds')) {
+            if (!is_array($in['ChannelIds'])) {
+                return ['Error' => 'Unknown channel.'];
+            }
+            $ids = [];
+            foreach ($in['ChannelIds'] as $v) {
+                if (!is_numeric($v) || (int) $v <= 0) {
+                    return ['Error' => 'Unknown channel.'];
+                }
+                $ids[(int) $v] = true;
+            }
+            $ids = array_keys($ids);
+            if (count($ids) > self::MAX_CHANNELS) {
+                return ['Error' => 'Choose up to ' . self::MAX_CHANNELS . ' channels.'];
+            }
+            $onItem = $old !== null ? $this->channelStates((int) $old['imp_plan_item_id']) : [];
+            $scopeChannels = $this->scopeChannels($k, $p);
+            foreach ($ids as $id) {
+                $known = $scopeChannels[$id] ?? null;
+                if ($known === null || (!$known['Active'] && !isset($onItem[$id]))) {
+                    return ['Error' => 'Unknown channel.'];
+                }
+            }
+            $out['channels'] = $ids;
+        }
+        if ($captionsIn !== null) {
+            $caps = [];
+            foreach ($captionsIn as $id => $text) {
+                if (is_numeric($id) && (int) $id > 0) {
+                    $caps[(int) $id] = $this->clip(self::str($text), self::CAPTION_MAX);
+                }
+            }
+            $out['captions'] = $caps;
+        }
+        return $out;
+    }
+
+    /** '' when $uid may be assigned at [k,p]; else the refusal. */
+    private function assigneeError(int $uid, int $k, int $p): string
+    {
+        if (Ork3::$Lib->impaccess->roleFor($uid, $k, $p) !== null) {
+            return '';
+        }
+        $persona = $this->personaOf($uid);
+        return ($persona !== '' ? $persona : 'That person') . " doesn't have Marketing access for " . $this->scopeName($k, $p) . '.';
+    }
+
+    private function campaignIn(int $campaignId, int $k, int $p): bool
+    {
+        return $this->row(
+            'SELECT 1 AS hit FROM ' . DB_PREFIX . 'imp_plan_campaign
+              WHERE imp_plan_campaign_id = :c AND kingdom_id = :k AND park_id = :p',
+            ['c' => $campaignId, 'k' => $k, 'p' => $p]
+        ) !== null;
+    }
+
+    // -----------------------------------------------------------------------
+    // Rows and writes
+    // -----------------------------------------------------------------------
+
+    private function loadRow(int $itemId): ?array
+    {
+        return $this->row('SELECT * FROM ' . DB_PREFIX . 'imp_plan_item WHERE imp_plan_item_id = :id', ['id' => $itemId]);
+    }
+
+    /**
+     * The item row when the actor may edit it, else the refusal: [row, null]
+     * or [null, envelope]. Unknown item = Status 1; no access = Status 3.
+     *
+     * @return array{0: ?array, 1: ?array}
+     */
+    private function editable(int $itemId): array
+    {
+        $row = $itemId > 0 ? $this->loadRow($itemId) : null;
+        if ($row === null) {
+            return [null, $this->fail('That item could not be found.')];
+        }
+        $gate = $this->need((int) $row['kingdom_id'], (int) $row['park_id']);
+        if ((int) $gate['Status'] !== 0) {
+            return [null, $gate];
+        }
+        if ($this->accessOf($row, $this->actor) !== 'edit') {
+            return [null, $this->denied('This item is private to its team.')];
+        }
+        return [$row, null];
+    }
+
+    private function accessOf(array $row, int $uid): string
+    {
+        $k = (int) $row['kingdom_id'];
+        $p = (int) $row['park_id'];
+        if ((int) Ork3::$Lib->impaccess->checkScopeAt($uid, $k, $p, ImpAccess::NEED_VIEW)['Status'] !== 0) {
+            return '';
+        }
+        if ((int) $row['is_private'] === 1 && !$this->privateOpensFor($row, $uid)) {
+            return '';
+        }
+        return 'edit';
+    }
+
+    /** A private item opens for the exact-scope team, its creator and its assignee (Ruling A11). */
+    private function privateOpensFor(array $row, int $uid): bool
+    {
+        if ($uid <= 0) {
+            return false;
+        }
+        if ((int) $row['created_by'] === $uid || (int) $row['assignee_id'] === $uid) {
+            return true;
+        }
+        $key = $uid . ':' . (int) $row['kingdom_id'] . ':' . (int) $row['park_id'];
+        if (!isset($this->exactTeam[$key])) {
+            $this->exactTeam[$key] = $this->isExactTeam($uid, (int) $row['kingdom_id'], (int) $row['park_id']);
+        }
+        return $this->exactTeam[$key];
+    }
+
+    /** The actor sees this row in full (it is not private, or opens for them). */
+    private function canSeePrivate(array $row, int $k, int $p): bool
+    {
+        return (int) $row['is_private'] !== 1
+            || $this->privateOpensFor(['kingdom_id' => $k, 'park_id' => $p] + $row, $this->actor);
+    }
+
+    private function canDelete(array $row): bool
+    {
+        return (int) $row['created_by'] === $this->actor
+            || $this->isManagerHere((int) $row['kingdom_id'], (int) $row['park_id']);
+    }
+
+    /** Insert an item row; → the new id or 0. */
+    private function insertItem(array $cols): int
+    {
+        $bind = [];
+        foreach ($cols as $c => $v) {
+            $bind['c_' . $c] = $v;
+        }
+        $ok = $this->exec(
+            'INSERT INTO ' . DB_PREFIX . 'imp_plan_item (' . implode(', ', array_keys($cols)) . ')
+             VALUES (:c_' . implode(', :c_', array_keys($cols)) . ')',
+            $bind
+        );
+        return $ok ? $this->lastId() : 0;
+    }
+
+    /** UPDATE the given columns, bump the version and stamp updated_by/at. */
+    private function updateItem(int $itemId, array $cols): bool
+    {
+        $set = [];
+        $bind = ['id' => $itemId, 'u_by' => $this->actor, 'u_at' => gmdate('Y-m-d H:i:s')];
+        foreach ($cols as $c => $v) {
+            if (preg_match('/^[a-z_]+$/', (string) $c) !== 1) {
+                return false;
+            }
+            $set[] = $c . ' = :c_' . $c;
+            $bind['c_' . $c] = $v;
+        }
+        $set[] = 'version = version + 1';
+        $set[] = 'updated_by = :u_by';
+        $set[] = 'updated_at = :u_at';
+        return $this->exec(
+            'UPDATE ' . DB_PREFIX . 'imp_plan_item SET ' . implode(', ', $set) . ' WHERE imp_plan_item_id = :id',
+            $bind
+        );
+    }
+
+    /** @return array<int, string> channel id => state, for the item's channel rows */
+    private function channelStates(int $itemId): array
+    {
+        $out = [];
+        foreach ($this->rows(
+            'SELECT imp_plan_channel_id, state, caption_override FROM ' . DB_PREFIX . 'imp_plan_item_channel
+              WHERE imp_plan_item_id = :id ORDER BY imp_plan_channel_id',
+            ['id' => $itemId]
+        ) as $r) {
+            $out[(int) $r['imp_plan_channel_id']] = (string) $r['state'];
+        }
+        return $out;
+    }
+
+    /** Whether a save of $ids / $captions would change the item's channel rows. */
+    private function channelsDiffer(array $existing, ?array $ids, array $captions): bool
+    {
+        if ($ids !== null) {
+            $keep = array_keys($existing);
+            foreach ($existing as $cid => $state) {
+                if (!in_array($cid, $ids, true) && $state !== 'posted') {
+                    return true;
+                }
+            }
+            if (array_diff($ids, $keep) !== []) {
+                return true;
+            }
+        }
+        return $captions !== [];
+    }
+
+    /**
+     * Write the item's channel rows. $ids null = the set stays (only the
+     * captions given change); otherwise added ids become 'pending' rows and
+     * removed ones are deleted unless posted. $captions sets caption_override
+     * on rows in the final set.
+     *
+     * @param array<int, string> $existing channel id => state before the save
+     */
+    private function writeChannels(int $itemId, ?array $ids, array $captions, array $existing): bool
+    {
+        $px = DB_PREFIX;
+        if ($ids !== null) {
+            foreach ($existing as $cid => $state) {
+                if (!in_array($cid, $ids, true) && $state !== 'posted'
+                    && !$this->exec(
+                        "DELETE FROM {$px}imp_plan_item_channel WHERE imp_plan_item_id = :id AND imp_plan_channel_id = :c",
+                        ['id' => $itemId, 'c' => $cid]
+                    )) {
+                    return false;
+                }
+            }
+            foreach ($ids as $cid) {
+                if (isset($existing[$cid])) {
+                    continue;
+                }
+                if (!$this->exec(
+                    "INSERT INTO {$px}imp_plan_item_channel (imp_plan_item_id, imp_plan_channel_id, caption_override, state)
+                     VALUES (:id, :c, :cap, 'pending')",
+                    ['id' => $itemId, 'c' => $cid, 'cap' => $captions[$cid] ?? '']
+                )) {
+                    return false;
+                }
+                unset($captions[$cid]);
+            }
+        }
+        foreach ($captions as $cid => $text) {
+            if (!$this->exec(
+                "UPDATE {$px}imp_plan_item_channel SET caption_override = :cap WHERE imp_plan_item_id = :id AND imp_plan_channel_id = :c",
+                ['id' => $itemId, 'c' => $cid, 'cap' => $text]
+            )) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** The update / move / assign log rows for one content save. */
+    private function logUpdate(int $itemId, array $row, array $changed, bool $channelsChanged, int $k, int $p, string $title): void
+    {
+        if (isset($changed['assignee_id'])) {
+            $this->planLog('item', $itemId, 'assign', ['title' => $title, 'from' => (int) $row['assignee_id'], 'to' => (int) $changed['assignee_id']], $k, $p);
+        }
+        $whenCols = ['plan_date', 'has_time', 'plan_time'];
+        if (array_intersect(array_keys($changed), $whenCols) !== []) {
+            $after = $changed + $row;
+            $this->planLog('item', $itemId, 'move', ['title' => $title, 'from' => $this->whenLabel($row), 'to' => $this->whenLabel($after)], $k, $p);
+        }
+        $fields = [];
+        foreach (self::FIELD_COLUMNS as $field => $cols) {
+            foreach ($cols as $col) {
+                if (array_key_exists($col, $changed)) {
+                    $fields[] = $field;
+                    break;
+                }
+            }
+        }
+        if (isset($changed['tz']) && !array_intersect(array_keys($changed), $whenCols)) {
+            $fields[] = 'Tz';
+        }
+        if ($channelsChanged) {
+            $fields[] = 'Channels';
+        }
+        if (isset($changed['status'])) {
+            $fields[] = 'Status';
+        }
+        if ($fields !== []) {
+            $this->planLog('item', $itemId, 'update', ['title' => $title, 'fields' => $fields], $k, $p);
+        }
+    }
+
+    /** 'Y-m-d' or 'Y-m-d H:i' for a row (or a partial column set). */
+    private function whenLabel(array $r): string
+    {
+        $date = (string) ($r['plan_date'] ?? '');
+        return (int) ($r['has_time'] ?? 0) === 1 ? $date . ' ' . substr((string) ($r['plan_time'] ?? ''), 0, 5) : $date;
+    }
+
+    /** Status 1 with Conflict, By, At (UTC) and the current Version. */
+    private function conflict(array $row): array
+    {
+        $by = $this->personaOf((int) $row['updated_by']);
+        $by = $by !== '' ? $by : 'Someone';
+        $at = (string) $row['updated_at'];
+        $ts = strtotime($at . ' UTC');
+        $secs = $ts === false ? 0 : max(0, time() - $ts);
+        if ($secs < 60) {
+            $ago = 'a moment';
+        } elseif ($secs < 3600) {
+            $n = intdiv($secs, 60);
+            $ago = $n . ' minute' . ($n === 1 ? '' : 's');
+        } elseif ($secs < 86400) {
+            $n = intdiv($secs, 3600);
+            $ago = $n . ' hour' . ($n === 1 ? '' : 's');
+        } else {
+            $n = intdiv($secs, 86400);
+            $ago = $n . ' day' . ($n === 1 ? '' : 's');
+        }
+        return [
+            'Status' => 1,
+            'Error' => $by . ' changed this ' . $ago . ' ago.',
+            'Conflict' => true,
+            'By' => $by,
+            'At' => $at,
+            'Version' => (int) $row['version'],
+        ];
+    }
+
+    // -----------------------------------------------------------------------
+    // Shapes
+    // -----------------------------------------------------------------------
+
+    /** The full Item shape of planner-design §5.3 for one row. */
+    private function shapeItem(array $row): array
+    {
+        $id = (int) $row['imp_plan_item_id'];
+        $k = (int) $row['kingdom_id'];
+        $p = (int) $row['park_id'];
+        $px = DB_PREFIX;
+        $status = (string) $row['status'];
+        $assets = (new ImpPlanAsset())->forItem($id);
+        $usable = 0;
+        foreach ($assets as $a) {
+            if ($a['Kind'] === 'image' && !$a['Blocked']) {
+                $usable++;
+            }
+        }
+        $channels = [];
+        foreach ($this->rows(
+            "SELECT ic.imp_plan_channel_id, ic.caption_override, ic.state, ic.posted_by, ic.posted_at, ic.post_url,
+                    c.name, c.platform, c.link, c.default_size, c.active
+               FROM {$px}imp_plan_item_channel ic
+               JOIN {$px}imp_plan_channel c ON c.imp_plan_channel_id = ic.imp_plan_channel_id
+              WHERE ic.imp_plan_item_id = :id
+              ORDER BY c.sort_order, c.name, c.imp_plan_channel_id",
+            ['id' => $id]
+        ) as $c) {
+            $platform = (string) $c['platform'];
+            $meta = ImpPlanChannel::PLATFORMS[$platform] ?? null;
+            $channels[] = [
+                'ChannelId' => (int) $c['imp_plan_channel_id'],
+                'Name' => (string) $c['name'],
+                'Platform' => $platform,
+                'Icon' => (string) ($meta['icon'] ?? 'fas fa-bullhorn'),
+                'OpenUrl' => ImpPlanChannel::openUrl($platform, (string) $c['link']),
+                'DefaultSize' => (string) $c['default_size'],
+                'NeedsImage' => (bool) ($meta['needs_image'] ?? false),
+                'Active' => (int) $c['active'] === 1,
+                'CaptionOverride' => (string) $c['caption_override'],
+                'State' => (string) $c['state'],
+                'PostedBy' => (int) $c['posted_by'],
+                'PostedByPersona' => $this->personaOf((int) $c['posted_by']),
+                'PostedAt' => (string) ($c['posted_at'] ?? ''),
+                'PostUrl' => (string) $c['post_url'],
+            ];
+        }
+        $campaign = (int) $row['imp_plan_campaign_id'] > 0
+            ? $this->row("SELECT name, color, hashtags FROM {$px}imp_plan_campaign WHERE imp_plan_campaign_id = :c", ['c' => (int) $row['imp_plan_campaign_id']])
+            : null;
+        $kit = [];
+        foreach ($this->rows(
+            "SELECT kit_item_id, label FROM {$px}imp_plan_item_kit WHERE imp_plan_item_id = :id ORDER BY added_at, kit_item_id",
+            ['id' => $id]
+        ) as $r) {
+            $kit[] = ['KitItemId' => (int) $r['kit_item_id'], 'Label' => (string) $r['label']];
+        }
+        $sourceName = '';
+        if ((int) $row['source_item_id'] > 0) {
+            $src = $this->row("SELECT kingdom_id, park_id FROM {$px}imp_plan_item WHERE imp_plan_item_id = :s", ['s' => (int) $row['source_item_id']]);
+            $sourceName = $src === null ? '' : $this->scopeName((int) $src['kingdom_id'], (int) $src['park_id']);
+        }
+        $assignee = (int) $row['assignee_id'];
+        $now = $this->nowUtc();
+        return [
+            'ItemId' => $id,
+            'Token' => ImpAccess::scopeToken($k, $p),
+            'ScopeName' => $this->scopeName($k, $p),
+            'KingdomId' => $k,
+            'ParkId' => $p,
+            'Type' => (string) $row['type'],
+            'Title' => (string) $row['title'],
+            'Status' => $status,
+            'Locked' => in_array($status, self::LOCKED, true),
+            'Date' => (string) $row['plan_date'],
+            'HasTime' => (int) $row['has_time'] === 1,
+            'Time' => (int) $row['has_time'] === 1 ? substr((string) $row['plan_time'], 0, 5) : '',
+            'Tz' => (string) $row['tz'],
+            'DueUtc' => (string) $row['due_utc'],
+            'OverdueUtc' => (string) $row['overdue_utc'],
+            'PastDue' => in_array($status, self::OPEN, true) && $now >= (string) $row['overdue_utc'],
+            'Caption' => (string) $row['caption'],
+            'Notes' => (string) $row['notes'],
+            'Details' => self::cleanDetails((string) $row['type'], self::decodeDetails((string) $row['details'])),
+            'ImageElsewhere' => (int) $row['image_elsewhere'] === 1,
+            'ReadyProblems' => (string) $row['type'] === 'social'
+                ? self::readyProblems((string) $row['caption'], array_column($channels, 'Platform'), $usable, (int) $row['image_elsewhere'] === 1)
+                : [],
+            'AssigneeId' => $assignee,
+            'AssigneePersona' => $this->personaOf($assignee),
+            'AssigneeLost' => $assignee > 0 && Ork3::$Lib->impaccess->roleFor($assignee, $k, $p) === null,
+            'CampaignId' => (int) $row['imp_plan_campaign_id'],
+            'CampaignName' => $campaign === null ? '' : (string) $campaign['name'],
+            'CampaignColor' => $campaign === null ? '' : (string) $campaign['color'],
+            'CampaignHashtags' => $campaign === null ? [] : array_values(array_filter(preg_split('/\s+/', trim((string) $campaign['hashtags'])) ?: [], static fn (string $h): bool => $h !== '')),
+            'EventId' => (int) $row['event_id'],
+            'EventDetailId' => (int) $row['event_calendardetail_id'],
+            'AnchorDate' => (string) $row['anchor_date'] === self::NO_DATE ? '' : (string) $row['anchor_date'],
+            'AnchorOffsetDays' => (int) $row['anchor_offset_days'],
+            'AnchorName' => (string) $row['anchor_name'],
+            'TemplateKey' => (string) $row['template_key'],
+            'Event' => $this->eventOf($row),
+            'FollowupDate' => (string) $row['followup_date'] === self::NO_DATE ? '' : (string) $row['followup_date'],
+            'FollowupDone' => (int) $row['followup_done'] === 1,
+            'Private' => (int) $row['is_private'] === 1,
+            'AskShare' => (int) $row['ask_share'] === 1,
+            'AskShareNote' => (string) $row['ask_share_note'],
+            'ShareStats' => null,
+            'SourceItemId' => (int) $row['source_item_id'],
+            'SourceName' => $sourceName,
+            'SeriesId' => (int) $row['imp_plan_series_id'],
+            'OkRequestedBy' => (int) $row['ok_requested_by'],
+            'ApprovedBy' => (int) $row['approved_by'],
+            'ApprovedByPersona' => $this->personaOf((int) $row['approved_by']),
+            'ApprovedAt' => (string) ($row['approved_at'] ?? ''),
+            'SendbackNote' => (string) $row['sendback_note'],
+            'Version' => (int) $row['version'],
+            'CreatedBy' => (int) $row['created_by'],
+            'CreatedByPersona' => $this->personaOf((int) $row['created_by']),
+            'CreatedAt' => (string) $row['created_at'],
+            'UpdatedBy' => (int) $row['updated_by'],
+            'UpdatedByPersona' => $this->personaOf((int) $row['updated_by']),
+            'UpdatedAt' => (string) $row['updated_at'],
+            'Channels' => $channels,
+            'Assets' => $assets,
+            'Kit' => $kit,
+        ];
+    }
+
+    /** Item.Event: null when unlinked; the anchor (or what the item remembers of it) with drift. */
+    private function eventOf(array $row): ?array
+    {
+        $detailId = (int) $row['event_calendardetail_id'];
+        if ($detailId <= 0) {
+            return null;
+        }
+        $anchor = $this->anchor();
+        $drift = $anchor->drift($row);
+        $moved = $drift['Moved'] ? ['Old' => $drift['Old'], 'New' => $drift['New'], 'Days' => $drift['Days']] : null;
+        $e = $anchor->visibleEvent($detailId, (int) $row['kingdom_id'], (int) $row['park_id']);
+        return [
+            'Name' => $e === null ? (string) $row['anchor_name'] : (string) $e['Name'],
+            'Start' => $e === null ? '' : (string) $e['Start'],
+            'End' => $e === null ? '' : (string) $e['End'],
+            'Place' => $e === null ? '' : (string) $e['Place'],
+            'Url' => $e === null ? '' : (string) $e['Url'],
+            'Draft' => $e === null ? false : (bool) $e['Draft'],
+            'Moved' => $moved,
+            'Cancelled' => (bool) $drift['Cancelled'],
+        ];
+    }
+
+    /**
+     * Chips for item rows of [k,p] (§5.3 chip). With $list, the list extras
+     * (CampaignName, EventName). A private row the actor can't open becomes
+     * the reduced chip, or is left out when $filtered.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function chips(array $rows, int $k, int $p, string $now, bool $list, bool $filtered = false): array
+    {
+        if ($rows === []) {
+            return [];
+        }
+        $px = DB_PREFIX;
+        $ids = implode(',', array_map(static fn (array $r): int => (int) $r['imp_plan_item_id'], $rows));
+        $channels = [];
+        foreach ($this->rows(
+            "SELECT ic.imp_plan_item_id, c.platform, c.name
+               FROM {$px}imp_plan_item_channel ic
+               JOIN {$px}imp_plan_channel c ON c.imp_plan_channel_id = ic.imp_plan_channel_id
+              WHERE ic.imp_plan_item_id IN ({$ids})
+              ORDER BY c.sort_order, c.name, c.imp_plan_channel_id"
+        ) as $c) {
+            $channels[(int) $c['imp_plan_item_id']][] = [(string) $c['platform'], (string) $c['name']];
+        }
+        $images = [];
+        foreach ($this->rows(
+            "SELECT a.imp_plan_item_id, a.imp_plan_asset_id FROM {$px}imp_plan_asset a
+              WHERE a.imp_plan_item_id IN ({$ids}) AND a.kind = 'image' AND a.gone = 0
+                AND NOT EXISTS (SELECT 1 FROM {$px}imp_plan_asset_photo ap
+                                  LEFT JOIN {$px}imp_photo ph ON ph.imp_photo_id = ap.imp_photo_id
+                                 WHERE ap.imp_plan_asset_id = a.imp_plan_asset_id
+                                   AND (ph.imp_photo_id IS NULL OR ph.status <> 'active'))"
+        ) as $a) {
+            $images[(int) $a['imp_plan_item_id']] = true;
+        }
+        $token = ImpAccess::scopeToken($k, $p);
+        $scopeName = $this->scopeName($k, $p);
+        $personas = [];
+        $out = [];
+        foreach ($rows as $r) {
+            $id = (int) $r['imp_plan_item_id'];
+            $private = (int) $r['is_private'] === 1;
+            if ($private && !$this->canSeePrivate($r, $k, $p)) {
+                if (!$filtered) {
+                    $out[] = ['Private' => true, 'Date' => (string) $r['plan_date'], 'Token' => $token, 'ScopeName' => $scopeName];
+                }
+                continue;
+            }
+            $assignee = (int) $r['assignee_id'];
+            if ($assignee > 0 && !isset($personas[$assignee])) {
+                $personas[$assignee] = $this->personaOf($assignee);
+            }
+            $status = (string) $r['status'];
+            $chip = [
+                'ItemId' => $id,
+                'Token' => $token,
+                'ScopeName' => $scopeName,
+                'Type' => (string) $r['type'],
+                'Title' => (string) $r['title'],
+                'Status' => $status,
+                'Date' => (string) $r['plan_date'],
+                'HasTime' => (int) $r['has_time'] === 1,
+                'Time' => (int) $r['has_time'] === 1 ? substr((string) $r['plan_time'], 0, 5) : '',
+                'Tz' => (string) $r['tz'],
+                'DueUtc' => (string) $r['due_utc'],
+                'OverdueUtc' => (string) $r['overdue_utc'],
+                'PastDue' => in_array($status, self::OPEN, true) && $now >= (string) $r['overdue_utc'],
+                'AssigneeId' => $assignee,
+                'AssigneePersona' => $assignee > 0 ? $personas[$assignee] : '',
+                'Mine' => $assignee > 0 && $assignee === $this->actor,
+                'CampaignId' => (int) $r['imp_plan_campaign_id'],
+                'EventDetailId' => (int) $r['event_calendardetail_id'],
+                'Platforms' => array_values(array_unique(array_column($channels[$id] ?? [], 0))),
+                'ChannelNames' => array_column($channels[$id] ?? [], 1),
+                'HasImage' => isset($images[$id]),
+                'Private' => $private,
+                'AskShare' => (int) $r['ask_share'] === 1,
+                'SourceItemId' => (int) $r['source_item_id'],
+            ];
+            if ($list) {
+                $chip['CampaignName'] = (string) ($r['campaign_name'] ?? '');
+                $chip['EventName'] = (string) $r['anchor_name'];
+            }
+            $out[] = $chip;
+        }
+        return $out;
+    }
+
+    // -----------------------------------------------------------------------
+    // Collaborators
+    // -----------------------------------------------------------------------
+
+    private function anchor(): ImpPlanAnchor
+    {
+        $a = new ImpPlanAnchor();
+        $a->setActor($this->actor);
+        return $a;
+    }
+
+    private function reminder(): ImpPlanReminder
+    {
+        $r = new ImpPlanReminder();
+        $r->setActor($this->actor);
+        return $r;
+    }
+
+    /** The scope's default post time ('H:i'); '18:00' when unset or unreadable. */
+    private function defaultTime(int $k, int $p): string
+    {
+        $ch = new ImpPlanChannel();
+        $ch->setActor($this->actor);
+        $s = $ch->settings($k, $p);
+        $t = (string) ($s['Settings']['DefaultPostTime'] ?? '');
+        return self::hhmm($t) ?? self::DEFAULT_TIME;
+    }
+
+    /** @return array<int, array{Platform:string, Active:bool}> the scope's channels, archived included */
+    private function scopeChannels(int $k, int $p): array
+    {
+        $ch = new ImpPlanChannel();
+        $ch->setActor($this->actor);
+        $r = $ch->listing($k, $p, true);
+        $out = [];
+        foreach ((array) ($r['Channels'] ?? []) as $c) {
+            $out[(int) $c['ChannelId']] = ['Platform' => (string) $c['Platform'], 'Active' => (bool) $c['Active']];
+        }
+        return $out;
+    }
+
+    /** @param list<int> $channelIds @return list<string> their platform keys */
+    private function platformsOf(array $channelIds): array
+    {
+        $ids = array_values(array_filter(array_map('intval', $channelIds), static fn (int $i): bool => $i > 0));
+        if ($ids === []) {
+            return [];
+        }
+        return array_map(
+            static fn (array $r): string => (string) $r['platform'],
+            $this->rows('SELECT platform FROM ' . DB_PREFIX . 'imp_plan_channel WHERE imp_plan_channel_id IN (' . implode(',', $ids) . ')')
+        );
+    }
+
+    private function usableImages(int $itemId): int
+    {
+        $n = 0;
+        foreach ((new ImpPlanAsset())->forItem($itemId) as $a) {
+            if ($a['Kind'] === 'image' && !$a['Blocked']) {
+                $n++;
+            }
+        }
+        return $n;
+    }
+
+    /** @return list<string> */
+    private static function parkTables(): array
+    {
+        return [
+            'imp_plan_setting', 'imp_plan_channel', 'imp_plan_campaign', 'imp_plan_item',
+            'imp_plan_series', 'imp_plan_log', 'imp_plan_dismissal', 'imp_plan_feed',
+        ];
+    }
+
+    // -----------------------------------------------------------------------
+    // Static helpers
+    // -----------------------------------------------------------------------
+
+    private static function familyOf(string $type): string
+    {
+        return $type === 'social' ? 'post' : 'task';
+    }
+
+    /** A valid zone name for $tz, else 'UTC'. */
+    private static function zoneName(string $tz): string
+    {
+        $tz = trim($tz);
+        if ($tz === '' || preg_match('#^[A-Za-z][A-Za-z0-9_+\-]*(/[A-Za-z0-9_+\-]+){0,2}$#', $tz) !== 1) {
+            return 'UTC';
+        }
+        try {
+            return (new DateTimeZone($tz))->getName();
+        } catch (Throwable $e) {
+            return 'UTC';
+        }
+    }
+
+    /** 'H:i' from 'H:i' or 'H:i:s'; null when it is not a time. */
+    private static function hhmm(string $t): ?string
+    {
+        return preg_match('/^((?:[01]\d|2[0-3]):[0-5]\d)(?::[0-5]\d)?$/', trim($t), $m) === 1 ? $m[1] : null;
+    }
+
+    private static function isDate(string $s): bool
+    {
+        if (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $s, $m) !== 1) {
+            return false;
+        }
+        $y = (int) $m[1];
+        return $y >= 2000 && $y <= 2100 && checkdate((int) $m[2], (int) $m[3], $y);
+    }
+
+    private static function isHttpUrl(string $s, int $max): bool
+    {
+        if ($s === '' || mb_strlen($s) > $max || preg_match('/[\s<>"]/', $s) === 1) {
+            return false;
+        }
+        $parts = parse_url($s);
+        return is_array($parts)
+            && in_array(strtolower((string) ($parts['scheme'] ?? '')), ['http', 'https'], true)
+            && (string) ($parts['host'] ?? '') !== '';
+    }
+
+    private static function daysBetween(string $a, string $b): int
+    {
+        $da = new DateTimeImmutable($a . ' 00:00:00', new DateTimeZone('UTC'));
+        $db = new DateTimeImmutable($b . ' 00:00:00', new DateTimeZone('UTC'));
+        return (int) $da->diff($db)->format('%r%a');
+    }
+
+    private static function addDays(string $date, int $days): string
+    {
+        $d = DateTimeImmutable::createFromFormat('!Y-m-d', $date, new DateTimeZone('UTC'));
+        return $d === false ? '' : $d->modify(($days >= 0 ? '+' : '') . $days . ' days')->format('Y-m-d');
+    }
+
+    private static function decodeDetails(string $json): array
+    {
+        $d = json_decode($json, true);
+        return is_array($d) ? $d : [];
+    }
+
+    private static function str($v): string
+    {
+        return is_scalar($v) && !is_bool($v) ? (string) $v : '';
+    }
+
+    private static function flag($v): bool
+    {
+        if (is_bool($v)) {
+            return $v;
+        }
+        if (is_int($v)) {
+            return $v === 1;
+        }
+        return is_string($v) && in_array(strtolower(trim($v)), ['1', 'true', 'on', 'yes'], true);
+    }
+}
