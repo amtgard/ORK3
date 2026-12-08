@@ -18,6 +18,14 @@
  * (the &size= to open on, or ''), and $ImpContext (the plan or photo this
  * post is for, or null; ImpConfig.context carries it in lowerCamel with
  * backUrl = UIR + BackRoute). imp-fonts.js is loaded by the header.
+ *
+ * Brand (brand-design §8, Ruling R44): window.ImpBrand, when the header's
+ * quick-panel partial prints it, sets the fill, title font and mark the studio
+ * opens on. ImpBrandCore always reaches the page: from that partial, or loaded
+ * here when $ImpBrand is not an array. With no brand object the studio opens
+ * exactly as before: ImpConfig.badge ($Badge: park heraldry, kingdom heraldry,
+ * phoenix) is the mark, and ImpConfig.phoenix stays the image-load-error
+ * fallback either way. imp-studio-brand.js (pure) loads before imp-studio.js.
  */
 include __DIR__ . '/Imp_header.tpl';
 
@@ -86,6 +94,7 @@ $impConfig = [
 
         <section class="imp-stage" aria-label="Post">
             <div class="imp-msg imp-msg-error" id="imp-studio-error" role="alert" hidden></div>
+            <div class="imp-brand-bar" id="imp-brand-bar"></div>
 
             <div class="imp-stage-bar" id="imp-stage-bar" role="group" aria-label="Edit history" hidden>
                 <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm" id="imp-undo" aria-keyshortcuts="Control+Z Meta+Z" data-tip="Undo (Ctrl or Cmd + Z)" disabled><i class="fas fa-rotate-left" aria-hidden="true"></i><span>Undo</span></button>
@@ -121,6 +130,17 @@ $impConfig = [
                     <div class="imp-caption-row">
                         <input type="text" class="imp-input" id="imp-caption-text" readonly aria-labelledby="imp-caption-h">
                         <button type="button" class="imp-btn imp-btn-secondary" id="imp-caption-copy"><i class="fas fa-copy" aria-hidden="true"></i><span>Copy</span></button>
+                    </div>
+                </div>
+                <div id="imp-caption-tags" hidden>
+                    <h2 id="imp-caption-tags-h" class="imp-caption-h">Hashtags</h2>
+                    <p class="imp-hint">Your group's hashtags. Edit them here before you copy.</p>
+                    <div class="imp-caption-row imp-caption-row-top">
+                        <textarea class="imp-input imp-alt-text" id="imp-hashtags-text" rows="2" maxlength="1000" aria-labelledby="imp-caption-tags-h"></textarea>
+                        <button type="button" class="imp-btn imp-btn-secondary" id="imp-hashtags-copy"><i class="fas fa-copy" aria-hidden="true"></i><span>Copy</span></button>
+                    </div>
+                    <div class="imp-pop-actions" id="imp-hashtags-help">
+                        <button type="button" class="imp-btn imp-btn-secondary" id="imp-caption-tags-copy"><i class="fas fa-copy" aria-hidden="true"></i><span>Copy caption with hashtags</span></button>
                     </div>
                 </div>
                 <div class="imp-caption-alt">
@@ -238,6 +258,10 @@ $impConfig = [
                                 <label class="imp-seg"><input type="radio" name="imp-sh-size" value="L"><span>Large</span></label>
                             </div>
                         </fieldset>
+                        <fieldset class="imp-fieldset" id="imp-sh-mark-row" hidden>
+                            <legend class="imp-pop-sub">Which mark</legend>
+                            <div class="imp-pop-list" id="imp-sh-mark-list"></div>
+                        </fieldset>
                         <fieldset class="imp-fieldset" id="imp-sh-place-row">
                             <legend class="imp-pop-sub">Placement</legend>
                             <div class="imp-segment">
@@ -291,6 +315,10 @@ $impConfig = [
                             </div>
                         </fieldset>
                         <p class="imp-hint imp-hint-note" id="imp-duo-hint" hidden>Shadows take the banner color; highlights a warm off-white.</p>
+                        <div id="imp-look-brand" hidden>
+                            <p class="imp-pop-sub" id="imp-look-brand-h">Your brand</p>
+                            <div class="imp-swatches" id="imp-look-brand-sw" role="group" aria-labelledby="imp-look-brand-h"></div>
+                        </div>
                         <div class="imp-pop-row" id="imp-tint-row" hidden>
                             <label for="imp-tint">Tint color</label>
                             <input type="color" class="imp-color" id="imp-tint" value="#3a6db5">
@@ -345,6 +373,7 @@ $impConfig = [
                     <div class="imp-pop" id="imp-p-font" role="group" aria-label="Font" hidden>
                         <fieldset class="imp-fieldset">
                             <legend class="imp-pop-title">Font</legend>
+                            <p class="imp-tinct-warn" id="imp-font-note" role="status" hidden></p>
                             <div class="imp-pop-list" id="imp-font-list"></div>
                         </fieldset>
                     </div>
@@ -364,6 +393,8 @@ $impConfig = [
                                 <label class="imp-seg"><input type="radio" name="imp-fill" value="custom"><span>Two colors</span></label>
                             </div>
                         </fieldset>
+                        <p class="imp-pop-sub" id="imp-brand-h" hidden>Your brand</p>
+                        <div class="imp-swatches" id="imp-brand-sw" role="group" aria-labelledby="imp-brand-h" hidden></div>
                         <p class="imp-pop-sub" id="imp-tinct-h">Tinctures</p>
                         <div class="imp-swatches" id="imp-tinctures" role="group" aria-labelledby="imp-tinct-h"></div>
                         <p class="imp-pop-sub" id="imp-herald-h" hidden>From your heraldry</p>
@@ -385,6 +416,7 @@ $impConfig = [
                         </fieldset>
                         <p class="imp-tinct-warn" id="imp-tinct-warn" role="status" hidden></p>
                         <p class="imp-tinct-warn" id="imp-shield-note" role="status" hidden></p>
+                        <p class="imp-tinct-warn" id="imp-clear-note" role="status" hidden></p>
                         <button type="button" class="imp-btn imp-btn-secondary imp-pop-reset" id="imp-color-reset">Back to navy</button>
                     </div>
                 </div>
@@ -463,4 +495,8 @@ $impConfig = [
 <script src="<?= $impJs('revised.js') ?>"></script>
 <script src="<?= $impJs('imp/imp-core.js') ?>"></script>
 <script src="<?= $impJs('imp/imp-api.js') ?>"></script>
+<?php if (!is_array($ImpBrand ?? null)) : /* no brand object: the header's partial printed nothing, so load ImpBrandCore here */ ?>
+<script src="<?= $impJs('imp/imp-brand-core.js') ?>"></script>
+<?php endif; ?>
+<script src="<?= $impJs('imp/imp-studio-brand.js') ?>"></script>
 <script src="<?= $impJs('imp/imp-studio.js') ?>"></script>

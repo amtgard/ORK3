@@ -174,6 +174,7 @@ class Controller_Imp extends Controller
         } else {
             $this->data['SizeKey'] = (string) ($ctx['SizeKey'] ?? '');
         }
+        // The no-brand mark (Ruling R44); a brand object on the page wins over it.
         $this->data['Badge']   = $this->studioBadge($k, $p);
 
         // "Make a post for…": the scope's next events. Amtgard has no calendar of its own.
@@ -201,6 +202,11 @@ class Controller_Imp extends Controller
      * The studio's badge: the park's heraldry, else its kingdom's, else the
      * Amtgard phoenix (also used for the Amtgard scope). Root-relative, so the
      * canvas always loads it same-origin and never taints.
+     *
+     * Kept as the no-brand fallback (spec Ruling R44): when the page has a
+     * brand object (window.ImpBrand), the studio uses the brand's marks and
+     * ignores this; when Brand's resolve failed or Brand is not shipped, the
+     * studio opens exactly as before on this badge.
      */
     private function studioBadge(int $k, int $p): string
     {

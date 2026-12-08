@@ -16,6 +16,14 @@
  * registers its unsaved post for the leave guard, emits 'export' after each
  * export, opens a plan context with the plan's title and date, opens on
  * &size=, and keeps &plan= and &size= when it rewrites the URL.
+ *
+ * Brand (brand-design §8): reads window.ImpBrand (may be absent),
+ * ImpBrandCore and ImpStudioBrand. It opens on the brand's fill, title font
+ * and primary mark; with no brand object it opens exactly as before (navy,
+ * Open Sans, C.badge). The "Your brand" swatches, "Which mark", the brand
+ * font group, the clear-space note, the Hashtags row and the brand-changed
+ * bar come from the brand. Fill, font and mark the user changes stay
+ * changed (S.brandTouched); Reset all clears that.
  */
 (function () {
     'use strict';
@@ -25,6 +33,12 @@
     var Api = window.ImpApi;
     var canvas = document.getElementById('imp-canvas');
     if (!C || !Core || !Api || !window.ImpFonts || !canvas) return;
+    // The brand: core (always loaded by the page), the studio's choices, and
+    // the resolved brand object (absent when Brand is off or its resolve failed).
+    var BC = window.ImpBrandCore || null;
+    var SB = window.ImpStudioBrand || null;
+    var B = (window.ImpBrand && typeof window.ImpBrand === 'object') ? window.ImpBrand : null;
+    if (!BC || !SB) B = null;
     // The Marketing shell (imp-shell.js); optional, so the studio still runs without it.
     var Shell = window.ImpShell || null;
     Api.configure(C);
@@ -117,9 +131,17 @@
         editing: false,
         busy: {},              // reason ('photo' | 'font' | 'export') -> count; one reason can't clear another
         lastLayout: null,      // the last frameLayout result drawn in the preview
+        badgeUrl: '',          // the mark file the badge was loaded from
+        brandTouched: { fill: false, font: false, mark: false },   // brand values the user changed; Reset all clears
         doc: newDoc()
     };
+    // What the studio opens on: the brand's fill, title font and mark, or
+    // (no brand object) navy, Open Sans and C.badge, exactly as before.
+    function brandStart() {
+        return SB ? SB.start(B, C.badge) : { fill: { mode: 'solid', c1: NAVY, c2: '#3a6db5', dir: 'across' }, fontKey: 'open-sans', markUrl: C.badge, resetLabel: 'Back to navy', showBrandRow: false };
+    }
     function newDoc() {
+        var st = brandStart();
         return {
             size: 'ig_square',
             crops: {},             // size key -> crop in master pixels
@@ -129,12 +151,13 @@
             layouts: {},           // size key -> the layout chosen on that size
             lastLayout: 'lower_third',
             sides: {},             // layout -> 'left'|'right' once moved; until then automatic
-            shield: { size: 'M', placement: 'band', backing: 'none', color: '#ffffff', shadow: 'auto' },
+            // mark: '' = automatic (the brand's primary mark), else a brand mark id.
+            shield: { size: 'M', placement: 'band', backing: 'none', color: '#ffffff', shadow: 'auto', mark: '' },
             showName: true,
             band: 'M',
             border: { style: 'none', color: 'banner' },
-            font: 'open-sans',
-            fill: { mode: 'solid', c1: NAVY, c2: '#3a6db5', dir: 'across' },   // mode: solid | tone | fade | custom
+            font: st.fontKey,
+            fill: st.fill,   // mode: solid | tone | fade | custom
             credit: true,
             title: '',
             titleTouched: false,
@@ -231,6 +254,7 @@
         rebuildLooked();
         if (S.photo) { fitCanvas(); draw(); }
         loadFont(S.doc.font).then(function () { if (S.photo) draw(); });
+        reloadBadgeIfChanged();
         say(msg + (moved ? ' Showing ' + size().label + '.' : ''));
     }
     function undo() {
@@ -254,10 +278,13 @@
         d.size = S.doc.size;
         d.title = S.photo.Title;
         S.doc = d;
+        S.brandTouched = { fill: false, font: false, mark: false };
         syncControls();
         rebuildLooked();
         fitCanvas();
         draw();
+        reloadBadgeIfChanged();
+        loadFont(S.doc.font).then(function () { if (S.photo) draw(); });
         say('Every size is back to the defaults. Undo brings your changes back.');
     }
 
@@ -327,29 +354,9 @@
             c.width = w; c.height = h;
             var x = c.getContext('2d', { willReadFrequently: true });
             x.drawImage(img, 0, 0, w, h);
-            var id = x.getImageData(0, 0, w, h), d = id.data;
-            var minc = function (i) { return Math.min(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]); };
-            var corners = [0, w - 1, (h - 1) * w, h * w - 1];
-            for (var k = 0; k < 4; k++) if (minc(corners[k]) < 230) return null;
-            var seen = new Uint8Array(w * h);
-            var stack = [];
-            var push = function (i) { if (!seen[i] && minc(i) >= 222) { seen[i] = 1; stack.push(i); } };
-            for (var px = 0; px < w; px++) { push(px); push((h - 1) * w + px); }
-            for (var py = 0; py < h; py++) { push(py * w); push(py * w + w - 1); }
-            while (stack.length) {
-                var i = stack.pop(), ix = i % w;
-                if (ix > 0) push(i - 1);
-                if (ix < w - 1) push(i + 1);
-                if (i >= w) push(i - w);
-                if (i < w * (h - 1)) push(i + w);
-            }
-            for (var j = 0; j < w * h; j++) {
-                if (seen[j]) { d[j * 4 + 3] = 0; continue; }
-                // A light pixel touching the keyed ground fades with its lightness (JPEG fringe).
-                var jx = j % w;
-                var edge = (jx > 0 && seen[j - 1]) || (jx < w - 1 && seen[j + 1]) || (j >= w && seen[j - w]) || (j < w * (h - 1) && seen[j + w]);
-                if (edge) d[j * 4 + 3] = Math.round(255 * clamp((255 - minc(j)) / 90, 0, 1));
-            }
+            var id = x.getImageData(0, 0, w, h);
+            // The pixel pass lives in ImpBrandCore.keyWhite (shared with Brand's mark upload).
+            if (!BC.keyWhite(id.data, w, h)) return null;
             x.putImageData(id, 0, 0);
             return c;
         } catch (e) {
@@ -357,17 +364,32 @@
         }
     }
 
+    // The mark for the current fill: the brand's (picked or primary) mark in
+    // the version that suits the ground, else C.badge (no brand object).
+    function markUrlNow() {
+        return SB ? SB.markUrl(B, fillStops()[0], S.doc.shield.mark || '', C.badge) : C.badge;
+    }
+    var badgeSeq = 0;
     function loadBadge() {
-        return loadImage(C.badge).catch(function () {
-            return C.phoenix && C.phoenix !== C.badge ? loadImage(C.phoenix) : null;
+        var url = markUrlNow();
+        var seq = ++badgeSeq;
+        S.badgeUrl = url;
+        return loadImage(url).catch(function () {
+            return C.phoenix && C.phoenix !== url ? loadImage(C.phoenix) : null;
         }).then(function (img) {
+            if (seq !== badgeSeq) return;   // a newer mark was asked for meanwhile
             if (!img) { S.badge = null; return; }
             var opaque = isOpaque(img);
             var keyed = opaque ? keyWhiteGround(img) : null;
             S.badge = keyed ? { img: keyed, opaque: false } : { img: img, opaque: opaque };
             badgeColors(S.badge);
             renderHeraldry();
-        }, function () { S.badge = null; });
+        }, function () { if (seq === badgeSeq) S.badge = null; });
+    }
+    // A fill, mark or brand change that picks another file reloads the badge.
+    function reloadBadgeIfChanged() {
+        if (markUrlNow() === S.badgeUrl) return;
+        loadBadge().then(function () { syncShieldControls(); if (S.photo) draw(); });
     }
 
     // The badge's own colours (the "From your heraldry" swatches) and whether
@@ -1560,6 +1582,18 @@
         'imp-contrast': { key: 'contrast', k: 100, out: 'imp-contrast-out', rebuild: true }
     };
     function signed(v) { return (v > 0 ? '+' : '') + v; }
+    // The brand colours above the Tint colour input, and for Duotone (whose
+    // dark end is the banner colour, so a brand swatch there sets the banner).
+    function syncLookBrand() {
+        var box = $('imp-look-brand'), row = $('imp-look-brand-sw');
+        if (!box || !row) return;
+        var kind = S.doc.look.kind;
+        box.hidden = !row.children.length || (kind !== 'tint' && kind !== 'duotone');
+        var on = hexOk(kind === 'duotone' ? S.doc.fill.c1 : S.doc.look.tint, '').toLowerCase();
+        Array.prototype.forEach.call(row.querySelectorAll('.imp-sw'), function (b) {
+            b.setAttribute('aria-pressed', b.getAttribute('data-hex').toLowerCase() === on ? 'true' : 'false');
+        });
+    }
     function syncLookControls() {
         var l = S.doc.look, p = pop('look');
         var r = p.querySelector('input[name="imp-look"][value="' + l.kind + '"]');
@@ -1577,6 +1611,7 @@
         });
         show($('imp-tint-row'), l.kind === 'tint');
         show($('imp-duo-hint'), l.kind === 'duotone');
+        syncLookBrand();
         show($('imp-strength-row'), l.kind !== 'none');
         show($('imp-scrim-row'), scrimMode(S.doc.size) !== 'off');
     }
@@ -1596,6 +1631,24 @@
                 updateToolValues();
                 draw();
             }
+        });
+        p.addEventListener('click', function (ev) {
+            var b = ev.target.closest('#imp-look-brand-sw .imp-sw');
+            if (!b) return;
+            var hex = hexOk(b.getAttribute('data-hex'), NAVY);
+            if (S.doc.look.kind === 'duotone') {
+                S.brandTouched.fill = true;
+                S.doc.fill.c1 = hex;
+                syncColorControls();
+                syncLookBrand();
+                colorChanged();
+                say('Banner and shadow color: ' + b.getAttribute('data-tip') + '.');
+                return;
+            }
+            S.doc.look.tint = hex;
+            syncLookControls();
+            lookChanged();
+            say('Tint color: ' + b.getAttribute('data-tip') + '.');
         });
         p.addEventListener('input', function (ev) {
             var t = ev.target, d = LOOK_SLIDERS[t.id];
@@ -1755,11 +1808,32 @@
         $('imp-sh-color').value = hexOk(sh.color, '#ffffff');
         show($('imp-sh-color-row'), sh.backing !== 'none');
         $('imp-show-name').checked = !!S.doc.showName;
+        pick('imp-sh-mark', sh.mark || '');
         var w = wordmark();
         $('imp-wordmark-preview').textContent = w ? ': ' + (w.rank ? w.rank + ' ' : '') + w.name : '';
     }
+    // "Which mark", when the brand has more than one: the primary (automatic) or another.
+    function renderMarkList() {
+        var row = $('imp-sh-mark-row'), list = $('imp-sh-mark-list');
+        if (!row || !list) return;
+        var opts = SB ? SB.markOptions(B) : [];
+        list.innerHTML = opts.map(function (o) {
+            return '<label class="imp-check"><input type="radio" name="imp-sh-mark" value="' + esc(o.value) + '"'
+                + (o.value === String(S.doc.shield.mark || '') ? ' checked' : '') + '><span>' + esc(o.label) + '</span></label>';
+        }).join('');
+        row.hidden = !opts.length;
+    }
+    renderMarkList();
     pop('shield').addEventListener('change', function (ev) {
         var t = ev.target, sh = S.doc.shield;
+        if (t.name === 'imp-sh-mark') {
+            sh.mark = t.value;
+            S.brandTouched.mark = true;
+            reloadBadgeIfChanged();
+            updateToolValues();
+            draw();
+            return;
+        }
         if (t.name === 'imp-sh-size') sh.size = t.value;
         else if (t.name === 'imp-sh-place') sh.placement = t.value;
         else if (t.name === 'imp-sh-back') sh.backing = t.value;
@@ -1815,30 +1889,47 @@
 
     // Font: grouped, each name set in its own face. The samples load the
     // first time the section opens; the face in use loads when it is picked.
+    // The brand's title and body faces come first, as "Your brand"; a brand
+    // font the studio doesn't have gets a note.
+    var renderFontList = function () {};
     (function () {
         var list = $('imp-font-list');
-        list.innerHTML = FONT_GROUPS.map(function (g) {
-            var fs = FONTS.filter(function (f) { return f.group === g.key; });
-            return '<p class="imp-pop-group" id="imp-font-g-' + g.key + '">' + esc(g.label) + '</p>'
-                + '<div role="group" aria-labelledby="imp-font-g-' + g.key + '">' + fs.map(function (f) {
+        function group(id, label, fs) {
+            return '<p class="imp-pop-group" id="imp-font-g-' + id + '">' + esc(label) + '</p>'
+                + '<div role="group" aria-labelledby="imp-font-g-' + id + '">' + fs.map(function (f) {
                     return '<label class="imp-check imp-font-opt"><input type="radio" name="imp-font" value="' + f.key + '"'
                         + (f.key === S.doc.font ? ' checked' : '') + '><span class="imp-font-sample" data-font="' + f.key + '">'
                         + esc(f.label) + '</span></label>';
                 }).join('') + '</div>';
-        }).join('');
+        }
+        function build() {
+            var mine = SB ? SB.fontGroup(B) : [];
+            list.innerHTML = (mine.length ? group('brand', 'Your brand', mine) : '') + FONT_GROUPS.map(function (g) {
+                return group(g.key, g.label, FONTS.filter(function (f) { return f.group === g.key; }));
+            }).join('');
+            // Exactly one checked radio, the first that matches (the brand group when it has the face).
+            var r = list.querySelector('input[name="imp-font"][value="' + S.doc.font + '"]');
+            if (r) r.checked = true;
+            setNote($('imp-font-note'), SB ? SB.fontNote(B) : '');
+        }
         function sample(f) {
             return loadFont(f.key).then(function () {
-                var el = list.querySelector('[data-font="' + f.key + '"]');
-                if (!el) return;
-                if (fontState[f.key] === 'ready') {
-                    el.style.fontFamily = '"' + f.family + '", "Open Sans", sans-serif';
-                    el.style.fontWeight = f.weight;
-                    if (f.scale > 1) el.style.fontSize = Math.round(16 * Math.min(f.scale, 1.3)) + 'px';
-                } else {
-                    el.classList.add('is-unavailable');
-                }
+                Array.prototype.forEach.call(list.querySelectorAll('[data-font="' + f.key + '"]'), function (el) {
+                    if (fontState[f.key] === 'ready') {
+                        el.style.fontFamily = '"' + f.family + '", "Open Sans", sans-serif';
+                        el.style.fontWeight = f.weight;
+                        if (f.scale > 1) el.style.fontSize = Math.round(16 * Math.min(f.scale, 1.3)) + 'px';
+                    } else {
+                        el.classList.add('is-unavailable');
+                    }
+                });
             });
         }
+        build();
+        renderFontList = function () {
+            build();
+            if (sampled) FONTS.forEach(sample);
+        };
         var sampled = false;
         $('imp-t-font').addEventListener('click', function () {
             if (sampled) return;
@@ -1847,6 +1938,7 @@
         });
         list.addEventListener('change', function (ev) {
             if (ev.target.name !== 'imp-font') return;
+            S.brandTouched.font = true;
             S.doc.font = ev.target.value;
             updateToolValues();
             var f = fontByKey(S.doc.font);
@@ -1873,6 +1965,11 @@
         var el = $('imp-heraldry'), h = $('imp-herald-h');
         var pal = S.badge && S.badge.palette ? Core.heraldrySwatches(S.badge.palette) : [];
         if (!el || !h) return;
+        // A heraldry colour that repeats a "Your brand" swatch is left out.
+        if (SB && pal.length) {
+            var keep = SB.heraldryHexes(B, pal.map(function (sw) { return sw.hex; }));
+            pal = pal.filter(function (sw) { return keep.indexOf(sw.hex) >= 0; });
+        }
         // Tuned for a banner (hue kept); the badge's raw colour is in the tooltip.
         el.innerHTML = pal.map(function (sw) {
             return swatchHtml(sw.hex, 'From your heraldry (' + sw.raw.toUpperCase() + '), near ' + Core.nearestTincture(sw.hex).label.toLowerCase());
@@ -1906,6 +2003,8 @@
         setNote($('imp-shield-note'), edge
             ? 'Your shield blends into this color, so it has a thin ' + (edge === '#1b1b1b' ? 'black' : 'silver') + ' edge. Choose a backing to change it.'
             : '');
+        // The brand's clear space around its mark (a note, never a block).
+        setNote($('imp-clear-note'), SB && S.badge ? SB.clearSpaceNote(B, S.doc.shield.mark || '', L) : '');
     }
     function syncColorControls() {
         var f = S.doc.fill, p = pop('color');
@@ -1923,7 +2022,25 @@
         syncSwatchPressed();
         syncTinctureWarn();
     }
+    // "Your brand": the first swatch row of Banner color, and the brand
+    // colours above the Tint colour input; hidden on the floor. The reset
+    // label follows the brand.
+    function renderBrandSwatches() {
+        var sw = SB ? SB.swatches(B) : [];
+        var row = $('imp-brand-sw'), h = $('imp-brand-h');
+        if (row && h) {
+            row.innerHTML = sw.map(function (c) { return swatchHtml(c.hex, 'Your brand: ' + c.label); }).join('');
+            row.hidden = h.hidden = !sw.length;
+        }
+        var look = $('imp-look-brand-sw');
+        if (look) look.innerHTML = sw.map(function (c) { return swatchHtml(c.hex, 'Your brand: ' + c.label); }).join('');
+        var reset = $('imp-color-reset');
+        if (reset) reset.textContent = brandStart().resetLabel;
+        syncSwatchPressed();
+        if (typeof syncLookBrand === 'function') syncLookBrand();
+    }
     function colorChanged() {
+        reloadBadgeIfChanged();
         updateToolValues();
         // The duotone's dark end is the banner colour.
         if (S.doc.look.kind === 'duotone') lookChanged(); else redraw();
@@ -1933,9 +2050,11 @@
         $('imp-tinctures').innerHTML = Core.TINCTURES.map(function (t) {
             return swatchHtml(t.hex, t.label + ' (' + t.hint + ')');
         }).join('');
+        renderBrandSwatches();
         pop('color').addEventListener('click', function (ev) {
             var b = ev.target.closest('.imp-sw');
             if (!b) return;
+            S.brandTouched.fill = true;
             S.doc.fill.c1 = hexOk(b.getAttribute('data-hex'), NAVY);
             syncColorControls();
             colorChanged();
@@ -1946,6 +2065,7 @@
             else if (ev.target.name === 'imp-dir') S.doc.fill.dir = ev.target.value;
             else if (ev.target === c1 || ev.target === c2) { sealSoon(); return; }
             else return;
+            S.brandTouched.fill = true;
             syncColorControls();
             colorChanged();
         });
@@ -1953,12 +2073,15 @@
             if (ev.target === c1) S.doc.fill.c1 = hexOk(c1.value, NAVY);
             else if (ev.target === c2) S.doc.fill.c2 = hexOk(c2.value, NAVY);
             else return;
+            S.brandTouched.fill = true;
             mark('color:' + ev.target.id);
             syncSwatchPressed();
             colorChanged();
         });
+        // "Back to brand color" (or, with no brand or on the floor, "Back to navy").
         $('imp-color-reset').addEventListener('click', function () {
-            S.doc.fill = { mode: 'solid', c1: NAVY, c2: S.doc.fill.c2, dir: S.doc.fill.dir };
+            S.doc.fill = SB ? SB.resetFill(B, S.doc.fill) : { mode: 'solid', c1: NAVY, c2: S.doc.fill.c2, dir: S.doc.fill.dir };
+            S.brandTouched.fill = false;
             syncColorControls();
             colorChanged();
         });
@@ -2563,6 +2686,7 @@
             els.copyCaption.querySelector('span').textContent = 'Copy caption';
         }
         if (els.captionAltCopy) els.captionAltCopy.querySelector('span').textContent = 'Copy';
+        syncHashtags();
         syncAlt();
         els.caption.hidden = false;
         showOk(what + (credit ? ' Paste the caption with it so the photographer is credited.' : ''));
@@ -2570,6 +2694,42 @@
         say(what);
         els.caption.scrollIntoView({ block: 'nearest', behavior: reduceMotion() ? 'auto' : 'smooth' });
     }
+
+    // The Hashtags row under the credit row (only with a brand that has
+    // hashtags or wider-group handles): the hashtag line, editable, with
+    // Copy and "Copy caption with hashtags" (the credit line first), and
+    // ImpBrandUi's "Tag … too" helper. The credit row is not touched.
+    var tagsEdited = false;
+    var tagsHelper = null;
+    function syncHashtags() {
+        var box = $('imp-caption-tags'), ta = $('imp-hashtags-text');
+        if (!box || !ta) return;
+        var line = SB ? SB.hashtags(B) : '';
+        var also = B && BC ? BC.alsoTagLine(B, 'instagram') : '';
+        box.hidden = !B || (!line && !also);
+        if (box.hidden) return;
+        if (!tagsEdited) ta.value = line;
+        $('imp-hashtags-copy').querySelector('span').textContent = 'Copy';
+        $('imp-caption-tags-copy').querySelector('span').textContent = 'Copy caption with hashtags';
+        var opts = {
+            brand: B,
+            platform: 'instagram',
+            getText: function () { return ta.value; },
+            setText: function (v) { ta.value = v; tagsEdited = true; }
+        };
+        if (tagsHelper) tagsHelper.update(opts);
+        else if (window.ImpBrandUi && typeof window.ImpBrandUi.captionHelper === 'function') tagsHelper = window.ImpBrandUi.captionHelper($('imp-hashtags-help'), opts);
+    }
+    (function () {
+        var ta = $('imp-hashtags-text'), copy = $('imp-hashtags-copy'), both = $('imp-caption-tags-copy');
+        if (!ta || !copy || !both) return;
+        ta.addEventListener('input', function () { tagsEdited = true; });
+        copy.addEventListener('click', function () { copyText(ta.value, copy, ta, 'Hashtags'); });
+        both.addEventListener('click', function () {
+            var credit = els.captionCredit && !els.captionCredit.hidden ? els.captionText.value : '';
+            copyText(SB.captionWithTags(credit, ta.value), both, null, 'Caption');
+        });
+    })();
 
     // Tells the shell (and any listener, e.g. Recently made) what was exported.
     function exported(job, keys, files) {
@@ -2814,6 +2974,37 @@
         renderCreditControl();
         updateToolValues();
         syncAlt();
+    }
+
+    // ---- brand updated elsewhere (S2) ----
+
+    // "Your group's brand was updated. Apply it?": Apply takes the new brand
+    // and re-reads fill, font and mark only where the user has not changed
+    // them. One undo step.
+    function applyBrand(nb) {
+        if (!SB || !nb || typeof nb !== 'object') return;
+        window.ImpBrand = nb;
+        B = nb;
+        S.doc = SB.reapply(S.doc, S.brandTouched, B);
+        renderBrandSwatches();
+        renderFontList();
+        renderMarkList();
+        renderHeraldry();
+        syncControls();
+        rebuildLooked();
+        reloadBadgeIfChanged();
+        if (els.caption && !els.caption.hidden) syncHashtags();
+        loadFont(S.doc.font).then(function () { if (S.photo) draw(); });
+        if (S.photo) { fitCanvas(); draw(); }
+        say('Your brand is applied. Anything you changed yourself stays as it is.');
+    }
+    if (B && SB && window.ImpBrandUi && typeof window.ImpBrandUi.watch === 'function') {
+        window.ImpBrandUi.watch({
+            scope: C.scope,
+            onChange: function (nb) {
+                window.ImpBrandUi.changedBar($('imp-brand-bar'), function () { applyBrand(nb); });
+            }
+        });
     }
 
     // ---- start ----
