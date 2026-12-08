@@ -58,6 +58,8 @@ $relCss   = static fn (string $rel): string => HTTP_TEMPLATE . $rel . '?v=' . fi
                 <?php /* PLACEHOLDER: the takedown role address is set before launch (docs/imp-deploy.md §0). */ ?>
                 <p class="imp-doc-meta">To ask for a photo to be taken down, write to
                     <strong>[takedown contact address — set before launch]</strong>. You don't need an ORK account.</p>
+                <p class="imp-doc-meta">News media may run a photo only when its uploader also chose
+                    <a href="<?= UIR ?>ImpPress/pressuse">Amtgard Press Use</a> for it.</p>
                 <div class="imp-md"><?= $relHtml ?></div>
             </article>
         </div>
