@@ -362,6 +362,18 @@ final class ImpPlanAnchorTest extends TestCase
         $this->assertFalse($late[3]['TooLate'], 'due today is not too late');
         $this->assertSame($before, $this->itemCount($this->K, $this->Y));
 
+        // TooLate is measured in the caller's zone, the one addSuggested checks dates in.
+        // 03:00 UTC on the 10th is still the 9th in Chicago: the day-before row (the 9th) is due today there.
+        $utc = $this->anchorAs($this->memberY)->suggest($detail, $this->K, $this->Y, '', '2026-12-10 03:00:00')['Rows'];
+        $this->assertTrue($utc[3]['TooLate'], 'no tz: UTC');
+        $chicago = $this->anchorAs($this->memberY)->suggest($detail, $this->K, $this->Y, '', '2026-12-10 03:00:00', 'America/Chicago')['Rows'];
+        $this->assertFalse($chicago[3]['TooLate'], 'still the 9th in Chicago');
+        // 12:00 UTC on the 9th is already the 10th in Auckland: the day-before row has passed there.
+        $auckland = $this->anchorAs($this->memberY)->suggest($detail, $this->K, $this->Y, '', '2026-12-09 12:00:00', 'Pacific/Auckland')['Rows'];
+        $this->assertTrue($auckland[3]['TooLate'], 'already the 10th in Auckland');
+        $this->assertFalse($auckland[4]['TooLate'], 'the event day itself');
+        $this->assertSame($late[0]['TooLate'], $this->anchorAs($this->memberY)->suggest($detail, $this->K, $this->Y, '', '2026-12-09 12:00:00', 'Not/AZone')['Rows'][0]['TooLate'], 'unknown tz: UTC');
+
         // A chosen template; kingdom-only rows are dropped at a park.
         $major = $this->anchorAs($this->memberY)->suggest($detail, $this->K, $this->Y, 'major', '2026-11-01 12:00:00');
         $this->assertSame('major', $major['Template']);
@@ -400,7 +412,8 @@ final class ImpPlanAnchorTest extends TestCase
             'unknown key' => [$good, ['Key' => 'day.99', 'Date' => $d4, 'Time' => '', 'ChannelIds' => []]],
             'kingdom only' => [$good, ['Key' => 'major.5', 'Date' => $d4, 'Time' => '', 'ChannelIds' => []]],
             'foreign channel' => [$good, ['Key' => 'day.4', 'Date' => $d4, 'Time' => '', 'ChannelIds' => [$foreign]]],
-            'past date' => [$good, ['Key' => 'day.4', 'Date' => $this->daysFromToday(-1), 'Time' => '', 'ChannelIds' => []]],
+            // Yesterday where the call is: addSuggested measures today in the tz it is given.
+            'past date' => [$good, ['Key' => 'day.4', 'Date' => $this->localDaysFromToday('America/Chicago', -1), 'Time' => '', 'ChannelIds' => []]],
             'bad date' => [['Key' => 'day.4', 'Date' => 'soon', 'Time' => '', 'ChannelIds' => []]],
             'none' => [],
             'too many' => array_fill(0, ImpPlanAnchor::MAX_SUGGESTED + 1, $good),
@@ -451,6 +464,40 @@ final class ImpPlanAnchorTest extends TestCase
         $this->assertSame($before + 3, $this->itemCount($this->K, $this->Y));
     }
 
+    public function testPreviousItemKeysNeverLeakAPrivateItem(): void
+    {
+        $start = $this->daysFromToday(60);
+        [$event, $detail] = $this->planEvent($this->K, $this->Y, 'Y Feast', $start . ' 10:00:00', $start . ' 18:00:00');
+        $lastYear = $this->addDays($start, -364);
+        $old = $this->occurrence($event, $this->Y, $lastYear);
+        $open = $this->planItem($this->K, $this->Y, $this->memberY, $this->link($event, $old, $lastYear, -7)
+            + ['title' => 'Last year\'s teaser', 'caption' => 'Open caption']);
+        $secret = $this->planItem($this->K, $this->Y, $this->memberY, $this->link($event, $old, $lastYear, -3)
+            + ['title' => 'Surprise knighting', 'caption' => 'Secret caption', 'is_private' => 1]);
+        $date = $this->addDays($start, -7);
+        $row = fn (int $id): array => ['Key' => 'prev.' . $id, 'Date' => $date, 'Time' => '', 'ChannelIds' => []];
+
+        // A kingdom officer sees Y by climbed authority: a private item is only a reduced chip to them.
+        $officer = $this->anchorAs($this->kOfficer);
+        $before = $this->itemCount($this->K, $this->Y);
+        $this->assertSame(1, $officer->addSuggested($detail, $this->K, $this->Y, [$row($secret)], 'UTC')['Status']);
+        $this->assertSame(1, $officer->addSuggested($detail, $this->K, $this->Y, [$row($open), $row($secret)], 'UTC')['Status']);
+        $this->assertSame($before, $this->itemCount($this->K, $this->Y), 'nothing written');
+        $r = $officer->addSuggested($detail, $this->K, $this->Y, [$row($open)], 'UTC');
+        $this->assertSame(0, $r['Status'], (string) ($r['Error'] ?? ''));
+        $copy = $this->itemRow($r['ItemIds'][0]);
+        $this->assertSame('Last year\'s teaser', $copy['title']);
+        $this->assertSame('Open caption', $copy['caption']);
+        $this->assertSame(0, (int) $copy['is_private']);
+
+        // Its creator (exact-scope team) may copy it, and the copy stays private.
+        $r = $this->anchorAs($this->memberY)->addSuggested($detail, $this->K, $this->Y, [$row($secret)], 'UTC');
+        $this->assertSame(0, $r['Status'], (string) ($r['Error'] ?? ''));
+        $copy = $this->itemRow($r['ItemIds'][0]);
+        $this->assertSame('Surprise knighting', $copy['title']);
+        $this->assertSame(1, (int) $copy['is_private'], 'a private item\'s copy stays private');
+    }
+
     public function testNoCalendarEverFillsWithOverdueAutoItems(): void
     {
         $this->channelsY();
@@ -497,6 +544,13 @@ final class ImpPlanAnchorTest extends TestCase
         $this->assertSame(1, $p['OpenCount']);
         $this->assertNotEmpty($p['Templates']);
         $this->assertSame(1, (int) $this->itemRow($open)['anchor_published'], 'the panel saw the event published');
+        $this->assertNull($p['Attendance'], 'before the event');
+
+        // Attendance shows once the end day is over everywhere (End is local wall clock, no zone).
+        $evening = $this->anchorAs($this->memberY)->panel($detail, $this->K, $this->Y, '2026-12-10 20:00:00')['Panel'];
+        $this->assertNull($evening['Attendance'], 'the end day may still be running somewhere');
+        $nextDay = $this->anchorAs($this->memberY)->panel($detail, $this->K, $this->Y, '2026-12-11 12:00:00')['Panel'];
+        $this->assertSame(0, $nextDay['Attendance'], 'over everywhere: a count, here nobody');
 
         $this->assertSame(3, $this->anchorAs($this->outsider)->panel($detail, $this->K, $this->Y)['Status']);
         [, $dZ] = $this->planEvent($this->K, $this->Z, 'Z Day', '2026-12-06', '2026-12-06');
@@ -633,6 +687,24 @@ final class ImpPlanAnchorTest extends TestCase
     private function daysFromToday(int $days): string
     {
         return gmdate('Y-m-d', strtotime(gmdate('Y-m-d') . ' 00:00:00 UTC') + $days * 86400);
+    }
+
+    /** Today + $days as a date in $tz (where a call that takes a tz measures today). */
+    private function localDaysFromToday(string $tz, int $days): string
+    {
+        return (new DateTimeImmutable('now', new DateTimeZone($tz)))->modify(($days < 0 ? '' : '+') . $days . ' days')->format('Y-m-d');
+    }
+
+    /** Another occurrence of $eventId at $date (10:00 to 18:00); → its detail id. Removed with the event in tearDown. */
+    private function occurrence(int $eventId, int $p, string $date): int
+    {
+        $this->pdo->prepare(
+            'INSERT INTO ' . DB_PREFIX . "event_calendardetail
+             (event_id, at_park_id, current, price, event_start, event_end, description, url, url_name, address,
+              province, postal_code, city, country, map_url, map_url_name, google_geocode, location, latitude, longitude, event_type)
+             VALUES (?, ?, 0, 0, ?, ?, '', '', '', '', '', '', '', '', '', '', '', '', 0, 0, NULL)"
+        )->execute([$eventId, $p, $date . ' 10:00:00', $date . ' 18:00:00']);
+        return (int) $this->pdo->lastInsertId();
     }
 
     private function addDays(string $date, int $days): string

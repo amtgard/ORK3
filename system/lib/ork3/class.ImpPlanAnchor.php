@@ -305,13 +305,16 @@ class ImpPlanAnchor
      * Rows: Key, Offset (= OffsetDays), OffsetLabel, Date (event start +
      * offset), Time ('' = the scope's default post time), Type, Title,
      * SizeKey, ChannelIds (the hint resolved against the scope's active
-     * channels), ChannelHint, AskShare, TooLate (Date before today, UTC) and
+     * channels), ChannelHint, AskShare, TooLate (Date before today in $tz —
+     * the zone addSuggested checks dates against, so a row offered as not
+     * too late is never refused as past; UTC when $tz is '' or unknown) and
      * Exists (this scope already has an item for the occurrence with that
-     * key). The client pre-ticks rows that are neither TooLate nor Exists.
+     * key). The client pre-ticks rows that are neither TooLate nor Exists,
+     * and passes addSuggested the same $tz.
      *
      * @return array{Status:int, Error:string, Template?:string, Templates?:list<array>, Rows?:list<array>}
      */
-    public function suggest(int $detailId, int $k, int $p, string $templateKey = '', ?string $nowUtc = null): array
+    public function suggest(int $detailId, int $k, int $p, string $templateKey = '', ?string $nowUtc = null, string $tz = ''): array
     {
         $gate = $this->need($k, $p);
         if ($gate['Status'] !== 0) {
@@ -327,7 +330,7 @@ class ImpPlanAnchor
         } elseif (!isset(self::templateLabels()[$templateKey])) {
             return $this->fail('Choose a timeline.');
         }
-        $today = substr($this->nowUtc($nowUtc), 0, 10);
+        $today = $this->todayIn($this->nowUtc($nowUtc), $this->zone($tz));
         $start = substr((string) $event['Start'], 0, 10);
         $vars = $this->titleVars($event, $k, $p);
         $channels = $this->activeChannels($k, $p);
@@ -397,7 +400,7 @@ class ImpPlanAnchor
             return $this->fail('Add up to ' . self::MAX_SUGGESTED . ' items at a time.');
         }
         $zone = $this->zone($tz);
-        $today = (new DateTimeImmutable('now', $zone))->format('Y-m-d');
+        $today = $this->todayIn($this->nowUtc(), $zone);
         $vars = $this->titleVars($event, $k, $p);
         $templates = $this->templateRowsFor($p);
         $activeIds = array_map(static fn (array $c): int => (int) $c['ChannelId'], $this->activeChannels($k, $p));
@@ -785,10 +788,20 @@ class ImpPlanAnchor
         ];
     }
 
-    /** Players signed in at the occurrence, once it has ended; null before that or when it is not visible. */
+    /**
+     * Players signed in at the occurrence, once its end day is over; null
+     * before that or when it is not visible. The event's End is local wall
+     * clock with no zone, so it is compared by date against today in UTC-12,
+     * the zone furthest behind: the number never shows while the end day is
+     * still running anywhere (at most a day late in zones far east of UTC).
+     */
     private function attendanceOf(int $detailId, ?array $event, string $now): ?int
     {
-        if ($event === null || (string) $event['End'] > $now) {
+        if ($event === null) {
+            return null;
+        }
+        $latestToday = $this->todayIn($now, new DateTimeZone('-12:00'));
+        if (substr((string) $event['End'], 0, 10) >= $latestToday) {
             return null;
         }
         $r = $this->row(
@@ -831,6 +844,9 @@ class ImpPlanAnchor
     /**
      * 'prev.{itemId}': an item of [k,p] linked to another occurrence of the
      * same event (planner-design §5.6, PL-S4), as a source row; else null.
+     * A private item counts only when it opens in full for the actor
+     * (ImpPlanItem::accessFor): its title, caption and details would
+     * otherwise leak into a new, non-private copy.
      */
     private function previousItemRow(string $key, int $eventId, int $detailId, int $k, int $p): ?array
     {
@@ -843,7 +859,17 @@ class ImpPlanAnchor
                 AND event_calendardetail_id > 0 AND event_calendardetail_id <> :d',
             ['id' => (int) $m[1], 'k' => $k, 'p' => $p, 'e' => $eventId, 'd' => $detailId]
         );
-        return $r === null ? null : ['kind' => 'previous'] + $r;
+        if ($r === null) {
+            return null;
+        }
+        if ((int) $r['is_private'] === 1) {
+            $items = new ImpPlanItem();
+            $items->setActor($this->actor);
+            if ($items->accessFor((int) $r['imp_plan_item_id'], $this->actor) !== 'edit') {
+                return null;
+            }
+        }
+        return ['kind' => 'previous'] + $r;
     }
 
     /** The ImpPlanItem::create input for one checked row. */
@@ -865,6 +891,7 @@ class ImpPlanAnchor
                 'TemplateKey' => $key,
                 'EventDetailId' => $detailId,
                 'AskShare' => $p === 0 && (int) $src['ask_share'] === 1,
+                'Private' => (int) $src['is_private'] === 1,   // a private item's copy stays private
             ];
         }
         $details = (array) $src['details'];
@@ -930,6 +957,12 @@ class ImpPlanAnchor
         $ch->setActor($this->actor);
         $t = (string) ($ch->settings($k, $p)['Settings']['DefaultPostTime'] ?? '');
         return $this->validTime($t) ? $t : '18:00';
+    }
+
+    /** The calendar date ('Y-m-d') in $zone at the UTC instant $nowUtc ('Y-m-d H:i:s'). */
+    private function todayIn(string $nowUtc, DateTimeZone $zone): string
+    {
+        return (new DateTimeImmutable($nowUtc, new DateTimeZone('UTC')))->setTimezone($zone)->format('Y-m-d');
     }
 
     /** A time zone by name; UTC when the name is empty or unknown. */
