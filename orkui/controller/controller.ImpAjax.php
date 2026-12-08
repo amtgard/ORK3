@@ -434,7 +434,7 @@ class Controller_ImpAjax extends Controller
         $key = $this->strPost('Doc');
         $doc = $this->Imp->suite_help_doc($key);
         if ($doc === null) {
-            if (!array_key_exists($key, ImpSuite::HELP_FILES)) {
+            if (!$this->Imp->suite_help_known($key)) {
                 $this->jsonOut(['status' => 1, 'error' => 'Unknown help topic.']);
             }
             // A known topic whose guide is not written yet opens the overview.

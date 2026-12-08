@@ -382,9 +382,10 @@ class Model_Imp extends Model
         return $this->suite()->hub($k, $p);
     }
 
-    public function suite_needs_you(int $k, int $p): array
+    /** Needs you for the scope, the $limit oldest-urgent-first items (the hub shows 20). */
+    public function suite_needs_you(int $k, int $p, int $limit = 20): array
     {
-        return $this->suite()->needsYou($k, $p);
+        return $this->suite()->needsYou($k, $p, $limit);
     }
 
     public function suite_context(int $k, int $p, string $module, array $params): ?array
@@ -420,6 +421,12 @@ class Model_Imp extends Model
     public function suite_help_doc(string $key): ?array
     {
         return ImpSuite::helpDoc($key);
+    }
+
+    /** True when $key names a help topic (its guide may not be written yet). */
+    public function suite_help_known(string $key): bool
+    {
+        return array_key_exists($key, ImpSuite::HELP_FILES);
     }
 
     /** The member brand for the scope, or null (Brand not shipped, or it refused). */

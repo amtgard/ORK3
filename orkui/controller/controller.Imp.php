@@ -40,6 +40,13 @@ class Controller_Imp extends Controller
 
     private const SIZES = ['thumb', 'display', 'master'];
 
+    /**
+     * Needs-you items read for the Approvals page's "Other approvals": high
+     * enough that no real queue reaches it (the hub's list stops at 20), finite
+     * so a provider can bind it into a SQL LIMIT.
+     */
+    private const OTHER_APPROVALS_LIMIT = 10000;
+
     /** Action => [module, page] in the suite shell; index's page is 'reports' with &reports=1. */
     private const SHELL_PAGES = [
         'home'   => ['home', 'home'],
@@ -238,8 +245,10 @@ class Controller_Imp extends Controller
         }
         $r = $this->Imp->takedown_queue($k, $p);
         $this->data['Takedowns'] = (int) $r['Status'] === 0 ? $r['Takedowns'] : [];
-        // What other modules (Planner sign-off, Press Kit publish) wait on.
-        $r = $this->Imp->suite_needs_you($k, $p);
+        // What other modules (Planner sign-off, Press Kit publish) wait on. No
+        // 20-item cut: shares and takedowns are dropped after the merge, so a
+        // capped list could lose every module item behind a long queue.
+        $r = $this->Imp->suite_needs_you($k, $p, self::OTHER_APPROVALS_LIMIT);
         $this->data['OtherApprovals'] = (int) $r['Status'] === 0
             ? array_values(array_filter($r['Items'], static fn (array $i): bool => !in_array($i['Kind'], ['share', 'takedown'], true)))
             : [];

@@ -210,6 +210,41 @@ final class ImpRouteTest extends TestCase
         ];
     }
 
+    #[\PHPUnit\Framework\Attributes\DataProvider('managerRoutes')]
+    public function testAManagerOpensEveryMemberUrlOnTheSameTemplate(string $action, array $get, string $tpl, array $modulePage): void
+    {
+        $c = $this->controllerAs($this->yOfficer, $get);
+        $c->$action('p' . $this->Y);
+        $this->assertStringEndsWith($tpl, (string) $c->template, (string) ($c->data['Error'] ?? ''));
+        $this->assertSame($modulePage, $this->shellPair($c));
+        $this->assertSame('manager', $c->data['ImpRole']);
+    }
+
+    public static function managerRoutes(): array
+    {
+        return [
+            ['index',  [],               'Imp_index.tpl',  ['library', 'browse']],
+            ['index',  ['reports' => 1], 'Imp_index.tpl',  ['library', 'reports']],
+            ['upload', [],               'Imp_upload.tpl', ['library', 'upload']],
+            ['studio', [],               'Imp_studio.tpl', ['image', 'studio']],
+            ['home',   [],               'Imp_home.tpl',   ['home', 'home']],
+            ['queues', [],               'Imp_queues.tpl', ['team', 'approvals']],
+            ['access', [],               'Imp_access.tpl', ['team', 'team']],
+        ];
+    }
+
+    public function testTheReleaseOpensWithoutASession(): void
+    {
+        $c = $this->controllerAs(0);
+        $c->release();
+        $this->assertStringEndsWith('Imp_release.tpl', (string) $c->template);
+        $this->assertArrayNotHasKey('Error', $c->data);
+        $this->assertNotSame('', $c->data['ReleaseHtml']);
+        $this->assertIsArray($c->data['ReleaseToc']);
+        $this->assertSame(ImpPhoto::RELEASE_VERSION, $c->data['ReleaseVersion']);
+        $this->assertSame('Amtgard Media Release', $c->data['page_title']);
+    }
+
     public function testTheGateSetsTheShellData(): void
     {
         $c = $this->controllerAs($this->memberY);
@@ -276,6 +311,39 @@ final class ImpRouteTest extends TestCase
         $this->assertSame(['press'], array_column($c->data['OtherApprovals'], 'Kind'));
     }
 
+    public function testOtherApprovalsKeepAModuleItemBehindALongQueue(): void
+    {
+        // 22 open takedown reports, all older than the Press Kit item, so a
+        // 20-item Needs-you cut would drop the kit item before the filter.
+        $photo = $this->pdo->prepare('INSERT INTO ' . DB_PREFIX . "imp_photo
+            (owner_kingdom_id, owner_park_id, uploader_id, title, description, release_version, credit_required,
+             photographer_is_uploader, photographer_credit, attested_at, width, height, file_key, status, created_at, updated_at)
+            VALUES (?, ?, ?, 'Route queue', '', 'amr-1.0', 0, 0, 'Lens', NOW(), 10, 10, ?, 'active', NOW(), NOW())");
+        $photo->execute([$this->K, $this->Y, $this->memberY, md5(random_bytes(8))]);
+        $photoId = (int) $this->pdo->lastInsertId();
+        $td = $this->pdo->prepare('INSERT INTO ' . DB_PREFIX . "imp_takedown (imp_photo_id, kind, reason, details, filed_by, filed_at, status)
+                                   VALUES (?, 'request', 'other', '', ?, ?, 'open')");
+        for ($i = 0; $i < 22; $i++) {
+            $td->execute([$photoId, $this->memberY, sprintf('2026-11-01 10:%02d:00', $i)]);
+        }
+        $this->providersWith(['press' => new class () {
+            public function suitePendingItems(int $k, int $p, int $limit): array
+            {
+                return [['Id' => 7, 'What' => 'Kit item', 'Who' => 'Someone', 'Since' => '2026-12-01 10:00:00', 'Route' => 'ImpPress/index/p1']];
+            }
+
+            public function suitePendingCount(int $k, int $p): int
+            {
+                return 1;
+            }
+        }]);
+        $c = $this->controllerAs($this->yOfficer);
+        $c->queues('p' . $this->Y);
+        $this->assertCount(22, $c->data['Takedowns']);
+        $this->assertSame(['press'], array_column($c->data['OtherApprovals'], 'Kind'));
+        $this->assertSame(7, (int) $c->data['OtherApprovals'][0]['Id']);
+    }
+
     private function providersWith(array $map): void
     {
         ImpSuite::setProviders($map + self::NOT_SHIPPED);
@@ -291,14 +359,37 @@ final class ImpRouteTest extends TestCase
 
     public function testStudioWithAPlanParameterSetsTheContext(): void
     {
-        // Task 10 fills ImpSuite::context() in this same wave, so the assertion must hold with the stub and with the real code.
+        // A fake Planner answers item 5 only, so the chip proves the plan id reached it.
+        $planner = new class () {
+            public array $asked = [];
+
+            public function suiteContext(int $itemId, int $k, int $p): ?array
+            {
+                $this->asked[] = [$itemId, $k, $p];
+                return $itemId === 5
+                    ? ['ItemId' => 5, 'Title' => 'Thursday blast', 'Date' => '', 'Channel' => 'instagram', 'ChannelLabel' => 'Instagram',
+                       'Origin' => 'own', 'SourceName' => '', 'EventId' => 0, 'PhotoId' => 0, 'SizeKey' => 'story', 'OpenRoute' => 'ImpPlan/index/p1&item=5']
+                    : null;
+            }
+        };
+        $this->providersWith(['planner' => $planner]);
         $c = $this->controllerAs($this->memberY, ['plan' => 5]);
         $c->studio('p' . $this->Y);
         $this->assertStringEndsWith('Imp_studio.tpl', (string) $c->template, (string) ($c->data['Error'] ?? ''));
-        $this->assertSame(
-            $this->modelAs($this->memberY)->suite_context($this->K, $this->Y, 'image', ['plan' => 5, 'photo' => 0]),
-            $c->data['ImpContext']
-        );
+        $this->assertSame([[5, $this->K, $this->Y]], $planner->asked);
+        $ctx = $c->data['ImpContext'];
+        $this->assertIsArray($ctx);
+        $this->assertSame('plan', $ctx['Kind']);
+        $this->assertSame(5, $ctx['Id']);
+        $this->assertSame('Making the image for', $ctx['Verb']);
+        $this->assertSame('ImpPlan/index/p1&item=5', $ctx['BackRoute']);
+        // The size the URL left out comes from the plan item.
+        $this->assertSame('story', $c->data['SizeKey']);
+
+        // An item the Planner does not answer for draws no chip.
+        $c = $this->controllerAs($this->memberY, ['plan' => 6]);
+        $c->studio('p' . $this->Y);
+        $this->assertNull($c->data['ImpContext']);
     }
 
     public function testStudioTakesASafeSizeKeyOnly(): void
@@ -404,17 +495,17 @@ final class ImpRouteTest extends TestCase
         $this->assertSame('How Marketing works', $r['title']);
         $this->assertTrue($r['release']);
 
-        $missing = null;
-        foreach (ImpSuite::HELP_FILES as $key => $file) {
-            if (!is_readable(DIR_BASENAME . 'docs/' . $file)) {
-                $missing = $key;
-                break;
+        // A known topic whose guide is not written yet: a model whose helpDoc
+        // answers nothing for 'press', so the test holds once every guide exists.
+        $c = $this->ajaxAs($this->memberY, ['Doc' => 'press']);
+        $c->Imp = new class () extends Model_Imp {
+            public function suite_help_doc(string $key): ?array
+            {
+                return $key === 'press' ? null : parent::suite_help_doc($key);
             }
-        }
-        if ($missing === null) {
-            $this->markTestIncomplete('Every help guide exists; the missing-file fallback is covered by ImpSuitePureTest.');
-        }
-        $r = $this->answer($this->ajaxAs($this->memberY, ['Doc' => $missing]), 'help');
+        };
+        $c->Imp->session = (object) ['user_id' => $this->memberY];
+        $r = $this->answer($c, 'help');
         $this->assertSame(0, $r['status']);
         $this->assertSame('imp', $r['key']);
         $this->assertSame($old, $r['html']);
