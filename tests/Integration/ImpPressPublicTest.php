@@ -484,6 +484,143 @@ final class ImpPressPublicTest extends TestCase
     }
 
     // -----------------------------------------------------------------------
+    // Scheduled releases (S-SHOULD-1)
+    // -----------------------------------------------------------------------
+
+    private function kitAs(int $uid): ImpPressKit
+    {
+        $k = new ImpPressKit();
+        $k->setActor($uid);
+        return $k;
+    }
+
+    private function draftRelease(int $k, int $p, string $headline): int
+    {
+        $r = $this->pressAs($this->kOfficer)->saveText($k, $p, 0, 'release', [
+            'Body' => ['headline' => $headline, 'date' => $this->today(), 'body' => 'It happens in May.'],
+            'Summary' => 'A release.',
+        ]);
+        $this->assertSame(0, (int) $r['Status'], (string) $r['Error']);
+        return (int) $r['ItemId'];
+    }
+
+    private function publishAt(int $itemId): string
+    {
+        return (string) $this->scalar('SELECT COALESCE(publish_at, \'\') FROM ' . DB_PREFIX . 'imp_press_item WHERE imp_press_item_id = ' . $itemId);
+    }
+
+    public function testAScheduledReleaseAppearsOnlyAfterItsTime(): void
+    {
+        $this->makeKitLive($this->K);
+        $release = $this->draftRelease($this->K, 0, 'Spring War');
+        $at = (string) $this->scalar('SELECT DATE_FORMAT(NOW() + INTERVAL 2 DAY, \'%Y-%m-%d %H:%i:00\')');
+        $r = $this->pressAs($this->kOfficer)->publish($release, 'public', $at);
+        $this->assertSame(0, (int) $r['Status'], (string) $r['Error']);
+        $this->assertSame('scheduled', $r['Item']['State']);
+        $this->assertSame($at, $this->publishAt($release));
+
+        $pub = new ImpPressPublic();
+        $this->assertNotContains($release, array_column($pub->kit($this->K, 0)['News'], 'ItemId'));
+        $this->assertNull($pub->item(0, $release), 'Not readable before its time.');
+
+        $chips = $this->pressAs($this->kOfficer)->suiteCalendarEntries($this->K, 0, $this->today(), $this->daysFromToday(7));
+        $scheduled = array_values(array_filter($chips, static fn ($c) => $c['Kind'] === 'scheduled'));
+        $this->assertCount(1, $scheduled);
+        $this->assertSame(substr($at, 0, 10), $scheduled[0]['Date']);
+        $this->assertSame(substr($at, 11, 5), $scheduled[0]['Time']);
+
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'imp_press_item SET publish_at = NOW() - INTERVAL 1 MINUTE WHERE imp_press_item_id = ?')->execute([$release]);
+        $this->assertContains($release, array_column((new ImpPressPublic())->kit($this->K, 0)['News'], 'ItemId'));
+        $this->assertNotNull((new ImpPressPublic())->item(0, $release));
+    }
+
+    public function testPublishAtIsForManagersReleasesAndStatementsAndTheFutureOnly(): void
+    {
+        $future = (string) $this->scalar('SELECT DATE_FORMAT(NOW() + INTERVAL 1 DAY, \'%Y-%m-%d %H:%i\')');
+        $past = (string) $this->scalar('SELECT DATE_FORMAT(NOW() - INTERVAL 1 DAY, \'%Y-%m-%d %H:%i\')');
+
+        $byMember = $this->draftRelease($this->K, 0, 'Member release');
+        $this->assertSame(0, (int) $this->pressAs($this->memberK)->publish($byMember, 'players', $future)['Status']);
+        $this->assertSame('', $this->publishAt($byMember), 'A member publishes now.');
+
+        $pastRelease = $this->draftRelease($this->K, 0, 'Past release');
+        $this->assertSame(0, (int) $this->pressAs($this->kOfficer)->publish($pastRelease, 'public', $past)['Status']);
+        $this->assertSame('', $this->publishAt($pastRelease), 'A past time publishes now.');
+
+        $doc = $this->fileItem('team');
+        $this->assertSame(0, (int) $this->pressAs($this->kOfficer)->publish($doc, 'public', $future)['Status']);
+        $this->assertSame('', $this->publishAt($doc), 'Only releases and statements are scheduled.');
+
+        $bad = $this->draftRelease($this->K, 0, 'Bad time');
+        $this->assertSame(1, (int) $this->pressAs($this->kOfficer)->publish($bad, 'public', 'next tuesday')['Status']);
+    }
+
+    // -----------------------------------------------------------------------
+    // Inherited items (S-SHOULD-5)
+    // -----------------------------------------------------------------------
+
+    public function testKingdomItemWithShowBelowAppearsOnTheParkPageUntilTheParkHidesIt(): void
+    {
+        $this->makeKitLive($this->K, $this->Y);
+        $below = $this->fileItem('public', 'Kingdom handbook');
+        $this->assertSame(0, (int) $this->pressAs($this->kOfficer)->setMeta($below, ['ShowBelow' => true])['Status']);
+        $notBelow = $this->fileItem('public', 'Kingdom only');
+        $teamBelow = $this->fileItem('team', 'Kingdom team');
+        $this->pressAs($this->kOfficer)->setMeta($teamBelow, ['ShowBelow' => true]);
+        $release = $this->textItem('release', ['headline' => 'Kingdom news', 'date' => $this->today(), 'body' => 'x'], ['title' => 'Kingdom news', 'show_below' => 1]);
+
+        $kit = (new ImpPressPublic())->kit($this->K, $this->Y);
+        $this->assertIsArray($kit);
+        $docs = array_column($kit['Sections']['documents'], null, 'ItemId');
+        $this->assertArrayHasKey($below, $docs);
+        $this->assertNotSame('', $docs[$below]['From'], 'Labelled with the kingdom it comes from.');
+        $this->assertArrayNotHasKey($notBelow, $docs, 'A kingdom item without show below stays on the kingdom page.');
+        $this->assertArrayNotHasKey($teamBelow, $docs, 'Only public items reach the public page.');
+        $news = array_column($kit['News'], null, 'ItemId');
+        $this->assertArrayHasKey($release, $news);
+        $this->assertNotSame('', $news[$release]['From']);
+
+        // The park's players see the kingdom's handbook in their downloads too.
+        $dl = (new ImpPressPublic())->downloads($this->stranger, $this->K, $this->Y);
+        $this->assertContains($below, array_column($dl['Items'], 'ItemId'));
+        $this->assertNotContains($notBelow, array_column($dl['Items'], 'ItemId'));
+
+        // The park's team sees it in its Inherited list, and can hide it.
+        $list = $this->pressAs($this->kOfficer)->teamList($this->K, $this->Y);
+        $this->assertSame(0, (int) $list['Status'], (string) $list['Error']);
+        $inherited = array_column($list['Inherited'], null, 'ItemId');
+        $this->assertArrayHasKey($below, $inherited);
+        $this->assertArrayHasKey($notBelow, $inherited, 'The team sees every live item from above.');
+        $this->assertTrue($inherited[$below]['Inherited']);
+        $this->assertTrue($inherited[$below]['CanHideHere']);
+        $this->assertFalse($inherited[$notBelow]['CanHideHere']);
+        $this->assertFalse($inherited[$below]['CanEdit']);
+        $this->assertFalse($inherited[$below]['HiddenHere']);
+
+        $this->assertSame(0, (int) $this->kitAs($this->kOfficer)->hide($this->K, $this->Y, $below, true)['Status']);
+        $kit = (new ImpPressPublic())->kit($this->K, $this->Y);
+        $this->assertNotContains($below, array_column($kit['Sections']['documents'], 'ItemId'));
+        $this->assertNotContains($below, array_column((new ImpPressPublic())->downloads($this->stranger, $this->K, $this->Y)['Items'], 'ItemId'));
+        $this->assertTrue(array_column($this->pressAs($this->kOfficer)->teamList($this->K, $this->Y)['Inherited'], null, 'ItemId')[$below]['HiddenHere']);
+        $this->assertNull($kit['Parent'], 'The kingdom page is not live yet.');
+        $this->makeKitLive($this->K);
+        $this->assertContains($below, array_column((new ImpPressPublic())->kit($this->K, 0)['Sections']['documents'], 'ItemId'), 'Still on the kingdom page.');
+        $this->assertSame('ImpPress/kit/k' . $this->K, (new ImpPressPublic())->kit($this->K, $this->Y)['Parent']['Url']);
+    }
+
+    public function testInheritedItemsAreTheLiveOnesFromAbove(): void
+    {
+        $this->pressMember($this->K, $this->Y, $this->stranger);
+        $live = $this->fileItem('players', 'Live from above');
+        $draft = $this->pressItem($this->K, 0, ['type' => 'statement', 'title' => 'Draft from above', 'status' => 'draft']);
+        $list = $this->pressAs($this->stranger)->teamList($this->K, $this->Y);
+        $ids = array_column($list['Inherited'], 'ItemId');
+        $this->assertContains($live, $ids);
+        $this->assertNotContains($draft, $ids);
+        $this->assertNotContains($live, array_column($list['Items'], 'ItemId'));
+    }
+
+    // -----------------------------------------------------------------------
     // item(), logoFor(), takedownContact()
     // -----------------------------------------------------------------------
 

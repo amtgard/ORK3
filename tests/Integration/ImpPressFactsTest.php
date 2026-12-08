@@ -228,6 +228,80 @@ final class ImpPressFactsTest extends TestCase
         $this->assertSame(1, $this->kitAs($this->admin)->orkFacts(999999999, 0)['Status']);
     }
 
+    // -----------------------------------------------------------------------
+    // approveFacts (the approve half)
+    // -----------------------------------------------------------------------
+
+    private function pressAs(int $uid): ImpPress
+    {
+        $p = new ImpPress();
+        $p->setActor($uid);
+        return $p;
+    }
+
+    /** @return array{body:array, draft:array} the fact sheet's decoded body and draft_body */
+    private function factsheetBodies(int $itemId): array
+    {
+        $st = $this->pdo->prepare('SELECT body, draft_body FROM ' . DB_PREFIX . 'imp_press_item WHERE imp_press_item_id = ?');
+        $st->execute([$itemId]);
+        $r = $st->fetch(PDO::FETCH_ASSOC);
+        return ['body' => ImpPressText::decodeBody((string) $r['body']), 'draft' => ImpPressText::decodeBody((string) $r['draft_body'])];
+    }
+
+    public function testApproveFactsWritesTheFactsIntoTheFactSheet(): void
+    {
+        $this->seedActivity();
+        $press = $this->pressAs($this->kOfficer);
+        $saved = $press->saveText($this->K, 0, 0, 'factsheet', ['Body' => ['body' => 'We fight with foam.'], 'Summary' => 'Numbers']);
+        $this->assertSame(0, $saved['Status'], (string) $saved['Error']);
+        $this->assertSame(0, $press->publish($saved['ItemId'], 'public')['Status']);
+
+        $facts = $this->kitAs($this->kOfficer)->orkFacts($this->K, 0);
+        $r = $press->approveFacts($this->K, 0, $facts['Token']);
+        $this->assertSame(0, $r['Status'], (string) $r['Error']);
+        $this->assertSame($saved['ItemId'], $r['ItemId']);
+        $expect = ['as_of' => $facts['AsOf'], 'lines' => $facts['Lines']];
+        $this->assertSame($expect, $r['Facts']);
+        $b = $this->factsheetBodies($saved['ItemId']);
+        $this->assertSame($expect, $b['body']['facts'], 'The live fact sheet carries the approved facts.');
+        $this->assertSame('We fight with foam.', $b['body']['body']);
+
+        // A later draft save keeps the approved facts; posted facts are ignored.
+        $press->saveText($this->K, 0, $saved['ItemId'], 'factsheet', ['Body' => ['body' => 'Edited.', 'facts' => ['as_of' => '2000-01-01', 'lines' => []]], 'Summary' => 'Numbers']);
+        $this->assertSame($expect, $this->factsheetBodies($saved['ItemId'])['draft']['facts']);
+        $this->assertSame(0, $press->publish($saved['ItemId'], 'public')['Status']);
+        $this->assertSame($expect, $this->factsheetBodies($saved['ItemId'])['body']['facts']);
+    }
+
+    public function testApproveFactsWithoutAFactSheetStartsADraftOne(): void
+    {
+        $facts = $this->kitAs($this->yOfficer)->orkFacts($this->K, $this->Y);
+        $r = $this->pressAs($this->yOfficer)->approveFacts($this->K, $this->Y, $facts['Token']);
+        $this->assertSame(0, $r['Status'], (string) $r['Error']);
+        $item = $this->pressAs($this->yOfficer)->get($r['ItemId'], $this->K, $this->Y);
+        $this->assertSame(['factsheet', 'draft'], [$item['Type'], $item['Status']]);
+        $this->assertSame($facts['Lines'], $item['DraftBody']['facts']['lines']);
+        $this->assertSame([], $item['Body'], 'Nothing goes live until it is published.');
+    }
+
+    public function testApproveFactsWithAStaleTokenIsRefused(): void
+    {
+        $this->seedActivity();
+        $facts = $this->kitAs($this->kOfficer)->orkFacts($this->K, 0);
+        $this->attend($this->player('impPfP8', $this->Z, $this->K), $this->K, $this->Z, '-1 day');
+        $r = $this->pressAs($this->kOfficer)->approveFacts($this->K, 0, $facts['Token']);
+        $this->assertSame([1, 'The numbers changed. Check them again.'], [$r['Status'], $r['Error']]);
+        $this->assertSame(1, $this->pressAs($this->kOfficer)->approveFacts($this->K, 0, '')['Status']);
+    }
+
+    public function testOnlyManagersApproveFacts(): void
+    {
+        $token = $this->kitAs($this->kOfficer)->orkFacts($this->K, 0)['Token'];
+        $this->assertSame(3, $this->pressAs($this->memberK)->approveFacts($this->K, 0, $token)['Status']);
+        $this->assertSame(3, $this->pressAs($this->yOfficer)->approveFacts($this->K, 0, $token)['Status']);
+        $this->assertSame(3, $this->pressAs(0)->approveFacts($this->K, 0, $token)['Status']);
+    }
+
     public function testAmtgardCountsParksAndPlayersOnly(): void
     {
         // Amtgard's IMP switch is shared test-DB state, so the counts are read

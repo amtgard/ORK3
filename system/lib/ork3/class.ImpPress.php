@@ -87,6 +87,18 @@ class ImpPress
     private const E_ARCHIVED = 'This item is already archived.';
     private const E_NOT_ARCHIVED = 'Only an archived item can be restored.';
     private const E_PREFIX = 'A file key prefix is lowercase hex.';
+    private const E_PUBLISH_AT = 'Choose a real date and time, or publish now.';
+    private const E_FACTS_STALE = 'The numbers changed. Check them again.';
+    private const E_DESIGN_SAVE = 'Save the design first.';
+    private const E_DESIGN_PHOTO = 'This design uses a photo that is no longer available.';
+    private const E_DESIGN_PDF = 'Publish the design as a PDF.';
+    private const E_DESIGN_ITEM = 'That item was not published from this design.';
+
+    /** Types a manager may schedule for later (presskit-design 4.4). */
+    private const SCHEDULE_TYPES = ['release', 'statement'];
+
+    /** The version note a design publish gets when none is given. */
+    private const DESIGN_NOTE = 'Updated from Print Studio';
 
     /** Hours an unnamed stored file may be an upload still saving its row. */
     public const ORPHAN_MIN_AGE_HOURS = 24;
@@ -172,7 +184,10 @@ class ImpPress
 
     /**
      * The scope's own non-deleted items, newest change first, for its team
-     * (NEED_VIEW at [k,p]). Inherited stays empty until the second wave.
+     * (NEED_VIEW at [k,p]), and Inherited: the live items (any audience) of
+     * every ancestor rung that has IMP on, read-only, each with HiddenHere
+     * (this scope hides it from its public page) and CanHideHere (a manager
+     * here, and the item is one the public page would show: show_below).
      *
      * @return array{Status:int, Error:string, Items?:list<array>, Inherited?:list<array>}
      */
@@ -183,7 +198,49 @@ class ImpPress
             return ['Status' => (int) $chk['Status'], 'Error' => (string) $chk['Error']];
         }
         $rows = $this->itemRows(self::scopeSql('i', $k, $p) . " AND i.status <> 'deleted'");
-        return $this->ok(['Items' => $this->buildItems($rows, false), 'Inherited' => []]);
+        return $this->ok(['Items' => $this->buildItems($rows, false), 'Inherited' => $this->inheritedItems($k, $p)]);
+    }
+
+    /** Ancestors' live items as [k,p]'s team sees them (presskit-design 4.6). @return list<array> */
+    private function inheritedItems(int $k, int $p): array
+    {
+        $where = $this->ancestorScopeSql($k, $p);
+        if ($where === '') {
+            return [];
+        }
+        $items = $this->buildItems($this->itemRows($where . ' AND ' . ImpPressText::sqlLive('i')), true);
+        return $this->markHides($items, $k, $p);
+    }
+
+    /** HiddenHere and CanHideHere on inherited items, as seen from [k,p]. */
+    private function markHides(array $items, int $k, int $p): array
+    {
+        if ($items === []) {
+            return [];
+        }
+        $hidden = array_flip((new ImpPressKit())->hiddenIds($k, $p));
+        $manager = $this->roleAt($k, $p) === 'manager';
+        foreach ($items as $i => $it) {
+            $items[$i]['HiddenHere'] = isset($hidden[(int) $it['ItemId']]);
+            $items[$i]['CanHideHere'] = $manager && $it['ShowBelow'];
+        }
+        return $items;
+    }
+
+    /**
+     * "(scope of rung 1) OR (scope of rung 2) ..." over alias i for every
+     * strict ancestor of [k,p] with IMP on; '' when there is none.
+     */
+    private function ancestorScopeSql(int $k, int $p): string
+    {
+        $access = Ork3::$Lib->impaccess;
+        $parts = [];
+        foreach (array_slice($access->ancestors($k, $p), 1) as [$ak, $ap]) {
+            if ($access->isEnabled((int) $ak, (int) $ap)) {
+                $parts[] = '(' . self::scopeSql('i', (int) $ak, (int) $ap) . ')';
+            }
+        }
+        return $parts === [] ? '' : '(' . implode(' OR ', $parts) . ')';
     }
 
     /**
@@ -221,6 +278,9 @@ class ImpPress
         }
 
         $item = $this->buildItems([$row], $inherited)[0];
+        if ($inherited) {
+            $item = $this->markHides([$item], $viewerK, $viewerP)[0];
+        }
         $item['Body'] = ImpPressText::decodeBody((string) $row['body']);
         $item['DraftBody'] = $inherited ? [] : ImpPressText::decodeBody((string) $row['draft_body']);
         $item['Versions'] = $this->versionsOut($row);
@@ -380,6 +440,16 @@ class ImpPress
      */
     public function createFile(int $k, int $p, array $in, string $tmpPath, string $clientName): array
     {
+        return $this->createFileFrom($k, $p, $in, $tmpPath, $clientName, '', 0, []);
+    }
+
+    /**
+     * createFile() with what a design publish adds: $kindOnly ('' = any
+     * accepted kind, 'pdf' for a design), the source design id and the
+     * library photos inside version 1.
+     */
+    private function createFileFrom(int $k, int $p, array $in, string $tmpPath, string $clientName, string $kindOnly, int $designId, array $photoIds): array
+    {
         $role = $this->roleAt($k, $p);
         if (is_array($role)) {
             return $role;
@@ -402,7 +472,7 @@ class ImpPress
             return $this->fail($dates);
         }
 
-        $stored = $this->sniffAndStore($k, $p, $tmpPath, $clientName, '');
+        $stored = $this->sniffAndStore($k, $p, $tmpPath, $clientName, '', $kindOnly);
         if ((int) $stored['Status'] !== 0) {
             return $stored;
         }
@@ -417,20 +487,20 @@ class ImpPress
             $ok = $this->exec(
                 "INSERT INTO {$px}imp_press_item
                     (kingdom_id, park_id, type, title, summary, audience, status, body, draft_body,
-                     public_requested, requested_by, requested_at, show_until, current_version,
+                     public_requested, requested_by, requested_at, show_until, current_version, source_design_id,
                      reviewed_by, reviewed_at, created_by, created_at, updated_by, updated_at, published_by, published_at)
                  VALUES (:k, :p, :type, :title, :summary, :audience, 'live', '', '',
-                         :req, :req_by, IF(:req2 = 1, NOW(), NULL), NULLIF(:show_until, ''), 1,
+                         :req, :req_by, IF(:req2 = 1, NOW(), NULL), NULLIF(:show_until, ''), 1, :design,
                          :a1, NOW(), :a2, NOW(), :a3, NOW(), :a4, NOW())",
                 [
                     'k' => $k, 'p' => $p, 'type' => $type, 'title' => $title, 'summary' => $summary, 'audience' => $audience,
                     'req' => $requested ? 1 : 0, 'req_by' => $requested ? $this->actor : 0, 'req2' => $requested ? 1 : 0,
-                    'show_until' => $dates['ShowUntil'] ?? '',
+                    'show_until' => $dates['ShowUntil'] ?? '', 'design' => max(0, $designId),
                     'a1' => $this->actor, 'a2' => $this->actor, 'a3' => $this->actor, 'a4' => $this->actor,
                 ]
             );
             $id = $ok ? $this->lastId() : 0;
-            if ($id <= 0 || !$this->insertVersion($id, 1, $stored, '', [])) {
+            if ($id <= 0 || !$this->insertVersion($id, 1, $stored, '', $photoIds)) {
                 $this->db->RollbackTrans();
                 (new ImpPressMedia())->delete((string) $stored['FileKey']);
                 return $this->fail(self::E_SAVE);
@@ -448,7 +518,7 @@ class ImpPress
 
         $this->audit(
             'pressUpload',
-            ['kingdom_id' => $k, 'park_id' => $p, 'type' => $type, 'bytes' => (int) $stored['Bytes']],
+            ['kingdom_id' => $k, 'park_id' => $p, 'type' => $type, 'bytes' => (int) $stored['Bytes'], 'source_design_id' => $designId],
             'imp_press_item',
             $id,
             null,
@@ -471,6 +541,12 @@ class ImpPress
      * @return array{Status:int, Error:string, ItemId?:int, Version?:int}
      */
     public function addVersion(int $itemId, string $note, bool $attest, string $tmpPath, string $clientName, array $photoIds = []): array
+    {
+        return $this->addVersionFrom($itemId, $note, $attest, $tmpPath, $clientName, $photoIds, '');
+    }
+
+    /** addVersion() limited to one stored kind ($kindOnly 'pdf' for a design publish; '' = the item's family). */
+    private function addVersionFrom(int $itemId, string $note, bool $attest, string $tmpPath, string $clientName, array $photoIds, string $kindOnly): array
     {
         $row = $this->rawItem($itemId);
         if ($row === null) {
@@ -496,7 +572,7 @@ class ImpPress
         }
 
         [$k, $p] = [(int) $row['kingdom_id'], (int) $row['park_id']];
-        $stored = $this->sniffAndStore($k, $p, $tmpPath, $clientName, $type);
+        $stored = $this->sniffAndStore($k, $p, $tmpPath, $clientName, $type, $kindOnly);
         if ((int) $stored['Status'] !== 0) {
             return $stored;
         }
@@ -790,9 +866,14 @@ class ImpPress
      * item names an event, else a release's dateline (never before today)
      * + 90 d. Publish validation answers the first failing message.
      *
+     * $publishAt ('Y-m-d H:i' or 'Y-m-d H:i:s', '' = now) schedules a release
+     * or statement (S-SHOULD-1): honoured only for a manager and only when it
+     * is in the future; otherwise the item goes live now (publish_at NULL).
+     * A value that is not a real date and time is refused.
+     *
      * @return array{Status:int, Error:string, Item?:array|null}
      */
-    public function publish(int $itemId, string $audience): array
+    public function publish(int $itemId, string $audience, string $publishAt = ''): array
     {
         $row = $this->rawItem($itemId);
         if ($row === null) {
@@ -821,6 +902,17 @@ class ImpPress
         }
         if ($type === 'photo' && $audience === 'players') {
             return $this->fail(self::E_PHOTO_AUDIENCE);
+        }
+        $publishAt = trim($publishAt);
+        $scheduleAt = '';
+        if ($publishAt !== '') {
+            $at = self::dateTimeOrNull($publishAt);
+            if ($at === null) {
+                return $this->fail(self::E_PUBLISH_AT);
+            }
+            if ($manager && in_array($type, self::SCHEDULE_TYPES, true) && $at > $this->clock()['now']) {
+                $scheduleAt = $at;
+            }
         }
         if ($type === 'photo' && $audience === 'public' && !(new ImpPressConsent())->isGranted((int) $row['imp_photo_id'])) {
             return $this->fail(self::BLOCK_TEXT['no_press_consent']);
@@ -905,8 +997,14 @@ class ImpPress
             }
         }
 
+        if ($scheduleAt !== '') {
+            $set[] = "publish_at = NULLIF(:publish_at, '')";
+            $bind['publish_at'] = $scheduleAt;
+        } else {
+            $set[] = 'publish_at = NULL';
+        }
         $set = array_merge($set, [
-            "status = 'live'", 'audience = :audience', 'publish_at = NULL',
+            "status = 'live'", 'audience = :audience',
             'published_by = :a1', 'published_at = NOW()', 'reviewed_by = :a2', 'reviewed_at = NOW()',
             'public_requested = 0', 'updated_by = :a3', 'updated_at = NOW()',
         ]);
@@ -920,7 +1018,7 @@ class ImpPress
             'imp_press_item',
             $itemId,
             ['status' => (string) $row['status'], 'audience' => (string) $row['audience']],
-            ['status' => 'live', 'audience' => $audience]
+            ['status' => 'live', 'audience' => $audience, 'publish_at' => $scheduleAt]
         );
         return $this->ok(['Item' => $this->get($itemId, $k, $p)]);
     }
@@ -1121,6 +1219,304 @@ class ImpPress
         [$k, $p] = [(int) $row['kingdom_id'], (int) $row['park_id']];
         $this->audit($action, ['kingdom_id' => $k, 'park_id' => $p], 'imp_press_item', $id, ['status' => (string) $row['status']], ['status' => $post]);
         return $this->ok(['Item' => $this->get($id, $k, $p)]);
+    }
+
+    // =======================================================================
+    // Approved ORK facts (S-SHOULD-2)
+    // =======================================================================
+
+    /**
+     * Managers. Write the live ORK numbers into the scope's fact sheet, as
+     * {as_of, lines}. $token is the one ImpPressKit::orkFacts() gave the
+     * screen the manager approved; when the numbers have moved since, the
+     * approval is refused so nobody approves numbers they did not see. The
+     * facts go into the live body (when the sheet has been published) and the
+     * draft (when one is open); a scope with no fact sheet gets a new draft
+     * one that carries them.
+     *
+     * @return array{Status:int, Error:string, ItemId?:int, Facts?:array}
+     */
+    public function approveFacts(int $k, int $p, string $token): array
+    {
+        $chk = Ork3::$Lib->impaccess->checkScopeAt($this->actor, $k, $p, ImpAccess::NEED_MANAGE);
+        if ((int) $chk['Status'] !== 0) {
+            return ['Status' => (int) $chk['Status'], 'Error' => (string) $chk['Error']];
+        }
+        $kit = new ImpPressKit();
+        $kit->setActor($this->actor);
+        $now = $kit->orkFacts($k, $p);
+        if ((int) $now['Status'] !== 0) {
+            return ['Status' => (int) $now['Status'], 'Error' => (string) $now['Error']];
+        }
+        if ($token === '' || !hash_equals((string) $now['Token'], $token)) {
+            return $this->fail(self::E_FACTS_STALE);
+        }
+        $facts = ['as_of' => (string) $now['AsOf'], 'lines' => array_values((array) $now['Lines'])];
+
+        $px = DB_PREFIX;
+        $found = $this->row(
+            "SELECT imp_press_item_id FROM {$px}imp_press_item i
+              WHERE " . self::scopeSql('i', $k, $p) . " AND i.type = 'factsheet' AND i.status <> 'deleted'
+              ORDER BY i.imp_press_item_id LIMIT 1"
+        );
+        $row = $found === null ? null : $this->rawItem((int) $found['imp_press_item_id']);
+
+        if ($row === null) {
+            $title = self::clip((string) ($this->scope($k, $p)['name'] ?? '') . ' fact sheet', ImpPressText::TITLE_MAX);
+            $ok = $this->exec(
+                "INSERT INTO {$px}imp_press_item
+                    (kingdom_id, park_id, type, title, summary, audience, status, body, draft_body,
+                     created_by, created_at, updated_by, updated_at)
+                 VALUES (:k, :p, 'factsheet', :title, :summary, 'team', 'draft', '', :draft, :a1, NOW(), :a2, NOW())",
+                [
+                    'k' => $k, 'p' => $p, 'title' => $title, 'summary' => self::clip($title, ImpPressText::SUMMARY_MAX),
+                    'draft' => self::json(['body' => '', 'facts' => $facts]), 'a1' => $this->actor, 'a2' => $this->actor,
+                ]
+            );
+            $id = $ok ? $this->lastId() : 0;
+            if ($id <= 0) {
+                return $this->fail(self::E_SAVE);
+            }
+            $this->audit('pressFacts', ['kingdom_id' => $k, 'park_id' => $p, 'as_of' => $facts['as_of']], 'imp_press_item', $id, null, ['facts' => count($facts['lines'])]);
+            return $this->ok(['ItemId' => $id, 'Facts' => $facts]);
+        }
+
+        $id = (int) $row['imp_press_item_id'];
+        $set = [];
+        $bind = ['actor' => $this->actor, 'id' => $id];
+        foreach (['body', 'draft_body'] as $col) {
+            if ((string) $row[$col] === '') {
+                continue;
+            }
+            $b = ImpPressText::decodeBody((string) $row[$col]);
+            $b['facts'] = $facts;
+            $set[] = "{$col} = :{$col}";
+            $bind[$col] = self::json($b);
+        }
+        if ($set === []) {
+            // Neither published nor drafted yet: the facts start the draft.
+            $set[] = 'draft_body = :draft_body';
+            $bind['draft_body'] = self::json(['body' => '', 'facts' => $facts]);
+        }
+        $set[] = 'updated_by = :actor';
+        $set[] = 'updated_at = NOW()';
+        if (!$this->exec("UPDATE {$px}imp_press_item SET " . implode(', ', $set) . ' WHERE imp_press_item_id = :id', $bind)) {
+            return $this->fail(self::E_SAVE);
+        }
+        $prior = $this->storedFacts($row);
+        $this->audit(
+            'pressFacts',
+            ['kingdom_id' => $k, 'park_id' => $p, 'as_of' => $facts['as_of']],
+            'imp_press_item',
+            $id,
+            ['as_of' => is_array($prior) ? (string) ($prior['as_of'] ?? '') : ''],
+            ['as_of' => $facts['as_of'], 'facts' => count($facts['lines'])]
+        );
+        return $this->ok(['ItemId' => $id, 'Facts' => $facts]);
+    }
+
+    // =======================================================================
+    // Publish from a Print Studio design (S-SHOULD-6; spec 7.6, R43, R46)
+    // =======================================================================
+
+    /**
+     * Store a PDF exported from a saved design as a document item: a new one,
+     * or a new version of the item this design was published to before
+     * ($in['ItemId'] names it; 0 finds the scope's newest item from this
+     * design). $in: ItemId, Title (defaults to the design's name), Summary,
+     * Audience (new items; a non-manager asking public lands at team with a
+     * request), Note (new versions; defaults to "Updated from Print Studio").
+     *
+     * The server names the photos (R43): the design must be readable from
+     * [k,p] and at $rev ("Save the design first."), and the version records
+     * the union of $photoIds and ImpDesign::photoIds(), each placeable here.
+     * Only a PDF is accepted (8 MB ceiling through the usual sniff).
+     *
+     * @return array{Status:int, Error:string, ItemId?:int, Version?:int, Url?:string, Audience?:string, Notice?:string}
+     */
+    public function publishFromDesign(int $k, int $p, int $designId, int $rev, array $photoIds, array $in, string $pdfPath): array
+    {
+        $role = $this->roleAt($k, $p);
+        if (is_array($role)) {
+            return $role;
+        }
+        $design = $this->savedDesign($designId, $rev, $k, $p);
+        if ($design === null) {
+            return $this->fail(self::E_DESIGN_SAVE);
+        }
+        $ids = [];
+        foreach (array_merge($photoIds, $design['PhotoIds']) as $id) {
+            $id = is_numeric($id) ? (int) $id : 0;
+            if ($id > 0) {
+                $ids[$id] = $id;
+            }
+        }
+        ksort($ids);
+        $ids = array_values($ids);
+        $photos = new ImpPhoto();
+        foreach ($ids as $id) {
+            if (!$photos->isVisible($id, $k, $p)) {
+                return $this->fail(self::E_DESIGN_PHOTO);
+            }
+        }
+
+        $itemId = is_numeric($in['ItemId'] ?? null) ? (int) $in['ItemId'] : 0;
+        if ($itemId > 0) {
+            $row = $this->rawItem($itemId);
+            if ($row === null || !self::inScope($row, $k, $p) || (string) $row['type'] !== 'document'
+                || (int) $row['source_design_id'] !== $designId) {
+                return $this->fail(self::E_DESIGN_ITEM);
+            }
+        } else {
+            $prev = $this->row(
+                'SELECT imp_press_item_id FROM ' . DB_PREFIX . 'imp_press_item i
+                  WHERE ' . self::scopeSql('i', $k, $p) . " AND i.type = 'document' AND i.status <> 'deleted'
+                    AND i.source_design_id = :d
+                  ORDER BY i.imp_press_item_id DESC LIMIT 1",
+                ['d' => $designId]
+            );
+            $itemId = $prev === null ? 0 : (int) $prev['imp_press_item_id'];
+        }
+
+        if ($itemId > 0) {
+            $note = self::line($in['Note'] ?? '');
+            $r = $this->addVersionFrom($itemId, $note === '' ? self::DESIGN_NOTE : $note, true, $pdfPath, 'design.pdf', $ids, 'pdf');
+            return (int) $r['Status'] !== 0 ? $r : $r + ['Url' => self::urlFor('document', $itemId)];
+        }
+
+        $title = self::line($in['Title'] ?? '');
+        $r = $this->createFileFrom($k, $p, [
+            'Title' => $title === '' ? self::clip(self::line($design['Name']), ImpPressText::TITLE_MAX) : $title,
+            'Summary' => $in['Summary'] ?? '',
+            'Audience' => $in['Audience'] ?? 'team',
+            'Attest' => true,
+        ], $pdfPath, 'design.pdf', 'pdf', $designId, $ids);
+        return (int) $r['Status'] !== 0 ? $r : $r + ['Url' => self::urlFor('document', (int) $r['ItemId'])];
+    }
+
+    /**
+     * The scope's non-deleted items published from $designId, newest first,
+     * as the team sees them; [] for a viewer without a role at [k,p].
+     *
+     * @return list<array>
+     */
+    public function designItems(int $k, int $p, int $designId): array
+    {
+        if ($designId <= 0 || !is_string($this->roleAt($k, $p))) {
+            return [];
+        }
+        $rows = $this->itemRows(self::scopeSql('i', $k, $p) . " AND i.status <> 'deleted' AND i.source_design_id = " . (int) $designId);
+        usort($rows, static fn (array $a, array $b): int => (int) $b['imp_press_item_id'] <=> (int) $a['imp_press_item_id']);
+        return $this->buildItems($rows, false);
+    }
+
+    /**
+     * Takedown hook (ImpSuite::photoStatusChanged). On 'removed', the file of
+     * every version made from a design that contains the photo is deleted
+     * and the version stamped deleted_at; the item stays, blocked
+     * (contains_removed_photo, "Re-export from Print Studio"). 'hidden' and
+     * 'active' change nothing: availability is derived on every read (R46).
+     * Checks the photo's stored status, so a stray call deletes nothing.
+     */
+    public function suitePhotoStatus(int $photoId, string $status): void
+    {
+        if ($photoId <= 0 || $status !== 'removed') {
+            return;
+        }
+        $px = DB_PREFIX;
+        $photo = $this->row("SELECT status FROM {$px}imp_photo WHERE imp_photo_id = :id", ['id' => $photoId]);
+        if ($photo !== null && (string) $photo['status'] !== 'removed') {
+            return;
+        }
+        $this->purgeVersions($this->rows(
+            "SELECT DISTINCT v.imp_press_version_id, v.imp_press_item_id, v.version_no, v.file_key,
+                    i.kingdom_id, i.park_id
+               FROM {$px}imp_press_version_photo vp
+               JOIN {$px}imp_press_version v ON v.imp_press_version_id = vp.imp_press_version_id
+               JOIN {$px}imp_press_item i ON i.imp_press_item_id = v.imp_press_item_id
+              WHERE vp.imp_photo_id = :ph AND v.deleted_at IS NULL",
+            ['ph' => $photoId]
+        ), $photoId);
+    }
+
+    /**
+     * The same pass as suitePhotoStatus('removed') for [k,p]'s versions whose
+     * photos are already removed (or gone), for a hook call that was missed.
+     * Needs no actor: it only deletes copies of photos that were taken down.
+     *
+     * @return array{Status:int, Error:string, Deleted:int}
+     */
+    public function reconcileRemoved(int $k, int $p): array
+    {
+        if ($k < 0 || $p < 0) {
+            return $this->ok(['Deleted' => 0]);
+        }
+        $px = DB_PREFIX;
+        $rows = $this->rows(
+            "SELECT DISTINCT v.imp_press_version_id, v.imp_press_item_id, v.version_no, v.file_key,
+                    i.kingdom_id, i.park_id
+               FROM {$px}imp_press_item i
+               JOIN {$px}imp_press_version v ON v.imp_press_item_id = i.imp_press_item_id AND v.deleted_at IS NULL
+               JOIN {$px}imp_press_version_photo vp ON vp.imp_press_version_id = v.imp_press_version_id
+               LEFT JOIN {$px}imp_photo ph ON ph.imp_photo_id = vp.imp_photo_id
+              WHERE " . self::scopeSql('i', $k, $p) . " AND (ph.imp_photo_id IS NULL OR ph.status = 'removed')"
+        );
+        return $this->ok(['Deleted' => $this->purgeVersions($rows, 0)]);
+    }
+
+    /**
+     * Stamp each version deleted and remove its file (after the stamp, so a
+     * file that will not unlink is left for the file sweep, never served).
+     * One audit row per version. Returns how many versions were stamped.
+     */
+    private function purgeVersions(array $rows, int $photoId): int
+    {
+        $media = new ImpPressMedia();
+        $n = 0;
+        foreach ($rows as $v) {
+            $vid = (int) $v['imp_press_version_id'];
+            if (!$this->exec(
+                'UPDATE ' . DB_PREFIX . 'imp_press_version SET deleted_by = :actor, deleted_at = NOW()
+                  WHERE imp_press_version_id = :vid AND deleted_at IS NULL',
+                ['actor' => $this->actor, 'vid' => $vid]
+            )) {
+                continue;
+            }
+            $n++;
+            $media->delete((string) $v['file_key']);
+            $this->audit(
+                'pressPhotoRemoved',
+                ['kingdom_id' => (int) $v['kingdom_id'], 'park_id' => (int) $v['park_id'], 'version' => (int) $v['version_no'], 'imp_photo_id' => $photoId],
+                'imp_press_item',
+                (int) $v['imp_press_item_id'],
+                ['version' => (int) $v['version_no'], 'deleted' => 0],
+                ['version' => (int) $v['version_no'], 'deleted' => 1]
+            );
+        }
+        return $n;
+    }
+
+    /**
+     * The design as [k,p] may publish it: active, readable from [k,p] and at
+     * $rev. null otherwise (also while Print Studio is not installed).
+     *
+     * @return array{Name:string, PhotoIds:list<int>}|null
+     */
+    private function savedDesign(int $designId, int $rev, int $k, int $p): ?array
+    {
+        if ($designId <= 0 || $rev <= 0 || !class_exists('ImpDesign')) {
+            return null;
+        }
+        $d = new ImpDesign();
+        $d->setActor($this->actor);
+        $s = $d->summary($designId, $k, $p);
+        if ($s === null || (string) $s['Status'] !== 'active' || (int) $s['Rev'] !== $rev) {
+            return null;
+        }
+        return [
+            'Name' => (string) $s['Name'],
+            'PhotoIds' => array_values(array_map('intval', (array) $d->photoIds($designId))),
+        ];
     }
 
     // =======================================================================
@@ -1758,15 +2154,19 @@ class ImpPress
 
     /**
      * Sniff, check the family (when $family is set) and the scope's quota,
-     * then store. The returned envelope carries ImpPressMedia::store()'s
+     * then store. $kindOnly ('' = any) limits the accepted kind ('pdf' for
+     * a design publish). The returned envelope carries ImpPressMedia::store()'s
      * keys plus Family and Mime.
      */
-    private function sniffAndStore(int $k, int $p, string $tmpPath, string $clientName, string $family): array
+    private function sniffAndStore(int $k, int $p, string $tmpPath, string $clientName, string $family, string $kindOnly = ''): array
     {
         $media = new ImpPressMedia();
         $sniff = $media->sniff($tmpPath, $clientName);
         if ((int) $sniff['Status'] !== 0) {
             return ['Status' => 1, 'Error' => (string) $sniff['Error']];
+        }
+        if ($kindOnly !== '' && (string) $sniff['Kind'] !== $kindOnly) {
+            return $this->fail(self::E_DESIGN_PDF);
         }
         if ($family !== '' && $sniff['Family'] !== $family) {
             return $this->fail($family === 'graphic' ? self::E_FAMILY_GRAPHIC : self::E_FAMILY_DOC);
@@ -1945,6 +2345,17 @@ class ImpPress
     {
         $s = is_scalar($v) ? substr(trim((string) $v), 0, 10) : '';
         return ($s === '' || $s === '0000-00-00') ? '' : $s;
+    }
+
+    /** 'Y-m-d H:i[:s]' (or with a 'T') as 'Y-m-d H:i:s', or null when it is not a real date and time. */
+    private static function dateTimeOrNull(string $v): ?string
+    {
+        if (preg_match('/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?$/', $v, $m) !== 1
+            || !checkdate((int) $m[2], (int) $m[3], (int) $m[1])
+            || (int) $m[4] > 23 || (int) $m[5] > 59 || (int) ($m[6] ?? 0) > 59) {
+            return null;
+        }
+        return sprintf('%s-%s-%s %s:%s:%02d', $m[1], $m[2], $m[3], $m[4], $m[5], (int) ($m[6] ?? 0));
     }
 
     private static function isYmd(string $v): bool

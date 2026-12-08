@@ -22,8 +22,12 @@ require_once __DIR__ . '/imp_db.php';
  * answers the same bare 404 for all of them. No payload carries a member's
  * name, persona, email or audit data.
  *
- * Own items only: inherited items and the "More from" parent arrive with the
- * second wave (Task 79).
+ * Inheritance (presskit-design 4.6, S-SHOULD-5): the public page and the
+ * Players downloads also carry the live items of every ancestor rung with IMP
+ * on that are marked show_below, minus the ones this scope hides
+ * (ImpPressKit::hiddenIds), each labelled From = the ancestor's name. A
+ * scheduled release (publish_at in the future) is absent until its time:
+ * every query here goes through ImpPressText::sqlLive.
  */
 class ImpPressPublic
 {
@@ -100,6 +104,7 @@ class ImpPressPublic
         foreach ($this->publicRows($k, $p) as $r) {
             $id = (int) $r['imp_press_item_id'];
             $type = (string) $r['type'];
+            $from = $this->fromName($r, $k, $p);
             $body = ImpPressText::decodeBody((string) $r['body']);
             $updated = substr((string) ($r['published_at'] ?? '') !== '' ? (string) $r['published_at'] : (string) $r['updated_at'], 0, 10);
             if ($type === 'release' || $type === 'statement') {
@@ -109,11 +114,12 @@ class ImpPressPublic
                 }
                 $news[] = [
                     'ItemId' => $id, 'Type' => $type, 'Title' => (string) $r['title'], 'Summary' => (string) $r['summary'],
-                    'Date' => $date, 'Url' => 'ImpPress/read/' . $id, 'From' => '',
+                    'Date' => $date, 'Url' => 'ImpPress/read/' . $id, 'From' => $from,
                     '_sort' => $date . ' ' . (string) ($r['published_at'] ?? '') . ' ' . sprintf('%010d', $id),
                 ];
             } elseif ($type === 'factsheet') {
-                if ($factsheet === null) {
+                // Own fact sheet first; an inherited one only when there is none of our own.
+                if ($factsheet === null || ($factsheet['From'] !== '' && $from === '')) {
                     $facts = is_array($body['facts'] ?? null) ? $body['facts'] : null;
                     $factsheet = [
                         'ItemId' => $id,
@@ -129,7 +135,7 @@ class ImpPressPublic
                             ))),
                         ],
                         'Updated' => $updated,
-                        'From' => '',
+                        'From' => $from,
                     ];
                 }
             } elseif ($type === 'photo') {
@@ -147,10 +153,10 @@ class ImpPressPublic
                     'Thumb' => 'ImpPress/photo/' . $id . '.thumb',
                     'Web' => ['Url' => 'ImpPress/photo/' . $id . '.web', 'W' => $ww, 'H' => $wh],
                     'Hires' => ['Url' => 'ImpPress/photo/' . $id . '.hires', 'W' => $w, 'H' => $h],
-                    'From' => '',
+                    'From' => $from,
                 ];
             } elseif (in_array($type, self::FILE_TYPES, true)) {
-                $row = $this->fileRowOut($r);
+                $row = $this->fileRowOut($r, $from);
                 if ($type === 'graphic') {
                     $graphics[] = $row;
                 } else {
@@ -183,6 +189,7 @@ class ImpPressPublic
             'Accent' => (string) $assets['Accent'],
             'OneLiner' => $one,
             'Contact' => $kitLib->publicContact($k, $p),
+            'Parent' => $this->parentPage($k, $p, $kitLib),
             'News' => $news,
             'About' => $about,
             'Logos' => $logos,
@@ -298,7 +305,8 @@ class ImpPressPublic
 
     /**
      * Players downloads for [k,p]: the scope's own live, unblocked documents
-     * and graphics at audience players or public. Any signed-in viewer.
+     * and graphics at audience players or public, and its enabled ancestors'
+     * marked show_below that it does not hide. Any signed-in viewer.
      *
      * @return array{Status:int, Error:string, Scope?:array, Items?:list<array>}
      */
@@ -311,7 +319,7 @@ class ImpPressPublic
         if ($scope === null || !Ork3::$Lib->impaccess->isEnabled($k, $p)) {
             return $this->fail("That group's downloads could not be found.");
         }
-        $items = array_map(fn (array $r) => $this->fileRowOut($r), $this->downloadRows($k, $p));
+        $items = array_map(fn (array $r) => $this->fileRowOut($r, $this->fromName($r, $k, $p)), $this->downloadRows($k, $p));
         return $this->ok(['Scope' => self::scopeOut($scope), 'Items' => $items]);
     }
 
@@ -554,12 +562,16 @@ class ImpPressPublic
         );
     }
 
-    /** The scope's own public, live, unblocked items, newest first, with what the page shows of each. */
+    /**
+     * The public, live, unblocked items of the scope and those its enabled
+     * ancestors show below (not hidden here), newest first, with what the
+     * page shows of each.
+     */
     private function publicRows(int $k, int $p): array
     {
         $px = DB_PREFIX;
         return $this->rows(
-            "SELECT i.imp_press_item_id, i.type, i.title, i.summary, i.body, i.published_at, i.updated_at,
+            "SELECT i.imp_press_item_id, i.kingdom_id, i.park_id, i.type, i.title, i.summary, i.body, i.published_at, i.updated_at,
                     ph.photographer_credit AS ph_credit, ph.credit_required AS ph_credit_required,
                     ph.width AS ph_width, ph.height AS ph_height,
                     cv.ext AS cv_ext, cv.bytes AS cv_bytes, cv.uploaded_at AS cv_uploaded_at
@@ -567,32 +579,76 @@ class ImpPressPublic
                LEFT JOIN {$px}imp_photo ph ON ph.imp_photo_id = i.imp_photo_id AND i.type = 'photo'
                LEFT JOIN {$px}imp_press_version cv ON cv.imp_press_item_id = i.imp_press_item_id
                      AND cv.version_no = i.current_version AND cv.deleted_at IS NULL
-              WHERE " . self::scopeSql('i', $k, $p) . " AND i.audience = 'public'
+              WHERE " . $this->ladderSql($k, $p) . " AND i.audience = 'public'
                 AND " . ImpPressText::sqlLive('i') . ' AND ' . ImpPressText::sqlUnblocked('i') . "
                 AND (i.type NOT IN ('document', 'graphic') OR cv.imp_press_version_id IS NOT NULL)
               ORDER BY COALESCE(i.published_at, i.updated_at) DESC, i.imp_press_item_id DESC"
         );
     }
 
-    /** The scope's own live, unblocked players/public documents and graphics. */
+    /** The live, unblocked players/public documents and graphics of the scope and the ones shown below to it. */
     private function downloadRows(int $k, int $p): array
     {
         $px = DB_PREFIX;
         return $this->rows(
-            "SELECT i.imp_press_item_id, i.type, i.title, i.summary, i.published_at, i.updated_at,
+            "SELECT i.imp_press_item_id, i.kingdom_id, i.park_id, i.type, i.title, i.summary, i.published_at, i.updated_at,
                     cv.ext AS cv_ext, cv.bytes AS cv_bytes, cv.uploaded_at AS cv_uploaded_at
                FROM {$px}imp_press_item i
                JOIN {$px}imp_press_version cv ON cv.imp_press_item_id = i.imp_press_item_id
                     AND cv.version_no = i.current_version AND cv.deleted_at IS NULL
-              WHERE " . self::scopeSql('i', $k, $p) . " AND i.type IN ('document', 'graphic')
+              WHERE " . $this->ladderSql($k, $p) . " AND i.type IN ('document', 'graphic')
                 AND i.audience IN ('players', 'public')
                 AND " . ImpPressText::sqlLive('i') . ' AND ' . ImpPressText::sqlUnblocked('i') . '
               ORDER BY COALESCE(cv.uploaded_at, i.updated_at) DESC, i.imp_press_item_id DESC'
         );
     }
 
+    /**
+     * Items of [k,p] itself, or of a strict ancestor with IMP on that marks
+     * them show_below and that [k,p] does not hide (alias i; ints only).
+     */
+    private function ladderSql(int $k, int $p): string
+    {
+        $access = Ork3::$Lib->impaccess;
+        $rungs = [];
+        foreach (array_slice($access->ancestors($k, $p), 1) as [$ak, $ap]) {
+            if ($access->isEnabled((int) $ak, (int) $ap)) {
+                $rungs[] = '(' . self::scopeSql('i', (int) $ak, (int) $ap) . ')';
+            }
+        }
+        $own = '(' . self::scopeSql('i', $k, $p) . ')';
+        if ($rungs === []) {
+            return $own;
+        }
+        $hidden = array_map('intval', (new ImpPressKit())->hiddenIds($k, $p));
+        $notHidden = $hidden === [] ? '' : ' AND i.imp_press_item_id NOT IN (' . implode(',', $hidden) . ')';
+        return '(' . $own . ' OR ((' . implode(' OR ', $rungs) . ') AND i.show_below = 1' . $notHidden . '))';
+    }
+
+    /** '' for an item of [k,p] itself, else the name of the rung it comes from. */
+    private function fromName(array $r, int $k, int $p): string
+    {
+        $ik = (int) ($r['kingdom_id'] ?? $k);
+        $ip = (int) ($r['park_id'] ?? $p);
+        $own = $p > 0 ? $ip === $p : ($ik === $k && $ip === 0);
+        return $own ? '' : (string) ($this->scope($ik, $ip)['name'] ?? '');
+    }
+
+    /** {Name, Url} of the nearest ancestor whose press page is live, or null. */
+    private function parentPage(int $k, int $p, ImpPressKit $kitLib): ?array
+    {
+        $access = Ork3::$Lib->impaccess;
+        foreach (array_slice($access->ancestors($k, $p), 1) as [$ak, $ap]) {
+            $scope = $this->scope((int) $ak, (int) $ap);
+            if ($scope !== null && $access->isEnabled((int) $ak, (int) $ap) && $kitLib->isLive((int) $ak, (int) $ap)) {
+                return ['Name' => (string) $scope['name'], 'Url' => 'ImpPress/kit/' . (string) $scope['token']];
+            }
+        }
+        return null;
+    }
+
     /** A document or graphic row as the public page and the downloads list show it. */
-    private function fileRowOut(array $r): array
+    private function fileRowOut(array $r, string $from = ''): array
     {
         $id = (int) $r['imp_press_item_id'];
         $at = (string) ($r['cv_uploaded_at'] ?? '');
@@ -608,7 +664,7 @@ class ImpPressPublic
             'Bytes' => (int) ($r['cv_bytes'] ?? 0),
             'Updated' => substr($at, 0, 10),
             'Url' => 'ImpPress/file/' . $id,
-            'From' => '',
+            'From' => $from,
         ];
     }
 
