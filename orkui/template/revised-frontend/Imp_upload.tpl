@@ -9,7 +9,6 @@
  * button disabled until everything required is filled, and posts to
  * ImpAjax/upload.
  */
-$impTab = 'upload';
 include __DIR__ . '/Imp_header.tpl';
 
 $impH = static fn ($s): string => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
@@ -141,7 +140,7 @@ $impConfig = [
     </form>
 </div><?php /* .imp-root, opened in Imp_header.tpl */ ?>
 
-<script>window.ImpConfig = <?= json_encode($impConfig, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES) ?>;</script>
+<script>window.ImpConfig = <?= json_encode($impConfig, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE) ?>;</script>
 <script src="<?= $impJs('revised.js') ?>"></script>
 <script src="<?= $impJs('imp/imp-core.js') ?>"></script>
 <script src="<?= $impJs('imp/imp-api.js') ?>"></script>

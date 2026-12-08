@@ -3,7 +3,7 @@
 
    Builds on the shared .rp-* tool shell in default/style/reports.css:
    the header band, context strip, sidebar and filter cards come from
-   there. This file adds the tab band, the photo grid and inline detail
+   there. This file adds the suite nav and sub-nav, the leave bar, the photo grid and inline detail
    panel, the upload form, the tag chip input and IMP's buttons.
 
    Every colour is an --ork-* / --rp-* token or has a dark override
@@ -114,21 +114,68 @@ html[data-theme="dark"] #theme_container .imp-scope-select {
 }
 .imp-header-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
-/* ── Tab band ─────────────────────────────────────────────── */
+/* ── Header: eyebrow ("Marketing · {scope}") ─────────────── */
 
-.imp-tabs {
-    display: flex;
-    gap: 2px;
-    overflow-x: auto;
-    scrollbar-width: thin;
+.imp-root .imp-eyebrow {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    line-height: 1.3;
+    color: rgba(255, 255, 255, 0.78);
+    overflow-wrap: anywhere;
+}
+/* The header band stays dark in both themes. */
+html[data-theme="dark"] .imp-root .imp-eyebrow { color: rgba(255, 255, 255, 0.78); }
+
+/* ── Suite nav (modules) and sub-nav (the module's pages) ──── */
+
+.imp-suite-nav {
     background: var(--ork-bg-secondary);
     border: 1px solid var(--rp-border);
     border-top: 0;
     border-bottom: 2px solid var(--ork-divider);
     padding: 0 10px;
 }
+html[data-theme="dark"] .imp-suite-nav {
+    background: var(--ork-bg-secondary);
+    border-color: var(--rp-border);
+    border-bottom-color: var(--ork-divider);
+}
 
-.imp-tab {
+/* The phone disclosure button; hidden above 600px, where the list shows. */
+.imp-suite-toggle {
+    display: none;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 44px;
+    padding: 0 14px;
+    border: 0;
+    background: none;
+    color: var(--ork-text);
+    font: 600 14px/1.2 "Open Sans", Helvetica, Arial, sans-serif;
+    text-align: left;
+    cursor: pointer;
+}
+html[data-theme="dark"] .imp-suite-toggle { background: none; color: var(--ork-text); }
+.imp-suite-toggle:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: -2px; }
+.imp-suite-toggle i { font-size: 13px; opacity: 0.8; }
+.imp-suite-toggle .imp-suite-toggle-caret { margin-left: auto; transition: transform 0.15s; }
+.imp-suite-toggle[aria-expanded="true"] .imp-suite-toggle-caret { transform: rotate(180deg); }
+
+/* Wraps, never scrolls sideways. */
+.imp-suite-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+.imp-suite-list li { margin: 0; padding: 0; list-style: none; }
+
+.imp-suite-link {
     display: inline-flex;
     align-items: center;
     gap: 7px;
@@ -136,36 +183,70 @@ html[data-theme="dark"] #theme_container .imp-scope-select {
     min-height: 44px;
     font-size: 13px;
     font-weight: 600;
-    color: var(--ork-text-secondary);
     text-decoration: none;
     white-space: nowrap;
     border-bottom: 2px solid transparent;
     margin-bottom: -2px;
+    box-sizing: border-box;
 }
-#theme_container .imp-tab:hover {
-    color: var(--ork-text);
-    text-decoration: none;
-    background: var(--ork-surface-hover);
-}
-#theme_container .imp-tab[aria-current="page"] {
-    color: var(--imp-accent-text);
-    border-bottom-color: var(--imp-accent-text);
-}
+.imp-suite-link i { font-size: 12px; opacity: 0.8; }
+.imp-suite-link:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: -2px; }
+#theme_container .imp-suite-link:hover { background: var(--ork-surface-hover); text-decoration: none; }
+#theme_container .imp-suite-link[aria-current="page"] { border-bottom-color: var(--imp-accent-text); }
+html[data-theme="dark"] #theme_container .imp-suite-link:hover { background: var(--ork-surface-hover); }
 /* Beat the theme's link tints (html[data-theme="dark"] #theme_container a) in both themes. */
-html #theme_container a.imp-tab,
-html[data-theme] #theme_container a.imp-tab { color: var(--ork-text-secondary); text-decoration: none; }
-html #theme_container a.imp-tab:hover,
-html[data-theme] #theme_container a.imp-tab:hover { color: var(--ork-text); }
-html #theme_container a.imp-tab[aria-current="page"],
-html[data-theme] #theme_container a.imp-tab[aria-current="page"] { color: var(--imp-accent-text); }
-html #theme_container a.imp-btn-primary,
-html[data-theme] #theme_container a.imp-btn-primary,
-html[data-theme] #theme_container a.imp-btn-primary:hover { color: var(--imp-btn-text); text-decoration: none; }
-html #theme_container a.imp-btn-secondary,
-html[data-theme] #theme_container a.imp-btn-secondary { color: var(--ork-text-secondary); text-decoration: none; }
+html #theme_container a.imp-suite-link,
+html[data-theme] #theme_container a.imp-suite-link { color: var(--ork-text-secondary); text-decoration: none; }
+html #theme_container a.imp-suite-link:hover,
+html[data-theme] #theme_container a.imp-suite-link:hover { color: var(--ork-text); }
+html #theme_container a.imp-suite-link[aria-current="page"],
+html[data-theme] #theme_container a.imp-suite-link[aria-current="page"] { color: var(--imp-accent-text); }
 
-.imp-tab:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: -2px; }
-/* Requests waiting on the Queues tab. */
+.imp-subnav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 8px 10px;
+    background: var(--ork-card-bg);
+    border: 1px solid var(--rp-border);
+    border-top: 0;
+}
+html[data-theme="dark"] .imp-subnav { background: var(--ork-card-bg); border-color: var(--rp-border); }
+
+.imp-sub-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 0 14px;
+    border: 1px solid var(--ork-input-border);
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    box-sizing: border-box;
+}
+.imp-sub-link i { font-size: 12px; opacity: 0.8; }
+.imp-sub-link:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: 2px; }
+html #theme_container a.imp-sub-link,
+html[data-theme] #theme_container a.imp-sub-link {
+    color: var(--ork-text-secondary);
+    background: var(--ork-card-bg);
+    border-color: var(--ork-input-border);
+    text-decoration: none;
+}
+html #theme_container a.imp-sub-link:hover,
+html[data-theme] #theme_container a.imp-sub-link:hover { color: var(--ork-text); background: var(--ork-bg-secondary); }
+html #theme_container a.imp-sub-link[aria-current="page"],
+html[data-theme] #theme_container a.imp-sub-link[aria-current="page"] {
+    color: var(--imp-btn-text);
+    background: var(--imp-btn-bg);
+    border-color: var(--imp-btn-bg);
+}
+
+/* Requests waiting: the Team item, the Approvals page and the switcher. */
 .imp-tab-count {
     display: inline-flex;
     align-items: center;
@@ -180,7 +261,103 @@ html[data-theme] #theme_container a.imp-btn-secondary { color: var(--ork-text-se
     background: var(--ork-badge-red-bg);
     color: var(--ork-badge-red-text);
 }
-.imp-tab i { font-size: 12px; opacity: 0.8; }
+html[data-theme="dark"] .imp-tab-count { background: var(--ork-badge-red-bg); color: var(--ork-badge-red-text); }
+
+/* ── Context chip: "Making the image for: … — Back to plan" ── */
+/* .imp-chip is also the tag chip; #imp-context resets it to a strip under the nav. */
+
+#imp-context.imp-context-chip {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    max-width: none;
+    padding: 6px 14px;
+    border: 1px solid var(--rp-border);
+    border-top: 0;
+    border-radius: 0;
+    background: var(--ork-badge-blue-bg);
+    color: var(--ork-badge-blue-text);
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1.4;
+}
+html[data-theme="dark"] #imp-context.imp-context-chip {
+    background: var(--ork-badge-blue-bg);
+    color: var(--ork-badge-blue-text);
+    border-color: var(--rp-border);
+}
+#imp-context .imp-context-text { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
+#imp-context strong { font-weight: 700; color: inherit; }
+.imp-chip-back {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.imp-chip-back:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: 2px; }
+html #theme_container a.imp-chip-back,
+html[data-theme] #theme_container a.imp-chip-back { color: var(--imp-accent-text); text-decoration: underline; }
+
+/* The last strip of the header block (nav, sub-nav, chip or the rule) rounds
+   off the band and spaces it from the page. */
+.imp-root > .imp-suite-nav:not(:has(~ .imp-subnav, ~ #imp-context, ~ .imp-rule)),
+.imp-root > .imp-subnav:not(:has(~ #imp-context, ~ .imp-rule)),
+.imp-root > #imp-context:not(:has(~ .imp-rule)) {
+    border-radius: 0 0 8px 8px;
+    margin-bottom: 16px;
+}
+
+/* ── Leave bar: "Leave {module}? Your unsaved {thing} will be lost." ── */
+
+.imp-leave {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 2001;   /* one above .imp-help */
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+    padding: 10px 16px;
+    background: var(--ork-card-bg);
+    color: var(--ork-text);
+    border-bottom: 3px solid var(--imp-danger);
+    box-shadow: 0 6px 24px rgba(15, 23, 42, 0.25);
+}
+html[data-theme="dark"] .imp-leave {
+    background: var(--ork-card-bg);
+    color: var(--ork-text);
+    border-bottom-color: var(--imp-danger);
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+}
+.imp-root .imp-leave p {
+    flex: 1 1 260px;
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ork-text);
+}
+.imp-leave-actions { display: flex; gap: 8px; }
+.imp-leave .imp-btn { min-height: 44px; }
+
+/* A queue row a link asked to focus (Approvals ?share= / ?report=). */
+.imp-row-focus > td { background: var(--ork-badge-blue-bg); }
+html[data-theme="dark"] .imp-row-focus > td { background: var(--ork-badge-blue-bg); }
+.imp-row-focus { outline: 2px solid var(--imp-focus); outline-offset: -2px; }
+
+/* Help sheet foot: the release link and the overview button share a row. */
+.imp-help-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; }
+.imp-help-foot .imp-btn-link { min-height: 44px; font-size: 13px; }
+
+/* Button links: beat the theme's link tints in both themes. */
+html #theme_container a.imp-btn-primary,
+html[data-theme] #theme_container a.imp-btn-primary,
+html[data-theme] #theme_container a.imp-btn-primary:hover { color: var(--imp-btn-text); text-decoration: none; }
+html #theme_container a.imp-btn-secondary,
+html[data-theme] #theme_container a.imp-btn-secondary { color: var(--ork-text-secondary); text-decoration: none; }
 
 /* The no-minors line: the shell's context strip, closing off the header block. */
 .imp-rule {
@@ -1336,7 +1513,6 @@ html[data-theme] #theme_container .imp-root a.imp-member-link { font-weight: 600
     .imp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
     .imp-panel { padding: 12px; gap: 14px; }
     .imp-radio-cards { grid-template-columns: 1fr; }
-    .imp-tab { padding: 0 11px; }
     .imp-root .rp-header-left { width: 100%; min-width: 0; }
     .imp-scope { width: 100%; flex-wrap: nowrap; }
     .imp-scope > span { flex-shrink: 0; }
@@ -2326,4 +2502,53 @@ html[data-theme="dark"] .imp-help-head h2 {
     .imp-help { padding: 0; align-items: stretch; }
     .imp-help-box { max-height: none; height: 100%; border-radius: 0; border: 0; }
     .imp-help-body { padding: 14px 16px 20px; }
+}
+
+/* ── Shell nav on phones: one button opens the module list; the
+      sub-nav is a segmented row that never scrolls sideways. ── */
+@media (max-width: 600px) {
+    .imp-suite-nav { padding: 0; }
+    .imp-suite-toggle { display: flex; }
+    .imp-suite-nav.imp-js:not([data-open]) .imp-suite-list { display: none; }
+    .imp-suite-list {
+        flex-direction: column;
+        flex-wrap: nowrap;
+        gap: 0;
+        padding: 0 0 6px;
+        border-top: 1px solid var(--rp-border);
+    }
+    html[data-theme="dark"] .imp-suite-list { border-top-color: var(--rp-border); }
+    .imp-suite-link {
+        display: flex;
+        width: 100%;
+        padding: 0 14px 0 11px;
+        margin-bottom: 0;
+        border-bottom: 0;
+        border-left: 3px solid transparent;
+        font-size: 14px;
+        white-space: normal;
+    }
+    #theme_container .imp-suite-link[aria-current="page"] { border-left-color: var(--imp-accent-text); }
+    .imp-suite-link .imp-tab-count { margin-left: auto; }
+    .imp-suite-toggle .imp-tab-count { margin-left: auto; }
+    .imp-suite-toggle .imp-tab-count ~ .imp-suite-toggle-caret { margin-left: 4px; }
+
+    .imp-subnav { flex-wrap: nowrap; gap: 4px; padding: 6px; }
+    .imp-sub-link {
+        flex: 1 1 0;
+        min-width: 0;
+        min-height: 44px;
+        padding: 4px 6px;
+        border-radius: 8px;
+        font-size: 12px;
+        line-height: 1.2;
+        text-align: center;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+    .imp-sub-link i { display: none; }
+
+    .imp-leave { padding: 10px 12px; }
+    .imp-leave-actions { width: 100%; }
+    .imp-leave-actions .imp-btn { flex: 1 1 0; }
 }

@@ -7,7 +7,6 @@
  * imp-admin.js draws the DataTable from window.ImpConfig and reloads it from
  * ImpAjax/taglist after every change.
  */
-$impTab = 'tags';
 include __DIR__ . '/Imp_header.tpl';
 
 $impJs = static fn (string $rel): string => HTTP_TEMPLATE . 'revised-frontend/script/' . $rel
@@ -74,7 +73,7 @@ $impConfig = [
     </div>
 </div><?php /* .imp-root, opened in Imp_header.tpl */ ?>
 
-<script>window.ImpConfig = <?= json_encode($impConfig, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES) ?>;</script>
+<script>window.ImpConfig = <?= json_encode($impConfig, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE) ?>;</script>
 <script src="<?= $impJs('revised.js') ?>"></script>
 <script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
 <script src="<?= $impJs('imp/imp-core.js') ?>"></script>

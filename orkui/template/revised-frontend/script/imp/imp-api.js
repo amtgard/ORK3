@@ -1,10 +1,15 @@
 /*
- * ImpApi: the one way IMP pages talk to Controller_ImpAjax.
+ * ImpApi: the one way IMP pages talk to their Ajax controllers.
  *
  *   ImpApi.configure({uir, csrf})
  *   ImpApi.post(action, fields)          -> Promise<json>   (x-www-form-urlencoded)
  *   ImpApi.upload(action, formData, fn)  -> Promise<json>   (multipart, fn(fraction) progress)
  *   ImpApi.get(action, query)            -> Promise<json>   (GET, no token: tagsuggest)
+ *   ImpApi.routeFor(action)              -> string          (the URL an action posts to)
+ *
+ * A bare action ('search') targets Controller_ImpAjax: uir + 'ImpAjax/search'.
+ * An action containing '/' is a full route ('ImpPlanAjax/itemsave'), so every
+ * sub-module's Ajax controller shares this one client.
  *
  * Every POST carries the X-CSRF-Token header. A promise resolves only on
  * {status:0}; anything else rejects with an Error whose message is ready to
@@ -26,6 +31,12 @@
     function configure(c) {
         cfg.uir = String((c && c.uir) || '');
         cfg.csrf = String((c && c.csrf) || '');
+    }
+
+    /** 'search' -> uir + 'ImpAjax/search'; 'ImpPlanAjax/itemsave' -> uir + 'ImpPlanAjax/itemsave'. */
+    function routeFor(action) {
+        var a = String(action == null ? '' : action);
+        return cfg.uir + (a.indexOf('/') !== -1 ? a : 'ImpAjax/' + a);
     }
 
     function error(message, extra) {
@@ -86,7 +97,7 @@
 
     function post(action, fields) {
         var body = appendAll(new URLSearchParams(), fields);
-        return fetch(cfg.uir + 'ImpAjax/' + action, {
+        return fetch(routeFor(action), {
             method: 'POST',
             credentials: 'same-origin',
             headers: {
@@ -107,7 +118,7 @@
             });
         }
         // UIR ends in "index.php?Route=", so extra parameters join with "&", never "?".
-        return fetch(cfg.uir + 'ImpAjax/' + action + qs, {
+        return fetch(routeFor(action) + qs, {
             credentials: 'same-origin',
             headers: { 'Accept': 'application/json' }
         }).then(fromResponse, offline);
@@ -117,7 +128,7 @@
     function upload(action, formData, onProgress) {
         return new Promise(function (resolve, reject) {
             var xhr = new XMLHttpRequest();
-            xhr.open('POST', cfg.uir + 'ImpAjax/' + action);
+            xhr.open('POST', routeFor(action));
             xhr.setRequestHeader('X-CSRF-Token', cfg.csrf);
             xhr.setRequestHeader('Accept', 'application/json');
             if (onProgress && xhr.upload) {
@@ -142,12 +153,15 @@
         });
     }
 
-    root.ImpApi = {
+    var api = {
         configure: configure,
+        routeFor: routeFor,
         post: post,
         get: get,
         upload: upload,
         appendAll: appendAll,
         SIGNED_OUT: SIGNED_OUT
     };
-})(window);
+    root.ImpApi = api;
+    if (typeof module === 'object' && module.exports) module.exports = api;
+})(typeof window !== 'undefined' ? window : this);

@@ -1,202 +1,226 @@
 <?php
 /**
- * IMP shared header: the page's stylesheets, the .rp-* header band with the
- * scope switcher, the tab strip and the no-minors line. Opens <div class="rp-root
- * imp-root">; the including page closes it.
+ * Marketing (IMP) shared header: the page's stylesheets, the .rp-* header band
+ * (eyebrow, module title, "Working for" switcher, Brand quick panel, Help),
+ * the leave bar, the Help sheet, the two-level suite nav, the context chip,
+ * the no-minors line and the #imp-shell-data JSON that imp-shell.js reads.
+ * Opens <div class="rp-root imp-root">; the including page closes it.
  *
- * Reads the page data Controller_Imp::gate() sets: $ImpScope, $ImpScopes,
- * $ImpRole, $ImpIsAdmin, $ImpPending (managers: the Queues tab's count). The including page sets, before the include:
- *   $impTab           'library' | 'upload' | 'studio' | 'queues' | 'access' | 'tags'
- *   $impHeaderActions optional HTML for the header's right-hand side (the
- *                     Help button, which opens docs/imp-guide.md, always follows it)
+ * Reads the page data ImpPage::impGate() sets: $ImpShell (ImpSuite::page()),
+ * $ImpScope, $ImpRole, $ImpIsAdmin, $ImpContext, $ImpCsrf, $ImpBrand.
+ * Optional locals the including page may set before the include:
+ *   $impHeaderActions  HTML for the header's right-hand side (Help always follows it)
+ *   $impShowRule       bool, overrides $ImpShell['ShowRule'] (the no-minors line)
+ *   $impHelpDoc        a help topic key, overrides $ImpShell['HelpDoc']
  *
- * The switcher keeps the viewer on the same tab in the new scope, except where
- * that tab would refuse them: Queues/Access for a member scope go to the
- * Library, and an ORK admin's disabled scope goes to its Access page.
+ * Ids and classes here are the contract for imp-shell.js, imp.css and the e2e
+ * tests (shell-design §6.1). Every value is escaped; the JSON is script-safe.
  */
-$impScope   = is_array($ImpScope ?? null) ? $ImpScope : ['token' => 'a', 'name' => 'Amtgard', 'kingdom_id' => 0, 'park_id' => 0];
-$impScopes  = is_array($ImpScopes ?? null) ? $ImpScopes : [];
-$impRole    = (string) ($ImpRole ?? 'member');
-$impIsAdmin = !empty($ImpIsAdmin);
-$impTab     = (string) ($impTab ?? 'library');
-$impToken   = (string) $impScope['token'];
-$impIsMgr   = $impRole === 'manager';
-$impWaiting = $impIsMgr && is_array($ImpPending ?? null) ? (int) ($ImpPending['Total'] ?? 0) : 0;
+$impHdH = static fn ($s): string => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
+$impH = $impHdH;
+$impHdCss = static fn (string $rel): string => HTTP_TEMPLATE . $rel . '?v=' . filemtime(DIR_TEMPLATE . $rel);
+$impHdJs = static fn (string $rel): string => HTTP_TEMPLATE . 'revised-frontend/script/' . $rel
+    . '?v=' . filemtime(DIR_TEMPLATE . 'revised-frontend/script/' . $rel);
 
-$impH = static fn ($s): string => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
+$impHdScope = is_array($ImpScope ?? null) ? $ImpScope : ['token' => 'a', 'name' => 'Amtgard', 'kingdom_id' => 0, 'park_id' => 0, 'enabled' => false];
+$impHdShell = is_array($ImpShell ?? null) ? $ImpShell : [];
+$impHdRole = (string) ($ImpRole ?? 'member');
+$impHdIsAdmin = !empty($ImpIsAdmin);
+$impHdToken = (string) ($impHdScope['token'] ?? 'a');
+$impHdName = (string) ($impHdScope['name'] ?? '');
 
-// An ORK admin can open any scope by URL; keep the one in view in the list.
-$impInList = false;
-foreach ($impScopes as $s) {
-    if ((string) $s['token'] === $impToken) {
-        $impInList = true;
-        break;
-    }
+$impHdModule = is_array($impHdShell['Module'] ?? null) ? $impHdShell['Module'] : [];
+$impHdModule += ['key' => 'home', 'label' => 'Home', 'title' => 'Marketing home', 'icon' => 'fa-house'];
+$impHdPage = (string) ($impHdShell['Page'] ?? '');
+$impHdNav = is_array($impHdShell['Nav'] ?? null) ? $impHdShell['Nav'] : [];
+$impHdSubnav = is_array($impHdShell['Subnav'] ?? null) ? $impHdShell['Subnav'] : [];
+$impHdScopes = is_array($impHdShell['Scopes'] ?? null) ? $impHdShell['Scopes'] : [];
+$impHdPending = is_array($impHdShell['Pending'] ?? null) ? $impHdShell['Pending'] : null;
+$impHdWaiting = $impHdPending !== null ? max(0, (int) ($impHdPending['Total'] ?? 0)) : 0;
+$impHdHelpDoc = isset($impHelpDoc) && is_string($impHelpDoc) && $impHelpDoc !== ''
+    ? $impHelpDoc : (string) ($impHdShell['HelpDoc'] ?? 'imp');
+$impHdHelpTitle = (string) ($impHdShell['HelpTitle'] ?? 'How Marketing works');
+$impHdHelpRelease = (bool) ($impHdShell['HelpRelease'] ?? true);
+$impHdShowRule = isset($impShowRule) ? (bool) $impShowRule : (bool) ($impHdShell['ShowRule'] ?? true);
+$impHdUrls = [];
+foreach ((array) ($impHdShell['Urls'] ?? []) as $impHdKey => $impHdRoute) {
+    $impHdUrls[(string) $impHdKey] = UIR . (string) $impHdRoute;
 }
-if (!$impInList) {
-    array_unshift($impScopes, [
-        'token'   => $impToken,
-        'name'    => (string) $impScope['name'],
-        'role'    => $impRole,
-        'enabled' => !empty($impScope['enabled']),
-    ]);
-}
+$impHdContext = is_array($ImpContext ?? null) ? $ImpContext : null;
 
-$impPageFor = static function (array $s) use ($impTab): string {
-    $tok = (string) $s['token'];
-    if (empty($s['enabled'])) {
-        return UIR . 'Imp/access/' . $tok;
-    }
-    $tab = $impTab;
-    if ($tab === 'tags' || (in_array($tab, ['queues', 'access'], true) && ($s['role'] ?? '') !== 'manager')) {
-        $tab = 'library';
-    }
-    $action = $tab === 'library' ? 'index' : $tab;
-    return UIR . 'Imp/' . $action . '/' . $tok;
+// The count markup every badge shares; data-imp-waiting lets ImpShell.setWaiting() find it.
+$impHdCount = static function (int $n, string $waitingKey, string $id = '') use ($impHdH): string {
+    return '<span class="imp-tab-count"' . ($id !== '' ? ' id="' . $impHdH($id) . '"' : '')
+        . ' data-imp-waiting="' . $impHdH($waitingKey) . '"' . ($n > 0 ? '' : ' hidden') . '>'
+        . '<span aria-hidden="true">' . $n . '</span><span class="rp-sr-only">, ' . $n . ' waiting</span></span>';
 };
 
-$impTabs = [
-    ['library', 'Library', 'fa-images',       UIR . 'Imp/index/' . $impToken,  true],
-    ['upload',  'Upload',  'fa-upload',       UIR . 'Imp/upload/' . $impToken, true],
-    ['studio',  'Studio',  'fa-wand-magic-sparkles', UIR . 'Imp/studio/' . $impToken, true],
-    ['queues',  'Queues',  'fa-inbox',        UIR . 'Imp/queues/' . $impToken, $impIsMgr],
-    ['access',  'Access',  'fa-user-shield',  UIR . 'Imp/access/' . $impToken, $impIsMgr],
-    ['tags',    'Tags',    'fa-tags',         UIR . 'Imp/tags',                $impIsAdmin],
-];
-$impCss = static fn (string $rel): string => HTTP_TEMPLATE . $rel . '?v=' . filemtime(DIR_TEMPLATE . $rel);
-?>
-<link rel="stylesheet" href="<?= $impCss('revised-frontend/style/revised.css') ?>">
-<link rel="stylesheet" href="<?= $impCss('default/style/reports.css') ?>">
-<link rel="stylesheet" href="<?= $impCss('revised-frontend/style/imp.css') ?>">
+// The toggle shows the Team count when Team is not the module in view.
+$impHdTeamCount = 0;
+$impHdHasTeam = false;
+foreach ($impHdNav as $impHdRow) {
+    if (($impHdRow['key'] ?? '') === 'team') {
+        $impHdHasTeam = true;
+        $impHdTeamCount = (int) ($impHdRow['count'] ?? 0);
+    }
+}
 
-<div class="rp-root imp-root">
-    <div class="rp-header">
+$impHdShellData = [
+    'uir' => UIR,
+    'csrf' => (string) ($ImpCsrf ?? ''),
+    'scope' => ['token' => $impHdToken, 'name' => $impHdName, 'role' => $impHdRole, 'isAdmin' => $impHdIsAdmin],
+    'module' => ['key' => (string) $impHdModule['key'], 'label' => (string) $impHdModule['label']],
+    'page' => $impHdPage,
+    'help' => ['doc' => $impHdHelpDoc, 'title' => $impHdHelpTitle, 'release' => $impHdHelpRelease],
+    'urls' => (object) $impHdUrls,
+    'context' => null,
+    'waiting' => $impHdWaiting,
+];
+if ($impHdContext !== null) {
+    $impHdCtx = [];
+    foreach ($impHdContext as $impHdKey => $impHdVal) {
+        $impHdKey = (string) $impHdKey;
+        if ($impHdKey === 'BackRoute') {
+            continue;
+        }
+        $impHdCtx[lcfirst($impHdKey)] = $impHdVal;
+    }
+    $impHdCtx['backUrl'] = (string) ($impHdContext['BackRoute'] ?? '') !== '' ? UIR . (string) $impHdContext['BackRoute'] : '';
+    $impHdShellData['context'] = $impHdCtx;
+}
+$impHdJsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE;
+?>
+<link rel="stylesheet" href="<?= $impHdCss('revised-frontend/style/revised.css') ?>">
+<link rel="stylesheet" href="<?= $impHdCss('default/style/reports.css') ?>">
+<link rel="stylesheet" href="<?= $impHdCss('revised-frontend/style/imp.css') ?>">
+<script src="<?= $impHdJs('imp/imp-fonts.js') ?>"></script>
+
+<div class="rp-root imp-root" data-imp-module="<?= $impHdH($impHdModule['key']) ?>">
+    <div class="rp-header imp-header">
         <div class="rp-header-left">
+            <p class="imp-eyebrow">Marketing · <?= $impHdH($impHdName) ?></p>
             <div class="rp-header-icon-title">
-                <i class="fas fa-images rp-header-icon" aria-hidden="true"></i>
-                <h1 class="rp-header-title">Photo Library</h1>
+                <i class="fas <?= $impHdH($impHdModule['icon']) ?> rp-header-icon" aria-hidden="true"></i>
+                <h1 class="rp-header-title"><?= $impHdH($impHdModule['title']) ?></h1>
             </div>
-            <?php if (count($impScopes) > 1): ?>
+            <?php if (count($impHdScopes) > 1): ?>
                 <label class="imp-scope">
-                    <span>Library for</span>
-                    <select class="imp-scope-select" id="imp-scope-select" aria-label="Switch photo library">
-                        <?php foreach ($impScopes as $s): ?>
-                            <option value="<?= $impH($impPageFor($s)) ?>"<?= (string) $s['token'] === $impToken ? ' selected' : '' ?>>
-                                <?= $impH($s['name']) ?><?= empty($s['enabled']) ? ' (turned off)' : '' ?>
-                            </option>
+                    <span>Working for</span>
+                    <select class="imp-scope-select" id="imp-scope-select" aria-label="Switch the group you are working for">
+                        <?php foreach ($impHdScopes as $impHdS): ?>
+                            <?php
+                            $impHdSWait = (int) ($impHdS['waiting'] ?? -1);
+                            $impHdSText = (string) ($impHdS['name'] ?? '')
+                                . ($impHdSWait > 0 ? ' — ' . $impHdSWait . ' waiting' : '')
+                                . (empty($impHdS['enabled']) ? ' (turned off)' : '');
+                            $impHdSCur = !empty($impHdS['current']) || (string) ($impHdS['token'] ?? '') === $impHdToken;
+                            ?>
+                            <option value="<?= $impHdH(UIR . (string) ($impHdS['route'] ?? '')) ?>"<?= $impHdSCur ? ' selected' : '' ?>><?= $impHdH($impHdSText) ?></option>
                         <?php endforeach; ?>
                     </select>
                 </label>
             <?php else: ?>
                 <div class="imp-scope">
-                    <span>Library for</span>
-                    <span class="imp-scope-name"><?= $impH($impScope['name']) ?></span>
+                    <span>Working for</span>
+                    <span class="imp-scope-name"><?= $impHdH($impHdName) ?></span>
                 </div>
             <?php endif; ?>
         </div>
         <div class="rp-header-actions">
+            <?php
+            if (is_array($ImpBrand ?? null) && is_file(__DIR__ . '/Imp_brand_quick.tpl')) {
+                include __DIR__ . '/Imp_brand_quick.tpl';
+            }
+            ?>
             <?= $impHeaderActions ?? '' ?>
             <button type="button" class="rp-btn-ghost imp-header-btn" id="imp-help-btn"
                     aria-haspopup="dialog" aria-expanded="false" aria-controls="imp-help"><i class="fas fa-circle-question" aria-hidden="true"></i>Help</button>
         </div>
     </div>
 
-    <div class="imp-help" id="imp-help" role="dialog" aria-modal="true" aria-labelledby="imp-help-title" hidden>
-        <div class="imp-help-box">
-            <div class="imp-help-head">
-                <h2 id="imp-help-title">How the photo library works</h2>
-                <button type="button" class="imp-help-close" id="imp-help-close" aria-label="Close help"><i class="fas fa-xmark" aria-hidden="true"></i></button>
-            </div>
-            <div class="imp-help-body imp-md" id="imp-help-body" tabindex="-1"></div>
-            <div class="imp-help-foot"><a href="<?= UIR ?>Imp/release" target="_blank" rel="noopener">Read the full Amtgard Media Release <i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i></a></div>
+    <div class="imp-leave" id="imp-leave" role="alertdialog" aria-labelledby="imp-leave-text" hidden>
+        <p id="imp-leave-text"></p>
+        <div class="imp-leave-actions">
+            <button type="button" class="imp-btn imp-btn-secondary" id="imp-leave-stay">Stay</button>
+            <button type="button" class="imp-btn imp-btn-danger" id="imp-leave-go">Leave</button>
         </div>
     </div>
 
-    <nav class="imp-tabs" aria-label="Photo library sections">
-        <?php foreach ($impTabs as [$key, $label, $icon, $href, $show]): ?>
-            <?php if (!$show) {
-                continue;
-            } ?>
-            <a class="imp-tab" href="<?= $impH($href) ?>"<?= $key === $impTab ? ' aria-current="page"' : '' ?>>
-                <i class="fas <?= $icon ?>" aria-hidden="true"></i><?= $label ?>
-                <?php if ($key === 'queues' && $impIsMgr): ?>
-                    <span class="imp-tab-count" id="imp-tab-queues-n"<?= $impWaiting > 0 ? '' : ' hidden' ?>><span aria-hidden="true"><?= $impWaiting ?></span><span class="rp-sr-only">, <?= $impWaiting ?> waiting</span></span>
-                <?php endif; ?>
-            </a>
-        <?php endforeach; ?>
-    </nav>
-
-    <div class="rp-context imp-rule">
-        <i class="fas fa-triangle-exclamation rp-context-icon" aria-hidden="true"></i>
-        <strong>Photos may never show anyone under 18.</strong>
+    <div class="imp-help" id="imp-help" role="dialog" aria-modal="true" aria-labelledby="imp-help-title" hidden>
+        <div class="imp-help-box">
+            <div class="imp-help-head">
+                <h2 id="imp-help-title"><?= $impHdH($impHdHelpTitle) ?></h2>
+                <button type="button" class="imp-help-close" id="imp-help-close" aria-label="Close help"><i class="fas fa-xmark" aria-hidden="true"></i></button>
+            </div>
+            <div class="imp-help-body imp-md" id="imp-help-body" tabindex="-1"></div>
+            <div class="imp-help-foot">
+                <a id="imp-help-release" href="<?= UIR ?>Imp/release" target="_blank" rel="noopener"<?= $impHdHelpRelease ? '' : ' hidden' ?>>Read the full Amtgard Media Release <i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i></a>
+                <button type="button" class="imp-btn imp-btn-link" id="imp-help-overview" hidden>How Marketing works: roles, scopes, turning it on</button>
+            </div>
+        </div>
     </div>
 
-    <script>
-    // Help: docs/imp-guide.md from ImpAjax/help, fetched once per page.
-    (function () {
-        var btn = document.getElementById('imp-help-btn');
-        var box = document.getElementById('imp-help');
-        var body = document.getElementById('imp-help-body');
-        var close = document.getElementById('imp-help-close');
-        if (!btn || !box || !body || !close) return;
-        var loaded = false;
-        function msg(text, isError) {
-            body.innerHTML = '';
-            var p = document.createElement('p');
-            p.className = isError ? 'imp-msg imp-msg-error' : 'imp-muted';
-            if (isError) p.setAttribute('role', 'alert');
-            p.textContent = text;
-            body.appendChild(p);
-        }
-        function load() {
-            var C = window.ImpConfig || {};
-            msg('Loading the guide\u2026', false);
-            fetch((C.uir || '') + 'ImpAjax/help', {
-                method: 'POST',
-                credentials: 'same-origin',
-                headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRF-Token': C.csrf || '' },
-                body: 'Doc=imp'
-            }).then(function (r) { return r.json(); }).then(function (d) {
-                if (d && d.status === 0) { body.innerHTML = d.html; loaded = true; body.scrollTop = 0; return; }
-                msg(d && d.status === 5 ? 'You\u2019ve been signed out \u2014 reload the page to sign in again.'
-                    : ((d && d.error) || 'Couldn\u2019t load the guide. Try again.'), true);
-            }, function () {
-                msg('Couldn\u2019t load the guide. Check your connection and try again.', true);
-            });
-        }
-        function open() {
-            box.hidden = false;
-            document.documentElement.style.overflow = 'hidden'; // clamp <html>, never body (house rule)
-            btn.setAttribute('aria-expanded', 'true');
-            if (!loaded) load();
-            close.focus();
-        }
-        function shut() {
-            box.hidden = true;
-            document.documentElement.style.overflow = '';
-            btn.setAttribute('aria-expanded', 'false');
-            btn.focus();
-        }
-        btn.addEventListener('click', open);
-        close.addEventListener('click', shut);
-        box.addEventListener('click', function (e) { if (e.target === box) shut(); });
-        box.addEventListener('keydown', function (e) {
-            if (e.key === 'Escape') { e.preventDefault(); shut(); return; }
-            if (e.key !== 'Tab') return;
-            // Keep Tab inside the sheet.
-            var f = box.querySelectorAll('button, a[href], [tabindex="-1"]');
-            var first = f[0], last = f[f.length - 1];
-            if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-            else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-        });
-    })();
-    </script>
+    <nav class="imp-suite-nav" id="imp-suite-nav" aria-label="Marketing sections">
+        <button type="button" class="imp-suite-toggle" id="imp-suite-toggle" aria-expanded="false" aria-controls="imp-suite-list">
+            <i class="fas <?= $impHdH($impHdModule['icon']) ?>" aria-hidden="true"></i>
+            <span class="imp-suite-toggle-label"><?= $impHdH($impHdModule['label']) ?></span>
+            <?php if ($impHdHasTeam && $impHdModule['key'] !== 'team'): ?>
+                <?= $impHdCount($impHdTeamCount, 'team') ?>
+            <?php endif; ?>
+            <i class="fas fa-chevron-down imp-suite-toggle-caret" aria-hidden="true"></i>
+        </button>
+        <ul class="imp-suite-list" id="imp-suite-list">
+            <?php foreach ($impHdNav as $impHdRow): ?>
+                <?php
+                $impHdKey = (string) ($impHdRow['key'] ?? '');
+                $impHdN = (int) ($impHdRow['count'] ?? 0);
+                ?>
+                <li><a class="imp-suite-link" data-imp-guard href="<?= $impHdH(UIR . (string) ($impHdRow['route'] ?? '')) ?>"<?= !empty($impHdRow['current']) ? ' aria-current="page"' : '' ?>>
+                    <i class="fas <?= $impHdH($impHdRow['icon'] ?? '') ?>" aria-hidden="true"></i><span class="imp-suite-label"><?= $impHdH($impHdRow['label'] ?? '') ?></span>
+                    <?php if ($impHdN > 0 || $impHdKey === 'team'): ?>
+                        <?= $impHdCount($impHdN, $impHdKey) ?>
+                    <?php endif; ?>
+                </a></li>
+            <?php endforeach; ?>
+        </ul>
+    </nav>
 
-    <?php if (count($impScopes) > 1): ?>
-        <script>
-        (function () {
-            var sel = document.getElementById('imp-scope-select');
-            if (sel) sel.addEventListener('change', function () { window.location.href = sel.value; });
-        })();
-        </script>
+    <?php if ($impHdSubnav !== []): ?>
+        <nav class="imp-subnav" aria-label="<?= $impHdH($impHdModule['label']) ?> pages">
+            <?php foreach ($impHdSubnav as $impHdRow): ?>
+                <?php
+                $impHdKey = (string) ($impHdRow['key'] ?? '');
+                $impHdN = (int) ($impHdRow['count'] ?? 0);
+                ?>
+                <a class="imp-sub-link" data-imp-guard data-imp-page="<?= $impHdH($impHdKey) ?>" href="<?= $impHdH(UIR . (string) ($impHdRow['route'] ?? '')) ?>"<?= !empty($impHdRow['current']) ? ' aria-current="page"' : '' ?>>
+                    <i class="fas <?= $impHdH($impHdRow['icon'] ?? '') ?>" aria-hidden="true"></i><span class="imp-sub-label"><?= $impHdH($impHdRow['label'] ?? '') ?></span>
+                    <?php if ($impHdModule['key'] === 'team' && $impHdKey === 'approvals'): ?>
+                        <?= $impHdCount($impHdN, 'team', 'imp-tab-queues-n') ?>
+                    <?php elseif ($impHdN > 0): ?>
+                        <?= $impHdCount($impHdN, (string) $impHdModule['key']) ?>
+                    <?php endif; ?>
+                </a>
+            <?php endforeach; ?>
+        </nav>
     <?php endif; ?>
+
+    <?php if ($impHdContext !== null): ?>
+        <div class="imp-chip imp-context-chip" id="imp-context" role="note">
+            <i class="fas fa-link" aria-hidden="true"></i>
+            <span class="imp-context-text"><?= $impHdH($impHdContext['Verb'] ?? '') ?>: <strong><?= $impHdH($impHdContext['Label'] ?? '') ?></strong></span>
+            <?php if ((string) ($impHdContext['BackRoute'] ?? '') !== ''): ?>
+                <a class="imp-chip-back" data-imp-guard href="<?= $impHdH(UIR . (string) $impHdContext['BackRoute']) ?>"><?= $impHdH($impHdContext['BackLabel'] ?? '') ?></a>
+            <?php endif; ?>
+        </div>
+    <?php endif; ?>
+
+    <?php if ($impHdShowRule): ?>
+        <div class="rp-context imp-rule">
+            <i class="fas fa-triangle-exclamation rp-context-icon" aria-hidden="true"></i>
+            <strong>Photos may never show anyone under 18.</strong>
+        </div>
+    <?php endif; ?>
+
+    <script type="application/json" id="imp-shell-data"><?= json_encode($impHdShellData, $impHdJsonFlags) ?></script>
+    <script src="<?= $impHdJs('imp/imp-shell-core.js') ?>"></script>
+    <script src="<?= $impHdJs('imp/imp-shell.js') ?>"></script>
