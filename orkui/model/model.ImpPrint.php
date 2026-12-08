@@ -1,0 +1,134 @@
+<?php
+
+/**
+ * Model_ImpPrint — thin snake_case facade over ImpPrint (fill from events
+ * and park days), ImpPrintQr (QR codes) and ImpDesign (saved designs). No
+ * domain logic: every method delegates after setting the acting user from
+ * the session.
+ *
+ * Closed (Global Constraints, "Module models are closed"): Model::__call
+ * would forward any unknown method to a fresh, actor-less ImpPrint, so it is
+ * overridden to throw. The suite hooks (suiteRecent, suiteParkRows,
+ * suiteParkTransferred) are the shell's, not this model's.
+ *
+ * Photo reads, the scope gate and CSRF stay on Model_Imp.
+ */
+class Model_ImpPrint extends Model
+{
+    public function __call($m, $a)
+    {
+        throw new BadMethodCallException($m);
+    }
+
+    // -----------------------------------------------------------------------
+    // Fill: events and park days
+    // -----------------------------------------------------------------------
+
+    /** ['Status', 'Error', 'Events'] — upcoming events for the picker. */
+    public function print_events(int $k, int $p): array
+    {
+        return $this->prints()->events($k, $p);
+    }
+
+    /** ['Status', 'Error', 'Event'] — one event's facts for a flyer. */
+    public function print_event(int $k, int $p, int $eventId, int $detailId = 0): array
+    {
+        return $this->prints()->event($k, $p, $eventId, $detailId);
+    }
+
+    /** ['Status', 'Error', 'Park'] — a park's facts and park days (park scopes only). */
+    public function print_park(int $k, int $p): array
+    {
+        return $this->prints()->park($k, $p);
+    }
+
+    // -----------------------------------------------------------------------
+    // QR
+    // -----------------------------------------------------------------------
+
+    /** ['Status', 'Error', 'Qr'] — the code for one target in [k,p]. */
+    public function print_qr(int $k, int $p, array $target): array
+    {
+        return $this->qrs()->build($k, $p, $target);
+    }
+
+    /** @return array{PublicHost:string, IsTestServer:bool} */
+    public function print_qr_env(): array
+    {
+        return [
+            'PublicHost' => (string) parse_url(ImpPrintQr::publicBase(), PHP_URL_HOST),
+            'IsTestServer' => ImpPrintQr::isTestServer(),
+        ];
+    }
+
+    // -----------------------------------------------------------------------
+    // Saved designs
+    // -----------------------------------------------------------------------
+
+    /** $in: DesignId, Name, Doc, Rev, TemplateSourceId. A stale Rev answers Status 1, Conflict true, Rev. */
+    public function design_save(int $k, int $p, array $in): array
+    {
+        return $this->designs()->save($k, $p, $in);
+    }
+
+    public function design_get(int $designId, int $k, int $p): array
+    {
+        return $this->designs()->get($designId, $k, $p);
+    }
+
+    public function design_list(int $k, int $p): array
+    {
+        return $this->designs()->listFor($k, $p);
+    }
+
+    public function design_rename(int $designId, string $name): array
+    {
+        return $this->designs()->rename($designId, $name);
+    }
+
+    public function design_delete(int $designId): array
+    {
+        return $this->designs()->delete($designId);
+    }
+
+    public function design_duplicate(int $designId, int $k, int $p): array
+    {
+        return $this->designs()->duplicate($designId, $k, $p);
+    }
+
+    /** A design as another module shows it (with its current Rev), or null. */
+    public function design_summary(int $designId, int $k, int $p): ?array
+    {
+        return $this->designs()->summary($designId, $k, $p);
+    }
+
+    // -----------------------------------------------------------------------
+    // The lib singletons, handed the session user as actor before use
+    // -----------------------------------------------------------------------
+
+    private function uid(): int
+    {
+        return isset($this->session->user_id) ? (int) $this->session->user_id : 0;
+    }
+
+    private function prints(): ImpPrint
+    {
+        $o = Ork3::$Lib->impprint;
+        $o->setActor($this->uid());
+        return $o;
+    }
+
+    private function qrs(): ImpPrintQr
+    {
+        $o = Ork3::$Lib->impprintqr;
+        $o->setActor($this->uid());
+        return $o;
+    }
+
+    private function designs(): ImpDesign
+    {
+        $o = Ork3::$Lib->impdesign;
+        $o->setActor($this->uid());
+        return $o;
+    }
+}
