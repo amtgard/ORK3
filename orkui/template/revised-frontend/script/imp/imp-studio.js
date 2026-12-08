@@ -142,9 +142,12 @@
         lastLayout: null,      // the last frameLayout result drawn in the preview
         badgeUrl: '',          // the mark file the badge was loaded from
         brandTouched: { fill: false, font: false, mark: false },   // brand values the user changed; Reset all clears
-        eventId: +C.eventId > 0 ? +C.eventId : 0,   // the event the post was made for (&event=, or Make a post for…)
         doc: newDoc()
     };
+    // The event the post was made for (&event=, or Make a post for…) is part of
+    // the doc, like the date and place it fills: Reset all clears it, undo and
+    // redo carry it.
+    S.doc.eventId = +C.eventId > 0 ? +C.eventId : 0;
     // What the studio opens on: the brand's fill, title font and mark, or
     // (no brand object) navy, Open Sans and C.badge, exactly as before.
     function brandStart() {
@@ -172,7 +175,8 @@
             title: '',
             titleTouched: false,
             fields: { subtitle: '', place: '', date: '', rank: '', award: '' },
-            alt: ''                // the alt text as edited; '' = written from the post
+            alt: '',               // the alt text as edited; '' = written from the post
+            eventId: 0             // the event "Make a flyer from this" carries; 0 = none
         };
     }
 
@@ -2192,7 +2196,7 @@
     // date on its tile, so its title is the name alone; other titled layouts
     // keep "Name · Mon D". A layout without a title switches to the Event card.
     function applyEvent(ev) {
-        S.eventId = +ev.id > 0 ? +ev.id : 0;   // the event "Make a flyer from this" carries
+        S.doc.eventId = +ev.id > 0 ? +ev.id : 0;
         S.doc.fields.date = ev.date || '';
         S.doc.fields.place = String(ev.place || '');
         if (!hasTitle(curLayout())) setLayout('event_card');
@@ -2525,6 +2529,7 @@
         S.busy[why] = Math.max(0, (S.busy[why] || 0) + (on ? 1 : -1));
         els.busy.hidden = !(isBusy('photo') || isBusy('font'));
         var ex = exporting();
+        if (els.makeFlyer) els.makeFlyer.disabled = isBusy() || !S.photo;   // no spinner: it doesn't export
         [els.dl, els.dlAll, els.share].forEach(function (b) {
             if (!b) return;
             b.disabled = isBusy() || !S.photo;
@@ -2845,6 +2850,10 @@
                     // Share now takes Share's place (the phone row has room for one).
                     els.shareNow.hidden = false;
                     els.share.hidden = true;
+                    // On phones it sits in the More list: open it (a tap
+                    // elsewhere may have closed it during the render), or the
+                    // button would be focused unseen.
+                    if (moreShowing()) setMore(true, false);
                     els.shareNow.focus({ preventScroll: true });
                 }
             });
@@ -3023,6 +3032,9 @@
     // At 600px and under the row is Download and More; More opens the list
     // that holds the rest. Above 600px the list's items sit in the row (CSS
     // display: contents) and More is hidden, so its state does not matter.
+    function moreShowing() {
+        return !!els.more && !!els.moreList && window.getComputedStyle(els.more).display !== 'none';
+    }
     function setMore(open, focusBack) {
         if (!els.more || !els.moreList) return;
         els.more.setAttribute('aria-expanded', open ? 'true' : 'false');
@@ -3040,8 +3052,10 @@
             if (ev.key === 'Escape' && els.more.getAttribute('aria-expanded') === 'true') { ev.stopPropagation(); setMore(false, false); }
         });
         // A choice from the list closes it; so does a tap anywhere else.
+        // Share stays open: Share now appears in its place once the file is made.
         els.moreList.addEventListener('click', function (ev) {
-            if (ev.target.closest('button')) setMore(false, false);
+            var b = ev.target.closest('button');
+            if (b && b !== els.share) setMore(false, false);
         });
         document.addEventListener('click', function (ev) {
             if (els.more.getAttribute('aria-expanded') !== 'true') return;
@@ -3081,7 +3095,7 @@
             photoId: +S.photo.PhotoId,
             focus: cropFocus(),
             title: String(d.title || ''),
-            eventId: S.eventId,
+            eventId: +S.doc.eventId || 0,
             date: /^\d{4}-\d{2}-\d{2}$/.test(String(d.fields.date || '')) ? d.fields.date : '',
             place: String(d.fields.place || ''),
             font: d.font,
@@ -3097,11 +3111,18 @@
         els.makeFlyer.hidden = false;
         els.makeFlyer.addEventListener('click', function () {
             if (!S.photo || isBusy()) return;
-            var url = printUrl({ photo: +S.photo.PhotoId, event: S.eventId || '', from: 'studio' });
+            var url = printUrl({ photo: +S.photo.PhotoId, event: +S.doc.eventId || '', from: 'studio' });
             if (!url) return;
-            // Without storage Print Studio still opens on the same photo and event.
-            Handoff.write(session(), studioHandoff(), Date.now());
-            Shell.go(url);
+            // The post as it is now; written only once leaving is settled, so a
+            // Stay in the leave bar leaves nothing behind in storage. Without
+            // storage Print Studio still opens on the same photo and event.
+            var h = studioHandoff();
+            var asked = typeof Shell.confirmLeave === 'function' ? Shell.confirmLeave() : Promise.resolve(true);
+            asked.then(function (ok) {
+                if (!ok) return;
+                Handoff.write(session(), h, Date.now());
+                Shell.go(url);   // Leave was chosen (or nothing to lose): goes without asking again
+            });
         });
     }
     // Print Studio's handoff, read once at start. Applied before the photo
@@ -3147,7 +3168,7 @@
             C.photo.FocalX = clamp(+hfo.fx, 0, 1);
             C.photo.FocalY = clamp(+hfo.fy, 0, 1);
         }
-        if (+h.eventId > 0 && !S.eventId) S.eventId = +h.eventId;
+        if (+h.eventId > 0 && !(+d.eventId > 0)) d.eventId = +h.eventId;
         syncLayoutControls();
         say('Started from your Print Studio flyer.');
     }
