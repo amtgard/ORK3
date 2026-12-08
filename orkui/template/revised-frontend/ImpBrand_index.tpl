@@ -83,7 +83,7 @@ $bpSections = [
 ?>
 <?php if (!is_array($ImpBrand ?? null) && $bpBrand !== null): ?>
 <link rel="stylesheet" href="<?= $bpH($bpCss('revised-frontend/style/imp-brand.css')) ?>">
-<script>window.ImpBrand = <?= json_encode($bpBrand, $bpFlags) ?>;</script>
+<script>window.ImpBrand = <?= (json_encode($bpBrand, $bpFlags) ?: 'null') ?>;</script>
 <script src="<?= $bpH($bpJs('imp/imp-brand-core.js')) ?>"></script>
 <script src="<?= $bpH($bpJs('imp/imp-brand-ui.js')) ?>"></script>
 <?php endif; ?>
@@ -130,7 +130,7 @@ $bpSections = [
     </div>
 </div><?php /* .imp-root, opened in Imp_header.tpl */ ?>
 
-<script>window.ImpBrandPage = <?= json_encode($bpConfig, $bpFlags) ?>;</script>
+<script>window.ImpBrandPage = <?= (json_encode($bpConfig, $bpFlags) ?: 'null') ?>;</script>
 <script src="<?= $bpH($bpJs('revised.js')) ?>"></script>
 <script src="<?= $bpH($bpJs('imp/imp-core.js')) ?>"></script>
 <script src="<?= $bpH($bpJs('imp/imp-api.js')) ?>"></script>
