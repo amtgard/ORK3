@@ -13,7 +13,7 @@ use PHPUnit\Framework\TestCase;
  */
 final class ImpSuiteHubTest extends TestCase
 {
-    use ImpOrgFixture;
+    use ImpBrandFixture;
 
     private int $K = 0;
 
@@ -86,7 +86,7 @@ final class ImpSuiteHubTest extends TestCase
         foreach ($this->tmp as $f) {
             @unlink($f);
         }
-        $this->impCleanup();
+        $this->impBrandCleanup();
         $this->tearDownFixture();
     }
 
@@ -259,7 +259,7 @@ final class ImpSuiteHubTest extends TestCase
     // hub(): shape, refusals
     // -----------------------------------------------------------------------
 
-    public function testHubCarriesEveryKeyWithTheSecondWaveKeysEmpty(): void
+    public function testHubCarriesEveryKey(): void
     {
         $h = $this->suiteAs($this->memberY)->hub($this->K, $this->Y);
         $this->assertSame(0, $h['Status'], (string) $h['Error']);
@@ -269,12 +269,13 @@ final class ImpSuiteHubTest extends TestCase
         }
         $this->assertSame(date('Y-m-d'), $h['Today']);
         $this->assertSame('member', $h['Role']);
+        // Nothing shipped: no Planner, Brand or providers, so those blocks are empty.
         $this->assertSame([], $h['Unplanned']);
         $this->assertNull($h['Brand']);
-        $this->assertNull($h['Checklist']);
         $this->assertNull($h['TeamReview']);
         $this->assertNull($h['FromAbove']);
         $this->assertSame([], $h['Recent']);
+        $this->assertSame(['photos'], array_column($h['Checklist']['Steps'], 'Key'));
         $this->assertSame('manager', $this->suiteAs($this->yOfficer)->hub($this->K, $this->Y)['Role']);
     }
 
@@ -662,5 +663,360 @@ final class ImpSuiteHubTest extends TestCase
         $this->assertArrayHasKey('StatusLabel', $r);
         $this->assertSame([], $planner->calls);
         $this->assertSame(1, $this->suiteAs($this->memberY)->markPosted($this->K, $this->Y, 0)['Status']);
+    }
+
+    // -----------------------------------------------------------------------
+    // hub(): second-wave blocks
+    // -----------------------------------------------------------------------
+
+    private function onePalette(): array
+    {
+        return [['key' => 'c1', 'name' => 'Hub Purple', 'hex' => '#5e2d79', 'role' => 'primary']];
+    }
+
+    /**
+     * A fake Planner for the second-wave blocks. $planned: event ids it
+     * reports planned; $shared: suiteSharedDown rows; $recent: suiteRecent
+     * rows; $throw: method names that throw.
+     */
+    private function fakeWavePlanner(array $planned = [], array $shared = [], array $recent = [], array $throw = []): object
+    {
+        return new class ($planned, $shared, $recent, $throw) {
+            public array $calls = [];
+
+            public function __construct(private array $planned, private array $shared, private array $recent, private array $throw)
+            {
+            }
+
+            public function setActor(int $u): void
+            {
+            }
+
+            private function maybeThrow(string $m): void
+            {
+                if (in_array($m, $this->throw, true)) {
+                    throw new RuntimeException($m . ' down');
+                }
+            }
+
+            public function suitePlannedEventIds(int $k, int $p, array $eventIds): array
+            {
+                $this->maybeThrow('suitePlannedEventIds');
+                $this->calls[] = ['suitePlannedEventIds', $k, $p, $eventIds];
+                return array_values(array_intersect($eventIds, $this->planned));
+            }
+
+            public function suiteSharedDown(int $k, int $p, string $from, string $to, int $limit): array
+            {
+                $this->maybeThrow('suiteSharedDown');
+                $this->calls[] = ['suiteSharedDown', $k, $p, $from, $to, $limit];
+                return $this->shared;
+            }
+
+            public function suiteRecent(int $k, int $p, int $limit): array
+            {
+                $this->maybeThrow('suiteRecent');
+                $this->calls[] = ['suiteRecent', $k, $p, $limit];
+                return $this->recent;
+            }
+        };
+    }
+
+    private function fakeRecent(array $rows, bool $throws = false): object
+    {
+        return new class ($rows, $throws) {
+            public function __construct(private array $rows, private bool $throws)
+            {
+            }
+
+            public function setActor(int $u): void
+            {
+            }
+
+            public function suiteRecent(int $k, int $p, int $limit): array
+            {
+                if ($this->throws) {
+                    throw new RuntimeException('recent down');
+                }
+                return $this->rows;
+            }
+        };
+    }
+
+    public function testBrandCardIsSetupForManagersUntilTheScopeSavesSomething(): void
+    {
+        $this->providers(['brand' => new ImpBrand()]);
+        $setup = $this->suiteAs($this->yOfficer)->hub($this->K, $this->Y)['Brand'];
+        $this->assertSame('setup', $setup['State']);
+        $this->assertSame('ImpBrand/index/p' . $this->Y, $setup['Route']);
+        $this->assertNull($this->suiteAs($this->memberY)->hub($this->K, $this->Y)['Brand']);
+
+        // The kingdom's own palette is not the park's: the park still has nothing saved.
+        $this->brandSet($this->K, 0, ['palette_json' => [['key' => 'c1', 'name' => 'Kingdom Red', 'hex' => '#aa0000', 'role' => 'primary']]]);
+        $this->providers(['brand' => new ImpBrand()]);
+        $this->assertSame('setup', $this->suiteAs($this->yOfficer)->hub($this->K, $this->Y)['Brand']['State']);
+
+        $this->brandSet($this->K, $this->Y, ['palette_json' => $this->onePalette(), 'title_font' => 'cinzel']);
+        $this->providers(['brand' => new ImpBrand()]);   // ImpBrand memoises per instance; a request is one instance
+        $b = $this->suiteAs($this->memberY)->hub($this->K, $this->Y)['Brand'];
+        $this->assertSame('ready', $b['State']);
+        $this->assertMatchesRegularExpression('/^#[0-9a-f]{6}$/i', $b['Swatches'][0]['Hex']);
+        $this->assertSame(['Hex' => '#5e2d79', 'Name' => 'Hub Purple'], $b['Swatches'][0]);
+        $this->assertSame('Cinzel', $b['Fonts']['Title']);
+        $this->assertSame('Open Sans', $b['Fonts']['Body']);
+        $this->assertSame('ImpBrand/index/p' . $this->Y, $b['Route']);
+        $this->assertTrue($b['Logo'] === null || (is_string($b['Logo']['Url']) && $b['Logo']['Url'] !== ''));
+
+        // Brand not shipped: no card for anyone.
+        $this->providers([]);
+        $this->assertNull($this->suiteAs($this->yOfficer)->hub($this->K, $this->Y)['Brand']);
+    }
+
+    public function testBrandCardSwatchesStopAtSixAndSkipBadHex(): void
+    {
+        $palette = [];
+        for ($i = 1; $i <= 8; $i++) {
+            $palette[] = ['key' => 'c' . $i, 'name' => 'C' . $i, 'hex' => sprintf('#%02x0000', $i * 20), 'role' => $i === 1 ? 'primary' : 'accent'];
+        }
+        $brand = new class ($palette) {
+            public const SUITE_PAGES = ['main' => ['label' => 'Brand', 'icon' => 'fa-palette', 'route' => 'ImpBrand/index']];
+
+            public function __construct(private array $palette)
+            {
+            }
+
+            public function setActor(int $u): void
+            {
+            }
+
+            public function resolve(int $k, int $p, string $aud): array
+            {
+                $pal = array_map(static fn ($c) => $c + ['from' => 'p' . $p], $this->palette);
+                $pal[1]['hex'] = 'red';
+                return ['Status' => 0, 'Error' => '', 'Brand' => [
+                    'own' => ['any' => true],
+                    'palette' => $pal,
+                    'fonts' => ['title' => ['label' => 'Cinzel', 'from' => 'default'], 'body' => ['label' => 'Open Sans', 'from' => 'default']],
+                    'marks' => [['name' => 'Our shield', 'linked' => false, 'from' => 'p' . $p,
+                                 'versions' => ['full' => ['url' => '/orkui/index.php?Route=ImpBrand/file/9.display']]]],
+                ]];
+            }
+        };
+        $this->providers(['brand' => $brand]);
+        $b = $this->suiteAs($this->memberY)->hub($this->K, $this->Y)['Brand'];
+        $this->assertCount(6, $b['Swatches']);
+        $this->assertNotContains('red', array_column($b['Swatches'], 'Hex'));
+        $this->assertSame(['Url' => '/orkui/index.php?Route=ImpBrand/file/9.display', 'Name' => 'Our shield'], $b['Logo']);
+    }
+
+    public function testChecklistStepsPerRoleAndDismissalIsPerPerson(): void
+    {
+        // Members never see team or brand; photos counts the scope's active photos.
+        $this->providers(['brand' => new ImpBrand()]);
+        $c = $this->suiteAs($this->memberY)->hub($this->K, $this->Y)['Checklist'];
+        $this->assertSame(['photos'], array_column($c['Steps'], 'Key'));
+        $this->assertSame('0 of 10', $c['Steps'][0]['Detail']);
+        $this->assertSame('Upload your first 10 photos', $c['Steps'][0]['Label']);
+        $this->assertSame('Imp/upload/p' . $this->Y, $c['Steps'][0]['Route']);
+        for ($i = 0; $i < 4; $i++) {
+            $this->photoAt($this->K, $this->Y, $this->memberY);
+        }
+        $hidden = $this->photoAt($this->K, $this->Y, $this->memberY);
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "imp_photo SET status = 'hidden' WHERE imp_photo_id = " . $hidden);
+        $this->assertSame('4 of 10', $this->suiteAs($this->memberY)->hub($this->K, $this->Y)['Checklist']['Steps'][0]['Detail']);
+
+        // A manager sees team (done: Y has a member), brand (not yet) and photos.
+        $m = $this->suiteAs($this->yOfficer)->hub($this->K, $this->Y)['Checklist'];
+        $this->assertSame(['team', 'brand', 'photos'], array_column($m['Steps'], 'Key'));
+        $this->assertSame(['Add your social media volunteer', 'Set your colors and logo', 'Upload your first 10 photos'], array_column($m['Steps'], 'Label'));
+        $this->assertSame([true, false, false], array_column($m['Steps'], 'Done'));
+        $this->assertSame('Imp/access/p' . $this->Y, $m['Steps'][0]['Route']);
+        $this->assertSame('ImpBrand/index/p' . $this->Y, $m['Steps'][1]['Route']);
+        $this->assertSame([1, 3], [$m['DoneCount'], $m['Total']]);
+
+        $this->brandSet($this->K, $this->Y, ['palette_json' => $this->onePalette()]);
+        $this->providers(['brand' => new ImpBrand()]);
+        $this->assertTrue($this->suiteAs($this->yOfficer)->hub($this->K, $this->Y)['Checklist']['Steps'][1]['Done']);
+
+        // Without Brand shipped there is no brand step.
+        $this->providers([]);
+        $this->assertSame(['team', 'photos'], array_column($this->suiteAs($this->yOfficer)->hub($this->K, $this->Y)['Checklist']['Steps'], 'Key'));
+
+        // A scope with no members: team is not done.
+        $z = $this->park($this->K, 'impHubZ');
+        $zOfficer = $this->player('impHubZO', $z, $this->K);
+        $this->officer($zOfficer, AUTH_PARK, $z, AUTH_CREATE);
+        $this->assertFalse($this->suiteAs($zOfficer)->hub($this->K, $z)['Checklist']['Steps'][0]['Done']);
+
+        // Dismissal hides it for that person only.
+        $this->assertSame(0, $this->suiteAs($this->memberY)->dismiss($this->K, $this->Y, 'checklist')['Status']);
+        $this->assertNull($this->suiteAs($this->memberY)->hub($this->K, $this->Y)['Checklist']);
+        $this->assertIsArray($this->suiteAs($this->yOfficer)->hub($this->K, $this->Y)['Checklist']);
+    }
+
+    public function testChecklistIsNullWhenEveryVisibleStepIsDone(): void
+    {
+        for ($i = 0; $i < ImpSuite::CHECKLIST_PHOTOS; $i++) {
+            $this->photoAt($this->K, $this->Y, $this->memberY);
+        }
+        $this->assertNull($this->suiteAs($this->memberY)->hub($this->K, $this->Y)['Checklist']);
+        // The manager's team step is done too (Y has a member), and Brand is not shipped.
+        $this->assertNull($this->suiteAs($this->yOfficer)->hub($this->K, $this->Y)['Checklist']);
+    }
+
+    public function testChecklistPlanStepFollowsTheFirstUpcomingEvent(): void
+    {
+        $soon = $this->eventAt($this->K, $this->Y, 'T71 Hub soon ' . $this->marker, 3);
+        $this->eventAt($this->K, $this->Y, 'T71 Hub later ' . $this->marker, 9);
+        $this->providers(['planner' => $this->fakeWavePlanner()]);
+        $steps = array_column($this->suiteAs($this->memberY)->hub($this->K, $this->Y)['Checklist']['Steps'], null, 'Key');
+        $this->assertSame(['photos', 'plan'], array_keys($steps));
+        $this->assertSame("Plan your next event's posts", $steps['plan']['Label']);
+        $this->assertFalse($steps['plan']['Done']);
+        $this->assertSame('Imp/planner/p' . $this->Y . '&event=' . $soon, $steps['plan']['Route']);
+
+        $this->providers(['planner' => $this->fakeWavePlanner([$soon])]);
+        $steps = array_column($this->suiteAs($this->memberY)->hub($this->K, $this->Y)['Checklist']['Steps'], null, 'Key');
+        $this->assertTrue($steps['plan']['Done']);
+
+        // No upcoming event at the scope: no plan step.
+        $z = $this->park($this->K, 'impHubZ2');
+        $zOfficer = $this->player('impHubZ2O', $z, $this->K);
+        $this->officer($zOfficer, AUTH_PARK, $z, AUTH_CREATE);
+        $this->assertNotContains('plan', array_column($this->suiteAs($zOfficer)->hub($this->K, $z)['Checklist']['Steps'], 'Key'));
+    }
+
+    public function testUnplannedIsTheThirtyDayEventsMinusPlannedOnes(): void
+    {
+        $a = $this->eventAt($this->K, $this->Y, 'T71 Hub a ' . $this->marker, 2);
+        $b = $this->eventAt($this->K, $this->Y, 'T71 Hub b ' . $this->marker, 10);
+        $this->eventAt($this->K, $this->Y, 'T71 Hub far ' . $this->marker, ImpSuite::GAP_DAYS + 5);
+
+        // Without the Planner: nothing.
+        $this->assertSame([], $this->suiteAs($this->memberY)->hub($this->K, $this->Y)['Unplanned']);
+
+        $planner = $this->fakeWavePlanner([$b]);
+        $this->providers(['planner' => $planner]);
+        $u = $this->suiteAs($this->memberY)->hub($this->K, $this->Y)['Unplanned'];
+        $this->assertSame([$a], array_column($u, 'EventId'));
+        $this->assertSame('T71 Hub a ' . $this->marker, $u[0]['Name']);
+        $this->assertSame(date('Y-m-d', strtotime('+2 days')), $u[0]['Date']);
+        $this->assertSame(ImpSuite::dayLabel($u[0]['Date']), $u[0]['DayLabel']);
+        $this->assertStringStartsWith('T11SHARE impHubY', $u[0]['Place']);
+        $this->assertSame('Imp/planner/p' . $this->Y . '&event=' . $a, $u[0]['Route']);
+        $asked = array_values(array_filter($planner->calls, static fn ($c) => $c[0] === 'suitePlannedEventIds'));
+        $this->assertCount(1, $asked, 'one question serves Unplanned and the checklist');
+        $this->assertContains($b, $asked[0][3]);
+
+        // A Planner without the method lists nothing ("all planned").
+        $this->providers(['planner' => $this->bare()]);
+        $this->assertSame([], $this->suiteAs($this->memberY)->hub($this->K, $this->Y)['Unplanned']);
+    }
+
+    public function testTeamReviewIsForManagersAndOnlyWhenDue(): void
+    {
+        $this->assertNull($this->suiteAs($this->yOfficer)->hub($this->K, $this->Y)['TeamReview'], 'not due');
+        // A member granted by someone who does not manage Y: officers changed.
+        $stale = $this->player('impHubSt', $this->Y, $this->K);
+        $this->pdo->prepare('INSERT INTO ' . DB_PREFIX . "imp_member (kingdom_id, park_id, mundane_id, role, granted_by, granted_at)
+                             VALUES (?, ?, ?, 'member', ?, NOW())")->execute([$this->K, $this->Y, $stale, $this->stranger]);
+        $t = $this->suiteAs($this->yOfficer)->hub($this->K, $this->Y)['TeamReview'];
+        $this->assertIsArray($t);
+        $this->assertArrayNotHasKey('Status', $t);
+        $this->assertTrue($t['Due']);
+        $this->assertSame('officers_changed', $t['Reason']);
+        $this->assertSame([$stale], array_column($t['Stale'], 'mundane_id'));
+        $this->assertSame('Imp/access/p' . $this->Y . '&review=1', $t['Route']);
+        $this->assertNull($this->suiteAs($this->memberY)->hub($this->K, $this->Y)['TeamReview'], 'never for members');
+
+        $this->assertSame(0, $this->suiteAs($this->yOfficer)->teamReviewed($this->K, $this->Y)['Status']);
+        $this->assertNull($this->suiteAs($this->yOfficer)->hub($this->K, $this->Y)['TeamReview']);
+    }
+
+    public function testFromAboveMapsSharedDownRowsWithAHeading(): void
+    {
+        $today = date('Y-m-d');
+        $d2 = date('Y-m-d', strtotime('+2 days'));
+        $rows = [
+            ['ItemId' => 41, 'Date' => $d2, 'Title' => 'Coronation post', 'Channel' => 'instagram', 'SourceName' => 'Kingdom of Test', 'Kind' => 'image'],
+            ['ItemId' => 42, 'Date' => $d2, 'Title' => 'Coronation flyer', 'Channel' => 'print', 'SourceName' => 'Kingdom of Test', 'Kind' => 'print'],
+            ['ItemId' => 43, 'Date' => $d2, 'Title' => 'Odd', 'Channel' => 'tiktok', 'SourceName' => '', 'Kind' => 'image'],
+        ];
+        $planner = $this->fakeWavePlanner([], $rows);
+        $this->providers(['planner' => $planner]);
+        $a = $this->suiteAs($this->memberY)->hub($this->K, $this->Y)['FromAbove'];
+        $this->assertSame('From your kingdom', $a['Heading']);
+        $this->assertSame([41, 42, 43], array_column($a['Items'], 'ItemId'));
+        $s = 'p' . $this->Y;
+        $this->assertSame([
+            'ItemId' => 41, 'Date' => $d2, 'DayLabel' => ImpSuite::dayLabel($d2), 'Title' => 'Coronation post',
+            'Channel' => 'instagram', 'ChannelIcon' => 'fab fa-instagram', 'SourceName' => 'Kingdom of Test',
+            'Route' => 'Imp/studio/' . $s . '&plan=41',
+        ], $a['Items'][0]);
+        $this->assertSame('Imp/studio/' . $s . '&plan=42', $a['Items'][1]['Route'], 'Print Studio not shipped');
+        $this->assertSame(['other', 'fas fa-bullhorn'], [$a['Items'][2]['Channel'], $a['Items'][2]['ChannelIcon']]);
+        $call = array_values(array_filter($planner->calls, static fn ($c) => $c[0] === 'suiteSharedDown'))[0];
+        $this->assertSame(['suiteSharedDown', $this->K, $this->Y, $today, date('Y-m-d', strtotime('+6 days')), 10], $call);
+
+        // With Print Studio, a print row opens Print Studio.
+        $this->providers(['planner' => $planner, 'print' => $this->bare()]);
+        $a = $this->suiteAs($this->memberY)->hub($this->K, $this->Y)['FromAbove'];
+        $this->assertSame('Imp/print/' . $s . '&plan=42', $a['Items'][1]['Route']);
+
+        // A kingdom hears from its parent rung by name.
+        $this->assertSame('From Amtgard', $this->suiteAs($this->memberK)->hub($this->K, 0)['FromAbove']['Heading']);
+
+        // No rows: no block.
+        $this->providers(['planner' => $this->fakeWavePlanner()]);
+        $this->assertNull($this->suiteAs($this->memberY)->hub($this->K, $this->Y)['FromAbove']);
+    }
+
+    public function testRecentMergesProvidersNewestFirstAtMostSix(): void
+    {
+        $at = static fn (int $min): string => date('Y-m-d H:i:s', strtotime('-' . $min . ' minutes'));
+        $s = 'p' . $this->Y;
+        $plan = [];
+        $print = [];
+        for ($i = 0; $i < 4; $i++) {
+            $plan[] = ['Title' => 'Plan ' . $i, 'UpdatedAt' => $at(10 * $i), 'Route' => 'ImpPlan/index/' . $s . '&item=' . $i];
+            $print[] = ['Title' => 'Flyer ' . $i, 'UpdatedAt' => $at(10 * $i + 5), 'Route' => 'ImpPrint/design/' . $s . '&id=' . $i];
+        }
+        $print[] = ['Title' => 'No route', 'UpdatedAt' => $at(1), 'Route' => ''];
+        $this->providers(['planner' => $this->fakeWavePlanner([], [], $plan), 'print' => $this->fakeRecent($print)]);
+        $r = $this->suiteAs($this->memberY)->hub($this->K, $this->Y)['Recent'];
+        $this->assertCount(6, $r);
+        $this->assertSame(['Plan 0', 'Flyer 0', 'Plan 1', 'Flyer 1', 'Plan 2', 'Flyer 2'], array_column($r, 'Title'));
+        $this->assertSame(['planner', 'print'], array_slice(array_column($r, 'Module'), 0, 2));
+        $this->assertSame(['fas fa-calendar-days', 'fas fa-print'], array_slice(array_column($r, 'Icon'), 0, 2));
+        $this->assertSame(ImpSuite::dayLabel(substr($plan[0]['UpdatedAt'], 0, 10)), $r[0]['DayLabel']);
+        $this->assertSame($plan[0]['UpdatedAt'], $r[0]['UpdatedAt']);
+        $this->assertSame($plan[0]['Route'], $r[0]['Route']);
+    }
+
+    public function testAThrowingProviderLeavesItsBlockEmpty(): void
+    {
+        $this->eventAt($this->K, $this->Y, 'T71 Hub throw ' . $this->marker, 2);
+        $this->providers([
+            'planner' => $this->fakeWavePlanner(
+                [],
+                [['ItemId' => 1, 'Date' => date('Y-m-d'), 'Title' => 'x']],
+                [],
+                ['suitePlannedEventIds', 'suiteSharedDown', 'suiteRecent']
+            ),
+            'print' => $this->fakeRecent([], true),
+        ]);
+        $h = $this->suiteAs($this->yOfficer)->hub($this->K, $this->Y);
+        $this->assertSame(0, $h['Status']);
+        $this->assertSame([], $h['Recent']);
+        $this->assertSame([], $h['Unplanned']);
+        $this->assertNull($h['FromAbove']);
+        $this->assertNotContains('plan', array_column($h['Checklist']['Steps'], 'Key'));
+
+        // One provider failing leaves the others' rows.
+        $this->providers([
+            'planner' => $this->fakeWavePlanner([], [], [], ['suiteRecent']),
+            'print' => $this->fakeRecent([['Title' => 'Flyer', 'UpdatedAt' => date('Y-m-d H:i:s'), 'Route' => 'ImpPrint/design/p' . $this->Y . '&id=1']]),
+        ]);
+        $this->assertSame(['Flyer'], array_column($this->suiteAs($this->memberY)->hub($this->K, $this->Y)['Recent'], 'Title'));
     }
 }

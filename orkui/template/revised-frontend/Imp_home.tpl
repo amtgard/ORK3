@@ -17,9 +17,11 @@
  *  10  Our brand                                        .imp-hub-brand              side
  *  11  Recently made                                    .imp-hub-recent
  *
- * Blocks 5-11 except 5 are second-wave data (Task 71); until then hub()
- * returns them empty and they render nothing. "side" blocks sit in the
- * second column at 900px and up (imp-hub.css); DOM order never changes.
+ * Blocks 6-11 are the second wave: hub() leaves each empty or null when it
+ * has nothing to say (Brand not shipped, checklist dismissed or done, team
+ * review not due, no Planner, no shared rows, nothing made), and the block
+ * is then left out. "side" blocks sit in the second column at 900px and up
+ * (imp-hub.css); DOM order never changes.
  *
  * A week row has exactly one primary action (its Action link). Only an
  * Overdue row with a Secondary also offers the small "Did this go out? Mark

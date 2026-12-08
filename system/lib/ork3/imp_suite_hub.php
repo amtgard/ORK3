@@ -7,9 +7,11 @@
  * instantiated.
  *
  * The hub is a to-do list rendered from one call: This week (or Coming up
- * until the Planner ships), Needs you, report news and quick actions. The
- * second-wave keys (Unplanned, Brand, Checklist, TeamReview, FromAbove,
- * Recent) are present and empty until the hub's second-wave task fills them.
+ * until the Planner ships), Needs you, report news and quick actions, then
+ * the second wave: Our brand, the getting-started checklist, the team review
+ * nudge, events with nothing planned, From your kingdom and Recently made.
+ * Every provider question goes through ask(), so a missing or throwing
+ * provider leaves its block empty instead of breaking the page.
  */
 trait ImpSuiteHub
 {
@@ -18,6 +20,15 @@ trait ImpSuiteHub
 
     /** Coming-up events shown when there is no Planner. */
     private static int $hubComingUpMax = 5;
+
+    /** Rows asked of the Planner for From your kingdom. */
+    private static int $hubAboveMax = 10;
+
+    /** Rows in Recently made (and asked of each provider). */
+    private static int $hubRecentMax = 6;
+
+    /** Swatches on the Our brand card. */
+    private static int $hubSwatchMax = 6;
 
     /** Hub channel => FontAwesome classes; anything else is 'other'. */
     private static array $hubChannelIcons = [
@@ -45,28 +56,39 @@ trait ImpSuiteHub
 
         $week = $this->hubWeek($k, $p, $token, $today);
         $needs = null;
+        $team = null;
         if ($isManager) {
             $n = $this->needsYou($k, $p);
             if ((int) $n['Status'] === 0) {
                 unset($n['Status'], $n['Error']);
                 $needs = $n;
             }
+            $t = $this->teamReview($k, $p);
+            if ((int) $t['Status'] === 0 && $t['Due'] === true) {
+                unset($t['Status'], $t['Error']);
+                $team = $t;
+            }
         }
+
+        // One event search and one Planner question serve Coming up, Unplanned and the checklist.
+        $events = $this->hubEvents($k, $p);
+        $planned = $this->hubPlannedIds($k, $p, $events);
+        $brand = self::shipped('brand') ? $this->brand($k, $p) : null;
 
         return $this->ok([
             'Today' => $today,
             'Role' => $role,
             'Week' => $week,
-            'ComingUp' => $week === null ? $this->hubComingUp($k, $p, $token) : [],
-            'Unplanned' => [],
+            'ComingUp' => $week === null ? self::hubComingUp($events, $token) : [],
+            'Unplanned' => self::hubUnplanned($events, $planned, $token, $today),
             'NeedsYou' => $needs,
             'ReportNews' => $this->hubReportNews(),
             'Actions' => self::hubActions($token, $isManager),
-            'Brand' => null,
-            'Checklist' => null,
-            'TeamReview' => null,
-            'FromAbove' => null,
-            'Recent' => [],
+            'Brand' => self::hubBrand($brand, $token, $isManager),
+            'Checklist' => $this->hubChecklist($k, $p, $token, $isManager, $brand, $events, $planned),
+            'TeamReview' => $team,
+            'FromAbove' => $this->hubFromAbove($k, $p, $token, $today),
+            'Recent' => $this->hubRecent($k, $p),
         ]);
     }
 
@@ -245,11 +267,17 @@ trait ImpSuiteHub
     }
 
     // -----------------------------------------------------------------------
-    // Coming up (no Planner)
+    // Events: Coming up (no Planner), Unplanned
     // -----------------------------------------------------------------------
 
-    /** The scope's next events, each with "Make a post"; [] for Amtgard, which has no calendar of its own. */
-    private function hubComingUp(int $k, int $p, string $token): array
+    /**
+     * The scope's next events, soonest first, normalised as the studio
+     * controller does (a real date; the host park, else city, province).
+     * [] for Amtgard, which has no calendar of its own.
+     *
+     * @return list<array{EventId:int, Name:string, Date:string, DayLabel:string, Place:string}>
+     */
+    private function hubEvents(int $k, int $p): array
     {
         if ($k <= 0 && $p <= 0) {
             return [];
@@ -267,27 +295,68 @@ trait ImpSuiteHub
         );
         $out = [];
         foreach (is_array($found) ? $found : [] as $e) {
-            // The studio controller's normalisation: a real date, and the host park else city, province.
             $date = substr((string) ($e['NextDate'] ?? ''), 0, 10);
             $label = self::dayLabel($date);
-            if ($label === '') {
+            $id = (int) ($e['EventId'] ?? 0);
+            if ($label === '' || $id <= 0) {
                 continue;
             }
             $place = trim((string) ($e['AtParkName'] ?? ''));
             if ($place === '') {
                 $place = implode(', ', array_filter([trim((string) ($e['City'] ?? '')), trim((string) ($e['Province'] ?? ''))], 'strlen'));
             }
-            $id = (int) ($e['EventId'] ?? 0);
             $out[] = [
                 'EventId' => $id,
                 'Name' => (string) ($e['Name'] ?? ''),
                 'Date' => $date,
                 'DayLabel' => $label,
                 'Place' => $place,
-                'Route' => self::route('image', $token, ['event' => $id]),
             ];
-            if (count($out) >= self::$hubComingUpMax) {
-                break;
+        }
+        return $out;
+    }
+
+    /**
+     * The event ids the Planner says at least one plan item references; null
+     * when there is no Planner, no answer, or nothing to ask about (the
+     * checklist's plan step and Unplanned are then left out).
+     *
+     * @return list<int>|null
+     */
+    private function hubPlannedIds(int $k, int $p, array $events): ?array
+    {
+        if ($events === [] || !self::shipped('planner')) {
+            return null;
+        }
+        $r = $this->ask('planner', 'suitePlannedEventIds', [$k, $p, array_column($events, 'EventId')], null);
+        return is_array($r) ? array_values(array_map('intval', array_filter($r, 'is_numeric'))) : null;
+    }
+
+    /** Coming up: the first events, each with "Make a post". */
+    private static function hubComingUp(array $events, string $token): array
+    {
+        $out = [];
+        foreach (array_slice($events, 0, self::$hubComingUpMax) as $e) {
+            $out[] = $e + ['Route' => self::route('image', $token, ['event' => $e['EventId']])];
+        }
+        return $out;
+    }
+
+    /** Events within GAP_DAYS that no plan item references, each with "Plan promotion". */
+    private static function hubUnplanned(array $events, ?array $planned, string $token, string $today): array
+    {
+        if ($planned === null) {
+            return [];
+        }
+        $until = date('Y-m-d', strtotime($today . ' +' . self::GAP_DAYS . ' days'));
+        $out = [];
+        foreach ($events as $e) {
+            if ($e['Date'] > $until || in_array($e['EventId'], $planned, true)) {
+                continue;
+            }
+            $route = self::route('planner', $token, ['event' => $e['EventId']]);
+            if ($route !== '') {
+                $out[] = $e + ['Route' => $route];
             }
         }
         return $out;
@@ -374,6 +443,229 @@ trait ImpSuiteHub
             }
         }
         return array_slice($out, 0, 6);
+    }
+
+    // -----------------------------------------------------------------------
+    // Our brand, getting started
+    // -----------------------------------------------------------------------
+
+    /**
+     * The Our brand card from the member brand. "Saved" is brand.own.any (the
+     * scope saved something of its own; spec 5.1). Not saved: managers get
+     * the setup card, members nothing.
+     */
+    private static function hubBrand(?array $brand, string $token, bool $isManager): ?array
+    {
+        if ($brand === null) {
+            return null;
+        }
+        $route = self::route('brand', $token);
+        if (($brand['own']['any'] ?? false) !== true) {
+            return $isManager && $route !== ''
+                ? ['State' => 'setup', 'Route' => $route, 'Logo' => null, 'Swatches' => [], 'Fonts' => ['Title' => '', 'Body' => '']]
+                : null;
+        }
+        $str = static fn ($v): string => is_scalar($v) ? (string) $v : '';
+        $swatches = [];
+        foreach (is_array($brand['palette'] ?? null) ? $brand['palette'] : [] as $c) {
+            $hex = is_array($c) ? $str($c['hex'] ?? '') : '';
+            if (preg_match('/^#[0-9a-f]{6}$/i', $hex) === 1) {
+                $swatches[] = ['Hex' => $hex, 'Name' => $str($c['name'] ?? '')];
+            }
+            if (count($swatches) >= self::$hubSwatchMax) {
+                break;
+            }
+        }
+        $logo = null;
+        $mark = $brand['marks'][0] ?? null;
+        $full = is_array($mark) ? ($mark['versions']['full'] ?? null) : null;
+        if (is_array($full) && $str($full['url'] ?? '') !== '') {
+            $logo = ['Url' => $str($full['url']), 'Name' => $str($mark['name'] ?? '')];
+        }
+        $fonts = is_array($brand['fonts'] ?? null) ? $brand['fonts'] : [];
+        return [
+            'State' => 'ready',
+            'Route' => $route,
+            'Logo' => $logo,
+            'Swatches' => $swatches,
+            'Fonts' => [
+                'Title' => $str($fonts['title']['label'] ?? ''),
+                'Body' => $str($fonts['body']['label'] ?? ''),
+            ],
+        ];
+    }
+
+    /**
+     * The first-run checklist; null when the actor dismissed it for this
+     * scope or every step they can see is done. Steps in order: team and
+     * brand (managers), photos (everyone), plan (Planner shipped and an
+     * upcoming event at the scope).
+     */
+    private function hubChecklist(int $k, int $p, string $token, bool $isManager, ?array $brand, array $events, ?array $planned): ?array
+    {
+        if ($this->hasScopeMark($k, $p, 'checklist_dismissed')) {
+            return null;
+        }
+        $px = DB_PREFIX;
+        $steps = [];
+        if ($isManager) {
+            $steps[] = [
+                'Key' => 'team',
+                'Label' => 'Add your social media volunteer',
+                'Done' => $this->row("SELECT 1 AS hit FROM {$px}imp_member WHERE kingdom_id = :k AND park_id = :p LIMIT 1", ['k' => $k, 'p' => $p]) !== null,
+                'Detail' => '',
+                'Route' => self::route('team', $token, [], 'team'),
+            ];
+            if (self::shipped('brand')) {
+                $steps[] = [
+                    'Key' => 'brand',
+                    'Label' => 'Set your colors and logo',
+                    'Done' => $brand !== null && self::brandOwnIdentity($brand, $token),
+                    'Detail' => '',
+                    'Route' => self::route('brand', $token),
+                ];
+            }
+        }
+        $n = $this->row(
+            "SELECT COUNT(*) AS n FROM {$px}imp_photo WHERE owner_kingdom_id = :k AND owner_park_id = :p AND status = 'active'",
+            ['k' => $k, 'p' => $p]
+        );
+        $photos = $n === null ? 0 : (int) $n['n'];
+        $steps[] = [
+            'Key' => 'photos',
+            'Label' => 'Upload your first ' . self::CHECKLIST_PHOTOS . ' photos',
+            'Done' => $photos >= self::CHECKLIST_PHOTOS,
+            'Detail' => min($photos, self::CHECKLIST_PHOTOS) . ' of ' . self::CHECKLIST_PHOTOS,
+            'Route' => self::route('library', $token, [], 'upload'),
+        ];
+        if ($planned !== null && $events !== []) {
+            $first = (int) $events[0]['EventId'];
+            $route = self::route('planner', $token, ['event' => $first]);
+            if ($route !== '') {
+                $steps[] = [
+                    'Key' => 'plan',
+                    'Label' => "Plan your next event's posts",
+                    'Done' => in_array($first, $planned, true),
+                    'Detail' => '',
+                    'Route' => $route,
+                ];
+            }
+        }
+        $done = count(array_filter(array_column($steps, 'Done')));
+        if ($done === count($steps)) {
+            return null;
+        }
+        return ['Steps' => $steps, 'DoneCount' => $done, 'Total' => count($steps)];
+    }
+
+    /** Has the scope set its own colors, a non-linked mark or a font? (checklist "brand" step) */
+    private static function brandOwnIdentity(array $brand, string $token): bool
+    {
+        foreach (is_array($brand['palette'] ?? null) ? $brand['palette'] : [] as $c) {
+            if (is_array($c) && ($c['from'] ?? '') === $token) {
+                return true;
+            }
+        }
+        foreach (is_array($brand['marks'] ?? null) ? $brand['marks'] : [] as $m) {
+            if (is_array($m) && ($m['linked'] ?? true) === false && ($m['from'] ?? '') === $token) {
+                return true;
+            }
+        }
+        foreach (['title', 'body'] as $f) {
+            if (($brand['fonts'][$f]['from'] ?? '') === $token) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // -----------------------------------------------------------------------
+    // From your kingdom, Recently made
+    // -----------------------------------------------------------------------
+
+    /** Ancestor items shared down to this scope for this week; null for Amtgard or with no rows. */
+    private function hubFromAbove(int $k, int $p, string $token, string $today): ?array
+    {
+        if (($k <= 0 && $p <= 0) || !self::shipped('planner')) {
+            return null;
+        }
+        $to = date('Y-m-d', strtotime($today . ' +' . (self::WEEK_DAYS - 1) . ' days'));
+        $rows = $this->ask('planner', 'suiteSharedDown', [$k, $p, $today, $to, self::$hubAboveMax], []);
+        $str = static fn ($v): string => is_scalar($v) ? (string) $v : '';
+        $print = self::shipped('print');
+        $items = [];
+        foreach (is_array($rows) ? $rows : [] as $r) {
+            $id = is_array($r) && is_numeric($r['ItemId'] ?? null) ? (int) $r['ItemId'] : 0;
+            if ($id <= 0) {
+                continue;
+            }
+            $date = $str($r['Date'] ?? '');
+            $label = self::dayLabel($date);
+            $channel = $str($r['Channel'] ?? '');
+            if (!isset(self::$hubChannelIcons[$channel])) {
+                $channel = 'other';
+            }
+            $route = ($print && $str($r['Kind'] ?? '') === 'print')
+                ? self::route('print', $token, ['plan' => $id])
+                : self::route('image', $token, ['plan' => $id]);
+            $items[] = [
+                'ItemId' => $id,
+                'Date' => $label === '' ? '' : $date,
+                'DayLabel' => $label,
+                'Title' => $str($r['Title'] ?? ''),
+                'Channel' => $channel,
+                'ChannelIcon' => self::$hubChannelIcons[$channel],
+                'SourceName' => $str($r['SourceName'] ?? ''),
+                'Route' => $route,
+            ];
+            if (count($items) >= self::$hubAboveMax) {
+                break;
+            }
+        }
+        if ($items === []) {
+            return null;
+        }
+        if ($p > 0) {
+            $heading = 'From your kingdom';
+        } else {
+            $access = $this->access();
+            $up = $access->parentRung($k, $p);
+            $scope = $up === null ? null : $access->resolveScope(ImpAccess::scopeToken($up[0], $up[1]));
+            $heading = 'From ' . ($scope !== null ? (string) $scope['name'] : 'Amtgard');
+        }
+        return ['Heading' => $heading, 'Items' => $items];
+    }
+
+    /** The actor's latest saved work across every shipped provider, newest first, at most six. */
+    private function hubRecent(int $k, int $p): array
+    {
+        $str = static fn ($v): string => is_scalar($v) ? (string) $v : '';
+        $out = [];
+        foreach ($this->providerKeys() as $key) {
+            $rows = $this->ask($key, 'suiteRecent', [$k, $p, self::$hubRecentMax], []);
+            foreach (is_array($rows) ? $rows : [] as $r) {
+                if (!is_array($r)) {
+                    continue;
+                }
+                $at = $str($r['UpdatedAt'] ?? '');
+                $route = $str($r['Route'] ?? '');
+                if ($route === '' || preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', $at) !== 1) {
+                    continue;
+                }
+                $out[] = [
+                    'Module' => $key,
+                    'Icon' => 'fas ' . self::MODULES[$key]['icon'],
+                    'Title' => $str($r['Title'] ?? ''),
+                    'UpdatedAt' => $at,
+                    'DayLabel' => self::dayLabel(substr($at, 0, 10)),
+                    'Route' => $route,
+                ];
+            }
+        }
+        // Newest first; ties keep provider (display) order.
+        $order = array_keys($out);
+        array_multisort(array_column($out, 'UpdatedAt'), SORT_DESC, SORT_STRING, $order, SORT_ASC, SORT_NUMERIC, $out);
+        return array_slice($out, 0, self::$hubRecentMax);
     }
 
     // -----------------------------------------------------------------------
