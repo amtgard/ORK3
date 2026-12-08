@@ -393,6 +393,129 @@ final class ImpPlanRollupTest extends TestCase
     }
 
     // -----------------------------------------------------------------------
+    // Ask parks to share (PL-S1)
+    // -----------------------------------------------------------------------
+
+    public function testAdoptCopiesCaptionEventAndImagesAndSkipsAnImageWhosePhotoThePartCannotUse(): void
+    {
+        [, $detail] = $this->planEvent($this->K, 0, 'Kingdom Coronation', '2026-12-20', '2026-12-20');
+        $ask = $this->planItem($this->K, 0, $this->memberK, [
+            'title' => 'Share our Coronation post', 'caption' => 'Come to Coronation!', 'notes' => 'kingdom eyes only',
+            'ask_share' => 1, 'ask_share_note' => 'Please share this week', 'plan_date' => '2026-12-12',
+            'has_time' => 1, 'plan_time' => '19:30:00', 'tz' => 'America/Chicago',
+            'event_id' => (int) $this->pdo->query('SELECT event_id FROM ' . DB_PREFIX . 'event_calendardetail WHERE event_calendardetail_id = ' . $detail)->fetchColumn(),
+            'event_calendardetail_id' => $detail, 'anchor_date' => '2026-12-20', 'anchor_offset_days' => -8, 'anchor_name' => 'Kingdom Coronation',
+        ]);
+        // One image from a kingdom photo (usable at Y), one that also names a photo placed at park Z (not usable at Y).
+        $kPhoto = $this->planPhoto($this->K, 0, $this->memberK, true);
+        $zPhoto = $this->planPhoto($this->K, $this->Z, $this->memberZ, false);
+        $assets = new ImpPlanAsset();
+        $assets->setActor($this->memberK);
+        $good = $assets->attachFile($ask, $this->planJpeg(), 'image/jpeg', ['Kind' => 'image', 'Origin' => 'studio', 'SizeKey' => 'ig_square', 'PhotoIds' => [$kPhoto]]);
+        $this->assertSame(0, $good['Status'], (string) $good['Error']);
+        $bad = $assets->attachFile($ask, $this->planJpeg(), 'image/jpeg', ['Kind' => 'image', 'Origin' => 'studio', 'SizeKey' => 'story']);
+        $this->assertSame(0, $bad['Status'], (string) $bad['Error']);
+        $this->pdo->prepare('INSERT INTO ' . DB_PREFIX . 'imp_plan_asset_photo (imp_plan_asset_id, imp_photo_id) VALUES (?, ?)')
+            ->execute([$bad['AssetId'], $zPhoto]);
+
+        // The park sees the ask, and opens it as a suggestion.
+        $asks = $this->itemAs($this->memberY)->asks($this->K, $this->Y, '2026-12-01', '2026-12-31');
+        $this->assertSame(0, $asks['Status'], (string) $asks['Error']);
+        $this->assertSame([$ask], array_column($asks['Asks'], 'SourceItemId'));
+        $a = $asks['Asks'][0];
+        $this->assertSame(['k' . $this->K, 'Share our Coronation post', '2026-12-12', 'Please share this week', true], [$a['FromToken'], $a['Title'], $a['Date'], $a['Note'], $a['HasImage']]);
+        $this->assertStringContainsString('rolK', $a['FromName']);
+        $g = $this->itemAs($this->memberY)->get($ask);
+        $this->assertSame(0, $g['Status'], (string) $g['Error']);
+        $this->assertSame('suggestion', $g['Access']);
+        $this->assertSame('', $g['Item']['Notes']);
+        $this->assertFalse($g['CanDelete']);
+        $this->assertSame('suggestion', $this->itemAs($this->memberY)->accessFor($ask, $this->memberY));
+        $this->assertSame(3, $this->itemAs($this->memberY)->history($ask)['Status']);
+        $this->assertSame(3, $this->itemAs($this->outsider)->get($ask)['Status']);
+        $this->assertTrue((new ImpPlanAsset())->canServe($this->memberY, $good['AssetId']));    // the park can preview the image
+
+        // Adopt.
+        $r = $this->itemAs($this->memberY)->adopt($ask, $this->K, $this->Y);
+        $this->assertSame(0, $r['Status'], (string) $r['Error']);
+        $this->assertSame(1, $r['SkippedAssets']);
+        $row = $this->pdo->query('SELECT * FROM ' . DB_PREFIX . 'imp_plan_item WHERE imp_plan_item_id = ' . (int) $r['ItemId'])->fetch(PDO::FETCH_ASSOC);
+        $this->assertSame(
+            [$this->K, $this->Y, $ask, 'draft', 'Share our Coronation post', "Come to Coronation!\nPhoto: Plan Lens 1", '', '2026-12-12', 1, '19:30:00', 'America/Chicago', $detail, 0, 0, $this->memberY],
+            [(int) $row['kingdom_id'], (int) $row['park_id'], (int) $row['source_item_id'], $row['status'], $row['title'], $row['caption'], $row['notes'],
+             $row['plan_date'], (int) $row['has_time'], $row['plan_time'], $row['tz'], (int) $row['event_calendardetail_id'], (int) $row['assignee_id'], (int) $row['ask_share'], (int) $row['created_by']]
+        );
+        $copies = $this->pdo->query('SELECT imp_plan_asset_id, origin, size_key, file_key FROM ' . DB_PREFIX . 'imp_plan_asset WHERE imp_plan_item_id = ' . (int) $r['ItemId'])->fetchAll(PDO::FETCH_ASSOC);
+        $this->assertCount(1, $copies);
+        $this->assertSame(['cascade', 'ig_square'], [$copies[0]['origin'], $copies[0]['size_key']]);
+        $this->assertNotSame('', $copies[0]['file_key']);
+        $this->assertSame([$kPhoto], array_map('intval', $this->pdo->query('SELECT imp_photo_id FROM ' . DB_PREFIX . 'imp_plan_asset_photo WHERE imp_plan_asset_id = ' . (int) $copies[0]['imp_plan_asset_id'])->fetchAll(PDO::FETCH_COLUMN)));
+        $this->assertSame(1, $this->logCount((int) $r['ItemId'], 'adopt'));
+        $own = $this->itemAs($this->memberY)->get((int) $r['ItemId']);
+        $this->assertSame('edit', $own['Access']);
+        $this->assertSame($ask, $own['Item']['SourceItemId']);
+        $this->assertStringContainsString('rolK', $own['Item']['SourceName']);
+        $this->assertStringContainsString('Photo: Plan Lens', $own['Item']['Caption']);          // the credit follows the copied image
+
+        // Adopted: no longer an ask for Y, and not twice.
+        $this->assertSame([], $this->itemAs($this->memberY)->asks($this->K, $this->Y, '2026-12-01', '2026-12-31')['Asks']);
+        $this->assertSame(1, $this->itemAs($this->memberY)->adopt($ask, $this->K, $this->Y)['Status']);
+        $this->assertSame([$ask], array_column($this->itemAs($this->memberZ)->asks($this->K, $this->Z, '2026-12-01', '2026-12-31')['Asks'], 'SourceItemId'));
+
+        // shareStats counts the park once its copy is posted.
+        $s = $this->itemAs($this->memberK)->shareStats($ask);
+        $this->assertSame(0, $s['Status'], (string) $s['Error']);
+        $this->assertSame(0, $s['Shared']);
+        $this->assertSame(3, $s['Of']);                                                     // parks Y and Z, principality P (Q has IMP off)
+        $this->assertCount(3, $s['Missing']);
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "imp_plan_item SET status = 'posted' WHERE imp_plan_item_id = " . (int) $r['ItemId']);
+        $s = $this->itemAs($this->memberK)->shareStats($ask);
+        $this->assertSame([1, 3], [$s['Shared'], $s['Of']]);
+        $this->assertCount(2, $s['Missing']);
+        foreach ($s['Missing'] as $name) {
+            $this->assertStringNotContainsString('rolY', $name);
+        }
+        $this->assertSame(['Shared' => 1, 'Of' => 3], array_intersect_key((array) $this->itemAs($this->memberK)->get($ask)['Item']['ShareStats'], ['Shared' => 0, 'Of' => 0]));
+        $this->assertSame(3, $this->itemAs($this->memberY)->shareStats($ask)['Status']);      // a suggestion reader sees no stats
+        $this->assertSame(1, $this->itemAs($this->memberK)->shareStats($this->kingdomItem)['Status']);   // not an ask
+
+        // A principality's park sees its grandparent's ask too.
+        $memberX = $this->player('rolXMem', $this->X, $this->P);
+        $this->member($this->P, $this->X, $memberX);
+        $this->assertSame([$ask], array_column($this->itemAs($memberX)->asks($this->P, $this->X, '2026-12-01', '2026-12-31')['Asks'], 'SourceItemId'));
+    }
+
+    public function testDismissAskHidesItForThatParkOnly(): void
+    {
+        $ask = $this->planItem($this->K, 0, $this->memberK, ['title' => 'Kingdom ask', 'ask_share' => 1, 'plan_date' => '2026-12-14']);
+        $this->planItem($this->K, 0, $this->memberK, ['title' => 'Private ask', 'ask_share' => 1, 'is_private' => 1, 'plan_date' => '2026-12-14']);
+        $this->planItem($this->K, 0, $this->memberK, ['title' => 'Called off', 'ask_share' => 1, 'status' => 'skipped', 'plan_date' => '2026-12-14']);
+        $this->planItem($this->K, 0, $this->memberK, ['title' => 'Out of range', 'ask_share' => 1, 'plan_date' => '2027-02-14']);
+        $range = ['2026-12-01', '2026-12-31'];
+        $this->assertSame([$ask], array_column($this->itemAs($this->memberY)->asks($this->K, $this->Y, ...$range)['Asks'], 'SourceItemId'));
+        $this->assertSame([], $this->itemAs($this->memberK)->asks($this->K, 0, ...$range)['Asks']);      // never your own scope's
+        $this->assertSame(3, $this->itemAs($this->outsider)->asks($this->K, $this->Y, ...$range)['Status']);
+        $this->assertSame(3, $this->itemAs($this->outsider)->dismissAsk($ask, $this->K, $this->Y)['Status']);
+        $this->assertSame(1, $this->itemAs($this->memberY)->dismissAsk($this->kingdomItem, $this->K, $this->Y)['Status']);   // not an ask
+        $this->assertSame(1, $this->itemAs($this->memberY)->dismissAsk($this->parkItem, $this->K, $this->Y)['Status']);      // own scope's item
+
+        $d = $this->itemAs($this->memberY)->dismissAsk($ask, $this->K, $this->Y);
+        $this->assertSame(0, $d['Status'], (string) $d['Error']);
+        $this->assertSame(0, $this->itemAs($this->memberY)->dismissAsk($ask, $this->K, $this->Y)['Status']);  // again is harmless
+        $this->assertSame([], $this->itemAs($this->memberY)->asks($this->K, $this->Y, ...$range)['Asks']);
+        $this->assertSame([$ask], array_column($this->itemAs($this->memberZ)->asks($this->K, $this->Z, ...$range)['Asks'], 'SourceItemId'));
+        $this->assertSame([], $this->itemAs($this->yOfficer)->asks($this->K, $this->Y, ...$range)['Asks']);   // dismissed for the whole park
+
+        // A private item is never a suggestion, and cannot be adopted.
+        $priv = $this->planItem($this->K, 0, $this->memberK, ['title' => 'Private ask 2', 'ask_share' => 1, 'is_private' => 1, 'plan_date' => '2026-12-15']);
+        $this->assertSame(3, $this->itemAs($this->memberY)->get($priv)['Status']);
+        $this->assertSame(1, $this->itemAs($this->memberY)->adopt($priv, $this->K, $this->Y)['Status']);
+        // Deleting the ask clears its dismissals.
+        $this->assertSame(0, $this->itemAs($this->memberK)->delete($ask)['Status']);
+        $this->assertSame(0, (int) $this->pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . 'imp_plan_dismissal WHERE source_item_id = ' . $ask)->fetchColumn());
+    }
+
+    // -----------------------------------------------------------------------
     // Helpers
     // -----------------------------------------------------------------------
 

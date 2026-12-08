@@ -26,8 +26,14 @@ require_once __DIR__ . '/imp_plan_base.php';
  * (reconcile, on every Planner page). Both drop unposted items back to Draft
  * and tell each person who marked a channel posted, once per channel.
  *
- * Not here (Task 80): Origin 'upload' with its two attestations, and
- * copyToItem.
+ * An image made elsewhere (Origin 'upload', spec PL-S11) carries no library
+ * photos and needs both attestations ("No one in this image is under 18",
+ * "Everyone recognizable agreed to be shown"); who ticked them is stored.
+ *
+ * copyToItem (spec PL-S1) carries a parent scope's image onto a child
+ * scope's adopted item as its own file (origin 'cascade'), never when the
+ * image is blocked, is a design reference, or names a photo the child scope
+ * cannot place.
  */
 class ImpPlanAsset
 {
@@ -47,6 +53,8 @@ class ImpPlanAsset
     public const E_DESIGN = 'Save the design first.';
     public const E_IMAGES = 'An item can hold 10 images.';
     public const E_OTHER = 'An item can hold 5 PDFs and designs.';
+    public const E_ATTEST = 'Tick both boxes to attach this image.';
+    public const E_UPLOAD_PHOTOS = "An image made elsewhere can't name library photos.";
 
     /** The takedown bell copy (§4.6), exact. */
     public const TAKEDOWN_COPY = 'A photo you posted on {channel} on {date} was taken down. Please remove that post.';
@@ -72,10 +80,12 @@ class ImpPlanAsset
 
     /**
      * Attach an image or PDF to the item. Edit access; a Posted / Done item is
-     * refused. $meta: Kind (image|pdf), Origin (studio|print), SizeKey,
+     * refused. $meta: Kind (image|pdf), Origin (studio|print|upload), SizeKey,
      * AltText, PhotoIds (≤ 12), ReplaceAssetId (an asset of this item: the new
-     * one takes its place and the old row and file go), and for Origin print
-     * the DesignId and DesignRev it was exported from. Rules in the order of
+     * one takes its place and the old row and file go), for Origin print the
+     * DesignId and DesignRev it was exported from, and for Origin upload (an
+     * image made elsewhere, PL-S11) AttestNoMinors and AttestConsent, both
+     * true, with no PhotoIds; the attester is stored. Rules in the order of
      * §5.4: count, placeable photos, store, server-written credit, insert in
      * one transaction, caption append (social items), log.
      * → AssetId, CaptionAdded, Count (images now on the item), ReadyOk.
@@ -93,14 +103,26 @@ class ImpPlanAsset
             return $this->fail('Attach an image or a PDF.');
         }
         $origin = trim((string) ($meta['Origin'] ?? ''));
-        if (!in_array($origin, ['studio', 'print'], true)) {
+        if (!in_array($origin, ['studio', 'print', 'upload'], true)) {
             return $this->fail('Attach from Image Studio or Print Studio.');
+        }
+        $upload = $origin === 'upload';
+        if ($upload) {
+            if (($meta['AttestNoMinors'] ?? false) !== true || ($meta['AttestConsent'] ?? false) !== true) {
+                return $this->fail(self::E_ATTEST);
+            }
+            if ($kind !== 'image') {
+                return $this->fail('Attach an image made elsewhere as a JPEG or PNG.');
+            }
         }
         $sizeKey = self::key((string) ($meta['SizeKey'] ?? ''));
         $alt = $this->clip((string) ($meta['AltText'] ?? ''), self::ALT_MAX);
         $photoIds = self::idList($meta['PhotoIds'] ?? []);
         if ($photoIds === null) {
             return $this->fail('An attachment can use at most 12 photos.');
+        }
+        if ($upload && $photoIds !== []) {
+            return $this->fail(self::E_UPLOAD_PHOTOS);
         }
         if ($origin === 'print') {
             $design = $this->savedDesign((int) ($meta['DesignId'] ?? 0), (int) ($meta['DesignRev'] ?? -1), $k, $p);
@@ -160,13 +182,15 @@ class ImpPlanAsset
             $ok = $this->exec(
                 "INSERT INTO {$px}imp_plan_asset
                     (imp_plan_item_id, kind, origin, size_key, file_key, width, height, bytes, alt_text, credit_line,
-                     ref_id, ref_label, gone, sort_order, created_by, created_at)
-                 VALUES (:item, :kind, :origin, :size, :fkey, :w, :h, :bytes, :alt, :credit, 0, '', 0, :sort, :by, :at)",
+                     ref_id, ref_label, attested_by, attested_at, gone, sort_order, created_by, created_at)
+                 VALUES (:item, :kind, :origin, :size, :fkey, :w, :h, :bytes, :alt, :credit, 0, '', :att_by, "
+                    . ($upload ? ':att_at' : 'NULL') . ", 0, :sort, :by, :at)",
                 [
                     'item' => $itemId, 'kind' => $kind, 'origin' => $origin, 'size' => $sizeKey, 'fkey' => $fileKey,
                     'w' => (int) ($stored['Width'] ?? 0), 'h' => (int) ($stored['Height'] ?? 0), 'bytes' => (int) $stored['Bytes'],
-                    'alt' => $alt, 'credit' => $credit, 'sort' => $sort, 'by' => $this->actor, 'at' => gmdate('Y-m-d H:i:s'),
-                ]
+                    'alt' => $alt, 'credit' => $credit, 'att_by' => $upload ? $this->actor : 0,
+                    'sort' => $sort, 'by' => $this->actor, 'at' => gmdate('Y-m-d H:i:s'),
+                ] + ($upload ? ['att_at' => gmdate('Y-m-d H:i:s')] : [])
             );
             $assetId = $ok ? $this->lastId() : 0;
             $ok = $assetId > 0 && $this->linkPhotos($assetId, $photoIds);
@@ -202,6 +226,98 @@ class ImpPlanAsset
             'Count' => $this->imageCount($itemId),
             'ReadyOk' => $this->readyOk($itemId),
         ]);
+    }
+
+    /**
+     * Carry one asset onto another item (spec PL-S1: a child scope adopting
+     * a parent's ask): the file is duplicated under a new key and the row
+     * copied with origin 'cascade', its photo links and server-written credit
+     * kept (a social target's caption gains any credit line it lacks). The
+     * actor needs to be able to open the source item and to edit the target,
+     * which must be at exactly [k,p] and not locked. False, with nothing
+     * copied, when the asset is blocked or has no file, is a design reference,
+     * names a photo that fails ImpPhoto::isVisible($photo, $k, $p), or the
+     * target is full.
+     */
+    public function copyToItem(int $assetId, int $targetItemId, int $k, int $p): bool
+    {
+        if ($assetId <= 0 || $targetItemId <= 0 || $this->actor <= 0) {
+            return false;
+        }
+        $px = DB_PREFIX;
+        $src = $this->row("SELECT * FROM {$px}imp_plan_asset WHERE imp_plan_asset_id = :id", ['id' => $assetId]);
+        if ($src === null || (string) $src['kind'] === 'design' || (int) $src['gone'] === 1
+            || (string) $src['file_key'] === '' || $this->isBlocked($assetId)) {
+            return false;
+        }
+        $target = $this->row("SELECT * FROM {$px}imp_plan_item WHERE imp_plan_item_id = :id", ['id' => $targetItemId]);
+        if ($target === null || (int) $target['kingdom_id'] !== $k || (int) $target['park_id'] !== $p
+            || in_array((string) $target['status'], ImpPlanItem::LOCKED, true)) {
+            return false;
+        }
+        $items = $this->items();
+        if ($items->accessFor((int) $src['imp_plan_item_id'], $this->actor) === ''
+            || $items->accessFor($targetItemId, $this->actor) !== 'edit') {
+            return false;
+        }
+        $photoIds = array_map(
+            'intval',
+            array_column($this->rows(
+                "SELECT imp_photo_id FROM {$px}imp_plan_asset_photo WHERE imp_plan_asset_id = :id ORDER BY imp_photo_id",
+                ['id' => $assetId]
+            ), 'imp_photo_id')
+        );
+        if (!$this->placeable($photoIds, $k, $p) || $this->countError($targetItemId, (string) $src['kind'], 0) !== null) {
+            return false;
+        }
+        $files = new ImpPlanFile();
+        $fileKey = $files->copy((string) $src['file_key']);
+        if ($fileKey === null) {
+            return false;
+        }
+        $this->db->BeginTrans();
+        try {
+            $item = $this->row("SELECT * FROM {$px}imp_plan_item WHERE imp_plan_item_id = :id FOR UPDATE", ['id' => $targetItemId]);
+            $ok = $item !== null && !in_array((string) $item['status'], ImpPlanItem::LOCKED, true)
+                && $this->countError($targetItemId, (string) $src['kind'], 0) === null;
+            $newId = 0;
+            if ($ok) {
+                $ok = $this->exec(
+                    "INSERT INTO {$px}imp_plan_asset
+                        (imp_plan_item_id, kind, origin, size_key, file_key, width, height, bytes, alt_text, credit_line,
+                         ref_id, ref_label, gone, sort_order, created_by, created_at)
+                     VALUES (:item, :kind, 'cascade', :size, :fkey, :w, :h, :bytes, :alt, :credit, 0, '', 0, :sort, :by, :at)",
+                    [
+                        'item' => $targetItemId, 'kind' => (string) $src['kind'], 'size' => (string) $src['size_key'],
+                        'fkey' => $fileKey, 'w' => (int) $src['width'], 'h' => (int) $src['height'], 'bytes' => (int) $src['bytes'],
+                        'alt' => (string) $src['alt_text'], 'credit' => (string) $src['credit_line'],
+                        'sort' => $this->nextSort($targetItemId), 'by' => $this->actor, 'at' => gmdate('Y-m-d H:i:s'),
+                    ]
+                );
+                $newId = $ok ? $this->lastId() : 0;
+                $ok = $newId > 0 && $this->linkPhotos($newId, $photoIds);
+            }
+            if ($ok) {
+                [$ok] = $this->appendCredit($item, (string) $src['credit_line']);
+            }
+            if ($ok) {
+                $this->planLog('item', $targetItemId, 'attach', [
+                    'title' => (string) $item['title'], 'asset_id' => $newId, 'kind' => (string) $src['kind'],
+                    'size_key' => (string) $src['size_key'], 'copied_from' => $assetId,
+                ], $k, $p);
+            }
+            if (!$ok || !$this->db->CommitTrans()) {
+                $this->db->RollbackTrans();
+                $files->delete($fileKey);
+                return false;
+            }
+        } catch (Throwable $e) {
+            $this->db->RollbackTrans();
+            $files->delete($fileKey);
+            error_log('ImpPlanAsset::copyToItem: ' . $e->getMessage());
+            return false;
+        }
+        return true;
     }
 
     /**

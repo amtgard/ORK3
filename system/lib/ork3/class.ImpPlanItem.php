@@ -44,8 +44,12 @@ require_once __DIR__ . '/imp_plan_base.php';
  * team, the creator, the assignee and ORK admins; everyone else with a role
  * there, an officer who only climbs included, sees the reduced chip.
  *
- * Not here yet: adopt, dismissAsk, asks, shareStats (Task 80), and with them
- * the 'suggestion' access level.
+ * Ask parks to share (spec PL-S1): a kingdom-level or Amtgard item with
+ * ask_share set is offered to every descendant scope (asks). Someone with a
+ * role there opens it as a 'suggestion' and either adopts it — a Draft copy
+ * in their own scope that links back (source_item_id), with the images their
+ * scope may use — or dismisses it for their whole scope. shareStats counts
+ * the direct child scopes whose copy is Posted.
  */
 class ImpPlanItem
 {
@@ -88,6 +92,10 @@ class ImpPlanItem
     private const KIT_USES_MAX = 200;
 
     private const ASK_NOTE_MAX = 200;
+
+    /** Most asks asks() returns; most names shareStats() lists as Missing. */
+    private const ASKS_MAX = 200;
+    private const MISSING_MAX = 60;
     private const ANCHOR_NAME_MAX = 100;
     private const NO_DATE = '1000-01-01';
     private const NO_DATETIME = '1000-01-01 00:00:00';
@@ -749,6 +757,124 @@ class ImpPlanItem
         return $this->ok(['Count' => $n, 'DryRun' => false]);
     }
 
+    /**
+     * Need view at [k,p] (PL-S1). The source must be an ask offered to [k,p]
+     * (ask_share, not private, not Skipped, at an ancestor scope where IMP is
+     * on) that [k,p] has not adopted yet. Makes a Draft (To do for a task
+     * type) at [k,p] that links back: title, type, caption, date, time and
+     * zone, details, and the event link when the occurrence is an anchor
+     * visible from [k,p]; no channels, assignee, notes or campaign. Each
+     * image the scope may use is copied (ImpPlanAsset::copyToItem); the rest
+     * are counted in SkippedAssets. Logs adopt. → ItemId, SkippedAssets,
+     * ItemStatus.
+     */
+    public function adopt(int $sourceItemId, int $k, int $p): array
+    {
+        $gate = $this->need($k, $p);
+        if ((int) $gate['Status'] !== 0) {
+            return $gate;
+        }
+        $src = $sourceItemId > 0 ? $this->loadRow($sourceItemId) : null;
+        if ($src === null || !$this->isAskFor($src, $k, $p) || (string) $src['status'] === 'skipped') {
+            return $this->fail('That ask could not be found.');
+        }
+        $px = DB_PREFIX;
+        if ($this->row(
+            "SELECT 1 AS hit FROM {$px}imp_plan_item WHERE kingdom_id = :k AND park_id = :p AND source_item_id = :s LIMIT 1",
+            ['k' => $k, 'p' => $p, 's' => $sourceItemId]
+        ) !== null) {
+            return $this->fail('This is already on your plan.');
+        }
+        $type = (string) $src['type'];
+        $date = (string) $src['plan_date'];
+        $hasTime = (int) $src['has_time'] === 1;
+        $due = self::dueUtc($date, $hasTime, substr((string) $src['plan_time'], 0, 5), (string) $src['tz'], $this->defaultTime($k, $p));
+        $event = (int) $src['event_calendardetail_id'] > 0
+            ? $this->anchor()->visibleEvent((int) $src['event_calendardetail_id'], $k, $p)
+            : null;
+        $anchorDate = $event !== null ? substr((string) $event['Start'], 0, 10) : self::NO_DATE;
+        $now = gmdate('Y-m-d H:i:s');
+        $cols = [
+            'kingdom_id' => $k,
+            'park_id' => $p,
+            'type' => $type,
+            'title' => (string) $src['title'],
+            'status' => self::familyOf($type) === 'post' ? 'draft' : 'todo',
+            'plan_date' => $date,
+            'has_time' => $hasTime ? 1 : 0,
+            'plan_time' => (string) $src['plan_time'],
+            'tz' => $due['Tz'],
+            'due_utc' => $due['DueUtc'],
+            'overdue_utc' => $due['OverdueUtc'],
+            'caption' => (string) $src['caption'],
+            'notes' => '',
+            'details' => (string) $src['details'],
+            'event_id' => $event !== null ? (int) $event['EventId'] : 0,
+            'event_calendardetail_id' => $event !== null ? (int) $src['event_calendardetail_id'] : 0,
+            'anchor_date' => $anchorDate,
+            'anchor_offset_days' => $event !== null && $this->validDate($anchorDate) ? self::daysBetween($anchorDate, $date) : 0,
+            'anchor_name' => $event !== null ? $this->clip((string) $event['Name'], self::ANCHOR_NAME_MAX) : '',
+            'anchor_published' => $event !== null && empty($event['Draft']) ? 1 : 0,
+            'source_item_id' => $sourceItemId,
+            'version' => 1,
+            'created_by' => $this->actor,
+            'created_at' => $now,
+            'updated_by' => $this->actor,
+            'updated_at' => $now,
+        ];
+        $this->db->BeginTrans();
+        try {
+            $id = $this->insertItem($cols);
+            if ($id > 0) {
+                $this->planLog('item', $id, 'adopt', ['title' => $cols['title'], 'source_item_id' => $sourceItemId], $k, $p);
+            }
+            if ($id <= 0 || !$this->db->CommitTrans()) {
+                $this->db->RollbackTrans();
+                return $this->fail("The item couldn't be added. Please try again.");
+            }
+        } catch (Throwable $e) {
+            $this->db->RollbackTrans();
+            error_log('ImpPlanItem::adopt: ' . $e->getMessage());
+            return $this->fail("The item couldn't be added. Please try again.");
+        }
+        // Images: each copied as the new item's own file, when [k,p] may use it.
+        $assets = new ImpPlanAsset();
+        $assets->setActor($this->actor);
+        $skipped = 0;
+        foreach ($assets->forItem($sourceItemId) as $a) {
+            if ($a['Kind'] !== 'image') {
+                continue;
+            }
+            if (!$assets->copyToItem((int) $a['AssetId'], $id, $k, $p)) {
+                $skipped++;
+            }
+        }
+        return $this->ok(['ItemId' => $id, 'SkippedAssets' => $skipped, 'ItemStatus' => $cols['status']]);
+    }
+
+    /**
+     * Need view at [k,p] (PL-S1): "no thanks" to an ask offered to [k,p], for
+     * the whole scope. Saying it twice is harmless. Status 1 when the item is
+     * not an ask offered to [k,p].
+     */
+    public function dismissAsk(int $sourceItemId, int $k, int $p): array
+    {
+        $gate = $this->need($k, $p);
+        if ((int) $gate['Status'] !== 0) {
+            return $gate;
+        }
+        $src = $sourceItemId > 0 ? $this->loadRow($sourceItemId) : null;
+        if ($src === null || !$this->isAskFor($src, $k, $p)) {
+            return $this->fail('That ask could not be found.');
+        }
+        $ok = $this->exec(
+            'INSERT IGNORE INTO ' . DB_PREFIX . 'imp_plan_dismissal (kingdom_id, park_id, source_item_id, dismissed_by, dismissed_at)
+             VALUES (:k, :p, :s, :by, :at)',
+            ['k' => $k, 'p' => $p, 's' => $sourceItemId, 'by' => $this->actor, 'at' => gmdate('Y-m-d H:i:s')]
+        );
+        return $ok ? $this->ok() : $this->fail("That couldn't be saved. Please try again.");
+    }
+
     /** approve ($ok) or sendBack (!$ok, with $note): the shared checks and the write. */
     private function decideOk(int $itemId, bool $ok, string $note): array
     {
@@ -1159,8 +1285,10 @@ class ImpPlanItem
      * CanDelete. Access is 'edit' (a role at the item's scope, climbed
      * officer authority included) or 'read' (a role at an ancestor scope
      * where IMP is on, the item's own scope on too and the item not private:
-     * the roll-up). A reader gets Notes '' and CanDelete false. Unknown item
-     * = Status 1; anyone else = Status 3.
+     * the roll-up) or 'suggestion' (an ask to share, PL-S1: the item asks to
+     * be shared, is not private, and the actor has a role at a descendant
+     * scope). A reader gets Notes '' and CanDelete false. An editor of an
+     * ask gets ShareStats. Unknown item = Status 1; anyone else = Status 3.
      */
     public function get(int $itemId): array
     {
@@ -1172,6 +1300,9 @@ class ImpPlanItem
         if ($access === '' && $this->readsThroughRollup($row, $this->actor)) {
             $access = 'read';
         }
+        if ($access === '' && $this->suggestsTo($row, $this->actor)) {
+            $access = 'suggestion';
+        }
         if ($access === '') {
             $gate = $this->need((int) $row['kingdom_id'], (int) $row['park_id']);
             return (int) $gate['Status'] !== 0 ? $gate : $this->denied('This item is private to its team.');
@@ -1179,6 +1310,8 @@ class ImpPlanItem
         $item = $this->shapeItem($row);
         if ($access !== 'edit') {
             $item['Notes'] = '';
+        } elseif ((int) $row['ask_share'] === 1 && (int) $row['park_id'] === 0) {
+            $item['ShareStats'] = $this->shareStatsOf($row);
         }
         return $this->ok([
             'Item' => $item,
@@ -1191,7 +1324,8 @@ class ImpPlanItem
      * $uid's access to the item: 'edit' with a Marketing role at the item's
      * scope (climbed officer authority counts) where IMP is on, except that a
      * private item opens only for its exact-scope team, creator and assignee
-     * (Ruling A11); 'read' through the roll-up (see get()); '' otherwise.
+     * (Ruling A11); 'read' through the roll-up and 'suggestion' for an ask
+     * to share (see get()); '' otherwise.
      */
     public function accessFor(int $itemId, int $uid): string
     {
@@ -1203,7 +1337,101 @@ class ImpPlanItem
         if ($access === '' && $this->readsThroughRollup($row, $uid)) {
             $access = 'read';
         }
+        if ($access === '' && $this->suggestsTo($row, $uid)) {
+            $access = 'suggestion';
+        }
         return $access;
+    }
+
+    /**
+     * Need view at [k,p]. The asks to share offered to [k,p] (PL-S1): items
+     * of its ancestor scopes (not its own) where IMP is on, with ask_share
+     * set, not private, not Skipped, dated in [$from, $to] (a year or less),
+     * that [k,p] has neither dismissed nor adopted. Soonest first, at most
+     * 200. → Asks [{SourceItemId, FromToken, FromName, Title, Date, Note,
+     * HasImage}].
+     */
+    public function asks(int $k, int $p, string $from, string $to): array
+    {
+        $gate = $this->need($k, $p);
+        if ((int) $gate['Status'] !== 0) {
+            return $gate;
+        }
+        if (!$this->validDate($from) || !$this->validDate($to) || $to < $from) {
+            return $this->fail('Choose a valid date range.');
+        }
+        if (self::daysBetween($from, $to) > self::RANGE_MAX_DAYS) {
+            return $this->fail('Choose a range of a year or less.');
+        }
+        $access = Ork3::$Lib->impaccess;
+        $scopes = [];
+        $bind = ['f' => $from, 't' => $to, 'dk' => $k, 'dp' => $p, 'ck' => $k, 'cp' => $p];
+        foreach (array_slice($access->ancestors($k, $p), 1) as $n => [$ak, $ap]) {
+            if (!$access->isEnabled((int) $ak, (int) $ap)) {
+                continue;
+            }
+            $scopes[] = "(i.kingdom_id = :ak{$n} AND i.park_id = :ap{$n})";
+            $bind['ak' . $n] = (int) $ak;
+            $bind['ap' . $n] = (int) $ap;
+        }
+        if ($scopes === []) {
+            return $this->ok(['Asks' => []]);
+        }
+        $px = DB_PREFIX;
+        $rows = $this->rows(
+            "SELECT i.imp_plan_item_id, i.kingdom_id, i.park_id, i.title, i.plan_date, i.ask_share_note
+               FROM {$px}imp_plan_item i
+              WHERE (" . implode(' OR ', $scopes) . ")
+                AND i.ask_share = 1 AND i.is_private = 0 AND i.status <> 'skipped'
+                AND i.plan_date BETWEEN :f AND :t
+                AND NOT EXISTS (SELECT 1 FROM {$px}imp_plan_dismissal d
+                                 WHERE d.kingdom_id = :dk AND d.park_id = :dp AND d.source_item_id = i.imp_plan_item_id)
+                AND NOT EXISTS (SELECT 1 FROM {$px}imp_plan_item c
+                                 WHERE c.kingdom_id = :ck AND c.park_id = :cp AND c.source_item_id = i.imp_plan_item_id)
+              ORDER BY i.plan_date, i.has_time, i.plan_time, i.imp_plan_item_id
+              LIMIT " . self::ASKS_MAX,
+            $bind
+        );
+        $names = [];
+        $out = [];
+        foreach ($rows as $r) {
+            $rk = (int) $r['kingdom_id'];
+            $rp = (int) $r['park_id'];
+            $token = ImpAccess::scopeToken($rk, $rp);
+            $names[$token] ??= $this->scopeName($rk, $rp);
+            $out[] = [
+                'SourceItemId' => (int) $r['imp_plan_item_id'],
+                'FromToken' => $token,
+                'FromName' => $names[$token],
+                'Title' => (string) $r['title'],
+                'Date' => (string) $r['plan_date'],
+                'Note' => (string) $r['ask_share_note'],
+                'HasImage' => $this->usableImages((int) $r['imp_plan_item_id']) > 0,
+            ];
+        }
+        return $this->ok(['Asks' => $out]);
+    }
+
+    /**
+     * For an ask to share at a kingdom-level or Amtgard scope, with edit
+     * access: how many of its direct child scopes have Posted their copy.
+     * → Shared, Of, Missing (names of the rest, at most 60). Status 1 when
+     * the item does not ask; Status 3 without edit access.
+     */
+    public function shareStats(int $itemId): array
+    {
+        $row = $itemId > 0 ? $this->loadRow($itemId) : null;
+        if ($row === null) {
+            return $this->fail('That item could not be found.');
+        }
+        if ($this->accessOf($row, $this->actor) !== 'edit') {
+            $gate = $this->need((int) $row['kingdom_id'], (int) $row['park_id']);
+            return (int) $gate['Status'] !== 0 ? $gate : $this->denied('This item is private to its team.');
+        }
+        if ((int) $row['ask_share'] !== 1 || (int) $row['park_id'] !== 0) {
+            return $this->fail("This item doesn't ask anyone to share it.");
+        }
+        return $this->ok($this->shareStatsOf($row));
     }
 
     /**
@@ -2707,6 +2935,114 @@ class ImpPlanItem
             }
         }
         return false;
+    }
+
+    /**
+     * The item is an ask to share offered to [k,p]: ask_share set, not
+     * private, its scope an ancestor of [k,p] (not [k,p] itself) where IMP
+     * is on.
+     */
+    private function isAskFor(array $row, int $k, int $p): bool
+    {
+        if ((int) $row['ask_share'] !== 1 || (int) $row['is_private'] === 1) {
+            return false;
+        }
+        $rk = (int) $row['kingdom_id'];
+        $rp = (int) $row['park_id'];
+        $access = Ork3::$Lib->impaccess;
+        if (!$access->isEnabled($rk, $rp)) {
+            return false;
+        }
+        foreach (array_slice($access->ancestors($k, $p), 1) as [$ak, $ap]) {
+            if ((int) $ak === $rk && (int) $ap === $rp) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * $uid may open the item as a suggestion (PL-S1): it is an ask offered to
+     * one of the scopes where $uid holds a role (and IMP is on).
+     */
+    private function suggestsTo(array $row, int $uid): bool
+    {
+        if ($uid <= 0 || (int) $row['ask_share'] !== 1 || (int) $row['is_private'] === 1) {
+            return false;
+        }
+        $access = Ork3::$Lib->impaccess;
+        foreach ($access->myScopes($uid) as $s) {
+            $sk = (int) $s['kingdom_id'];
+            $sp = (int) $s['park_id'];
+            if (!empty($s['enabled']) && $this->isAskFor($row, $sk, $sp)
+                && (int) $access->checkScopeAt($uid, $sk, $sp, ImpAccess::NEED_VIEW)['Status'] === 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * ShareStats for an ask at [k,0] or Amtgard: the direct child scopes
+     * (a kingdom's active parks and its principalities where IMP is on;
+     * Amtgard's kingdoms and principalities where IMP is on), and which of
+     * them have a Posted copy — a principality or kingdom counts when a copy
+     * anywhere inside it is Posted.
+     *
+     * @return array{Shared:int, Of:int, Missing:list<string>}
+     */
+    private function shareStatsOf(array $row): array
+    {
+        $px = DB_PREFIX;
+        $k = (int) $row['kingdom_id'];
+        $children = [];   // [kingdom_id, park_id, name]
+        if ($k > 0) {
+            foreach ($this->rows(
+                "SELECT park_id, name FROM {$px}park WHERE kingdom_id = :k AND active = 'Active' ORDER BY name",
+                ['k' => $k]
+            ) as $r) {
+                $children[] = [$k, (int) $r['park_id'], (string) $r['name']];
+            }
+            $kingdoms = $this->rows(
+                "SELECT kc.kingdom_id, kc.name FROM {$px}kingdom kc
+                  WHERE kc.parent_kingdom_id = :k AND kc.kingdom_id <> :k2 AND kc.active = 'Active'
+                    AND EXISTS (SELECT 1 FROM {$px}imp_enabled e WHERE e.kingdom_id = kc.kingdom_id)
+                  ORDER BY kc.name",
+                ['k' => $k, 'k2' => $k]
+            );
+        } else {
+            $kingdoms = $this->rows(
+                "SELECT kc.kingdom_id, kc.name FROM {$px}kingdom kc
+                  WHERE kc.kingdom_id > 0 AND kc.active = 'Active'
+                    AND EXISTS (SELECT 1 FROM {$px}imp_enabled e WHERE e.kingdom_id = kc.kingdom_id)
+                  ORDER BY kc.name"
+            );
+        }
+        foreach ($kingdoms as $r) {
+            $children[] = [(int) $r['kingdom_id'], 0, (string) $r['name']];
+        }
+        $postedParks = [];
+        $postedKingdoms = [];
+        foreach ($this->rows(
+            "SELECT DISTINCT kingdom_id, park_id FROM {$px}imp_plan_item WHERE source_item_id = :s AND status = 'posted'",
+            ['s' => (int) $row['imp_plan_item_id']]
+        ) as $r) {
+            $postedKingdoms[(int) $r['kingdom_id']] = true;
+            if ((int) $r['park_id'] > 0) {
+                $postedParks[(int) $r['park_id']] = true;
+            }
+        }
+        $shared = 0;
+        $missing = [];
+        foreach ($children as [$ck, $cp, $name]) {
+            $done = $cp > 0 ? isset($postedParks[$cp]) : isset($postedKingdoms[$ck]);
+            if ($done) {
+                $shared++;
+            } elseif (count($missing) < self::MISSING_MAX) {
+                $missing[] = trim($name);
+            }
+        }
+        return ['Shared' => $shared, 'Of' => count($children), 'Missing' => $missing];
     }
 
     /**

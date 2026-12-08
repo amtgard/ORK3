@@ -472,6 +472,65 @@ final class ImpPlanAssetTest extends TestCase
     }
 
     // -----------------------------------------------------------------------
+    // copyToItem and images made elsewhere (PL-S1, PL-S11)
+    // -----------------------------------------------------------------------
+
+    public function testCopyToItemRefusesABlockedAsset(): void
+    {
+        $photo = $this->creditPhoto('Jo Smith');
+        $a = $this->assetAs($this->memberY);
+        $src = $a->attachFile($this->post, $this->planJpeg(), 'image/jpeg', ['Kind' => 'image', 'Origin' => 'studio', 'SizeKey' => 'ig_portrait', 'AltText' => 'Shield wall', 'PhotoIds' => [$photo]]);
+        $this->assertSame(0, $src['Status'], (string) $src['Error']);
+        $target = $this->newPost('Our copy', 'Our words', []);
+
+        $this->hidePhoto($photo);
+        $this->assertFalse($a->copyToItem($src['AssetId'], $target, $this->K, $this->Y));
+        $this->assertSame(0, $this->assetCount($target));
+
+        $this->setPhotoStatus($photo, 'active');
+        $this->assertFalse($a->copyToItem($src['AssetId'], $target, $this->K2, 0));               // not the target's scope
+        $this->assertFalse($this->assetAs($this->outsider)->copyToItem($src['AssetId'], $target, $this->K, $this->Y));
+        $this->assertTrue($a->copyToItem($src['AssetId'], $target, $this->K, $this->Y));
+        $rows = $this->assetRows($target);
+        $this->assertCount(1, $rows);
+        $this->assertSame(['image', 'cascade', 'ig_portrait', 'Shield wall', 'Photo: Jo Smith'], [$rows[0]['kind'], $rows[0]['origin'], $rows[0]['size_key'], $rows[0]['alt_text'], $rows[0]['credit_line']]);
+        $this->assertNotSame($this->assetRow($src['AssetId'])['file_key'], $rows[0]['file_key']);   // its own file
+        $this->assertSame([$photo], $this->assetPhotos((int) $rows[0]['imp_plan_asset_id']));
+        $this->assertNotNull($a->file((int) $rows[0]['imp_plan_asset_id'], 'full'));
+        $this->assertNotNull($a->file((int) $rows[0]['imp_plan_asset_id'], 'thumb'));
+        $this->assertSame("Our words\nPhoto: Jo Smith", $this->itemRow($target)['caption']);
+
+        // A photo not placeable in the target's scope; a design reference.
+        $k2Item = $this->planItem($this->K2, 0, $this->admin, ['title' => 'K2 post']);
+        $this->assertFalse($this->assetAs($this->admin)->copyToItem($src['AssetId'], $k2Item, $this->K2, 0));
+        $this->assertSame(0, $this->assetCount($k2Item));
+        $design = $this->design($this->K, $this->Y, 1, [$photo]);
+        $ref = $a->attachDesign($this->post, $design, 1, 'Flyer', []);
+        $this->assertSame(0, $ref['Status'], (string) $ref['Error']);
+        $this->assertFalse($a->copyToItem($ref['AssetId'], $target, $this->K, $this->Y));
+        $this->assertCount(1, $this->assetRows($target));
+    }
+
+    public function testAnImageMadeElsewhereNeedsBothAttestationsAndCarriesNoPhotoIds(): void
+    {
+        $photo = $this->planPhoto($this->K, $this->Y, $this->memberY, false);
+        $meta = ['Kind' => 'image', 'Origin' => 'upload', 'AttestNoMinors' => true, 'AttestConsent' => false];
+        $this->assertSame('Tick both boxes to attach this image.', $this->assetAs($this->memberY)->attachFile($this->post, $this->planJpeg(), 'image/jpeg', $meta)['Error']);
+        $this->assertSame('Tick both boxes to attach this image.', $this->assetAs($this->memberY)->attachFile($this->post, $this->planJpeg(), 'image/jpeg', ['AttestNoMinors' => false, 'AttestConsent' => true] + $meta)['Error']);
+        $this->assertSame(1, $this->assetAs($this->memberY)->attachFile($this->post, $this->planJpeg(), 'image/jpeg', ['AttestConsent' => true, 'PhotoIds' => [$photo]] + $meta)['Status']);
+        $this->assertSame(1, $this->assetAs($this->memberY)->attachFile($this->post, $this->tmpFile("%PDF-1.4\n%%EOF\n"), 'application/pdf', ['Kind' => 'pdf', 'AttestConsent' => true] + $meta)['Status']);
+        $this->assertSame(0, $this->assetCount($this->post));
+        $r = $this->assetAs($this->memberY)->attachFile($this->post, $this->planJpeg(), 'image/jpeg', ['AttestConsent' => true] + $meta);
+        $this->assertSame(0, $r['Status'], (string) $r['Error']);
+        $row = $this->assetRow($r['AssetId']);
+        $this->assertSame(['upload', '', $this->memberY], [$row['origin'], $row['credit_line'], (int) $row['attested_by']]);
+        $this->assertNotEmpty($row['attested_at']);
+        $this->assertSame([], $this->assetPhotos($r['AssetId']));
+        $studio = $this->assetAs($this->memberY)->attachFile($this->post, $this->planJpeg(), 'image/jpeg', ['Kind' => 'image', 'Origin' => 'studio']);
+        $this->assertSame([0, null], [(int) $this->assetRow($studio['AssetId'])['attested_by'], $this->assetRow($studio['AssetId'])['attested_at']]);
+    }
+
+    // -----------------------------------------------------------------------
     // Helpers
     // -----------------------------------------------------------------------
 
