@@ -55,8 +55,13 @@ final class ScrolleryViewerPrintableAwardsTest extends TestCase
         $this->auth->grants[self::ADMIN . '|' . AUTH_ADMIN . '|0|' . AUTH_ADMIN]                = true;
         $this->auth->grants[self::OFFICER . '|' . AUTH_PARK . '|' . self::HOME_PARK . '|' . AUTH_EDIT] = true;
 
+        // The domain (Scroll::PrintPermission and friends) reads the container.
         Ork3::$Lib->authorization = $this->auth;
         $this->model = new Model_Scrollery();
+        // The model builds its own domain objects on first use; put the same
+        // recorder where it would build an Authorization.
+        (new \ReflectionProperty(Model_Scrollery::class, 'domain'))
+            ->setValue($this->model, [Authorization::class => $this->auth]);
     }
 
     protected function tearDown(): void

@@ -277,7 +277,7 @@ class Model_Player extends Model
     // against the recipient's kingdom and home park.
     public function profile_recs_visible($uid, $kingdom_id, $park_id)
     {
-        return Ork3::$Lib->recommendationvisibility->profileRecsVisible((int)$uid, (int)$kingdom_id, (int)$park_id);
+        return $this->_recommendation_visibility()->profileRecsVisible((int)$uid, (int)$kingdom_id, (int)$park_id);
     }
 
     // Kingdom page Add Rec modal: offer the Monarchy Only checkbox to an officer of the
@@ -298,7 +298,7 @@ class Model_Player extends Model
     // Lets a per-player endpoint refuse a rec id that is not about that player.
     public function recommendation_recipient_id($rec_id)
     {
-        $rec = Ork3::$Lib->recommendationvisibility->loadRec((int)$rec_id);
+        $rec = $this->_recommendation_visibility()->loadRec((int)$rec_id);
         return $rec === null ? 0 : (int)$rec['MundaneId'];
     }
 

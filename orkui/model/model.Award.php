@@ -131,6 +131,6 @@ class Model_Award extends Model
      */
     public function award_provenance($awards_id, $viewer)
     {
-        return Ork3::$Lib->awardprovenance->award_provenance((int)$awards_id, (int)$viewer);
+        return (new AwardProvenance())->award_provenance((int)$awards_id, (int)$viewer);
     }
 }
