@@ -14,10 +14,12 @@
    ============================================================ */
 
 .impp-public {
-    --impp-btn-bg: #2c5282;
-    --impp-btn-bg-hover: #2a4a7f;
-    --impp-btn-text: #ffffff;
-    --impp-focus: #3182ce;
+    /* Primary button and focus ring from --ork-* tokens (light: link blue
+       with card-white text, deepening to the badge navy on hover). */
+    --impp-btn-bg: var(--ork-link);
+    --impp-btn-bg-hover: var(--ork-badge-blue-text);
+    --impp-btn-text: var(--ork-card-bg);
+    --impp-focus: var(--ork-link-bright);
     min-width: 0;
     color: var(--ork-text);
     font-size: 15px;
@@ -25,10 +27,12 @@
     overflow-wrap: anywhere;
 }
 html[data-theme="dark"] .impp-public {
-    --impp-btn-bg: #2b6cb0;
-    --impp-btn-bg-hover: #2c5282;
-    --impp-btn-text: #ffffff;
-    --impp-focus: #63b3ed;
+    /* Dark: the light link blue with page-dark text (contrast ~6.9:1),
+       brightening on hover. */
+    --impp-btn-bg: var(--ork-link);
+    --impp-btn-bg-hover: var(--ork-link-bright);
+    --impp-btn-text: var(--ork-bg);
+    --impp-focus: var(--ork-link-bright);
     color: var(--ork-text);
 }
 

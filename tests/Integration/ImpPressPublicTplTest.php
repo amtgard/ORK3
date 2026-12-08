@@ -43,7 +43,13 @@ final class ImpPressPublicTplTest extends TestCase
             'words' => ['taglines' => [], 'hashtags' => [['tag' => 'AmbientForest', 'required' => true, 'from' => 'p7']],
                 'about' => [['one' => 'Foam fighting every Saturday in Ambient Forest.', 'short' => 'We fight with foam every Saturday.', 'long' => '', 'from' => 'p7']]],
             'voice' => ['words' => [], 'notes' => [], 'rules' => []],
-            'sources' => ['p7' => 'Barony of Ambient Forest', 'k3' => 'Celestial Kingdom', 'a' => 'Amtgard', 'default' => 'ORK default'],
+            // Press mode (ImpBrand::built($k, $p, 'press')): every source is a {name, publicOn} row.
+            'sources' => [
+                'p7' => ['name' => 'Barony of Ambient Forest', 'publicOn' => true],
+                'k3' => ['name' => 'Celestial Kingdom', 'publicOn' => true],
+                'a' => ['name' => 'Amtgard', 'publicOn' => false],
+                'default' => ['name' => 'ORK default', 'publicOn' => true],
+            ],
             'lastChange' => null,
         ];
     }
@@ -197,7 +203,9 @@ final class ImpPressPublicTplTest extends TestCase
         $about = $this->section($this->kitHtml(), 'press-about');
         $this->assertStringContainsString('We fight with foam every Saturday.', $about);
         $this->assertStringContainsString('A kingdom of Amtgard.', $about);
-        $this->assertStringContainsString('Celestial Kingdom', $about, 'each About block names its rung');
+        $this->assertStringContainsString('>About Celestial Kingdom</h3>', $about, 'each About block names its rung');
+        $this->assertStringContainsString('>About Barony of Ambient Forest</h3>', $about);
+        $this->assertStringNotContainsString('>About</h3>', $about, 'no inherited block is left unattributed');
         $this->assertStringNotContainsString('ImpPress/read', $about);
         $this->assertStringContainsString('Copy text', $about);
         $this->assertStringContainsString('Second paragraph.', $about);
@@ -240,6 +248,10 @@ final class ImpPressPublicTplTest extends TestCase
         $this->assertStringStartsWith('/', $url, 'mark URLs are root-relative so the browser fetches them from the route');
         $this->assertStringContainsString('Route=ImpPress/logo/p7.m41.full', $url);
         $this->assertNull($this->jsonVar($html, 'ImpPressBrandQr'));
+        // ImpBrandCore.aboutStack builds 'About ' + sources[from]: the page hands it names, not {name, publicOn} rows.
+        $this->assertSame('Celestial Kingdom', $brand['sources']['k3']);
+        $this->assertSame('Barony of Ambient Forest', $brand['sources']['p7']);
+        $this->assertSame('ORK default', $brand['sources']['default']);
         $logos = $this->section($html, 'press-logos');
         $this->assertStringContainsString('impp-brand-sheet', $logos);
         $this->assertStringContainsString('impp-brand-logos', $logos);
@@ -259,6 +271,24 @@ final class ImpPressPublicTplTest extends TestCase
         $this->assertMatchesRegularExpression('#<a [^>]*href="[^"]*ImpBrand/public/p7"[^>]*>(?:(?!</a>).)*Brand guide#s', $html);
         $html = $this->kitHtml(['BrandPublicRoute' => 'ImpBrand/public/p7', 'Brand' => null]);
         $this->assertMatchesRegularExpression('#<a [^>]*href="[^"]*ImpBrand/public/p7"[^>]*>(?:(?!</a>).)*Brand guide#s', $html);
+        $this->assertSame(1, substr_count($html, 'Brand guide'), 'once, in the Logos section');
+
+        // No logos and no brand: the Logos section is gone, so the footer carries the link.
+        $html = $this->kitHtml(['BrandPublicRoute' => 'ImpBrand/public/p7', 'Brand' => null, 'Logos' => [], 'Usage' => []]);
+        $this->assertStringNotContainsString('id="press-logos"', $html);
+        $this->assertSame(1, preg_match('#<footer class="impp-foot">.*?</footer>#s', $html, $m));
+        $this->assertMatchesRegularExpression('#<a [^>]*href="[^"]*ImpBrand/public/p7"[^>]*>(?:(?!</a>).)*Brand guide#s', $m[0]);
+        $this->assertSame(1, substr_count($html, 'Brand guide'));
+    }
+
+    public function testAnInheritedLogoNamesTheRungItComesFrom(): void
+    {
+        $kit = $this->publicKit();
+        $kit['Logos'][] = ['Key' => 'm9', 'Name' => 'Kingdom arms', 'From' => 'k3', 'Variants' => [
+            ['Key' => 'full', 'Label' => 'Full color', 'Ext' => 'png', 'W' => 600, 'H' => 600, 'Url' => 'ImpPress/logo/k3.m9.full'],
+        ]];
+        $logos = $this->section($this->impRender('ImpPress_kit.tpl', ['Kit' => $kit]), 'press-logos');
+        $this->assertStringContainsString('<p class="impp-muted">Celestial Kingdom</p>', $logos);
     }
 
     public function testRemovalLineWithAndWithoutAContact(): void

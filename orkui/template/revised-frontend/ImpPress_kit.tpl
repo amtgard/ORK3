@@ -145,6 +145,14 @@ if ($kpBrand !== null) {
             $kpBrand['marks'][$kpI]['versions'][$kpV] = $kpFile;
         }
     }
+    // Press-mode sources are {name, publicOn} rows (ImpBrand::built). The page and
+    // ImpBrandCore (aboutStack: 'About ' + sources[from]) both want the rung name:
+    // flatten to strings so neither prints "About" alone or "About [object Object]".
+    if (is_array($kpBrand['sources'] ?? null)) {
+        foreach ($kpBrand['sources'] as $kpT => $kpRow) {
+            $kpBrand['sources'][$kpT] = is_array($kpRow) ? $kpStr($kpRow['name'] ?? '') : $kpStr($kpRow);
+        }
+    }
 }
 $kpQr = null;
 if (is_array($kpKit['BrandQr'] ?? null) && is_array($kpKit['BrandQr']['rows'] ?? null)) {
@@ -440,6 +448,9 @@ include __DIR__ . '/Imp_public_head.tpl';
             <p class="impp-removal"><strong>Ask for a photo to be removed:</strong>
                 <?php if ($kpTakedown !== ''): ?><a href="mailto:<?= $kpH($kpTakedown) ?>"><?= $kpH($kpTakedown) ?></a><?php else: ?><a href="<?= $kpH($kpUrl('Imp/release#9-removal')) ?>">see section 9 of the Amtgard Media Release</a><?php endif; ?></p>
             <p><a href="<?= $kpH($kpUrl($kpPressUse)) ?>"><i class="fas fa-scale-balanced" aria-hidden="true"></i> Press use terms</a></p>
+            <?php if ($kpLogos === [] && $kpBrand === null && $kpBrandRoute !== ''): /* no Logos section to carry it */ ?>
+                <p class="impp-foot-brand"><a href="<?= $kpH($kpUrl($kpBrandRoute)) ?>"><i class="fas fa-palette" aria-hidden="true"></i> Brand guide</a></p>
+            <?php endif; ?>
         </footer>
     </div>
 </div><?php /* .imp-public, opened in Imp_public_head.tpl */ ?>
