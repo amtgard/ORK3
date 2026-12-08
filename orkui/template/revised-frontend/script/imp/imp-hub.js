@@ -16,6 +16,8 @@
  *                        <textarea> + execCommand) and announces "Copied #hex".
  *   #imp-hub-week-more   "Show n more": toggles aria-expanded and .is-open on
  *                        the week list (CSS folds rows only at 600px and under).
+ *   900px and up         sets .is-stacked and a grid-row span per block so
+ *                        the two columns stack without shared-row gaps.
  *
  * No native dialogs; every message is in the page.
  */
@@ -23,7 +25,56 @@
     'use strict';
 
     var hub = document.getElementById('imp-hub');
-    if (!hub || !window.ImpApi) return;
+    if (!hub) return;
+
+    // -- Two independent columns at 900px and up ------------------------------
+    // imp-hub.css makes the hub a dense two-column grid. Rows are shared, so a
+    // tall block in one column would open a gap in the other. With
+    // .is-stacked the grid has 4px rows and each block spans its own height
+    // plus the 16px gap, so each column stacks on its own. DOM order (and so
+    // keyboard order) never changes.
+    var STACK_ROW = 4, STACK_GAP = 16;
+    var wideQuery = window.matchMedia ? window.matchMedia('(min-width: 900px)') : null;
+    var stackQueued = false;
+
+    function stack() {
+        stackQueued = false;
+        var on = !!(wideQuery && wideQuery.matches);
+        var kids = hub.children;
+        for (var i = 0; i < kids.length; i++) {
+            var el = kids[i];
+            if (!on) {
+                el.style.gridRowEnd = '';
+                continue;
+            }
+            var h = el.getBoundingClientRect().height;
+            el.style.gridRowEnd = h > 0 ? 'span ' + Math.ceil((h + STACK_GAP) / STACK_ROW) : '';
+        }
+        hub.classList.toggle('is-stacked', on);
+    }
+
+    function queueStack() {
+        if (stackQueued) return;
+        stackQueued = true;
+        if (window.requestAnimationFrame) window.requestAnimationFrame(stack);
+        else window.setTimeout(stack, 16);
+    }
+
+    if (wideQuery) {
+        stack();
+        if (wideQuery.addEventListener) wideQuery.addEventListener('change', queueStack);
+        else if (wideQuery.addListener) wideQuery.addListener(queueStack);
+        if (window.ResizeObserver) {
+            // A block that grows (an error, a logo loading, Mark posted) or goes
+            // away re-stacks; setting a span never changes a block's own height.
+            var ro = new window.ResizeObserver(queueStack);
+            for (var k = 0; k < hub.children.length; k++) ro.observe(hub.children[k]);
+        } else {
+            window.addEventListener('resize', queueStack);
+        }
+    }
+
+    if (!window.ImpApi) return;
 
     var C = window.ImpConfig || (window.ImpShell && window.ImpShell.config ? window.ImpShell.config() : {}) || {};
     window.ImpApi.configure(C);
@@ -132,6 +183,7 @@
         window.ImpApi.post('hubdismiss', { scope: scope, what: what }).then(function () {
             var target = nextFocus(block);
             block.parentNode.removeChild(block);
+            queueStack();
             if (target) target.focus();
         }, function (e) {
             busy(btn, false);

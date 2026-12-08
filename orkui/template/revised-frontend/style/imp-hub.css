@@ -9,12 +9,17 @@
      has an html[data-theme="dark"] twin. Chrome stays neutral: the only
      group colour on the hub is inside an Our brand swatch chip.
    - Every action is at least 44px tall; text is at least 12px.
-   - 600px and under: one column, quick actions a 2-column grid, week rows
-     after the third folded behind "Show n more" (M3: what's due and how to
-     start both fit above the fold on a phone).
+   - 600px and under: one column, quick actions a 2-column grid, compact
+     week rows (title and day on the left, one single-line action on the
+     right), rows after the third folded behind "Show n more" (M3: what's due
+     and the first row of quick actions fit a 390x844 screen with the site
+     nav and the IMP header).
    - 900px and up: two columns; .imp-hub-side blocks (quick actions, team
      review, getting started, our brand) sit in the second. DOM order is
      unchanged, so keyboard and screen-reader order follow the to-do list.
+     Dense auto-placement puts each block in the first free row of its own
+     column; imp-hub.js then sets .is-stacked (4px rows, each block spanning
+     its own height) so the two columns stack independently with no gaps.
    ============================================================ */
 
 .imp-hub {
@@ -35,11 +40,16 @@
         align-items: start;
     }
     .imp-hub > * { grid-column: 1; }
-    /* Each side block spans two main rows, so a tall side card rarely
-       opens a gap in the to-do column. */
-    .imp-hub > .imp-hub-side { grid-column: 2; grid-row: span 2; }
+    .imp-hub > .imp-hub-side { grid-column: 2; }
     .imp-hub > .imp-hub-strip,
     .imp-hub > .imp-msg { grid-column: 1 / -1; }
+    /* imp-hub.js: each child gets grid-row-end: span ceil((height + 16) / 4),
+       so the gap lives inside the span and row-gap is zero. Without the
+       script the plain grid above still works, just with uneven gaps. */
+    .imp-hub.is-stacked {
+        grid-auto-rows: 4px;
+        row-gap: 0;
+    }
 }
 
 /* orkui.css spaces and justifies every <p>; lists keep their bullets. */
@@ -181,7 +191,6 @@ html[data-theme="dark"] .imp-hub-status { color: var(--ork-badge-green-text); }
 
 /* Inline errors under a row or a block (imp-hub.js fills them). */
 .imp-hub-row-msg {
-    flex-basis: 100%;
     margin: 6px 0 0;
     padding: 6px 10px;
     border: 1px solid var(--ork-alert-danger-border);
@@ -196,7 +205,13 @@ html[data-theme="dark"] .imp-hub-row-msg {
     background: var(--ork-alert-danger-bg);
     color: var(--ork-alert-danger-text);
 }
-.imp-hub-row-msg .imp-hub-link { min-height: 0; color: inherit; text-decoration: underline; }
+.imp-hub-row-msg .imp-hub-link {
+    min-height: 44px;
+    padding: 0 6px;
+    vertical-align: middle;
+    color: inherit;
+    text-decoration: underline;
+}
 html #theme_container .imp-hub-row-msg a.imp-hub-link,
 html[data-theme] #theme_container .imp-hub-row-msg a.imp-hub-link { color: var(--ork-alert-danger-text); }
 
@@ -302,6 +317,8 @@ html[data-theme="dark"] .imp-hub-channel { color: var(--ork-text-secondary); }
     gap: 4px 10px;
 }
 .imp-hub-row-msg[hidden] { display: none; }
+/* The row's failure message spans the whole row, under its action. */
+.imp-hub-row > .imp-hub-row-msg { grid-column: 1 / -1; }
 
 .imp-hub-posted-done {
     display: inline-flex;
@@ -551,23 +568,78 @@ html[data-theme="dark"] .imp-hub-recent-link:focus-visible { outline-color: var(
 @media (max-width: 600px) {
     .imp-hub { gap: 12px; }
     .imp-hub-block { padding: 12px; }
-
-    /* Day on top; title and its one action side by side, so three rows
-       and the quick actions fit a 390x844 screen. */
-    .imp-hub-row { gap: 4px 10px; padding: 8px 0; }
-    .imp-hub-row-late { margin-left: -12px; padding-left: 9px; }
-    .imp-hub-do {
-        flex-direction: column;
-        align-items: flex-end;
-        max-width: 150px;
+    .imp-hub-strip {
+        box-sizing: border-box;
+        height: 44px;
+        padding: 0 12px;
+        line-height: 1.2;
     }
-    .imp-hub-do .imp-btn { padding: 7px 12px; white-space: normal; text-align: center; }
-    .imp-hub-do .imp-btn-link { text-align: right; }
-    .imp-hub-do .imp-hub-row-msg { max-width: none; }
 
-    /* The first three rows, then "Show n more". */
+    /* Compact rows (M3 budget, 390x844): the title, then "Owner · Status",
+       then the day, time and pills on one meta line, all on the left; the
+       one single-line action on the right. An Overdue row's Mark posted
+       sits under its action in the same column, so the row stays two
+       44px controls tall. */
+    .imp-hub-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 2px 10px;
+        padding: 8px 0;
+    }
+    .imp-hub-row > .imp-hub-what { grid-column: 1; grid-row: 1; }
+    .imp-hub-row > .imp-hub-when {
+        grid-column: 1;
+        grid-row: 2;
+        padding-left: 28px; /* under the title, past the channel icon */
+        font-size: 12px;
+    }
+    .imp-hub-row > .imp-hub-do {
+        grid-column: 2;
+        grid-row: 1 / span 2;
+        flex-direction: column;
+        flex-wrap: nowrap;
+        align-items: flex-end;
+        justify-content: center;
+        gap: 4px;
+    }
+    .imp-hub-row .imp-hub-title {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        line-clamp: 2;
+        overflow: hidden;
+    }
+    .imp-hub-row .imp-hub-pill { padding: 1px 7px; }
+    .imp-hub-do .imp-btn:not(.imp-btn-link) {
+        padding: 0 12px;
+        white-space: nowrap;
+    }
+    .imp-hub-do .imp-btn-link {
+        max-width: 136px;
+        padding: 0 2px;
+        line-height: 1.25;
+        text-align: right;
+    }
+    .imp-hub-row-late { margin-left: -12px; padding-left: 9px; }
+
+    /* The Overdue heading, rows and pills already set the late rows apart:
+       "Due this week" stays for screen readers only. */
+    .imp-hub-group-days {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: -1px;
+        padding: 0;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+    }
+
+    /* The first three rows, then "Show n more"; the planner link waits
+       until the list is open (the suite nav reaches the planner too). */
     .imp-hub-week-list:not(.is-open) .imp-hub-row-more { display: none; }
     .imp-hub-more { display: inline-flex; }
+    .imp-hub-week-list:not(.is-open) ~ .imp-hub-more ~ .imp-hub-foot { display: none; }
 
     .imp-hub-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .imp-hub-action { min-height: 48px; }

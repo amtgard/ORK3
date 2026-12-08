@@ -256,6 +256,8 @@ final class ImpHomeTplTest extends TestCase
         $this->assertSame(1, substr_count($overdue, 'imp-btn imp-btn-primary'));              // the secondary control is not a primary button
         // The failure path's "Open" link comes from the row.
         $this->assertStringContainsString('data-open="' . UIR . 'ImpPlan/index/' . $this->tok() . '&amp;item=77"', $overdue);
+        // The row's failure message is a direct child of the row (full width), not inside the action column.
+        $this->assertMatchesRegularExpression('#<div class="imp-hub-do">.*?</div><p class="imp-hub-row-msg" role="alert" hidden></p></li>#s', $overdue);
     }
 
     public function testWithoutAPlannerTheBlockIsComingUp(): void

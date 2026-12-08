@@ -167,8 +167,10 @@ $hubRowHtml = static function (array $r, bool $late, bool $more) use ($hubH, $hu
         $h .= '<button type="button" class="imp-btn imp-btn-link imp-hub-posted" data-hub-post="' . $id . '">'
             . $hubH($hubS($sec['Label'] ?? '') !== '' ? $sec['Label'] : 'Did this go out? Mark posted') . '</button>';
     }
+    $h .= '</div>';
+    // A direct child of the row so a failure message spans its full width.
     $h .= '<p class="imp-hub-row-msg" role="alert" hidden></p>';
-    $h .= '</div></li>';
+    $h .= '</li>';
     return $h;
 };
 
@@ -230,7 +232,7 @@ $hubConfig = [
                                 <?php endforeach; ?>
                             </ul>
                             <?php if ($hubDays !== []): ?>
-                                <h3 class="imp-hub-group<?= $hubN >= 3 ? ' imp-hub-row-more' : '' ?>">Due this week</h3>
+                                <h3 class="imp-hub-group imp-hub-group-days<?= $hubN >= 3 ? ' imp-hub-row-more' : '' ?>">Due this week</h3>
                             <?php endif; ?>
                         <?php endif; ?>
                         <?php if ($hubDays !== []): ?>
