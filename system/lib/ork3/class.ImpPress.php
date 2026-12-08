@@ -65,6 +65,30 @@ class ImpPress
     private const E_VERSION_FOUND = 'That version could not be found.';
     private const E_FILE_ITEM = 'Only documents and graphics have file versions.';
 
+    private const E_PUBLISH_PUBLIC = 'Only an officer can make an item public. Ask for it to be made public instead.';
+    private const E_STATEMENT = 'Only an officer can share a statement beyond the team.';
+    private const E_NO_FILE = 'Upload a file first.';
+    private const E_ALREADY_PUBLIC = 'This item is already public.';
+    private const E_NOT_LIVE = "This item isn't published.";
+    private const E_ARCHIVED = 'This item is already archived.';
+    private const E_NOT_ARCHIVED = 'Only an archived item can be restored.';
+    private const E_PREFIX = 'A file key prefix is lowercase hex.';
+
+    /** Hours an unnamed stored file may be an upload still saving its row. */
+    public const ORPHAN_MIN_AGE_HOURS = 24;
+
+    /** Widest window suiteCalendarEntries() answers. */
+    private const CALENDAR_MAX_DAYS = 400;
+
+    /** Most entries pickerItems() offers. */
+    private const PICKER_MAX = 200;
+
+    /** Tables whose park rows follow a park to its new kingdom. */
+    private const PARK_TABLES = ['imp_press_kit', 'imp_press_item', 'imp_press_hide'];
+
+    /** An item asking an officer to make it public (over alias i). */
+    private const AWAITING_SQL = "i.public_requested = 1 AND i.status IN ('draft', 'live')";
+
     private const NOTICE_REQUEST = 'Saved for the team. An officer needs to make it public.';
     private const NOTICE_CONSENT = 'Saved for the team. It can go public once the uploader gives press use consent.';
 
@@ -739,6 +763,715 @@ class ImpPress
     }
 
     // =======================================================================
+    // Lifecycle (presskit-design 4.4)
+    // =======================================================================
+
+    /**
+     * Put an item live at $audience. team/players: any role, unless the item
+     * is Public (manager) or a statement going beyond team (manager).
+     * public: manager; a press photo also needs Press Use. A text item's
+     * draft becomes its live body (and a Public item's draft title and
+     * summary go live with it). Empty dates get their defaults: review_by
+     * today + 180 d on a fact sheet; show_until event end + 30 d when the
+     * item names an event, else a release's dateline (never before today)
+     * + 90 d. Publish validation answers the first failing message.
+     *
+     * @return array{Status:int, Error:string, Item?:array|null}
+     */
+    public function publish(int $itemId, string $audience): array
+    {
+        $row = $this->rawItem($itemId);
+        if ($row === null) {
+            return $this->fail(self::E_FOUND);
+        }
+        [$k, $p] = [(int) $row['kingdom_id'], (int) $row['park_id']];
+        $role = $this->roleAt($k, $p);
+        if (is_array($role)) {
+            return $role;
+        }
+        if (!in_array($audience, self::AUDIENCES, true)) {
+            return $this->fail(self::E_AUDIENCE);
+        }
+        $manager = $role === 'manager';
+        $type = (string) $row['type'];
+        if (!$manager) {
+            if (self::isPublicItem($row)) {
+                return $this->denied(self::E_PUBLIC);
+            }
+            if ($audience === 'public') {
+                return $this->denied(self::E_PUBLISH_PUBLIC);
+            }
+            if ($type === 'statement' && $audience !== 'team') {
+                return $this->denied(self::E_STATEMENT);
+            }
+        }
+        if ($type === 'photo' && $audience === 'players') {
+            return $this->fail(self::E_PHOTO_AUDIENCE);
+        }
+        if ($type === 'photo' && $audience === 'public' && !(new ImpPressConsent())->isGranted((int) $row['imp_photo_id'])) {
+            return $this->fail(self::BLOCK_TEXT['no_press_consent']);
+        }
+
+        // What goes live, validated.
+        $title = (string) $row['title'];
+        $summary = (string) $row['summary'];
+        $set = [];
+        $bind = [];
+        $dateline = '';
+        if (in_array($type, self::TEXT_TYPES, true)) {
+            $hasDraft = (string) $row['draft_body'] !== '';
+            $src = ImpPressText::decodeBody((string) ($hasDraft ? $row['draft_body'] : $row['body']));
+            if (isset($src['_title']) && is_string($src['_title'])) {
+                $title = $src['_title'];
+            }
+            if (isset($src['_summary']) && is_string($src['_summary'])) {
+                $summary = $src['_summary'];
+            }
+            unset($src['_title'], $src['_summary']);
+            $err = self::titleSummaryError(self::line($title), self::line($summary));
+            if ($err !== null) {
+                return $this->fail($err);
+            }
+            $norm = ImpPressText::normalizeBody($type, $src);
+            if ((int) $norm['Status'] !== 0) {
+                return $this->fail((string) $norm['Error']);
+            }
+            $body = $norm['Body'];
+            if ($type === 'factsheet') {
+                $body['facts'] = $this->storedFacts($row);
+            }
+            if ($type === 'release') {
+                $dateline = (string) ($body['date'] ?? '');
+            }
+            $set[] = 'title = :title';
+            $set[] = 'summary = :summary';
+            $set[] = 'body = :body';
+            $set[] = "draft_body = ''";
+            $bind += ['title' => self::line($title), 'summary' => self::line($summary), 'body' => self::json($body)];
+        } else {
+            $err = self::titleSummaryError(self::line($title), self::line($summary));
+            if ($err !== null) {
+                return $this->fail($err);
+            }
+            if ($type === 'photo') {
+                $norm = ImpPressText::normalizeBody('photo', ImpPressText::decodeBody((string) $row['body']));
+                if ((int) $norm['Status'] !== 0) {
+                    return $this->fail((string) $norm['Error']);
+                }
+            } elseif ((int) $row['current_version'] <= 0) {
+                return $this->fail(self::E_NO_FILE);
+            }
+        }
+
+        // Defaults for empty dates, written through NULLIF like every other date write.
+        $today = $this->clock()['today'];
+        if (self::dateOrEmpty($row['review_by'] ?? null) === '' && $type === 'factsheet') {
+            $set[] = "review_by = NULLIF(:review_by, '')";
+            $bind['review_by'] = self::addDays($today, self::REVIEW_DAYS);
+        }
+        if (self::dateOrEmpty($row['show_until'] ?? null) === '') {
+            $until = '';
+            $detail = (int) $row['event_calendardetail_id'];
+            if ($detail > 0) {
+                $ev = $this->row(
+                    'SELECT DATE(event_end) AS d FROM ' . DB_PREFIX . 'event_calendardetail WHERE event_calendardetail_id = :d',
+                    ['d' => $detail]
+                );
+                $end = self::dateOrEmpty($ev['d'] ?? null);
+                if ($end !== '') {
+                    $until = self::addDays(max($end, $today), self::EVENT_SHOW_DAYS);
+                }
+            }
+            if ($until === '' && $type === 'release' && $dateline !== '') {
+                $until = self::addDays(max($dateline, $today), self::RELEASE_SHOW_DAYS);
+            }
+            if ($until !== '') {
+                $set[] = "show_until = NULLIF(:show_until, '')";
+                $bind['show_until'] = $until;
+            }
+        }
+
+        $set = array_merge($set, [
+            "status = 'live'", 'audience = :audience', 'publish_at = NULL',
+            'published_by = :a1', 'published_at = NOW()', 'reviewed_by = :a2', 'reviewed_at = NOW()',
+            'public_requested = 0', 'updated_by = :a3', 'updated_at = NOW()',
+        ]);
+        $bind += ['audience' => $audience, 'a1' => $this->actor, 'a2' => $this->actor, 'a3' => $this->actor, 'id' => $itemId];
+        if (!$this->exec('UPDATE ' . DB_PREFIX . 'imp_press_item SET ' . implode(', ', $set) . ' WHERE imp_press_item_id = :id', $bind)) {
+            return $this->fail(self::E_SAVE);
+        }
+        $this->audit(
+            'pressPublish',
+            ['kingdom_id' => $k, 'park_id' => $p, 'type' => $type],
+            'imp_press_item',
+            $itemId,
+            ['status' => (string) $row['status'], 'audience' => (string) $row['audience']],
+            ['status' => 'live', 'audience' => $audience]
+        );
+        return $this->ok(['Item' => $this->get($itemId, $k, $p)]);
+    }
+
+    /** Any role: ask an officer to make the item public. */
+    public function requestPublic(int $itemId): array
+    {
+        $row = $this->rawItem($itemId);
+        if ($row === null) {
+            return $this->fail(self::E_FOUND);
+        }
+        $role = $this->roleAt((int) $row['kingdom_id'], (int) $row['park_id']);
+        if (is_array($role)) {
+            return $role;
+        }
+        if (self::isPublicItem($row)) {
+            return $this->fail(self::E_ALREADY_PUBLIC);
+        }
+        if (!$this->exec(
+            'UPDATE ' . DB_PREFIX . 'imp_press_item
+                SET public_requested = 1, requested_by = :actor, requested_at = NOW(), updated_by = :actor2, updated_at = NOW()
+              WHERE imp_press_item_id = :id',
+            ['actor' => $this->actor, 'actor2' => $this->actor, 'id' => $itemId]
+        )) {
+            return $this->fail(self::E_SAVE);
+        }
+        $this->audit(
+            'pressRequestPublic',
+            ['kingdom_id' => (int) $row['kingdom_id'], 'park_id' => (int) $row['park_id']],
+            'imp_press_item',
+            $itemId,
+            ['public_requested' => (int) $row['public_requested']],
+            ['public_requested' => 1]
+        );
+        return $this->ok(['Item' => $this->get($itemId, (int) $row['kingdom_id'], (int) $row['park_id'])]);
+    }
+
+    /** Take a published item back to draft. A text item with no draft keeps its live words as the draft. */
+    public function unpublish(int $itemId): array
+    {
+        $row = $this->rawItem($itemId);
+        if ($row === null) {
+            return $this->fail(self::E_FOUND);
+        }
+        $gate = $this->editGate($row);
+        if ($gate !== null) {
+            return $gate;
+        }
+        if ((string) $row['status'] !== 'live') {
+            return $this->fail(self::E_NOT_LIVE);
+        }
+        $set = "status = 'draft'";
+        if (in_array((string) $row['type'], self::TEXT_TYPES, true) && (string) $row['draft_body'] === '') {
+            $set .= ', draft_body = body';
+        }
+        return $this->changeStatus($row, $set, 'draft', 'pressUnpublish');
+    }
+
+    /** Move an item to the archive (draft or live). */
+    public function archive(int $itemId): array
+    {
+        $row = $this->rawItem($itemId);
+        if ($row === null) {
+            return $this->fail(self::E_FOUND);
+        }
+        $gate = $this->editGate($row);
+        if ($gate !== null) {
+            return $gate;
+        }
+        if ((string) $row['status'] === 'archived') {
+            return $this->fail(self::E_ARCHIVED);
+        }
+        return $this->changeStatus($row, "status = 'archived'", 'archived', 'pressArchive');
+    }
+
+    /** Bring an archived item back as a draft. */
+    public function restore(int $itemId): array
+    {
+        $row = $this->rawItem($itemId);
+        if ($row === null) {
+            return $this->fail(self::E_FOUND);
+        }
+        $gate = $this->editGate($row);
+        if ($gate !== null) {
+            return $gate;
+        }
+        if ((string) $row['status'] !== 'archived') {
+            return $this->fail(self::E_NOT_ARCHIVED);
+        }
+        $set = "status = 'draft'";
+        if (in_array((string) $row['type'], self::TEXT_TYPES, true) && (string) $row['draft_body'] === '') {
+            $set .= ', draft_body = body';
+        }
+        return $this->changeStatus($row, $set, 'draft', 'pressRestore');
+    }
+
+    /**
+     * Delete an item: status 'deleted', every file version stamped deleted
+     * and its file removed after the commit. A press photo just flips its
+     * status (the library photo is never touched).
+     */
+    public function delete(int $itemId): array
+    {
+        $row = $this->rawItem($itemId);
+        if ($row === null) {
+            return $this->fail(self::E_FOUND);
+        }
+        $gate = $this->editGate($row);
+        if ($gate !== null) {
+            return $gate;
+        }
+        $px = DB_PREFIX;
+        $keys = [];
+        $this->db->BeginTrans();
+        try {
+            foreach ($this->rows("SELECT file_key FROM {$px}imp_press_version WHERE imp_press_item_id = :id FOR UPDATE", ['id' => $itemId]) as $v) {
+                $keys[] = (string) $v['file_key'];
+            }
+            $ok = $this->exec(
+                "UPDATE {$px}imp_press_item
+                    SET status = 'deleted', public_requested = 0, updated_by = :actor, updated_at = NOW()
+                  WHERE imp_press_item_id = :id AND status <> 'deleted'",
+                ['actor' => $this->actor, 'id' => $itemId]
+            ) && $this->exec(
+                "UPDATE {$px}imp_press_version SET deleted_by = :actor, deleted_at = NOW()
+                  WHERE imp_press_item_id = :id AND deleted_at IS NULL",
+                ['actor' => $this->actor, 'id' => $itemId]
+            );
+            if (!$ok) {
+                $this->db->RollbackTrans();
+                return $this->fail(self::E_SAVE);
+            }
+            if (!$this->db->CommitTrans()) {
+                return $this->fail(self::E_SAVE);
+            }
+        } catch (Throwable $e) {
+            $this->db->RollbackTrans();
+            error_log('ImpPress::delete rolled back: ' . $e->getMessage());
+            return $this->fail(self::E_SAVE);
+        }
+        // A file that will not unlink is left for the file sweep; the item is gone either way.
+        $media = new ImpPressMedia();
+        foreach ($keys as $key) {
+            $media->delete($key);
+        }
+        $this->audit(
+            'pressDelete',
+            ['kingdom_id' => (int) $row['kingdom_id'], 'park_id' => (int) $row['park_id'], 'type' => (string) $row['type'], 'versions' => count($keys)],
+            'imp_press_item',
+            $itemId,
+            ['status' => (string) $row['status']],
+            ['status' => 'deleted']
+        );
+        return $this->ok();
+    }
+
+    /** "Still right": restamps the review and sets the next review date (today + 180 d). */
+    public function markReviewed(int $itemId): array
+    {
+        $row = $this->rawItem($itemId);
+        if ($row === null) {
+            return $this->fail(self::E_FOUND);
+        }
+        $gate = $this->editGate($row);
+        if ($gate !== null) {
+            return $gate;
+        }
+        $next = self::addDays($this->clock()['today'], self::REVIEW_DAYS);
+        if (!$this->exec(
+            'UPDATE ' . DB_PREFIX . "imp_press_item
+                SET reviewed_by = :actor, reviewed_at = NOW(), review_by = NULLIF(:review_by, ''), updated_by = :actor2, updated_at = NOW()
+              WHERE imp_press_item_id = :id",
+            ['actor' => $this->actor, 'actor2' => $this->actor, 'review_by' => $next, 'id' => $itemId]
+        )) {
+            return $this->fail(self::E_SAVE);
+        }
+        $this->audit(
+            'pressReviewed',
+            ['kingdom_id' => (int) $row['kingdom_id'], 'park_id' => (int) $row['park_id']],
+            'imp_press_item',
+            $itemId,
+            ['review_by' => self::dateOrEmpty($row['review_by'] ?? null)],
+            ['review_by' => $next]
+        );
+        return $this->ok(['Item' => $this->get($itemId, (int) $row['kingdom_id'], (int) $row['park_id'])]);
+    }
+
+    /** One status change with its audit row; $set is literal SQL built from constants. */
+    private function changeStatus(array $row, string $set, string $post, string $action): array
+    {
+        $id = (int) $row['imp_press_item_id'];
+        if (!$this->exec(
+            'UPDATE ' . DB_PREFIX . "imp_press_item SET {$set}, updated_by = :actor, updated_at = NOW() WHERE imp_press_item_id = :id",
+            ['actor' => $this->actor, 'id' => $id]
+        )) {
+            return $this->fail(self::E_SAVE);
+        }
+        [$k, $p] = [(int) $row['kingdom_id'], (int) $row['park_id']];
+        $this->audit($action, ['kingdom_id' => $k, 'park_id' => $p], 'imp_press_item', $id, ['status' => (string) $row['status']], ['status' => $post]);
+        return $this->ok(['Item' => $this->get($id, $k, $p)]);
+    }
+
+    // =======================================================================
+    // Attention (presskit-design 4.5, 5.7)
+    // =======================================================================
+
+    /**
+     * What needs the team at [k,p]: items asking to go public (managers
+     * only), the scope's own draft or live items whose review is due, live
+     * items that are blocked, and a stale media contact. All zero for a
+     * viewer without a role there.
+     *
+     * @return array{Awaiting:int, ReviewDue:int, Blocked:int, ContactStale:bool, Total:int}
+     */
+    public function attention(int $k, int $p): array
+    {
+        $out = ['Awaiting' => 0, 'ReviewDue' => 0, 'Blocked' => 0, 'ContactStale' => false, 'Total' => 0];
+        if (!is_string($this->roleAt($k, $p))) {
+            return $out;
+        }
+        $px = DB_PREFIX;
+        $r = $this->row(
+            "SELECT
+                SUM(CASE WHEN (i.review_by IS NOT NULL AND i.review_by < CURDATE())
+                           OR (i.names_officers = 1 AND kt.officer_changed_at IS NOT NULL
+                               AND (i.reviewed_at IS NULL OR i.reviewed_at < kt.officer_changed_at))
+                         THEN 1 ELSE 0 END) AS due,
+                SUM(CASE WHEN i.status = 'live' AND NOT (" . ImpPressText::sqlUnblocked('i') . ") THEN 1 ELSE 0 END) AS blocked
+               FROM {$px}imp_press_item i
+               LEFT JOIN {$px}imp_press_kit kt ON kt.kingdom_id = i.kingdom_id AND kt.park_id = i.park_id
+              WHERE " . self::scopeSql('i', $k, $p) . " AND i.status IN ('draft', 'live')"
+        );
+        $out['ReviewDue'] = (int) ($r['due'] ?? 0);
+        $out['Blocked'] = (int) ($r['blocked'] ?? 0);
+        $out['Awaiting'] = $this->awaitingCount($k, $p);
+        $kit = new ImpPressKit();
+        $kit->setActor($this->actor);
+        $g = $kit->get($k, $p);
+        $out['ContactStale'] = (int) $g['Status'] === 0 && !empty($g['Contact']['Stale']);
+        $out['Total'] = $out['Awaiting'] + $out['ReviewDue'] + $out['Blocked'] + ($out['ContactStale'] ? 1 : 0);
+        return $out;
+    }
+
+    /** Items at [k,p] asking to go public; 0 unless the actor manages [k,p]. */
+    public function awaitingCount(int $k, int $p): int
+    {
+        if ($this->roleAt($k, $p) !== 'manager') {
+            return 0;
+        }
+        $r = $this->row(
+            'SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'imp_press_item i WHERE ' . self::scopeSql('i', $k, $p) . ' AND ' . self::AWAITING_SQL
+        );
+        return $r === null ? 0 : (int) $r['n'];
+    }
+
+    /**
+     * Items at [k,p] asking to go public, oldest request first; [] unless
+     * the actor manages [k,p].
+     *
+     * @return list<array{ItemId:int, Type:string, Title:string, By:string, Since:string, Url:string}>
+     */
+    public function awaiting(int $k, int $p, int $limit = 100): array
+    {
+        if ($this->roleAt($k, $p) !== 'manager') {
+            return [];
+        }
+        $limit = max(1, min(100, $limit));
+        $px = DB_PREFIX;
+        $token = ImpAccess::scopeToken($k, $p);
+        $out = [];
+        foreach ($this->rows(
+            "SELECT i.imp_press_item_id, i.type, i.title, i.requested_at, COALESCE(m.persona, '') AS persona
+               FROM {$px}imp_press_item i
+               LEFT JOIN {$px}mundane m ON m.mundane_id = i.requested_by AND i.requested_by > 0
+              WHERE " . self::scopeSql('i', $k, $p) . ' AND ' . self::AWAITING_SQL . "
+              ORDER BY i.requested_at IS NULL, i.requested_at, i.imp_press_item_id
+              LIMIT {$limit}"
+        ) as $r) {
+            $id = (int) $r['imp_press_item_id'];
+            $out[] = [
+                'ItemId' => $id,
+                'Type' => (string) $r['type'],
+                'Title' => (string) $r['title'],
+                'By' => (string) $r['persona'],
+                'Since' => (string) ($r['requested_at'] ?? ''),
+                'Url' => 'ImpPress/edit/' . $token . '&item=' . $id,
+            ];
+        }
+        return $out;
+    }
+
+    // =======================================================================
+    // Shell provider methods (spec 4.2)
+    // =======================================================================
+
+    /** Items waiting on a manager at [k,p] (= awaitingCount). */
+    public function suitePendingCount(int $k, int $p): int
+    {
+        return $this->awaitingCount($k, $p);
+    }
+
+    /** Needs-you rows: [{Id, What, Who, Since, Urgent, UrgentLabel, Route}]. */
+    public function suitePendingItems(int $k, int $p, int $limit): array
+    {
+        $out = [];
+        foreach ($this->awaiting($k, $p, $limit) as $a) {
+            $out[] = [
+                'Id' => $a['ItemId'],
+                'What' => 'Make public: “' . $a['Title'] . '”',
+                'Who' => $a['By'],
+                'Since' => $a['Since'],
+                'Urgent' => false,
+                'UrgentLabel' => '',
+                'Route' => $a['Url'],
+            ];
+        }
+        return $out;
+    }
+
+    /** Profile links: ImpPressKit::profileLinks (works with no actor). */
+    public function suiteProfileLinks(int $k, int $p, int $uid): array
+    {
+        return (new ImpPressKit())->profileLinks($k, $p, $uid);
+    }
+
+    /**
+     * Read-only Planner chips for [from, to] (Y-m-d, at most CALENDAR_MAX_DAYS
+     * apart): Review-by dates of draft and live items (Kind 'review'),
+     * Show-until dates of live items ('show_until') and future publish times
+     * of scheduled items ('scheduled'). [] for a viewer without a role.
+     *
+     * @return list<array{Date:string, Time:string, Title:string, Route:string, Icon:string, Kind:string}>
+     */
+    public function suiteCalendarEntries(int $k, int $p, string $from, string $to): array
+    {
+        if (!self::isYmd($from) || !self::isYmd($to) || $from > $to
+            || (strtotime($to) - strtotime($from)) / 86400 > self::CALENDAR_MAX_DAYS
+            || !is_string($this->roleAt($k, $p))) {
+            return [];
+        }
+        $px = DB_PREFIX;
+        $rows = $this->rows(
+            "SELECT i.imp_press_item_id, i.title, i.status, i.review_by, i.show_until, i.publish_at
+               FROM {$px}imp_press_item i
+              WHERE " . self::scopeSql('i', $k, $p) . " AND i.status IN ('draft', 'live')
+                AND ((i.review_by BETWEEN :f1 AND :t1)
+                  OR (i.status = 'live' AND i.show_until BETWEEN :f2 AND :t2)
+                  OR (i.status = 'live' AND i.publish_at > NOW() AND i.publish_at >= :f3 AND i.publish_at < :t3 + INTERVAL 1 DAY))
+              ORDER BY i.imp_press_item_id
+              LIMIT 500",
+            ['f1' => $from, 't1' => $to, 'f2' => $from, 't2' => $to, 'f3' => $from, 't3' => $to]
+        );
+        $token = ImpAccess::scopeToken($k, $p);
+        $out = [];
+        foreach ($rows as $r) {
+            $route = 'ImpPress/edit/' . $token . '&item=' . (int) $r['imp_press_item_id'];
+            $title = (string) $r['title'];
+            $review = self::dateOrEmpty($r['review_by'] ?? null);
+            if ($review !== '' && $review >= $from && $review <= $to) {
+                $out[] = ['Date' => $review, 'Time' => '', 'Title' => 'Review: ' . $title, 'Route' => $route, 'Icon' => 'fa-clipboard-check', 'Kind' => 'review'];
+            }
+            if ((string) $r['status'] !== 'live') {
+                continue;
+            }
+            $until = self::dateOrEmpty($r['show_until'] ?? null);
+            if ($until !== '' && $until >= $from && $until <= $to) {
+                $out[] = ['Date' => $until, 'Time' => '', 'Title' => 'Last day in the kit: ' . $title, 'Route' => $route, 'Icon' => 'fa-hourglass-end', 'Kind' => 'show_until'];
+            }
+            $at = (string) ($r['publish_at'] ?? '');
+            $atDay = substr($at, 0, 10);
+            if ($at !== '' && $atDay >= $from && $atDay <= $to && $at > $this->clock()['now']) {
+                $out[] = ['Date' => $atDay, 'Time' => substr($at, 11, 5), 'Title' => 'Goes live: ' . $title, 'Route' => $route, 'Icon' => 'fa-newspaper', 'Kind' => 'scheduled'];
+            }
+        }
+        usort($out, static fn (array $a, array $b): int => [$a['Date'], $a['Time']] <=> [$b['Date'], $b['Time']]);
+        return $out;
+    }
+
+    /** How many of the park's kit, item and hide rows still name a kingdom other than $newKingdomId. */
+    public function suiteParkRows(int $parkId, int $newKingdomId): int
+    {
+        if ($parkId <= 0) {
+            return 0;
+        }
+        $n = 0;
+        foreach (self::PARK_TABLES as $table) {
+            $r = $this->row(
+                'SELECT COUNT(*) AS n FROM ' . DB_PREFIX . $table . ' WHERE park_id = :p AND kingdom_id <> :k',
+                ['p' => $parkId, 'k' => $newKingdomId]
+            );
+            $n += $r === null ? 0 : (int) $r['n'];
+        }
+        return $n;
+    }
+
+    /**
+     * Re-home the park's kit row, items and hides under the new kingdom.
+     * Runs inside ImpAccess::onParkTransferred()'s transaction and opens
+     * none of its own.
+     */
+    public function suiteParkTransferred(int $parkId, int $newKingdomId): bool
+    {
+        if ($parkId <= 0 || $newKingdomId <= 0) {
+            return false;
+        }
+        $moved = $this->suiteParkRows($parkId, $newKingdomId);
+        foreach (self::PARK_TABLES as $table) {
+            if (!$this->exec(
+                'UPDATE ' . DB_PREFIX . $table . ' SET kingdom_id = :k WHERE park_id = :p AND kingdom_id <> :k2',
+                ['k' => $newKingdomId, 'p' => $parkId, 'k2' => $newKingdomId]
+            )) {
+                return false;
+            }
+        }
+        if ($moved > 0) {
+            $this->audit('pressParkTransferred', ['park_id' => $parkId, 'kingdom_id' => $newKingdomId], 'imp_park', $parkId, null, ['kingdom_id' => $newKingdomId, 'rows' => $moved]);
+        }
+        return true;
+    }
+
+    // =======================================================================
+    // For the Planner (spec 7.7)
+    // =======================================================================
+
+    /**
+     * Kit entries a Planner item may link: the scope's own live items, newest
+     * change first. PublicUrl is a link a journalist can open (audience
+     * public, live, unblocked) or ''. [] for a viewer without a role.
+     *
+     * @return list<array{Id:int, Title:string, Kind:string, Audience:string, PublicUrl:string}>
+     */
+    public function pickerItems(int $k, int $p): array
+    {
+        if (!is_string($this->roleAt($k, $p))) {
+            return [];
+        }
+        $out = [];
+        foreach (array_slice($this->itemRows(self::scopeSql('i', $k, $p) . ' AND ' . ImpPressText::sqlLive('i')), 0, self::PICKER_MAX) as $r) {
+            $out[] = [
+                'Id' => (int) $r['imp_press_item_id'],
+                'Title' => (string) $r['title'],
+                'Kind' => (string) $r['type'],
+                'Audience' => (string) $r['audience'],
+                'PublicUrl' => $this->publicUrlFor($r, true),
+            ];
+        }
+        return $out;
+    }
+
+    /**
+     * One kit entry as a Planner item references it; null when there is no
+     * such item or the actor may not see its scope's team side. A deleted,
+     * archived, draft, expired or blocked item reads Available false.
+     *
+     * @return array{Id:int, Title:string, Kind:string, Audience:string, Available:bool, PublicUrl:string}|null
+     */
+    public function itemRef(int $itemId): ?array
+    {
+        if ($itemId <= 0) {
+            return null;
+        }
+        $rows = $this->itemRows("i.imp_press_item_id = {$itemId}");
+        if ($rows === []) {
+            return null;
+        }
+        $r = $rows[0];
+        if (!$this->canViewTeam($this->actor, (int) $r['kingdom_id'], (int) $r['park_id'])) {
+            return null;
+        }
+        $clock = $this->clock();
+        $available = ImpPressText::effectiveState($r, $clock['today'], $clock['now']) === 'live' && self::blockFor($r)[0] === '';
+        return [
+            'Id' => $itemId,
+            'Title' => (string) $r['title'],
+            'Kind' => (string) $r['type'],
+            'Audience' => (string) $r['audience'],
+            'Available' => $available,
+            'PublicUrl' => $this->publicUrlFor($r, $available),
+        ];
+    }
+
+    /** The public link of an item that is public, live ($live) and unblocked, else ''. */
+    private function publicUrlFor(array $r, bool $live): string
+    {
+        if (!$live || (string) $r['audience'] !== 'public' || self::blockFor($r)[0] !== '') {
+            return '';
+        }
+        return ImpSuite::publicUrl(self::urlFor((string) $r['type'], (int) $r['imp_press_item_id']));
+    }
+
+    // =======================================================================
+    // File sweep (mirror of ImpPhoto::fileSweep, for DIR_IMP . 'press/')
+    // =======================================================================
+
+    /**
+     * CLI or ORK admin. Reports (and with $apply deletes) stored press files
+     * whose version is stamped deleted or whose item is deleted or gone, and
+     * files no version row names that are older than ORPHAN_MIN_AGE_HOURS;
+     * reports live versions whose file is missing. $onlyPrefix limits the
+     * sweep to file keys that start with it ('' = the whole folder).
+     *
+     * @return array{Status:int, Error:string, Applied?:bool, Removed?:list<array>, Orphans?:list<array>, Missing?:list<array>, Failed?:list<string>}
+     */
+    public function fileSweep(bool $apply, string $onlyPrefix = ''): array
+    {
+        if (PHP_SAPI !== 'cli' && !Ork3::$Lib->impaccess->isManager($this->actor, 0, 0)) {
+            return $this->denied();
+        }
+        if (preg_match('/^[0-9a-f]{0,32}$/', $onlyPrefix) !== 1) {
+            return $this->fail(self::E_PREFIX);
+        }
+        $media = new ImpPressMedia();
+        $disk = [];
+        foreach ($media->storedFiles() as $key => $f) {
+            if ($onlyPrefix === '' || strncmp((string) $key, $onlyPrefix, strlen($onlyPrefix)) === 0) {
+                $disk[(string) $key] = $f;
+            }
+        }
+        $px = DB_PREFIX;
+        $rows = [];
+        foreach ($this->rows(
+            "SELECT v.file_key, v.ext, v.version_no, v.imp_press_item_id, v.deleted_at, COALESCE(i.status, '') AS item_status
+               FROM {$px}imp_press_version v
+               LEFT JOIN {$px}imp_press_item i ON i.imp_press_item_id = v.imp_press_item_id
+              WHERE v.file_key LIKE :pfx",
+            ['pfx' => $onlyPrefix . '%']
+        ) as $r) {
+            $dead = ($r['deleted_at'] ?? null) !== null || in_array((string) $r['item_status'], ['', 'deleted'], true);
+            $rows[(string) $r['file_key']] = [
+                'ItemId' => (int) $r['imp_press_item_id'], 'Version' => (int) $r['version_no'], 'Ext' => (string) $r['ext'], 'Dead' => $dead,
+            ];
+        }
+        $cutoff = time() - self::ORPHAN_MIN_AGE_HOURS * 3600;
+        $removed = [];
+        $orphans = [];
+        $missing = [];
+        $failed = [];
+        foreach ($disk as $key => $f) {
+            $row = $rows[$key] ?? null;
+            if ($row !== null && !$row['Dead']) {
+                continue;
+            }
+            if ($row === null && (int) $f['mtime'] > $cutoff) {
+                continue; // maybe an upload still saving its row
+            }
+            if ($row === null) {
+                $orphans[] = ['FileKey' => $key, 'Bytes' => (int) $f['bytes']];
+            } else {
+                $removed[] = ['FileKey' => $key, 'ItemId' => $row['ItemId'], 'Version' => $row['Version'], 'Bytes' => (int) $f['bytes']];
+            }
+            if ($apply) {
+                foreach ($media->delete($key) as $path) {
+                    $failed[] = $path;
+                }
+            }
+        }
+        foreach ($rows as $key => $row) {
+            if (!$row['Dead'] && $media->path($key, $row['Ext']) === null) {
+                $missing[] = ['FileKey' => $key, 'ItemId' => $row['ItemId'], 'Version' => $row['Version']];
+            }
+        }
+        return $this->ok(['Applied' => $apply, 'Removed' => $removed, 'Orphans' => $orphans, 'Missing' => $missing, 'Failed' => $failed]);
+    }
+
+    // =======================================================================
     // Item payloads
     // =======================================================================
 
@@ -1197,6 +1930,18 @@ class ImpPress
     {
         $s = is_scalar($v) ? substr(trim((string) $v), 0, 10) : '';
         return ($s === '' || $s === '0000-00-00') ? '' : $s;
+    }
+
+    private static function isYmd(string $v): bool
+    {
+        return preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $v, $m) === 1 && checkdate((int) $m[2], (int) $m[3], (int) $m[1]);
+    }
+
+    /** $ymd + $days as Y-m-d (calendar days, no clock). */
+    private static function addDays(string $ymd, int $days): string
+    {
+        $d = DateTimeImmutable::createFromFormat('!Y-m-d', $ymd, new DateTimeZone('UTC'));
+        return $d === false ? '' : $d->modify(($days >= 0 ? '+' : '') . $days . ' days')->format('Y-m-d');
     }
 
     /** One line of plain text: non-scalars become '', control characters become spaces, trimmed. */
