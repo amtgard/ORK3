@@ -36,6 +36,10 @@ class ImpPressKit
     private const E_QUOTA = 'Choose a quota between 1 MB and 10 GB.';
     private const E_QUOTA_ADMIN = 'Only ORK admins can change the storage quota.';
     private const E_SCOPE = "That group's Marketing tools could not be found.";
+    private const E_EVENT = "That event isn't on this calendar.";
+    private const E_ITEM = 'That item could not be found.';
+    private const E_HIDE_ABOVE = 'You can only hide items that come from above.';
+    private const E_HIDE_SAVE = "That change couldn't be saved. Please try again.";
 
     /** Item types that count as "something to hand out". */
     private const HANDOUT_TYPES = ['release', 'statement', 'factsheet', 'document', 'graphic'];
@@ -287,8 +291,272 @@ class ImpPressKit
     }
 
     // =======================================================================
+    // Officer change, ORK facts, event press kit, hidden inherited items
+    // =======================================================================
+
+    /**
+     * Lazy officer-change detection (presskit-design R20): compares the
+     * scope's Monarch and Prime Minister with the signature stored on its kit
+     * row. The first look stores the signature without flagging; a different
+     * signature is stored with officer_changed_at = NOW() and answers true.
+     * Writes only when the signature differs and never creates a kit row.
+     * Amtgard has no officers here: always false. No actor.
+     */
+    public function syncOfficers(int $k, int $p): bool
+    {
+        if ($k < 0 || $p < 0 || ($k === 0 && $p === 0)) {
+            return false;
+        }
+        $row = $this->kitRow($k, $p);
+        if ($row === null) {
+            return false;
+        }
+        $seats = ['Monarch' => 0, 'Prime Minister' => 0];
+        foreach ($this->rows(
+            'SELECT o.role, o.mundane_id FROM ' . DB_PREFIX . 'officer o
+              WHERE ' . self::scopeSql('o', $k, $p) . " AND o.role IN ('Monarch', 'Prime Minister')
+              ORDER BY o.officer_id"
+        ) as $o) {
+            $seats[(string) $o['role']] = (int) $o['mundane_id'];
+        }
+        $sig = 'm' . $seats['Monarch'] . '-p' . $seats['Prime Minister'];
+        $stored = (string) $row['officer_sig'];
+        if ($stored === $sig) {
+            return false;
+        }
+        $id = (int) $row['imp_press_kit_id'];
+        if ($stored === '') {
+            $this->exec('UPDATE ' . DB_PREFIX . 'imp_press_kit SET officer_sig = :sig WHERE imp_press_kit_id = :id', ['sig' => $sig, 'id' => $id]);
+            return false;
+        }
+        return $this->exec(
+            'UPDATE ' . DB_PREFIX . 'imp_press_kit SET officer_sig = :sig, officer_changed_at = NOW() WHERE imp_press_kit_id = :id',
+            ['sig' => $sig, 'id' => $id]
+        );
+    }
+
+    /**
+     * Managers. Live ORK numbers for the fact sheet: Counts (ints), Lines
+     * (wording from ImpPressText::factLines), AsOf (today) and Token, which
+     * approving the facts must echo so a stale screen cannot be approved.
+     * Heavy for Amtgard; it runs only on a manager's click.
+     */
+    public function orkFacts(int $k, int $p): array
+    {
+        $chk = $this->manageCheck($k, $p);
+        if ($chk !== null) {
+            return $chk;
+        }
+        $counts = $this->factCounts($k, $p);
+        $asOf = date('Y-m-d');
+        $kind = $p > 0 ? 'park' : ($k > 0 ? 'kingdom' : 'amtgard');
+        return $this->ok([
+            'Counts' => $counts,
+            'Lines' => ImpPressText::factLines($counts, $kind),
+            'AsOf' => $asOf,
+            'Token' => sha1((string) json_encode([$k, $p, $counts, $asOf])),
+        ]);
+    }
+
+    /**
+     * Any role at the scope. The event's nearest upcoming occurrence (or, when
+     * it has none ahead, its most recent one) for a release about it. The
+     * event must be published and belong to the scope: a park's own events; a
+     * kingdom's events, its parks' included; any event for Amtgard.
+     *
+     * @return array{Status:int, Error:string, Event?:array{EventId:int, DetailId:int, Name:string, Start:string, End:string, City:string, Province:string, Address:string, Place:string}}
+     */
+    public function eventPrefill(int $k, int $p, int $eventId): array
+    {
+        $chk = Ork3::$Lib->impaccess->checkScopeAt($this->actor, $k, $p, ImpAccess::NEED_VIEW);
+        if ((int) $chk['Status'] !== 0) {
+            return ['Status' => (int) $chk['Status'], 'Error' => (string) $chk['Error']];
+        }
+        if ($eventId <= 0) {
+            return $this->fail(self::E_EVENT);
+        }
+        if ($p > 0) {
+            $scope = 'e.park_id = ' . (int) $p;
+        } elseif ($k > 0) {
+            $scope = 'e.kingdom_id = ' . (int) $k;
+        } else {
+            $scope = '1 = 1';
+        }
+        $px = DB_PREFIX;
+        $r = $this->row(
+            "SELECT e.event_id, e.name, cd.event_calendardetail_id, cd.event_start, cd.event_end,
+                    cd.city, cd.province, cd.address, COALESCE(hp.name, '') AS host
+               FROM {$px}event e
+               JOIN {$px}event_calendardetail cd ON cd.event_id = e.event_id
+               LEFT JOIN {$px}park hp
+                      ON hp.park_id = IF(COALESCE(cd.at_park_id, 0) > 0, cd.at_park_id, e.park_id)
+              WHERE e.event_id = :id AND e.status = 'published' AND {$scope}
+              ORDER BY (cd.event_start >= NOW()) DESC,
+                       CASE WHEN cd.event_start >= NOW() THEN cd.event_start END ASC,
+                       cd.event_start DESC
+              LIMIT 1",
+            ['id' => $eventId]
+        );
+        if ($r === null) {
+            return $this->fail(self::E_EVENT);
+        }
+        $city = trim((string) $r['city']);
+        $province = trim((string) $r['province']);
+        $host = trim((string) $r['host']);
+        return $this->ok(['Event' => [
+            'EventId' => (int) $r['event_id'],
+            'DetailId' => (int) $r['event_calendardetail_id'],
+            'Name' => (string) $r['name'],
+            'Start' => (string) $r['event_start'],
+            'End' => (string) $r['event_end'],
+            'City' => $city,
+            'Province' => $province,
+            'Address' => trim((string) $r['address']),
+            'Place' => $host !== '' ? $host : implode(', ', array_values(array_filter([$city, $province], 'strlen'))),
+        ]]);
+    }
+
+    /**
+     * Managers. Hide (or show again) an inherited item on this scope's public
+     * page. The item must belong to a strict ancestor of [k,p]. A call that
+     * changes nothing writes nothing.
+     */
+    public function hide(int $k, int $p, int $itemId, bool $hidden): array
+    {
+        $chk = $this->manageCheck($k, $p);
+        if ($chk !== null) {
+            return $chk;
+        }
+        $item = $itemId > 0 ? $this->row(
+            'SELECT kingdom_id, park_id FROM ' . DB_PREFIX . "imp_press_item
+              WHERE imp_press_item_id = :id AND status <> 'deleted'",
+            ['id' => $itemId]
+        ) : null;
+        if ($item === null) {
+            return $this->fail(self::E_ITEM);
+        }
+        $ik = (int) $item['kingdom_id'];
+        $ip = (int) $item['park_id'];
+        $above = false;
+        foreach (Ork3::$Lib->impaccess->ancestors($k, $p) as $i => [$ak, $ap]) {
+            if ($i > 0 && $ip === (int) $ap && ($ap > 0 || $ik === (int) $ak)) {
+                $above = true;
+                break;
+            }
+        }
+        if (!$above) {
+            return $this->fail(self::E_HIDE_ABOVE);
+        }
+
+        $was = in_array($itemId, $this->hiddenIds($k, $p), true);
+        if ($was === $hidden) {
+            return $this->ok(['Hidden' => $hidden]);
+        }
+        $ok = $hidden
+            ? $this->exec(
+                'INSERT IGNORE INTO ' . DB_PREFIX . 'imp_press_hide (kingdom_id, park_id, imp_press_item_id, hidden_by, hidden_at)
+                 VALUES (:k, :p, :item, :actor, NOW())',
+                ['k' => $k, 'p' => $p, 'item' => $itemId, 'actor' => $this->actor]
+            )
+            : $this->exec(
+                'DELETE h FROM ' . DB_PREFIX . 'imp_press_hide h WHERE ' . self::scopeSql('h', $k, $p) . ' AND h.imp_press_item_id = :item',
+                ['item' => $itemId]
+            );
+        if (!$ok) {
+            return $this->fail(self::E_HIDE_SAVE);
+        }
+        $this->audit(
+            'pressHide',
+            ['kingdom_id' => $k, 'park_id' => $p, 'imp_press_item_id' => $itemId],
+            'imp_press_item',
+            $itemId,
+            ['hidden' => $was],
+            ['hidden' => $hidden]
+        );
+        return $this->ok(['Hidden' => $hidden]);
+    }
+
+    /**
+     * Ids of inherited items this scope hides from its public page. No actor.
+     *
+     * @return list<int>
+     */
+    public function hiddenIds(int $k, int $p): array
+    {
+        if ($k < 0 || $p < 0) {
+            return [];
+        }
+        $ids = [];
+        foreach ($this->rows(
+            'SELECT h.imp_press_item_id FROM ' . DB_PREFIX . 'imp_press_hide h
+              WHERE ' . self::scopeSql('h', $k, $p) . '
+              ORDER BY h.imp_press_item_id'
+        ) as $r) {
+            $ids[] = (int) $r['imp_press_item_id'];
+        }
+        return array_values(array_unique($ids));
+    }
+
+    // =======================================================================
     // Internals
     // =======================================================================
+
+    /**
+     * ORK counts for orkFacts(), keys in fact-sheet order. A kingdom's set is
+     * itself plus its principalities when IncludePrincipalityInStatistics is
+     * on. parks: kingdom and Amtgard; parkdays and events: kingdom and park.
+     *
+     * @return array<string, int>
+     */
+    private function factCounts(int $k, int $p): array
+    {
+        $px = DB_PREFIX;
+        $one = function (string $sql): int {
+            $r = $this->row($sql);
+            return $r === null ? 0 : (int) $r['n'];
+        };
+        $recentPlayers = "SELECT COUNT(DISTINCT a.mundane_id) AS n FROM {$px}attendance a
+                           WHERE a.date >= CURDATE() - INTERVAL 12 MONTH";
+        $recentEvents = "SELECT COUNT(DISTINCT cd.event_calendardetail_id) AS n
+                           FROM {$px}event e
+                           JOIN {$px}event_calendardetail cd ON cd.event_id = e.event_id
+                          WHERE e.status = 'published'
+                            AND cd.event_start >= NOW() - INTERVAL 12 MONTH AND cd.event_start <= NOW()";
+
+        if ($p > 0) {
+            $p = (int) $p;
+            return [
+                'players' => $one($recentPlayers . " AND a.park_id = {$p}"),
+                'parkdays' => $one("SELECT COUNT(*) AS n FROM {$px}parkday d WHERE d.park_id = {$p} AND d.recurrence = 'weekly'"),
+                'events' => $one($recentEvents . " AND e.park_id = {$p}"),
+            ];
+        }
+        if ($k === 0) {
+            return [
+                'parks' => $one("SELECT COUNT(*) AS n FROM {$px}park WHERE active = 'Active'"),
+                'players' => $one($recentPlayers),
+            ];
+        }
+
+        $kingdoms = [(int) $k];
+        $lib = Ork3::$Lib->kingdom;
+        if ($lib->StatsIncludesPrincipalities($k)) {
+            foreach ($lib->GetChildPrincipalityIds($k) as $child) {
+                $kingdoms[] = (int) $child;
+            }
+        }
+        $in = implode(',', array_unique($kingdoms));
+        return [
+            'parks' => $one("SELECT COUNT(*) AS n FROM {$px}park WHERE kingdom_id IN ({$in}) AND active = 'Active'"),
+            'players' => $one($recentPlayers . " AND a.kingdom_id IN ({$in})"),
+            'parkdays' => $one(
+                "SELECT COUNT(*) AS n FROM {$px}parkday d
+                   JOIN {$px}park pk ON pk.park_id = d.park_id
+                  WHERE pk.kingdom_id IN ({$in}) AND pk.active = 'Active' AND d.recurrence = 'weekly'"
+            ),
+            'events' => $one($recentEvents . " AND e.kingdom_id IN ({$in})"),
+        ];
+    }
 
     /** "{a}.park_id = p" for a park, "{a}.kingdom_id = k AND {a}.park_id = 0" otherwise. Ints only. */
     private static function scopeSql(string $alias, int $k, int $p): string

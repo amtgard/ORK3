@@ -36,6 +36,12 @@ final class ImpPressKitTest extends TestCase
     /** Heraldry directories this test made. @var list<string> */
     private array $heraldryDirs = [];
 
+    /** ork_officer rows this test wrote. @var list<int> */
+    private array $officerRows = [];
+
+    /** ork_event rows this test wrote (their calendar details go with them). @var list<int> */
+    private array $eventRows = [];
+
     protected function setUp(): void
     {
         $this->setUpFixture();
@@ -57,6 +63,15 @@ final class ImpPressKitTest extends TestCase
     protected function tearDown(): void
     {
         ImpSuite::setProviders(null);
+        if (isset($this->pdo)) {
+            foreach ($this->officerRows as $id) {
+                $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'officer WHERE officer_id = ' . (int) $id);
+            }
+            foreach ($this->eventRows as $id) {
+                $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'event_calendardetail WHERE event_id = ' . (int) $id);
+                $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'event WHERE event_id = ' . (int) $id);
+            }
+        }
         foreach ($this->heraldryFiles as $f) {
             @unlink($f);
         }
@@ -139,6 +154,41 @@ final class ImpPressKitTest extends TestCase
     {
         $st = $this->pdo->prepare('SELECT COUNT(*) FROM ' . DB_PREFIX . 'danger_audit WHERE method_call = ? AND by_whom_id IN (' . implode(',', array_map('intval', $this->fx['mundane'])) . ')');
         $st->execute([$method]);
+        return (int) $st->fetchColumn();
+    }
+
+    /** Seats $uid in $role at [k,p] (replacing whoever held it). */
+    private function seat(int $k, int $p, string $role, int $uid): void
+    {
+        $this->pdo->prepare('DELETE FROM ' . DB_PREFIX . 'officer WHERE kingdom_id = ? AND park_id = ? AND role = ?')->execute([$k, $p, $role]);
+        $this->pdo->prepare('INSERT INTO ' . DB_PREFIX . 'officer (kingdom_id, park_id, mundane_id, role, system, authorization_id) VALUES (?, ?, ?, ?, 0, 0)')
+            ->execute([$k, $p, $uid, $role]);
+        $this->officerRows[] = (int) $this->pdo->lastInsertId();
+    }
+
+    /** An event with one calendar detail per start in $starts ('Y-m-d H:i:s'). */
+    private function event(int $k, int $p, string $name, array $starts, string $status = 'published', array $detail = []): int
+    {
+        $this->pdo->prepare('INSERT INTO ' . DB_PREFIX . 'event (kingdom_id, park_id, mundane_id, unit_id, name, status) VALUES (?, ?, 0, 0, ?, ?)')
+            ->execute([$k, $p, $name, $status]);
+        $eventId = (int) $this->pdo->lastInsertId();
+        $this->eventRows[] = $eventId;
+        foreach ($starts as $start) {
+            $d = $detail + ['at_park_id' => 0, 'city' => '', 'province' => '', 'address' => ''];
+            $this->pdo->prepare(
+                'INSERT INTO ' . DB_PREFIX . 'event_calendardetail
+                 (event_id, at_park_id, current, price, event_start, event_end, description, url, url_name, address, province,
+                  postal_code, city, country, map_url, map_url_name, google_geocode, location, latitude, longitude)
+                 VALUES (?, ?, 1, 0, ?, ?, \'\', \'\', \'\', ?, ?, \'\', ?, \'\', \'\', \'\', \'\', \'\', 0, 0)'
+            )->execute([$eventId, $d['at_park_id'], $start, date('Y-m-d H:i:s', strtotime($start . ' +2 days')), $d['address'], $d['province'], $d['city']]);
+        }
+        return $eventId;
+    }
+
+    private function hideRows(int $k, int $p): int
+    {
+        $st = $this->pdo->prepare('SELECT COUNT(*) FROM ' . DB_PREFIX . 'imp_press_hide WHERE kingdom_id = ? AND park_id = ?');
+        $st->execute([$k, $p]);
         return (int) $st->fetchColumn();
     }
 
@@ -535,5 +585,167 @@ final class ImpPressKitTest extends TestCase
             [, $key, $variant] = explode('.', substr($f['url'], strlen('ImpPress/logo/')));
             $this->assertNotNull($pb->variant($this->K, 0, $key, $variant), $f['url']);
         }
+    }
+    // -----------------------------------------------------------------------
+    // Officer change (syncOfficers)
+    // -----------------------------------------------------------------------
+
+    public function testSyncOfficersFlagsOnlyARealChange(): void
+    {
+        $kit = $this->kitAs(0);
+        $this->seat($this->K, 0, 'Monarch', $this->kOfficer);
+        $this->seat($this->K, 0, 'Prime Minister', $this->memberK);
+
+        // No kit row: nothing to flag, and no row is made.
+        $this->assertFalse($kit->syncOfficers($this->K, 0));
+        $this->assertNull($this->kitRow($this->K, 0), 'syncOfficers never creates a kit row.');
+
+        // First call with a row stores the signature without flagging.
+        $this->pressKitRow($this->K, 0);
+        $this->assertFalse($kit->syncOfficers($this->K, 0));
+        $row = $this->kitRow($this->K, 0);
+        $this->assertSame('m' . $this->kOfficer . '-p' . $this->memberK, $row['officer_sig']);
+        $this->assertNull($row['officer_changed_at']);
+
+        // Unchanged: a no-op.
+        $this->assertFalse($kit->syncOfficers($this->K, 0));
+        $this->assertNull($this->kitRow($this->K, 0)['officer_changed_at']);
+
+        // A changed PM flags and stamps officer_changed_at.
+        $this->seat($this->K, 0, 'Prime Minister', $this->admin);
+        $this->assertTrue($kit->syncOfficers($this->K, 0));
+        $row = $this->kitRow($this->K, 0);
+        $this->assertSame('m' . $this->kOfficer . '-p' . $this->admin, $row['officer_sig']);
+        $this->assertNotNull($row['officer_changed_at']);
+        $this->assertFalse($kit->syncOfficers($this->K, 0), 'The change is recorded once.');
+
+        // Other roles do not count.
+        $this->seat($this->K, 0, 'Champion', $this->yOfficer);
+        $this->assertFalse($kit->syncOfficers($this->K, 0));
+
+        // An emptied seat is a change too.
+        $this->pdo->prepare('DELETE FROM ' . DB_PREFIX . "officer WHERE kingdom_id = ? AND park_id = 0 AND role = 'Monarch'")->execute([$this->K]);
+        $this->assertTrue($kit->syncOfficers($this->K, 0));
+        $this->assertSame('m0-p' . $this->admin, $this->kitRow($this->K, 0)['officer_sig']);
+    }
+
+    public function testSyncOfficersReadsTheParksOwnSeatsAndAmtgardIsFalse(): void
+    {
+        $this->seat($this->K, 0, 'Monarch', $this->kOfficer);
+        $this->seat($this->K, $this->Y, 'Monarch', $this->yOfficer);
+        $this->pressKitRow($this->K, $this->Y);
+        $kit = $this->kitAs(0);
+        $this->assertFalse($kit->syncOfficers($this->K, $this->Y));
+        $this->assertSame('m' . $this->yOfficer . '-p0', $this->kitRow($this->K, $this->Y)['officer_sig']);
+
+        // A kingdom change leaves the park alone.
+        $this->seat($this->K, 0, 'Monarch', $this->admin);
+        $this->assertFalse($kit->syncOfficers($this->K, $this->Y));
+
+        $this->assertFalse($kit->syncOfficers(0, 0));
+    }
+
+    // -----------------------------------------------------------------------
+    // Hiding inherited items
+    // -----------------------------------------------------------------------
+
+    public function testHideOnlyAncestorsItemsAndOnlyManagers(): void
+    {
+        $memberY = $this->player('impPkMY', $this->Y, $this->K);
+        $this->pressMember($this->K, $this->Y, $memberY);
+        $sibling = $this->park($this->K, 'impPkS');
+        $kItem = $this->pressItem($this->K, 0, ['status' => 'live', 'audience' => 'public', 'show_below' => 1, 'created_by' => $this->kOfficer]);
+        $aItem = $this->pressItem(0, 0, ['status' => 'live', 'audience' => 'public', 'show_below' => 1, 'created_by' => $this->kOfficer]);
+        $yItem = $this->pressItem($this->K, $this->Y, ['status' => 'live', 'created_by' => $this->yOfficer]);
+        $sItem = $this->pressItem($this->K, $sibling, ['status' => 'live', 'created_by' => $this->yOfficer]);
+
+        // Members cannot hide.
+        $this->assertSame(3, $this->kitAs($memberY)->hide($this->K, $this->Y, $kItem, true)['Status']);
+        $this->assertSame(0, $this->hideRows($this->K, $this->Y));
+
+        $officer = $this->kitAs($this->yOfficer);
+        $own = $officer->hide($this->K, $this->Y, $yItem, true);
+        $this->assertSame([1, 'You can only hide items that come from above.'], [$own['Status'], $own['Error']]);
+        $this->assertSame(1, $officer->hide($this->K, $this->Y, $sItem, true)['Status'], 'A sibling park is not above.');
+        $this->assertSame(1, $officer->hide($this->K, $this->Y, 999999999, true)['Status']);
+        $this->assertSame(1, $this->kitAs($this->kOfficer)->hide($this->K, 0, $kItem, true)['Status'], 'A kingdom cannot hide its own item.');
+
+        $r = $officer->hide($this->K, $this->Y, $kItem, true);
+        $this->assertSame(0, $r['Status'], (string) $r['Error']);
+        $this->assertTrue($r['Hidden']);
+        $this->assertSame(0, $officer->hide($this->K, $this->Y, $kItem, true)['Status'], 'Hiding twice is harmless.');
+        $this->assertSame(0, $officer->hide($this->K, $this->Y, $aItem, true)['Status'], 'Amtgard is above a park too.');
+        $ids = $officer->hiddenIds($this->K, $this->Y);
+        sort($ids);
+        $want = [$kItem, $aItem];
+        sort($want);
+        $this->assertSame($want, $ids);
+        $this->assertSame([], $this->kitAs(0)->hiddenIds($this->K, 0), 'A park hiding an item hides it for that park only.');
+        $this->assertSame(2, $this->auditCount('Imp::pressHide'), 'A repeat hide that changes nothing writes no audit row.');
+
+        $u = $officer->hide($this->K, $this->Y, $kItem, false);
+        $this->assertSame([0, false], [$u['Status'], $u['Hidden']]);
+        $this->assertSame([$aItem], $this->kitAs(0)->hiddenIds($this->K, $this->Y));
+
+        // The kingdom officer can hide an Amtgard item at the kingdom.
+        $this->assertSame(0, $this->kitAs($this->kOfficer)->hide($this->K, 0, $aItem, true)['Status']);
+        $this->assertSame([$aItem], $this->kitAs(0)->hiddenIds($this->K, 0));
+    }
+
+    // -----------------------------------------------------------------------
+    // Event press kit (eventPrefill)
+    // -----------------------------------------------------------------------
+
+    public function testEventPrefillTakesTheNearestUpcomingOccurrenceOfOwnEvent(): void
+    {
+        $soon = date('Y-m-d 10:00:00', strtotime('+10 days'));
+        $later = date('Y-m-d 10:00:00', strtotime('+40 days'));
+        $past = date('Y-m-d 10:00:00', strtotime('-20 days'));
+        $e = $this->event($this->K, $this->Y, 'Spring Fling', [$later, $past, $soon], 'published', ['city' => 'Springfield', 'province' => 'OR', 'address' => '1 Park Rd']);
+
+        $r = $this->kitAs($this->memberK)->eventPrefill($this->K, 0, $e);
+        $this->assertSame(0, $r['Status'], (string) $r['Error']);
+        $ev = $r['Event'];
+        $this->assertSame(['EventId', 'DetailId', 'Name', 'Start', 'End', 'City', 'Province', 'Address', 'Place'], array_keys($ev));
+        $this->assertSame($e, $ev['EventId']);
+        $this->assertSame('Spring Fling', $ev['Name']);
+        $this->assertSame($soon, $ev['Start']);
+        $this->assertSame(['Springfield', 'OR', '1 Park Rd'], [$ev['City'], $ev['Province'], $ev['Address']]);
+        $parkName = (string) $this->pdo->query('SELECT name FROM ' . DB_PREFIX . 'park WHERE park_id = ' . $this->Y)->fetchColumn();
+        $this->assertSame($parkName, $ev['Place'], 'The host park names the place.');
+
+        // The park's own team sees it too.
+        $this->assertSame(0, $this->kitAs($this->yOfficer)->eventPrefill($this->K, $this->Y, $e)['Status']);
+
+        // Only past occurrences: the most recent one.
+        $old = date('Y-m-d 09:00:00', strtotime('-5 days'));
+        $p = $this->event($this->K, 0, 'Coronation', [$past, $old], 'published', ['city' => 'Salem', 'province' => 'OR']);
+        $pr = $this->kitAs($this->memberK)->eventPrefill($this->K, 0, $p);
+        $this->assertSame(0, $pr['Status'], (string) $pr['Error']);
+        $this->assertSame($old, $pr['Event']['Start']);
+        $this->assertSame('Salem, OR', $pr['Event']['Place'], 'No host park: City, Province.');
+    }
+
+    public function testEventPrefillRefusesAnotherKingdomsEvent(): void
+    {
+        $k2 = $this->kingdom('impPkK2');
+        $soon = date('Y-m-d 10:00:00', strtotime('+10 days'));
+        $other = $this->event($k2, 0, 'Elsewhere', [$soon]);
+        $draft = $this->event($this->K, 0, 'Not yet', [$soon], 'draft');
+        $kOnly = $this->event($this->K, 0, 'Kingdom only', [$soon]);
+        $none = $this->event($this->K, 0, 'No dates', []);
+        $kit = $this->kitAs($this->kOfficer);
+
+        $r = $kit->eventPrefill($this->K, 0, $other);
+        $this->assertSame([1, "That event isn't on this calendar."], [$r['Status'], $r['Error']]);
+        $this->assertSame(1, $kit->eventPrefill($this->K, 0, $draft)['Status'], 'Unpublished events are not offered.');
+        $this->assertSame(1, $kit->eventPrefill($this->K, 0, $none)['Status']);
+        $this->assertSame(1, $kit->eventPrefill($this->K, 0, 0)['Status']);
+        $this->assertSame(1, $this->kitAs($this->yOfficer)->eventPrefill($this->K, $this->Y, $kOnly)['Status'], "A kingdom's event is not a park's.");
+        $this->assertSame(0, $kit->eventPrefill($this->K, 0, $kOnly)['Status']);
+
+        // Someone with no role at the scope is refused before any lookup.
+        $stranger = $this->player('impPkX', $this->Y, $this->K);
+        $this->assertSame(3, $this->kitAs($stranger)->eventPrefill($this->K, 0, $kOnly)['Status']);
     }
 }

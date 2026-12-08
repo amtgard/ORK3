@@ -279,6 +279,87 @@ class ImpPressText
     }
 
     /**
+     * A release ready to paste into an email: the headline as the subject (one
+     * line) and the plain text as the body, followed by "Press kit: {url}"
+     * when a press page link is given.
+     *
+     * @return array{Subject:string, Body:string}
+     */
+    public static function releaseEmail(array $release, string $plain, string $pressUrl): array
+    {
+        $head = $release['headline'] ?? '';
+        $subject = is_scalar($head) ? trim((string) preg_replace('/\s+/u', ' ', (string) $head)) : '';
+        $url = trim($pressUrl);
+        return ['Subject' => $subject, 'Body' => $plain . ($url !== '' ? "\n\nPress kit: " . $url : '')];
+    }
+
+    /**
+     * A count as a number a person would say aloud, always rounded down so the
+     * claim stays true: under 10 is "fewer than 10"; otherwise the count is
+     * floored to a step (10 below 100, 50 below 1,000, 100 below 10,000, then
+     * 1,000) and an exact step drops one more step so "more than" stays true.
+     * A floor under 10 reads "about {n}".
+     */
+    public static function quotable(int $n): string
+    {
+        if ($n < 10) {
+            return 'fewer than 10';
+        }
+        if ($n < 100) {
+            $step = 10;
+        } elseif ($n < 1000) {
+            $step = 50;
+        } elseif ($n < 10000) {
+            $step = 100;
+        } else {
+            $step = 1000;
+        }
+        $f = intdiv($n, $step) * $step;
+        if ($f === $n) {
+            $f -= $step;
+        }
+        if ($f < 10) {
+            return 'about ' . $n;
+        }
+        return 'more than ' . number_format($f);
+    }
+
+    /**
+     * Fact-sheet lines from ORK counts. $kind is amtgard | kingdom | park (an
+     * unknown kind reads as park). A key absent or below 1 makes no line; the
+     * founding line is always last. Parks: kingdom and Amtgard; park days and
+     * events: kingdom and park.
+     *
+     * @return list<array{key:string, text:string}>
+     */
+    public static function factLines(array $counts, string $kind): array
+    {
+        if (!in_array($kind, ['amtgard', 'kingdom', 'park'], true)) {
+            $kind = 'park';
+        }
+        $n = static function (string $key) use ($counts): int {
+            $v = $counts[$key] ?? 0;
+            return is_numeric($v) ? (int) $v : 0;
+        };
+        $lines = [];
+        if ($kind !== 'park' && $n('parks') >= 1) {
+            $lines[] = ['key' => 'parks', 'text' => self::quotable($n('parks')) . ' parks'];
+        }
+        if ($n('players') >= 1) {
+            $lines[] = ['key' => 'players', 'text' => self::quotable($n('players')) . ' players in the last 12 months'];
+        }
+        if ($kind !== 'amtgard' && $n('parkdays') >= 1) {
+            $d = $n('parkdays');
+            $lines[] = ['key' => 'parkdays', 'text' => $d . ($d === 1 ? ' park day' : ' park days') . ' every week'];
+        }
+        if ($kind !== 'amtgard' && $n('events') >= 1) {
+            $lines[] = ['key' => 'events', 'text' => self::quotable($n('events')) . ' events in the last 12 months'];
+        }
+        $lines[] = ['key' => 'founded', 'text' => 'Amtgard was founded in 1983'];
+        return $lines;
+    }
+
+    /**
      * deleted | archived | draft | expired | scheduled | live. $today is Y-m-d,
      * $now is Y-m-d H:i:s, both server-local. NULL / '' dates mean "not set".
      * show_until = today is still live; publish_at = now is live.

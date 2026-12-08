@@ -249,4 +249,68 @@ final class ImpPressPureTest extends TestCase
         $this->assertStringContainsString('ab.imp_press_item_id', ImpPressText::sqlUnblocked('a b'));
         $this->assertStringContainsString("i.status = 'live'", ImpPressText::sqlLive(''));
     }
+    public function testQuotableRoundsDownToANumberAPersonWouldSay(): void
+    {
+        $cases = [
+            [0, 'fewer than 10'], [9, 'fewer than 10'], [10, 'about 10'], [11, 'more than 10'], [47, 'more than 40'],
+            [99, 'more than 90'], [100, 'more than 50'], [350, 'more than 300'], [351, 'more than 350'],
+            [999, 'more than 950'], [1000, 'more than 900'], [1234, 'more than 1,200'], [12345, 'more than 12,000'],
+            [-3, 'fewer than 10'],
+        ];
+        foreach ($cases as [$n, $s]) {
+            $this->assertSame($s, ImpPressText::quotable($n), (string) $n);
+        }
+    }
+
+    public function testFactLinesPerKindDropMissingAndZeroAndEndWithFounded(): void
+    {
+        $counts = ['parks' => 23, 'players' => 351, 'parkdays' => 7, 'events' => 47];
+        $this->assertSame([
+            ['key' => 'parks', 'text' => 'more than 20 parks'],
+            ['key' => 'players', 'text' => 'more than 350 players in the last 12 months'],
+            ['key' => 'parkdays', 'text' => '7 park days every week'],
+            ['key' => 'events', 'text' => 'more than 40 events in the last 12 months'],
+            ['key' => 'founded', 'text' => 'Amtgard was founded in 1983'],
+        ], ImpPressText::factLines($counts, 'kingdom'));
+
+        // A park has no parks line; one park day reads in the singular; zero and missing keys make no line.
+        $this->assertSame([
+            ['key' => 'players', 'text' => 'more than 40 players in the last 12 months'],
+            ['key' => 'parkdays', 'text' => '1 park day every week'],
+            ['key' => 'founded', 'text' => 'Amtgard was founded in 1983'],
+        ], ImpPressText::factLines(['parks' => 1, 'players' => 47, 'parkdays' => 1, 'events' => 0], 'park'));
+
+        // Exact park days below 10 and at 10 or more.
+        $this->assertSame('12 park days every week', ImpPressText::factLines(['parkdays' => 12], 'kingdom')[0]['text']);
+
+        // Amtgard: parks and players only.
+        $this->assertSame(
+            ['parks', 'players', 'founded'],
+            array_column(ImpPressText::factLines(['parks' => 600, 'players' => 12345, 'parkdays' => 900, 'events' => 400], 'amtgard'), 'key')
+        );
+
+        // Nothing counted still leaves the founded line, last.
+        $this->assertSame([['key' => 'founded', 'text' => 'Amtgard was founded in 1983']], ImpPressText::factLines([], 'park'));
+        $this->assertSame([['key' => 'founded', 'text' => 'Amtgard was founded in 1983']], ImpPressText::factLines(['players' => -4, 'events' => '0'], 'kingdom'));
+        // An unknown kind reads as a park.
+        $this->assertSame(['founded'], array_column(ImpPressText::factLines(['parks' => 50], 'nonsense'), 'key'));
+    }
+
+    public function testReleaseEmailUsesTheHeadlineAndAddsThePressLink(): void
+    {
+        $plain = "Big News\n\nBODY\n\n###";
+        $this->assertSame(
+            ['Subject' => 'Big News', 'Body' => $plain . "\n\nPress kit: https://ork.example/ImpPress/kit/k12"],
+            ImpPressText::releaseEmail(['headline' => '  Big News '], $plain, 'https://ork.example/ImpPress/kit/k12')
+        );
+        $this->assertSame(['Subject' => 'Big News', 'Body' => $plain], ImpPressText::releaseEmail(['headline' => 'Big News'], $plain, ''));
+        $this->assertSame(['Subject' => 'Big News', 'Body' => $plain], ImpPressText::releaseEmail(['headline' => 'Big News'], $plain, '   '));
+        // A subject is one line.
+        $this->assertSame('Line one line two', ImpPressText::releaseEmail(['headline' => "Line one\r\nline two"], 'x', '')['Subject']);
+        $this->assertSame('', ImpPressText::releaseEmail([], 'x', '')['Subject']);
+
+        // The whole round trip with releasePlain: the link follows the "###" line.
+        $body = ImpPressText::releaseEmail(['headline' => 'H'], ImpPressText::releasePlain(['headline' => 'H', 'body' => 'P'], '', []), 'u')['Body'];
+        $this->assertStringEndsWith("###\n\nPress kit: u", $body);
+    }
 }
