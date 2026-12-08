@@ -6,11 +6,12 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * Marketing Planner status rules (ImpPlanItem::setStatus / markChannel,
- * planner-design §4.1 rules 1–9 without the sign-off half of rule 3, spec
- * PL-M7 / PL-M8): Posted is set only by a person, per channel.
+ * planner-design §4.1 rules 1–9, spec PL-M7 / PL-M8): Posted is set only by
+ * a person, per channel. Officer sign-off (rule 3's second half, approve,
+ * sendBack; spec PL-S7).
  *
- * Org tree: kingdom K (IMP on) with park Y; two members at Y and an
- * outsider at K. (The Y officer arrives with the sign-off rule, Task 76.)
+ * Org tree: kingdom K (IMP on) with park Y; a Y officer, two members at Y
+ * and an outsider at K.
  */
 final class ImpPlanStatusTest extends TestCase
 {
@@ -21,6 +22,7 @@ final class ImpPlanStatusTest extends TestCase
     private int $memberY = 0;
     private int $member2Y = 0;
     private int $outsider = 0;
+    private int $yOfficer = 0;
     private int $ig = 0;
     private int $fb = 0;
     private int $post = 0;
@@ -37,6 +39,8 @@ final class ImpPlanStatusTest extends TestCase
         $this->member2Y = $this->player('stsYMem2', $this->Y, $this->K);
         $this->member($this->K, $this->Y, $this->member2Y);
         $this->outsider = $this->player('stsOut', $this->Y, $this->K);
+        $this->yOfficer = $this->player('stsYOff', $this->Y, $this->K);
+        $this->officer($this->yOfficer, AUTH_PARK, $this->Y);
 
         $this->ig = $this->planChannel($this->K, $this->Y, 'instagram', 'Y Insta');
         $this->fb = $this->planChannel($this->K, $this->Y, 'facebook_page', 'Y Facebook');
@@ -378,6 +382,108 @@ final class ImpPlanStatusTest extends TestCase
     }
 
     // -----------------------------------------------------------------------
+    // Officer sign-off (PL-S7)
+    // -----------------------------------------------------------------------
+
+    public function testSignOff(): void
+    {
+        $officerPost = $this->newPostBy($this->yOfficer, 'Officer post', 'From the officer', [$this->ig]);
+        $post2 = $this->newPost('Second post', 'Another caption', [$this->ig]);
+        $set = $this->channelAs($this->yOfficer)->saveSettings($this->K, $this->Y, ['NeedsOk' => true]);
+        $this->assertSame(0, $set['Status'], (string) ($set['Error'] ?? ''));
+
+        $r = $this->itemAs($this->memberY)->setStatus($this->post, 'ready');
+        $this->assertSame(0, $r['Status'], (string) ($r['Error'] ?? ''));
+        $this->assertSame(['awaiting_ok', true], [$r['ItemStatus'], $r['AwaitingOk']]);
+        $row = $this->itemRow($this->post);
+        $this->assertSame('awaiting_ok', $row['status']);
+        $this->assertSame($this->memberY, (int) $row['ok_requested_by']);
+        $log = $this->statusLog($this->post);
+        $last = $log[count($log) - 1];
+        $this->assertSame(['draft', 'awaiting_ok'], [$last['from'], $last['to']]);
+        // Asking again changes nothing; a member can't jump the OK to Scheduled.
+        $again = $this->itemAs($this->memberY)->setStatus($this->post, 'ready');
+        $this->assertSame(['awaiting_ok', true], [$again['ItemStatus'], $again['AwaitingOk']]);
+        $skip = $this->itemAs($this->memberY)->setStatus($this->post, 'scheduled');
+        $this->assertSame([1, 'Only an officer can skip the OK.'], [$skip['Status'], $skip['Error']]);
+
+        $own = $this->itemAs($this->yOfficer)->setStatus($officerPost, 'ready');                    // a manager's own
+        $this->assertSame(['ready', false], [$own['ItemStatus'], $own['AwaitingOk']]);
+
+        $this->assertSame(0, $this->itemAs($this->memberY)->setStatus($post2, 'ready')['Status']);
+        $back = $this->itemAs($this->yOfficer)->sendBack($this->post, '   ');                       // needs a note
+        $this->assertSame([1, 'Say what needs changing.'], [$back['Status'], $back['Error']]);
+        $this->assertSame(3, $this->itemAs($this->memberY)->approve($post2)['Status']);              // members can't OK
+        $this->assertSame(3, $this->itemAs($this->member2Y)->sendBack($post2, 'No')['Status']);
+        $this->assertSame(3, $this->itemAs($this->outsider)->approve($post2)['Status']);
+
+        $ok = $this->itemAs($this->yOfficer)->approve($this->post);
+        $this->assertSame(0, $ok['Status'], (string) ($ok['Error'] ?? ''));
+        $this->assertSame('ready', $ok['ItemStatus']);
+        $row = $this->itemRow($this->post);
+        $this->assertSame('ready', $row['status']);
+        $this->assertSame($this->yOfficer, (int) $row['approved_by']);
+        $this->assertNotNull($row['approved_at']);
+        $this->assertSame((int) $row['version'], $ok['Version']);
+        $this->assertSame(1, $this->logRows($this->post, 'ok'));
+        // Only an item waiting for the OK can be approved or sent back.
+        $this->assertSame(1, $this->itemAs($this->yOfficer)->approve($this->post)['Status']);
+        $this->assertSame(1, $this->itemAs($this->yOfficer)->sendBack($officerPost, 'Fix it')['Status']);
+        // Once approved, the member carries on from Ready.
+        $this->assertSame('scheduled', $this->itemAs($this->memberY)->setStatus($this->post, 'scheduled')['ItemStatus']);
+
+        // Without sign-off, a member's Ready is Ready again.
+        $this->channelAs($this->yOfficer)->saveSettings($this->K, $this->Y, ['NeedsOk' => false]);
+        $p3 = $this->newPost('Third post', 'Caption three', [$this->ig]);
+        $plain = $this->itemAs($this->memberY)->setStatus($p3, 'ready');
+        $this->assertSame(['ready', false], [$plain['ItemStatus'], $plain['AwaitingOk']]);
+    }
+
+    public function testSendBackReturnsToDraftWithTheNoteAndTellsTheRequester(): void
+    {
+        $this->channelAs($this->yOfficer)->saveSettings($this->K, $this->Y, ['NeedsOk' => true]);
+        $this->assertSame('awaiting_ok', $this->itemAs($this->memberY)->setStatus($this->post, 'ready')['ItemStatus']);
+
+        $r = $this->itemAs($this->yOfficer)->sendBack($this->post, '  Please add the date to the caption.  ');
+        $this->assertSame(0, $r['Status'], (string) ($r['Error'] ?? ''));
+        $this->assertSame('draft', $r['ItemStatus']);
+        $row = $this->itemRow($this->post);
+        $this->assertSame('draft', $row['status']);
+        $this->assertSame('Please add the date to the caption.', $row['sendback_note']);
+        $this->assertSame((int) $row['version'], $r['Version']);
+        $this->assertSame(1, $this->logRows($this->post, 'sent_back'));
+
+        $st = $this->pdo->prepare('SELECT message, link FROM ' . DB_PREFIX . "notification WHERE mundane_id = ? AND type = 'imp_plan'");
+        $st->execute([$this->memberY]);
+        $notes = $st->fetchAll(PDO::FETCH_ASSOC);
+        $this->assertCount(1, $notes);
+        $this->assertSame('Sent back: Spring War is coming — Please add the date to the caption.', $notes[0]['message']);
+        $this->assertStringContainsString('ImpPlan/item/p' . $this->Y . '&id=' . $this->post, $notes[0]['link']);
+
+        // A note is clipped to 300 characters; a second round notifies again.
+        $this->assertSame('awaiting_ok', $this->itemAs($this->memberY)->setStatus($this->post, 'ready')['ItemStatus']);
+        $this->assertSame('', $this->itemRow($this->post)['sendback_note']);                     // a new request clears the old note
+        $this->assertSame(0, $this->itemAs($this->yOfficer)->sendBack($this->post, str_repeat('x', 400))['Status']);
+        $this->assertSame(300, mb_strlen($this->itemRow($this->post)['sendback_note']));
+        $st->execute([$this->memberY]);
+        $this->assertCount(2, $st->fetchAll(PDO::FETCH_ASSOC));
+    }
+
+    public function testAwaitingOkListsWaitingItemsForManagersOnly(): void
+    {
+        $this->channelAs($this->yOfficer)->saveSettings($this->K, $this->Y, ['NeedsOk' => true]);
+        $this->itemAs($this->memberY)->setStatus($this->post, 'ready');
+        $r = $this->itemAs($this->yOfficer)->awaitingOk($this->K, $this->Y);
+        $this->assertSame(0, $r['Status'], (string) ($r['Error'] ?? ''));
+        $this->assertSame([$this->post], array_column($r['Items'], 'ItemId'));
+        $this->assertSame('awaiting_ok', $r['Items'][0]['Status']);
+        $this->assertSame($this->memberY, $r['Items'][0]['OkRequestedBy']);
+        $this->assertStringContainsString('stsYMem', $r['Items'][0]['OkRequestedByPersona']);
+        $this->assertSame(3, $this->itemAs($this->memberY)->awaitingOk($this->K, $this->Y)['Status']);
+        $this->assertSame(3, $this->itemAs($this->outsider)->awaitingOk($this->K, $this->Y)['Status']);
+    }
+
+    // -----------------------------------------------------------------------
     // Helpers
     // -----------------------------------------------------------------------
 
@@ -390,6 +496,24 @@ final class ImpPlanStatusTest extends TestCase
         ]);
         $this->assertSame(0, $r['Status'], (string) ($r['Error'] ?? ''));
         return (int) $r['ItemId'];
+    }
+
+    /** A social Draft at Y made by $uid through create(), with channels and the image ticked elsewhere. */
+    private function newPostBy(int $uid, string $title, string $caption, array $channels): int
+    {
+        $r = $this->itemAs($uid)->create($this->K, $this->Y, [
+            'Type' => 'social', 'Title' => $title, 'Date' => gmdate('Y-m-d', time() + 7 * 86400),
+            'Caption' => $caption, 'ChannelIds' => $channels, 'ImageElsewhere' => 1,
+        ]);
+        $this->assertSame(0, $r['Status'], (string) ($r['Error'] ?? ''));
+        return (int) $r['ItemId'];
+    }
+
+    private function channelAs(int $uid): ImpPlanChannel
+    {
+        $c = new ImpPlanChannel();
+        $c->setActor($uid);
+        return $c;
     }
 
     private function itemAs(int $uid): ImpPlanItem

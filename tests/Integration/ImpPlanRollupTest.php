@@ -8,10 +8,13 @@ use PHPUnit\Framework\TestCase;
  * The Planner's read-only roll-up of child scopes (spec PL-M12, Ruling R28;
  * planner-design §5.3 calendar and get access levels, §12.2 roll-up cases).
  *
+ * Also private items (PL-S2), hand-over of a person's items (reassignAll,
+ * PL-S12), my items across groups (mine, PL-S5) and item history (PL-S14).
+ *
  * Org tree: kingdom K (IMP on) with parks Y and Z; principality P (parent K,
  * IMP on) with park X; principality Q (parent K, IMP off) with park W. A K
- * officer, a member at K, members at Y and Z, an ORK admin, a member at
- * Amtgard and an outsider.
+ * officer, a Y officer, a member at K, two members at Y, a member at Z, an
+ * ORK admin and an outsider.
  */
 final class ImpPlanRollupTest extends TestCase
 {
@@ -25,6 +28,8 @@ final class ImpPlanRollupTest extends TestCase
     private int $Q = 0;
     private int $W = 0;
     private int $kOfficer = 0;
+    private int $yOfficer = 0;
+    private int $memberY2 = 0;
     private int $memberK = 0;
     private int $memberY = 0;
     private int $memberZ = 0;
@@ -65,6 +70,10 @@ final class ImpPlanRollupTest extends TestCase
         $this->admin = $this->player('rolAdm', $this->Y, $this->K);
         $this->officer($this->admin, AUTH_ADMIN, 0, AUTH_ADMIN);
         $this->outsider = $this->player('rolOut', $this->Z, $this->K);
+        $this->yOfficer = $this->player('rolYOff', $this->Y, $this->K);
+        $this->officer($this->yOfficer, AUTH_PARK, $this->Y);
+        $this->memberY2 = $this->player('rolYMem2', $this->Y, $this->K);
+        $this->member($this->K, $this->Y, $this->memberY2);
 
         $at = ['plan_date' => '2026-12-10'];
         $this->kingdomItem = $this->planItem($this->K, 0, $this->memberK, ['title' => 'Kingdom post'] + $at);
@@ -217,6 +226,173 @@ final class ImpPlanRollupTest extends TestCase
     }
 
     // -----------------------------------------------------------------------
+    // Private items (PL-S2)
+    // -----------------------------------------------------------------------
+
+    public function testAPrivateItemIsAGreyChipToAClimbingOfficer(): void
+    {
+        $this->pdo->exec('UPDATE ' . DB_PREFIX . "imp_plan_item SET caption = 'The secret caption' WHERE imp_plan_item_id = " . $this->privateItem);
+
+        // The kingdom officer's roll-up: the reduced chip, nothing of the item.
+        $cal = $this->itemAs($this->kOfficer)->calendar($this->K, 0, '2026-12-01', '2026-12-31', ['rollup' => true]);
+        $reduced = array_values(array_filter($cal['Rollup'], static fn (array $c): bool => !isset($c['ItemId'])));
+        $this->assertCount(1, $reduced);
+        $this->assertSame(['Date', 'Private', 'ScopeName', 'Token'], $this->sortedKeys($reduced[0]));
+        $this->assertTrue($reduced[0]['Private']);
+        $this->assertStringNotContainsString('secret', strtolower(json_encode($cal)));
+
+        // Climbing into the park's own calendar is still not the exact team.
+        $own = $this->itemAs($this->kOfficer)->calendar($this->K, $this->Y, '2026-12-01', '2026-12-31');
+        $this->assertContains($this->parkItem, array_column($own['Items'], 'ItemId'));
+        $this->assertNotContains($this->privateItem, array_column($own['Items'], 'ItemId'));
+        $this->assertCount(1, array_filter($own['Items'], static fn (array $c): bool => !isset($c['ItemId'])));
+        $this->assertSame(3, $this->itemAs($this->kOfficer)->get($this->privateItem)['Status']);
+        $this->assertSame('', $this->itemAs($this->kOfficer)->accessFor($this->privateItem, $this->kOfficer));
+
+        // The exact team (the park's officer and members), the creator and ORK admins see it in full.
+        foreach ([$this->yOfficer, $this->memberY, $this->memberY2, $this->admin] as $uid) {
+            $cal = $this->itemAs($uid)->calendar($this->K, $this->Y, '2026-12-01', '2026-12-31');
+            $this->assertSame('Y secret', $this->chip($cal['Items'], $this->privateItem)['Title'], 'uid ' . $uid);
+            $g = $this->itemAs($uid)->get($this->privateItem);
+            $this->assertSame('edit', $g['Access'], 'uid ' . $uid);
+            $this->assertSame('The secret caption', $g['Item']['Caption']);
+        }
+
+        // The assignee sees it in full even when they only climb.
+        $gift = $this->planItem($this->K, $this->Y, $this->memberY, [
+            'title' => 'Y gift', 'is_private' => 1, 'assignee_id' => $this->kOfficer, 'plan_date' => '2026-12-12',
+        ]);
+        $cal = $this->itemAs($this->kOfficer)->calendar($this->K, $this->Y, '2026-12-01', '2026-12-31');
+        $this->assertSame('Y gift', $this->chip($cal['Items'], $gift)['Title']);
+        $this->assertSame('edit', $this->itemAs($this->kOfficer)->get($gift)['Access']);
+        // Anyone else at the parent sees only the grey chip for it too.
+        $this->assertSame(3, $this->itemAs($this->memberK)->get($gift)['Status']);
+    }
+
+    // -----------------------------------------------------------------------
+    // Hand-over (PL-S12)
+    // -----------------------------------------------------------------------
+
+    public function testReassignAllDryRunCountsAndApplyMoves(): void
+    {
+        $at = ['plan_date' => '2026-12-15', 'assignee_id' => $this->memberY];
+        $a1 = $this->planItem($this->K, $this->Y, $this->memberY, ['title' => 'Hand 1'] + $at);
+        $a2 = $this->planItem($this->K, $this->Y, $this->memberY, ['title' => 'Hand 2', 'type' => 'print', 'status' => 'todo'] + $at);
+        $a3 = $this->planItem($this->K, $this->Y, $this->memberY, ['title' => 'Hand posted', 'status' => 'posted'] + $at);
+        $a4 = $this->planItem($this->K, $this->Y, $this->yOfficer, ['title' => 'Hand private', 'is_private' => 1] + $at);
+        $other = $this->planItem($this->K, $this->Y, $this->memberY, ['title' => 'Not theirs', 'plan_date' => '2026-12-15', 'assignee_id' => $this->memberY2]);
+        $z = $this->planItem($this->K, $this->Z, $this->memberZ, ['title' => 'Z item', 'plan_date' => '2026-12-15', 'assignee_id' => $this->memberY]);
+
+        $this->assertSame(3, $this->itemAs($this->memberY)->reassignAll($this->K, $this->Y, $this->memberY, $this->memberY2)['Status']);
+        $this->assertSame(3, $this->itemAs($this->outsider)->reassignAll($this->K, $this->Y, $this->memberY, $this->memberY2)['Status']);
+
+        $dry = $this->itemAs($this->yOfficer)->reassignAll($this->K, $this->Y, $this->memberY, $this->memberY2);
+        $this->assertSame(0, $dry['Status'], (string) ($dry['Error'] ?? ''));
+        $this->assertSame(3, $dry['Count']);
+        $this->assertTrue($dry['DryRun']);
+        $this->assertSame($this->memberY, $this->assigneeOf($a1));                          // a dry run moves nothing
+        // A climbing officer can't hand over a private item they can't open.
+        $this->assertSame(2, $this->itemAs($this->kOfficer)->reassignAll($this->K, $this->Y, $this->memberY, $this->memberY2)['Count']);
+
+        $bad = $this->itemAs($this->yOfficer)->reassignAll($this->K, $this->Y, $this->memberY, $this->outsider, false);
+        $this->assertSame(1, $bad['Status']);
+        $this->assertStringContainsString("doesn't have Marketing access", $bad['Error']);
+        $this->assertSame(1, $this->itemAs($this->yOfficer)->reassignAll($this->K, $this->Y, $this->memberY, $this->memberY, false)['Status']);
+        $this->assertSame(1, $this->itemAs($this->yOfficer)->reassignAll($this->K, $this->Y, 0, $this->memberY2, false)['Status']);
+
+        $v1 = $this->versionOf($a1);
+        $apply = $this->itemAs($this->yOfficer)->reassignAll($this->K, $this->Y, $this->memberY, $this->memberY2, false);
+        $this->assertSame(0, $apply['Status'], (string) ($apply['Error'] ?? ''));
+        $this->assertSame([3, false], [$apply['Count'], $apply['DryRun']]);
+        foreach ([$a1, $a2, $a4] as $id) {
+            $this->assertSame($this->memberY2, $this->assigneeOf($id));
+            $this->assertSame(1, $this->logCount($id, 'assign'));
+        }
+        $this->assertSame($v1 + 1, $this->versionOf($a1));
+        $this->assertSame($this->memberY, $this->assigneeOf($a3));                          // closed work keeps its person
+        $this->assertSame($this->memberY, $this->assigneeOf($z));                           // other groups untouched
+        $this->assertSame($this->memberY2, $this->assigneeOf($other));
+
+        $notes = $this->notesFor($this->memberY2);
+        $this->assertCount(1, $notes);                                                      // one notice, not one per item
+        $this->assertStringStartsWith("You're down for 3 items in ", $notes[0]['message']);
+        $this->assertStringContainsString('ImpPlan/index/p' . $this->Y . '&view=list&mine=1', $notes[0]['link']);
+
+        // Nobody: the items wait for an owner; no notice for nobody.
+        $none = $this->itemAs($this->yOfficer)->reassignAll($this->K, $this->Y, $this->memberY2, 0, false);
+        $this->assertSame(4, $none['Count']);                                               // $other was already theirs
+        $this->assertSame(0, $this->assigneeOf($a1));
+        $this->assertSame(0, $this->assigneeOf($other));
+        $this->assertCount(1, $this->notesFor($this->memberY2));
+    }
+
+    // -----------------------------------------------------------------------
+    // My items across groups (PL-S5)
+    // -----------------------------------------------------------------------
+
+    public function testMineGroupsAcrossScopes(): void
+    {
+        $me = $this->kOfficer;
+        $m1 = $this->planItem($this->K, 0, $this->memberK, ['title' => 'Mine at K', 'plan_date' => '2026-12-09', 'assignee_id' => $me]);
+        $m2 = $this->planItem($this->K, $this->Y, $this->memberY, ['title' => 'Mine at Y', 'plan_date' => '2026-12-14', 'assignee_id' => $me, 'status' => 'ready']);
+        $m3 = $this->planItem($this->K, $this->Y, $this->memberY, [
+            'title' => 'Posted lately', 'plan_date' => '2026-12-05', 'assignee_id' => $me, 'status' => 'posted', 'closed_at' => '2026-12-06 12:00:00',
+        ]);
+        $old = $this->planItem($this->K, $this->Y, $this->memberY, [
+            'title' => 'Long done', 'plan_date' => '2026-11-27', 'assignee_id' => $me, 'status' => 'posted', 'closed_at' => '2026-11-28 12:00:00',
+        ]);
+        $off = $this->planItem($this->Q, $this->W, $this->memberK, ['title' => 'IMP off', 'plan_date' => '2026-12-10', 'assignee_id' => $me]);
+        $notMine = $this->planItem($this->K, $this->Y, $this->memberY, ['title' => 'Theirs', 'plan_date' => '2026-12-10', 'assignee_id' => $this->memberY]);
+        $priv = $this->planItem($this->K, $this->Y, $this->memberY, ['title' => 'Private but mine', 'plan_date' => '2026-12-16', 'assignee_id' => $me, 'is_private' => 1]);
+
+        $r = $this->itemAs($me)->mine('2026-12-08 12:00:00');
+        $this->assertSame(0, $r['Status'], (string) ($r['Error'] ?? ''));
+        $this->assertSame(['k' . $this->K, 'p' . $this->Y], array_column($r['Groups'], 'Token'));
+        $this->assertStringContainsString('rolK', $r['Groups'][0]['ScopeName']);
+        $this->assertSame([$m1], array_column($r['Groups'][0]['Items'], 'ItemId'));
+        $this->assertSame([$m3, $m2, $priv], array_column($r['Groups'][1]['Items'], 'ItemId'));
+        $this->assertSame('Private but mine', $r['Groups'][1]['Items'][2]['Title']);       // the assignee sees it
+        $this->assertTrue($r['Groups'][1]['Items'][1]['Mine']);
+        $all = array_merge(...array_map(static fn (array $g): array => array_column($g['Items'], 'ItemId'), $r['Groups']));
+        foreach ([$old, $off, $notMine] as $id) {
+            $this->assertNotContains($id, $all);
+        }
+
+        // Losing the role at a scope drops its group.
+        $this->pdo->exec('DELETE FROM ' . DB_PREFIX . 'authorization WHERE mundane_id = ' . $me);
+        $this->assertSame([], $this->itemAs($me)->mine('2026-12-08 12:00:00')['Groups']);
+        $this->assertSame([], $this->itemAs($this->outsider)->mine('2026-12-08 12:00:00')['Groups']);
+        $this->assertSame(3, $this->itemAs(0)->mine()['Status']);
+    }
+
+    // -----------------------------------------------------------------------
+    // Item history (PL-S14)
+    // -----------------------------------------------------------------------
+
+    public function testHistoryIsRefusedForAReader(): void
+    {
+        $y = $this->itemAs($this->memberY);
+        $this->assertSame(0, $y->move($this->parkItem, '2026-12-11')['Status']);
+        $this->assertSame(0, $y->assign($this->parkItem, $this->memberY2)['Status']);
+
+        $h = $y->history($this->parkItem);
+        $this->assertSame(0, $h['Status'], (string) ($h['Error'] ?? ''));
+        $this->assertSame(['assign', 'move'], array_column($h['Entries'], 'Action'));         // newest first
+        $e = $h['Entries'][0];
+        $this->assertSame($this->memberY, $e['ActorId']);
+        $this->assertStringContainsString('rolYMem', $e['ActorPersona']);
+        $this->assertSame($this->memberY2, (int) $e['Detail']['to']);
+        $this->assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', $e['At']);
+        $this->assertSame(0, $this->itemAs($this->kOfficer)->history($this->parkItem)['Status']); // climbing authority edits
+
+        $this->assertSame('read', $this->itemAs($this->memberK)->get($this->parkItem)['Access']);
+        $this->assertSame(3, $this->itemAs($this->memberK)->history($this->parkItem)['Status']); // a roll-up reader
+        $this->assertSame(3, $this->itemAs($this->outsider)->history($this->parkItem)['Status']);
+        $this->assertSame(3, $this->itemAs($this->kOfficer)->history($this->privateItem)['Status']);
+        $this->assertSame(1, $this->itemAs($this->memberY)->history(0)['Status']);
+    }
+
+    // -----------------------------------------------------------------------
     // Helpers
     // -----------------------------------------------------------------------
 
@@ -247,5 +423,38 @@ final class ImpPlanRollupTest extends TestCase
     private function itemTitle(int $itemId): string
     {
         return (string) $this->pdo->query('SELECT title FROM ' . DB_PREFIX . 'imp_plan_item WHERE imp_plan_item_id = ' . $itemId)->fetchColumn();
+    }
+
+    /** @return list<string> */
+    private function sortedKeys(array $a): array
+    {
+        $keys = array_keys($a);
+        sort($keys);
+        return $keys;
+    }
+
+    private function assigneeOf(int $itemId): int
+    {
+        return (int) $this->pdo->query('SELECT assignee_id FROM ' . DB_PREFIX . 'imp_plan_item WHERE imp_plan_item_id = ' . $itemId)->fetchColumn();
+    }
+
+    private function versionOf(int $itemId): int
+    {
+        return (int) $this->pdo->query('SELECT version FROM ' . DB_PREFIX . 'imp_plan_item WHERE imp_plan_item_id = ' . $itemId)->fetchColumn();
+    }
+
+    private function logCount(int $itemId, string $action): int
+    {
+        $st = $this->pdo->prepare('SELECT COUNT(*) FROM ' . DB_PREFIX . "imp_plan_log WHERE entity = 'item' AND entity_id = ? AND action = ?");
+        $st->execute([$itemId, $action]);
+        return (int) $st->fetchColumn();
+    }
+
+    /** @return list<array{message:string, link:string}> */
+    private function notesFor(int $uid): array
+    {
+        $st = $this->pdo->prepare('SELECT message, link FROM ' . DB_PREFIX . "notification WHERE mundane_id = ? AND type = 'imp_plan' ORDER BY notification_id");
+        $st->execute([$uid]);
+        return $st->fetchAll(PDO::FETCH_ASSOC);
     }
 }

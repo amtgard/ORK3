@@ -34,9 +34,18 @@ require_once __DIR__ . '/imp_plan_base.php';
  * ImpAccess gives them, so a kingdom officer still edits a park's item — by
  * its own scope, never through the roll-up.
  *
- * Not here yet: officer sign-off on Ready (Task 76); approve, sendBack,
- * reassignAll, adopt, dismissAsk, mine, history, asks, shareStats (Tasks 76,
- * 80), and with them the 'suggestion' access level.
+ * Officer sign-off (spec PL-S7): when the scope's settings say needs_ok, a
+ * member's Ready is stored as Waiting for OK until a manager approves it or
+ * sends it back with a note. reassignAll hands a person's open items to
+ * someone else (PL-S12); mine lists the actor's items in every group
+ * (PL-S5); history reads the item's log (PL-S14).
+ *
+ * Private items (PL-S2, Ruling A11) open in full only for the exact-scope
+ * team, the creator, the assignee and ORK admins; everyone else with a role
+ * there, an officer who only climbs included, sees the reduced chip.
+ *
+ * Not here yet: adopt, dismissAsk, asks, shareStats (Task 80), and with them
+ * the 'suggestion' access level.
  */
 class ImpPlanItem
 {
@@ -67,6 +76,9 @@ class ImpPlanItem
 
     /** Most people people() lists. */
     private const PEOPLE_MAX = 200;
+
+    /** Most log rows history() returns. */
+    private const HISTORY_MAX = 200;
 
     /** Press Kit links per item, and the longest link label. */
     private const KIT_MAX = 10;
@@ -636,6 +648,180 @@ class ImpPlanItem
     }
 
     // -----------------------------------------------------------------------
+    // Officer sign-off (PL-S7) and hand-over (PL-S12)
+    // -----------------------------------------------------------------------
+
+    /**
+     * A manager of the item's scope gives the OK: a Waiting for OK item
+     * becomes Ready, with approved_by / approved_at and the old send-back
+     * note cleared. Logs 'ok'. → ItemId, Version, ItemStatus.
+     */
+    public function approve(int $itemId): array
+    {
+        return $this->decideOk($itemId, true, '');
+    }
+
+    /**
+     * A manager of the item's scope sends a Waiting for OK item back to
+     * Draft with a note (required, at most 300 characters); the person who
+     * asked for the OK gets the 'sent_back' bell notice. Logs 'sent_back'.
+     * → ItemId, Version, ItemStatus.
+     */
+    public function sendBack(int $itemId, string $note): array
+    {
+        return $this->decideOk($itemId, false, $note);
+    }
+
+    /**
+     * Need manage at [k,p]. Hand every open item of the scope assigned to
+     * $fromId to $toId (0 = nobody: the items wait for an owner; else the
+     * person needs a Marketing role there). A private item the actor can't
+     * open is left alone, so handing over never opens one to a climbing
+     * officer. $dryRun (the default) only counts. Applying logs 'assign' per
+     * item and sends the new person one 'assigned_bulk' notice.
+     * → Count, DryRun.
+     */
+    public function reassignAll(int $k, int $p, int $fromId, int $toId, bool $dryRun = true): array
+    {
+        $gate = $this->need($k, $p, ImpAccess::NEED_MANAGE);
+        if ((int) $gate['Status'] !== 0) {
+            return $gate;
+        }
+        if ($fromId <= 0) {
+            return $this->fail('Choose whose items to hand over.');
+        }
+        if ($toId < 0) {
+            return $this->fail('Choose a person.');
+        }
+        if ($toId === $fromId) {
+            return $this->fail('Choose someone else to take the items.');
+        }
+        if ($toId > 0 && ($err = $this->assigneeError($toId, $k, $p)) !== '') {
+            return $this->fail($err);
+        }
+        $rows = array_values(array_filter(
+            $this->openRowsOf($k, $p, $fromId),
+            fn (array $r): bool => $this->canSeePrivate($r, $k, $p)
+        ));
+        if ($dryRun || $rows === []) {
+            return $this->ok(['Count' => count($rows), 'DryRun' => $dryRun]);
+        }
+
+        $this->db->BeginTrans();
+        try {
+            $ok = true;
+            foreach ($rows as $r) {
+                $id = (int) $r['imp_plan_item_id'];
+                $ok = $this->exec(
+                    'UPDATE ' . DB_PREFIX . 'imp_plan_item
+                        SET assignee_id = :to, version = version + 1, updated_by = :u_by, updated_at = :u_at
+                      WHERE imp_plan_item_id = :id AND assignee_id = :from',
+                    ['to' => $toId, 'u_by' => $this->actor, 'u_at' => gmdate('Y-m-d H:i:s'), 'id' => $id, 'from' => $fromId]
+                );
+                if (!$ok) {
+                    break;
+                }
+                $this->planLog('item', $id, 'assign', [
+                    'title' => (string) $r['title'], 'from' => $fromId, 'to' => $toId, 'via' => 'handover',
+                ], $k, $p);
+            }
+            if (!$ok || !$this->db->CommitTrans()) {
+                $this->db->RollbackTrans();
+                return $this->fail("The items couldn't be handed over. Please try again.");
+            }
+        } catch (Throwable $e) {
+            $this->db->RollbackTrans();
+            error_log('ImpPlanItem::reassignAll: ' . $e->getMessage());
+            return $this->fail("The items couldn't be handed over. Please try again.");
+        }
+        $n = count($rows);
+        if ($toId > 0 && $toId !== $this->actor) {
+            $token = ImpAccess::scopeToken($k, $p);
+            $this->reminder()->notifyOnce(
+                0,
+                'assigned_bulk:' . $token,
+                (int) gmdate('Ymd'),
+                $toId,
+                "You're down for " . $n . ($n === 1 ? ' item' : ' items') . ' in ' . $this->scopeName($k, $p),
+                ImpSuite::publicUrl('ImpPlan/index/' . $token . '&view=list&mine=1')
+            );
+        }
+        return $this->ok(['Count' => $n, 'DryRun' => false]);
+    }
+
+    /** approve ($ok) or sendBack (!$ok, with $note): the shared checks and the write. */
+    private function decideOk(int $itemId, bool $ok, string $note): array
+    {
+        [$row, $refusal] = $this->editable($itemId);
+        if ($refusal !== null) {
+            return $refusal;
+        }
+        $k = (int) $row['kingdom_id'];
+        $p = (int) $row['park_id'];
+        if (!$this->isManagerHere($k, $p)) {
+            return $this->denied('Only an officer can give the OK.');
+        }
+        $note = $this->clip($note, 300);
+        if (!$ok && $note === '') {
+            return $this->fail('Say what needs changing.');
+        }
+        $to = $ok ? 'ready' : 'draft';
+        $this->db->BeginTrans();
+        try {
+            $row = $this->row(
+                'SELECT * FROM ' . DB_PREFIX . 'imp_plan_item WHERE imp_plan_item_id = :id FOR UPDATE',
+                ['id' => $itemId]
+            );
+            if ($row === null || (string) $row['status'] !== 'awaiting_ok') {
+                $this->db->RollbackTrans();
+                return $this->fail($row === null ? 'That item could not be found.' : 'This item is not waiting for an OK.');
+            }
+            $extra = $ok
+                ? ['approved_by' => $this->actor, 'approved_at' => gmdate('Y-m-d H:i:s'), 'sendback_note' => '']
+                : ['sendback_note' => $note];
+            $written = $this->writeStatus($itemId, 'awaiting_ok', $to, $extra);
+            if ($written) {
+                $detail = ['title' => (string) $row['title']] + ($ok ? [] : ['note' => $note]);
+                $this->planLog('item', $itemId, $ok ? 'ok' : 'sent_back', $detail, $k, $p);
+            }
+            if (!$written || !$this->db->CommitTrans()) {
+                $this->db->RollbackTrans();
+                return $this->fail("The item couldn't be saved. Please try again.");
+            }
+        } catch (Throwable $e) {
+            $this->db->RollbackTrans();
+            error_log('ImpPlanItem::' . ($ok ? 'approve' : 'sendBack') . ': ' . $e->getMessage());
+            return $this->fail("The item couldn't be saved. Please try again.");
+        }
+        $version = (int) $row['version'] + 1;
+        $asker = (int) $row['ok_requested_by'];
+        if (!$ok && $asker > 0 && $asker !== $this->actor && Ork3::$Lib->impaccess->roleFor($asker, $k, $p) !== null) {
+            $this->reminder()->notifyOnce(
+                $itemId,
+                'sent_back',
+                $version,
+                $asker,
+                mb_substr('Sent back: ' . (string) $row['title'] . ' — ' . $note, 0, 400),
+                ImpSuite::publicUrl('ImpPlan/item/' . ImpAccess::scopeToken($k, $p) . '&id=' . $itemId)
+            );
+        }
+        return $this->ok(['ItemId' => $itemId, 'Version' => $version, 'ItemStatus' => $to]);
+    }
+
+    /** @return list<array<string, mixed>> open item rows of [k,p] assigned to $uid */
+    private function openRowsOf(int $k, int $p, int $uid): array
+    {
+        return $this->rows(
+            'SELECT imp_plan_item_id, title, is_private, created_by, assignee_id
+               FROM ' . DB_PREFIX . "imp_plan_item
+              WHERE kingdom_id = :k AND park_id = :p AND assignee_id = :uid
+                AND status IN ('" . implode("', '", self::OPEN) . "')
+              ORDER BY imp_plan_item_id",
+            ['k' => $k, 'p' => $p, 'uid' => $uid]
+        );
+    }
+
+    // -----------------------------------------------------------------------
     // Status (planner-design §4.1; Posted is set only by a person)
     // -----------------------------------------------------------------------
 
@@ -647,8 +833,12 @@ class ImpPlanItem
      * with channels marks every pending channel posted by the actor. Into a
      * closed status stamps closed_at, out of one clears it. $via names the
      * surface for the log (item | chip | list | kit | hub). Officer sign-off
-     * (rule 3's second half) arrives with Task 76: a Ready is stored as Ready.
-     * → ItemId, Version, ItemStatus, AwaitingOk (false).
+     * (rule 3's second half): when the scope needs an OK and the actor is not
+     * a manager there, Ready is stored as Waiting for OK with ok_requested_by
+     * = the actor (and any old send-back note cleared); asking again changes
+     * nothing, and Scheduled from Waiting for OK is refused. A manager's
+     * Ready on a waiting item is the OK (approved_by / approved_at).
+     * → ItemId, Version, ItemStatus, AwaitingOk.
      */
     public function setStatus(int $itemId, string $status, bool $unlock = false, string $via = 'item'): array
     {
@@ -675,15 +865,30 @@ class ImpPlanItem
             $type = (string) $row['type'];
             $family = self::familyOf($type);
             $error = $this->transitionError($row, $from, $status, $family, $unlock);
+            $gated = $family === 'post' && !$this->isManagerHere($k, $p) && $this->needsOk($k, $p);
+            if ($gated && $from === 'awaiting_ok' && $status === 'scheduled') {
+                $error = 'Only an officer can skip the OK.';
+            }
             if ($error !== null) {
                 $this->db->RollbackTrans();
                 return $this->fail($error);
             }
+            // Rule 3, second half: a member's Ready waits for an officer's OK.
+            // An item already Ready or Scheduled was OK'd (or got there before sign-off began).
+            if ($status === 'ready' && $gated && !in_array($from, ['ready', 'scheduled'], true)) {
+                $status = 'awaiting_ok';
+            }
             if ($status === $from) {
                 $this->db->RollbackTrans();
-                return $this->ok(['ItemId' => $itemId, 'Version' => (int) $row['version'], 'ItemStatus' => $from, 'AwaitingOk' => false]);
+                return $this->ok(['ItemId' => $itemId, 'Version' => (int) $row['version'], 'ItemStatus' => $from, 'AwaitingOk' => $from === 'awaiting_ok']);
             }
-            $ok = $this->writeStatus($itemId, $from, $status);
+            $extra = [];
+            if ($status === 'awaiting_ok') {
+                $extra = ['ok_requested_by' => $this->actor, 'sendback_note' => ''];
+            } elseif ($status === 'ready' && $from === 'awaiting_ok') {
+                $extra = ['approved_by' => $this->actor, 'approved_at' => gmdate('Y-m-d H:i:s')];
+            }
+            $ok = $this->writeStatus($itemId, $from, $status, $extra);
             if ($ok && $status === 'posted') {
                 // Rule 5: the person who says it went out posted every channel still pending.
                 $ok = $this->exec(
@@ -705,7 +910,7 @@ class ImpPlanItem
             error_log('ImpPlanItem::setStatus: ' . $e->getMessage());
             return $this->fail("The status couldn't be saved. Please try again.");
         }
-        return $this->ok(['ItemId' => $itemId, 'Version' => (int) $row['version'] + 1, 'ItemStatus' => $status, 'AwaitingOk' => false]);
+        return $this->ok(['ItemId' => $itemId, 'Version' => (int) $row['version'] + 1, 'ItemStatus' => $status, 'AwaitingOk' => $status === 'awaiting_ok']);
     }
 
     /**
@@ -901,7 +1106,7 @@ class ImpPlanItem
      * change into a closed status stamps it (closed to another closed status
      * too, so it records the latest close), out of one clears it.
      */
-    private function writeStatus(int $itemId, string $from, string $to): bool
+    private function writeStatus(int $itemId, string $from, string $to, array $extra = []): bool
     {
         $wasClosed = in_array($from, self::CLOSED, true);
         $isClosed = in_array($to, self::CLOSED, true);
@@ -911,12 +1116,31 @@ class ImpPlanItem
         } elseif (!$isClosed && $wasClosed) {
             $closed = ', closed_at = NULL';
         }
+        $bind = ['s' => $to, 'u_by' => $this->actor, 'u_at' => gmdate('Y-m-d H:i:s'), 'id' => $itemId];
+        // $extra: fixed column names from this class only (sign-off columns).
+        foreach ($extra as $col => $val) {
+            if (preg_match('/^[a-z_]+$/', (string) $col) !== 1) {
+                return false;
+            }
+            $closed .= ', ' . $col . ' = :x_' . $col;
+            $bind['x_' . $col] = $val;
+        }
         return $this->exec(
             'UPDATE ' . DB_PREFIX . 'imp_plan_item
                 SET status = :s, version = version + 1, updated_by = :u_by, updated_at = :u_at' . $closed . '
               WHERE imp_plan_item_id = :id',
-            ['s' => $to, 'u_by' => $this->actor, 'u_at' => gmdate('Y-m-d H:i:s'), 'id' => $itemId]
+            $bind
         );
+    }
+
+    /** The scope's settings ask for an officer's OK before Ready (needs_ok = 1). */
+    private function needsOk(int $k, int $p): bool
+    {
+        $r = $this->row(
+            'SELECT needs_ok FROM ' . DB_PREFIX . 'imp_plan_setting WHERE kingdom_id = :k AND park_id = :p',
+            ['k' => $k, 'p' => $p]
+        );
+        return $r !== null && (int) $r['needs_ok'] === 1;
     }
 
     /** The log's surface name: item | chip | list | kit | hub; anything else is item. */
@@ -1158,6 +1382,148 @@ class ImpPlanItem
             }
         }
         return $this->ok(['People' => $out]);
+    }
+
+    /**
+     * Need view at [k,p]; managers only (anyone else is refused, Status 3).
+     * The scope's items waiting for an OK, soonest due first, as chips with
+     * OkRequestedBy and OkRequestedByPersona; private items the actor can't
+     * open are left out (they can't approve them). → Items.
+     */
+    public function awaitingOk(int $k, int $p): array
+    {
+        $gate = $this->need($k, $p);
+        if ((int) $gate['Status'] !== 0) {
+            return $gate;
+        }
+        if (!$this->isManagerHere($k, $p)) {
+            return $this->denied('Only an officer can give the OK.');
+        }
+        $rows = $this->rows(
+            'SELECT * FROM ' . DB_PREFIX . "imp_plan_item
+              WHERE kingdom_id = :k AND park_id = :p AND status = 'awaiting_ok'
+              ORDER BY due_utc, imp_plan_item_id
+              LIMIT " . self::LIST_MAX,
+            ['k' => $k, 'p' => $p]
+        );
+        $askers = [];
+        foreach ($rows as $r) {
+            $askers[(int) $r['imp_plan_item_id']] = (int) $r['ok_requested_by'];
+        }
+        $personas = [];
+        $items = [];
+        foreach ($this->chips($rows, $k, $p, $this->nowUtc(), false, true) as $chip) {
+            $uid = $askers[(int) $chip['ItemId']] ?? 0;
+            if ($uid > 0 && !isset($personas[$uid])) {
+                $personas[$uid] = $this->personaOf($uid);
+            }
+            $items[] = $chip + ['OkRequestedBy' => $uid, 'OkRequestedByPersona' => $uid > 0 ? $personas[$uid] : ''];
+        }
+        return $this->ok(['Items' => $items]);
+    }
+
+    /**
+     * The actor's items in every group (spec PL-S5): assigned to them, open
+     * or closed in the 7 days before $nowUtc, in each scope where IMP is on
+     * and they still hold a role (their own scopes and the scopes of the
+     * items, each re-checked, so an officer's climbed parks count). Groups
+     * come in myScopes order (Amtgard, kingdoms, parks, by name); empty
+     * groups are left out. → Groups [{Token, ScopeName, Items: [chip]}],
+     * Truncated (over 500 items).
+     */
+    public function mine(?string $nowUtc = null): array
+    {
+        if ($this->actor <= 0) {
+            return $this->denied('Log in to see your items.');
+        }
+        $now = $this->nowUtc($nowUtc);
+        $ts = strtotime($now . ' UTC');
+        $since = gmdate('Y-m-d H:i:s', ($ts === false ? time() : $ts) - 7 * 86400);
+        $rows = $this->rows(
+            'SELECT * FROM ' . DB_PREFIX . "imp_plan_item
+              WHERE assignee_id = :me
+                AND (status IN ('" . implode("', '", self::OPEN) . "') OR closed_at >= :since)
+              ORDER BY plan_date, has_time, plan_time, imp_plan_item_id
+              LIMIT " . (self::LIST_MAX + 1),
+            ['me' => $this->actor, 'since' => $since]
+        );
+        $truncated = count($rows) > self::LIST_MAX;
+        $rows = array_slice($rows, 0, self::LIST_MAX);
+        $byScope = [];
+        foreach ($rows as $r) {
+            $byScope[ImpAccess::scopeToken((int) $r['kingdom_id'], (int) $r['park_id'])][] = $r;
+        }
+        if ($byScope === []) {
+            return $this->ok(['Groups' => [], 'Truncated' => false]);
+        }
+        $access = Ork3::$Lib->impaccess;
+        $order = [];
+        foreach ($access->myScopes($this->actor) as $s) {
+            $order[(string) $s['token']] = count($order);
+        }
+        $groups = [];
+        foreach ($byScope as $token => $scopeRows) {
+            $k = (int) $scopeRows[0]['kingdom_id'];
+            $p = (int) $scopeRows[0]['park_id'];
+            if (!$access->isEnabled($k, $p) || $access->roleFor($this->actor, $k, $p) === null) {
+                continue;
+            }
+            $groups[] = [
+                'Token' => (string) $token,
+                'ScopeName' => $this->scopeName($k, $p),
+                'Items' => $this->chips($scopeRows, $k, $p, $now, false),
+                'Sort' => [isset($order[$token]) ? 0 : 1, $order[$token] ?? 0, $k > 0, $p > 0],
+            ];
+        }
+        usort($groups, static fn (array $a, array $b): int => [$a['Sort'], $a['ScopeName']] <=> [$b['Sort'], $b['ScopeName']]);
+        foreach ($groups as &$g) {
+            unset($g['Sort']);
+        }
+        unset($g);
+        return $this->ok(['Groups' => $groups, 'Truncated' => $truncated]);
+    }
+
+    /**
+     * The item's log (spec PL-S14), newest first, at most 200 rows; only
+     * with 'edit' access (a roll-up reader is refused). → Entries [{At (UTC),
+     * ActorId, ActorPersona, Action, Detail{}}].
+     */
+    public function history(int $itemId): array
+    {
+        $row = $itemId > 0 ? $this->loadRow($itemId) : null;
+        if ($row === null) {
+            return $this->fail('That item could not be found.');
+        }
+        if ($this->accessOf($row, $this->actor) !== 'edit') {
+            if ($this->readsThroughRollup($row, $this->actor)) {
+                return $this->denied("An item's history stays with its own group.");
+            }
+            $gate = $this->need((int) $row['kingdom_id'], (int) $row['park_id']);
+            return (int) $gate['Status'] !== 0 ? $gate : $this->denied('This item is private to its team.');
+        }
+        $personas = [];
+        $out = [];
+        foreach ($this->rows(
+            'SELECT actor_id, action, logged_at, detail FROM ' . DB_PREFIX . "imp_plan_log
+              WHERE entity = 'item' AND entity_id = :id
+              ORDER BY imp_plan_log_id DESC
+              LIMIT " . self::HISTORY_MAX,
+            ['id' => $itemId]
+        ) as $r) {
+            $uid = (int) $r['actor_id'];
+            if (!isset($personas[$uid])) {
+                $personas[$uid] = $this->personaOf($uid);
+            }
+            $detail = json_decode((string) $r['detail'], true);
+            $out[] = [
+                'At' => (string) $r['logged_at'],
+                'ActorId' => $uid,
+                'ActorPersona' => $personas[$uid],
+                'Action' => (string) $r['action'],
+                'Detail' => is_array($detail) ? $detail : [],
+            ];
+        }
+        return $this->ok(['Entries' => $out]);
     }
 
     // -----------------------------------------------------------------------
