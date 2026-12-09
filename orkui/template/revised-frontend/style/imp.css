@@ -1310,9 +1310,12 @@ html[data-theme] #theme_container .imp-root .imp-link { color: var(--ork-link); 
 /* From 900px the reason and the dates are columns, not a second line. */
 @media (min-width: 900px) {
     .imp-myreports .imp-report-list li {
-        grid-template-columns: minmax(0, 1fr) 160px 130px auto;
+        grid-template-columns: minmax(0, 1fr) 150px 120px 136px;
         align-items: center;
     }
+    .imp-myreports .imp-report-list li > .imp-report-title { grid-column: 1; grid-row: 1; }
+    .imp-myreports .imp-report-list li > .imp-report-sub { grid-column: 2 / 4; grid-row: 1; }
+    .imp-myreports .imp-report-list li > .imp-badge { grid-column: 4; grid-row: 1; justify-self: end; }
 }
 
 /* ── Upload ───────────────────────────────────────────────── */
