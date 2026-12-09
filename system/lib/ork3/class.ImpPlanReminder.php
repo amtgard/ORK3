@@ -23,9 +23,9 @@ require_once __DIR__ . '/imp_plan_base.php';
  * overdue_utc, followup_utc) with the given UTC now, never with NOW().
  *
  * Caps: nothing for an item more than LOOKBACK_DAYS past due; more than
- * BUNDLE_OVER due notices for one person on one local date in one scope
- * become one bundled notice; a Legend, a person who lost their role and a
- * scope with IMP turned off get nothing.
+ * BUNDLE_OVER due notices of one kind (due_soon or due_now) for one person
+ * on one local date in one scope become one bundled notice; a Legend, a
+ * person who lost their role and a scope with IMP turned off get nothing.
  *
  * week() is the hub's list (today … today + 6, with an Overdue group
  * first), one next action per row; upNext() and badge() feed the Planner's
@@ -157,9 +157,13 @@ class ImpPlanReminder
      * FollowupDone, AssigneeId, CreatedBy, Token, ScopeName, LocalDate.
      *
      * → [['ItemId', 'Kind', 'Ref', 'Message', 'Link']]. When more than
-     * BUNDLE_OVER due_soon/due_now decisions fall on one local date in one
-     * scope they become one ['ItemId' => 0, 'Kind' => 'bundle', 'Ref' =>
-     * YYYYMMDD, 'Token', 'Covers' => [['ItemId', 'Kind']], ...] decision.
+     * BUNDLE_OVER decisions of one kind (due_soon, or due_now) fall on one
+     * local date in one scope they become one ['ItemId' => 0, 'Kind' =>
+     * 'bundle', 'Of' => 'due_soon'|'due_now', 'Ref' => YYYYMMDD, 'Token',
+     * 'Covers' => [['ItemId', 'Kind']], ...] decision: "You have N items due
+     * tomorrow in {scope}" for due_soon, "… due today in {scope}" for
+     * due_now. The two kinds are bundled apart, so the day-before bundle
+     * never stands in for the "Time to post" one.
      * Rules: closed items get nothing; nothing more than LOOKBACK_DAYS past
      * due; due_soon and due_now are never sent late; Scheduled gets no
      * due_now; the creator hears only when they are not the assignee.
@@ -211,7 +215,7 @@ class ImpPlanReminder
                         if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $local) !== 1) {
                             $local = gmdate('Y-m-d', $due);
                         }
-                        $groups[$token . '|' . $local][] = count($out);
+                        $groups[$token . '|' . $local . '|' . $soon[0]][] = count($out);
                         $out[] = self::decision($id, $soon[0], $soon[1], $soon[2]) + ['_g' => [$token, $local, (string) ($it['ScopeName'] ?? '')]];
                     }
                     if ($now >= $over + $day) {
@@ -233,7 +237,7 @@ class ImpPlanReminder
             }
         }
 
-        // Bundling: more than BUNDLE_OVER due notices on one date in one scope.
+        // Bundling: more than BUNDLE_OVER due notices of one kind on one date in one scope.
         $bundleAt = [];
         $skip = [];
         foreach ($groups as $idx) {
@@ -241,11 +245,13 @@ class ImpPlanReminder
                 continue;
             }
             [$token, $local, $scopeName] = $out[$idx[0]]['_g'];
+            $of = (string) $out[$idx[0]]['Kind'];
             $bundleAt[$idx[0]] = [
                 'ItemId' => 0,
                 'Kind' => 'bundle',
+                'Of' => $of,
                 'Ref' => (int) str_replace('-', '', $local),
-                'Message' => 'You have ' . count($idx) . ' items due today in ' . $scopeName,
+                'Message' => 'You have ' . count($idx) . ' items due ' . ($of === 'due_soon' ? 'tomorrow' : 'today') . ' in ' . $scopeName,
                 'Link' => ImpSuite::publicUrl('ImpPlan/index/' . $token . '&view=list&mine=1'),
                 'Token' => $token,
                 'Covers' => array_map(static fn (int $i): array => ['ItemId' => $out[$i]['ItemId'], 'Kind' => $out[$i]['Kind']], $idx),
@@ -277,7 +283,9 @@ class ImpPlanReminder
      * $uid, over their open items (assigned or created) in scopes where IMP
      * is on and they still have a role. A Legend gets nothing. A bundle first
      * claims the ledger rows of the items it covers, so they never go out
-     * singly, then sends one notice keyed 'bundle:{token}' and the date.
+     * singly, then sends one notice keyed by its kind — 'bundle_soon:{token}'
+     * or 'bundle_now:{token}' — and the date, so the day-before bundle and
+     * the "Time to post" bundle for the same date are each sent once.
      *
      * @return array{Status:int, Error:string, Sent:int}
      */
@@ -339,7 +347,8 @@ class ImpPlanReminder
                 foreach ($d['Covers'] as $c) {
                     $this->claim((int) $c['ItemId'], (string) $c['Kind'], 0, $uid);
                 }
-                $ok = $this->notifyOnce(0, 'bundle:' . $d['Token'], (int) $d['Ref'], $uid, (string) $d['Message'], (string) $d['Link']);
+                $kind = ($d['Of'] === 'due_soon' ? 'bundle_soon:' : 'bundle_now:') . $d['Token'];
+                $ok = $this->notifyOnce(0, $kind, (int) $d['Ref'], $uid, (string) $d['Message'], (string) $d['Link']);
             } else {
                 $ok = $this->notifyOnce((int) $d['ItemId'], (string) $d['Kind'], (int) $d['Ref'], $uid, (string) $d['Message'], (string) $d['Link']);
             }

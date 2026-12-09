@@ -131,6 +131,8 @@ class ImpPlanAnchor
      * never-published draft is not cancelled.
      * Moved: not cancelled and the occurrence's start date differs from the
      * item's anchor_date; Days = new - old; Old / New are the two dates.
+     * A draft event's date is not shown to an actor who does not manage the
+     * event's own scope: Moved false, New ''.
      *
      * @return array{Moved:bool, Days:int, Cancelled:bool, Old:string, New:string}
      */
@@ -141,19 +143,16 @@ class ImpPlanAnchor
         if ($detailId <= 0) {
             return $quiet;
         }
-        $r = $this->row(
-            'SELECT d.event_start, e.event_id AS live_event_id, e.status
-               FROM ' . DB_PREFIX . 'event_calendardetail d
-               LEFT JOIN ' . DB_PREFIX . 'event e ON e.event_id = d.event_id
-              WHERE d.event_calendardetail_id = :d',
-            ['d' => $detailId]
-        );
+        $r = $this->liveOccurrence($detailId);
         $old = (string) ($itemRow['anchor_date'] ?? '');
         if ($r === null || (int) ($r['live_event_id'] ?? 0) <= 0) {
             return ['Cancelled' => true, 'Old' => $old] + $quiet;
         }
         if ((string) $r['status'] !== 'published' && (int) ($itemRow['anchor_published'] ?? 0) === 1) {
             return ['Cancelled' => true, 'Old' => $old] + $quiet;
+        }
+        if ($this->hidesDraftDate($r)) {
+            return ['Old' => $old] + $quiet;
         }
         $new = substr((string) $r['event_start'], 0, 10);
         if (!$this->validDate($old) || !$this->validDate($new) || $old === $new) {
@@ -491,7 +490,8 @@ class ImpPlanAnchor
      * recomputed and its due reminders cleared, logged as 'shift'. Closed
      * items (posted, done, skipped) never move: they only take the new
      * anchor_date, with anchor_offset_days kept equal to plan_date -
-     * anchor_date. Need view; refused when the event is gone or has not moved.
+     * anchor_date. Need view; refused when the event is gone, has not moved,
+     * or is a draft the actor can't see (context Hidden).
      *
      * @return array{Status:int, Error:string, Shifted?:int, Days?:int}
      */
@@ -501,7 +501,13 @@ class ImpPlanAnchor
         if (isset($ctx['Status'])) {
             return $ctx;
         }
-        if ($ctx['Cancelled'] || $ctx['NewDate'] === '') {
+        if ($ctx['Cancelled']) {
+            return $this->fail('This event was cancelled, so there is nothing to shift.');
+        }
+        if ($ctx['Hidden']) {
+            return $this->fail("This event isn't published yet, so its items can't be shifted.");
+        }
+        if ($ctx['NewDate'] === '') {
             return $this->fail('This event was cancelled, so there is nothing to shift.');
         }
         $moved = $this->movedOf($ctx['Linked'], $ctx['NewDate']);
@@ -944,9 +950,12 @@ class ImpPlanAnchor
      * What the planning calls share about one occurrence at [k,p]: Event (the
      * visible anchor or null), Linked (this scope's item rows linked to it,
      * soonest first), Name (the event's, else the newest snapshot on an
-     * item), NewDate (the occurrence's start date; '' when gone), Cancelled.
-     * A refusal envelope (with Status) when the actor has no view access, or
-     * the occurrence is neither visible nor linked.
+     * item), NewDate (the occurrence's start date; '' when gone or hidden),
+     * Cancelled, Hidden. Hidden: the event is still there but is a draft the
+     * actor can't see (Event null and the actor does not manage the event's
+     * own scope) — its date is not read, so nothing shows it moved and
+     * shift() refuses. A refusal envelope (with Status) when the actor has
+     * no view access, or the occurrence is neither visible nor linked.
      */
     private function context(int $detailId, int $k, int $p): array
     {
@@ -964,14 +973,9 @@ class ImpPlanAnchor
         if ($event === null && $linked === []) {
             return $this->fail('That event could not be found.');
         }
-        $live = $this->row(
-            'SELECT d.event_start, e.event_id AS live_event_id, e.status
-               FROM ' . DB_PREFIX . 'event_calendardetail d
-               LEFT JOIN ' . DB_PREFIX . 'event e ON e.event_id = d.event_id
-              WHERE d.event_calendardetail_id = :d',
-            ['d' => $detailId]
-        );
+        $live = $this->liveOccurrence($detailId);
         $gone = $live === null || (int) ($live['live_event_id'] ?? 0) <= 0;
+        $hidden = !$gone && $event === null && $this->hidesDraftDate($live);
         $seen = false;
         foreach ($linked as $r) {
             $seen = $seen || (int) $r['anchor_published'] === 1;
@@ -992,8 +996,9 @@ class ImpPlanAnchor
             'Event' => $event,
             'Linked' => $linked,
             'Name' => $name,
-            'NewDate' => $gone ? '' : substr((string) $live['event_start'], 0, 10),
+            'NewDate' => $gone || $hidden ? '' : substr((string) $live['event_start'], 0, 10),
             'Cancelled' => $cancelled,
+            'Hidden' => $hidden,
             'EventId' => $event !== null ? (int) $event['EventId'] : (int) ($linked[0]['event_id'] ?? 0),
         ];
     }
@@ -1404,6 +1409,34 @@ class ImpPlanAnchor
             ['k' => $k, 'k2' => $k]
         );
         return array_map(static fn (array $r): int => (int) $r['kingdom_id'], $rows);
+    }
+
+    /**
+     * The occurrence's live row with its event's status and scope (the
+     * columns managesEventScope() reads); live_event_id is NULL when the
+     * event row is gone; null when the occurrence is gone.
+     */
+    private function liveOccurrence(int $detailId): ?array
+    {
+        return $this->row(
+            'SELECT d.event_start, e.event_id AS live_event_id, e.status, e.kingdom_id, e.park_id,
+                    ep.kingdom_id AS park_kingdom_id
+               FROM ' . DB_PREFIX . 'event_calendardetail d
+               LEFT JOIN ' . DB_PREFIX . 'event e ON e.event_id = d.event_id
+               LEFT JOIN ' . DB_PREFIX . 'park ep ON ep.park_id = e.park_id AND e.park_id > 0
+              WHERE d.event_calendardetail_id = :d',
+            ['d' => $detailId]
+        );
+    }
+
+    /**
+     * A live occurrence row whose date the actor may not see: its event is a
+     * draft and the actor does not manage the event's own scope (the rule
+     * that keeps drafts off their anchors, Ruling A19).
+     */
+    private function hidesDraftDate(array $live): bool
+    {
+        return (string) ($live['status'] ?? '') !== 'published' && !$this->managesEventScope($live);
     }
 
     /** The actor manages the event's own scope (a park event with kingdom_id 0 uses the park's kingdom). */

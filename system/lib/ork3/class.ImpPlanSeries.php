@@ -432,6 +432,11 @@ class ImpPlanSeries
      * first Weekday on or after Start (from, when there is no Start). A bad
      * rule or range is [].
      *
+     * Strict (optional, true for rules read from ork_parkday, as ORK's
+     * Park::CalculateNextParkDay reads them): WeekOfMonth 5 is the fifth
+     * Weekday, and a month without one is skipped; a MonthDay past a month's
+     * end skips that month. Rules made by createFromItem are not strict.
+     *
      * @return list<string>
      */
     public static function occurrences(array $rule, string $from, string $to): array
@@ -481,6 +486,7 @@ class ImpPlanSeries
         if ($kind !== 'monthly_weekday' && $kind !== 'monthly_day') {
             return [];
         }
+        $strict = ($rule['Strict'] ?? false) === true;
         $wd = null;
         $wom = null;
         $md = null;
@@ -501,15 +507,18 @@ class ImpPlanSeries
         while ($y < $ly || ($y === $ly && $m <= $lm)) {
             $dim = (int) gmdate('t', gmmktime(0, 0, 0, $m, 1, $y));
             if ($md !== null) {
-                $z = self::dayOf($y, $m, min($md, $dim));
-            } elseif ($wom < 5) {
+                $z = $strict && $md > $dim ? null : self::dayOf($y, $m, min($md, $dim));
+            } elseif ($wom < 5 || $strict) {
                 $first = self::dayOf($y, $m, 1);
                 $z = $first + ((($wd % 7) - self::dow($first) + 7) % 7) + 7 * ($wom - 1);
+                if ($z > $first + $dim - 1) {
+                    $z = null;   // strict: no fifth Weekday this month
+                }
             } else {
                 $end = self::dayOf($y, $m, $dim);
                 $z = $end - ((self::dow($end) - ($wd % 7) + 7) % 7);
             }
-            if ($z >= $lo && $z <= $hi) {
+            if ($z !== null && $z >= $lo && $z <= $hi) {
                 $out[] = self::fromNum($z);
             }
             if (++$m > 12) {
@@ -677,8 +686,10 @@ class ImpPlanSeries
     /**
      * An ork_parkday row's recurrence as a rule: weekly → weekly;
      * every-x-weeks → every_n_weeks from its start_date; week-of-month →
-     * monthly_weekday (5 = the last); monthly → monthly_day. null when the
-     * row has no usable rule.
+     * monthly_weekday; monthly → monthly_day. Monthly rules are Strict, as
+     * Park::CalculateNextParkDay reads the row: week_of_month 5 is the fifth
+     * weekday (none that month, no park day) and month_day 29-31 skips the
+     * months too short for it. null when the row has no usable rule.
      */
     private static function parkdayRule(array $pd): ?array
     {
@@ -695,10 +706,10 @@ class ImpPlanSeries
                 return ['Rule' => 'every_n_weeks', 'IntervalWeeks' => $n, 'Weekday' => $wd, 'Start' => $start];
             case 'week-of-month':
                 $w = (int) ($pd['week_of_month'] ?? 0);
-                return $wd > 0 && $w >= 1 && $w <= 5 ? ['Rule' => 'monthly_weekday', 'Weekday' => $wd, 'WeekOfMonth' => $w] : null;
+                return $wd > 0 && $w >= 1 && $w <= 5 ? ['Rule' => 'monthly_weekday', 'Weekday' => $wd, 'WeekOfMonth' => $w, 'Strict' => true] : null;
             case 'monthly':
                 $d = (int) ($pd['month_day'] ?? 0);
-                return $d >= 1 && $d <= 31 ? ['Rule' => 'monthly_day', 'MonthDay' => $d] : null;
+                return $d >= 1 && $d <= 31 ? ['Rule' => 'monthly_day', 'MonthDay' => $d, 'Strict' => true] : null;
         }
         return null;
     }
