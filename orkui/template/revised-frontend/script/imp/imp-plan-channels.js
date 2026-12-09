@@ -325,6 +325,12 @@
         }
         addForm.addEventListener('click', function (ev) {
             if (!(ev.target.closest && ev.target.closest('[data-act="cancel"]'))) return;
+            // Cancel discards what was typed, so a closed form never counts as unsaved work.
+            addForm.reset();
+            var picked = addForm.querySelector('[data-field="size"]');
+            if (picked) picked.removeAttribute('data-picked');
+            formError(addForm, '');
+            settle(addForm);
             setAddOpen(false);
             if (newBtn) newBtn.focus();
         });
