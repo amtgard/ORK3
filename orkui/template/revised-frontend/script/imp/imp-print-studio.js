@@ -492,6 +492,7 @@
         startJson: '',           // the doc the studio opened on (Reset all)
         savedJson: '',           // the doc as last saved or loaded (dirty check)
         draftHeld: false,        // a Restore / Discard offer is open: the stored draft is left alone
+        colorLive: null,         // the panel's color input whose native picker is being dragged (refreshPanel leaves its panel alone)
         draftOwned: false,       // this session wrote the stored draft of the current design
         design: { id: 0, name: '', rev: 0, templateSourceId: 0 },
         photos: {},              // id -> SC.photoOf record: the photo map layout, reconcile and preflight read
@@ -1465,6 +1466,7 @@
         if (!S.openTool) return;
         var name = S.openTool;
         S.openTool = '';
+        S.colorLive = null;
         var p = $('impp-p-' + name), b = $('impp-t-' + name);
         unmountPickers(panelBody(name));
         if (p) p.hidden = true;
@@ -1496,13 +1498,21 @@
 
     /**
      * Re-renders the open panel, unless the person is typing or picking a
-     * color in it (a re-render would close the native color picker after its
-     * first input event); focus returns to the same control.
+     * color in it; focus returns to the same control. A color input's native
+     * picker is tracked by S.colorLive, not by focus: Firefox and Safari on a
+     * Mac (and iOS) do not focus a color input when it is clicked, and a
+     * re-render then would replace the input under its open picker after the
+     * first input event. Even a forced refresh (a heraldry or badge load that
+     * the drag set off) waits for the picker to close.
      */
     function refreshPanel(force) {
         var name = S.openTool;
         if (!name) return;
         var body = panelBody(name);
+        if (S.colorLive) {
+            if (S.colorLive.isConnected && body && body.contains(S.colorLive)) return;
+            S.colorLive = null;
+        }
         var a = document.activeElement;
         var inBody = a && body.contains(a);
         if (!force && inBody && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && /^(text|number|url|email|tel|search|range|color)$/.test(a.type)))) return;
@@ -1827,16 +1837,33 @@
             d.style.fillTouched = true;
         }, 'fill-custom');
     });
-    // While a color picker is open the panel is left alone (refreshPanel skips
-    // focused color inputs, so dragging paints the canvas live); when it
-    // closes ('change'), the panel catches up: the swatches' aria-pressed and
-    // the "Back to brand color" button. Focus stays on the color control.
+    // While a color picker is open the panel is left alone, whatever has focus:
+    // the first input event marks the input live (capture phase, so before the
+    // Custom handler above and the Second color field's setField re-render
+    // anything), and refreshPanel skips that panel while it is. Dragging paints
+    // the canvas live. When the picker closes ('change'), the mark clears and
+    // the panel catches up: the swatches' aria-pressed and the "Back to brand
+    // color" button. Focus stays on the color control.
+    els.toolbar.addEventListener('input', function (ev) {
+        var el = ev.target;
+        if (el && el.tagName === 'INPUT' && el.type === 'color') S.colorLive = el;
+    }, true);
     els.toolbar.addEventListener('change', function (ev) {
         var el = ev.target;
-        if (!el || el.tagName !== 'INPUT' || el.type !== 'color' || S.openTool !== 'color') return;
+        if (!el || el.tagName !== 'INPUT' || el.type !== 'color') return;
+        if (S.colorLive === el) S.colorLive = null;
+        if (S.openTool !== 'color') return;
         var body = panelBody('color');
         if (body && body.contains(el)) refreshPanel(true);
     });
+    // A picker dragged back to its starting color closes with no 'change'; the
+    // next press or key anywhere else ends the live mark (the panel catches up
+    // at its next refresh, not now, so the press's own click still lands).
+    function endColorLive(ev) {
+        if (S.colorLive && ev.target !== S.colorLive) S.colorLive = null;
+    }
+    document.addEventListener('pointerdown', endColorLive, true);
+    document.addEventListener('keydown', endColorLive, true);
     actions['photo-centre'] = function () {
         var rec = photoRec();
         if (!rec) return;
