@@ -491,4 +491,6 @@ html[data-theme="dark"] .imppk-reign-list a { color: inherit; }
     .imppk-contact-form .imp-form-actions .imp-btn { flex: 1 1 calc(50% - 4px); justify-content: center; min-height: 44px; }
     /* On a phone the tip would cover the next card; the button's words already say it. */
     .imppk-actions [data-tip]::after { display: none; }
+    .imppk-reign-list li { min-height: 44px; padding: 0; }
+    .imppk-reign-list a { min-height: 44px; }
 }

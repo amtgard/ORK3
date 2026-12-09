@@ -1900,6 +1900,22 @@ html[data-theme="dark"] .imp-size-opt input:checked ~ .imp-size-thumb .imp-size-
     border-radius: 6px;
 }
 .imp-root .imp-export-note[hidden] { display: none; }
+/* Planner hand-off (#imp-plan-done): "Attached to …" is a success, not the
+   amber warning the export note wears for a required credit. */
+.imp-root .imp-export-note.imp-plan-done { color: var(--ork-badge-green-text); background: var(--ork-badge-green-bg); border-color: transparent; }
+html[data-theme="dark"] .imp-root .imp-export-note.imp-plan-done { color: var(--ork-badge-green-text); background: var(--ork-badge-green-bg); border-color: transparent; }
+html #theme_container .imp-root a.imp-plan-done-link { color: var(--ork-badge-green-text); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
+html[data-theme="dark"] #theme_container .imp-root a.imp-plan-done-link { color: var(--ork-badge-green-text); }
+/* Event picker: "N planned posts" is a count pill, not a second date. */
+.imp-event-opt .imp-event-planned { padding: 1px 7px; border-radius: 10px; background: var(--ork-badge-blue-bg); color: var(--ork-badge-blue-text); font-size: 12px; font-weight: 600; }
+html[data-theme="dark"] .imp-event-opt .imp-event-planned { background: var(--ork-badge-blue-bg); color: var(--ork-badge-blue-text); }
+/* Photo panel "Used in the plan": a plain list of links, no bullets. */
+.imp-plan-uses { list-style: none; margin: 0; padding: 0; color: var(--ork-text); }
+html[data-theme="dark"] .imp-plan-uses { color: var(--ork-text); }
+.imp-plan-uses li + li { margin-top: 2px; }
+/* Press block (imp-press-library.js): the caption word count over the limit. */
+.imp-root [data-press-count][data-over="1"] { color: var(--ork-badge-red-text); font-weight: 700; }
+html[data-theme="dark"] .imp-root [data-press-count][data-over="1"] { color: var(--ork-badge-red-text); }
 .imp-font-sample { font-size: 16px; line-height: 1.25; color: var(--ork-text); }
 
 /* Layout picker: a grid of mini diagrams (photo outline, colour fill, shield). */
@@ -2544,6 +2560,14 @@ html[data-theme="dark"] .imp-help-head h2 {
     .imp-help { padding: 0; align-items: stretch; }
     .imp-help-box { max-height: none; height: 100%; border-radius: 0; border: 0; }
     .imp-help-body { padding: 14px 16px 20px; }
+    .imp-help-foot a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
+}
+
+/* Phone tap targets: text links that stand alone on a row reach 44px. */
+@media (max-width: 600px) {
+    .imp-card-head a.imp-up-release-link,
+    .imp-plan-uses a,
+    .imp-plan-done-link { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
 }
 
 /* ── Shell nav on phones: one button opens the module list; the

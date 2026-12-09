@@ -99,7 +99,7 @@ $impConfig = [
         <section class="imp-card" aria-labelledby="imp-up-release-h">
             <div class="imp-card-head">
                 <h2 id="imp-up-release-h">Amtgard Media Release</h2>
-                <a class="imp-link" href="<?= UIR ?>Imp/release" target="_blank" rel="noopener">Read the release <i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i></a>
+                <a class="imp-link imp-up-release-link" href="<?= UIR ?>Imp/release" target="_blank" rel="noopener">Read the release <i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i></a>
             </div>
             <div class="imp-card-body">
                 <fieldset class="imp-radio-cards">

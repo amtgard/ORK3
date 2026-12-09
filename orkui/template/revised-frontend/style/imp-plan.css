@@ -571,7 +571,7 @@
     .impl-wday .impl-add { width: 44px; height: 44px; }
     .impl-chip.is-full .impl-chip-menu-btn { width: 44px; min-height: 44px; }
     .impl-chip.is-full .impl-chip-main { min-height: 44px; }
-    .impl-more { min-height: 32px; }
+    .impl-more { min-height: 44px; }
     .impl-table .impl-chip-menu-btn { width: 44px; height: 44px; }
 }
 
@@ -614,6 +614,13 @@
     .impl-table td:empty { display: none; }
     .impl-table .impl-col-sel { width: auto; }
     .impl-table .impl-col-sel input { width: 24px; height: 24px; }
+}
+
+/* ── ≤ 600px: text links that stand alone reach 44px ────── */
+
+@media (max-width: 600px) {
+    .impl-up-title,
+    .impl-table td.impl-col-title a { display: inline-flex; align-items: center; min-height: 44px; }
 }
 
 /* ── Print (PL-S13): the grid or list on white ───────────── */

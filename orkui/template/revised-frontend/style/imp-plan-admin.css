@@ -354,6 +354,7 @@ a.impla-mine-title:hover, a.impla-mine-title:focus-visible { text-decoration: un
     .impla-feed-actions, .impla-mine-actions { width: 100%; }
     .impla-feed-actions .imp-btn, .impla-mine-actions .imp-btn { flex: 1 1 auto; justify-content: center; }
     .impla-results-n { font-size: 22px; }
+    a.impla-chlink { display: flex; align-items: center; min-height: 44px; margin-top: 0; }
 }
 
 /* ── Dark mode partners ───────────────────────────────────── */

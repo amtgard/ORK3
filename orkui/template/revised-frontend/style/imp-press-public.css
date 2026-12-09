@@ -416,6 +416,13 @@ html[data-theme="dark"] .impp-dl-table.dataTable tbody tr { background: transpar
         color: var(--ork-text-secondary);
     }
     html[data-theme="dark"] .impp-dl-table td[data-label]:not([data-label="Title"])::before { color: var(--ork-text-secondary); }
+    /* Text links that stand alone on a row reach 44px (the .impp-more a pattern).
+       The footer's first paragraph links mid-sentence (exempt as inline text;
+       the same terms link stands alone two lines down), so it keeps its box. */
+    .impp-news-title a,
+    .impp-doc-body .impp-sub a,
+    .impp-foot p:not(:first-child) a,
+    .impp-dl-table td a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0; }
 }
 
 /* ── Print (the read page has no PDF) ──────────────────────── */
