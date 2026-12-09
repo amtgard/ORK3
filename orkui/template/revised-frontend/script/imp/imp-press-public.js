@@ -290,11 +290,19 @@
         var table = doc.getElementById('impp-downloads');
         var $ = root.jQuery;
         if (!table || !$ || !$.fn || typeof $.fn.DataTable !== 'function') return;
+        // Ten files or fewer: the table alone, no length menu, filter, count
+        // or pager. More: the filter and pager come back.
+        var many = !!(table.tBodies[0] && table.tBodies[0].rows.length > 10);
         $(table).DataTable({
-            order: [[3, 'desc']],
+            order: [[2, 'desc']],
+            dom: many ? 'frtip' : 't',
+            paging: many,
+            info: many,
+            searching: many,
             pageLength: 25,
             autoWidth: false,
-            language: { emptyTable: 'Nothing to download yet.', search: 'Find:' }
+            columnDefs: [{ targets: 'impp-dl-act', orderable: false, searchable: false }],
+            language: { emptyTable: 'Nothing to download yet.', search: '', searchPlaceholder: 'Filter\u2026' }
         });
     }
 

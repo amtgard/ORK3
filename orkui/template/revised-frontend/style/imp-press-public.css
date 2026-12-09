@@ -7,8 +7,9 @@
    - --ork-* tokens; every colour rule has its html[data-theme="dark"]
      twin. The group's accent never colours text.
    - orkui.css boxes every heading and justifies every <p>: undone here.
-   - 44px targets, text at least 12px, no sideways scroll at 360px;
-     breakpoints 600 / 768 / 900.
+   - Controls on the suite's two tokens (32px / 28px on desktop, 44px on a
+     phone or touch screen); text at least 12px, no sideways scroll at
+     360px; breakpoints 600 / 768 / 900.
    - @media print (the read page has no PDF): page chrome, links and
      buttons hidden; black on white.
    ============================================================ */
@@ -20,11 +21,18 @@
     --impp-btn-bg-hover: var(--ork-badge-blue-text);
     --impp-btn-text: var(--ork-card-bg);
     --impp-focus: var(--ork-link-bright);
+    /* The suite's control tokens (imp.css defines them for the team pages;
+       the public frame does not load imp.css, so they are repeated here). */
+    --imp-ctl: 32px;
+    --imp-ctl-sm: 28px;
     min-width: 0;
     color: var(--ork-text);
     font-size: 15px;
     line-height: 1.55;
     overflow-wrap: anywhere;
+}
+@media (max-width: 600px), (pointer: coarse) {
+    .impp-public { --imp-ctl: 44px; --imp-ctl-sm: 44px; }
 }
 html[data-theme="dark"] .impp-public {
     /* Dark: the light link blue with page-dark text (contrast ~6.9:1),
@@ -44,7 +52,7 @@ html[data-theme="dark"] .impp-public {
 
 /* ── Sections and headings ─────────────────────────────────── */
 
-.impp-sec { margin: 0 0 28px; min-width: 0; }
+.impp-sec { margin: 0 0 24px; min-width: 0; }
 
 .impp-public .impp-h,
 .impp-public .impp-sub,
@@ -87,7 +95,7 @@ html[data-theme="dark"] .impp-public .impp-h i { color: var(--ork-text-secondary
 .impp-public .impp-read-title { font-size: 26px; font-weight: 700; line-height: 1.2; margin-bottom: 8px; }
 
 .impp-card {
-    padding: 16px 18px;
+    padding: 12px 16px;
     background: var(--ork-card-bg);
     border: 1px solid var(--ork-border);
     border-radius: var(--ork-radius-lg, 8px);
@@ -104,7 +112,7 @@ html[data-theme="dark"] .impp-card {
 html[data-theme="dark"] .impp-public .impp-muted,
 html[data-theme="dark"] .impp-public .impp-meta { color: var(--ork-text-secondary); }
 
-.impp-public .impp-summary { margin: 6px 0 0; color: var(--ork-text); }
+.impp-public .impp-summary { margin: 6px 0 0; max-width: 72ch; color: var(--ork-text); }
 html[data-theme="dark"] .impp-public .impp-summary { color: var(--ork-text); }
 
 .impp-kind {
@@ -116,6 +124,7 @@ html[data-theme="dark"] .impp-public .impp-summary { color: var(--ork-text); }
 }
 html[data-theme="dark"] .impp-kind { color: var(--ork-text-secondary); }
 
+.impp-prose { max-width: 72ch; }
 .impp-prose p { margin: 0 0 10px; }
 .impp-prose p:last-child { margin-bottom: 0; }
 
@@ -143,14 +152,14 @@ html #theme_container a.impp-btn {
     align-items: center;
     justify-content: center;
     gap: 7px;
-    min-height: 44px;
-    padding: 8px 14px;
+    min-height: var(--imp-ctl);
+    padding: 4px 12px;
     box-sizing: border-box;
     background: var(--ork-card-bg);
     color: var(--ork-text);
     border: 1px solid var(--ork-input-border, var(--ork-border));
     border-radius: 6px;
-    font: 600 14px/1.2 "Open Sans", Helvetica, Arial, sans-serif;
+    font: 600 13px/1.2 "Open Sans", Helvetica, Arial, sans-serif;
     text-decoration: none;
     cursor: pointer;
     max-width: 100%;
@@ -182,6 +191,15 @@ html #theme_container a.impp-btn-quiet { background: transparent; color: var(--o
 html[data-theme="dark"] .impp-btn-quiet,
 html[data-theme="dark"] #theme_container a.impp-btn-quiet { background: transparent; color: var(--ork-text-secondary); }
 
+/* Phone or touch: the buttons grow back (the tokens are 44px there too). */
+@media (max-width: 600px), (pointer: coarse) {
+    .impp-btn,
+    html #theme_container a.impp-btn { padding: 8px 12px; font-size: 14px; }
+    .impp-link-btn,
+    .impp-more a,
+    .impp-back { min-height: 44px; }
+}
+
 .impp-btn:disabled { opacity: 0.55; cursor: progress; }
 .impp-dim { font-weight: 400; }
 
@@ -208,7 +226,7 @@ html[data-theme="dark"] .impp-public .impp-lede { color: var(--ork-text); }
 
 .impp-public .impp-contact-name { margin: 0 0 4px; font-weight: 700; }
 .impp-contact-ways { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0; padding: 0; list-style: none; }
-.impp-link-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; }
+.impp-link-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 0; padding: 4px 0; }
 
 /* ── News ──────────────────────────────────────────────────── */
 
@@ -225,16 +243,16 @@ html[data-theme="dark"] .impp-news-item { border-bottom-color: var(--ork-divider
 
 /* ── About ─────────────────────────────────────────────────── */
 
-.impp-about-len { margin-top: 12px; }
+.impp-about-len { margin-top: 8px; }
 .impp-about-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }
 
 /* ── Fact sheet ────────────────────────────────────────────── */
 
-.impp-fact-lines { margin: 10px 0 0; padding-left: 20px; }
+.impp-fact-lines { margin: 10px 0 0; padding-left: 20px; max-width: 72ch; }
 .impp-fact-lines li { margin-bottom: 4px; }
-.impp-public .impp-para { margin: 10px 0 0; }
+.impp-public .impp-para { margin: 10px 0 0; max-width: 72ch; }
 .impp-public .impp-more { margin: 12px 0 0; }
-.impp-more a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
+.impp-more a { display: inline-flex; align-items: center; gap: 6px; min-height: 0; padding: 4px 0; }
 
 /* ── Press photos ──────────────────────────────────────────── */
 
@@ -276,8 +294,12 @@ html[data-theme="dark"] .impp-public .impp-credit-opt { color: var(--ork-text-se
 
 /* ── Logos and the Brand item ──────────────────────────────── */
 
-.impp-logo-list { display: grid; gap: 12px; margin: 0 0 12px; padding: 0; list-style: none; }
-.impp-logo { display: flex; gap: 16px; align-items: flex-start; }
+.impp-logo-list,
+.impp-doc-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.impp-logo-list { margin-bottom: 12px; }
+.impp-logo { display: flex; gap: 12px; align-items: flex-start; }
+.impp-logo .impp-actions { flex-direction: column; align-items: stretch; gap: 4px; margin-top: 8px; }
+.impp-logo .impp-actions .impp-btn { justify-content: space-between; }
 .impp-card.impp-logo + .impp-card.impp-logo { margin-top: 0; }
 .impp-logo-body { min-width: 0; flex: 1 1 auto; }
 /* A fixed white tile, so a dark or transparent mark reads in either theme. */
@@ -286,8 +308,8 @@ html[data-theme="dark"] .impp-public .impp-credit-opt { color: var(--ork-text-se
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 88px;
-    height: 88px;
+    width: 64px;
+    height: 64px;
     padding: 6px;
     box-sizing: border-box;
     background: #ffffff;
@@ -302,7 +324,6 @@ html[data-theme="dark"] .impp-logo-tile { background: #ffffff; border-color: var
 
 /* ── Documents ─────────────────────────────────────────────── */
 
-.impp-doc-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .impp-doc { display: flex; gap: 14px; align-items: flex-start; }
 .impp-card.impp-doc + .impp-card.impp-doc { margin-top: 0; }
 .impp-doc-icon { flex: 0 0 auto; font-size: 24px; margin-top: 4px; color: var(--ork-text-secondary); }
@@ -330,7 +351,7 @@ html[data-theme="dark"] .impp-foot strong { color: var(--ork-text); }
 
 .impp-read-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 14px; }
 .impp-read-tools .impp-actions { margin-top: 0; }
-.impp-back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
+.impp-back { display: inline-flex; align-items: center; gap: 6px; min-height: 0; padding: 4px 0; }
 
 .impp-public .impp-preview-bar {
     margin: 0 0 14px;
@@ -348,6 +369,9 @@ html[data-theme="dark"] .impp-public .impp-preview-bar {
 }
 
 .impp-article { padding: 24px 28px; }
+.impp-read .impp-article,
+.impp-read .impp-read-tools,
+.impp-read .impp-preview-bar { max-width: 760px; margin-left: auto; margin-right: auto; }
 .impp-public .impp-read-subhead { margin: 0 0 16px; font-size: 18px; font-style: italic; color: var(--ork-text-secondary); }
 html[data-theme="dark"] .impp-public .impp-read-subhead { color: var(--ork-text-secondary); }
 .impp-article .impp-meta { margin-bottom: 14px; }
@@ -369,15 +393,46 @@ html[data-theme="dark"] .impp-public .impp-endmark { color: var(--ork-text-secon
 
 .impp-in-shell { margin: 0 0 24px; }
 .impp-public .impp-empty { margin: 12px 0 0; font-weight: 600; }
-.impp-dl-table { width: 100% !important; margin-top: 12px; border-collapse: collapse; }
+.impp-dl-head { margin: 0 0 12px; }
+.impp-dl-head .impp-h { margin-bottom: 0; }
+.impp-downloads .impp-dl-area,
+.impp-downloads .impp-dl-head { max-width: 960px; }
+.impp-dl-table { width: 100% !important; margin: 0; border-collapse: collapse; }
 .impp-dl-table th,
-.impp-dl-table td { padding: 10px 8px; text-align: left; vertical-align: top; font-size: 14px; }
-.impp-dl-table td a { display: inline-block; padding: 6px 0; font-weight: 600; }
+.impp-dl-table td { padding: 8px 10px; text-align: left; vertical-align: top; font-size: 14px; }
+.impp-dl-table td.impp-dl-act { text-align: right; width: 1%; white-space: nowrap; vertical-align: middle; }
+.impp-dl-table td a { font-weight: 600; }
+html #theme_container .impp-dl-table td.impp-dl-act a.impp-btn { white-space: nowrap; max-width: none; }
 .impp-dl-table thead th { border-bottom: 1px solid var(--ork-border); color: var(--ork-text-secondary); }
 html[data-theme="dark"] .impp-dl-table thead th { border-bottom-color: var(--ork-border); color: var(--ork-text-secondary); }
 .impp-dl-table tbody td { border-bottom: 1px solid var(--ork-divider, var(--ork-border)); color: var(--ork-text); }
 html[data-theme="dark"] .impp-dl-table tbody td { border-bottom-color: var(--ork-divider, var(--ork-border)); color: var(--ork-text); }
 html[data-theme="dark"] .impp-dl-table.dataTable tbody tr { background: transparent; }
+.impp-dl-area .dataTables_wrapper .dataTables_filter input { min-height: var(--imp-ctl); box-sizing: border-box; }
+
+/* ── Wide screens: the press page in two columns (CSS only; the DOM order
+   stays one reading order, and the test pins it) ───────────────────────── */
+
+@media (min-width: 900px) {
+    #impp-kit {
+        display: grid;
+        grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr);
+        column-gap: 24px;
+        grid-auto-flow: row dense;
+        align-items: start;
+    }
+    #impp-kit > * { grid-column: 1 / -1; }
+    #impp-kit > .impp-oneliner,
+    #impp-kit > .impp-news { grid-column: 1; }
+    #impp-kit > .impp-contact { grid-column: 2; }
+    #impp-kit:has(> .impp-oneliner):has(> .impp-news) > .impp-contact { grid-row: span 2; }
+    /* Without the lede and News, or without a contact, nothing sits beside. */
+    #impp-kit:not(:has(> .impp-oneliner, > .impp-news)) > .impp-contact,
+    #impp-kit:not(:has(> .impp-contact)) > .impp-oneliner,
+    #impp-kit:not(:has(> .impp-contact)) > .impp-news { grid-column: 1 / -1; }
+    #impp-kit:has(> .impp-facts) > .impp-about { grid-column: 1; }
+    #impp-kit:has(> .impp-about) > .impp-facts { grid-column: 2; }
+}
 
 /* ── Narrow screens ────────────────────────────────────────── */
 
@@ -397,11 +452,11 @@ html[data-theme="dark"] .impp-dl-table.dataTable tbody tr { background: transpar
     .impp-public .impp-h { font-size: 17px; }
     .impp-public .impp-lede { font-size: 16px; }
     .impp-photo-grid { grid-template-columns: 1fr; }
-    .impp-logo { flex-direction: column; }
     .impp-actions .impp-btn { flex: 1 1 100%; }
     .impp-article { padding: 14px 12px; }
     .impp-public .impp-read-title { font-size: 21px; }
-    /* Downloads: each row stacks into a card. */
+    /* Downloads: each row stacks into a card: title, summary, one muted
+       facts line, then a full-width Download button. */
     .impp-dl-table thead { display: none; }
     .impp-dl-table,
     .impp-dl-table tbody,
@@ -410,19 +465,24 @@ html[data-theme="dark"] .impp-dl-table.dataTable tbody tr { background: transpar
     .impp-dl-table tr { padding: 8px 0; border-bottom: 1px solid var(--ork-border); }
     html[data-theme="dark"] .impp-dl-table tr { border-bottom-color: var(--ork-border); }
     .impp-dl-table tbody td { border-bottom: 0; padding: 2px 0; }
-    .impp-dl-table td[data-label]:not([data-label="Title"])::before {
-        content: attr(data-label) ": ";
-        font-weight: 600;
-        color: var(--ork-text-secondary);
-    }
-    html[data-theme="dark"] .impp-dl-table td[data-label]:not([data-label="Title"])::before { color: var(--ork-text-secondary); }
-    /* Text links that stand alone on a row reach 44px (the .impp-more a pattern).
-       The footer's first paragraph links mid-sentence (exempt as inline text;
-       the same terms link stands alone two lines down), so it keeps its box. */
+    .impp-dl-table td[data-label="File"],
+    .impp-dl-table td[data-label="Updated"] { display: inline; width: auto; padding: 0; color: var(--ork-text-secondary); }
+    html[data-theme="dark"] .impp-dl-table td[data-label="File"],
+    html[data-theme="dark"] .impp-dl-table td[data-label="Updated"] { color: var(--ork-text-secondary); }
+    .impp-dl-table td[data-label="Updated"]::before { content: " \00b7  Updated "; }
+    .impp-dl-table td[data-label="From"]::before { content: "From "; }
+    .impp-dl-table td.impp-dl-act { display: block; width: 100%; padding-top: 8px; text-align: left; white-space: normal; }
+    html #theme_container .impp-dl-table td.impp-dl-act a.impp-btn { width: 100%; max-width: 100%; }
+}
+
+/* Text links that stand alone on a row reach 44px on a phone or touch screen
+   (the .impp-more a pattern). The footer's first paragraph links mid-sentence
+   (exempt as inline text; the same terms link stands alone two lines down),
+   so it keeps its box. */
+@media (max-width: 600px), (pointer: coarse) {
     .impp-news-title a,
     .impp-doc-body .impp-sub a,
-    .impp-foot p:not(:first-child) a,
-    .impp-dl-table td a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0; }
+    .impp-foot p:not(:first-child) a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0; }
 }
 
 /* ── Print (the read page has no PDF) ──────────────────────── */

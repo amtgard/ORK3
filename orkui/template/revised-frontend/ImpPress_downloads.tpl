@@ -12,8 +12,10 @@
  *
  * Data: $Downloads, ImpPressPublic::downloads() (Scope, Items [{ItemId,
  * Type, Title, Summary, Ext, Bytes, Updated, Url, From}]). A DataTable
- * #impp-downloads (Title + description · Type · Size · Updated · From)
- * whose title links to ImpPress/file/{id}; empty: "Nothing to download yet."
+ * #impp-downloads (Title + description · File [type · size] · Updated ·
+ * From, only when a file comes from another scope · Download button), the
+ * title and the button link to ImpPress/file/{id}; empty: "Nothing to
+ * download yet." (the team also sees what makes a file appear).
  */
 $dlH = static fn ($s): string => htmlspecialchars(is_scalar($s) ? (string) $s : '', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 $dlJs = static function (string $rel): string {
@@ -77,20 +79,35 @@ if ($dlShell) {
 <link rel="stylesheet" href="https://cdn.datatables.net/1.13.8/css/jquery.dataTables.min.css">
 <?php endif; ?>
     <div class="impp-public impp-downloads<?= $dlShell ? ' impp-in-shell' : ' imp-public-body' ?>" id="impp-downloads-page">
-        <div class="impp-card">
+        <div class="impp-dl-head">
             <h2 class="impp-h"><i class="fas fa-download" aria-hidden="true"></i>Downloads for players</h2>
             <p class="impp-muted">Documents and graphics <?= $dlH($dlName) ?> shares with its players.</p>
-            <?php if ($dlItems === []): ?>
-                <p class="impp-empty">Nothing to download yet.</p>
-            <?php else: ?>
-                <table class="impp-dl-table display" id="impp-downloads">
+        </div>
+        <?php if ($dlItems === []): ?>
+            <p class="impp-empty">Nothing to download yet.</p>
+            <?php if ($dlShell): ?>
+                <p class="impp-muted">Publish a document or graphic to Players or Public and it shows here.<?php if ($dlStr($dlScope['token'] ?? '') !== ''): ?> <a href="<?= $dlH(UIR . 'ImpPress/index/' . $dlStr($dlScope['token'])) ?>">Go to the Press Kit</a><?php endif; ?></p>
+            <?php endif; ?>
+        <?php else:
+            // The From column shows only when some file comes from another scope.
+            $dlShowFrom = false;
+            foreach ($dlItems as $dlI) {
+                $dlF = $dlStr($dlI['From'] ?? '');
+                if ($dlF !== '' && $dlF !== $dlName) {
+                    $dlShowFrom = true;
+                    break;
+                }
+            }
+            ?>
+            <div class="rp-table-area impp-dl-area">
+                <table class="impp-dl-table" id="impp-downloads">
                     <thead>
                         <tr>
                             <th scope="col">Title</th>
-                            <th scope="col">Type</th>
-                            <th scope="col">Size</th>
+                            <th scope="col">File</th>
                             <th scope="col">Updated</th>
-                            <th scope="col">From</th>
+                            <?php if ($dlShowFrom): ?><th scope="col">From</th><?php endif; ?>
+                            <th scope="col" class="impp-dl-act"><span class="rp-sr-only">Download</span></th>
                         </tr>
                     </thead>
                     <tbody>
@@ -99,24 +116,27 @@ if ($dlShell) {
                             $dlTitle = $dlStr($dlI['Title'] ?? '') !== '' ? $dlStr($dlI['Title']) : 'Download';
                             $dlUpd = $dlStr($dlI['Updated'] ?? '');
                             $dlFrom = $dlStr($dlI['From'] ?? '');
+                            $dlUrl = UIR . $dlStr($dlI['Url'] ?? '');
+                            $dlKind = $dlExt !== '' ? $dlExt : ($dlTypes[$dlStr($dlI['Type'] ?? '')] ?? 'File');
                             ?>
                             <tr>
                                 <td data-label="Title">
-                                    <a href="<?= $dlH(UIR . $dlStr($dlI['Url'] ?? '')) ?>" download aria-label="<?= $dlH($dlTitle . ($dlStr($dlI['Summary'] ?? '') !== '' ? ': ' . $dlStr($dlI['Summary']) : '') . ($dlExt !== '' ? ', ' . $dlExt : '')) ?>"><?= $dlH($dlTitle) ?></a>
+                                    <a href="<?= $dlH($dlUrl) ?>" download aria-label="<?= $dlH($dlTitle . ($dlStr($dlI['Summary'] ?? '') !== '' ? ': ' . $dlStr($dlI['Summary']) : '') . ($dlExt !== '' ? ', ' . $dlExt : '')) ?>"><?= $dlH($dlTitle) ?></a>
                                     <?php if ($dlStr($dlI['Summary'] ?? '') !== ''): ?><div class="impp-muted"><?= $dlH($dlI['Summary']) ?></div><?php endif; ?>
                                 </td>
-                                <td data-label="Type"><?= $dlH(($dlTypes[$dlStr($dlI['Type'] ?? '')] ?? 'File') . ($dlExt !== '' ? ' · ' . $dlExt : '')) ?></td>
-                                <td data-label="Size" data-order="<?= (int) ($dlI['Bytes'] ?? 0) ?>"><?= $dlH($dlBytes($dlI['Bytes'] ?? 0)) ?></td>
+                                <td data-label="File" data-order="<?= (int) ($dlI['Bytes'] ?? 0) ?>"><?= $dlH($dlKind . ' · ' . $dlBytes($dlI['Bytes'] ?? 0)) ?></td>
                                 <td data-label="Updated" data-order="<?= $dlH($dlUpd) ?>"><?= $dlH($dlDate($dlUpd)) ?></td>
-                                <td data-label="From"><?= $dlH($dlFrom !== '' ? $dlFrom : $dlName) ?></td>
+                                <?php if ($dlShowFrom): ?><td data-label="From"><?= $dlH($dlFrom !== '' ? $dlFrom : $dlName) ?></td><?php endif; ?>
+                                <td class="impp-dl-act" data-label="Download">
+                                    <a class="impp-btn impp-btn-primary" href="<?= $dlH($dlUrl) ?>" download aria-label="<?= $dlH('Download ' . $dlTitle) ?>"><i class="fas fa-download" aria-hidden="true"></i><span>Download</span></a>
+                                </td>
                             </tr>
                         <?php endforeach; ?>
                     </tbody>
                 </table>
-            <?php endif; ?>
-        </div>
-    </div>
-</div><?php /* .rp-root, opened in Imp_header.tpl or Imp_public_head.tpl */ ?>
+            </div>
+        <?php endif; ?>
+    </div><?php /* .rp-root, opened in Imp_header.tpl or Imp_public_head.tpl */ ?>
 
 <?php if ($dlItems !== []): ?>
 <script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>

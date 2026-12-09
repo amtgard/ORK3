@@ -447,6 +447,37 @@ final class ImpPressPublicTplTest extends TestCase
         $html = $this->impRender('ImpPress_downloads.tpl', ['ImpPublicChrome' => true, 'Downloads' => $this->downloads([]), 'no_index' => true]);
         $this->assertStringContainsString('Nothing to download yet.', $html);
         $this->assertStringNotContainsString('id="impp-downloads"', $html);
+        // A player is not told how to publish; the team is, with a link to the Kit.
+        $this->assertStringNotContainsString('Publish a document or graphic', $html);
+
+        $team = $this->impRender('ImpPress_downloads.tpl', $this->shellData() + ['Downloads' => $this->downloads([]), 'no_index' => true]);
+        $this->assertStringContainsString('Publish a document or graphic to Players or Public and it shows here.', $team);
+        $this->assertMatchesRegularExpression('#<a href="[^"]*ImpPress/index/p7">#', $team);
+    }
+
+    public function testDownloadsTableHasFileColumnDownloadButtonAndHousePlainSkin(): void
+    {
+        $html = $this->impRender('ImpPress_downloads.tpl', ['ImpPublicChrome' => true, 'Downloads' => $this->downloads(), 'no_index' => true]);
+        $this->assertStringContainsString('class="impp-dl-table" id="impp-downloads"', $html);
+        $this->assertStringNotContainsString('impp-dl-table display', $html);
+        $this->assertStringContainsString('rp-table-area impp-dl-area', $html);
+        $this->assertStringContainsString('impp-dl-head', $html);
+        // Title, File (type and size in one, ordered by bytes), Updated, Download; From only when it differs.
+        foreach (['>Title</th>', '>File</th>', '>Updated</th>'] as $th) {
+            $this->assertStringContainsString($th, $html);
+        }
+        $this->assertStringNotContainsString('>Type</th>', $html);
+        $this->assertStringNotContainsString('>Size</th>', $html);
+        $this->assertStringNotContainsString('>From</th>', $html);
+        $this->assertStringContainsString('data-label="File" data-order="831488">PDF · 812 KB</td>', $html);
+        $this->assertStringContainsString('<th scope="col" class="impp-dl-act"><span class="rp-sr-only">Download</span></th>', $html);
+        $this->assertMatchesRegularExpression('#<a class="impp-btn impp-btn-primary" href="[^"]*ImpPress/file/60" download [^>]*><i class="fas fa-download" aria-hidden="true"></i><span>Download</span></a>#', $html);
+
+        $other = $this->downloads();
+        $other['Items'][0]['From'] = 'Kingdom of Crystal Groves';
+        $html = $this->impRender('ImpPress_downloads.tpl', ['ImpPublicChrome' => true, 'Downloads' => $other, 'no_index' => true]);
+        $this->assertStringContainsString('>From</th>', $html);
+        $this->assertStringContainsString('<td data-label="From">Kingdom of Crystal Groves</td>', $html);
     }
 
     // -----------------------------------------------------------------------
