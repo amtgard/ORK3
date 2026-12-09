@@ -1,0 +1,139 @@
+# Print Studio — How to Use
+
+Print Studio makes flyers, posters, handbills and signs you can print: on your own printer, at
+the library, or at a print shop. It uses photos from the Photo Library, your group's heraldry and
+your Brand colors and fonts, and it can add a QR code that takes people to your ORK page, an
+event or a web address.
+
+You end up with a print-ready PDF the exact size of the paper, a 300 dpi PNG, or a JPEG for
+screens. It all works on a phone.
+
+---
+
+## Making a flyer, step by step
+
+1. **What are you making?** Pick a job:
+   - **Recruit for my park**: a flyer for the library board, the game store and the campus.
+   - **Event poster**: your event's name, date and place, filled from the ORK.
+   - **Event handbill**: small flyers to hand out, four to a sheet.
+   - **Demo table sign**: a sign for your demo table, with a big QR code.
+   - **Site sign**: Registration, Troll, Parking or Feast, with an arrow.
+   - **Flyer or poster**: anything else.
+
+   Or **Start from a template** your group (or a group above you) shared, or
+   **Open a saved design**.
+2. **Size.** Choose the paper. **US sizes** (Letter, Tabloid, Half Letter, Quarter Letter) and
+   **A sizes** (A4, A3, A5, A6) are both there.
+3. **Photo.** Pick a library photo (see *Photos and sharpness* below). Drag or pinch it to frame
+   it.
+4. **Details.** Tap any words on the preview to change them. Event and recruiting flyers fill in
+   the date, time and place from the ORK; the weekday is worked out for you, so it can't be
+   wrong. If you type a date yourself, check the weekday once more.
+5. **Layout, Color, Font, Look, Border, Shield.** Change the design. Your Brand colors and fonts
+   come first. **See it photocopied** shows how a black-and-white copier prints it.
+6. **QR code.** Choose where the code goes (see *QR codes* below).
+7. **Ready to print?** Read the check list, fix anything it blocks, then download.
+
+Words never sit on top of the photo. They go on a band or on the paper, so they stay readable.
+
+## Photos and sharpness
+
+Each photo in the picker has a badge for the size you chose: **Sharp**, **Fine**, **Soft** or
+**Too small**. Under the preview a live line says how sharp the photo will print, from **Sharp**
+through **Fine from a step back** and **Soft up close** to **Too small**. Tick
+**Print-ready for this size** to hide photos that would print blurry.
+
+A small heraldry image gets a note saying how large it prints sharp.
+
+## QR codes
+
+A flyer can carry one QR code. It can open **This event's page**, **Our ORK page**,
+**Our website**, **Any web address** or a **Contact card**, or choose **No code**. The words
+beside it ("Scan to find us" and so on) and the short web address are printed with it.
+
+**This code opens:** shows exactly where it goes. Tap **Test this code** to open it yourself.
+
+**Print one copy and scan it with your phone before you print the rest.** A QR code that doesn't
+scan wastes a whole print run. The check list warns when a code is too small to scan from a
+step away, and blocks one too dense to print.
+
+A contact card gives its details to everyone who scans it, so use a group email or page, not
+your personal number.
+
+## Ready to print?
+
+The check list sorts problems into two kinds:
+
+- **Blocks** stop the download until you fix them: a photo that was taken down, a size too small
+  to carry the photographer's credit, a QR code too dense to print or still loading.
+- **Warnings** never stop you: a soft photo, words that didn't fit, a date already passed, text
+  that is hard to read on its color.
+
+"Everything checks out." means you are good to go.
+
+## Home or Print shop
+
+**Where will you print it?**
+
+- **At home or the office**: a PDF the size of the paper. Most home printers can't print to the
+  very edge, so the **Border** panel offers **Mat (a white edge for home printers)**. Handbills and small cards come **Several to a sheet, with cut lines**: cut along the
+  gray lines.
+- **At a print shop**: full bleed, with the trim size set for the shop. Tell the shop the trim
+  size the sheet shows. **Crop marks** adds thin lines past the corners showing where to cut;
+  ask first, because some shops add their own.
+
+**Print at Actual size (100%), not Fit to page.** Fit to page shrinks the flyer and can make the
+QR code too small to scan.
+
+**Download PNG (300 dpi)** gives an image for a printer that wants one.
+**Download for screens (JPEG)** makes a version sized for a feed or an email, with the credit
+large enough to read. On a phone, **Share** then **Share now** sends the file to another app.
+
+After the download the sheet shows **How to print it**, the photo credit to copy for your post or
+email, and, where they are turned on:
+
+- **Attach to plan**: puts the PDF on a Planner item.
+- **Publish to Downloads**: saves the PDF in your Press Kit for the team, players or the press.
+- **Make the matching post**: opens Image Studio with the same photo and words.
+
+## Saving and reusing
+
+**Save** keeps the design for your group; the first save asks for a name. Saved designs are on
+**Designs**. From there anyone can **Open** one, **Duplicate** it (for next year's event, say)
+or **Open a copy** of a template. If someone else saved the same design while you worked, you
+can **Save as a copy** or **Reload theirs**.
+
+A design is kept as its settings, not as an image, so when the event moves, reopening it offers
+to update the flyer.
+
+---
+
+## What officers can do that members cannot
+
+Every member of the team can make, save and download designs, and save changes to the group's
+designs. Officers (and ORK admins) also can:
+
+- **Publish as a template**: groups below yours can start from a copy. Only officers here can
+  change the original. **Stop sharing as a template** takes it back; copies already made stay
+  with the groups that made them.
+- **Rename** or **Delete** anyone's design (members rename and delete their own).
+- Fill a flyer from a draft event that isn't published yet.
+
+## Photos, credit and takedowns
+
+**Photos may never show anyone under 18.** Only photos from the Photo Library, your group's
+heraldry and your Brand logos can go on a flyer; there is no other image upload.
+
+**The credit rule.** When a photo needs credit, the flyer always prints the photographer's
+credit as `Photo: {credit}`, for example `Photo: @JennaPhotos`. You can restyle around it but you
+can't turn it off, and if the paper is too small to carry it, the check list blocks the download
+until you pick a larger size or another photo. When credit isn't required it is a switch. The
+credit also goes into the PDF's file details.
+
+**Takedowns.** If a photo in a saved design is taken down, it drops out when the design is
+opened ("1 photo was taken down and removed from this design.") and the design can't be
+downloaded with it until you choose another photo. A PDF already published to the Press Kit
+from that design is deleted and the item asks for a new one from Print Studio; a PDF on a plan
+item stops being offered.
+
+How Marketing works: roles, scopes, turning it on — tap the link at the bottom of this sheet.
