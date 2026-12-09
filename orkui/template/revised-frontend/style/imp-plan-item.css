@@ -67,7 +67,7 @@
    channel name wraps inside the button rather than being clipped. */
 .impl-kit-mark .impl-kit-actions > .impl-kit-btn.imp-btn-primary { white-space: normal; text-align: center; line-height: 1.25; }
 @media (min-width: 600px) {
-    .impl-kit-mark { display: grid; grid-template-columns: minmax(160px, 1fr) minmax(0, max-content); gap: 6px 8px; align-items: center; }
+    .impl-kit-mark { display: grid; grid-template-columns: minmax(160px, 1fr) minmax(0, 240px); gap: 6px 8px; align-items: center; }
     .impl-kit-mark .imp-label { grid-column: 1 / -1; }
     .impl-kit-mark .impl-kit-actions { grid-column: 2; flex-wrap: wrap; justify-content: flex-end; }
 }
@@ -323,10 +323,17 @@
     .impl-item-foot { margin: 0 -20px -20px; padding: 8px 20px; }
     /* The empty image slot is one row: icon, Make the image, Image ready elsewhere, Attach. */
     .impl-item-slot { align-items: center; }
-    .impl-item-slot-empty { flex: 1 1 260px; min-height: 56px; flex-wrap: nowrap; justify-content: flex-start; padding: 8px 12px; text-align: left; }
+    .impl-item-slot-empty { box-sizing: border-box; flex: 1 1 160px; min-height: 56px; flex-wrap: nowrap; justify-content: flex-start; padding: 8px 12px; text-align: left; }
     .impl-item-slot-empty > i { flex-basis: auto; font-size: 20px; }
-    .impl-item-elsewhere, .impl-item-attach { flex: 0 0 auto; }
-    .impl-item-attach:has(.impl-item-elsewhere-form:not([hidden])) { flex-basis: 100%; }
+    /* Prefixed so they outrank the base .impl-item-attach { flex-basis: 100% } further down. */
+    .impl-item-slot > .impl-item-elsewhere, .impl-item-slot > .impl-item-attach { flex: 0 0 auto; }
+    .impl-item-slot > .impl-item-attach > .imp-btn { min-height: var(--imp-ctl-sm); font-size: 12px; padding-inline: 10px; gap: 6px; }
+    .impl-item-slot > .impl-item-attach:has(.impl-item-elsewhere-form:not([hidden])) { flex-basis: 100%; }
+}
+/* The two-column card leaves the main column about 640px at 1100px; the slot's icon steps aside
+   so the empty slot, Image ready elsewhere and Attach still share one row. */
+@media (min-width: 768px) and (max-width: 1279px) {
+    .impl-item-slot-empty > i { display: none; }
 }
 @media (min-width: 900px) {
     .impl-item-title { font-size: 22px; }
@@ -546,5 +553,5 @@ html[data-theme="dark"] #theme_container textarea.impl-item-caption:focus { bord
 .impl-item:has(#imp-plan-kit:not([hidden])) #imp-plan-postnow { display: none; }
 
 @media print {
-    .impl-kit, .impl-item-foot, .impl-item-confirm, .impl-item-captools, .impl-item-attach, .impl-item-offer, .impl-item-override-tab, .impl-item-repeat-open, .impl-item-repeat-form, .impl-item-back, .impl-item-statusbox .impl-item-next-list { display: none !important; }
+    .impl-kit, .impl-item-foot, .impl-item-confirm, .impl-item-captools, .impl-item-attach, .impl-item-offer, .impl-item-override-tab, .impl-item-repeat-open, .impl-item-repeat-form, .impl-item-back, .impl-item-statusbox .impl-item-next-list, .impl-item-statusbox .impl-item-next-label { display: none !important; }
 }
