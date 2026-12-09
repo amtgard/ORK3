@@ -17,9 +17,13 @@
  *                          status (icon + word), when, channels or type, and
  *                          the post-now actions: Post now (opens the item's
  *                          post-now kit, &kit=1), Mark posted (a post with no
- *                          channels), Mark done (other work), Skip, Open.
- *                          Closed items (Posted, Done, Skipped in the last
- *                          week) show their status and Open only.
+ *                          channels), Mark done (other work), Skip. The title
+ *                          is the link that opens the item. Closed items
+ *                          (Posted, Done, Skipped in the last week) show
+ *                          their status and no actions.
+ *   Layout: the groups (or the empty line) are the main column; the feed
+ *                          card is the rail (.imp-cols / .imp-rail), after
+ *                          the groups in the DOM.
  *
  * Status and type words: PHP prints a plain fallback; imp-plan-mine.js
  * relabels them from ImpPlanCore.STATUS / TYPES (one source of the words).
@@ -105,50 +109,21 @@ $myConfig = [
         <div class="imp-section-head impla-head-row">
             <div>
                 <h2>My items <span class="imp-count-pill"><?= (int) $myCount ?></span></h2>
-                <p class="impla-lede">Everything assigned to you, in every group where you plan. Posted and done items stay here for a week.</p>
+                <p class="impla-lede">Everything assigned to you, in every group where you plan. Posted and done items stay here for a week. When someone puts your name on an item, it shows here, whichever group it belongs to.</p>
             </div>
         </div>
 
-        <section class="imp-card impla-card impla-feed" id="impla-feed" aria-labelledby="impla-feed-title">
-            <h3 id="impla-feed-title"><i class="fas fa-calendar-check" aria-hidden="true"></i> Calendar feed: my items</h3>
-            <?php if ($myFeedOn) : ?>
-                <p class="impla-lede">Add this private link to Google, Apple or Outlook Calendar as a subscription; your phone's own alerts then remind you. Anyone who has the link can see your items' titles and times, so keep it to yourself.</p>
-                <div class="impla-feed-row">
-                    <label class="rp-sr-only" for="impla-feed-url">Your private calendar link</label>
-                    <input type="text" class="imp-input impla-feed-url" id="impla-feed-url" value="<?= $myH($myFeed['Url']) ?>" readonly>
-                    <div class="impla-feed-actions">
-                        <button type="button" class="imp-btn imp-btn-primary" data-feed="copy"><i class="fas fa-copy" aria-hidden="true"></i><span>Copy link</span></button>
-                        <button type="button" class="imp-btn imp-btn-secondary" data-feed="reset" aria-controls="impla-feed-confirm" aria-expanded="false" data-tip="Make a new link; the old one stops working"><i class="fas fa-rotate" aria-hidden="true"></i><span>Reset link</span></button>
-                        <button type="button" class="imp-btn imp-btn-danger-quiet" data-feed="disable" aria-controls="impla-feed-confirm" aria-expanded="false"><i class="fas fa-power-off" aria-hidden="true"></i><span>Turn off</span></button>
-                    </div>
-                </div>
-                <p class="impla-feed-copied" id="impla-feed-copied" role="status" aria-live="polite"></p>
-                <div class="imp-confirm impla-feed-confirm" id="impla-feed-confirm" hidden>
-                    <p data-fill="question">Reset the link?</p>
-                    <div class="imp-msg imp-msg-error" role="alert" hidden></div>
-                    <div class="imp-form-actions">
-                        <button type="button" class="imp-btn imp-btn-danger" data-act="confirm">Reset link</button>
-                        <button type="button" class="imp-btn imp-btn-secondary" data-act="cancel">Keep it</button>
-                    </div>
-                </div>
-            <?php else : ?>
-                <p class="impla-lede">See your items in Google, Apple or Outlook Calendar, with your phone's own alerts. The feed carries titles, times and channel names only, never captions, notes or contact details.</p>
-                <div class="imp-form-actions">
-                    <button type="button" class="imp-btn imp-btn-primary" data-feed="enable"><i class="fas fa-calendar-plus" aria-hidden="true"></i><span>Turn on</span></button>
-                </div>
-            <?php endif; ?>
-            <div class="imp-msg imp-msg-error impla-feed-error" role="alert" hidden></div>
-        </section>
 
+        <div class="imp-cols">
+        <div class="impla-main">
         <?php if (!empty($Truncated)) : ?>
             <p class="imp-msg imp-msg-info" id="impla-mine-truncated"><i class="fas fa-circle-info" aria-hidden="true"></i><span>You have more items than this page shows. Open each group's plan to see them all.</span></p>
         <?php endif; ?>
 
         <?php if ($myGroups === []) : ?>
-            <div class="imp-card impla-card impla-mine-empty">
-                <p><i class="fas fa-mug-hot" aria-hidden="true"></i> Nothing is assigned to you right now.</p>
-                <p class="impla-lede">When someone puts your name on an item, it shows here, whichever group it belongs to.</p>
-                <a class="imp-btn imp-btn-secondary" href="<?= $myH(UIR . 'ImpPlan/index/' . $myToken) ?>"><i class="fas fa-calendar-days" aria-hidden="true"></i><span>Open the plan</span></a>
+            <div class="imp-empty-line impla-mine-empty">
+                <span><i class="fas fa-mug-hot" aria-hidden="true"></i> Nothing is assigned to you right now.</span>
+                <a class="imp-btn imp-btn-secondary imp-btn-sm" href="<?= $myH(UIR . 'ImpPlan/index/' . $myToken) ?>"><i class="fas fa-calendar-days" aria-hidden="true"></i><span>Open the plan</span></a>
             </div>
         <?php endif; ?>
 
@@ -197,23 +172,57 @@ $myConfig = [
                             </div>
                             <div class="impla-mine-actions">
                                 <?php if ($myIsOpen && $myIsPost) : ?>
-                                    <a class="imp-btn imp-btn-primary" href="<?= $myH($myUrl . '&kit=1') ?>"><i class="fas fa-paper-plane" aria-hidden="true"></i><span>Post now</span></a>
+                                    <a class="imp-btn imp-btn-primary imp-btn-sm" href="<?= $myH($myUrl . '&kit=1') ?>"><i class="fas fa-paper-plane" aria-hidden="true"></i><span>Post now</span></a>
                                     <?php if ($myChannels === []) : ?>
-                                        <button type="button" class="imp-btn imp-btn-secondary" data-act="posted"><i class="fas fa-check-double" aria-hidden="true"></i><span>Mark posted</span></button>
+                                        <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm" data-act="posted"><i class="fas fa-check-double" aria-hidden="true"></i><span>Mark posted</span></button>
                                     <?php endif; ?>
                                 <?php elseif ($myIsOpen) : ?>
-                                    <button type="button" class="imp-btn imp-btn-primary" data-act="done"><i class="fas fa-check-double" aria-hidden="true"></i><span>Mark done</span></button>
+                                    <button type="button" class="imp-btn imp-btn-primary imp-btn-sm" data-act="done"><i class="fas fa-check-double" aria-hidden="true"></i><span>Mark done</span></button>
                                 <?php endif; ?>
                                 <?php if ($myIsOpen) : ?>
-                                    <button type="button" class="imp-btn imp-btn-secondary" data-act="skip" data-tip="Not doing this one; it stays on the plan as Skipped"><i class="fas fa-forward" aria-hidden="true"></i><span>Skip</span></button>
+                                    <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm" data-act="skip" data-tip="Not doing this one; it stays on the plan as Skipped"><i class="fas fa-forward" aria-hidden="true"></i><span>Skip</span></button>
                                 <?php endif; ?>
-                                <a class="imp-btn imp-btn-secondary" href="<?= $myH($myUrl) ?>"><i class="fas fa-up-right-from-square" aria-hidden="true"></i><span>Open</span></a>
                             </div>
                         </li>
                     <?php endforeach; ?>
                 </ul>
             </section>
         <?php endforeach; ?>
+        </div>
+
+        <aside class="imp-rail">
+        <section class="imp-card impla-card impla-feed" id="impla-feed" aria-labelledby="impla-feed-title">
+            <h3 id="impla-feed-title"><i class="fas fa-calendar-check" aria-hidden="true"></i> Calendar feed: my items</h3>
+            <?php if ($myFeedOn) : ?>
+                <p class="impla-lede">Add this private link to Google, Apple or Outlook Calendar as a subscription; your phone's own alerts then remind you. Anyone who has the link can see your items' titles and times, so keep it to yourself.</p>
+                <div class="impla-feed-row">
+                    <label class="rp-sr-only" for="impla-feed-url">Your private calendar link</label>
+                    <input type="text" class="imp-input impla-feed-url" id="impla-feed-url" value="<?= $myH($myFeed['Url']) ?>" readonly>
+                    <div class="impla-feed-actions">
+                        <button type="button" class="imp-btn imp-btn-primary" data-feed="copy"><i class="fas fa-copy" aria-hidden="true"></i><span>Copy link</span></button>
+                        <button type="button" class="imp-btn imp-btn-secondary" data-feed="reset" aria-controls="impla-feed-confirm" aria-expanded="false" data-tip="Make a new link; the old one stops working"><i class="fas fa-rotate" aria-hidden="true"></i><span>Reset link</span></button>
+                        <button type="button" class="imp-btn imp-btn-danger-quiet" data-feed="disable" aria-controls="impla-feed-confirm" aria-expanded="false"><i class="fas fa-power-off" aria-hidden="true"></i><span>Turn off</span></button>
+                    </div>
+                </div>
+                <p class="impla-feed-copied" id="impla-feed-copied" role="status" aria-live="polite"></p>
+                <div class="imp-confirm impla-feed-confirm" id="impla-feed-confirm" hidden>
+                    <p data-fill="question">Reset the link?</p>
+                    <div class="imp-msg imp-msg-error" role="alert" hidden></div>
+                    <div class="imp-form-actions">
+                        <button type="button" class="imp-btn imp-btn-danger" data-act="confirm">Reset link</button>
+                        <button type="button" class="imp-btn imp-btn-secondary" data-act="cancel">Keep it</button>
+                    </div>
+                </div>
+            <?php else : ?>
+                <p class="impla-lede">See your items in Google, Apple or Outlook Calendar, with your phone's own alerts. The feed carries titles, times and channel names only, never captions, notes or contact details.</p>
+                <div class="imp-form-actions">
+                    <button type="button" class="imp-btn imp-btn-primary" data-feed="enable"><i class="fas fa-calendar-plus" aria-hidden="true"></i><span>Turn on</span></button>
+                </div>
+            <?php endif; ?>
+            <div class="imp-msg imp-msg-error impla-feed-error" role="alert" hidden></div>
+        </section>
+        </aside>
+        </div>
     </div>
 </div><?php /* .imp-root, opened in Imp_header.tpl */ ?>
 

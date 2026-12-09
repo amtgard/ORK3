@@ -19,11 +19,13 @@
 .impla h2, .impla h3 { margin: 0 0 6px; line-height: 1.25; }
 .impla h3 { font-size: 15px; }
 .impla-lede { margin: 0 0 10px; font-size: 13px; line-height: 1.5; color: var(--ork-text-secondary); }
-.impla-card { padding: 16px; min-width: 0; }
+.impla-card { padding: 12px 16px; min-width: 0; }
 .impla .imp-section { margin-bottom: 0; }
 
-.impla-head-row { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 16px; }
+/* The page heads sit on the shared .imp-section-head row (imp.css): this only
+   keeps the lede from adding its own bottom margin to it. */
 .impla-head-row > div:first-child { flex: 1 1 320px; min-width: 0; }
+.impla-head-row .impla-lede { margin: 0; }
 
 /* Form grids: two columns from 600px, wide fields span both. */
 .impla-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 16px; }
@@ -37,8 +39,8 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 44px;
-    height: 44px;
+    width: var(--imp-ctl);
+    height: var(--imp-ctl);
     padding: 0;
     border: 2px solid transparent;
     border-radius: 8px;
@@ -47,15 +49,15 @@
 }
 .impla-swatch-chip {
     display: block;
-    width: 28px;
-    height: 28px;
+    width: 22px;
+    height: 22px;
     border-radius: 6px;
     box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25);
 }
 .impla-swatch[aria-checked="true"] { border-color: var(--ork-text); }
 .impla-swatch:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: 1px; }
 .impla-swatch-brand .impla-swatch-chip { border-radius: 50%; }
-.impla-swatch-custom { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 13px; color: var(--ork-text-secondary); cursor: pointer; }
+.impla-swatch-custom { display: inline-flex; align-items: center; gap: 8px; min-height: var(--imp-ctl); font-size: 13px; color: var(--ork-text-secondary); cursor: pointer; }
 
 /* A campaign's color as a band or a dot, always outlined. */
 .impla-band-dot {
@@ -75,10 +77,10 @@
 
 /* ── Tables ───────────────────────────────────────────────── */
 
-.impla-cname { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; font-weight: 700; text-decoration: none; color: var(--ork-text); }
+.impla-cname { display: inline-flex; align-items: center; gap: 8px; min-height: var(--imp-ctl-sm); font-weight: 700; text-decoration: none; color: var(--ork-text); }
 .impla-cname:hover, .impla-cname:focus-visible { text-decoration: underline; }
 .impla-col-counts, .impla-col-dates { white-space: nowrap; font-size: 13px; }
-.impla-col-goal { font-size: 13px; color: var(--ork-text-secondary); }
+.impla-col-goal { max-width: 46ch; font-size: 13px; color: var(--ork-text-secondary); }
 .impla-col-state .imp-badge { margin: 2px 4px 2px 0; }
 
 .impla-chname { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
@@ -99,27 +101,16 @@ a.impla-chlink { color: var(--ork-link); }
     border-bottom: 1px solid var(--ork-divider);
 }
 .impla-starter:last-child { border-bottom: 0; }
-.impla-starter-tick { min-height: 44px; align-items: center; padding: 0; font-weight: 600; }
+.impla-starter-tick { min-height: var(--imp-ctl); align-items: center; padding: 0; font-weight: 600; }
 .impla-starter-tick i { width: 16px; text-align: center; margin-right: 4px; color: var(--ork-text-secondary); }
 .impla-starters-brand { margin: 0 0 10px; }
 .impla-chform h3 { margin-bottom: 10px; }
-.impla-never {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin: 12px 0 0;
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--ork-text-secondary);
-}
-.impla-never i { color: var(--ork-badge-green-text); }
-.impla-settings { max-width: 420px; }
 .impla-time { max-width: 220px; }
 
 /* ── One campaign ─────────────────────────────────────────── */
 
 .impla-back { margin: 0; font-size: 13px; }
-.impla-back a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--ork-link); text-decoration: none; }
+.impla-back a { display: inline-flex; align-items: center; gap: 6px; color: var(--ork-link); text-decoration: none; }
 .impla-back a:hover, .impla-back a:focus-visible { text-decoration: underline; }
 
 .impla-head { position: relative; display: flex; flex-direction: column; gap: 6px; }
@@ -136,8 +127,8 @@ a.impla-chlink { color: var(--ork-link); }
     color: var(--ork-text);
     font-family: inherit;
 }
-.impla-title-input { font-size: 22px; font-weight: 700; line-height: 1.25; min-height: 44px; }
-.impla-goal-input { font-size: 15px; min-height: 40px; color: var(--ork-text-secondary); }
+.impla-title-input { font-size: 22px; font-weight: 700; line-height: 1.25; min-height: var(--imp-ctl); }
+.impla-goal-input { font-size: 15px; min-height: var(--imp-ctl); color: var(--ork-text-secondary); }
 .impla-title-input:hover, .impla-goal-input:hover { border-color: var(--ork-input-border); }
 .impla-title-input:focus, .impla-goal-input:focus { outline: none; border-color: var(--imp-focus); background: var(--ork-input-bg); }
 .impla-title-input::placeholder, .impla-goal-input::placeholder { color: var(--ork-text-muted); opacity: 1; }
@@ -149,6 +140,7 @@ a.impla-chlink { color: var(--ork-link); }
 .impla-conflict > span[data-fill] { flex: 1 1 220px; }
 .impla-conflict-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .impla-save-row { justify-content: flex-end; }
+.impla-save-row .imp-btn { white-space: nowrap; }
 .impla-head.impla-dirty { box-shadow: 0 0 0 2px var(--ork-alert-warning-border); }
 
 .impla-title { font-size: 22px; }
@@ -217,11 +209,12 @@ a.impla-chlink { color: var(--ork-link); }
 
 .impla-items { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--ork-divider); }
 .impla-item {
+    box-sizing: border-box;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 4px 12px;
-    min-height: 44px;
+    min-height: var(--imp-ctl);
     padding: 6px 0;
     border-bottom: 1px solid var(--ork-divider);
     font-size: 13px;
@@ -234,7 +227,6 @@ a.impla-item-title:hover, a.impla-item-title:focus-visible { text-decoration: un
 .impla-item-private .impla-item-title { font-weight: 400; color: var(--ork-text-muted); }
 .impla-item-empty { padding: 12px 0; font-size: 13px; color: var(--ork-text-muted); }
 .impla-pastdue { font-size: 12px; font-weight: 600; color: var(--ork-alert-warning-text); }
-.impla-add { margin: 10px 0 0; }
 
 .impla-pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .impla-pair h2 { font-size: 16px; }
@@ -263,13 +255,49 @@ a.impla-item-title:hover, a.impla-item-title:focus-visible { text-decoration: un
     .impla-starter { grid-template-columns: minmax(150px, 0.9fr) minmax(0, 1fr) minmax(0, 1.2fr); align-items: center; }
     .impla-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .impla-event-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .impla-head-fields .impla-f-tags, .impla-head-fields .impla-f-color { grid-column: 1 / -1; }
+}
+
+/* The campaign head: Save sits beside the title from 601px. */
+@media (min-width: 601px) {
+    form.impla-head {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        column-gap: 16px;
+        row-gap: 6px;
+        align-items: start;
+    }
+    form.impla-head > * { grid-column: 1 / -1; }
+    form.impla-head > .impla-band { grid-row: 1; }
+    form.impla-head > .impla-title-input { grid-column: 1; grid-row: 2; }
+    form.impla-head > .impla-save-row { grid-column: 2; grid-row: 2; margin: 0; align-self: center; }
+    form.impla-head > .impla-goal-input { grid-column: 1; grid-row: 3; }
 }
 
 @media (min-width: 900px) {
     .impla-chform .impla-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .impla-head-fields { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-    .impla-head-fields .impla-f-target { grid-column: span 2; }
+    /* Row 1: Starts, Ends, Target (2), Owner (2). Row 2: Hashtags (3), Color (3). */
+    .impla-head-fields { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0 16px; }
+    .impla-head-fields .impla-f-target, .impla-head-fields .impla-f-owner { grid-column: span 2; }
+    .impla-head-fields .impla-f-tags, .impla-head-fields .impla-f-color { grid-column: span 3; }
+    .impla-event-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .impla-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* The plan beside its analysis: the rail holds Channel mix, Gaps, What the ORK
+   saw and How it went. */
+@media (min-width: 1100px) {
+    .impla-campaign-cols .impla-pair { grid-template-columns: minmax(0, 1fr); }
+    .impla-campaign-cols .impla-mix-list li { grid-template-columns: minmax(0, 1fr) 72px auto; }
+}
+
+/* Item rows from 769px: one line each, status beside the date. */
+@media (min-width: 769px) {
+    .impla-item { min-height: 34px; padding: 4px 0; flex-wrap: nowrap; }
+    .impla-item-when { flex: 0 0 150px; }
+    .impla-item .impl-status { flex: 0 0 104px; }
+    .impla-item-title { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .impla-item-meta { flex: 0 1 200px; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 
 /* ── Phone ────────────────────────────────────────────────── */
@@ -281,15 +309,18 @@ a.impla-item-title:hover, a.impla-item-title:focus-visible { text-decoration: un
 @media (max-width: 600px) {
     .impla-card { padding: 12px; }
     .impla-band { margin: -12px -12px 12px; }
-    .impla .imp-btn { min-height: 44px; }
-    .impla .imp-input { min-height: 44px; }
     .impla-head-row > .imp-btn { width: 100%; }
     .impla-title-input { font-size: 19px; }
     .impla-save-row .imp-btn, .impla-conflict-actions .imp-btn { flex: 1 1 auto; }
     .impla-mix-list li { grid-template-columns: minmax(0, 1fr) auto; }
     .impla-mix-bar { grid-column: 1 / -1; grid-row: 2; }
     .impla-col-counts, .impla-col-dates { white-space: normal; }
-    .impla-cname { min-height: 44px; }
+}
+
+/* Touch: the only place a new hard 44px floor is written. */
+@media (max-width: 600px), (pointer: coarse) {
+    .impla-back a, .impla-mine-planlink { min-height: 44px; }
+    .impla-swatch-chip { width: 28px; height: 28px; }
 }
 
 /* ── Second wave (Task 86) ────────────────────────────────── */
@@ -298,18 +329,17 @@ a.impla-item-title:hover, a.impla-item-title:focus-visible { text-decoration: un
 .impla-feed h3 { display: flex; align-items: center; gap: 8px; }
 .impla-feed h3 i { color: var(--ork-text-secondary); }
 .impla-feed-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.impla-feed-url { flex: 1 1 280px; min-width: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+.impla-feed-url { flex: 1 1 220px; min-width: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
 .impla-feed-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .impla-feed-copied { margin: 6px 0 0; min-height: 1em; font-size: 13px; color: var(--ork-badge-green-text); }
 .impla-feed-copied:empty { display: none; }
 .impla-feed-confirm { margin: 10px 0 0; max-width: 640px; }
 .impla-feed-error { margin: 10px 0 0; }
 
-.impla-mine-empty p { margin: 0 0 8px; }
-.impla-mine-empty p:first-child { font-weight: 600; }
+.impla-mine-empty { padding: 12px 16px; border: 1px dashed var(--ork-border); border-radius: 8px; }
 .impla-mine-ghead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 6px; }
-.impla-mine-ghead h2 { font-size: 17px; }
-.impla-mine-planlink { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 13px; color: var(--ork-link); text-decoration: none; }
+.impla-mine-ghead h2 { font-size: 16px; }
+.impla-mine-planlink { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ork-link); text-decoration: none; }
 .impla-mine-planlink:hover, .impla-mine-planlink:focus-visible { text-decoration: underline; }
 .impla-mine-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--ork-divider); }
 .impla-mine-row {
@@ -326,14 +356,15 @@ a.impla-mine-title:hover, a.impla-mine-title:focus-visible { text-decoration: un
 .impla-mine-meta i { color: var(--ork-text-muted); }
 .impla-mine-note { font-size: 12px; font-weight: 600; color: var(--ork-badge-yellow-text); }
 .impla-mine-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.impla-mine-actions:empty { display: none; }
 .impla-mine-private .impla-mine-title { font-weight: 400; color: var(--ork-text-muted); }
 
 /* Channels page: sign-off, recurring items, hand-over. */
-.impla-needsok { min-height: 44px; align-items: center; font-weight: 600; }
-.impla-empty-line { margin: 0; font-size: 14px; color: var(--ork-text-secondary); }
+.impla-needsok { min-height: var(--imp-ctl); align-items: center; font-weight: 600; }
+.impla-empty-line { margin: 0; font-size: 13px; color: var(--ork-text-secondary); }
 .impla-col-rule, .impla-col-next { font-size: 13px; }
 .impla-sub { display: block; margin-top: 2px; font-size: 12px; color: var(--ork-text-muted); }
-.impla-handover { max-width: 720px; }
+.impla-handover .impla-fields { grid-template-columns: minmax(0, 1fr); }
 .impla-handover-none { margin: 0 0 8px; font-size: 13px; color: var(--ork-text-secondary); }
 .impla-handover-confirm { margin: 12px 0 0; }
 
@@ -344,6 +375,11 @@ a.impla-mine-title:hover, a.impla-mine-title:focus-visible { text-decoration: un
 .impla-results-list li { display: flex; align-items: baseline; gap: 8px; min-width: 0; font-size: 14px; }
 .impla-results-n { font-size: 26px; line-height: 1; font-weight: 700; color: var(--ork-text); }
 .impla-results-empty { font-size: 13px; color: var(--ork-text-secondary); }
+
+/* Channels: name and link share a line from 1100px (the table has the room). */
+@media (min-width: 1100px) {
+    .impla-chlink { display: inline; margin: 0 0 0 8px; padding: 0; }
+}
 
 @media (min-width: 768px) {
     .impla-mine-row { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
@@ -363,7 +399,6 @@ html[data-theme="dark"] .impla-lede,
 html[data-theme="dark"] .impla-col-goal,
 html[data-theme="dark"] .impla-goal,
 html[data-theme="dark"] .impla-goal-input,
-html[data-theme="dark"] .impla-never,
 html[data-theme="dark"] .impla-swatch-custom,
 html[data-theme="dark"] .impla-item-when,
 html[data-theme="dark"] .impla-mix-n,
@@ -385,7 +420,6 @@ html[data-theme="dark"] .impla-title-input,
 html[data-theme="dark"] .impla-quote,
 html[data-theme="dark"] .impla-counts,
 html[data-theme="dark"] .impla-item-title { color: var(--ork-text); }
-html[data-theme="dark"] .impla-never i { color: var(--ork-badge-green-text); }
 html[data-theme="dark"] .impla-swatch[aria-checked="true"] { border-color: var(--ork-text); }
 html[data-theme="dark"] .impla-swatch-chip,
 html[data-theme="dark"] .impla-band-dot { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35); }
@@ -437,3 +471,17 @@ html[data-theme="dark"] .impla-mine-note { color: var(--ork-badge-yellow-text); 
 html[data-theme="dark"] .impla-feed-copied { color: var(--ork-badge-green-text); }
 html[data-theme="dark"] .impla-mine-list,
 html[data-theme="dark"] .impla-mine-row { border-color: var(--ork-divider); }
+
+/* Campaign title and goal: orkui.css's dark input rule
+   (html[data-theme="dark"] #theme_container input[type="text"], specificity
+   1,2,2) outranks the plain rules above, so they would render as filled bars.
+   Same prefix plus the element name ties it, and this sheet loads later. */
+html[data-theme="dark"] #theme_container input.impla-title-input,
+html[data-theme="dark"] #theme_container input.impla-goal-input { background-color: transparent; border-color: transparent; }
+html[data-theme="dark"] #theme_container input.impla-title-input:hover,
+html[data-theme="dark"] #theme_container input.impla-goal-input:hover { border-color: var(--ork-input-border); }
+html[data-theme="dark"] #theme_container input.impla-title-input:focus,
+html[data-theme="dark"] #theme_container input.impla-goal-input:focus { border-color: var(--imp-focus); background-color: var(--ork-input-bg); }
+
+/* Planner admin density pass */
+html[data-theme="dark"] .impla-mine-empty { border-color: var(--ork-border); }

@@ -309,6 +309,26 @@
             ev.preventDefault();
             saveChannel(addForm, 0, addForm.querySelector('[type="submit"]'));
         });
+        // "Add channel" in the section head opens the form (open at once when there are no channels);
+        // Cancel closes it and puts focus back on the button.
+        var newBtn = $('impla-ch-new');
+        function setAddOpen(show) {
+            addForm.hidden = !show;
+            if (newBtn) newBtn.setAttribute('aria-expanded', show ? 'true' : 'false');
+        }
+        if (newBtn) {
+            newBtn.addEventListener('click', function () {
+                setAddOpen(true);
+                var name = addForm.querySelector('[data-field="name"]');
+                if (name) name.focus();
+            });
+        }
+        addForm.addEventListener('click', function (ev) {
+            if (!(ev.target.closest && ev.target.closest('[data-act="cancel"]'))) return;
+            setAddOpen(false);
+            if (newBtn) newBtn.focus();
+        });
+        // A saved channel reloads the page, which closes the form again; the button then has the focus.
     }
 
     // ---- The table and its inline rows ----
@@ -328,7 +348,7 @@
                 ],
                 language: {
                     search: '',
-                    searchPlaceholder: 'Filter channels',
+                    searchPlaceholder: 'Filter\u2026',
                     emptyTable: 'No channels yet.',
                     zeroRecords: 'No channels match.',
                     info: '_START_–_END_ of _TOTAL_',
@@ -358,7 +378,7 @@
                 ],
                 language: {
                     search: '',
-                    searchPlaceholder: 'Filter recurring items',
+                    searchPlaceholder: 'Filter\u2026',
                     emptyTable: 'No recurring items yet.',
                     zeroRecords: 'No recurring items match.',
                     info: '_START_–_END_ of _TOTAL_',

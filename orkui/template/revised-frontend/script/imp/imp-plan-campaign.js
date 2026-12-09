@@ -261,7 +261,7 @@
                     ],
                     language: {
                         search: '',
-                        searchPlaceholder: 'Filter campaigns',
+                        searchPlaceholder: 'Filter\u2026',
                         emptyTable: 'No campaigns yet.',
                         zeroRecords: 'No campaigns match.',
                         info: '_START_–_END_ of _TOTAL_',
@@ -410,9 +410,9 @@
                 var chans = Array.isArray(chip.ChannelNames) && chip.ChannelNames.length ? chip.ChannelNames.join(', ') : '';
                 return '<li class="impla-item">'
                     + '<span class="impla-item-when">' + esc(whenText(chip)) + '</span>'
+                    + '<span class="impl-status impl-status-' + esc(chip.Status) + '"><i class="' + esc(st.icon) + '" aria-hidden="true"></i>' + esc(st.label) + '</span>'
                     + '<a class="impla-item-title" href="' + esc(itemUrl(chip)) + '" data-imp-guard>'
                     + (type ? '<i class="' + esc(type.icon) + '" aria-hidden="true"></i> ' : '') + esc(chip.Title || 'Untitled') + '</a>'
-                    + '<span class="impl-status impl-status-' + esc(chip.Status) + '"><i class="' + esc(st.icon) + '" aria-hidden="true"></i>' + esc(st.label) + '</span>'
                     + (chip.PastDue ? '<span class="impla-pastdue">Past due</span>' : '')
                     + (chans ? '<span class="impla-item-meta">' + esc(chans) + '</span>' : '')
                     + (chip.AssigneePersona ? '<span class="impla-item-meta"><i class="fas fa-user" aria-hidden="true"></i> ' + esc(chip.AssigneePersona) + '</span>' : '')

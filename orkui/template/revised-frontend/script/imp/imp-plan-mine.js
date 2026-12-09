@@ -6,7 +6,8 @@
  *   (the one source of the Planner's words and icons);
  * - runs the row actions: Mark posted (a post with no channels), Mark done
  *   and Skip, through ImpPlanAjax/itemstatus (via 'list'). A row that closes
- *   shows its new status and keeps only Open. Post now and Open are links.
+ *   shows its new status and loses its actions (the title is the link that
+ *   opens the item). Post now is a link.
  * - runs the "my items" calendar feed (ImpPlanAjax/feed, kind 'mine'):
  *   Turn on, Copy link, and Reset link / Turn off behind the in-page confirm
  *   #impla-feed-confirm (no native dialogs). Turn on, Reset and Turn off
@@ -97,7 +98,7 @@
             li.setAttribute('data-status', now);
             var pill = li.querySelector('[data-status-pill]');
             if (pill) paintStatus(pill, now);
-            // A closed row keeps only Open; past due and the OK note no longer apply.
+            // A closed row loses its actions; past due and the OK note no longer apply.
             qa('.impla-mine-actions [data-act], .impla-mine-actions a[href*="&kit=1"]', li).forEach(function (el) { el.remove(); });
             qa('.impl-pastdue, .impla-mine-note', li).forEach(function (el) { el.remove(); });
             say(statusEl, own(DONE_WORDS, now) || 'Saved.');

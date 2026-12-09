@@ -13,10 +13,14 @@
  *                     Channel, Platform, Image size, Posts a week, Status,
  *                     and Edit / Archive or Bring back / Remove (only for a
  *                     channel no item has named), each in an inline row.
+ *   #impla-ch-new     "Add channel" in the section head; it opens
  *   #impla-chform     Add a channel: name, platform, link or handle, default
- *                     image size, posts a week.
- *   the footer line   "The ORK never posts for you and never needs your
+ *                     image size, posts a week (open at once when the group
+ *                     has no channels).
+ *   the Channels lede says "The ORK never posts for you and never needs your
  *                     account password." No password or token field exists.
+ *   Layout: Channels and Recurring items are the main column; Settings and
+ *                     Hand over are the rail (.imp-cols / .imp-rail).
  *   #impla-settings   the scope's default post time (Flatpickr, altInput) and
  *                     "Posts need an officer's OK before Ready" (PL-S7).
  *   #impla-series     recurring items (PL-S3) as a DataTable: item, how it
@@ -171,10 +175,13 @@ $chConfig = [
         <div class="imp-msg imp-msg-ok" id="impla-status" role="status" hidden></div>
         <div class="imp-msg imp-msg-error" id="impla-error" role="alert" hidden></div>
 
+        <div class="imp-cols">
+        <div class="impla-main">
         <section class="imp-section" aria-labelledby="impla-ch-title">
             <div class="imp-section-head">
                 <h2 id="impla-ch-title">Channels <span class="imp-count-pill"><?= $chActive ?></span></h2>
-                <p>The accounts <?= $chH($chScope['name'] ?? '') ?> posts to: a Facebook page and a Facebook group are two channels. Posts are planned per channel, and the post-now kit opens each one for you.</p>
+                <p>The accounts <?= $chH($chScope['name'] ?? '') ?> posts to: a Facebook page and a Facebook group are two channels. Posts are planned per channel, and the post-now kit opens each one for you. The ORK never posts for you and never needs your account password.</p>
+                <button type="button" class="imp-btn imp-btn-primary" id="impla-ch-new" aria-expanded="<?= $chChannels === [] ? 'true' : 'false' ?>" aria-controls="impla-chform"><i class="fas fa-plus" aria-hidden="true"></i><span>Add channel</span></button>
             </div>
 
             <?php if ($chChannels === []) : ?>
@@ -252,7 +259,7 @@ $chConfig = [
                                             <button type="button" class="imp-btn imp-btn-secondary" data-act="unarchive" data-tip="Offer it on new items again"><i class="fas fa-rotate-left" aria-hidden="true"></i><span>Bring back</span></button>
                                         <?php endif; ?>
                                         <?php if (empty($chRow['InUse'])) : ?>
-                                            <button type="button" class="imp-btn imp-btn-danger-quiet" data-act="remove" aria-expanded="false" data-tip="Never used on an item, so it can go"><i class="fas fa-trash-can" aria-hidden="true"></i><span>Remove</span></button>
+                                            <button type="button" class="imp-btn imp-btn-danger-quiet imp-btn-icon-desk" data-act="remove" aria-expanded="false" data-tip="Never used on an item, so it can go"><i class="fas fa-trash-can" aria-hidden="true"></i><span class="imp-btn-label">Remove</span></button>
                                         <?php endif; ?>
                                     </div>
                                 </td>
@@ -263,39 +270,13 @@ $chConfig = [
                 </div>
             <?php endif; ?>
 
-            <form class="imp-inline-form impla-chform" id="impla-chform" novalidate>
+            <form class="imp-inline-form impla-chform" id="impla-chform" novalidate<?= $chChannels === [] ? '' : ' hidden' ?>>
                 <h3>Add a channel</h3>
                 <?= $chFields('impla-ch-') ?>
                 <div class="imp-msg imp-msg-error" role="alert" hidden></div>
                 <div class="imp-form-actions">
                     <button type="submit" class="imp-btn imp-btn-primary"><i class="fas fa-plus" aria-hidden="true"></i><span>Add channel</span></button>
-                </div>
-            </form>
-
-            <p class="impla-never"><i class="fas fa-lock" aria-hidden="true"></i><span>The ORK never posts for you and never needs your account password.</span></p>
-        </section>
-
-        <section class="imp-section" id="impla-settings" aria-labelledby="impla-settings-title">
-            <div class="imp-section-head">
-                <h2 id="impla-settings-title">Settings</h2>
-                <p>For everyone planning for <?= $chH($chScope['name'] ?? '') ?>.</p>
-            </div>
-            <form class="imp-card impla-card impla-settings" id="impla-settings-form" novalidate>
-                <div class="imp-field">
-                    <label class="imp-label" for="impla-posttime">Default post time</label>
-                    <input type="text" class="imp-input impla-time" id="impla-posttime" value="<?= $chH($chTime) ?>" autocomplete="off" aria-describedby="impla-posttime-hint">
-                    <p class="imp-hint" id="impla-posttime-hint">Now <?= $chH($chTimeText) ?>. New items and suggested promotion posts start at this time; anyone can change an item's time.</p>
-                </div>
-                <div class="imp-field">
-                    <label class="imp-check impla-needsok" for="impla-needsok">
-                        <input type="checkbox" id="impla-needsok" value="1" aria-describedby="impla-needsok-hint"<?= $chNeedsOk ? ' checked' : '' ?>>
-                        <span>Posts need an officer's OK before Ready</span>
-                    </label>
-                    <p class="imp-hint" id="impla-needsok-hint">When a team member marks a post Ready, it waits in your Needs you list until an officer says OK or sends it back with a note. Officers' own posts don't wait.</p>
-                </div>
-                <div class="imp-msg imp-msg-error" role="alert" hidden></div>
-                <div class="imp-form-actions">
-                    <button type="submit" class="imp-btn imp-btn-primary"><i class="fas fa-floppy-disk" aria-hidden="true"></i><span>Save settings</span></button>
+                    <button type="button" class="imp-btn imp-btn-secondary" data-act="cancel">Cancel</button>
                 </div>
             </form>
         </section>
@@ -306,7 +287,7 @@ $chConfig = [
                 <p>Items that repeat on their own. The plan makes each one about a month ahead; stopping a repeat leaves the items already made.</p>
             </div>
             <?php if ($chSeries === []) : ?>
-                <p class="imp-card impla-card impla-empty-line">No recurring items yet. Set one up with <strong>Repeat…</strong> on an item, or from a park day on the calendar.</p>
+                <p class="impla-empty-line">No recurring items yet. Set one up with <strong>Repeat…</strong> on an item, or from a park day on the calendar.</p>
             <?php else : ?>
                 <div class="rp-table-area imp-table-area">
                     <table class="imp-dt impla-dt" id="impla-series-table">
@@ -356,7 +337,7 @@ $chConfig = [
                                 <td class="imp-col-actions">
                                     <?php if ($chOnS && !empty($chS['CanStop'])) : ?>
                                         <div class="imp-row-actions">
-                                            <button type="button" class="imp-btn imp-btn-secondary" data-act="stop" aria-expanded="false" data-tip="No new items are made; the ones already on the plan stay"><i class="fas fa-circle-stop" aria-hidden="true"></i><span>Stop</span></button>
+                                            <button type="button" class="imp-btn imp-btn-secondary imp-btn-icon-desk" data-act="stop" aria-expanded="false" data-tip="No new items are made; the ones already on the plan stay"><i class="fas fa-circle-stop" aria-hidden="true"></i><span class="imp-btn-label">Stop</span></button>
                                         </div>
                                     <?php endif; ?>
                                 </td>
@@ -366,6 +347,32 @@ $chConfig = [
                     </table>
                 </div>
             <?php endif; ?>
+        </section>
+        </div>
+        <aside class="imp-rail">
+        <section class="imp-section" id="impla-settings" aria-labelledby="impla-settings-title">
+            <div class="imp-section-head">
+                <h2 id="impla-settings-title">Settings</h2>
+                <p>For everyone planning for <?= $chH($chScope['name'] ?? '') ?>.</p>
+            </div>
+            <form class="imp-card impla-card impla-settings" id="impla-settings-form" novalidate>
+                <div class="imp-field">
+                    <label class="imp-label" for="impla-posttime">Default post time</label>
+                    <input type="text" class="imp-input impla-time" id="impla-posttime" value="<?= $chH($chTime) ?>" autocomplete="off" aria-describedby="impla-posttime-hint">
+                    <p class="imp-hint" id="impla-posttime-hint">Now <?= $chH($chTimeText) ?>. New items and suggested promotion posts start at this time; anyone can change an item's time.</p>
+                </div>
+                <div class="imp-field">
+                    <label class="imp-check impla-needsok" for="impla-needsok">
+                        <input type="checkbox" id="impla-needsok" value="1" aria-describedby="impla-needsok-hint"<?= $chNeedsOk ? ' checked' : '' ?>>
+                        <span>Posts need an officer's OK before Ready</span>
+                    </label>
+                    <p class="imp-hint" id="impla-needsok-hint">When a team member marks a post Ready, it waits in your Needs you list until an officer says OK or sends it back with a note. Officers' own posts don't wait.</p>
+                </div>
+                <div class="imp-msg imp-msg-error" role="alert" hidden></div>
+                <div class="imp-form-actions">
+                    <button type="submit" class="imp-btn imp-btn-primary"><i class="fas fa-floppy-disk" aria-hidden="true"></i><span>Save settings</span></button>
+                </div>
+            </form>
         </section>
 
         <section class="imp-section" aria-labelledby="impla-handover-title">
@@ -410,6 +417,8 @@ $chConfig = [
                 </div>
             </form>
         </section>
+        </aside>
+        </div>
 
         <?php /* The inline rows the script fills; never shown as they are. */ ?>
         <template id="impla-chedit-tpl">

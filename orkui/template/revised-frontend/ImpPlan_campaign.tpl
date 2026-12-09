@@ -167,7 +167,7 @@ $cpConfig = [
                         <input type="text" class="imp-input" id="impla-unit" value="<?= $cpH($cpUnit) ?>" maxlength="40" autocomplete="off" placeholder="new players">
                     </div>
                 </div>
-                <div class="imp-field">
+                <div class="imp-field impla-f-owner">
                     <label class="imp-label" for="impla-owner">Owner</label>
                     <select class="imp-input" id="impla-owner">
                         <option value="0"<?= $cpOwner === 0 ? ' selected' : '' ?>>Nobody yet</option>
@@ -183,12 +183,12 @@ $cpConfig = [
                         <?php endif; ?>
                     </select>
                 </div>
-                <div class="imp-field impla-f-wide">
+                <div class="imp-field impla-f-tags">
                     <label class="imp-label" for="impla-hashtags">Hashtags <span class="imp-label-opt">(up to 10)</span></label>
                     <input type="text" class="imp-input" id="impla-hashtags" value="<?= $cpH(implode(' ', array_map(static fn (string $t): string => '#' . $t, $cpTags))) ?>" autocomplete="off" placeholder="#SpringRecruitment #Amtgard">
                     <p class="imp-hint">Offered in the caption Insert menu of this campaign's posts.</p>
                 </div>
-                <div class="imp-field impla-f-wide">
+                <div class="imp-field impla-f-color">
                     <span class="imp-label" id="impla-color-label">Color</span>
                     <div class="impla-swatches" id="impla-swatches">
                         <input type="hidden" id="impla-color" data-field="color" value="<?= $cpColor ?>">
@@ -254,21 +254,25 @@ $cpConfig = [
             </div>
         <?php endif; ?>
 
+        <div class="imp-cols impla-campaign-cols">
+        <div class="impla-main">
         <section class="imp-section impla-overview" id="impla-timeline" aria-labelledby="impla-tl-title">
             <div class="imp-section-head">
                 <h2 id="impla-tl-title">The plan</h2>
                 <p class="impla-counts" id="impla-counts"><?= $cpH($cpCountsLine) ?><?php if ((int) ($cpCounts['Open'] ?? 0) > 0) : ?> <span class="imp-muted">(<?= (int) $cpCounts['Open'] ?> still to do)</span><?php endif; ?></p>
+                <?php if ($cpEdit) : ?>
+                    <a class="imp-btn imp-btn-secondary imp-btn-sm" href="<?= $cpH($cpItemBase . '&date=' . $cpAddDate . '&campaign=' . $cpId) ?>" data-imp-guard><i class="fas fa-plus" aria-hidden="true"></i><span>Add an item</span></a>
+                <?php endif; ?>
             </div>
             <div class="impla-tl" role="img" aria-label="<?= $cpH('Items from ' . $cpRange . '; the list below names each one') ?>">
                 <div class="impla-tl-track" id="impla-timeline-track"></div>
                 <div class="impla-tl-ends"><span><?= $cpH($cpDate($cpStart, 'M j')) ?></span><span><?= $cpH($cpDate($cpEnd, 'M j, Y')) ?></span></div>
             </div>
             <ol class="impla-items" id="impla-items-list" aria-label="Items in this campaign"></ol>
-            <?php if ($cpEdit) : ?>
-                <p class="impla-add"><a class="imp-btn imp-btn-secondary" href="<?= $cpH($cpItemBase . '&date=' . $cpAddDate . '&campaign=' . $cpId) ?>" data-imp-guard><i class="fas fa-plus" aria-hidden="true"></i><span>Add an item</span></a></p>
-            <?php endif; ?>
         </section>
+        </div>
 
+        <aside class="imp-rail">
         <div class="impla-pair">
             <section class="imp-section imp-card impla-card" id="impla-mix" aria-labelledby="impla-mix-title">
                 <h2 id="impla-mix-title">Channel mix</h2>
@@ -375,6 +379,8 @@ $cpConfig = [
             <?php endif; ?>
         </section>
         <?php endif; ?>
+        </aside>
+        </div>
 
         <?php if ($cpEdit) : ?>
         <section class="imp-section impla-actions-row" id="impla-copy" aria-label="Copy or delete">

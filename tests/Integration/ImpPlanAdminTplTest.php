@@ -680,4 +680,54 @@ final class ImpPlanAdminTplTest extends TestCase
         $none = $this->impRender('ImpPlan_campaign.tpl', $this->campaignData('member', $this->campaign()));
         $this->assertStringNotContainsString('id="impla-results"', $none, 'refused results show nothing');
     }
+
+    // -----------------------------------------------------------------------
+    // Design pass: main column + rail, Add channel behind a button
+    // -----------------------------------------------------------------------
+
+    public function testTheCampaignPlanSitsBesideItsAnalysis(): void
+    {
+        $results = ['Started' => true, 'Attendance' => 3, 'FirstTimers' => null, 'FirstTimersLastYear' => null, 'Through' => '2027-04-20'];
+        $html = $this->impRender('ImpPlan_campaign.tpl', $this->campaignData('member', $this->campaign(['RetroDue' => true, 'EndDate' => '2020-04-30']), 'edit', $results));
+        $cols = strpos($html, 'imp-cols impla-campaign-cols');
+        $this->assertNotFalse($cols);
+        $this->assertLessThan(strpos($html, '<aside class="imp-rail">'), strpos($html, 'id="impla-timeline"'), 'the plan is the main column');
+        foreach (['id="impla-mix"', 'id="impla-gaps"', 'id="impla-results"', 'id="impla-retro"'] as $id) {
+            $this->assertGreaterThan(strpos($html, '<aside class="imp-rail">'), strpos($html, $id), $id . ' is in the rail');
+            $this->assertLessThan(strpos($html, '</aside>'), strpos($html, $id), $id . ' is in the rail');
+        }
+        $this->assertSame(1, preg_match('#<section[^>]*id="impla-timeline".*?</section>#s', $html, $tl));
+        $this->assertStringContainsString('imp-btn-sm', $tl[0], 'Add an item sits in the section head');
+        $this->assertStringContainsString('impla-f-owner', $html);
+    }
+
+    public function testChannelsSplitIntoMainAndRailAndAddChannelIsBehindAButton(): void
+    {
+        $html = $this->impRender('ImpPlan_channels.tpl', $this->channelsData());
+        $this->assertSame(1, preg_match('#<button[^>]*id="impla-ch-new"[^>]*>#', $html, $b));
+        $this->assertStringContainsString('aria-expanded="false"', $b[0]);
+        $this->assertStringContainsString('aria-controls="impla-chform"', $b[0]);
+        $this->assertSame(1, preg_match('#<form[^>]*id="impla-chform"[^>]*>#', $html, $f));
+        $this->assertStringContainsString(' hidden', $f[0], 'the form is closed while channels exist');
+        $rail = strpos($html, '<aside class="imp-rail">');
+        $this->assertNotFalse($rail);
+        $this->assertLessThan($rail, strpos($html, 'id="impla-series"'), 'Recurring items are in the main column');
+        $this->assertGreaterThan($rail, strpos($html, 'id="impla-settings"'));
+        $this->assertGreaterThan(strpos($html, 'id="impla-settings"'), strpos($html, 'id="impla-handover"'));
+
+        $none = $this->impRender('ImpPlan_channels.tpl', $this->channelsData([]));
+        $this->assertSame(1, preg_match('#<form[^>]*id="impla-chform"[^>]*>#', $none, $nf));
+        $this->assertStringNotContainsString(' hidden', $nf[0], 'the form stays open when there are no channels');
+        $this->assertStringContainsString('aria-expanded="true"', $none);
+    }
+
+    public function testMineListsTheItemsBeforeTheFeedAndRowsHaveNoOpenButton(): void
+    {
+        $html = $this->impRender('ImpPlan_mine.tpl', $this->mineData());
+        $this->assertLessThan(strpos($html, 'id="impla-feed"'), strpos($html, 'Save the date'), 'the items come first');
+        $this->assertGreaterThan(strpos($html, '<aside class="imp-rail">'), strpos($html, 'id="impla-feed"'));
+        $this->assertStringNotContainsString('<span>Open</span>', $html, 'the title is the link');
+        $empty = $this->impRender('ImpPlan_mine.tpl', $this->mineData([]));
+        $this->assertStringContainsString('imp-empty-line', $empty);
+    }
 }
