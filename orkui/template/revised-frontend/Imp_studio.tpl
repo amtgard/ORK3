@@ -72,7 +72,8 @@ if ($impPlan !== null) {
 }
 // With a plan the lead (and the row's one primary) is "Attach all sizes this post
 // needs" when it needs more than one size, else "Attach to plan" (Plan Ruling P21).
-$impPlanLeadAll = $impPlanSizes > 1;
+// Opened from "Replace" it is always "Attach to plan": a replace swaps one image.
+$impPlanLeadAll = $impPlanSizes > 1 && (int) ($impPlan['ReplaceAssetId'] ?? 0) === 0;
 $impConfig = [
     'uir'        => UIR,
     'csrf'       => (string) ($ImpCsrf ?? ''),

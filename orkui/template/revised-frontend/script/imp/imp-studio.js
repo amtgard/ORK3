@@ -61,6 +61,8 @@
     var Shell = window.ImpShell || null;
     // The Planner's attach interface (imp-plan-link.js), only when the page was opened for a plan item.
     var Link = window.ImpPlanLink && typeof window.ImpPlanLink.active === 'function' && window.ImpPlanLink.active() ? window.ImpPlanLink : null;
+    // Set once an attach has carried the handoff's replace id (studioUrlFor then drops &replace=).
+    var replaceAttached = false;
     Api.configure(C);
 
     var NAVY = '#14285a';
@@ -2452,12 +2454,18 @@
     }
 
     // The studio's own URL for a photo, keeping the handoff parameters the
-    // page was opened with (&plan= ties it to a plan item, &size= its size).
+    // page was opened with (&plan= ties it to a plan item, &size= its size,
+    // &replace= the plan image it replaces), so a reload does not turn a
+    // Replace into an add. With a live handoff &replace= is the handoff's own
+    // (checked by the server) and goes once the replace has been attached.
     function studioUrlFor(photoId) {
         var q = new URLSearchParams(window.location.search);
         var keep = '';
-        ['plan', 'size'].forEach(function (k) {
+        ['plan', 'size', 'replace'].forEach(function (k) {
             var v = q.get(k);
+            if (k === 'replace' && Link && Link.ctx) {
+                v = !replaceAttached && Number(Link.ctx.ReplaceAssetId) > 0 ? String(Number(Link.ctx.ReplaceAssetId)) : '';
+            }
             if (v) keep += '&' + k + '=' + encodeURIComponent(v);
         });
         return C.studioUrl + '&photo=' + photoId + (C.eventId ? '&event=' + C.eventId : '') + keep;
@@ -2727,6 +2735,9 @@
         if (els.copyCaption) {
             els.copyCaption.hidden = !credit;
             els.copyCaption.querySelector('span').textContent = 'Copy caption';
+            // On phones it sits in the More list: open it, or the caption
+            // that carries the credit would be offered unseen.
+            if (credit && moreShowing()) setMore(true, false);
         }
         if (els.captionAltCopy) els.captionAltCopy.querySelector('span').textContent = 'Copy';
         syncHashtags();
@@ -2920,6 +2931,10 @@
     function planSizes() {
         return Link ? Link.sizesNeeded().filter(function (k) { return !!Core.SIZES[k]; }) : [];
     }
+    // Opened from "Replace": one image is swapped, so there is no "Attach all".
+    function planReplacing() {
+        return !!(Link && Link.ctx && Number(Link.ctx.ReplaceAssetId) > 0);
+    }
     function attachToPlan(keysOf) {
         if (!Link) return;
         run(function (job) {
@@ -2941,6 +2956,8 @@
                     });
                 }).then(function (reply) {
                     n++;
+                    // The first attach carried the replace id (ImpPlanLink): it is done.
+                    if (planReplacing()) replaceAttached = true;
                     readyOk = !!(reply && reply.ready_ok);
                 });
             }, Promise.resolve()).then(function () {
@@ -2972,7 +2989,7 @@
             });
         }
         if (els.planAttachAll) {
-            els.planAttachAll.hidden = planSizes().length < 2;
+            els.planAttachAll.hidden = planSizes().length < 2 || planReplacing();
             els.planAttachAll.addEventListener('click', function () {
                 attachToPlan(function () { return planSizes(); });
             });
