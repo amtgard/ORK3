@@ -375,6 +375,7 @@ $piSelect = static function (string $key, string $label, string $value, array $o
             <input class="impl-item-title" type="text" id="imp-plan-title" data-field="Title" data-lockable maxlength="160" required
                    placeholder="What is this? e.g. “Park day this Saturday”" value="<?= $piH($piTitle) ?>"<?= $piDis ?>>
 
+            <div class="impl-item-main">
             <?php /* ---- Social post: the mock post ---- */ ?>
             <div class="impl-item-body impl-item-post" data-type-body="social"<?= $piType === 'social' ? '' : ' hidden' ?>>
                 <div class="impl-item-slot" id="imp-plan-images">
@@ -491,16 +492,23 @@ $piSelect = static function (string $key, string $label, string $value, array $o
                             <div class="impl-item-menu" id="imp-plan-insert-menu" role="menu" aria-label="Insert into the caption" hidden></div>
                         </div>
                         <div class="impl-item-brandcap" id="imp-plan-brandcap"></div>
+                        <ul class="impl-item-counters" id="imp-plan-counters" aria-live="polite" hidden></ul>
                     </div>
-                    <ul class="impl-item-counters" id="imp-plan-counters" aria-live="polite" hidden></ul>
                     <ul class="impl-item-warnings" id="imp-plan-warnings" hidden></ul>
                     <p class="impl-item-offer" id="imp-plan-tagoffer" data-offer-for="0" hidden></p>
+                    <?php
+                    // "How we sound" shares the overrides row with the Customize tabs; with no channels it stands alone.
+                    ob_start();
+                    ?>
                     <details class="impl-item-voice" id="imp-plan-voice" hidden>
                         <summary><i class="fas fa-comment-dots" aria-hidden="true"></i><span>How we sound</span></summary>
                         <div class="impl-item-voice-body" id="imp-plan-voice-body"></div>
                     </details>
+                    <?php $piVoiceHtml = (string) ob_get_clean(); ?>
+                    <?php if ($piChoosable === []) { echo $piVoiceHtml; } ?>
                     <?php if ($piChoosable !== []) : ?>
                         <div class="impl-item-overrides" id="imp-plan-overrides">
+                            <?= $piVoiceHtml ?>
                             <?php foreach ($piChoosable as $cid => $c) : ?>
                                 <?php
                                 $piOwn = $piStr($piChosen[$cid]['CaptionOverride'] ?? '');
@@ -678,8 +686,15 @@ $piSelect = static function (string $key, string $label, string $value, array $o
                 <p class="imp-hint">Use the notes below for what needs doing.</p>
             </div>
 
+            <div class="impl-item-field impl-item-notes">
+                <label class="imp-label" for="imp-plan-notes">Notes for the team</label>
+                <textarea class="imp-input" id="imp-plan-notes" data-field="Notes" data-lockable maxlength="2000" rows="3"<?= $piDis ?>><?= $piH($piItem['Notes'] ?? '') ?></textarea>
+            </div>
+            </div><?php /* .impl-item-main */ ?>
+
             <?php /* ---- Meta row ---- */ ?>
             <div class="impl-item-meta">
+                <div class="impl-item-when-row">
                 <div class="impl-item-field impl-item-when-field">
                     <label class="imp-label" for="imp-plan-date">Date</label>
                     <input class="imp-input" type="text" id="imp-plan-date" data-field="Date" data-date-field data-lockable required value="<?= $piH($piDate) ?>"<?= $piDis ?>>
@@ -689,6 +704,7 @@ $piSelect = static function (string $key, string $label, string $value, array $o
                     <input class="imp-input" type="text" id="imp-plan-time" data-field="Time" data-lockable placeholder="Any time" value="<?= $piH($piTime) ?>"<?= $piDis ?>>
                     <label class="imp-check impl-item-anytime"><input type="checkbox" data-field="AnyTime" data-lockable<?= $piHasTime ? '' : ' checked' ?><?= $piDis ?>><span>Any time</span></label>
                     <p class="imp-hint impl-item-zone" id="imp-plan-zone" hidden></p>
+                </div>
                 </div>
 
                 <fieldset class="impl-item-field impl-item-chans">
@@ -758,10 +774,11 @@ $piSelect = static function (string $key, string $label, string $value, array $o
                 <?php endif; ?>
 
                 <label class="impl-item-private impl-item-switch">
-                    <input type="checkbox" role="switch" data-field="Private" data-lockable<?= !empty($piItem['Private']) ? ' checked' : '' ?><?= $piDis ?>>
+                    <input type="checkbox" role="switch" aria-describedby="imp-plan-private-hint" data-field="Private" data-lockable<?= !empty($piItem['Private']) ? ' checked' : '' ?><?= $piDis ?>>
                     <span class="impl-item-switch-track" aria-hidden="true"><span class="impl-item-switch-knob"></span></span>
-                    <span class="impl-item-switch-text"><strong>Private</strong> — only this group's team, the creator and the person on it can see it. Parent groups don't see it in their roll-up.</span>
+                    <span class="impl-item-switch-text"><strong>Private</strong>: only this group's team can see it</span>
                 </label>
+                <p class="imp-hint impl-item-private-hint" id="imp-plan-private-hint">The creator and the person on it can see it too. Parent groups don't see it in their roll-up.</p>
 
                 <?php if (!$piNew) : ?>
                     <div class="impl-item-field impl-item-repeat" id="imp-plan-repeat">
@@ -829,22 +846,15 @@ $piSelect = static function (string $key, string $label, string $value, array $o
                         <?php endif; ?>
                     </div>
                 <?php endif; ?>
-
-                <div class="impl-item-field impl-item-notes">
-                    <label class="imp-label" for="imp-plan-notes">Notes for the team</label>
-                    <textarea class="imp-input" id="imp-plan-notes" data-field="Notes" data-lockable maxlength="2000" rows="3"<?= $piDis ?>><?= $piH($piItem['Notes'] ?? '') ?></textarea>
-                </div>
             </div>
 
-            <div class="impl-item-foot">
-                <button type="button" class="imp-btn imp-btn-primary" data-act="save"<?= $piLocked ? ' hidden' : '' ?>><i class="fas fa-floppy-disk" aria-hidden="true"></i><span><?= $piNew ? 'Add to the plan' : 'Save' ?></span></button>
-                <?php if ($piCanDelete) : ?>
-                    <button type="button" class="imp-btn imp-btn-danger-quiet" data-act="delete" aria-expanded="false" aria-controls="imp-plan-confirm-delete"><i class="fas fa-trash-can" aria-hidden="true"></i><span>Delete</span></button>
-                <?php endif; ?>
-                <?php if (!$piNew) : ?>
-                    <p class="impl-item-stamp">Last changed by <?= $piH($piItem['UpdatedByPersona'] ?? '') ?></p>
-                <?php endif; ?>
-            </div>
+            <?php if (!$piNew) : ?>
+                <details class="impl-item-history" id="imp-plan-history">
+                    <summary><i class="fas fa-clock-rotate-left" aria-hidden="true"></i><span>History</span></summary>
+                    <p class="imp-hint" id="imp-plan-history-state" aria-live="polite">Open to load who changed what.</p>
+                    <ol class="impl-item-history-list" id="imp-plan-history-list"></ol>
+                </details>
+            <?php endif; ?>
             <?php if ($piCanDelete) : ?>
                 <div class="imp-confirm impl-item-confirm" id="imp-plan-confirm-delete" hidden>
                     <p>Delete this item? It's removed from the plan; this can't be undone.</p>
@@ -854,13 +864,15 @@ $piSelect = static function (string $key, string $label, string $value, array $o
                     </div>
                 </div>
             <?php endif; ?>
-            <?php if (!$piNew) : ?>
-                <details class="impl-item-history" id="imp-plan-history">
-                    <summary><i class="fas fa-clock-rotate-left" aria-hidden="true"></i><span>History</span></summary>
-                    <p class="imp-hint" id="imp-plan-history-state" aria-live="polite">Open to load who changed what.</p>
-                    <ol class="impl-item-history-list" id="imp-plan-history-list"></ol>
-                </details>
-            <?php endif; ?>
+            <div class="impl-item-foot">
+                <button type="button" class="imp-btn imp-btn-primary" data-act="save"<?= $piLocked ? ' hidden' : '' ?>><i class="fas fa-floppy-disk" aria-hidden="true"></i><span><?= $piNew ? 'Add to the plan' : 'Save' ?></span></button>
+                <?php if ($piCanDelete) : ?>
+                    <button type="button" class="imp-btn imp-btn-danger-quiet" data-act="delete" aria-expanded="false" aria-controls="imp-plan-confirm-delete"><i class="fas fa-trash-can" aria-hidden="true"></i><span>Delete</span></button>
+                <?php endif; ?>
+                <?php if (!$piNew) : ?>
+                    <p class="impl-item-stamp">Last changed by <?= $piH($piItem['UpdatedByPersona'] ?? '') ?></p>
+                <?php endif; ?>
+            </div>
         </article>
 <?php endif; ?>
     </div>

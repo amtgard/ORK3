@@ -535,4 +535,74 @@ final class ImpPlanItemTplTest extends TestCase
         $this->assertStringNotContainsString('</script><b>X', $ask);
         $this->assertStringStartsWith('</script><b>X', $this->config($ask)['planner']['item']['AskShareNote']);
     }
+
+    // -----------------------------------------------------------------------
+    // Card layout (design pass): main + rail, the sticky foot, the caption tools
+    // -----------------------------------------------------------------------
+
+    public function testTheTypeBodiesAndNotesAreOneMainColumnBesideTheMetaRail(): void
+    {
+        $html = $this->impRender('ImpPlan_item.tpl', $this->itemData('member', $this->item()));
+        $mainAt = strpos($html, 'class="impl-item-main"');
+        $metaAt = strpos($html, 'class="impl-item-meta"');
+        $this->assertNotFalse($mainAt);
+        $this->assertLessThan($metaAt, $mainAt);
+        $main = substr($html, $mainAt, $metaAt - $mainAt);
+        foreach (['social', 'print', 'press', 'listing', 'in_person', 'newsletter', 'other'] as $type) {
+            $this->assertStringContainsString('data-type-body="' . $type . '"', $main, "the {$type} body is in the main column");
+        }
+        $this->assertStringContainsString('id="imp-plan-notes"', $main, 'notes follow the post, in the main column');
+        $meta = substr($html, $metaAt);
+        $this->assertLessThan(strpos($meta, 'class="impl-item-foot"'), strpos($meta, 'id="imp-plan-date"'));
+        $this->assertStringNotContainsString('id="imp-plan-notes"', substr($meta, 0, strpos($meta, 'class="impl-item-foot"')));
+    }
+
+    public function testTheFootIsTheCardsLastChildAndTheDeleteConfirmSitsAboveIt(): void
+    {
+        $html = $this->impRender('ImpPlan_item.tpl', $this->itemData('member', $this->item()));
+        $foot = strpos($html, 'class="impl-item-foot"');
+        $this->assertGreaterThan(strpos($html, 'id="imp-plan-confirm-delete"'), $foot);
+        $this->assertGreaterThan(strpos($html, 'id="imp-plan-history"'), $foot);
+        $this->assertSame(1, preg_match('#class="impl-item-foot".*?</article>#s', $html, $m));
+        $this->assertStringNotContainsString('id="imp-plan-confirm-delete"', $m[0]);
+        $this->assertStringContainsString('data-act="delete"', $m[0], 'Delete stays in the foot, under the confirm it raises');
+    }
+
+    public function testTheCounterListLivesInTheCaptionToolsAndHowWeSoundJoinsTheOverridesRow(): void
+    {
+        $html = $this->impRender('ImpPlan_item.tpl', $this->itemData('member', $this->item()));
+        $this->assertStringContainsString('id="imp-plan-counters"', $this->classBlock($html, 'impl-item-captools'));
+        $this->assertStringContainsString('id="imp-plan-voice"', $this->inside($html, 'imp-plan-overrides'));
+
+        $none = $this->impRender('ImpPlan_item.tpl', $this->itemData('member', $this->item(['Channels' => []]), ['Channels' => []]));
+        $this->assertStringNotContainsString('id="imp-plan-overrides"', $none);
+        $this->assertStringContainsString('id="imp-plan-voice"', $none, 'with no channels the voice strip stands alone');
+        $this->assertSame(1, substr_count($none, 'id="imp-plan-voice"'));
+    }
+
+    public function testPrivateHasAShortSwitchLineAndItsDetailInAHint(): void
+    {
+        $html = $this->impRender('ImpPlan_item.tpl', $this->itemData('member', $this->item()));
+        $this->assertStringContainsString('<strong>Private</strong>: only this group\'s team can see it', $html);
+        $this->assertMatchesRegularExpression('#<p class="imp-hint[^"]*" id="imp-plan-private-hint">[^<]*creator[^<]*</p>#', $html);
+        $this->assertStringContainsString('aria-describedby="imp-plan-private-hint"', $html);
+    }
+
+    /** The markup of the first element whose class attribute contains $class, through its closing tag (same-tag nesting counted). */
+    private function classBlock(string $html, string $class): string
+    {
+        $this->assertSame(1, preg_match('#<(div|ul|section)[^>]*class="[^"]*\b' . preg_quote($class, '#') . '\b[^"]*"#', $html, $m, PREG_OFFSET_CAPTURE), "{$class} is rendered");
+        $tag = $m[1][0];
+        $start = $m[0][1];
+        $depth = 0;
+        $pos = $start;
+        while (preg_match('#<(/?)' . $tag . '\b#', $html, $t, PREG_OFFSET_CAPTURE, $pos)) {
+            $depth += $t[1][0] === '/' ? -1 : 1;
+            $pos = $t[0][1] + 1;
+            if ($depth === 0) {
+                return substr($html, $start, $pos - $start);
+            }
+        }
+        return substr($html, $start);
+    }
 }

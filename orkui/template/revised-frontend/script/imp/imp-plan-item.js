@@ -1130,7 +1130,7 @@
     // Status control (icon + word + color; never color alone)
     // -------------------------------------------------------------------
 
-    var statusPill = $('imp-plan-status'), statusNext = $('imp-plan-status-next');
+    var statusPill = $('imp-plan-status'), statusNext = $('imp-plan-status-next'), statusNextLabel = null;
     function paintStatus(key) {
         var s = Plan.STATUS[key] || { label: key, icon: 'fas fa-circle' };
         if (statusPill) {
@@ -1142,12 +1142,19 @@
         if (!statusNext) return;
         statusNext.textContent = '';
         var next = isNew ? [] : Plan.nextStatuses(item.Type, key);
+        // State (the pill) and actions (the buttons) read apart: the buttons are plain small secondary
+        // buttons under a "Move to" label, not tinted like the status they lead to.
+        if (!statusNextLabel) {
+            statusNextLabel = el('span', 'impl-item-next-label', 'Move to');
+            statusNext.parentNode.insertBefore(statusNextLabel, statusNext);
+        }
         next.forEach(function (n) {
-            var b = btn('imp-btn imp-btn-secondary impl-item-next impl-status-' + n.key, n.icon, n.key === 'posted' && item.Type === 'social' ? 'Mark posted' : n.label);
+            var b = btn('imp-btn imp-btn-secondary imp-btn-sm impl-item-next', n.icon, n.key === 'posted' && item.Type === 'social' ? 'Mark posted' : n.label);
             b.setAttribute('data-to', n.key);
             statusNext.appendChild(b);
         });
         statusNext.hidden = !next.length;
+        statusNextLabel.hidden = !next.length;
     }
     if (statusNext) {
         statusNext.addEventListener('click', function (e) {
@@ -1570,7 +1577,7 @@
 
             var asset = Core.kitImage(item.Assets, r.defaultSize);
             var acts = el('div', 'impl-kit-actions');
-            var copyBtn = btn('imp-btn imp-btn-primary impl-kit-btn', 'fas fa-copy', 'Copy caption');
+            var copyBtn = btn('imp-btn imp-btn-secondary impl-kit-btn', 'fas fa-copy', 'Copy caption');
             copyBtn.disabled = r.caption.trim() === '';
             copyBtn.addEventListener('click', function () { copied(copyBtn, r.caption, 'Caption copied'); });
             acts.appendChild(copyBtn);
