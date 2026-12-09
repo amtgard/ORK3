@@ -37,6 +37,22 @@ trait ImpSuiteHooks
     }
 
     /**
+     * A library photo's credit was corrected (ImpPhoto::correctCredit, after
+     * the write); tell every shipped provider that has suitePhotoCredit
+     * through ask(). Never throws: a correction is never blocked by a module.
+     */
+    public function photoCreditChanged(int $photoId): void
+    {
+        foreach (self::shippedKeys() as $key) {
+            try {
+                $this->ask($key, 'suitePhotoCredit', [$photoId], null);
+            } catch (Throwable $e) {
+                error_log('ImpSuite::photoCreditChanged: ' . $key . ': ' . $e->getMessage());
+            }
+        }
+    }
+
+    /**
      * How many module rows a park would carry into $newKingdomId: the sum of
      * every shipped provider's suiteParkRows(). Not through ask(): a throw
      * propagates, and the caller (ImpAccess::onParkTransferred) decides.

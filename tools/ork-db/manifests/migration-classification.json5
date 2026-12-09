@@ -136,6 +136,7 @@
     "2026-12-08b-imp-brand.sql": { "class": "S", "render": "full", "notes": "IMP Brand Guidelines: ork_imp_brand, ork_imp_brand_mark, ork_imp_brand_mark_file, ork_imp_brand_log; CREATE TABLE IF NOT EXISTS, DDL only, idempotent" },
     "2026-12-08c-imp-print.sql": { "class": "S", "render": "full", "notes": "IMP Print Studio: ork_imp_design, ork_imp_design_photo; CREATE TABLE IF NOT EXISTS, DDL only, idempotent" },
     "2026-12-08d-imp-press.sql": { "class": "S", "render": "full", "notes": "IMP Press Kit: ork_imp_press_kit, ork_imp_press_item, ork_imp_press_version, ork_imp_press_version_photo, ork_imp_press_hide, ork_imp_press_download, ork_imp_photo_press; CREATE TABLE IF NOT EXISTS, DDL only, idempotent" },
-    "2026-12-08e-imp-planner.sql": { "class": "S", "render": "full", "notes": "IMP Marketing Planner: ork_imp_plan_setting, _channel, _campaign, _campaign_event, _item, _item_channel, _asset, _asset_photo, _item_kit, _log, _notice, _series, _series_occurrence, _dismissal, _feed; CREATE TABLE IF NOT EXISTS, DDL only, idempotent" }
+    "2026-12-08e-imp-planner.sql": { "class": "S", "render": "full", "notes": "IMP Marketing Planner: ork_imp_plan_setting, _channel, _campaign, _campaign_event, _item, _item_channel, _asset, _asset_photo, _item_kit, _log, _notice, _series, _series_occurrence, _dismissal, _feed; CREATE TABLE IF NOT EXISTS, DDL only, idempotent" },
+    "2026-12-08f-imp-plan-credit-line.sql": { "class": "S", "render": "full", "notes": "IMP Marketing Planner: ork_imp_plan_asset.credit_line VARCHAR(500) -> TEXT NOT NULL DEFAULT '' so no required photo credit is cut; ALTER ... MODIFY, DDL only, idempotent" }
   }
 }

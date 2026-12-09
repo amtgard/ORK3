@@ -26,6 +26,12 @@ require_once __DIR__ . '/imp_plan_base.php';
  * (reconcile, on every Planner page). Both drop unposted items back to Draft
  * and tell each person who marked a channel posted, once per channel.
  *
+ * A credit correction in the library (ImpPhoto::correctCredit, through
+ * ImpSuite::photoCreditChanged) reaches onPhotoCredit: the stored credit
+ * lines are rewritten, unposted captions swap the old line for the new one,
+ * and items in the ready family drop back to Draft. Credit lines are never
+ * cut; an attachment names at most MAX_PHOTOS photos, the design's included.
+ *
  * An image made elsewhere (Origin 'upload', spec PL-S11) carries no library
  * photos and needs both attestations ("No one in this image is under 18",
  * "Everyone recognizable agreed to be shown"); who ticked them is stored.
@@ -55,6 +61,7 @@ class ImpPlanAsset
     public const E_OTHER = 'An item can hold 5 PDFs and designs.';
     public const E_ATTEST = 'Tick both boxes to attach this image.';
     public const E_UPLOAD_PHOTOS = "An image made elsewhere can't name library photos.";
+    public const E_TOO_MANY = 'This design uses more than 12 library photos, and an attachment can use at most 12. Take some photos out of the design, save it, and attach it again.';
 
     /** The takedown bell copy (§4.6), exact. */
     public const TAKEDOWN_COPY = 'A photo you posted on {channel} on {date} was taken down. Please remove that post.';
@@ -64,7 +71,6 @@ class ImpPlanAsset
 
     private const LABEL_MAX = 160;
     private const ALT_MAX = 1000;
-    private const CREDIT_MAX = 500;
     private const USES_MAX = 200;
     private const LINK_MAX = 255;
 
@@ -130,6 +136,9 @@ class ImpPlanAsset
                 return $this->fail(self::E_DESIGN);
             }
             $photoIds = self::union($photoIds, $design['PhotoIds']);
+            if (count($photoIds) > self::MAX_PHOTOS) {
+                return $this->fail(self::E_TOO_MANY);
+            }
         }
         $replaceId = max(0, (int) ($meta['ReplaceAssetId'] ?? 0));
         if ($replaceId > 0 && $this->assetOf($replaceId, $itemId) === null) {
@@ -346,6 +355,9 @@ class ImpPlanAsset
             return $this->fail(self::E_DESIGN);
         }
         $ids = self::union($client, $design['PhotoIds']);
+        if (count($ids) > self::MAX_PHOTOS) {
+            return $this->fail(self::E_TOO_MANY);
+        }
         if (!$this->placeable($ids, $k, $p)) {
             return $this->fail(self::E_PHOTO);
         }
@@ -692,6 +704,165 @@ class ImpPlanAsset
     }
 
     /**
+     * A library photo's credit was corrected (called through
+     * ImpSuite::photoCreditChanged after ImpPhoto::correctCredit writes it; no
+     * access check). Every attachment made from the photo has its credit line
+     * rewritten from the photos' own rows (creditLine). Then, one transaction
+     * per item that is not Posted / Done:
+     * - a social item's caption, and each channel caption not yet posted, has
+     *   each line no attachment of the item carries any more swapped for the
+     *   new lines (any new line still missing is appended);
+     * - an item in Ready, Scheduled or Waiting for OK drops to Draft, since
+     *   its image may show the old credit;
+     * - when anything changed, the version is bumped and credit_corrected is
+     *   logged (from / to when the status dropped).
+     * A Posted / Done item keeps its caption and status; only its attachment
+     * rows take the new credit line. → Assets, Items, Reset.
+     */
+    public function onPhotoCredit(int $photoId): array
+    {
+        $none = ['Assets' => 0, 'Items' => 0, 'Reset' => 0];
+        if ($photoId <= 0) {
+            return $this->ok($none);
+        }
+        $px = DB_PREFIX;
+        $itemIds = array_map(
+            static fn (array $r): int => (int) $r['imp_plan_item_id'],
+            $this->rows(
+                "SELECT DISTINCT a.imp_plan_item_id
+                   FROM {$px}imp_plan_asset_photo ap
+                   JOIN {$px}imp_plan_asset a ON a.imp_plan_asset_id = ap.imp_plan_asset_id
+                  WHERE ap.imp_photo_id = :photo
+                  ORDER BY a.imp_plan_item_id",
+                ['photo' => $photoId]
+            )
+        );
+        $out = $none;
+        foreach ($itemIds as $itemId) {
+            $this->db->BeginTrans();
+            try {
+                $r = $this->recreditItem($itemId, $photoId);
+                if ($r === null || !$this->db->CommitTrans()) {
+                    $this->db->RollbackTrans();
+                    error_log('ImpPlanAsset::onPhotoCredit: item ' . $itemId . ' not updated for photo ' . $photoId);
+                    continue;
+                }
+            } catch (Throwable $e) {
+                $this->db->RollbackTrans();
+                error_log('ImpPlanAsset::onPhotoCredit: item ' . $itemId . ': ' . $e->getMessage());
+                continue;
+            }
+            $out['Assets'] += $r[0];
+            $out['Items'] += $r[1] ? 1 : 0;
+            $out['Reset'] += $r[2] ? 1 : 0;
+        }
+        return $this->ok($out);
+    }
+
+    /**
+     * onPhotoCredit for one item, inside the caller's transaction. Null when a
+     * write failed (the caller rolls back). → [assets rewritten, item
+     * changed, item reset].
+     *
+     * @return array{0:int, 1:bool, 2:bool}|null
+     */
+    private function recreditItem(int $itemId, int $photoId): ?array
+    {
+        $px = DB_PREFIX;
+        $item = $this->row("SELECT * FROM {$px}imp_plan_item WHERE imp_plan_item_id = :id FOR UPDATE", ['id' => $itemId]);
+        if ($item === null) {
+            return [0, false, false];
+        }
+        $assets = $this->rows(
+            "SELECT imp_plan_asset_id, credit_line FROM {$px}imp_plan_asset WHERE imp_plan_item_id = :id ORDER BY imp_plan_asset_id",
+            ['id' => $itemId]
+        );
+        $oldLines = [];
+        $newLines = [];
+        $carried = [];
+        $rewritten = 0;
+        foreach ($assets as $a) {
+            $assetId = (int) $a['imp_plan_asset_id'];
+            $old = (string) $a['credit_line'];
+            $ids = array_map('intval', array_column($this->rows(
+                "SELECT imp_photo_id FROM {$px}imp_plan_asset_photo WHERE imp_plan_asset_id = :id ORDER BY imp_photo_id",
+                ['id' => $assetId]
+            ), 'imp_photo_id'));
+            $new = in_array($photoId, $ids, true) ? $this->creditLine($ids) : $old;
+            foreach (self::lines($new) as $line) {
+                $carried[$line] = true;
+            }
+            if ($new === $old) {
+                continue;
+            }
+            if (!$this->exec(
+                "UPDATE {$px}imp_plan_asset SET credit_line = :credit WHERE imp_plan_asset_id = :id",
+                ['credit' => $new, 'id' => $assetId]
+            )) {
+                return null;
+            }
+            $rewritten++;
+            $oldLines = array_merge($oldLines, self::lines($old));
+            $newLines = array_merge($newLines, self::lines($new));
+        }
+        $status = (string) $item['status'];
+        if (in_array($status, ImpPlanItem::LOCKED, true)) {
+            return [$rewritten, false, false];
+        }
+        // Lines no attachment of this item carries any more; the new lines to put in their place.
+        $removed = array_values(array_unique(array_filter($oldLines, static fn (string $l): bool => !isset($carried[$l]))));
+        $added = array_values(array_unique($newLines));
+
+        $changed = false;
+        if ((string) $item['type'] === 'social' && ($removed !== [] || $added !== [])) {
+            $caption = self::swapLines((string) $item['caption'], $removed, $added);
+            if ($caption !== (string) $item['caption']) {
+                $changed = true;
+                if (!$this->exec(
+                    "UPDATE {$px}imp_plan_item SET caption = :c WHERE imp_plan_item_id = :id",
+                    ['c' => $caption, 'id' => $itemId]
+                )) {
+                    return null;
+                }
+            }
+            foreach ($this->rows(
+                "SELECT imp_plan_channel_id, caption_override FROM {$px}imp_plan_item_channel
+                  WHERE imp_plan_item_id = :id AND caption_override <> '' AND state <> 'posted'",
+                ['id' => $itemId]
+            ) as $r) {
+                $next = self::swapLines((string) $r['caption_override'], $removed, $added);
+                if ($next === (string) $r['caption_override']) {
+                    continue;
+                }
+                $changed = true;
+                if (!$this->exec(
+                    "UPDATE {$px}imp_plan_item_channel SET caption_override = :c
+                      WHERE imp_plan_item_id = :id AND imp_plan_channel_id = :ch",
+                    ['c' => $next, 'id' => $itemId, 'ch' => (int) $r['imp_plan_channel_id']]
+                )) {
+                    return null;
+                }
+            }
+        }
+        $reset = in_array($status, self::RESET_FROM, true);
+        if (!$changed && !$reset) {
+            return [$rewritten, false, false];
+        }
+        if (!$this->exec(
+            "UPDATE {$px}imp_plan_item
+                SET status = :st, version = version + 1, updated_by = :u_by, updated_at = :u_at
+              WHERE imp_plan_item_id = :id",
+            ['st' => $reset ? 'draft' : $status, 'u_by' => $this->actor, 'u_at' => gmdate('Y-m-d H:i:s'), 'id' => $itemId]
+        )) {
+            return null;
+        }
+        $this->planLog('item', $itemId, 'credit_corrected', [
+            'title' => (string) $item['title'], 'photo_id' => $photoId,
+        ] + ($reset ? ['from' => $status, 'to' => 'draft'] : []), (int) $item['kingdom_id'], (int) $item['park_id']);
+        return [$rewritten, true, $reset];
+    }
+
+    /**
      * The lazy pass for one scope (every Planner page; need view): assets of
      * a removed photo lose their files and are flagged gone, items with a
      * blocked asset in Ready, Scheduled or Waiting for OK drop to Draft, and
@@ -848,7 +1019,9 @@ class ImpPlanAsset
 
     /**
      * Rule 4: "Photo: {credit}" for each credit-required photo, distinct lines
-     * joined with "\n", from the photos' own rows.
+     * joined with "\n", from the photos' own rows. Never cut: a required
+     * credit always reaches the stored line (the column is TEXT; the photo
+     * count is capped at MAX_PHOTOS before this runs).
      */
     private function creditLine(array $photoIds): string
     {
@@ -866,7 +1039,7 @@ class ImpPlanAsset
                 $lines['Photo: ' . $credit] = true;
             }
         }
-        return mb_substr(implode("\n", array_keys($lines)), 0, self::CREDIT_MAX);
+        return implode("\n", array_keys($lines));
     }
 
     /**
@@ -931,6 +1104,41 @@ class ImpPlanAsset
             $text = rtrim($text) === '' ? $line : rtrim($text) . "\n" . $line;
         }
         return $text;
+    }
+
+    /**
+     * $text with every line that reads (trimmed) as one of $removed taken out;
+     * the $added lines it doesn't already contain go where the first removed
+     * line was, else on their own lines at the end (withLines).
+     */
+    private static function swapLines(string $text, array $removed, array $added): string
+    {
+        if ($removed !== []) {
+            $out = [];
+            $put = false;
+            foreach (explode("\n", $text) as $line) {
+                if (!in_array(trim($line), $removed, true)) {
+                    $out[] = $line;
+                    continue;
+                }
+                if (!$put) {
+                    foreach ($added as $new) {
+                        if ($new !== '' && !str_contains($text, $new)) {
+                            $out[] = $new;
+                        }
+                    }
+                    $put = true;
+                }
+            }
+            $text = implode("\n", $out);
+        }
+        return self::withLines($text, $added);
+    }
+
+    /** @return list<string> the non-empty trimmed lines of a stored credit line */
+    private static function lines(string $credit): array
+    {
+        return array_values(array_filter(array_map('trim', explode("\n", $credit)), static fn (string $l): bool => $l !== ''));
     }
 
     /** Rule 1 for a new $kind asset on the item, not counting $exceptId; null when it fits. */

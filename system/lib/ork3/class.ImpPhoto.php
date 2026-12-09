@@ -634,7 +634,30 @@ class ImpPhoto
             ['photographer_credit' => $old],
             ['photographer_credit' => $credit, 'reason' => $reason]
         );
+        $this->pushCredit($photoId);
         return $this->ok(['PhotoId' => $photoId, 'Credit' => $credit]);
+    }
+
+    /**
+     * After a credit correction is written, tell every shipped Marketing
+     * module (ImpSuite::photoCreditChanged) so the Planner rewrites the credit
+     * lines made from this photo. A module failure is logged and never undoes
+     * the correction.
+     */
+    private function pushCredit(int $photoId): void
+    {
+        try {
+            $suite = Ork3::$Lib->impsuite;
+            $prev = $suite->actor();
+            $suite->setActor($this->actor);
+            try {
+                $suite->photoCreditChanged($photoId);
+            } finally {
+                $suite->setActor($prev);
+            }
+        } catch (\Throwable $e) {
+            error_log('ImpPhoto: photoCreditChanged(' . $photoId . ') failed: ' . $e->getMessage());
+        }
     }
 
     // -----------------------------------------------------------------------

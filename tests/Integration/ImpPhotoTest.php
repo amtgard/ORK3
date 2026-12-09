@@ -433,12 +433,17 @@ final class ImpPhotoTest extends TestCase
 
     public function test_tag_failure_on_create_rolls_back(): void
     {
+        // Only the library's own month folders, and only what this call adds:
+        // other modules' folders (brand/, plan/, press/) and files left by
+        // earlier tests are not this test's business.
+        $before = glob(DIR_IMP . '[0-9]*/*') ?: [];
         $this->withFailingTags(function (): void {
             $r = $this->create($this->yOfficer, $this->k, $this->y);
             $this->assertSame(1, $r['Status']);
         });
         $this->assertSame(0, $this->photoCount());
-        $this->assertSame([], glob(DIR_IMP . '*/*') ?: [], 'the processed files were deleted');
+        $after = glob(DIR_IMP . '[0-9]*/*') ?: [];
+        $this->assertSame([], array_values(array_diff($after, $before)), 'the processed files were deleted');
     }
 
     public function test_tag_failure_on_update_keeps_and_audits_other_changes(): void

@@ -446,6 +446,14 @@ class ImpPlan
         $asset->onPhotoStatus($photoId, $status);
     }
 
+    /** A library photo's credit was corrected: rewrite the credit of the attachments made from it (ImpPlanAsset::onPhotoCredit). */
+    public function suitePhotoCredit(int $photoId): void
+    {
+        $asset = new ImpPlanAsset();
+        $asset->setActor($this->actor);
+        $asset->onPhotoCredit($photoId);
+    }
+
     /** How many Planner rows of the park would take $newKingdomId. */
     public function suiteParkRows(int $parkId, int $newKingdomId): int
     {

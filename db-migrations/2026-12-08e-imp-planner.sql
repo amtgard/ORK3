@@ -174,7 +174,7 @@ CREATE TABLE IF NOT EXISTS ork_imp_plan_asset (
   height            INT NOT NULL DEFAULT 0,
   bytes             INT NOT NULL DEFAULT 0,
   alt_text          VARCHAR(1000) NOT NULL DEFAULT '',
-  credit_line       VARCHAR(500) NOT NULL DEFAULT '', -- "Photo: {credit}", one per line; server-written
+  credit_line       TEXT NOT NULL DEFAULT '',         -- "Photo: {credit}", one per line; server-written, never cut
   ref_id            INT NOT NULL DEFAULT 0,           -- kind=design: the Print Studio design id
   ref_label         VARCHAR(160) NOT NULL DEFAULT '',
   attested_by       INT NOT NULL DEFAULT 0,           -- origin=upload: who ticked the two boxes
