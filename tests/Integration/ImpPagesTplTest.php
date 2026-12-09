@@ -157,12 +157,39 @@ final class ImpPagesTplTest extends TestCase
         $this->assertStringNotContainsString('id="imp-myreports-btn"', $html);
         // The header action is a primary Upload link to this scope's upload page.
         $this->assertMatchesRegularExpression(
-            '#<a class="imp-btn imp-btn-primary[^"]*"[^>]*href="[^"]*Imp/upload/p' . $this->Y . '"[^>]*>.*?Upload</a>#s',
+            '#<a class="imp-btn imp-btn-primary[^"]*"[^>]*href="[^"]*Imp/upload/p' . $this->Y . '"[^>]*>.*?<span class="imp-header-btn-label">Upload</span></a>#s',
             $html
         );
         // The My reports section stays on the page.
         $this->assertStringContainsString('id="imp-myreports"', $html);
         $this->assertStringNotContainsString(' title=', $html);
+    }
+
+    public function testLibraryHasOneFilterPanelAndOneToolbarRow(): void
+    {
+        $html = $this->impRender('Imp_index.tpl', $this->pageData('library', 'browse', 'member'));
+        $aside = substr($html, (int) strpos($html, 'id="imp-filters"'));
+        $aside = substr($aside, 0, (int) strpos($aside, '</aside>'));
+        $this->assertSame(1, substr_count($aside, 'class="rp-filter-card"'));
+        $this->assertSame(4, substr_count($aside, 'class="imp-filter-group"'));
+        foreach (['id="imp-filter-tags"', 'id="imp-filter-mine"', 'id="imp-filter-press"', 'name="imp-credit"', 'name="imp-level"'] as $keep) {
+            $this->assertStringContainsString($keep, $aside);
+        }
+        // The search box and the result count share one bar.
+        $this->assertMatchesRegularExpression('#<div class="imp-lib-bar">\s*<div class="imp-search">.*?id="imp-clear".*?</div>\s*</div>#s', $html);
+    }
+
+    public function testUploadFormHasTwoColumnsInDomOrder(): void
+    {
+        $html = $this->impRender('Imp_upload.tpl', $this->pageData('library', 'upload', 'member'));
+        $this->assertSame(2, substr_count($html, 'class="imp-upload-col"'));
+        $order = ['id="imp-up-photo-h"', 'id="imp-up-details-h"', 'class="imp-upload-col"', 'id="imp-up-who-h"', 'id="imp-up-release-h"', 'id="imp-up-attest-h"', 'id="imp-submit-error"', 'class="imp-submit-bar"'];
+        $at = 0;
+        foreach ($order as $needle) {
+            $pos = strpos($html, $needle, $at);
+            $this->assertNotFalse($pos, $needle);
+            $at = $pos;
+        }
     }
 
     public function testLibraryOpensMyReportsWithTheReportsParameter(): void

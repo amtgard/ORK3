@@ -12,7 +12,7 @@
 // (imp-library.js opens #imp-myreports in place; &reports=1 opens it on load).
 $impHeaderActions = '<a class="imp-btn imp-btn-primary imp-header-btn" href="'
     . htmlspecialchars(UIR . 'Imp/upload/' . $ImpScope['token'], ENT_QUOTES, 'UTF-8')
-    . '"><i class="fas fa-upload" aria-hidden="true"></i>Upload</a>';
+    . '"><i class="fas fa-upload" aria-hidden="true"></i><span class="imp-header-btn-label">Upload</span></a>';
 include __DIR__ . '/Imp_header.tpl';
 
 $impJs = static fn (string $rel): string => HTTP_TEMPLATE . 'revised-frontend/script/' . $rel
@@ -42,61 +42,60 @@ $impConfig = [
         </button>
         <aside class="rp-sidebar imp-filters" id="imp-filters" aria-label="Filters">
             <div class="rp-filter-card">
-                <div class="rp-filter-card-header"><i class="fas fa-tags" aria-hidden="true"></i>Tags</div>
+                <div class="rp-filter-card-header"><i class="fas fa-filter" aria-hidden="true"></i>Filters</div>
                 <div class="rp-filter-card-body">
-                    <label class="rp-sr-only" for="imp-filter-tags">Filter by tag</label>
-                    <input type="text" id="imp-filter-tags" placeholder="Type a tag&hellip;">
-                    <p class="imp-hint">Photos must have every tag you pick.</p>
-                </div>
-            </div>
-            <div class="rp-filter-card">
-                <div class="rp-filter-card-header"><i class="fas fa-at" aria-hidden="true"></i>Credit</div>
-                <div class="rp-filter-card-body">
-                    <fieldset class="imp-segment">
-                        <legend class="rp-sr-only">Credit</legend>
-                        <label class="imp-seg"><input type="radio" name="imp-credit" value="" checked><span>Any</span></label>
-                        <label class="imp-seg"><input type="radio" name="imp-credit" value="required"><span>Credit required</span></label>
-                        <label class="imp-seg"><input type="radio" name="imp-credit" value="optional"><span>Credit optional</span></label>
-                    </fieldset>
-                </div>
-            </div>
-            <div class="rp-filter-card">
-                <div class="rp-filter-card-header"><i class="fas fa-sitemap" aria-hidden="true"></i>Uploaded by</div>
-                <div class="rp-filter-card-body">
-                    <fieldset class="imp-segment">
-                        <legend class="rp-sr-only">Owner level</legend>
-                        <label class="imp-seg"><input type="radio" name="imp-level" value="" checked><span>Any group</span></label>
-                        <label class="imp-seg"><input type="radio" name="imp-level" value="amtgard"><span>Amtgard</span></label>
-                        <label class="imp-seg"><input type="radio" name="imp-level" value="kingdom"><span>Kingdoms</span></label>
-                        <label class="imp-seg"><input type="radio" name="imp-level" value="park"><span>Parks</span></label>
-                    </fieldset>
-                    <label class="imp-check imp-check-mine">
-                        <input type="checkbox" id="imp-filter-mine">
-                        <span>Only photos I uploaded</span>
-                    </label>
-                </div>
-            </div>
-            <div class="rp-filter-card">
-                <div class="rp-filter-card-header"><i class="fas fa-newspaper" aria-hidden="true"></i>Press</div>
-                <div class="rp-filter-card-body">
-                    <label class="imp-check imp-check-mine">
-                        <input type="checkbox" id="imp-filter-press">
-                        <span>Press use allowed</span>
-                    </label>
-                    <p class="imp-hint">The uploader agreed that news media may use the photo.</p>
+                    <div class="imp-filter-group">
+                        <div class="imp-label" aria-hidden="true">Tags</div>
+                        <label class="rp-sr-only" for="imp-filter-tags">Filter by tag</label>
+                        <input type="text" id="imp-filter-tags" placeholder="Type a tag&hellip;">
+                        <p class="imp-hint">Photos must have every tag you pick.</p>
+                    </div>
+                    <div class="imp-filter-group">
+                        <div class="imp-label" aria-hidden="true">Credit</div>
+                        <fieldset class="imp-segment imp-segment-3">
+                            <legend class="rp-sr-only">Credit</legend>
+                            <label class="imp-seg"><input type="radio" name="imp-credit" value="" checked><span>Any</span></label>
+                            <label class="imp-seg"><input type="radio" name="imp-credit" value="required"><span>Required</span></label>
+                            <label class="imp-seg"><input type="radio" name="imp-credit" value="optional"><span>Optional</span></label>
+                        </fieldset>
+                    </div>
+                    <div class="imp-filter-group">
+                        <div class="imp-label" aria-hidden="true">Uploaded by</div>
+                        <fieldset class="imp-segment imp-segment-2">
+                            <legend class="rp-sr-only">Owner level</legend>
+                            <label class="imp-seg"><input type="radio" name="imp-level" value="" checked><span>Any group</span></label>
+                            <label class="imp-seg"><input type="radio" name="imp-level" value="amtgard"><span>Amtgard</span></label>
+                            <label class="imp-seg"><input type="radio" name="imp-level" value="kingdom"><span>Kingdoms</span></label>
+                            <label class="imp-seg"><input type="radio" name="imp-level" value="park"><span>Parks</span></label>
+                        </fieldset>
+                        <label class="imp-check imp-check-mine">
+                            <input type="checkbox" id="imp-filter-mine">
+                            <span>Only photos I uploaded</span>
+                        </label>
+                    </div>
+                    <div class="imp-filter-group">
+                        <div class="imp-label" aria-hidden="true">Press</div>
+                        <label class="imp-check imp-check-mine">
+                            <input type="checkbox" id="imp-filter-press">
+                            <span>Press use allowed</span>
+                        </label>
+                        <p class="imp-hint">The uploader agreed that news media may use the photo.</p>
+                    </div>
                 </div>
             </div>
         </aside>
 
         <section class="rp-table-area" aria-label="Photos">
-            <div class="imp-search">
-                <i class="fas fa-search" aria-hidden="true"></i>
-                <label class="rp-sr-only" for="imp-q">Search photos</label>
-                <input type="search" class="imp-input" id="imp-q" placeholder="Search titles, tags, descriptions and credits" autocomplete="off">
-            </div>
-            <div class="imp-results-bar">
-                <span class="imp-count" id="imp-count" aria-live="polite"></span>
-                <button type="button" class="imp-btn imp-btn-link" id="imp-clear" hidden>Clear filters</button>
+            <div class="imp-lib-bar">
+                <div class="imp-search">
+                    <i class="fas fa-search" aria-hidden="true"></i>
+                    <label class="rp-sr-only" for="imp-q">Search photos</label>
+                    <input type="search" class="imp-input" id="imp-q" placeholder="Search titles, tags, descriptions and credits" autocomplete="off">
+                </div>
+                <div class="imp-results-bar">
+                    <span class="imp-count" id="imp-count" aria-live="polite"></span>
+                    <button type="button" class="imp-btn imp-btn-link" id="imp-clear" hidden>Clear filters</button>
+                </div>
             </div>
             <div class="imp-msg imp-msg-error" id="imp-lib-error" role="alert" hidden></div>
             <div class="imp-msg imp-msg-ok" id="imp-lib-status" role="status" hidden></div>

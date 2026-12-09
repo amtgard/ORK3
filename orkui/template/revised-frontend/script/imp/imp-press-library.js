@@ -98,13 +98,13 @@
         var buttons = '';
         if (press.CanSet && api) {
             buttons += granted
-                ? '<button type="button" class="imp-btn imp-btn-secondary" data-press-act="withdraw" aria-expanded="false">'
+                ? '<button type="button" class="imp-btn imp-btn-secondary imp-btn-sm" data-press-act="withdraw" aria-expanded="false">'
                     + icon('fa-ban') + 'Withdraw press use</button>'
-                : '<button type="button" class="imp-btn imp-btn-secondary" data-press-act="allow" aria-expanded="false">'
+                : '<button type="button" class="imp-btn imp-btn-secondary imp-btn-sm" data-press-act="allow" aria-expanded="false">'
                     + icon('fa-newspaper') + 'Allow press use</button>';
         }
         if (canAdd) {
-            buttons += '<button type="button" class="imp-btn imp-btn-secondary" data-press-act="add" aria-expanded="false">'
+            buttons += '<button type="button" class="imp-btn imp-btn-secondary imp-btn-sm" data-press-act="add" aria-expanded="false">'
                 + icon('fa-folder-plus') + 'Add to press kit</button>';
         }
 

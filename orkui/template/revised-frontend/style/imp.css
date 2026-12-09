@@ -906,6 +906,10 @@ html[data-theme="dark"] .imp-ac .kn-ac-item.kn-ac-focused { background: rgba(99,
 /* ── Library layout ───────────────────────────────────────── */
 
 .imp-lib .rp-sidebar { width: 250px; }
+/* From 901px the filters stay in view while the grid scrolls. */
+@media (min-width: 901px) {
+    .imp-lib .rp-sidebar { position: sticky; top: var(--imp-sticky-top); }
+}
 /* The shared shell's 11px card labels sit under the 12px floor. */
 .imp-root .rp-filter-card-header { font-size: 12px; }
 .imp-lib .rp-table-area { overflow: visible; padding: 14px; }
@@ -922,7 +926,35 @@ html[data-theme="dark"] .imp-ac .kn-ac-item.kn-ac-focused { background: rgba(99,
     color: var(--ork-text-muted);
     pointer-events: none;
 }
-.imp-search .imp-input { padding-left: 34px; min-height: var(--imp-ctl); }
+.imp-search .imp-input { padding-left: 34px; }
+
+/* One toolbar row: the search box and the result count. */
+.imp-lib-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 0 0 12px;
+}
+.imp-lib-bar .imp-search { flex: 1 1 auto; margin: 0; }
+.imp-lib-bar .imp-results-bar { flex: none; margin: 0; min-height: 0; }
+
+/* One filter panel: four labelled groups in one card. */
+.imp-filter-group {
+    padding: 12px 0;
+    border-top: 1px solid var(--ork-divider);
+}
+.imp-filter-group:first-child { padding-top: 0; border-top: 0; }
+.imp-filter-group:last-child { padding-bottom: 0; }
+.imp-filter-group > .imp-hint:last-child { margin-bottom: 0; }
+.imp-filters .imp-segment { display: grid; gap: 4px; }
+.imp-filters .imp-segment-3 { grid-template-columns: repeat(3, 1fr); }
+.imp-filters .imp-segment-2 { grid-template-columns: repeat(2, 1fr); }
+.imp-filters .imp-seg span {
+    width: 100%;
+    justify-content: center;
+    padding: 0 4px;
+    border-radius: 6px;
+}
 
 .imp-segment {
     display: flex;
@@ -1071,9 +1103,9 @@ html[data-theme="dark"] .imp-seg input:checked + span {
     grid-column: 1 / -1;
     position: relative;
     display: grid;
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-    gap: 20px;
-    padding: 18px;
+    grid-template-columns: minmax(0, 11fr) minmax(0, 9fr);
+    gap: 16px;
+    padding: 16px;
     border: 1px solid var(--rp-border);
     border-radius: 8px;
     background: var(--ork-bg-secondary);
@@ -1115,7 +1147,7 @@ html[data-theme="dark"] .imp-panel { background: #1e2433; }
 .imp-panel-media img {
     display: block;
     max-width: 100%;
-    max-height: 70vh;
+    max-height: min(70vh, 520px);
     object-fit: contain;
 }
 .imp-hidden-ph {
@@ -1155,17 +1187,29 @@ html #theme_container .imp-root .imp-link,
 html[data-theme] #theme_container .imp-root .imp-link { color: var(--ork-link); text-decoration: underline; text-underline-offset: 2px; }
 .imp-desc { margin: 0 0 12px; font-size: 13px; line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; }
 
-.imp-actions {
+/* Two tiers: what you make with the photo, then what you manage on it. */
+.imp-actions { display: block; margin: 8px 0 12px; }
+.imp-actions-make,
+.imp-actions-manage {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
-    margin: 12px 0 14px;
+    align-items: center;
+    gap: 6px;
 }
+.imp-actions-manage { margin-top: 8px; }
+.imp-actions-manage .imp-btn-danger-quiet { margin-left: auto; }
 .imp-pending-note { font-size: 12px; color: var(--ork-text-secondary); align-self: center; }
 
-.imp-meta { margin: 0; font-size: 13px; }
+.imp-meta {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: 8px 12px;
+    align-items: baseline;
+    margin: 0;
+    font-size: 13px;
+}
 .imp-meta dt {
-    margin: 12px 0 5px;
+    margin: 0;
     font-size: 12px;
     font-weight: 700;
     letter-spacing: 0.04em;
@@ -1174,6 +1218,20 @@ html[data-theme] #theme_container .imp-root .imp-link { color: var(--ork-link); 
 }
 .imp-meta dd { margin: 0; color: var(--ork-text); }
 .imp-meta-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* The Press block (imp-press-library.js) reads as one more row of the list. */
+.imp-press-lib {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr);
+    column-gap: 12px;
+    margin: 0 0 8px;
+    padding-top: 12px;
+    border-top: 1px solid var(--ork-divider);
+}
+.imp-press-lib > h3 { grid-column: 1; grid-row: 1 / span 3; margin: 0; }
+.imp-press-lib > :not(h3) { grid-column: 2; }
+.imp-press-lib .imp-release-line { margin: 0 0 2px; }
+.imp-press-lib .imp-form-actions { margin-top: 6px; }
 .imp-reach { margin: 0; padding: 0 0 0 18px; line-height: 1.6; }
 .imp-history { list-style: none; margin: 0; padding: 0; }
 .imp-history li {
@@ -1228,6 +1286,7 @@ html[data-theme] #theme_container .imp-root .imp-link { color: var(--ork-link); 
 /* ── My reports ───────────────────────────────────────────── */
 
 .imp-myreports {
+    max-width: 880px;
     margin: 0 0 16px;
     padding: 14px 16px;
     border: 1px solid var(--rp-border);
@@ -1235,7 +1294,7 @@ html[data-theme] #theme_container .imp-root .imp-link { color: var(--ork-link); 
     background: var(--ork-card-bg);
     box-shadow: var(--ork-shadow-card);
 }
-.imp-myreports h2 { margin: 0 0 10px; font-size: 15px; font-weight: 700; }
+.imp-myreports h2 { margin: 0 0 10px; font-size: 16px; font-weight: 700; }
 .imp-report-list { list-style: none; margin: 0; padding: 0; }
 .imp-report-list li {
     display: grid;
@@ -1248,13 +1307,32 @@ html[data-theme] #theme_container .imp-root .imp-link { color: var(--ork-link); 
 .imp-report-list li:first-child { border-top: 0; }
 .imp-report-title { font-weight: 600; overflow-wrap: anywhere; }
 .imp-report-sub { grid-column: 1 / -1; font-size: 12px; color: var(--ork-text-secondary); }
+/* From 900px the reason and the dates are columns, not a second line. */
+@media (min-width: 900px) {
+    .imp-myreports .imp-report-list li {
+        grid-template-columns: minmax(0, 1fr) 160px 130px auto;
+        align-items: center;
+    }
+}
 
 /* ── Upload ───────────────────────────────────────────────── */
 
 .imp-upload {
-    max-width: 780px;
+    max-width: 760px;
     margin: 0 auto;
 }
+.imp-upload-col { min-width: 0; }
+@media (min-width: 1000px) {
+    .imp-upload {
+        max-width: 1180px;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 16px;
+        align-items: start;
+    }
+    .imp-upload .imp-preview img { max-height: min(60vh, 420px); }
+}
+.imp-upload .imp-fieldset { display: flex; flex-wrap: wrap; gap: 0 24px; }
 
 .imp-card {
     margin: 0 0 16px;
@@ -1291,8 +1369,9 @@ html[data-theme] #theme_container .imp-root .imp-link { color: var(--ork-link); 
     align-items: center;
     justify-content: center;
     gap: 6px;
-    min-height: 180px;
-    padding: 24px 16px;
+    box-sizing: border-box;
+    min-height: 140px;
+    padding: 16px;
     border: 2px dashed var(--ork-input-border);
     border-radius: 8px;
     background: var(--ork-input-bg);
@@ -1413,7 +1492,6 @@ html[data-theme="dark"] .imp-radio-card:has(input:checked) { background: rgba(99
     gap: 10px 16px;
     margin: 4px 0 0;
 }
-.imp-submit-bar .imp-btn { min-height: 44px; padding: 0 22px; font-size: 14px; }
 .imp-missing { font-size: 12px; color: var(--ork-text-secondary); margin: 0; }
 .imp-progress {
     flex-basis: 100%;
@@ -1944,7 +2022,20 @@ html[data-theme="dark"] .imp-team-review .imp-switch-text p { color: var(--ork-a
         clip-path: inset(50%);
         white-space: nowrap;
     }
-    .imp-actions .imp-btn { flex: 1 1 calc(50% - 4px); }
+    .imp-actions-make,
+    .imp-actions-manage { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .imp-actions-make > :only-child,
+    .imp-actions-manage > .imp-pending-note { grid-column: 1 / -1; }
+    .imp-actions-manage .imp-btn-quiet { border-color: var(--ork-input-border); }
+    html[data-theme="dark"] .imp-actions-manage .imp-btn-quiet { border-color: var(--ork-input-border); }
+    .imp-actions-manage .imp-btn-danger-quiet { margin-left: 0; }
+    .imp-meta,
+    .imp-press-lib { grid-template-columns: minmax(0, 1fr); }
+    .imp-press-lib > h3 { grid-row: auto; margin-bottom: 4px; }
+    .imp-press-lib > :not(h3) { grid-column: 1; }
+    .imp-lib-bar { flex-wrap: wrap; }
+    .imp-lib-bar .imp-results-bar { flex-basis: 100%; }
+    .imp-drop { min-height: 120px; }
     .imp-submit-bar .imp-btn { width: 100%; }
     .imp-card-body { padding: 12px; }
 

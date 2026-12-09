@@ -69,6 +69,7 @@
         more: $('imp-more'),
         moreBtn: $('imp-more-btn'),
         reports: $('imp-myreports'),
+        lib: document.querySelector('.imp-lib'),
         reportsBody: $('imp-myreports-body'),
         filtersBtn: $('imp-filters-toggle'),
         filtersN: $('imp-filters-n')
@@ -392,9 +393,11 @@
                 + '<span>Someone reported this photo. It stays hidden everywhere until an officer reviews the report.</span></div>'
             : '<img src="' + esc(d.urls.display) + '" alt="' + esc(p.Title) + '">';
 
-        var actions = '';
+        // Two tiers: what you make with the photo, then what you manage on it.
+        var make = '';
+        var manage = '';
         if (!hidden) {
-            actions += '<a class="imp-btn imp-btn-primary" href="' + esc(C.studioUrl + '&photo=' + p.PhotoId) + '">'
+            make += '<a class="imp-btn imp-btn-primary" href="' + esc(C.studioUrl + '&photo=' + p.PhotoId) + '">'
                 + '<i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i>Make a post</a>';
         }
         // Print Studio, through the Marketing shell only: no link when the shell
@@ -402,28 +405,31 @@
         var flyerUrl = (p.CanPost && window.ImpShell && typeof window.ImpShell.url === 'function')
             ? ImpShell.url('print', { photo: p.PhotoId }) : '';
         if (flyerUrl) {
-            actions += '<a class="imp-btn imp-btn-secondary" data-imp-guard href="' + esc(flyerUrl) + '">'
+            make += '<a class="imp-btn imp-btn-secondary" data-imp-guard href="' + esc(flyerUrl) + '">'
                 + '<i class="fas fa-print" aria-hidden="true"></i>Make a flyer</a>';
         }
         if (p.CanEdit) {
-            actions += '<button type="button" class="imp-btn imp-btn-secondary" data-act="edit"><i class="fas fa-pen" aria-hidden="true"></i>Edit</button>';
+            manage += '<button type="button" class="imp-btn imp-btn-quiet imp-btn-sm" data-act="edit"><i class="fas fa-pen" aria-hidden="true"></i>Edit</button>';
         }
         if (p.CanEdit && !hidden && !topReached(p, history)) {
             // The button follows the server's rule (uploader, or a manager of the highest placement).
             if (pending) {
-                actions += '<span class="imp-pending-note"><i class="fas fa-hourglass-half" aria-hidden="true"></i> Share request waiting at ' + esc(pending.TargetName) + '</span>';
+                manage += '<span class="imp-pending-note"><i class="fas fa-hourglass-half" aria-hidden="true"></i> Share request waiting at ' + esc(pending.TargetName) + '</span>';
             } else if (p.CanRequestShare) {
-                actions += '<button type="button" class="imp-btn imp-btn-secondary" data-act="share"><i class="fas fa-arrow-up" aria-hidden="true"></i>Request share up</button>';
+                manage += '<button type="button" class="imp-btn imp-btn-quiet imp-btn-sm" data-act="share"><i class="fas fa-arrow-up" aria-hidden="true"></i>Request share up</button>';
             }
         }
-        actions += '<button type="button" class="imp-btn imp-btn-secondary" data-act="report"><i class="fas fa-flag" aria-hidden="true"></i>Report</button>';
-        // The server's rule (ImpPhoto::canTakeDown): managers of a placement and ORK admins.
         if (p.CanCorrectCredit) {
-            actions += '<button type="button" class="imp-btn imp-btn-secondary" data-act="credit"><i class="fas fa-signature" aria-hidden="true"></i>Correct credit</button>';
+            manage += '<button type="button" class="imp-btn imp-btn-quiet imp-btn-sm" data-act="credit"><i class="fas fa-signature" aria-hidden="true"></i>Correct credit</button>';
         }
+        // Report is never in a menu: it is the safety control behind the no-minors rule.
+        manage += '<button type="button" class="imp-btn imp-btn-quiet imp-btn-sm" data-act="report"><i class="fas fa-flag" aria-hidden="true"></i>Report</button>';
+        // The server's rule (ImpPhoto::canTakeDown): managers of a placement and ORK admins.
         if (p.CanTakeDown) {
-            actions += '<button type="button" class="imp-btn imp-btn-danger-quiet" data-act="takedown"><i class="fas fa-ban" aria-hidden="true"></i>Take down</button>';
+            manage += '<button type="button" class="imp-btn imp-btn-danger-quiet imp-btn-sm" data-act="takedown"><i class="fas fa-ban" aria-hidden="true"></i>Take down</button>';
         }
+        var actions = (make ? '<div class="imp-actions-make">' + make + '</div>' : '')
+            + '<div class="imp-actions-manage">' + manage + '</div>';
 
         var tagsHtml = (p.Tags || []).length
             ? '<div class="imp-meta-chips">' + p.Tags.map(function (t) { return '<span class="imp-chip imp-chip-static">' + esc(t) + '</span>'; }).join('') + '</div>'
@@ -875,7 +881,15 @@
         Api.post('myreports', {}).then(function (d) {
             var list = d.reports || [];
             if (!list.length) {
-                els.reportsBody.innerHTML = '<p class="imp-muted">You haven’t reported any photos.</p>';
+                els.reportsBody.innerHTML = '<div class="imp-empty"><i class="fas fa-flag" aria-hidden="true"></i>'
+                    + '<p>You haven’t reported any photos.</p>'
+                    + '<p class="imp-muted">To report one, open a photo and choose Report.</p>'
+                    + '<button type="button" class="imp-btn imp-btn-secondary" data-imp-back>Back to Browse</button></div>';
+                var back = els.reportsBody.querySelector('[data-imp-back]');
+                if (back) back.addEventListener('click', function () {
+                    showReports(false);
+                    if (subLinks.browse) subLinks.browse.focus();
+                });
                 return;
             }
             els.reportsBody.innerHTML = '<ul class="imp-report-list">' + list.map(function (r) {
@@ -903,6 +917,8 @@
         if (!els.reports) return;
         var was = !els.reports.hidden;
         els.reports.hidden = !open;
+        // My reports is a view of its own: the library steps aside while it is open.
+        if (els.lib) els.lib.hidden = open;
         ['browse', 'reports'].forEach(function (k) {
             var a = subLinks[k];
             if (!a) return;

@@ -33,6 +33,22 @@ final class ImpLibraryPrintTplTest extends TestCase
         $this->assertMatchesRegularExpression('/imp-btn imp-btn-secondary[^\n]*data-imp-guard[^\n]*\n?[^\n]*Make a flyer|data-imp-guard[\s\S]{0,400}Make a flyer/', $js);
     }
 
+    public function testTheDetailActionsAreTwoTiersAndReportStaysVisible(): void
+    {
+        $js = $this->js();
+        $this->assertStringContainsString('imp-actions-make', $js);
+        $this->assertStringContainsString('imp-actions-manage', $js);
+        $this->assertMatchesRegularExpression('/imp-btn imp-btn-quiet imp-btn-sm" data-act="report"/', $js);
+        $this->assertMatchesRegularExpression('/imp-btn imp-btn-danger-quiet imp-btn-sm" data-act="takedown"/', $js);
+    }
+
+    public function testMyReportsIsAViewThatHidesTheLibrary(): void
+    {
+        $js = $this->js();
+        $this->assertStringContainsString('els.lib.hidden = open', $js);
+        $this->assertStringContainsString('Back to Browse', $js);
+    }
+
     public function testTheLibraryPageStillLoadsTheShellBeforeTheLibraryScript(): void
     {
         $tpl = (string) file_get_contents(DIR_TEMPLATE . 'revised-frontend/Imp_index.tpl');
