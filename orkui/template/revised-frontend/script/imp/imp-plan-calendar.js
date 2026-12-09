@@ -260,6 +260,7 @@
         S.view = VIEWS.indexOf(q.view) >= 0 ? q.view : (mqNarrow.matches ? 'list' : 'month');
         if (Core.parseDate(q.date)) S.date = q.date;
         var r = P.canRollup && q.rollup === '1';
+        if (r && needsRollupPage()) { root.location.reload(); return; }
         if (r !== S.rollup) { S.rollup = r; S.cache = null; S.list = null; syncRollup(); }
         closeAll();
         load();
@@ -929,6 +930,12 @@
         }
         el.textContent = bits.join(' · ');
     }
+    /**
+     * A page served without the roll-up carries no quiet groups (P.quiet null,
+     * no #imp-plan-quiet). One served with it but still without them was
+     * refused, so it never reloads in a loop.
+     */
+    function needsRollupPage() { return P.quiet == null && !P.rollup && !$('imp-plan-quiet'); }
     function syncRollup() {
         var cb = $('imp-plan-rollup');
         if (cb) cb.checked = S.rollup;
@@ -1001,6 +1008,9 @@
     if (rollupCb) {
         rollupCb.addEventListener('change', function () {
             S.rollup = rollupCb.checked;
+            // Quiet groups (PL-S8) come only with a roll-up page: a page loaded
+            // without the roll-up has none, so load the roll-up page itself.
+            if (S.rollup && needsRollupPage()) { root.location.assign(stateUrl()); return; }
             S.cache = null;
             syncRollup();
             pushState();
@@ -1051,7 +1061,8 @@
         var t = e.target;
         if (e.key === 'F10' && e.shiftKey) {
             var chip = closest(t, '.impl-chip[data-item]');
-            if (chip) { e.preventDefault(); openMenu(chip.getAttribute('data-item'), chip.querySelector('.impl-chip-menu-btn') || t); }
+            // Roll-up chips belong to another group's plan: no menu, as with the mouse.
+            if (chip && !chip.classList.contains('is-rollup')) { e.preventDefault(); openMenu(chip.getAttribute('data-item'), chip.querySelector('.impl-chip-menu-btn') || t); }
             return;
         }
         if (!t || t.getAttribute('role') !== 'gridcell') return;
@@ -1250,7 +1261,7 @@
     }
     function openMenu(id, from) {
         var c = chipById(id);
-        if (!c || !menuEl) return;
+        if (!c || c._rollup || !menuEl) return;
         if (menuItem === +id && !menuEl.hidden) { closeMenu(true); return; }
         closeMenu();
         closeQuick(false);

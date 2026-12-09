@@ -899,7 +899,8 @@ html[data-theme="dark"] .ev-imp-menu-item:hover,html[data-theme="dark"] .ev-imp-
 					else if (e.key === 'ArrowUp') { e.preventDefault(); list[(i - 1 + list.length) % list.length].focus(); }
 					else if (e.key === 'Home') { e.preventDefault(); list[0].focus(); }
 					else if (e.key === 'End') { e.preventDefault(); list[list.length - 1].focus(); }
-					else if (e.key === 'Tab') { close(false); }
+					// The menu lives on <body>, so a native Tab would leave the page's order: hand focus back to Promote.
+					else if (e.key === 'Tab') { e.preventDefault(); close(true); }
 				});
 				document.addEventListener('click', function (e) {
 					if (isOpen() && !menu.contains(e.target) && e.target !== btn) close(false);

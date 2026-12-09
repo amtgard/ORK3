@@ -467,7 +467,18 @@
         Shell.registerDirty('campaign', isDirty);
     }
 
+    // The other edit's version, learned from a conflict. Only "Keep mine"
+    // (a forced save) sends it; a plain Save keeps the version this page
+    // loaded, so it can never overwrite the other edit unseen.
+    var conflictVersion = 0;
+    function conflictShown() { return !!conflictBar && !conflictBar.hidden; }
+    function focusConflict() {
+        var keep = conflictBar && conflictBar.querySelector('[data-act="keep"]');
+        if (keep) keep.focus();
+    }
+
     function save(force) {
+        if (!force && conflictShown()) { focusConflict(); return; }
         var c = readHead();
         var err = K.campaignError(c);
         if (!err && c.EventDetailIds.length > 20) err = 'Link up to 20 events.';
@@ -477,8 +488,10 @@
         say(errorEl, '');
         if (conflictBar) conflictBar.hidden = true;
         busy(saveBtn, true, 'Saving…');
-        Api.post('ImpPlanAjax/campaignsave', { scope: SCOPE, version: version, force: !!force, campaign: c }).then(function (r) {
+        var sendVersion = force && conflictVersion ? conflictVersion : version;
+        Api.post('ImpPlanAjax/campaignsave', { scope: SCOPE, version: sendVersion, force: !!force, campaign: c }).then(function (r) {
             version = +r.version || version;
+            conflictVersion = 0;
             clean = JSON.stringify(readHead());
             busy(saveBtn, false);
             showDirty();
@@ -489,10 +502,9 @@
             if (e.data && e.data.conflict && conflictBar) {
                 var text = conflictBar.querySelector('[data-fill="conflict"]');
                 if (text) text.textContent = e.message;
-                if (e.data.version) version = +e.data.version;
+                if (e.data.version) conflictVersion = +e.data.version;
                 conflictBar.hidden = false;
-                var keep = conflictBar.querySelector('[data-act="keep"]');
-                if (keep) keep.focus();
+                focusConflict();
                 return;
             }
             say(errorEl, e.message);
@@ -504,6 +516,7 @@
     document.addEventListener('keydown', function (ev) {
         if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && String(ev.key).toLowerCase() === 's' && head) {
             ev.preventDefault();
+            if (conflictShown()) { focusConflict(); return; }
             if (isDirty()) save(false);
         }
     });
@@ -511,7 +524,7 @@
         conflictBar.addEventListener('click', function (ev) {
             var b = ev.target.closest ? ev.target.closest('[data-act]') : null;
             if (!b) return;
-            if (b.getAttribute('data-act') === 'reload') { clean = JSON.stringify(readHead()); root.location.reload(); }
+            if (b.getAttribute('data-act') === 'reload') { conflictVersion = 0; clean = JSON.stringify(readHead()); root.location.reload(); }
             if (b.getAttribute('data-act') === 'keep') save(true);
         });
     }

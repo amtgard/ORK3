@@ -18,7 +18,7 @@
  *   #impla-mix       the channel mix.
  *   #impla-gaps      runs of 7+ quiet days, each with "+ Add a post here".
  *   #impla-results   "What the ORK saw" (PL-S9), counts only, never names:
- *                    attendance at the linked events and, for a park or a
+ *                    sign-ins at the linked events and, for a park or a
  *                    kingdom, first-time players against the same dates a
  *                    year earlier. Absent when $Results is null (refused).
  *   #impla-retro     after the end: "How did it go?" (the note and the result
@@ -324,7 +324,7 @@ $cpConfig = [
                 <p class="impla-lede">From sign-ins recorded in the ORK, <?= $cpH($cpSpan($cpStart, $cpResThrough !== '' ? $cpResThrough : $cpEnd)) ?><?= $cpResThrough !== '' && $cpResThrough < $cpEnd ? ' (so far)' : '' ?>.</p>
                 <ul class="impla-results-list">
                     <?php if ($cpAtt !== null) : ?>
-                        <li><strong class="impla-results-n"><?= $cpAtt ?></strong><span><?= $cpAtt === 1 ? 'player' : 'players' ?> attended the linked events</span></li>
+                        <li><strong class="impla-results-n"><?= $cpAtt ?></strong><span><?= $cpAtt === 1 ? 'sign-in' : 'sign-ins' ?> at the linked events</span></li>
                     <?php elseif ($cpEdit) : ?>
                         <li class="impla-results-empty">Link an event above to count who came to it.</li>
                     <?php endif; ?>
