@@ -212,6 +212,7 @@
             var a = doc.createElement('a');
             a.className = 'imp-plan-done-link';
             a.setAttribute('href', href);
+            a.setAttribute('data-imp-guard', '');
             a.textContent = 'Back to the plan';
             el.appendChild(a);
         }

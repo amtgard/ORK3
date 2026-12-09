@@ -213,6 +213,7 @@
             var foot = el('div', 'imp-bq-foot');
             var link = el('a', 'imp-bq-link');
             link.href = url;
+            link.setAttribute('data-imp-guard', '');
             link.appendChild(el('span', '', 'Brand guidelines'));
             link.appendChild(icon('fas fa-arrow-right'));
             foot.appendChild(link);

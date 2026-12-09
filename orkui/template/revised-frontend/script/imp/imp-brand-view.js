@@ -456,6 +456,7 @@
             var note = el('p', 'imp-brand-hint');
             var a = el('a', 'imp-brand-link', 'Change it on the ' + (b.scope && b.scope.level === 'kingdom' ? 'kingdom' : 'park') + ' profile');
             a.href = profile;
+            a.setAttribute('data-imp-guard', '');
             note.appendChild(a);
             tile.appendChild(note);
         }
@@ -897,6 +898,7 @@
             var pp = el('p', 'imp-brand-hint');
             var pa = el('a', 'imp-brand-link', 'Press kit');
             pa.href = press;
+            pa.setAttribute('data-imp-guard', '');
             pp.appendChild(el('span', '', 'Letters, photos and documents for the press are in the '));
             pp.appendChild(pa);
             pp.appendChild(el('span', '', '.'));

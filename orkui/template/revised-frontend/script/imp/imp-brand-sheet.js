@@ -14,9 +14,13 @@
  *       qr     {}                                         the QR code with its quiet zone
  *     Overflow (tested): rules go one at a time from the last ('rule:N'),
  *     then the third tagline ('tagline:3'), then the RGB lines ('rgb'); then
- *     the short About is cut line by line with an ellipsis ('about'). Should
- *     the page still overflow, whatever crosses the bottom is left off
- *     ('clip'). `dropped` lists what went, in order.
+ *     the short About is cut line by line with an ellipsis ('about'), only
+ *     while a cut lowers the page and never below one line. Then whole
+ *     sections go: the hashtags ('hashtags'), the accounts ('accounts'), the
+ *     taglines ('taglines'). Required lines are never dropped: if they still
+ *     do not fit they run across the full width, the QR moving up beside the
+ *     About ('wide'). Only content no Letter page holds then has whatever
+ *     crosses the bottom left off ('clip'). `dropped` lists what went, in order.
  *   qrRects(qrOp, {size, rows}) -> [{x, y, w, h}]  black modules (row runs
  *     merged) inside a 4-module quiet zone.
  *   packManifest(brand, {includeInternal}) -> [{name, kind:'file'|'square'|'text', …}]
@@ -255,8 +259,10 @@
         // -- words: taglines, hashtags, accounts | the short About --
         var words = (brand && brand.words) || {};
         var wy = y;
+        var has = { taglines: false, hashtags: false, accounts: false };
         var taglines = list(words.taglines).map(function (t) { return str(t && t.text); }).filter(Boolean).slice(0, st.taglines);
         if (taglines.length) {
+            has.taglines = true;
             wy = W.heading('Taglines', COL_L, wy);
             taglines.forEach(function (t) { wy = W.block({ text: t, x: COL_L.x, y: wy, w: COL_L.w, pt: 10, maxLines: 2 }).y + 2; });
             wy += 6;
@@ -265,7 +271,8 @@
         var reqSet = {};
         req.split(' ').forEach(function (t) { if (t) reqSet[t.toLowerCase()] = 1; });
         var also = core.hashtagLine(brand).split(' ').filter(function (t) { return t && !reqSet[t.toLowerCase()]; }).join(' ');
-        if (req || also) {
+        if ((req || also) && st.hashtags) {
+            has.hashtags = true;
             wy = W.heading('Hashtags', COL_L, wy);
             if (req) wy = W.block({ text: 'Always use: ' + req, x: COL_L.x, y: wy, w: COL_L.w, pt: 9, maxLines: 3 }).y;
             if (also) wy = W.block({ text: 'Also: ' + also, x: COL_L.x, y: wy, w: COL_L.w, pt: 9, maxLines: 3 }).y;
@@ -279,16 +286,19 @@
             if (v) accounts.push((label ? label + ': ' : '') + v);
         });
         if (str(words.website)) accounts.push('Website: ' + str(words.website));
-        if (accounts.length) {
+        if (accounts.length && st.accounts) {
+            has.accounts = true;
             wy = W.heading('Accounts', COL_L, wy);
             accounts.forEach(function (a) { wy = W.block({ text: a, x: COL_L.x, y: wy, w: COL_L.w, pt: 9, maxLines: 2 }).y; });
             wy += 6;
         }
+        // 'wide': the QR sits in the words row's left column, emptied by then.
+        if (ctx.hasQr && st.wide) wy = qrBlock(W, brand, COL_L, wy) + 6;
 
         var ay = y;
         var aboutLines = 0;
         var about = core.aboutStack(brand, 'short')[0];
-        if (about && st.aboutLines !== 0) {
+        if (about) {
             ay = W.heading(about.title, COL_R, ay);
             var a = W.block({ text: about.text, x: COL_R.x, y: ay, w: COL_R.w, pt: 9, maxLines: st.aboutLines });
             ay = a.y + 6;
@@ -310,24 +320,34 @@
             y = Math.max(colY['do'], colY.dont) + 6;
         }
 
-        // -- required lines | QR --
+        // -- required lines | QR (wide: required lines across both columns) --
         var ry2 = y, qy = y;
+        var reqCol = st.wide ? { x: M, w: CW } : COL_L;
         var required = list(words.requiredLines).map(function (r) { return str(r && r.text); }).filter(Boolean);
         if (required.length) {
-            ry2 = W.heading('Required lines', COL_L, ry2);
-            required.forEach(function (t) { ry2 = W.block({ text: t, x: COL_L.x, y: ry2, w: COL_L.w, pt: 9, maxLines: 3 }).y + 2; });
+            ry2 = W.heading('Required lines', reqCol, ry2);
+            required.forEach(function (t) { ry2 = W.block({ text: t, x: reqCol.x, y: ry2, w: reqCol.w, pt: 9, maxLines: 3 }).y + 2; });
         }
-        if (ctx.hasQr) {
-            var qs = 80;
-            W.ops.push({ type: 'qr', x: COL_R.x, y: qy, w: qs, h: qs });
-            var cap = brand && brand.public && brand.public.on ? 'Scan for our brand guide' : 'Scan to find us';
-            qy = W.block({ text: cap, x: COL_R.x, y: qy + qs + 2, w: COL_R.w, pt: 8, color: MUTED, maxLines: 1 }).y;
-        }
+        if (ctx.hasQr && !st.wide) qy = qrBlock(W, brand, COL_R, qy);
         y = Math.max(ry2, qy);
 
         var bottom = M;
         W.ops.forEach(function (o) { bottom = Math.max(bottom, o.y + o.h); });
-        return { ops: W.ops, bottom: bottom, aboutLines: aboutLines };
+        return { ops: W.ops, bottom: bottom, aboutLines: aboutLines, has: has, required: required.length };
+    }
+
+    // The QR and its caption at the top of col; -> the y under the caption.
+    function qrBlock(W, brand, col, y) {
+        var qs = 80;
+        W.ops.push({ type: 'qr', x: col.x, y: y, w: qs, h: qs });
+        var cap = brand && brand.public && brand.public.on ? 'Scan for our brand guide' : 'Scan to find us';
+        return W.block({ text: cap, x: col.x, y: y + qs + 2, w: col.w, pt: 8, color: MUTED, maxLines: 1 }).y;
+    }
+
+    function copyState(st) {
+        var o = {};
+        Object.keys(st).forEach(function (k) { o[k] = st[k]; });
+        return o;
     }
 
     function footer(brand, measure) {
@@ -348,7 +368,7 @@
         if (typeof o.measure !== 'function') throw new TypeError('ImpBrandSheet.layout needs a measure function');
         var ctx = { includeInternal: !!o.includeInternal, hasQr: !!o.hasQr, measure: o.measure, rules: sheetRules(brand, !!o.includeInternal) };
         var taglineCount = list(brand && brand.words && brand.words.taglines).filter(function (t) { return str(t && t.text); }).length;
-        var st = { rules: ctx.rules.length, taglines: MAX_TAGLINES, rgb: true, aboutLines: Infinity };
+        var st = { rules: ctx.rules.length, taglines: MAX_TAGLINES, rgb: true, aboutLines: Infinity, hashtags: true, accounts: true, wide: false };
         var foot = footer(brand, o.measure);
         var limit = foot.top - 4;
         var dropped = [];
@@ -359,12 +379,22 @@
             if (st.rules > 0) { dropped.push('rule:' + st.rules); st.rules--; continue; }
             if (st.taglines >= 3 && taglineCount >= 3) { dropped.push('tagline:3'); st.taglines = 2; continue; }
             if (st.rgb) { dropped.push('rgb'); st.rgb = false; continue; }
-            if (r.aboutLines > 0) {
-                if (dropped.indexOf('about') < 0) dropped.push('about');
-                st.aboutLines = r.aboutLines - 1;
-                continue;
+            // The About keeps at least one line, and a cut must lower the page
+            // (a taller words column beside it gains nothing from it).
+            if (r.aboutLines > 1) {
+                var trial = copyState(st);
+                trial.aboutLines = r.aboutLines - 1;
+                if (compose(brand, ctx, trial).bottom < r.bottom) {
+                    if (dropped.indexOf('about') < 0) dropped.push('about');
+                    st = trial;
+                    continue;
+                }
             }
-            // Beyond the tested order: leave off whatever crosses the bottom.
+            if (r.has.hashtags) { dropped.push('hashtags'); st.hashtags = false; continue; }
+            if (r.has.accounts) { dropped.push('accounts'); st.accounts = false; continue; }
+            if (r.has.taglines) { dropped.push('taglines'); st.taglines = 0; continue; }
+            if (!st.wide && r.required > 0) { dropped.push('wide'); st.wide = true; continue; }
+            // Content no Letter page holds: leave off whatever crosses the bottom.
             r.ops = r.ops.filter(function (op) { return op.y + op.h <= limit; });
             dropped.push('clip');
             break;

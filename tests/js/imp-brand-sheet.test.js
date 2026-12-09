@@ -109,6 +109,53 @@ test('overflow drops rules from the last, then the third tagline, then RGB lines
   assert.ok(t.some((s) => /…$/.test(s)), 'the About ends with an ellipsis');
 });
 
+// A full required-lines ladder: three lines from each of the four rungs
+// (park, principality, kingdom, Amtgard), each a long sentence.
+function withLadder(base, words) {
+  const b = clone(base);
+  b.words.requiredLines = [];
+  ['p123', 'pr9', 'k12', 'a'].forEach((from) => {
+    for (let i = 1; i <= 3; i++) {
+      const filler = 'this line must appear on every flyer, post, banner and sheet the group puts out'.split(' ');
+      b.words.requiredLines.push({ text: 'Rung ' + from + ' line ' + i + ': ' + filler.slice(0, words).join(' ') + '.', from });
+    }
+  });
+  return b;
+}
+const flat = (r) => r.ops.filter((o) => o.type === 'text').map((o) => o.text).join(' ');
+
+test('a full required-lines ladder keeps every required line; hashtags, accounts and taglines go first, whole', () => {
+  const b = withLadder(monsterBrand, 15);
+  const r = S.layout(b, { hasQr: true, includeInternal: true, measure });
+  inside(r);
+  const after = r.dropped.filter((d) => !/^rule:/.test(d));
+  assert.deepEqual(after, ['tagline:3', 'rgb', 'about', 'hashtags', 'accounts', 'taglines', 'wide']);
+  const t = texts(r);
+  b.words.requiredLines.forEach((l) => assert.ok(t.includes(l.text), 'required line kept whole: ' + l.text));
+  assert.ok(t.includes('Required lines'));
+  // Whole sections went, not single lines of them.
+  assert.ok(!t.some((s) => /^(Hashtags|Accounts|Taglines)$/.test(s) || /^Always use:|^Also:|^Instagram:|^Website:/.test(s)));
+  assert.ok(!t.includes('Fight. Craft. Belong.'));
+  // The About keeps one line, ended with an ellipsis; the QR stays.
+  const about = r.ops.filter((o) => o.type === 'text' && /^word/.test(o.text));
+  assert.equal(about.length, 1);
+  assert.ok(/…$/.test(about[0].text));
+  assert.equal(r.ops.filter((o) => o.type === 'qr').length, 1);
+});
+
+test('the About is not cut when a taller words column beside it sets the height; it is never removed whole', () => {
+  const b = withLadder(fullBrand, 10);
+  const r = S.layout(b, { hasQr: true, measure });
+  inside(r);
+  // Past the RGB lines with no About cut (it was never the tallest column):
+  // hashtags, then accounts, whole; the taglines stay once the rest fits.
+  assert.deepEqual(r.dropped.filter((d) => !/^rule:/.test(d)), ['rgb', 'hashtags', 'accounts']);
+  assert.ok(texts(r).includes('Fight. Craft. Belong.') && texts(r).includes('Since 1995.'));
+  const all = flat(r);
+  assert.ok(all.indexOf('We meet on Sundays at Riverside Park for battle games and crafts.') >= 0, 'the About whole');
+  b.words.requiredLines.forEach((l) => assert.ok(all.indexOf(l.text) >= 0, 'required line kept: ' + l.text));
+});
+
 test('the full brand keeps every RGB line, tagline and rule', () => {
   const t = texts(S.layout(fullBrand, { measure }));
   assert.ok(t.includes('RGB 94, 45, 121'));
