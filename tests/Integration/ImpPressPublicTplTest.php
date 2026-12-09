@@ -480,6 +480,21 @@ final class ImpPressPublicTplTest extends TestCase
         $this->assertStringContainsString('<td data-label="From">Kingdom of Crystal Groves</td>', $html);
     }
 
+    public function testDownloadsPageClosesEveryDivItOpensInBothFrames(): void
+    {
+        foreach ([[$this->shellData(), 'shell'], [['ImpPublicChrome' => true], 'public']] as [$frame, $label]) {
+            foreach ([$this->downloads(), $this->downloads([])] as $dl) {
+                $html = $this->impRender('ImpPress_downloads.tpl', $frame + ['Downloads' => $dl, 'no_index' => true]);
+                // The page closes .rp-root (opened by the frame head) itself, before the scripts.
+                $this->assertSame(
+                    preg_match_all('#<div\b#i', $html),
+                    preg_match_all('#</div>#i', $html),
+                    "unbalanced divs in the $label frame"
+                );
+            }
+        }
+    }
+
     // -----------------------------------------------------------------------
     // Press Use text and the release page
     // -----------------------------------------------------------------------

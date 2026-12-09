@@ -136,7 +136,8 @@ if ($dlShell) {
                 </table>
             </div>
         <?php endif; ?>
-    </div><?php /* .rp-root, opened in Imp_header.tpl or Imp_public_head.tpl */ ?>
+    </div><?php /* .impp-public */ ?>
+</div><?php /* .rp-root, opened in Imp_header.tpl or Imp_public_head.tpl */ ?>
 
 <?php if ($dlItems !== []): ?>
 <script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
