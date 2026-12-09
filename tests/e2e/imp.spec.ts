@@ -67,6 +67,8 @@ const ASSETS = process.env.ORK3_E2E_IMP_ASSETS || '/var/www/ork.amtgard.com/asse
 
 const STAMP = new Date().toISOString().slice(5, 19).replace(/[-T:]/g, '');
 const TITLE = `E2E IMP ${STAMP}`;
+/** The Marketing button on a Kingdom or Park profile (old Imp/index links included), and nothing else. */
+const MARKETING_BTN = 'a.imp-mkt-btn, a[href*="Route=Imp/home"], a[href*="Route=Imp/index"]';
 
 function sql(q: string): string {
   return execSync(DB, { input: q, encoding: 'utf8' }).trim();
@@ -209,7 +211,7 @@ test.afterAll(async () => {
 test('while IMP is off: the kingdom officer is offered the switch, no Marketing buttons', async () => {
   test.skip(run.wasEnabled, `kingdom ${K} already has IMP on; the off-state checks need it off`);
   await kingdom.page.goto(`./index.php?Route=Kingdom/profile/${K}`);
-  await expect(kingdom.page.locator('.kn-hero-actions a[href*="Route=Imp"]')).toHaveCount(0);
+  await expect(kingdom.page.locator('.kn-hero-actions').locator(MARKETING_BTN)).toHaveCount(0);
   await expect(kingdom.page.locator(`#kn-tab-admin a[href*="Imp/access/k${K}"]`)).toHaveCount(1);
   await expect(kingdom.page.locator('#kn-tab-admin h5', { hasText: /^\s*Marketing\s*$/ })).toHaveCount(1);
 
@@ -250,9 +252,10 @@ test('a plain player sees no Marketing button', async ({ browser }) => {
   try {
     await player!.page.goto(`./index.php?Route=Park/profile/${P}`);
     await expect(player!.page.locator('.pk-hero-actions')).toHaveCount(1);
-    await expect(player!.page.locator('a[href*="Route=Imp"]')).toHaveCount(0);
+    // Only the Marketing button: the public Press, Downloads and Brand links (spec §7.10) may show for anyone.
+    await expect(player!.page.locator(MARKETING_BTN)).toHaveCount(0);
     await player!.page.goto(`./index.php?Route=Kingdom/profile/${K}`);
-    await expect(player!.page.locator('a[href*="Route=Imp"]')).toHaveCount(0);
+    await expect(player!.page.locator(MARKETING_BTN)).toHaveCount(0);
     await player!.page.goto(`./index.php?Route=Imp/index/p${P}`);
     await expect(player!.page.getByRole('alert')).toContainText('You do not have access');
   } finally {
