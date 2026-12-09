@@ -130,7 +130,7 @@ final class ImpPressItemTest extends TestCase
         $this->assertSame([180, 90, 30], [ImpPress::REVIEW_DAYS, ImpPress::RELEASE_SHOW_DAYS, ImpPress::EVENT_SHOW_DAYS]);
         $this->assertStringStartsWith('This is not a photograph of people.', ImpPress::attestationText('graphic'));
         $this->assertStringContainsString('no one under 18', ImpPress::attestationText('document'));
-        $this->assertFalse(defined('ImpPress::SUITE_MODULE'), 'No SUITE_* constants in this task.');
+        $this->assertSame('press', ImpPress::SUITE_MODULE);
     }
 
     // -----------------------------------------------------------------------

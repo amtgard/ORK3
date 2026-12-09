@@ -26,7 +26,9 @@ require_once __DIR__ . '/imp_ajax.php';
  *                   passed on as EventId/EventDetailId — the lib checks the scope)
  *                                                          -> {item_id, warnings}
  *   publish         item_id, audience, publish_at ('Y-m-d H:i' or '': a manager schedules a
- *                   release or statement)                  -> {item}
+ *                   release or statement), tz (the browser's IANA zone the time is
+ *                   in; the lib stores UTC, an unknown zone = the server's)
+ *                                                          -> {item}
  *   requestpublic / unpublish / archive / restore / markreviewed
  *                   item_id                                -> {item}
  *   delete          item_id                                -> {}
@@ -237,14 +239,24 @@ class Controller_ImpPressAjax extends Controller
     // -----------------------------------------------------------------------
     // Lifecycle — the lib checks the role at the item's own scope
     // -----------------------------------------------------------------------
-    /** publish_at ('Y-m-d H:i'): a manager's release or statement goes live then; '' publishes now. */
+    /**
+     * publish_at ('Y-m-d H:i'): a manager's release or statement goes live then; '' publishes now.
+     * tz: the browser's zone for that wall-clock time. It rides after the time
+     * ('Y-m-d H:i Zone/Name'), the form ImpPress::publish reads it in through
+     * the model's three arguments; the lib validates it and converts to UTC.
+     */
     public function publish($p = null)
     {
         $this->requireLogin();
+        $at = trim($this->strPost('publish_at'));
+        $tz = trim($this->strPost('tz'));
+        if ($at !== '' && $tz !== '' && preg_match('#^[A-Za-z][A-Za-z0-9_+\-/]{0,63}$#', $tz) === 1) {
+            $at .= ' ' . $tz;
+        }
         $this->itemOut($this->ImpPress->item_publish(
             $this->intPost('item_id'),
             $this->strPost('audience'),
-            trim($this->strPost('publish_at'))
+            $at
         ));
     }
 

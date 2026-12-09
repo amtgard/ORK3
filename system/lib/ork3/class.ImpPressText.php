@@ -360,9 +360,11 @@ class ImpPressText
     }
 
     /**
-     * deleted | archived | draft | expired | scheduled | live. $today is Y-m-d,
-     * $now is Y-m-d H:i:s, both server-local. NULL / '' dates mean "not set".
-     * show_until = today is still live; publish_at = now is live.
+     * deleted | archived | draft | expired | scheduled | live. $today is the
+     * PHP-local Y-m-d (show_until is a calendar date in the site's zone);
+     * $now is Y-m-d H:i:s in UTC, the clock publish_at is stored on.
+     * NULL / '' dates mean "not set". show_until = today is still live;
+     * publish_at = now is live.
      */
     public static function effectiveState(array $row, string $today, string $now): string
     {
@@ -384,12 +386,22 @@ class ImpPressText
         return 'live';
     }
 
-    /** effectiveState() === 'live' as SQL over the item alias. */
-    public static function sqlLive(string $alias = 'i'): string
+    /**
+     * effectiveState() === 'live' as SQL over the item alias. publish_at is
+     * stored in UTC, so it is compared with UTC_TIMESTAMP() (the database's
+     * NOW() is in whatever zone the server runs). show_until is a local
+     * calendar date, so it is compared with $today: the PHP-local Y-m-d
+     * (date('Y-m-d') when empty or not a real date), quoted after validation.
+     */
+    public static function sqlLive(string $alias = 'i', string $today = ''): string
     {
         $a = self::alias($alias);
-        return "{$a}.status = 'live' AND ({$a}.publish_at IS NULL OR {$a}.publish_at <= NOW())"
-            . " AND ({$a}.show_until IS NULL OR {$a}.show_until >= CURDATE())";
+        $day = self::validDate(trim($today));
+        if ($day === '') {
+            $day = date('Y-m-d');
+        }
+        return "{$a}.status = 'live' AND ({$a}.publish_at IS NULL OR {$a}.publish_at <= UTC_TIMESTAMP())"
+            . " AND ({$a}.show_until IS NULL OR {$a}.show_until >= '{$day}')";
     }
 
     /**

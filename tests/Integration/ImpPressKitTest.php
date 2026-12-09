@@ -414,7 +414,9 @@ final class ImpPressKitTest extends TestCase
         $this->assertSame(['Key' => 'downloads', 'Label' => 'Downloads', 'Icon' => 'fa-download', 'Route' => 'ImpPress/downloads/k' . $this->K], $links[1]);
 
         // A team item, a draft, or an expired item makes no Downloads link.
-        $this->pdo->prepare('UPDATE ' . DB_PREFIX . "imp_press_item SET show_until = CURDATE() - INTERVAL 1 DAY WHERE kingdom_id = ?")->execute([$this->K]);
+        // show_until is a site-local calendar day (ImpPressText::sqlLive): yesterday on PHP's clock.
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'imp_press_item SET show_until = ? WHERE kingdom_id = ?')
+            ->execute([date('Y-m-d', strtotime('-1 day')), $this->K]);
         $this->assertSame(['press'], array_column($kit->profileLinks($this->K, 0, $this->memberK), 'Key'));
 
         $this->impDisable($this->K);
@@ -476,7 +478,8 @@ final class ImpPressKitTest extends TestCase
         $this->assertSame('#5e2d79', $a['Accent']);
         $this->assertSame('We are a kingdom of Amtgard.', $a['AboutShort']);
         $this->assertTrue($a['HasOwnMark']);
-        $this->assertSame(date('Y-m-d'), $a['Updated']);
+        // Updated is the brand row's DB date: compare on the database's own clock, not PHP's.
+        $this->assertSame((string) $this->pdo->query('SELECT CURDATE()')->fetchColumn(), $a['Updated']);
         $this->assertSame('', $a['BrandPublicRoute']);
         $this->assertContains('Do: Use the full name once.', $a['Usage']);
         $this->assertContains("Don't: Never stretch the logo.", $a['Usage']);

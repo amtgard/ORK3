@@ -26,6 +26,10 @@
  * confirm in an inline row that says what will happen.
  *
  * A member on a Public item, and anyone on an inherited one, reads it only.
+ * A member on an item whose stored audience is not theirs to choose (an
+ * officer's Players statement, a Public draft) sees it read-only, "Players
+ * (set by an officer)", and gets Save draft but no Publish: the audience is
+ * never narrowed to the team behind the officer's back.
  *
  * Second wave (presskit-design §8.2, Task 81):
  * - &new=release&event={id}: $Prefill (Controller_ImpPress::releasePrefill)
@@ -39,6 +43,9 @@
  *   "Add them to the text" (highlighted in the body like the event words).
  * - Schedule (managers, release or statement): "Publish at" (Flatpickr
  *   enableTime) beside the audience; the sentence under it says when.
+ *   publish_at is stored in UTC (PublishAtUtc): the sentence shows it in the
+ *   site's zone with the zone's abbreviation; the picker shows it in the
+ *   browser's zone (tools.publishAtUtc) and Publish sends that zone as tz.
  * - A saved release: "Copy as email" (subject, blank line, body) and
  *   "Copy subject" from $Email (Model_ImpPress::item_email).
  *
@@ -63,8 +70,8 @@
  *
  * window.ImpConfig = {uir, csrf, scope, scopeName, role, kitUrl, editBase,
  * attest:{graphic, document}, softWords, press:{item, type, isNew, date,
- * isManager}, tools:{canSchedule, publishAt, email, facts, factStrings,
- * prefill}, plan}; plan is $PlanHandoff or null, and with a plan editBase
+ * isManager}, tools:{canSchedule, publishAt, publishAtUtc, email, facts,
+ * factStrings, prefill}, plan}; plan is $PlanHandoff or null, and with a plan editBase
  * carries &plan={ItemId} so every reload keeps it. Script-safe (JSON_HEX_TAG,
  * invalid UTF-8 substituted).
  */
@@ -209,13 +216,22 @@ if (!$peIsPhoto && ($peManager || $peType !== 'statement')) {
 if ($peManager) {
     $peChoices[] = 'public';
 }
-if (!in_array($peAudience, $peChoices, true)) {
+// An audience outside the viewer's choices (an officer's Players statement, a Public draft) is kept
+// as stored and shown read-only: never narrowed to the team behind the member's back. ImpPress::publish
+// refuses a member at that audience (an officer's call), so such a member gets Save draft, not Publish.
+$peAudienceLocked = !$peNew && in_array($peAudience, ['team', 'players', 'public'], true) && !in_array($peAudience, $peChoices, true);
+if (!$peAudienceLocked && !in_array($peAudience, $peChoices, true)) {
     $peAudience = 'team';
 }
+$peCanPublish = !$peAudienceLocked;
 
 // Scheduling (S-SHOULD-1): a manager's release or statement; the lib honours nothing else.
+// publish_at is stored in UTC: PublishAtUtc is that value, shown here in the site's (PHP-local) zone;
+// imp-press-edit.js re-shows it in the browser's own zone in the picker.
 $peCanSchedule = $peManager && in_array($peType, ['release', 'statement'], true);
-$pePublishAt = $peState === 'scheduled' ? substr($peStr($peItem['PublishAt'] ?? ''), 0, 16) : '';
+$pePublishAtUtc = $peState === 'scheduled' ? $peStr($peItem['PublishAtUtc'] ?? '') : '';
+$pePublishAtTs = $pePublishAtUtc !== '' ? strtotime($pePublishAtUtc . ' UTC') : false;
+$pePublishAt = $pePublishAtTs === false ? '' : date('Y-m-d H:i', $pePublishAtTs);
 
 $peVersions = is_array($peItem['Versions'] ?? null) ? array_values(array_filter($peItem['Versions'], 'is_array')) : [];
 $peOldVersions = count(array_filter($peVersions, static fn (array $v): bool => empty($v['Current']) && empty($v['Deleted'])));
@@ -247,6 +263,7 @@ $peConfig = [
     'tools' => [
         'canSchedule' => $peCanSchedule,
         'publishAt' => $pePublishAt,
+        'publishAtUtc' => $pePublishAtTs === false ? '' : substr($pePublishAtUtc, 0, 16),
         'email' => $peEmail,
         'facts' => $peFacts === null ? null : ['asOf' => $peFactsAsOf, 'lines' => $peFactLines],
         'factStrings' => $peFactStrings,
@@ -527,12 +544,19 @@ $peRo = !$peCanEdit;
         <?php if ($peCanEdit) : ?>
             <section class="imp-section imppk-publish" aria-labelledby="imppk-publish-title">
                 <h3 id="imppk-publish-title">Who sees it</h3>
-                <fieldset class="imp-fieldset imppk-audience" id="imppk-audience">
-                    <legend class="rp-sr-only">Who sees it</legend>
-                    <?php foreach ($peChoices as $peA) : ?>
-                        <label class="imp-check"><input type="radio" name="audience" value="<?= $peH($peA) ?>"<?= $peA === $peAudience ? ' checked' : '' ?>><span><?= $peH($peAudLabels[$peA]) ?></span></label>
-                    <?php endforeach; ?>
-                </fieldset>
+                <?php if ($peAudienceLocked) : ?>
+                    <p class="imppk-audience imppk-audience-fixed" id="imppk-audience" data-audience-fixed="<?= $peH($peAudience) ?>">
+                        <strong><?= $peH(['players' => 'Players', 'public' => 'Public'][$peAudience] ?? '') ?></strong> (set by an officer)
+                    </p>
+                    <p class="imp-hint imppk-audience-fixed-note">Save your changes as a draft. An officer publishes them.</p>
+                <?php else : ?>
+                    <fieldset class="imp-fieldset imppk-audience" id="imppk-audience">
+                        <legend class="rp-sr-only">Who sees it</legend>
+                        <?php foreach ($peChoices as $peA) : ?>
+                            <label class="imp-check"><input type="radio" name="audience" value="<?= $peH($peA) ?>"<?= $peA === $peAudience ? ' checked' : '' ?>><span><?= $peH($peAudLabels[$peA]) ?></span></label>
+                        <?php endforeach; ?>
+                    </fieldset>
+                <?php endif; ?>
                 <?php if ($peCanSchedule) : ?>
                     <div class="imppk-schedule">
                         <label class="imp-label" for="imppk-publish-at">Publish at <span class="imp-label-opt">(optional: leave empty to publish now)</span></label>
@@ -541,7 +565,7 @@ $peRo = !$peCanEdit;
                             <button type="button" class="imp-btn imp-btn-secondary imppk-publish-now" data-act="publish-now"<?= $pePublishAt === '' ? ' hidden' : '' ?>><i class="fas fa-xmark" aria-hidden="true"></i><span>Publish now instead</span></button>
                         </div>
                         <?php if ($pePublishAt !== '') : ?>
-                            <p class="imp-hint imppk-scheduled-now">Scheduled to go live <?= $peH(date('F j, Y \a\t g:i A', (int) strtotime($pePublishAt))) ?>. To publish now, choose Publish now instead, then Publish.</p>
+                            <p class="imp-hint imppk-scheduled-now">Scheduled to go live <?= $peH(date('F j, Y \a\t g:i A T', (int) $pePublishAtTs)) ?>. To publish now, choose Publish now instead, then Publish.</p>
                         <?php endif; ?>
                     </div>
                 <?php endif; ?>
@@ -559,7 +583,9 @@ $peRo = !$peCanEdit;
                 <?php if ($peIsText || !$peNew) : ?>
                     <button type="button" class="imp-btn imp-btn-secondary" data-act="save"><i class="fas fa-floppy-disk" aria-hidden="true"></i><span><?= $peIsText ? 'Save draft' : 'Save changes' ?></span></button>
                 <?php endif; ?>
-                <button type="button" class="imp-btn imp-btn-primary" data-act="publish"><i class="fas fa-paper-plane" aria-hidden="true"></i><span><?= $peStatus === 'live' ? 'Publish changes' : 'Publish' ?></span></button>
+                <?php if ($peCanPublish) : ?>
+                    <button type="button" class="imp-btn imp-btn-primary" data-act="publish"><i class="fas fa-paper-plane" aria-hidden="true"></i><span><?= $peStatus === 'live' ? 'Publish changes' : 'Publish' ?></span></button>
+                <?php endif; ?>
                 <?php if ($peIsText && !$peNew) : ?>
                     <a class="imp-btn imp-btn-secondary" href="<?= $peH(UIR . 'ImpPress/read/' . $peId . '&preview=1') ?>" target="_blank" rel="noopener"><i class="fas fa-eye" aria-hidden="true"></i><span>Preview</span></a>
                 <?php endif; ?>

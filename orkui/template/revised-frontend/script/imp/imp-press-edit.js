@@ -34,7 +34,12 @@
  *   numbers" saves unsaved work, then posts approvefacts with the token;
  *   "Add them to the text" appends the lines to the body.
  * - Schedule (tools.canSchedule): "Publish at" (Flatpickr enableTime) goes
- *   with publish as publish_at; the sentence under the audience says when.
+ *   with publish as publish_at, with the browser's IANA zone as tz (the lib
+ *   stores UTC); a stored time (tools.publishAtUtc) opens in the browser's
+ *   zone. The sentence under the audience says when.
+ * - An audience the viewer may not choose (an officer's Players statement)
+ *   is a read-only [data-audience-fixed] line; audience() answers it as
+ *   stored, so nothing here narrows it.
  * - Copy as email / Copy subject (tools.email, a saved release): unsaved
  *   work is saved first and the page reloads, so the copy matches the words.
  *
@@ -264,9 +269,32 @@
     };
     function audience() {
         var r = rootEl.querySelector('input[name="audience"]:checked');
-        return r ? r.value : 'team';
+        if (r) return r.value;
+        // Set by an officer and not the viewer's to choose: kept exactly as stored.
+        var fixed = rootEl.querySelector('[data-audience-fixed]');
+        return fixed ? String(fixed.getAttribute('data-audience-fixed') || 'team') : 'team';
+    }
+    /** The browser's IANA time zone ('' when the browser can't say: the server's zone then). */
+    function browserZone() {
+        try {
+            var z = root.Intl && root.Intl.DateTimeFormat ? root.Intl.DateTimeFormat().resolvedOptions().timeZone : '';
+            return typeof z === 'string' ? z : '';
+        } catch (e) { return ''; }
+    }
+    function pad2(n) { return (n < 10 ? '0' : '') + n; }
+    /** A stored UTC 'Y-m-d H:i' as 'Y-m-d H:i' on the browser's clock ('' when unreadable). */
+    function utcToLocalInput(v) {
+        var m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(String(v || ''));
+        if (!m) return '';
+        var d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5])));
+        if (isNaN(d.getTime())) return '';
+        return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
     }
     var publishAtEl = T.canSchedule ? $('imppk-publish-at') : null;
+    if (publishAtEl && T.publishAtUtc) {
+        var atHere = utcToLocalInput(T.publishAtUtc);
+        if (atHere) publishAtEl.value = atHere;
+    }
     function publishAt() {
         var v = publishAtEl ? String(publishAtEl.value || '').trim() : '';
         return /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(v) ? v : '';
@@ -369,6 +397,9 @@
         if (ev) doc.dispatchEvent(ev);
     }
 
+    // The description as loaded (or last saved): a press photo posts it only when it changed.
+    var summaryLoaded = val('summary') || '';
+
     function dateFields(out) {
         out.show_until = val('show_until') || '';
         out.review_by = val('review_by') || '';
@@ -402,7 +433,10 @@
                 });
             });
         }
-        var meta = dateFields({ item_id: itemId, summary: val('summary') || '' });
+        var meta = dateFields({ item_id: itemId });
+        // A press photo's description follows its caption (setMeta) unless the field itself was changed.
+        var summaryNow = val('summary') || '';
+        if (!isPhoto || summaryNow !== summaryLoaded) meta.summary = summaryNow;
         var t = val('title');
         if (t !== null && !isPhoto) meta.title = t;
         if (isPhoto) {
@@ -412,7 +446,11 @@
         }
         var sb2 = field('show_below');
         if (sb2) meta.show_below = !!sb2.checked;
-        return Api.post('ImpPressAjax/setmeta', meta).then(function () {
+        return Api.post('ImpPressAjax/setmeta', meta).then(function (r) {
+            var saved = r && r.item && typeof r.item.Summary === 'string' ? r.item.Summary : summaryNow;
+            var sf = field('summary');
+            if (sf && isPhoto && sf.value !== saved) { sf.value = saved; counts(); }
+            summaryLoaded = val('summary') || '';
             dirty = false;
             say('Changes saved.');
             return itemId;
@@ -472,7 +510,7 @@
                 busy(btn, true);
                 saveIfNeeded().then(function (id) {
                     var at = publishAt();
-                    return Api.post('ImpPressAjax/publish', { item_id: id, audience: audience(), publish_at: at }).then(function (r) {
+                    return Api.post('ImpPressAjax/publish', { item_id: id, audience: audience(), publish_at: at, tz: at ? browserZone() : '' }).then(function (r) {
                         var where = { team: 'for your team', players: 'for signed-in players', public: 'on the public press page' }[audience()] || '';
                         var later = at && r && r.item && r.item.State === 'scheduled';
                         goWith(later ? 'Scheduled ' + where + ' for ' + whenText(at) + '.' : 'Published ' + where + '.', editUrl(id));

@@ -78,6 +78,7 @@ class ImpPress
     private const E_VERSION_CURRENT = "The current version can't be deleted. Upload a new version first.";
     private const E_VERSION_FOUND = 'That version could not be found.';
     private const E_FILE_ITEM = 'Only documents and graphics have file versions.';
+    private const W_EVENT_LINK = "The release isn't linked to the event: it isn't one of this team's published events.";
 
     private const E_PUBLISH_PUBLIC = 'Only an officer can make an item public. Ask for it to be made public instead.';
     private const E_STATEMENT = 'Only an officer can share a statement beyond the team.';
@@ -310,6 +311,13 @@ class ImpPress
      * Public item the title and summary ride in the draft as _title and
      * _summary until publish.
      *
+     * A new release started from an event also takes EventDetailId (and
+     * EventId, which must then be the detail's event): the link is stored
+     * only when the detail belongs to a published event the scope may use
+     * (ImpPressKit::eventPrefill's rule); otherwise the release is saved
+     * without it and a warning says so. publish() then defaults Show until
+     * to the event's end + 30 days.
+     *
      * @return array{Status:int, Error:string, ItemId?:int, Warnings?:list<string>}
      */
     public function saveText(int $k, int $p, int $itemId, string $type, array $in): array
@@ -383,26 +391,42 @@ class ImpPress
         $px = DB_PREFIX;
 
         if ($row === null) {
+            $warnings = array_values($norm['Warnings'] ?? []);
+            $detail = 0;
+            $askedDetail = $type === 'release' ? max(0, (int) ($in['EventDetailId'] ?? 0)) : 0;
+            if ($askedDetail > 0) {
+                $detail = $this->eventDetailAt($k, $p, $askedDetail, max(0, (int) ($in['EventId'] ?? 0)));
+                if ($detail === 0) {
+                    $warnings[] = self::W_EVENT_LINK;
+                }
+            }
             $bind = [
                 'k' => $k, 'p' => $p, 'type' => $type, 'title' => $title, 'summary' => $summary, 'draft' => $draftJson,
                 'show_until' => $dates['ShowUntil'] ?? '', 'review_by' => $dates['ReviewBy'] ?? '',
                 'names' => array_key_exists('NamesOfficers', $in) ? (self::truthy($in['NamesOfficers']) ? 1 : 0) : 0,
-                'actor' => $this->actor, 'actor2' => $this->actor,
+                'detail' => $detail, 'actor' => $this->actor, 'actor2' => $this->actor,
             ];
             $ok = $this->exec(
                 "INSERT INTO {$px}imp_press_item
                     (kingdom_id, park_id, type, title, summary, audience, status, body, draft_body,
-                     show_until, review_by, names_officers, created_by, created_at, updated_by, updated_at)
+                     show_until, review_by, names_officers, event_calendardetail_id, created_by, created_at, updated_by, updated_at)
                  VALUES (:k, :p, :type, :title, :summary, 'team', 'draft', '', :draft,
-                         NULLIF(:show_until, ''), NULLIF(:review_by, ''), :names, :actor, NOW(), :actor2, NOW())",
+                         NULLIF(:show_until, ''), NULLIF(:review_by, ''), :names, :detail, :actor, NOW(), :actor2, NOW())",
                 $bind
             );
             $id = $ok ? $this->lastId() : 0;
             if ($id <= 0) {
                 return $this->fail(self::E_SAVE);
             }
-            $this->audit('pressSave', ['kingdom_id' => $k, 'park_id' => $p, 'type' => $type], 'imp_press_item', $id, null, ['status' => 'draft']);
-            return $this->ok(['ItemId' => $id, 'Warnings' => array_values($norm['Warnings'] ?? [])]);
+            $this->audit(
+                'pressSave',
+                ['kingdom_id' => $k, 'park_id' => $p, 'type' => $type],
+                'imp_press_item',
+                $id,
+                null,
+                $detail > 0 ? ['status' => 'draft', 'event_calendardetail_id' => $detail] : ['status' => 'draft']
+            );
+            return $this->ok(['ItemId' => $id, 'Warnings' => $warnings]);
         }
 
         $id = (int) $row['imp_press_item_id'];
@@ -428,6 +452,41 @@ class ImpPress
         }
         $this->audit('pressSave', ['kingdom_id' => $k, 'park_id' => $p, 'type' => $type], 'imp_press_item', $id, ['status' => (string) $row['status']], ['status' => (string) $row['status']]);
         return $this->ok(['ItemId' => $id, 'Warnings' => array_values($norm['Warnings'] ?? [])]);
+    }
+
+    /**
+     * $detailId when it is a calendar detail of a published event [k,p] may
+     * use (ImpPressKit::eventPrefill's rule: a park's own events, a kingdom's
+     * own events, any event at Amtgard) and, with $eventId > 0, of that
+     * event; else 0.
+     */
+    private function eventDetailAt(int $k, int $p, int $detailId, int $eventId): int
+    {
+        if ($detailId <= 0) {
+            return 0;
+        }
+        if ($p > 0) {
+            $scope = 'e.park_id = ' . $p;
+        } elseif ($k > 0) {
+            $scope = 'e.kingdom_id = ' . $k;
+        } else {
+            $scope = '1 = 1';
+        }
+        $bind = ['d' => $detailId];
+        $sameEvent = '';
+        if ($eventId > 0) {
+            $sameEvent = ' AND e.event_id = :e';
+            $bind['e'] = $eventId;
+        }
+        $px = DB_PREFIX;
+        $r = $this->row(
+            "SELECT cd.event_calendardetail_id
+               FROM {$px}event_calendardetail cd
+               JOIN {$px}event e ON e.event_id = cd.event_id
+              WHERE cd.event_calendardetail_id = :d AND e.status = 'published' AND {$scope}{$sameEvent}",
+            $bind
+        );
+        return $r === null ? 0 : (int) $r['event_calendardetail_id'];
     }
 
     /**
@@ -869,11 +928,15 @@ class ImpPress
      * $publishAt ('Y-m-d H:i' or 'Y-m-d H:i:s', '' = now) schedules a release
      * or statement (S-SHOULD-1): honoured only for a manager and only when it
      * is in the future; otherwise the item goes live now (publish_at NULL).
-     * A value that is not a real date and time is refused.
+     * A value that is not a real date and time is refused. It is a wall-clock
+     * time in $tz (the browser's IANA zone; empty or not a zone = PHP's
+     * default zone) and is stored in UTC. The zone may also ride after the
+     * time, '2026-12-09 14:00 America/Chicago' (Model_ImpPress::item_publish
+     * passes three arguments).
      *
      * @return array{Status:int, Error:string, Item?:array|null}
      */
-    public function publish(int $itemId, string $audience, string $publishAt = ''): array
+    public function publish(int $itemId, string $audience, string $publishAt = '', string $tz = ''): array
     {
         $row = $this->rawItem($itemId);
         if ($row === null) {
@@ -904,14 +967,18 @@ class ImpPress
             return $this->fail(self::E_PHOTO_AUDIENCE);
         }
         $publishAt = trim($publishAt);
+        if (trim($tz) === '' && preg_match('/^(\S+[ T]\S+)\s+(\S+)$/', $publishAt, $zm) === 1) {
+            [$publishAt, $tz] = [$zm[1], $zm[2]];
+        }
         $scheduleAt = '';
         if ($publishAt !== '') {
             $at = self::dateTimeOrNull($publishAt);
-            if ($at === null) {
+            $atUtc = $at === null ? '' : self::toUtc($at, self::zoneOr($tz));
+            if ($atUtc === '') {
                 return $this->fail(self::E_PUBLISH_AT);
             }
-            if ($manager && in_array($type, self::SCHEDULE_TYPES, true) && $at > $this->clock()['now']) {
-                $scheduleAt = $at;
+            if ($manager && in_array($type, self::SCHEDULE_TYPES, true) && $atUtc > $this->clock()['now']) {
+                $scheduleAt = $atUtc;
             }
         }
         if ($type === 'photo' && $audience === 'public' && !(new ImpPressConsent())->isGranted((int) $row['imp_photo_id'])) {
@@ -1538,16 +1605,22 @@ class ImpPress
             return $out;
         }
         $px = DB_PREFIX;
+        // An expired live item (show_until before today) has left the kit: it is not due or blocked.
+        // today is the PHP-local date, as for buildItems' ReviewDue and sqlLive().
+        $today = $this->clock()['today'];
         $r = $this->row(
             "SELECT
-                SUM(CASE WHEN (i.review_by IS NOT NULL AND i.review_by < CURDATE())
+                SUM(CASE WHEN (i.status = 'draft' OR i.show_until IS NULL OR i.show_until >= :t1)
+                          AND ((i.review_by IS NOT NULL AND i.review_by < :t2)
                            OR (i.names_officers = 1 AND kt.officer_changed_at IS NOT NULL
-                               AND (i.reviewed_at IS NULL OR i.reviewed_at < kt.officer_changed_at))
+                               AND (i.reviewed_at IS NULL OR i.reviewed_at < kt.officer_changed_at)))
                          THEN 1 ELSE 0 END) AS due,
-                SUM(CASE WHEN i.status = 'live' AND NOT (" . ImpPressText::sqlUnblocked('i') . ") THEN 1 ELSE 0 END) AS blocked
+                SUM(CASE WHEN i.status = 'live' AND (i.show_until IS NULL OR i.show_until >= :t3)
+                          AND NOT (" . ImpPressText::sqlUnblocked('i') . ") THEN 1 ELSE 0 END) AS blocked
                FROM {$px}imp_press_item i
                LEFT JOIN {$px}imp_press_kit kt ON kt.kingdom_id = i.kingdom_id AND kt.park_id = i.park_id
-              WHERE " . self::scopeSql('i', $k, $p) . " AND i.status IN ('draft', 'live')"
+              WHERE " . self::scopeSql('i', $k, $p) . " AND i.status IN ('draft', 'live')",
+            ['t1' => $today, 't2' => $today, 't3' => $today]
         );
         $out['ReviewDue'] = (int) ($r['due'] ?? 0);
         $out['Blocked'] = (int) ($r['blocked'] ?? 0);
@@ -1658,17 +1731,22 @@ class ImpPress
             return [];
         }
         $px = DB_PREFIX;
+        // publish_at is UTC: the local days [from, to] as a UTC range.
+        $zone = self::localZone();
+        $f3 = self::toUtc($from . ' 00:00:00', $zone);
+        $t3 = self::toUtc(self::addDays($to, 1) . ' 00:00:00', $zone);
         $rows = $this->rows(
             "SELECT i.imp_press_item_id, i.title, i.status, i.review_by, i.show_until, i.publish_at
                FROM {$px}imp_press_item i
               WHERE " . self::scopeSql('i', $k, $p) . " AND i.status IN ('draft', 'live')
                 AND ((i.review_by BETWEEN :f1 AND :t1)
                   OR (i.status = 'live' AND i.show_until BETWEEN :f2 AND :t2)
-                  OR (i.status = 'live' AND i.publish_at > NOW() AND i.publish_at >= :f3 AND i.publish_at < :t3 + INTERVAL 1 DAY))
+                  OR (i.status = 'live' AND i.publish_at > UTC_TIMESTAMP() AND i.publish_at >= :f3 AND i.publish_at < :t3))
               ORDER BY i.imp_press_item_id
               LIMIT 500",
-            ['f1' => $from, 't1' => $to, 'f2' => $from, 't2' => $to, 'f3' => $from, 't3' => $to]
+            ['f1' => $from, 't1' => $to, 'f2' => $from, 't2' => $to, 'f3' => $f3, 't3' => $t3]
         );
+        $now = $this->clock()['now'];
         $token = ImpAccess::scopeToken($k, $p);
         $out = [];
         foreach ($rows as $r) {
@@ -1685,9 +1763,11 @@ class ImpPress
             if ($until !== '' && $until >= $from && $until <= $to) {
                 $out[] = ['Date' => $until, 'Time' => '', 'Title' => 'Last day in the kit: ' . $title, 'Route' => $route, 'Icon' => 'fa-hourglass-end', 'Kind' => 'show_until'];
             }
-            $at = (string) ($r['publish_at'] ?? '');
+            // Stored in UTC; the chip's day and time are the site's local ones.
+            $atUtc = (string) ($r['publish_at'] ?? '');
+            $at = self::utcToLocal($atUtc);
             $atDay = substr($at, 0, 10);
-            if ($at !== '' && $atDay >= $from && $atDay <= $to && $at > $this->clock()['now']) {
+            if ($at !== '' && $atDay >= $from && $atDay <= $to && $atUtc > $now) {
                 $out[] = ['Date' => $atDay, 'Time' => substr($at, 11, 5), 'Title' => 'Goes live: ' . $title, 'Route' => $route, 'Icon' => 'fa-newspaper', 'Kind' => 'scheduled'];
             }
         }
@@ -1962,7 +2042,9 @@ class ImpPress
                 'CanHideHere' => false,
                 'PublicRequested' => (int) $r['public_requested'] === 1,
                 'RequestedByPersona' => (string) $r['requested_persona'],
-                'PublishAt' => (string) ($r['publish_at'] ?? ''),
+                // publish_at is stored in UTC; PublishAt is the site's local time, PublishAtUtc the stored value.
+                'PublishAt' => self::utcToLocal($r['publish_at'] ?? null),
+                'PublishAtUtc' => self::utcToLocal($r['publish_at'] ?? null) === '' ? '' : substr((string) $r['publish_at'], 0, 19),
                 'ShowUntil' => self::dateOrEmpty($r['show_until'] ?? null),
                 'ReviewBy' => $reviewBy,
                 'ReviewDue' => $reviewDue,
@@ -2331,14 +2413,58 @@ class ImpPress
         return $this->scopeCache[$key];
     }
 
-    /** The database's today and now, so PHP state agrees with sqlLive(). */
+    /**
+     * Today and now on the clocks sqlLive() uses, so PHP state agrees with it.
+     * now is the database's UTC_TIMESTAMP(): publish_at is stored in UTC (PHP
+     * runs in the site's zone, the database in UTC). today is the PHP-local
+     * date: show_until and review_by are calendar days in the site's zone,
+     * and the date defaults (today + 180 d ...) count from the local day.
+     */
     private function clock(): array
     {
-        $r = $this->row('SELECT CURDATE() AS today, NOW() AS now');
+        $r = $this->row('SELECT UTC_TIMESTAMP() AS now');
         return [
-            'today' => (string) ($r['today'] ?? date('Y-m-d')),
-            'now' => (string) ($r['now'] ?? date('Y-m-d H:i:s')),
+            'today' => date('Y-m-d'),
+            'now' => (string) ($r['now'] ?? gmdate('Y-m-d H:i:s')),
         ];
+    }
+
+    /** PHP's default zone: the site's local time (config sets it). */
+    private static function localZone(): DateTimeZone
+    {
+        return new DateTimeZone(date_default_timezone_get());
+    }
+
+    /** $tz when it names a real time zone (a browser's IANA name), else PHP's default zone. */
+    private static function zoneOr(string $tz): DateTimeZone
+    {
+        $tz = trim($tz);
+        if ($tz !== '' && strlen($tz) <= 64 && preg_match('#^[A-Za-z][A-Za-z0-9_+\-/]*$#', $tz) === 1) {
+            try {
+                return new DateTimeZone($tz);
+            } catch (Throwable $e) {
+                // Not a zone PHP knows: the site's own zone.
+            }
+        }
+        return self::localZone();
+    }
+
+    /** 'Y-m-d H:i:s' read as a wall-clock time in $zone, as 'Y-m-d H:i:s' UTC ('' when unreadable). */
+    private static function toUtc(string $at, DateTimeZone $zone): string
+    {
+        $d = DateTimeImmutable::createFromFormat('!Y-m-d H:i:s', $at, $zone);
+        return $d === false ? '' : $d->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
+    }
+
+    /** A stored UTC DATETIME as 'Y-m-d H:i:s' in PHP's local zone ('' for NULL, empty or a zero date). */
+    private static function utcToLocal($v): string
+    {
+        $s = is_scalar($v) ? trim((string) $v) : '';
+        if ($s === '' || strncmp($s, '0000-00-00', 10) === 0) {
+            return '';
+        }
+        $d = DateTimeImmutable::createFromFormat('!Y-m-d H:i:s', substr($s, 0, 19), new DateTimeZone('UTC'));
+        return $d === false ? '' : $d->setTimezone(self::localZone())->format('Y-m-d H:i:s');
     }
 
     private static function dateOrEmpty($v): string
