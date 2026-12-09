@@ -17,10 +17,16 @@
  *     the short About is cut line by line with an ellipsis ('about'), only
  *     while a cut lowers the page and never below one line. Then whole
  *     sections go: the hashtags ('hashtags'), the accounts ('accounts'), the
- *     taglines ('taglines'). Required lines are never dropped: if they still
- *     do not fit they run across the full width, the QR moving up beside the
- *     About ('wide'). Only content no Letter page holds then has whatever
- *     crosses the bottom left off ('clip'). `dropped` lists what went, in order.
+ *     taglines ('taglines'). Required lines are never cut short (no line
+ *     limit, no ellipsis). If they still do not fit they run across the page
+ *     with the QR in a narrow column beside them ('wide'). Then the rest of
+ *     the optional content goes: the QR and its caption ('qr'), the last
+ *     About line ('about:none'), the mark's usage note ('usage') and the
+ *     font samples ('font-samples'). Only then do required lines go, whole
+ *     and from the last ('required:N'); a page that still overflows has
+ *     whatever crosses the bottom left off ('clip'). The most the editor
+ *     saves (12 lines of 160 characters) is tested to fit whole, QR or not,
+ *     internal or not. `dropped` lists what went, in order.
  *   qrRects(qrOp, {size, rows}) -> [{x, y, w, h}]  black modules (row runs
  *     merged) inside a 4-module quiet zone.
  *   packManifest(brand, {includeInternal}) -> [{name, kind:'file'|'square'|'text', …}]
@@ -201,6 +207,7 @@
 
         // -- top left: the primary mark on light and on dark, then fonts --
         var ly = W.heading('Primary mark', COL_L, y);
+        var usageShown = false;
         var onLight = core.brandMarkFor(brand, WHITE, {});
         if (onLight.mark && onLight.file) {
             var onDark = core.brandMarkFor(brand, DARK_GROUND, {});
@@ -225,15 +232,18 @@
             if (+mk.minIn > 0) small.push(mk.minIn + ' in in print');
             if (+mk.minPx > 0) small.push(mk.minPx + ' px on screen');
             if (small.length) usage += (usage ? '. ' : '') + 'Smallest: ' + small.join(', ');
-            if (usage) ly = W.block({ text: usage + '.', x: COL_L.x, y: ly, w: COL_L.w, pt: 8, color: MUTED, maxLines: 3 }).y;
+            if (usage && st.usage) {
+                ly = W.block({ text: usage + '.', x: COL_L.x, y: ly, w: COL_L.w, pt: 8, color: MUTED, maxLines: 3 }).y;
+                usageShown = true;
+            }
         }
         ly += 10;
         var fonts = core.brandFonts(brand);
         ly = W.heading('Fonts', COL_L, ly);
         ly = W.block({ text: 'Titles: ' + fonts.title.label, x: COL_L.x, y: ly, w: COL_L.w, pt: 8, color: MUTED, maxLines: 1 }).y;
-        ly = W.block({ text: names.short, x: COL_L.x, y: ly, w: COL_L.w, pt: 18, sample: true, face: fonts.title.key, maxLines: 2 }).y + 4;
+        if (st.fontSamples) ly = W.block({ text: names.short, x: COL_L.x, y: ly, w: COL_L.w, pt: 18, sample: true, face: fonts.title.key, maxLines: 2 }).y + 4;
         ly = W.block({ text: 'Body: ' + fonts.body.label, x: COL_L.x, y: ly, w: COL_L.w, pt: 8, color: MUTED, maxLines: 1 }).y;
-        ly = W.block({ text: BODY_SAMPLE, x: COL_L.x, y: ly, w: COL_L.w, pt: 10, sample: true, face: fonts.body.key, maxLines: 3 }).y;
+        if (st.fontSamples) ly = W.block({ text: BODY_SAMPLE, x: COL_L.x, y: ly, w: COL_L.w, pt: 10, sample: true, face: fonts.body.key, maxLines: 3 }).y;
 
         // -- top right: the palette --
         var ry = W.heading('Colors', COL_R, y);
@@ -292,13 +302,10 @@
             accounts.forEach(function (a) { wy = W.block({ text: a, x: COL_L.x, y: wy, w: COL_L.w, pt: 9, maxLines: 2 }).y; });
             wy += 6;
         }
-        // 'wide': the QR sits in the words row's left column, emptied by then.
-        if (ctx.hasQr && st.wide) wy = qrBlock(W, brand, COL_L, wy) + 6;
-
         var ay = y;
         var aboutLines = 0;
         var about = core.aboutStack(brand, 'short')[0];
-        if (about) {
+        if (about && st.about) {
             ay = W.heading(about.title, COL_R, ay);
             var a = W.block({ text: about.text, x: COL_R.x, y: ay, w: COL_R.w, pt: 9, maxLines: st.aboutLines });
             ay = a.y + 6;
@@ -320,28 +327,36 @@
             y = Math.max(colY['do'], colY.dont) + 6;
         }
 
-        // -- required lines | QR (wide: required lines across both columns) --
+        // -- required lines | QR --
+        // Required lines are never cut: each is set whole (no maxLines). The
+        // narrow layout puts them in the left column with the QR on the
+        // right; 'wide' runs them across the page with the QR in a narrow
+        // column beside them; once the QR is gone they take the full width.
+        // Only st.required of them are set (see layout: whole lines, last first).
         var ry2 = y, qy = y;
-        var reqCol = st.wide ? { x: M, w: CW } : COL_L;
-        var required = list(words.requiredLines).map(function (r) { return str(r && r.text); }).filter(Boolean);
+        var qr = ctx.hasQr && st.qr;
+        var reqCol = !st.wide ? COL_L : (qr ? { x: M, w: CW - QR_COL - 10 } : { x: M, w: CW });
+        var qrCol = !st.wide ? COL_R : { x: RIGHT - QR_COL, w: QR_COL };
+        var allRequired = list(words.requiredLines).map(function (r) { return str(r && r.text); }).filter(Boolean);
+        var required = allRequired.slice(0, st.required);
         if (required.length) {
             ry2 = W.heading('Required lines', reqCol, ry2);
-            required.forEach(function (t) { ry2 = W.block({ text: t, x: reqCol.x, y: ry2, w: reqCol.w, pt: 9, maxLines: 3 }).y + 2; });
+            required.forEach(function (t) { ry2 = W.block({ text: t, x: reqCol.x, y: ry2, w: reqCol.w, pt: 9 }).y + 2; });
         }
-        if (ctx.hasQr && !st.wide) qy = qrBlock(W, brand, COL_R, qy);
+        if (qr) qy = qrBlock(W, brand, qrCol, qy);
         y = Math.max(ry2, qy);
 
         var bottom = M;
         W.ops.forEach(function (o) { bottom = Math.max(bottom, o.y + o.h); });
-        return { ops: W.ops, bottom: bottom, aboutLines: aboutLines, has: has, required: required.length };
+        return { ops: W.ops, bottom: bottom, aboutLines: aboutLines, has: has, required: allRequired.length, qr: qr, hasAbout: !!(about && st.about), hasUsage: usageShown };
     }
 
     // The QR and its caption at the top of col; -> the y under the caption.
+    var QR_SIZE = 80, QR_COL = 100;
     function qrBlock(W, brand, col, y) {
-        var qs = 80;
-        W.ops.push({ type: 'qr', x: col.x, y: y, w: qs, h: qs });
+        W.ops.push({ type: 'qr', x: col.x, y: y, w: QR_SIZE, h: QR_SIZE });
         var cap = brand && brand.public && brand.public.on ? 'Scan for our brand guide' : 'Scan to find us';
-        return W.block({ text: cap, x: col.x, y: y + qs + 2, w: col.w, pt: 8, color: MUTED, maxLines: 1 }).y;
+        return W.block({ text: cap, x: col.x, y: y + QR_SIZE + 2, w: col.w, pt: 8, color: MUTED, maxLines: 2 }).y;
     }
 
     function copyState(st) {
@@ -368,7 +383,8 @@
         if (typeof o.measure !== 'function') throw new TypeError('ImpBrandSheet.layout needs a measure function');
         var ctx = { includeInternal: !!o.includeInternal, hasQr: !!o.hasQr, measure: o.measure, rules: sheetRules(brand, !!o.includeInternal) };
         var taglineCount = list(brand && brand.words && brand.words.taglines).filter(function (t) { return str(t && t.text); }).length;
-        var st = { rules: ctx.rules.length, taglines: MAX_TAGLINES, rgb: true, aboutLines: Infinity, hashtags: true, accounts: true, wide: false };
+        var st = { rules: ctx.rules.length, taglines: MAX_TAGLINES, rgb: true, aboutLines: Infinity, hashtags: true, accounts: true,
+            wide: false, qr: true, about: true, usage: true, fontSamples: true, required: Infinity };
         var foot = footer(brand, o.measure);
         var limit = foot.top - 4;
         var dropped = [];
@@ -394,7 +410,17 @@
             if (r.has.accounts) { dropped.push('accounts'); st.accounts = false; continue; }
             if (r.has.taglines) { dropped.push('taglines'); st.taglines = 0; continue; }
             if (!st.wide && r.required > 0) { dropped.push('wide'); st.wide = true; continue; }
-            // Content no Letter page holds: leave off whatever crosses the bottom.
+            // Every optional item goes before a required line does: the QR,
+            // the last About line, then the mark's usage note and the font
+            // samples from the top block.
+            if (r.qr) { dropped.push('qr'); st.qr = false; continue; }
+            if (r.hasAbout) { dropped.push('about:none'); st.about = false; continue; }
+            if (r.hasUsage) { dropped.push('usage'); st.usage = false; continue; }
+            if (st.fontSamples) { dropped.push('font-samples'); st.fontSamples = false; continue; }
+            // Then whole required lines, from the last: never part of one.
+            var shown = Math.min(st.required, r.required);
+            if (shown > 0) { dropped.push('required:' + shown); st.required = shown - 1; continue; }
+            // Nothing left to drop: leave off whatever crosses the bottom.
             r.ops = r.ops.filter(function (op) { return op.y + op.h <= limit; });
             dropped.push('clip');
             break;

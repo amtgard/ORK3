@@ -131,7 +131,7 @@ test('a full required-lines ladder keeps every required line; hashtags, accounts
   const after = r.dropped.filter((d) => !/^rule:/.test(d));
   assert.deepEqual(after, ['tagline:3', 'rgb', 'about', 'hashtags', 'accounts', 'taglines', 'wide']);
   const t = texts(r);
-  b.words.requiredLines.forEach((l) => assert.ok(t.includes(l.text), 'required line kept whole: ' + l.text));
+  b.words.requiredLines.forEach((l) => assert.ok(flat(r).indexOf(l.text) >= 0, 'required line kept whole: ' + l.text));
   assert.ok(t.includes('Required lines'));
   // Whole sections went, not single lines of them.
   assert.ok(!t.some((s) => /^(Hashtags|Accounts|Taglines)$/.test(s) || /^Always use:|^Also:|^Instagram:|^Website:/.test(s)));
@@ -141,6 +141,67 @@ test('a full required-lines ladder keeps every required line; hashtags, accounts
   assert.equal(about.length, 1);
   assert.ok(/…$/.test(about[0].text));
   assert.equal(r.ops.filter((o) => o.type === 'qr').length, 1);
+});
+
+// The most the editor saves: three lines per rung, four rungs, 160
+// characters each (ImpBrand::MAX_REQUIRED and its mb_strlen check).
+const SENTENCE = ('Members must follow the published rules of play, respect the park, its neighbours and its landowners, and carry this notice on every page of the website and in print without change').split(' ');
+function maxLadder(base) {
+  const b = clone(base);
+  b.words.requiredLines = [];
+  ['p123', 'pr9', 'k12', 'a'].forEach((from) => {
+    for (let i = 1; i <= 3; i++) {
+      let text = 'R' + (b.words.requiredLines.length + 1) + ' ' + from + ':';
+      let k = 0;
+      while (text.length + 1 + SENTENCE[k % SENTENCE.length].length + 1 <= 160) text += ' ' + SENTENCE[k++ % SENTENCE.length];
+      text += '.';
+      b.words.requiredLines.push({ text, from });
+    }
+  });
+  return b;
+}
+// The required-line ops, in order: everything between the heading and the
+// QR caption or the footer rule.
+function requiredOps(r) {
+  const i = r.ops.findIndex((o) => o.type === 'text' && o.text === 'Required lines');
+  return i < 0 ? [] : r.ops.slice(i + 1).filter((o) => o.type === 'text' && o.color === '#111111');
+}
+
+for (const includeInternal of [false, true]) {
+  test('the saveable maximum (12 required lines of 160 characters, QR on' + (includeInternal ? ', internal' : '') + ') keeps every required line whole', () => {
+    for (const base of [fullBrand, monsterBrand]) {
+      const b = maxLadder(base);
+      b.words.requiredLines.forEach((l) => assert.ok(l.text.length >= 150 && l.text.length <= 160, l.text.length));
+      const r = S.layout(b, { hasQr: true, includeInternal, measure });
+      inside(r);
+      assert.ok(!r.dropped.includes('clip'), 'no clip: ' + r.dropped.join(','));
+      assert.ok(!r.dropped.some((d) => /^required:/.test(d)), 'no required line dropped: ' + r.dropped.join(','));
+      const all = flat(r);
+      b.words.requiredLines.forEach((l) => assert.ok(all.indexOf(l.text) >= 0, 'required line kept whole: ' + l.text));
+      assert.ok(!requiredOps(r).some((o) => /…$/.test(o.text)), 'no required line ends in an ellipsis');
+    }
+  });
+}
+
+test('optional items go before required lines; past them required lines go whole, from the last', () => {
+  // A measure twice as wide as the test one: no page holds all twelve.
+  const wide = (text, face, pt) => text.length * pt;
+  const b = maxLadder(monsterBrand);
+  const r = S.layout(b, { hasQr: true, includeInternal: true, measure: wide });
+  inside(r);
+  const after = r.dropped.slice(r.dropped.indexOf('wide'));
+  assert.deepEqual(after.slice(0, 5), ['wide', 'qr', 'about:none', 'usage', 'font-samples']);
+  const gone = after.slice(5);
+  assert.ok(gone.length > 0 && !gone.includes('clip'), r.dropped.join(','));
+  gone.forEach((d, i) => assert.equal(d, 'required:' + (12 - i)));
+  assert.equal(r.ops.filter((o) => o.type === 'qr').length, 0);
+  const all = flat(r);
+  const kept = 12 - gone.length;
+  b.words.requiredLines.forEach((l, i) => {
+    if (i < kept) assert.ok(all.indexOf(l.text) >= 0, 'kept whole: ' + l.text);
+    else assert.ok(all.indexOf(l.text.slice(0, 12)) < 0, 'dropped whole: ' + l.text);
+  });
+  assert.ok(!requiredOps(r).some((o) => /…$/.test(o.text)), 'no required line ends in an ellipsis');
 });
 
 test('the About is not cut when a taller words column beside it sets the height; it is never removed whole', () => {
