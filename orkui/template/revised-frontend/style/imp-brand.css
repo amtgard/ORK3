@@ -6,7 +6,11 @@
    - Chrome uses --ork-* tokens only. A group's brand colour is never
      page chrome: it appears only inside a swatch, in its true hex.
    - Every colour rule has its html[data-theme="dark"] twin.
-   - 44px targets, text at least 12px, breakpoints 600 / 768 / 900.
+   - Control heights come from the suite tokens in imp.css (--imp-ctl 32px,
+     --imp-ctl-sm 28px). 44px is touch only: the tokens flip to 44px inside
+     (max-width: 600px), (pointer: coarse), and a floor of 44px is written
+     here only inside that same query. Text at least 12px; breakpoints
+     600 / 768 / 900 / 1200 (the Share rail).
    - Tooltips are data-tip (revised.css), never title.
    imp.css is not edited for Brand.
    ============================================================ */
@@ -160,9 +164,9 @@ html[data-theme="dark"] .imp-bq-panel .imp-bq-title { color: var(--ork-text); }
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 44px;
-    height: 44px;
-    flex: 0 0 44px;
+    width: var(--imp-ctl);
+    height: var(--imp-ctl);
+    flex: 0 0 var(--imp-ctl);
     padding: 0;
     border: 0;
     border-radius: var(--ork-radius-md, 6px);
@@ -290,9 +294,9 @@ html[data-theme="dark"] .imp-bq-panel .imp-bq-tags { color: var(--ork-text); }
     align-items: center;
     gap: 8px;
     width: 100%;
-    min-height: 44px;
+    min-height: var(--imp-ctl);
     box-sizing: border-box;
-    padding: 6px 10px;
+    padding: 4px 8px;
     border: 1px solid var(--ork-border);
     border-radius: var(--ork-radius-md, 6px);
     background: transparent;
@@ -328,7 +332,7 @@ html[data-theme="dark"] .imp-bq-foot { border-top-color: var(--ork-divider); }
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    min-height: 44px;
+    min-height: var(--imp-ctl);
     font-weight: 600;
     text-decoration: none;
 }
@@ -341,7 +345,8 @@ html #theme_container a.imp-bq-link:hover { text-decoration: underline; }
 .imp-bq-link:focus-visible { outline: 2px solid var(--ork-link); outline-offset: 2px; }
 html[data-theme="dark"] .imp-bq-link:focus-visible { outline-color: var(--ork-link); }
 
-/* Phones: a bottom sheet over a scrim; 44px button. */
+/* Phones: a bottom sheet over a scrim; 44px button (the rows and the close
+   button are 44px through the tokens). */
 @media (max-width: 600px) {
     .imp-bq #imp-brand-btn { min-height: 44px; }
     .imp-bq.is-open .imp-bq-scrim {
@@ -366,8 +371,6 @@ html[data-theme="dark"] .imp-bq-link:focus-visible { outline-color: var(--ork-li
         border-radius: 12px 12px 0 0;
     }
     .imp-bchanged-actions { width: 100%; }
-    .imp-bchanged-actions .imp-btn,
-    .imp-bcap .imp-bcap-btn { min-height: 44px; }
 }
 
 /* ============================================================
@@ -417,21 +420,30 @@ html[data-theme="dark"] .imp-brand-noscript { color: var(--ork-text); }
 
 .imp-brand-sec {
     min-width: 0;
-    padding: 16px 18px 18px;
+    padding: 12px 16px 16px;
     border: 1px solid var(--ork-border);
     border-radius: var(--ork-radius-lg, 8px);
     background: var(--ork-card-bg);
+    scroll-margin-top: var(--imp-sticky-top);
 }
 html[data-theme="dark"] .imp-brand-sec { border-color: var(--ork-border); background: var(--ork-card-bg); }
-.imp-brand-sec-head { margin: 0 0 12px; }
+/* The lede sits on the heading's line and wraps under it when it must. */
+.imp-brand-sec-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 12px;
+    margin: 0 0 8px;
+}
 .imp-brand-guide .imp-brand-sec-head h2 {
     display: flex;
     align-items: center;
     gap: 8px;
-    margin: 0 0 4px;
-    font-size: 17px;
+    margin: 0;
+    font-size: 16px;
     font-weight: 700;
     line-height: 1.3;
+    scroll-margin-top: var(--imp-sticky-top);
 }
 .imp-brand-sec-head h2 i { color: var(--ork-text-muted); }
 html[data-theme="dark"] .imp-brand-sec-head h2 i { color: var(--ork-text-muted); }
@@ -443,17 +455,32 @@ html[data-theme="dark"] .imp-brand-sec-head h2 i { color: var(--ork-text-muted);
     color: var(--ork-text-secondary);
 }
 html[data-theme="dark"] .imp-brand-guide .imp-brand-sec-head p { color: var(--ork-text-secondary); }
-.imp-brand-sec-body { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.imp-brand-sec-body { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 
-/* One element of the brand (data-brand-el), with the editors' slot under it. */
+/* One element of the brand (data-brand-el), with the editors' slot under it.
+   Below 900px the elements stack with a rule between them; from 900px the
+   sections lay them out in grids with no rules (see the 900px block). */
 .imp-brand-el { min-width: 0; }
-.imp-brand-el + .imp-brand-el { padding-top: 16px; border-top: 1px solid var(--ork-divider); }
-html[data-theme="dark"] .imp-brand-el + .imp-brand-el { border-top-color: var(--ork-divider); }
-.imp-brand-el-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 10px; }
-.imp-brand-guide .imp-brand-el-title { margin: 0; font-size: 14px; font-weight: 700; line-height: 1.3; }
+@media (max-width: 899px) {
+    .imp-brand-el + .imp-brand-el { padding-top: 16px; border-top: 1px solid var(--ork-divider); }
+    html[data-theme="dark"] .imp-brand-el + .imp-brand-el { border-top-color: var(--ork-divider); }
+}
+.imp-brand-el-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 8px; min-height: var(--imp-ctl-sm); }
+/* Element titles take the suite's label look. The dark twin is needed: the
+   dark h3 colour rule above would otherwise outrank this one. */
+.imp-brand-guide .imp-brand-el-title {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--ork-text-secondary);
+}
+html[data-theme="dark"] .imp-brand-guide .imp-brand-el-title { color: var(--ork-text-secondary); }
 .imp-brand-el-body { min-width: 0; }
 .imp-brand-edit-slot:empty { display: none; }
-.imp-brand-edit-btn { margin-left: auto; min-height: 44px; font-size: 13px; }
+.imp-brand-edit-btn { margin-left: auto; min-height: var(--imp-ctl-sm); font-size: 13px; }
 
 /* Source chip (ImpBrandCore.sourceChip) and small badges. */
 .imp-brand-src,
@@ -518,7 +545,8 @@ html[data-theme="dark"] .imp-brand-link:focus-visible { outline-color: var(--ork
 
 .imp-brand-copy { flex: 0 0 auto; align-self: flex-start; }
 .imp-brand-line .imp-brand-copy { align-self: center; }
-.imp-brand-copy.is-small { min-height: 32px; padding: 4px 10px; font-size: 12px; }
+.imp-brand-copy.is-small,
+.imp-brand-copy.is-wide { min-height: var(--imp-ctl-sm); padding: 2px 10px; font-size: 12px; }
 .imp-brand-copy.is-wide { align-self: flex-start; margin: 0 0 10px; }
 .imp-brand-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 
@@ -544,24 +572,28 @@ html[data-theme="dark"] .imp-brand-facts dd { color: var(--ork-text); }
 
 .imp-brand-colors {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-    gap: 12px;
+    grid-template-columns: repeat(auto-fit, minmax(184px, 1fr));
+    gap: 8px;
     margin: 0;
     padding: 0;
     list-style: none;
 }
 .imp-brand-color {
     display: flex;
-    gap: 12px;
+    flex-direction: column;
+    gap: 8px;
     min-width: 0;
+    max-width: 300px;
     margin: 0;
-    padding: 10px;
+    padding: 8px;
     border: 1px solid var(--ork-border);
     border-radius: var(--ork-radius-md, 6px);
     background: var(--ork-bg-secondary);
 }
 html[data-theme="dark"] .imp-brand-color { border-color: var(--ork-border); background: var(--ork-bg-secondary); }
-.imp-bsw.imp-bsw-lg { width: 64px; min-width: 64px; height: 64px; flex: 0 0 64px; }
+.imp-bsw.imp-bsw-lg { width: 100%; min-width: 0; height: 48px; flex: 0 0 48px; }
+/* A chip's swatch keeps its focus and copied outlines but does not grow on hover. */
+.imp-bsw.imp-bsw-lg:hover:not(:disabled) { transform: none; }
 .imp-brand-color-info { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .imp-brand-guide .imp-brand-color-name {
     display: flex;
@@ -580,7 +612,7 @@ html[data-theme="dark"] .imp-brand-guide .imp-brand-color-name { color: var(--or
     align-items: center;
     gap: 8px;
     margin: 2px 0 0;
-    font-size: 13px;
+    font-size: 12px;
     color: var(--ork-text);
 }
 html[data-theme="dark"] .imp-brand-guide .imp-brand-texton { color: var(--ork-text); }
@@ -588,13 +620,13 @@ html[data-theme="dark"] .imp-brand-guide .imp-brand-texton { color: var(--ork-te
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 32px;
-    height: 24px;
-    flex: 0 0 32px;
+    width: 28px;
+    height: 20px;
+    flex: 0 0 28px;
     border: 1px solid var(--ork-border);
     border-radius: 4px;
     font-weight: 700;
-    font-size: 13px;
+    font-size: 12px;
 }
 html[data-theme="dark"] .imp-brand-texton-sample { border-color: var(--ork-border); }
 .imp-brand-guide .imp-brand-warn {
@@ -616,11 +648,10 @@ html[data-theme="dark"] .imp-brand-guide .imp-brand-warn {
 }
 .imp-brand-warn i { margin-top: 2px; }
 
-.imp-brand-fill { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.imp-brand-fill { display: flex; flex-direction: column; align-items: stretch; gap: 8px; max-width: 320px; }
 .imp-brand-fill-preview {
-    width: 160px;
-    max-width: 100%;
-    height: 64px;
+    width: 100%;
+    height: 48px;
     border: 1px solid var(--ork-border);
     border-radius: var(--ork-radius-md, 6px);
 }
@@ -628,7 +659,7 @@ html[data-theme="dark"] .imp-brand-fill-preview { border-color: var(--ork-border
 .imp-brand-fill-text { min-width: 0; }
 .imp-brand-guide .imp-brand-fill-what { margin: 0 0 2px; font-size: 14px; font-weight: 600; color: var(--ork-text); }
 html[data-theme="dark"] .imp-brand-guide .imp-brand-fill-what { color: var(--ork-text); }
-.imp-brand-advice-btn { min-height: 44px; margin-top: 4px; font-size: 13px; }
+.imp-brand-advice-btn { min-height: var(--imp-ctl-sm); margin-top: 4px; font-size: 13px; }
 .imp-brand-guide .imp-brand-advice {
     margin: 0;
     padding: 8px 10px;
@@ -648,7 +679,7 @@ html[data-theme="dark"] .imp-brand-guide .imp-brand-advice {
 
 .imp-brand-marks {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
     gap: 12px;
     margin-top: 10px;
 }
@@ -657,6 +688,7 @@ html[data-theme="dark"] .imp-brand-guide .imp-brand-advice {
     flex-direction: column;
     gap: 10px;
     min-width: 0;
+    max-width: 580px;
     padding: 12px;
     border: 1px solid var(--ork-border);
     border-radius: var(--ork-radius-md, 6px);
@@ -666,6 +698,23 @@ html[data-theme="dark"] .imp-brand-mark { border-color: var(--ork-border); backg
 .imp-brand-mark.is-primary { border-color: var(--ork-badge-gold-text); }
 html[data-theme="dark"] .imp-brand-mark.is-primary { border-color: var(--ork-badge-gold-text); }
 .imp-brand-mark-head { display: flex; flex-direction: column; gap: 6px; }
+/* The versions and the facts after them are two columns of one tile from 601px. */
+.imp-brand-mark-vers,
+.imp-brand-mark-meta { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.imp-brand-mark-vers { gap: 10px; }
+@media (min-width: 601px) {
+    .imp-brand-mark {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 132px;
+        grid-template-areas: "head head" "vers meta";
+        gap: 8px 12px;
+        align-items: start;
+    }
+    .imp-brand-mark-head { grid-area: head; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+    .imp-brand-mark-vers { grid-area: vers; gap: 8px; }
+    .imp-brand-mark-meta { grid-area: meta; }
+    .imp-brand-mark-meta .imp-brand-dl { align-self: stretch; }
+}
 .imp-brand-guide .imp-brand-mark-name { margin: 0; font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
 .imp-brand-mark-tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .imp-brand-guide .imp-brand-ver-label { margin: 0 0 4px; font-size: 12px; font-weight: 600; color: var(--ork-text-secondary); }
@@ -676,8 +725,8 @@ html[data-theme="dark"] .imp-brand-guide .imp-brand-ver-label { color: var(--ork
     display: flex;
     align-items: center;
     justify-content: center;
-    height: 72px;
-    padding: 8px;
+    height: 56px;
+    padding: 4px;
     box-sizing: border-box;
     border: 1px solid var(--ork-border);
     border-radius: 4px;
@@ -694,12 +743,14 @@ html[data-theme="dark"] .imp-brand-ground.is-dark { background: #111111; }
 .imp-brand-cs { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin: 0; }
 .imp-brand-cs-zone {
     display: inline-flex;
+    max-width: 100%;
+    box-sizing: border-box;
     border: 1px dashed var(--ork-text-muted);
     border-radius: 2px;
     background: var(--ork-bg-inset);
 }
 html[data-theme="dark"] .imp-brand-cs-zone { border-color: var(--ork-text-muted); background: var(--ork-bg-inset); }
-.imp-brand-cs-zone img { display: block; width: auto; max-width: 200px; outline: 1px solid var(--ork-border); }
+.imp-brand-cs-zone img { display: block; width: auto; max-width: 100%; min-width: 0; object-fit: contain; outline: 1px solid var(--ork-border); }
 html[data-theme="dark"] .imp-brand-cs-zone img { outline-color: var(--ork-border); }
 .imp-brand-cs figcaption { font-size: 12px; color: var(--ork-text-secondary); }
 html[data-theme="dark"] .imp-brand-cs figcaption { color: var(--ork-text-secondary); }
@@ -717,7 +768,10 @@ html[data-theme="dark"] .imp-brand-guide .imp-brand-blazon { color: var(--ork-te
 .imp-brand-font { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .imp-brand-font-sample {
     margin: 0;
-    padding: 12px 14px;
+    padding: 8px 12px;
+    min-height: 76px;
+    box-sizing: border-box;
+    justify-content: center;
     border: 1px solid var(--ork-border);
     border-radius: var(--ork-radius-md, 6px);
     background: var(--ork-bg-secondary);
@@ -726,8 +780,9 @@ html[data-theme="dark"] .imp-brand-guide .imp-brand-blazon { color: var(--ork-te
 }
 html[data-theme="dark"] .imp-brand-font-sample { border-color: var(--ork-border); background: var(--ork-bg-secondary); color: var(--ork-text); }
 .imp-brand-font-sample.is-title { display: flex; flex-direction: column; line-height: 1.15; }
+.imp-brand-font-sample.is-body { display: flex; flex-direction: column; }
 .imp-brand-wm-rank { font-size: 15px; }
-.imp-brand-wm-name { font-size: 28px; font-weight: 700; }
+.imp-brand-wm-name { font-size: 24px; font-weight: 700; }
 .imp-brand-guide .imp-brand-font-sample.is-body { font-size: 15px; line-height: 1.5; }
 .imp-brand-guide .imp-brand-font-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0; }
 .imp-brand-font-name { font-size: 14px; font-weight: 700; color: var(--ork-text); }
@@ -740,13 +795,13 @@ html[data-theme="dark"] .imp-brand-font-name { color: var(--ork-text); }
 .imp-brand-accounts,
 .imp-brand-voice-words,
 .imp-brand-rules-list { margin: 0; padding: 0; list-style: none; }
-.imp-brand-lines { display: flex; flex-direction: column; gap: 6px; }
+.imp-brand-lines { display: flex; flex-direction: column; gap: 4px; }
 .imp-brand-line {
     display: flex;
     align-items: center;
     gap: 10px;
     margin: 0;
-    padding: 6px 8px 6px 12px;
+    padding: 2px 4px 2px 8px;
     border: 1px solid var(--ork-border);
     border-radius: var(--ork-radius-md, 6px);
 }
@@ -806,7 +861,7 @@ html[data-theme="dark"] .imp-brand-guide .imp-brand-about-one { color: var(--ork
 .imp-brand-about-long summary {
     display: inline-flex;
     align-items: center;
-    min-height: 44px;
+    min-height: var(--imp-ctl-sm);
     font-size: 13px;
     font-weight: 600;
     color: var(--ork-link);
@@ -847,7 +902,7 @@ html[data-theme="dark"] .imp-brand-rule { color: var(--ork-text); }
 
 /* ── Share, switch, footer ────────────────────────────────── */
 
-.imp-brand-share-tools { display: flex; flex-direction: column; gap: 12px; margin: 0 0 12px; }
+.imp-brand-share-tools { display: flex; flex-direction: column; gap: 8px; margin: 0 0 12px; }
 .imp-brand-downloads { display: flex; flex-wrap: wrap; gap: 8px; }
 .imp-brand-downloads .imp-btn[aria-busy="true"] { cursor: progress; }
 
@@ -856,8 +911,8 @@ html[data-theme="dark"] .imp-brand-rule { color: var(--ork-text); }
     display: inline-flex;
     align-items: flex-start;
     gap: 10px;
-    min-height: 44px;
-    padding: 10px 0 0;
+    min-height: var(--imp-ctl);
+    padding: 4px 0 0;
     font-size: 14px;
     color: var(--ork-text);
     cursor: pointer;
@@ -900,7 +955,7 @@ html[data-theme="dark"] .imp-brand-switch input:checked + .imp-brand-switch-trac
 .imp-brand-switch input:focus-visible + .imp-brand-switch-track { outline: 2px solid var(--ork-link); outline-offset: 2px; }
 html[data-theme="dark"] .imp-brand-switch input:focus-visible + .imp-brand-switch-track { outline-color: var(--ork-link); }
 .imp-brand-switch-text { display: flex; flex-direction: column; gap: 2px; font-weight: 600; }
-.imp-brand-switch-hint { font-size: 12px; font-weight: 400; color: var(--ork-text-secondary); }
+.imp-brand-switch-hint { font-size: 12px; line-height: 1.4; font-weight: 400; color: var(--ork-text-secondary); }
 html[data-theme="dark"] .imp-brand-switch-hint { color: var(--ork-text-secondary); }
 @media (prefers-reduced-motion: reduce) {
     .imp-brand-switch-track,
@@ -928,25 +983,28 @@ html[data-theme="dark"] .imp-brand-foot { color: var(--ork-text-muted); }
 .imp-brand-ed {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 8px;
     min-width: 0;
+    max-width: 760px;
     margin: 12px 0 0;
-    padding: 14px;
+    padding: 12px;
     border: 1px solid var(--ork-border);
     border-left: 3px solid var(--ork-link);
     border-radius: var(--ork-radius-md, 6px);
     background: var(--ork-bg-secondary);
 }
 html[data-theme="dark"] .imp-brand-ed { border-color: var(--ork-border); border-left-color: var(--ork-link); background: var(--ork-bg-secondary); }
+.imp-brand-ed:has(.imp-brand-color-row),
+.imp-brand-ed.imp-brand-marks-ed,
+.imp-brand-ed:has(.imp-brand-font-list) { max-width: none; }
 .imp-brand-ed-body { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .imp-brand-ed .imp-field { margin: 0; }
 .imp-brand-ed .imp-input,
-.imp-brand-ed .imp-textarea,
-.imp-brand-setup .imp-input { min-height: 44px; font-size: 14px; }
+.imp-brand-setup .imp-input { min-height: var(--imp-ctl); font-size: 14px; }
+.imp-brand-ed .imp-textarea { font-size: 14px; }
 .imp-brand-ed .imp-check,
-.imp-brand-markup .imp-check { min-height: 44px; align-items: center; }
+.imp-brand-markup .imp-check { min-height: var(--imp-ctl); align-items: center; }
 .imp-brand-ed-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.imp-brand-ed-actions .imp-btn { min-height: 44px; }
 .imp-brand-ed-actions .imp-btn[aria-busy="true"] { cursor: progress; }
 .imp-brand-ed-reset { margin-left: auto; font-size: 13px; }
 .imp-root .imp-brand-ed-error {
@@ -998,15 +1056,15 @@ html[data-theme="dark"] .imp-root .imp-brand-confirm-text { color: var(--ork-ale
 .imp-brand-row-fields > .imp-input { flex: 1 1 160px; width: auto; min-width: 0; }
 .imp-brand-row-fields > select.imp-input { flex: 0 1 auto; }
 .imp-brand-row-fields .imp-check { padding: 0; }
-.imp-brand-row-rm { flex: 0 0 44px; width: 44px; min-height: 44px; padding: 0; }
-.imp-brand-add { align-self: flex-start; min-height: 44px; }
+.imp-brand-row-rm { flex: 0 0 var(--imp-ctl); width: var(--imp-ctl); min-height: var(--imp-ctl); padding: 0; }
+.imp-brand-add { align-self: flex-start; }
 
 .imp-brand-hash { display: flex; align-items: center; flex: 1 1 160px; min-width: 0; }
 .imp-brand-hash .imp-input { flex: 1 1 auto; min-width: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; }
 .imp-brand-hash-sign {
     display: inline-flex;
     align-items: center;
-    min-height: 44px;
+    min-height: var(--imp-ctl);
     padding: 0 10px;
     border: 1px solid var(--ork-input-border);
     border-right: 0;
@@ -1018,18 +1076,34 @@ html[data-theme="dark"] .imp-root .imp-brand-confirm-text { color: var(--ork-ale
 }
 html[data-theme="dark"] .imp-brand-hash-sign { border-color: var(--ork-input-border); background: var(--ork-bg-tertiary); color: var(--ork-text-secondary); }
 
-/* Colours: a true-colour picker, the code, the name; role and print match under it. */
-.imp-brand-color-row { flex-direction: column; align-items: stretch; flex: 1 1 auto; }
+/* Colours: one line per colour from 769px: picker, code, name, role, print
+   match, with the readout under it. top and bottom are display: contents, so
+   the six controls are the grid's own items and no flex sizing applies. At
+   768px and under the role and print match take a second line. */
+.imp-brand-color-row {
+    display: grid;
+    grid-template-columns: var(--imp-ctl) 96px minmax(0, 1fr);
+    gap: 2px 8px;
+    align-items: center;
+    flex: 1 1 auto;
+}
 .imp-brand-color-top,
-.imp-brand-color-bottom { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
-.imp-brand-color-top .imp-input:nth-child(2) { flex: 0 0 110px; width: 110px; font-family: ui-monospace, Menlo, Consolas, monospace; text-transform: uppercase; }
-.imp-brand-color-top .imp-input:nth-child(3),
-.imp-brand-color-bottom .imp-input:nth-child(2) { flex: 1 1 160px; width: auto; min-width: 0; }
-.imp-brand-color-bottom select.imp-input { flex: 0 1 150px; width: auto; }
+.imp-brand-color-bottom { display: contents; }
+.imp-brand-color-row .imp-input { flex: none; width: 100%; min-width: 0; }
+.imp-brand-color-top .imp-input:nth-child(2) { font-family: ui-monospace, Menlo, Consolas, monospace; text-transform: uppercase; }
+.imp-brand-color-bottom > select.imp-input { grid-column: 1 / 3; }
+.imp-brand-color-bottom > .imp-input:nth-child(2) { grid-column: 3; }
+.imp-brand-color-row .imp-brand-color-facts { grid-column: 1 / -1; }
+@media (min-width: 769px) {
+    .imp-brand-color-row { grid-template-columns: var(--imp-ctl) 96px minmax(120px, 1fr) 130px minmax(160px, 1.2fr); }
+    .imp-brand-color-bottom > select.imp-input,
+    .imp-brand-color-bottom > .imp-input:nth-child(2) { grid-column: auto; }
+    .imp-brand-color-row .imp-brand-color-facts { grid-column: 2 / -1; }
+}
 .imp-brand-color-pick {
-    flex: 0 0 44px;
-    width: 44px;
-    height: 44px;
+    flex: 0 0 var(--imp-ctl);
+    width: var(--imp-ctl);
+    height: var(--imp-ctl);
     padding: 0;
     border: 1px solid var(--ork-border);
     border-radius: var(--ork-radius-md, 6px);
@@ -1042,9 +1116,9 @@ html[data-theme="dark"] .imp-brand-color-pick { border-color: var(--ork-border);
 .imp-brand-color-pick::-moz-color-swatch { border: 0; border-radius: 5px; }
 .imp-root .imp-brand-color-facts { margin: 0; font-size: 12px; color: var(--ork-text-secondary); text-align: left; }
 html[data-theme="dark"] .imp-root .imp-brand-color-facts { color: var(--ork-text-secondary); }
-.imp-brand-row:has(.imp-brand-color-row) { padding: 0 0 8px; border-bottom: 1px solid var(--ork-divider); }
+.imp-brand-row:has(.imp-brand-color-row) { padding: 0 0 4px; border-bottom: 1px solid var(--ork-divider); }
 html[data-theme="dark"] .imp-brand-row:has(.imp-brand-color-row) { border-bottom-color: var(--ork-divider); }
-.imp-brand-ed-fill { width: 100%; max-width: 320px; height: 44px; }
+.imp-brand-ed-fill { width: 100%; max-width: 320px; height: var(--imp-ctl); }
 
 /* Font pickers: live samples in each face. */
 .imp-brand-fonts { min-width: 0; margin: 0; padding: 0; border: 0; }
@@ -1056,8 +1130,8 @@ html[data-theme="dark"] .imp-root .imp-brand-font-group { color: var(--ork-text-
     display: flex;
     flex-direction: column;
     gap: 4px;
-    min-height: 44px;
-    padding: 10px 12px;
+    min-height: var(--imp-ctl);
+    padding: 8px 12px;
     border: 1px solid var(--ork-border);
     border-radius: var(--ork-radius-md, 6px);
     background: var(--ork-card-bg);
@@ -1076,7 +1150,7 @@ html[data-theme="dark"] .imp-brand-font-opt:has(input:focus-visible) { outline-c
 html[data-theme="dark"] .imp-brand-font-opt-name { color: var(--ork-text); }
 .imp-brand-font-opt-src { color: var(--ork-text-muted); }
 html[data-theme="dark"] .imp-brand-font-opt-src { color: var(--ork-text-muted); }
-.imp-brand-more { min-height: 44px; margin: 6px 0; font-size: 13px; }
+.imp-brand-more { min-height: var(--imp-ctl-sm); margin: 6px 0; font-size: 13px; }
 
 /* About: the S1 draft offer. */
 .imp-brand-draft {
@@ -1092,7 +1166,7 @@ html[data-theme="dark"] .imp-brand-font-opt-src { color: var(--ork-text-muted); 
 html[data-theme="dark"] .imp-brand-draft { border-color: var(--ork-alert-info-border); background: var(--ork-alert-info-bg); color: var(--ork-alert-info-text); }
 .imp-root .imp-brand-draft-h { margin: 0; font-size: 13px; font-weight: 700; color: inherit; text-align: left; }
 .imp-root .imp-brand-draft-text { margin: 0; font-size: 14px; line-height: 1.5; color: inherit; text-align: left; }
-.imp-brand-draft .imp-btn { align-self: flex-start; min-height: 44px; }
+.imp-brand-draft .imp-btn { align-self: flex-start; min-height: var(--imp-ctl); }
 
 /* Voice words: five small fields in a row. */
 .imp-brand-voice-ed { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
@@ -1138,11 +1212,10 @@ html[data-theme="dark"] .imp-root .imp-brand-mark-ed-tags { color: var(--ork-tex
 .imp-brand-mark-set { display: flex; flex-direction: column; gap: 10px; padding-top: 10px; border-top: 1px solid var(--ork-divider); }
 html[data-theme="dark"] .imp-brand-mark-set { border-top-color: var(--ork-divider); }
 .imp-brand-mark-set .imp-field { margin: 0; }
-.imp-brand-mark-set .imp-input,
-.imp-brand-mark-set .imp-textarea { min-height: 44px; }
+.imp-brand-mark-set .imp-input { min-height: var(--imp-ctl); }
 .imp-brand-mark-sizes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .imp-brand-mark-add { display: flex; flex-direction: column; gap: 10px; }
-.imp-brand-mark-add > .imp-btn { align-self: flex-start; min-height: 44px; }
+.imp-brand-mark-add > .imp-btn { align-self: flex-start; min-height: var(--imp-ctl); }
 
 /* The upload frame (#imp-brand-markup-tpl). */
 .imp-brand-markup {
@@ -1178,7 +1251,7 @@ html[data-theme="dark"] .imp-root .imp-brand-markup-note {
 }
 .imp-brand-markup-note i { margin-top: 2px; }
 .imp-brand-attest { font-weight: 600; }
-.imp-brand-file { display: block; max-width: 100%; min-height: 44px; font-size: 14px; color: var(--ork-text); }
+.imp-brand-file { display: block; max-width: 100%; min-height: var(--imp-ctl); font-size: 14px; color: var(--ork-text); }
 html[data-theme="dark"] .imp-brand-file { color: var(--ork-text); }
 .imp-brand-file:disabled { opacity: 0.55; cursor: not-allowed; }
 .imp-brand-markup-preview { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
@@ -1200,7 +1273,7 @@ html[data-theme="dark"] .imp-brand-markup-tile { border-color: var(--ork-border)
 html[data-theme="dark"] .imp-brand-markup-ground figcaption { color: var(--ork-text-secondary); }
 .imp-brand-markup-fields { display: flex; flex-direction: column; gap: 10px; }
 .imp-brand-markup-fields[hidden] { display: none; }
-.imp-brand-markup .imp-input { min-height: 44px; }
+.imp-brand-markup .imp-input { min-height: var(--imp-ctl); }
 
 /* ── Guided setup (B-M2) ───────────────────────────────────── */
 
@@ -1247,7 +1320,7 @@ html[data-theme="dark"] .imp-root .imp-brand-setup-sum { color: var(--ork-text-s
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    min-height: 44px;
+    min-height: var(--imp-ctl);
     padding: 4px 12px 4px 4px;
     border: 1px solid var(--ork-border);
     border-radius: 999px;
@@ -1266,9 +1339,9 @@ html[data-theme="dark"] .imp-brand-setup-sw[aria-checked="true"] { border-color:
 .imp-brand-setup-sw:focus-visible { outline: 2px solid var(--ork-link); outline-offset: 2px; }
 html[data-theme="dark"] .imp-brand-setup-sw:focus-visible { outline-color: var(--ork-link); }
 .imp-brand-setup-sw-chip {
-    flex: 0 0 34px;
-    width: 34px;
-    height: 34px;
+    flex: 0 0 calc(var(--imp-ctl) - 8px);
+    width: calc(var(--imp-ctl) - 8px);
+    height: calc(var(--imp-ctl) - 8px);
     border: 1px solid var(--ork-border);
     border-radius: 50%;
 }
@@ -1308,7 +1381,6 @@ html[data-theme="dark"] .imp-brand-public { border-top-color: var(--ork-divider)
     .imp-brand-row-fields > .imp-input,
     .imp-brand-row-fields > select.imp-input,
     .imp-brand-hash { flex: 1 1 100%; }
-    .imp-brand-color-bottom select.imp-input { flex: 1 1 100%; }
     .imp-brand-font-list { grid-template-columns: minmax(0, 1fr); max-height: 360px; }
     .imp-brand-mark-sizes { grid-template-columns: minmax(0, 1fr); }
     .imp-brand-setup { padding: 14px 12px 16px; }
@@ -1321,26 +1393,22 @@ html[data-theme="dark"] .imp-brand-public { border-top-color: var(--ork-divider)
 
 /* ── Phones and touch ─────────────────────────────────────── */
 
-@media (pointer: coarse) {
-    .imp-brand-copy.is-small,
-    .imp-brand-dl { min-height: 44px; }
+/* A 44px floor for text links, written only inside the touch query (buttons
+   and inputs get theirs from the --imp-ctl tokens). */
+@media (max-width: 600px), (pointer: coarse) {
     .imp-brand-guide a.imp-brand-link { display: inline-flex; align-items: center; min-height: 44px; }
+    .imp-brand-jump a { display: inline-flex; align-items: center; min-height: 44px; }
 }
 @media (max-width: 768px) {
-    .imp-brand-sec { padding: 14px 12px 16px; }
     .imp-brand-marks { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 600px) {
+    .imp-brand-sec { padding: 12px 12px 16px; }
     .imp-brand-rules { grid-template-columns: minmax(0, 1fr); }   /* Do and Don't stack */
-    .imp-brand-colors { grid-template-columns: minmax(0, 1fr); }
-    .imp-brand-copy.is-small,
-    .imp-brand-dl,
-    .imp-brand-downloads .imp-btn { min-height: 44px; }
+    .imp-brand-colors { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .imp-brand-color { max-width: none; }
     .imp-brand-downloads .imp-btn { flex: 1 1 100%; }
-    .imp-brand-edit-btn { margin-left: 0; }
-    .imp-brand-wm-name { font-size: 24px; }
     .imp-brand-line { flex-wrap: wrap; }
-    .imp-brand-guide a.imp-brand-link { display: inline-flex; align-items: center; min-height: 44px; }
 }
 
 /* ============================================================
@@ -1358,7 +1426,7 @@ html[data-theme="dark"] .imp-brand-mono-tile { background: #ffffff; border-color
 .imp-brand-mono-range {
     display: block;
     width: 100%;
-    min-height: 44px;
+    min-height: var(--imp-ctl);
     margin: 0;
     accent-color: var(--ork-link);
     cursor: pointer;
@@ -1407,13 +1475,12 @@ html[data-theme="dark"] .imp-brand-starter-row.is-do .imp-brand-starter-kind { c
 .imp-brand-starter-row.is-dont .imp-brand-starter-kind { color: var(--ork-badge-red-text); }
 html[data-theme="dark"] .imp-brand-starter-row.is-dont .imp-brand-starter-kind { color: var(--ork-badge-red-text); }
 .imp-brand-starter-text { flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; }
-.imp-brand-starter-add { flex: 0 0 auto; min-height: 44px; }
+.imp-brand-starter-add { flex: 0 0 auto; }
 .imp-brand-starter-add[aria-busy="true"] { cursor: progress; }
 .imp-brand-starter .imp-brand-ed-error:empty { display: none; }
 
 /* ── Changes (S8): a toggle over the DataTable ─────────────── */
 
-.imp-brand-changes-btn { min-height: 44px; }
 .imp-brand-changes-panel { margin-top: 12px; min-width: 0; }
 .imp-brand-changes-panel[hidden] { display: none; }
 .imp-root .imp-brand-changes-msg { margin: 0; font-size: 13px; color: var(--ork-text-secondary); text-align: left; }
@@ -1436,4 +1503,107 @@ html[data-theme="dark"] .imp-root .rp-table-area table.imp-brand-log td.imp-bran
     .imp-brand-changes-btn { width: 100%; justify-content: center; }
     .imp-root .rp-table-area table.imp-brand-log td.imp-brand-log-when { white-space: normal; }
     .imp-root .rp-table-area table.imp-brand-log td.imp-brand-log-val { max-width: none; }
+}
+
+/* ============================================================
+   Layout of the reference sheet (design spec B1, B3 to B8, B10, B11, B13).
+   Below 900px the page is one column of sections with rules between the
+   elements. From 900px each section lays its elements out in a grid; from
+   1200px the Share section becomes a sticky rail beside them.
+   ============================================================ */
+
+/* Jump links: below 1200px only (the rail makes them redundant above). */
+.imp-brand-jump { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 8px; }
+.imp-brand-jump a { font-size: 13px; font-weight: 600; text-decoration: none; }
+html #theme_container .imp-brand-jump a,
+.imp-brand-jump a { color: var(--ork-link); }
+html[data-theme="dark"] #theme_container .imp-brand-jump a,
+html[data-theme="dark"] .imp-brand-jump a { color: var(--ork-link); }
+html #theme_container .imp-brand-jump a:hover { text-decoration: underline; }
+.imp-brand-jump a:focus-visible { outline: 2px solid var(--ork-link); outline-offset: 2px; }
+html[data-theme="dark"] .imp-brand-jump a:focus-visible { outline-color: var(--ork-link); }
+
+/* An element whose editor is open takes the whole row of its section's grid. */
+.imp-brand-el:has(> .imp-brand-edit-slot:not(:empty)) { grid-column: 1 / -1; }
+
+@media (min-width: 900px) {
+    /* Colors: the palette beside Default fill. */
+    [data-brand-sec='colors'] .imp-brand-sec-body {
+        display: grid;
+        gap: 16px 24px;
+        grid-template-columns: minmax(0, 1fr) 220px;
+        align-items: start;
+    }
+
+    /* Fonts: three across. */
+    [data-brand-sec='fonts'] .imp-brand-sec-body {
+        display: grid;
+        gap: 16px 24px;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        align-items: start;
+    }
+    [data-brand-sec='fonts'] .imp-brand-sec-body > .imp-brand-hint { grid-column: 1 / -1; }
+
+    /* Words: two columns in DOM order; About takes the full row. */
+    [data-brand-sec='words'] .imp-brand-sec-body {
+        display: grid;
+        gap: 16px 24px;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: start;
+    }
+    [data-brand-sec='words'] [data-brand-el='about'] { grid-column: 1 / -1; }
+    [data-brand-el='about'] > .imp-brand-el-body {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+        gap: 8px 12px;
+        align-items: start;
+    }
+    [data-brand-el='about'] .imp-brand-about { max-width: 78ch; }
+    [data-brand-el='about'] .imp-brand-about + .imp-brand-about { margin-top: 0; }
+    [data-brand-el='about'] > .imp-brand-el-body > .imp-brand-copy.is-wide { grid-column: 1 / -1; justify-self: start; margin: 0; }
+
+    /* Voice: how we sound beside Do and Don't. */
+    [data-brand-sec='voice'] .imp-brand-sec-body {
+        display: grid;
+        gap: 16px 24px;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+        align-items: start;
+    }
+    [data-brand-sec='voice'] [data-brand-el='rules'] { grid-column: 2; }
+    [data-brand-sec='voice'] [data-brand-el='voice'][hidden] + [data-brand-el='rules'],
+    [data-brand-sec='voice'] .imp-brand-sec-body:has(> .imp-brand-el > .imp-brand-edit-slot:not(:empty)) [data-brand-el='rules'] { grid-column: 1 / -1; }
+
+    /* Changes: one line, with the log opening under it. */
+    .imp-brand-changes {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 0 16px;
+        padding: 8px 16px;
+    }
+    .imp-brand-changes .imp-brand-sec-head { margin: 0; }
+    .imp-brand-changes-panel { grid-column: 1 / -1; }
+}
+
+@media (min-width: 1200px) {
+    .imp-brand-jump { display: none; }
+    .imp-brand-guide {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) var(--imp-rail);
+        gap: 12px 16px;
+        align-items: start;
+    }
+    .imp-brand-guide[data-audience='public'] { grid-template-columns: minmax(0, 1fr) 260px; }
+    .imp-brand-guide > .imp-brand-sec { grid-column: 1; }
+    /* The rail keeps its overflow visible: data-tip tooltips would be clipped. */
+    .imp-brand-guide > [data-brand-sec='share'] {
+        grid-column: 2;
+        grid-row: 1 / span 5;
+        position: sticky;
+        top: var(--imp-sticky-top);
+    }
+    .imp-brand-guide > .imp-brand-changes,
+    .imp-brand-guide > .imp-brand-foot { grid-column: 1 / -1; }
+    .imp-brand-guide > [data-brand-sec='share'] .imp-brand-downloads { flex-direction: column; flex-wrap: nowrap; }
+    .imp-brand-guide > [data-brand-sec='share'] .imp-brand-downloads .imp-btn { width: 100%; }
 }

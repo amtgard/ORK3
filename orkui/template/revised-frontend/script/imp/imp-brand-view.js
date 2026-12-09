@@ -414,6 +414,9 @@
 
         var versions = m.versions || {};
         var primaryName = (list(b.palette)[0] && str(b.palette[0].name)) || 'the primary color';
+        // The version rows and the facts that follow them are two columns of the tile (B5).
+        var vers = el('div', 'imp-brand-mark-vers');
+        var meta = el('div', 'imp-brand-mark-meta');
         ['full', 'dark', 'mono'].forEach(function (v) {
             var f = versions[v];
             if (!f || !(f.url || f.thumb || f.master)) return;
@@ -426,8 +429,9 @@
             grounds.appendChild(ground(f, GROUND_DARK, 'On dark'));
             if (primaryHex) grounds.appendChild(ground(f, primaryHex, 'On ' + primaryName));
             row.appendChild(grounds);
-            tile.appendChild(row);
+            vers.appendChild(row);
         });
+        tile.appendChild(vers);
 
         // The clear-space diagram: the mark inside a dashed zone padded by clearSpace x its height.
         var full = versions.full || versions.dark || versions.mono;
@@ -444,12 +448,12 @@
             zone.appendChild(img);
             fig.appendChild(zone);
             fig.appendChild(el('figcaption', '', 'Clear space: ' + clearSpaceText(m.clearSpace)));
-            tile.appendChild(fig);
+            meta.appendChild(fig);
         }
         var min = minSizeText(m);
-        if (min) tile.appendChild(el('p', 'imp-brand-hint', min));
+        if (min) meta.appendChild(el('p', 'imp-brand-hint', min));
         if (m.kind === 'heraldry' && str(m.blazon).trim()) {
-            tile.appendChild(el('p', 'imp-brand-blazon', str(m.blazon).trim()));
+            meta.appendChild(el('p', 'imp-brand-blazon', str(m.blazon).trim()));
         }
         var profile = ctx.page ? safeHrefOrRoute(ctx.page.profileUrl) : '';
         if (m.linked && m.from === ctx.token && ctx.audience !== 'public' && profile) {
@@ -458,7 +462,7 @@
             a.href = profile;
             a.setAttribute('data-imp-guard', '');
             note.appendChild(a);
-            tile.appendChild(note);
+            meta.appendChild(note);
         }
         var core = C();
         var dl = core ? core.downloadFile(m) : (versions.full || null);
@@ -469,8 +473,9 @@
             link.setAttribute('download', '');
             link.appendChild(icon('fas fa-download'));
             link.appendChild(el('span', '', 'Download ' + (str(dl.ext).toUpperCase() || 'file')));
-            tile.appendChild(link);
+            meta.appendChild(link);
         }
+        tile.appendChild(meta);
         return tile;
     }
 
@@ -565,7 +570,6 @@
         dl.appendChild(el('dt', '', 'Short name'));
         dl.appendChild(el('dd', '', str(scope.shortName) || str(scope.name)));
         ne.body.appendChild(dl);
-        body.appendChild(ne.box);
 
         // Taglines (identity: one unit, nearest wins)
         var tags = list(words.taglines).filter(function (t) { return t && str(t.text).trim(); });
@@ -581,7 +585,6 @@
             te.body.appendChild(ul);
         }
         hideIfEmpty(ctx, te, !tags.length, 'No taglines yet.');
-        body.appendChild(te.box);
 
         // Hashtags (guidance)
         var hashtags = list(words.hashtags).filter(function (h) { return h && h.tag; });
@@ -604,7 +607,6 @@
             });
         }
         hideIfEmpty(ctx, he, !hashtags.length, 'No hashtags yet.');
-        body.appendChild(he.box);
 
         // Accounts (own only) and "Also tag" (ancestors')
         var handles = list(words.handles).filter(function (h) { return h && (h.handle || h.url); });
@@ -651,7 +653,6 @@
             ae.body.appendChild(ab);
         }
         hideIfEmpty(ctx, ae, !handles.length && !also.length, 'No accounts yet.');
-        body.appendChild(ae.box);
 
         // Website (own, else the ORK profile's)
         var site = safeHref(words.website);
@@ -667,7 +668,6 @@
             we.body.appendChild(p);
         }
         hideIfEmpty(ctx, we, !site, 'No website yet.');
-        body.appendChild(we.box);
 
         // About (guidance: a stack, own first)
         var about = list(words.about).filter(function (r) { return r && (str(r.one).trim() || str(r.short).trim() || str(r.long).trim()); });
@@ -703,7 +703,6 @@
             });
         }
         hideIfEmpty(ctx, be, !about.length, 'No About text yet.');
-        body.appendChild(be.box);
 
         // Required lines (guidance)
         var lines = list(words.requiredLines).filter(function (l) { return l && str(l.text).trim(); });
@@ -725,7 +724,9 @@
             });
         }
         hideIfEmpty(ctx, re, !lines.length, 'No required lines yet.');
-        body.appendChild(re.box);
+
+        // DOM order is reading order and tab order: the short facts first, the About text last (B7).
+        [ne, we, te, he, ae, re, be].forEach(function (e) { body.appendChild(e.box); });
     }
 
     // ---- Voice -----------------------------------------------------------
@@ -883,15 +884,14 @@
         var pub = b.public || {};
         var url = safeHref(pub.url);
         if (ctx.audience !== 'public' && pub.on && url) {
-            var p = el('p', 'imp-brand-public-line');
-            p.appendChild(el('span', '', 'Anyone can see our brand page at '));
-            var a = el('a', 'imp-brand-link', url);
+            var row = el('div', 'imp-brand-actions');
+            var a = el('a', 'imp-brand-link', 'Open the public page');
             a.href = url;
             a.rel = 'noopener';
             a.target = '_blank';
-            p.appendChild(a);
-            body.appendChild(p);
-            body.appendChild(copyBtn(url, 'Copy link', 'Copied the link', 'is-small'));
+            row.appendChild(a);
+            row.appendChild(copyBtn(url, 'Copy link', 'Copied the link', 'is-small'));
+            body.appendChild(row);
         }
         var press = ctx.page && safeHrefOrRoute(ctx.page.pressUrl);
         if (press) {

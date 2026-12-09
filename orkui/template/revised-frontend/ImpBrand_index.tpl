@@ -105,7 +105,7 @@ $bpSections = [
     ['colors', 'Colors', 'fa-droplet', 'Tap a swatch to copy its code.'],
     ['marks', 'Logos and heraldry', 'fa-shield-halved', ''],
     ['fonts', 'Fonts', 'fa-font', ''],
-    ['words', 'Words', 'fa-quote-left', 'Names, taglines, hashtags, accounts and the About text to reuse.'],
+    ['words', 'Words', 'fa-quote-left', 'Names, website, taglines, hashtags, accounts and the About text to reuse.'],
     ['voice', 'Voice', 'fa-comment-dots', 'How we sound, and what to do and avoid.'],
 ];
 
@@ -131,6 +131,13 @@ $bpLevelWord = $bpP > 0 ? 'park' : ($bpK > 0 ? 'kingdom' : 'group');
 
     <div class="imp-brand-page" id="imp-brand-page">
         <p class="imp-brand-status" id="imp-brand-status" role="status" aria-live="polite"></p>
+
+        <nav class="imp-brand-jump" aria-label="Sections">
+            <?php foreach ($bpSections as [$bpJumpKey, $bpJumpTitle]): ?>
+                <a href="#imp-brand-h-<?= $bpH($bpJumpKey) ?>"><?= $bpH($bpJumpTitle) ?></a>
+            <?php endforeach; ?>
+            <a href="#imp-brand-h-share">Share</a>
+        </nav>
 
         <noscript><p class="imp-brand-noscript"><?= $bpH($bpBrand['scope']['fullName'] ?? ($bpScope['name'] ?? '')) ?>: turn on JavaScript to see this brand guide.</p></noscript>
 

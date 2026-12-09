@@ -254,6 +254,17 @@ final class ImpBrandPublicTplTest extends TestCase
         $this->assertDoesNotMatchRegularExpression('/\stitle=/', $html);
     }
 
+    public function testJumpLinksAndTheWordsLedeOnThePublicPage(): void
+    {
+        $html = $this->impRender('ImpBrand_public.tpl', $this->pageData());
+        $this->assertSame(1, preg_match('/<nav class="imp-brand-jump" aria-label="Sections">(.*?)<\/nav>/s', $html, $m));
+        $this->assertSame(6, preg_match_all('/href="#(imp-brand-h-[a-z]+)"/', $m[1], $links));
+        foreach ($links[1] as $id) {
+            $this->assertSame(1, substr_count($html, 'id="' . $id . '"'), $id);
+        }
+        $this->assertStringContainsString('Names, website, taglines, hashtags, accounts and the About text to reuse.', $html);
+    }
+
     public function testThePageClosesTheRootTheHeadOpens(): void
     {
         foreach ([$this->pageData(), ['BrandUnavailable' => true, 'BrandPublic' => null]] as $data) {

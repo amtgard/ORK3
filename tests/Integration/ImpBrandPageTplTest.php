@@ -203,6 +203,21 @@ final class ImpBrandPageTplTest extends TestCase
         $this->assertStringContainsString('imp-brand.css', $html);
     }
 
+    public function testJumpLinksPointAtTheRealHeadingsAndTheWordsLedeNamesTheWebsite(): void
+    {
+        $html = $this->impRender('ImpBrand_index.tpl', $this->brandPageData('member'));
+        $this->assertSame(1, preg_match('/<nav class="imp-brand-jump" aria-label="Sections">(.*?)<\/nav>/s', $html, $m));
+        $this->assertSame(6, preg_match_all('/href="#(imp-brand-h-[a-z]+)"/', $m[1], $links));
+        $this->assertSame(['imp-brand-h-colors', 'imp-brand-h-marks', 'imp-brand-h-fonts', 'imp-brand-h-words', 'imp-brand-h-voice', 'imp-brand-h-share'], $links[1]);
+        foreach ($links[1] as $id) {
+            $this->assertSame(1, substr_count($html, 'id="' . $id . '"'), $id);
+        }
+        // After the status paragraph, before the guide.
+        $this->assertLessThan(strpos($html, '<nav class="imp-brand-jump"'), strpos($html, 'id="imp-brand-status"'));
+        $this->assertLessThan(strpos($html, 'id="imp-brand-root"'), strpos($html, '<nav class="imp-brand-jump"'));
+        $this->assertStringContainsString('Names, website, taglines, hashtags, accounts and the About text to reuse.', $html);
+    }
+
     public function testScriptOrder(): void
     {
         $html = $this->impRender('ImpBrand_index.tpl', $this->brandPageData('member'));
