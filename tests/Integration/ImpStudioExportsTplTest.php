@@ -128,6 +128,43 @@ final class ImpStudioExportsTplTest extends TestCase
         $this->assertSame('imp-dl', $prim->item(0)->getAttribute('id'));
     }
 
+    public function testHistoryBarIsTheCanvasPanelHead(): void
+    {
+        $x = $this->xpath($this->studioHtml());
+        $bar = $x->query('//*[@id="imp-stage-bar"]');
+        $this->assertSame(1, $bar->length);
+        // The bar itself is no longer the group; the title comes first, then the history group.
+        $this->assertSame('', $bar->item(0)->getAttribute('role'));
+        $this->assertSame('imp-stage-title', $x->query('//*[@id="imp-stage-bar"]/*[1]')->item(0)->getAttribute('id'));
+        $hist = $x->query('//*[@id="imp-stage-bar"]/*[' . self::cls('imp-stage-hist') . '][@role="group"][@aria-label="Edit history"]');
+        $this->assertSame(1, $hist->length);
+        foreach (['imp-undo', 'imp-redo', 'imp-reset-all'] as $id) {
+            $this->assertSame(1, $x->query('//*[' . self::cls('imp-stage-hist') . ']//*[@id="' . $id . '"]')->length, $id);
+        }
+        // Undo and Redo are icon-only (words kept for screen readers); Reset all keeps its label.
+        foreach (['imp-undo', 'imp-redo'] as $id) {
+            $this->assertSame(1, $x->query('//*[@id="' . $id . '"][' . self::cls('imp-btn-icon') . ']/*[' . self::cls('imp-btn-label') . ']')->length, $id);
+        }
+        $this->assertSame('Reset all', $x->query('//*[@id="imp-reset-all"]')->item(0)->getAttribute('aria-label'));
+    }
+
+    public function testStudioFrameHasTheCompactPieces(): void
+    {
+        $html = $this->studioHtml();
+        $x = $this->xpath($html);
+        $hint = $x->query('//*[@id="imp-canvas-hint"]');
+        $this->assertSame(1, $hint->length);
+        $this->assertSame(1, $x->query('//*[@id="imp-canvas-hint"]/*[' . self::cls('imp-canvas-hint-keys') . ']')->length);
+        $this->assertSame('Every size', trim($x->query('//*[@id="imp-sizes-h"]')->item(0)->textContent));
+        // "Add photos" is the foot of the strip, a guarded link to this scope's upload page.
+        $add = $x->query('//*[' . self::cls('imp-strip') . ']//a[' . self::cls('imp-strip-add') . '][@data-imp-guard]');
+        $this->assertSame(1, $add->length);
+        $this->assertStringContainsString('Imp/upload/', $add->item(0)->getAttribute('href'));
+        // Photo, Font and Alt text start an inspector group.
+        $this->assertSame(3, $x->query('//*[' . self::cls('imp-tool-gap') . ']')->length);
+        $this->assertSame(3, $x->query('//*[' . self::cls('imp-tool-gap') . ']/button[@id="imp-t-photo" or @id="imp-t-font" or @id="imp-t-alt"]')->length);
+    }
+
     public function testBothStudiosLoadTheHandoffBeforeTheirScript(): void
     {
         $html = $this->studioHtml();

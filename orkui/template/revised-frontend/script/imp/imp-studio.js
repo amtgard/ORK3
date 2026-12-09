@@ -1542,6 +1542,8 @@
     function updateToolValues() {
         var z = size();
         $('imp-v-size').textContent = z.label;
+        var stageTitle = $('imp-stage-title');
+        if (stageTitle) stageTitle.textContent = z.label + ' \u00b7 ' + z.w + ' \u00d7 ' + z.h;
         var lk = S.doc.look;
         $('imp-v-look').textContent = (LOOKS[lk.kind] || LOOKS.none) + (lk.brightness || lk.contrast || lk.saturation || lk.warmth || lk.vignette ? ', adjusted' : '');
         var ft = fitFor(S.doc.size);
@@ -1554,7 +1556,9 @@
         $('imp-v-font').textContent = fontByKey(S.doc.font).label;
         $('imp-v-color').textContent = FILL_MODES[S.doc.fill.mode] || 'Solid';
         var g = groupOf(S.doc.size), n = SIZE_KEYS.filter(function (k) { return groupOf(k) === g; }).length;
-        $('imp-dl-all-hint').textContent = n > 1 ? 'Zips the ' + n + ' ' + groupLabel(g).toLowerCase() + ' sizes.' : 'Zips the ' + groupLabel(g).toLowerCase().replace(/s$/, '') + '.';
+        var zipHint = n > 1 ? 'Zips the ' + n + ' ' + groupLabel(g).toLowerCase() + ' sizes.' : 'Zips the ' + groupLabel(g).toLowerCase().replace(/s$/, '') + '.';
+        $('imp-dl-all-hint').textContent = zipHint;
+        if (els.dlAll) els.dlAll.setAttribute('data-tip', zipHint);   // the hint line is hidden; the tooltip carries it
         $('imp-v-swatch').style.background = fillCss();
         syncTinctureWarn();
         syncSwatchPressed();
@@ -2256,6 +2260,7 @@
         if (S.editing) closeEditor(true);
         if (key !== S.doc.size) invalidateShare();   // a rendered share file is for one size
         S.doc.size = key;
+        revealCurrent = true;   // renderSizes scrolls the rail to the new current thumbnail
         var r = $('imp-size-list').querySelector('input[name="imp-size"][value="' + key + '"]');
         if (r) r.checked = true;
         syncLayoutControls();
@@ -2273,6 +2278,21 @@
     // plus the looked source, the badge and the font's state), one per
     // animation frame, so a drag on one size redraws one thumbnail.
     var sizesTimer = 0, sizesQueue = [], sizesRaf = 0, sizesSig = {}, lookedVer = 0;
+    var lastRail = null, revealCurrent = false;
+    // The sizes row is a column (a rail beside the canvas) from 1280px.
+    function sizesInRail() {
+        return !!els.sizesRow && getComputedStyle(els.sizesRow).flexDirection === 'column';
+    }
+    // Scrolls the row (never the page) so the current size's thumbnail is in view.
+    function revealThumb(key) {
+        var row = els.sizesRow, b = row && row.querySelector('[data-size="' + key + '"]');
+        if (!b) return;
+        var rb = row.getBoundingClientRect(), bb = b.getBoundingClientRect();
+        if (bb.top < rb.top) row.scrollTop -= rb.top - bb.top;
+        else if (bb.bottom > rb.bottom) row.scrollTop += bb.bottom - rb.bottom;
+        if (bb.left < rb.left) row.scrollLeft -= rb.left - bb.left;
+        else if (bb.right > rb.right) row.scrollLeft += bb.right - rb.right;
+    }
     function scheduleSizes() {
         clearTimeout(sizesTimer);
         sizesTimer = setTimeout(renderSizes, gesture ? 260 : 80);
@@ -2316,6 +2336,7 @@
         // The current size first; then the rest, each only if it changed.
         sizesQueue = [S.doc.size].concat(keys.filter(function (k) { return k !== S.doc.size; }));
         keys.forEach(function (k) { markCurrent(row.querySelector('[data-size="' + k + '"]'), k); });
+        if (revealCurrent) { revealCurrent = false; revealThumb(S.doc.size); }
         if (!sizesRaf) sizesRaf = window.requestAnimationFrame(sizesStep);
     }
     function markCurrent(b, key) {
@@ -2343,8 +2364,14 @@
         var dpr = Math.min(window.devicePixelRatio || 1, 2);
         var want = { title: S.doc.title, subtitle: S.doc.fields.subtitle, place: S.doc.fields.place, rank: S.doc.fields.rank, award: S.doc.fields.award };
         var z = Core.SIZES[key];
-        var hCss = 68, wCss = hCss * z.w / z.h;
-        if (wCss > 160) { wCss = 160; hCss = wCss * z.h / z.w; }
+        // In the 132px rail (a column) thumbnails are smaller: 56px tall, 104px wide at most,
+        // and never wider than the rail's inside; in the strip below 1280px, 68 and 160.
+        var rail = sizesInRail();
+        lastRail = rail;
+        var hCss = rail ? 56 : 68, wMax = rail ? 104 : 160;
+        if (rail && els.sizesRow.clientWidth) wMax = Math.max(40, Math.min(wMax, els.sizesRow.clientWidth - 18));
+        var wCss = hCss * z.w / z.h;
+        if (wCss > wMax) { wCss = wMax; hCss = wCss * z.h / z.w; }
         var cv = b.querySelector('canvas');
         cv.style.width = Math.round(wCss) + 'px';
         cv.style.height = Math.round(hCss) + 'px';
@@ -2380,6 +2407,24 @@
     var stripSeq = 0;
     var stripTimer = 0;
 
+    // No photos in the library at all: the stage says so and offers the upload page.
+    var emptyText = els.empty ? els.empty.querySelector('p') : null;
+    var emptyDefault = emptyText ? emptyText.textContent : '';
+    var emptyUpload = null;
+    function setEmptyLibrary(on) {
+        if (!emptyText) return;
+        emptyText.textContent = on ? 'No photos in this library yet.' : emptyDefault;
+        if (on && !emptyUpload && C.uploadUrl) {
+            emptyUpload = document.createElement('a');
+            emptyUpload.className = 'imp-btn imp-btn-primary';
+            emptyUpload.setAttribute('data-imp-guard', '');
+            emptyUpload.href = C.uploadUrl;
+            emptyUpload.textContent = 'Upload a photo';
+            els.empty.appendChild(emptyUpload);
+        }
+        if (emptyUpload) emptyUpload.hidden = !on;
+    }
+
     function stripSearch() {
         var mine = ++stripSeq;
         Api.post('search', { scope: C.scope, q: els.q.value.trim(), page: 1, per: 60 }).then(function (d) {
@@ -2400,6 +2445,7 @@
             els.stripNote.innerHTML = esc(note) + (!photos.length && !els.q.value.trim()
                 ? ' <a href="' + esc(C.uploadUrl) + '">Upload a photo</a>' : '');
             els.stripNote.hidden = !note;
+            setEmptyLibrary(!photos.length && !els.q.value.trim() && !S.photo);
         }, function (e) {
             if (mine !== stripSeq) return;
             els.stripNote.textContent = e.message;
@@ -3084,6 +3130,12 @@
             sideHeight();
             toolRowHint();
             if (S.photo) { fitCanvas(); draw(); }
+            // Crossing 1280px turns the sizes row into a rail (or back): thumbnails change size.
+            if (lastRail !== null && sizesInRail() !== lastRail) {
+                lastRail = sizesInRail();
+                sizesSig = {};
+                renderSizes();
+            }
         }, 80);
     }
     if (window.ResizeObserver) new ResizeObserver(onResize).observe(els.area);

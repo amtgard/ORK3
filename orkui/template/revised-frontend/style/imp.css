@@ -2198,7 +2198,7 @@ html[data-theme="dark"] .imp-img-missing { background: var(--imp-tile-bg); color
     top: var(--imp-sticky-top);   /* clear of the fixed 48px site bar */
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 8px;
     max-height: calc(100vh - var(--imp-sticky-top) - 8px);
     padding: 10px;
     background: var(--ork-card-bg);
@@ -2234,6 +2234,8 @@ html[data-theme="dark"] .imp-img-missing { background: var(--imp-tile-bg); color
 .imp-strip-item[aria-pressed="true"] { border-color: var(--imp-focus); box-shadow: 0 0 0 2px var(--imp-focus); }
 .imp-strip-item:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: 2px; }
 .imp-strip-note { margin: 0; font-size: 12px; line-height: 1.45; color: var(--ork-text-muted); }
+/* "Add photos" at the foot of the strip (the row layout and the phone drop it). */
+.imp-strip-add { margin-top: auto; }
 
 /* Wide: strip | canvas | inspector, with a two-column photo strip. The 900px
    and 700px blocks below fold this back for narrower screens. */
@@ -2252,9 +2254,9 @@ html[data-theme="dark"] .imp-img-missing { background: var(--imp-tile-bg); color
     z-index: 30;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 0;
     max-height: calc(100vh - var(--imp-sticky-top) - 8px);
-    padding: 6px;
+    padding: 6px 8px;
     background: var(--ork-card-bg);
     border: 1px solid var(--rp-border);
     border-radius: 8px;
@@ -2365,6 +2367,9 @@ html[data-theme="dark"] .imp-swatch { border-color: rgba(255, 255, 255, 0.35); }
 }
 .imp-pop .imp-fieldset { margin: 0 0 12px; }
 .imp-pop .imp-fieldset:last-child { margin-bottom: 0; }
+/* Inside a tool section: segments and buttons on the small step. */
+.imp-pop .imp-seg span { min-height: var(--imp-ctl-sm); padding: 0 10px; }
+.imp-pop .imp-btn { min-height: var(--imp-ctl-sm); padding: 2px 10px; font-size: 12px; }
 .imp-pop-sep { height: 1px; margin: 10px 0; background: var(--ork-divider); }
 .imp-pop-row {
     display: flex;
@@ -2382,8 +2387,8 @@ html[data-theme="dark"] .imp-swatch { border-color: rgba(255, 255, 255, 0.35); }
 .imp-muted { margin: 0; font-size: 13px; color: var(--ork-text-muted); }
 
 .imp-color {
-    width: 52px;
-    height: 36px;
+    width: 44px;
+    height: var(--imp-ctl-sm);
     padding: 2px;
     border: 1px solid var(--ork-input-border);
     border-radius: 6px;
@@ -2392,7 +2397,7 @@ html[data-theme="dark"] .imp-swatch { border-color: rgba(255, 255, 255, 0.35); }
 }
 .imp-color:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: 2px; }
 
-.imp-range { margin: 0 0 12px; }
+.imp-range { margin: 0 0 8px; }
 .imp-range label {
     display: flex;
     justify-content: space-between;
@@ -2402,9 +2407,9 @@ html[data-theme="dark"] .imp-swatch { border-color: rgba(255, 255, 255, 0.35); }
     color: var(--ork-text-secondary);
 }
 .imp-range output { font-weight: 400; font-variant-numeric: tabular-nums; color: var(--ork-text-muted); }
-.imp-range input[type="range"] { width: 100%; min-height: 28px; margin: 0; accent-color: var(--imp-btn-bg); }
+.imp-range input[type="range"] { width: 100%; min-height: 24px; margin: 0; accent-color: var(--imp-btn-bg); }
 
-.imp-size-opt { align-items: center; }
+.imp-size-opt { align-items: center; padding: 4px 0; }
 .imp-size-thumb { flex: 0 0 44px; display: inline-flex; align-items: center; justify-content: center; height: 28px; }
 .imp-size-shape {
     flex-shrink: 0;
@@ -2535,7 +2540,7 @@ html[data-theme="dark"] .imp-layout-icon { color: var(--imp-focus); }
 .imp-field { display: flex; flex-direction: column; gap: 3px; }
 .imp-field[hidden] { display: none; }
 .imp-field label { font-size: 12px; font-weight: 600; color: var(--ork-text-secondary); }
-.imp-field .imp-input { min-height: 36px; font-size: 13px; }
+.imp-field .imp-input { min-height: var(--imp-ctl); font-size: 13px; }
 .imp-wordmark-preview { color: var(--ork-text-muted); }
 .imp-pop .imp-hint.imp-hint-after { margin: -2px 0 6px 28px; }
 
@@ -2630,13 +2635,16 @@ html[data-theme="dark"] .imp-layout-icon { color: var(--imp-focus); }
 .imp-canvas-busy i { animation: imp-spin 0.9s linear infinite; }
 
 .imp-canvas-hint {
-    margin: 12px 0 0;
-    max-width: 62ch;
+    margin: 8px 0 0;
+    max-width: none;
     font-size: 12px;
     line-height: 1.5;
     text-align: center !important;
     color: var(--ork-text-muted);
 }
+/* The keyboard sentence shows only while the canvas has keyboard focus. */
+.imp-canvas-hint-keys { display: none; }
+.imp-canvas-area:has(#imp-canvas:focus-visible) .imp-canvas-hint-keys { display: inline; }
 
 /* Caption */
 .imp-caption {
@@ -2689,7 +2697,7 @@ html[data-theme="dark"] .imp-layout-icon { color: var(--imp-focus); }
 .imp-sizes-row {
     display: flex;
     align-items: flex-end;
-    gap: 10px;
+    gap: 8px;
     padding: 2px 2px 6px;
     overflow-x: auto;
     scrollbar-width: thin;
@@ -2744,8 +2752,8 @@ html[data-theme="dark"] .imp-size-tb[aria-current="true"] { border-color: var(--
 }
 .imp-swatches[hidden] { display: none; }
 .imp-sw {
-    width: 30px;
-    height: 30px;
+    width: var(--imp-ctl-sm);
+    height: var(--imp-ctl-sm);
     padding: 0;
     border: 1px solid rgba(0, 0, 0, 0.25);
     border-radius: 6px;
@@ -2786,17 +2794,138 @@ html[data-theme="dark"] .imp-sw[aria-pressed="true"] { box-shadow: 0 0 0 2px var
 #imp-caption-credit[hidden] { display: none; }
 #imp-caption-credit[hidden] + .imp-caption-alt { margin-top: 0; }
 
+/* ── Image Studio workbench (design spec 2.4) ────────────────
+   Everything here is prefixed #imp-studio (or :not(.impp-exports)) because Print
+   Studio shares .imp-stage, .imp-strip, .imp-exports and .imp-tool-gap and has
+   its own sheet. Desktop rules sit in min-width queries; the phone counterparts
+   are in the 900px and 700px blocks below. */
+.imp-stage-title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font: 600 13px/1.3 "Open Sans", Helvetica, Arial, sans-serif;
+    color: var(--ork-text-secondary);
+}
+.imp-stage-hist { display: flex; gap: 4px; flex: 0 0 auto; }
+
+@media (min-width: 701px) {
+    /* The history bar is the canvas panel's head. */
+    #imp-studio .imp-stage-bar {
+        flex-wrap: nowrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        margin: 0;
+        padding: 4px 8px 4px 12px;
+        background: var(--ork-card-bg);
+        border: 1px solid var(--rp-border);
+        border-bottom: 0;
+        border-radius: 8px 8px 0 0;
+    }
+    #imp-studio .imp-canvas-area { padding: 12px; border-radius: 0 0 8px 8px; }
+    #imp-studio .imp-stage-bar[hidden] + .imp-canvas-area { border-radius: 8px; }
+    /* No photo yet: the empty state fills the panel. */
+    #imp-studio .imp-canvas-area:has(> #imp-canvas-box[hidden]) {
+        justify-content: center;
+        min-height: min(520px, calc(100vh - 360px));
+    }
+
+    /* Exports: one primary, the rest two-up. */
+    .imp-exports:not(.impp-exports) {
+        flex-direction: row;
+        flex-wrap: wrap;
+        gap: 6px;
+        padding: 8px 4px 4px;
+    }
+    .imp-exports:not(.impp-exports) .imp-btn {
+        flex: 1 1 calc(50% - 3px);
+        width: auto;
+        min-width: 0;
+        padding: 4px 8px;
+        font-size: 12px;
+    }
+    .imp-exports:not(.impp-exports) .imp-btn-primary,
+    .imp-exports:not(.impp-exports) .imp-exports-lead {
+        flex-basis: 100%;
+        font-size: 13px;
+    }
+    .imp-exports:not(.impp-exports) #imp-make-flyer,
+    .imp-exports:not(.impp-exports) #imp-plan-attach-all,
+    .imp-exports:not(.impp-exports) .imp-export-note { flex: 1 0 100%; }
+    .imp-exports:not(.impp-exports) .imp-export-hint { display: none; }
+    .imp-exports:not(.impp-exports) #imp-dl-all .imp-tool-long { display: none; }
+    .imp-exports:not(.impp-exports) #imp-dl-all .imp-tool-short { display: inline; }
+
+    /* Inspector groups: Photo, Font and Alt text start a new group. */
+    #imp-studio .imp-tool-gap { margin-top: 8px; border-top: 1px solid var(--ork-divider); }
+    #imp-studio .imp-tool:has(+ .imp-tool-gap) { border-bottom: 0; }
+}
+
+/* The photo strip is a real panel beside the canvas panel. */
+@media (min-width: 901px) {
+    #imp-studio .imp-strip { min-height: min(520px, calc(100vh - 360px)); padding: 8px; }
+}
+
+/* Wide: the sizes become a rail beside the canvas. */
+@media (min-width: 1280px) {
+    #imp-studio .imp-stage {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 132px;
+        column-gap: 12px;
+        grid-template-areas: "err err" "brand brand" "bar sizes" "canvas sizes" "cap cap";
+    }
+    #imp-studio .imp-stage:has(#imp-sizes[hidden]) {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas: "err" "brand" "bar" "canvas" "cap";
+    }
+    #imp-studio #imp-studio-error { grid-area: err; }
+    #imp-studio #imp-brand-bar { grid-area: brand; }
+    #imp-studio #imp-stage-bar { grid-area: bar; }
+    #imp-studio #imp-canvas-area { grid-area: canvas; }
+    #imp-studio #imp-sizes { grid-area: sizes; }
+    #imp-studio #imp-caption { grid-area: cap; }
+    #imp-studio #imp-sizes {
+        position: relative;
+        align-self: stretch;
+        margin: 0;
+        padding: 8px 6px;
+        background: var(--ork-card-bg);
+        border: 1px solid var(--rp-border);
+        border-radius: 8px;
+        box-sizing: border-box;
+    }
+    /* Absolute, so a long list scrolls inside the rail and never makes the canvas row taller. */
+    #imp-studio .imp-sizes-row {
+        position: absolute;
+        inset: 30px 6px 6px 6px;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 4px;
+        overflow-x: hidden;
+        overflow-y: auto;
+        padding: 2px;
+    }
+    #imp-studio .imp-size-tb { max-width: none; width: 100%; }
+    #imp-studio .imp-layout-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* The caption panel in two columns. */
+@media (min-width: 1100px) {
+    #imp-studio .imp-caption { columns: 2 360px; column-gap: 16px; }
+    #imp-studio .imp-caption > div { break-inside: avoid; margin: 0 0 12px; }
+    #imp-studio .imp-caption > .imp-msg-ok { column-span: all; }
+    #imp-studio .imp-caption-alt { margin-top: 0; }
+}
+.imp-caption-row .imp-btn { min-height: var(--imp-ctl); }
+.imp-empty .imp-btn[hidden] { display: none; }
+
 @media (pointer: coarse) {
-    .imp-tool-btn,
-    .imp-strip-search .imp-input,
-    .imp-color,
+    /* Tool rows, the strip search, the colour well, field inputs, swatches and the
+       stage-bar buttons are on --imp-ctl / --imp-ctl-sm, which are 44px here. */
     .imp-event-opt { min-height: 44px; }
     .imp-font-opt { min-height: 44px; padding: 4px 0; }
-    .imp-field .imp-input { min-height: 44px; }
-    .imp-color { height: 44px; }
     .imp-range input[type="range"] { min-height: 44px; }
-    .imp-sw { width: 44px; height: 44px; }
-    .imp-stage-bar .imp-btn,
     .imp-size-tb { min-height: 44px; }
 }
 
@@ -2809,6 +2938,7 @@ html[data-theme="dark"] .imp-sw[aria-pressed="true"] { box-shadow: 0 0 0 2px var
         grid-template-areas: "strip side" "stage side";
     }
     .imp-strip { position: static; max-height: none; padding: 8px; }
+    #imp-studio .imp-strip-add { display: none; }
     .imp-strip-list {
         grid-template-columns: none;
         grid-auto-flow: column;
@@ -2830,9 +2960,45 @@ html[data-theme="dark"] .imp-sw[aria-pressed="true"] { box-shadow: 0 0 0 2px var
     }
     /* The filmstrip row comes from the 900px block (it applies here too). */
     .imp-strip-search .imp-input { min-height: 44px; }
+    /* Image Studio: the strip is one row, search then photos. */
+    #imp-studio .imp-strip {
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 8px;
+        min-height: 0;
+    }
+    #imp-studio .imp-strip-search { flex: 0 0 132px; }
+    #imp-studio .imp-strip-search .imp-input { font-size: 16px; }
+    #imp-studio .imp-strip-list { flex: 1 1 0; min-width: 0; grid-auto-columns: 64px; }
+    #imp-studio .imp-strip-item { width: 64px; }
+    #imp-studio .imp-strip-note { flex: 1 0 100%; }
 
     .imp-canvas-area { padding: 0; background: none; border: 0; }
     .imp-canvas-hint { padding: 0 8px; }
+    /* The history bar: title at the left, three 44px icon buttons at the right. */
+    #imp-studio .imp-stage-bar {
+        flex-wrap: nowrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        margin: 0 0 6px;
+        padding: 0 2px;
+        background: none;
+        border: 0;
+        border-radius: 0;
+    }
+    #imp-studio .imp-stage-hist .imp-btn { flex: 0 0 44px; width: 44px; min-width: 44px; min-height: 44px; padding: 0; }
+    #imp-studio .imp-stage-hist .imp-btn > i { margin-right: 0; }
+    #imp-studio #imp-reset-all > span {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
 
     .imp-toolbar {
         position: fixed;

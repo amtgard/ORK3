@@ -3,8 +3,9 @@
  * Image Studio (Controller_Imp::studio).
  *
  * One on-canvas editor: a filmstrip of the library at the left, the canvas in
- * the middle (undo / redo / reset all above it, a preview strip of every size
- * in the group under it), and the editing tools in a sticky right sidebar
+ * the middle (its panel head names the size and holds undo / redo / reset all;
+ * a rail of every size in the group beside it from 1280px, a strip below),
+ * and the editing tools in a sticky right sidebar
  * (Size, Layout, Photo, Shield, Look, Font, Banner color, Border, Alt text and,
  * for kingdoms and parks, "Make a post for…", each opening in place, one at a
  * time) with Download, Download all sizes and Share (then Share now) pinned at
@@ -118,16 +119,20 @@ $impConfig = [
             </div>
             <div class="imp-strip-list" id="imp-strip-list" role="list" aria-label="Photos to post"></div>
             <p class="imp-strip-note" id="imp-strip-note" aria-live="polite" hidden></p>
+            <a class="imp-btn imp-btn-secondary imp-btn-sm imp-strip-add" data-imp-guard href="<?= $impH($impConfig['uploadUrl']) ?>"><i class="fas fa-plus" aria-hidden="true"></i><span>Add photos</span></a>
         </aside>
 
         <section class="imp-stage" aria-label="Post">
             <div class="imp-msg imp-msg-error" id="imp-studio-error" role="alert" hidden></div>
             <div class="imp-brand-bar" id="imp-brand-bar"></div>
 
-            <div class="imp-stage-bar" id="imp-stage-bar" role="group" aria-label="Edit history" hidden>
-                <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm" id="imp-undo" aria-keyshortcuts="Control+Z Meta+Z" data-tip="Undo (Ctrl or Cmd + Z)" disabled><i class="fas fa-rotate-left" aria-hidden="true"></i><span>Undo</span></button>
-                <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm" id="imp-redo" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z" data-tip="Redo (Shift + Ctrl or Cmd + Z)" disabled><i class="fas fa-rotate-right" aria-hidden="true"></i><span>Redo</span></button>
-                <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm" id="imp-reset-all" data-tip="Every size back to the defaults. Undo brings it back."><i class="fas fa-arrows-rotate" aria-hidden="true"></i><span>Reset all</span></button>
+            <div class="imp-stage-bar" id="imp-stage-bar" hidden>
+                <span class="imp-stage-title" id="imp-stage-title"></span>
+                <div class="imp-stage-hist" role="group" aria-label="Edit history">
+                    <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm imp-btn-icon" id="imp-undo" aria-keyshortcuts="Control+Z Meta+Z" data-tip="Undo (Ctrl or Cmd + Z)" disabled><i class="fas fa-rotate-left" aria-hidden="true"></i><span class="imp-btn-label">Undo</span></button>
+                    <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm imp-btn-icon" id="imp-redo" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z" data-tip="Redo (Shift + Ctrl or Cmd + Z)" disabled><i class="fas fa-rotate-right" aria-hidden="true"></i><span class="imp-btn-label">Redo</span></button>
+                    <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm" id="imp-reset-all" aria-label="Reset all" data-tip="Every size back to the defaults. Undo brings it back."><i class="fas fa-arrows-rotate" aria-hidden="true"></i><span>Reset all</span></button>
+                </div>
             </div>
 
             <div class="imp-canvas-area" id="imp-canvas-area">
@@ -138,7 +143,7 @@ $impConfig = [
                          aria-label="Banner title" spellcheck="true" hidden></div>
                     <div class="imp-canvas-busy" id="imp-canvas-busy" hidden><i class="fas fa-spinner" aria-hidden="true"></i></div>
                 </div>
-                <p class="imp-canvas-hint" id="imp-canvas-hint" hidden>Drag to move the photo, scroll or pinch to zoom. Tap the title to change it, or the shield to move it to the other side. With the preview selected, the arrow keys move the photo (Shift for bigger steps), + and &minus; zoom, and Enter edits the title.</p>
+                <p class="imp-canvas-hint" id="imp-canvas-hint" hidden><span>Drag the photo to move it, scroll or pinch to zoom. Click the title to edit it, or the shield to switch its side.</span><span class="imp-canvas-hint-keys"> Arrow keys move the photo (Shift for bigger steps), + and &minus; zoom, Enter edits the title.</span></p>
                 <div class="imp-empty" id="imp-stage-empty">
                     <i class="fas fa-image" aria-hidden="true"></i>
                     <p>Pick a photo from the strip to start your post.</p>
@@ -146,7 +151,7 @@ $impConfig = [
             </div>
 
             <div class="imp-sizes" id="imp-sizes" role="group" aria-labelledby="imp-sizes-h" hidden>
-                <p class="imp-sizes-h" id="imp-sizes-h">Every size in this group</p>
+                <p class="imp-sizes-h" id="imp-sizes-h">Every size</p>
                 <div class="imp-sizes-row" id="imp-sizes-row"></div>
             </div>
 
@@ -248,7 +253,7 @@ $impConfig = [
                     </div>
                 </div>
 
-                <div class="imp-tool">
+                <div class="imp-tool imp-tool-gap">
                     <button type="button" class="imp-tool-btn" id="imp-t-photo" aria-expanded="false" aria-controls="imp-p-photo">
                         <i class="fas fa-image" aria-hidden="true"></i><span class="imp-tool-name">Photo</span><span class="imp-tool-val" id="imp-v-photo"></span><i class="fas fa-chevron-down imp-tool-chev" aria-hidden="true"></i>
                     </button>
@@ -394,7 +399,7 @@ $impConfig = [
                     </div>
                 </div>
 
-                <div class="imp-tool">
+                <div class="imp-tool imp-tool-gap">
                     <button type="button" class="imp-tool-btn" id="imp-t-font" aria-expanded="false" aria-controls="imp-p-font">
                         <i class="fas fa-font" aria-hidden="true"></i><span class="imp-tool-name">Font</span><span class="imp-tool-val" id="imp-v-font"></span><i class="fas fa-chevron-down imp-tool-chev" aria-hidden="true"></i>
                     </button>
@@ -474,7 +479,7 @@ $impConfig = [
                     </div>
                 </div>
 
-                <div class="imp-tool">
+                <div class="imp-tool imp-tool-gap">
                     <button type="button" class="imp-tool-btn" id="imp-t-alt" aria-expanded="false" aria-controls="imp-p-alt">
                         <i class="fas fa-universal-access" aria-hidden="true"></i><span class="imp-tool-name"><span class="imp-tool-long">Alt text</span><span class="imp-tool-short">Alt</span></span><span class="imp-tool-val" id="imp-v-alt"></span><i class="fas fa-chevron-down imp-tool-chev" aria-hidden="true"></i>
                     </button>
