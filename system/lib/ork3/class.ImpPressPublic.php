@@ -40,6 +40,9 @@ class ImpPressPublic
     private const FILE_TYPES = ['document', 'graphic'];
     private const OG_DESCRIPTION_MAX = 200;
 
+    /** An event release stays on the press page this long after the event ends (presskit-design §7.1). */
+    public const EVENT_SHOW_DAYS = 30;
+
     /** Resolved scopes for the life of one call. @var array<string, array|null> */
     private array $scopeCache = [];
 
@@ -101,6 +104,7 @@ class ImpPressPublic
         $photos = [];
         $documents = [];
         $graphics = [];
+        $library = new ImpPhoto();
         foreach ($this->publicRows($k, $p) as $r) {
             $id = (int) $r['imp_press_item_id'];
             $type = (string) $r['type'];
@@ -139,6 +143,13 @@ class ImpPressPublic
                     ];
                 }
             } elseif ($type === 'photo') {
+                // The tile shows only while photoFor() would serve its bytes: the library
+                // photo active and visible from the item's own scope (a park transfer can
+                // reject the share that placed it there).
+                if ((string) ($r['ph_status'] ?? '') !== 'active'
+                    || !$library->isVisible((int) $r['imp_photo_id'], (int) $r['kingdom_id'], (int) $r['park_id'])) {
+                    continue;
+                }
                 $credit = (string) ($r['ph_credit'] ?? '');
                 $w = (int) ($r['ph_width'] ?? 0);
                 $h = (int) ($r['ph_height'] ?? 0);
@@ -212,6 +223,71 @@ class ImpPressPublic
             'TakedownContact' => self::takedownContact(),
             'PressUseUrl' => 'ImpPress/pressuse',
         ];
+    }
+
+    /**
+     * "Customize this for your park" (spec 7.6) on kit()'s page for [k,p]:
+     * ItemId => the Print Studio route that copies the template a document
+     * or graphic was published from, opened at [k,p]. Only for a viewer with
+     * a team view of [k,p] (a reporter gets none: they cannot use Print
+     * Studio), only for a design that is still an active template readable
+     * from [k,p], and only while Print Studio is shipped. One query for the
+     * page's source designs, then one summary per distinct design.
+     *
+     * @param array $kit kit($k, $p)
+     * @return array<int, string>
+     */
+    public function customizeLinks(int $uid, int $k, int $p, array $kit): array
+    {
+        $token = (string) ($kit['Scope']['token'] ?? '');
+        if ($uid <= 0 || $token === '' || !ImpSuite::shipped('print') || !$this->press()->canViewTeam($uid, $k, $p)) {
+            return [];
+        }
+        $ids = [];
+        foreach (['documents', 'graphics'] as $sec) {
+            foreach (is_array($kit['Sections'][$sec] ?? null) ? $kit['Sections'][$sec] : [] as $row) {
+                $id = (int) ($row['ItemId'] ?? 0);
+                if ($id > 0) {
+                    $ids[$id] = $id;
+                }
+            }
+        }
+        if ($ids === []) {
+            return [];
+        }
+        // kit() lists only live, unblocked items of [k,p] and of the rungs that show them
+        // below, which is what ImpPress::get() would let the team open from here.
+        $rows = $this->rows(
+            'SELECT imp_press_item_id, source_design_id FROM ' . DB_PREFIX . "imp_press_item
+              WHERE imp_press_item_id IN (" . implode(',', array_map('intval', $ids)) . ")
+                AND type IN ('document', 'graphic') AND status <> 'deleted' AND source_design_id > 0"
+        );
+        $designLib = new ImpDesign();
+        $designLib->setActor($uid);
+        $designs = [];   // designId => summary|null: one lookup per design, however many items share it
+        $byItem = [];
+        foreach ($rows as $r) {
+            $byItem[(int) $r['imp_press_item_id']] = (int) $r['source_design_id'];
+        }
+        $out = [];
+        foreach ($ids as $id) {
+            $designId = $byItem[$id] ?? 0;
+            if ($designId <= 0) {
+                continue;
+            }
+            if (!array_key_exists($designId, $designs)) {
+                $designs[$designId] = $designLib->summary($designId, $k, $p);
+            }
+            $design = $designs[$designId];
+            if ($design === null || empty($design['IsTemplate']) || (string) $design['Status'] !== 'active') {
+                continue;
+            }
+            $route = ImpSuite::route('print', $token, ['template' => $designId]);
+            if ($route !== '') {
+                $out[$id] = $route;
+            }
+        }
+        return $out;
     }
 
     /**
@@ -498,6 +574,69 @@ class ImpPressPublic
     }
 
     // =======================================================================
+    // A release about an event (S-SHOULD-4): pure
+    // =======================================================================
+
+    /**
+     * The starter of a release about $event (ImpPressKit::eventPrefill's
+     * Event): headline "{Name} comes to {Place}", dateline $today (default
+     * today), a first paragraph "{Name} takes place {dates} at {Place}[,
+     * {Address}].", and Show until EVENT_SHOW_DAYS after the event ends.
+     *
+     * @return array{EventId:int, DetailId:int, Name:string, FactStrings:list<string>, Headline:string, Date:string, City:string, Body:string, ShowUntil:string}
+     */
+    public static function eventRelease(array $event, string $today = ''): array
+    {
+        $name = trim((string) ($event['Name'] ?? ''));
+        $place = trim((string) ($event['Place'] ?? ''));
+        $address = trim((string) ($event['Address'] ?? ''));
+        $start = (string) ($event['Start'] ?? '');
+        $end = (string) ($event['End'] ?? '');
+        $where = $place !== '' ? ' at ' . $place . ($address !== '' ? ', ' . $address : '') : '';
+        $dates = self::dateRange($start, $end);
+        $endTs = strtotime($end) ?: 0;
+        $startTs = strtotime($start) ?: 0;
+        $last = $endTs > $startTs ? $endTs : $startTs;
+        return [
+            'EventId' => (int) ($event['EventId'] ?? 0),
+            // An event IS an event: the release keeps a link to this occurrence.
+            'DetailId' => (int) ($event['DetailId'] ?? 0),
+            'Name' => $name,
+            // The words that came from the ORK, for the editor's highlight layer.
+            'FactStrings' => array_values(array_filter([$name, $place, $address, $dates], static fn (string $x): bool => $x !== '')),
+            'Headline' => $place !== '' ? $name . ' comes to ' . $place : $name,
+            'Date' => $today !== '' ? $today : date('Y-m-d'),
+            'City' => trim((string) ($event['City'] ?? '')),
+            'Body' => $name . ' takes place' . ($dates !== '' ? ' ' . $dates : '') . $where . '.',
+            'ShowUntil' => $last > 0 ? date('Y-m-d', strtotime('+' . self::EVENT_SHOW_DAYS . ' days', $last)) : '',
+        ];
+    }
+
+    /**
+     * "May 1, 2027", "May 1–3, 2027", "May 30 – June 2, 2027",
+     * "December 31, 2027 – January 2, 2028"; '' when the start doesn't parse.
+     * An end that doesn't parse or is before the start reads as one day.
+     */
+    public static function dateRange(string $start, string $end): string
+    {
+        $s = strtotime($start);
+        if ($s === false || $s <= 0 || substr($start, 0, 4) === '0000') {
+            return '';
+        }
+        $e = substr($end, 0, 4) === '0000' ? false : strtotime($end);
+        if ($e === false || date('Y-m-d', $e) <= date('Y-m-d', $s)) {
+            return date('F j, Y', $s);
+        }
+        if (date('Y', $s) !== date('Y', $e)) {
+            return date('F j, Y', $s) . ' – ' . date('F j, Y', $e);
+        }
+        if (date('n', $s) !== date('n', $e)) {
+            return date('F j', $s) . ' – ' . date('F j, Y', $e);
+        }
+        return date('F j', $s) . '–' . date('j, Y', $e);
+    }
+
+    // =======================================================================
     // Counting and contact
     // =======================================================================
 
@@ -572,6 +711,7 @@ class ImpPressPublic
         $px = DB_PREFIX;
         return $this->rows(
             "SELECT i.imp_press_item_id, i.kingdom_id, i.park_id, i.type, i.title, i.summary, i.body, i.published_at, i.updated_at,
+                    i.imp_photo_id, ph.status AS ph_status,
                     ph.photographer_credit AS ph_credit, ph.credit_required AS ph_credit_required,
                     ph.width AS ph_width, ph.height AS ph_height,
                     cv.ext AS cv_ext, cv.bytes AS cv_bytes, cv.uploaded_at AS cv_uploaded_at

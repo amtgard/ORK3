@@ -57,9 +57,6 @@ class Controller_ImpPress extends Controller
     private const E_NEW = 'That kind of press kit item cannot be made here.';
     private const E_NO_DOWNLOADS = 'There are no downloads here.';
 
-    /** An event release stays on the press page this long after the event ends (presskit-design §7.1). */
-    private const EVENT_SHOW_DAYS = 30;
-
     public function __construct($call = null, $id = null)
     {
         parent::__construct($call, $id); // loads Model_ImpPress into $this->ImpPress
@@ -162,7 +159,7 @@ class Controller_ImpPress extends Controller
         if ($item === null && $type === 'release' && $eventId > 0) {
             $ev = $this->ImpPress->kit_event_prefill($k, $p, $eventId);
             if ((int) $ev['Status'] === 0 && is_array($ev['Event'] ?? null)) {
-                $prefill = self::releasePrefill($ev['Event']);
+                $prefill = $this->ImpPress->kit_event_release($ev['Event']);
             } else {
                 $prefillError = (string) $ev['Error'];
             }
@@ -456,65 +453,6 @@ class Controller_ImpPress extends Controller
             error_log('Controller_ImpPress::planUses: ' . $e->getMessage());
             return [];
         }
-    }
-
-    /**
-     * The starter of a release about $event (ImpPressKit::eventPrefill's
-     * Event): headline "{Name} comes to {Place}", dateline today, a first
-     * paragraph "{Name} takes place {dates} at {Place}[, {Address}].", and
-     * Show until 30 days after the event ends.
-     *
-     * @return array{EventId:int, DetailId:int, Name:string, FactStrings:list<string>, Headline:string, Date:string, City:string, Body:string, ShowUntil:string}
-     */
-    private static function releasePrefill(array $event): array
-    {
-        $name = trim((string) ($event['Name'] ?? ''));
-        $place = trim((string) ($event['Place'] ?? ''));
-        $address = trim((string) ($event['Address'] ?? ''));
-        $start = (string) ($event['Start'] ?? '');
-        $end = (string) ($event['End'] ?? '');
-        $where = $place !== '' ? ' at ' . $place . ($address !== '' ? ', ' . $address : '') : '';
-        $dates = self::dateRange($start, $end);
-        $endTs = strtotime($end) ?: 0;
-        $startTs = strtotime($start) ?: 0;
-        $last = $endTs > $startTs ? $endTs : $startTs;
-        return [
-            'EventId' => (int) ($event['EventId'] ?? 0),
-            // An event IS an event: the release keeps a link to this occurrence.
-            'DetailId' => (int) ($event['DetailId'] ?? 0),
-            'Name' => $name,
-            // The words that came from the ORK, for the editor's highlight layer.
-            'FactStrings' => array_values(array_filter([$name, $place, $address, $dates], static fn (string $x): bool => $x !== '')),
-            'Headline' => $place !== '' ? $name . ' comes to ' . $place : $name,
-            'Date' => date('Y-m-d'),
-            'City' => trim((string) ($event['City'] ?? '')),
-            'Body' => $name . ' takes place' . ($dates !== '' ? ' ' . $dates : '') . $where . '.',
-            'ShowUntil' => $last > 0 ? date('Y-m-d', strtotime('+' . self::EVENT_SHOW_DAYS . ' days', $last)) : '',
-        ];
-    }
-
-    /**
-     * "May 1, 2027", "May 1–3, 2027", "May 30 – June 2, 2027",
-     * "December 31, 2027 – January 2, 2028"; '' when the start doesn't parse.
-     * An end that doesn't parse or is before the start reads as one day.
-     */
-    private static function dateRange(string $start, string $end): string
-    {
-        $s = strtotime($start);
-        if ($s === false || $s <= 0 || substr($start, 0, 4) === '0000') {
-            return '';
-        }
-        $e = substr($end, 0, 4) === '0000' ? false : strtotime($end);
-        if ($e === false || date('Y-m-d', $e) <= date('Y-m-d', $s)) {
-            return date('F j, Y', $s);
-        }
-        if (date('Y', $s) !== date('Y', $e)) {
-            return date('F j, Y', $s) . ' – ' . date('F j, Y', $e);
-        }
-        if (date('n', $s) !== date('n', $e)) {
-            return date('F j', $s) . ' – ' . date('F j, Y', $e);
-        }
-        return date('F j', $s) . '–' . date('j, Y', $e);
     }
 
     /** The scope's existing item of a singleton type (the fact sheet), else null. */

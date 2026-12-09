@@ -471,7 +471,7 @@ include __DIR__ . '/Imp_public_head.tpl';
         <?php endif; ?>
 
         <footer class="impp-foot">
-            <p>Photos may be used for coverage of <?= $kpH($kpName) ?> with the credit shown. Logos may be used as described in the usage notes.</p>
+            <p>Photos may be used for coverage of <?= $kpH($kpName) ?> under the <a href="<?= $kpH($kpUrl($kpPressUse)) ?>">Press Use terms</a>; a photo marked “Photo: …” must run with that credit. Logos may be used as described in the usage notes.</p>
             <p class="impp-removal"><strong>Ask for a photo to be removed:</strong>
                 <?php if ($kpTakedown !== ''): ?><a href="mailto:<?= $kpH($kpTakedown) ?>"><?= $kpH($kpTakedown) ?></a><?php else: ?><a href="<?= $kpH($kpUrl('Imp/release#9-removal')) ?>">see section 9 of the Amtgard Media Release</a><?php endif; ?></p>
             <p><a href="<?= $kpH($kpUrl($kpPressUse)) ?>"><i class="fas fa-scale-balanced" aria-hidden="true"></i> Press use terms</a></p>

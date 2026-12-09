@@ -68,8 +68,8 @@ file):
 
 A release can also wait for a date: set **Publish at**, or choose **Publish now instead**.
 
-**Show until** takes an item off the press page and downloads after a day and moves it to the
-archive. **Review by** keeps it up but flags it as due for a check; **Still right** clears the
+**Show until** takes an item off the press page and downloads after the date you set and moves it
+to the archive. **Review by** keeps it up but flags it as due for a check; **Still right** clears the
 flag for six months.
 
 ## From your kingdom
@@ -80,8 +80,8 @@ own team changes them. Officers can **Hide from our public page** for an inherit
 
 ## Download counts
 
-The kit shows roughly how often each file was downloaded. Counts are approximate (repeat
-downloads from one person within a day count once) and never say who downloaded anything.
+The kit shows roughly how often each file was downloaded. Counts are approximate (bots are not
+counted) and never say who downloaded anything.
 
 ---
 

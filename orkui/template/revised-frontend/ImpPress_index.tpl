@@ -459,7 +459,7 @@ $pkLine = static function (array $l) use ($pkH, $pkManager, $pkHere, $pkAnchors)
                                         <th class="imppk-col-aud">Audience</th>
                                         <th class="imppk-col-state">State</th>
                                         <th class="imppk-col-review">Review</th>
-                                        <th class="imppk-col-dl" data-tip="Approximate: repeat downloads from one person within a day count once">Downloads</th>
+                                        <th class="imppk-col-dl" data-tip="Counts are approximate (bots are not counted) and never say who downloaded anything.">Downloads</th>
                                         <th class="imp-col-actions"><span class="rp-sr-only">Actions</span></th>
                                     </tr>
                                 </thead>

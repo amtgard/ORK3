@@ -83,6 +83,15 @@ class Model_ImpPress extends Model
         return $this->kits()->eventPrefill($k, $p, $eventId);
     }
 
+    /**
+     * The starter of a release about an event kit_event_prefill() returned
+     * (ImpPressPublic::eventRelease): Headline, Date, Body, ShowUntil, ...
+     */
+    public function kit_event_release(array $event): array
+    {
+        return ImpPressPublic::eventRelease($event);
+    }
+
     /** Managers. Hide (or show again) an inherited item on [k,p]'s public page. ['Hidden'] */
     public function kit_hide(int $k, int $p, int $itemId, bool $hidden): array
     {
@@ -258,48 +267,10 @@ class Model_ImpPress extends Model
         return $kit;
     }
 
-    /**
-     * "Customize this for your park" (spec 7.6): ItemId => the Print Studio
-     * route that copies the template a kit document was published from,
-     * opened at [k,p]. Only for a viewer with a role at [k,p] (a reporter
-     * gets none: they cannot use Print Studio), only for a design that is
-     * still a template readable from [k,p], and only while Print Studio is
-     * shipped.
-     *
-     * @return array<int, string>
-     */
+    /** "Customize this for your park" (ImpPressPublic::customizeLinks): ItemId => Print Studio route. */
     private function customizeLinks(int $k, int $p, array $kit): array
     {
-        $uid = $this->uid();
-        $token = (string) ($kit['Scope']['token'] ?? '');
-        if ($uid <= 0 || $token === '' || !ImpSuite::shipped('print') || !$this->items()->canViewTeam($uid, $k, $p)) {
-            return [];
-        }
-        $out = [];
-        $designs = [];   // designId => summary|null: one lookup per design, however many rows share it
-        $sections = is_array($kit['Sections'] ?? null) ? $kit['Sections'] : [];
-        foreach (['documents', 'graphics'] as $sec) {
-            foreach (is_array($sections[$sec] ?? null) ? $sections[$sec] : [] as $row) {
-                $id = (int) ($row['ItemId'] ?? 0);
-                $item = $id > 0 ? $this->items()->get($id, $k, $p) : null;
-                $designId = (int) ($item['SourceDesignId'] ?? 0);
-                if ($designId <= 0) {
-                    continue;
-                }
-                if (!array_key_exists($designId, $designs)) {
-                    $designs[$designId] = $this->designs()->summary($designId, $k, $p);
-                }
-                $design = $designs[$designId];
-                if ($design === null || empty($design['IsTemplate']) || (string) $design['Status'] !== 'active') {
-                    continue;
-                }
-                $route = ImpSuite::route('print', $token, ['template' => $designId]);
-                if ($route !== '') {
-                    $out[$id] = $route;
-                }
-            }
-        }
-        return $out;
+        return $this->publics()->customizeLinks($this->uid(), $k, $p, $kit);
     }
 
     /** One release, statement or fact sheet for the read page; null = 404. */
@@ -423,14 +394,6 @@ class Model_ImpPress extends Model
     private function publics(): ImpPressPublic
     {
         $o = Ork3::$Lib->imppresspublic;
-        $o->setActor($this->uid());
-        return $o;
-    }
-
-    /** Print Studio's designs, read only for the "Customize this" link. */
-    private function designs(): ImpDesign
-    {
-        $o = Ork3::$Lib->impdesign;
         $o->setActor($this->uid());
         return $o;
     }
