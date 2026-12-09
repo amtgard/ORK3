@@ -210,6 +210,9 @@ $hubConfig = [
             <section class="imp-hub-block imp-hub-week" aria-labelledby="imp-hub-week-title">
                 <div class="imp-hub-head">
                     <h2 id="imp-hub-week-title" tabindex="-1">This week</h2>
+                    <?php if ($hubS($hubWeek['PlanRoute'] ?? '') !== ''): ?>
+                        <a class="imp-hub-link imp-hub-headlink" href="<?= $hubR($hubWeek['PlanRoute']) ?>">Open the planner <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
+                    <?php endif; ?>
                 </div>
                 <p class="imp-hub-status" id="imp-hub-week-status" role="status"></p>
                 <?php if ($hubRows === 0): ?>
@@ -248,9 +251,6 @@ $hubConfig = [
                     <?php if ($hubExtra > 0): ?>
                         <button type="button" class="imp-btn imp-btn-link imp-hub-more" id="imp-hub-week-more" aria-expanded="false" aria-controls="imp-hub-week-list">Show <?= $hubExtra ?> more</button>
                     <?php endif; ?>
-                <?php endif; ?>
-                <?php if ($hubS($hubWeek['PlanRoute'] ?? '') !== ''): ?>
-                    <p class="imp-hub-foot"><a class="imp-hub-link" href="<?= $hubR($hubWeek['PlanRoute']) ?>">Open the planner <i class="fas fa-arrow-right" aria-hidden="true"></i></a></p>
                 <?php endif; ?>
             </section>
         <?php else: ?>
@@ -391,6 +391,7 @@ $hubConfig = [
                 <div class="imp-hub-head">
                     <h2 id="imp-hub-check-title" tabindex="-1">Getting started</h2>
                     <span class="imp-hub-progress"><?= $hubH((int) ($hubCheck['DoneCount'] ?? 0)) ?> of <?= $hubH((int) ($hubCheck['Total'] ?? count($hubSteps))) ?> done</span>
+                    <button type="button" class="imp-btn imp-btn-link imp-hub-dismiss" data-hub-dismiss="checklist" aria-label="Hide this list">Hide</button>
                 </div>
                 <ol class="imp-hub-steps">
                     <?php foreach ($hubSteps as $hubSt): ?>
@@ -409,7 +410,6 @@ $hubConfig = [
                         </li>
                     <?php endforeach; ?>
                 </ol>
-                <button type="button" class="imp-btn imp-btn-link imp-hub-dismiss" data-hub-dismiss="checklist">Hide this list</button>
                 <p class="imp-hub-row-msg" role="alert" hidden></p>
             </section>
         <?php endif; ?>
