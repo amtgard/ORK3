@@ -551,7 +551,9 @@ final class ImpPlanItemTest extends TestCase
         $this->assertTrue($this->itemAs($this->kOfficer)->get($id)['CanDelete'], 'a climbing officer');
         $this->assertSame('edit', $this->itemAs($this->kOfficer)->get($id)['Access']);
         $this->assertSame(3, $this->itemAs($this->outsider)->get($id)['Status']);
-        $this->assertSame(3, $this->itemAs($this->memberK)->get($id)['Status'], 'roll-up read access arrives later');
+        $rollup = $this->itemAs($this->memberK)->get($id);
+        $this->assertSame([0, 'read'], [$rollup['Status'], $rollup['Access']], 'a member at the kingdom reads a park item through the roll-up');
+        $this->assertFalse($rollup['CanDelete']);
         $this->assertSame(1, $this->itemAs($this->memberY)->get(999999999)['Status']);
 
         // The assignee lost access.
@@ -566,6 +568,7 @@ final class ImpPlanItemTest extends TestCase
         $this->assertSame('edit', $this->itemAs($this->admin)->accessFor($priv, $this->admin));
         $this->assertSame('', $this->itemAs($this->kOfficer)->accessFor($priv, $this->kOfficer));
         $this->assertSame(3, $this->itemAs($this->kOfficer)->get($priv)['Status']);
+        $this->assertSame(3, $this->itemAs($this->memberK)->get($priv)['Status'], 'the roll-up never opens a private item');
         $this->assertSame(3, $this->itemAs($this->kOfficer)->update($priv, ['Title' => 'Spoiled'], 1)['Status']);
         $this->assertSame('', $this->itemAs($this->memberY)->accessFor($priv, $this->outsider));
     }

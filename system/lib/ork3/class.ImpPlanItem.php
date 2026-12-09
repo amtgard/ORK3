@@ -36,7 +36,13 @@ require_once __DIR__ . '/imp_plan_base.php';
  *
  * Officer sign-off (spec PL-S7): when the scope's settings say needs_ok, a
  * member's Ready is stored as Waiting for OK until a manager approves it or
- * sends it back with a note. reassignAll hands a person's open items to
+ * sends it back with a note. Ruling G04: the OK covers the content it saw —
+ * when a member (not a manager there) changes the caption, the channels, a
+ * channel caption or the image-elsewhere tick of a Ready or Scheduled item
+ * while needs_ok is on, update() returns it to Waiting for OK, clears
+ * approved_by / approved_at and logs the status change (reason 'edited').
+ * Images attached or removed through ImpPlanAsset are not update() edits.
+ * reassignAll hands a person's open items to
  * someone else (PL-S12); mine lists the actor's items in every group
  * (PL-S5); history reads the item's log (PL-S14).
  *
@@ -305,6 +311,18 @@ class ImpPlanItem
                 }
             }
 
+            // Ruling G04: a member's content edit on an OK'd item asks for the OK again.
+            $reOk = in_array($newStatus, ['ready', 'scheduled'], true)
+                && self::familyOf((string) $cols['type']) === 'post'
+                && ((string) $cols['caption'] !== (string) $row['caption']
+                    || (int) $cols['image_elsewhere'] !== (int) $row['image_elsewhere']
+                    || $this->channelContentDiffers($itemId, $existing, $prep['channels'] ?? null, $prep['captions'] ?? []))
+                && !$this->isManagerHere($k, $p)
+                && $this->needsOk($k, $p);
+            if ($reOk) {
+                $newStatus = 'awaiting_ok';
+            }
+
             $changed = [];
             foreach ($cols as $c => $v) {
                 if ((string) $row[$c] !== (string) $v) {
@@ -314,6 +332,9 @@ class ImpPlanItem
             if ($newStatus !== $status) {
                 $changed['status'] = $newStatus;
             }
+            if ($reOk) {
+                $changed += ['ok_requested_by' => $this->actor, 'approved_by' => 0, 'sendback_note' => ''];
+            }
             $channelsChanged = $this->channelsDiffer($existing, $prep['channels'] ?? null, $prep['captions'] ?? []);
             if ($changed === [] && !$channelsChanged) {
                 $this->db->RollbackTrans();
@@ -321,9 +342,18 @@ class ImpPlanItem
             }
 
             $ok = $this->updateItem($itemId, $changed)
-                && $this->writeChannels($itemId, $prep['channels'] ?? null, $prep['captions'] ?? [], $existing);
+                && $this->writeChannels($itemId, $prep['channels'] ?? null, $prep['captions'] ?? [], $existing)
+                && (!$reOk || $this->exec(
+                    'UPDATE ' . DB_PREFIX . 'imp_plan_item SET approved_at = NULL WHERE imp_plan_item_id = :id',
+                    ['id' => $itemId]
+                ));
             if ($ok) {
                 $this->logUpdate($itemId, $row, $changed, $channelsChanged, $k, $p, (string) $cols['title']);
+                if ($reOk) {
+                    $this->planLog('item', $itemId, 'status', [
+                        'title' => (string) $cols['title'], 'from' => $status, 'to' => 'awaiting_ok', 'via' => 'item', 'reason' => 'edited',
+                    ], $k, $p);
+                }
             }
             if (!$ok || !$this->db->CommitTrans()) {
                 $this->db->RollbackTrans();
@@ -1048,8 +1078,9 @@ class ImpPlanItem
      * the item as Posted (Done for other work), all skipped as Skipped; undoing
      * a channel (posted/skipped back to pending) on a closed item reopens it to
      * Ready when it passes rule 3, else Draft (In progress for other work).
-     * Any other mark leaves a closed item closed. Every channel change bumps
-     * the version. → ItemId, Version, ItemStatus, ChannelState.
+     * Any other mark leaves a closed item closed, and a mark that leaves the
+     * channel's state as it was (a link added to a posted channel) leaves the
+     * item's status alone. Every channel change bumps the version. → ItemId, Version, ItemStatus, ChannelState.
      */
     public function markChannel(int $itemId, int $channelId, string $state, string $url = '', string $via = 'item'): array
     {
@@ -1115,9 +1146,10 @@ class ImpPlanItem
                 );
             }
 
-            // Rule 7: the channels decide the item.
+            // Rule 7: the channels decide the item — only when this channel's state
+            // changed, so a link added to a posted channel can't re-close a reopened item.
             $to = $from;
-            if ($ok) {
+            if ($ok && $state !== $was) {
                 $states = array_values($this->channelStates($itemId));
                 if (!in_array('pending', $states, true)) {
                     if (in_array('posted', $states, true)) {
@@ -2555,6 +2587,36 @@ class ImpPlanItem
             }
         }
         return $captions !== [];
+    }
+
+    /**
+     * Whether a save of $ids / $captions really changes what goes out: a
+     * channel added or removed, or a caption override with new text (the
+     * editor resends unchanged overrides, which channelsDiffer counts).
+     *
+     * @param array<int, string> $existing channel id => state before the save
+     */
+    private function channelContentDiffers(int $itemId, array $existing, ?array $ids, array $captions): bool
+    {
+        if ($this->channelsDiffer($existing, $ids, [])) {
+            return true;
+        }
+        if ($captions === []) {
+            return false;
+        }
+        $stored = [];
+        foreach ($this->rows(
+            'SELECT imp_plan_channel_id, caption_override FROM ' . DB_PREFIX . 'imp_plan_item_channel WHERE imp_plan_item_id = :id',
+            ['id' => $itemId]
+        ) as $r) {
+            $stored[(int) $r['imp_plan_channel_id']] = (string) $r['caption_override'];
+        }
+        foreach ($captions as $cid => $text) {
+            if (isset($stored[$cid]) && $stored[$cid] !== (string) $text) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
