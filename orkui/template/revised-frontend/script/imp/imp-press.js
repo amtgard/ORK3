@@ -542,19 +542,23 @@
     var hasDT = !!(jq && jq.fn && jq.fn.DataTable);
     qa('table.imppk-dt', rootEl).forEach(function (t) {
         if (!hasDT) return;
-        var many = t.tBodies[0] && t.tBodies[0].rows.length > 10;
+        var many = !!(t.tBodies[0] && t.tBodies[0].rows.length > 10);
+        // A long table shows its own header (to sort by); a short one hides it and
+        // the kit card's single column strip heads every group.
+        if (many) t.classList.add('imppk-dt-many');
         tables[t.id] = jq(t).DataTable({
             dom: many ? 'frtip' : 't',
             paging: many,
             pageLength: 25,
             autoWidth: false,
             info: many,
+            ordering: many,
             order: [],
             columnDefs: [
                 { targets: 'imp-col-actions', orderable: false, searchable: false },
                 { targets: 'imppk-col-dl', searchable: false }
             ],
-            language: { search: '', searchPlaceholder: 'Search', emptyTable: 'Nothing here yet.' }
+            language: { search: '', searchPlaceholder: 'Filter\u2026', emptyTable: 'Nothing here yet.' }
         });
     });
 

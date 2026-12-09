@@ -232,6 +232,24 @@
         });
     });
 
+    // The dateline hugs its words. CSS field-sizing does it where the browser has it; elsewhere
+    // each visible dateline input (flatpickr's alt input carries the same classes) is sized by
+    // its text now and whenever it changes (flatpickr fires change on the hidden original,
+    // which bubbles up to the dateline).
+    (function dateline() {
+        var line = rootEl.querySelector('.imppk-dateline');
+        if (!line) return;
+        function fit() {
+            qa('input', line).forEach(function (el) {
+                if (el.type === 'hidden') return;
+                el.size = Math.max(4, el.value.length + 1);
+            });
+        }
+        fit();
+        line.addEventListener('input', fit);
+        line.addEventListener('change', fit);
+    })();
+
     var quotesEl = $('imppk-quotes');
     var quoteAdd = rootEl.querySelector('[data-act="quote-add"]');
     function quoteRows() { return qa('[data-quote-row]', quotesEl || rootEl); }

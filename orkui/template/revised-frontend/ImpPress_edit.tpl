@@ -335,317 +335,323 @@ $peRo = !$peCanEdit;
             <?php endif; ?>
         </div>
 
-        <form class="imppk-doc imppk-doc-<?= $peH($peType) ?>" id="imppk-doc" novalidate>
-            <?php if ($peType === 'release') : ?>
-                <?= $peArea('headline', $peHeadline, 'Headline', 'imppk-f-headline', 1, 160, 'Headline', $peRo) ?>
-                <?= $peArea('subhead', $peStr($peBody['subhead'] ?? ''), 'Subheading (optional)', 'imppk-f-subhead', 1, 240, 'Subheading (optional)', $peRo) ?>
-                <div class="imppk-dateline">
-                    <label class="rp-sr-only" for="imppk-f-city">City</label>
-                    <input type="text" class="imppk-f imppk-f-city" id="imppk-f-city" data-field="city" maxlength="80" value="<?= $peH($peBody['city'] ?? '') ?>" placeholder="CITY"<?= $peRo ? ' readonly' : '' ?>>
-                    <span aria-hidden="true">—</span>
-                    <label class="rp-sr-only" for="imppk-f-date">Release date</label>
-                    <input type="text" class="imppk-f imppk-f-date" id="imppk-f-date" data-field="date" value="<?= $peH($peReleaseDate) ?>" data-date autocomplete="off"<?= $peRo ? ' readonly' : '' ?>>
-                    <span aria-hidden="true">—</span>
-                </div>
-                <?= $peArea('body', $peStr($peBody['body'] ?? ''), 'Body', 'imppk-f-body', 8, 8000, 'Start with who, what, where and when. Leave a blank line between paragraphs.', $peRo) ?>
-                <p class="imp-hint imppk-hl-legend" data-hl-legend hidden><mark class="imppk-hl-key">Highlighted</mark> words came from the ORK. Change anything.</p>
-                <p class="imppk-wc" data-wc-for="body" data-soft="<?= (int) $peSoft['release'] ?>"></p>
-                <div class="imppk-quotes" id="imppk-quotes">
-                    <?php foreach ($peQuotes as $peQ) : ?>
-                        <figure class="imppk-quote" data-quote-row>
-                            <textarea class="imppk-f imppk-f-quote" data-quote="text" rows="2" maxlength="600" aria-label="Quote"<?= $peRo ? ' readonly' : '' ?>><?= $peH($peQ['text'] ?? '') ?></textarea>
-                            <input type="text" class="imppk-f imppk-f-who" data-quote="who" maxlength="160" aria-label="Who said it" value="<?= $peH($peQ['who'] ?? '') ?>" placeholder="— who said it"<?= $peRo ? ' readonly' : '' ?>>
-                            <?php if (!$peRo) : ?>
-                                <button type="button" class="imp-btn imp-btn-danger-quiet imppk-quote-x" data-act="quote-remove" data-tip="Remove this quote"><i class="fas fa-xmark" aria-hidden="true"></i><span class="rp-sr-only">Remove this quote</span></button>
-                            <?php endif; ?>
-                        </figure>
-                    <?php endforeach; ?>
-                </div>
-                <?php if (!$peRo) : ?>
-                    <button type="button" class="imp-btn imp-btn-link" data-act="quote-add"<?= count($peQuotes) >= 3 ? ' hidden' : '' ?>><i class="fas fa-quote-left" aria-hidden="true"></i><span>Add a quote</span></button>
-                <?php endif; ?>
-                <div class="imppk-appendix" aria-label="Added when you publish">
-                    <p class="imppk-appendix-h">About</p>
-                    <p class="imppk-appendix-about" id="imppk-about">Your About text from Brand goes here.</p>
-                    <p class="imppk-appendix-h">Media contact</p>
-                    <p class="imppk-appendix-contact">The media contact on your press kit page goes here.</p>
-                    <p class="imppk-appendix-end">###</p>
-                </div>
-            <?php elseif ($peType === 'statement') : ?>
-                <label class="rp-sr-only" for="imppk-f-title">Title</label>
-                <input type="text" class="imppk-f imppk-f-headline" id="imppk-f-title" data-field="title" maxlength="160" value="<?= $peH($peTitle) ?>" placeholder="Title"<?= $peRo ? ' readonly' : '' ?>>
-                <?= $peArea('body', $peStr($peBody['body'] ?? ''), 'Statement', 'imppk-f-body', 8, 4000, 'What the group says, on the record.', $peRo) ?>
-                <p class="imppk-wc" data-wc-for="body" data-soft="<?= (int) $peSoft['statement'] ?>"></p>
-            <?php elseif ($peType === 'factsheet') : ?>
-                <?= $peArea('body', $peStr($peBody['body'] ?? ''), 'Fact sheet', 'imppk-f-body', 10, 6000, "Founded: …\nWhere we play: …\nHow to join: …", $peRo) ?>
-                <p class="imp-hint imppk-hl-legend" data-hl-legend hidden><mark class="imppk-hl-key">Highlighted</mark> words came from the ORK. Change anything.</p>
-                <p class="imppk-wc" data-wc-for="body" data-soft="<?= (int) $peSoft['factsheet'] ?>"></p>
-                <section class="imppk-facts" id="imppk-facts" aria-labelledby="imppk-facts-title">
-                    <h3 id="imppk-facts-title"><i class="fas fa-database" aria-hidden="true"></i> Facts from the ORK</h3>
-                    <?php if ($peFactLines !== []) : ?>
-                        <ul class="imppk-facts-lines" id="imppk-facts-current">
-                            <?php foreach ($peFactLines as $peL) : ?>
-                                <li><?= $peH($peL) ?></li>
+        <div class="imppk-edit-cols">
+            <div class="imppk-edit-main">
+                <form class="imppk-doc imppk-doc-<?= $peH($peType) ?>" id="imppk-doc" novalidate>
+                    <?php if ($peType === 'release') : ?>
+                        <?= $peArea('headline', $peHeadline, 'Headline', 'imppk-f-headline', 1, 160, 'Headline', $peRo) ?>
+                        <?= $peArea('subhead', $peStr($peBody['subhead'] ?? ''), 'Subheading (optional)', 'imppk-f-subhead', 1, 240, 'Subheading (optional)', $peRo) ?>
+                        <div class="imppk-dateline">
+                            <label class="rp-sr-only" for="imppk-f-city">City</label>
+                            <input type="text" class="imppk-f imppk-f-city" id="imppk-f-city" data-field="city" maxlength="80" value="<?= $peH($peBody['city'] ?? '') ?>" placeholder="CITY"<?= $peRo ? ' readonly' : '' ?>>
+                            <span aria-hidden="true">—</span>
+                            <label class="rp-sr-only" for="imppk-f-date">Release date</label>
+                            <input type="text" class="imppk-f imppk-f-date" id="imppk-f-date" data-field="date" value="<?= $peH($peReleaseDate) ?>" data-date autocomplete="off"<?= $peRo ? ' readonly' : '' ?>>
+                            <span aria-hidden="true">—</span>
+                        </div>
+                        <?= $peArea('body', $peStr($peBody['body'] ?? ''), 'Body', 'imppk-f-body', 8, 8000, 'Start with who, what, where and when. Leave a blank line between paragraphs.', $peRo) ?>
+                        <p class="imp-hint imppk-hl-legend" data-hl-legend hidden><mark class="imppk-hl-key">Highlighted</mark> words came from the ORK. Change anything.</p>
+                        <p class="imppk-wc" data-wc-for="body" data-soft="<?= (int) $peSoft['release'] ?>"></p>
+                        <div class="imppk-quotes" id="imppk-quotes">
+                            <?php foreach ($peQuotes as $peQ) : ?>
+                                <figure class="imppk-quote" data-quote-row>
+                                    <textarea class="imppk-f imppk-f-quote" data-quote="text" rows="2" maxlength="600" aria-label="Quote"<?= $peRo ? ' readonly' : '' ?>><?= $peH($peQ['text'] ?? '') ?></textarea>
+                                    <input type="text" class="imppk-f imppk-f-who" data-quote="who" maxlength="160" aria-label="Who said it" value="<?= $peH($peQ['who'] ?? '') ?>" placeholder="— who said it"<?= $peRo ? ' readonly' : '' ?>>
+                                    <?php if (!$peRo) : ?>
+                                        <button type="button" class="imp-btn imp-btn-danger-quiet imppk-quote-x" data-act="quote-remove" data-tip="Remove this quote"><i class="fas fa-xmark" aria-hidden="true"></i><span class="rp-sr-only">Remove this quote</span></button>
+                                    <?php endif; ?>
+                                </figure>
                             <?php endforeach; ?>
-                        </ul>
-                        <?php if ($peFactsAsOf !== '') : ?>
-                            <p class="imp-hint">As of <?= $peH($peDate($peFactsAsOf)) ?>. These lines print on your press page under the fact sheet.</p>
-                        <?php endif; ?>
-                    <?php else : ?>
-                        <p class="imp-hint"><?= $peManager ? 'Your park, player and event counts, straight from the ORK. Check them and use them.' : 'None yet. An officer can add your counts from the ORK.' ?></p>
-                    <?php endif; ?>
-                    <?php if ($peManager && !$peInherited) : ?>
-                        <button type="button" class="imp-btn imp-btn-secondary" data-act="facts-check" aria-expanded="false" aria-controls="imppk-facts-panel"><i class="fas fa-rotate" aria-hidden="true"></i><span><?= $peFactLines !== [] ? 'Update facts' : 'Insert facts' ?></span></button>
-                        <div class="imp-card imppk-facts-panel" id="imppk-facts-panel" hidden>
-                            <p class="imppk-facts-asof" data-facts="asof"></p>
-                            <div class="imppk-facts-compare">
-                                <div>
-                                    <h4>From the ORK now</h4>
-                                    <ul class="imppk-facts-lines" data-facts="proposed"></ul>
-                                </div>
-                                <div>
-                                    <h4>On your fact sheet</h4>
-                                    <ul class="imppk-facts-lines" data-facts="current">
-                                        <?php foreach ($peFactLines as $peL) : ?>
-                                            <li><?= $peH($peL) ?></li>
-                                        <?php endforeach; ?>
-                                        <?php if ($peFactLines === []) : ?>
-                                            <li class="imp-hint">Nothing yet.</li>
-                                        <?php endif; ?>
-                                    </ul>
-                                </div>
-                            </div>
-                            <div class="imp-msg imp-msg-error" role="alert" hidden></div>
-                            <div class="imp-form-actions">
-                                <button type="button" class="imp-btn imp-btn-primary" data-act="facts-use"><i class="fas fa-check" aria-hidden="true"></i><span>Use the ORK's numbers</span></button>
-                                <button type="button" class="imp-btn imp-btn-secondary" data-act="facts-insert" data-tip="Add these lines to the end of your fact sheet text, highlighted"><i class="fas fa-paragraph" aria-hidden="true"></i><span>Add them to the text</span></button>
-                                <button type="button" class="imp-btn imp-btn-secondary" data-act="facts-cancel">Not now</button>
-                            </div>
                         </div>
-                    <?php endif; ?>
-                </section>
-            <?php elseif ($peIsFile) : ?>
-                <label class="imp-label" for="imppk-f-title">Title</label>
-                <input type="text" class="imp-input imppk-f" id="imppk-f-title" data-field="title" maxlength="160" value="<?= $peH($peTitle) ?>"<?= $peRo ? ' readonly' : '' ?>>
-                <p class="imp-hint"><?= $peH($peTypeNames[$peType] ?? '') ?><?= $peStr($peItem['Ext'] ?? '') !== '' ? ' · ' . $peH(strtoupper($peStr($peItem['Ext']))) : '' ?><?= (int) ($peItem['Bytes'] ?? 0) > 0 ? ' · ' . $peH($peBytes((int) $peItem['Bytes'])) : '' ?> · Version <?= (int) ($peItem['CurrentVersion'] ?? 0) ?></p>
-            <?php elseif ($peIsPhoto) : ?>
-                <div class="imppk-photo-detail">
-                    <img class="imppk-photo-thumb" src="<?= $peH(UIR . 'ImpPress/photo/' . $peId . '.thumb') ?>" alt="<?= $peH($pePhoto['Title'] ?? '') ?>" loading="lazy">
-                    <div>
-                        <?php if ($peStr($pePhoto['Credit'] ?? '') !== '') : ?>
-                            <p class="imppk-credit">Photo: <?= $peH($pePhoto['Credit']) ?><?= !empty($pePhoto['CreditRequired']) ? ' <span class="imp-badge imp-badge-req">Credit required</span>' : '' ?></p>
+                        <?php if (!$peRo) : ?>
+                            <button type="button" class="imp-btn imp-btn-link" data-act="quote-add"<?= count($peQuotes) >= 3 ? ' hidden' : '' ?>><i class="fas fa-quote-left" aria-hidden="true"></i><span>Add a quote</span></button>
                         <?php endif; ?>
-                        <p class="imp-hint"><?= !empty($pePhoto['PressGranted']) ? 'The uploader gave press use consent (' . $peH($PressUseVersion ?? '') . ').' : 'No press use consent. Ask the uploader.' ?></p>
-                    </div>
-                </div>
-                <label class="imp-label" for="imppk-f-caption">Press caption</label>
-                <textarea class="imppk-f imp-textarea" id="imppk-f-caption" data-field="caption" rows="3" maxlength="600" placeholder="Who, what, where and when."<?= $peRo ? ' readonly' : '' ?>><?= $peH($peBody['caption'] ?? '') ?></textarea>
-                <p class="imp-hint"><span class="imppk-wc" data-wc-for="caption" data-soft="<?= (int) $peSoft['caption'] ?>"></span> · Use persona names unless the person has agreed to be named.</p>
-            <?php endif; ?>
-        </form>
-
-        <?php if ($peIsFile) : ?>
-            <section class="imp-section imppk-versions" aria-labelledby="imppk-versions-title">
-                <h3 id="imppk-versions-title">Versions</h3>
-                <p class="imp-hint">The item's link always serves the newest version. Older versions stay with the team and are never public.</p>
-                <div class="rp-table-area imp-table-area">
-                    <table class="imp-dt imppk-dt" id="imppk-versions">
-                        <thead>
-                            <tr>
-                                <th class="imppk-col-v">Version</th>
-                                <th class="imppk-col-note">Note</th>
-                                <th class="imppk-col-size">Size</th>
-                                <th class="imppk-col-when">Uploaded</th>
-                                <th class="imppk-col-by">By</th>
-                                <th class="imppk-col-dl">Downloads</th>
-                                <th class="imp-col-actions"><span class="rp-sr-only">Actions</span></th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                        <?php foreach (array_reverse($peVersions) as $peV) :
-                            $peN = (int) ($peV['VersionNo'] ?? 0);
-                            $peDel = !empty($peV['Deleted']);
-                            ?>
-                            <tr data-v="<?= $peN ?>">
-                                <td class="imppk-col-v" data-label="Version" data-order="<?= $peN ?>"><?= $peN ?><?= !empty($peV['Current']) ? ' <span class="imp-badge imp-badge-ok">Current</span>' : '' ?><?= $peDel ? ' <span class="imp-badge imp-badge-no">Deleted</span>' : '' ?></td>
-                                <td class="imppk-col-note" data-label="Note"><?= $peH($peV['Note'] ?? '') ?></td>
-                                <td class="imppk-col-size" data-label="Size" data-order="<?= (int) ($peV['Bytes'] ?? 0) ?>"><?= $peH($peBytes((int) ($peV['Bytes'] ?? 0))) ?></td>
-                                <td class="imppk-col-when" data-label="Uploaded" data-order="<?= $peH($peV['UploadedAt'] ?? '') ?>"><?= $peH($peDate($peV['UploadedAt'] ?? '')) ?></td>
-                                <td class="imppk-col-by" data-label="By"><?= $peH($peV['UploadedByPersona'] ?? '') ?></td>
-                                <td class="imppk-col-dl" data-label="Downloads"><?= (int) (($peV['Downloads'] ?? [])['Total'] ?? 0) ?></td>
-                                <td class="imp-col-actions">
-                                    <div class="imp-row-actions imppk-actions">
-                                        <?php if (!$peDel && $peStr($peV['Url'] ?? '') !== '') : ?>
-                                            <a class="imp-btn imp-btn-secondary" href="<?= $peH(UIR . $peStr($peV['Url'])) ?>" target="_blank" rel="noopener"><i class="fas fa-download" aria-hidden="true"></i><span>Download</span></a>
-                                        <?php endif; ?>
-                                        <?php if (!$peDel && empty($peV['Current']) && !empty($peCan['DeleteVersion'])) : ?>
-                                            <button type="button" class="imp-btn imp-btn-danger-quiet" data-act="deleteversion" data-version="<?= $peN ?>" aria-expanded="false" data-tip="Delete this old version to free space"><i class="fas fa-trash-can" aria-hidden="true"></i><span>Delete version</span></button>
-                                        <?php endif; ?>
+                        <div class="imppk-appendix" aria-label="Added when you publish">
+                            <p class="imppk-appendix-h">About</p>
+                            <p class="imppk-appendix-about" id="imppk-about">Your About text from Brand goes here.</p>
+                            <p class="imppk-appendix-h">Media contact</p>
+                            <p class="imppk-appendix-contact">The media contact on your press kit page goes here.</p>
+                            <p class="imppk-appendix-end">###</p>
+                        </div>
+                    <?php elseif ($peType === 'statement') : ?>
+                        <label class="rp-sr-only" for="imppk-f-title">Title</label>
+                        <input type="text" class="imppk-f imppk-f-headline" id="imppk-f-title" data-field="title" maxlength="160" value="<?= $peH($peTitle) ?>" placeholder="Title"<?= $peRo ? ' readonly' : '' ?>>
+                        <?= $peArea('body', $peStr($peBody['body'] ?? ''), 'Statement', 'imppk-f-body', 8, 4000, 'What the group says, on the record.', $peRo) ?>
+                        <p class="imppk-wc" data-wc-for="body" data-soft="<?= (int) $peSoft['statement'] ?>"></p>
+                    <?php elseif ($peType === 'factsheet') : ?>
+                        <?= $peArea('body', $peStr($peBody['body'] ?? ''), 'Fact sheet', 'imppk-f-body', 10, 6000, "Founded: …\nWhere we play: …\nHow to join: …", $peRo) ?>
+                        <p class="imp-hint imppk-hl-legend" data-hl-legend hidden><mark class="imppk-hl-key">Highlighted</mark> words came from the ORK. Change anything.</p>
+                        <p class="imppk-wc" data-wc-for="body" data-soft="<?= (int) $peSoft['factsheet'] ?>"></p>
+                        <section class="imppk-facts" id="imppk-facts" aria-labelledby="imppk-facts-title">
+                            <h3 id="imppk-facts-title"><i class="fas fa-database" aria-hidden="true"></i> Facts from the ORK</h3>
+                            <?php if ($peFactLines !== []) : ?>
+                                <ul class="imppk-facts-lines" id="imppk-facts-current">
+                                    <?php foreach ($peFactLines as $peL) : ?>
+                                        <li><?= $peH($peL) ?></li>
+                                    <?php endforeach; ?>
+                                </ul>
+                                <?php if ($peFactsAsOf !== '') : ?>
+                                    <p class="imp-hint">As of <?= $peH($peDate($peFactsAsOf)) ?>. These lines print on your press page under the fact sheet.</p>
+                                <?php endif; ?>
+                            <?php else : ?>
+                                <p class="imp-hint"><?= $peManager ? 'Your park, player and event counts, straight from the ORK. Check them and use them.' : 'None yet. An officer can add your counts from the ORK.' ?></p>
+                            <?php endif; ?>
+                            <?php if ($peManager && !$peInherited) : ?>
+                                <button type="button" class="imp-btn imp-btn-secondary" data-act="facts-check" aria-expanded="false" aria-controls="imppk-facts-panel"><i class="fas fa-rotate" aria-hidden="true"></i><span><?= $peFactLines !== [] ? 'Update facts' : 'Insert facts' ?></span></button>
+                                <div class="imp-card imppk-facts-panel" id="imppk-facts-panel" hidden>
+                                    <p class="imppk-facts-asof" data-facts="asof"></p>
+                                    <div class="imppk-facts-compare">
+                                        <div>
+                                            <h4>From the ORK now</h4>
+                                            <ul class="imppk-facts-lines" data-facts="proposed"></ul>
+                                        </div>
+                                        <div>
+                                            <h4>On your fact sheet</h4>
+                                            <ul class="imppk-facts-lines" data-facts="current">
+                                                <?php foreach ($peFactLines as $peL) : ?>
+                                                    <li><?= $peH($peL) ?></li>
+                                                <?php endforeach; ?>
+                                                <?php if ($peFactLines === []) : ?>
+                                                    <li class="imp-hint">Nothing yet.</li>
+                                                <?php endif; ?>
+                                            </ul>
+                                        </div>
                                     </div>
-                                </td>
-                            </tr>
-                        <?php endforeach; ?>
-                        </tbody>
-                    </table>
-                </div>
-                <?php if (!empty($peCan['Replace'])) : ?>
-                    <button type="button" class="imp-btn imp-btn-secondary" data-act="open-replace" aria-expanded="false" aria-controls="imppk-replace-form"><i class="fas fa-arrows-rotate" aria-hidden="true"></i><span>Replace file</span></button>
-                    <form class="imp-card imppk-panel" id="imppk-replace-form" novalidate hidden>
-                        <h4>Replace file</h4>
-                        <label class="imp-label" for="imppk-r-file">New file</label>
-                        <input type="file" class="imp-input" id="imppk-r-file" name="file" accept="<?= $peType === 'graphic' ? '.png,.jpg,.jpeg,.webp' : '.pdf,.docx,.odt' ?>">
-                        <label class="imp-label" for="imppk-r-note">What changed?</label>
-                        <input type="text" class="imp-input" id="imppk-r-note" name="note" maxlength="200" placeholder="New park day time" required>
-                        <label class="imp-check imppk-attest">
-                            <input type="checkbox" name="attest" value="1" required>
-                            <span><?= $peH($peAttest[$peType === 'graphic' ? 'graphic' : 'document']) ?></span>
-                        </label>
-                        <div class="imp-progress imppk-progress" hidden><span></span></div>
-                        <div class="imp-msg imp-msg-error" role="alert" hidden></div>
-                        <div class="imp-form-actions">
-                            <button type="submit" class="imp-btn imp-btn-primary"><i class="fas fa-upload" aria-hidden="true"></i><span>Upload new version</span></button>
-                            <button type="button" class="imp-btn imp-btn-secondary" data-act="close-replace">Cancel</button>
+                                    <div class="imp-msg imp-msg-error" role="alert" hidden></div>
+                                    <div class="imp-form-actions">
+                                        <button type="button" class="imp-btn imp-btn-primary" data-act="facts-use"><i class="fas fa-check" aria-hidden="true"></i><span>Use the ORK's numbers</span></button>
+                                        <button type="button" class="imp-btn imp-btn-secondary" data-act="facts-insert" data-tip="Add these lines to the end of your fact sheet text, highlighted"><i class="fas fa-paragraph" aria-hidden="true"></i><span>Add them to the text</span></button>
+                                        <button type="button" class="imp-btn imp-btn-secondary" data-act="facts-cancel">Not now</button>
+                                    </div>
+                                </div>
+                            <?php endif; ?>
+                        </section>
+                    <?php elseif ($peIsFile) : ?>
+                        <label class="imp-label" for="imppk-f-title">Title</label>
+                        <input type="text" class="imp-input imppk-f" id="imppk-f-title" data-field="title" maxlength="160" value="<?= $peH($peTitle) ?>"<?= $peRo ? ' readonly' : '' ?>>
+                        <p class="imp-hint"><?= $peH($peTypeNames[$peType] ?? '') ?><?= $peStr($peItem['Ext'] ?? '') !== '' ? ' · ' . $peH(strtoupper($peStr($peItem['Ext']))) : '' ?><?= (int) ($peItem['Bytes'] ?? 0) > 0 ? ' · ' . $peH($peBytes((int) $peItem['Bytes'])) : '' ?> · Version <?= (int) ($peItem['CurrentVersion'] ?? 0) ?></p>
+                    <?php elseif ($peIsPhoto) : ?>
+                        <div class="imppk-photo-detail">
+                            <img class="imppk-photo-thumb" src="<?= $peH(UIR . 'ImpPress/photo/' . $peId . '.thumb') ?>" alt="<?= $peH($pePhoto['Title'] ?? '') ?>" loading="lazy">
+                            <div>
+                                <?php if ($peStr($pePhoto['Credit'] ?? '') !== '') : ?>
+                                    <p class="imppk-credit">Photo: <?= $peH($pePhoto['Credit']) ?><?= !empty($pePhoto['CreditRequired']) ? ' <span class="imp-badge imp-badge-req">Credit required</span>' : '' ?></p>
+                                <?php endif; ?>
+                                <p class="imp-hint"><?= !empty($pePhoto['PressGranted']) ? 'The uploader gave press use consent (' . $peH($PressUseVersion ?? '') . ').' : 'No press use consent. Ask the uploader.' ?></p>
+                            </div>
                         </div>
-                    </form>
-                <?php endif; ?>
-            </section>
-        <?php endif; ?>
+                        <label class="imp-label" for="imppk-f-caption">Press caption</label>
+                        <textarea class="imppk-f imp-textarea" id="imppk-f-caption" data-field="caption" rows="3" maxlength="600" placeholder="Who, what, where and when."<?= $peRo ? ' readonly' : '' ?>><?= $peH($peBody['caption'] ?? '') ?></textarea>
+                        <p class="imp-hint"><span class="imppk-wc" data-wc-for="caption" data-soft="<?= (int) $peSoft['caption'] ?>"></span> · Use persona names unless the person has agreed to be named.</p>
+                    <?php endif; ?>
+                </form>
 
-        <section class="imp-section imppk-settings" aria-labelledby="imppk-settings-title">
-            <h3 id="imppk-settings-title">Settings</h3>
-            <div class="imppk-settings-grid">
-                <div class="imppk-setting imppk-setting-wide">
+                <div class="imppk-settings imppk-summary">
                     <label class="imp-label" for="imppk-s-summary">One-line description<?= $peType === 'factsheet' ? ' <span class="imp-label-opt">(optional)</span>' : '' ?></label>
                     <input type="text" class="imp-input" id="imppk-s-summary" data-field="summary" maxlength="240" value="<?= $peH($peSummary) ?>"<?= $peRo ? ' readonly' : '' ?>>
                     <p class="imppk-wc" data-wc-for="summary" data-soft="<?= (int) $peSoft['summary'] ?>"></p>
                 </div>
-                <div class="imppk-setting">
-                    <label class="imp-label" for="imppk-s-until">Show until <span class="imp-label-opt">(optional)</span></label>
-                    <input type="text" class="imp-input" id="imppk-s-until" data-field="show_until" data-date value="<?= $peH($peShowUntil) ?>" autocomplete="off"<?= $peRo ? ' readonly' : '' ?>>
-                    <p class="imp-hint">After this day it leaves the press page and downloads and moves to the archive.</p>
-                </div>
-                <div class="imppk-setting">
-                    <label class="imp-label" for="imppk-s-review">Review by <span class="imp-label-opt">(optional)</span></label>
-                    <input type="text" class="imp-input" id="imppk-s-review" data-field="review_by" data-date value="<?= $peH($peItem['ReviewBy'] ?? '') ?>" autocomplete="off"<?= $peRo ? ' readonly' : '' ?>>
-                    <p class="imp-hint">It stays up, and the kit flags it as due for a check.</p>
-                </div>
-                <label class="imp-check imppk-setting-wide">
-                    <input type="checkbox" data-field="names_officers" value="1"<?= !empty($peItem['NamesOfficers']) ? ' checked' : '' ?><?= $peRo ? ' disabled' : '' ?>>
-                    <span>Names current officers (flag it for review when the officers change)</span>
-                </label>
-                <?php if ($peManager && !$peNew && $peCanEdit && (int) ($peScope['park_id'] ?? 0) === 0) : ?>
-                    <label class="imp-check imppk-setting-wide">
-                        <input type="checkbox" data-field="show_below" value="1"<?= !empty($peItem['ShowBelow']) ? ' checked' : '' ?>>
-                        <span><?= $peToken === 'a' ? 'Show on press pages below us' : "Show on our parks' press pages" ?></span>
-                    </label>
+
+                <?php if ($peIsFile) : ?>
+                    <section class="imp-section imppk-versions" aria-labelledby="imppk-versions-title">
+                        <h3 id="imppk-versions-title">Versions</h3>
+                        <p class="imp-hint">The item's link always serves the newest version. Older versions stay with the team and are never public.</p>
+                        <div class="rp-table-area imp-table-area">
+                            <table class="imp-dt imppk-dt" id="imppk-versions">
+                                <thead>
+                                    <tr>
+                                        <th class="imppk-col-v">Version</th>
+                                        <th class="imppk-col-note">Note</th>
+                                        <th class="imppk-col-size">Size</th>
+                                        <th class="imppk-col-when">Uploaded</th>
+                                        <th class="imppk-col-by">By</th>
+                                        <th class="imppk-col-dl">Downloads</th>
+                                        <th class="imp-col-actions"><span class="rp-sr-only">Actions</span></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                <?php foreach (array_reverse($peVersions) as $peV) :
+                                    $peN = (int) ($peV['VersionNo'] ?? 0);
+                                    $peDel = !empty($peV['Deleted']);
+                                    ?>
+                                    <tr data-v="<?= $peN ?>">
+                                        <td class="imppk-col-v" data-label="Version" data-order="<?= $peN ?>"><?= $peN ?><?= !empty($peV['Current']) ? ' <span class="imp-badge imp-badge-ok">Current</span>' : '' ?><?= $peDel ? ' <span class="imp-badge imp-badge-no">Deleted</span>' : '' ?></td>
+                                        <td class="imppk-col-note" data-label="Note"><?= $peH($peV['Note'] ?? '') ?></td>
+                                        <td class="imppk-col-size" data-label="Size" data-order="<?= (int) ($peV['Bytes'] ?? 0) ?>"><?= $peH($peBytes((int) ($peV['Bytes'] ?? 0))) ?></td>
+                                        <td class="imppk-col-when" data-label="Uploaded" data-order="<?= $peH($peV['UploadedAt'] ?? '') ?>"><?= $peH($peDate($peV['UploadedAt'] ?? '')) ?></td>
+                                        <td class="imppk-col-by" data-label="By"><?= $peH($peV['UploadedByPersona'] ?? '') ?></td>
+                                        <td class="imppk-col-dl" data-label="Downloads"><?= (int) (($peV['Downloads'] ?? [])['Total'] ?? 0) ?></td>
+                                        <td class="imp-col-actions">
+                                            <div class="imp-row-actions imppk-actions">
+                                                <?php if (!$peDel && $peStr($peV['Url'] ?? '') !== '') : ?>
+                                                    <a class="imp-btn imp-btn-secondary" href="<?= $peH(UIR . $peStr($peV['Url'])) ?>" target="_blank" rel="noopener"><i class="fas fa-download" aria-hidden="true"></i><span>Download</span></a>
+                                                <?php endif; ?>
+                                                <?php if (!$peDel && empty($peV['Current']) && !empty($peCan['DeleteVersion'])) : ?>
+                                                    <button type="button" class="imp-btn imp-btn-danger-quiet" data-act="deleteversion" data-version="<?= $peN ?>" aria-expanded="false" data-tip="Delete this old version to free space"><i class="fas fa-trash-can" aria-hidden="true"></i><span>Delete version</span></button>
+                                                <?php endif; ?>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                                </tbody>
+                            </table>
+                        </div>
+                        <?php if (!empty($peCan['Replace'])) : ?>
+                            <button type="button" class="imp-btn imp-btn-secondary" data-act="open-replace" aria-expanded="false" aria-controls="imppk-replace-form"><i class="fas fa-arrows-rotate" aria-hidden="true"></i><span>Replace file</span></button>
+                            <form class="imp-card imppk-panel" id="imppk-replace-form" novalidate hidden>
+                                <h4>Replace file</h4>
+                                <label class="imp-label" for="imppk-r-file">New file</label>
+                                <input type="file" class="imp-input" id="imppk-r-file" name="file" accept="<?= $peType === 'graphic' ? '.png,.jpg,.jpeg,.webp' : '.pdf,.docx,.odt' ?>">
+                                <label class="imp-label" for="imppk-r-note">What changed?</label>
+                                <input type="text" class="imp-input" id="imppk-r-note" name="note" maxlength="200" placeholder="New park day time" required>
+                                <label class="imp-check imppk-attest">
+                                    <input type="checkbox" name="attest" value="1" required>
+                                    <span><?= $peH($peAttest[$peType === 'graphic' ? 'graphic' : 'document']) ?></span>
+                                </label>
+                                <div class="imp-progress imppk-progress" hidden><span></span></div>
+                                <div class="imp-msg imp-msg-error" role="alert" hidden></div>
+                                <div class="imp-form-actions">
+                                    <button type="submit" class="imp-btn imp-btn-primary"><i class="fas fa-upload" aria-hidden="true"></i><span>Upload new version</span></button>
+                                    <button type="button" class="imp-btn imp-btn-secondary" data-act="close-replace">Cancel</button>
+                                </div>
+                            </form>
+                        <?php endif; ?>
+                    </section>
                 <?php endif; ?>
             </div>
-        </section>
-
-        <?php if ($peCanEdit) : ?>
-            <section class="imp-section imppk-publish" aria-labelledby="imppk-publish-title">
-                <h3 id="imppk-publish-title">Who sees it</h3>
-                <?php if ($peAudienceLocked) : ?>
-                    <p class="imppk-audience imppk-audience-fixed" id="imppk-audience" data-audience-fixed="<?= $peH($peAudience) ?>">
-                        <strong><?= $peH(['players' => 'Players', 'public' => 'Public'][$peAudience] ?? '') ?></strong> (set by an officer)
-                    </p>
-                    <p class="imp-hint imppk-audience-fixed-note">Save your changes as a draft. An officer publishes them.</p>
-                <?php else : ?>
-                    <fieldset class="imp-fieldset imppk-audience" id="imppk-audience">
-                        <legend class="rp-sr-only">Who sees it</legend>
-                        <?php foreach ($peChoices as $peA) : ?>
-                            <label class="imp-check"><input type="radio" name="audience" value="<?= $peH($peA) ?>"<?= $peA === $peAudience ? ' checked' : '' ?>><span><?= $peH($peAudLabels[$peA]) ?></span></label>
-                        <?php endforeach; ?>
-                    </fieldset>
-                <?php endif; ?>
-                <?php if ($peCanSchedule) : ?>
-                    <div class="imppk-schedule">
-                        <label class="imp-label" for="imppk-publish-at">Publish at <span class="imp-label-opt">(optional: leave empty to publish now)</span></label>
-                        <div class="imppk-schedule-row">
-                            <input type="text" class="imp-input" id="imppk-publish-at" data-datetime value="<?= $peH($pePublishAt) ?>" autocomplete="off">
-                            <button type="button" class="imp-btn imp-btn-secondary imppk-publish-now" data-act="publish-now"<?= $pePublishAt === '' ? ' hidden' : '' ?>><i class="fas fa-xmark" aria-hidden="true"></i><span>Publish now instead</span></button>
+            <aside class="imppk-edit-rail" aria-label="Publishing">
+                <section class="imp-section imppk-settings" aria-labelledby="imppk-settings-title">
+                    <h3 id="imppk-settings-title">Settings</h3>
+                    <div class="imppk-settings-grid">
+                        <div class="imppk-setting">
+                            <label class="imp-label" for="imppk-s-until">Show until <span class="imp-label-opt">(optional)</span></label>
+                            <input type="text" class="imp-input" id="imppk-s-until" data-field="show_until" data-date value="<?= $peH($peShowUntil) ?>" autocomplete="off"<?= $peRo ? ' readonly' : '' ?>>
+                            <p class="imp-hint">After this day it leaves the press page and downloads and moves to the archive.</p>
                         </div>
-                        <?php if ($pePublishAt !== '') : ?>
-                            <p class="imp-hint imppk-scheduled-now">Scheduled to go live <?= $peH(date('F j, Y \a\t g:i A T', (int) $pePublishAtTs)) ?>. To publish now, choose Publish now instead, then Publish.</p>
+                        <div class="imppk-setting">
+                            <label class="imp-label" for="imppk-s-review">Review by <span class="imp-label-opt">(optional)</span></label>
+                            <input type="text" class="imp-input" id="imppk-s-review" data-field="review_by" data-date value="<?= $peH($peItem['ReviewBy'] ?? '') ?>" autocomplete="off"<?= $peRo ? ' readonly' : '' ?>>
+                            <p class="imp-hint">It stays up, and the kit flags it as due for a check.</p>
+                        </div>
+                        <label class="imp-check imppk-setting-wide">
+                            <input type="checkbox" data-field="names_officers" value="1"<?= !empty($peItem['NamesOfficers']) ? ' checked' : '' ?><?= $peRo ? ' disabled' : '' ?>>
+                            <span>Names current officers (flag it for review when the officers change)</span>
+                        </label>
+                        <?php if ($peManager && !$peNew && $peCanEdit && (int) ($peScope['park_id'] ?? 0) === 0) : ?>
+                            <label class="imp-check imppk-setting-wide">
+                                <input type="checkbox" data-field="show_below" value="1"<?= !empty($peItem['ShowBelow']) ? ' checked' : '' ?>>
+                                <span><?= $peToken === 'a' ? 'Show on press pages below us' : "Show on our parks' press pages" ?></span>
+                            </label>
                         <?php endif; ?>
                     </div>
-                <?php endif; ?>
-                <p class="imp-hint" id="imppk-publish-note" aria-live="polite"></p>
-                <?php if (!$peManager && !$peIsPublic) : ?>
-                    <?php if ($peRequested) : ?>
-                        <p class="imp-hint imppk-requested"><i class="fas fa-hand" aria-hidden="true"></i> You asked an officer to make this public. It waits in Team &amp; approvals.</p>
-                    <?php else : ?>
-                        <button type="button" class="imp-btn imp-btn-secondary" data-act="requestpublic"><i class="fas fa-hand" aria-hidden="true"></i><span>Ask an officer to make this public</span></button>
+                </section>
+
+                <?php if ($peCanEdit) : ?>
+                    <section class="imp-section imppk-publish" aria-labelledby="imppk-publish-title">
+                        <h3 id="imppk-publish-title">Who sees it</h3>
+                        <?php if ($peAudienceLocked) : ?>
+                            <p class="imppk-audience imppk-audience-fixed" id="imppk-audience" data-audience-fixed="<?= $peH($peAudience) ?>">
+                                <strong><?= $peH(['players' => 'Players', 'public' => 'Public'][$peAudience] ?? '') ?></strong> (set by an officer)
+                            </p>
+                            <p class="imp-hint imppk-audience-fixed-note">Save your changes as a draft. An officer publishes them.</p>
+                        <?php else : ?>
+                            <fieldset class="imp-fieldset imppk-audience" id="imppk-audience">
+                                <legend class="rp-sr-only">Who sees it</legend>
+                                <?php foreach ($peChoices as $peA) : ?>
+                                    <label class="imp-check"><input type="radio" name="audience" value="<?= $peH($peA) ?>"<?= $peA === $peAudience ? ' checked' : '' ?>><span><?= $peH($peAudLabels[$peA]) ?></span></label>
+                                <?php endforeach; ?>
+                            </fieldset>
+                        <?php endif; ?>
+                        <?php if ($peCanSchedule) : ?>
+                            <div class="imppk-schedule">
+                                <label class="imp-label" for="imppk-publish-at">Publish at <span class="imp-label-opt">(optional: leave empty to publish now)</span></label>
+                                <div class="imppk-schedule-row">
+                                    <input type="text" class="imp-input" id="imppk-publish-at" data-datetime value="<?= $peH($pePublishAt) ?>" autocomplete="off">
+                                    <button type="button" class="imp-btn imp-btn-secondary imppk-publish-now" data-act="publish-now"<?= $pePublishAt === '' ? ' hidden' : '' ?>><i class="fas fa-xmark" aria-hidden="true"></i><span>Publish now instead</span></button>
+                                </div>
+                                <?php if ($pePublishAt !== '') : ?>
+                                    <p class="imp-hint imppk-scheduled-now">Scheduled to go live <?= $peH(date('F j, Y \a\t g:i A T', (int) $pePublishAtTs)) ?>. To publish now, choose Publish now instead, then Publish.</p>
+                                <?php endif; ?>
+                            </div>
+                        <?php endif; ?>
+                        <p class="imp-hint" id="imppk-publish-note" aria-live="polite"></p>
+                        <?php if (!$peManager && !$peIsPublic) : ?>
+                            <?php if ($peRequested) : ?>
+                                <p class="imp-hint imppk-requested"><i class="fas fa-hand" aria-hidden="true"></i> You asked an officer to make this public. It waits in Team &amp; approvals.</p>
+                            <?php else : ?>
+                                <button type="button" class="imp-btn imp-btn-secondary" data-act="requestpublic"><i class="fas fa-hand" aria-hidden="true"></i><span>Ask an officer to make this public</span></button>
+                            <?php endif; ?>
+                        <?php endif; ?>
+                    </section>
+
+                    <div class="imppk-actionbar" id="imppk-actionbar">
+                        <?php if ($peIsText || !$peNew) : ?>
+                            <button type="button" class="imp-btn imp-btn-secondary" data-act="save"><i class="fas fa-floppy-disk" aria-hidden="true"></i><span><?= $peIsText ? 'Save draft' : 'Save changes' ?></span></button>
+                        <?php endif; ?>
+                        <?php if ($peCanPublish) : ?>
+                            <button type="button" class="imp-btn imp-btn-primary" data-act="publish"><i class="fas fa-paper-plane" aria-hidden="true"></i><span><?= $peStatus === 'live' ? 'Publish changes' : 'Publish' ?></span></button>
+                        <?php endif; ?>
+                        <?php if ($peIsText && !$peNew) : ?>
+                            <a class="imp-btn imp-btn-secondary" href="<?= $peH(UIR . 'ImpPress/read/' . $peId . '&preview=1') ?>" target="_blank" rel="noopener"><i class="fas fa-eye" aria-hidden="true"></i><span>Preview</span></a>
+                        <?php endif; ?>
+                        <?php if (!$peNew && !empty($peItem['ReviewDue'])) : ?>
+                            <button type="button" class="imp-btn imp-btn-secondary" data-act="markreviewed" data-tip="It's still right: check it again in six months"><i class="fas fa-check" aria-hidden="true"></i><span>Still right</span></button>
+                        <?php endif; ?>
+                        <?php if (!$peNew) : ?>
+                            <span class="imppk-actionbar-gap" aria-hidden="true"></span>
+                            <?php if ($peStatus === 'live') : ?>
+                                <button type="button" class="imp-btn imp-btn-secondary" data-act="unpublish" aria-expanded="false" aria-controls="imppk-confirm-unpublish">Unpublish</button>
+                            <?php endif; ?>
+                            <?php if ($peStatus === 'archived') : ?>
+                                <button type="button" class="imp-btn imp-btn-secondary" data-act="restore">Restore</button>
+                            <?php else : ?>
+                                <button type="button" class="imp-btn imp-btn-secondary" data-act="archive" aria-expanded="false" aria-controls="imppk-confirm-archive">Archive</button>
+                            <?php endif; ?>
+                            <button type="button" class="imp-btn imp-btn-danger-quiet" data-act="delete" aria-expanded="false" aria-controls="imppk-confirm-delete"><i class="fas fa-trash-can" aria-hidden="true"></i><span>Delete</span></button>
+                        <?php endif; ?>
+                    </div>
+
+                    <?php if (!$peNew) : ?>
+                        <div class="imp-confirm imppk-confirm" id="imppk-confirm-unpublish" data-confirm="unpublish" hidden>
+                            <p>Unpublish “<?= $peH($peTitle !== '' ? $peTitle : $peHeading) ?>”? It goes back to a draft that only your team sees. Its link stops working until you publish it again.</p>
+                            <div class="imp-form-actions">
+                                <button type="button" class="imp-btn imp-btn-danger" data-confirm-go="unpublish">Unpublish</button>
+                                <button type="button" class="imp-btn imp-btn-secondary" data-confirm-cancel>Keep it published</button>
+                            </div>
+                        </div>
+                        <div class="imp-confirm imppk-confirm" id="imppk-confirm-archive" data-confirm="archive" hidden>
+                            <p>Archive “<?= $peH($peTitle !== '' ? $peTitle : $peHeading) ?>”? It leaves the press page and downloads. Your team can restore it from the archive.</p>
+                            <div class="imp-form-actions">
+                                <button type="button" class="imp-btn imp-btn-danger" data-confirm-go="archive">Archive</button>
+                                <button type="button" class="imp-btn imp-btn-secondary" data-confirm-cancel>Keep</button>
+                            </div>
+                        </div>
+                        <div class="imp-confirm imppk-confirm" id="imppk-confirm-delete" data-confirm="delete" hidden>
+                            <p><?php if ($peIsFile) : ?>The file<?= $peOldVersions > 0 ? ' and its ' . $peOldVersions . ' older version' . ($peOldVersions === 1 ? '' : 's') : '' ?> will be deleted.<?php elseif ($peIsPhoto) : ?>“<?= $peH($peTitle) ?>” leaves the press kit. The photo stays in the Photo Library.<?php else : ?>“<?= $peH($peTitle !== '' ? $peTitle : $peHeading) ?>” will be deleted.<?php endif; ?> Links to it will stop working. This can't be undone.</p>
+                            <div class="imp-form-actions">
+                                <button type="button" class="imp-btn imp-btn-danger" data-confirm-go="delete">Delete</button>
+                                <button type="button" class="imp-btn imp-btn-secondary" data-confirm-cancel>Keep</button>
+                            </div>
+                        </div>
                     <?php endif; ?>
                 <?php endif; ?>
-            </section>
 
-            <div class="imppk-actionbar" id="imppk-actionbar">
-                <?php if ($peIsText || !$peNew) : ?>
-                    <button type="button" class="imp-btn imp-btn-secondary" data-act="save"><i class="fas fa-floppy-disk" aria-hidden="true"></i><span><?= $peIsText ? 'Save draft' : 'Save changes' ?></span></button>
-                <?php endif; ?>
-                <?php if ($peCanPublish) : ?>
-                    <button type="button" class="imp-btn imp-btn-primary" data-act="publish"><i class="fas fa-paper-plane" aria-hidden="true"></i><span><?= $peStatus === 'live' ? 'Publish changes' : 'Publish' ?></span></button>
-                <?php endif; ?>
-                <?php if ($peIsText && !$peNew) : ?>
-                    <a class="imp-btn imp-btn-secondary" href="<?= $peH(UIR . 'ImpPress/read/' . $peId . '&preview=1') ?>" target="_blank" rel="noopener"><i class="fas fa-eye" aria-hidden="true"></i><span>Preview</span></a>
-                <?php endif; ?>
-                <?php if (!$peNew && !empty($peItem['ReviewDue'])) : ?>
-                    <button type="button" class="imp-btn imp-btn-secondary" data-act="markreviewed" data-tip="It's still right: check it again in six months"><i class="fas fa-check" aria-hidden="true"></i><span>Still right</span></button>
-                <?php endif; ?>
-                <?php if (!$peNew) : ?>
-                    <span class="imppk-actionbar-gap" aria-hidden="true"></span>
-                    <?php if ($peStatus === 'live') : ?>
-                        <button type="button" class="imp-btn imp-btn-secondary" data-act="unpublish" aria-expanded="false" aria-controls="imppk-confirm-unpublish">Unpublish</button>
-                    <?php endif; ?>
-                    <?php if ($peStatus === 'archived') : ?>
-                        <button type="button" class="imp-btn imp-btn-secondary" data-act="restore">Restore</button>
-                    <?php else : ?>
-                        <button type="button" class="imp-btn imp-btn-secondary" data-act="archive" aria-expanded="false" aria-controls="imppk-confirm-archive">Archive</button>
-                    <?php endif; ?>
-                    <button type="button" class="imp-btn imp-btn-danger-quiet" data-act="delete" aria-expanded="false" aria-controls="imppk-confirm-delete"><i class="fas fa-trash-can" aria-hidden="true"></i><span>Delete</span></button>
-                <?php endif; ?>
-            </div>
-
-            <?php if (!$peNew) : ?>
-                <div class="imp-confirm imppk-confirm" id="imppk-confirm-unpublish" data-confirm="unpublish" hidden>
-                    <p>Unpublish “<?= $peH($peTitle !== '' ? $peTitle : $peHeading) ?>”? It goes back to a draft that only your team sees. Its link stops working until you publish it again.</p>
-                    <div class="imp-form-actions">
-                        <button type="button" class="imp-btn imp-btn-danger" data-confirm-go="unpublish">Unpublish</button>
-                        <button type="button" class="imp-btn imp-btn-secondary" data-confirm-cancel>Keep it published</button>
+                <?php if ($peEmail !== null) : ?>
+                    <div class="imppk-email-bar" id="imppk-email-bar">
+                        <button type="button" class="imp-btn imp-btn-secondary" data-act="copy-email" data-tip="The subject, a blank line, then the release as plain text, ready to paste into an email"><i class="fas fa-envelope" aria-hidden="true"></i><span>Copy as email</span></button>
+                        <button type="button" class="imp-btn imp-btn-secondary" data-act="copy-subject"><i class="fas fa-heading" aria-hidden="true"></i><span>Copy subject</span></button>
+                        <span class="imp-hint imppk-email-said" role="status" aria-live="polite"></span>
                     </div>
-                </div>
-                <div class="imp-confirm imppk-confirm" id="imppk-confirm-archive" data-confirm="archive" hidden>
-                    <p>Archive “<?= $peH($peTitle !== '' ? $peTitle : $peHeading) ?>”? It leaves the press page and downloads. Your team can restore it from the archive.</p>
-                    <div class="imp-form-actions">
-                        <button type="button" class="imp-btn imp-btn-danger" data-confirm-go="archive">Archive</button>
-                        <button type="button" class="imp-btn imp-btn-secondary" data-confirm-cancel>Keep</button>
-                    </div>
-                </div>
-                <div class="imp-confirm imppk-confirm" id="imppk-confirm-delete" data-confirm="delete" hidden>
-                    <p><?php if ($peIsFile) : ?>The file<?= $peOldVersions > 0 ? ' and its ' . $peOldVersions . ' older version' . ($peOldVersions === 1 ? '' : 's') : '' ?> will be deleted.<?php elseif ($peIsPhoto) : ?>“<?= $peH($peTitle) ?>” leaves the press kit. The photo stays in the Photo Library.<?php else : ?>“<?= $peH($peTitle !== '' ? $peTitle : $peHeading) ?>” will be deleted.<?php endif; ?> Links to it will stop working. This can't be undone.</p>
-                    <div class="imp-form-actions">
-                        <button type="button" class="imp-btn imp-btn-danger" data-confirm-go="delete">Delete</button>
-                        <button type="button" class="imp-btn imp-btn-secondary" data-confirm-cancel>Keep</button>
-                    </div>
-                </div>
-            <?php endif; ?>
-        <?php endif; ?>
+                <?php endif; ?>
 
-        <?php if ($peEmail !== null) : ?>
-            <div class="imppk-email-bar" id="imppk-email-bar">
-                <button type="button" class="imp-btn imp-btn-secondary" data-act="copy-email" data-tip="The subject, a blank line, then the release as plain text, ready to paste into an email"><i class="fas fa-envelope" aria-hidden="true"></i><span>Copy as email</span></button>
-                <button type="button" class="imp-btn imp-btn-secondary" data-act="copy-subject"><i class="fas fa-heading" aria-hidden="true"></i><span>Copy subject</span></button>
-                <span class="imp-hint imppk-email-said" role="status" aria-live="polite"></span>
-            </div>
-        <?php endif; ?>
-
-        <?php if ($pePlan !== null) : ?>
-            <div class="imppk-plan-bar imp-form-actions" id="imppk-plan-bar">
-                <button type="button" class="imp-btn imp-btn-secondary" id="imppk-plan-attach" data-act="plan-attach" data-tip="Link this item to the plan item, so the plan offers Copy, Download and Link for it" hidden><i class="fas fa-calendar-plus" aria-hidden="true"></i><span>Attach to plan</span></button>
-                <div class="imp-msg imp-msg-ok imppk-plan-done" id="imppk-plan-done" role="status" hidden></div>
-            </div>
-        <?php endif; ?>
+                <?php if ($pePlan !== null) : ?>
+                    <div class="imppk-plan-bar imp-form-actions" id="imppk-plan-bar">
+                        <button type="button" class="imp-btn imp-btn-secondary" id="imppk-plan-attach" data-act="plan-attach" data-tip="Link this item to the plan item, so the plan offers Copy, Download and Link for it" hidden><i class="fas fa-calendar-plus" aria-hidden="true"></i><span>Attach to plan</span></button>
+                        <div class="imp-msg imp-msg-ok imppk-plan-done" id="imppk-plan-done" role="status" hidden></div>
+                    </div>
+                <?php endif; ?>
+            </aside>
+        </div>
 
         <?php if ($peType === 'release' && !$peRo) : ?>
             <template id="imppk-quote-tpl">

@@ -493,4 +493,111 @@ final class ImpPressTeamTplTest extends TestCase
         $this->assertMatchesRegularExpression('#data-field="date"[^>]*value="2026-12-10"#', $html);
         $this->assertStringContainsString('New press release', $html);
     }
+
+    // -----------------------------------------------------------------------
+    // Density pass: one band, one kit card, one editor with a rail
+    // -----------------------------------------------------------------------
+
+    public function testTheTopBandHoldsPressPageContactAndBrandInOrder(): void
+    {
+        $html = $this->impRender('ImpPress_index.tpl', $this->indexData('manager'));
+        $this->assertSame(1, preg_match('#<div class="imppk-top">.*?</div>\s*<section class="imp-section imppk-materials"#s', $html, $m), 'the band sits right above the materials');
+        $band = $m[0];
+        $g = strpos($band, 'id="imppk-golive"');
+        $c = strpos($band, 'id="imppk-contact"');
+        $b = strpos($band, 'id="imppk-brand"');
+        $this->assertTrue($g !== false && $c !== false && $b !== false && $g < $c && $c < $b, 'press page, media contact, brand');
+        $this->assertSame(0, preg_match('#<section[^>]*imppk-storage#', $band));
+        $this->assertSame(0, substr_count($this->block($html, 'section', 'imppk-golive'), '<section') - 1, 'no section nested in the go-live card');
+    }
+
+    public function testEverySectionStaysInsideThePageRoot(): void
+    {
+        foreach (['manager', 'member'] as $role) {
+            $html = $this->impRender('ImpPress_index.tpl', $this->indexData($role));
+            $dom = new \DOMDocument();
+            @$dom->loadHTML('<?xml encoding="utf-8"?>' . $html);
+            foreach (['imppk-golive', 'imppk-contact', 'imppk-brand', 'imppk-materials', 'imppk-kit', 'imppk-storage'] as $id) {
+                $el = $dom->getElementById($id);
+                $this->assertNotNull($el, "{$role} #{$id}");
+                $in = false;
+                for ($n = $el->parentNode; $n instanceof \DOMElement; $n = $n->parentNode) {
+                    if ($n->getAttribute('id') === 'imppk-root') {
+                        $in = true;
+                    }
+                }
+                $this->assertTrue($in, "{$role}: #{$id} is inside #imppk-root (a stray </div> closes the root and the script finds no tables)");
+            }
+        }
+    }
+
+    public function testTheReignPromptComesBeforeTheBand(): void
+    {
+        $data = $this->indexData('manager');
+        $data['Kit']['OfficerChangedAt'] = '2026-11-01 00:00:00';
+        $data['Items'][0]['NamesOfficers'] = true;
+        $data['Items'][0]['ReviewDue'] = true;
+        $html = $this->impRender('ImpPress_index.tpl', $data);
+        $this->assertTrue(strpos($html, 'id="imppk-reign"') < strpos($html, 'class="imppk-top"'));
+    }
+
+    public function testTheDownloadsAddressLivesInTheGoLiveCardNotStorage(): void
+    {
+        $manager = $this->indexData('manager');
+        $storage = $this->block($this->impRender('ImpPress_index.tpl', $manager), 'section', 'imppk-storage');
+        $this->assertStringNotContainsString('imppk-downloads-url', $storage);
+        $this->assertStringContainsString('MB used', $storage);
+        $notLive = $this->block($this->impRender('ImpPress_index.tpl', $manager), 'section', 'imppk-golive');
+        $this->assertStringContainsString('id="imppk-downloads-url"', $notLive);
+        $this->assertStringContainsString('aria-label="Copy the downloads address"', $notLive);
+        $this->assertStringNotContainsString('Copy link', $notLive);
+
+        $data = $this->indexData('manager', ['Checklist' => $this->checklist(['on', 'contact', 'about', 'mark'])]);
+        $live = $this->block($this->impRender('ImpPress_index.tpl', $data), 'section', 'imppk-golive');
+        $this->assertStringContainsString('id="imppk-downloads-url"', $live);
+        $this->assertLessThan(strpos($live, 'id="imppk-downloads-url"'), strpos($live, 'id="imppk-public-url"'));
+        $this->assertStringContainsString('data-tip="Open the press page"', $live);
+        $this->assertStringContainsString('imp-btn-icon', $live);
+    }
+
+    public function testTheContactCardKeepsItsEditButtonInsideTheViewAndMergesTheNotes(): void
+    {
+        $contact = $this->block($this->impRender('ImpPress_index.tpl', $this->indexData('manager')), 'section', 'imppk-contact');
+        $this->assertStringContainsString('class="imppk-contact-ways"', $contact);
+        $this->assertSame(1, preg_match('#id="imppk-contact-view".*?data-act="contact-edit".*?</div>#s', $contact), 'Edit stays inside #imppk-contact-view');
+        $this->assertSame(1, substr_count($contact, 'imppk-contact-note'), 'reply and Confirmed by share one line');
+    }
+
+    public function testTheKitIsOneCardWithOneColumnStripAndAnAddActionPerEmptyGroup(): void
+    {
+        $html = $this->impRender('ImpPress_index.tpl', $this->indexData('manager'));
+        $this->assertSame(1, substr_count($html, 'class="imppk-kit-cols"'));
+        $this->assertStringContainsString('<div class="imp-card imppk-kit" id="imppk-kit">', $html);
+        $this->assertSame(1, preg_match('#<div class="imppk-kit-cols" aria-hidden="true"><span>Title</span><span>Audience</span><span>State</span><span>Review</span><span[^>]*>Downloads</span><span></span></div>#', $html));
+        $this->assertStringContainsString('Counts are approximate', substr($html, strpos($html, 'imppk-kit-cols'), 700), 'the Downloads tip is on the strip');
+        $this->assertStringContainsString('imppk-sec-none', $html, 'an empty group is marked');
+        $this->assertStringContainsString('imppk-sec-add', $html);
+        $empty = $this->impRender('ImpPress_index.tpl', $this->indexData('manager', ['Items' => []]));
+        $this->assertSame(5, substr_count($empty, 'imppk-sec-none'));
+        foreach (['new=factsheet', 'new=release', 'new=statement'] as $q) {
+            $this->assertMatchesRegularExpression('#class="imp-btn imp-btn-link imppk-sec-add" href="[^"]*' . $q . '"#', $empty, $q);
+        }
+        $this->assertMatchesRegularExpression('#imppk-sec-add" data-act="open-upload"#', $empty, 'an empty files group opens the upload panel');
+        $this->assertMatchesRegularExpression('#imppk-sec-add" data-act="open-photo"#', $empty, 'an empty photo group opens the photo panel');
+    }
+
+    public function testTheEditorIsADocumentColumnAndAPublishingRail(): void
+    {
+        $html = $this->impRender('ImpPress_edit.tpl', $this->editData('manager', $this->teamItem(['Status' => 'live', 'State' => 'live', 'Audience' => 'players'])));
+        $this->assertSame(1, preg_match('#<div class="imppk-edit-cols">\s*<div class="imppk-edit-main">(.*?)</div>\s*<aside class="imppk-edit-rail" aria-label="Publishing">(.*?)</aside>#s', $html, $m));
+        [, $main, $rail] = $m;
+        $this->assertStringContainsString('id="imppk-doc"', $main);
+        $this->assertStringContainsString('<div class="imppk-settings imppk-summary">', $main);
+        $this->assertStringContainsString('id="imppk-s-summary"', $main);
+        foreach (['imppk-settings', 'imppk-publish', 'id="imppk-actionbar"', 'id="imppk-confirm-delete"'] as $s) {
+            $this->assertStringContainsString($s, $rail, $s);
+        }
+        $this->assertStringNotContainsString('id="imppk-s-summary"', $rail, 'the one-line description left the settings grid');
+        $this->assertStringContainsString('class="imppk-actionbar-gap"', $rail);
+    }
 }

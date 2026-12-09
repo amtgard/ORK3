@@ -3,13 +3,16 @@
  * Press Kit team view (Controller_ImpPress::index, page 'kit'; spec §5.6
  * S-MUST-1, -4, -8, -9, -10, -13; presskit-design §8.1 as the spec changes it).
  *
- * Top to bottom:
+ * Top to bottom (the reign prompt first when it shows; then one three-column
+ * band .imppk-top holding #imppk-golive, #imppk-contact and #imppk-brand; then
+ * the kit list as one card, #imppk-kit, with one column strip over five groups):
  *   #imppk-golive   the go-live checklist. Each undone line links to its Route
  *                   (a line whose Route is this page jumps to its card here).
  *                   A member sees an undone manager-only line with no link, as
  *                   "An officer needs to: {label}" (spec §3.1 rule 2). Once the
  *                   required lines are done: "Your press page is live", the
- *                   public URL read-only with Copy link and Open, and any
+ *                   public URL read-only with Copy link and an icon Open, the
+ *                   downloads address (moved here from storage), and any
  *                   undone recommended line under it.
  *   #imppk-contact  the media contact card: managers edit it in place and
  *                   answer a stale contact with "Still right"; members read it.
@@ -122,6 +125,12 @@ $pkSections = [
     'photo' => ['title' => 'Press photos', 'types' => ['photo'], 'icon' => 'fa-camera',
         'empty' => 'No press photos yet. They are linked from the Photo Library, never copied.'],
 ];
+// An empty group's own add action: [?new= type, words]. The file and photo groups open the page's panels instead.
+$pkAddLinks = [
+    'factsheet' => ['factsheet', 'Add a fact sheet'],
+    'release' => ['release', 'Add a press release'],
+    'statement' => ['statement', 'Add a statement'],
+];
 $pkTypeLabels = ['factsheet' => 'Fact sheet', 'release' => 'Press release', 'statement' => 'Statement', 'document' => 'Document', 'graphic' => 'Graphic', 'photo' => 'Press photo'];
 
 $pkHasCalendar = $pkToken !== 'a';   // Amtgard has no calendar of its own
@@ -203,6 +212,18 @@ $pkLine = static function (array $l) use ($pkH, $pkManager, $pkHere, $pkAnchors)
     }
     return $out . $tag . '</li>';
 };
+
+/** The downloads address row (moved here from the storage line): label, read-only address, Copy. */
+$pkDownloadsRow = static function () use ($pkH, $pkDownloadsUrl): string {
+    if ($pkDownloadsUrl === '') {
+        return '';
+    }
+    return '<div class="imppk-url-row">'
+        . '<label class="imp-label" for="imppk-downloads-url">Players find your Players and Public files at</label>'
+        . '<input type="text" class="imp-input imppk-url" id="imppk-downloads-url" value="' . $pkH($pkDownloadsUrl) . '" readonly>'
+        . '<button type="button" class="imp-btn imp-btn-secondary" data-act="copy" data-copy-from="imppk-downloads-url" aria-label="Copy the downloads address"><i class="fas fa-copy" aria-hidden="true"></i><span>Copy</span></button>'
+        . '</div>';
+};
 ?>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
 <link rel="stylesheet" href="https://cdn.datatables.net/1.13.8/css/jquery.dataTables.min.css">
@@ -211,37 +232,6 @@ $pkLine = static function (array $l) use ($pkH, $pkManager, $pkHere, $pkAnchors)
     <div class="imppk" id="imppk-root">
         <div class="imp-msg imp-msg-ok" id="imppk-status" role="status" hidden></div>
         <div class="imp-msg imp-msg-error" id="imppk-error" role="alert" hidden></div>
-
-        <section class="imp-section imppk-golive" id="imppk-golive" aria-labelledby="imppk-golive-title" data-live="<?= $pkLive ? '1' : '0' ?>">
-            <?php if ($pkLive) : ?>
-                <h2 id="imppk-golive-title"><i class="fas fa-circle-check imppk-live-icon" aria-hidden="true"></i> Your press page is live</h2>
-                <p class="imppk-lede">Send this address to reporters. It needs no login and works on a phone.</p>
-                <div class="imppk-url-row">
-                    <label class="rp-sr-only" for="imppk-public-url">Press page address</label>
-                    <input type="text" class="imp-input imppk-url" id="imppk-public-url" value="<?= $pkH($pkPublicUrl) ?>" readonly>
-                    <button type="button" class="imp-btn imp-btn-primary" data-act="copy" data-copy-from="imppk-public-url"><i class="fas fa-copy" aria-hidden="true"></i><span>Copy link</span></button>
-                    <a class="imp-btn imp-btn-secondary" href="<?= $pkH($pkPublicUrl) ?>" target="_blank" rel="noopener"><i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i><span>Open</span></a>
-                </div>
-                <?php
-                $pkLeft = array_filter($pkLines, static fn (array $l): bool => empty($l['Done']) && empty($l['Required']));
-                if ($pkLeft !== []) :
-                    ?>
-                    <ul class="imppk-checklist imppk-checklist-after">
-                        <?php foreach ($pkLeft as $pkL) : ?>
-                            <?= $pkLine($pkL) ?>
-                        <?php endforeach; ?>
-                    </ul>
-                <?php endif; ?>
-            <?php else : ?>
-                <h2 id="imppk-golive-title">Get your press page ready</h2>
-                <p class="imppk-lede">Your public press page opens once the required lines are done. Until then its address shows nothing.</p>
-                <ul class="imppk-checklist">
-                    <?php foreach ($pkLines as $pkL) : ?>
-                        <?= $pkLine($pkL) ?>
-                    <?php endforeach; ?>
-                </ul>
-            <?php endif; ?>
-        </section>
 
         <?php if ($pkReign !== []) : ?>
             <section class="imp-msg imp-msg-warning imppk-reign" id="imppk-reign" aria-labelledby="imppk-reign-title">
@@ -255,7 +245,41 @@ $pkLine = static function (array $l) use ($pkH, $pkManager, $pkHere, $pkAnchors)
             </section>
         <?php endif; ?>
 
-        <div class="imppk-cards">
+
+        <div class="imppk-top">
+            <section class="imp-card imppk-card imppk-golive" id="imppk-golive" aria-labelledby="imppk-golive-title" data-live="<?= $pkLive ? '1' : '0' ?>">
+                <?php if ($pkLive) : ?>
+                    <h2 id="imppk-golive-title"><i class="fas fa-circle-check imppk-live-icon" aria-hidden="true"></i> Your press page is live</h2>
+                    <div class="imppk-url-row">
+                        <label class="rp-sr-only" for="imppk-public-url">Press page address</label>
+                        <input type="text" class="imp-input imppk-url" id="imppk-public-url" value="<?= $pkH($pkPublicUrl) ?>" readonly>
+                        <button type="button" class="imp-btn imp-btn-primary" data-act="copy" data-copy-from="imppk-public-url"><i class="fas fa-copy" aria-hidden="true"></i><span>Copy link</span></button>
+                        <a class="imp-btn imp-btn-secondary imp-btn-icon" href="<?= $pkH($pkPublicUrl) ?>" target="_blank" rel="noopener" data-tip="Open the press page"><i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i><span class="imp-btn-label">Open the press page</span></a>
+                    </div>
+                    <?= $pkDownloadsRow() ?>
+                    <p class="imp-hint">Send this address to reporters. It needs no login and works on a phone.</p>
+                    <?php
+                    $pkLeft = array_filter($pkLines, static fn (array $l): bool => empty($l['Done']) && empty($l['Required']));
+                    if ($pkLeft !== []) :
+                        ?>
+                        <ul class="imppk-checklist imppk-checklist-after">
+                            <?php foreach ($pkLeft as $pkL) : ?>
+                                <?= $pkLine($pkL) ?>
+                            <?php endforeach; ?>
+                        </ul>
+                    <?php endif; ?>
+                <?php else : ?>
+                    <h2 id="imppk-golive-title">Get your press page ready</h2>
+                    <p class="imp-hint">Your public press page opens once the required lines are done. Until then its address shows nothing.</p>
+                    <ul class="imppk-checklist">
+                        <?php foreach ($pkLines as $pkL) : ?>
+                            <?= $pkLine($pkL) ?>
+                        <?php endforeach; ?>
+                    </ul>
+                    <?= $pkDownloadsRow() ?>
+                <?php endif; ?>
+            </section>
+
             <section class="imp-card imppk-card imppk-contact" id="imppk-contact" aria-labelledby="imppk-contact-title">
                 <h2 id="imppk-contact-title"><i class="fas fa-address-card" aria-hidden="true"></i> Media contact</h2>
                 <?php
@@ -273,15 +297,23 @@ $pkLine = static function (array $l) use ($pkH, $pkManager, $pkHere, $pkAnchors)
                 <div class="imppk-contact-view" id="imppk-contact-view">
                     <?php if ($pkHasContact) : ?>
                         <p class="imppk-contact-name"><?= $pkH($pkContact['Name'] ?? '') ?></p>
-                        <p class="imppk-contact-line"><i class="fas fa-envelope" aria-hidden="true"></i> <a href="mailto:<?= $pkH($pkContact['Email'] ?? '') ?>"><?= $pkH($pkContact['Email'] ?? '') ?></a></p>
-                        <?php if ((string) ($pkContact['Phone'] ?? '') !== '') : ?>
-                            <p class="imppk-contact-line"><i class="fas fa-phone" aria-hidden="true"></i> <?= $pkH($pkContact['Phone']) ?></p>
-                        <?php endif; ?>
-                        <?php if ((string) ($pkContact['Reply'] ?? '') !== '') : ?>
-                            <p class="imppk-contact-line imp-muted"><?= $pkH($pkContact['Reply']) ?></p>
-                        <?php endif; ?>
-                        <?php if (!empty($pkContact['Confirmed'])) : ?>
-                            <p class="imp-hint">Confirmed by <?= $pkH($pkContact['ConfirmedByPersona'] ?? '') ?> on <?= $pkH($pkDate($pkContact['ConfirmedAt'] ?? '')) ?></p>
+                        <p class="imppk-contact-ways">
+                            <span class="imppk-contact-line"><i class="fas fa-envelope" aria-hidden="true"></i> <a href="mailto:<?= $pkH($pkContact['Email'] ?? '') ?>"><?= $pkH($pkContact['Email'] ?? '') ?></a></span>
+                            <?php if ((string) ($pkContact['Phone'] ?? '') !== '') : ?>
+                                <span class="imppk-contact-line"><i class="fas fa-phone" aria-hidden="true"></i> <?= $pkH($pkContact['Phone']) ?></span>
+                            <?php endif; ?>
+                        </p>
+                        <?php
+                        $pkNote = [];
+                        if ((string) ($pkContact['Reply'] ?? '') !== '') {
+                            $pkNote[] = $pkH($pkContact['Reply']);
+                        }
+                        if (!empty($pkContact['Confirmed'])) {
+                            $pkNote[] = 'Confirmed by ' . $pkH($pkContact['ConfirmedByPersona'] ?? '') . ' on ' . $pkH($pkDate($pkContact['ConfirmedAt'] ?? ''));
+                        }
+                        ?>
+                        <?php if ($pkNote !== []) : ?>
+                            <p class="imp-hint imppk-contact-note"><?= implode(' · ', $pkNote) ?></p>
                         <?php endif; ?>
                     <?php elseif ($pkManager) : ?>
                         <p class="imp-hint">Use a role address, like press@yourkingdom.org. Don't use a personal email you wouldn't want in a newspaper.</p>
@@ -313,19 +345,24 @@ $pkLine = static function (array $l) use ($pkH, $pkManager, $pkHere, $pkAnchors)
             </section>
 
             <section class="imp-card imppk-card imppk-brand" id="imppk-brand" aria-labelledby="imppk-brand-title">
-                <h2 id="imppk-brand-title"><i class="fas fa-palette" aria-hidden="true"></i> Brand</h2>
-                <p class="imp-hint"><?= $pkBrandUpdated !== '' ? 'Updated ' . $pkH($pkBrandUpdated) : 'Your logos, colours and fonts' ?></p>
-                <p class="imppk-lede">Your logos, colours and fonts as Brand has them, ready for a reporter. Nothing marked internal is included.</p>
-                <?php if ($pkBrand !== null) : ?>
-                    <div class="imppk-brand-actions">
-                        <button type="button" class="imp-btn imp-btn-primary" id="imppk-brand-sheet" data-act="brand-sheet"><i class="fas fa-file-pdf" aria-hidden="true"></i><span>Download brand sheet</span></button>
-                        <button type="button" class="imp-btn imp-btn-secondary" id="imppk-brand-logos" data-act="brand-logos"><i class="fas fa-file-zipper" aria-hidden="true"></i><span>Download logos</span></button>
-                    </div>
-                <?php else : ?>
+                <div class="imppk-card-head">
+                    <h2 id="imppk-brand-title"><i class="fas fa-palette" aria-hidden="true"></i> Brand</h2>
+                    <p class="imp-hint imppk-brand-updated"><?= $pkBrandUpdated !== '' ? 'Updated ' . $pkH($pkBrandUpdated) : 'Your logos, colours and fonts' ?></p>
+                </div>
+                <p class="imp-hint">Your logos, colours and fonts as Brand has them, ready for a reporter. Nothing marked internal is included.</p>
+                <?php if ($pkBrand === null) : ?>
                     <p class="imp-hint">The brand isn't available here yet, so the brand sheet and logos can't be made.</p>
                 <?php endif; ?>
-                <?php if ($pkBrandUrl !== '') : ?>
-                    <a class="imp-btn imp-btn-link" href="<?= $pkH(UIR . $pkBrandUrl) ?>" data-imp-guard><i class="fas fa-arrow-right" aria-hidden="true"></i><span>Open Brand</span></a>
+                <?php if ($pkBrand !== null || $pkBrandUrl !== '') : ?>
+                    <div class="imppk-brand-actions">
+                        <?php if ($pkBrand !== null) : ?>
+                            <button type="button" class="imp-btn imp-btn-secondary" id="imppk-brand-sheet" data-act="brand-sheet"><i class="fas fa-file-pdf" aria-hidden="true"></i><span>Download brand sheet</span></button>
+                            <button type="button" class="imp-btn imp-btn-secondary" id="imppk-brand-logos" data-act="brand-logos"><i class="fas fa-file-zipper" aria-hidden="true"></i><span>Download logos</span></button>
+                        <?php endif; ?>
+                        <?php if ($pkBrandUrl !== '') : ?>
+                            <a class="imp-btn imp-btn-link" href="<?= $pkH(UIR . $pkBrandUrl) ?>" data-imp-guard><i class="fas fa-arrow-right" aria-hidden="true"></i><span>Open Brand</span></a>
+                        <?php endif; ?>
+                    </div>
                 <?php endif; ?>
                 <p class="imppk-brand-status" role="status" aria-live="polite"></p>
             </section>
@@ -443,16 +480,28 @@ $pkLine = static function (array $l) use ($pkH, $pkManager, $pkHere, $pkAnchors)
                 </div>
             </form>
 
+            <div class="imp-card imppk-kit" id="imppk-kit">
+            <div class="imppk-kit-cols" aria-hidden="true"><span>Title</span><span>Audience</span><span>State</span><span>Review</span><span data-tip="Counts are approximate (bots are not counted) and never say who downloaded anything.">Downloads</span><span></span></div>
             <?php foreach ($pkSections as $pkSec => $pkDef) :
                 $pkRows = array_values(array_filter($pkItems, static fn (array $i): bool => in_array((string) ($i['Type'] ?? ''), $pkDef['types'], true)));
                 ?>
-                <div class="imppk-sec" id="imppk-sec-<?= $pkH($pkSec) ?>">
-                    <h3 class="imppk-sec-title"><i class="fas <?= $pkH($pkDef['icon']) ?>" aria-hidden="true"></i> <?= $pkH($pkDef['title']) ?> <span class="imp-count-pill"><?= count($pkRows) ?></span></h3>
-                    <?php if ($pkRows === []) : ?>
-                        <p class="imp-hint imppk-sec-empty"><?= $pkH($pkDef['empty']) ?></p>
-                    <?php else : ?>
+                <div class="imppk-sec<?= $pkRows === [] ? ' imppk-sec-none' : '' ?>" id="imppk-sec-<?= $pkH($pkSec) ?>">
+                    <div class="imppk-sec-head">
+                        <h3 class="imppk-sec-title"><i class="fas <?= $pkH($pkDef['icon']) ?>" aria-hidden="true"></i> <?= $pkH($pkDef['title']) ?> <span class="imp-count-pill"><?= count($pkRows) ?></span></h3>
+                        <?php if ($pkRows === []) : ?>
+                            <p class="imp-hint imppk-sec-empty"><?= $pkH($pkDef['empty']) ?></p>
+                            <?php if (isset($pkAddLinks[$pkSec])) : ?>
+                                <a class="imp-btn imp-btn-link imppk-sec-add" href="<?= $pkH($pkEditBase . '&new=' . $pkAddLinks[$pkSec][0]) ?>" data-imp-guard><i class="fas fa-plus" aria-hidden="true"></i><span><?= $pkH($pkAddLinks[$pkSec][1]) ?></span></a>
+                            <?php else : ?>
+                                <button type="button" class="imp-btn imp-btn-link imppk-sec-add" data-act="<?= $pkSec === 'file' ? 'open-upload' : 'open-photo' ?>"><i class="fas fa-plus" aria-hidden="true"></i><span><?= $pkSec === 'file' ? 'Add a document or graphic' : 'Add a press photo' ?></span></button>
+                            <?php endif; ?>
+                        <?php endif; ?>
+                    </div>
+                    <?php if ($pkRows !== []) : ?>
                         <div class="rp-table-area imp-table-area">
                             <table class="imp-dt imppk-dt" id="imppk-t-<?= $pkH($pkSec) ?>">
+                                <?php /* The widths live on the cols: a fixed table takes them from its first row, and the clipped header is not one. */ ?>
+                                <colgroup><col class="imp-col-name"><col class="imppk-col-aud"><col class="imppk-col-state"><col class="imppk-col-review"><col class="imppk-col-dl"><col class="imp-col-actions"></colgroup>
                                 <thead>
                                     <tr>
                                         <th class="imp-col-name">Title</th>
@@ -534,6 +583,7 @@ $pkLine = static function (array $l) use ($pkH, $pkManager, $pkHere, $pkAnchors)
                     <?php endif; ?>
                 </div>
             <?php endforeach; ?>
+            </div>
 
             <?php
             $pkByOwner = [];
@@ -615,13 +665,6 @@ $pkLine = static function (array $l) use ($pkH, $pkManager, $pkHere, $pkAnchors)
                         <button type="button" class="imp-btn imp-btn-secondary" data-act="quota-cancel">Cancel</button>
                     </div>
                 </form>
-            <?php endif; ?>
-            <?php if ($pkDownloadsUrl !== '') : ?>
-                <div class="imppk-url-row imppk-url-row-quiet">
-                    <label class="imp-label" for="imppk-downloads-url">Players find your Players and Public files at</label>
-                    <input type="text" class="imp-input imppk-url" id="imppk-downloads-url" value="<?= $pkH($pkDownloadsUrl) ?>" readonly>
-                    <button type="button" class="imp-btn imp-btn-secondary" data-act="copy" data-copy-from="imppk-downloads-url"><i class="fas fa-copy" aria-hidden="true"></i><span>Copy downloads address</span></button>
-                </div>
             <?php endif; ?>
         </section>
 
