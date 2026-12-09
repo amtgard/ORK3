@@ -221,11 +221,12 @@ $plPrintHead = ($plScopeName !== '' ? $plScopeName . ' · ' : '') . 'Marketing p
         </div>
 
         <div class="impl-filters" id="imp-plan-filters" hidden>
-            <label class="impl-field"><span>Status</span><select class="imp-input" id="imp-plan-f-status"></select></label>
-            <label class="impl-field"><span>Type</span><select class="imp-input" id="imp-plan-f-type"></select></label>
-            <label class="impl-field"><span>Channel</span><select class="imp-input" id="imp-plan-f-channel"></select></label>
-            <label class="impl-field"><span>Assigned to</span><select class="imp-input" id="imp-plan-f-assignee"></select></label>
-            <label class="impl-field"><span>Campaign</span><select class="imp-input" id="imp-plan-f-campaign"></select></label>
+            <label class="impl-field impl-f-search"><span class="rp-sr-only">Filter this list</span><input type="search" class="imp-input" id="imp-plan-f-search" placeholder="Filter…"></label>
+            <label class="impl-field"><span class="rp-sr-only">Status</span><select class="imp-input" id="imp-plan-f-status"></select></label>
+            <label class="impl-field"><span class="rp-sr-only">Type</span><select class="imp-input" id="imp-plan-f-type"></select></label>
+            <label class="impl-field"><span class="rp-sr-only">Channel</span><select class="imp-input" id="imp-plan-f-channel"></select></label>
+            <label class="impl-field"><span class="rp-sr-only">Assigned to</span><select class="imp-input" id="imp-plan-f-assignee"></select></label>
+            <label class="impl-field"><span class="rp-sr-only">Campaign</span><select class="imp-input" id="imp-plan-f-campaign"></select></label>
             <div class="impl-bulk" id="imp-plan-bulk" hidden>
                 <span class="impl-bulk-n" id="imp-plan-bulk-n" aria-live="polite"></span>
                 <label class="impl-field"><span>Add to campaign</span><select class="imp-input" id="imp-plan-bulk-campaign"></select></label>

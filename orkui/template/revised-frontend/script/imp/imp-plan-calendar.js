@@ -687,20 +687,39 @@
         var e = c.EventDetailId ? eventById(c.EventDetailId) : null;
         return e ? e.Name : '';
     }
+    /** A cell that truncates on screen: the clipped text sits in a span so the cell's own data-tip tooltip is not cut off. */
+    function clipCell(cls, label, text) {
+        text = String(text || '');
+        return '<td class="' + cls + '" data-label="' + label + '"' + (text ? ' data-tip="' + esc(text) + '"' : '') + '>'
+            + (text ? '<span class="impl-clip">' + esc(text) + '</span>' : '') + '</td>';
+    }
+    var listEventCol = -1;
+    /** Hide the Event column while no row in view has an event. */
+    function syncEventCol() {
+        if (!dt || listEventCol < 0) return;
+        var has = dt.rows({ search: 'applied' }).data().toArray().some(function (r) {
+            return String(r[listEventCol] || '').replace(/<[^>]*>/g, '').trim() !== '';
+        });
+        var col = dt.column(listEventCol);
+        if (col.visible() !== has) col.visible(has, false);
+    }
     function renderList() {
         if (dt) { try { dt.destroy(); } catch (e) { /* ignore */ } dt = null; }
         var rows = listRows();
         var showGroup = S.rollup;
-        var h = '<div class="impl-listwrap"><table class="impl-table display" id="imp-plan-table"><thead><tr>'
+        var h = '<div class="impl-listwrap"><table class="impl-table display' + (showGroup ? ' impl-table-grp' : '') + '" id="imp-plan-table"><thead><tr>'
             + '<th class="impl-col-sel"><span class="rp-sr-only">Select</span></th><th class="impl-col-when">When</th><th class="impl-col-title">Title</th>'
             + '<th class="impl-col-type">Type</th><th class="impl-col-ch">Channels</th><th class="impl-col-status">Status</th>'
             + '<th class="impl-col-who">Assigned to</th><th class="impl-col-camp">Campaign</th><th class="impl-col-event">Event</th>'
-            + (showGroup ? '<th class="impl-col-group">Group</th>' : '') + '</tr></thead><tbody>';
+            + (showGroup ? '<th class="impl-col-group">Group</th>' : '')
+            + '<th class="impl-col-act"><span class="rp-sr-only">Actions</span></th></tr></thead><tbody>';
         rows.forEach(function (c) {
             if (isPrivateStub(c)) {
                 h += '<tr class="is-private"><td class="impl-col-sel"></td><td class="impl-col-when" data-label="When" data-order="' + esc(c.Date) + '">' + esc(dayLabel(c.Date)) + '</td>'
-                    + '<td class="impl-col-title" data-label="Title"><i class="fas fa-lock" aria-hidden="true"></i> Private item</td><td></td><td></td><td></td><td></td><td></td><td></td>'
-                    + (showGroup ? '<td class="impl-col-group" data-label="Group">' + esc(c.ScopeName) + '</td>' : '') + '</tr>';
+                    + '<td class="impl-col-title" data-label="Title"><i class="fas fa-lock" aria-hidden="true"></i> Private item</td>'
+                    + '<td class="impl-col-type"></td><td class="impl-col-ch"></td><td class="impl-col-status"></td><td class="impl-col-who"></td><td class="impl-col-camp"></td><td class="impl-col-event"></td>'
+                    + (showGroup ? '<td class="impl-col-group" data-label="Group">' + esc(c.ScopeName) + '</td>' : '')
+                    + '<td class="impl-col-act"></td></tr>';
                 return;
             }
             var t = own(Core.TYPES, c.Type);
@@ -710,15 +729,16 @@
                     + (S.checked[c.ItemId] ? ' checked' : '') + ' aria-label="Select ' + esc(c.Title) + '">') + '</td>'
                 + '<td class="impl-col-when" data-label="When" data-order="' + esc(c.Date + ' ' + (c.HasTime ? c.Time : '')) + '">' + esc(when)
                 + (c.PastDue ? ' ' + pastDueHtml() : '') + '</td>'
-                + '<td class="impl-col-title" data-label="Title"><a href="' + esc(itemHref(c.ItemId, c.Token)) + '">' + esc(c.Title) + '</a>'
-                + (c._rollup ? '' : ' <button type="button" class="impl-chip-menu-btn" data-act="menu" data-item="' + (+c.ItemId) + '" aria-haspopup="menu" aria-label="Actions for ' + esc(c.Title) + '"><i class="fas fa-ellipsis-vertical" aria-hidden="true"></i></button>') + '</td>'
+                + '<td class="impl-col-title" data-label="Title"><i class="' + esc(typeIcon(c)) + ' impl-col-ticon" data-tip="' + esc(t ? t.label : c.Type) + '" aria-hidden="true"></i>'
+                + '<span class="rp-sr-only">' + esc(t ? t.label : c.Type) + '</span> <a href="' + esc(itemHref(c.ItemId, c.Token)) + '">' + esc(c.Title) + '</a></td>'
                 + '<td class="impl-col-type" data-label="Type"><i class="' + esc(typeIcon(c)) + '" aria-hidden="true"></i> ' + esc(t ? t.label : c.Type) + '</td>'
-                + '<td class="impl-col-ch" data-label="Channels">' + esc((c.ChannelNames || []).join(', ')) + '</td>'
+                + clipCell('impl-col-ch', 'Channels', (c.ChannelNames || []).join(', '))
                 + '<td class="impl-col-status" data-label="Status" data-order="' + esc(c.Status) + '">' + statusHtml(c.Status) + '</td>'
-                + '<td class="impl-col-who" data-label="Assigned to">' + esc(c.AssigneePersona || '') + '</td>'
-                + '<td class="impl-col-camp" data-label="Campaign">' + esc(campaignName(c)) + '</td>'
-                + '<td class="impl-col-event" data-label="Event">' + esc(eventName(c)) + '</td>'
+                + clipCell('impl-col-who', 'Assigned to', c.AssigneePersona || '')
+                + clipCell('impl-col-camp', 'Campaign', campaignName(c))
+                + clipCell('impl-col-event', 'Event', eventName(c))
                 + (showGroup ? '<td class="impl-col-group" data-label="Group">' + esc(c.ScopeName) + '</td>' : '')
+                + '<td class="impl-col-act">' + (c._rollup ? '' : '<button type="button" class="impl-chip-menu-btn" data-act="menu" data-item="' + (+c.ItemId) + '" aria-haspopup="menu" data-tip="Actions" aria-label="Actions for ' + esc(c.Title) + '"><i class="fas fa-ellipsis-vertical" aria-hidden="true"></i></button>') + '</td>'
                 + '</tr>';
         });
         h += '</tbody></table></div>';
@@ -733,14 +753,19 @@
                 responsive: false,
                 autoWidth: false,
                 order: [[1, 'asc']],
-                language: { search: 'Search this list:', emptyTable: 'Nothing planned for this month.', zeroRecords: 'Nothing matches.' },
+                dom: 'tip',
+                language: { emptyTable: 'Nothing planned for this month.', zeroRecords: 'Nothing matches.' },
                 columnDefs: [
-                    { targets: 'impl-col-sel', orderable: false, searchable: false },
+                    { targets: ['impl-col-sel', 'impl-col-act'], orderable: false, searchable: false },
                     { targets: 'impl-col-status', searchable: true }
                 ]
             });
+            var fs = $('imp-plan-f-search');
+            if (fs && fs.value) dt.search(fs.value).draw();
+            listEventCol = dt.column('.impl-col-event').index('column');
+            syncEventCol();
         } else if (!rows.length) {
-            calEl.querySelector('tbody').innerHTML = '<tr><td colspan="' + (showGroup ? 10 : 9) + '" class="impl-table-empty">Nothing matches this month.</td></tr>';
+            calEl.querySelector('tbody').innerHTML = '<tr><td colspan="' + (showGroup ? 11 : 10) + '" class="impl-table-empty">Nothing matches this month.</td></tr>';
         }
         syncBulk();
     }
@@ -775,6 +800,12 @@
         if (!el) return;
         el.addEventListener('change', function () { S.filters[pair[1]] = el.value; renderList(); syncCsv(); });
     });
+    var listSearch = $('imp-plan-f-search');
+    if (listSearch) {
+        var onListSearch = function () { if (dt) { dt.search(listSearch.value).draw(); syncEventCol(); } };
+        listSearch.addEventListener('input', onListSearch);
+        listSearch.addEventListener('search', onListSearch);
+    }
     function checkedIds() { return Object.keys(S.checked).filter(function (k) { return S.checked[k]; }).map(Number); }
     function syncBulk() {
         var box = $('imp-plan-bulk');
@@ -1079,8 +1110,18 @@
         load().then(function () { focusDay(date); });
     }
     calEl.addEventListener('keydown', function (e) {
-        if (S.view === 'list') return;
         var t = e.target;
+        if (S.view === 'list') {
+            // Shift+F10 on a row's link, checkbox or kebab opens the same item menu as the kebab.
+            if (e.key === 'F10' && e.shiftKey) {
+                var row = closest(t, 'tr[data-item]');
+                if (row && !row.classList.contains('is-rollup')) {
+                    e.preventDefault();
+                    openMenu(row.getAttribute('data-item'), row.querySelector('.impl-chip-menu-btn') || t);
+                }
+            }
+            return;
+        }
         if (e.key === 'F10' && e.shiftKey) {
             var chip = closest(t, '.impl-chip[data-item]');
             // Roll-up chips belong to another group's plan: no menu, as with the mouse.
