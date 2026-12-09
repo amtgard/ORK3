@@ -32,7 +32,8 @@
  * never narrowed to the team behind the officer's back.
  *
  * Second wave (presskit-design §8.2, Task 81):
- * - &new=release&event={id}: $Prefill (Controller_ImpPress::releasePrefill)
+ * - &new=release&event={id}: $Prefill (ImpPressPublic::eventRelease, called through
+ *   Model_ImpPress::kit_event_release)
  *   starts the headline, dateline, first paragraph and Show until; the words
  *   that came from the ORK are highlighted (a mirror layer behind the body,
  *   ImpPressCore.highlightRanges) under the legend "Highlighted words came

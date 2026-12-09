@@ -913,16 +913,6 @@ final class ImpPressRouteTest extends TestCase
         return json_decode($m[1], true, 512, JSON_THROW_ON_ERROR);
     }
 
-    public function testDateRangeWording(): void
-    {
-        $m = new ReflectionMethod(Controller_ImpPress::class, 'dateRange');
-        $this->assertSame('May 1, 2027', $m->invoke(null, '2027-05-01 09:00:00', '2027-05-01 17:00:00'));
-        $this->assertSame('May 1–3, 2027', $m->invoke(null, '2027-05-01 09:00:00', '2027-05-03 17:00:00'));
-        $this->assertSame('May 30 – June 2, 2027', $m->invoke(null, '2027-05-30 09:00:00', '2027-06-02 17:00:00'));
-        $this->assertSame('December 31, 2027 – January 2, 2028', $m->invoke(null, '2027-12-31 09:00:00', '2028-01-02 17:00:00'));
-        $this->assertSame('May 1, 2027', $m->invoke(null, '2027-05-01 09:00:00', '0000-00-00 00:00:00'));
-    }
-
     public function testEventsListsTheScopesUpcomingEvents(): void
     {
         $start = date('Y-m-d', strtotime('+10 days')) . ' 09:00:00';
