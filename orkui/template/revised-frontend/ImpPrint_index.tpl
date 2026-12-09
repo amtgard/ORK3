@@ -170,13 +170,26 @@ $ppTools = [
                 <h3 class="impp-templates-h" id="impp-templates-h">Start from a template</h3>
                 <p class="impp-templates-line">A copy opens for you to change. The original stays as it is.</p>
                 <ul class="impp-tpl-list">
-<?php foreach ($ppTemplates as $ppT):
+<?php
+// Opened from the Planner: each template link keeps the plan item (and the
+// plan file it replaces, as the server checked it), so "Attach to plan"
+// is still offered on the copy. data-imp-guard asks before leaving a change,
+// as the chooser's other links do.
+$ppTplPlanQ = '';
+if ($ppPlan !== null && (int) ($ppPlan['ItemId'] ?? 0) > 0) {
+    $ppTplPlanQ = '&plan=' . (int) $ppPlan['ItemId'];
+    $ppTplRep = (int) ($ppPlan['ReplaceAssetId'] ?? 0);
+    if ($ppTplRep > 0) {
+        $ppTplPlanQ .= '&replace=' . $ppTplRep;
+    }
+}
+foreach ($ppTemplates as $ppT):
     $ppTid = (int) ($ppT['DesignId'] ?? 0);
     $ppTfrom = !empty($ppT['Own']) ? 'Ours' : 'From ' . (string) ($ppT['FromName'] ?? '');
     $ppTsize = $ppProducts[(string) ($ppT['Product'] ?? '')] ?? '';
     ?>
                     <li class="impp-tpl<?= !empty($ppT['Own']) ? ' is-own' : '' ?>">
-                        <a class="impp-tpl-link" href="<?= $ppH(UIR . 'ImpPrint/index/' . $ppToken . '&template=' . $ppTid) ?>" data-template="<?= $ppTid ?>">
+                        <a class="impp-tpl-link" href="<?= $ppH(UIR . 'ImpPrint/index/' . $ppToken . '&template=' . $ppTid . $ppTplPlanQ) ?>" data-template="<?= $ppTid ?>" data-imp-guard>
                             <i class="fas fa-layer-group impp-tpl-icon" aria-hidden="true"></i>
                             <span class="impp-tpl-name"><?= $ppH($ppT['Name'] ?? '') ?></span>
                             <span class="impp-tpl-from"><?= $ppH($ppTfrom) ?><?= $ppTsize !== '' ? ' · ' . $ppH($ppTsize) : '' ?></span>

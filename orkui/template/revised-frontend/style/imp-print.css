@@ -586,6 +586,16 @@ html[data-theme="dark"] .impp-dl .impp-dl-done-h {
     .impp-field .imp-input { min-height: 44px; font-size: 16px; }   /* 16px: no zoom-on-focus in iOS Safari */
     .impp-exports .impp-save-status { flex: 1 0 100%; }
     .impp-exports .impp-save-name { flex: 1 0 100%; }
+    /* The export row wraps like Image Studio's: Save (the one primary) and
+       Download share the first row; Make the matching post, Publish to
+       Downloads and Attach to plan each take a full row below, with their
+       notes under the button, so no label is squeezed under another.
+       Child selectors: the sheet's own PDF attach row (.impp-plan inside
+       #impp-dl) keeps its column layout. #impp-publish-row is an .impp-plan. */
+    .impp-exports > .impp-matching,
+    .impp-exports > .impp-plan { flex: 1 0 100%; }
+    .impp-exports > .impp-plan { display: grid; gap: 6px; }
+    .impp-exports > .impp-plan[hidden] { display: none; }
     /* The download sheet covers the tool sheet: one task at a time. */
     .impp-dl {
         position: fixed;
