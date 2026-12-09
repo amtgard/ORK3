@@ -134,7 +134,7 @@ $impHdJsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES | JSON_UN
             ?>
             <?= $impHeaderActions ?? '' ?>
             <button type="button" class="rp-btn-ghost imp-header-btn" id="imp-help-btn"
-                    aria-haspopup="dialog" aria-expanded="false" aria-controls="imp-help"><i class="fas fa-circle-question" aria-hidden="true"></i>Help</button>
+                    aria-haspopup="dialog" aria-expanded="false" aria-controls="imp-help"><i class="fas fa-circle-question" aria-hidden="true"></i><span class="imp-header-btn-label">Help</span></button>
         </div>
     </div>
 
@@ -185,23 +185,34 @@ $impHdJsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES | JSON_UN
         </ul>
     </nav>
 
-    <?php if ($impHdSubnav !== []): ?>
-        <nav class="imp-subnav" aria-label="<?= $impHdH($impHdModule['label']) ?> pages">
-            <?php foreach ($impHdSubnav as $impHdRow): ?>
-                <?php
-                $impHdKey = (string) ($impHdRow['key'] ?? '');
-                $impHdN = (int) ($impHdRow['count'] ?? 0);
-                ?>
-                <a class="imp-sub-link" data-imp-guard data-imp-page="<?= $impHdH($impHdKey) ?>" href="<?= $impHdH(UIR . (string) ($impHdRow['route'] ?? '')) ?>"<?= !empty($impHdRow['current']) ? ' aria-current="page"' : '' ?>>
-                    <i class="fas <?= $impHdH($impHdRow['icon'] ?? '') ?>" aria-hidden="true"></i><span class="imp-sub-label"><?= $impHdH($impHdRow['label'] ?? '') ?></span>
-                    <?php if ($impHdModule['key'] === 'team' && $impHdKey === 'approvals'): ?>
-                        <?= $impHdCount($impHdN, 'team', 'imp-tab-queues-n') ?>
-                    <?php elseif ($impHdN > 0): ?>
-                        <?= $impHdCount($impHdN, (string) $impHdModule['key']) ?>
-                    <?php endif; ?>
-                </a>
-            <?php endforeach; ?>
-        </nav>
+    <?php if ($impHdSubnav !== [] || $impHdShowRule): ?>
+        <div class="imp-subbar">
+            <?php if ($impHdSubnav !== []): ?>
+                <nav class="imp-subnav" aria-label="<?= $impHdH($impHdModule['label']) ?> pages">
+                    <?php foreach ($impHdSubnav as $impHdRow): ?>
+                        <?php
+                        $impHdKey = (string) ($impHdRow['key'] ?? '');
+                        $impHdN = (int) ($impHdRow['count'] ?? 0);
+                        ?>
+                        <a class="imp-sub-link" data-imp-guard data-imp-page="<?= $impHdH($impHdKey) ?>" href="<?= $impHdH(UIR . (string) ($impHdRow['route'] ?? '')) ?>"<?= !empty($impHdRow['current']) ? ' aria-current="page"' : '' ?>>
+                            <i class="fas <?= $impHdH($impHdRow['icon'] ?? '') ?>" aria-hidden="true"></i><span class="imp-sub-label"><?= $impHdH($impHdRow['label'] ?? '') ?></span>
+                            <?php if ($impHdModule['key'] === 'team' && $impHdKey === 'approvals'): ?>
+                                <?= $impHdCount($impHdN, 'team', 'imp-tab-queues-n') ?>
+                            <?php elseif ($impHdN > 0): ?>
+                                <?= $impHdCount($impHdN, (string) $impHdModule['key']) ?>
+                            <?php endif; ?>
+                        </a>
+                    <?php endforeach; ?>
+                </nav>
+            <?php endif; ?>
+
+            <?php if ($impHdShowRule): ?>
+                <div class="rp-context imp-rule">
+                    <i class="fas fa-triangle-exclamation rp-context-icon" aria-hidden="true"></i>
+                    <strong>Photos may never show anyone under 18.</strong>
+                </div>
+            <?php endif; ?>
+        </div>
     <?php endif; ?>
 
     <?php if ($impHdContext !== null): ?>
@@ -211,13 +222,6 @@ $impHdJsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES | JSON_UN
             <?php if ((string) ($impHdContext['BackRoute'] ?? '') !== ''): ?>
                 <a class="imp-chip-back" data-imp-guard href="<?= $impHdH(UIR . (string) $impHdContext['BackRoute']) ?>"><?= $impHdH($impHdContext['BackLabel'] ?? '') ?></a>
             <?php endif; ?>
-        </div>
-    <?php endif; ?>
-
-    <?php if ($impHdShowRule): ?>
-        <div class="rp-context imp-rule">
-            <i class="fas fa-triangle-exclamation rp-context-icon" aria-hidden="true"></i>
-            <strong>Photos may never show anyone under 18.</strong>
         </div>
     <?php endif; ?>
 

@@ -24,7 +24,7 @@ $impConfig = [
 ?>
 <link rel="stylesheet" href="https://cdn.datatables.net/1.13.8/css/jquery.dataTables.min.css">
 
-    <div class="imp-admin">
+    <div class="imp-admin imp-admin-narrow">
         <div class="imp-msg imp-msg-ok" id="imp-t-status" role="status" hidden></div>
         <div class="imp-msg imp-msg-error" id="imp-t-error" role="alert" hidden></div>
 
@@ -35,26 +35,28 @@ $impConfig = [
             </div>
 
             <div class="rp-table-area imp-table-area">
-                <div class="imp-bulkbar" id="imp-bulkbar">
-                    <label class="imp-check">
-                        <input type="checkbox" id="imp-t-unused">
-                        <span>Unused only</span>
-                    </label>
-                    <label class="imp-check">
-                        <input type="checkbox" id="imp-t-all">
-                        <span>Select all shown</span>
-                    </label>
-                    <span class="imp-bulk-n" id="imp-t-n" aria-live="polite">None selected</span>
-                    <span class="imp-bulk-actions">
-                        <button type="button" class="imp-btn imp-btn-secondary" id="imp-t-merge" aria-expanded="false" aria-controls="imp-t-panel" disabled>
-                            <i class="fas fa-code-merge" aria-hidden="true"></i>Merge selected into&hellip;
-                        </button>
-                        <button type="button" class="imp-btn imp-btn-danger-quiet" id="imp-t-delete" aria-expanded="false" aria-controls="imp-t-panel" disabled>
-                            <i class="fas fa-trash-can" aria-hidden="true"></i>Delete selected
-                        </button>
-                    </span>
+                <div class="imp-bulk-dock">
+                    <div class="imp-bulkbar" id="imp-bulkbar">
+                        <label class="imp-check">
+                            <input type="checkbox" id="imp-t-unused">
+                            <span>Unused only</span>
+                        </label>
+                        <label class="imp-check">
+                            <input type="checkbox" id="imp-t-all">
+                            <span>Select all shown</span>
+                        </label>
+                        <span class="imp-bulk-n" id="imp-t-n" aria-live="polite">None selected</span>
+                        <span class="imp-bulk-actions">
+                            <button type="button" class="imp-btn imp-btn-secondary" id="imp-t-merge" aria-expanded="false" aria-controls="imp-t-panel" disabled>
+                                <i class="fas fa-code-merge" aria-hidden="true"></i>Merge selected into&hellip;
+                            </button>
+                            <button type="button" class="imp-btn imp-btn-danger-quiet" id="imp-t-delete" aria-expanded="false" aria-controls="imp-t-panel" disabled>
+                                <i class="fas fa-trash-can" aria-hidden="true"></i>Delete selected
+                            </button>
+                        </span>
+                    </div>
+                    <div class="imp-bulk-panel" id="imp-t-panel" hidden></div>
                 </div>
-                <div class="imp-bulk-panel" id="imp-t-panel" hidden></div>
 
                 <table class="imp-dt" id="imp-tags" style="width:100%">
                     <thead>

@@ -278,6 +278,32 @@ final class ImpHeaderTplTest extends TestCase
         $this->assertSame('image', $this->shellData($html)['help']['doc']);
     }
 
+    public function testSubNavAndRuleShareOneSubbarWrapper(): void
+    {
+        $home = $this->impRender('Imp_header.tpl', $this->headerData('member', 'home', 'home'));
+        $this->assertStringNotContainsString('imp-subbar', $home);   // neither a sub-nav nor the rule: no wrapper
+
+        $studio = $this->impRender('Imp_header.tpl', $this->headerData('member', 'library', 'browse'));
+        $this->assertSame(1, substr_count($studio, 'class="imp-subbar"'));
+        $bar = strpos($studio, 'class="imp-subbar"');
+        $nav = strpos($studio, 'class="imp-subnav"');
+        $rule = strpos($studio, 'class="rp-context imp-rule"');
+        $this->assertTrue($bar < $nav && $nav < $rule, 'the sub-nav comes first in the wrapper, then the rule');
+        $this->assertTrue($rule < strpos($studio, 'id="imp-shell-data"'));
+
+        // The rule alone (a page that overrides it on) still gets the wrapper.
+        $ruleOnly = $this->impRender('Imp_header.tpl', $this->headerData('member', 'home', 'home') + ['impShowRule' => true]);
+        $this->assertStringContainsString('class="imp-subbar"', $ruleOnly);
+        $this->assertStringNotContainsString('class="imp-subnav"', $ruleOnly);
+    }
+
+    public function testHelpButtonWrapsItsWordForAPhoneIconOnlyView(): void
+    {
+        $html = $this->impRender('Imp_header.tpl', $this->headerData('member', 'library', 'browse'));
+        $this->assertStringContainsString('<span class="imp-header-btn-label">Help</span></button>', $html);
+        $this->assertMatchesRegularExpression('#id="imp-help-btn"[^>]*>\s*<i class="fas fa-circle-question" aria-hidden="true"></i><span class="imp-header-btn-label">Help</span>#', $html);
+    }
+
     public function testHelpSheetFollowsTheModule(): void
     {
         $html = $this->impRender('Imp_header.tpl', $this->headerData('member', 'library', 'browse'));

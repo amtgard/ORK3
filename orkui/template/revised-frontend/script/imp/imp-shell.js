@@ -353,6 +353,78 @@
     }
 
     // -----------------------------------------------------------------------
+    // Quiet tables: every DataTable in the suite reports how big it is, so the
+    // CSS can drop the length menu and pager that have nothing to do.
+    //   imp-dt-onepage  the unfiltered total fits the smallest page size
+    //   imp-dt-few      the unfiltered total is 10 or fewer
+    //   is-empty        on the .imp-section whose only table has no rows at all
+    // The unfiltered total is used on purpose: typing in the filter box must
+    // never make the box itself disappear.
+    // -----------------------------------------------------------------------
+
+    function tableSize(settings) {
+        var $ = root.jQuery;
+        var api = new $.fn.dataTable.Api(settings);
+        var total = api.page.info().recordsTotal;
+        var menu = settings.aLengthMenu;
+        var values = Array.isArray(menu) && Array.isArray(menu[0]) ? menu[0] : (Array.isArray(menu) ? menu : []);
+        var minLen = 0;
+        for (var i = 0; i < values.length; i++) {
+            var n = parseInt(values[i], 10);
+            if (n > 0 && (minLen === 0 || n < minLen)) minLen = n;
+        }
+        if (minLen === 0) {
+            var len = api.page.info().length;
+            minLen = len > 0 ? len : total;
+        }
+        return { api: api, total: total, minLen: minLen };
+    }
+
+    if (root.jQuery) {
+        root.jQuery(doc).on('draw.dt', function (e, settings) {
+            try {
+                var el = settings && settings.nTable;
+                if (!el || !rootEl.contains(el)) return;
+                var size = tableSize(settings);
+                var wrapper = size.api.table().container();
+                if (wrapper && wrapper.classList) {
+                    wrapper.classList.toggle('imp-dt-onepage', size.total <= size.minLen);
+                    wrapper.classList.toggle('imp-dt-few', size.total <= 10);
+                }
+                var section = el.closest ? el.closest('.imp-section') : null;
+                if (section && section.querySelectorAll('table.dataTable').length === 1) {
+                    section.classList.toggle('is-empty', size.total === 0);
+                }
+            } catch (err) {
+                // A table that cannot report its size just keeps its full chrome.
+            }
+        });
+    }
+
+    // -----------------------------------------------------------------------
+    // Broken thumbnails: a photo that fails to load is replaced by a quiet
+    // placeholder tile (the CSS hides img[data-imp-missing] and styles
+    // .imp-img-missing). A later successful load puts the image back.
+    // -----------------------------------------------------------------------
+
+    doc.addEventListener('error', function (e) {
+        var img = e.target;
+        if (!img || img.tagName !== 'IMG' || !rootEl.contains(img)) return;
+        if (!img.getAttribute('src') || img.hasAttribute('data-imp-missing')) return;
+        var tile = doc.createElement('span');
+        tile.className = (img.className ? img.className + ' ' : '') + 'imp-img-missing';
+        tile.setAttribute('aria-hidden', 'true');
+        tile.innerHTML = '<i class="fas fa-image" aria-hidden="true"></i>';
+        img.setAttribute('data-imp-missing', '1');
+        if (img.parentNode) img.parentNode.insertBefore(tile, img.nextSibling);
+        img.addEventListener('load', function restore() {
+            img.removeEventListener('load', restore);
+            img.removeAttribute('data-imp-missing');
+            if (tile.parentNode) tile.parentNode.removeChild(tile);
+        });
+    }, true);
+
+    // -----------------------------------------------------------------------
     // Public interface
     // -----------------------------------------------------------------------
 
