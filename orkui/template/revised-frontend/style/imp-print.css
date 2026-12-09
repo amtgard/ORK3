@@ -642,8 +642,10 @@ html[data-theme="dark"] .impp-dl .impp-dl-done-h {
     }
     .impp-sizes { position: relative; min-height: 0; margin: 0; }
     .impp-sizes-top { flex-direction: column; flex-wrap: nowrap; align-items: stretch; justify-content: flex-start; gap: 6px; }
-    .impp-sizes-top .imp-segment { width: 100%; }
-    .impp-sizes-top .imp-seg { flex: 1 1 0; }
+    /* The 132px rail is too narrow for two pills side by side: stack them on purpose, each full width. */
+    .impp-sizes-top .imp-segment { width: 100%; flex-direction: column; flex-wrap: nowrap; gap: 4px; }
+    .impp-sizes-top .imp-seg { display: flex; width: 100%; }
+    .impp-sizes-top .imp-seg span { width: 100%; justify-content: center; }
     .impp-sizes-row {
         position: relative;
         flex: 1 1 0;
@@ -792,8 +794,9 @@ html[data-theme="dark"] .impp-dl .impp-dl-done-h {
 }
 .impp-designs-head > div { flex: 1 1 320px; min-width: 0; }
 .impp-designs-head p { max-width: none; }
-@media (min-width: 601px) {
-    /* Shrink the actions column to its buttons so the freed width goes to Name. */
+@media (min-width: 1100px) {
+    /* Shrink the actions column to its buttons so the freed width goes to Name.
+       Below this the buttons wrap so Name keeps its width on tablets. */
     .impp-dt th.imp-col-actions,
     .impp-dt td.imp-col-actions { width: 1%; white-space: nowrap; }
     .impp-dactions { flex-wrap: nowrap; }
