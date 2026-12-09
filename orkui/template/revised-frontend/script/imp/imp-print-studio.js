@@ -635,7 +635,7 @@
         var cs = getComputedStyle(els.area);
         var areaW = els.area.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
         var top = els.box.getBoundingClientRect().top;
-        var maxH = isSheet() ? (S.sheetRoom || Math.max(240, window.innerHeight * 0.58)) : Math.max(380, Math.min(window.innerHeight - Math.max(top, 0) - 90, 1400));
+        var maxH = isSheet() ? (S.sheetRoom || Math.max(240, window.innerHeight * 0.58)) : Math.max(380, Math.min(window.innerHeight - Math.max(top, 0) - 56, 1400));
         var w = Math.max(160, Math.min(areaW, 1400));
         var h = w * T.h / T.w;
         if (h > maxH) { h = maxH; w = h * T.w / T.h; }
@@ -2224,6 +2224,41 @@
         if (ev.key === 'Enter') { ev.preventDefault(); $('impp-name-ok').click(); }
         else if (ev.key === 'Escape') { ev.preventDefault(); $('impp-name-cancel').click(); }
     });
+
+    // ---- the phone sheet's More ----
+    //
+    // On a phone the fixed sheet is Save, Download and More. More opens the
+    // follow-ups (#impp-next) as full-width rows above the sheet's row
+    // (.impp-exports.is-more); Escape and choosing a follow-up close it. The
+    // list is plain display on desktop, where More is hidden.
+
+    var moreBtn = $('impp-exports-more'), nextList = $('impp-next');
+    var exportsEl = moreBtn ? moreBtn.closest('.impp-exports') : null;
+    function moreSet(open, focusBack) {
+        if (!moreBtn || !exportsEl) return;
+        var was = exportsEl.classList.contains('is-more');
+        exportsEl.classList.toggle('is-more', !!open);
+        moreBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (!!open !== was) sheetHeight();
+        if (!open && focusBack) moreBtn.focus();
+    }
+    if (moreBtn && exportsEl && nextList) {
+        moreBtn.addEventListener('click', function () { moreSet(!exportsEl.classList.contains('is-more'), false); });
+        // Choosing a follow-up closes the list. Focus goes back to More only if it
+        // is still in the list (the follow-up may have opened a sheet of its own).
+        nextList.addEventListener('click', function (ev) {
+            if (!ev.target.closest('button') || !exportsEl.classList.contains('is-more')) return;
+            var a = document.activeElement;
+            moreSet(false, !a || a === document.body || nextList.contains(a));
+        });
+        exportsEl.addEventListener('keydown', function (ev) {
+            if (ev.key !== 'Escape' || !exportsEl.classList.contains('is-more')) return;
+            if (!nextList.contains(ev.target) && ev.target !== moreBtn) return;
+            ev.preventDefault();
+            moreSet(false, true);
+        });
+        $('impp-download').addEventListener('click', function () { moreSet(false, false); });
+    }
 
     // ---- the stage bar ----
 

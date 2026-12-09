@@ -164,13 +164,13 @@ $pdConfig = [
                                         <a class="imp-btn imp-btn-secondary" data-act="open" href="<?= $pdH($pdMake . '&design=' . $pdId) ?>" data-imp-guard data-tip="Open it in Print Studio"><i class="fas fa-pen-to-square" aria-hidden="true"></i><span>Open</span></a>
                                         <button type="button" class="imp-btn imp-btn-secondary" data-act="duplicate" aria-expanded="false" data-tip="Save a copy here and open it: reuse last year’s flyer"><i class="fas fa-clone" aria-hidden="true"></i><span>Duplicate</span></button>
                                         <?php if (!empty($pdCan['Rename'])) : ?>
-                                            <button type="button" class="imp-btn imp-btn-secondary" data-act="rename" aria-expanded="false" data-tip="Change the name"><i class="fas fa-i-cursor" aria-hidden="true"></i><span>Rename</span></button>
+                                            <button type="button" class="imp-btn imp-btn-secondary imp-btn-icon-desk" data-act="rename" aria-expanded="false" data-tip="Change the name"><i class="fas fa-i-cursor" aria-hidden="true"></i><span class="imp-btn-label">Rename</span></button>
                                         <?php endif; ?>
                                         <?php if (!empty($pdCan['Template'])) : $pdIsT = !empty($pdRow['IsTemplate']); ?>
                                             <button type="button" class="imp-btn imp-btn-secondary" data-act="template" aria-pressed="<?= $pdIsT ? 'true' : 'false' ?>" data-tip="<?= $pdIsT ? 'Groups below this one stop seeing it. Copies they made stay theirs.' : 'Groups below this one can start from a copy. Only officers here can change it.' ?>"><i class="fas fa-layer-group" aria-hidden="true"></i><span><?= $pdIsT ? 'Stop sharing as a template' : 'Publish as a template' ?></span></button>
                                         <?php endif; ?>
                                         <?php if (!empty($pdCan['Delete'])) : ?>
-                                            <button type="button" class="imp-btn imp-btn-danger-quiet" data-act="delete" aria-expanded="false" data-tip="Remove it from this list"><i class="fas fa-trash-can" aria-hidden="true"></i><span>Delete</span></button>
+                                            <button type="button" class="imp-btn imp-btn-danger-quiet imp-btn-icon-desk" data-act="delete" aria-expanded="false" data-tip="Remove it from this list"><i class="fas fa-trash-can" aria-hidden="true"></i><span class="imp-btn-label">Delete</span></button>
                                         <?php endif; ?>
                                     </div>
                                 </td>
@@ -202,7 +202,7 @@ $pdConfig = [
                                 <span class="impp-tpl-name"><?= $pdH($pdT['Name'] ?? '') ?></span>
                                 <span class="impp-tpl-from"><?= $pdH(trim($pdTjob . ($pdTsize !== '' ? ' · ' . $pdTsize : ''), ' ·')) ?></span>
                             </span>
-                            <a class="imp-btn imp-btn-secondary impp-tpl-open" href="<?= $pdH($pdMake . '&template=' . $pdTid) ?>" data-imp-guard><i class="fas fa-clone" aria-hidden="true"></i><span>Open a copy</span></a>
+                            <a class="imp-btn imp-btn-secondary imp-btn-sm impp-tpl-open" href="<?= $pdH($pdMake . '&template=' . $pdTid) ?>" data-imp-guard><i class="fas fa-clone" aria-hidden="true"></i><span>Open a copy</span></a>
                         </li>
                     <?php endforeach; ?>
                 </ul>

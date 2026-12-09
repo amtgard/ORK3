@@ -166,7 +166,9 @@
         if (on) {
             btn.setAttribute('data-was', btn.innerHTML);
             btn.disabled = true;
-            btn.innerHTML = '<i class="fas fa-spinner" aria-hidden="true"></i><span>' + esc(label) + '</span>';
+            // An icon-only desktop button keeps its words in .imp-btn-label (clipped on desktop, shown on touch).
+            var lc = btn.classList.contains('imp-btn-icon-desk') ? ' class="imp-btn-label"' : '';
+            btn.innerHTML = '<i class="fas fa-spinner" aria-hidden="true"></i><span' + lc + '>' + esc(label) + '</span>';
         } else {
             btn.disabled = false;
             if (btn.hasAttribute('data-was')) btn.innerHTML = btn.getAttribute('data-was');
@@ -227,7 +229,7 @@
                 ],
                 language: {
                     search: '',
-                    searchPlaceholder: 'Filter designs',
+                    searchPlaceholder: 'Filter\u2026',
                     emptyTable: 'No designs yet. Make your first flyer.',
                     zeroRecords: 'No designs match.',
                     info: '_START_–_END_ of _TOTAL_',
@@ -522,7 +524,7 @@
             d.IsTemplate = r.is_template === true;
             btn.setAttribute('aria-pressed', d.IsTemplate ? 'true' : 'false');
             btn.setAttribute('data-tip', DC.templateTip(d.IsTemplate));
-            var label = btn.querySelector('span');
+            var label = btn.querySelector('.imp-btn-label') || btn.querySelector('span');
             if (label) label.textContent = DC.templateLabel(d.IsTemplate);
             var main = tr.querySelector('.impp-dname-main');
             var badge = tr.querySelector('.impp-dtemplate');

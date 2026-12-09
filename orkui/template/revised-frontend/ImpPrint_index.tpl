@@ -137,6 +137,9 @@ $ppTools = [
     ['border', 'Border', 'Border', 'fa-border-all'],
     ['qr', 'QR code', 'QR', 'fa-qrcode'],
 ];
+// The first tool of each later group gets a divider (the order is unchanged):
+// the one after Layout, and the one that starts the Look / Font / Color / Border run.
+$ppToolGaps = ['details', 'look'];
 ?>
 <link rel="stylesheet" href="<?= $ppH($ppCss('revised-frontend/style/imp-print.css')) ?>">
 
@@ -155,7 +158,12 @@ $ppTools = [
                 </span>
             </div>
 
-            <h2 class="impp-chooser-h" id="impp-chooser-h">What are you making?</h2>
+            <div class="impp-chooser-head">
+                <h2 class="impp-chooser-h" id="impp-chooser-h">What are you making?</h2>
+<?php if ($ppDesigns !== ''): ?>
+                <a class="imp-btn imp-btn-secondary imp-btn-sm" href="<?= $ppH($ppDesigns) ?>" data-imp-guard><i class="fas fa-folder-open" aria-hidden="true"></i><span>Open a saved design</span></a>
+<?php endif; ?>
+            </div>
             <div class="impp-jobs" id="impp-jobs">
 <?php foreach ($ppJobs as [$ppKey, $ppLabel, $ppIcon, $ppLine]): ?>
                 <button type="button" class="impp-job" data-job="<?= $ppH($ppKey) ?>">
@@ -167,8 +175,10 @@ $ppTools = [
             </div>
 <?php if ($ppTemplates !== []): ?>
             <section class="impp-templates" id="impp-templates" aria-labelledby="impp-templates-h">
-                <h3 class="impp-templates-h" id="impp-templates-h">Start from a template</h3>
-                <p class="impp-templates-line">A copy opens for you to change. The original stays as it is.</p>
+                <div class="impp-templates-head">
+                    <h3 class="impp-templates-h" id="impp-templates-h">Start from a template</h3>
+                    <p class="impp-templates-line">A copy opens for you to change. The original stays as it is.</p>
+                </div>
                 <ul class="impp-tpl-list">
 <?php
 // Opened from the Planner: each template link keeps the plan item (and the
@@ -199,11 +209,6 @@ foreach ($ppTemplates as $ppT):
                 </ul>
             </section>
 <?php endif; ?>
-<?php if ($ppDesigns !== ''): ?>
-            <p class="impp-chooser-more">
-                <a class="imp-btn imp-btn-secondary" href="<?= $ppH($ppDesigns) ?>" data-imp-guard><i class="fas fa-folder-open" aria-hidden="true"></i><span>Open a saved design</span></a>
-            </p>
-<?php endif; ?>
         </section>
 
         <div class="imp-studio impp-studio" id="impp-studio" hidden>
@@ -233,12 +238,12 @@ foreach ($ppTemplates as $ppT):
                 </div>
 
                 <div class="imp-stage-bar impp-stage-bar" id="impp-stage-bar" role="group" aria-label="Edit history and checks">
-                    <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm" id="impp-undo" aria-keyshortcuts="Control+Z Meta+Z" data-tip="Undo (Ctrl or Cmd + Z)" disabled><i class="fas fa-rotate-left" aria-hidden="true"></i><span>Undo</span></button>
-                    <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm" id="impp-redo" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z" data-tip="Redo (Shift + Ctrl or Cmd + Z)" disabled><i class="fas fa-rotate-right" aria-hidden="true"></i><span>Redo</span></button>
+                    <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm imp-btn-icon" id="impp-undo" aria-keyshortcuts="Control+Z Meta+Z" data-tip="Undo (Ctrl or Cmd + Z)" disabled><i class="fas fa-rotate-left" aria-hidden="true"></i><span class="imp-btn-label">Undo</span></button>
+                    <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm imp-btn-icon" id="impp-redo" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z" data-tip="Redo (Shift + Ctrl or Cmd + Z)" disabled><i class="fas fa-rotate-right" aria-hidden="true"></i><span class="imp-btn-label">Redo</span></button>
                     <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm" id="impp-reset" data-tip="Back to how this flyer started. Undo brings it back."><i class="fas fa-arrows-rotate" aria-hidden="true"></i><span>Reset all</span></button>
                     <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm impp-preflight-btn" id="impp-preflight-btn" aria-expanded="false" aria-controls="impp-preflight"><i class="fas fa-list-check" aria-hidden="true"></i><span>Ready to print?</span><span class="impp-count" id="impp-preflight-count" hidden></span></button>
                     <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm" id="impp-gray" aria-pressed="false" data-tip="How the flyer looks on a black-and-white copier"><i class="fas fa-circle-half-stroke" aria-hidden="true"></i><span>See it photocopied</span></button>
-                    <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm" id="impp-guides" aria-pressed="false" data-tip="Keep words and codes inside the blue line"><i class="fas fa-vector-square" aria-hidden="true"></i><span>Show trim and safe area</span></button>
+                    <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm" id="impp-guides" aria-pressed="false" data-tip="Keep words and codes inside the blue line"><i class="fas fa-expand" aria-hidden="true"></i><span>Show trim and safe area</span></button>
                 </div>
 
                 <div class="imp-msg imp-msg-info impp-copy-notes" id="impp-copy-notes" role="status" aria-live="polite" hidden>
@@ -255,6 +260,7 @@ foreach ($ppTemplates as $ppT):
                     <ul class="impp-preflight-list" id="impp-preflight-list"></ul>
                 </section>
 
+                <div class="impp-stage-body">
                 <div class="impp-canvas-area" id="impp-canvas-area">
                     <div class="impp-canvas-box" id="impp-canvas-box">
                         <canvas id="impp-canvas" class="impp-canvas" tabindex="0" role="application" aria-roledescription="flyer editor"
@@ -268,10 +274,12 @@ foreach ($ppTemplates as $ppT):
                             </div>
                         </div>
                     </div>
-                    <p class="impp-canvas-hint" id="impp-canvas-hint">Tap any words to change them, the date or place to edit it, or the shield to move it to the other side. Drag or pinch the photo to frame it. With the preview selected, the arrow keys move the photo, + and &minus; zoom, and Enter edits the title.</p>
+                    <p class="impp-canvas-hint rp-sr-only" id="impp-canvas-hint">Tap any words to change them, the date or place to edit it, or the shield to move it to the other side. Drag or pinch the photo to frame it. With the preview selected, the arrow keys move the photo, + and &minus; zoom, and Enter edits the title.</p>
+                    <div class="impp-canvas-foot">
+                        <p class="impp-ppi" id="impp-ppi" aria-live="polite"></p>
+                        <p class="impp-canvas-tip">Tap words to change them. Drag the photo to frame it.</p>
+                    </div>
                 </div>
-
-                <p class="impp-ppi" id="impp-ppi" aria-live="polite"></p>
 
                 <div class="impp-sizes" id="impp-sizes" role="group" aria-labelledby="impp-sizes-h">
                     <div class="impp-sizes-top">
@@ -283,12 +291,13 @@ foreach ($ppTemplates as $ppT):
                     </div>
                     <div class="impp-sizes-row" id="impp-sizes-row"></div>
                 </div>
+                </div>
             </section>
 
             <aside class="imp-toolbar impp-toolbar" id="impp-toolbar" aria-label="Flyer tools">
                 <div class="imp-tools impp-tools" id="impp-tools">
 <?php foreach ($ppTools as [$ppKey, $ppLong, $ppShort, $ppIcon]): ?>
-                    <div class="imp-tool">
+                    <div class="imp-tool<?= in_array($ppKey, $ppToolGaps, true) ? ' imp-tool-gap' : '' ?>">
                         <button type="button" class="imp-tool-btn" id="impp-t-<?= $ppH($ppKey) ?>" data-tool="<?= $ppH($ppKey) ?>" aria-expanded="false" aria-controls="impp-p-<?= $ppH($ppKey) ?>">
                             <i class="fas <?= $ppH($ppIcon) ?>" aria-hidden="true"></i><span class="imp-tool-name"><span class="imp-tool-long"><?= $ppH($ppLong) ?></span><span class="imp-tool-short"><?= $ppH($ppShort) ?></span></span><span class="imp-tool-val" id="impp-v-<?= $ppH($ppKey) ?>"></span><i class="fas fa-chevron-down imp-tool-chev" aria-hidden="true"></i>
                         </button>
@@ -390,24 +399,30 @@ foreach ($ppTemplates as $ppT):
                             <button type="button" class="imp-btn imp-btn-secondary" id="impp-name-cancel">Cancel</button>
                         </div>
                     </div>
-                    <button type="button" class="imp-btn imp-btn-primary" id="impp-save"><i class="fas fa-floppy-disk" aria-hidden="true"></i><span>Save</span></button>
-                    <button type="button" class="imp-btn imp-btn-secondary" id="impp-download" disabled aria-expanded="false" aria-controls="impp-dl" data-tip="A print-ready PDF, or a 300 dpi PNG"><i class="fas fa-download" aria-hidden="true"></i><span>Download</span></button>
-                    <p class="impp-save-status" id="impp-save-status" role="status" aria-live="polite"></p>
-                    <button type="button" class="imp-btn imp-btn-secondary impp-matching" id="impp-matching" hidden data-tip="Opens Image Studio on this photo with this flyer's title, colors and look"><i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i><span>Make the matching post</span></button>
-<?php if ($ppPress !== ''): ?>
-                    <div class="impp-plan impp-publish" id="impp-publish-row" role="group" aria-label="Publish to Downloads" hidden>
-                        <button type="button" class="imp-btn imp-btn-secondary" id="impp-publish" disabled data-tip="Puts this design's PDF in your Press Kit, ready to download"><i class="fas fa-newspaper" aria-hidden="true"></i><span>Publish to Downloads</span></button>
-                        <p class="impp-save-status impp-plan-note" id="impp-publish-note">Save the design first.</p>
-                        <p class="impp-save-status impp-plan-done" id="impp-publish-done" role="status" aria-live="polite" hidden></p>
-                    </div>
-<?php endif; ?>
 <?php if ($ppPlan !== null): ?>
-                    <div class="impp-plan" id="impp-plan" role="group" aria-label="Attach to plan">
+                    <div class="impp-plan impp-plan-lead" id="impp-plan" role="group" aria-label="Attach to plan">
                         <button type="button" class="imp-btn imp-btn-secondary" id="impp-plan-attach" disabled><i class="fas fa-paperclip" aria-hidden="true"></i><span>Attach to plan</span></button>
                         <p class="impp-save-status impp-plan-note" id="impp-plan-note">Save the design first.</p>
                         <p class="impp-save-status impp-plan-done" id="impp-plan-done" role="status" aria-live="polite" hidden></p>
                     </div>
 <?php endif; ?>
+                    <div class="impp-save-row">
+                        <button type="button" class="imp-btn imp-btn-primary" id="impp-save"><i class="fas fa-floppy-disk" aria-hidden="true"></i><span>Save</span></button>
+                        <button type="button" class="imp-btn imp-btn-secondary" id="impp-download" disabled aria-expanded="false" aria-controls="impp-dl" data-tip="A print-ready PDF, or a 300 dpi PNG"><i class="fas fa-download" aria-hidden="true"></i><span>Download</span></button>
+                    </div>
+                    <button type="button" class="imp-btn imp-btn-secondary impp-more-btn" id="impp-exports-more" aria-expanded="false" aria-controls="impp-next"><span>More</span></button>
+                    <p class="impp-save-status" id="impp-save-status" role="status" aria-live="polite"></p>
+                    <div class="impp-next-list" id="impp-next">
+                        <p class="impp-next-h">Next</p>
+                        <button type="button" class="imp-btn imp-btn-secondary impp-matching impp-next" id="impp-matching" hidden data-tip="Opens Image Studio on this photo with this flyer's title, colors and look"><i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i><span>Make the matching post</span></button>
+<?php if ($ppPress !== ''): ?>
+                        <div class="impp-plan impp-publish" id="impp-publish-row" role="group" aria-label="Publish to Downloads" hidden>
+                            <button type="button" class="imp-btn imp-btn-secondary impp-next" id="impp-publish" disabled data-tip="Puts this design's PDF in your Press Kit, ready to download"><i class="fas fa-newspaper" aria-hidden="true"></i><span>Publish to Downloads</span></button>
+                            <p class="impp-save-status impp-plan-note" id="impp-publish-note">Save the design first.</p>
+                            <p class="impp-save-status impp-plan-done" id="impp-publish-done" role="status" aria-live="polite" hidden></p>
+                        </div>
+<?php endif; ?>
+                    </div>
                 </div>
             </aside>
         </div>
