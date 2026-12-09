@@ -114,6 +114,37 @@ test('qr_wait blocks until the matrix arrives', () => {
   assert.equal(codes(run(goodDoc({ qr: { kind: 'none' } }), goodCtx({ qr: null }))).qr_wait, undefined);
 });
 
+test('qr_target blocks an event code with no event, not a false "still loading"', () => {
+  const doc = goodDoc({ qr: { kind: 'event', eventId: 0, size: 'M', touched: false } });
+  const list = run(doc, goodCtx({ qr: null }));
+  const f = list.find(x => x.code === 'qr_target');
+  assert.equal(f.level, 'block');
+  assert.equal(f.message, 'Choose what the QR code opens, or turn the code off.');
+  assert.equal(f.target, 'qr');
+  assert.equal(list.some(x => x.code === 'qr_wait'), false);
+  // An empty web address and a card with no way to reach anyone are incomplete too.
+  assert.equal(codes(run(goodDoc({ qr: { kind: 'url', url: '  ', touched: true } }), goodCtx({ qr: null }))).qr_target, 'block');
+  assert.equal(codes(run(goodDoc({ qr: { kind: 'vcard', touched: true, vcard: { org: 'Rivermoor' } } }), goodCtx({ qr: null }))).qr_target, 'block');
+  // A complete event target whose matrix is pending still waits.
+  const waits = codes(run(goodDoc({ qr: { kind: 'event', eventId: 55, touched: true } }), goodCtx({ qr: null })));
+  assert.equal(waits.qr_wait, 'block');
+  assert.equal(waits.qr_target, undefined);
+});
+
+test('qrTargetComplete: what each QR kind needs before a code can be made', () => {
+  assert.equal(P.qrTargetComplete({ kind: 'event', eventId: 0 }), false);
+  assert.equal(P.qrTargetComplete({ kind: 'event', eventId: 55 }), true);
+  assert.equal(P.qrTargetComplete({ kind: 'scope' }), true);
+  assert.equal(P.qrTargetComplete({ kind: 'website' }), true);
+  assert.equal(P.qrTargetComplete({ kind: 'url', url: '' }), false);
+  assert.equal(P.qrTargetComplete({ kind: 'url', url: 'https://x.org' }), true);
+  assert.equal(P.qrTargetComplete({ kind: 'vcard', vcard: { org: 'A', email: '' } }), false);
+  assert.equal(P.qrTargetComplete({ kind: 'vcard', vcard: { org: '', phone: '555' } }), false);
+  assert.equal(P.qrTargetComplete({ kind: 'vcard', vcard: { org: 'A', phone: '555' } }), true);
+  assert.equal(P.qrTargetComplete({ kind: 'none' }), false);
+  assert.equal(P.qrTargetComplete(null), false);
+});
+
 test('qr_below_floor names the distance: 1 m, or 2 m for posters', () => {
   const small = goodDoc({ qr: { kind: 'url', url: 'https://example.org/', size: 'S', touched: true } });
   const f = run(small, goodCtx()).find(x => x.code === 'qr_below_floor');

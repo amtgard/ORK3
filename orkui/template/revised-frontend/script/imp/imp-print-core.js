@@ -671,14 +671,15 @@
         return { mode: mode, stops: stops, angle: a };
     }
     // A fill in either shape: the doc's {mode, stops, angle} or the post
-    // studio's and the brand's {mode, c1, c2, dir}.
+    // studio's and the brand's {mode, c1, c2, dir}. A tone fill runs bottom
+    // to top (angle 0, as the studio's Fill control sets it) unless diagonal.
     function fillFromAny(f) {
         if (!isObj(f)) return floorFill();
         if (Array.isArray(f.stops) && f.stops.length) return normFill(f);
         var c1 = hex(f.c1), c2 = hex(f.c2);
         if (!c1) return floorFill();
         var mode = oneOf(f.mode, FILL_MODES, 'solid');
-        return normFill({ mode: mode, stops: mode === 'custom' && c2 ? [c1, c2] : [c1], angle: f.dir === 'diagonal' ? 135 : 90 });
+        return normFill({ mode: mode, stops: mode === 'custom' && c2 ? [c1, c2] : [c1], angle: f.dir === 'diagonal' ? 135 : (mode === 'tone' ? 0 : 90) });
     }
     function normLook(l) {
         if (!isObj(l)) return defaultLook();
@@ -1012,7 +1013,7 @@
         if (f) {
             var stops = list(f.stops).map(hex).filter(Boolean);
             var mode = oneOf(f.mode, FILL_MODES, 'solid');
-            var angle = isFinite(f.angle) && f.angle !== null && f.angle !== '' ? Number(f.angle) : (f.dir === 'diagonal' ? 135 : 90);
+            var angle = isFinite(f.angle) && f.angle !== null && f.angle !== '' ? Number(f.angle) : (f.dir === 'diagonal' ? 135 : (mode === 'tone' ? 0 : 90));
             if (stops.length) return normFill({ mode: mode, stops: stops, angle: angle });
             if (hex(f.c1)) return fillFromAny(f);
         }
@@ -1202,6 +1203,8 @@
      * newDoc's (ctx.event fills when it is the handoff's event). The handoff's
      * title, focus, font, fill and look win; its date and place fill only
      * when no event did. Carried fill and font count as the user's choices.
+     * ctx.photoGone (true when the handoff's photo was looked up and is gone)
+     * starts the doc without a photo instead of a reference to the missing one.
      */
     function fromHandoff(handoff, ctx) {
         var h = isObj(handoff) ? handoff : {};
@@ -1210,7 +1213,9 @@
         var facts = eventFacts(ctx.event);
         var ev = facts && (eventId === 0 || facts.eventId === eventId) ? ctx.event : null;
         var job = (eventId > 0 || ev) ? 'event_poster' : 'custom';
-        var photo = ctx.photo || (int(h.photoId, 0, 2147483647) > 0 ? { id: int(h.photoId, 0, 2147483647) } : null);
+        // ctx.photoGone: the page looked the handoff's photo up and it is no
+        // longer placeable, so the doc starts without it (no bare {id} ref).
+        var photo = ctx.photo || (!ctx.photoGone && int(h.photoId, 0, 2147483647) > 0 ? { id: int(h.photoId, 0, 2147483647) } : null);
         var c = {};
         Object.keys(ctx).forEach(function (k) { c[k] = ctx[k]; });
         c.photo = photo;
@@ -1364,6 +1369,27 @@
     var QR_FLOOR_IN = { card_us: 1, card_iso: 1, quarter_letter: 1, a6: 1, half_letter: 1.5, a5: 1.5, letter: 2, a4: 2, tabloid: 3, a3: 3 };
     var QR_SIZE_K = { S: 0.8, M: 1, L: 1.3 };
     var QR_URL_LINES = 3;
+
+    /**
+     * True when the doc's QR choice has everything its target needs: an
+     * event needs an event id, a web address a non-empty address, a contact
+     * card its group name and one way to reach it (email, phone or web).
+     * The scope and website kinds are always complete; 'none' never is.
+     */
+    function qrTargetComplete(qr) {
+        var q = isObj(qr) ? qr : {};
+        switch (q.kind) {
+            case 'event': return int(q.eventId, 0, 2147483647) > 0;
+            case 'scope':
+            case 'website': return true;
+            case 'url': return str(q.url).trim() !== '';
+            case 'vcard': {
+                var v = isObj(q.vcard) ? q.vcard : {};
+                return str(v.org).trim() !== '' && (str(v.email).trim() !== '' || str(v.phone).trim() !== '' || str(v.url).trim() !== '');
+            }
+            default: return false;
+        }
+    }
 
     /** The QR box floor in inches: by product, and 3 in for every table sign. */
     function qrFloorIn(productKey, job) {
@@ -2232,7 +2258,8 @@
         var qrOn = d.qr.kind !== 'none';
         var tiny = !!(q && !q.pending && q.module > 0 && q.module < mm(0.33));
         if (tiny) add('qr_module_tiny', 'block', 'The QR code is too dense to print at this size. Make it larger or use a shorter address.', 'qr');
-        if (qrOn && (!q || q.pending)) add('qr_wait', 'block', 'The QR code is still loading. Check your connection and try again.', 'qr');
+        if (qrOn && !qrTargetComplete(d.qr)) add('qr_target', 'block', 'Choose what the QR code opens, or turn the code off.', 'qr');
+        else if (qrOn && (!q || q.pending)) add('qr_wait','block', 'The QR code is still loading. Check your connection and try again.', 'qr');
 
         // photo resolution
         var ph = items.filter(function (i) { return isObj(i) && i.kind === 'photo'; })[0];
@@ -2436,6 +2463,7 @@
         // credit
         creditFor: creditFor,
         // QR
+        qrTargetComplete: qrTargetComplete,
         qrPick: qrPick,
         qrRuns: qrRuns,
         qrFloorIn: qrFloorIn,

@@ -482,3 +482,26 @@ test('fromHandoff with the event in hand fills from it, and the handoff title st
   assert.equal(d.text.host, 'Hosted by Rivermoor, Kingdom of X');
   assert.equal(P.fromHandoff(null, { level: 'park' }).job, 'custom');
 });
+
+test('a tone fill from the brand or a handoff runs bottom to top (angle 0), as the Fill control sets it', () => {
+  const tone = Object.assign({}, BRAND, { fill: { mode: 'tone', c1: '#5e2d79', c2: '', dir: 'across', from: 'p123' } });
+  const d = P.applyBrand(P.newDoc('recruit', ctx), tone, true);
+  assert.deepEqual(d.style.fill, { mode: 'tone', stops: ['#5e2d79'], angle: 0 });
+  const withStops = Object.assign({}, BRAND, { fill: { mode: 'tone', c1: '#5e2d79', dir: 'across', stops: ['#5e2d79'], from: 'p123' } });
+  assert.equal(P.applyBrand(P.newDoc('recruit', ctx), withStops, true).style.fill.angle, 0);
+  const h = P.fromHandoff({ v: 1, from: 'studio', fill: { mode: 'tone', c1: '#5e2d79', c2: '#3a6db5', dir: 'across' } }, { level: 'park' });
+  assert.deepEqual(h.style.fill, { mode: 'tone', stops: ['#5e2d79'], angle: 0 });
+  // A diagonal tone keeps its diagonal; solid stays left to right.
+  assert.equal(P.fromHandoff({ v: 1, fill: { mode: 'tone', c1: '#5e2d79', dir: 'diagonal' } }, { level: 'park' }).style.fill.angle, 135);
+  assert.equal(P.fromHandoff({ v: 1, fill: { mode: 'solid', c1: '#5e2d79', dir: 'across' } }, { level: 'park' }).style.fill.angle, 90);
+});
+
+test('fromHandoff with photoGone starts without the photo instead of a bare id', () => {
+  const h = { v: 1, from: 'studio', photoId: 9, focus: { fx: 0.6, fy: 0.2 }, title: 'Join us', eventId: 0 };
+  const kept = P.fromHandoff(h, { level: 'park' });
+  assert.equal(kept.photos.length, 1, 'without the flag the id is carried (the page looks it up)');
+  const gone = P.fromHandoff(h, { level: 'park', photo: null, photoGone: true });
+  assert.deepEqual(gone.photos, []);
+  assert.notEqual(gone.layout, 'photo_hero');
+  assert.equal(gone.text.title, 'Join us');
+});

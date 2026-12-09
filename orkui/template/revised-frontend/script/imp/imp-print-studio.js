@@ -270,9 +270,15 @@
         return !!(asTemplate || design.is_copy || (isObj(design.can) && design.can.save === false));
     }
 
-    /** The doc's QR choice as ImpPrintAjax/qr's target, or null when there is nothing to encode. */
+    /**
+     * The doc's QR choice as ImpPrintAjax/qr's target, or null when there is
+     * nothing to encode (ImpPrintCore.qrTargetComplete decides, the same
+     * check preflight's qr_target block uses).
+     */
     function qrTarget(qr) {
         var q = isObj(qr) ? qr : {};
+        var P = pc();
+        if (P && typeof P.qrTargetComplete === 'function' && !P.qrTargetComplete(q)) return null;
         switch (q.kind) {
             case 'event': {
                 var id = posInt(q.eventId);
@@ -1371,8 +1377,9 @@
         var el = ev.target;
         if (!el || !el.getAttribute || !el.getAttribute('data-f') || (el.hasAttribute('data-fp') && el._flatpickr)) return;
         var typing = el.tagName === 'INPUT' && /^(text|number|url|email|tel|search)$/.test(el.type);
-        if (ev.type === 'input' && !typing && el.type !== 'range') return;
-        if (ev.type === 'change' && (typing || el.type === 'range')) return;
+        var live = typing || el.type === 'range' || el.type === 'color';
+        if (ev.type === 'input' && !live) return;
+        if (ev.type === 'change' && live) return;
         setField(el);
     }
     function rerenderEditors() {
@@ -1487,19 +1494,27 @@
         els.studio.style.setProperty('--imp-sheet-h', (isSheet() ? els.toolbar.offsetHeight : 0) + 'px');
     }
 
-    /** Re-renders the open panel, unless the person is typing in it; focus returns to the same control. */
+    /**
+     * Re-renders the open panel, unless the person is typing or picking a
+     * color in it (a re-render would close the native color picker after its
+     * first input event); focus returns to the same control.
+     */
     function refreshPanel(force) {
         var name = S.openTool;
         if (!name) return;
         var body = panelBody(name);
         var a = document.activeElement;
         var inBody = a && body.contains(a);
-        if (!force && inBody && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && /^(text|number|url|email|tel|search|range)$/.test(a.type)))) return;
+        if (!force && inBody && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && /^(text|number|url|email|tel|search|range|color)$/.test(a.type)))) return;
         var f = inBody ? a.getAttribute('data-f') : null, val = inBody ? a.value : null;
+        var custom = inBody && a.hasAttribute('data-act-color');
         renderPanel(name);
         if (f) {
             var same = body.querySelector('[data-f="' + f + '"][value="' + (window.CSS && CSS.escape ? CSS.escape(val) : val) + '"]') || body.querySelector('[data-f="' + f + '"]');
             if (same) same.focus({ preventScroll: true });
+        } else if (custom) {
+            var cc = body.querySelector('[data-act-color]');
+            if (cc) cc.focus({ preventScroll: true });
         }
     }
     function renderPanel(name) {
@@ -1812,6 +1827,16 @@
             d.style.fillTouched = true;
         }, 'fill-custom');
     });
+    // While a color picker is open the panel is left alone (refreshPanel skips
+    // focused color inputs, so dragging paints the canvas live); when it
+    // closes ('change'), the panel catches up: the swatches' aria-pressed and
+    // the "Back to brand color" button. Focus stays on the color control.
+    els.toolbar.addEventListener('change', function (ev) {
+        var el = ev.target;
+        if (!el || el.tagName !== 'INPUT' || el.type !== 'color' || S.openTool !== 'color') return;
+        var body = panelBody('color');
+        if (body && body.contains(el)) refreshPanel(true);
+    });
     actions['photo-centre'] = function () {
         var rec = photoRec();
         if (!rec) return;
@@ -2108,7 +2133,7 @@
             if (isDirty()) scheduleDraft();
             els.conflict.hidden = true;
             if (root.history && root.history.replaceState) {
-                try { root.history.replaceState(null, '', String(C.uir || '') + 'ImpPrint/index/' + SCOPE + '&design=' + r.design_id); } catch (e) { /* the URL is a convenience */ }
+                try { root.history.replaceState(null, '', String(C.uir || '') + 'ImpPrint/index/' + SCOPE + '&design=' + r.design_id + planQuery()); } catch (e) { /* the URL is a convenience */ }
             }
             status(asCopy ? 'Saved as "' + name + '".' : 'Saved.');
             if (Shell && Shell.emit) {
@@ -2348,13 +2373,17 @@
     function startFromHandoff(h) {
         var waits = [];
         var pid = int(h.photoId) || int(OPEN.photo);
-        if (pid) waits.push(fetchPhoto(pid).then(function (rec) { S.startPhoto = rec; }));
+        var gone = false;
+        // fetchPhoto settles null for a photo that is removed, hidden or not
+        // placeable here: the flyer then starts without it, never with a bare id.
+        if (pid) waits.push(fetchPhoto(pid).then(function (rec) { S.startPhoto = rec; gone = !rec; }, function () { S.startPhoto = null; gone = true; }));
         if (int(h.eventId)) waits.push(fetchEvent(int(h.eventId), 0).then(function (ev) { S.event = ev; }, function () { S.event = null; }));
         return Promise.all(waits).then(function () {
-            var doc = PC.fromHandoff(h, { level: LEVEL, scope: SCOPE, photo: S.startPhoto || null, brand: BRAND, event: S.event, family: remembered() });
+            var doc = PC.fromHandoff(h, { level: LEVEL, scope: SCOPE, photo: S.startPhoto || null, photoGone: gone, brand: BRAND, event: S.event, family: remembered() });
             enterStudio(doc, null);
             offerNewDraft();
             status('Started from your Image Studio post.');
+            if (gone) notice('photo-gone', 'That photo is no longer available. Choose another from the strip.', 'warning');
         });
     }
     function showChooser() {
@@ -2728,6 +2757,21 @@
     };
     var planOn = !!(PL.link && PL.btn && PL.note && PL.done && PL.pdfRow && PL.pdfBtn && PL.pdfNote && PL.pdfDone);
 
+    // Set once a PDF attach has carried the handoff's replace id (ImpPlanLink
+    // sends it once), so later URLs drop &replace= and a reload adds.
+    var planReplaced = false;
+    /**
+     * The plan handoff's URL parameters for a URL the studio rewrites (after a
+     * save): &plan= ties the page to the plan item (a reload keeps "Attach to
+     * plan"), &replace= the plan file it replaces, until a PDF attach used it.
+     * ImpConfig.plan is the server-checked handoff; '' without one.
+     */
+    function planQuery() {
+        var h = isObj(C.plan) ? C.plan : null;
+        if (!h || !(int(h.ItemId) > 0)) return '';
+        var rep = int(h.ReplaceAssetId);
+        return '&plan=' + int(h.ItemId) + (rep > 0 && !planReplaced ? '&replace=' + rep : '');
+    }
     function planSaved() {
         if (!S.doc || !(S.design.id > 0) || !(S.design.rev > 0) || isDirty()) return false;
         return !(Shell && typeof Shell.isDirty === 'function' && Shell.isDirty());
@@ -2737,6 +2781,7 @@
         var ok = planSaved();
         PL.btn.disabled = !ok || PL.busy || saving;
         PL.note.hidden = ok;
+        if (!ok && !PL.busy) PL.done.hidden = true;   // "Attached" no longer describes the edited flyer
         if (PL.pdf && (!S.doc || PL.pdf.json !== JSON.stringify(S.doc))) PL.pdf = null;
         var f = PL.pdf;
         PL.pdfRow.hidden = !f;
@@ -2757,7 +2802,7 @@
         el.textContent = (e && e.message) || "That didn't attach. Please try again.";
         el.hidden = false;
     }
-    function planRun(el, call) {
+    function planRun(el, call, onOk) {
         if (PL.busy) return;
         if (!planSaved()) { planSync(); return; }
         PL.busy = true;
@@ -2766,6 +2811,7 @@
         var req;
         try { req = Promise.resolve(call()); } catch (e) { req = Promise.reject(e); }
         req.then(function (reply) {
+            if (onOk) onOk(reply);
             PL.link.done(el, 1, !!(reply && reply.ready_ok === true));
         }, function (e) {
             planFailed(el, e);
@@ -2791,7 +2837,7 @@
                     blob: f.blob, kind: 'pdf', origin: 'print', designId: S.design.id, rev: S.design.rev,
                     photoIds: root.ImpPrint.photoIds(), filename: f.name
                 });
-            });
+            }, function () { planReplaced = true; });
         });
     }
 
