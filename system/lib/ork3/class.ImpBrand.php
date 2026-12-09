@@ -94,6 +94,7 @@ class ImpBrand
     private const MARK_VERSIONS = ['full', 'dark', 'mono'];
     private const VERSION_WORDS = ['full' => 'full-colour', 'dark' => 'for-dark-grounds', 'mono' => 'one-colour'];
     private const ORK_MARK_NAME = 'Heraldry (from the ORK)';
+    private const AMTGARD_MARK_NAME = 'Amtgard phoenix';
     private const E_NO_MARK = 'That mark could not be found.';
     private const E_ORK_FULL = "The ORK heraldry's full-colour image comes from the ORK profile.";
     private const E_MARK_SAVE = "The mark couldn't be saved. Please try again.";
@@ -600,7 +601,7 @@ class ImpBrand
         }
         $isOrk = $mark === null || $mark['source'] === 'ork';
         $cur = $mark === null
-            ? ['name' => self::ORK_MARK_NAME, 'kind' => 'heraldry', 'clearSpace' => 'small', 'minPx' => 64, 'minIn' => 0.75, 'blazon' => '', 'internal' => false]
+            ? ['name' => self::orkMarkName($k, $p), 'kind' => 'heraldry', 'clearSpace' => 'small', 'minPx' => 64, 'minIn' => 0.75, 'blazon' => '', 'internal' => false]
             : self::markSettings($mark);
         $next = $cur;
 
@@ -672,8 +673,9 @@ class ImpBrand
         if ($next['internal'] && !$cur['internal'] && $mark !== null && $this->isDesignatedPrimary($k, $p, (int) $mark['imp_brand_mark_id'])) {
             return $this->fail("The primary mark can't be internal. Make another mark primary first.");
         }
-        if ($mark !== null && $next === $cur) {
-            return $this->ok(['MarkId' => (int) $mark['imp_brand_mark_id']]);
+        // Nothing changed: no write, no rev bump, no log line, even when the ORK heraldry has no settings row yet.
+        if ($next === $cur) {
+            return $this->ok(['MarkId' => $mark !== null ? (int) $mark['imp_brand_mark_id'] : 0]);
         }
 
         $px = DB_PREFIX;
@@ -948,13 +950,19 @@ class ImpBrand
         );
     }
 
+    /** The default name of a scope's linked ORK heraldry: the Amtgard scope's is the phoenix. */
+    private static function orkMarkName(int $k, int $p): string
+    {
+        return $k === 0 && $p === 0 ? self::AMTGARD_MARK_NAME : self::ORK_MARK_NAME;
+    }
+
     /** Insert the linked ORK heraldry's settings row (inside the caller's transaction); its id, or 0. */
     private function insertOrkMark(int $k, int $p): int
     {
         $ok = $this->exec(
             'INSERT INTO ' . DB_PREFIX . "imp_brand_mark (kingdom_id, park_id, source, name, kind, status, sort_order, created_by, created_at, updated_at)
              VALUES (:k, :p, 'ork', :name, 'heraldry', 'active', 0, :actor, NOW(), NOW())",
-            ['k' => $k, 'p' => $p, 'name' => self::ORK_MARK_NAME, 'actor' => $this->actor]
+            ['k' => $k, 'p' => $p, 'name' => self::orkMarkName($k, $p), 'actor' => $this->actor]
         );
         return $ok ? $this->lastId() : 0;
     }
@@ -2205,7 +2213,7 @@ class ImpBrand
         return [
             'id' => 'orkh-' . $rung['token'],
             'kind' => 'heraldry',
-            'name' => $settings !== null && $settings['name'] !== '' ? $settings['name'] : ($isAmtgard ? 'Amtgard phoenix' : 'Heraldry (from the ORK)'),
+            'name' => $settings !== null && $settings['name'] !== '' ? $settings['name'] : ($isAmtgard ? self::AMTGARD_MARK_NAME : self::ORK_MARK_NAME),
             'primary' => false,
             'linked' => true,
             'internal' => false,

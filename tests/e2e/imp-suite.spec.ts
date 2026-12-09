@@ -25,10 +25,17 @@
  *
  * Set-up and clean-up go straight to the DB (ORK3_E2E_IMP_DB, default docker
  * exec into ork3-php8-db, database `ork`) and the app container for files
- * (ORK3_E2E_IMP_APP). Everything the run makes is named "E2E SUITE <stamp>"
+ * (ORK3_E2E_IMP_APP). Files live under ORK3_E2E_IMP_ASSETS (default
+ * /var/www/ork.amtgard.com/assets/imp, the main checkout served on :19080).
+ * For a worktree run through the host proxy (ORK3_E2E_BASE_URL=
+ * http://127.0.0.1:19081/orkui/) the app writes under the worktree's own
+ * assets, so set ORK3_E2E_IMP_ASSETS=/var/www/ork.amtgard.com/.worktrees/<name>/assets/imp
+ * or the clean-up looks in the wrong place. Everything the run makes is named "E2E SUITE <stamp>"
  * and removed afterwards: the plan item with its channel rows, attachments and
  * their files, the channel, the photo with its files, the brand row's public
- * switch (put back as it was) and the Imp:: audit rows of the run.
+ * switch (put back as it was) and the Imp:: audit rows of the run. The
+ * kingdom's Marketing row (ork_imp_enabled) goes back exactly as it was,
+ * enabled_by and enabled_at included. Dates come from the app's clock.
  *
  * Run:  npx playwright test tests/e2e/imp-suite.spec.ts --project=chromium
  */
@@ -65,14 +72,36 @@ function mundaneId(username: string): number {
   return id;
 }
 
-/** 'Y-m-d' $n days from today, in the DB server's calendar. */
+let appToday = '';
+
+/** 'Y-m-d' $n days from today, on the app's clock (PHP date()), not the DB's UTC CURDATE(). */
 function day(n: number): string {
-  return sql(`SELECT CURDATE() + INTERVAL ${n} DAY`);
+  if (!appToday) {
+    appToday = execSync(`${APP} php -r 'echo date("Y-m-d");'`, { encoding: 'utf8' }).trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(appToday)) throw new Error(`the app's clock gave no date: ${appToday}`);
+  }
+  const [y, m, d] = appToday.split('-').map((v) => parseInt(v, 10));
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+}
+
+/** Delete files under the app's assets by key prefix; a missing directory or file is not an error. */
+function removeFiles(dir: string, key: string): void {
+  execSync(`${APP} sh -c "test -d '${dir}' && find '${dir}' -name '${key}*' -delete 2>/dev/null || true"`);
+}
+
+/** Turn Marketing on for K: as it was before the run when it was on, else as the run's own row. */
+function enableKingdom(): void {
+  const by = run.enabledWas ? parseInt(run.enabledWas.by, 10) : 0;
+  const at = run.enabledWas ? `'${run.enabledWas.at}'` : 'NOW()';
+  sql(`INSERT INTO ork_imp_enabled (kingdom_id, enabled_by, enabled_at) VALUES (${K}, ${by}, ${at})
+       ON DUPLICATE KEY UPDATE enabled_by = VALUES(enabled_by), enabled_at = VALUES(enabled_at)`);
 }
 
 const run = {
   auditFrom: 0,
   wasEnabled: false,
+  /** The kingdom's ork_imp_enabled row before the run: null when there was none. */
+  enabledWas: null as null | { by: string; at: string },
   uid: 0,
   photoId: 0,
   channelId: 0,
@@ -136,9 +165,14 @@ function hubRow(page: Page) {
 
 test.beforeAll(async ({ browser }) => {
   run.auditFrom = parseInt(sql('SELECT COALESCE(MAX(danger_audit_id),0) FROM ork_danger_audit') || '0', 10);
-  run.wasEnabled = sql(`SELECT COUNT(*) FROM ork_imp_enabled WHERE kingdom_id = ${K}`) !== '0';
-  if (!run.wasEnabled) {
-    sql(`INSERT IGNORE INTO ork_imp_enabled (kingdom_id, enabled_by, enabled_at) VALUES (${K}, 0, NOW())`);
+  const en = sql(`SELECT CONCAT(enabled_by, '/', DATE_FORMAT(enabled_at, '%Y-%m-%d %H:%i:%s')) FROM ork_imp_enabled WHERE kingdom_id = ${K}`);
+  run.wasEnabled = en !== '';
+  if (run.wasEnabled) {
+    const m = en.match(/^(-?\d+)\/(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})$/);
+    if (!m) throw new Error(`unexpected ork_imp_enabled row for kingdom ${K}: ${en}`);
+    run.enabledWas = { by: m[1], at: m[2] };
+  } else {
+    enableKingdom();
   }
   officer = await login(browser, PARK_OFFICER);
   run.uid = officer.uid;
@@ -162,10 +196,27 @@ test.beforeAll(async ({ browser }) => {
 
 test.afterAll(async () => {
   if (!READY) return;
+  // Files first, but a file clean-up that fails never stops the DB clean-up.
+  try {
+    if (run.itemId) {
+      const keys = sql(`SELECT file_key FROM ork_imp_plan_asset WHERE imp_plan_item_id = ${run.itemId} AND file_key <> ''`)
+        .split(/\s+/).filter((k) => /^[0-9a-f]{32}$/.test(k));
+      for (const key of keys) removeFiles(`${ASSETS}/plan`, key);
+    }
+    if (run.photoId) {
+      const key = sql(`SELECT file_key FROM ork_imp_photo WHERE imp_photo_id = ${run.photoId}`);
+      if (/^[0-9a-f]{32}$/.test(key)) removeFiles(ASSETS, key);
+    }
+  } catch (e) {
+    console.warn(`imp-suite clean-up: files not removed: ${(e as Error).message}`);
+  } finally {
+    cleanDb();
+  }
+  await officer?.ctx.close();
+});
+
+function cleanDb(): void {
   if (run.itemId) {
-    const keys = sql(`SELECT file_key FROM ork_imp_plan_asset WHERE imp_plan_item_id = ${run.itemId} AND file_key <> ''`)
-      .split(/\s+/).filter((k) => /^[0-9a-f]{32}$/.test(k));
-    for (const key of keys) execSync(`${APP} find ${ASSETS}/plan -name '${key}*' -delete`);
     sql(`DELETE ap FROM ork_imp_plan_asset_photo ap JOIN ork_imp_plan_asset a ON a.imp_plan_asset_id = ap.imp_plan_asset_id
            WHERE a.imp_plan_item_id = ${run.itemId};
          DELETE FROM ork_imp_plan_asset WHERE imp_plan_item_id = ${run.itemId};
@@ -176,8 +227,6 @@ test.afterAll(async () => {
   }
   if (run.channelId) sql(`DELETE FROM ork_imp_plan_channel WHERE imp_plan_channel_id = ${run.channelId}`);
   if (run.photoId) {
-    const key = sql(`SELECT file_key FROM ork_imp_photo WHERE imp_photo_id = ${run.photoId}`);
-    if (/^[0-9a-f]{32}$/.test(key)) execSync(`${APP} find ${ASSETS} -name '${key}*' -delete`);
     sql(`DELETE FROM ork_imp_photo_tag WHERE imp_photo_id = ${run.photoId};
          DELETE FROM ork_imp_takedown WHERE imp_photo_id = ${run.photoId};
          DELETE FROM ork_imp_photo WHERE imp_photo_id = ${run.photoId};`);
@@ -189,13 +238,12 @@ test.afterAll(async () => {
           WHERE kingdom_id = ${K} AND park_id = ${P}`);
   }
   if (run.wasEnabled) {
-    sql(`INSERT IGNORE INTO ork_imp_enabled (kingdom_id, enabled_by, enabled_at) VALUES (${K}, 0, NOW())`);
+    enableKingdom();
   } else {
     sql(`DELETE FROM ork_imp_enabled WHERE kingdom_id = ${K}`);
   }
   sql(`DELETE FROM ork_danger_audit WHERE danger_audit_id > ${run.auditFrom} AND method_call LIKE 'Imp::%' AND by_whom_id = ${run.uid}`);
-  await officer?.ctx.close();
-});
+}
 
 test('hub → Make the image → the studio shows the plan chip', async () => {
   const page = officer.page;
@@ -307,7 +355,7 @@ test('each public page opens signed out, and is a 404 once its switch goes off',
       res = await page.goto(`./index.php?Route=ImpPress/kit/k${K}`);
       expect(res!.status()).toBe(404);
     } finally {
-      sql(`INSERT IGNORE INTO ork_imp_enabled (kingdom_id, enabled_by, enabled_at) VALUES (${K}, 0, NOW())`);
+      enableKingdom();
     }
   } finally {
     await anon.close();

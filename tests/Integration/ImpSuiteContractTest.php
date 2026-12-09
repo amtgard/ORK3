@@ -111,10 +111,18 @@ final class ImpSuiteContractTest extends TestCase
     private array $getBackup = [];
     private array $postBackup = [];
 
+    /**
+     * The Amtgard (0,0) brand rows, mark rows and mark file rows found at
+     * setUp, set aside for the test and put back in tearDown (null = not taken).
+     * @var array{brand: list<array>, mark: list<array>, file: list<array>}|null
+     */
+    private ?array $amtgardBrand = null;
+
     protected function setUp(): void
     {
         $this->setUpFixture();
         $this->assertStringNotContainsString('/assets/', DIR_IMP, 'Tests must never write into assets/imp/.');
+        $this->setAsideAmtgardBrand();
         $this->getBackup = $_GET;
         $this->postBackup = $_POST;
         $_GET = [];
@@ -155,9 +163,55 @@ final class ImpSuiteContractTest extends TestCase
         $this->impBrandCleanup();
         $this->printCleanup();
         $this->planCleanup();
+        $this->restoreAmtgardBrand();
         if (isset($this->pdo)) {
             $this->tearDownFixture();
         }
+    }
+
+    /** Take any Amtgard (0,0) brand, its marks and their file rows out of ork_test for the test; tearDown puts them back. */
+    private function setAsideAmtgardBrand(): void
+    {
+        $p = DB_PREFIX;
+        $all = fn (string $sql): array => $this->pdo->query($sql)->fetchAll(PDO::FETCH_ASSOC);
+        $marks = $all("SELECT * FROM {$p}imp_brand_mark WHERE kingdom_id = 0 AND park_id = 0");
+        $ids = implode(',', array_map(static fn (array $r): int => (int) $r['imp_brand_mark_id'], $marks) ?: [-1]);
+        $this->amtgardBrand = [
+            'brand' => $all("SELECT * FROM {$p}imp_brand WHERE kingdom_id = 0 AND park_id = 0"),
+            'mark' => $marks,
+            'file' => $all("SELECT * FROM {$p}imp_brand_mark_file WHERE imp_brand_mark_id IN ({$ids})"),
+        ];
+        $this->clearAmtgardBrand();
+    }
+
+    private function restoreAmtgardBrand(): void
+    {
+        if ($this->amtgardBrand === null || !isset($this->pdo)) {
+            return;
+        }
+        // Whatever the test left at Amtgard goes; what was there before comes back exactly.
+        $this->clearAmtgardBrand();
+        foreach (['brand' => 'imp_brand', 'mark' => 'imp_brand_mark', 'file' => 'imp_brand_mark_file'] as $key => $table) {
+            foreach ($this->amtgardBrand[$key] as $row) {
+                $cols = array_keys($row);
+                $this->pdo->prepare(
+                    'INSERT INTO ' . DB_PREFIX . $table . ' (' . implode(', ', $cols) . ') VALUES (' . implode(', ', array_fill(0, count($cols), '?')) . ')'
+                )->execute(array_values($row));
+            }
+        }
+        $this->amtgardBrand = null;
+    }
+
+    private function clearAmtgardBrand(): void
+    {
+        $p = DB_PREFIX;
+        $this->pdo->exec(
+            "DELETE f FROM {$p}imp_brand_mark_file f
+               JOIN {$p}imp_brand_mark m ON m.imp_brand_mark_id = f.imp_brand_mark_id
+              WHERE m.kingdom_id = 0 AND m.park_id = 0"
+        );
+        $this->pdo->exec("DELETE FROM {$p}imp_brand_mark WHERE kingdom_id = 0 AND park_id = 0");
+        $this->pdo->exec("DELETE FROM {$p}imp_brand WHERE kingdom_id = 0 AND park_id = 0");
     }
 
     // -----------------------------------------------------------------------
@@ -376,7 +430,7 @@ final class ImpSuiteContractTest extends TestCase
 
     public function testNoBrandAnywhereGivesTheFloor(): void
     {
-        $this->assertSame(0, (int) $this->pdo->query('SELECT COUNT(*) FROM ' . DB_PREFIX . 'imp_brand WHERE park_id = 0 AND kingdom_id = 0')->fetchColumn(), 'no Amtgard brand');
+        // setUp set any Amtgard brand aside, so the floor is what shows.
         $r = $this->providerAs('impbrand', $this->memberY)->resolve($this->K, $this->Y, 'member');
         $this->assertSame(0, $r['Status'], (string) $r['Error']);
         $b = $r['Brand'];

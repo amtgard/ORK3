@@ -96,6 +96,6 @@ final class ImpBrandPureTest extends TestCase
         $this->assertSame(['palette', 'fill', 'font_title', 'font_body', 'taglines', 'primary_mark'], ImpBrand::RESETTABLE);
         $this->assertSame(['none' => 0.0, 'small' => 0.10, 'medium' => 0.20, 'large' => 0.33], ImpBrand::CLEAR_SPACE);
         $this->assertCount(4, ImpBrand::STARTER_RULES);
-        $this->assertFalse(defined('ImpBrand::SUITE_MODULE'), 'Plan Ruling P2: no SUITE_MODULE yet');
+        $this->assertSame('brand', ImpBrand::SUITE_MODULE);
     }
 }

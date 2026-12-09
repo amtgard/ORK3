@@ -325,6 +325,40 @@ final class ImpBrandResolveTest extends TestCase
         $this->assertSame('Amtgard', $b['sources']['a']);
     }
 
+    public function testAmtgardPhoenixSettingsRowIsNamedForThePhoenixAndANoOpSaveWritesNothing(): void
+    {
+        $px = DB_PREFIX;
+        $count = fn (string $sql): int => (int) $this->pdo->query($sql)->fetchColumn();
+        if ($count("SELECT COUNT(*) FROM {$px}imp_brand_mark WHERE kingdom_id = 0 AND park_id = 0 AND source = 'ork'") > 0) {
+            $this->markTestSkipped('ork_test already holds an Amtgard phoenix settings row.');
+        }
+        $this->brandEnableAmtgard();
+        $this->brandSet(0, 0, []);   // the fixture remembers the Amtgard row and puts it back
+        $admin = $this->player('brandAdm', $this->Y, $this->K);
+        $this->officer($admin, AUTH_ADMIN, 0, AUTH_ADMIN);
+        $rev = fn (): int => $count("SELECT rev FROM {$px}imp_brand WHERE kingdom_id = 0 AND park_id = 0");
+        $logs = fn (): int => $count("SELECT COUNT(*) FROM {$px}imp_brand_log WHERE kingdom_id = 0 AND park_id = 0 AND actor_id = {$admin}");
+        $rows = fn (): int => $count("SELECT COUNT(*) FROM {$px}imp_brand_mark WHERE kingdom_id = 0 AND park_id = 0 AND source = 'ork'");
+        $revBefore = $rev();
+
+        // The defaults, sent back unchanged: no row, no rev bump, no log line.
+        $r = $this->brandAs($admin)->markSave(0, 0, -1, ['Name' => 'Amtgard phoenix', 'ClearSpace' => 'small', 'MinPx' => 64]);
+        $this->assertSame(0, $r['Status'], (string) $r['Error']);
+        $this->assertSame([0, $revBefore, 0], [$rows(), $rev(), $logs()]);
+
+        // A real change makes the row, named for the phoenix.
+        $r = $this->brandAs($admin)->markSave(0, 0, -1, ['MinPx' => 96]);
+        $this->assertSame(0, $r['Status'], (string) $r['Error']);
+        $this->brandAmtgardMarks[] = (int) $r['MarkId'];
+        $name = (string) $this->pdo->query("SELECT name FROM {$px}imp_brand_mark WHERE imp_brand_mark_id = " . (int) $r['MarkId'])->fetchColumn();
+        $this->assertSame('Amtgard phoenix', $name);
+        $this->assertSame([1, $revBefore + 1, 1], [$rows(), $rev(), $logs()]);
+
+        // The same values again: nothing written.
+        $this->assertSame(0, $this->brandAs($admin)->markSave(0, 0, -1, ['MinPx' => 96])['Status']);
+        $this->assertSame([1, $revBefore + 1, 1], [$rows(), $rev(), $logs()]);
+    }
+
     public function testADisabledAncestorContributesNothingAndADisabledScopeIsDenied(): void
     {
         // Amtgard has a row but IMP is off for Amtgard: it contributes nothing.
@@ -525,7 +559,8 @@ final class ImpBrandResolveTest extends TestCase
             ->execute([$this->K, $this->Y, $this->managerY]);
         $b = $this->resolveY();
         $this->assertSame(['persona' => 'T11SHARE brandGY', 'at' => '2026-12-01 10:00:00'], $b['lastChange']);
-        $this->assertSame(date('Y-m-d'), $b['updated']);
+        // updated_at is the DB's NOW(), so compare on the DB's clock.
+        $this->assertSame((string) $this->pdo->query('SELECT CURDATE()')->fetchColumn(), $b['updated']);
     }
 
     // -----------------------------------------------------------------------
