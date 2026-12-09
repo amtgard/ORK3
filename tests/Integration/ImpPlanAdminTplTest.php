@@ -652,7 +652,7 @@ final class ImpPlanAdminTplTest extends TestCase
         $this->assertSame(1, preg_match('#<section[^>]*id="impla-results".*?</section>#s', $html, $r));
         $this->assertStringContainsString('What the ORK saw', $r[0]);
         $this->assertStringContainsString('42', $r[0]);
-        $this->assertStringContainsString('attended the linked events', $r[0]);
+        $this->assertStringContainsString('sign-ins at the linked events', $r[0]);
         $this->assertStringContainsString('6', $r[0]);
         $this->assertStringContainsString('first-time players', $r[0]);
         $this->assertStringContainsString('Same dates last year: 4', $r[0]);
