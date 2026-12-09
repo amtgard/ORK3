@@ -35,7 +35,9 @@
  * their files, the channel, the photo with its files, the brand row's public
  * switch (put back as it was) and the Imp:: audit rows of the run. The
  * kingdom's Marketing row (ork_imp_enabled) goes back exactly as it was,
- * enabled_by and enabled_at included. Dates come from the app's clock.
+ * enabled_by and enabled_at included. Dates come from the app's clock: PHP
+ * date() after loading the app's startup.php, so in the zone its config sets
+ * (America/Chicago), not the container's or the DB's UTC.
  *
  * Run:  npx playwright test tests/e2e/imp-suite.spec.ts --project=chromium
  */
@@ -55,6 +57,8 @@ test.skip(!READY, 'Set ORK3_E2E_IMP_PARK_OFFICER, ORK3_E2E_PASSWORD, ORK3_E2E_IM
   + '(DEV_TIERS=imp db-migrations/dev-set-test-logins.php prints them; see tests/e2e/README.md)');
 const DB = process.env.ORK3_E2E_IMP_DB || 'docker exec -i ork3-php8-db mariadb -uroot -proot -N -B ork';
 const APP = process.env.ORK3_E2E_IMP_APP || 'docker exec ork3-php8-app';
+/** The app's bootstrap inside the app container; day() loads it for the app's timezone. */
+const APP_STARTUP = '/var/www/ork.amtgard.com/startup.php';
 const ASSETS = process.env.ORK3_E2E_IMP_ASSETS || '/var/www/ork.amtgard.com/assets/imp';
 
 const STAMP = new Date().toISOString().slice(5, 19).replace(/[-T:]/g, '');
@@ -74,10 +78,18 @@ function mundaneId(username: string): number {
 
 let appToday = '';
 
-/** 'Y-m-d' $n days from today, on the app's clock (PHP date()), not the DB's UTC CURDATE(). */
+/**
+ * 'Y-m-d' $n days from today, on the app's clock, not the DB's UTC CURDATE().
+ * A bare `php -r` runs in the container's UTC (php.ini sets no date.timezone);
+ * the app's zone comes from its config (config.dev.php / config.test.php /
+ * config.php, picked by startup.php: date_default_timezone_set('America/Chicago')).
+ * So the call loads startup.php first, as the web app does, with HTTP_HOST set
+ * so the config's URL constants raise no warnings, and its output swallowed.
+ */
 function day(n: number): string {
   if (!appToday) {
-    appToday = execSync(`${APP} php -r 'echo date("Y-m-d");'`, { encoding: 'utf8' }).trim();
+    const php = `$_SERVER["HTTP_HOST"] = "localhost"; ob_start(); require "${APP_STARTUP}"; ob_end_clean(); echo date("Y-m-d");`;
+    appToday = execSync(`${APP} php -r '${php}'`, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(appToday)) throw new Error(`the app's clock gave no date: ${appToday}`);
   }
   const [y, m, d] = appToday.split('-').map((v) => parseInt(v, 10));
