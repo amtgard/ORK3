@@ -1,15 +1,14 @@
-# The Photo Library — How to Use
+# How Marketing works
 
-The photo library (IMP, the ORK's marketing tools) is a shared stock of Amtgard photos that
-officers and their social media volunteers can use in posts, flyers and newsletters. The post
-studio turns a library photo into a ready-to-post image in a minute: the right size for each
-platform, a look, a banner with your title, your group's heraldry and the photographer's credit.
-
-Every photo in the library was released by the person who uploaded it, under the
-**Amtgard Media Release**. Read this page before you upload or post.
+Marketing (IMP in the ORK's code) is a set of tools for the officers of a kingdom, principality
+or park and the volunteers who help them get the word out: a shared photo library, studios that
+turn those photos into posts and flyers, a press kit, your group's brand, and a planner that
+ties it all to a calendar. This page explains the parts every tool shares: who can use it, how
+to switch between groups, how to turn it on, and the photo rules. Each tool has its own guide
+behind its **Help** button.
 
 > **The release is a draft.** The Amtgard Media Release is waiting for legal review and is not
-> in force yet. Its wording may change before the photo library is turned on for real use.
+> in force yet. Its wording may change before Marketing is turned on for real use.
 
 ---
 
@@ -20,6 +19,141 @@ Every photo in the library was released by the person who uploaded it, under the
 Not in the background, not in a crowd shot, not with their parent's permission. If you aren't
 sure, don't upload it. If you see one in the library, report it (see *Takedowns* below): the
 photo is hidden everywhere the moment you send the report.
+
+---
+
+## Who can use Marketing
+
+Marketing has two roles at each kingdom, principality and park. They are the same in every tool:
+
+| Role | Who | What they can do |
+|---|---|---|
+| **Manager** | Officers of that kingdom or park with create authority (the same authority that adds players); ORK admins everywhere | Everything members can do, plus: add and remove members, work the approvals, take down photos, set the official brand, publish to the public press page, and run the Planner's channels and sign-off |
+| **Member** | Players a manager has added on the **Team** page, such as your social media volunteer | Use every tool: browse and upload photos, make posts and flyers, plan, draft press items, read and copy the brand, report a photo |
+| Everyone else | | Nothing. Marketing is not public, and players without a role don't see the Marketing button |
+
+A member never sees a button that leads to a refusal: manager-only things are simply not shown.
+Each tool's guide lists what only managers can do there.
+
+### Working for: switching groups
+
+If you have a role at more than one place, the **Working for** menu in the header switches
+between them. You stay in the same tool and on the same page in the new group; a page about one
+item (a plan item, a press item) goes back to that tool's first page instead, and a
+manager-only page goes to the new group's Home when you're only a member there. The group you're
+working for decides which photos you see, whose brand the studios start from, and whose plan and
+press kit you're editing.
+
+If you have unsaved work and tap a link that would leave it, a bar asks
+"Leave {tool}? Your unsaved {work} will be lost." **Stay** keeps you there; **Leave** goes on.
+
+### Turning it on
+
+Marketing is **off** until someone turns it on. One switch covers every tool:
+
+- a kingdom's or principality's managers turn it on for their kingdom from **Admin Tasks →
+  Turn on Marketing tools** on the kingdom page, which opens the **Team** page with the switch;
+- parks follow their kingdom (or principality): when it turns Marketing on, its parks have it
+  too, and a park can't turn it on by itself;
+- ORK admins turn on Amtgard-wide Marketing from the Admin panel (**Marketing (IMP)**).
+
+Once it's on, a **Marketing** button appears on the kingdom and park pages for everyone with a
+role there. It opens the Marketing home page, and for managers it carries a red number when
+something is waiting for them. Turning Marketing off hides the button and closes every tool for
+that kingdom and its parks; nothing in them is deleted.
+
+**Server admins:** before Marketing is turned on anywhere, read the deploy runbook,
+`docs/imp-deploy.md` in the ORK source code (it isn't shown in the app). It covers the
+migrations, the server settings the app image must be rebuilt for, file storage and backups,
+the two settings production needs, and the legal review that has to finish first.
+
+---
+
+## The tools
+
+The menu under the header lists the tools in this order. A tool appears only when your group has
+it and you can open at least one of its pages. On a phone the menu folds into one button.
+
+### Home
+
+The Marketing button lands here. It is a to-do list, not a dashboard: **This week** lists what
+the plan has due in the next seven days (with anything overdue first), each with one next step
+such as **Make the image** or **Post now**; until your group has the Planner it shows your next
+events as **Coming up** instead. Below that are quick actions (Make a post, Make a flyer, Upload
+photos, Plan something, Get our logo & colors, Press kit), **Needs you** for managers, and
+**Getting started** for a new group. The Help button on Home opens this guide.
+
+### Planner
+
+The Planner is your group's marketing calendar: social posts, campaigns, print runs, press
+outreach and event listings on one calendar, with suggested timelines for your ORK events. A
+post goes from an idea to an image made in Image Studio to a post-now kit that copies the
+caption and shares the image. Reminders appear inside the ORK only, and the ORK never posts for
+you or needs your account password. Open Help inside Planner for the full guide.
+
+### Photo Library
+
+The Photo Library is a shared stock of Amtgard photos your group can use in posts, flyers and
+press kits, every one released under the Amtgard Media Release. Members browse, upload, ask to
+share a photo up, and report a photo; managers approve shares and take photos down. Its full
+guide is the rest of this page: *Uploading*, *Sharing a photo up*, *Using a photo outside the
+ORK*, *Takedowns* and *Fixing a credit* below.
+
+### Image Studio
+
+Image Studio turns a library photo into a ready-to-post image: the right size for each platform,
+a layout, a look, your group's mark and the photographer's credit. It opens on your group's
+brand colors, font and logo. Opened from a Planner item, it can attach the finished image back to
+the plan; **Make a flyer from this** carries the same photo into Print Studio. Open Help inside
+Image Studio for the full guide.
+
+### Print Studio
+
+Print Studio makes flyers, posters, handbills and signs from a job, such as Recruit for my park
+or Event poster, filled from your ORK event or park days so the dates can't be wrong. It adds a
+QR code you can check before you print, and makes a print-ready PDF for a home printer or a
+print shop. Designs are saved for your group, so anyone on the team can reopen them. Open Help
+inside Print Studio for the full guide.
+
+### Press Kit
+
+The Press Kit holds what a reporter or a new player needs: About text, a media contact, news
+releases, fact sheets, press photos, logos and documents. Members draft and upload; managers
+publish to the public press page, which goes live only when its getting-started checklist is
+done. Press photos are links to the library, and need the uploader's separate **Press Use**
+permission before they show in public. Open Help inside Press Kit for the full guide.
+
+### Brand
+
+Brand is where your group sets its colors, logos and heraldry, fonts, hashtags, accounts and
+About text. Every other tool starts from it, and the **Brand** button in the header copies a
+color or downloads a logo from any page. Your group's own value always wins; nothing from your
+kingdom is ever forced on you. Managers edit it, and can turn on a public brand page. Open Help
+inside Brand for the full guide.
+
+### Team & approvals
+
+Managers only. **Approvals** lists everything waiting for a decision: share requests, photo
+reports and the other tools' sign-offs. **Team** is where you turn Marketing on and add or
+remove members. **Tags** (ORK admins) tidies the library's photo tags. The red number on the
+Marketing button and in the menu counts everything in Approvals and Needs you. *Who can use
+Marketing* above, and *Takedowns* below, cover how it works.
+
+---
+
+## Photo rules in every tool
+
+The library's rules follow a photo wherever it goes:
+
+- **Photos may never show anyone under 18.** No tool will place a photo that has been hidden or
+  removed.
+- A **credit-required** photo never leaves without its credit, `Photo: {credit}`: on the post,
+  on the flyer and its PDF, and beside a press download.
+- When a photo is hidden or taken down, every tool stops offering it. A saved flyer that used
+  it can't be printed until you pick another photo; a Planner image made from it can't be
+  posted, and if it was already posted the Planner asks you to remove that post; a press PDF
+  made from it is withheld, and deleted if the photo is removed. Brand logos aren't library
+  photos: each one is uploaded with the promise "This is not a photograph of people."
 
 ---
 
@@ -50,9 +184,9 @@ Every upload makes one choice:
 - **Credit required.** Every post shows the photographer's credit.
 - **Credit not required.** Posts may show the credit, but don't have to.
 
-The post studio enforces the choice. On a credit-required photo the credit line is always drawn
-on the image: you can restyle the post around it, but you can't turn it off. On a
-credit-not-required photo it's a switch. Either way the studio offers a caption line to copy,
+Every tool enforces the choice. In Image Studio, on a credit-required photo the credit line is
+always drawn on the image: you can restyle the post around it, but you can't turn it off. On a
+credit-not-required photo it's a switch. Either way Image Studio offers a caption line to copy,
 such as `Photo: @JennaPhotos`.
 
 The release version and the credit choice are **locked when you upload**. If you picked the
@@ -71,42 +205,9 @@ to these photos, and neither does anyone who simply comes across a copy of one.
 
 ---
 
-## Who can use the library
+## Photo Library: the details
 
-The library has three kinds of user at each kingdom, principality and park:
-
-| Role | Who | What they can do |
-|---|---|---|
-| **Manager** | Officers of that kingdom or park with create authority (the same authority that adds players); ORK admins everywhere | Everything members can do, plus: grant and remove access, work the share and takedown queues, edit and take down photos their group owns or has accepted |
-| **Member** | Players a manager has added on the **Access** page, such as your social media volunteer | Browse and search, upload, use the studio, ask to share their own photos up, edit their own photos' title, description and tags, report a photo |
-| Everyone else | | Nothing. The library is not public, and players without a role don't see the Marketing button |
-
-If you have a role at more than one place, the **Library for** menu in the header switches
-between them. The place you're working in decides which photos you see and which heraldry the
-studio puts on your posts.
-
-### Turning it on
-
-The photo library is **off** until someone turns it on:
-
-- a kingdom's or principality's managers turn it on for their kingdom from **Admin Tasks →
-  Marketing (IMP)** on the kingdom page, which opens the **Access** page with the switch;
-- parks follow their kingdom (or principality): when it turns the library on, its parks have it
-  too, and a park can't turn it on by itself;
-- ORK admins turn on the Amtgard-wide library from the Admin panel.
-
-Once it's on, a **Marketing** button appears on the kingdom and park pages for everyone with a
-role there. Turning it off hides the button and closes the library for that kingdom and its
-parks; nothing in it is deleted.
-
-**Server admins:** before the library is turned on anywhere, read the deploy runbook,
-`docs/imp-deploy.md` in the ORK source code (it isn't shown in the app). It covers the
-migration, the server settings the app image must be rebuilt for, photo storage and backups, and
-the legal review the Amtgard Media Release needs before anyone turns IMP on in production.
-
----
-
-## Uploading
+### Uploading
 
 Open **Upload** and fill in the form top to bottom. A line under the **Upload photo** button
 lists anything still missing. If you press it early, the ORK says what's left and takes you to
@@ -114,7 +215,7 @@ the first thing to fill in.
 
 1. **Photo.** JPEG, PNG or WebP. Photos must be **5 MB or smaller**; if yours is bigger, the
    ORK shrinks it in your browser before it uploads and tells you it did. Tap the subject of
-   the photo to set its focal point: the studio centers its crops there.
+   the photo to set its focal point: Image Studio and Print Studio center their crops there.
 2. **Details.** A short title, an optional description, and tags. Start typing a tag to pick
    one already in use; press **Enter** to add it, or to create a new one if nothing matches.
    A photo can have up to 20 tags.
@@ -125,6 +226,9 @@ the first thing to fill in.
 5. **Confirm.** Tick all four statements: you have the photographer's permission, everyone in the
    photo agreed, no one in it is under 18, and you grant the release with the credit choice
    above.
+6. **Press Use** (optional, if your group has the Press Kit). Tick it to also let news media use
+   the photo when they report on Amtgard. You can withdraw it later; it never changes the
+   release or the credit choice.
 
 The ORK removes the photo's hidden data (including GPS location) when it saves it. It keeps a
 record of who uploaded it, when, under which release version and with which credit choice.
@@ -133,7 +237,7 @@ again later.
 
 ---
 
-## Sharing a photo up
+### Sharing a photo up
 
 A photo belongs to the place it was uploaded to, and it **flows down** on its own: an Amtgard
 photo can be used by every kingdom and park, and a kingdom photo by that kingdom's parks.
@@ -145,9 +249,9 @@ Going **up** takes approval, one rung at a time:
 3. kingdom → Amtgard-wide
 
 The uploader, or a manager of the highest place the photo has reached, opens the photo and
-chooses **Request share up**. The request goes to the **Queues** page of the place it's entering,
-where that place's managers approve or reject it; ORK admins approve Amtgard-wide shares. A
-rejection carries a reason the uploader can see, and the photo can be put forward again later.
+chooses **Request share up**. The request goes to the **Approvals** page of the place it's
+entering, where that place's managers approve or reject it; ORK admins approve Amtgard-wide
+shares. A rejection carries a reason the uploader can see, and the photo can be put forward again later.
 
 While a request waits, the photo stays usable everywhere it has already reached. Once approved,
 every place below the new rung can use it too. The place that uploaded it keeps its edit and
@@ -155,9 +259,9 @@ takedown rights.
 
 ---
 
-## Using a photo outside the ORK
+### Using a photo outside the ORK
 
-Photos you download from the studio are yours to post on your group's official channels:
+Photos you download from Image Studio are yours to post on your group's official channels:
 Facebook, Instagram, Discord, your website, a flyer for your event. Keep within the release:
 
 - promote Amtgard and its events; don't sell the photo or hand it to an outside business;
@@ -193,16 +297,18 @@ Which button you see depends on your role.
   The first three **hide the photo everywhere immediately** until a manager reviews the report.
   The others leave it visible while the report waits.
 
-Reports go to the **Queues** page of the group that owns the photo and of any group it was
+Reports go to the **Approvals** page of the group that owns the photo and of any group it was
 shared up to; ORK admins can act on every queue. A report on a photo a park owns (and hasn't
 shared up) lands in **that park's** queue, not the kingdom's: kingdom officers review it by
-opening the park's library and its **Queues** page. The reviewer either **reinstates** the photo or
-**removes** it. A removed photo's files are deleted for good; the record of what happened is kept.
+opening the park's **Team & approvals → Approvals** page. The reviewer either **reinstates**
+the photo or **removes** it. A removed photo's files are deleted for good; the record of what
+happened is kept.
 You can follow your own reports under **My reports** in the library.
 
-Waiting requests show as a red number on the **Queues** tab and on the **Marketing** button of
-the kingdom or park page, so managers can see at a glance that something needs a decision.
-The number counts share requests and open reports together.
+Waiting requests show as a red number on **Team & approvals** in the Marketing menu and on the
+**Marketing** button of the kingdom or park page, so managers can see at a glance that something
+needs a decision. The number counts share requests and open reports together with anything the
+other tools are waiting on a manager for.
 
 Some extra care applies to the three reasons that hide a photo (consent, photographer, minor):
 
@@ -229,86 +335,11 @@ or not) can't be changed this way or any other way.
 
 ---
 
-## The post studio
-
-Open a photo and choose **Make a post**, or open **Studio** and pick a photo from the strip on
-the left (it has its own search). The preview is in the middle and the tools are in the
-sidebar on the right; on a phone they sit in a bar under the preview and open as a sheet.
-
-### Working on the preview
-
-- **Drag** the photo to move it; **scroll** or **pinch** to zoom.
-- **Tap the title** on the preview to type it, or **tap the shield** to move it to the other side.
-- With the preview selected, the **arrow keys** move the photo (hold **Shift** for bigger
-  steps), **+** and **−** zoom, and **Enter** edits the title.
-- **Undo** and **Redo** sit above the preview (or press **Ctrl/Cmd+Z** and **Shift+Ctrl/Cmd+Z**).
-  **Reset all** starts the post over.
-
-### The tools
-
-- **Size.** Sizes come in three groups: **Posts** (Instagram square, portrait and landscape,
-  Story / Reel, Facebook / X landscape, Pinterest), **Covers & banners** (Facebook page, event
-  and group covers, X header, LinkedIn, YouTube and Discord banners) and **Profile pictures**.
-  The studio keeps text clear of the parts each platform covers, such as a profile photo on a
-  cover or the buttons down the side of a Story. Under the preview, a strip shows **every size
-  in the group** at once; a warning mark means some text didn't fit at that size (point at it
-  to see what). Tap a size in the strip to switch to it.
-- **Layout.** How the words sit on the photo: a lower-third banner, a top banner, a side panel,
-  a crest title card, an event card (title, date, place), an award card (rank, name, award), a
-  corner tag, a split photo-and-color layout, a badge watermark, or no frame. The layout shows
-  only the text fields it uses, plus the band height for banner layouts and the credit control.
-- **Photo.** How the photo fills the size: **Fill** (crop to fit; drag to move), **Whole,
-  blurred edges** or **Whole, color edges** (shows the whole photo with the space around it
-  filled). Flip, rotate and reset the crop here; these apply to the current size only.
-- **Shield.** Your kingdom's or park's own heraldry. Choose its size, where it sits (on the
-  band, rising above it, or in the corner), a backing (none, ring, disc or plate) and a shadow.
-  **Show the group name** writes your group's name next to it; turn it off when the heraldry
-  already carries the name.
-- **Look.** Original, Sepia, Black & white, Tint or Duotone, with sliders for vignette, warmth,
-  saturation, brightness and contrast. A **scrim** darkens part of the photo so words on it stay
-  readable. **Reset the look** puts everything back.
-- **Font.** The typeface for the title and the words on the post.
-- **Banner color.** Solid, tone on tone, fade into the photo, or two colors with a direction.
-  Pick from the heraldic **tinctures**, from **your heraldry's own colors**, or any color you
-  like. **Back to navy** returns to the default.
-- **Border.** None, a thin line, a double line or a mat, in the banner color, white or black.
-- **Alt text.** A description of the post for people who use screen readers: what's in the
-  photo, then the words on it. Edit it if you like, then **Copy** it into the platform's alt
-  text (image description) field when you post.
-- **Make a post for…** lists your upcoming events; picking one puts the event's name, date and
-  place on the post.
-
-### The credit on a post
-
-- On a **credit-required** photo the credit is always on the image. The Layout tool shows it
-  with a lock.
-- On a **credit-not-required** photo, **Show the credit** in the Layout tool turns it on or off.
-- When space is tight, the studio keeps the credit readable and whole: it drops the group name
-  or moves the credit to the other side before it would shrink the credit too far.
-- **Profile pictures** are too small for anyone to read the credit, even though it's still on
-  the image. When the photo needs credit, put `Photo: …` in your bio or the post as well; the
-  studio reminds you.
-- The **Caption for your post** box under the preview has the credit line to paste with the
-  image. **Copy** puts it on your clipboard.
-
-### Getting the image out
-
-- **Download** saves the current size as a JPEG.
-- **Download all sizes** saves every size in the current group as one zip file.
-- On a phone or tablet that can share files, **Share** gets the image ready and then
-  **Share now** opens your device's share sheet, so you can post straight to Instagram or
-  Facebook. If you change the post in between, choose **Share** again.
-- After each one the studio shows a short confirmation with the caption to copy.
-
-Nothing you make in the studio is saved on the ORK. A refresh starts over.
-
----
-
 ## Questions
 
 | Question | Answer |
 |---|---|
-| I don't see the Marketing button. | The photo library isn't turned on for your kingdom, or you don't have a role there. Ask an officer of your park or kingdom to add you on the Access page. |
+| I don't see the Marketing button. | The Marketing tools aren't turned on for your kingdom, or you don't have a role there. Ask an officer of your park or kingdom to add you on the Team page. |
 | My upload says "Photos must be 5 MB or smaller." | The ORK couldn't shrink it enough in your browser. Export a smaller copy and try again. |
 | Can I change the credit on a photo? | A manager can fix the photographer's name with **Correct credit**. Whether credit is required is locked at upload; to change that, have it taken down and upload it again. |
 | Someone outside the ORK wants their photo removed. | A manager of a group the photo belongs to can take it down directly and record who asked. Anyone else can report it and choose the reason that fits; the photo is hidden at once for consent, photographer and minor reports. |
