@@ -109,7 +109,7 @@ final class ImpPrintFillTest extends TestCase
         $this->assertSame(['photo_hero', 'event_card', 'type_only', 'table_sign', 'site_sign'], ImpPrint::LAYOUTS);
         $this->assertSame(25, ImpPrint::EVENT_LIST_LIMIT);
         $this->assertSame(12, ImpPrint::PARKDAY_LIMIT);
-        $this->assertFalse(defined('ImpPrint::SUITE_MODULE'), 'Print Studio goes live in a later task');
+        $this->assertSame('print', ImpPrint::SUITE_MODULE);
     }
 
     // -----------------------------------------------------------------------
@@ -258,6 +258,25 @@ final class ImpPrintFillTest extends TestCase
             ['EventId', 'DetailId', 'Name', 'IsDraft', 'IsPast', 'Start', 'End', 'StartTime', 'EndTime', 'Place', 'Fee', 'Host', 'QrUrl', 'Heraldry', 'Next', 'Snapshot'],
             array_keys($e)
         );
+    }
+
+    public function testATransferredParksEventIsHostedByTheParksOwnKingdom(): void
+    {
+        // Recorded while Y belonged to K2; Y has since moved to K.
+        [$id] = $this->printEvent(['kingdom' => $this->K2, 'park' => $this->Y, 'start' => '+6 days']);
+        $e = $this->eventOk($this->memberY, $this->K, $this->Y, $id);
+        $yName = (string) $this->scalar('SELECT name FROM ' . DB_PREFIX . 'park WHERE park_id = ' . $this->Y);
+        $kName = (string) $this->scalar('SELECT name FROM ' . DB_PREFIX . 'kingdom WHERE kingdom_id = ' . $this->K);
+        $this->assertSame(['Park' => $yName, 'Kingdom' => $kName, 'Line' => 'Hosted by ' . $yName . ', ' . $kName], $e['Host']);
+    }
+
+    public function testAParkEventWhoseParkRowIsGoneFallsBackToTheEventsKingdom(): void
+    {
+        $gone = (int) $this->scalar('SELECT COALESCE(MAX(park_id), 0) + 1000 FROM ' . DB_PREFIX . 'park');
+        [$id] = $this->printEvent(['kingdom' => $this->K, 'park' => $gone, 'start' => '+6 days']);
+        $e = $this->eventOk($this->memberK, $this->K, 0, $id);
+        $kName = (string) $this->scalar('SELECT name FROM ' . DB_PREFIX . 'kingdom WHERE kingdom_id = ' . $this->K);
+        $this->assertSame(['Park' => '', 'Kingdom' => $kName, 'Line' => 'Hosted by ' . $kName], $e['Host']);
     }
 
     public function testKingdomEventHostLineAndPlaceWithoutAtPark(): void

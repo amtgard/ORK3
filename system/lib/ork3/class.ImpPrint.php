@@ -116,7 +116,9 @@ class ImpPrint
      * occurrence is $detailId when it belongs to the event, else the next
      * one from today, else the latest past one (DetailId 0 when the event
      * has none). Any published event fills; a draft needs a manager of the
-     * event's own scope (its park, else [kingdom, 0]).
+     * event's own scope (its park, else [kingdom, 0]). A park event's host
+     * kingdom is the park's own kingdom (a transferred park's events still
+     * carry the old e.kingdom_id); e.kingdom_id only when the park row is gone.
      */
     public function event(int $k, int $p, int $eventId, int $detailId = 0): array
     {
@@ -127,10 +129,11 @@ class ImpPrint
         $px = DB_PREFIX;
         $e = $eventId > 0 ? $this->row(
             "SELECT e.event_id, e.kingdom_id, e.park_id, e.name, e.status, e.has_heraldry,
-                    pk.name AS park_name, kd.name AS kingdom_name
+                    pk.name AS park_name, COALESCE(pk.kingdom_id, e.kingdom_id) AS host_kingdom_id, kd.name AS kingdom_name
                FROM {$px}event e
                LEFT JOIN {$px}park pk ON pk.park_id = e.park_id AND e.park_id > 0
-               LEFT JOIN {$px}kingdom kd ON kd.kingdom_id = e.kingdom_id AND e.kingdom_id > 0
+               LEFT JOIN {$px}kingdom kd ON kd.kingdom_id = COALESCE(pk.kingdom_id, e.kingdom_id)
+                                        AND COALESCE(pk.kingdom_id, e.kingdom_id) > 0
               WHERE e.event_id = :event_id",
             ['event_id' => $eventId]
         ) : null;
@@ -139,12 +142,8 @@ class ImpPrint
         }
         $isDraft = (string) $e['status'] === 'draft';
         if ($isDraft) {
-            $ek = (int) $e['kingdom_id'];
             $ep = (int) $e['park_id'];
-            if ($ep > 0) {
-                $own = $this->row("SELECT kingdom_id FROM {$px}park WHERE park_id = :p", ['p' => $ep]);
-                $ek = $own === null ? $ek : (int) $own['kingdom_id'];
-            }
+            $ek = (int) $e['host_kingdom_id'];
             if (!Ork3::$Lib->impaccess->isManager($this->actor, $ek, $ep)) {
                 return $this->denied(self::E_DRAFT);
             }

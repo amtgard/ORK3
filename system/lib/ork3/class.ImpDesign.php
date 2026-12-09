@@ -53,6 +53,9 @@ class ImpDesign
     /** Snapshot keys compared on reopen, in the order changes are listed. */
     private const SNAPSHOT_KEYS = ['name', 'start', 'end', 'startTime', 'endTime', 'place', 'fee'];
 
+    /** The doc clamps each stored snapshot value to this (imp-print-core.js normSnapshot); reopen compares both sides at it. */
+    private const SNAPSHOT_MAX = 200;
+
     public function __construct()
     {
         global $DB;
@@ -370,7 +373,11 @@ class ImpDesign
     // Rename, delete, duplicate
     // -----------------------------------------------------------------------
 
-    /** Rename: the creator or a manager of the design's own scope. Payload Name. */
+    /**
+     * Rename: the creator or a manager of the design's own scope. Payload
+     * Name. Bumps rev, so an editor still open on the old rev gets the
+     * conflict sentence on its next save instead of saving the old name back.
+     */
     public function rename(int $designId, string $name): array
     {
         $r = $this->activeDesign($designId);
@@ -386,7 +393,7 @@ class ImpDesign
             return $this->fail(self::E_NAME);
         }
         if (!$this->exec(
-            'UPDATE ' . DB_PREFIX . 'imp_design SET name = :name, updated_by = :actor, updated_at = NOW() WHERE imp_design_id = :id',
+            'UPDATE ' . DB_PREFIX . 'imp_design SET name = :name, rev = rev + 1, updated_by = :actor, updated_at = NOW() WHERE imp_design_id = :id',
             ['name' => $clean, 'actor' => $this->actor, 'id' => $designId]
         )) {
             return $this->fail(self::E_SAVE);
@@ -883,9 +890,10 @@ class ImpDesign
         return [$event, false, $changes];
     }
 
+    /** A snapshot value as compared: clamped to SNAPSHOT_MAX like the stored doc's copy, then trimmed. */
     private static function snapText($v): string
     {
-        return is_scalar($v) ? trim((string) $v) : '';
+        return is_scalar($v) ? trim(mb_substr((string) $v, 0, self::SNAPSHOT_MAX)) : '';
     }
 
     /** Run $fn on another lib object acting as this one's actor; restore its actor after. */

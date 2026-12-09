@@ -90,7 +90,10 @@ final class ImpPrintSuiteTest extends TestCase
         $this->assertTrue(ImpSuite::shipped('print'));
         $this->assertSame('ImpPrint/index/p1&event=5', ImpSuite::route('print', 'p1', ['event' => 5]));
         $this->assertSame('print', ImpPrint::SUITE_MODULE);
-        $this->assertSame(['make' => ['label' => 'Make', 'icon' => 'fa-print', 'route' => 'ImpPrint/index']], ImpPrint::SUITE_PAGES);
+        $this->assertSame([
+            'make' => ['label' => 'Make', 'icon' => 'fa-print', 'route' => 'ImpPrint/index'],
+            'designs' => ['label' => 'Designs', 'icon' => 'fa-folder-open', 'route' => 'ImpPrint/designs'],
+        ], ImpPrint::SUITE_PAGES);
         $this->assertSame('Make', ImpSuite::module('print')['pages']['make']['label']);
     }
 
