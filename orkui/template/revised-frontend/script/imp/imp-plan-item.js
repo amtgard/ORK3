@@ -17,7 +17,8 @@
  *      usableImages(assets) -> count of images neither blocked nor gone
  *      canPostNow(item) -> a social item with a usable image or "Image ready elsewhere", any status
  *      kitFirst(item, openKit) -> a social item that is Ready or Scheduled, or &kit=1
- *      replaceUrl(studioUrl, assetId) -> the studio link with &replace={id} ('' without a link)
+ *      replaceUrl(studioUrl, assetId, sizeKey) -> the studio link with &size={the asset's size}&replace={id}
+ *          ('' without a link; without a size key the link's own &size= stays)
  *      fileUrl(uir, assetId, 'thumb'|'full', dl) -> 'ImpPlan/file/{id}.{variant}[&dl=1]'
  *      fileName(title, sizeKey, mime) -> 'spring-war-ig_portrait.jpg'
  *      shareState(row, nav) -> 'preparing' | 'share' | 'download'
@@ -29,7 +30,8 @@
  *    Second wave (Task 85; planner-design §8.3, spec PL-S2, -S3, -S10, -S11, -S14):
  *      captionPlan(shared, chosenIds, overrides, channels) -> {shared: [platforms on the shared caption],
  *          own: [{channelId, name, platform, text}]}: a chosen channel with its own (non-blank) words counts on its own
- *      channelCaptions(chosenIds, overrides) -> {channelId: text} for itemsave's ChannelCaptions ('' = shared)
+ *      channelCaptions(chosenIds, overrides, shared) -> {channelId: text} for itemsave's ChannelCaptions
+ *          ('' = shared; a box holding the shared caption's own words also sends '', so it never freezes a copy)
  *      voiceStrip(brand) -> {words, notes, dos, donts, any} from brand.voice (empty lists without a brand)
  *      tagOffer(brand, text) -> {tags, line}: the brand's required hashtags the text lacks (offered, never forced)
  *      appendLine(text, line) -> the text with the line on a line of its own
@@ -156,13 +158,20 @@
         return item.Status === 'ready' || item.Status === 'scheduled' || !!openKit;
     }
 
-    /** The studio link with the asset to replace; UIR ends in "?Route=", so it joins with "&". */
-    function replaceUrl(studioUrl, assetId) {
+    /**
+     * The studio link with the asset to replace, opened on that asset's size
+     * (the item's link carries its first size); UIR ends in "?Route=", so it
+     * joins with "&".
+     */
+    function replaceUrl(studioUrl, assetId, sizeKey) {
         var base = str(studioUrl);
         if (!base) return '';
         base = base.replace(/&replace=[^&]*/g, '');
         var id = Math.trunc(num(assetId));
-        return id > 0 ? base + '&replace=' + id : base;
+        if (id <= 0) return base;
+        var size = str(sizeKey);
+        if (size) base = base.replace(/&size=[^&]*/g, '') + '&size=' + encodeURIComponent(size);
+        return base + '&replace=' + id;
     }
 
     function fileUrl(uir, assetId, variant, dl) {
@@ -251,13 +260,15 @@
         return out;
     }
 
-    function channelCaptions(chosenIds, overrides) {
+    function sameWords(a, b) { return str(a).replace(/\r\n?/g, '\n').trim() === str(b).replace(/\r\n?/g, '\n').trim(); }
+
+    function channelCaptions(chosenIds, overrides, shared) {
         var ov = isObj(overrides) ? overrides : {}, out = {};
         (chosenIds || []).forEach(function (raw) {
             var id = num(raw);
             if (id <= 0) return;
             var text = str(ov[id]);
-            out[id] = text.trim() === '' ? '' : text;
+            out[id] = text.trim() === '' || sameWords(text, shared) ? '' : text;
         });
         return out;
     }
@@ -724,7 +735,7 @@
         if (field('ImageElsewhere')) s.ImageElsewhere = !!val('ImageElsewhere');
         if (field('FollowupDate')) s.FollowupDate = String(val('FollowupDate') || '');
         // Customize for {channel} (PL-S10): one entry per chosen channel, '' = the shared caption.
-        if (rootEl.querySelector('[data-override]')) s.ChannelCaptions = Core.channelCaptions(s.ChannelIds, overrides());
+        if (rootEl.querySelector('[data-override]')) s.ChannelCaptions = Core.channelCaptions(s.ChannelIds, overrides(), s.Caption);
         return s;
     }
 
@@ -840,6 +851,7 @@
     // channel with its own words counts in its own Customize box (PL-S10).
     function counters() {
         if (!captionEl || !countersEl) return;
+        overridePlaceholders();
         var text = String(captionEl.value || '');
         var chosen = chosenChannels();
         var plan = Core.captionPlan(text, chosen, overrides(), allChannels);
@@ -868,18 +880,28 @@
         });
     }
     function overrideBody(id) { return $('impl-ov-body-' + id); }
+    // An empty Customize box shows the shared words as its placeholder: it
+    // reads as "this is what goes out", while nothing is copied, so the box
+    // never freezes a copy of the shared caption (PL-S10).
+    function overridePlaceholders() {
+        var shared = captionEl ? String(captionEl.value || '') : '';
+        qa('[data-override]', rootEl).forEach(function (t) {
+            t.placeholder = shared.trim() !== '' ? shared : 'Leave empty to use the shared caption';
+        });
+    }
+    /** The tab opens the box, or closes it again; closing keeps whatever is typed in it. */
     function openOverride(id) {
         var body = overrideBody(id), text = rootEl.querySelector('[data-override="' + id + '"]');
         var tab = rootEl.querySelector('[data-act="override-open"][data-channel-id="' + id + '"]');
         if (!body || !text) return;
-        if (body.hidden) {
-            body.hidden = false;
-            // Start from the shared words, so customizing is an edit rather than a rewrite.
-            if (String(text.value || '').trim() === '' && captionEl) text.value = captionEl.value;
-            if (tab) tab.setAttribute('aria-expanded', 'true');
-            counters();
-            refreshDirty();
+        if (!body.hidden) {
+            body.hidden = true;
+            if (tab) { tab.setAttribute('aria-expanded', 'false'); tab.focus(); }
+            return;
         }
+        body.hidden = false;
+        overridePlaceholders();
+        if (tab) tab.setAttribute('aria-expanded', 'true');
         text.focus();
     }
     function clearOverride(id) {
@@ -1212,7 +1234,8 @@
     }
     if (saveBtn) saveBtn.addEventListener('click', function () { save(false); });
     doc.addEventListener('keydown', function (e) {
-        if ((e.ctrlKey || e.metaKey) && !e.altKey && String(e.key).toLowerCase() === 's' && canEdit && saveBtn && !saveBtn.disabled) {
+        if ((e.ctrlKey || e.metaKey) && !e.altKey && String(e.key).toLowerCase() === 's' && canEdit && saveBtn && !saveBtn.disabled
+            && !saveBtn.hidden && (!item || !item.Locked || unlocked)) {
             e.preventDefault();
             save(false);
         }
@@ -1272,6 +1295,42 @@
         counters();   // the hashtag offers wait while the caption is locked
         var first = field('Title');
         if (first) first.focus();
+    }
+
+    /**
+     * The item became Posted or Done while open (the kit, the status control,
+     * a teammate): lock its fields as the page does on load, behind the same
+     * notice and Edit anyway (handled by unlock() through data-act).
+     */
+    function lock() {
+        qa('[data-lockable]', rootEl).forEach(function (f) { f.disabled = true; });
+        syncAnyTime();
+        qa('[data-date-field]', rootEl).forEach(function (f) {
+            if (f._flatpickr && f._flatpickr.altInput) f._flatpickr.altInput.disabled = true;
+        });
+        if (saveBtn) saveBtn.hidden = true;
+        closeInsert();
+        var notice = rootEl.querySelector('.impl-item-locked');
+        var title = field('Title');
+        if (!notice && title && title.parentNode) {
+            var s = Plan.STATUS[String(item.Status)];
+            notice = el('div', 'imp-msg imp-msg-info impl-item-locked');
+            notice.appendChild(icon('fas fa-lock'));
+            notice.appendChild(el('span', '', 'This item is ' + (s ? s.label : String(item.Status)) + ', so its fields are locked against accidental edits.'));
+            var go = el('button', 'imp-btn imp-btn-link', 'Edit anyway');
+            go.type = 'button';
+            go.setAttribute('data-act', 'unlock');
+            notice.appendChild(go);
+            // Where the page puts it: just above the title (its label sits before the input).
+            var label = $('imp-plan-title-label');
+            title.parentNode.insertBefore(notice, label && label.parentNode === title.parentNode ? label : title);
+        }
+        if (notice) {
+            notice.hidden = false;
+            var link = notice.querySelector('[data-act="unlock"]');
+            if (link) link.hidden = false;
+        }
+        counters();   // the hashtag offers wait while the caption is locked
     }
 
     var confirmRow = $('imp-plan-confirm-delete');
@@ -1371,6 +1430,7 @@
                 counters();
             }
             paintStatus(String(item.Status));
+            if (item.Locked && !unlocked) lock();
             postNowState();
             historyStale = true;
             if (kitBuilt) renderKit();
@@ -1854,7 +1914,7 @@
     if (kitEl && !kitEl.hidden) renderKit();
     if (P.openKit && kitEl) openKit(true);
     qa('[data-replace-asset]', rootEl).forEach(function (a) {
-        var u = Core.replaceUrl(P.studioUrl, a.getAttribute('data-replace-asset'));
+        var u = Core.replaceUrl(P.studioUrl, a.getAttribute('data-replace-asset'), a.getAttribute('data-replace-size'));
         if (u) a.href = u;
     });
 })(typeof window !== 'undefined' ? window : this);

@@ -137,7 +137,18 @@ $piKitFirst = !$piNew && $piType === 'social' && (in_array($piStatus, ['ready', 
 $piShowKit = !$piNew && !$piRead && $piType === 'social';
 
 $piFile = static fn (int $id, string $variant, bool $dl = false): string => UIR . 'ImpPlan/file/' . $id . '.' . $variant . ($dl ? '&dl=1' : '');
-$piReplace = static fn (int $id): string => $piStudio === '' ? '' : (string) preg_replace('/&replace=[^&]*/', '', $piStudio) . '&replace=' . $id;
+/**
+ * The studio link that replaces asset row $a, opened on that asset's size (the
+ * item's link carries its first size). Without a size key the link's own &size= stays.
+ */
+$piReplace = static function (array $a) use ($piStudio): string {
+    if ($piStudio === '') {
+        return '';
+    }
+    $size = (string) ($a['SizeKey'] ?? '');
+    $base = (string) preg_replace($size !== '' ? '/&(?:replace|size)=[^&]*/' : '/&replace=[^&]*/', '', $piStudio);
+    return $base . ($size !== '' ? '&size=' . rawurlencode($size) : '') . '&replace=' . (int) ($a['AssetId'] ?? 0);
+};
 $piSizeLabel = static function (array $a) use ($piSizes): string {
     $key = (string) ($a['SizeKey'] ?? '');
     $name = $piSizes[$key] ?? ($key !== '' ? ucfirst(str_replace('_', ' ', $key)) : 'Image');
@@ -378,7 +389,7 @@ $piSelect = static function (string $key, string $label, string $value, array $o
                                     <p><i class="fas fa-ban" aria-hidden="true"></i><span>The photo in this image was taken down. Make a new image.</span></p>
                                     <div class="impl-item-actions">
                                         <?php if ($piStudio !== '') : ?>
-                                            <a class="imp-btn imp-btn-primary" href="<?= $piH($piReplace($aid)) ?>" data-replace-asset="<?= $aid ?>" data-imp-guard>Make a new image</a>
+                                            <a class="imp-btn imp-btn-primary" href="<?= $piH($piReplace($a)) ?>" data-replace-asset="<?= $aid ?>" data-replace-size="<?= $piH($a['SizeKey'] ?? '') ?>" data-imp-guard>Make a new image</a>
                                         <?php endif; ?>
                                         <button type="button" class="imp-btn imp-btn-danger-quiet" data-act="asset-remove" data-asset="<?= $aid ?>">Remove</button>
                                     </div>
@@ -402,7 +413,7 @@ $piSelect = static function (string $key, string $label, string $value, array $o
                                     <div class="impl-item-actions">
                                         <a class="imp-btn imp-btn-secondary" href="<?= $piH($piFile($aid, 'full', true)) ?>" download><i class="fas fa-download" aria-hidden="true"></i><span>Download</span></a>
                                         <?php if ($piStudio !== '') : ?>
-                                            <a class="imp-btn imp-btn-secondary" href="<?= $piH($piReplace($aid)) ?>" data-replace-asset="<?= $aid ?>" data-imp-guard><i class="fas fa-arrows-rotate" aria-hidden="true"></i><span>Replace</span></a>
+                                            <a class="imp-btn imp-btn-secondary" href="<?= $piH($piReplace($a)) ?>" data-replace-asset="<?= $aid ?>" data-replace-size="<?= $piH($a['SizeKey'] ?? '') ?>" data-imp-guard><i class="fas fa-arrows-rotate" aria-hidden="true"></i><span>Replace</span></a>
                                         <?php endif; ?>
                                         <button type="button" class="imp-btn imp-btn-danger-quiet" data-act="asset-remove" data-asset="<?= $aid ?>"><i class="fas fa-trash-can" aria-hidden="true"></i><span>Remove</span></button>
                                     </div>

@@ -105,6 +105,14 @@ test('replaceUrl appends the asset id with &, never ?', () => {
   assert.equal(I.replaceUrl('/i.php?Route=Imp/studio/p1&plan=5', 9), '/i.php?Route=Imp/studio/p1&plan=5&replace=9');
 });
 
+test('replaceUrl opens the studio on the replaced asset\'s own size, not the item\'s first size', () => {
+  assert.equal(I.replaceUrl('/i.php?Route=Imp/studio/p1&plan=5&size=ig_square', 9, 'story'), '/i.php?Route=Imp/studio/p1&plan=5&size=story&replace=9');
+  assert.equal(I.replaceUrl('/i.php?Route=Imp/studio/p1&plan=5&size=ig_square&replace=3&event=4', 9, 'landscape'), '/i.php?Route=Imp/studio/p1&plan=5&event=4&size=landscape&replace=9');
+  assert.equal(I.replaceUrl('/i.php?Route=Imp/studio/p1&plan=5', 9, 'ig_portrait'), '/i.php?Route=Imp/studio/p1&plan=5&size=ig_portrait&replace=9');
+  assert.equal(I.replaceUrl('/i.php?Route=Imp/studio/p1&plan=5&size=ig_square', 9, null), '/i.php?Route=Imp/studio/p1&plan=5&size=ig_square&replace=9');
+  assert.equal(I.replaceUrl('/i.php?Route=Imp/studio/p1&plan=5&size=ig_square', 0, 'story'), '/i.php?Route=Imp/studio/p1&plan=5&size=ig_square');
+});
+
 test('replaceUrl replaces an earlier replace and gives nothing without a studio link or an asset', () => {
   assert.equal(I.replaceUrl('/i.php?Route=Imp/studio/p1&plan=5&replace=3&size=story', 9), '/i.php?Route=Imp/studio/p1&plan=5&size=story&replace=9');
   assert.equal(I.replaceUrl('', 9), '');
@@ -203,6 +211,12 @@ test('captionPlan: a channel with its own caption counts on its own; the rest co
   assert.deepEqual(plan.own, [{ channelId: 7, name: 'Park Instagram', platform: 'instagram', text: 'Just for Insta' }]);
   const none = I.captionPlan('x', [], {}, all);
   assert.deepEqual(none, { shared: [], own: [] });
+});
+
+test('channelCaptions sends blank for a box holding the shared caption, so it never freezes a copy', () => {
+  assert.deepEqual(I.channelCaptions([7, 8], { 7: 'Come to park day', 8: 'Own words' }, 'Come to park day'), { 7: '', 8: 'Own words' });
+  assert.deepEqual(I.channelCaptions([7], { 7: 'Line one\r\nLine two  ' }, 'Line one\nLine two'), { 7: '' });
+  assert.deepEqual(I.channelCaptions([7], { 7: 'Own' }, ''), { 7: 'Own' });
 });
 
 test('channelCaptions sends one entry per chosen channel, blank when it uses the shared caption', () => {
