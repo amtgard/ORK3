@@ -365,4 +365,174 @@ final class ImpPlanItemTplTest extends TestCase
         $this->assertStringContainsString('style/imp-plan.css', $html);
         $this->assertStringContainsString('style/imp-plan-item.css', $html);
     }
+
+    // -----------------------------------------------------------------------
+    // Second wave (Task 85): per-channel captions, brand words, an image made
+    // elsewhere, repeats, private items, history and asks to share
+    // -----------------------------------------------------------------------
+
+    /** The HTML of the element with id $id up to the end of the document (enough to search inside). */
+    private function from(string $html, string $id): string
+    {
+        $at = strpos($html, 'id="' . $id . '"');
+        $this->assertNotFalse($at, "#{$id} is rendered");
+        return substr($html, (int) $at);
+    }
+
+    /** The inside of the first element with id $id, to its matching close tag (for div / section / details). */
+    private function inside(string $html, string $id): string
+    {
+        $this->assertSame(1, preg_match('#<([a-z]+)[^>]*\bid="' . preg_quote($id, '#') . '"[^>]*>#', $html, $m, PREG_OFFSET_CAPTURE), "#{$id} is rendered");
+        $tag = $m[1][0];
+        $pos = $m[0][1] + strlen($m[0][0]);
+        $depth = 1;
+        while ($depth > 0 && preg_match('#<(/?)' . $tag . '\b[^>]*>#', $html, $t, PREG_OFFSET_CAPTURE, $pos)) {
+            $depth += $t[1][0] === '/' ? -1 : 1;
+            $pos = $t[0][1] + strlen($t[0][0]);
+        }
+        return substr($html, $m[0][1], $pos - $m[0][1]);
+    }
+
+    /** An ask to share offered down from the kingdom, as a park member opens it. */
+    private function suggestionData(array $over = []): array
+    {
+        $ask = $this->item($over + ['ItemId' => 520, 'Token' => 'k7', 'ScopeName' => 'Kingdom of the Wetlands', 'KingdomId' => 7, 'ParkId' => 0,
+            'Notes' => '', 'AskShare' => true, 'AskShareNote' => 'Please share this before Spring War.', 'Assets' => [$this->asset(61)]]);
+        return $this->itemData('member', $ask, ['ItemAccess' => 'suggestion', 'CanDelete' => false, 'StudioUrl' => '', 'PrintUrl' => '', 'PressUrl' => '']);
+    }
+
+    public function testAttachElsewhereShowsBothTicksAndTheRule(): void
+    {
+        $html = $this->impRender('ImpPlan_item.tpl', $this->itemData('member', $this->item()));
+        $this->assertStringContainsString('Attach an image made elsewhere', $html);
+        $form = $this->inside($html, 'imp-plan-elsewhere');
+        $this->assertStringContainsString(' hidden', $this->openTag($html, 'imp-plan-elsewhere'));
+        foreach (['No one in this image is under 18', 'Everyone recognizable agreed to be shown', 'Photos may never show anyone under 18.'] as $s) {
+            $this->assertStringContainsString($s, $form);
+        }
+        $this->assertMatchesRegularExpression('#<input[^>]*type="file"[^>]*accept="image/jpeg,image/png,image/webp"#', $form);
+        $this->assertSame(2, preg_match_all('#<input[^>]*type="checkbox"[^>]*data-attest=#', $form));
+        $this->assertStringNotContainsString(' checked', $form, 'both ticks start unticked');
+        $this->assertStringContainsString('<option value="ig_portrait" selected', $form, 'the size of the first channel is offered first');
+    }
+
+    public function testAttachElsewhereIsNotOfferedOnANewLockedOrReadItem(): void
+    {
+        $new = $this->impRender('ImpPlan_item.tpl', $this->itemData('member', null));
+        $this->assertStringNotContainsString('id="imp-plan-elsewhere"', $new);
+        $locked = $this->impRender('ImpPlan_item.tpl', $this->itemData('member', $this->item(['Status' => 'posted', 'Locked' => true])));
+        $this->assertStringNotContainsString('id="imp-plan-elsewhere"', $locked);
+        $read = $this->impRender('ImpPlan_item.tpl', $this->itemData('member', $this->item(), ['ItemAccess' => 'read']));
+        $this->assertStringNotContainsString('id="imp-plan-elsewhere"', $read);
+    }
+
+    public function testSuggestionAccessOffersAdoptAndDismissOnly(): void
+    {
+        $html = $this->impRender('ImpPlan_item.tpl', $this->suggestionData());
+        $card = $this->from($html, 'imp-plan-item');
+        $this->assertStringContainsString('data-act="adopt"', $card);
+        $this->assertStringContainsString('Add to our plan', $card);
+        $this->assertStringContainsString('data-act="dismiss"', $card);
+        $this->assertStringContainsString('Dismiss', $card);
+        $this->assertStringContainsString(' hidden', $this->openTag($html, 'imp-plan-confirm-dismiss'));
+        $this->assertStringContainsString('Kingdom of the Wetlands asks you to share this', $card);
+        $this->assertStringContainsString('Please share this before Spring War.', $card);
+        foreach (['data-act="save"', 'id="imp-plan-status-control"', 'id="imp-plan-postnow"', 'id="imp-plan-kit"', 'data-act="delete"',
+            '<textarea', 'id="imp-plan-history"', 'id="imp-plan-repeat"', 'id="imp-plan-elsewhere"', '>Replace<'] as $absent) {
+            $this->assertStringNotContainsString($absent, $card, $absent);
+        }
+        $this->assertSame('suggestion', $this->config($html)['planner']['access']);
+
+        $read = $this->impRender('ImpPlan_item.tpl', $this->itemData('member', $this->item(['Token' => 'k7', 'KingdomId' => 7, 'ParkId' => 0]), ['ItemAccess' => 'read']));
+        $this->assertStringNotContainsString('data-act="adopt"', $read);
+        $this->assertStringNotContainsString('data-act="dismiss"', $read);
+    }
+
+    public function testEachChosenChannelCanHaveItsOwnCaptionWithItsOwnCounter(): void
+    {
+        $item = $this->item(['Channels' => [
+            $this->itemChannel(7, 'Park Instagram', 'instagram', 'pending', ['CaptionOverride' => 'Link in bio!']),
+        ]]);
+        $html = $this->impRender('ImpPlan_item.tpl', $this->itemData('member', $item));
+        $this->assertStringContainsString('Customize for Park Instagram', $html);
+        $this->assertStringContainsString('Customize for Park Discord', $html);
+        $this->assertMatchesRegularExpression('#<textarea[^>]*data-override="7"[^>]*>Link in bio!</textarea>#', $html);
+        $this->assertStringContainsString('data-override-counter="7"', $html);
+        $this->assertStringContainsString('data-override-counter="8"', $html);
+        // A chosen channel's block shows (open, since it has its own words); an unchosen one waits hidden.
+        $this->assertStringNotContainsString(' hidden', $this->openTag($html, 'impl-ov-7'));
+        $this->assertStringNotContainsString(' hidden', $this->openTag($html, 'impl-ov-body-7'));
+        $this->assertStringContainsString(' hidden', $this->openTag($html, 'impl-ov-8'));
+        $this->assertStringContainsString(' hidden', $this->openTag($html, 'impl-ov-body-8'));
+        $this->assertStringContainsString('Use the shared caption', $html);
+    }
+
+    public function testBrandWordsHaveTheirHostsAndTheConfigStillCarriesNoBrand(): void
+    {
+        $html = $this->impRender('ImpPlan_item.tpl', $this->itemData('member', $this->item()));
+        $this->assertStringContainsString(' hidden', $this->openTag($html, 'imp-plan-voice'));
+        $this->assertStringContainsString('How we sound', $this->inside($html, 'imp-plan-voice'));
+        $this->assertStringContainsString(' hidden', $this->openTag($html, 'imp-plan-tagoffer'));
+        $this->assertArrayNotHasKey('brand', $this->config($html)['planner']);
+        $this->assertLessThan(strpos($html, 'imp-plan-item.js'), strpos($html, 'imp-plan-core.js'));
+    }
+
+    public function testRepeatIsOfferedOnASavedItemWithDefaultsFromItsDate(): void
+    {
+        $html = $this->impRender('ImpPlan_item.tpl', $this->itemData('member', $this->item()));
+        $box = $this->inside($html, 'imp-plan-repeat');
+        $this->assertStringContainsString('Repeat…', $box);
+        $this->assertStringContainsString(' hidden', $this->openTag($html, 'imp-plan-repeat-form'));
+        // 2026-12-12 is the 2nd Saturday of its month.
+        $this->assertMatchesRegularExpression('#<select[^>]*id="imp-plan-repeat-weekday".*?<option value="6" selected>Saturday</option>#s', $box);
+        $this->assertMatchesRegularExpression('#<select[^>]*id="imp-plan-repeat-week".*?<option value="2" selected>2nd</option>#s', $box);
+        foreach (['value="weekly"', 'value="every_n_weeks"', 'value="monthly_weekday"'] as $rule) {
+            $this->assertStringContainsString($rule, $box);
+        }
+        $this->assertStringNotContainsString('value="monthly_day"', $box, 'monthly_day is for park days only');
+        $this->assertStringContainsString('Start repeating', $box);
+
+        $new = $this->impRender('ImpPlan_item.tpl', $this->itemData('member', null));
+        $this->assertStringNotContainsString('id="imp-plan-repeat-form"', $new);
+
+        $series = $this->impRender('ImpPlan_item.tpl', $this->itemData('member', $this->item(['SeriesId' => 14])));
+        $sbox = $this->inside($series, 'imp-plan-repeat');
+        $this->assertStringContainsString('This item repeats', $sbox);
+        $this->assertStringContainsString('data-act="repeat-stop"', $sbox);
+        $this->assertStringContainsString('data-series="14"', $sbox);
+        $this->assertStringNotContainsString('id="imp-plan-repeat-form"', $sbox);
+    }
+
+    public function testPrivateIsASwitch(): void
+    {
+        $html = $this->impRender('ImpPlan_item.tpl', $this->itemData('member', $this->item(['Private' => true])));
+        $this->assertMatchesRegularExpression('#<input[^>]*type="checkbox"[^>]*role="switch"[^>]*data-field="Private"[^>]*\bchecked\b#', $html);
+        $this->assertStringContainsString('Private', $html);
+    }
+
+    public function testHistoryIsOfferedOnASavedItemThisViewerEdits(): void
+    {
+        $html = $this->impRender('ImpPlan_item.tpl', $this->itemData('member', $this->item()));
+        $hist = $this->inside($html, 'imp-plan-history');
+        $this->assertStringContainsString('History', $hist);
+        $this->assertStringContainsString('id="imp-plan-history-list"', $hist);
+
+        $new = $this->impRender('ImpPlan_item.tpl', $this->itemData('member', null));
+        $this->assertStringNotContainsString('id="imp-plan-history"', $new);
+        $read = $this->impRender('ImpPlan_item.tpl', $this->itemData('member', $this->item(), ['ItemAccess' => 'read']));
+        $this->assertStringNotContainsString('id="imp-plan-history"', $read);
+    }
+
+    public function testSecondWaveFieldsAreScriptSafe(): void
+    {
+        $item = $this->item(['Channels' => [$this->itemChannel(7, 'Park Instagram', 'instagram', 'pending', ['CaptionOverride' => self::EVIL])]]);
+        $html = $this->impRender('ImpPlan_item.tpl', $this->itemData('member', $item));
+        $this->assertStringNotContainsString('</script><b>X', $html);
+        $c = $this->config($html)['planner'];
+        $this->assertStringStartsWith('</script><b>X', $c['item']['Channels'][0]['CaptionOverride']);
+
+        $ask = $this->impRender('ImpPlan_item.tpl', $this->suggestionData(['AskShareNote' => self::EVIL]));
+        $this->assertStringNotContainsString('</script><b>X', $ask);
+        $this->assertStringStartsWith('</script><b>X', $this->config($ask)['planner']['item']['AskShareNote']);
+    }
 }

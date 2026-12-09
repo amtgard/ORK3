@@ -186,3 +186,194 @@ test('counterPlatforms: the distinct platforms of the chosen channels, in the or
   assert.deepEqual(I.counterPlatforms([], all), []);
   assert.deepEqual(I.counterPlatforms([99], all), []);
 });
+
+// ===========================================================================
+// Second wave (Task 85): per-channel captions, brand words, an image made
+// elsewhere, repeats and history
+// ===========================================================================
+
+// ---------------------------------------------------------------------------
+// Per-channel captions (PL-S10)
+// ---------------------------------------------------------------------------
+
+test('captionPlan: a channel with its own caption counts on its own; the rest count on the shared caption', () => {
+  const all = chans.concat([{ ChannelId: 10, Name: 'Second Insta', Platform: 'instagram' }]);
+  const plan = I.captionPlan('Shared words', [7, 8, 10], { 7: 'Just for Insta', 8: '   ' }, all);
+  assert.deepEqual(plan.shared, ['discord', 'instagram']);   // 8 is blank, so shared; 10 too
+  assert.deepEqual(plan.own, [{ channelId: 7, name: 'Park Instagram', platform: 'instagram', text: 'Just for Insta' }]);
+  const none = I.captionPlan('x', [], {}, all);
+  assert.deepEqual(none, { shared: [], own: [] });
+});
+
+test('channelCaptions sends one entry per chosen channel, blank when it uses the shared caption', () => {
+  assert.deepEqual(I.channelCaptions([7, 8], { 7: 'Own', 8: '  ', 9: 'not chosen' }), { 7: 'Own', 8: '' });
+  assert.deepEqual(I.channelCaptions([], { 7: 'x' }), {});
+  assert.deepEqual(I.channelCaptions([7], null), { 7: '' });
+});
+
+// ---------------------------------------------------------------------------
+// Brand words: "How we sound" and required hashtags (offered, never forced)
+// ---------------------------------------------------------------------------
+
+const brand = {
+  words: {
+    hashtags: [
+      { tag: 'Amtgard', required: true, from: 'a' },
+      { tag: 'MarshPark', required: true, from: 'p12' },
+      { tag: 'Foam', required: false, from: 'p12' }
+    ]
+  },
+  voice: {
+    words: [{ text: 'friendly', from: 'p12' }, { text: 'welcoming', from: 'k7' }],
+    notes: [{ text: 'Talk like a neighbour, not a herald.', internal: false, from: 'p12' }],
+    rules: [
+      { kind: 'do', text: 'Say when and where', internal: false, from: 'p12' },
+      { kind: 'dont', text: 'Use in-jokes', internal: true, from: 'k7' }
+    ]
+  }
+};
+
+test('voiceStrip reads the brand voice into words, notes, dos and donts', () => {
+  const v = I.voiceStrip(brand);
+  assert.deepEqual(v.words, ['friendly', 'welcoming']);
+  assert.deepEqual(v.notes, ['Talk like a neighbour, not a herald.']);
+  assert.deepEqual(v.dos, ['Say when and where']);
+  assert.deepEqual(v.donts, ['Use in-jokes']);
+  assert.equal(v.any, true);
+});
+
+test('voiceStrip: a missing or partial brand gives empty lists', () => {
+  for (const b of [null, undefined, {}, { voice: null }, { voice: { words: 'x' } }]) {
+    const v = I.voiceStrip(b);
+    assert.deepEqual([v.words, v.notes, v.dos, v.donts, v.any], [[], [], [], [], false]);
+  }
+});
+
+test('tagOffer offers the required hashtags the text lacks, and never the optional ones', () => {
+  assert.deepEqual(I.tagOffer(brand, 'Come fight! #amtgard'), { tags: ['MarshPark'], line: '#MarshPark' });
+  assert.deepEqual(I.tagOffer(brand, 'Hi'), { tags: ['Amtgard', 'MarshPark'], line: '#Amtgard #MarshPark' });
+  assert.deepEqual(I.tagOffer(brand, '#Amtgard #MarshPark'), { tags: [], line: '' });
+  assert.deepEqual(I.tagOffer(null, 'Hi'), { tags: [], line: '' });
+  assert.deepEqual(I.tagOffer({ words: { hashtags: [{ tag: 'Foam', required: false }] } }, ''), { tags: [], line: '' });
+});
+
+test('appendLine puts the offer on its own line and leaves an empty caption as just the line', () => {
+  assert.equal(I.appendLine('Come fight', '#Amtgard'), 'Come fight\n#Amtgard');
+  assert.equal(I.appendLine('Come fight\n', '#Amtgard'), 'Come fight\n#Amtgard');
+  assert.equal(I.appendLine('', '#Amtgard'), '#Amtgard');
+  assert.equal(I.appendLine('Same', ''), 'Same');
+});
+
+// ---------------------------------------------------------------------------
+// Attach an image made elsewhere (PL-S11)
+// ---------------------------------------------------------------------------
+
+test('elsewhereMissing lists what is still needed: the file and both ticks', () => {
+  assert.deepEqual(I.elsewhereMissing({ file: false, noMinors: false, consent: false }), [
+    { key: 'file', text: 'Choose the image file.' },
+    { key: 'noMinors', text: 'Tick “No one in this image is under 18”.' },
+    { key: 'consent', text: 'Tick “Everyone recognizable agreed to be shown”.' }
+  ]);
+  assert.deepEqual(I.elsewhereMissing({ file: true, noMinors: true, consent: false }).map(m => m.key), ['consent']);
+  assert.deepEqual(I.elsewhereMissing({ file: true, noMinors: true, consent: true }), []);
+});
+
+test('elsewhereFields is the attach form: origin upload, kind image, no library photos and both ticks', () => {
+  assert.deepEqual(I.elsewhereFields(501, { sizeKey: 'ig_square', altText: ' Banner at the park ', noMinors: true, consent: true }), {
+    item_id: '501', kind: 'image', origin: 'upload', size_key: 'ig_square', alt_text: 'Banner at the park',
+    photo_ids: '[]', attest_no_minors: '1', attest_consent: '1'
+  });
+  const off = I.elsewhereFields(501, { sizeKey: 'bogus', altText: '', noMinors: false, consent: true });
+  assert.equal(off.attest_no_minors, '0');
+  assert.equal(off.size_key, '');
+});
+
+// ---------------------------------------------------------------------------
+// Repeat… (PL-S3); the rule keys are ImpPlanSeries::occurrences'
+// ---------------------------------------------------------------------------
+
+test('ruleText reads like a person wrote it', () => {
+  assert.equal(I.ruleText({ Rule: 'monthly_weekday', WeekOfMonth: 2, Weekday: 6 }), 'Every 2nd Saturday');
+  assert.equal(I.ruleText({ Rule: 'every_n_weeks', IntervalWeeks: 3, Weekday: 4 }), 'Every 3 weeks on Thursday');
+});
+
+test('ruleText covers every rule, the last week of the month and a bad rule', () => {
+  assert.equal(I.ruleText({ Rule: 'weekly', Weekday: 2 }), 'Every Tuesday');
+  assert.equal(I.ruleText({ Rule: 'every_n_weeks', IntervalWeeks: 1, Weekday: 4 }), 'Every Thursday');
+  assert.equal(I.ruleText({ Rule: 'every_n_weeks', IntervalWeeks: 2, Weekday: 7 }), 'Every 2 weeks on Sunday');
+  assert.equal(I.ruleText({ Rule: 'monthly_weekday', WeekOfMonth: 1, Weekday: 1 }), 'Every 1st Monday');
+  assert.equal(I.ruleText({ Rule: 'monthly_weekday', WeekOfMonth: 3, Weekday: 3 }), 'Every 3rd Wednesday');
+  assert.equal(I.ruleText({ Rule: 'monthly_weekday', WeekOfMonth: 5, Weekday: 6 }), 'Every last Saturday');
+  assert.equal(I.ruleText({ Rule: 'monthly_day', MonthDay: 1 }), 'Every month on the 1st');
+  assert.equal(I.ruleText({ Rule: 'monthly_day', MonthDay: 22 }), 'Every month on the 22nd');
+  assert.equal(I.ruleText({ Rule: 'monthly_day', MonthDay: 13 }), 'Every month on the 13th');
+  assert.equal(I.ruleText({ Rule: 'weekly', Weekday: 6, Until: '2027-03-13' }), 'Every Saturday until Sat, Mar 13');
+  assert.equal(I.ruleText({ Rule: 'weekly', Weekday: 9 }), '');
+  assert.equal(I.ruleText({ Rule: 'hourly' }), '');
+  assert.equal(I.ruleText(null), '');
+});
+
+test('repeatDefaults: the weekday and week of the month of the item date', () => {
+  assert.deepEqual(I.repeatDefaults('2026-12-12'), { Weekday: 6, WeekOfMonth: 2 });   // a Saturday
+  assert.deepEqual(I.repeatDefaults('2026-12-31'), { Weekday: 4, WeekOfMonth: 5 });
+  assert.deepEqual(I.repeatDefaults('nope'), { Weekday: 0, WeekOfMonth: 0 });
+});
+
+test('repeatPreview: the next dates after the item, as people read them', () => {
+  assert.deepEqual(I.repeatPreview({ Rule: 'weekly', Weekday: 6 }, '2026-12-12', 3), ['Sat, Dec 19', 'Sat, Dec 26', 'Sat, Jan 2']);
+  assert.deepEqual(I.repeatPreview({ Rule: 'every_n_weeks', IntervalWeeks: 2, Weekday: 6 }, '2026-12-12', 2), ['Sat, Dec 26', 'Sat, Jan 9']);
+  assert.deepEqual(I.repeatPreview({ Rule: 'monthly_weekday', WeekOfMonth: 2, Weekday: 6 }, '2026-12-12', 2), ['Sat, Jan 9', 'Sat, Feb 13']);
+  assert.deepEqual(I.repeatPreview({ Rule: 'weekly', Weekday: 6, Until: '2026-12-20' }, '2026-12-12', 3), ['Sat, Dec 19']);
+  assert.deepEqual(I.repeatPreview({ Rule: 'weekly', Weekday: 6 }, 'bad', 3), []);
+});
+
+test('repeatRule builds the seriescreate rule from the form, with Until only when set', () => {
+  assert.deepEqual(I.repeatRule({ rule: 'weekly', weekday: '6', interval: '3', week: '2', until: '' }), { Rule: 'weekly', Weekday: 6 });
+  assert.deepEqual(I.repeatRule({ rule: 'every_n_weeks', weekday: '4', interval: '3', week: '2', until: '2027-03-01' }),
+    { Rule: 'every_n_weeks', Weekday: 4, IntervalWeeks: 3, Until: '2027-03-01' });
+  assert.deepEqual(I.repeatRule({ rule: 'monthly_weekday', weekday: '6', interval: '3', week: '5', until: '' }),
+    { Rule: 'monthly_weekday', Weekday: 6, WeekOfMonth: 5 });
+});
+
+// ---------------------------------------------------------------------------
+// History (PL-S14)
+// ---------------------------------------------------------------------------
+
+const people = [{ MundaneId: 41, Persona: 'Lady Fen' }, { MundaneId: 42, Persona: 'Sir Reed' }];
+
+test('historyText says what happened in plain words', () => {
+  const t = (Action, Detail) => I.historyText({ Action, Detail: Detail || {} }, people);
+  assert.equal(t('create'), 'Created this item');
+  assert.equal(t('create', { duplicate_of: 9 }), 'Made this item as a copy');
+  assert.equal(t('update', { fields: ['Caption'] }), 'Changed the caption');
+  assert.equal(t('update', { fields: ['Caption', 'Channels', 'Private'] }), 'Changed the caption, the channels and who can see it');
+  assert.equal(t('status', { from: 'draft', to: 'ready', via: 'item' }), 'Moved it from Draft to Ready');
+  assert.equal(t('status', { from: 'ready', to: 'posted', via: 'kit' }), 'Moved it from Ready to Posted, from the post-now kit');
+  assert.equal(t('channel_posted', { channel: 'Park Instagram' }), 'Marked it posted on Park Instagram');
+  assert.equal(t('channel_skipped', { channel: 'Park Discord' }), 'Skipped Park Discord');
+  assert.equal(t('channel_reset', { channel: 'Park Discord' }), 'Opened Park Discord again');
+  assert.equal(t('assign', { from: 0, to: 42 }), 'Put Sir Reed on it');
+  assert.equal(t('assign', { from: 42, to: 0 }), 'Took Sir Reed off it');
+  assert.equal(t('assign', { from: 0, to: 77 }), 'Changed who is on it');
+  assert.equal(t('move', { from: '2026-12-12 19:00', to: '2026-12-13' }), 'Moved it from Sat, Dec 12 · 7:00 PM to Sun, Dec 13');
+  assert.equal(t('attach', { kind: 'image', size_key: 'ig_portrait' }), 'Attached an image (Portrait)');
+  assert.equal(t('attach', { kind: 'image', size_key: 'story', replaced: 5 }), 'Replaced an image (Story)');
+  assert.equal(t('attach', { kind: 'pdf', size_key: '' }), 'Attached a PDF');
+  assert.equal(t('attach', { kind: 'design' }), 'Linked a design');
+  assert.equal(t('asset_remove'), 'Removed an attachment');
+  assert.equal(t('takedown_reset', { from: 'ready', to: 'draft' }), 'Back to Draft: a photo in its image was taken down');
+  assert.equal(t('ok'), 'Gave it the OK');
+  assert.equal(t('sent_back', { note: 'Fix the date' }), 'Sent it back: “Fix the date”');
+  assert.equal(t('shift', { days: 3 }), 'Shifted it 3 days later with its event');
+  assert.equal(t('shift', { days: -1 }), 'Shifted it 1 day earlier with its event');
+  assert.equal(t('adopt'), 'Added it from an ask to share');
+  assert.equal(t('series_create', { rule: 'weekly' }), 'Made it repeat');
+  assert.equal(t('series_stop'), 'Stopped the repeat');
+  assert.equal(t('something_new'), 'Something new');
+});
+
+test('historyWhen shows a UTC log time in the given zone', () => {
+  assert.equal(I.historyWhen('2026-12-02 18:05:00', 'UTC'), 'Wed, Dec 2 · 6:05 PM');
+  assert.equal(I.historyWhen('2026-12-02 18:05:00', 'America/Chicago'), 'Wed, Dec 2 · 12:05 PM');
+  assert.equal(I.historyWhen('garbage', 'UTC'), '');
+});
