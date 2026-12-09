@@ -307,9 +307,15 @@ final class ImpPlanSeriesTest extends TestCase
         $this->assertSame(['2027-02-06', '2027-02-13', '2027-02-20', '2027-02-27'], $byDay[$weekly]);
         $this->assertSame(['2027-02-04', '2027-02-18'], $byDay[$everyX]);
         $this->assertSame(['2027-02-14'], $byDay[$wom]);
-        $this->assertSame(['2027-02-26'], $byDay[$last]);
-        $this->assertSame(['2027-02-28'], $byDay[$monthly]);
-        $this->assertCount(5, $byDay, 'Only this park');
+        $this->assertArrayNotHasKey($last, $byDay, 'February 2027 has no fifth Friday');
+        $this->assertArrayNotHasKey($monthly, $byDay, 'February 2027 has no 31st');
+        $this->assertCount(3, $byDay, 'Only this park');
+        $jan = [];
+        foreach ($this->seriesAs($this->outsider)->parkDayDates($this->Y, '2027-01-01', '2027-01-31') as $g) {
+            $jan[$g['ParkdayId']][] = $g['Date'];
+        }
+        $this->assertSame(['2027-01-29'], $jan[$last]);
+        $this->assertSame(['2027-01-31'], $jan[$monthly]);
 
         $dates = array_column($got, 'Date');
         $sorted = $dates;

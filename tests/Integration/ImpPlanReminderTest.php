@@ -173,7 +173,7 @@ final class ImpPlanReminderTest extends TestCase
         $this->assertSame('bundle', $out[0]['Kind']);
         $this->assertSame(0, $out[0]['ItemId']);
         $this->assertSame(20261207, $out[0]['Ref']);
-        $this->assertSame('You have 4 items due today in PLREM Y', $out[0]['Message']);
+        $this->assertSame('You have 4 items due tomorrow in PLREM Y', $out[0]['Message']);
         $this->assertSame(ImpSuite::publicUrl('ImpPlan/index/p' . $this->Y . '&view=list&mine=1'), $out[0]['Link']);
         $this->assertCount(4, $out[0]['Covers']);
         $this->assertSame([], ImpPlanReminder::plan($this->itemsDue(['2026-11-20 19:00:00']), $this->memberY, '2026-12-07 12:00:00'));   // past the 14-day cap
@@ -252,7 +252,7 @@ final class ImpPlanReminderTest extends TestCase
         $this->assertSame(0, $r->sweepFor($this->memberY, '2026-12-07 12:00:00')['Sent']);
         $rows = $this->notifications($this->memberY);
         $this->assertCount(1, $rows);
-        $this->assertStringStartsWith('You have 4 items due today in ', $rows[0]['message']);
+        $this->assertStringStartsWith('You have 4 items due tomorrow in ', $rows[0]['message']);
         $this->assertStringContainsString('PLREM Y', $rows[0]['message']);
         $this->assertSame(ImpSuite::publicUrl('ImpPlan/index/p' . $this->Y . '&view=list&mine=1'), $rows[0]['link']);
         foreach ($ids as $id) {
