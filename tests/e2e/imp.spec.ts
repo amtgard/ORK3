@@ -209,9 +209,9 @@ test.afterAll(async () => {
 test('while IMP is off: the kingdom officer is offered the switch, no Marketing buttons', async () => {
   test.skip(run.wasEnabled, `kingdom ${K} already has IMP on; the off-state checks need it off`);
   await kingdom.page.goto(`./index.php?Route=Kingdom/profile/${K}`);
-  await expect(kingdom.page.locator(`.kn-hero-actions a[href*="Imp/index/k${K}"]`)).toHaveCount(0);
+  await expect(kingdom.page.locator('.kn-hero-actions a[href*="Route=Imp"]')).toHaveCount(0);
   await expect(kingdom.page.locator(`#kn-tab-admin a[href*="Imp/access/k${K}"]`)).toHaveCount(1);
-  await expect(kingdom.page.locator('#kn-tab-admin h5', { hasText: 'Marketing (IMP)' })).toHaveCount(1);
+  await expect(kingdom.page.locator('#kn-tab-admin h5', { hasText: /^\s*Marketing\s*$/ })).toHaveCount(1);
 
   // A park officer can't turn it on, so the park page offers nothing.
   await officer.page.goto(`./index.php?Route=Park/profile/${P}`);
@@ -224,13 +224,15 @@ test('the kingdom officer turns IMP on from the access page', async () => {
   expect(r).toEqual({ status: 0, enabled: true });
 
   await kingdom.page.goto(`./index.php?Route=Kingdom/profile/${K}`);
-  const btn = kingdom.page.locator(`.kn-hero-actions a[href*="Imp/index/k${K}"]`);
+  // The Marketing buttons go to the home page (spec §9, an intended change).
+  const btn = kingdom.page.locator(`.kn-hero-actions a[href*="Imp/home/k${K}"]`);
   await expect(btn).toContainText('Marketing');
   await expect(kingdom.page.locator(`#kn-tab-admin a[href*="Imp/access/k${K}"]`)).toHaveCount(0);
 
   await officer.page.goto(`./index.php?Route=Park/profile/${P}`);
-  await officer.page.locator(`.pk-hero-actions a[href*="Imp/index/p${P}"]`).click();
-  await expect(officer.page).toHaveURL(new RegExp(`Route=Imp/index/p${P}`));
+  await officer.page.locator(`.pk-hero-actions a[href*="Imp/home/p${P}"]`).click();
+  await expect(officer.page).toHaveURL(new RegExp(`Route=Imp/home/p${P}`));
+  await officer.page.goto(`./index.php?Route=Imp/index/p${P}`);
   await expect(officer.page.locator('.imp-rule')).toContainText('Photos may never show anyone under 18.');
   // The Marketing shell: the two-level nav (no old tab strip) and the "Working for" switcher.
   await expect(officer.page.locator('#imp-suite-nav')).toHaveCount(1);
@@ -248,9 +250,9 @@ test('a plain player sees no Marketing button', async ({ browser }) => {
   try {
     await player!.page.goto(`./index.php?Route=Park/profile/${P}`);
     await expect(player!.page.locator('.pk-hero-actions')).toHaveCount(1);
-    await expect(player!.page.locator('a[href*="Route=Imp/index"]')).toHaveCount(0);
+    await expect(player!.page.locator('a[href*="Route=Imp"]')).toHaveCount(0);
     await player!.page.goto(`./index.php?Route=Kingdom/profile/${K}`);
-    await expect(player!.page.locator('a[href*="Route=Imp/index"]')).toHaveCount(0);
+    await expect(player!.page.locator('a[href*="Route=Imp"]')).toHaveCount(0);
     await player!.page.goto(`./index.php?Route=Imp/index/p${P}`);
     await expect(player!.page.getByRole('alert')).toContainText('You do not have access');
   } finally {
@@ -312,7 +314,7 @@ test('the kingdom officer approves the share from the Queues page', async () => 
   const row = page.locator('#imp-shares tr', { hasText: TITLE });
   await expect(row).toHaveCount(1);
   await row.locator('[data-act="approve"]').click();
-  await expect(page.locator('#imp-q-status')).toContainText('approved');
+  await expect(page.locator('#imp-shares-msg')).toContainText('is approved');
   expect(sql(`SELECT status FROM ork_imp_share WHERE imp_photo_id = ${run.photoId}`)).toBe('approved');
 });
 
