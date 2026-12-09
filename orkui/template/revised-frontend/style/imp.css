@@ -20,6 +20,12 @@
     --imp-accent-text  : #2c5282;   /* active tab, links that act like tabs */
     --imp-tile-bg      : var(--ork-bg-inset);
     --imp-mark         : #fff;      /* focal crosshair */
+    /* The one density scale (design spec 1.1). Write control heights with these
+       tokens and they flip to 44px on touch with no second rule. */
+    --imp-ctl          : 32px;      /* buttons, inputs, selects, tool rows, toggles */
+    --imp-ctl-sm       : 28px;      /* row actions, pills, segments, sub-nav pills */
+    --imp-rail         : 320px;     /* the one rail width */
+    --imp-sticky-top   : 56px;      /* 48px fixed site bar + 8px */
     margin-bottom: 40px;
     color: var(--ork-text);
 }
@@ -32,6 +38,12 @@ html[data-theme="dark"] .imp-root {
     --imp-focus        : #63b3ed;
     --imp-accent-text  : #90cdf4;
     --imp-tile-bg      : #1e2433;
+}
+
+/* Touch: phones and any coarse pointer. A 44px floor is written only inside
+   this query (or through these two tokens, which flip here). */
+@media (max-width: 600px), (pointer: coarse) {
+    .imp-root { --imp-ctl: 44px; --imp-ctl-sm: 44px; }
 }
 
 /* orkui.css justifies every <p> and boxes every heading: undo both here. */
@@ -76,9 +88,12 @@ html[data-theme="dark"] .imp-root h3 {
 .imp-scope-select {
     appearance: none;
     -webkit-appearance: none;
-    min-height: 32px;
-    max-width: 100%;
-    padding: 4px 30px 4px 10px;
+    box-sizing: border-box;
+    min-height: 0;
+    height: 30px;
+    max-width: 320px;
+    padding: 0 28px 0 10px;
+    text-overflow: ellipsis;
     border: 1px solid rgba(255, 255, 255, 0.3);
     border-radius: 6px;
     background-color: rgba(255, 255, 255, 0.12);
@@ -106,18 +121,103 @@ html[data-theme="dark"] #theme_container .imp-scope-select {
     color: #fff;
 }
 
-.imp-header-btn { min-height: 36px; }
-.imp-header-btn[aria-expanded="true"] {
-    background: rgba(255, 255, 255, 0.24);
-    border-color: rgba(255, 255, 255, 0.5);
+.imp-header-btn { min-height: var(--imp-ctl); }
+.imp-header-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* The header band: one line, 52px (601px and up). The band is dark in both
+   themes, so every colour below has a twin with the same values. */
+.imp-root .imp-header { min-height: 52px; padding: 8px 16px; box-sizing: border-box; }
+.imp-header .rp-header-left {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    min-width: 0;
+}
+.imp-header .rp-header-title { font-size: 18px; }
+.imp-header .rp-header-icon { font-size: 16px; }
+.imp-header .imp-scope {
+    padding-left: 16px;
+    border-left: 1px solid rgba(255, 255, 255, 0.2);
+    flex-wrap: nowrap;
+}
+
+/* Header controls are one ghost family: Help, Brand and any secondary action. */
+.imp-header .rp-header-actions { align-items: center; }
+.imp-header .rp-header-actions .imp-btn,
+.imp-header .imp-header-btn {
+    box-sizing: border-box;
+    min-height: var(--imp-ctl);
+    padding: 4px 12px;
+}
+.imp-header .rp-header-actions .imp-btn-secondary,
+.imp-header .imp-header-btn,
+html #theme_container .imp-header .rp-header-actions a.imp-btn-secondary,
+html[data-theme] #theme_container .imp-header .rp-header-actions a.imp-btn-secondary {
+    background: rgba(255, 255, 255, 0.1);
+    color: rgba(255, 255, 255, 0.9);
+    border-color: rgba(255, 255, 255, 0.25);
+}
+.imp-header .rp-header-actions .imp-btn-secondary:hover:not(:disabled),
+.imp-header .rp-header-actions .imp-btn-secondary[aria-expanded="true"],
+.imp-header .imp-header-btn:hover,
+.imp-header .imp-header-btn[aria-expanded="true"],
+html #theme_container .imp-header .rp-header-actions a.imp-btn-secondary:hover,
+html[data-theme] #theme_container .imp-header .rp-header-actions a.imp-btn-secondary:hover {
+    background: rgba(255, 255, 255, 0.2);
+    border-color: rgba(255, 255, 255, 0.45);
     color: #fff;
 }
-.imp-header-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.imp-header .imp-bq-dot { border-color: rgba(255, 255, 255, 0.6); }
+html[data-theme="dark"] #theme_container .imp-header .rp-header-actions .imp-btn-secondary,
+html[data-theme="dark"] #theme_container .imp-header .imp-header-btn,
+html[data-theme="dark"] #theme_container .imp-header .rp-header-actions a.imp-btn-secondary {
+    background: rgba(255, 255, 255, 0.1);
+    color: rgba(255, 255, 255, 0.9);
+    border-color: rgba(255, 255, 255, 0.25);
+}
+html[data-theme="dark"] #theme_container .imp-header .rp-header-actions .imp-btn-secondary:hover:not(:disabled),
+html[data-theme="dark"] #theme_container .imp-header .rp-header-actions .imp-btn-secondary[aria-expanded="true"],
+html[data-theme="dark"] #theme_container .imp-header .imp-header-btn:hover,
+html[data-theme="dark"] #theme_container .imp-header .imp-header-btn[aria-expanded="true"],
+html[data-theme="dark"] #theme_container .imp-header .rp-header-actions a.imp-btn-secondary:hover {
+    background: rgba(255, 255, 255, 0.2);
+    border-color: rgba(255, 255, 255, 0.45);
+    color: #fff;
+}
+html[data-theme="dark"] .imp-header .imp-bq-dot { border-color: rgba(255, 255, 255, 0.6); }
+
+/* A page's one header action is white on the indigo band. */
+.imp-header .rp-header-actions .imp-btn-primary,
+html #theme_container .imp-header .rp-header-actions a.imp-btn-primary,
+html[data-theme] #theme_container .imp-header .rp-header-actions a.imp-btn-primary,
+html[data-theme="dark"] #theme_container .imp-header .rp-header-actions .imp-btn-primary {
+    background: #fff;
+    color: var(--rp-accent-dark);
+    border-color: #fff;
+}
+.imp-header .rp-header-actions .imp-btn-primary:hover:not(:disabled),
+html #theme_container .imp-header .rp-header-actions a.imp-btn-primary:hover,
+html[data-theme] #theme_container .imp-header .rp-header-actions a.imp-btn-primary:hover,
+html[data-theme="dark"] #theme_container .imp-header .rp-header-actions .imp-btn-primary:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.88);
+    color: var(--rp-accent-dark);
+    border-color: #fff;
+}
 
 /* ── Header: eyebrow ("Marketing · {scope}") ─────────────── */
 
+/* Kept in the DOM for screen readers and the test pin: the switcher beside the
+   title already names the scope, so it is visually hidden. */
 .imp-root .imp-eyebrow {
-    margin: 0;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
     font-size: 12px;
     font-weight: 600;
     letter-spacing: 0.04em;
@@ -180,8 +280,8 @@ html[data-theme="dark"] .imp-suite-toggle:focus-visible { outline-color: var(--i
     display: inline-flex;
     align-items: center;
     gap: 7px;
-    padding: 0 14px;
-    min-height: 44px;
+    padding: 0 12px;
+    min-height: 36px;
     font-size: 13px;
     font-weight: 600;
     text-decoration: none;
@@ -191,6 +291,11 @@ html[data-theme="dark"] .imp-suite-toggle:focus-visible { outline-color: var(--i
     box-sizing: border-box;
 }
 .imp-suite-link i { font-size: 12px; opacity: 0.8; }
+/* Eight tabs stay on one row between 601px and 1099px. */
+@media (min-width: 601px) and (max-width: 1099px) {
+    .imp-suite-link i { display: none; }
+    .imp-suite-link { padding: 0 10px; }
+}
 .imp-suite-link:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: -2px; }
 html[data-theme="dark"] .imp-suite-link:focus-visible { outline-color: var(--imp-focus); }
 #theme_container .imp-suite-link:hover { background: var(--ork-surface-hover); text-decoration: none; }
@@ -208,7 +313,7 @@ html[data-theme] #theme_container a.imp-suite-link[aria-current="page"] { color:
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
-    padding: 8px 10px;
+    padding: 6px 10px;
     background: var(--ork-card-bg);
     border: 1px solid var(--rp-border);
     border-top: 0;
@@ -220,8 +325,8 @@ html[data-theme="dark"] .imp-subnav { background: var(--ork-card-bg); border-col
     align-items: center;
     justify-content: center;
     gap: 6px;
-    min-height: 44px;   /* touch target at every width (tablets too) */
-    padding: 0 14px;
+    min-height: var(--imp-ctl-sm);   /* 28px; 44px on touch through the token */
+    padding: 0 12px;
     border: 1px solid var(--ork-input-border);
     border-radius: 999px;
     font-size: 13px;
@@ -244,9 +349,14 @@ html #theme_container a.imp-sub-link:hover,
 html[data-theme] #theme_container a.imp-sub-link:hover { color: var(--ork-text); background: var(--ork-bg-secondary); }
 html #theme_container a.imp-sub-link[aria-current="page"],
 html[data-theme] #theme_container a.imp-sub-link[aria-current="page"] {
-    color: var(--imp-btn-text);
-    background: var(--imp-btn-bg);
-    border-color: var(--imp-btn-bg);
+    color: var(--ork-badge-blue-text);
+    background: var(--ork-badge-blue-bg);
+    border-color: var(--imp-accent-text);
+}
+html[data-theme="dark"] #theme_container a.imp-sub-link[aria-current="page"] {
+    color: var(--ork-badge-blue-text);
+    background: var(--ork-badge-blue-bg);
+    border-color: var(--imp-accent-text);
 }
 
 /* Requests waiting: the Team item, the Approvals page and the switcher. */
@@ -295,7 +405,7 @@ html[data-theme="dark"] #imp-context.imp-context-chip {
 .imp-chip-back {
     display: inline-flex;
     align-items: center;
-    min-height: 44px;
+    min-height: 0;
     font-weight: 600;
     white-space: nowrap;
 }
@@ -304,13 +414,21 @@ html[data-theme="dark"] .imp-chip-back:focus-visible { outline-color: var(--imp-
 html #theme_container a.imp-chip-back,
 html[data-theme] #theme_container a.imp-chip-back { color: var(--imp-accent-text); text-decoration: underline; }
 
-/* The last strip of the header block (nav, sub-nav, chip or the rule) rounds
-   off the band and spaces it from the page. */
-.imp-root > .imp-suite-nav:not(:has(~ .imp-subnav, ~ #imp-context, ~ .imp-rule)),
-.imp-root > .imp-subnav:not(:has(~ #imp-context, ~ .imp-rule)),
-.imp-root > #imp-context:not(:has(~ .imp-rule)) {
+/* The last strip of the header block rounds off the band and spaces it from
+   the page: #imp-context if present, else .imp-subbar, else the suite nav.
+   (DOM order under .imp-root: header, suite nav, .imp-subbar, #imp-context.) */
+.imp-root > .imp-suite-nav:not(:has(~ .imp-subbar, ~ #imp-context)),
+.imp-root > .imp-subbar:not(:has(~ #imp-context)),
+.imp-root > #imp-context {
     border-radius: 0 0 8px 8px;
     margin-bottom: 16px;
+}
+
+/* Touch: the tabs and the chip's back link reach 44px (the sub-nav pills flip
+   through --imp-ctl-sm). */
+@media (max-width: 600px), (pointer: coarse) {
+    .imp-suite-link,
+    .imp-chip-back { min-height: 44px; }
 }
 
 /* ── Leave bar: "Leave {module}? Your unsaved {thing} will be lost." ── */
@@ -346,7 +464,7 @@ html[data-theme="dark"] .imp-leave {
 }
 html[data-theme="dark"] .imp-root .imp-leave p { color: var(--ork-text); }
 .imp-leave-actions { display: flex; gap: 8px; }
-.imp-leave .imp-btn { min-height: 44px; }
+.imp-leave .imp-btn { min-height: var(--imp-ctl); }
 
 /* A queue row a link asked to focus (Approvals ?share= / ?report=). */
 .imp-row-focus > td { background: var(--ork-badge-blue-bg); }
@@ -356,7 +474,7 @@ html[data-theme="dark"] .imp-row-focus { outline-color: var(--imp-focus); }
 
 /* Help sheet foot: the release link and the overview button share a row. */
 .imp-help-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; }
-.imp-help-foot .imp-btn-link { min-height: 44px; font-size: 13px; }
+.imp-help-foot .imp-btn-link { min-height: var(--imp-ctl); font-size: 13px; }
 
 /* Button links: beat the theme's link tints in both themes. */
 html #theme_container a.imp-btn-primary,
@@ -365,15 +483,55 @@ html[data-theme] #theme_container a.imp-btn-primary:hover { color: var(--imp-btn
 html #theme_container a.imp-btn-secondary,
 html[data-theme] #theme_container a.imp-btn-secondary { color: var(--ork-text-secondary); text-decoration: none; }
 
-/* The no-minors line: the shell's context strip, closing off the header block. */
+/* The no-minors line: the shell's context strip, here a compact standing
+   reminder (about 29px), not a per-page alert. */
 .imp-rule {
-    border-radius: 0 0 8px 8px;
-    margin-bottom: 16px;
     align-items: center;
-    font-size: 13px;
+    padding: 5px 14px;
+    font-size: 12px;
     color: var(--ork-text);
 }
 .imp-rule .rp-context-icon { color: var(--ork-badge-orange-text); margin-top: 0; }
+
+/* The sub-bar holds the sub-nav and the rule (whichever exist, in that order).
+   Below 900px the rule is its own compact line under the pills; from 900px it
+   sits at the right end of the pills' row as plain text with its icon. */
+.imp-subbar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    background: var(--ork-card-bg);
+    border: 1px solid var(--rp-border);
+    border-top: 0;
+}
+html[data-theme="dark"] .imp-subbar { background: var(--ork-card-bg); border-color: var(--rp-border); }
+.imp-subbar > .imp-subnav {
+    flex: 0 1 auto;
+    min-width: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+}
+html[data-theme="dark"] .imp-subbar > .imp-subnav { background: transparent; }
+.imp-subbar > .imp-rule {
+    flex: 1 1 100%;
+    border: 0;
+    border-radius: 0;
+    background: transparent;   /* the sub-bar paints the strip colour (and its rounded foot) */
+}
+.imp-subbar > .imp-subnav + .imp-rule { border-top: 1px solid var(--rp-border); }
+html[data-theme="dark"] .imp-subbar > .imp-rule { background: transparent; border-color: var(--rp-border); color: var(--ork-text); }
+@media (min-width: 900px) {
+    .imp-subbar > .imp-subnav + .imp-rule {
+        flex: 0 1 auto;
+        margin: 0 0 0 auto;
+        padding: 0 14px;
+        border: 0;
+        background: transparent;
+    }
+    html[data-theme="dark"] .imp-subbar > .imp-subnav + .imp-rule { background: transparent; border-color: transparent; }
+}
+@media print { .imp-subbar { display: none; } }
 
 /* ── Buttons ──────────────────────────────────────────────── */
 
@@ -381,9 +539,10 @@ html[data-theme] #theme_container a.imp-btn-secondary { color: var(--ork-text-se
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 7px;
-    min-height: 36px;
-    padding: 7px 16px;
+    gap: 6px;
+    box-sizing: border-box;   /* anchors and buttons measure the same */
+    min-height: var(--imp-ctl);
+    padding: 4px 12px;
     border: 1px solid transparent;
     border-radius: 6px;
     font: 600 13px/1.2 "Open Sans", Helvetica, Arial, sans-serif;
@@ -425,6 +584,79 @@ html[data-theme] #theme_container a.imp-btn-secondary { color: var(--ork-text-se
 }
 .imp-btn-danger-quiet:hover:not(:disabled) { background: var(--ork-alert-danger-bg); }
 html[data-theme="dark"] .imp-btn-danger-quiet { color: #feb2b2; }
+
+/* Quiet: the second tier of actions beside a primary. */
+.imp-btn-quiet,
+#theme_container a.imp-btn-quiet {
+    background: transparent;
+    border-color: transparent;
+    color: var(--ork-text-secondary);
+}
+.imp-btn-quiet:hover:not(:disabled),
+#theme_container a.imp-btn-quiet:hover {
+    background: var(--ork-surface-hover);
+    color: var(--ork-text);
+}
+html[data-theme="dark"] .imp-btn-quiet,
+html[data-theme="dark"] #theme_container a.imp-btn-quiet { background: transparent; border-color: transparent; color: var(--ork-text-secondary); }
+html[data-theme="dark"] .imp-btn-quiet:hover:not(:disabled),
+html[data-theme="dark"] #theme_container a.imp-btn-quiet:hover { background: var(--ork-surface-hover); color: var(--ork-text); }
+html #theme_container a.imp-btn-quiet,
+html[data-theme] #theme_container a.imp-btn-quiet { color: var(--ork-text-secondary); text-decoration: none; }
+html #theme_container a.imp-btn-quiet:hover,
+html[data-theme] #theme_container a.imp-btn-quiet:hover { color: var(--ork-text); }
+
+/* Small: row actions in tables and lists, pills, small copy buttons. */
+.imp-btn-sm,
+.imp-row-actions .imp-btn {
+    min-height: var(--imp-ctl-sm);
+    padding: 2px 10px;
+    font-size: 12px;
+    gap: 5px;
+}
+
+/* Icon-only: square, the words stay in .imp-btn-label (clipped, still read by
+   screen readers) and the button carries data-tip. .imp-btn-icon-desk does the
+   same from 601px up on a hover-capable fine pointer; elsewhere it is an
+   ordinary labelled button (no hover on touch, so the words come back). */
+.imp-btn.imp-btn-icon {
+    width: var(--imp-ctl);
+    min-width: var(--imp-ctl);
+    padding: 0;
+}
+.imp-btn-sm.imp-btn-icon,
+.imp-row-actions .imp-btn.imp-btn-icon {
+    width: var(--imp-ctl-sm);
+    min-width: var(--imp-ctl-sm);
+}
+.imp-btn-icon .imp-btn-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+@media (min-width: 601px) and (hover: hover) and (pointer: fine) {
+    .imp-btn.imp-btn-icon-desk {
+        width: var(--imp-ctl);
+        min-width: var(--imp-ctl);
+        padding: 0;
+    }
+    .imp-btn-sm.imp-btn-icon-desk,
+    .imp-row-actions .imp-btn.imp-btn-icon-desk {
+        width: var(--imp-ctl-sm);
+        min-width: var(--imp-ctl-sm);
+    }
+    .imp-btn-icon-desk .imp-btn-label {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+}
 
 .imp-btn-link {
     background: none;
@@ -515,15 +747,15 @@ html[data-theme="dark"] .imp-btn-danger-quiet { color: #feb2b2; }
     display: block;
     width: 100%;
     box-sizing: border-box;
-    min-height: 38px;
-    padding: 8px 10px;
+    min-height: var(--imp-ctl);
+    padding: 5px 10px;
     border: 1px solid var(--ork-input-border);
     border-radius: 6px;
     background: var(--ork-input-bg);
     color: var(--ork-text);
     font: 400 14px/1.4 "Open Sans", Helvetica, Arial, sans-serif;
 }
-.imp-textarea { min-height: 76px; resize: vertical; }
+.imp-textarea { min-height: 64px; resize: vertical; }
 .imp-input::placeholder,
 .imp-textarea::placeholder { color: var(--ork-text-muted); opacity: 1; }
 .imp-input:focus,
@@ -541,7 +773,7 @@ html[data-theme="dark"] #theme_container .imp-textarea:focus { background: #1e24
     display: flex;
     align-items: flex-start;
     gap: 10px;
-    padding: 8px 0;
+    padding: 5px 0;
     font-size: 13px;
     line-height: 1.45;
     color: var(--ork-text);
@@ -549,8 +781,8 @@ html[data-theme="dark"] #theme_container .imp-textarea:focus { background: #1e24
 }
 .imp-check input {
     flex-shrink: 0;
-    width: 18px;
-    height: 18px;
+    width: 16px;
+    height: 16px;
     margin: 1px 0 0;
     accent-color: var(--imp-btn-bg);
     cursor: pointer;
@@ -564,7 +796,7 @@ html[data-theme="dark"] #theme_container .imp-textarea:focus { background: #1e24
     flex-wrap: wrap;
     align-items: center;
     gap: 6px;
-    min-height: 38px;
+    min-height: var(--imp-ctl);
     box-sizing: border-box;
     padding: 4px 6px;
     border: 1px solid var(--ork-input-border);
@@ -690,7 +922,7 @@ html[data-theme="dark"] .imp-ac .kn-ac-item.kn-ac-focused { background: rgba(99,
     color: var(--ork-text-muted);
     pointer-events: none;
 }
-.imp-search .imp-input { padding-left: 34px; min-height: 42px; }
+.imp-search .imp-input { padding-left: 34px; min-height: var(--imp-ctl); }
 
 .imp-segment {
     display: flex;
@@ -714,8 +946,9 @@ html[data-theme="dark"] .imp-ac .kn-ac-item.kn-ac-focused { background: rgba(99,
 .imp-seg span {
     display: inline-flex;
     align-items: center;
-    min-height: 32px;
-    padding: 0 12px;
+    box-sizing: border-box;
+    min-height: var(--imp-ctl-sm);
+    padding: 0 10px;
     border: 1px solid var(--ork-input-border);
     border-radius: 16px;
     background: var(--ork-card-bg);
@@ -726,10 +959,16 @@ html[data-theme="dark"] .imp-ac .kn-ac-item.kn-ac-focused { background: rgba(99,
     white-space: nowrap;
 }
 .imp-seg span:hover { border-color: var(--rp-border-strong); color: var(--ork-text); }
+/* Selected is a tint; solid blue stays for actions. */
 .imp-seg input:checked + span {
-    background: var(--imp-btn-bg);
-    border-color: var(--imp-btn-bg);
-    color: #fff;
+    background: var(--ork-badge-blue-bg);
+    border-color: var(--imp-accent-text);
+    color: var(--ork-badge-blue-text);
+}
+html[data-theme="dark"] .imp-seg input:checked + span {
+    background: var(--ork-badge-blue-bg);
+    border-color: var(--imp-accent-text);
+    color: var(--ork-badge-blue-text);
 }
 .imp-seg input:focus-visible + span { outline: 2px solid var(--imp-focus); outline-offset: 2px; }
 
@@ -1018,7 +1257,7 @@ html[data-theme] #theme_container .imp-root .imp-link { color: var(--ork-link); 
 }
 
 .imp-card {
-    margin: 0 0 14px;
+    margin: 0 0 16px;
     border: 1px solid var(--rp-border);
     border-radius: 8px;
     background: var(--ork-card-bg);
@@ -1029,7 +1268,7 @@ html[data-theme] #theme_container .imp-root .imp-link { color: var(--ork-link); 
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    padding: 10px 16px;
+    padding: 8px 16px;
     border-bottom: 1px solid var(--ork-divider);
     background: var(--ork-bg-secondary);
     border-radius: 8px 8px 0 0;
@@ -1043,7 +1282,7 @@ html[data-theme] #theme_container .imp-root .imp-link { color: var(--ork-link); 
     color: var(--ork-text-secondary);
 }
 .imp-card-head a { font-size: 13px; font-weight: 600; }
-.imp-card-body { padding: 14px 16px 16px; }
+.imp-card-body { padding: 12px 16px 14px; }
 .imp-card-body > p { font-size: 13px; line-height: 1.5; margin: 0 0 10px; }
 
 .imp-drop {
@@ -1215,22 +1454,72 @@ html[data-theme="dark"] .imp-radio-card:has(input:checked) { background: rgba(99
 }
 .imp-note i { margin-top: 3px; color: var(--ork-text-muted); }
 
-.imp-section { margin: 0 0 24px; }
-.imp-section-head { margin: 0 0 10px; }
+.imp-section { margin: 0 0 16px; }
+/* Level 1 of the heading hierarchy: one wrapping baseline row. h2 + count pill,
+   the lede on the same line (wraps under when narrow), the section's action at
+   the right. Many heads wrap h2 + p in a first-child <div>: it gets the same row. */
+.imp-section-head,
+.imp-section-head > div:first-child {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 12px;
+}
+.imp-section-head { margin: 0 0 8px; }
+.imp-section-head > div:first-child { flex: 1 1 320px; min-width: 0; }
 .imp-root .imp-section-head h2 {
     display: flex;
     align-items: center;
     gap: 8px;
-    margin: 0 0 4px;
+    margin: 0;
     font-size: 16px;
     font-weight: 700;
     line-height: 1.3;
 }
 .imp-section-head p {
+    flex: 1 1 320px;
     margin: 0;
-    max-width: 75ch;
+    max-width: 90ch;
     font-size: 13px;
     line-height: 1.5;
+    color: var(--ork-text-secondary);
+}
+.imp-section-head > .imp-btn,
+.imp-section-head > .imp-row-actions {
+    margin-left: auto;
+    align-self: center;
+    flex: none;
+}
+
+/* Page grid: main + rail from 1100px, one column below (rail after main in the
+   DOM). The rail holds what you set or read, never the list you work on. */
+.imp-cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+}
+.imp-cols > * { min-width: 0; }
+.imp-rail {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+}
+.imp-rail > .imp-section,
+.imp-rail > .imp-card { margin: 0; }
+@media (min-width: 1100px) {
+    .imp-cols { grid-template-columns: minmax(0, 1fr) var(--imp-rail); }
+    .imp-rail-sticky { position: sticky; top: var(--imp-sticky-top); }
+}
+/* An empty state: one muted sentence plus at most one action. */
+.imp-empty-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 16px;
+    font-size: 13px;
     color: var(--ork-text-secondary);
 }
 
@@ -1253,14 +1542,49 @@ html[data-theme="dark"] .imp-radio-card:has(input:checked) { background: rgba(99
 .imp-root .rp-table-area table.dataTable thead th { font-size: 12px; }
 .imp-root .rp-table-area table.dataTable thead th.imp-col-actions,
 .imp-root .rp-table-area table.dataTable tbody td.imp-col-actions { text-align: right; }
-.imp-root .rp-table-area table.dataTable tbody td { font-variant-numeric: tabular-nums; }
-.imp-root .rp-table-area .dataTables_wrapper .dataTables_filter input { min-height: 34px; }
+.imp-root .rp-table-area table.dataTable tbody td { padding: 6px 10px; font-variant-numeric: tabular-nums; }
+.imp-root .rp-table-area .dataTables_wrapper .dataTables_filter input { min-height: var(--imp-ctl); }
 .imp-root table.dataTable.no-footer { border-bottom-color: var(--ork-divider); }
-.imp-root table.dataTable td.dataTables_empty {
-    padding: 28px 16px;
-    text-align: center;
+.imp-root table.dataTable td.dataTables_empty,
+.imp-root .rp-table-area table.dataTable tbody td.dataTables_empty {
+    padding: 12px 14px;
+    text-align: left;
     color: var(--ork-text-secondary);
 }
+
+/* Quiet tables: imp-shell.js sets these from the unfiltered total, so the box
+   never vanishes while someone is typing. */
+.imp-root .dataTables_wrapper.imp-dt-onepage .dataTables_paginate,
+.imp-root .dataTables_wrapper.imp-dt-onepage .dataTables_info,
+.imp-root .dataTables_wrapper.imp-dt-onepage .dataTables_length,
+.imp-root .dataTables_wrapper.imp-dt-few .dataTables_filter { display: none; }
+
+/* An empty table is one line: the section head stays, the card chrome goes. */
+.imp-root .imp-section.is-empty .imp-table-area {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: transparent;
+    overflow: visible;
+}
+html[data-theme="dark"] .imp-root .imp-section.is-empty .imp-table-area { background: transparent; border: 0; box-shadow: none; }
+.imp-root .imp-section.is-empty table.dataTable thead { display: none; }
+.imp-root .imp-section.is-empty .imp-table-area table.dataTable tbody td.dataTables_empty {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font-size: 13px;
+    text-align: left;
+    color: var(--ork-text-secondary);
+}
+html[data-theme="dark"] .imp-root .imp-section.is-empty .imp-table-area table.dataTable tbody td.dataTables_empty { background: transparent; color: var(--ork-text-secondary); }
+.imp-root .imp-section.is-empty table.dataTable.no-footer { border-bottom: 0; }
+.imp-root .imp-section.is-empty .dataTables_filter,
+.imp-root .imp-section.is-empty .dataTables_info,
+.imp-root .imp-section.is-empty .dataTables_paginate,
+.imp-root .imp-section.is-empty .dataTables_length,
+.imp-root .imp-section.is-empty .imp-bulk-dock { display: none; }
 
 .imp-sub {
     display: block;
@@ -1283,14 +1607,14 @@ html[data-theme] #theme_container .imp-root a.imp-q-photo {
 .imp-root .rp-table-area table.dataTable tbody a.imp-q-photo:hover .imp-q-title { text-decoration: underline; }
 .imp-q-thumb {
     flex-shrink: 0;
-    width: 72px;
-    height: 54px;
+    width: 56px;
+    height: 42px;
     object-fit: cover;
     border-radius: 4px;
     background: var(--imp-tile-bg);
 }
 .imp-q-title { font-weight: 600; overflow-wrap: anywhere; }
-.imp-col-photo .imp-badge { display: flex; width: max-content; margin: 6px 0 0 82px; }
+.imp-col-photo .imp-badge { display: flex; width: max-content; margin: 6px 0 0 66px; }
 .imp-q-details { display: block; max-width: 40ch; white-space: pre-line; overflow-wrap: anywhere; }
 .imp-col-credit .imp-badge { margin-bottom: 2px; }
 
@@ -1322,8 +1646,8 @@ html[data-theme] #theme_container .imp-root a.imp-member-link { font-weight: 600
 /* ── Access: the on/off switch ── */
 
 .imp-switch-card {
-    margin: 0 0 24px;
-    padding: 16px 18px;
+    margin: 0 0 16px;
+    padding: 12px 16px;
     border: 1px solid var(--rp-border);
     border-radius: 8px;
     background: var(--ork-card-bg);
@@ -1335,13 +1659,32 @@ html[data-theme] #theme_container .imp-root a.imp-member-link { font-weight: 600
 .imp-switch-text .imp-link { white-space: nowrap; }
 .imp-switch-card > .imp-confirm { margin: 14px 0 0; }
 
+/* The stale-access review banner: one wrapping row, a full info-tint border. */
+.imp-switch-card.imp-team-review {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 16px;
+    padding: 10px 16px;
+    border-color: var(--ork-alert-info-border);
+    background: var(--ork-alert-info-bg);
+}
+html[data-theme="dark"] .imp-switch-card.imp-team-review { border-color: var(--ork-alert-info-border); background: var(--ork-alert-info-bg); }
+.imp-team-review .imp-switch-text { flex: 1 1 320px; min-width: 0; }
+.imp-root .imp-team-review .imp-switch-text h2,
+.imp-team-review .imp-switch-text p { color: var(--ork-alert-info-text); }
+html[data-theme="dark"] .imp-root .imp-team-review .imp-switch-text h2,
+html[data-theme="dark"] .imp-team-review .imp-switch-text p { color: var(--ork-alert-info-text); }
+.imp-team-review .imp-form-actions { margin: 0; }
+.imp-team-review > .imp-msg { flex: 1 1 100%; margin: 0; }
+
 .imp-switch {
     flex-shrink: 0;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     min-width: 56px;
-    min-height: 44px;
+    min-height: var(--imp-ctl);
     margin: -6px 0 0 -6px;
     padding: 0 6px;
     border: 0;
@@ -1375,8 +1718,8 @@ html[data-theme] #theme_container .imp-root a.imp-member-link { font-weight: 600
 
 /* ── Access: add member ── */
 
-.imp-add-member { margin: 0 0 14px; max-width: 640px; }
-.imp-add-row { display: flex; gap: 8px; align-items: stretch; }
+.imp-add-member { margin: 0 0 14px; max-width: 520px; }
+.imp-add-row { display: flex; gap: 6px; align-items: stretch; }
 .imp-add-search { position: relative; flex: 1 1 auto; min-width: 0; }
 .imp-add-search i {
     position: absolute;
@@ -1411,6 +1754,29 @@ html[data-theme] #theme_container .imp-root a.imp-member-link { font-weight: 600
     font-variant-numeric: tabular-nums;
 }
 .imp-bulk-actions { display: inline-flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+/* The Tags page: the bulk bar and its confirm panel are one dock that sticks
+   under the site bar while the list scrolls. The table card's overflow opens so
+   the dock can stick; the card is the dock's containing block. */
+.imp-table-area:has(> .imp-bulk-dock) { overflow: visible; }
+.imp-bulk-dock {
+    position: sticky;
+    top: var(--imp-sticky-top);
+    z-index: 5;
+    background: var(--rp-bg-table, var(--ork-card-bg));
+    padding-bottom: 6px;
+}
+.imp-admin-narrow { max-width: 960px; }
+@media (min-width: 601px) {
+    .imp-root .rp-table-area table#imp-tags tbody td { padding: 4px 10px; }
+}
+@media (min-width: 601px) {
+    #imp-tags th.imp-col-uses,
+    #imp-tags td.imp-col-uses { width: 110px; text-align: right; }
+    #imp-tags th.imp-col-when,
+    #imp-tags td.imp-col-when { width: 140px; }
+    #imp-tags th.imp-col-actions,
+    #imp-tags td.imp-col-actions { width: 110px; }
+}
 .imp-bulk-panel { margin: 0 0 12px; max-width: 640px; }
 .imp-bulk-panel > .imp-confirm { margin: 0; }
 .imp-merge-form { margin: 0; }
@@ -1420,8 +1786,8 @@ html[data-theme] #theme_container .imp-root a.imp-member-link { font-weight: 600
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 32px;
-    height: 32px;
+    width: var(--imp-ctl-sm);
+    height: var(--imp-ctl-sm);
     cursor: pointer;
 }
 .imp-pick input {
@@ -1433,7 +1799,7 @@ html[data-theme] #theme_container .imp-root a.imp-member-link { font-weight: 600
 }
 .imp-pick input:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: 2px; }
 .imp-root .rp-table-area table.dataTable thead th.imp-col-pick,
-.imp-root .rp-table-area table.dataTable tbody td.imp-col-pick { width: 36px; padding-right: 0; }
+.imp-root .rp-table-area table.dataTable tbody td.imp-col-pick { width: 40px; padding-right: 0; }
 .imp-tag-name { font-weight: 600; color: var(--ork-text); overflow-wrap: anywhere; }
 
 .imp-rename { min-width: 220px; max-width: 420px; }
@@ -1465,7 +1831,7 @@ html[data-theme] #theme_container .imp-root a.imp-member-link { font-weight: 600
     /* Park Day rule: text fields are touch targets too. */
     .imp-input,
     .imp-search .imp-input { min-height: 44px; }
-    .imp-textarea { min-height: 76px; }
+    .imp-textarea { min-height: 64px; }
     .imp-tags { min-height: 46px; padding-top: 0; padding-bottom: 0; }
     .imp-tags .imp-tags-input,
     html[data-theme="dark"] #theme_container .imp-tags .imp-tags-input { min-height: 44px; box-sizing: border-box; }
@@ -1507,7 +1873,7 @@ html[data-theme] #theme_container .imp-root a.imp-member-link { font-weight: 600
     /* Park Day rule: text fields are touch targets too. */
     .imp-input,
     .imp-search .imp-input { min-height: 44px; }
-    .imp-textarea { min-height: 76px; }
+    .imp-textarea { min-height: 64px; }
     .imp-tags { min-height: 46px; padding-top: 0; padding-bottom: 0; }
     .imp-tags .imp-tags-input,
     html[data-theme="dark"] #theme_container .imp-tags .imp-tags-input { min-height: 44px; box-sizing: border-box; }
@@ -1519,10 +1885,65 @@ html[data-theme] #theme_container .imp-root a.imp-member-link { font-weight: 600
     .imp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
     .imp-panel { padding: 12px; gap: 14px; }
     .imp-radio-cards { grid-template-columns: 1fr; }
-    .imp-root .rp-header-left { width: 100%; min-width: 0; }
-    .imp-scope { width: 100%; flex-wrap: nowrap; }
+
+    /* Header band on a phone: two rows (about 110px, was 185). Row 1: icon,
+       title, then the Brand dot, a page action and Help as 44px icon buttons.
+       Row 2: Working for + the select. This overrides reports.css's phone rules
+       (.rp-header column, .rp-header-actions 100%, .rp-btn-ghost flex 1) for IMP. */
+    .imp-root .imp-header {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 6px 8px;
+        padding: 8px 12px;
+    }
+    .imp-header .rp-header-left { display: contents; }
+    .imp-header .rp-header-icon-title { grid-column: 1; grid-row: 1; min-width: 0; }
+    .imp-header .rp-header-title { overflow-wrap: anywhere; }
+    .imp-header .rp-header-actions {
+        grid-column: 2;
+        grid-row: 1;
+        width: auto;
+        flex-wrap: nowrap;
+        gap: 6px;
+    }
+    .imp-header .imp-bq { flex: 0 0 auto; }
+    .imp-header .imp-scope {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        width: 100%;
+        padding-left: 0;
+        border-left: 0;
+        flex-wrap: nowrap;
+    }
     .imp-scope > span { flex-shrink: 0; }
-    .imp-scope-select { flex: 1 1 0; min-width: 0; width: 100%; text-overflow: ellipsis; }
+    .imp-scope-select {
+        flex: 1 1 0;
+        min-width: 0;
+        max-width: none;
+        width: 100%;
+        height: 44px;
+        text-overflow: ellipsis;
+    }
+    .imp-header #imp-brand-btn,
+    .imp-header .imp-header-btn {
+        flex: 0 0 44px;
+        width: 44px;
+        min-width: 44px;
+        min-height: 44px;
+        padding: 0;
+        justify-content: center;
+    }
+    .imp-header .imp-bq-label,
+    .imp-header .imp-header-btn-label,
+    .imp-header .imp-header-btn .imp-btn-label {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
     .imp-actions .imp-btn { flex: 1 1 calc(50% - 4px); }
     .imp-submit-bar .imp-btn { width: 100%; }
     .imp-card-body { padding: 12px; }
@@ -1574,20 +1995,36 @@ html[data-theme] #theme_container .imp-root a.imp-member-link { font-weight: 600
     }
     .imp-root .rp-table-area table.dataTable.imp-dt tbody tr:hover > td { background: transparent; }
     .imp-root .rp-table-area table.dataTable.imp-dt tbody tr.imp-child > td { background: transparent; padding: 4px 12px 12px; }
+    /* The label sits beside the value (104px gutter), not above it. The row's
+       title cell and its actions cell show no label and span the width. */
+    .imp-root table.dataTable.imp-dt td[data-label] {
+        display: grid;
+        grid-template-columns: 104px minmax(0, 1fr);
+        gap: 8px;
+        align-items: baseline;
+    }
+    .imp-root table.dataTable.imp-dt td[data-label] > * { grid-column: 2; }
     .imp-root table.dataTable.imp-dt td[data-label]::before {
         content: attr(data-label);
-        display: block;
-        margin-bottom: 1px;
         font-size: 12px;
         font-weight: 700;
         letter-spacing: 0.04em;
         text-transform: uppercase;
         color: var(--ork-text-secondary);
     }
-    .imp-root table.dataTable.imp-dt td.dataTables_empty { padding: 24px 12px; text-align: center; }
+    .imp-root table.dataTable.imp-dt td[data-label].imp-col-name,
+    .imp-root table.dataTable.imp-dt td[data-label].imp-col-photo,
+    .imp-root table.dataTable.imp-dt td[data-label].imp-col-member,
+    .imp-root table.dataTable.imp-dt td[data-label].imp-col-actions { display: block; }
+    .imp-root table.dataTable.imp-dt td[data-label].imp-col-name::before,
+    .imp-root table.dataTable.imp-dt td[data-label].imp-col-photo::before,
+    .imp-root table.dataTable.imp-dt td[data-label].imp-col-member::before,
+    .imp-root table.dataTable.imp-dt td[data-label].imp-col-actions::before { display: none; }
+    .imp-root table.dataTable.imp-dt td.dataTables_empty { padding: 12px; text-align: left; }
     .imp-root .rp-table-area table.dataTable.imp-dt tbody td.imp-col-actions { text-align: left; padding-top: 8px; }
     .imp-row-actions { display: flex; justify-content: flex-start; }
     .imp-row-actions .imp-btn { flex: 1 1 calc(50% - 3px); }
+    .imp-row-actions .imp-btn.imp-btn-icon { flex: 0 0 auto; }
     .imp-root .rp-table-area table.dataTable.imp-dt tbody td.imp-col-pick { width: auto !important; padding: 0 4px; float: right; }
     .imp-root .rp-table-area table.dataTable.imp-dt tbody td.imp-col-actions { clear: both; }
     .imp-q-details { max-width: none; }
@@ -1595,11 +2032,45 @@ html[data-theme] #theme_container .imp-root a.imp-member-link { font-weight: 600
 
     .imp-add-row { flex-direction: column; }
     .imp-add-row .imp-btn { width: 100%; }
-    .imp-switch-card { padding: 14px; }
+    .imp-switch-card { padding: 12px; }
     .imp-bulkbar { gap: 0 14px; }
     .imp-bulk-actions { margin-left: 0; width: 100%; }
     .imp-bulk-actions .imp-btn { flex: 1 1 calc(50% - 4px); }
     .imp-rename { min-width: 0; }
+}
+
+/* ── Broken image: imp-shell.js hides the failed <img> and puts a neutral
+      placeholder (carrying the image's own classes, so it keeps the box) in
+      its place. ── */
+.imp-root img[data-imp-missing] { display: none !important; }
+.imp-img-missing {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px;
+    background: var(--imp-tile-bg);
+    color: var(--ork-text-muted);
+}
+html[data-theme="dark"] .imp-img-missing { background: var(--imp-tile-bg); color: var(--ork-text-muted); }
+
+/* Other approvals on one row from 900px: what, how long it has waited, Review. */
+@media (min-width: 900px) {
+    .imp-other-list li {
+        grid-template-columns: minmax(0, 1fr) auto auto;
+        align-items: center;
+    }
+    .imp-other-list li > .imp-report-title { grid-column: 1; grid-row: 1; }
+    .imp-other-list li > .imp-report-sub { grid-column: 2; grid-row: 1; white-space: nowrap; }
+    .imp-other-list li > .imp-btn { grid-column: 3; grid-row: 1; }
+}
+
+/* Touch: text fields at 16px so iOS does not zoom on focus. */
+@media (max-width: 600px), (pointer: coarse) {
+    .imp-root .imp-input,
+    .imp-root .imp-textarea,
+    .imp-root select.imp-input,
+    .imp-root .imp-tags .imp-tags-input,
+    html[data-theme="dark"] #theme_container .imp-tags .imp-tags-input { font-size: 16px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1623,18 +2094,18 @@ html[data-theme] #theme_container .imp-root a.imp-member-link { font-weight: 600
     display: grid;
     grid-template-columns: 152px minmax(0, 1fr) 284px;
     grid-template-areas: "strip stage side";
-    gap: 16px;
+    gap: 12px;
     align-items: start;
 }
 
 .imp-strip {
     grid-area: strip;
     position: sticky;
-    top: 8px;
+    top: var(--imp-sticky-top);   /* clear of the fixed 48px site bar */
     display: flex;
     flex-direction: column;
     gap: 10px;
-    max-height: calc(100vh - 16px);
+    max-height: calc(100vh - var(--imp-sticky-top) - 8px);
     padding: 10px;
     background: var(--ork-card-bg);
     border: 1px solid var(--rp-border);
@@ -1642,7 +2113,7 @@ html[data-theme] #theme_container .imp-root a.imp-member-link { font-weight: 600
     box-sizing: border-box;
 }
 .imp-strip-search { margin: 0; }
-.imp-strip-search .imp-input { min-height: 36px; padding-left: 30px; font-size: 13px; }
+.imp-strip-search .imp-input { min-height: var(--imp-ctl); padding-left: 30px; font-size: 13px; }
 .imp-strip-search i { left: 10px; font-size: 12px; }
 .imp-strip-list {
     display: grid;
@@ -1670,18 +2141,25 @@ html[data-theme] #theme_container .imp-root a.imp-member-link { font-weight: 600
 .imp-strip-item:focus-visible { outline: 2px solid var(--imp-focus); outline-offset: 2px; }
 .imp-strip-note { margin: 0; font-size: 12px; line-height: 1.45; color: var(--ork-text-muted); }
 
+/* Wide: strip | canvas | inspector, with a two-column photo strip. The 900px
+   and 700px blocks below fold this back for narrower screens. */
+@media (min-width: 1280px) {
+    .imp-studio { grid-template-columns: 200px minmax(0, 1fr) var(--imp-rail); }
+    .imp-strip-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+}
+
 .imp-stage { grid-area: stage; min-width: 0; }
 
 /* Editing sidebar */
 .imp-toolbar {
     grid-area: side;
     position: sticky;   /* stays in view while the page scrolls; the phone sheet overrides to fixed */
-    top: 8px;
+    top: var(--imp-sticky-top);   /* clear of the fixed 48px site bar */
     z-index: 30;
     display: flex;
     flex-direction: column;
     gap: 10px;
-    max-height: calc(100vh - 16px);
+    max-height: calc(100vh - var(--imp-sticky-top) - 8px);
     padding: 6px;
     background: var(--ork-card-bg);
     border: 1px solid var(--rp-border);
@@ -1704,8 +2182,8 @@ html[data-theme] #theme_container .imp-root a.imp-member-link { font-weight: 600
     align-items: center;
     gap: 9px;
     width: 100%;
-    min-height: 44px;
-    padding: 8px 10px;
+    min-height: var(--imp-ctl);
+    padding: 5px 10px;
     border: 1px solid transparent;
     border-radius: 6px;
     background: transparent;
@@ -1754,7 +2232,7 @@ html[data-theme="dark"] .imp-swatch { border-color: rgba(255, 255, 255, 0.35); }
     padding: 10px 4px 4px;
     border-top: 1px solid var(--ork-divider);
 }
-.imp-exports .imp-btn { width: 100%; min-height: 40px; }
+.imp-exports .imp-btn { width: 100%; min-height: var(--imp-ctl); }
 .imp-tool-short { display: none; }
 
 /* Tool panels: open in place under their row in the sidebar. */
@@ -2097,8 +2575,12 @@ html[data-theme="dark"] .imp-layout-icon { color: var(--imp-focus); }
     margin: 0 0 8px;
 }
 .imp-stage-bar[hidden] { display: none; }
-.imp-stage-bar .imp-btn { min-height: 34px; padding: 6px 12px; }
+.imp-stage-bar .imp-btn { min-height: var(--imp-ctl-sm); padding: 2px 10px; }
 .imp-stage-bar .imp-btn i { margin-right: 6px; }
+.imp-stage-bar .imp-btn.imp-btn-icon > i { margin-right: 0; }
+@media (min-width: 601px) and (hover: hover) and (pointer: fine) {
+    .imp-stage-bar .imp-btn.imp-btn-icon-desk > i { margin-right: 0; }
+}
 
 .imp-sizes { margin: 12px 0 0; }
 .imp-sizes[hidden] { display: none; }
@@ -2456,7 +2938,7 @@ html[data-theme="dark"] .imp-md h3, html[data-theme="dark"] .imp-md h4 {
     align-items: start;
     padding: 20px;
 }
-.imp-doc-toc { position: sticky; top: 76px; }
+.imp-doc-toc { position: sticky; top: var(--imp-sticky-top); }
 .imp-doc-toc h2,
 html[data-theme="dark"] .imp-doc-toc h2 {
     background: none; border: 0; padding: 0; box-shadow: none; text-shadow: none;
@@ -2600,6 +3082,7 @@ html[data-theme="dark"] .imp-help-head h2 {
     .imp-suite-toggle .imp-tab-count ~ .imp-suite-toggle-caret { margin-left: 4px; }
 
     .imp-subnav { flex-wrap: nowrap; gap: 4px; padding: 6px; }
+    .imp-subbar > .imp-subnav { flex: 1 1 100%; }
     .imp-sub-link {
         flex: 1 1 0;
         min-width: 0;
