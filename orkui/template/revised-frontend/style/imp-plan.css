@@ -445,6 +445,14 @@
 .impl-col-title { min-width: 220px; }
 /* Long values truncate inside a span, so the cell's own data-tip tooltip is not clipped. */
 .impl-clip { display: block; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Roll-up adds a Group column: tighten the clips so the table fits without a sideways scroll. */
+.impl-table-grp .impl-clip { max-width: 130px; }
+.impl-table-grp .impl-col-title { min-width: 180px; }
+@media (min-width: 601px) and (max-width: 1500px) {
+    .impl-table.display.impl-table-grp tbody td, .impl-table-grp thead th { padding-left: 6px; padding-right: 6px; }
+    .impl-table-grp .impl-clip { max-width: 70px; }
+    .impl-table-grp .impl-col-title { min-width: 140px; }
+}
 .impl-col-act { width: 36px; text-align: right; }
 .impl-table.display tbody td.impl-col-act { padding-top: 2px; padding-bottom: 2px; }
 .impl-col-act [data-tip]:hover::after { left: auto !important; right: 0 !important; transform: none !important; }

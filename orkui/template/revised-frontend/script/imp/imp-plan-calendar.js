@@ -718,7 +718,7 @@
                 h += '<tr class="is-private"><td class="impl-col-sel"></td><td class="impl-col-when" data-label="When" data-order="' + esc(c.Date) + '">' + esc(dayLabel(c.Date)) + '</td>'
                     + '<td class="impl-col-title" data-label="Title"><i class="fas fa-lock" aria-hidden="true"></i> Private item</td>'
                     + '<td class="impl-col-type"></td><td class="impl-col-ch"></td><td class="impl-col-status"></td><td class="impl-col-who"></td><td class="impl-col-camp"></td><td class="impl-col-event"></td>'
-                    + (showGroup ? '<td class="impl-col-group" data-label="Group">' + esc(c.ScopeName) + '</td>' : '')
+                    + (showGroup ? clipCell('impl-col-group', 'Group', c.ScopeName) : '')
                     + '<td class="impl-col-act"></td></tr>';
                 return;
             }
@@ -737,7 +737,7 @@
                 + clipCell('impl-col-who', 'Assigned to', c.AssigneePersona || '')
                 + clipCell('impl-col-camp', 'Campaign', campaignName(c))
                 + clipCell('impl-col-event', 'Event', eventName(c))
-                + (showGroup ? '<td class="impl-col-group" data-label="Group">' + esc(c.ScopeName) + '</td>' : '')
+                + (showGroup ? clipCell('impl-col-group', 'Group', c.ScopeName) : '')
                 + '<td class="impl-col-act">' + (c._rollup ? '' : '<button type="button" class="impl-chip-menu-btn" data-act="menu" data-item="' + (+c.ItemId) + '" aria-haspopup="menu" data-tip="Actions" aria-label="Actions for ' + esc(c.Title) + '"><i class="fas fa-ellipsis-vertical" aria-hidden="true"></i></button>') + '</td>'
                 + '</tr>';
         });
