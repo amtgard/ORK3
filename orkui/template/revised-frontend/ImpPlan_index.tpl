@@ -214,9 +214,9 @@ $plPrintHead = ($plScopeName !== '' ? $plScopeName . ' · ' : '') . 'Marketing p
                 </div>
             <?php endif; ?>
             <div class="impl-actions impl-toolbar-actions">
+                <button type="button" class="imp-btn imp-btn-secondary imp-btn-icon impl-btn" id="imp-plan-print" data-tip="Print this view"><i class="fas fa-print" aria-hidden="true"></i><span class="imp-btn-label">Print</span></button>
+                <a class="imp-btn imp-btn-secondary imp-btn-icon impl-btn" id="imp-plan-csv" href="<?= $plH($plCsvUrl) ?>" download data-tip="Download this period as a spreadsheet (CSV)"><i class="fas fa-file-csv" aria-hidden="true"></i><span class="imp-btn-label">CSV</span></a>
                 <a class="imp-btn imp-btn-primary impl-btn" id="imp-plan-add" href="<?= $plH($plItemUrl . '&new=1') ?>"><i class="fas fa-plus" aria-hidden="true"></i><span>Add an item</span></a>
-                <button type="button" class="imp-btn imp-btn-secondary impl-btn" id="imp-plan-print" data-tip="Print this view"><i class="fas fa-print" aria-hidden="true"></i><span>Print</span></button>
-                <a class="imp-btn imp-btn-secondary impl-btn" id="imp-plan-csv" href="<?= $plH($plCsvUrl) ?>" download data-tip="Download this period as a spreadsheet (CSV)"><i class="fas fa-file-csv" aria-hidden="true"></i><span>CSV</span></a>
             </div>
         </div>
 
@@ -249,7 +249,7 @@ $plPrintHead = ($plScopeName !== '' ? $plScopeName . ' · ' : '') . 'Marketing p
                         } ?>
                         <li>
                             <span class="impl-onboarding-name"><strong><?= $plH($plEv['Name'] ?? '') ?></strong> · <?= $plH($plFmtDay((string) ($plEv['Start'] ?? ''))) ?></span>
-                            <button type="button" class="imp-btn imp-btn-secondary impl-btn" data-act="promote" data-detail="<?= (int) ($plEv['DetailId'] ?? 0) ?>"><i class="fas fa-bullhorn" aria-hidden="true"></i><span>Plan promotion</span></button>
+                            <button type="button" class="imp-btn imp-btn-secondary imp-btn-sm impl-btn" data-act="promote" data-detail="<?= (int) ($plEv['DetailId'] ?? 0) ?>"><i class="fas fa-bullhorn" aria-hidden="true"></i><span>Plan promotion</span></button>
                         </li>
                     <?php endforeach; ?>
                 </ul>
@@ -330,7 +330,6 @@ $plPrintHead = ($plScopeName !== '' ? $plScopeName . ' · ' : '') . 'Marketing p
             <div class="impl-main">
                 <div class="impl-empty" id="imp-plan-empty" hidden></div>
                 <p class="impl-note" id="imp-plan-truncated" hidden>This range has more items than the calendar can show. Narrow it with the week view or the list filters.</p>
-                <div class="impl-cadence" id="imp-plan-cadence" hidden></div>
                 <div class="impl-cal" id="imp-plan-cal" aria-busy="true">
                     <p class="impl-loading"><i class="fas fa-spinner fa-spin" aria-hidden="true"></i> Loading the plan…</p>
                 </div>
@@ -338,31 +337,34 @@ $plPrintHead = ($plScopeName !== '' ? $plScopeName . ' · ' : '') . 'Marketing p
             </div>
 
             <aside class="imp-section impl-upnext" id="imp-plan-upnext" aria-labelledby="imp-plan-upnext-title">
-                <h2 id="imp-plan-upnext-title"><i class="fas fa-list-check" aria-hidden="true"></i> Up next</h2>
-                <div id="imp-plan-upnext-body"></div>
-                <?php if ($plIsManager) : ?>
-                    <section class="impl-ok" id="imp-plan-ok" aria-labelledby="imp-plan-ok-title">
-                        <h3 class="impl-up-h" id="imp-plan-ok-title">Waiting for your OK</h3>
-                        <p class="impl-note" id="imp-plan-ok-count" aria-live="polite"><?= $plH($plOkLine) ?></p>
-                        <ul class="impl-up-list" id="imp-plan-ok-list"></ul>
-                    </section>
-                <?php endif; ?>
-                <details class="impl-feed" id="imp-plan-feed">
-                    <summary><i class="fas fa-rss" aria-hidden="true"></i> Calendar feed</summary>
-                    <p class="impl-note">See this group’s plan in Google Calendar, Apple Calendar or Outlook. Anyone with the link can read the titles and times, so keep it to the team.</p>
-                    <div id="imp-plan-feed-body">
-                        <?php if ($plFeed['On']) : ?>
-                            <label class="impl-field"><span>Feed link</span><input type="text" class="imp-input" id="imp-plan-feed-url" readonly value="<?= $plH($plFeed['Url']) ?>"></label>
-                            <div class="impl-actions">
-                                <button type="button" class="imp-btn imp-btn-primary impl-btn" data-feed="copy"><i class="fas fa-copy" aria-hidden="true"></i><span>Copy link</span></button>
-                                <button type="button" class="imp-btn imp-btn-secondary impl-btn" data-feed="reset">Reset link</button>
-                                <button type="button" class="imp-btn imp-btn-secondary impl-btn" data-feed="disable">Turn off</button>
-                            </div>
-                        <?php else : ?>
-                            <button type="button" class="imp-btn imp-btn-secondary impl-btn" data-feed="enable"><i class="fas fa-rss" aria-hidden="true"></i><span>Turn on the feed</span></button>
-                        <?php endif; ?>
-                    </div>
-                </details>
+                <h2 id="imp-plan-upnext-title"><button type="button" class="impl-upnext-toggle" id="imp-plan-upnext-toggle" aria-expanded="true" aria-controls="imp-plan-upnext-panel"><i class="fas fa-list-check" aria-hidden="true"></i> Up next <span class="imp-count-pill" id="imp-plan-upnext-n"></span><i class="fas fa-chevron-down impl-upnext-caret" aria-hidden="true"></i></button></h2>
+                <div class="impl-upnext-panel" id="imp-plan-upnext-panel">
+                    <div id="imp-plan-upnext-body"></div>
+                    <?php if ($plIsManager) : ?>
+                        <section class="impl-ok" id="imp-plan-ok" aria-labelledby="imp-plan-ok-title">
+                            <h3 class="impl-up-h" id="imp-plan-ok-title">Waiting for your OK</h3>
+                            <p class="impl-note" id="imp-plan-ok-count" aria-live="polite"><?= $plH($plOkLine) ?></p>
+                            <ul class="impl-up-list" id="imp-plan-ok-list"></ul>
+                        </section>
+                    <?php endif; ?>
+                    <div class="impl-cadence" id="imp-plan-cadence" hidden></div>
+                    <details class="impl-feed" id="imp-plan-feed">
+                        <summary><i class="fas fa-rss" aria-hidden="true"></i> Calendar feed</summary>
+                        <p class="impl-note">See this group’s plan in Google Calendar, Apple Calendar or Outlook. Anyone with the link can read the titles and times, so keep it to the team.</p>
+                        <div id="imp-plan-feed-body">
+                            <?php if ($plFeed['On']) : ?>
+                                <label class="impl-field"><span>Feed link</span><input type="text" class="imp-input" id="imp-plan-feed-url" readonly value="<?= $plH($plFeed['Url']) ?>"></label>
+                                <div class="impl-actions">
+                                    <button type="button" class="imp-btn imp-btn-primary impl-btn" data-feed="copy"><i class="fas fa-copy" aria-hidden="true"></i><span>Copy link</span></button>
+                                    <button type="button" class="imp-btn imp-btn-secondary impl-btn" data-feed="reset">Reset link</button>
+                                    <button type="button" class="imp-btn imp-btn-secondary impl-btn" data-feed="disable">Turn off</button>
+                                </div>
+                            <?php else : ?>
+                                <button type="button" class="imp-btn imp-btn-secondary impl-btn" data-feed="enable"><i class="fas fa-rss" aria-hidden="true"></i><span>Turn on the feed</span></button>
+                            <?php endif; ?>
+                        </div>
+                    </details>
+                </div>
             </aside>
         </div>
 

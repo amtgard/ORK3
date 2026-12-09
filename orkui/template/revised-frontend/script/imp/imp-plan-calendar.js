@@ -43,7 +43,8 @@
  *   (askadopt) or Dismiss (askdismiss, behind the confirm bar).
  * - Getting started (#imp-plan-onboarding, PL-S15): Put this away
  *   (onboardingdismiss).
- * - Cadence (#imp-plan-cadence, PL-S8) from the server's Cadence weeks; the
+ * - Cadence (#imp-plan-cadence, PL-S8, in the Up next rail) from the server's
+ *   Cadence weeks; the
  *   Quiet groups panel (#imp-plan-quiet) shows with the roll-up.
  * - Print (window.print with the @media print rules; the printed heading
  *   names the group and the period) and CSV: a link to the server's
@@ -87,6 +88,7 @@
     var mqPhone = mq('(max-width: 599px)');
     var mqNarrow = mq('(max-width: 767px)');
     var mqDrag = mq('(min-width: 900px) and (pointer: fine)');
+    var mqRail = mq('(min-width: 1100px)');
 
     function $(id) { return doc.getElementById(id); }
     function qa(sel, el) { return Array.prototype.slice.call((el || doc).querySelectorAll(sel)); }
@@ -395,9 +397,8 @@
         var h = '<li class="' + cls + '" data-item="' + (+c.ItemId) + '" data-date="' + esc(c.Date) + '"' + (drag ? ' draggable="true"' : '') + '>'
             + '<a class="impl-chip-main" href="' + esc(itemHref(c.ItemId, c.Token)) + '" tabindex="' + (full ? '0' : '-1') + '" data-tip="' + esc(tip) + '">'
             + '<span class="impl-chip-line"><i class="' + esc(typeIcon(c)) + ' impl-chip-type" aria-hidden="true"></i>'
-            + '<span class="impl-chip-time">' + esc(lab.time) + '</span>'
             + '<span class="impl-chip-title">' + esc(lab.title) + '</span></span>'
-            + '<span class="impl-chip-line impl-chip-meta">' + statusHtml(c.Status, true) + (c.PastDue ? pastDueHtml() : '')
+            + '<span class="impl-chip-line impl-chip-meta"><span class="impl-chip-time">' + esc(lab.time) + '</span>' + statusHtml(c.Status, true) + (c.PastDue ? pastDueHtml() : '')
             + (c._rollup && c.ScopeName ? '<span class="impl-pill">' + esc(c.ScopeName) + '</span>' : '')
             + (full && c.AssigneePersona ? '<span class="impl-chip-who"><i class="fas fa-user" aria-hidden="true"></i>' + esc(c.AssigneePersona) + '</span>' : '')
             + '</span></a>';
@@ -595,37 +596,58 @@
     }
 
     /**
-     * The quiet cadence hint (PL-S8), from the server's Cadence weeks (a
-     * channel planned under its weekly target): week view "Instagram: 1 of 2
-     * this week"; month view one line per week of the month still to come.
-     * This scope's own channels only, so it hides while a group is chosen.
+     * The posting rhythm (PL-S8), in the Up next rail, from the server's
+     * Cadence weeks (a channel planned under its weekly target). Week view:
+     * the shown week, one row per channel ("Instagram  1 of 3"). Month view:
+     * this week's rows, then the weeks still to come in a "Later weeks"
+     * disclosure. This scope's own channels only, so it hides while a group is
+     * chosen.
      */
+    function cadenceRows(list) {
+        return '<ul class="impl-cad-list">' + list.map(function (w) {
+            return '<li><span class="impl-cad-name">' + esc(w.Name) + '</span><span class="impl-cad-n">' + (+w.Planned) + ' of ' + (+w.Target) + '</span></li>';
+        }).join('') + '</ul>';
+    }
     function renderCadence() {
         var el = $('imp-plan-cadence');
         if (!el) return;
         var weeks = calData().Cadence || [];
-        var lines = [];
+        var h = '';
         if (!S.group && weeks.length) {
+            var thisWeek = Core.weekStart(todayStr());
             if (S.view === 'week') {
                 var first = Core.weekDays(S.date)[0];
-                weeks.forEach(function (w) {
-                    if (w.WeekStart === first) lines.push(w.Name + ': ' + (+w.Planned) + ' of ' + (+w.Target) + ' this week');
-                });
+                var shown = weeks.filter(function (w) { return w.WeekStart === first; });
+                if (shown.length) {
+                    h = '<h3 class="impl-up-h">Posting rhythm'
+                        + (first === thisWeek ? ' this week' : ', week of ' + esc(Core.fmtWhen(first, '').replace(/^\w+, /, ''))) + '</h3>'
+                        + cadenceRows(shown);
+                }
             } else if (S.view === 'month') {
-                var ms = Core.monthStart(S.date), me = monthEnd(S.date), thisWeek = Core.weekStart(todayStr()), byWeek = {}, order = [];
+                var ms = Core.monthStart(S.date), me = monthEnd(S.date), byWeek = {}, order = [];
                 weeks.forEach(function (w) {
                     var end = Core.addDays(w.WeekStart, 6);
                     if (end < ms || w.WeekStart > me || w.WeekStart < thisWeek) return;
                     if (!byWeek[w.WeekStart]) { byWeek[w.WeekStart] = []; order.push(w.WeekStart); }
-                    byWeek[w.WeekStart].push(w.Name + ' ' + (+w.Planned) + ' of ' + (+w.Target));
+                    byWeek[w.WeekStart].push(w);
                 });
-                order.sort().forEach(function (ws) {
-                    lines.push((ws === thisWeek ? 'This week' : 'Week of ' + Core.fmtWhen(ws, '').replace(/^\w+, /, '')) + ': ' + byWeek[ws].join(' · '));
-                });
+                order.sort();
+                var later = order.filter(function (ws) { return ws !== thisWeek; });
+                if (byWeek[thisWeek]) h += '<h3 class="impl-up-h">Posting rhythm this week</h3>' + cadenceRows(byWeek[thisWeek]);
+                else if (later.length) h += '<h3 class="impl-up-h">Posting rhythm</h3>';
+                if (later.length) {
+                    h += '<details class="impl-cad-more"><summary>Later weeks (' + later.length + ')</summary>'
+                        + later.map(function (ws) {
+                            return '<p class="impl-cad-week">Week of ' + esc(Core.fmtWhen(ws, '').replace(/^\w+, /, '')) + '</p>' + cadenceRows(byWeek[ws]);
+                        }).join('') + '</details>';
+                }
             }
         }
-        el.innerHTML = lines.map(function (l) { return '<span><i class="fas fa-wave-square" aria-hidden="true"></i>' + esc(l) + '</span>'; }).join('');
-        el.hidden = !lines.length;
+        // Keep a later-weeks disclosure open across a re-render the reader chose to open.
+        var wasOpen = !!el.querySelector('.impl-cad-more[open]');
+        el.innerHTML = h;
+        if (wasOpen && el.querySelector('.impl-cad-more')) el.querySelector('.impl-cad-more').open = true;
+        el.hidden = !h;
     }
 
     // -------------------------------------------------------------------
@@ -1687,6 +1709,37 @@
         }
         upEl.innerHTML = h;
         renderOk(waiting);
+        var pill = $('imp-plan-upnext-n');
+        if (pill) pill.textContent = String(yours.length + (P.isManager ? nobody.length + waiting.length : 0));
+    }
+
+    /**
+     * Below the rail breakpoint "Up next" is a collapsed disclosure above the
+     * grid; from it up the heading is plain text and the panel always shows.
+     */
+    var upToggle = $('imp-plan-upnext-toggle'), upPanel = $('imp-plan-upnext-panel');
+    function setUpOpen(open) {
+        if (!upToggle || !upPanel) return;
+        upToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        upPanel.hidden = !open;
+    }
+    function syncUpNext() {
+        if (!upToggle || !upPanel) return;
+        if (mqRail.matches) {
+            setUpOpen(true);
+            upToggle.setAttribute('aria-disabled', 'true');
+            upToggle.tabIndex = -1;
+        } else {
+            setUpOpen(false);
+            upToggle.removeAttribute('aria-disabled');
+            upToggle.tabIndex = 0;
+        }
+    }
+    if (upToggle) {
+        upToggle.addEventListener('click', function () {
+            if (mqRail.matches) return;
+            setUpOpen(upToggle.getAttribute('aria-expanded') !== 'true');
+        });
     }
 
     // -------------------------------------------------------------------
@@ -1971,6 +2024,7 @@
     }
     onMedia(mqDrag, function () { if (S.view !== 'list') render(); });
     onMedia(mqPhone, function () { if (S.view === 'month') render(); });
+    onMedia(mqRail, syncUpNext);
 
     if (+P.openItem > 0) {
         replaceState();
@@ -1978,6 +2032,7 @@
         return;
     }
     replaceState();
+    syncUpNext();
     renderUpNext();
     load().then(function () {
         if (+P.anchor > 0) openAnchor(+P.anchor, !!P.promote, P.anchorPanel || null, null);

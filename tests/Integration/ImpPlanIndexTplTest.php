@@ -327,6 +327,28 @@ final class ImpPlanIndexTplTest extends TestCase
         $this->assertStringContainsString(' this week', $js);
     }
 
+    public function testTheToolbarEndsWithTheOneFilledButtonAndTheRhythmLivesInTheRail(): void
+    {
+        $html = $this->impRender('ImpPlan_index.tpl', $this->planIndexData('manager'));
+        $this->assertSame(1, preg_match('#class="impl-actions impl-toolbar-actions">(.*?)</div>#s', $html, $m));
+        $this->assertLessThan(strpos($m[1], 'id="imp-plan-csv"'), strpos($m[1], 'id="imp-plan-print"'));
+        $this->assertLessThan(strpos($m[1], 'id="imp-plan-add"'), strpos($m[1], 'id="imp-plan-csv"'), 'Add an item is last');
+        $this->assertSame(1, substr_count($m[1], 'imp-btn-primary'), 'one filled control');
+        $this->assertSame(2, substr_count($m[1], 'imp-btn-icon'), 'Print and CSV are icon-only');
+        $this->assertSame(2, substr_count($m[1], 'class="imp-btn-label"'), 'their words stay for screen readers');
+
+        $aside = substr($html, (int) strpos($html, '<aside class="imp-section impl-upnext"'));
+        $aside = substr($aside, 0, (int) strpos($aside, '</aside>'));
+        $this->assertStringContainsString('id="imp-plan-cadence"', $aside, 'the cadence is in the Up next rail');
+        $this->assertLessThan(strpos($aside, 'id="imp-plan-cadence"'), strpos($aside, 'id="imp-plan-ok"'));
+        $this->assertLessThan(strpos($aside, 'id="imp-plan-feed"'), strpos($aside, 'id="imp-plan-cadence"'));
+        $this->assertSame(1, preg_match('#<button [^>]*id="imp-plan-upnext-toggle"[^>]*>#', $aside, $t));
+        $this->assertStringContainsString('aria-controls="imp-plan-upnext-panel"', $t[0]);
+        $this->assertStringContainsString('aria-expanded="true"', $t[0]);
+        $this->assertStringContainsString('id="imp-plan-upnext-panel"', $aside);
+        $this->assertStringContainsString('id="imp-plan-upnext-n"', $aside);
+    }
+
     public function testCopyLastTimesPlanAsksTheServerForThePreviousOccurrence(): void
     {
         $js = file_get_contents(DIR_TEMPLATE . 'revised-frontend/script/imp/imp-plan-calendar.js');
