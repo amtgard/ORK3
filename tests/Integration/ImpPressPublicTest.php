@@ -95,14 +95,21 @@ final class ImpPressPublicTest extends TestCase
         $this->pdo->prepare('DELETE FROM ' . DB_PREFIX . 'imp_enabled WHERE kingdom_id = ?')->execute([$k]);
     }
 
+    /** The site's local date: ImpPress's clock()['today'] is PHP-local, not the DB's (UTC) CURDATE(). */
     private function today(): string
     {
-        return (string) $this->scalar('SELECT CURDATE()');
+        return date('Y-m-d');
     }
 
     private function daysFromToday(int $n): string
     {
-        return (string) $this->scalar('SELECT CURDATE() + INTERVAL ' . $n . ' DAY');
+        return date('Y-m-d', strtotime(($n < 0 ? '' : '+') . $n . ' days'));
+    }
+
+    /** The database's date: download counts are bucketed by CURDATE(). */
+    private function dbToday(): string
+    {
+        return (string) $this->scalar('SELECT CURDATE()');
     }
 
     /** A non-internal uploaded mark with a stored full-colour file. */
@@ -471,8 +478,8 @@ final class ImpPressPublicTest extends TestCase
         $pub->countDownload($doc, 1, false, '');
         $rows = $this->downloadRows($doc);
         $this->assertSame([
-            ['version_no' => 1, 'day' => $this->today(), 'viewer' => 'public', 'n' => 2],
-            ['version_no' => 1, 'day' => $this->today(), 'viewer' => 'signed', 'n' => 1],
+            ['version_no' => 1, 'day' => $this->dbToday(), 'viewer' => 'public', 'n' => 2],
+            ['version_no' => 1, 'day' => $this->dbToday(), 'viewer' => 'signed', 'n' => 1],
         ], array_map(static fn ($r) => ['version_no' => (int) $r['version_no'], 'day' => $r['day'], 'viewer' => $r['viewer'], 'n' => (int) $r['n']], $rows));
 
         $photoItem = $this->publicPhotoItem();
@@ -513,8 +520,9 @@ final class ImpPressPublicTest extends TestCase
     {
         $this->makeKitLive($this->K);
         $release = $this->draftRelease($this->K, 0, 'Spring War');
-        $at = (string) $this->scalar('SELECT DATE_FORMAT(NOW() + INTERVAL 2 DAY, \'%Y-%m-%d %H:%i:00\')');
-        $r = $this->pressAs($this->kOfficer)->publish($release, 'public', $at);
+        // publish_at is stored in UTC: give the time in UTC so it is stored as given.
+        $at = (string) $this->scalar('SELECT DATE_FORMAT(UTC_TIMESTAMP() + INTERVAL 2 DAY, \'%Y-%m-%d %H:%i:00\')');
+        $r = $this->pressAs($this->kOfficer)->publish($release, 'public', $at, 'UTC');
         $this->assertSame(0, (int) $r['Status'], (string) $r['Error']);
         $this->assertSame('scheduled', $r['Item']['State']);
         $this->assertSame($at, $this->publishAt($release));
@@ -526,10 +534,12 @@ final class ImpPressPublicTest extends TestCase
         $chips = $this->pressAs($this->kOfficer)->suiteCalendarEntries($this->K, 0, $this->today(), $this->daysFromToday(7));
         $scheduled = array_values(array_filter($chips, static fn ($c) => $c['Kind'] === 'scheduled'));
         $this->assertCount(1, $scheduled);
-        $this->assertSame(substr($at, 0, 10), $scheduled[0]['Date']);
-        $this->assertSame(substr($at, 11, 5), $scheduled[0]['Time']);
+        // The chip shows the site's local time.
+        $local = (new DateTime($at, new DateTimeZone('UTC')))->setTimezone(new DateTimeZone(date_default_timezone_get()));
+        $this->assertSame($local->format('Y-m-d'), $scheduled[0]['Date']);
+        $this->assertSame($local->format('H:i'), $scheduled[0]['Time']);
 
-        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'imp_press_item SET publish_at = NOW() - INTERVAL 1 MINUTE WHERE imp_press_item_id = ?')->execute([$release]);
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'imp_press_item SET publish_at = UTC_TIMESTAMP() - INTERVAL 1 MINUTE WHERE imp_press_item_id = ?')->execute([$release]);
         $this->assertContains($release, array_column((new ImpPressPublic())->kit($this->K, 0)['News'], 'ItemId'));
         $this->assertNotNull((new ImpPressPublic())->item(0, $release));
     }

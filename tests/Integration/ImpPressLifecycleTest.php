@@ -115,14 +115,15 @@ final class ImpPressLifecycleTest extends TestCase
         ];
     }
 
+    /** The site's local date: ImpPress's clock()['today'] is PHP-local, not the DB's (UTC) CURDATE(). */
     private function today(): string
     {
-        return (string) $this->scalar('SELECT CURDATE()');
+        return date('Y-m-d');
     }
 
     private function daysFromToday(int $n): string
     {
-        return (string) $this->scalar('SELECT CURDATE() + INTERVAL ' . $n . ' DAY');
+        return date('Y-m-d', strtotime(($n < 0 ? '' : '+') . $n . ' days'));
     }
 
     private function auditCount(string $action, int $itemId): int
@@ -287,7 +288,7 @@ final class ImpPressLifecycleTest extends TestCase
         $this->assertSame('draft', $this->itemRow($id)['status']);
         $this->assertSame([1, 1], [$this->auditCount('pressArchive', $id), $this->auditCount('pressRestore', $id)]);
 
-        $this->pdo->exec('UPDATE ' . DB_PREFIX . "imp_press_item SET review_by = CURDATE() - INTERVAL 2 DAY WHERE imp_press_item_id = {$id}");
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'imp_press_item SET review_by = ? WHERE imp_press_item_id = ?')->execute([$this->daysFromToday(-2), $id]);
         $this->assertTrue($this->pressAs($this->memberK)->get($id, $this->K, 0)['ReviewDue']);
         $this->assertSame(0, $this->pressAs($this->memberK)->markReviewed($id)['Status']);
         $row = $this->itemRow($id);
@@ -339,12 +340,12 @@ final class ImpPressLifecycleTest extends TestCase
     {
         $this->upload($this->memberK, 'public');                           // awaiting publish
         $due = $this->upload($this->memberK);
-        $this->pdo->exec('UPDATE ' . DB_PREFIX . "imp_press_item SET review_by = CURDATE() - INTERVAL 1 DAY WHERE imp_press_item_id = {$due}");
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'imp_press_item SET review_by = ? WHERE imp_press_item_id = ?')->execute([$this->daysFromToday(-1), $due]);
         $photo = $this->pressPhoto($this->K, 0, $this->memberK);
         $this->pressAs($this->kOfficer)->addPhoto($this->K, 0, $photo, 'A caption.', 'team');
         $this->pdo->exec('UPDATE ' . DB_PREFIX . "imp_photo SET status = 'hidden' WHERE imp_photo_id = {$photo}");   // blocked
         $arch = $this->upload($this->memberK);
-        $this->pdo->exec('UPDATE ' . DB_PREFIX . "imp_press_item SET review_by = CURDATE() - INTERVAL 1 DAY, status = 'archived' WHERE imp_press_item_id = {$arch}");
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . "imp_press_item SET review_by = ?, status = 'archived' WHERE imp_press_item_id = ?")->execute([$this->daysFromToday(-1), $arch]);
 
         $m = $this->pressAs($this->memberK)->attention($this->K, 0);
         $this->assertSame(['Awaiting', 'ReviewDue', 'Blocked', 'ContactStale', 'Total'], array_keys($m));

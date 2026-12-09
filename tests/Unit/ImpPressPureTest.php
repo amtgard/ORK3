@@ -235,7 +235,7 @@ final class ImpPressPureTest extends TestCase
         $this->assertStringContainsString("x.status = 'live'", ImpPressText::sqlLive('x'));
         $this->assertStringContainsString('imp_photo_press', ImpPressText::sqlUnblocked('x'));
         $this->assertSame(
-            "i.status = 'live' AND (i.publish_at IS NULL OR i.publish_at <= NOW()) AND (i.show_until IS NULL OR i.show_until >= CURDATE())",
+            "i.status = 'live' AND (i.publish_at IS NULL OR i.publish_at <= UTC_TIMESTAMP()) AND (i.show_until IS NULL OR i.show_until >= '" . date('Y-m-d') . "')",
             ImpPressText::sqlLive()
         );
         $u = ImpPressText::sqlUnblocked('it');
