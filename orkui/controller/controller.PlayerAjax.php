@@ -21,6 +21,80 @@ class Controller_PlayerAjax extends Controller
         exit;
     }
 
+    // In-person account recovery: issue a one-time code for $p (mundane id) and
+    // return it as a QR PNG. POST only -- issuing invalidates any earlier code.
+    // The token is in the "url" field of the success response, and in the QR's
+    // link: that link reaches the server once, in the access log, when the player
+    // scans it, and is moved into their session by an immediate redirect.
+    public function recovery_code($p = null)
+    {
+        while (ob_get_level()) {
+            ob_end_clean();
+        }
+        header('Content-Type: application/json');
+        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+            echo json_encode(['status' => 1, 'error' => 'POST required']);
+            exit;
+        }
+        // Cross-site forms cannot set this header, so a page on another site
+        // cannot make an officer's browser replace the code on screen.
+        if (($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') !== 'XMLHttpRequest') {
+            echo json_encode(['status' => 1, 'error' => 'Bad request']);
+            exit;
+        }
+        if (!isset($this->session->user_id) || (int)$this->session->user_id <= 0) {
+            echo json_encode(['status' => 5, 'error' => 'Not logged in']);
+            exit;
+        }
+        $mundaneId = (int)$p;
+        if ($mundaneId <= 0) {
+            echo json_encode(['status' => 1, 'error' => 'Invalid player']);
+            exit;
+        }
+        $this->load_model('AccountRecovery');
+        // PlayerAjax skips the per-request token check, so confirm the session
+        // token is still live (not revoked or expired) before minting a code.
+        $uid = $this->AccountRecovery->session_uid((string)($this->session->token ?? ''));
+        if ($uid <= 0 || $uid !== (int)$this->session->user_id) {
+            echo json_encode(['status' => 5, 'error' => 'Not logged in']);
+            exit;
+        }
+        $r = $this->AccountRecovery->issue($uid, $mundaneId);
+        $st = (int)($r['Status'] ?? 1);
+        if ($st === 3) {
+            echo json_encode(['status' => 3, 'error' => $r['Error'] ?? 'Not authorized']);
+            exit;
+        }
+        if ($st !== 0 || empty($r['Token'])) {
+            echo json_encode(['status' => 1, 'error' => 'Could not issue a recovery code']);
+            exit;
+        }
+        $url = HTTP_UI_REMOTE . 'index.php?Route=Recovery/index/' . $r['Token'];
+
+        require_once(DIR_LIB . 'phpqrcode/phpqrcode.php');
+        $base = tempnam(sys_get_temp_dir(), 'ork_qr_');
+        $tmpfile = $base . '.png';
+        QRcode::png($url, $tmpfile, QR_ECLEVEL_M, 6, 2);
+        $png = (file_exists($tmpfile) && filesize($tmpfile) > 0) ? file_get_contents($tmpfile) : false;
+        @unlink($tmpfile);
+        @unlink($base);
+        while (ob_get_level()) {
+            ob_end_clean();
+        }
+        if (!$png) {
+            echo json_encode(['status' => 1, 'error' => 'QR generation failed']);
+            exit;
+        }
+        echo json_encode([
+            'status'            => 0,
+            'data'              => base64_encode($png),
+            'url'               => $url,
+            'expires_at'        => $r['ExpiresAt'] ?? '',
+            'seconds_remaining' => (int)($r['SecondsRemaining'] ?? 0),
+        ]);
+        exit;
+    }
+
     // Shared helper — used by check_username() above AND by
     // Controller_SelfReg::check_username(). Same JSON contract so the JS
     // helper (initUsernameAvailabilityCheck in revised.js) works with both.

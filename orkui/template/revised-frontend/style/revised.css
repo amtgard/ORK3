@@ -11800,3 +11800,261 @@ html[data-theme="dark"] .orn-online-switch[data-tip].is-flashing::after {
   background: #f7fafc;
   color: #1a202c;
 }
+
+/* =====================================================
+   Account Helper — public recovery page (acr-)
+   Recovery_index.tpl. Logged-out, phone-first.
+   ===================================================== */
+.acr-wrap {
+  max-width: 520px;
+  margin: 32px auto;
+  background: var(--ork-card-bg);
+  color: var(--ork-text);
+  border-radius: 12px;
+  box-shadow: 0 4px 24px rgba(0,0,0,0.12);
+  overflow: hidden;
+}
+.acr-header {
+  background: linear-gradient(135deg, #2c5282 0%, #1a365d 100%);
+  padding: 28px 32px 24px;
+  color: #fff;
+  text-align: center;
+}
+.acr-eyebrow {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.8;
+  margin-bottom: 6px;
+}
+.acr-header .acr-title {
+  margin: 0;
+  padding: 0;
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.2;
+  color: #fff;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  text-shadow: 0 2px 6px rgba(0,0,0,0.25);
+}
+.acr-header .acr-title i { margin-right: 6px; }
+.acr-body {
+  padding: 24px 32px 32px;
+}
+.acr-body p {
+  text-align: left;
+}
+.acr-tied {
+  background: var(--ork-alert-info-bg);
+  border: 1px solid var(--ork-alert-info-border);
+  border-left: 4px solid #2c5282;
+  color: var(--ork-alert-info-text);
+  border-radius: 6px;
+  padding: 12px 14px;
+  margin: 0 0 18px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.acr-timer {
+  text-align: center;
+  padding: 8px 14px;
+  margin-bottom: 18px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ork-text);
+  background: var(--ork-bg-tertiary);
+  border-radius: 6px;
+}
+.acr-timer.acr-timer-warning {
+  background: var(--ork-alert-warning-bg);
+  color: var(--ork-alert-warning-text);
+}
+.acr-timer.acr-timer-expired {
+  background: var(--ork-alert-danger-bg);
+  color: var(--ork-alert-danger-text);
+}
+.acr-error,
+.acr-notice {
+  background: var(--ork-alert-danger-bg);
+  border: 1px solid var(--ork-alert-danger-border);
+  color: var(--ork-alert-danger-text);
+  border-radius: 6px;
+  padding: 10px 14px;
+  margin-bottom: 18px;
+  font-size: 14px;
+  line-height: 1.45;
+  text-align: left;
+}
+.acr-row {
+  display: flex;
+  gap: 12px;
+}
+.acr-row .acr-field { flex: 1; min-width: 0; }
+.acr-field {
+  margin-bottom: 16px;
+}
+.acr-row .acr-field { margin-bottom: 4px; }
+.acr-field label {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ork-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 4px;
+}
+.acr-req { color: #c53030; }
+.acr-field input[type=text],
+.acr-field input[type=email],
+.acr-field input[type=password] {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  min-height: 44px;
+  font-size: 16px; /* no iOS zoom on focus */
+  color: var(--ork-text);
+  background: var(--ork-input-bg);
+  border: 1px solid var(--ork-input-border);
+  border-radius: 6px;
+  transition: border-color 0.15s;
+}
+.acr-field input:focus {
+  outline: none;
+  background: var(--ork-card-bg);
+  border-color: var(--ork-link);
+  box-shadow: 0 0 0 3px rgba(43,108,176,0.15);
+}
+.acr-hint {
+  font-size: 12px;
+  color: var(--ork-text-muted);
+  margin-top: 4px;
+  line-height: 1.4;
+}
+.acr-field + .acr-hint,
+.acr-row + .acr-hint { margin-top: 0; }
+.acr-field-error {
+  font-size: 13px;
+  font-weight: 600;
+  color: #c53030;
+  margin-top: 6px;
+  line-height: 1.4;
+}
+.acr-row ~ .acr-field-error { margin-bottom: 16px; }
+.acr-field-error[hidden] { display: none; }
+.acr-btn {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 8px;
+  padding: 12px;
+  font-size: 16px;
+  font-weight: 600;
+  color: #fff;
+  background: #2c5282;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  touch-action: manipulation;
+  text-align: center;
+  text-decoration: none;
+  box-sizing: border-box;
+  transition: background 0.15s;
+}
+.acr-btn:hover:not(:disabled) { background: #2a4365; color: #fff; }
+.acr-btn:disabled { background: #a0aec0; cursor: default; }
+.acr-btn.acr-btn-link { display: inline-block; width: auto; padding: 12px 24px; }
+/* An <a> button: beat orkui.css's global a / a:hover colour and underline. */
+.acr-btn.acr-btn-link,
+.acr-btn.acr-btn-link:visited,
+.acr-btn.acr-btn-link:hover,
+.acr-btn.acr-btn-link:focus { color: #fff; text-decoration: none; }
+.acr-state {
+  text-align: center;
+  padding: 16px 4px;
+}
+.acr-state p {
+  text-align: center;
+  color: var(--ork-text-secondary);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.acr-state-icon {
+  font-size: 48px;
+  margin-bottom: 8px;
+}
+.acr-state-bad .acr-state-icon { color: #c53030; }
+.acr-state-ok .acr-state-icon { color: #2f855a; }
+.acr-state .acr-state-title {
+  margin: 8px 0 10px;
+  padding: 0;
+  font-size: 19px;
+  color: var(--ork-text);
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  text-shadow: none;
+}
+.acr-state .acr-state-action {
+  font-weight: 700;
+  color: var(--ork-text);
+}
+@media (max-width: 560px) {
+  .acr-wrap { margin: 0; border-radius: 0; box-shadow: none; min-height: 100vh; }
+  .acr-header { padding: 20px 20px 16px; }
+  .acr-header .acr-title { font-size: 22px; }
+  .acr-body { padding: 20px 16px 28px; }
+  .acr-row { flex-direction: column; gap: 0; }
+  .acr-row .acr-field { margin-bottom: 12px; }
+}
+
+html[data-theme="dark"] .acr-wrap { box-shadow: 0 4px 24px rgba(0,0,0,0.4); }
+html[data-theme="dark"] .acr-header { background: linear-gradient(135deg, #2a4365 0%, #1a2a44 100%); }
+html[data-theme="dark"] .acr-tied { border-left-color: #63b3ed; }
+html[data-theme="dark"] .acr-req,
+html[data-theme="dark"] .acr-field-error,
+html[data-theme="dark"] .acr-state-bad .acr-state-icon { color: #fc8181; }
+html[data-theme="dark"] .acr-state-ok .acr-state-icon { color: #68d391; }
+html[data-theme="dark"] .acr-field input:focus { box-shadow: 0 0 0 3px rgba(99,179,237,0.25); }
+html[data-theme="dark"] .acr-btn { background: #3182ce; }
+html[data-theme="dark"] .acr-btn:hover:not(:disabled) { background: #4299e1; }
+/* orkui.css colours every dark-mode link via #theme_container a (an ID), so
+   only an ID-qualified selector puts white text back on the button. */
+html[data-theme="dark"] .acr-btn.acr-btn-link,
+html[data-theme="dark"] #theme_container a.acr-btn.acr-btn-link,
+html[data-theme="dark"] #theme_container a.acr-btn.acr-btn-link:visited,
+html[data-theme="dark"] #theme_container a.acr-btn.acr-btn-link:hover,
+html[data-theme="dark"] #theme_container a.acr-btn.acr-btn-link:focus { color: #fff; text-decoration: none; }
+html[data-theme="dark"] .acr-btn:disabled { background: var(--ork-bg-tertiary); color: var(--ork-text-muted); }
+/* ===== end Account Helper recovery page (acr-) ===== */
+
+/* ===== Account Helper officer dialog (pn-recovery-) ===== */
+#pn-recovery-overlay .pn-modal-box.pn-recovery-box { width: 400px; max-width: calc(100vw - 40px); }
+.pn-recovery-body { text-align: center; }
+.pn-recovery-body .pn-recovery-intro { margin: 0 0 14px; font-size: 14px; line-height: 1.5; color: var(--ork-text-secondary); text-align: left; }
+.pn-recovery-stage { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.pn-recovery-qr { background: #fff; padding: 12px; border-radius: 8px; border: 1px solid var(--ork-border); line-height: 0; max-width: 100%; }
+.pn-recovery-qr img { display: block; width: 240px; max-width: 100%; height: auto; aspect-ratio: 1 / 1; image-rendering: pixelated; }
+.pn-recovery-timer { font-size: 14px; color: var(--ork-text-secondary); }
+.pn-recovery-timer strong { font-variant-numeric: tabular-nums; color: var(--ork-text); font-size: 16px; }
+.pn-recovery-timer.pn-recovery-timer-low strong { color: #c53030; }
+.pn-recovery-note { font-size: 12px; color: var(--ork-text-muted); line-height: 1.4; }
+.pn-recovery-error { margin: 0 0 12px; padding: 8px 12px; border-radius: 6px; font-size: 13px; text-align: left; background: #fff5f5; color: #9b2c2c; border: 1px solid #feb2b2; }
+.pn-recovery-expired { padding: 18px 0; }
+.pn-recovery-expired-icon { font-size: 30px; color: var(--ork-text-muted); }
+.pn-recovery-expired-text { font-size: 16px; font-weight: 700; color: var(--ork-text); }
+.pn-recovery-loading { padding: 40px 0; color: var(--ork-text-muted); font-size: 14px; }
+#pn-acct-overlay .pn-modal-footer { flex-wrap: wrap; row-gap: 8px; }
+/* Account Helper + Move Player stay together on the left, Cancel + Save on the right. */
+#pn-acct-overlay .pn-acct-footer-left { display: flex; flex-wrap: nowrap; gap: 8px; margin-right: auto; }
+@media (max-width: 480px) {
+    .pn-recovery-qr { padding: 8px; }
+    #pn-acct-overlay .pn-acct-footer-left { flex: 1 0 100%; flex-wrap: wrap; margin-right: 0; }
+    #pn-acct-overlay .pn-acct-footer-left .pn-btn { flex: 1 0 100%; }
+}
+html[data-theme="dark"] #pn-recovery-overlay .pn-recovery-qr { background: #fff; border-color: #fff; }
+html[data-theme="dark"] #pn-recovery-overlay .pn-recovery-error { background: #3b1f1f; color: #feb2b2; border-color: #742a2a; }
+html[data-theme="dark"] #pn-recovery-overlay .pn-recovery-timer.pn-recovery-timer-low strong { color: #fc8181; }
+/* ===== end Account Helper officer dialog (pn-recovery-) ===== */

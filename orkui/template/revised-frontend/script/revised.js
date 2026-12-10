@@ -18131,29 +18131,62 @@ window.recsExportPrint = function(dt, title) {
 // Attaches a "Did you mean …?" suggestion banner to an email input.
 // inputId:      id of the <input type="email"> element
 // suggestionId: id of the companion .esc-suggestion <div>
-window.initEmailSpellCheck = function(inputId, suggestionId) {
+window.initEmailSpellCheck = function(inputId, suggestionId, opts) {
     var input = document.getElementById(inputId);
     var box   = document.getElementById(suggestionId);
     if (!input || !box) return;
+    opts = opts || {};
 
     var useBtn     = box.querySelector('.esc-suggestion-use');
     var dismissBtn = box.querySelector('.esc-suggestion-dismiss');
     var suggText   = box.querySelector('.esc-suggestion strong');
+    var pressingSubmit = false;
+    var warned = false;
 
     function check() {
-        if (typeof window.EmailSpellChecker === 'undefined') return;
+        if (typeof window.EmailSpellChecker === 'undefined') return false;
         var val = (input.value || '').trim();
-        if (!val) { box.classList.remove('esc-visible'); return; }
+        if (!val) { box.classList.remove('esc-visible'); return false; }
         var result = window.EmailSpellChecker.run({ email: val });
         if (result && result.full && result.full !== val) {
             suggText.textContent = result.full;
             box.classList.add('esc-visible');
-        } else {
-            box.classList.remove('esc-visible');
+            return true;
         }
+        box.classList.remove('esc-visible');
+        return false;
     }
 
-    input.addEventListener('blur', check);
+    // The suggestion box changes the page height. When the blur comes from
+    // pressing Save, that shift moves the button out from under the finger and
+    // the tap is lost, so with confirmOnSubmit the check waits for the submit
+    // itself: a suggestion stops the first submit and the next one goes through.
+    var form = opts.confirmOnSubmit ? input.form : null;
+    if (form) {
+        var press = function(e) {
+            var t = e.target && e.target.closest ? e.target.closest('[type="submit"]') : null;
+            if (!t) return;
+            pressingSubmit = true;
+            setTimeout(function() { pressingSubmit = false; }, 600);
+        };
+        form.addEventListener('pointerdown', press);
+        form.addEventListener('touchstart', press, { passive: true });
+        form.addEventListener('submit', function(e) {
+            if (warned) return;
+            if (check()) {
+                warned = true;
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                box.scrollIntoView({ block: 'center' });
+            }
+        });
+        input.addEventListener('input', function() { warned = false; });
+    }
+
+    input.addEventListener('blur', function() {
+        if (pressingSubmit) return;
+        check();
+    });
 
     if (useBtn) useBtn.addEventListener('click', function() {
         input.value = suggText.textContent;
@@ -18163,6 +18196,7 @@ window.initEmailSpellCheck = function(inputId, suggestionId) {
 
     if (dismissBtn) dismissBtn.addEventListener('click', function() {
         box.classList.remove('esc-visible');
+        warned = true;
     });
 };
 
@@ -22643,5 +22677,113 @@ window.orkEnsureGoogleMaps = (function() {
                 showError(errorEl, err.message);
             });
         }
+    });
+})();
+
+// ---- Account Helper: recovery code dialog (Playernew) ----
+(function() {
+    var timer = null, deadline = 0, busy = false, gen = 0, reopenAcct = false;
+    function gid(i) { return document.getElementById(i); }
+    function show(id, on) { var e = gid(id); if (e) e.style.display = on ? '' : 'none'; }
+    function stop() { if (timer) { clearInterval(timer); timer = null; } }
+    function expiredCopy(title, btn) {
+        var t = gid('pn-recovery-expired-text'), b = gid('pn-recovery-regen2');
+        if (t) t.textContent = title;
+        if (b) b.textContent = btn;
+    }
+    function err(msg) {
+        var e = gid('pn-recovery-error');
+        if (!e) return;
+        e.textContent = msg || '';
+        e.style.display = msg ? '' : 'none';
+    }
+    function tick() {
+        var left = Math.max(0, Math.round((deadline - Date.now()) / 1000));
+        var m = Math.floor(left / 60), s = left % 60;
+        var c = gid('pn-recovery-countdown');
+        if (c) c.textContent = (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+        var t = c && c.parentNode;
+        if (t) t.classList.toggle('pn-recovery-timer-low', left < 120);
+        if (left <= 0) {
+            stop();
+            var img = gid('pn-recovery-img');
+            if (img) img.removeAttribute('src');
+            show('pn-recovery-live', false);
+            expiredCopy('Code expired', 'Generate a new code');
+            show('pn-recovery-expired', true);
+        }
+    }
+    function generate() {
+        if (busy) return;
+        busy = true;
+        var mine = ++gen;
+        stop();
+        err('');
+        show('pn-recovery-live', false);
+        show('pn-recovery-expired', false);
+        show('pn-recovery-loading', true);
+        $.ajax({ url: PnConfig.uir + 'PlayerAjax/recovery_code/' + PnConfig.playerId, type: 'POST', dataType: 'json',
+                 headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+            .done(function(r) {
+                if (mine !== gen) return;  // closed while in flight: drop the code
+                busy = false;
+                show('pn-recovery-loading', false);
+                if (r && r.status === 0 && r.data) {
+                    gid('pn-recovery-img').src = 'data:image/png;base64,' + r.data;
+                    deadline = Date.now() + (parseInt(r.seconds_remaining, 10) || 0) * 1000;
+                    show('pn-recovery-live', true);
+                    tick();
+                    timer = setInterval(tick, 1000);
+                } else {
+                    err((r && r.error) ? r.error : 'Could not generate a code. Please try again.');
+                    expiredCopy('No code was made', 'Try again');
+                    show('pn-recovery-expired', true);
+                }
+            })
+            .fail(function() {
+                if (mine !== gen) return;
+                busy = false;
+                show('pn-recovery-loading', false);
+                err('Could not reach the server. Please try again.');
+                expiredCopy('No code was made', 'Try again');
+                show('pn-recovery-expired', true);
+            });
+    }
+    function close() {
+        stop();
+        gen++; busy = false;
+        show('pn-recovery-loading', false);
+        var img = gid('pn-recovery-img');
+        if (img) img.removeAttribute('src');
+        var ov = gid('pn-recovery-overlay');
+        if (ov) { ov.classList.remove('pn-open'); document.body.style.overflow = ''; }
+        // Back to Update Account, edits and all, if that is where we came from.
+        var acctOv = gid('pn-acct-overlay');
+        // Deferred: on Escape, Update Account's own key handler runs after this
+        // one and would close what we just reopened.
+        if (reopenAcct && acctOv) setTimeout(function() { acctOv.classList.add('pn-open'); document.body.style.overflow = 'hidden'; }, 0);
+        reopenAcct = false;
+    }
+    window.pnOpenRecoveryModal = function() {
+        var ov = gid('pn-recovery-overlay');
+        if (!ov) return;
+        ov.classList.add('pn-open');
+        document.body.style.overflow = 'hidden';
+        generate();
+    };
+    $(document).on('click', '#pn-acct-recovery-btn', function() {
+        var acctOv = gid('pn-acct-overlay');
+        reopenAcct = !!(acctOv && acctOv.classList.contains('pn-open'));
+        if (acctOv) acctOv.classList.remove('pn-open');
+        pnOpenRecoveryModal();
+    });
+    $(document).on('click', '#pn-recovery-regen, #pn-recovery-regen2', generate);
+    $(document).on('click', '#pn-recovery-close-btn, #pn-recovery-close', close);
+    $(document).on('click', '#pn-recovery-overlay', function(e) {
+        if (e.target === this) close();
+    });
+    document.addEventListener('keydown', function(e) {
+        var ov = gid('pn-recovery-overlay');
+        if ((e.key === 'Escape' || e.keyCode === 27) && ov && ov.classList.contains('pn-open')) close();
     });
 })();
