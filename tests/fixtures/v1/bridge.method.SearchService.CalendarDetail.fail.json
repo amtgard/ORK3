@@ -1,0 +1,16 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "call": "SearchService/CalendarDetail"
+        }
+    },
+    "response": {
+        "Result": null,
+        "Status": false,
+        "Code": 2,
+        "ClassCode": 0,
+        "ErrorMessage": "Missing arguments or arguments are mis-typed.",
+        "Trace": "Parameter event_calendardetail_id [event_calendardetail_id] is not set and it is not optional; "
+    }
+}

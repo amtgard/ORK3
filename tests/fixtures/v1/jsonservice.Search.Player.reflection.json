@@ -1,0 +1,41 @@
+{
+    "request": {
+        "Action": "Reflection/Parameters",
+        "Method": "Search/Player"
+    },
+    "problems": [],
+    "payload": [
+        [
+            "type",
+            "string"
+        ],
+        [
+            "search",
+            "string"
+        ],
+        [
+            "limit",
+            "int"
+        ],
+        [
+            "kingdom_id",
+            "int"
+        ],
+        [
+            "park_id",
+            "int"
+        ],
+        [
+            "waivered",
+            "int"
+        ],
+        [
+            "token",
+            "string"
+        ],
+        [
+            "IncludeLegend",
+            "string"
+        ]
+    ]
+}

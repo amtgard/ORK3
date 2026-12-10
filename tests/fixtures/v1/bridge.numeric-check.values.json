@@ -1,0 +1,35 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "call": "V1EnvelopeProbe/Echoes",
+            "value": [
+                "007",
+                "1e3",
+                "12.50",
+                "0x1A",
+                " 42",
+                "-0",
+                "12345678901234567890",
+                "abc"
+            ]
+        }
+    },
+    "response": {
+        "Status": {
+            "Status": 0
+        },
+        "Value": [
+            7,
+            1000,
+            12.5,
+            "0x1A",
+            42,
+            0,
+            1.2345678901234567e+19,
+            "abc"
+        ],
+        "Code": 0,
+        "Details": "The status indicated failure but no code was returned."
+    }
+}

@@ -1,0 +1,14 @@
+{
+    "request": {
+        "Action": "Reflection/Parameters"
+    },
+    "problems": [
+        {
+            "Success": false,
+            "Detail": "Method does not exist or no method was specified: "
+        }
+    ],
+    "payload": {
+        "raw": ""
+    }
+}

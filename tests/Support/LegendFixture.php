@@ -374,12 +374,12 @@ final class LegendFixture
         $token = substr(md5('legend' . bin2hex(random_bytes(8))), 0, 32);
         $this->insert('session', [
             'mundane_id' => $mundaneId,
-            'token' => $token,
+            'token' => SessionTokenDigest::digest_token($token),
             'created' => date('Y-m-d H:i:s'),
             'last_seen' => date('Y-m-d H:i:s'),
             'expires' => date('Y-m-d H:i:s', strtotime('+1 day')),
         ]);
-        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'mundane SET token = ? WHERE mundane_id = ?')->execute([$token, $mundaneId]);
+        $this->pdo->prepare('UPDATE ' . DB_PREFIX . 'mundane SET token = ? WHERE mundane_id = ?')->execute([SessionTokenDigest::digest_token($token), $mundaneId]);
 
         return $token;
     }

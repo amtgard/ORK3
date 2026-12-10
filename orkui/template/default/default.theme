@@ -4,6 +4,17 @@
 		<script>
 		(function(){var t=null;try{t=localStorage.getItem('ork_theme');}catch(e){}if(t==='dark'){document.documentElement.setAttribute('data-theme','dark');}else if(t==='light'){document.documentElement.setAttribute('data-theme','light');}else if(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches){document.documentElement.setAttribute('data-theme','dark');}})();
 		</script>
+<?php
+// Third-party script flag (API v2 spec U18). A controller sets
+// $this->data['suppress_third_party_scripts'] = true (default false: absent or falsy
+// renders as always) and the shell then omits the four third-party script blocks below
+// (tag-manager head snippet, gtag, Cloudflare analytics beacon, tag-manager noscript
+// iframe). Fonts and FontAwesome stylesheets are not scripts and stay.
+// Used by: the API key pages (F-22/F-23), the docs explorer (F-26) and the owner key
+// confirmation page (F-32).
+$__noThirdParty = !empty($suppress_third_party_scripts);
+?>
+<?php if (!$__noThirdParty) : ?>
 		<!-- Google Tag Manager -->
 		<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
 		new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
@@ -11,6 +22,7 @@
 		'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
 		})(window,document,'script','dataLayer','GTM-5HZHGSLT');</script>
 		<!-- End Google Tag Manager -->
+<?php endif; ?>
 <?php
 // Non-prod indicator (title prefix + banner below the nav). PROD renders
 // nothing; the staging host gets STAGING, everything else DEV/TEST — so a
@@ -74,6 +86,7 @@ if (($_SERVER['HTTP_HOST'] ?? '') === 'staging.amtgard.com') {
 		</style>
 		<?php endif; ?>
 		<script type="text/javascript" src="<?=HTTP_TEMPLATE;?>default/script/orkui.js"></script>
+<?php if (!$__noThirdParty) : /* suppress_third_party_scripts: see top of file */ ?>
 		<!-- Google tag (gtag.js) -->
 		<script async src="https://www.googletagmanager.com/gtag/js?id=G-PVQCKENY0M"></script>
 		<script>
@@ -83,6 +96,7 @@ if (($_SERVER['HTTP_HOST'] ?? '') === 'staging.amtgard.com') {
 		gtag('config', 'G-PVQCKENY0M');
 		</script>
 <!-- Cloudflare Web Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "b2fb40110e5740e2ac1aeffe77a18936"}'></script><!-- End Cloudflare Web Analytics -->
+<?php endif; ?>
 
 	<style>
 	/* Offline banner */
@@ -210,10 +224,12 @@ if (($_SERVER['HTTP_HOST'] ?? '') === 'staging.amtgard.com') {
 	</style>
 </head>
 	<body<?php if (!empty($ViewerDyslexiaFonts)) echo ' class="ork-dyslexia-font"'; ?>>
+<?php if (!$__noThirdParty) : /* suppress_third_party_scripts: see top of file */ ?>
 		<!-- Google Tag Manager (noscript) -->
 		<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-5HZHGSLT"
 		height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 		<!-- End Google Tag Manager (noscript) -->
+<?php endif; ?>
 <div id="ork-offline-banner"><i class="fas fa-wifi" style="margin-right:6px;opacity:0.8"></i>You&rsquo;re currently offline &mdash; changes may not save until your connection is restored.</div>
 <?php
 // -----------------------------------------------------------------------
@@ -594,6 +610,9 @@ document.addEventListener('keydown', function (e) {
 					<?php endif; ?>
 					<a href='https://play.amtgard.com/' target='_blank'><i class='fas fa-map-marker-alt'></i> Find a Chapter</a>
 					<div class='nav-dropdown-divider'></div>
+					<?php if ($this->__session->token != null) : ?>
+					<a href='<?= UIR ?>ApiDocs'><i class='fas fa-code'></i> API documentation</a>
+					<?php endif; ?>
 					<a href='#' onclick="navInfoDialog('New Documentation Coming Soon!', '<?= UIR ?>ReleaseNotes', 'In the meantime, see the release notes');return false;"><i class='fas fa-book'></i> ORK Documentation</a>
 				</div>
 			</div>

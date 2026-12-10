@@ -1,0 +1,16 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "call": "Kingdom/GetKingdoms"
+        }
+    },
+    "response": {
+        "Result": null,
+        "Status": false,
+        "Code": 2,
+        "ClassCode": 0,
+        "ErrorMessage": "Missing arguments or arguments are mis-typed.",
+        "Trace": "Parameter request [request] is not set and it is not optional; "
+    }
+}

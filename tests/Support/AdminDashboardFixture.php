@@ -274,7 +274,7 @@ final class AdminDashboardFixture
             $username . '@example.test',
             $parkId,
             $kingdomId,
-            $token,
+            SessionTokenDigest::digest_token($token),
             $suspended ? 1 : 0,
             $suspendedById,
             $templateId,
@@ -299,6 +299,6 @@ final class AdminDashboardFixture
         $this->pdo->prepare(
             'INSERT IGNORE INTO ' . DB_PREFIX . 'session (mundane_id, token, created, last_seen, expires)
              VALUES (?, ?, NOW(), NOW(), DATE_ADD(NOW(), INTERVAL 72 HOUR))'
-        )->execute([$mundaneId, $token]);
+        )->execute([$mundaneId, SessionTokenDigest::digest_token($token)]);
     }
 }

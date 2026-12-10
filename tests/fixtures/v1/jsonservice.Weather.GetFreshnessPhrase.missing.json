@@ -1,0 +1,16 @@
+{
+    "request": {
+        "Action": "Weather/GetFreshnessPhrase"
+    },
+    "problems": [
+        {
+            "Success": false,
+            "Detail": "Could not find required parameter. Token"
+        },
+        {
+            "Success": false,
+            "Detail": "Paramater could not be validated. Token:string"
+        }
+    ],
+    "payload": "<string>"
+}

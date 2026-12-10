@@ -1,0 +1,1065 @@
+{
+    "Administration/GetGlobalAdminGrants": [
+        "listAdminGlobalAdmins"
+    ],
+    "Administration/GetScopedAuths": [
+        "listAdminPermissions"
+    ],
+    "Attendance/AddAttendance": [
+        "createAttendance",
+        "createEventOccurrenceAttendance"
+    ],
+    "Attendance/CreateAttendanceLink": [
+        "createAttendanceLink"
+    ],
+    "Attendance/DeleteAttendanceLink": [
+        "deleteAttendanceLink"
+    ],
+    "Attendance/GetAdjacentParkDates": [
+        "getParkAttendanceAdjacentDates"
+    ],
+    "Attendance/GetAttendanceLinkInfo": [
+        "getAttendanceLinkByToken"
+    ],
+    "Attendance/GetAttendanceLinks": [
+        "listAttendanceLinks"
+    ],
+    "Attendance/GetClasses": [
+        "listAttendanceClasses"
+    ],
+    "Attendance/GetExistingSignin": [
+        "getMyAttendanceLinkSignIn"
+    ],
+    "Attendance/GetPlayerLastClass": [
+        "getMyLastAttendanceClass"
+    ],
+    "Attendance/RemoveAttendance": [
+        "deleteAttendance"
+    ],
+    "Attendance/SetAttendance": [
+        "updateAttendance"
+    ],
+    "Attendance/UpdateSelfSigninClass": [
+        "updateMyAttendance"
+    ],
+    "Attendance/UseAttendanceLink": [
+        "createAttendanceLinkSignIn"
+    ],
+    "Authorization/AddAuthorization": [
+        "createEventAuthorization",
+        "createKingdomAuthorization",
+        "createParkAuthorization",
+        "createUnitAuthorization"
+    ],
+    "Authorization/Authorize": [
+        "createSession"
+    ],
+    "Authorization/DestroySession": [
+        "deleteCurrentSession"
+    ],
+    "Authorization/DestroySessionsForUser": [
+        "deleteMySessions"
+    ],
+    "Authorization/GetAuthorizations": [
+        "listMyAuthorizations",
+        "listPlayerAuthorizations"
+    ],
+    "Authorization/ListSessionsForToken": [
+        "listMySessions"
+    ],
+    "Authorization/RemoveAuthorization": [
+        "deleteEventAuthorization",
+        "deleteKingdomAuthorization",
+        "deleteParkAuthorization",
+        "deleteUnitAuthorization"
+    ],
+    "Authorization/WhoAmI": [
+        "getMe"
+    ],
+    "AuthorizationGate/HasAuthority": [
+        "createMyAuthorizationCheck"
+    ],
+    "Award/GetAwardList": [
+        "listAwards"
+    ],
+    "Award/GetAwardOptionGroups": [
+        "listKingdomAwardOptions"
+    ],
+    "Award/GetKnightAwardMap": [
+        "listAwards"
+    ],
+    "Award/GetParagonAwardIds": [
+        "listAwards"
+    ],
+    "Banner/CopyBanner": [
+        "copyEventBanner",
+        "copyKingdomBanner",
+        "copyParkBanner",
+        "copyPlayerBanner",
+        "copyUnitBanner"
+    ],
+    "Banner/RemoveBanner": [
+        "deleteEventBanner",
+        "deleteKingdomBanner",
+        "deleteParkBanner",
+        "deletePlayerBanner",
+        "deleteUnitBanner"
+    ],
+    "Banner/SetBanner": [
+        "setEventBanner",
+        "setKingdomBanner",
+        "setParkBanner",
+        "setPlayerBanner",
+        "setUnitBanner"
+    ],
+    "Banner/UpdateBannerConfig": [
+        "updateEventBanner",
+        "updateKingdomBanner",
+        "updateParkBanner",
+        "updatePlayerBanner",
+        "updateUnitBanner"
+    ],
+    "Calendar/Next": [
+        "listCalendar"
+    ],
+    "CalendarItem/CreateCalendarItem": [
+        "createCalendarItem"
+    ],
+    "CalendarItem/DeleteCalendarItem": [
+        "deleteCalendarItem"
+    ],
+    "CalendarItem/UpdateCalendarItem": [
+        "updateCalendarItem"
+    ],
+    "Court/AddArtisan": [
+        "createCourtLineArtisan"
+    ],
+    "Court/AddAward": [
+        "createCourtLine"
+    ],
+    "Court/AddNote": [
+        "createCourtNote"
+    ],
+    "Court/BulkStagePlanned": [
+        "bulkStageCourtLines"
+    ],
+    "Court/CreateCourt": [
+        "createCourt"
+    ],
+    "Court/FinalizeCourt": [
+        "finalizeCourt"
+    ],
+    "Court/GetCourtAwards": [
+        "getCourt",
+        "listCourtLines"
+    ],
+    "Court/GetCourtDetail": [
+        "getCourt"
+    ],
+    "Court/GetCourtList": [
+        "listCourts"
+    ],
+    "Court/GetCourtNotes": [
+        "getCourt",
+        "listCourtNotes"
+    ],
+    "Court/GetCourtReportDetail": [
+        "getCourtReport"
+    ],
+    "Court/GetCourtReportList": [
+        "listCourtReports"
+    ],
+    "Court/GetCourtState": [
+        "getCourtState"
+    ],
+    "Court/GetStalledCourts": [
+        "listStalledCourts"
+    ],
+    "Court/GetUnrecordedCourts": [
+        "listUnrecordedCourts"
+    ],
+    "Court/MarkCourtPrinted": [
+        "markCourtPrinted"
+    ],
+    "Court/PassAwardToLocal": [
+        "passCourtLineToLocal"
+    ],
+    "Court/PrepopulateFromLastCourt": [
+        "createCourtPrepopulation"
+    ],
+    "Court/RemoveArtisan": [
+        "deleteCourtLineArtisan"
+    ],
+    "Court/RemoveAward": [
+        "deleteCourtLine"
+    ],
+    "Court/RemoveNote": [
+        "deleteCourtNote"
+    ],
+    "Court/ReorderAwards": [
+        "reorderCourtLines"
+    ],
+    "Court/SetAwardStatus": [
+        "setCourtLineStatus"
+    ],
+    "Court/SetCourtMode": [
+        "setCourtMode"
+    ],
+    "Court/SkipAward": [
+        "skipCourtLine"
+    ],
+    "Court/StageAward": [
+        "stageCourtLine"
+    ],
+    "Court/UnstageAward": [
+        "deleteCourtLineStage"
+    ],
+    "Court/UpdateAward": [
+        "updateCourtLine"
+    ],
+    "Court/UpdateAwardTrackingStatus": [
+        "setCourtLineTracking"
+    ],
+    "Court/UpdateCourt": [
+        "updateCourt"
+    ],
+    "Court/UpdateCourtStatus": [
+        "setCourtStatus"
+    ],
+    "Court/UpdateNote": [
+        "updateCourtNote"
+    ],
+    "EraPhoenice/GetDate": [
+        "getEraPhoeniceDate"
+    ],
+    "EraPhoenice/GetHolidays": [
+        "listEraPhoeniceHolidays"
+    ],
+    "EraPhoenice/GetToday": [
+        "getEraPhoeniceToday"
+    ],
+    "Event/CreateEvent": [
+        "createEvent"
+    ],
+    "Event/CreateEventDetails": [
+        "createEventOccurrence"
+    ],
+    "Event/DeleteEvent": [
+        "deleteEvent"
+    ],
+    "Event/DeleteEventDetail": [
+        "deleteEventOccurrence"
+    ],
+    "Event/GetEvent": [
+        "getEvent"
+    ],
+    "Event/GetEventDetail": [
+        "getOccurrence"
+    ],
+    "Event/GetEventDetails": [
+        "listEventOccurrences"
+    ],
+    "Event/GetEvents": [
+        "listEvents"
+    ],
+    "Event/GetRsvpCounts": [
+        "listOccurrencesRsvpCounts"
+    ],
+    "Event/GetRsvpList": [
+        "listEventOccurrenceRsvps"
+    ],
+    "Event/GetRsvpStatus": [
+        "listEventOccurrenceRsvps"
+    ],
+    "Event/GetUpcomingRsvps": [
+        "listMyRsvps"
+    ],
+    "Event/PlayAmtgard": [
+        "listEventsNearby"
+    ],
+    "Event/RemoveRsvp": [
+        "removeEventOccurrenceRsvp"
+    ],
+    "Event/SetCurrent": [
+        "setEventOccurrenceCurrent"
+    ],
+    "Event/SetEvent": [
+        "updateEvent"
+    ],
+    "Event/SetEventDetails": [
+        "updateEventOccurrence"
+    ],
+    "Event/SetRsvp": [
+        "setMyEventOccurrenceRsvp"
+    ],
+    "Event/WithdrawRsvp": [
+        "withdrawMyEventOccurrenceRsvp"
+    ],
+    "EventPlanning/AddEventSchedule": [
+        "createEventOccurrenceScheduleItem"
+    ],
+    "EventPlanning/AddEventStaff": [
+        "createEventOccurrenceStaff"
+    ],
+    "EventPlanning/ApplyScheduleOps": [
+        "createEventOccurrenceScheduleBatch"
+    ],
+    "EventPlanning/CopyScheduleInto": [
+        "createEventOccurrenceScheduleCopy"
+    ],
+    "EventPlanning/CreateEventWithCopy": [
+        "createEvent"
+    ],
+    "EventPlanning/GetScheduleCategories": [
+        "listScheduleCategories"
+    ],
+    "EventPlanning/ReconcilePastAttendance": [
+        "createEventOccurrenceAttendanceReconciliation"
+    ],
+    "EventPlanning/RemoveEventSchedule": [
+        "deleteEventOccurrenceScheduleItem"
+    ],
+    "EventPlanning/RemoveEventStaff": [
+        "deleteEventOccurrenceStaff"
+    ],
+    "EventPlanning/SetCalendarDetailEventType": [
+        "updateEventOccurrence"
+    ],
+    "EventPlanning/SetCalendarDetailFeesAndLinks": [
+        "createEventOccurrence",
+        "updateEventOccurrence"
+    ],
+    "EventPlanning/SetEventStatus": [
+        "setEventStatus"
+    ],
+    "EventPlanning/UpdateEventSchedule": [
+        "updateEventOccurrenceScheduleItem"
+    ],
+    "Heraldry/GetHeraldryUrl": [
+        "getEventHeraldry",
+        "getKingdomHeraldry",
+        "getParkHeraldry",
+        "getPlayerHeraldry",
+        "getUnitHeraldry"
+    ],
+    "Heraldry/RemoveEventHeraldry": [
+        "deleteEventHeraldry"
+    ],
+    "Heraldry/RemoveKingdomHeraldry": [
+        "deleteKingdomHeraldry"
+    ],
+    "Heraldry/RemoveParkHeraldry": [
+        "deleteParkHeraldry"
+    ],
+    "Heraldry/RemoveUnitHeraldry": [
+        "deleteUnitHeraldry"
+    ],
+    "Heraldry/SetEventHeraldry": [
+        "setEventHeraldry"
+    ],
+    "Heraldry/SetKingdomHeraldry": [
+        "setKingdomHeraldry"
+    ],
+    "Heraldry/SetParkHeraldry": [
+        "setParkHeraldry"
+    ],
+    "Heraldry/SetUnitHeraldry": [
+        "setUnitHeraldry"
+    ],
+    "IdpIntegration/BeginClaimOrkMail": [
+        "createIdpClaim"
+    ],
+    "IdpIntegration/ValidateClaimOrkCode": [
+        "verifyIdpClaim"
+    ],
+    "Kingdom/CreateAward": [
+        "createKingdomAward"
+    ],
+    "Kingdom/CreateKingdom": [
+        "createKingdom"
+    ],
+    "Kingdom/EditAward": [
+        "updateKingdomAward"
+    ],
+    "Kingdom/GetAwardList": [
+        "listKingdomAwards"
+    ],
+    "Kingdom/GetFamilyKingdomIds": [
+        "listKingdomPrincipalities"
+    ],
+    "Kingdom/GetKingdomAuthorizations": [
+        "listKingdomAuthorizations"
+    ],
+    "Kingdom/GetKingdomByAbbreviation": [
+        "listKingdoms"
+    ],
+    "Kingdom/GetKingdomDetails": [
+        "getKingdom"
+    ],
+    "Kingdom/GetKingdomParkTitles": [
+        "listKingdomParkTitles"
+    ],
+    "Kingdom/GetKingdomShortInfo": [
+        "getKingdom"
+    ],
+    "Kingdom/GetKingdoms": [
+        "listKingdoms"
+    ],
+    "Kingdom/GetOfficers": [
+        "listKingdomOfficers"
+    ],
+    "Kingdom/GetParks": [
+        "listKingdomParks"
+    ],
+    "Kingdom/GetPrincipalities": [
+        "listKingdomPrincipalities"
+    ],
+    "Kingdom/RemoveAward": [
+        "deleteKingdomAward"
+    ],
+    "Kingdom/RestoreKingdom": [
+        "setKingdomActive"
+    ],
+    "Kingdom/RetireKingdom": [
+        "setKingdomActive"
+    ],
+    "Kingdom/SetKingdomDetails": [
+        "updateKingdom",
+        "updateKingdomConfiguration"
+    ],
+    "Kingdom/SetKingdomParent": [
+        "setKingdomParent"
+    ],
+    "Kingdom/SetKingdomParkTitles": [
+        "replaceKingdomParkTitles"
+    ],
+    "Kingdom/SetOfficer": [
+        "setKingdomOfficer"
+    ],
+    "Kingdom/VacateOfficer": [
+        "vacateKingdomOfficer"
+    ],
+    "KingdomProfile/ExportKingdomEventsIcs": [
+        "getKingdomEventsIcs"
+    ],
+    "KingdomProfile/GetKingdomCalendarFeed": [
+        "listKingdomCalendar"
+    ],
+    "KingdomProfile/SetAwardRecsPublic": [
+        "setKingdomRecommendationVisibility"
+    ],
+    "Live/GetRecent": [
+        "listLiveRecent"
+    ],
+    "Live/GetStats": [
+        "getLiveStats"
+    ],
+    "Map/Geocode": [
+        "getGeocode"
+    ],
+    "Map/GetParkLocations": [
+        "listMapParks"
+    ],
+    "Park/AddParkDay": [
+        "createParkDay"
+    ],
+    "Park/EditParkDay": [
+        "updateParkDay"
+    ],
+    "Park/GetOfficers": [
+        "listParkOfficers"
+    ],
+    "Park/GetParkAuthorizations": [
+        "listParkAuthorizations"
+    ],
+    "Park/GetParkDayTypeForDate": [
+        "getParkDayType"
+    ],
+    "Park/GetParkDays": [
+        "listParkDays"
+    ],
+    "Park/GetParkDetails": [
+        "getPark"
+    ],
+    "Park/GetParkShortInfo": [
+        "getPark"
+    ],
+    "Park/MergeParks": [
+        "createParkMerge"
+    ],
+    "Park/PlayAmtgard": [
+        "listParksNearby"
+    ],
+    "Park/RemoveParkDay": [
+        "deleteParkDay"
+    ],
+    "Park/RestorePark": [
+        "setParkActive"
+    ],
+    "Park/RetirePark": [
+        "setParkActive"
+    ],
+    "Park/SetOfficer": [
+        "setParkOfficer"
+    ],
+    "Park/SetParkDetails": [
+        "updatePark"
+    ],
+    "Park/TransferPark": [
+        "createParkTransfer"
+    ],
+    "Park/VacateOfficer": [
+        "vacateParkOfficer"
+    ],
+    "ParkProfile/GetParkAttendanceAverages": [
+        "getParkAttendanceAverages"
+    ],
+    "Player/AddAward": [
+        "createPlayerAward"
+    ],
+    "Player/AddAwardRecommendation": [
+        "createRecommendation"
+    ],
+    "Player/AddDues": [
+        "createPlayerDues"
+    ],
+    "Player/AddNote": [
+        "createPlayerNote"
+    ],
+    "Player/AddSecondToRecommendation": [
+        "createRecommendationSecond"
+    ],
+    "Player/AttendanceForPlayer": [
+        "listPlayerAttendance"
+    ],
+    "Player/AwardsForPlayer": [
+        "listPlayerAwards"
+    ],
+    "Player/CheckUsernameAvailable": [
+        "getUsernameAvailability"
+    ],
+    "Player/ClearNotes": [
+        "deletePlayerNotes"
+    ],
+    "Player/CreatePlayer": [
+        "createPlayer"
+    ],
+    "Player/CreateSelfRegLink": [
+        "createParkSelfRegistrationLink"
+    ],
+    "Player/DeleteAwardRecommendation": [
+        "deleteRecommendation"
+    ],
+    "Player/EditAwardRecommendationReason": [
+        "updateRecommendation"
+    ],
+    "Player/EditNote": [
+        "updatePlayerNote"
+    ],
+    "Player/EditSecondNotes": [
+        "updateRecommendationSecond"
+    ],
+    "Player/GetBeltlineForPlayer": [
+        "getPlayerBeltline"
+    ],
+    "Player/GetDietaryPreferences": [
+        "getPlayerDietaryPreferences"
+    ],
+    "Player/GetDues": [
+        "listPlayerDues"
+    ],
+    "Player/GetDuesStanding": [
+        "getPlayerDuesStanding"
+    ],
+    "Player/GetLadderProgress": [
+        "listPlayerLadderProgress"
+    ],
+    "Player/GetNotes": [
+        "listPlayerNotes"
+    ],
+    "Player/GetOfficerRoles": [
+        "listPlayerOfficerRoles"
+    ],
+    "Player/GetPeerAwardRecommendations": [
+        "listRecommendationsPeers"
+    ],
+    "Player/GetPlayer": [
+        "getPlayer"
+    ],
+    "Player/GetPlayerAttendanceList": [
+        "listPlayerAttendance"
+    ],
+    "Player/GetPlayerClasses": [
+        "listPlayerClasses"
+    ],
+    "Player/GetPlayerMilestones": [
+        "listPlayerMilestones"
+    ],
+    "Player/GetReconcilePageData": [
+        "getPlayerAwardReconciliation"
+    ],
+    "Player/GetRevokedAwardsForPlayer": [
+        "listPlayerRevokedAwards"
+    ],
+    "Player/GetSecondsForRecommendations": [
+        "listRecommendationSeconds"
+    ],
+    "Player/MergePlayer": [
+        "mergePlayer"
+    ],
+    "Player/MovePlayer": [
+        "movePlayer"
+    ],
+    "Player/ReactivateAward": [
+        "deletePlayerAwardRevocation"
+    ],
+    "Player/ReconcileAward": [
+        "setPlayerAwardReconciliation"
+    ],
+    "Player/RemoveAward": [
+        "deletePlayerAward"
+    ],
+    "Player/RemoveHeraldry": [
+        "deletePlayerHeraldry"
+    ],
+    "Player/RemoveImage": [
+        "deletePlayerImage"
+    ],
+    "Player/RemoveNote": [
+        "deletePlayerNote"
+    ],
+    "Player/ResetWaivers": [
+        "resetKingdomWaivers",
+        "resetParkWaivers"
+    ],
+    "Player/ResolveRecommendationCluster": [
+        "createRecommendationClusterResolution"
+    ],
+    "Player/RestoreAwardRecommendation": [
+        "restoreRecommendation"
+    ],
+    "Player/RevokeAllAwards": [
+        "createPlayerAwardRevocations"
+    ],
+    "Player/RevokeAward": [
+        "setPlayerAwardRevocation"
+    ],
+    "Player/RevokeDues": [
+        "setPlayerDuesRevocation"
+    ],
+    "Player/SaveOwnEmail": [
+        "setMyEmail"
+    ],
+    "Player/SelfRegister": [
+        "createSelfRegistration"
+    ],
+    "Player/SetBan": [
+        "setPlayerBan"
+    ],
+    "Player/SetHeraldry": [
+        "setPlayerHeraldry"
+    ],
+    "Player/SetImage": [
+        "setPlayerImage"
+    ],
+    "Player/SetPlayerReconciledCredits": [
+        "setPlayerClassesReconciledCredits"
+    ],
+    "Player/SetPlayerSuspension": [
+        "setPlayerSuspension"
+    ],
+    "Player/SetRecommendationMonarchyOnly": [
+        "setRecommendationVisibility"
+    ],
+    "Player/SetRecommendationPassedToLocal": [
+        "passRecommendationToLocal"
+    ],
+    "Player/SetRestriction": [
+        "setPlayerRestriction"
+    ],
+    "Player/SetWaiver": [
+        "setPlayerWaiver"
+    ],
+    "Player/SnoozeAwardRecommendation": [
+        "setRecommendationSnooze"
+    ],
+    "Player/UnsnoozeAwardRecommendation": [
+        "deleteRecommendationSnooze"
+    ],
+    "Player/UpdateAward": [
+        "updatePlayerAward"
+    ],
+    "Player/UpdatePlayer": [
+        "updatePlayer"
+    ],
+    "Player/ValidateSelfRegLink": [
+        "getSelfRegistrationLink"
+    ],
+    "Player/WithdrawSecond": [
+        "deleteRecommendationSecond"
+    ],
+    "Pronoun/GetPronounList": [
+        "listPronouns"
+    ],
+    "QualTest/addManager": [
+        "setKingdomQualTestManager"
+    ],
+    "QualTest/addQuestionToSet": [
+        "setQualSetQuestion"
+    ],
+    "QualTest/clearReports": [
+        "deleteQualQuestionReports"
+    ],
+    "QualTest/copyQuestionToKingdom": [
+        "createKingdomQualTestLibraryCopy"
+    ],
+    "QualTest/createDraft": [
+        "createKingdomQualTestSet"
+    ],
+    "QualTest/discardDraft": [
+        "deleteQualSet"
+    ],
+    "QualTest/duplicateQuestion": [
+        "createQualQuestionDuplicate"
+    ],
+    "QualTest/getCorrectAnswers": [
+        "createQualOpenAttemptCheck"
+    ],
+    "QualTest/getQuestionsForTest": [
+        "createKingdomQualTestAttempt"
+    ],
+    "QualTest/publishSet": [
+        "publishQualSet"
+    ],
+    "QualTest/recordAttempt": [
+        "createQualOpenAttemptAnswer"
+    ],
+    "QualTest/removeManager": [
+        "deleteKingdomQualTestManager"
+    ],
+    "QualTest/removeQuestionFromSet": [
+        "deleteQualSetQuestion"
+    ],
+    "QualTest/reportQuestion": [
+        "createQualQuestionReport"
+    ],
+    "QualTest/resetAllRetakes": [
+        "deleteKingdomQualTestRetakes"
+    ],
+    "QualTest/resetPlayerRetakes": [
+        "deleteKingdomQualTestRetake"
+    ],
+    "QualTest/resetQuestionStats": [
+        "createQualQuestionStatsReset"
+    ],
+    "QualTest/saveConfig": [
+        "setKingdomQualTestConfig"
+    ],
+    "QualTest/saveQuestion": [
+        "createKingdomQualTestQuestion",
+        "updateQualQuestion"
+    ],
+    "QualTest/saveQuestionBatch": [
+        "createKingdomQualTestQuestionImport"
+    ],
+    "QualTest/setQuestionStatusBatch": [
+        "updateKingdomQualTestQuestionStatuses"
+    ],
+    "QualTest/updateSet": [
+        "updateQualSet"
+    ],
+    "Report/AttendanceForDate": [
+        "listParkAttendance"
+    ],
+    "Report/AttendanceForEvent": [
+        "listEventOccurrenceAttendance"
+    ],
+    "Report/AttendanceSummary": [
+        "listReportsAttendanceSummary"
+    ],
+    "Report/BeltlineData": [
+        "getReportsBeltline"
+    ],
+    "Report/ClassMasters": [
+        "listReportsClassMasters"
+    ],
+    "Report/CrownQualed": [
+        "listReportsCrownQualified"
+    ],
+    "Report/CustomAwards": [
+        "listReportsCustomAwards"
+    ],
+    "Report/EventAttendanceReport": [
+        "listReportsEventAttendance"
+    ],
+    "Report/GetActiveKingdomsSummary": [
+        "listReportsActiveKingdoms"
+    ],
+    "Report/GetActivePlayers": [
+        "listReportsActivePlayers"
+    ],
+    "Report/GetApiUsage": [
+        "getAdminApiUsageV1"
+    ],
+    "Report/GetAttendanceDates": [
+        "getParkAttendanceDates"
+    ],
+    "Report/GetAuthorizations": [
+        "listReportsRostersAuthorizations"
+    ],
+    "Report/GetClosestParks": [
+        "listReportsClosestParks"
+    ],
+    "Report/GetCommunityAppVersions": [
+        "listAdminAppVersions"
+    ],
+    "Report/GetCorporaQualified": [
+        "listReportsCorporaQualified"
+    ],
+    "Report/GetDistinctPlayerStats": [
+        "getReportsDistinctPlayerStats"
+    ],
+    "Report/GetDuesPaidList": [
+        "listReportsRostersDuesPaid"
+    ],
+    "Report/GetInactiveKingdoms": [
+        "listAdminReportInactiveKingdoms"
+    ],
+    "Report/GetInactiveParks": [
+        "listAdminReportInactiveParks"
+    ],
+    "Report/GetKingdomExtendedParkAverages": [
+        "getReportsKingdomExtendedParkAverages"
+    ],
+    "Report/GetKingdomOfficerDirectoryMerged": [
+        "listReportsOfficerDirectory"
+    ],
+    "Report/GetKingdomParkAverages": [
+        "listReportsKingdomParkAverages"
+    ],
+    "Report/GetKingdomParkMonthlyAverages": [
+        "listReportsKingdomParkMonthlyAverages"
+    ],
+    "Report/GetLadderAwardGrid": [
+        "listReportsLadderGrid"
+    ],
+    "Report/GetMonthlyChartData": [
+        "listReportsMonthlyChart"
+    ],
+    "Report/GetNewPlayerAttendance": [
+        "getReportsNewPlayerAttendance"
+    ],
+    "Report/GetNewPlayerAttendanceByKingdom": [
+        "getReportsNewPlayerAttendance",
+        "listAdminReportNewPlayerAttendanceByKingdom"
+    ],
+    "Report/GetParkActivity": [
+        "listAdminReportParkActivity"
+    ],
+    "Report/GetParkDistanceMatrix": [
+        "getReportsParkDistanceMatrix"
+    ],
+    "Report/GetParkFieldCountToday": [
+        "getParkFieldCount"
+    ],
+    "Report/GetPlayerRoster": [
+        "listKingdomPlayers",
+        "listParkPlayers"
+    ],
+    "Report/GetPlayerStatusReconciliation": [
+        "listReportsPlayerStatusReconciliation"
+    ],
+    "Report/GetRecapTrendSeries": [
+        "getRecapTrend"
+    ],
+    "Report/GetReeveQualified": [
+        "listReportsReeveQualified"
+    ],
+    "Report/GetSigninTrendSeries": [
+        "getRecapTrend"
+    ],
+    "Report/GetTopParksByAttendance": [
+        "listReportsTopParks"
+    ],
+    "Report/GetVotingEligible": [
+        "listReportsVotingEligible"
+    ],
+    "Report/GetVotingEligibleForPlayer": [
+        "getPlayerVotingEligibility"
+    ],
+    "Report/GetVotingRules": [
+        "getKingdomVotingRules",
+        "listVotingRules"
+    ],
+    "Report/GetWeeklyActivePlayersSeries": [
+        "getRecapTrend"
+    ],
+    "Report/GetWeeklyRecapForKingdom": [
+        "getRecapKingdom"
+    ],
+    "Report/Guilds": [
+        "listReportsGuilds"
+    ],
+    "Report/HeraldryReport": [
+        "listReportsHeraldry"
+    ],
+    "Report/KingdomOfficerDirectory": [
+        "listReportsOfficerDirectory"
+    ],
+    "Report/ListRecapKingdoms": [
+        "listRecapKingdoms"
+    ],
+    "Report/ListRecapWeeks": [
+        "listRecapWeeks"
+    ],
+    "Report/ParkAttendanceAllParks": [
+        "getReportsParkAttendance"
+    ],
+    "Report/ParkAttendanceSinglePark": [
+        "getReportsParkAttendance"
+    ],
+    "Report/PlayerAwardRecommendations": [
+        "listRecommendations"
+    ],
+    "Report/PlayerAwardRecommendationsPage": [
+        "listRecommendations"
+    ],
+    "Report/PlayerAwards": [
+        "listReportsPlayerAwards"
+    ],
+    "Report/ReadWeeklyRecap": [
+        "getRecap"
+    ],
+    "Report/RecentParkAttendees": [
+        "listParkRecentAttendees"
+    ],
+    "Report/ReleaseFeatureUtilization": [
+        "getAdminReleaseUtilization"
+    ],
+    "Report/SetPlayerActiveStatus": [
+        "setPlayerActive"
+    ],
+    "Report/TournamentReport": [
+        "listReportsTournaments"
+    ],
+    "Report/UnitSummary": [
+        "listReportsUnitSummary"
+    ],
+    "Search/CalendarDetail": [
+        "getOccurrence"
+    ],
+    "Search/Event": [
+        "listEvents"
+    ],
+    "Search/Kingdom": [
+        "listKingdoms"
+    ],
+    "Search/Location": [
+        "searchLocations"
+    ],
+    "Search/Park": [
+        "listParks"
+    ],
+    "Search/Player": [
+        "listPlayers"
+    ],
+    "Search/PlayerAward": [
+        "listPlayerAwards"
+    ],
+    "Search/Unit": [
+        "listUnits"
+    ],
+    "Search/Universal": [
+        "searchAll"
+    ],
+    "SearchService/Event": [
+        "listEvents"
+    ],
+    "SearchService/Kingdom": [
+        "listKingdoms"
+    ],
+    "SearchService/Location": [
+        "searchLocations"
+    ],
+    "SearchService/Park": [
+        "listParks"
+    ],
+    "SearchService/Player": [
+        "listPlayers"
+    ],
+    "SearchService/ScopedPlayerSearch": [
+        "listPlayers"
+    ],
+    "SearchService/Unit": [
+        "listUnits"
+    ],
+    "SearchService/UniversalSearch": [
+        "searchAll"
+    ],
+    "Unit/AddMember": [
+        "createUnitMember"
+    ],
+    "Unit/ClaimUnit": [
+        "createUnitClaim"
+    ],
+    "Unit/ConvertToCompany": [
+        "setUnitType"
+    ],
+    "Unit/ConvertToHousehold": [
+        "setUnitType"
+    ],
+    "Unit/CreateUnit": [
+        "createUnit"
+    ],
+    "Unit/GetUnit": [
+        "getUnit"
+    ],
+    "Unit/MergeUnits": [
+        "createUnitMerge"
+    ],
+    "Unit/RemoveMember": [
+        "deleteUnitMember"
+    ],
+    "Unit/RestoreUnit": [
+        "restoreUnit"
+    ],
+    "Unit/RetireMember": [
+        "updateUnitMember"
+    ],
+    "Unit/RetireUnit": [
+        "retireUnit"
+    ],
+    "Unit/SetMember": [
+        "updateUnitMember"
+    ],
+    "Unit/SetUnit": [
+        "updateUnit"
+    ],
+    "Unit/TransferOwnership": [
+        "setUnitOwner"
+    ],
+    "Weather/GetArchiveForCoords": [
+        "getWeatherArchive"
+    ],
+    "Weather/GetArchiveForPark": [
+        "getParkWeatherArchive"
+    ],
+    "Weather/GetDailySummary": [
+        "getWeatherSummary"
+    ],
+    "Weather/GetForecastForPark": [
+        "getParkWeather"
+    ],
+    "Weather/GetFreshnessPhrase": [
+        "getWeatherFreshness"
+    ],
+    "Weather/GetPlayForDate": [
+        "listWeatherPlay"
+    ],
+    "Weather/GetStripSeverities": [
+        "listWeatherSeverities"
+    ],
+    "Weather/GetUpcomingEventsWithForecast": [
+        "listWeatherUpcomingEvents"
+    ]
+}
