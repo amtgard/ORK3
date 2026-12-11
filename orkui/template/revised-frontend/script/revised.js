@@ -9968,7 +9968,8 @@ $(document).ready(function() {
         fd.append('MundaneId', mundaneId);
         fd.append('ClassId', classId);
         fd.append('Credits', evGetSavedCredits());
-        fd.append('AttendanceDate', new Date().toISOString().slice(0, 10));
+        // Same sign-in date as the Attendance tab form (event day, not "today in UTC").
+        fd.append('AttendanceDate', EvConfig.attendanceDate || '');
         // Honour the add form's Online? switch.
         fd.append('Online', evAddOnline && evAddOnline.get() ? '1' : '0');
         fetch(EvConfig.uir + 'EventAjax/add_attendance/' + EvConfig.eventId + '/' + EvConfig.detailId, { method: 'POST', body: fd })
