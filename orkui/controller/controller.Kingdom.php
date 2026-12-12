@@ -132,24 +132,26 @@ class Controller_Kingdom extends Controller
             ? (bool)(int)$knConfigs['AwardRecsPublic']['Value']
             : true;
 
+        // Signed-out viewers get the tab body that says to log in, whatever the
+        // kingdom's setting (RecommendationVisibility::listAccess). The lists
+        // themselves are never sent to a visitor without a session.
+        $access = RecommendationVisibility::listAccess($uid, $recsPublic, $canManageKingdom);
         $AwardRecommendations = [];
-        if ($recsPublic || $canManageKingdom) {
+        if ($access === 'all') {
             $recs = $this->Reports->recommended_awards(['KingdomId' => $kingdom_id, 'ParkId' => 0, 'PlayerId' => 0, 'RequestedBy' => $uid, 'Token' => $this->session->token]);
             $AwardRecommendations = is_array($recs) ? $recs : [];
-        } elseif ($uid > 0) {
+        } elseif ($access === 'own') {
             $recs = $this->Reports->recommended_awards(['KingdomId' => $kingdom_id, 'ParkId' => 0, 'PlayerId' => 0, 'RequestedBy' => $uid, 'Token' => $this->session->token]);
             $allRecs = is_array($recs) ? $recs : [];
             $AwardRecommendations = array_values(array_filter($allRecs, function ($r) use ($uid) {
                 return (int)$r['RecommendedById'] === $uid;
             }));
-        } else {
-            http_response_code(403);
-            exit;
         }
 
         // Variables the partial template expects in scope:
-        $IsLoggedIn       = $uid > 0;
-        $CanManageKingdom = $canManageKingdom;
+        $IsLoggedIn        = $uid > 0;
+        $RecsLoginRequired = $access === 'login';
+        $CanManageKingdom  = $canManageKingdom;
         // An empty list here may only mean the viewer isn't allowed to see it.
         $RecsHiddenBySetting = !$recsPublic && !$canManageKingdom;
         $kingdom_name     = $this->Kingdom->get_kingdom_name($kingdom_id);
@@ -159,6 +161,8 @@ class Controller_Kingdom extends Controller
         $this->load_model('Player');
         $ViewerCircleAwardIds = $uid > 0 ? $this->Player->get_circle_award_ids($uid) : array();
         $ViewerHasCircle      = !empty($ViewerCircleAwardIds);
+        // "passed to local" badge: officers of the kingdom or of the rec's park only.
+        $PassLocalParks = $canManageKingdom ? null : $this->Player->passed_to_local_visible_parks($uid, $kingdom_id, $AwardRecommendations);
 
         header('Content-Type: text/html; charset=utf-8');
         header('X-Recs-Count: ' . count($AwardRecommendations)); // JS uses this for the tab badge
@@ -447,22 +451,23 @@ class Controller_Kingdom extends Controller
         // are lazy-loaded by JS calling Controller_Kingdom::recommendations_panel().
         // Inlining the rows here was rendering thousands of <tr>s and stalling the
         // browser's DOMContentLoaded for 1+ second on busy kingdoms.
+        // The tab always renders; what its body lists is decided per viewer by
+        // RecommendationVisibility::listAccess (signed out: a log-in notice and
+        // no count, like the player profile).
         $this->data['AwardRecommendations'] = [];
         $this->data['AwardRecommendationsCount'] = 0;
-        $canManageKingdom = $this->data['CanManageKingdom'] ?? false;
-        if ($recsPublic || $canManageKingdom) {
-            $this->data['ShowRecsTab'] = true;
+        $this->data['ShowRecsTab'] = true;
+        $canManageKingdom = (bool)($this->data['CanManageKingdom'] ?? false);
+        $access = RecommendationVisibility::listAccess($uid, $recsPublic, $canManageKingdom);
+        if ($access === 'all') {
             $this->data['AwardRecommendationsCount'] = $this->Reports->recommended_awards_count(['KingdomId' => $kingdom_id, 'Token' => $this->session->token]);
-        } elseif ($uid > 0) {
+        } elseif ($access === 'own') {
             // Logged-in non-admin on a private-recs kingdom — the tab lists only
             // their own recs, and when they have none it says why it is empty
             // and still offers the Recommend button. Cheap COUNT query, no row
             // hydration.
             $n = $this->Reports->recommended_awards_count(['KingdomId' => $kingdom_id, 'RecommendedBy' => $uid, 'Token' => $this->session->token]);
             $this->data['AwardRecommendationsCount'] = $n;
-            $this->data['ShowRecsTab'] = true;
-        } else {
-            $this->data['ShowRecsTab'] = false;
         }
 
         $this->data['PlayerCount'] = $this->KingdomProfile->player_count((int)$kingdom_id);
