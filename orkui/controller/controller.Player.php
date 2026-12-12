@@ -578,6 +578,18 @@ class Controller_Player extends Controller
         $this->data['KingdomEvents']   = ($uid === (int)$id) ? $this->Event->get_kingdom_upcoming_events((int)$this->session->kingdom_id, (int)$id) : [];
         // A Legend has no login, so there is no "own" view of the memorial (and no My Amtgard tab).
         $this->data['IsOwnProfile']    = $uid === (int)$id && !$legendView['IsLegend'];
+        // "How did you find us?" backfill in the Account modal. The domain decides
+        // who may see it (self / park EDIT / admin) and returns null otherwise;
+        // the field is only rendered when the answer was returned, so a refusal
+        // never renders as "Not answered" and clears the stored value on save.
+        // GetPlayer never carries it.
+        if ($uid > 0) {
+            $rs = $this->Player->get_recruitment_source((int)$id, $uid);
+            if ($rs !== null) {
+                $this->data['RecruitmentSource']      = (string)$rs;
+                $this->data['RecruitmentSourceField'] = $this->Player->recruitment_source_field('self');
+            }
+        }
         $this->data['Player']['ParkName'] = $this->session->park_name;
 
         // Awards planned on future courts: only for a logged-in viewer who is not looking at
