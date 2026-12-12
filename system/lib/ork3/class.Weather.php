@@ -160,6 +160,54 @@ class Weather extends Ork3
     }
 
     /**
+     * May a stored weather row still be shown for a park?
+     *
+     * A row older than STALE_MIN at a park with no attendance in the last
+     * ACTIVE_DAYS is a leftover: cron stopped refreshing the park when it went
+     * dormant, but its last fetch still holds up to two weeks of forecast.
+     * Every reader that puts a park on the weather page (the map and list,
+     * the headline rundown, the event count) applies this one rule, so a
+     * dormant park cannot be "not tracked" in one place and "the worst
+     * forecast" in another.
+     */
+    public static function row_is_servable($row, bool $park_active, ?int $now = null): bool
+    {
+        if (!$row || empty($row['fetched_at'])) {
+            return false;
+        }
+        if ($park_active) {
+            return true;
+        }
+        $fetched = strtotime((string)$row['fetched_at']);
+        if ($fetched === false) {
+            return false;
+        }
+        return $fetched >= ($now ?? time()) - self::STALE_MIN * 60;
+    }
+
+    /**
+     * Which of these parks have attendance in the last ACTIVE_DAYS:
+     * park_id => true. One query for the whole set.
+     */
+    private function active_park_set(array $park_ids): array
+    {
+        $ids_sql = implode(',', array_map('intval', $park_ids));
+        $out = array();
+        if ($ids_sql === '') {
+            return $out;
+        }
+        $cutoff = date('Y-m-d', time() - self::ACTIVE_DAYS * 86400);
+        $ar = $this->db->query("SELECT DISTINCT park_id FROM " . DB_PREFIX . "attendance
+			WHERE park_id IN ($ids_sql) AND date >= '$cutoff'");
+        if ($ar && $ar->size() > 0) {
+            while ($ar->next()) {
+                $out[(int)$ar->park_id] = true;
+            }
+        }
+        return $out;
+    }
+
+    /**
      * Days until each park next meets, for parks meeting within
      * SCHEDULE_LOOKAHEAD_DAYS: park_id => 0 (today) .. SCHEDULE_LOOKAHEAD_DAYS.
      * A meeting is an in-person park day or an event held at / hosted by the
@@ -732,11 +780,17 @@ class Weather extends Ork3
             );
         }
         $ids_sql = implode(',', array_map('intval', $playing_ids));
-        $rs = $this->db->query("SELECT pw.park_id, pw.forecast_json, p.name AS park_name, k.name AS kingdom_name
+        $rs = $this->db->query("SELECT pw.park_id, pw.fetched_at, pw.forecast_json, p.name AS park_name, k.name AS kingdom_name
 			FROM " . DB_PREFIX . "park_weather pw
 			JOIN " . DB_PREFIX . "park p ON p.park_id = pw.park_id
 			LEFT JOIN " . DB_PREFIX . "kingdom k ON k.kingdom_id = p.kingdom_id
 			WHERE pw.park_id IN ($ids_sql)");
+        // Same servability rule as the map and list (play_for_date): a park
+        // that went dormant keeps its last fetch for up to two weeks, and
+        // without this it was still counted here as "playing today" with a
+        // forecast while the map said "weather not tracked".
+        $active_set = $this->active_park_set($playing_ids);
+        $now = time();
 
         $out = array(
             'date'              => $date,
@@ -771,6 +825,10 @@ class Weather extends Ork3
             while ($rs->next()) {
                 $out['total_parks']++;
                 if (empty($rs->forecast_json)) {
+                    continue;
+                }
+                $pid = (int)$rs->park_id;
+                if (!self::row_is_servable(array('fetched_at' => $rs->fetched_at), !empty($active_set[$pid]), $now)) {
                     continue;
                 }
                 $wx = json_decode($rs->forecast_json, true);
@@ -852,9 +910,14 @@ class Weather extends Ork3
             }
         }
         $ev_weather = !empty($ev_park_ids) ? $this->read_rows(array_keys($ev_park_ids)) : array();
+        $ev_active  = $this->active_park_set(array_keys($ev_park_ids));
         foreach ($ev_buf as $ev) {
             $d = substr($ev['event_start'], 0, 10);
-            $evFC = self::forecast_from_row($ev_weather[$ev['park_id']] ?? null, $d);
+            $evRow = $ev_weather[$ev['park_id']] ?? null;
+            if (!self::row_is_servable($evRow, !empty($ev_active[$ev['park_id']]), $now)) {
+                continue;
+            }
+            $evFC = self::forecast_from_row($evRow, $d);
             if (!$evFC) {
                 continue;
             }
@@ -951,32 +1014,20 @@ class Weather extends Ork3
         // Bulk-classify which parks are "active" (recent attendance) so we can
         // label gray markers / unavailable rows with a reason. One query for the
         // whole playing set instead of N is_active_park() calls.
-        $active_set = array();
-        if (!empty($by_park)) {
-            $cutoff = date('Y-m-d', time() - self::ACTIVE_DAYS * 86400);
-            $ids_in = implode(',', array_map('intval', array_keys($by_park)));
-            $ar = $this->db->query("SELECT DISTINCT park_id FROM " . DB_PREFIX . "attendance
-				WHERE park_id IN ($ids_in) AND date >= '$cutoff'");
-            if ($ar && $ar->size() > 0) {
-                while ($ar->next()) {
-                    $active_set[(int)$ar->park_id] = true;
-                }
-            }
-        }
+        $active_set = $this->active_park_set(array_keys($by_park));
 
         // Batch-read every park's weather row in ONE query — replaces the N+1
         // where each forecast_for_date() did its own SELECT. The cron is the
         // source of truth; we don't lazy-refresh from this hot path.
         $weather_rows = !empty($by_park) ? $this->read_rows(array_keys($by_park)) : array();
-        $stale_threshold = time() - self::STALE_MIN * 60;
+        $now = time();
 
         $out = array();
         foreach ($by_park as $pid => $schedules) {
             $first = $schedules[0];
-            // Treat stale rows for now-dormant parks as "no forecast" so we
-            // don't surface months-old data. Cron-fresh rows fall through.
+            // A stale row at a now-dormant park is "no forecast": see row_is_servable().
             $row = $weather_rows[$pid] ?? null;
-            if ($row && strtotime($row['fetched_at']) < $stale_threshold && empty($active_set[$pid])) {
+            if (!self::row_is_servable($row, !empty($active_set[$pid]), $now)) {
                 $row = null;
             }
             $fc     = self::forecast_from_row($row, $date);
