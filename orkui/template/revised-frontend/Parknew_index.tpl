@@ -2181,25 +2181,32 @@ var PkBannerConfig = {
 				<span class="pk-char-count" id="pk-award-char-count">400 characters remaining</span>
 			</div>
 		</div>
-		<div class="pk-modal-footer">
-			<button class="pk-btn-ghost" id="pk-award-cancel">Close</button>
-			<div style="display:flex;gap:8px;align-items:center">
-				<?php /* Scrollery: the last printable award granted in this sitting, as on the
-				         profile's Add Award modal. Shown only when the server said THIS officer
-				         may print it (X-Ork-Printable), so it is never a dead link. */ ?>
-				<a href="#" id="pk-award-print-link" class="pn-award-print-icon" style="display:none"
-				   target="_blank" rel="noopener"
-				   data-tip="Print the scroll for the award you just granted"
-				   aria-label="Print the scroll for the award you just granted">
-					<i class="fas fa-print"></i>
-				</a>
-				<button class="pk-btn pk-btn-secondary" id="pk-award-save-same" disabled>
-					<i class="fas fa-plus"></i> <span class="award-btn-prefix">Add + </span>Same Player
+		<div class="pk-modal-footer award-save-footer">
+			<div class="award-save-heading">Save this award and&hellip;</div>
+			<?php /* Scrollery: the last printable award granted in this sitting, as on the
+			         profile's Add Award modal. Shown only when the server said THIS officer
+			         may print it (X-Ork-Printable), so it is never a dead link. */ ?>
+			<a href="#" id="pk-award-print-link" class="pn-award-print-icon" style="display:none"
+			   target="_blank" rel="noopener"
+			   data-tip="Print the scroll for the award you just granted"
+			   aria-label="Print the scroll for the award you just granted">
+				<i class="fas fa-print"></i>
+			</a>
+			<div class="award-save-grid">
+				<button class="pk-btn pk-btn-secondary" id="pk-award-save-rank" disabled>
+					<i class="fas fa-save"></i> Add Next Rank
 				</button>
-				<button class="pk-btn pk-btn-primary" id="pk-award-save-new" disabled>
-					<i class="fas fa-plus"></i> <span class="award-btn-prefix">Add + </span>New Player
+				<button class="pk-btn pk-btn-secondary" id="pk-award-save-same" disabled>
+					<i class="fas fa-save"></i> Add More Awards
+				</button>
+				<button class="pk-btn pk-btn-secondary" id="pk-award-save-new" disabled>
+					<i class="fas fa-save"></i> Go to New Player
+				</button>
+				<button class="pk-btn pk-btn-primary" id="pk-award-save-close" disabled>
+					<i class="fas fa-save"></i> Save and Close
 				</button>
 			</div>
+			<button class="pk-btn-ghost award-save-cancel" id="pk-award-cancel">Close Without Saving</button>
 		</div>
 	</div>
 </div>
