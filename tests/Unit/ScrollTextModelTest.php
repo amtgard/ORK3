@@ -368,10 +368,7 @@ final class ScrollTextModelTest extends TestCase
      */
     private function scopeContext(string $type, int $id, array $kingdomInfo, array $parkDetails): array
     {
-        $realKingdom = Ork3::$Lib->kingdom ?? null;
-        $realPark    = Ork3::$Lib->park ?? null;
-
-        Ork3::$Lib->kingdom = new class ($kingdomInfo) {
+        $kingdom = new class ($kingdomInfo) {
             public function __construct(private array $info)
             {
             }
@@ -381,7 +378,7 @@ final class ScrollTextModelTest extends TestCase
                 return ['KingdomInfo' => $this->info];
             }
         };
-        Ork3::$Lib->park = new class ($parkDetails) {
+        $park = new class ($parkDetails) {
             public function __construct(private array $details)
             {
             }
@@ -392,14 +389,13 @@ final class ScrollTextModelTest extends TestCase
             }
         };
 
-        try {
-            return (new \ReflectionClass(Model_Scrollery::class))
-                ->newInstanceWithoutConstructor()
-                ->scope_context($type, $id);
-        } finally {
-            Ork3::$Lib->kingdom = $realKingdom;
-            Ork3::$Lib->park    = $realPark;
-        }
+        // The model builds its domain objects on first use; put the stubs where
+        // it would build a Kingdom and a Park.
+        $model = (new \ReflectionClass(Model_Scrollery::class))->newInstanceWithoutConstructor();
+        (new \ReflectionProperty(Model_Scrollery::class, 'domain'))
+            ->setValue($model, [Kingdom::class => $kingdom, Park::class => $park]);
+
+        return $model->scope_context($type, $id);
     }
 
     /**
