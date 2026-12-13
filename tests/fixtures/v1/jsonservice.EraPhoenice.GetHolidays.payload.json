@@ -1,0 +1,46 @@
+{
+    "request": {
+        "Action": "EraPhoenice/GetHolidays"
+    },
+    "problems": [],
+    "payload": {
+        "ok": true,
+        "holidays": {
+            "01-04": "Garbmas",
+            "01-23": "The Feast of Glares",
+            "02-12": "Attila the Hun's Birthday",
+            "03-01": "Mustering",
+            "03-02": "The Feast of the Milnermen",
+            "03-04": "Voluntarius",
+            "03-16": "The Festival of Great Julesmas",
+            "03-23": "The Wetsodus",
+            "03-24": "Et Clauserunt",
+            "04-01": "The Day of the Seventh Annunciation",
+            "07-09": "Yum Hismorai Haelectroni",
+            "07-25": "Blessing of Ham",
+            "07-27": "Floodmas",
+            "07-31": "Dautas Nazgul",
+            "08-13": "The Assumption of St. Sinister",
+            "09-01": "The Feast of Food Fight",
+            "09-24": "The Fall of Barad Duin",
+            "10-15": "Dies Autem Reflexio Pictoribus",
+            "11-05": "Guy Kasama Day",
+            "11-25": "The Conniving",
+            "12-01": "Name Day",
+            "12-07": "The Last Dance of the Trents",
+            "12-17": "The First Day of Gainsmas",
+            "12-18": "The Second Day of Gainsmas",
+            "12-19": "The Third Day of Gainsmas",
+            "12-20": "The Fourth Day of Gainsmas",
+            "12-21": "The Fifth Day of Gainsmas",
+            "12-22": "The Sixth Day of Gainsmas",
+            "12-23": "The Seventh Day of Gainsmas",
+            "12-24": "The Eighth Day of Gainsmas",
+            "12-25": "The Ninth Day of Gainsmas",
+            "12-26": "The Tenth Day of Gainsmas",
+            "12-27": "The Eleventh Day of Gainsmas",
+            "12-28": "The Twelfth Day of Gainsmas",
+            "12-29": "The Feast of All Whacks"
+        }
+    }
+}

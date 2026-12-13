@@ -1,0 +1,24 @@
+{
+    "request": {
+        "Action": "Search/Location"
+    },
+    "problems": [
+        {
+            "Success": false,
+            "Detail": "Could not find required parameter. name"
+        },
+        {
+            "Success": false,
+            "Detail": "Paramater could not be validated. name:string"
+        },
+        {
+            "Success": false,
+            "Detail": "Could not find required parameter. date"
+        },
+        {
+            "Success": false,
+            "Detail": "Paramater could not be validated. date:string"
+        }
+    ],
+    "payload": "<list>"
+}

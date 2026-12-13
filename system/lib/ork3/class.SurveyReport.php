@@ -2154,7 +2154,7 @@ class SurveyReport
     /**
      * @return array{total:int,columns:list<array{question_id:int,prompt:string,type:string}>,rows:list<array>,partial_cell_rule:bool}
      */
-    public function rows(int $surveyId, array $filters, int $offset, int $limit, int $actorId = 0): array
+    public function rows(int $surveyId, array $filters, int $offset, int $limit, int $actorId = 0, bool $identityNeedsGate = false): array
     {
         $surveyId = (int)$surveyId;
         $f = self::clientFilters($filters);   // manager path: lens-only keys dropped
@@ -2197,7 +2197,7 @@ class SurveyReport
             $total = (int)$rs->c;
         }
 
-        $rows = $this->responsePage($surveyId, $where, $offset, $limit, $ctx['cells']);
+        $rows = $this->responsePage($surveyId, $where, $offset, $limit, $ctx['cells'], null, $this->identified($surveyId, $identityNeedsGate));
         if ($rows) {
             $this->attachAnswers($rows, $questions, $this->options($surveyId));
         }
@@ -2213,12 +2213,12 @@ class SurveyReport
     /**
      * CSV of the filtered rows as one string (see csvStream()).
      */
-    public function csv(int $surveyId, array $filters, int $actorId = 0): string
+    public function csv(int $surveyId, array $filters, int $actorId = 0, bool $identityNeedsGate = false): string
     {
         $out = '';
         $this->csvStream($surveyId, $filters, function (string $chunk) use (&$out): void {
             $out .= $chunk;
-        }, $actorId);
+        }, $actorId, $identityNeedsGate);
         return $out;
     }
 
@@ -2230,7 +2230,7 @@ class SurveyReport
      *
      * @param callable(string):void $emit
      */
-    public function csvStream(int $surveyId, array $filters, callable $emit, int $actorId = 0): void
+    public function csvStream(int $surveyId, array $filters, callable $emit, int $actorId = 0, bool $identityNeedsGate = false): void
     {
         $surveyId = (int)$surveyId;
         (new SurveyResponse())->sweepEditKeys($surveyId);   // lazy date-close sweep, as resultsFor()
@@ -2268,10 +2268,11 @@ class SurveyReport
         // One sort for the whole export: the ordered id list, then 500-id
         // batches fetched by id (a LIMIT offset per batch re-sorted the full
         // filtered set every time).
+        $identified = $this->identified($surveyId, $identityNeedsGate);
         $orderedIds = $this->orderedResponseIds($surveyId, $where);
         $batch = 500;
         for ($offset = 0; $offset < count($orderedIds); $offset += $batch) {
-            $rows = $this->responsePage($surveyId, $where, $offset, $batch, $cells, array_slice($orderedIds, $offset, $batch));
+            $rows = $this->responsePage($surveyId, $where, $offset, $batch, $cells, array_slice($orderedIds, $offset, $batch), $identified);
             if (!$rows) {
                 continue;
             }
@@ -2589,7 +2590,7 @@ class SurveyReport
      *
      * @param callable(string):void $emit
      */
-    public function analysisStream(int $surveyId, array $filters, callable $emit, int $actorId = 0): void
+    public function analysisStream(int $surveyId, array $filters, callable $emit, int $actorId = 0, bool $identityNeedsGate = false): void
     {
         $surveyId = (int)$surveyId;
         $f = self::clientFilters($filters);
@@ -2627,11 +2628,12 @@ class SurveyReport
 
         $emit("\xEF\xBB\xBF" . self::csvLine($header));
 
+        $identified = $this->identified($surveyId, $identityNeedsGate);
         $orderedIds = $this->orderedResponseIds($surveyId, $where);
         $batch = 500;
         for ($offset = 0; $offset < count($orderedIds); $offset += $batch) {
             $slice = array_slice($orderedIds, $offset, $batch);
-            $rows = $this->responsePage($surveyId, $where, $offset, $batch, $cells, $slice);
+            $rows = $this->responsePage($surveyId, $where, $offset, $batch, $cells, $slice, $identified);
             if (!$rows) {
                 continue;
             }
@@ -2716,11 +2718,14 @@ class SurveyReport
      * With $ids (a slice of orderedResponseIds() starting at $offset) the
      * page is fetched by id instead of re-sorted, and put back in $ids order.
      *
+     * With $identified false, `full` rows are masked like anonymous rows (the
+     * stored consent label is kept); see identified().
+     *
      * @param  array{k:array<string,int>,kb:array<string,int>,forced_k:array<string,bool>,forced_kb:array<string,bool>} $cells from partialCells()
      * @param  list<int>|null $ids
      * @return array<int,array> keyed by the real response_id
      */
-    private function responsePage(int $surveyId, string $where, int $offset, int $limit, array $cells, ?array $ids = null): array
+    private function responsePage(int $surveyId, string $where, int $offset, int $limit, array $cells, ?array $ids = null, bool $identified = true): array
     {
         $offset = max(0, (int)$offset);
         if ($ids !== null) {
@@ -2753,7 +2758,10 @@ class SurveyReport
             while ($rs->Next()) {
                 $seq = $position === null ? $seq + 1 : $offset + $position[(int)$rs->response_id] + 1;
                 $consent = (string)$rs->consent;
-                $full = ($consent === 'full');
+                // A stored `full` row is shown as full only while identity is
+                // allowed (see identified()); otherwise it is presented like an
+                // anonymous row, its stored consent label kept.
+                $full = ($consent === 'full') && $identified;
                 $partial = ($consent === 'partial');
                 $kingdomId = $rs->kingdom_id === null ? null : (int)$rs->kingdom_id;
                 $tenure = $rs->tenure_months === null ? null : (int)$rs->tenure_months;
@@ -2803,6 +2811,22 @@ class SurveyReport
             $rows = $ordered;
         }
         return $rows;
+    }
+
+    /**
+     * Whether `full` rows may carry identity. The website ($needsGate false)
+     * follows each response's stored consent alone. API v2 (H03-1 ruling)
+     * also requires the survey's data gate to be on NOW: a manager who
+     * switches the gate off after `full` responses were stored hides those
+     * respondents until the gate is switched back on.
+     */
+    private function identified(int $surveyId, bool $needsGate): bool
+    {
+        if (!$needsGate) {
+            return true;
+        }
+        $row = $this->surveyRow($surveyId);
+        return $row !== null && (int)($row['data_gate_enabled'] ?? 0) === 1;
     }
 
     /**

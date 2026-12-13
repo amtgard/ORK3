@@ -1,0 +1,13 @@
+{
+    "request": {
+        "Action": "Reflection/Parameters",
+        "Method": "Search/CalendarDetail"
+    },
+    "problems": [],
+    "payload": [
+        [
+            "event_calendardetail_id",
+            "int"
+        ]
+    ]
+}

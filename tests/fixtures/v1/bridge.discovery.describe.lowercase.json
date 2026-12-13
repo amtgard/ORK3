@@ -1,0 +1,16 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "describe": "Player/getPlayer"
+        }
+    },
+    "response": {
+        "Result": null,
+        "Status": false,
+        "Code": 2,
+        "ClassCode": 6,
+        "ErrorMessage": "Method getPlayer requires a different HTTP Request Method (1); ",
+        "Trace": null
+    }
+}

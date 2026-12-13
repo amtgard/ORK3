@@ -1,0 +1,16 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "call": "Authorization/DestroySession",
+            "request": {
+                "Token": "short"
+            }
+        }
+    },
+    "response": {
+        "Result": null,
+        "Status": true,
+        "Code": 0
+    }
+}

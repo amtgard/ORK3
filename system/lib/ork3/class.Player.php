@@ -2127,8 +2127,8 @@ class Player extends Ork3
                 $this->mundane->password_expires = date("Y-m-d H:i:s", time() + 60 * 60 * 24 * 365);
                 $this->mundane->password_salt = md5(rand().microtime());
                 $this->mundane->park_member_since = date('Y-m-d');
-                $this->mundane->token                = md5(uniqid(rand(), true));
-                $this->mundane->xtoken               = md5(uniqid(rand(), true));
+                $this->mundane->token                = '';
+                $this->mundane->xtoken               = '';
                 $this->mundane->waiver_ext           = '';
                 $this->mundane->reeve_qualified_until = '0000-00-00';
                 $this->mundane->save();
@@ -2438,8 +2438,8 @@ class Player extends Ork3
         $this->mundane->password_expires  = date('Y-m-d H:i:s', time() + 60 * 60 * 24 * 365);
         $this->mundane->password_salt     = md5(rand() . microtime());
         $this->mundane->park_member_since = date('Y-m-d');
-        $this->mundane->token             = md5(uniqid(rand(), true));
-        $this->mundane->xtoken            = md5(uniqid(rand(), true));
+        $this->mundane->token             = '';
+        $this->mundane->xtoken            = '';
         $this->mundane->waiver_ext        = '';
         $this->mundane->reeve_qualified_until = '0000-00-00';
         $this->mundane->save();
@@ -2472,8 +2472,11 @@ class Player extends Ork3
         $DB->Clear();
         $DB->Execute('COMMIT');
 
-        // Auto-login: create a device session (ork_session; capped at Authorization::MAX_SESSIONS_PER_USER)
-        $this->mundane->token = Ork3::$Lib->authorization->CreateSession($new_mundane_id); // vestigial pointer + session row
+        // Auto-login: create a device session (ork_session; capped at Authorization::MAX_SESSIONS_PER_USER).
+        // The vestigial ork_mundane.token pointer stores the token's digest, never the token;
+        // the response carries the raw token minted here.
+        $session_token = (string) Ork3::$Lib->authorization->CreateSession($new_mundane_id);
+        $this->mundane->token = $session_token === '' ? '' : SessionTokenDigest::digest_token($session_token);
         $this->mundane->token_expires = date('Y-m-d H:i:s', time() + LOGIN_TIMEOUT);
         $this->mundane->save();
 
@@ -2494,7 +2497,7 @@ class Player extends Ork3
 
         return Success([
             'mundane_id'   => $new_mundane_id,
-            'token'        => $this->mundane->token,
+            'token'        => $session_token,
             'username'     => $this->mundane->username,
             'park_id'      => $park_id,
             'park_name'    => $park_name,
@@ -2749,8 +2752,6 @@ class Player extends Ork3
             $this->db->query($sql);
             $sql = "update " . DB_PREFIX ."transaction set recorded_by = '" . mysql_real_escape_string($toMundane['id']) . "' where recorded_by = '" . mysql_real_escape_string($fromMundane['id']) . "'";
             $this->db->query($sql);
-            $sql = "update " . DB_PREFIX ."unit set owner_id = '" . mysql_real_escape_string($toMundane['id']) . "' where owner_id = '" . mysql_real_escape_string($fromMundane['id']) . "'";
-            $this->db->query($sql);
             $sql = "update " . DB_PREFIX ."unit_mundane set mundane_id = '" . mysql_real_escape_string($toMundane['id']) . "' where mundane_id = '" . mysql_real_escape_string($fromMundane['id']) . "'";
             $this->db->query($sql);
             $sql = "update " . DB_PREFIX ."mundane_note set mundane_id = '" . mysql_real_escape_string($toMundane['id']) . "' where mundane_id = '" . mysql_real_escape_string($fromMundane['id']) . "'";
@@ -2949,9 +2950,16 @@ class Player extends Ork3
         }
     }
 
-    public function _ClearSuspensions()
+    public function _ClearSuspensions(?array $only_player_ids = null)
     {
         $sql = "update " . DB_PREFIX . "mundane set suspended = 0, suspended_by_id = null, suspended_at = null, suspended_until = null, suspension = null, suspension_propagates = 1 where suspended_until < curdate() and suspended_until is not null and suspended_until != '0000-00-00'";
+        if ($only_player_ids !== null) {
+            $ids = array_values(array_filter(array_map('intval', $only_player_ids), fn($i) => $i > 0));
+            if (!$ids) {
+                return;
+            }
+            $sql .= ' and mundane_id in (' . implode(',', $ids) . ')';
+        }
         $this->db->query($sql);
     }
 

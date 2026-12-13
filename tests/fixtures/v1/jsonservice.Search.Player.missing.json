@@ -1,0 +1,24 @@
+{
+    "request": {
+        "Action": "Search/Player"
+    },
+    "problems": [
+        {
+            "Success": false,
+            "Detail": "Could not find required parameter. type"
+        },
+        {
+            "Success": false,
+            "Detail": "Paramater could not be validated. type:string"
+        },
+        {
+            "Success": false,
+            "Detail": "Could not find required parameter. search"
+        },
+        {
+            "Success": false,
+            "Detail": "Paramater could not be validated. search:string"
+        }
+    ],
+    "payload": "<list>"
+}

@@ -1,0 +1,20 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "call": "Player/UpdatePlayer",
+            "request": {
+                "MundaneId": "{int:subject}",
+                "Token": "00000000000000000000000000000000",
+                "OtherName": "Refused"
+            }
+        }
+    },
+    "response": {
+        "Status": 5,
+        "Error": "You do not have privileges to perform this action.",
+        "Detail": null,
+        "Code": 0,
+        "Details": "The status indicated failure but no code was returned."
+    }
+}

@@ -1,0 +1,19 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "call": "Heraldry/GetHeraldryUrl",
+            "request": {
+                "Type": "Nonsense",
+                "Id": "{int:park}"
+            }
+        }
+    },
+    "response": {
+        "Result": {
+            "Url": ""
+        },
+        "Status": true,
+        "Code": 0
+    }
+}

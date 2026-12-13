@@ -30,6 +30,7 @@
         </report>
     </coverage>
     <php>
+        <ini name="memory_limit" value="1G"/>
         <env name="ENVIRONMENT" value="TEST"/>
     </php>
 </phpunit>

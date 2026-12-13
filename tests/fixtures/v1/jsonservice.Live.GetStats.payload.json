@@ -1,0 +1,13 @@
+{
+    "request": {
+        "Action": "Live/GetStats",
+        "Token": ""
+    },
+    "problems": [],
+    "payload": {
+        "now": "{volatile}",
+        "active_3h": "<int>",
+        "parks": "<list>",
+        "events": "<list>"
+    }
+}

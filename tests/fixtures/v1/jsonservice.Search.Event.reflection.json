@@ -1,0 +1,53 @@
+{
+    "request": {
+        "Action": "Reflection/Parameters",
+        "Method": "Search/Event"
+    },
+    "problems": [],
+    "payload": [
+        [
+            "name",
+            "string"
+        ],
+        [
+            "kingdom_id",
+            "int"
+        ],
+        [
+            "park_id",
+            "int"
+        ],
+        [
+            "mundane_id",
+            "int"
+        ],
+        [
+            "unit_id",
+            "int"
+        ],
+        [
+            "limit",
+            "int"
+        ],
+        [
+            "event",
+            "int"
+        ],
+        [
+            "date_order",
+            "int"
+        ],
+        [
+            "date_start",
+            "string"
+        ],
+        [
+            "current",
+            "int"
+        ],
+        [
+            "multi",
+            "int"
+        ]
+    ]
+}

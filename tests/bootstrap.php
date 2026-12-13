@@ -49,24 +49,52 @@ if (!class_exists('Memcached', false)) {
             return true;
         }
 
-        // Mirrors the extension's result code for add() on an existing key.
-        public const RES_NOTSTORED = 14;
-
-        /** Nothing is ever stored here, so a key never exists already. */
-        public function add(string $key, mixed $value, int $expiration = 0): bool
+        public function flush(): bool
         {
             return true;
         }
 
-        /** No counters: false, as the extension answers for a missing key. */
+        /** @var array<string, int|string> counters and add()-created keys (increment/decrement/add only) */
+        private array $counters = [];
+
+        /** Memcached semantics: false when the key is missing. */
         public function increment(string $key, int $offset = 1): int|false
         {
-            return false;
+            if (!array_key_exists($key, $this->counters)) {
+                return false;
+            }
+            return $this->counters[$key] = (int) $this->counters[$key] + $offset;
         }
+
+        /** Memcached semantics: false when the key is missing; never below zero. */
+        public function decrement(string $key, int $offset = 1): int|false
+        {
+            if (!array_key_exists($key, $this->counters)) {
+                return false;
+            }
+            return $this->counters[$key] = max(0, (int) $this->counters[$key] - $offset);
+        }
+
+        /** Memcached semantics: false when the key already exists. */
+        public function add(string $key, mixed $value, int $expiration = 0): bool
+        {
+            if (array_key_exists($key, $this->counters)) {
+                $this->resultCode = self::RES_NOTSTORED;
+                return false;
+            }
+            $this->resultCode = 0;
+            $this->counters[$key] = $value;
+            return true;
+        }
+
+        // Mirrors the extension's result code for add() on an existing key.
+        public const RES_NOTSTORED = 14;
+
+        private int $resultCode = 0;
 
         public function getResultCode(): int
         {
-            return 0;
+            return $this->resultCode;
         }
 
         /** @return array<string, array<string, int>> */
@@ -115,6 +143,14 @@ require_once DIR_UI . 'model/model.Award.php';
 require_once DIR_UI . 'model/model.Scrollery.php';
 require_once DIR_UI . 'controller/controller.PlayerAjax.php';
 require_once DIR_SERVICE . 'Common.definitions.php';
+
+// v2 API: autoloader only (startup.php is already loaded above, and
+// orkservice/Api/bootstrap.php must not replace this suite's handler).
+require_once ORK3_ROOT . '/orkservice/Api/autoload.php';
+// API fixtures and ApiTestCase added by later tasks register themselves here.
+foreach (glob(__DIR__ . '/Support/Api*.php') ?: [] as $f) {
+    require_once $f;
+}
 
 /**
  * Whether the configured test database (sandbox) accepts connections.

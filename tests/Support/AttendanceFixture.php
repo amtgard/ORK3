@@ -502,7 +502,7 @@ final class AttendanceFixture
             $username . '@example.test',
             $parkId,
             $kingdomId,
-            $token,
+            SessionTokenDigest::digest_token($token),
             $active ? 1 : 0,
             $templateId,
         ]);
@@ -526,6 +526,6 @@ final class AttendanceFixture
         $this->pdo->prepare(
             'INSERT IGNORE INTO ' . DB_PREFIX . 'session (mundane_id, token, created, last_seen, expires)
              VALUES (?, ?, NOW(), NOW(), DATE_ADD(NOW(), INTERVAL 72 HOUR))'
-        )->execute([$mundaneId, $token]);
+        )->execute([$mundaneId, SessionTokenDigest::digest_token($token)]);
     }
 }

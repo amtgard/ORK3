@@ -1,0 +1,84 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "call": "Report/GetPlayerRoster",
+            "request": {
+                "Type": "Park",
+                "Id": "{int:park}",
+                "Token": "{token:officer}"
+            }
+        }
+    },
+    "response": {
+        "Status": {
+            "Status": 0,
+            "Error": "Success",
+            "Detail": null
+        },
+        "Roster": [
+            {
+                "MundaneId": "{int:member}",
+                "GivenName": "Fixture",
+                "Surname": "Member",
+                "OtherName": "",
+                "Persona": "{TAG} Member",
+                "Suspended": 0,
+                "SuspendedAt": null,
+                "SuspendedUntil": null,
+                "Suspendator": null,
+                "SuspendatorId": null,
+                "Suspension": null,
+                "SuspensionPropagates": null,
+                "ParkId": "{int:park}",
+                "KingdomId": "{int:kingdom}",
+                "ParentKingdomId": 0,
+                "ParkName": "{TAG} Park",
+                "KingdomName": "{TAG} Kingdom",
+                "Restricted": 0,
+                "Waivered": 0,
+                "DuesPaid": null,
+                "DuesThrough": null,
+                "UnitMundaneId": null,
+                "UnitRole": null,
+                "UnitTitle": null,
+                "PenaltyBox": 0,
+                "IsLegend": 0,
+                "LastSignIn": "{volatile}",
+                "Displayable": true
+            },
+            {
+                "MundaneId": "{int:officer}",
+                "GivenName": "Fixture",
+                "Surname": "Officer",
+                "OtherName": "",
+                "Persona": "{TAG} Officer",
+                "Suspended": 0,
+                "SuspendedAt": null,
+                "SuspendedUntil": null,
+                "Suspendator": null,
+                "SuspendatorId": null,
+                "Suspension": null,
+                "SuspensionPropagates": null,
+                "ParkId": "{int:park}",
+                "KingdomId": "{int:kingdom}",
+                "ParentKingdomId": 0,
+                "ParkName": "{TAG} Park",
+                "KingdomName": "{TAG} Kingdom",
+                "Restricted": 0,
+                "Waivered": 0,
+                "DuesPaid": null,
+                "DuesThrough": null,
+                "UnitMundaneId": null,
+                "UnitRole": null,
+                "UnitTitle": null,
+                "PenaltyBox": 0,
+                "IsLegend": 0,
+                "LastSignIn": "{volatile}",
+                "Displayable": true
+            }
+        ],
+        "Code": 0,
+        "Details": "The status indicated failure but no code was returned."
+    }
+}

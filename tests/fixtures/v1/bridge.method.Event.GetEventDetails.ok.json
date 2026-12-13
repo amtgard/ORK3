@@ -1,0 +1,44 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "call": "Event/GetEventDetails",
+            "request": {
+                "EventId": "{int:event}"
+            }
+        }
+    },
+    "response": {
+        "CalendarEventDetails": [
+            {
+                "EventCalendarDetailId": "{int:detail}",
+                "EventId": "{int:event}",
+                "AtParkId": "{int:park}",
+                "Current": 1,
+                "Price": 5,
+                "EventStart": "2025-03-15 10:00:00",
+                "EventEnd": "2025-03-15 18:00:00",
+                "Description": "{TAG} description",
+                "Url": "",
+                "UrlName": "",
+                "Address": "",
+                "Province": "Testshire",
+                "PostalCode": "",
+                "City": "Fixtureville",
+                "Country": "US",
+                "Geocode": "",
+                "Location": "",
+                "MapURL": "",
+                "MapUrlName": "",
+                "Modified": "{volatile}"
+            }
+        ],
+        "Status": {
+            "Status": 0,
+            "Error": "Success",
+            "Detail": null
+        },
+        "Code": 0,
+        "Details": "The status indicated failure but no code was returned."
+    }
+}

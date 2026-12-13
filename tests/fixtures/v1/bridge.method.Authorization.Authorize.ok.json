@@ -1,0 +1,25 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "call": "Authorization/Authorize",
+            "request": {
+                "UserName": "{tag}member",
+                "Password": "V1c-Fixture-Pass-9"
+            }
+        }
+    },
+    "response": {
+        "Status": {
+            "Status": 0,
+            "Error": "Success",
+            "Detail": "Local Authorization Attempt: "
+        },
+        "Token": "{token:minted}",
+        "UserId": "{int:member}",
+        "Timeout": "{volatile}",
+        "PasswordExpires": "{volatile}",
+        "Code": 0,
+        "Details": "The status indicated failure but no code was returned."
+    }
+}

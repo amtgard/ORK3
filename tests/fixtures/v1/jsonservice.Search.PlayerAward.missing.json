@@ -1,0 +1,12 @@
+{
+    "request": {
+        "Action": "Search/PlayerAward"
+    },
+    "problems": [
+        {
+            "Success": false,
+            "Detail": "Could not find required parameter. awards_id"
+        }
+    ],
+    "payload": "<not recorded: follows shared data>"
+}

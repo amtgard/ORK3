@@ -7,7 +7,7 @@
 
 ### Core Components
 - **`orkui/`** - Web UI using custom MVC framework. Entry: `orkui/index.php` with routing via GET/POST `Route` parameter (format: `controller/request/action`)
-- **`orkservice/`** - SOAP-based microservices. Each service (Kingdom, Player, Award, etc.) has its own directory with patterns: `ServiceName.php` (entry), `ServiceNameService.definitions.php`, `ServiceNameService.function.php`, `ServiceNameService.registration.php`
+- **`orkservice/`** - v1 JSON bridge (`Json/`), the four JSONService entries (`Search/`, `Live/`, `Weather/`, `EraPhoenice/`) and the v2 REST API (`Api/`). The legacy SOAP (nusoap) service entry files were removed (they answer 410 in nginx). `Common.definitions.php` holds the shared error ids.
 - **`system/lib/ork3/`** - Shared business logic classes (Authorization, Award, Kingdom, Player, Unit, etc.), auto-loaded in `startup.php`
 - **Configuration** - Environment-aware: `config.dev.php` (DEV mode) or `config.php` (prod). Set via `getenv('ENVIRONMENT')`
 
@@ -18,6 +18,13 @@
 4. Service returns standardized response: `['Status' => int, 'Error' => string, 'Detail' => mixed]`
 5. Controller sets `$this->data['key']` for template rendering
 6. View renders template from `orkui/template/default/{controller}[_request[_action]].tpl`
+
+### API v2 (`orkservice/Api/`)
+- REST API at `/api/v2`, described by `orkservice/Api/spec/openapi.v2.json`, which is generated. Do not edit it.
+- Endpoints are PHP methods with OpenAPI attributes in `orkservice/Api/src/V2/Resources/`. The router is compiled from
+  those attributes by `php tools/api-spec/build.php`; an endpoint without complete attributes does not route.
+- Follow `agent-instructions/api-v2-standard.md` for every change under `orkservice/Api/` or `system/lib/ork3/class.Api*.php`; `orkservice/Api/README.md` is the step-by-step guide, and the Players resource is the example to copy.
+- The JSON bridge (`orkservice/Json/`) and the `...Service.php?Action=` endpoints are v1: deprecated and frozen. Do not add to them.
 
 ## Key Conventions
 
@@ -48,13 +55,6 @@ Controllers extend base `Controller` class with access to:
 - `$this->template` - Override template path (defaults to `{controller}[_request[_action]].tpl`)
 
 Method signature: `public function method($action = null, $param1 = null, ...)`
-
-### SOAP Service Pattern
-Each service file (e.g., `orkservice/Kingdom/KingdomService.php`):
-1. Includes `svcutil.php` for SOAP setup
-2. Requires `Common.SOAP.php`, `{Service}Service.definitions.php`, `{Service}Service.function.php`, `{Service}Service.registration.php`
-3. Instantiates `soap_server` with WSDL namespace
-4. Functions use standardized error responses from `Common.definitions.php`
 
 ## Global Systems
 
@@ -94,12 +94,6 @@ Services:
 - Access db in container: `docker exec -it ork3-php8-db mysql -u root -proot ork`
 
 ## Important Patterns
-
-### Adding a New Service Function
-1. Add function definition in `ServiceNameService.definitions.php`
-2. Implement function logic in `ServiceNameService.function.php` (returns standardized response)
-3. Register SOAP call in `ServiceNameService.registration.php`
-4. Test via `.test.php` file (disabled with `die()` at top when not in use)
 
 ### Adding a New UI Controller Action
 1. Create `orkui/controller/controller.NewName.php` extending `Controller`

@@ -1,0 +1,58 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "call": "Report/Guilds",
+            "request": {
+                "KingdomId": "{int:kingdom}"
+            }
+        }
+    },
+    "response": {
+        "Guilds": [
+            {
+                "MundaneId": "{int:member}",
+                "Persona": "{TAG} Member",
+                "ClassId": 1,
+                "ClassName": "Anti-Paladin",
+                "AttendanceCount": 1,
+                "ParkId": "{int:park}",
+                "ParkName": "{TAG} Park",
+                "KingdomId": "{int:kingdom}",
+                "ParentKingdomId": null,
+                "KingdomName": "{TAG} Kingdom"
+            },
+            {
+                "MundaneId": "{int:officer}",
+                "Persona": "{TAG} Officer",
+                "ClassId": 4,
+                "ClassName": "Barbarian",
+                "AttendanceCount": 1,
+                "ParkId": "{int:park}",
+                "ParkName": "{TAG} Park",
+                "KingdomId": "{int:kingdom}",
+                "ParentKingdomId": null,
+                "KingdomName": "{TAG} Kingdom"
+            },
+            {
+                "MundaneId": "{int:member}",
+                "Persona": "{TAG} Member",
+                "ClassId": 5,
+                "ClassName": "Bard",
+                "AttendanceCount": 1,
+                "ParkId": "{int:park}",
+                "ParkName": "{TAG} Park",
+                "KingdomId": "{int:kingdom}",
+                "ParentKingdomId": null,
+                "KingdomName": "{TAG} Kingdom"
+            }
+        ],
+        "Status": {
+            "Status": 0,
+            "Error": "Success",
+            "Detail": null
+        },
+        "Code": 0,
+        "Details": "The status indicated failure but no code was returned."
+    }
+}

@@ -1,0 +1,13 @@
+{
+    "request": {
+        "Action": "Reflection/Parameters",
+        "Method": "Search/PlayerAward"
+    },
+    "problems": [],
+    "payload": [
+        [
+            "awards_id",
+            "int"
+        ]
+    ]
+}

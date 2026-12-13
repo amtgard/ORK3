@@ -1,0 +1,16 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "list": "NoSuchClass"
+        }
+    },
+    "response": {
+        "Result": null,
+        "Status": false,
+        "Code": 2,
+        "ClassCode": 3,
+        "ErrorMessage": "Class `{Ork3::->list}` does not exist; ",
+        "Trace": null
+    }
+}

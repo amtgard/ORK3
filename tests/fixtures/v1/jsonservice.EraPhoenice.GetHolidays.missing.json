@@ -1,0 +1,10 @@
+{
+    "request": {
+        "Action": "EraPhoenice/GetHolidays"
+    },
+    "problems": [],
+    "payload": {
+        "ok": "<bool>",
+        "holidays": "<object>"
+    }
+}

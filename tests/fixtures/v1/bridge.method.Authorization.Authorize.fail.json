@@ -1,0 +1,21 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "call": "Authorization/Authorize",
+            "request": {
+                "UserName": "{tag}member",
+                "Password": "wrong"
+            }
+        }
+    },
+    "response": {
+        "Status": {
+            "Status": 4,
+            "Error": "Login could not be found. <a href='http://localhost/orkui/index.php?Route=Login/forgotpassword'>Reset forgotten or expired password</a>",
+            "Detail": "Local Authorization Attempt: "
+        },
+        "Code": 0,
+        "Details": "The status indicated failure but no code was returned."
+    }
+}

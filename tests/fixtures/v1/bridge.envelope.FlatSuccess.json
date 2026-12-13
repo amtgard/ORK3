@@ -1,0 +1,16 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "call": "V1EnvelopeProbe/FlatSuccess"
+        }
+    },
+    "response": {
+        "Status": 0,
+        "Error": "Success",
+        "Detail": null,
+        "Code": 1,
+        "Details": "The status indicated failure but no code was returned.",
+        "Trace": "echoed-by-method; "
+    }
+}

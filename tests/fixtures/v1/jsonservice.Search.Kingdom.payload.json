@@ -1,0 +1,13 @@
+{
+    "request": {
+        "Action": "Search/Kingdom",
+        "name": "{TAG} Kingdom"
+    },
+    "problems": [],
+    "payload": [
+        {
+            "KingdomId": "{int:kingdom}",
+            "Name": "{TAG} Kingdom"
+        }
+    ]
+}

@@ -1,0 +1,21 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "call": "Player/AwardsForPlayer",
+            "request": {
+                "MundaneId": -1
+            }
+        }
+    },
+    "response": {
+        "Awards": [],
+        "Status": {
+            "Status": 0,
+            "Error": "Success",
+            "Detail": null
+        },
+        "Code": 0,
+        "Details": "The status indicated failure but no code was returned."
+    }
+}

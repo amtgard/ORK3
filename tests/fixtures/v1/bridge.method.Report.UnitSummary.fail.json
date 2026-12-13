@@ -1,0 +1,22 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "call": "Report/UnitSummary",
+            "request": {
+                "KingdomId": 0,
+                "ParkId": 0
+            }
+        }
+    },
+    "response": {
+        "Status": {
+            "Status": 0,
+            "Error": "Success",
+            "Detail": null
+        },
+        "Units": [],
+        "Code": 0,
+        "Details": "The status indicated failure but no code was returned."
+    }
+}

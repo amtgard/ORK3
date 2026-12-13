@@ -1,0 +1,38 @@
+{
+    "request": {
+        "Action": "Search/PlayerAward",
+        "awards_id": "{int:award}"
+    },
+    "problems": [],
+    "payload": {
+        "AwardsId": "{int:award}",
+        "AwardId": 1,
+        "KingdomAwardId": "{int:kingdomAward}",
+        "MundaneId": "{int:member}",
+        "Rank": 1,
+        "Date": "2025-03-15",
+        "GivenById": "{int:officer}",
+        "Note": "",
+        "ParkId": "{int:park}",
+        "KingdomId": "{int:kingdom}",
+        "EventId": 0,
+        "Name": "Master Rose",
+        "KingdomAwardName": "{TAG} Award",
+        "CustomAwardName": "",
+        "IsLadder": 0,
+        "IsPseudoLadder": 0,
+        "IsTitle": 1,
+        "TitleClass": 10,
+        "OfficerRole": "none",
+        "Peerage": "Master",
+        "AliasAwardId": 0,
+        "AliasAwardName": null,
+        "AliasPeerage": null,
+        "ParkName": "{TAG} Park",
+        "KingdomName": "{TAG} Kingdom",
+        "EventName": null,
+        "GivenBy": "{TAG} Officer",
+        "EnteredById": "{int:officer}",
+        "EnteredBy": "{TAG} Officer"
+    }
+}

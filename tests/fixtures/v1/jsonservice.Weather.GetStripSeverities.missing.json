@@ -1,0 +1,23 @@
+{
+    "request": {
+        "Action": "Weather/GetStripSeverities"
+    },
+    "problems": [
+        {
+            "Success": false,
+            "Detail": "Could not find required parameter. Token"
+        },
+        {
+            "Success": false,
+            "Detail": "Paramater could not be validated. Token:string"
+        },
+        {
+            "Success": false,
+            "Detail": "Could not find required parameter. dates"
+        }
+    ],
+    "payload": {
+        "raw": "<string>"
+    },
+    "threw": "TypeError: Weather::strip_severities(): Argument #1 ($dates) must be of type array, null given,"
+}

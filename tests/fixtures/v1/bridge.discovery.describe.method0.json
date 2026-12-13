@@ -1,0 +1,26 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "describe": "Player/GetPlayer0"
+        }
+    },
+    "response": {
+        "MundaneId": {
+            "Optional": false,
+            "DefaultValue": null,
+            "Order": 0,
+            "Type": "var",
+            "UriName": "MundaneId",
+            "Name": "MundaneId"
+        },
+        "Token": {
+            "Optional": false,
+            "DefaultValue": null,
+            "Order": 2,
+            "Type": "var",
+            "UriName": "Token",
+            "Name": "Token"
+        }
+    }
+}

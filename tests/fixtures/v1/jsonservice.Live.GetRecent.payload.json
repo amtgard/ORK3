@@ -1,0 +1,13 @@
+{
+    "request": {
+        "Action": "Live/GetRecent",
+        "Token": ""
+    },
+    "problems": [],
+    "payload": {
+        "now": "{volatile}",
+        "signins": "<list>",
+        "parks": "<list>",
+        "events": "<list>"
+    }
+}

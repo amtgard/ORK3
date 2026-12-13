@@ -1,0 +1,27 @@
+{
+    "request": {
+        "Action": "Weather/GetPlayForDate"
+    },
+    "problems": [
+        {
+            "Success": false,
+            "Detail": "Could not find required parameter. Token"
+        },
+        {
+            "Success": false,
+            "Detail": "Paramater could not be validated. Token:string"
+        },
+        {
+            "Success": false,
+            "Detail": "Could not find required parameter. date"
+        },
+        {
+            "Success": false,
+            "Detail": "Paramater could not be validated. date:string"
+        }
+    ],
+    "payload": {
+        "raw": "<string>"
+    },
+    "threw": "TypeError: WeatherService::GetPlayForDate(): Argument #2 ($date) must be of type string, null given,"
+}

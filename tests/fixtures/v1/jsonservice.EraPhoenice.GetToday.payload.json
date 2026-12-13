@@ -1,0 +1,33 @@
+{
+    "request": {
+        "Action": "EraPhoenice/GetToday"
+    },
+    "problems": [],
+    "payload": {
+        "ok": "<bool>",
+        "date": "<string>",
+        "ep": {
+            "year": "<int>",
+            "month": "<string>",
+            "day": "<int>",
+            "formatted": "<string>"
+        },
+        "imperium": {
+            "year": "<int>",
+            "month": "<string>",
+            "day": "<int>",
+            "formatted": "<string>"
+        },
+        "holiday": "<null>",
+        "last_holiday": {
+            "name": "<string>",
+            "date": "<string>",
+            "civil": "<string>"
+        },
+        "next_holiday": {
+            "name": "<string>",
+            "date": "<string>",
+            "civil": "<string>"
+        }
+    }
+}

@@ -1,0 +1,121 @@
+#!/bin/sh
+#
+# ORK3 shared pre-push hook (versioned; activated via core.hooksPath=.githooks).
+#
+# API v2 early warning (docs/api-v2/plan/04-standards.md section 4). When a pushed range touches the spec
+# trigger paths (orkservice/Api/{src,generated,spec}/, tools/api-spec/, system/lib/ork3/class.Api*.php) it runs
+#   php tools/api-spec/build.php --check     over the checked-out tree (which must be the pushed commit)
+# and blocks the push when it fails. With ORK_API_SPEC_STAGE=0 (task branches carry no generated files, so a
+# drift check would always fail there) it only lints: a build into a scratch directory plus redocly lint.
+# It is a local early warning; the enforcing gate is CI. When php or the tools are missing it warns loudly
+# and lets the push through, because nothing was checked.
+
+REPO_ROOT=$(git rev-parse --show-toplevel)
+cd "$REPO_ROOT" || exit 0
+
+ZERO=0000000000000000000000000000000000000000
+TRIGGER='^(orkservice/Api/src/|orkservice/Api/generated/|orkservice/Api/spec/|tools/api-spec/|system/lib/ork3/class\.Api.*\.php$)'
+
+warn() {
+    {
+        echo "⚠️  ================================================================"
+        for line in "$@"; do echo "⚠️  $line"; done
+        echo "⚠️  The push continues; what is named above was NOT checked locally. CI is the enforcing gate."
+        echo "⚠️  ================================================================"
+    } >&2
+}
+
+find_tool() {
+    relative=$1
+    common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
+    main_root=""
+    [ -n "$common" ] && main_root=$(dirname "$common")
+    for root in "${ORK_API_TOOLS_ROOT%/}" "$REPO_ROOT" "$main_root"; do
+        [ -n "$root" ] || continue
+        if [ -e "$root/$relative" ]; then
+            echo "$root/$relative"
+            return 0
+        fi
+    done
+    return 1
+}
+
+# Does any pushed ref touch the trigger paths? Reads "<local ref> <local sha> <remote ref> <remote sha>" lines.
+TOUCHED=0
+HEAD_SHA=$(git rev-parse HEAD 2>/dev/null)
+PUSHES_HEAD=0
+while read -r local_ref local_sha remote_ref remote_sha; do
+    [ -n "$local_sha" ] || continue
+    [ "$local_sha" = "$ZERO" ] && continue # deleting a ref
+    [ "$local_sha" = "$HEAD_SHA" ] && PUSHES_HEAD=1
+    if [ "$remote_sha" = "$ZERO" ]; then
+        base=""
+        for ref in origin/master upstream/master master; do
+            base=$(git merge-base "$local_sha" "$ref" 2>/dev/null) && [ -n "$base" ] && break
+            base=""
+        done
+        if [ -z "$base" ]; then
+            TOUCHED=1 # no base to compare with: assume the worst
+            continue
+        fi
+        range="$base..$local_sha"
+    else
+        range="$remote_sha..$local_sha"
+    fi
+    if ! CHANGED=$(git diff --name-only "$range" 2>/dev/null); then
+        TOUCHED=1 # the range cannot be diffed (remote commit not fetched, forced push): assume the worst
+    elif printf '%s\n' "$CHANGED" | grep -qE "$TRIGGER"; then
+        TOUCHED=1
+    fi
+done
+
+[ "$TOUCHED" -eq 1 ] || exit 0
+
+if [ "$PUSHES_HEAD" -ne 1 ]; then
+    warn "API spec check SKIPPED: the pushed commit is not the checked-out HEAD, so the working tree is not the pushed tree."
+    exit 0
+fi
+
+PHP_BIN=$(command -v php 2>/dev/null)
+if [ -z "$PHP_BIN" ]; then
+    warn "API spec check SKIPPED: php was not found on PATH."
+    exit 0
+fi
+if ! find_tool vendor/zircote/swagger-php >/dev/null || ! find_tool vendor/autoload.php >/dev/null; then
+    warn "API spec check SKIPPED: vendor/zircote/swagger-php not found in ORK_API_TOOLS_ROOT, this checkout or the main checkout." \
+        "Run 'composer install --ignore-platform-req=ext-redis', or set ORK_API_TOOLS_ROOT."
+    exit 0
+fi
+
+if [ "${ORK_API_SPEC_STAGE:-1}" = "0" ]; then
+    SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/ork-api-prepush.XXXXXX") || exit 0
+    trap 'rm -rf "$SCRATCH"' EXIT
+    OUT=$("$PHP_BIN" tools/api-spec/build.php --out="$SCRATCH" 2>&1)
+    if [ "$?" -ne 0 ]; then
+        printf '%s\n' "$OUT"
+        echo "❌ API spec build/lint failed — push blocked. (ORK_API_SPEC_STAGE=0: lint only, no drift check.)"
+        exit 1
+    fi
+    REDOCLY=$(find_tool node_modules/.bin/redocly)
+    if [ -z "$REDOCLY" ]; then
+        warn "redocly lint SKIPPED: node_modules/.bin/redocly not found in ORK_API_TOOLS_ROOT, this checkout or the main checkout."
+        exit 0
+    fi
+    OUT=$("$REDOCLY" lint "$SCRATCH/spec/openapi.v2.json" 2>&1)
+    if [ "$?" -ne 0 ]; then
+        printf '%s\n' "$OUT"
+        echo "❌ redocly lint failed — push blocked."
+        exit 1
+    fi
+    echo "✅ API spec lints clean (ORK_API_SPEC_STAGE=0)."
+    exit 0
+fi
+
+OUT=$("$PHP_BIN" tools/api-spec/build.php --check 2>&1)
+if [ "$?" -ne 0 ]; then
+    printf '%s\n' "$OUT"
+    echo "❌ php tools/api-spec/build.php --check failed — push blocked. Run 'php tools/api-spec/build.php' and commit the regenerated files."
+    exit 1
+fi
+echo "✅ API spec check passes (build.php --check)."
+exit 0

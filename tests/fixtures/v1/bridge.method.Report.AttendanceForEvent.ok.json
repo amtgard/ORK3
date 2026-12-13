@@ -1,0 +1,45 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "call": "Report/AttendanceForEvent",
+            "request": {
+                "EventId": "{int:event}",
+                "EventCalendarDetailId": "{int:detail}"
+            }
+        }
+    },
+    "response": {
+        "Attendance": [
+            {
+                "AttendanceId": "{int:eventAttendance}",
+                "EnteredAt": "{volatile}",
+                "EnteredById": "{int:officer}",
+                "MundaneId": "{int:member}",
+                "ClassId": 5,
+                "Date": "2025-03-16",
+                "ParkId": "{int:park}",
+                "KingdomId": "{int:kingdom}",
+                "ParentKingdomId": null,
+                "EventId": "{int:event}",
+                "EventCalendarDetailId": "{int:detail}",
+                "Credits": 1,
+                "KingdomName": "{TAG} Kingdom",
+                "ParkName": "{TAG} Park",
+                "KAbbr": "VK",
+                "PAbbr": "VP",
+                "UnitName": null,
+                "Persona": "{TAG} Member",
+                "ClassName": "Bard",
+                "Online": 0
+            }
+        ],
+        "Status": {
+            "Status": 0,
+            "Error": "Success",
+            "Detail": null
+        },
+        "Code": 0,
+        "Details": "The status indicated failure but no code was returned."
+    }
+}

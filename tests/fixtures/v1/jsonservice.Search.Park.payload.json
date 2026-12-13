@@ -1,0 +1,16 @@
+{
+    "request": {
+        "Action": "Search/Park",
+        "name": "{TAG} Park"
+    },
+    "problems": [],
+    "payload": [
+        {
+            "ParkId": "{int:park}",
+            "KingdomId": "{int:kingdom}",
+            "Name": "{TAG} Park",
+            "KingdomName": "{TAG} Kingdom",
+            "Active": "Active"
+        }
+    ]
+}

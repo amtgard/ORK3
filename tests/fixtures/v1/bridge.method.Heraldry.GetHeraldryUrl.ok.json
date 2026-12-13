@@ -1,0 +1,19 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "call": "Heraldry/GetHeraldryUrl",
+            "request": {
+                "Type": "Park",
+                "Id": "{int:park}"
+            }
+        }
+    },
+    "response": {
+        "Result": {
+            "Url": "http://localhost/assets/heraldry/park/{id:park}.jpg"
+        },
+        "Status": true,
+        "Code": 0
+    }
+}

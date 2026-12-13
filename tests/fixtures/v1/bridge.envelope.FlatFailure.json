@@ -1,0 +1,15 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "call": "V1EnvelopeProbe/FlatFailure"
+        }
+    },
+    "response": {
+        "Status": 5,
+        "Error": "Not authorized.",
+        "Detail": null,
+        "Code": 0,
+        "Details": "The status indicated failure but no code was returned."
+    }
+}

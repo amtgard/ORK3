@@ -1,0 +1,12 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "call": "NoSuchClass/Foo"
+        }
+    },
+    "response": {
+        "raw": ""
+    },
+    "threw": "Error: Class \"NoSuchClass\" not found"
+}

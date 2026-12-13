@@ -48,4 +48,17 @@ final class MigrationClassifierTest extends TestCase
             $classifier->sanitizeMigrationSql($sql)
         );
     }
+
+    public function testSanitizeMigrationSqlKeepsTableAliases(): void
+    {
+        $classifier = new MigrationClassifier(ORK3_ROOT, ORK3_ROOT . '/tools/ork-db');
+        $sql = "UPDATE ork_survey_response r JOIN ork_mundane m ON m.mundane_id = r.mundane_id"
+            . " SET r.park_id = NULLIF(m.park_id, 0) WHERE ork.x = 1 AND ork_test.y = 2;\n";
+
+        $this->assertSame(
+            "UPDATE ork_survey_response r JOIN ork_mundane m ON m.mundane_id = r.mundane_id"
+            . " SET r.park_id = NULLIF(m.park_id, 0) WHERE x = 1 AND y = 2;",
+            $classifier->sanitizeMigrationSql($sql)
+        );
+    }
 }

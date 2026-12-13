@@ -1,0 +1,16 @@
+{
+    "request": {
+        "Action": "Search/Unit",
+        "name": "{TAG}"
+    },
+    "problems": [],
+    "payload": [
+        {
+            "UnitId": "{int:unit}",
+            "Type": "Company",
+            "Name": "{TAG} Unit",
+            "HasHeraldry": 0,
+            "Url": ""
+        }
+    ]
+}

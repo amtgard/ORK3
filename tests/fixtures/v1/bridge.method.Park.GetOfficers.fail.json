@@ -1,0 +1,42 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "call": "Park/GetOfficers",
+            "request": {
+                "ParkId": 0
+            }
+        }
+    },
+    "response": {
+        "Officers": {
+            "<list of rows with keys>": [
+                "AuthorizationId",
+                "MundaneId",
+                "ParkId",
+                "KingdomId",
+                "EventId",
+                "UnitId",
+                "Role",
+                "ParkName",
+                "KingdomName",
+                "EventName",
+                "UnitName",
+                "Restricted",
+                "UserName",
+                "GivenName",
+                "Surname",
+                "Persona",
+                "OfficerId",
+                "OfficerRole"
+            ]
+        },
+        "Status": {
+            "Status": "<int>",
+            "Error": "<string>",
+            "Detail": "<null>"
+        },
+        "Code": "<int>",
+        "Details": "<string>"
+    }
+}

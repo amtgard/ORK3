@@ -1,0 +1,28 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "call": "SearchService/Location",
+            "name": "{TAG} Kingdom",
+            "date": "2025-03-15"
+        }
+    },
+    "response": {
+        "Result": [
+            {
+                "KingdomId": "{int:kingdom}",
+                "KingdomName": "{TAG} Kingdom",
+                "ParkId": 0,
+                "ParkName": "",
+                "EventId": 0,
+                "EventName": "",
+                "EventCalendarDetailId": 0,
+                "LocationName": "{TAG} Kingdom",
+                "ShortName": "{TAG} Kingdom",
+                "Type": "Kingdom"
+            }
+        ],
+        "Status": true,
+        "Code": 0
+    }
+}

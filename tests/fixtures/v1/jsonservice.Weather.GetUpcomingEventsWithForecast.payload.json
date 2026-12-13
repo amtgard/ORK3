@@ -1,0 +1,9 @@
+{
+    "request": {
+        "Action": "Weather/GetUpcomingEventsWithForecast",
+        "Token": "",
+        "days": 3
+    },
+    "problems": [],
+    "payload": "<list>"
+}

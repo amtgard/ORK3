@@ -1,0 +1,23 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "call": "Authorization/WhoAmI",
+            "request": {
+                "Token": "{token:member}"
+            }
+        }
+    },
+    "response": {
+        "Status": {
+            "Status": 0,
+            "Error": "Success",
+            "Detail": null
+        },
+        "UserId": "{int:member}",
+        "Timeout": "{volatile}",
+        "Client": "ApiFactsTest/1.0",
+        "Code": 0,
+        "Details": "The status indicated failure but no code was returned."
+    }
+}

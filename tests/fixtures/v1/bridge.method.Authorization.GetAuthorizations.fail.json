@@ -1,0 +1,21 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "call": "Authorization/GetAuthorizations",
+            "request": {
+                "MundaneId": 0
+            }
+        }
+    },
+    "response": {
+        "Status": {
+            "Status": "<int>",
+            "Error": "<string>",
+            "Detail": "<null>"
+        },
+        "Authorizations": "<list>",
+        "Code": "<int>",
+        "Details": "<string>"
+    }
+}

@@ -1,0 +1,25 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "call": "Player/CreatePlayer",
+            "request": {
+                "Token": "{token:clerk}",
+                "ParkId": "{int:writePark}",
+                "UserName": "{tag}created",
+                "Persona": "{TAG} Created",
+                "GivenName": "Fixture",
+                "Surname": "Created",
+                "Email": "{tag}.created@example.invalid"
+            }
+        }
+    },
+    "response": {
+        "Status": 0,
+        "Error": "Success",
+        "Detail": "{int:created.player}",
+        "Code": 1,
+        "Details": "The status indicated failure but no code was returned.",
+        "Trace": ""
+    }
+}

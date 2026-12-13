@@ -1,0 +1,23 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "call": "IdpIntegration/ValidateClaimOrkCode",
+            "request": {
+                "IdpUserId": "{tag}-idp",
+                "MundaneId": "{int:subject}",
+                "Code": "ABCDEFGH23456789"
+            }
+        }
+    },
+    "response": {
+        "Status": 0,
+        "Error": "Success",
+        "Detail": null,
+        "Email": "{tag}.subject@example.invalid",
+        "MundaneId": "{int:subject}",
+        "Code": 1,
+        "Details": "The status indicated failure but no code was returned.",
+        "Trace": ""
+    }
+}

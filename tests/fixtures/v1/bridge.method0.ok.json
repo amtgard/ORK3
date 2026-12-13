@@ -1,0 +1,65 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "call": "Kingdom/GetKingdomDetails0",
+            "KingdomId": "{int:kingdom}"
+        }
+    },
+    "response": {
+        "Status": {
+            "Status": 0,
+            "Error": "Success",
+            "Detail": null
+        },
+        "KingdomInfo": {
+            "KingdomId": "{int:kingdom}",
+            "KingdomName": "{TAG} Kingdom",
+            "Abbreviation": "VK",
+            "Active": "Active",
+            "IsPrincipality": 0,
+            "ParentKingdomId": 0,
+            "Description": "",
+            "Url": ""
+        },
+        "KingdomConfiguration": [],
+        "ParkTitles": [],
+        "Awards": {
+            "Awards": {
+                "{key:kingdomAward}": {
+                    "KingdomAwardId": "{int:kingdomAward}",
+                    "KingdomAwardName": "{TAG} Award",
+                    "ReignLimit": 0,
+                    "MonthLimit": 0,
+                    "AwardName": "Master Rose",
+                    "AwardId": 1,
+                    "IsLadder": 0,
+                    "IsTitle": 0,
+                    "TitleClass": 0,
+                    "OfficerRole": "none",
+                    "Peerage": "Master"
+                },
+                "{key:paragonKingdomAward}": {
+                    "KingdomAwardId": "{int:paragonKingdomAward}",
+                    "KingdomAwardName": "{TAG} Paragon",
+                    "ReignLimit": 0,
+                    "MonthLimit": 0,
+                    "AwardName": "Paragon Anti-Paladin",
+                    "AwardId": 37,
+                    "IsLadder": 0,
+                    "IsTitle": 0,
+                    "TitleClass": 0,
+                    "OfficerRole": "none",
+                    "Peerage": "Paragon"
+                }
+            },
+            "Status": {
+                "Status": 0,
+                "Error": "Success",
+                "Detail": null
+            }
+        },
+        "Code": 0,
+        "Details": "The status indicated failure but no code was returned."
+    }
+}

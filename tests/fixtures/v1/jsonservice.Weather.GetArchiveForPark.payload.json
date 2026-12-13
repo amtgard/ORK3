@@ -1,0 +1,14 @@
+{
+    "request": {
+        "Action": "Weather/GetArchiveForPark",
+        "Token": "",
+        "parkId": "{int:park}",
+        "date": "2025-03-15"
+    },
+    "problems": [],
+    "payload": {
+        "Status": 2,
+        "Error": "The secure token cannot be verified.",
+        "Detail": null
+    }
+}

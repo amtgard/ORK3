@@ -1,0 +1,15 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "call": "V1EnvelopeProbe/Plain"
+        }
+    },
+    "response": {
+        "Result": {
+            "Answer": 42
+        },
+        "Status": true,
+        "Code": 0
+    }
+}

@@ -1,0 +1,53 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "call": "Report/GetPlayerRoster",
+            "request": {
+                "Type": "Nonsense",
+                "Id": "{int:park}"
+            }
+        }
+    },
+    "response": {
+        "Status": {
+            "Status": "<int>",
+            "Error": "<string>",
+            "Detail": "<null>"
+        },
+        "Roster": {
+            "<list of rows with keys>": [
+                "MundaneId",
+                "GivenName",
+                "Surname",
+                "OtherName",
+                "Persona",
+                "Suspended",
+                "SuspendedAt",
+                "SuspendedUntil",
+                "Suspendator",
+                "SuspendatorId",
+                "Suspension",
+                "SuspensionPropagates",
+                "ParkId",
+                "KingdomId",
+                "ParentKingdomId",
+                "ParkName",
+                "KingdomName",
+                "Restricted",
+                "Waivered",
+                "DuesPaid",
+                "DuesThrough",
+                "UnitMundaneId",
+                "UnitRole",
+                "UnitTitle",
+                "PenaltyBox",
+                "IsLegend",
+                "LastSignIn",
+                "Displayable"
+            ]
+        },
+        "Code": "<int>",
+        "Details": "<string>"
+    }
+}

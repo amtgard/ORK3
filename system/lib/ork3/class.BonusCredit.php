@@ -1579,6 +1579,23 @@ class BonusCredit
     }
 
     /**
+     * May $uid remove or change this credit (a row from credit())? The same
+     * rule revoke() and update() apply (mayChange), for a caller that must ask
+     * before either tells a revoked or archived state (the API v2 wrapper,
+     * ApiDataBonusCredits::update_credit). The category falls back to the
+     * credit's own scope when it is gone, as revoke() does.
+     */
+    public function mayChangeCredit(int $uid, array $row): bool
+    {
+        $player = $this->playerRow((int) $row['MundaneId']);
+        if ($uid <= 0 || $player === null) {
+            return false;
+        }
+        $category = $this->category((int) $row['CategoryId']) ?? ['ScopeType' => $row['ScopeType'], 'ScopeId' => $row['ScopeId'], 'CategoryId' => $row['CategoryId']];
+        return $this->mayChange($uid, $row, $player, $category);
+    }
+
+    /**
      * May $uid remove or change this credit? The officers over the player's
      * own park (kingdom officers inherit that), the defining kingdom's people
      * for a credit that crossed into another kingdom (the hands that gave it),

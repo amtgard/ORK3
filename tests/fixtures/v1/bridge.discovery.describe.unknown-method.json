@@ -1,0 +1,16 @@
+{
+    "request": {
+        "method": "GET",
+        "params": {
+            "describe": "Player/NoSuchMethod"
+        }
+    },
+    "response": {
+        "Result": null,
+        "Status": false,
+        "Code": 2,
+        "ClassCode": 3,
+        "ErrorMessage": "Class Player or method NoSuchMethod does not exist; ",
+        "Trace": null
+    }
+}

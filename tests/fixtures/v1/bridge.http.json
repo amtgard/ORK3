@@ -1,0 +1,42 @@
+{
+    "success": {
+        "status": 200,
+        "headers": {
+            "content-type": "application/json; charset=utf-8"
+        }
+    },
+    "success.post": {
+        "status": 200,
+        "headers": {
+            "content-type": "application/json; charset=utf-8"
+        }
+    },
+    "bridge-error": {
+        "status": 200,
+        "headers": {
+            "content-type": "application/json; charset=utf-8"
+        },
+        "body": "{\"Result\":null,\"Status\":false,\"Code\":2,\"ClassCode\":5,\"ErrorMessage\":\"Call parameter must be in the form class\\/method or class Kingdom does not exist.; \",\"Trace\":null}"
+    },
+    "class-list": {
+        "status": 200,
+        "headers": {
+            "content-type": "application/json; charset=utf-8"
+        },
+        "body": "[\"Administration\",\"Attendance\",\"Authorization\",\"AuthorizationGate\",\"Banner\",\"Award\",\"Calendar\",\"DataSet\",\"EraPhoeniceService\",\"Event\",\"Game\",\"Heraldry\",\"IdpIntegration\",\"Kingdom\",\"LiveService\",\"Map\",\"Park\",\"Player\",\"Principality\",\"Report\",\"SearchService\",\"Tournament\",\"Treasury\",\"Unit\",\"WeatherService\"]"
+    },
+    "unknown-class": {
+        "status": 500,
+        "headers": {
+            "content-type": "application/json; charset=utf-8"
+        },
+        "body": ""
+    },
+    "remove-attendance-id-0": {
+        "status": 500,
+        "headers": {
+            "content-type": "application/json; charset=utf-8"
+        },
+        "body": ""
+    }
+}
