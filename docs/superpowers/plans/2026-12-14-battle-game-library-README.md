@@ -165,7 +165,8 @@ and the deprecation count. Do not run `bin/run-unit-tests.sh`, `bin/run-ork-db-c
 | Feature name in UI | "Battle Game Library"; nav label "Battle Games" |
 | Domain classes | `BattleGame`, `BattleGameCatalog`, `BattleGameSuggest` (phases 1 to 4); later `BattleGameMap`, `BattleGameField`, `BattleGameLayout`, `BattleGameFit`, `BattleGameFeatures` |
 | Tables | `ork_battlegame` and `ork_battlegame_<thing>` (always `DB_PREFIX . 'battlegame…'` in PHP) |
-| Migrations | `db-migrations/2026-12-14-battle-game-library.sql` (phases 1 to 4, all tables). Later phases: `db-migrations/YYYY-MM-DD[b|c]-battle-game-<name>.sql`, dated the day written, `b`/`c` suffix for a second or third file the same day. Each gets a `migration-classification.json5` entry `{ "class": "S", "render": "full", "notes": "…" }` |
+| Migrations | `db-migrations/2026-12-14-battle-game-library.sql` (phase 1 creates it with **all** phase 1 to 4 tables; phases 2 to 4 add no migration). Later files carry a letter so they sort after it: phase 5 `2026-12-14b-battle-game-fields.sql`, phase 6 `…14c-battle-game-layouts.sql`, phase 8 `…14d-battle-game-plays.sql`, phase 9 `…14e-…ca-plan`, `14f-…ca-collections`, `14g-…ca-feedback`, `14h-…ca-narrate`, `14i-…ca-kit`; phase 10 continues at `j`. A phase built on a later day renames its file to that day's date and keeps the order (date first, then letter; never reuse a date+letter already in `db-migrations/`). Each file gets a `migration-classification.json5` entry `{ "class": "S", "render": "full", "notes": "…" }` |
+| Commit prefix | `Battle games: <what>` (all phases; phase 9/10 add the CA id, e.g. `Battle games: CA-01 game card`) |
 | Model | `orkui/model/model.BattleGame.php`, `class Model_BattleGame extends Model`, snake_case one-line delegates |
 | Controllers | `orkui/controller/controller.BattleGame.php` (pages), `controller.BattleGameAjax.php` (JSON) |
 | Templates | `orkui/template/default/BattleGame_<action>.tpl` (`BattleGame_index.tpl`, `BattleGame_game.tpl`, `BattleGame_edit.tpl`) |
@@ -399,14 +400,77 @@ Helper: `private function logActivity(string $subjectType, int $subjectId, int $
 
 | Seam | Defined in | Behaviour until filled | Filled by |
 |---|---|---|---|
-| `BattleGame::layoutRefsCleared(int $gameId, array $teamIds, array $objectiveIds, array $zoneIds): int` | phase 1, called inside `update()`'s transaction after child deletions | returns 0 | phase 6 (`BattleGameLayout::onGameRowsDeleted`) |
-| `BattleGame::copyLayouts(int $fromId, int $toId, array $teamMap, array $objectiveMap, array $zoneMap): bool` | phase 3, called inside `copy()`'s transaction | returns true | phase 6 |
+| `BattleGame::layoutRefsCleared(int $gameId, array $gone): int`, `$gone = ['team' => int[], 'objective' => int[], 'zone' => int[]]` (ids of child rows this save deleted) | phase 1, called inside `update()`'s transaction after child deletions; a negative return aborts the save | returns 0 | phase 6 makes it `return (new BattleGameLayout())->onGameRowsDeleted($gameId, $gone);` |
+| `BattleGame::copyLayouts(int $fromId, int $toId, array $maps): bool`, `$maps = ['team' => [old => new], 'objective' => [...], 'zone' => [...]]` | phase 3, called inside `copy()`'s transaction; false rolls the copy back | returns true | phase 6 makes it call `BattleGameLayout::copyForGame($fromId, $toId, $maps)` |
 | `BattleGame::decorateCards(array $rows): array` | phase 2, applied to every card list | returns `$rows` | phase 6 (site-rule badges) |
 | `BattleGame::visibleWhere(…, ?string $ownerSql)` and `canViewRow(…, bool $isOwner)` | phases 1 and 2 | — | phase 5 reuses them for fields |
 | `subject` parameter on `unshare` / `release` / `remove` / `restore` | phase 4 | `'field'` answers `{status:1, error:'Not available.'}` | phase 5 |
-| `BattleGameSuggest::rank($games, $n, $ctx)` context keys `recent`, `boost` | phase 2, implemented and tested | callers pass none | phase 8 supplies data |
-| Template slots (`bgl_slot`) | not in phases 1 to 4 | — | phase 9 adds the function and the calls |
+| `BattleGameSuggest` (`tier`, `teamArithmetic`, `stretchMargin`, `rank`) | phase 2, pure, used by the library's "For N players" sort | — | phase 8 extends `rank` (recency, park boosts, time), keeping phase 2's tests green |
+| Template slots: `bgl_slot()` and `BattleGameFeatures` | **owned by phase 9** (its Task 0 creates the function, the class and every slot call in core templates). Phases 1 to 4 add no slot calls and no placeholder function | — | phase 9 |
+| Client slots: `window.BglSlots` | **owned by phase 8** (the suggestions panel); phase 9 defines it only if phase 8 is not built | — | phases 8, 9 |
 | Empty `<div class="bgl-layouts" id="bgl-layouts"></div>` on the game page, below variants | phase 1 | renders nothing | phase 6 |
+
+**Transactions across classes.** The DB helpers are *not* depth-counted (Survey's are not
+either), and a raw nested `START TRANSACTION` in MariaDB silently commits the outer one. Rule:
+a method that is called inside another class's transaction (every seam above, phase 6's
+`onGameRowsDeleted` / `copyForGame` / `onGameSuitabilityChanged` / `recomputeForField`) never
+issues `START TRANSACTION`, `COMMIT` or `ROLLBACK`; it runs its statements through its own
+`exec()` and reports failure by its return value (`false`, or `-1` for a count), and the caller
+then does `return $this->abort(...)`. Each such method's docblock says "Runs inside the
+caller's transaction."
+
+**Signatures later phases call (settled here).**
+
+```php
+// BattleGame (phase 1 unless noted)
+public function viewer(int $uid, ?string $slug = null): array;              // §5.7 shape; phases 5+ may read any subset
+public static function canView(array $row, array $viewer): bool;            // §5.7; row needs owner_mundane_id, visibility,
+                                                                            // scope_park_id, scope_kingdom_id, share_slug, status
+public static function canViewRow(array $row, array $viewer, bool $isOwner): bool;
+public static function officerOfScope(array $row, array $viewer): bool;
+public static function canEdit(array $row, array $viewer): bool;
+public function getRow(int $gameId): ?array;                                // raw ork_battlegame row or null, no visibility check
+public function get(int $gameId, int $uid, ?string $slug = null): array;    // §5.5
+public function visibleWhere(array $viewer, string $alias = 'g', bool $includeInactive = false, ?string $ownerSql = null): string; // phase 2
+public function search(array $viewer, array $filters, int $offset = 0, int $limit = 25): array; // phase 2: Status, Rows (cards), Total, UnsetCount
+public function canModerate(int $uid, array $row): bool;                    // phase 4
+public static function enabled(): bool;                                     // §5.10
+```
+
+### 5.13 Shared test fixture
+
+`tests/Support/BattleGameFixture.php`, trait `BattleGameFixture` (phase 1 creates it; later
+phases add methods, never change existing ones; `tests/bootstrap.php` gains its `require_once`).
+It is self-contained (its own PDO, copied from `SurveyOrgFixture`), and every name it creates
+contains `BGLTEST` so teardown can find strays.
+
+```php
+private function setUpBattleGameFixture(): void;     // PDO connect; markTestSkipped when ork3_test_db_available() is false
+private function tearDownBattleGameFixture(): void;  // deletes every row it made: game child tables, activity, saves (phase 3),
+                                                     // then games, then authorization, mundane, park, kingdom rows
+private function kingdom(string $suffix, int $parentId = 0): int;
+private function park(int $kingdomId, string $suffix): int;
+private function player(string $suffix, int $parkId, int $kingdomId, array $set = []): int;   // $set e.g. ['suspended' => 1]
+private function officer(int $mundaneId, string $type, int $scopeId, string $role = AUTH_CREATE): void; // type 'park'|'kingdom'|'admin'
+private function game(int $ownerUid, array $core = [], array $sqlSet = []): int;  // inserts ork_battlegame directly: title 'BGLTEST <n>',
+                                                     // visibility private, status active; $core = column => value; $sqlSet raw overrides
+private function child(string $list, int $gameId, array $row): int;   // inserts one CHILD_LISTS row; returns its id
+private function gameRow(int $gameId): array;        // SELECT * FROM ork_battlegame
+private function scalar(string $sql);
+private function trackGame(int $gameId): void;       // for games a test created through the domain class
+```
+
+A phase 5+ fixture (`BattleGameFieldFixture`) should `use BattleGameFixture` for org rows rather
+than copy them. Only one trait in a test class may define `kingdom()`/`park()`/…: do not `use`
+`SurveyOrgFixture` and `BattleGameFixture` together.
+
+### 5.14 Pinned tests later phases extend
+
+- `tests/Unit/BattleGamePureTest.php` (phase 1): pins `Controller_BattleGameAjax::CSRF_EXEMPT`
+  through `ReflectionClass::getConstant` (as `SurveyPureTest` does). A phase that adds a
+  read-only action adds it to the constant and to this test's expected list in the same commit.
+- `tests/Unit/BattleGameCatalogTest.php` (phase 1): key widths, label presence, `CORE_FIELDS`
+  enum references resolve. A phase that adds constants adds their width checks here.
 
 ## 6. The game rules that every phase shares
 
@@ -439,6 +503,23 @@ once phase 1 ships; later phases may only add keys (and must add a test). `'unse
 catalogue key: it is accepted, as "the write-up does not say", by every enum field whose
 `CORE_FIELDS` entry says so.
 
+**Who adds which constant.** A constant is added by exactly one phase; a later phase that
+needs a different shape adds a new constant rather than redefining one (PHP fatals on a
+duplicate constant). New `LIMITS` keys are appended to the one array; a key already present is
+never repeated.
+
+| Constant | Owner phase | Shape |
+|---|---|---|
+| everything in the block below, including `TEAM_COLORS` | 1 | as written |
+| `LIMITS['suggest_stretch_pct']`, `['suggest_stretch_min']` | 2 (listed below) | int |
+| `CELL_FT`, `MAP_SHAPES_AREA`, `FIELD_ELEMENT_TYPES`, `SITE_RULES`, `mapCatalog()`, map `LIMITS` keys (`map_doc_bytes`, `map_depth`, `grid_min`, …) | 5 | as the phase 5 plan writes them: `FIELD_ELEMENT_TYPES` = layer => type => `[label, shapes[]]`; `SITE_RULES` = key => `[label, level, value]` |
+| `LAYOUT_ELEMENT_TYPES`, `OBJECTIVE_MARKER`, `ZONE_LAYOUT_TYPE`, layout `LIMITS` keys (`layouts_per_game`, `warn_*`, …) | 6 | as the phase 6 plan writes them (type => `[label, shapes[], refs[]]`, refs from `team|objective|zone|seq`) |
+| `CASTER_CLASS_NAMES`, `LIMITS['suggest_recent_days']`, `['suggest_recent_mild_days']`, `['suggest_candidates']` | 8 | as the phase 8 plan writes them |
+
+`TEAM_COLORS` is phase 1's (the team form needs it): key => `['label', 'light', 'dark', 'shape']`
+with keys `red, blue, green, yellow, orange, sky, purple, black`. Map code reads
+`TEAM_COLORS[$key]['light']` / `['dark']` / `['shape']`; it never redefines the constant.
+
 ```php
 <?php
 
@@ -454,9 +535,6 @@ catalogue key: it is accepted, as "the write-up does not say", by every enum fie
  */
 final class BattleGameCatalog
 {
-    /** One map cell is always 5 ft (spec call 18). */
-    public const CELL_FT = 5;
-
     /** "The write-up does not say." Never a catalogue key. */
     public const UNSET = 'unset';
 
@@ -769,70 +847,6 @@ final class BattleGameCatalog
     public const VISIBILITIES = ['private' => 'Only me', 'park' => 'My park', 'kingdom' => 'My kingdom', 'public' => 'Everyone'];
     public const VISIBILITY_RANK = ['private' => 0, 'park' => 1, 'kingdom' => 2, 'public' => 3];
 
-    // ----- Sites and maps (data for phases 5 and 6; no validators here) -----
-    /** rule => [label, level hard|soft|info, value none|int|text, checks (game facts compared, spec §12.2)]. */
-    public const SITE_RULES = [
-        'no_projectiles'  => ['label' => 'No bows, arrows or thrown weapons', 'level' => 'hard', 'value' => 'none', 'checks' => ['projectiles']],
-        'no_thrown'       => ['label' => 'Nothing thrown at all',             'level' => 'hard', 'value' => 'none', 'checks' => ['projectiles', 'spell_balls']],
-        'no_siege'        => ['label' => 'No siege engines',                  'level' => 'hard', 'value' => 'none', 'checks' => ['siege']],
-        'no_stakes'       => ['label' => 'Nothing staked in the ground',      'level' => 'hard', 'value' => 'none', 'checks' => ['anchored_props']],
-        'no_structures'   => ['label' => 'No built structures',               'level' => 'hard', 'value' => 'none', 'checks' => ['prop:structure']],
-        'max_players'     => ['label' => 'Capacity',                          'level' => 'hard', 'value' => 'int',  'checks' => ['total_min', 'total_max']],
-        'hard_surface'    => ['label' => 'Hard surface',                      'level' => 'soft', 'value' => 'none', 'checks' => ['running_heavy', 'intensity']],
-        'shared_space'    => ['label' => 'The public walks through',          'level' => 'soft', 'value' => 'none', 'checks' => ['running_heavy', 'intensity']],
-        'no_fire'         => ['label' => 'No flame or pyrotechnics',          'level' => 'info', 'value' => 'none', 'checks' => []],
-        'no_alcohol'      => ['label' => 'No alcohol',                        'level' => 'info', 'value' => 'none', 'checks' => []],
-        'quiet_hours'     => ['label' => 'Quiet hours',                       'level' => 'info', 'value' => 'text', 'checks' => []],
-        'time_window'     => ['label' => 'When the site may be used',         'level' => 'info', 'value' => 'text', 'checks' => []],
-        'permit_required' => ['label' => 'A permit or booking is needed',     'level' => 'info', 'value' => 'none', 'checks' => []],
-        'no_night_play'   => ['label' => 'Closes at dusk',                    'level' => 'info', 'value' => 'none', 'checks' => []],
-        'other'           => ['label' => 'Other',                             'level' => 'info', 'value' => 'text', 'checks' => []],
-    ];
-    /** Field document layers (spec §7.4): layer => type => allowed shape kinds. */
-    public const FIELD_ELEMENT_TYPES = [
-        'terrain'  => [
-            'rough' => ['cells', 'rect', 'polygon'], 'water' => ['cells', 'rect', 'polygon'], 'woods' => ['cells', 'rect', 'polygon'],
-            'hill' => ['cells', 'rect', 'polygon'], 'mud' => ['cells', 'rect', 'polygon'], 'sand' => ['cells', 'rect', 'polygon'],
-            'pavement' => ['cells', 'rect', 'polygon'],
-        ],
-        'features' => [
-            'tree' => ['point'], 'wall' => ['line'], 'fence' => ['line'], 'structure' => ['cells', 'rect', 'polygon'],
-            'path' => ['line'], 'road' => ['line', 'cells', 'rect'], 'hazard' => ['point', 'cells', 'rect', 'polygon'],
-            'bench' => ['point'], 'gate' => ['point', 'line'], 'context_area' => ['cells', 'rect', 'polygon'],
-            'other' => ['point', 'line', 'cells', 'rect', 'polygon'],
-        ],
-    ];
-    /** Layout document layers (spec §7.5): layer => type => [shapes, refs it may carry]. */
-    public const LAYOUT_ELEMENT_TYPES = [
-        'zones' => [
-            'out_of_bounds' => ['shapes' => ['cells', 'rect', 'polygon'], 'refs' => ['zone_id']],
-            'safe_zone'     => ['shapes' => ['cells', 'rect', 'polygon'], 'refs' => ['zone_id', 'team_id']],
-            'dead_zone'     => ['shapes' => ['cells', 'rect', 'polygon'], 'refs' => ['zone_id', 'team_id']],
-            'rough'         => ['shapes' => ['cells', 'rect', 'polygon'], 'refs' => ['zone_id']],
-            'water'         => ['shapes' => ['cells', 'rect', 'polygon'], 'refs' => ['zone_id']],
-            'woods'         => ['shapes' => ['cells', 'rect', 'polygon'], 'refs' => ['zone_id']],
-            'hill'          => ['shapes' => ['cells', 'rect', 'polygon'], 'refs' => ['zone_id']],
-        ],
-        'structures' => [
-            'wall'      => ['shapes' => ['line'], 'refs' => []],
-            'boundary'  => ['shapes' => ['line', 'polygon'], 'refs' => []],
-            'gate'      => ['shapes' => ['point', 'line'], 'refs' => []],
-            'barricade' => ['shapes' => ['line', 'rect'], 'refs' => []],
-        ],
-        'markers' => [
-            'team_start'    => ['shapes' => ['point'], 'refs' => ['team_id']],
-            'spawn'         => ['shapes' => ['point'], 'refs' => ['team_id']],
-            'respawn'       => ['shapes' => ['point'], 'refs' => ['team_id']],
-            'base'          => ['shapes' => ['point', 'rect'], 'refs' => ['team_id', 'zone_id']],
-            'flag'          => ['shapes' => ['point'], 'refs' => ['objective_id', 'team_id']],
-            'capture_point' => ['shapes' => ['point', 'rect'], 'refs' => ['objective_id', 'team_id']],
-            'objective'     => ['shapes' => ['point', 'rect'], 'refs' => ['objective_id', 'team_id']],
-            'item'          => ['shapes' => ['point'], 'refs' => []],
-            'reeve'         => ['shapes' => ['point'], 'refs' => []],
-            'monster_start' => ['shapes' => ['point'], 'refs' => []],
-        ],
-    ];
-
     // ----- Limits and thresholds (one place; PHP and JS read the same numbers) --
     public const LIMITS = [
         'games_per_owner' => 300, 'creates_per_day' => 30,
@@ -840,16 +854,8 @@ final class BattleGameCatalog
         'players_max' => 2000, 'minutes_max' => 1440, 'lives_max' => 999,
         'page_size' => 25, 'page_size_max' => 100, 'tag_suggest' => 10, 'tag_chars' => 30,
         'q_chars' => 100, 'reason_chars' => 300,
-        // Phases 5 and 6 (maps).
-        'map_json_bytes' => 262144, 'map_json_depth' => 8, 'fields_per_player' => 50, 'fields_per_org' => 100,
-        'layouts_per_game' => 6, 'site_rules_per_field' => 20, 'grid_min' => 4, 'grid_max' => 120,
-        'map_elements' => 400, 'map_labels' => 100, 'map_nogo' => 30, 'map_annotations' => 20,
-        'map_runs' => 4000, 'map_points' => 50, 'map_label_margin' => 10,
-        'warn_spawn_gap_ft' => 50, 'warn_spawn_start_ft' => 20, 'warn_start_imbalance' => 0.2, 'warn_density_sqft' => 100,
-        'fit_changes_ratio' => 0.7,
-        // Phases 2 and 8 (ranking).
-        'suggest_stretch_min' => 2, 'suggest_stretch_ratio' => 0.15,
-        'suggest_recent_strong_days' => 14, 'suggest_recent_mild_days' => 42, 'suggest_candidates' => 500,
+        // Phase 2 (BattleGameSuggest). Phase 8 adds its own keys; phases 5 and 6 add the map keys.
+        'suggest_stretch_pct' => 15, 'suggest_stretch_min' => 2,
     ];
 
     /**
@@ -1110,3 +1116,49 @@ A phase is done when all of these hold:
 - The Playwright specs, with the local mirror accounts (`Emily_BH`, `Dex_FF`, `Carter_EtH`,
   `loulee`, `admin`, password `password`, local only).
 - Dark theme and 390 px layout by eye.
+
+## 11. Corrections the phase 5 to 10 plans must apply (they were written before this README)
+
+Builders of phases 5 to 10 apply these over their plan text (this README wins):
+
+1. **Template and route name.** There is no `BattleGame_view.tpl` and no `BattleGame/view/{id}`
+   (D1). Read every mention in phases 6, 7, 8 and 9 (`BattleGame_view.tpl`, "rendering
+   `BattleGame/view`", slot sites `game_view_*`) as `BattleGame_game.tpl` / `BattleGame/game/{id}`.
+   Slot *names* such as `game_view_top` stay as written.
+2. **Not-found page.** There is no standard not-found page (D9). Phase 9's "render the standard
+   not-found page" for a switched-off route means: set `$this->data['Error'] = 'Not found.'`
+   and `no_index`, and render the controller's template, which shows the error.
+3. **Catalogue constants.** Phase 1 does *not* define `CELL_FT`, `FIELD_ELEMENT_TYPES`,
+   `SITE_RULES` or `LAYOUT_ELEMENT_TYPES`; phases 5 and 6 add them exactly as their plans say
+   (§7 ownership table). Phase 1 *does* define `TEAM_COLORS` with a different shape and keys
+   than phase 6's fallback: phase 6 keeps phase 1's (`red`, not `vermillion`) and reads
+   `['light']`, `['dark']`, `['shape']`; its `mapCatalog()` `team_colors` entry is built from it.
+4. **LIMITS keys.** Phase 5's and 6's keys are added by those phases (none exists before).
+   Phase 8's `suggest_stretch_pct` and `suggest_stretch_min` already exist from phase 2 with the
+   same values; phase 8 adds only `suggest_recent_days`, `suggest_recent_mild_days`,
+   `suggest_candidates`.
+5. **Nested transactions.** Phase 6 refers to "the shared depth-counted helpers". None exist;
+   follow §5.12 "Transactions across classes" (callees never begin or commit).
+6. **Seam names.** Phase 6 fills `BattleGame::layoutRefsCleared($gameId, $gone)` and
+   `BattleGame::copyLayouts($fromId, $toId, $maps)` (§5.12) by delegating to its
+   `onGameRowsDeleted` / `copyForGame`; it does not add new call sites in `update()` / `copy()`.
+   `update()` already returns `layout_refs_cleared`; phase 6 adds `layouts_needing_review`.
+7. **Viewer.** `BattleGame::viewer()` returns the full §5.7 array; phase 5's list
+   (`uid, park_id, kingdom_id, parent_kingdom_id, is_admin, via_slug`) is a subset and correct.
+   Use `officer_park_ids` / `officer_kingdom_ids` from it rather than new `HasAuthority` loops.
+8. **`search` signature** is `search(array $viewer, array $filters, int $offset = 0, int $limit = 25)`
+   (phase 9 CA-03 calls it so; `limit` is capped at `LIMITS['page_size_max']` = 100).
+9. **`BattleGameSuggest::rank` return shape** from phase 2 is already phase 8's
+   (`['great' => [], 'fits' => [], 'stretch' => [], 'unknown_count' => int]`, rows = card +
+   `why`, `note`, `score`); phase 2's `ctx` keys are `reeves_in_count` and `minutes`; phase 8
+   adds `park_id`, `kingdom_id` and the per-game `last_played_days` / `on_park_field` inputs.
+10. **Fixtures.** `BattleGameFixture` is defined in §5.13. Phase 5's `BattleGameFieldFixture`
+    uses it for org rows; phase 8's `AttendanceFixture` must not redefine `park()`/`player()` if a
+    test class also uses `BattleGameFixture` (name its helpers `attendancePark()` etc., or reuse).
+11. **Runbook.** Phase 5's runbook assumes the docker sandbox and plain `composer install`.
+    In this container use §2 (`--ignore-platform-reqs`, local MariaDB on 19307, schema-only
+    compose). Integration tests that *skip* are not passes.
+12. **CSRF pin test** is `tests/Unit/BattleGamePureTest.php` (§5.14).
+13. **Commit prefix** is `Battle games: ` (§5.1).
+14. **Activity `subject_type`** is `ENUM('game','field')` from phase 1's migration, so phase 5
+    needs no `ALTER` for it.
