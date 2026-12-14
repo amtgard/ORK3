@@ -184,22 +184,73 @@ final class BattleGamePureTest extends TestCase
 
     // ---------------------------------------------------------------- ajax
 
-    private function ajaxClass(): ?string
+    private function ajax(): string
     {
-        $file = DIR_UI . 'controller/controller.BattleGameAjax.php';
-        if (!is_file($file)) {
-            return null;
-        }
-        require_once $file;
+        require_once DIR_UI . 'controller/controller.BattleGameAjax.php';
         return Controller_BattleGameAjax::class;
+    }
+
+    /** Call a private helper of the controller without running its constructor. */
+    private function callPrivate(string $method, array $args)
+    {
+        $ctl = (new ReflectionClass($this->ajax()))->newInstanceWithoutConstructor();
+        $m   = new ReflectionMethod($this->ajax(), $method);
+        $m->setAccessible(true);
+        return $m->invokeArgs($ctl, $args);
     }
 
     public function testCsrfExemptPinned(): void
     {
-        $class = $this->ajaxClass();
-        if ($class === null) {
-            $this->markTestIncomplete('Controller_BattleGameAjax arrives in task 5.');
+        $this->assertSame(['get', 'preview_md'], (new ReflectionClass($this->ajax()))->getConstant('CSRF_EXEMPT'));
+    }
+
+    public function testDecideCsrf(): void
+    {
+        $token = str_repeat('a', 64);
+        // Read-only actions are exempt, signed in or not, with or without a header.
+        $this->assertNull($this->callPrivate('decideCsrf', ['get', 5, null, $token]));
+        $this->assertNull($this->callPrivate('decideCsrf', ['preview_md', 5, 'wrong', $token]));
+        // Signed out: login check answers later.
+        $this->assertNull($this->callPrivate('decideCsrf', ['create', 0, null, '']));
+        // Signed in: header must match.
+        foreach ([null, '', 'wrong', str_repeat('b', 64)] as $bad) {
+            $body = $this->callPrivate('decideCsrf', ['create', 5, $bad, $token]);
+            $this->assertSame(3, $body['status']);
+            $this->assertTrue($body['csrf']);
+            $this->assertNotSame('', $body['error']);
         }
-        $this->assertSame(['get', 'preview_md'], (new ReflectionClass($class))->getConstant('CSRF_EXEMPT'));
+        $this->assertNull($this->callPrivate('decideCsrf', ['update', 5, $token, $token]));
+        // No session token minted yet: nothing matches, not even an empty header.
+        $this->assertSame(3, $this->callPrivate('decideCsrf', ['delete', 5, '', ''])['status']);
+        // An unknown action is not exempt.
+        $this->assertSame(3, $this->callPrivate('decideCsrf', ['anything', 5, null, $token])['status']);
+    }
+
+    public function testWireFromDomain(): void
+    {
+        $ok = $this->callPrivate('wireFromDomain', [['Status' => 0, 'Error' => '', 'Id' => 7, 'Rev' => 1, 'Ids' => ['teams' => ['n1' => 3]],
+            'UpdatedAt' => '2026-12-14 10:00:00', 'LayoutRefsCleared' => 0]]);
+        $this->assertSame(['status' => 0, 'id' => 7, 'rev' => 1, 'ids' => ['teams' => ['n1' => 3]], 'updated_at' => '2026-12-14 10:00:00', 'layout_refs_cleared' => 0], $ok);
+        $stale = $this->callPrivate('wireFromDomain', [['Status' => 1, 'Error' => 'Changed.', 'Stale' => true]]);
+        $this->assertSame(['status' => 1, 'error' => 'Changed.', 'stale' => true], $stale);
+        $invalid = $this->callPrivate('wireFromDomain', [['Status' => 1, 'Error' => 'Fix.', 'Errors' => ['core.title' => 'This is required.']]]);
+        $this->assertSame(['status' => 1, 'error' => 'Fix.', 'errors' => ['core.title' => 'This is required.']], $invalid);
+        $denied = $this->callPrivate('wireFromDomain', [['Status' => 3, 'Error' => "You can't edit this game."]]);
+        $this->assertSame(['status' => 3, 'error' => "You can't edit this game."], $denied);
+        $game = $this->callPrivate('wireFromDomain', [['Status' => 0, 'Error' => '', 'Game' => ['id' => 1, 'core' => ['title' => 'x']]]]);
+        $this->assertSame(['status' => 0, 'game' => ['id' => 1, 'core' => ['title' => 'x']]], $game);
+    }
+
+    public function testControllerHelpersAreNotRoutable(): void
+    {
+        foreach (['jsonOut', 'requireLogin', 'decideCsrf', 'wireFromDomain', 'gameField', 'sessionUid'] as $m) {
+            $this->assertTrue((new ReflectionMethod($this->ajax(), $m))->isPrivate(), $m);
+        }
+        $public = array_map(
+            static fn($m) => $m->getName(),
+            array_filter((new ReflectionClass($this->ajax()))->getMethods(ReflectionMethod::IS_PUBLIC), static fn($m) => $m->getDeclaringClass()->getName() === Controller_BattleGameAjax::class)
+        );
+        sort($public);
+        $this->assertSame(['__construct', 'create', 'delete', 'get', 'preview_md', 'update'], $public);
     }
 }

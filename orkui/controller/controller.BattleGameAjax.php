@@ -1,0 +1,172 @@
+<?php
+
+/**
+ * Controller_BattleGameAjax — JSON contract for the battle game library (README 5.4).
+ *
+ * Bodies: {status:0, ...} success; {status:1, error, errors?, stale?, problems?} bad request,
+ * validation or not found; {status:3, error, csrf?} not authorized or bad CSRF token;
+ * {status:5, error} login required. Keys are lower snake_case; the domain's PascalCase
+ * payload is mapped by wireFromDomain().
+ *
+ * Every action but the read-only ones needs the session token in X-CSRF-Token. The domain
+ * methods trust the uid they are given, so this controller passes the SESSION user and never
+ * a uid from the request.
+ */
+class Controller_BattleGameAjax extends Controller
+{
+    /** Read-only actions, exempt from the CSRF check. BattleGamePureTest pins this list. */
+    private const CSRF_EXEMPT = ['get', 'preview_md'];
+
+    public function __construct($call = null, $id = null)
+    {
+        parent::__construct($call, $id);
+        $this->load_model('BattleGame');
+        if (!$this->BattleGame->enabled()) {
+            $this->jsonOut(['status' => 1, 'error' => 'Not available.']);
+        }
+        $verdict = $this->decideCsrf(
+            strtolower((string) $this->method),
+            $this->sessionUid(),
+            $_SERVER['HTTP_X_CSRF_TOKEN'] ?? null,
+            $this->BattleGame->csrf_current()
+        );
+        if ($verdict !== null) {
+            $this->jsonOut($verdict);
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // Helpers (private: Controller::__call swallows a route to any of them)
+    // -----------------------------------------------------------------------
+
+    private function jsonOut($data)
+    {
+        header('Content-Type: application/json');
+        echo json_encode($data);
+        exit;
+    }
+
+    private function sessionUid(): int
+    {
+        return isset($this->session->user_id) ? max(0, (int) $this->session->user_id) : 0;
+    }
+
+    private function requireLogin(): int
+    {
+        $uid = $this->sessionUid();
+        if ($uid <= 0) {
+            $this->jsonOut(['status' => 5, 'error' => 'Not logged in.']);
+        }
+        return $uid;
+    }
+
+    /**
+     * The CSRF decision as plain values. Null means carry on; an array is the body to send.
+     * A signed-out caller of a non-exempt action passes here and gets status 5 from requireLogin().
+     */
+    private function decideCsrf(string $action, int $uid, ?string $header, string $token): ?array
+    {
+        if (in_array($action, self::CSRF_EXEMPT, true)) {
+            return null;
+        }
+        if ($uid <= 0) {
+            return null;
+        }
+        if ($token !== '' && is_string($header) && hash_equals($token, $header)) {
+            return null;
+        }
+        return ['status' => 3, 'csrf' => true, 'error' => 'Your security token expired. Reload the page and try again.'];
+    }
+
+    /**
+     * A domain envelope as the wire body: Status and Error first, every other top-level key
+     * snake_cased (Errors -> errors, Stale -> stale, Ids -> ids, LayoutRefsCleared -> layout_refs_cleared).
+     * A success carries no error key.
+     */
+    private function wireFromDomain(array $r): array
+    {
+        $status = (int) ($r['Status'] ?? 1);
+        $out    = ['status' => $status];
+        if ($status !== 0) {
+            $out['error'] = (string) ($r['Error'] ?? 'Request failed.');
+        }
+        foreach ($r as $k => $v) {
+            if ($k === 'Status' || $k === 'Error') {
+                continue;
+            }
+            $out[strtolower((string) preg_replace('/(?<!^)[A-Z]/', '_$0', (string) $k))] = $v;
+        }
+        return $out;
+    }
+
+    /**
+     * Decode the posted game document. Over the cap or not valid JSON ends the request;
+     * the cap is checked on the raw string before json_decode.
+     */
+    private function gameField(): array
+    {
+        $raw = $_POST['game'] ?? null;
+        if ($raw === null || $raw === '') {
+            return [];
+        }
+        if (!is_string($raw)) {
+            $this->jsonOut(['status' => 1, 'error' => 'Bad request.']);
+        }
+        if (strlen($raw) > BattleGameCatalog::LIMITS['game_json_bytes']) {
+            $this->jsonOut(['status' => 1, 'error' => 'That game is too large to save.']);
+        }
+        $decoded = json_decode($raw, true);
+        if (!is_array($decoded)) {
+            $this->jsonOut(['status' => 1, 'error' => 'Bad request.']);
+        }
+        return $decoded;
+    }
+
+    // -----------------------------------------------------------------------
+    // Actions
+    // -----------------------------------------------------------------------
+
+    /** POST id. Read-only: anyone who may view the game. */
+    public function get($p = null)
+    {
+        $id = (int) ($_POST['id'] ?? 0);
+        $this->jsonOut($this->wireFromDomain($this->BattleGame->get($id, $this->sessionUid(), null)));
+    }
+
+    /** POST md: Markdown to HTML for the editor's preview. Signed in; capped at md_chars. */
+    public function preview_md($p = null)
+    {
+        $this->requireLogin();
+        $md = $_POST['md'] ?? '';
+        if (!is_string($md)) {
+            $this->jsonOut(['status' => 1, 'error' => 'Bad request.']);
+        }
+        if (mb_strlen($md) > BattleGameCatalog::LIMITS['md_chars']) {
+            $this->jsonOut(['status' => 1, 'error' => 'That text is too long to preview.']);
+        }
+        $this->jsonOut(['status' => 0, 'html' => $this->BattleGame->render_markdown($md)]);
+    }
+
+    /** POST game (JSON string). */
+    public function create($p = null)
+    {
+        $uid = $this->requireLogin();
+        $this->jsonOut($this->wireFromDomain($this->BattleGame->create($uid, $this->gameField())));
+    }
+
+    /** POST id, rev, game (JSON string). */
+    public function update($p = null)
+    {
+        $uid = $this->requireLogin();
+        $this->jsonOut($this->wireFromDomain(
+            $this->BattleGame->update((int) ($_POST['id'] ?? 0), $uid, $this->gameField(), (int) ($_POST['rev'] ?? 0))
+        ));
+    }
+
+    /** POST id. */
+    public function delete($p = null)
+    {
+        $uid = $this->requireLogin();
+        $this->jsonOut($this->wireFromDomain($this->BattleGame->delete((int) ($_POST['id'] ?? 0), $uid)));
+    }
+}
