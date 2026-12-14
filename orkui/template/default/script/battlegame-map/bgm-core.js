@@ -1,0 +1,1091 @@
+/*
+ * BgmCore (window.BgmCore): the map editor's pure logic. No DOM, no clock, no network.
+ *
+ * Geometry and validation mirror BattleGameMap (PHP) and are held to the same fixtures
+ * (tests/fixtures/battlegame-maps/*.json): change one, change the other. Editing functions return a
+ * NEW document and never mutate their input. Everything is integer arithmetic on a grid of 5 ft cells.
+ *
+ * A document is the schema-1 field document (see docs/superpowers/plans/..-phase-5-field-bases.md):
+ * { schema, kind: 'field', cell_ft, grid: {w, h}, north, playable: runs, nogo: [...], layers: [...], labels: [...] }
+ * where runs are [y, x0, x1] rows of cells and shapes are cells | rect | line | polygon | point.
+ */
+(function (root, factory) {
+    if (typeof module === 'object' && module.exports) module.exports = factory();
+    else root.BgmCore = factory();
+})(this, function () {
+    'use strict';
+
+    var CAT = null;
+
+    /** Store the catalogue (BglConfig.catalog.map in the browser, catalog-map.json in tests). */
+    function configure(mapCatalog) { CAT = mapCatalog; }
+    function cat() {
+        if (!CAT) throw new Error('BgmCore.configure(mapCatalog) has not been called');
+        return CAT;
+    }
+    function lim(k) { return cat().limits[k]; }
+
+    // ------------------------------------------------------------------ small helpers
+
+    function isInt(v) { return typeof v === 'number' && Number.isSafeInteger(v); }
+    function isNum(v) { return typeof v === 'number' && isFinite(v); }
+    function isObj(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
+    function has(o, k) { return o !== null && o !== undefined && Object.prototype.hasOwnProperty.call(o, k); }
+    function oneDecimal(v) { return Math.abs(v * 10 - Math.round(v * 10)) < 1e-9; }
+    function clone(v) { return JSON.parse(JSON.stringify(v)); }
+    function floorDiv(a, b) { return Math.floor(a / b); }
+    /** PHP's `$v ?? $d`: the default for null and undefined. */
+    function dflt(v, d) { return v === null || v === undefined ? d : v; }
+
+    function stripText(s) {
+        return String(s).replace(/[\x00-\x1F\x7F]/g, '').replace(/^\p{Z}+|\p{Z}+$/gu, '');
+    }
+    function cpLen(s) { return Array.from(s).length; }
+    function utf8Len(s) {
+        var n = 0;
+        for (var i = 0; i < s.length; i++) {
+            var c = s.charCodeAt(i);
+            if (c < 0x80) n += 1;
+            else if (c < 0x800) n += 2;
+            else if (c >= 0xD800 && c <= 0xDBFF) { n += 4; i++; }
+            else n += 3;
+        }
+        return n;
+    }
+    function depthOf(v) {
+        if (v === null || typeof v !== 'object') return 0;
+        var max = 0;
+        var kids = Array.isArray(v) ? v : Object.keys(v).map(function (k) { return v[k]; });
+        for (var i = 0; i < kids.length; i++) {
+            var d = depthOf(kids[i]);
+            if (d > max) max = d;
+        }
+        return max + 1;
+    }
+
+    // ------------------------------------------------------------------ cell sets (Uint8Array, index y*w + x)
+
+    function makeSet(w, h) { return new Uint8Array(w * h); }
+
+    function runsToSet(runs, w, h) {
+        var set = makeSet(w, h);
+        for (var i = 0; i < runs.length; i++) {
+            var y = runs[i][0];
+            if (y < 0 || y >= h) continue;
+            var x0 = Math.max(0, runs[i][1]);
+            var x1 = Math.min(w - 1, runs[i][2]);
+            for (var x = x0; x <= x1; x++) set[y * w + x] = 1;
+        }
+        return set;
+    }
+
+    function toRuns(set, w, h) {
+        var runs = [];
+        for (var y = 0; y < h; y++) {
+            var x = 0;
+            while (x < w) {
+                if (set[y * w + x]) {
+                    var x0 = x;
+                    while (x + 1 < w && set[y * w + x + 1]) x++;
+                    runs.push([y, x0, x]);
+                }
+                x++;
+            }
+        }
+        return runs;
+    }
+
+    function setCount(set) {
+        var n = 0;
+        for (var i = 0; i < set.length; i++) if (set[i]) n++;
+        return n;
+    }
+    function setUnion(a, b) {
+        var o = new Uint8Array(a.length);
+        for (var i = 0; i < a.length; i++) o[i] = a[i] || b[i] ? 1 : 0;
+        return o;
+    }
+    function setSubtract(a, b) {
+        var o = new Uint8Array(a.length);
+        for (var i = 0; i < a.length; i++) o[i] = a[i] && !b[i] ? 1 : 0;
+        return o;
+    }
+    function setIntersects(a, b) {
+        for (var i = 0; i < a.length; i++) if (a[i] && b[i]) return true;
+        return false;
+    }
+
+    /** Number of 4-connected components. */
+    function components(set, w, h) {
+        var seen = new Uint8Array(w * h);
+        var count = 0;
+        for (var i = 0; i < set.length; i++) {
+            if (!set[i] || seen[i]) continue;
+            count++;
+            seen[i] = 1;
+            var stack = [i];
+            while (stack.length) {
+                var c = stack.pop();
+                var x = c % w, y = (c - x) / w;
+                var nb = [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]];
+                for (var k = 0; k < 4; k++) {
+                    var nx = nb[k][0], ny = nb[k][1];
+                    if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+                    var j = ny * w + nx;
+                    if (set[j] && !seen[j]) { seen[j] = 1; stack.push(j); }
+                }
+            }
+        }
+        return count;
+    }
+
+    // ------------------------------------------------------------------ geometry
+
+    function pointInPolygon2(px, py, pts) {
+        var n = pts.length, i, xi, yi, xj, yj;
+        for (i = 0; i < n; i++) {
+            xi = pts[i][0]; yi = pts[i][1];
+            xj = pts[(i + 1) % n][0]; yj = pts[(i + 1) % n][1];
+            var cross = (xj - xi) * (py - yi) - (yj - yi) * (px - xi);
+            if (cross === 0 && px >= Math.min(xi, xj) && px <= Math.max(xi, xj) && py >= Math.min(yi, yj) && py <= Math.max(yi, yj)) return true;
+        }
+        var inside = false;
+        for (i = 0; i < n; i++) {
+            xi = pts[i][0]; yi = pts[i][1];
+            xj = pts[(i + 1) % n][0]; yj = pts[(i + 1) % n][1];
+            if ((yi > py) !== (yj > py)) {
+                var dy = yj - yi;
+                var lhs = (px - xi) * dy;
+                var rhs = (xj - xi) * (py - yi);
+                if (dy > 0 ? lhs < rhs : lhs > rhs) inside = !inside;
+            }
+        }
+        return inside;
+    }
+
+    /** The cells a cells / rect / polygon shape covers, clipped to the grid. */
+    function rasterizeArea(shape, w, h) {
+        if (shape.kind === 'cells') return runsToSet(shape.runs || [], w, h);
+        var set = makeSet(w, h), x, y;
+        if (shape.kind === 'rect') {
+            for (y = Math.max(0, shape.y); y < Math.min(h, shape.y + shape.h); y++) {
+                for (x = Math.max(0, shape.x); x < Math.min(w, shape.x + shape.w); x++) set[y * w + x] = 1;
+            }
+        } else if (shape.kind === 'polygon') {
+            var pts = (shape.points || []).map(function (p) { return [2 * p[0], 2 * p[1]]; });
+            if (pts.length < 3) return set;
+            var minX = pts[0][0], maxX = minX, minY = pts[0][1], maxY = minY;
+            pts.forEach(function (p) {
+                minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]);
+                minY = Math.min(minY, p[1]); maxY = Math.max(maxY, p[1]);
+            });
+            for (y = Math.max(0, minY / 2); y < Math.min(h, maxY / 2 + 1); y++) {
+                for (x = Math.max(0, minX / 2); x < Math.min(w, maxX / 2 + 1); x++) {
+                    if (pointInPolygon2(2 * x + 1, 2 * y + 1, pts)) set[y * w + x] = 1;
+                }
+            }
+        }
+        return set;
+    }
+
+    /** One entry per grid-line step: 1 or 2 in-grid cells [x, y]. See BattleGameMap::edgeSamples. */
+    function edgeSamples(points, closed, w, h) {
+        var segments = [], i, n = points.length;
+        for (i = 0; i + 1 < n; i++) segments.push([points[i], points[i + 1]]);
+        if (closed && n >= 2) segments.push([points[n - 1], points[0]]);
+        var out = [];
+        segments.forEach(function (seg) {
+            var x0 = seg[0][0], y0 = seg[0][1];
+            var dx = seg[1][0] - x0, dy = seg[1][1] - y0;
+            var steps = Math.max(Math.abs(dx), Math.abs(dy));
+            if (steps === 0) return;
+            var prev = null;
+            for (var k = 0; k <= steps; k++) {
+                var p = [x0 + floorDiv(2 * dx * k + steps, 2 * steps), y0 + floorDiv(2 * dy * k + steps, 2 * steps)];
+                if (prev) {
+                    var cells = [];
+                    if (p[0] !== prev[0] && p[1] !== prev[1]) {
+                        cells.push([Math.min(p[0], prev[0]), Math.min(p[1], prev[1])]);
+                    } else if (p[0] !== prev[0]) {
+                        var mx = Math.min(p[0], prev[0]);
+                        cells.push([mx, p[1] - 1], [mx, p[1]]);
+                    } else {
+                        var my = Math.min(p[1], prev[1]);
+                        cells.push([p[0] - 1, my], [p[0], my]);
+                    }
+                    out.push(cells.filter(function (c) { return c[0] >= 0 && c[1] >= 0 && c[0] < w && c[1] < h; }));
+                }
+                prev = p;
+            }
+        });
+        return out;
+    }
+
+    function orient(a, b, c) {
+        var v = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+        return v > 0 ? 1 : (v < 0 ? -1 : 0);
+    }
+    function onSegment(a, b, p) {
+        return p[0] >= Math.min(a[0], b[0]) && p[0] <= Math.max(a[0], b[0]) && p[1] >= Math.min(a[1], b[1]) && p[1] <= Math.max(a[1], b[1]);
+    }
+    function segmentsTouch(a, b, c, d) {
+        var o1 = orient(a, b, c), o2 = orient(a, b, d), o3 = orient(c, d, a), o4 = orient(c, d, b);
+        if (o1 !== o2 && o3 !== o4) return true;
+        return (o1 === 0 && onSegment(a, b, c)) || (o2 === 0 && onSegment(a, b, d)) || (o3 === 0 && onSegment(c, d, a)) || (o4 === 0 && onSegment(c, d, b));
+    }
+
+    function isSimplePolygon(points) {
+        var n = points.length, i, j;
+        if (n < 3) return false;
+        for (i = 0; i < n; i++) {
+            var q = points[(i + 1) % n];
+            if (points[i][0] === q[0] && points[i][1] === q[1]) return false;
+        }
+        for (i = 0; i < n; i++) {
+            var a = points[i], b = points[(i + 1) % n], c = points[(i + 2) % n];
+            if (orient(b, a, c) === 0 && ((a[0] - b[0]) * (c[0] - b[0]) + (a[1] - b[1]) * (c[1] - b[1])) > 0) return false;
+            for (j = i + 1; j < n; j++) {
+                if (j === i + 1 || (i === 0 && j === n - 1)) continue;
+                if (segmentsTouch(points[i], points[(i + 1) % n], points[j], points[(j + 1) % n])) return false;
+            }
+        }
+        return true;
+    }
+
+    /** Straight-line feet between two cells {x, y} (centre to centre). Not rounded: show it with Math.round. */
+    function distanceFt(a, b) {
+        var dx = a.x - b.x, dy = a.y - b.y;
+        return cat().cell_ft * Math.sqrt(dx * dx + dy * dy);
+    }
+
+    /** Cells whose centre is within radiusFt of the centre of cell (cx, cy). */
+    function ringCells(cx, cy, radiusFt, w, h) {
+        var set = makeSet(w, h);
+        var r = radiusFt / cat().cell_ft, r2 = r * r;
+        var reach = Math.ceil(r);
+        for (var y = Math.max(0, cy - reach); y <= Math.min(h - 1, cy + reach); y++) {
+            for (var x = Math.max(0, cx - reach); x <= Math.min(w - 1, cx + reach); x++) {
+                var dx = x - cx, dy = y - cy;
+                if (dx * dx + dy * dy <= r2 + 1e-9) set[y * w + x] = 1;
+            }
+        }
+        return set;
+    }
+
+    // ------------------------------------------------------------------ validation (mirrors BattleGameMap)
+
+    /** Decode with the same caps as PHP. Returns {ok, doc, errors:[{code, path}]}. */
+    function decode(raw) {
+        var fail = function (code) { return { ok: false, doc: null, errors: [{ code: code, path: '' }] }; };
+        if (typeof raw !== 'string') return fail('bad_json');
+        if (utf8Len(raw) > lim('map_doc_bytes')) return fail('too_large');
+        if (!/^[ \t\r\n]*\{/.test(raw)) return fail('bad_json');
+        var doc;
+        try { doc = JSON.parse(raw); } catch (e) { return fail('bad_json'); }
+        if (!isObj(doc)) return fail('bad_json');
+        if (depthOf(doc) > lim('map_depth')) return fail('too_deep');
+        return { ok: true, doc: doc, errors: [] };
+    }
+
+    function cleanText(raw, max, path, errs) {
+        if (typeof raw !== 'string') {
+            if (raw !== null && raw !== undefined && raw !== '') errs.push({ code: 'bad_value', path: path });
+            return '';
+        }
+        var s = stripText(raw);
+        if (cpLen(s) > max) {
+            errs.push({ code: 'text_too_long', path: path });
+            return Array.from(s).slice(0, max).join('');
+        }
+        return s;
+    }
+
+    function cleanPos(raw, minX, maxX, minY, maxY) {
+        if (!Array.isArray(raw) || raw.length !== 2 || !isNum(raw[0]) || !isNum(raw[1])) return null;
+        var x = raw[0], y = raw[1];
+        if (!oneDecimal(x) || !oneDecimal(y) || x < minX || x > maxX || y < minY || y > maxY) return null;
+        return [x, y];
+    }
+
+    /** Clean runs, or null when an error was reported. */
+    function cleanRuns(runs, path, w, h, errs) {
+        var ok = true, clean = [], i;
+        for (i = 0; i < runs.length; i++) {
+            var r = runs[i];
+            if (!Array.isArray(r) || r.length !== 3 || !isInt(r[0]) || !isInt(r[1]) || !isInt(r[2])) {
+                errs.push({ code: 'bad_runs', path: path + '[' + i + ']' }); ok = false; continue;
+            }
+            if (r[0] < 0 || r[0] >= h || r[1] < 0 || r[1] > r[2] || r[2] >= w) {
+                errs.push({ code: 'out_of_grid', path: path + '[' + i + ']' }); ok = false; continue;
+            }
+            clean.push([r[0], r[1], r[2]]);
+        }
+        if (!ok) return null;
+        for (i = 1; i < clean.length; i++) {
+            var p = clean[i - 1], c = clean[i];
+            if (c[0] < p[0] || (c[0] === p[0] && (c[1] < p[1] || c[1] <= p[2] + 1))) {
+                errs.push({ code: 'bad_runs', path: path });
+                return null;
+            }
+        }
+        return clean;
+    }
+
+    function cleanPoints(raw, min, path, w, h, errs) {
+        if (!Array.isArray(raw)) { errs.push({ code: 'bad_value', path: path }); return null; }
+        if (raw.length < min) { errs.push({ code: 'too_few_points', path: path }); return null; }
+        if (raw.length > lim('map_points')) { errs.push({ code: 'too_many_points', path: path }); return null; }
+        var out = [];
+        for (var i = 0; i < raw.length; i++) {
+            var p = raw[i];
+            if (!Array.isArray(p) || p.length !== 2 || !isInt(p[0]) || !isInt(p[1])) {
+                errs.push({ code: 'bad_value', path: path + '[' + i + ']' }); return null;
+            }
+            if (p[0] < 0 || p[1] < 0 || p[0] > w || p[1] > h) {
+                errs.push({ code: 'out_of_grid', path: path + '[' + i + ']' }); return null;
+            }
+            out.push([p[0], p[1]]);
+        }
+        return out;
+    }
+
+    function cleanElement(el, layer, path, w, h, errs) {
+        var types = cat().field_types[layer];
+        var type = el.type;
+        if (typeof type !== 'string' || !has(types, type)) { errs.push({ code: 'bad_type', path: path + '.type' }); return null; }
+        var name = cleanText(el.name, lim('text_name'), path + '.name', errs);
+        var note = cleanText(el.note, lim('text_note'), path + '.note', errs);
+        var shape = el.shape;
+        var kind = isObj(shape) ? shape.kind : null;
+        if (!isObj(shape) || typeof kind !== 'string' || types[type].shapes.indexOf(kind) < 0) {
+            errs.push({ code: 'bad_shape_kind', path: path + '.shape.kind' }); return null;
+        }
+        var sp = path + '.shape', s = { kind: kind }, x, y;
+        if (kind === 'point') {
+            if (!isInt(shape.x) || !isInt(shape.y)) { errs.push({ code: 'bad_value', path: sp }); return null; }
+            x = shape.x; y = shape.y;
+            if (x < 0 || y < 0 || x >= w || y >= h) { errs.push({ code: 'out_of_grid', path: sp }); return null; }
+            s.x = x; s.y = y;
+        } else if (kind === 'rect') {
+            var ks = ['x', 'y', 'w', 'h'];
+            for (var i = 0; i < 4; i++) if (!isInt(shape[ks[i]])) { errs.push({ code: 'bad_rect', path: sp }); return null; }
+            if (shape.w < 1 || shape.h < 1) { errs.push({ code: 'bad_rect', path: sp }); return null; }
+            if (shape.x < 0 || shape.y < 0 || shape.x + shape.w > w || shape.y + shape.h > h) { errs.push({ code: 'out_of_grid', path: sp }); return null; }
+            s.x = shape.x; s.y = shape.y; s.w = shape.w; s.h = shape.h;
+        } else if (kind === 'line' || kind === 'polygon') {
+            var pts = cleanPoints(shape.points, kind === 'line' ? 2 : 3, sp + '.points', w, h, errs);
+            if (pts === null) return null;
+            s.points = pts;
+            if (kind === 'polygon') {
+                if (!isSimplePolygon(pts)) { errs.push({ code: 'bad_polygon', path: sp }); return null; }
+                var fill = dflt(shape.fill, true);
+                if (typeof fill !== 'boolean') { errs.push({ code: 'bad_value', path: sp + '.fill' }); return null; }
+                s.fill = fill;
+            }
+        } else if (kind === 'cells') {
+            if (!Array.isArray(shape.runs)) { errs.push({ code: 'bad_value', path: sp + '.runs' }); return null; }
+            var runs = cleanRuns(shape.runs, sp + '.runs', w, h, errs);
+            if (runs === null) return null;
+            if (runs.length === 0) { errs.push({ code: 'bad_runs', path: sp + '.runs' }); return null; }
+            s.runs = runs;
+        }
+        return { id: null, type: type, shape: s, name: name, note: note };
+    }
+
+    /** Same verdict as BattleGameMap::validateField: {clean, errors, warnings, summary}. */
+    function validateField(doc) {
+        var errs = [];
+        var fin = function (c, w, s) { return { clean: errs.length ? null : c, errors: errs, warnings: errs.length ? [] : w, summary: errs.length ? {} : s }; };
+        if (!isObj(doc)) return { clean: null, errors: [{ code: 'bad_json', path: '' }], warnings: [], summary: {} };
+        var i, k;
+
+        // 1. Envelope
+        if (!(isInt(doc.schema) && doc.schema === 1)) errs.push({ code: 'bad_schema', path: 'schema' });
+        if (doc.kind !== 'field') errs.push({ code: 'bad_kind', path: 'kind' });
+        if (!(isInt(doc.cell_ft) && doc.cell_ft === cat().cell_ft)) errs.push({ code: 'bad_cell_ft', path: 'cell_ft' });
+        if (errs.length) return fin(null, [], {});
+
+        // 2. Grid
+        var g = doc.grid;
+        if (!isObj(g) || !isInt(g.w) || !isInt(g.h) || g.w < lim('grid_min') || g.w > lim('grid_max') || g.h < lim('grid_min') || g.h > lim('grid_max')) {
+            errs.push({ code: 'bad_grid', path: 'grid' });
+            return fin(null, [], {});
+        }
+        var w = g.w, h = g.h;
+
+        // 3. North
+        var north = 0;
+        if (has(doc, 'north')) {
+            if (isInt(doc.north) && doc.north >= 0 && doc.north <= 359) north = doc.north;
+            else errs.push({ code: 'bad_north', path: 'north' });
+        }
+
+        // 4. Counts
+        var lists = {}, badValue = false;
+        ['playable', 'nogo', 'layers', 'labels'].forEach(function (key) {
+            var val = dflt(doc[key], []);
+            if (!Array.isArray(val)) { errs.push({ code: 'bad_value', path: key }); badValue = true; val = []; }
+            lists[key] = val;
+        });
+        if (badValue) return fin(null, [], {});
+        var elementCount = 0, runCount = lists.playable.length;
+        var isAny = function (v) { return v !== null && typeof v === 'object'; };
+        lists.layers.forEach(function (layer) {
+            var els = isAny(layer) ? dflt(layer.elements, []) : [];
+            if (!Array.isArray(els)) els = [];
+            elementCount += els.length;
+            els.forEach(function (el) {
+                if (isAny(el) && isAny(el.shape) && el.shape.kind === 'cells' && Array.isArray(el.shape.runs)) runCount += el.shape.runs.length;
+            });
+        });
+        lists.nogo.forEach(function (z) {
+            if (isAny(z) && Array.isArray(z.runs)) runCount += z.runs.length;
+        });
+        if (elementCount > lim('map_elements')) errs.push({ code: 'too_many_elements', path: 'layers' });
+        if (lists.labels.length > lim('map_labels')) errs.push({ code: 'too_many_labels', path: 'labels' });
+        if (lists.nogo.length > lim('map_nogo')) errs.push({ code: 'too_many_nogo', path: 'nogo' });
+        if (runCount > lim('map_runs')) errs.push({ code: 'too_many_runs', path: '' });
+        if (errs.some(function (e) { return /^too_many_/.test(e.code); })) return fin(null, [], {});
+
+        // Layers
+        var layerEls = { terrain: null, features: null }, seenLayer = {};
+        lists.layers.forEach(function (layer, li) {
+            var lid = isObj(layer) && typeof layer.id === 'string' ? layer.id : '';
+            if (!has(layerEls, lid) || has(seenLayer, lid)) { errs.push({ code: 'bad_layer', path: 'layers[' + li + ']' }); return; }
+            seenLayer[lid] = li;
+            var els = dflt(layer.elements, []);
+            if (!Array.isArray(els)) { errs.push({ code: 'bad_value', path: 'layers[' + li + '].elements' }); return; }
+            layerEls[lid] = { index: li, elements: els };
+        });
+
+        // 5. Ids
+        var ids = {};
+        var okId = function (path, id) {
+            if (typeof id !== 'string' || !/^[a-z][0-9]{1,5}$/.test(id)) { errs.push({ code: 'bad_id', path: path }); return null; }
+            if (has(ids, id)) { errs.push({ code: 'dup_id', path: path }); return null; }
+            ids[id] = true;
+            return id;
+        };
+
+        // 6 and 7. Playable and no-go
+        var cleanPlayable = cleanRuns(lists.playable, 'playable', w, h, errs);
+        var playableSet = cleanPlayable !== null ? runsToSet(cleanPlayable, w, h) : null;
+        if (cleanPlayable !== null && cleanPlayable.length === 0) errs.push({ code: 'playable_empty', path: 'playable' });
+        var cleanNogo = [], nogoSet = makeSet(w, h);
+        lists.nogo.forEach(function (z, zi) {
+            var path = 'nogo[' + zi + ']';
+            if (!isObj(z)) { errs.push({ code: 'bad_value', path: path }); return; }
+            var id = okId(path + '.id', z.id);
+            var name = cleanText(z.name, lim('text_name'), path + '.name', errs);
+            if (name === '') errs.push({ code: 'nogo_name_required', path: path + '.name' });
+            var note = cleanText(z.note, lim('text_note'), path + '.note', errs);
+            var runsIn = dflt(z.runs, []);
+            var runs = null;
+            if (Array.isArray(runsIn)) {
+                runs = cleanRuns(runsIn, path + '.runs', w, h, errs);
+                if (runs !== null && runs.length === 0) errs.push({ code: 'bad_runs', path: path + '.runs' });
+            } else {
+                errs.push({ code: 'bad_value', path: path + '.runs' });
+            }
+            if (runs && runs.length) {
+                var zs = runsToSet(runs, w, h);
+                if (playableSet !== null && setIntersects(playableSet, zs)) errs.push({ code: 'nogo_overlap', path: path });
+                nogoSet = setUnion(nogoSet, zs);
+            }
+            cleanNogo.push({ id: id, name: name, note: note, runs: runs || [] });
+        });
+
+        // 8. Elements
+        var elementIds = {}, cleanLayers = [];
+        ['terrain', 'features'].forEach(function (layerId) {
+            var out = [], info = layerEls[layerId];
+            ((info && info.elements) || []).forEach(function (el, ei) {
+                var path = 'layers[' + info.index + '].elements[' + ei + ']';
+                if (!isObj(el)) { errs.push({ code: 'bad_value', path: path }); return; }
+                var id = okId(path + '.id', el.id);
+                if (id !== null) elementIds[id] = true;
+                var c = cleanElement(el, layerId, path, w, h, errs);
+                if (c !== null) { c.id = id; out.push(c); }
+            });
+            cleanLayers.push({ id: layerId, elements: out });
+        });
+
+        // 9 and 10. Labels
+        var cleanLabels = [];
+        lists.labels.forEach(function (lab, i2) {
+            var path = 'labels[' + i2 + ']';
+            if (!isObj(lab)) { errs.push({ code: 'bad_value', path: path }); return; }
+            var id = okId(path + '.id', lab.id);
+            var text = cleanText(lab.text, lim('text_label'), path + '.text', errs);
+            if (text === '') errs.push({ code: 'label_empty', path: path + '.text' });
+            var c = { id: id, text: text };
+            var hasAt = has(lab, 'at'), hasAttach = has(lab, 'attach');
+            if (hasAt === hasAttach) {
+                errs.push({ code: 'bad_label_pos', path: path });
+            } else if (hasAt) {
+                var at = cleanPos(lab.at, -lim('label_margin'), w + lim('label_margin'), -lim('label_margin'), h + lim('label_margin'));
+                if (at === null) errs.push({ code: 'bad_label_pos', path: path + '.at' }); else c.at = at;
+            } else {
+                if (typeof lab.attach !== 'string' || !has(elementIds, lab.attach)) errs.push({ code: 'bad_attach', path: path + '.attach' });
+                else c.attach = lab.attach;
+                if (has(lab, 'offset')) {
+                    var off = cleanPos(lab.offset, -20, 20, -20, 20);
+                    if (off === null) errs.push({ code: 'bad_label_pos', path: path + '.offset' }); else c.offset = off;
+                }
+            }
+            var size = dflt(lab.size, 'm');
+            if (typeof size !== 'string' || ['s', 'm', 'l'].indexOf(size) < 0) { errs.push({ code: 'bad_size', path: path + '.size' }); size = 'm'; }
+            c.size = size;
+            var rot = dflt(lab.rot, 0);
+            if (!isInt(rot) || rot < 0 || rot > 345 || rot % 15 !== 0) { errs.push({ code: 'bad_rot', path: path + '.rot' }); rot = 0; }
+            c.rot = rot;
+            if (has(lab, 'leader')) {
+                var ld = lab.leader;
+                if (!isObj(ld)) {
+                    errs.push({ code: 'bad_value', path: path + '.leader' });
+                } else {
+                    var hasTo = has(ld, 'to'), hasToEl = has(ld, 'to_element'), leader = {};
+                    if (hasTo === hasToEl) {
+                        errs.push({ code: 'bad_label_pos', path: path + '.leader' });
+                    } else if (hasTo) {
+                        var to = cleanPos(ld.to, -lim('label_margin'), w + lim('label_margin'), -lim('label_margin'), h + lim('label_margin'));
+                        if (to === null) errs.push({ code: 'bad_label_pos', path: path + '.leader.to' }); else leader.to = to;
+                    } else if (typeof ld.to_element !== 'string' || !has(elementIds, ld.to_element)) {
+                        errs.push({ code: 'bad_attach', path: path + '.leader.to_element' });
+                    } else {
+                        leader.to_element = ld.to_element;
+                    }
+                    var arrow = dflt(ld.arrow, false);
+                    if (typeof arrow !== 'boolean') { errs.push({ code: 'bad_value', path: path + '.leader.arrow' }); arrow = false; }
+                    leader.arrow = arrow;
+                    c.leader = leader;
+                }
+            }
+            cleanLabels.push(c);
+        });
+
+        if (errs.length) return fin(null, [], {});
+
+        var warnings = [];
+        if (playableSet !== null) {
+            if (components(playableSet, w, h) > 1) warnings.push({ code: 'playable_disconnected', path: 'playable' });
+            for (k = 0; k < cleanPlayable.length; k++) {
+                var r = cleanPlayable[k];
+                if (r[0] === 0 || r[0] === h - 1 || r[1] === 0 || r[2] === w - 1) { warnings.push({ code: 'playable_on_edge', path: 'playable' }); break; }
+            }
+        }
+        var summary = {
+            grid_w: w, grid_h: h, playable_cells: setCount(playableSet), nogo_cells: setCount(nogoSet),
+            element_count: elementCount, label_count: cleanLabels.length
+        };
+        var clean = {
+            schema: 1, kind: 'field', cell_ft: cat().cell_ft, grid: { w: w, h: h }, north: north,
+            playable: cleanPlayable, nogo: cleanNogo, layers: cleanLayers, labels: cleanLabels
+        };
+        return fin(clean, warnings, summary);
+    }
+
+    /** Byte sets of a (clean or well-formed) document: {w, h, playable, nogo}. */
+    function cellRoles(doc) {
+        var w = doc.grid.w, h = doc.grid.h, nogo = makeSet(w, h);
+        (doc.nogo || []).forEach(function (z) { nogo = setUnion(nogo, runsToSet(z.runs || [], w, h)); });
+        return { w: w, h: h, playable: runsToSet(doc.playable || [], w, h), nogo: nogo };
+    }
+
+    /** "code path" strings in errors but not in a baseline: the problems an edit introduced. */
+    function newProblems(beforeDoc, afterDoc) {
+        var fmt = function (e) { return e.code + ' ' + e.path; };
+        var before = {};
+        validateField(beforeDoc).errors.forEach(function (e) { before[e.code] = true; });
+        return validateField(afterDoc).errors.filter(function (e) { return !before[e.code]; }).map(fmt);
+    }
+
+    // ------------------------------------------------------------------ editing (pure: returns new documents)
+
+    function allIds(doc) {
+        var out = {};
+        (doc.nogo || []).forEach(function (z) { out[z.id] = true; });
+        doc.layers.forEach(function (l) { l.elements.forEach(function (e) { out[e.id] = true; }); });
+        (doc.labels || []).forEach(function (l) { out[l.id] = true; });
+        return out;
+    }
+    function nextId(doc, prefix) {
+        var used = allIds(doc);
+        for (var n = 1; ; n++) if (!used[prefix + n]) return prefix + n;
+    }
+
+    function layerOf(doc, name) {
+        for (var i = 0; i < doc.layers.length; i++) if (doc.layers[i].id === name) return doc.layers[i];
+        var l = { id: name, elements: [] };
+        doc.layers.push(l);
+        return l;
+    }
+    function findElement(doc, id) {
+        for (var i = 0; i < doc.layers.length; i++) {
+            for (var j = 0; j < doc.layers[i].elements.length; j++) {
+                if (doc.layers[i].elements[j].id === id) return { layer: doc.layers[i], index: j, el: doc.layers[i].elements[j] };
+            }
+        }
+        return null;
+    }
+    function findLabel(doc, id) {
+        for (var i = 0; i < doc.labels.length; i++) if (doc.labels[i].id === id) return doc.labels[i];
+        return null;
+    }
+    function findNogo(doc, id) {
+        for (var i = 0; i < doc.nogo.length; i++) if (doc.nogo[i].id === id) return doc.nogo[i];
+        return null;
+    }
+
+    /** Accepts a Uint8Array(w*h) or a list of [x, y] / {x, y}; returns a Uint8Array clipped to the grid. */
+    function asSet(cells, w, h) {
+        if (cells instanceof Uint8Array) return cells;
+        var s = makeSet(w, h);
+        (cells || []).forEach(function (c) {
+            var x = Array.isArray(c) ? c[0] : c.x, y = Array.isArray(c) ? c[1] : c.y;
+            if (x >= 0 && y >= 0 && x < w && y < h) s[y * w + x] = 1;
+        });
+        return s;
+    }
+
+    /** A fresh field. start: 'rect' | 'l' | 'blank' (blank gets a 2 x 2 starter so the document is valid). */
+    function newField(wFt, hFt, start) {
+        var cft = cat().cell_ft, gmin = lim('grid_min'), gmax = lim('grid_max'), margin = 6;
+        var iw = Math.max(1, Math.ceil(wFt / cft)), ih = Math.max(1, Math.ceil(hFt / cft));
+        var w = Math.min(gmax, Math.max(gmin, iw + 2 * margin)), h = Math.min(gmax, Math.max(gmin, ih + 2 * margin));
+        iw = Math.min(iw, w - 2 * margin > 0 ? w - 2 * margin : w);
+        ih = Math.min(ih, h - 2 * margin > 0 ? h - 2 * margin : h);
+        var x0 = Math.floor((w - iw) / 2), y0 = Math.floor((h - ih) / 2);
+        var set = makeSet(w, h), x, y;
+        if (start === 'blank') {
+            var cx = Math.floor(w / 2) - 1, cy = Math.floor(h / 2) - 1;
+            for (y = cy; y < cy + 2; y++) for (x = cx; x < cx + 2; x++) set[y * w + x] = 1;
+        } else {
+            for (y = y0; y < y0 + ih; y++) {
+                for (x = x0; x < x0 + iw; x++) {
+                    if (start === 'l' && x >= x0 + Math.ceil(iw / 2) && y < y0 + Math.floor(ih / 2)) continue;
+                    set[y * w + x] = 1;
+                }
+            }
+        }
+        return {
+            schema: 1, kind: 'field', cell_ft: cft, grid: { w: w, h: h }, north: 0,
+            playable: toRuns(set, w, h), nogo: [],
+            layers: [{ id: 'terrain', elements: [] }, { id: 'features', elements: [] }], labels: []
+        };
+    }
+
+    /**
+     * Paint or erase cells. target: 'playable' | {nogo: id} | {element: id} (a cells element).
+     * Cells under a no-go zone are never made playable; painting a no-go zone removes its cells from playable.
+     * A no-go zone or cells element left empty is removed.
+     */
+    function paintCells(doc, target, cells, mode) {
+        var d = clone(doc), w = d.grid.w, h = d.grid.h;
+        var set = asSet(cells, w, h);
+        var roles = cellRoles(d);
+        var add = mode !== 'erase';
+        var rest = null;
+        if (target === 'playable') {
+            var next = add ? setUnion(roles.playable, setSubtract(set, roles.nogo)) : setSubtract(roles.playable, set);
+            d.playable = toRuns(next, w, h);
+        } else if (target && target.nogo) {
+            var z = findNogo(d, target.nogo);
+            if (!z) return d;
+            var cur = runsToSet(z.runs, w, h);
+            cur = add ? setUnion(cur, set) : setSubtract(cur, set);
+            if (setCount(cur) === 0) d.nogo = d.nogo.filter(function (q) { return q.id !== z.id; });
+            else z.runs = toRuns(cur, w, h);
+            if (add) d.playable = toRuns(setSubtract(roles.playable, set), w, h);
+        } else if (target && target.element) {
+            var f = findElement(d, target.element);
+            if (!f || f.el.shape.kind !== 'cells') return d;
+            var ec = runsToSet(f.el.shape.runs, w, h);
+            ec = add ? setUnion(ec, set) : setSubtract(ec, set);
+            if (setCount(ec) === 0) rest = removeElements(d, [target.element]);
+            else f.el.shape.runs = toRuns(ec, w, h);
+        }
+        return rest || d;
+    }
+
+    function addElement(doc, layer, el) {
+        var d = clone(doc), e = clone(el);
+        if (!e.id) e.id = nextId(d, 'e');
+        if (e.name === undefined) e.name = '';
+        if (e.note === undefined) e.note = '';
+        layerOf(d, layer).elements.push(e);
+        return { doc: d, id: e.id };
+    }
+    function updateElement(doc, id, patch) {
+        var d = clone(doc), f = findElement(d, id);
+        if (!f) return d;
+        Object.keys(patch).forEach(function (k) { if (k !== 'id') f.el[k] = clone(patch[k]); });
+        return d;
+    }
+    function removeElements(doc, ids) {
+        var d = clone(doc), gone = {};
+        ids.forEach(function (i) { gone[i] = true; });
+        d.layers.forEach(function (l) { l.elements = l.elements.filter(function (e) { return !gone[e.id]; }); });
+        d.labels = d.labels.filter(function (l) { return !(l.attach && gone[l.attach]); });
+        d.labels.forEach(function (l) { if (l.leader && l.leader.to_element && gone[l.leader.to_element]) delete l.leader; });
+        return d;
+    }
+
+    function addNogo(doc, name, note, cells) {
+        var d = clone(doc), w = d.grid.w, h = d.grid.h;
+        var id = nextId(d, 'n'), set = asSet(cells, w, h);
+        d.playable = toRuns(setSubtract(runsToSet(d.playable, w, h), set), w, h);
+        d.nogo.push({ id: id, name: name, note: note || '', runs: toRuns(set, w, h) });
+        return { doc: d, id: id };
+    }
+    function updateNogo(doc, id, patch) {
+        var d = clone(doc), z = findNogo(d, id);
+        if (z) ['name', 'note'].forEach(function (k) { if (has(patch, k)) z[k] = patch[k]; });
+        return d;
+    }
+    function removeNogo(doc, id) {
+        var d = clone(doc);
+        d.nogo = d.nogo.filter(function (z) { return z.id !== id; });
+        return d;
+    }
+
+    function addLabel(doc, label) {
+        var d = clone(doc), l = clone(label);
+        if (!l.id) l.id = nextId(d, 'l');
+        if (!l.size) l.size = 'm';
+        if (l.rot === undefined) l.rot = 0;
+        d.labels.push(l);
+        return { doc: d, id: l.id };
+    }
+    function updateLabel(doc, id, patch) {
+        var d = clone(doc), l = findLabel(d, id);
+        if (!l) return d;
+        Object.keys(patch).forEach(function (k) {
+            if (k === 'id') return;
+            if (patch[k] === null || patch[k] === undefined) delete l[k]; else l[k] = clone(patch[k]);
+        });
+        // A label has `at` or `attach`, never both.
+        if (has(patch, 'at') && patch.at) { delete l.attach; delete l.offset; }
+        if (has(patch, 'attach') && patch.attach) delete l.at;
+        return d;
+    }
+    function removeLabels(doc, ids) {
+        var d = clone(doc), gone = {};
+        ids.forEach(function (i) { gone[i] = true; });
+        d.labels = d.labels.filter(function (l) { return !gone[l.id]; });
+        return d;
+    }
+
+    // ---- bounds of things, in corner coordinates (x 0..w, y 0..h) ----
+
+    function shapeBounds(shape) {
+        var k = shape.kind, i;
+        if (k === 'point') return [shape.x, shape.y, shape.x + 1, shape.y + 1];
+        if (k === 'rect') return [shape.x, shape.y, shape.x + shape.w, shape.y + shape.h];
+        if (k === 'line' || k === 'polygon') {
+            var b = [Infinity, Infinity, -Infinity, -Infinity];
+            for (i = 0; i < shape.points.length; i++) {
+                b = [Math.min(b[0], shape.points[i][0]), Math.min(b[1], shape.points[i][1]), Math.max(b[2], shape.points[i][0]), Math.max(b[3], shape.points[i][1])];
+            }
+            return b;
+        }
+        var c = [Infinity, Infinity, -Infinity, -Infinity];
+        (shape.runs || []).forEach(function (r) {
+            c = [Math.min(c[0], r[1]), Math.min(c[1], r[0]), Math.max(c[2], r[2] + 1), Math.max(c[3], r[0] + 1)];
+        });
+        return c;
+    }
+
+    function translateShape(shape, dx, dy) {
+        var s = clone(shape);
+        if (s.kind === 'point' || s.kind === 'rect') { s.x += dx; s.y += dy; }
+        else if (s.kind === 'line' || s.kind === 'polygon') s.points = s.points.map(function (p) { return [p[0] + dx, p[1] + dy]; });
+        else if (s.kind === 'cells') s.runs = s.runs.map(function (r) { return [r[0] + dy, r[1] + dx, r[2] + dx]; });
+        return s;
+    }
+
+    function round1(v) { return Math.round(v * 10) / 10; }
+
+    /**
+     * Move elements, labels placed by position (`at`) and no-go zones by whole cells. The group's offset is
+     * reduced so nothing leaves the grid (labels may sit in the margin); `clamped` is true when it was.
+     * A moved no-go zone cuts the playable cells it lands on (the same rule as painting it).
+     */
+    function moveElements(doc, ids, dx, dy) {
+        var d = clone(doc), w = d.grid.w, h = d.grid.h, margin = lim('label_margin');
+        var want = {};
+        ids.forEach(function (i) { want[i] = true; });
+        var loX = -Infinity, hiX = Infinity, loY = -Infinity, hiY = Infinity;
+        var narrow = function (b, minX, minY, maxX, maxY) {
+            loX = Math.max(loX, minX - b[0]); hiX = Math.min(hiX, maxX - b[2]);
+            loY = Math.max(loY, minY - b[1]); hiY = Math.min(hiY, maxY - b[3]);
+        };
+        d.layers.forEach(function (l) { l.elements.forEach(function (e) { if (want[e.id]) narrow(shapeBounds(e.shape), 0, 0, w, h); }); });
+        d.nogo.forEach(function (z) { if (want[z.id]) narrow(shapeBounds({ kind: 'cells', runs: z.runs }), 0, 0, w, h); });
+        d.labels.forEach(function (l) {
+            if (want[l.id] && l.at) narrow([l.at[0], l.at[1], l.at[0], l.at[1]], -margin, -margin, w + margin, h + margin);
+        });
+        var ox = Math.min(Math.max(dx, loX), hiX), oy = Math.min(Math.max(dy, loY), hiY);
+        if (!isFinite(ox)) ox = 0;
+        if (!isFinite(oy)) oy = 0;
+        var clamped = ox !== dx || oy !== dy;
+        d.layers.forEach(function (l) { l.elements.forEach(function (e) { if (want[e.id]) e.shape = translateShape(e.shape, ox, oy); }); });
+        var cut = null;
+        d.nogo.forEach(function (z) {
+            if (!want[z.id]) return;
+            z.runs = z.runs.map(function (r) { return [r[0] + oy, r[1] + ox, r[2] + ox]; });
+            cut = setUnion(cut || makeSet(w, h), runsToSet(z.runs, w, h));
+        });
+        if (cut) d.playable = toRuns(setSubtract(runsToSet(d.playable, w, h), cut), w, h);
+        d.labels.forEach(function (l) {
+            if (!want[l.id]) return;
+            if (l.at) l.at = [round1(l.at[0] + ox), round1(l.at[1] + oy)];
+            if (l.leader && l.leader.to) l.leader.to = [round1(l.leader.to[0] + ox), round1(l.leader.to[1] + oy)];
+        });
+        return { doc: d, clamped: clamped };
+    }
+
+    /** Add (positive) or trim (negative) cells on each side. Returns {doc, dropped: [ids]}. Throws RangeError('grid'). */
+    function resizeCanvas(doc, sides) {
+        var d = clone(doc), top = sides.top || 0, right = sides.right || 0, bottom = sides.bottom || 0, left = sides.left || 0;
+        var w = d.grid.w + left + right, h = d.grid.h + top + bottom;
+        if (w < lim('grid_min') || w > lim('grid_max') || h < lim('grid_min') || h > lim('grid_max')) throw new RangeError('grid');
+        var dropped = [], margin = lim('label_margin');
+        var clipRuns = function (runs) {
+            var out = [];
+            runs.forEach(function (r) {
+                var y = r[0] + top, x0 = Math.max(0, r[1] + left), x1 = Math.min(w - 1, r[2] + left);
+                if (y >= 0 && y < h && x0 <= x1) out.push([y, x0, x1]);
+            });
+            return out;
+        };
+        d.playable = clipRuns(d.playable);
+        d.nogo = d.nogo.filter(function (z) {
+            z.runs = clipRuns(z.runs);
+            if (!z.runs.length) { dropped.push(z.id); return false; }
+            return true;
+        });
+        var goneEls = [];
+        d.layers.forEach(function (l) {
+            l.elements = l.elements.filter(function (e) {
+                var s = e.shape;
+                if (s.kind === 'cells') {
+                    s.runs = clipRuns(s.runs);
+                    if (!s.runs.length) { dropped.push(e.id); goneEls.push(e.id); return false; }
+                    return true;
+                }
+                var moved = translateShape(s, left, top), b = shapeBounds(moved);
+                var pts = moved.kind === 'point' ? [[moved.x, moved.y]] : null;
+                var fits = b[0] >= 0 && b[1] >= 0 && b[2] <= w && b[3] <= h;
+                if (pts) fits = moved.x >= 0 && moved.y >= 0 && moved.x < w && moved.y < h;
+                if (!fits) { dropped.push(e.id); goneEls.push(e.id); return false; }
+                e.shape = moved;
+                return true;
+            });
+        });
+        d.grid = { w: w, h: h };
+        var keep = [];
+        d.labels.forEach(function (l) {
+            if (l.attach && goneEls.indexOf(l.attach) >= 0) { dropped.push(l.id); return; }
+            if (l.at) {
+                l.at = [round1(l.at[0] + left), round1(l.at[1] + top)];
+                if (l.at[0] < -margin || l.at[0] > w + margin || l.at[1] < -margin || l.at[1] > h + margin) { dropped.push(l.id); return; }
+            }
+            if (l.leader && l.leader.to) {
+                l.leader.to = [round1(l.leader.to[0] + left), round1(l.leader.to[1] + top)];
+                if (l.leader.to[0] < -margin || l.leader.to[0] > w + margin || l.leader.to[1] < -margin || l.leader.to[1] > h + margin) { delete l.leader; }
+            }
+            if (l.leader && l.leader.to_element && goneEls.indexOf(l.leader.to_element) >= 0) delete l.leader;
+            keep.push(l);
+        });
+        d.labels = keep;
+        return { doc: d, dropped: dropped };
+    }
+
+    /** Deep copy of elements (and the labels attached to them) for paste. */
+    function copyElements(doc, ids) {
+        var want = {}, els = [], labels = [];
+        ids.forEach(function (i) { want[i] = true; });
+        doc.layers.forEach(function (l) {
+            l.elements.forEach(function (e) { if (want[e.id]) els.push({ layer: l.id, el: clone(e) }); });
+        });
+        doc.labels.forEach(function (l) { if (l.attach && want[l.attach]) labels.push(clone(l)); });
+        return { elements: els, labels: labels };
+    }
+
+    /** Paste a clip offset by (dx, dy), with fresh ids; attached labels are re-pointed. Returns {doc, ids}. */
+    function pasteElements(doc, clip, dx, dy) {
+        var d = clone(doc), map = {}, ids = [];
+        clip.elements.forEach(function (c) {
+            var e = clone(c.el);
+            var nid = nextId(d, 'e');
+            map[e.id] = nid;
+            e.id = nid;
+            e.shape = translateShape(e.shape, dx, dy);
+            layerOf(d, c.layer).elements.push(e);
+            ids.push(nid);
+        });
+        clip.labels.forEach(function (l0) {
+            if (!map[l0.attach]) return;
+            var l = clone(l0);
+            l.id = nextId(d, 'l');
+            l.attach = map[l0.attach];
+            if (l.leader && l.leader.to_element) l.leader.to_element = map[l.leader.to_element] || l.leader.to_element;
+            d.labels.push(l);
+        });
+        return { doc: d, ids: ids };
+    }
+
+    // ------------------------------------------------------------------ hit testing and selection (cell units)
+
+    function labelBox(l, doc) {
+        var base = { s: 0.8, m: 1.2, l: 1.8 }[l.size || 'm'];
+        var pos = labelPosition(doc, l);
+        var wid = Math.max(1, Array.from(l.text || '').length * base * 0.6), hei = base * 1.1;
+        return [pos[0] - wid / 2, pos[1] - hei / 2, pos[0] + wid / 2, pos[1] + hei / 2];
+    }
+
+    /** Where a label is drawn: its `at`, or the centre of the element it is attached to plus `offset`. */
+    function labelPosition(doc, l) {
+        if (l.at) return [l.at[0], l.at[1]];
+        var f = l.attach ? findElement(doc, l.attach) : null;
+        var off = l.offset || [0, 0];
+        if (!f) return [off[0], off[1]];
+        var b = shapeBounds(f.el.shape);
+        return [(b[0] + b[2]) / 2 + off[0], (b[1] + b[3]) / 2 + off[1]];
+    }
+
+    function distToSegment(px, py, a, b) {
+        var dx = b[0] - a[0], dy = b[1] - a[1], len2 = dx * dx + dy * dy;
+        var t = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((px - a[0]) * dx + (py - a[1]) * dy) / len2));
+        var cx = a[0] + t * dx, cy = a[1] + t * dy;
+        return Math.sqrt((px - cx) * (px - cx) + (py - cy) * (py - cy));
+    }
+
+    function elementHit(e, px, py, w, h, tol) {
+        var s = e.shape, cx = Math.floor(px), cy = Math.floor(py), i;
+        if (s.kind === 'point') return cx === s.x && cy === s.y;
+        if (s.kind === 'rect') return px >= s.x && px <= s.x + s.w && py >= s.y && py <= s.y + s.h;
+        if (s.kind === 'cells') return cx >= 0 && cy >= 0 && cx < w && cy < h && runsToSet(s.runs, w, h)[cy * w + cx] === 1;
+        if (s.kind === 'line') {
+            for (i = 0; i + 1 < s.points.length; i++) if (distToSegment(px, py, s.points[i], s.points[i + 1]) <= tol) return true;
+            return false;
+        }
+        if (s.kind === 'polygon') {
+            if (s.fill !== false) return pointInPolygon2(Math.round(px * 2), Math.round(py * 2), s.points.map(function (p) { return [2 * p[0], 2 * p[1]]; }));
+            for (i = 0; i < s.points.length; i++) if (distToSegment(px, py, s.points[i], s.points[(i + 1) % s.points.length]) <= tol) return true;
+        }
+        return false;
+    }
+
+    /**
+     * The topmost thing at a point (cell units, fractional): labels, then features, no-go zones, terrain.
+     * opts.locked = {labels, features, terrain, nogo, playable} booleans skip those layers.
+     * Returns {kind: 'label'|'element'|'nogo', id} or null.
+     */
+    function hitTest(doc, px, py, opts) {
+        opts = opts || {};
+        var locked = opts.locked || {}, tol = opts.tolerance || 0.45, w = doc.grid.w, h = doc.grid.h, i, j;
+        if (!locked.labels) {
+            for (i = doc.labels.length - 1; i >= 0; i--) {
+                var b = labelBox(doc.labels[i], doc);
+                if (px >= b[0] && px <= b[2] && py >= b[1] && py <= b[3]) return { kind: 'label', id: doc.labels[i].id };
+            }
+        }
+        var order = ['features', 'nogo', 'terrain'];
+        for (var o = 0; o < order.length; o++) {
+            var name = order[o];
+            if (locked[name]) continue;
+            if (name === 'nogo') {
+                var cx = Math.floor(px), cy = Math.floor(py);
+                if (cx < 0 || cy < 0 || cx >= w || cy >= h) continue;
+                for (i = doc.nogo.length - 1; i >= 0; i--) {
+                    var z = doc.nogo[i];
+                    for (j = 0; j < z.runs.length; j++) {
+                        if (z.runs[j][0] === cy && cx >= z.runs[j][1] && cx <= z.runs[j][2]) return { kind: 'nogo', id: z.id };
+                    }
+                }
+                continue;
+            }
+            var layer = doc.layers.filter(function (l) { return l.id === name; })[0];
+            if (!layer) continue;
+            for (i = layer.elements.length - 1; i >= 0; i--) {
+                if (elementHit(layer.elements[i], px, py, w, h, tol)) return { kind: 'element', id: layer.elements[i].id };
+            }
+        }
+        return null;
+    }
+
+    /** Ids of everything whose bounds meet the rectangle [x0, y0, x1, y1] (cell units). */
+    function idsInRect(doc, rect, opts) {
+        opts = opts || {};
+        var locked = opts.locked || {}, out = [];
+        var meets = function (b) { return b[0] < rect[2] && b[2] > rect[0] && b[1] < rect[3] && b[3] > rect[1]; };
+        doc.layers.forEach(function (l) {
+            if (locked[l.id]) return;
+            l.elements.forEach(function (e) { if (meets(shapeBounds(e.shape))) out.push(e.id); });
+        });
+        if (!locked.nogo) doc.nogo.forEach(function (z) { if (meets(shapeBounds({ kind: 'cells', runs: z.runs }))) out.push(z.id); });
+        if (!locked.labels) doc.labels.forEach(function (l) { if (meets(labelBox(l, doc))) out.push(l.id); });
+        return out;
+    }
+
+    function playableSqFt(doc) {
+        return setCount(runsToSet(doc.playable || [], doc.grid.w, doc.grid.h)) * cat().cell_ft * cat().cell_ft;
+    }
+
+    /** "240 x 160 ft" style size text of a grid. */
+    function sizeText(doc) { return doc.grid.w * cat().cell_ft + ' × ' + doc.grid.h * cat().cell_ft + ' ft'; }
+
+    // ------------------------------------------------------------------ undo history
+
+    /** A bounded undo/redo stack of document JSON strings. */
+    function createHistory(limitSteps, limitBytes) {
+        var maxSteps = limitSteps || 100, maxBytes = limitBytes || 20e6;
+        var steps = [], at = 0, bytes = 0;
+        function size(s) { return s.before.length + s.after.length; }
+        return {
+            push: function (before, after, label) {
+                if (before === after) return false;
+                steps.length = at; // drop the redo branch
+                bytes = steps.reduce(function (n, s) { return n + size(s); }, 0);
+                steps.push({ before: before, after: after, label: label || '' });
+                bytes += before.length + after.length;
+                while (steps.length > maxSteps || (bytes > maxBytes && steps.length > 1)) bytes -= size(steps.shift());
+                at = steps.length;
+                return true;
+            },
+            undo: function () { if (at === 0) return null; at--; return steps[at].before; },
+            redo: function () { if (at >= steps.length) return null; var s = steps[at]; at++; return s.after; },
+            canUndo: function () { return at > 0; },
+            canRedo: function () { return at < steps.length; },
+            undoLabel: function () { return at > 0 ? steps[at - 1].label : ''; },
+            redoLabel: function () { return at < steps.length ? steps[at].label : ''; },
+            size: function () { return steps.length; },
+            clear: function () { steps = []; at = 0; bytes = 0; }
+        };
+    }
+
+    return {
+        configure: configure,
+        // sets
+        makeSet: makeSet, runsToSet: runsToSet, toRuns: toRuns, setCount: setCount, setUnion: setUnion,
+        setSubtract: setSubtract, setIntersects: setIntersects, components: components,
+        // geometry
+        rasterizeArea: rasterizeArea, edgeSamples: edgeSamples, isSimplePolygon: isSimplePolygon,
+        distanceFt: distanceFt, ringCells: ringCells, shapeBounds: shapeBounds, translateShape: translateShape,
+        // validation
+        decode: decode, validateField: validateField, cellRoles: cellRoles, stripText: stripText, newProblems: newProblems,
+        // editing
+        newField: newField, paintCells: paintCells, addElement: addElement, updateElement: updateElement,
+        removeElements: removeElements, addNogo: addNogo, updateNogo: updateNogo, removeNogo: removeNogo,
+        addLabel: addLabel, updateLabel: updateLabel, removeLabels: removeLabels, moveElements: moveElements,
+        resizeCanvas: resizeCanvas, nextId: nextId, copyElements: copyElements, pasteElements: pasteElements,
+        findElement: findElement, findLabel: findLabel, findNogo: findNogo,
+        // queries
+        hitTest: hitTest, idsInRect: idsInRect, labelPosition: labelPosition, labelBox: labelBox,
+        playableSqFt: playableSqFt, sizeText: sizeText,
+        // history
+        createHistory: createHistory
+    };
+});
