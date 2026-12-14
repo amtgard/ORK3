@@ -331,4 +331,81 @@ final class BattleGamePureTest extends TestCase
         $this->assertSame(['text' => 'Copied from another game', 'game_id' => null], $hidden);
         $this->assertStringNotContainsString('Capture', json_encode($hidden));
     }
+
+    // ------------------------------------------------------------ phase 4: who may unshare and release
+
+    private static function modViewer(array $over = []): array
+    {
+        return $over + BattleGame::emptyViewer();
+    }
+
+    private static function modRow(string $visibility, array $over = []): array
+    {
+        return $over + [
+            'status' => 'active', 'visibility' => $visibility, 'owner_mundane_id' => 9, 'scope_park_id' => 5, 'scope_kingdom_id' => 2,
+            'hold_by' => null, 'hold_level' => null,
+        ];
+    }
+
+    public function testHoldLevelForParkRows(): void
+    {
+        $row = self::modRow('park');
+        $this->assertSame('park', BattleGame::holdLevelFor($row, self::modViewer(['uid' => 1, 'officer_park_ids' => [5]])));
+        $this->assertSame('kingdom', BattleGame::holdLevelFor($row, self::modViewer(['uid' => 1, 'officer_kingdom_ids' => [2]])));
+        $this->assertSame('park', BattleGame::holdLevelFor($row, self::modViewer(['uid' => 1, 'officer_park_ids' => [5], 'officer_kingdom_ids' => [2]])), 'the nearer level wins');
+        $this->assertNull(BattleGame::holdLevelFor($row, self::modViewer(['uid' => 1, 'officer_park_ids' => [6]])), 'officer of another park');
+        $this->assertNull(BattleGame::holdLevelFor($row, self::modViewer(['uid' => 1, 'officer_kingdom_ids' => [3]])), 'officer of another kingdom');
+        $this->assertSame('admin', BattleGame::holdLevelFor($row, self::modViewer(['uid' => 1, 'is_admin' => true])));
+        $this->assertNull(BattleGame::holdLevelFor($row, self::modViewer(['uid' => 9])), 'the owner is not a moderator of their own game');
+        $this->assertNull(BattleGame::holdLevelFor($row, self::modViewer(['uid' => 1, 'park_id' => 5, 'kingdom_id' => 2])), 'a park-mate is a plain player');
+        $this->assertSame('park', BattleGame::holdLevelFor($row, self::modViewer(['uid' => 9, 'officer_park_ids' => [5]])), 'an officer may unshare their own game');
+    }
+
+    public function testHoldLevelForKingdomPublicAndPrivateRows(): void
+    {
+        $row = self::modRow('kingdom', ['scope_park_id' => 0]);
+        $this->assertSame('kingdom', BattleGame::holdLevelFor($row, self::modViewer(['uid' => 1, 'officer_kingdom_ids' => [2]])));
+        $this->assertNull(BattleGame::holdLevelFor($row, self::modViewer(['uid' => 1, 'officer_park_ids' => [5]])), 'a park officer does not moderate a kingdom share');
+        $this->assertNull(BattleGame::holdLevelFor($row, self::modViewer(['uid' => 1, 'officer_kingdom_ids' => [3]])));
+        // A principality officer holds the principality, not its parent kingdom.
+        $this->assertNull(BattleGame::holdLevelFor($row, self::modViewer(['uid' => 1, 'officer_kingdom_ids' => [20]])));
+        $this->assertSame('admin', BattleGame::holdLevelFor($row, self::modViewer(['uid' => 1, 'is_admin' => true])));
+        foreach (['public', 'private'] as $vis) {
+            $r = self::modRow($vis);
+            $this->assertNull(BattleGame::holdLevelFor($r, self::modViewer(['uid' => 1, 'officer_park_ids' => [5], 'officer_kingdom_ids' => [2]])), $vis . ': officers cannot');
+            $this->assertSame('admin', BattleGame::holdLevelFor($r, self::modViewer(['uid' => 1, 'is_admin' => true])), $vis);
+            $this->assertNull(BattleGame::holdLevelFor($r, self::modViewer(['uid' => 9])), $vis . ': owner');
+        }
+        foreach (['deleted', 'removed'] as $st) {
+            $this->assertNull(BattleGame::holdLevelFor(self::modRow('public', ['status' => $st]), self::modViewer(['uid' => 1, 'is_admin' => true])), $st);
+        }
+        $this->assertNull(BattleGame::holdLevelFor($row, BattleGame::emptyViewer()), 'signed out');
+    }
+
+    public function testCanReleaseMatrix(): void
+    {
+        $held = static fn(string $level, array $over = []) => self::modRow('private', ['hold_by' => 4, 'hold_level' => $level] + $over);
+        $parkOff = self::modViewer(['uid' => 1, 'officer_park_ids' => [5]]);
+        $kingOff = self::modViewer(['uid' => 2, 'officer_kingdom_ids' => [2]]);
+        $otherK  = self::modViewer(['uid' => 3, 'officer_kingdom_ids' => [3], 'officer_park_ids' => [6]]);
+        $admin   = self::modViewer(['uid' => 4, 'is_admin' => true]);
+        $owner   = self::modViewer(['uid' => 9]);
+
+        $this->assertTrue(BattleGame::canRelease($held('park'), $parkOff));
+        $this->assertTrue(BattleGame::canRelease($held('park'), $kingOff), 'a kingdom officer may release a park hold');
+        $this->assertFalse(BattleGame::canRelease($held('kingdom'), $parkOff), 'a park officer may not release a kingdom hold');
+        $this->assertTrue(BattleGame::canRelease($held('kingdom'), $kingOff));
+        $this->assertFalse(BattleGame::canRelease($held('admin'), $parkOff));
+        $this->assertFalse(BattleGame::canRelease($held('admin'), $kingOff));
+        $this->assertTrue(BattleGame::canRelease($held('admin'), $admin));
+        foreach (['park', 'kingdom', 'admin'] as $lvl) {
+            $this->assertTrue(BattleGame::canRelease($held($lvl), $admin), 'admin releases ' . $lvl);
+            $this->assertFalse(BattleGame::canRelease($held($lvl), $otherK), 'another place ' . $lvl);
+            $this->assertFalse(BattleGame::canRelease($held($lvl), $owner), 'the owner never releases ' . $lvl);
+            $this->assertFalse(BattleGame::canRelease($held($lvl), BattleGame::emptyViewer()), 'signed out ' . $lvl);
+        }
+        $this->assertFalse(BattleGame::canRelease(self::modRow('private'), $admin), 'nothing held, nothing to release');
+        $this->assertFalse(BattleGame::canRelease($held('bogus'), $parkOff), 'an unknown level releases for admins only');
+        $this->assertTrue(BattleGame::canRelease($held('bogus'), $admin));
+    }
 }

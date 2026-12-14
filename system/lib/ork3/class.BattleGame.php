@@ -547,7 +547,7 @@ class BattleGame
         $f['q'] = trim(mb_substr($q, 0, (int) $L['q_chars']));
 
         $scope = (string) ($raw['scope'] ?? 'all');
-        $f['scope'] = in_array($scope, ['all', 'mine', 'saved', 'park', 'kingdom', 'public'], true) ? $scope : 'all';
+        $f['scope'] = in_array($scope, ['all', 'mine', 'saved', 'park', 'kingdom', 'public', 'removed'], true) ? $scope : 'all';
         $f['scope_park_id']    = (int) (self::intIn($raw['scope_park_id'] ?? null, 1, PHP_INT_MAX >> 32) ?? 0);
         $f['scope_kingdom_id'] = (int) (self::intIn($raw['scope_kingdom_id'] ?? null, 1, PHP_INT_MAX >> 32) ?? 0);
 
@@ -790,6 +790,39 @@ class BattleGame
     }
 
     /**
+     * The officer who unshared a game keeps reading it while the hold stands (it is private now, so
+     * canView says no, but they need to judge it and may release it). Park and kingdom holds only, and
+     * only through officer rights: an ORK admin's own authority never makes a private game readable.
+     */
+    private function mayReadHeld(array $row, array $viewer): bool
+    {
+        if ($row['status'] !== 'active' || $row['hold_by'] === null || !in_array((string) $row['hold_level'], ['park', 'kingdom'], true)) {
+            return false;
+        }
+        return self::canRelease($row, ['is_admin' => false] + $viewer);
+    }
+
+    /** {level, reason, at, by_persona, scope_label} for a held row. */
+    private function holdPayload(array $row): array
+    {
+        $level = (string) $row['hold_level'];
+        $label = '';
+        if ($level === 'park') {
+            $label = (string) ($this->parkName((int) $row['scope_park_id']) ?? '');
+        }
+        if (($level === 'kingdom' || ($level === 'park' && $label === '')) && (int) $row['scope_kingdom_id'] > 0) {
+            $label = (string) ($this->kingdomName((int) $row['scope_kingdom_id']) ?? '');
+        }
+        return [
+            'level'       => $level,
+            'reason'      => (string) ($row['hold_reason'] ?? ''),
+            'at'          => (string) ($row['hold_at'] ?? ''),
+            'by_persona'  => $this->personas([(int) $row['hold_by']])[(int) $row['hold_by']] ?? '',
+            'scope_label' => $label,
+        ];
+    }
+
+    /**
      * The README 5.5 game payload. A row the caller may not view is answered exactly as a
      * missing row. Markdown source is included only for the editor.
      */
@@ -800,7 +833,7 @@ class BattleGame
             return $this->notFound();
         }
         $viewer = $this->viewer($uid, $slug);
-        if (!self::canView($row, $viewer)) {
+        if (!self::canView($row, $viewer) && !$this->mayReadHeld($row, $viewer)) {
             return $this->notFound();
         }
         $canEdit  = self::canEdit($row, $viewer);
@@ -872,11 +905,20 @@ class BattleGame
             'save_count'   => (int) $row['save_count'],
             'copy_count'   => (int) $row['copy_count'],
             'can_moderate' => false,
+            'can_release'  => false,
+            'can_remove'   => false,
+            'can_restore'  => false,
             'hold'         => null,
         ];
+        // The hold is shown to the owner and to anyone who may release it, never to anyone else.
+        if ($row['hold_by'] !== null && ($canEdit || self::isOwnerOf($row, $viewer) || self::canRelease($row, $viewer))) {
+            $game['hold'] = $this->holdPayload($row);
+        }
+        $game['can_moderate'] = self::holdLevelFor($row, $viewer) !== null || self::canRelease($row, $viewer);
+        $game['can_release']  = self::canRelease($row, $viewer) && $row['status'] === 'active';
+        $game['can_remove']   = !empty($viewer['is_admin']) && $row['status'] === 'active';
+        $game['can_restore']  = !empty($viewer['is_admin']) && $row['status'] === 'removed';
         if ($canEdit) {
-            // Only the owner learns of a hold on the edit path; phase 4 fills the details.
-            $game['hold'] = $row['hold_by'] === null ? null : ['reason' => null];
             // Only the owner learns the slug (the controller turns it into share_url).
             $game['share_slug'] = $row['share_slug'] === null ? null : (string) $row['share_slug'];
         }
@@ -1625,6 +1667,290 @@ class BattleGame
     }
 
     // -----------------------------------------------------------------------
+    // Moderation (phase 4)
+    // -----------------------------------------------------------------------
+
+    /**
+     * Pure: the hold level this viewer would place on this row, or null when they may not unshare it.
+     * Decided from the row's scope snapshot (never the owner's current home): an officer of the park
+     * a game is shared with holds at 'park', an officer of its kingdom at 'kingdom', an ORK admin at
+     * 'admin' (the only level that reaches public and private rows). Only active rows.
+     */
+    public static function holdLevelFor(array $row, array $viewer): ?string
+    {
+        if (($row['status'] ?? '') !== 'active' || (int) ($viewer['uid'] ?? 0) <= 0) {
+            return null;
+        }
+        $visibility   = (string) ($row['visibility'] ?? 'private');
+        $scopePark    = (int) ($row['scope_park_id'] ?? 0);
+        $scopeKingdom = (int) ($row['scope_kingdom_id'] ?? 0);
+        $parks        = array_map('intval', $viewer['officer_park_ids'] ?? []);
+        $kingdoms     = array_map('intval', $viewer['officer_kingdom_ids'] ?? []);
+        if ($visibility === 'park' && $scopePark > 0 && in_array($scopePark, $parks, true)) {
+            return 'park';
+        }
+        if (($visibility === 'park' || $visibility === 'kingdom') && $scopeKingdom > 0 && in_array($scopeKingdom, $kingdoms, true)) {
+            return 'kingdom';
+        }
+        return !empty($viewer['is_admin']) ? 'admin' : null;
+    }
+
+    /**
+     * Pure: may this viewer release this row's hold? An admin always; a park hold by an officer of
+     * the park or of its kingdom; a kingdom hold by an officer of the kingdom only; an admin hold by
+     * an admin only. The owner never releases their own hold.
+     */
+    public static function canRelease(array $row, array $viewer): bool
+    {
+        if (($row['hold_by'] ?? null) === null || (int) ($viewer['uid'] ?? 0) <= 0) {
+            return false;
+        }
+        if (!empty($viewer['is_admin'])) {
+            return true;
+        }
+        $scopePark    = (int) ($row['scope_park_id'] ?? 0);
+        $scopeKingdom = (int) ($row['scope_kingdom_id'] ?? 0);
+        $parks        = array_map('intval', $viewer['officer_park_ids'] ?? []);
+        $kingdoms     = array_map('intval', $viewer['officer_kingdom_ids'] ?? []);
+        $level        = (string) ($row['hold_level'] ?? '');
+        if ($level === 'park') {
+            return ($scopePark > 0 && in_array($scopePark, $parks, true)) || ($scopeKingdom > 0 && in_array($scopeKingdom, $kingdoms, true));
+        }
+        if ($level === 'kingdom') {
+            return $scopeKingdom > 0 && in_array($scopeKingdom, $kingdoms, true);
+        }
+        return false;
+    }
+
+    /** Officer of the row's scope who may unshare it, or who may release its hold, or an admin (README 5.7). */
+    public function canModerate(int $uid, array $row): bool
+    {
+        $viewer = $this->viewer($uid);
+        return self::holdLevelFor($row, $viewer) !== null || self::canRelease($row, $viewer);
+    }
+
+    /** The reason text for unshare and remove: trimmed, 1 to reason_chars characters, else a per-field error envelope. */
+    private function reasonProblem(string $reason): ?array
+    {
+        $len = mb_strlen($reason);
+        if ($len < 1 || $len > (int) BattleGameCatalog::LIMITS['reason_chars']) {
+            return ['Status' => 1, 'Error' => 'Please fix the highlighted fields.', 'Errors' => ['reason' => 'Say why, for the owner (up to ' . (int) BattleGameCatalog::LIMITS['reason_chars'] . ' characters).']];
+        }
+        return null;
+    }
+
+    /**
+     * Take a shared game back to private and hold it there: officers of its scope (and admins) with a
+     * reason the owner will read. Clears the share link, and while the hold stands the owner cannot
+     * share it or link it again (README D6, D7). The scope snapshot stays, so release knows whose hold it is.
+     *
+     * @return array Status, Visibility ('private'), GameStatus ('active') | Errors['reason'] | 3 not allowed
+     */
+    public function unshare(int $gameId, int $uid, string $reason, string $subject = 'game'): array
+    {
+        if (!self::enabled() || $subject !== 'game') {
+            return $this->fail('Not available.');
+        }
+        $viewer = $this->viewer($uid);
+        $row    = $this->getRow($gameId);
+        if ($uid <= 0 || $row === null || !(self::canView($row, $viewer) || !empty($viewer['is_admin']) || $this->mayReadHeld($row, $viewer))) {
+            return $this->notFound();
+        }
+        if ($row['hold_by'] !== null && $row['status'] === 'active') {
+            return $this->fail('This game is already unshared.');
+        }
+        if (self::holdLevelFor($row, $viewer) === null) {
+            return $this->denied("You can't unshare this game.");
+        }
+        $reason = trim($reason);
+        if (($bad = $this->reasonProblem($reason)) !== null) {
+            return $bad;
+        }
+        if (!$this->exec('START TRANSACTION')) {
+            return $this->fail('Could not unshare the game.');
+        }
+        $locked = $this->fetchRow('SELECT * FROM ' . DB_PREFIX . 'battlegame WHERE battlegame_id = ' . (int) $gameId . ' FOR UPDATE');
+        if ($locked === null || $locked['status'] !== 'active') {
+            return $this->abortWith($this->notFound());
+        }
+        // The row may have been unshared, or moved, since the first look: decide again on the locked row.
+        $level = self::holdLevelFor($locked, $viewer);
+        if ($level === null) {
+            return $this->abortWith($this->denied("You can't unshare this game."));
+        }
+        if ($locked['hold_by'] !== null) {
+            return $this->abortWith($this->fail('This game is already unshared.'));
+        }
+        if (!$this->exec(
+            'UPDATE ' . DB_PREFIX . 'battlegame SET visibility = \'private\', share_slug = NULL, hold_by = ' . (int) $uid . ', hold_at = ' . self::nowSql()
+            . ', hold_reason = \'' . $this->esc($reason) . '\', hold_level = \'' . $this->esc($level) . '\' WHERE battlegame_id = ' . (int) $gameId
+        )
+            || !$this->logActivity('game', $gameId, $uid, 'unshare', $reason)
+            || !$this->exec('COMMIT')) {
+            return $this->abort('Could not unshare the game.');
+        }
+        return $this->ok(['Visibility' => 'private', 'GameStatus' => 'active']);
+    }
+
+    /**
+     * Clear a hold. The game stays private; the owner decides whether to share it again. Needs
+     * canRelease, not canView: the row is private now and its officers can no longer see it that way.
+     *
+     * @return array Status, Visibility ('private'), GameStatus
+     */
+    public function release(int $gameId, int $uid, string $subject = 'game'): array
+    {
+        if (!self::enabled() || $subject !== 'game') {
+            return $this->fail('Not available.');
+        }
+        $viewer = $this->viewer($uid);
+        $row    = $this->getRow($gameId);
+        if ($uid <= 0 || $row === null || $row['status'] !== 'active' || !self::canRelease($row, $viewer)) {
+            return $this->notFound();
+        }
+        if (!$this->exec('START TRANSACTION')) {
+            return $this->fail('Could not release the game.');
+        }
+        $locked = $this->fetchRow('SELECT * FROM ' . DB_PREFIX . 'battlegame WHERE battlegame_id = ' . (int) $gameId . ' FOR UPDATE');
+        if ($locked === null || $locked['status'] !== 'active' || !self::canRelease($locked, $viewer)) {
+            return $this->abortWith($this->notFound());
+        }
+        if (!$this->exec('UPDATE ' . DB_PREFIX . 'battlegame SET hold_by = NULL, hold_at = NULL, hold_reason = NULL, hold_level = NULL WHERE battlegame_id = ' . (int) $gameId)
+            || !$this->logActivity('game', $gameId, $uid, 'release', null)
+            || !$this->exec('COMMIT')) {
+            return $this->abort('Could not release the game.');
+        }
+        return $this->ok(['Visibility' => (string) $locked['visibility'], 'GameStatus' => 'active']);
+    }
+
+    /**
+     * Admin only: take an active game out of the library for everyone but admins (the owner too).
+     * The share link is cleared. A copy's lineage root is recounted (removed copies do not count).
+     *
+     * @return array Status, Visibility, GameStatus ('removed')
+     */
+    public function remove(int $gameId, int $uid, string $reason, string $subject = 'game'): array
+    {
+        if (!self::enabled() || $subject !== 'game') {
+            return $this->fail('Not available.');
+        }
+        $viewer = $this->viewer($uid);
+        $row    = $this->getRow($gameId);
+        if ($uid <= 0 || $row === null || !(!empty($viewer['is_admin']) || self::canView($row, $viewer))) {
+            return $this->notFound();
+        }
+        if (empty($viewer['is_admin'])) {
+            return $this->denied("You can't remove this game.");
+        }
+        $reason = trim($reason);
+        if (($bad = $this->reasonProblem($reason)) !== null) {
+            return $bad;
+        }
+        if ($row['status'] !== 'active') {
+            return $this->fail('Only active games can be removed.');
+        }
+        if (!$this->exec('START TRANSACTION')) {
+            return $this->fail('Could not remove the game.');
+        }
+        $locked = $this->fetchRow('SELECT status, root_id FROM ' . DB_PREFIX . 'battlegame WHERE battlegame_id = ' . (int) $gameId . ' FOR UPDATE');
+        if ($locked === null || $locked['status'] !== 'active') {
+            return $this->abortWith($this->fail('Only active games can be removed.'));
+        }
+        if (!$this->exec('UPDATE ' . DB_PREFIX . 'battlegame SET status = \'removed\', share_slug = NULL WHERE battlegame_id = ' . (int) $gameId)
+            || ($locked['root_id'] !== null && !$this->recountCopies((int) $locked['root_id']))
+            || !$this->logActivity('game', $gameId, $uid, 'remove', $reason)
+            || !$this->exec('COMMIT')) {
+            return $this->abort('Could not remove the game.');
+        }
+        return $this->ok(['Visibility' => (string) $row['visibility'], 'GameStatus' => 'removed']);
+    }
+
+    /**
+     * Admin only: bring a removed game back (its visibility and any hold are as they were; the share
+     * link stays off). Recounts the lineage root.
+     *
+     * @return array Status, Visibility, GameStatus ('active')
+     */
+    public function restore(int $gameId, int $uid, string $subject = 'game'): array
+    {
+        if (!self::enabled() || $subject !== 'game') {
+            return $this->fail('Not available.');
+        }
+        $viewer = $this->viewer($uid);
+        $row    = $this->getRow($gameId);
+        if ($uid <= 0 || $row === null || !(!empty($viewer['is_admin']) || self::canView($row, $viewer))) {
+            return $this->notFound();
+        }
+        if (empty($viewer['is_admin'])) {
+            return $this->denied("You can't restore this game.");
+        }
+        if ($row['status'] !== 'removed') {
+            return $this->fail('Only removed games can be restored.');
+        }
+        if (!$this->exec('START TRANSACTION')) {
+            return $this->fail('Could not restore the game.');
+        }
+        $locked = $this->fetchRow('SELECT status, root_id FROM ' . DB_PREFIX . 'battlegame WHERE battlegame_id = ' . (int) $gameId . ' FOR UPDATE');
+        if ($locked === null || $locked['status'] !== 'removed') {
+            return $this->abortWith($this->fail('Only removed games can be restored.'));
+        }
+        if (!$this->exec('UPDATE ' . DB_PREFIX . 'battlegame SET status = \'active\' WHERE battlegame_id = ' . (int) $gameId)
+            || ($locked['root_id'] !== null && !$this->recountCopies((int) $locked['root_id']))
+            || !$this->logActivity('game', $gameId, $uid, 'restore', null)
+            || !$this->exec('COMMIT')) {
+            return $this->abort('Could not restore the game.');
+        }
+        return $this->ok(['Visibility' => (string) $row['visibility'], 'GameStatus' => 'active']);
+    }
+
+    /**
+     * Sharing and moderation history, newest first. For the owner, admins, anyone who may moderate the
+     * game and anyone who may release its hold. A game that is not active shows its history to admins only.
+     * A `copy` entry keeps its "from #id" only when the caller may see that source.
+     *
+     * @return array Status, Rows [{action, detail, at, by: {id, persona}}]
+     */
+    public function activity(int $gameId, int $uid): array
+    {
+        if (!self::enabled()) {
+            return $this->fail('Not available.');
+        }
+        $viewer = $this->viewer($uid);
+        $row    = $this->getRow($gameId);
+        if ($uid <= 0 || $row === null) {
+            return $this->notFound();
+        }
+        $allowed = !empty($viewer['is_admin'])
+            || ($row['status'] === 'active' && (self::isOwnerOf($row, $viewer) || self::holdLevelFor($row, $viewer) !== null || self::canRelease($row, $viewer)));
+        if (!$allowed) {
+            return $this->notFound();
+        }
+        $rows = $this->fetchAll(
+            'SELECT a.action, a.detail, a.created_at, a.mundane_id, m.persona FROM ' . DB_PREFIX . 'battlegame_activity a
+             LEFT JOIN ' . DB_PREFIX . 'mundane m ON m.mundane_id = a.mundane_id
+             WHERE a.subject_type = \'game\' AND a.subject_id = ' . (int) $gameId . '
+             ORDER BY a.created_at DESC, a.activity_id DESC LIMIT 100'
+        );
+        $out = [];
+        foreach ($rows as $r) {
+            $detail = $r['detail'] === null ? null : (string) $r['detail'];
+            if ($r['action'] === 'copy' && $detail !== null && preg_match('/^from #(\d+)$/', $detail, $m)) {
+                $src = $this->getRow((int) $m[1]);
+                if ($src === null || !self::canView($src, $viewer)) {
+                    $detail = null;
+                }
+            }
+            $out[] = [
+                'action' => (string) $r['action'],
+                'detail' => $detail,
+                'at'     => (string) $r['created_at'],
+                'by'     => ['id' => (int) $r['mundane_id'], 'persona' => (string) ($r['persona'] ?? '')],
+            ];
+        }
+        return $this->ok(['Rows' => $out]);
+    }
+
+    // -----------------------------------------------------------------------
     // Sharing (phase 2): visibility, share link, slug access
     // -----------------------------------------------------------------------
 
@@ -1943,6 +2269,10 @@ class BattleGame
         $p   = DB_PREFIX;
         $uid = (int) ($viewer['uid'] ?? 0);
         $w   = ['g.status = \'active\'', $this->visibleWhere($viewer, 'g')];
+        if ($f['scope'] === 'removed') {
+            // Admins only, and the one place a removed game is listed: no visibility rule, nothing else.
+            $w = !empty($viewer['is_admin']) && $uid > 0 ? ['g.status = \'removed\''] : ['0 = 1'];
+        }
 
         switch ($f['scope']) {
             case 'mine':
