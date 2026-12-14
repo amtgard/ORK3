@@ -193,3 +193,145 @@ test('the dark theme renders the form', async () => {
   await p.screenshot({ path: path.join(SHOTS, 'battlegame-dark.png') });
   await p.evaluate(() => { document.documentElement.removeAttribute('data-theme'); });
 });
+
+// ------------------------------------------------------------------------------------------------
+// Phase 2: sharing and browsing. Extra accounts: loulee (same park as Dex_FF, Felfrost), Carter_EtH
+// (another park, other kingdom), and Emily_BH (Nine Blades, same kingdom as Dex_FF's park for the
+// kingdom level). Games are made through the JSON endpoints with the page's own token.
+// ------------------------------------------------------------------------------------------------
+
+const LOULEE = { u: 'loulee' };
+const CARTER = { u: 'Carter_EtH' };
+
+/** A game that meets every sharing requirement (README section 6). */
+function completeDoc(title: string) {
+  return {
+    core: { title, summary: 'E2E objective game', players_min: 6, team_structure: 'two_team', lives_mode: 'single', respawn_trigger: 'none' },
+    modes: [{ mode: 'ditch', fit: 'designed' }],
+    objectives: [{ key: 'o1', type: 'strike_target', role: 'win', params: {} }],
+  };
+}
+
+async function api(page: Page, action: string, data: Record<string, string>) {
+  return page.evaluate(async ([a, d]) => {
+    const cfg = (window as any).BglConfig;
+    const fd = new FormData();
+    Object.keys(d as any).forEach((k) => fd.append(k, (d as any)[k]));
+    const r = await fetch(cfg.uir + 'BattleGameAjax/' + a, { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'X-CSRF-Token': cfg.csrf } });
+    return r.json();
+  }, [action, data] as [string, Record<string, string>]);
+}
+
+async function makeGame(page: Page, doc: object, visibility?: string): Promise<{ id: number }> {
+  await page.goto('./index.php?Route=BattleGame/create');
+  const r = await api(page, 'create', { game: JSON.stringify(doc) });
+  expect(r.status).toBe(0);
+  made.push(r.id);
+  if (visibility) {
+    const v = await api(page, 'set_visibility', { id: String(r.id), visibility });
+    expect(v.status).toBe(0);
+  }
+  return { id: r.id };
+}
+
+test.describe('phase 2: sharing and browsing', () => {
+  let loulee: { ctx: BrowserContext; page: Page };
+  let carter: { ctx: BrowserContext; page: Page };
+
+  test.beforeAll(async ({ browser }) => {
+    loulee = await loginAs(browser, LOULEE);
+    carter = await loginAs(browser, CARTER);
+  });
+
+  test.afterAll(async () => {
+    await loulee?.ctx.close();
+    await carter?.ctx.close();
+  });
+
+  test('sharing is refused until the game is complete, and the problems are listed as links', async () => {
+    const p = dex.page;
+    await newGame(p, `E2E Share ${STAMP}`);
+    const id = await save(p);
+    made.push(id);
+    await p.goto('./index.php?Route=BattleGame/game/' + id);
+    await p.check('input[name="bgl-visibility"][value="park"]');
+    await p.click('#bgl-share-save');
+    await expect(p.locator('#bgl-share-problems a').first()).toBeVisible();
+    await expect(p.locator('#bgl-share-problems a[href*="BattleGame/edit/' + id + '"]').first()).toBeVisible();
+    const hrefs = await p.locator('#bgl-share-problems a').evaluateAll((as) => as.map((a) => (a as HTMLAnchorElement).href));
+    expect(hrefs.every((h) => h.includes('#bgl-sec-'))).toBe(true);
+  });
+
+  test('visibility levels: signed out sees public only; park, kingdom and private reach the right people', async ({ browser }) => {
+    const tag = `E2E Vis ${STAMP}`;
+    const pub = await makeGame(dex.page, completeDoc(`${tag} public`), 'public');
+    const park = await makeGame(dex.page, completeDoc(`${tag} park`), 'park');
+    const kingdom = await makeGame(dex.page, completeDoc(`${tag} kingdom`), 'kingdom');
+    const priv = await makeGame(dex.page, completeDoc(`${tag} private`));
+
+    const list = (id: number) => `./index.php?Route=BattleGame/game/${id}`;
+
+    // Signed out: only the public game opens, and it opens with the library's no-index rule for id pages off.
+    const anon = await browser.newContext();
+    const ap = await anon.newPage();
+    await ap.goto('./index.php?Route=BattleGame/index&q=' + encodeURIComponent(tag));
+    await expect(ap.locator('.bgl-card', { hasText: `${tag} public` })).toBeVisible();
+    await expect(ap.locator('.bgl-card', { hasText: `${tag} park` })).toHaveCount(0);
+    await expect(ap.locator('.bgl-card', { hasText: `${tag} kingdom` })).toHaveCount(0);
+    await ap.goto(list(park.id));
+    await expect(ap.locator('.bgl-error')).toHaveText('Battle game not found.');
+    await anon.close();
+
+    // loulee shares Dex_FF's park: sees park and kingdom, not private. Carter does not see the park game.
+    await loulee.page.goto(list(park.id));
+    await expect(loulee.page.locator('.bgl-title')).toContainText(`${tag} park`);
+    await loulee.page.goto(list(priv.id));
+    await expect(loulee.page.locator('.bgl-error')).toHaveText('Battle game not found.');
+    await carter.page.goto(list(park.id));
+    await expect(carter.page.locator('.bgl-error')).toHaveText('Battle game not found.');
+
+    // Emily_BH is in the same kingdom (Nine Blades): sees the kingdom game, not the park one.
+    await emily.page.goto(list(kingdom.id));
+    await expect(emily.page.locator('.bgl-title')).toContainText(`${tag} kingdom`);
+    await emily.page.goto(list(park.id));
+    await expect(emily.page.locator('.bgl-error')).toHaveText('Battle game not found.');
+  });
+
+  test('a share link opens signed out with the shared-link note, and stops working when turned off', async ({ browser }) => {
+    const g = await makeGame(dex.page, completeDoc(`E2E Link ${STAMP}`));
+    const on = await api(dex.page, 'share_link', { id: String(g.id), mode: 'on' });
+    expect(on.status).toBe(0);
+    expect(on.share_url).toBeTruthy();
+
+    const anon = await browser.newContext();
+    const ap = await anon.newPage();
+    await ap.goto(on.share_url);
+    await expect(ap.locator('.bgl-title')).toContainText(`E2E Link ${STAMP}`);
+    await expect(ap.locator('.bgl-linknote')).toContainText('shared link');
+
+    const off = await api(dex.page, 'share_link', { id: String(g.id), mode: 'off' });
+    expect(off.status).toBe(0);
+    await ap.goto(on.share_url);
+    await expect(ap.locator('.bgl-error')).toBeVisible();
+    await anon.close();
+  });
+
+  test('"Include games that don\'t say" appears with a count when a constraint is on', async () => {
+    const p = dex.page;
+    await makeGame(p, completeDoc(`E2E Unset ${STAMP}`));
+    await p.goto('./index.php?Route=BattleGame/index&scope=mine&no_archery=1');
+    await expect(p.locator('.bgl-count a', { hasText: /Include games that don't say \(\d+\)/ })).toBeVisible();
+  });
+
+  test('a 390px viewport does not scroll sideways on the library page', async () => {
+    const { ctx, page } = await loginAs(browserRef, DEX, { width: 390, height: 844 });
+    try {
+      await page.goto('./index.php?Route=BattleGame/index');
+      await page.locator('#bgl-more').evaluate((d) => ((d as HTMLDetailsElement).open = true));
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+      await page.screenshot({ path: path.join(SHOTS, 'battlegame-library-390.png') });
+    } finally {
+      await ctx.close();
+    }
+  });
+});

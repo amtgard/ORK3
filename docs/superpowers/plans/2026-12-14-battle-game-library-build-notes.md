@@ -54,3 +54,39 @@ All eight minors and all six nits were fixed. Regression tests came first where 
 - **N6** `validateDocument` answers `<list>: Bad list.` for a list posted as a non-array (a missing key still means "no change" by design).
 
 Tests added: `tests/js/bgl-core.review.test.js` (5), plus cases in `BattleGamePureTest` and `BattleGameCatalogTest`. The form changes were also driven in headless Chrome against a stubbed endpoint (create, sync after create, a hidden-field error).
+
+## Phase 2 (share and browse)
+
+Commits: pure helpers, sharing, `visibleWhere`, ranking (`BattleGameSuggest`), search, model and Ajax endpoints, library page and share panel, guide and e2e.
+
+### Deviations and decisions
+
+- **`suggest_candidates`**: phase 8 owns that `LIMITS` key, so fit sort reads `LIMITS['suggest_candidates'] ?? 500`.
+- **Ranking**: the arithmetic note ("odd number for two teams") beats the tier note. "Too few for even teams" applies only to `per_team` basis; the odd-number check applies to `two_team`, `multi_team` and `many_small_teams`. `players_min` is an extra input key of `rank`.
+- **Fit sort** lists only great and fits rows; unknown and stretch rows are dropped (a game outside its range is never listed). Its `Total` is the SQL count of candidates, not the number listed.
+- **`via_slug`** is true whenever the slug presented matches the game's current slug (owner included). The page then sets `no_index` and shows the "shared link" note.
+- **Slug exposure**: the domain `get()` returns `share_slug` only when `can_edit`; the Ajax and controller layers turn it into `share_url` for the owner. A bare slug never reaches anyone else. `get` by slug is allowed signed out.
+- **Hold**: `hold_by` already existed as a column, so `setVisibility` / `setShareLink` refuse a held game with `HOLD_MESSAGE`; the share panel is disabled and shows the message.
+- **`update`** runs `profanityErrors` for games that are shared or linked (not for private drafts).
+- **Fixture**: the trait gained `shareOrg()` and `completeGame()`.
+- **Scope tabs**: All, My park (needs a home park), My kingdom (needs a home kingdom), Mine (signed in). An unavailable `scope` falls back to All. Signed-out users get All only.
+- **Paging**: `normalizeFilters` uses `clampedInt`, so `per_page=500` clamps to 100 rather than falling to the default.
+- **Ajax**: actions delegate to private `*Body()` methods so unit tests can call them. `CSRF_EXEMPT = ['get','preview_md','search','tags']` (pinned by test).
+- **Constraints memory** is browser local storage (`bgl-constraints`), offered with a button, never applied automatically. "Forget them" clears it.
+- **N-players input** is the `players` filter; "Best fit" is `sort=fit`.
+- **Share panel problems** link to `BattleGame/edit/{id}#bgl-sec-<section>` via `BglCore.sectionOfField`.
+- Tag suggestions in the editor reuse the `tags` action through a `<datalist>`.
+- `docs/battle-game-library-guide.md` ends with the proposed What's New text; `whats_new_content.php` is untouched (D14).
+
+### Runtime-only items not run here
+
+- The Playwright spec (new phase 2 tests) needs the docker stack at 127.0.0.1:19080; it has been type-checked for syntax only.
+- FULLTEXT behaviour on the docker server (stopwords and `innodb_ft_min_token_size`); the `q` tests passed against the local MariaDB.
+- The migration is still only applied to the local `ork_test`; the docker databases need it.
+- Dark theme and the 390px layout of the library and share panel were not looked at by eye (headless render only checks markup and warnings).
+- Copy-to-clipboard and the themed confirm dialogs were not exercised in a browser.
+
+### Known gaps
+
+- Officer unshare is phase 4 (the guide says "coming").
+- Tag autocomplete only matches prefixes of two characters or more.
