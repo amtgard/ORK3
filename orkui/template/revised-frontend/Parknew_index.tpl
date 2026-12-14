@@ -1318,6 +1318,7 @@
 						<ul>
 							<?php if ($IsLoggedIn): ?>
 							<li><a href="<?= UIR ?>BattleGame/index/Park/<?= (int) $park_id ?>">Battle games of this park</a></li>
+							<li><a href="<?= UIR ?>BattleGame/fields&amp;scope=all&amp;park_id=<?= (int) $park_id ?>">Fields of this park</a></li>
 							<?php endif; ?>
 							<li><a href="<?= UIR ?>BattleGame/index">Battle Game Library</a></li>
 						</ul>

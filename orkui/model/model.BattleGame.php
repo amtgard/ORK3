@@ -129,9 +129,9 @@ class Model_BattleGame extends Model
         return $this->game()->restore($id, $uid, $subject);
     }
 
-    public function activity(int $id, int $uid): array
+    public function activity(int $id, int $uid, string $subject = 'game'): array
     {
-        return $this->game()->activity($id, $uid);
+        return $this->game()->activity($id, $uid, $subject);
     }
 
     public function park_name(int $parkId): ?string
@@ -194,6 +194,98 @@ class Model_BattleGame extends Model
     public function can_edit(array $row, array $viewer): bool
     {
         return BattleGame::canEdit($row, $viewer);
+    }
+
+    // -----------------------------------------------------------------------
+    // Field bases (phase 5): one-line delegates to BattleGameField
+    // -----------------------------------------------------------------------
+
+    private ?BattleGameField $fieldDomain = null;
+
+    private function fields(): BattleGameField
+    {
+        return $this->fieldDomain ??= new BattleGameField();
+    }
+
+    public function field_get_row(int $id): ?array
+    {
+        return $this->fields()->getRow($id);
+    }
+
+    public function field_get_by_slug(string $slug): ?array
+    {
+        return $this->fields()->getBySlug($slug);
+    }
+
+    public function field_can_manage(int $uid, array $row): bool
+    {
+        return $this->fields()->canManage($uid, $row);
+    }
+
+    public function field_owners(int $uid): array
+    {
+        return $this->fields()->ownersFor($uid);
+    }
+
+    public function field_get(int $id, int $uid, ?string $slug = null, ?int $version = null): array
+    {
+        return $this->fields()->get($id, $uid, $slug, $version);
+    }
+
+    public function field_list(array $viewer, array $filters, int $offset, int $limit): array
+    {
+        return $this->fields()->listFor($viewer, $filters, $offset, $limit);
+    }
+
+    public function field_create(int $uid, string $ownerType, int $ownerId, array $meta, string $rawDoc): array
+    {
+        return $this->fields()->create($uid, $ownerType, $ownerId, $meta, $rawDoc);
+    }
+
+    public function field_save(int $id, int $uid, string $rawDoc, int $loadedVersion, string $note): array
+    {
+        return $this->fields()->saveDoc($id, $uid, $rawDoc, $loadedVersion, $note);
+    }
+
+    public function field_meta(int $id, int $uid, array $meta): array
+    {
+        return $this->fields()->updateMeta($id, $uid, $meta);
+    }
+
+    public function field_rules(int $id, int $uid, array $rules): array
+    {
+        return $this->fields()->setRules($id, $uid, $rules);
+    }
+
+    public function field_visibility(int $id, int $uid, string $visibility): array
+    {
+        return $this->fields()->setVisibility($id, $uid, $visibility);
+    }
+
+    public function field_share_link(int $id, int $uid, string $mode): array
+    {
+        return $this->fields()->setShareLink($id, $uid, $mode);
+    }
+
+    public function field_clone(int $id, int $uid, string $ownerType, int $ownerId, ?string $slug = null): array
+    {
+        return $this->fields()->cloneField($id, $uid, $ownerType, $ownerId, $slug);
+    }
+
+    public function field_transfer(int $id, int $uid, string $ownerType, int $ownerId): array
+    {
+        return $this->fields()->transfer($id, $uid, $ownerType, $ownerId);
+    }
+
+    public function field_delete(int $id, int $uid): array
+    {
+        return $this->fields()->delete($id, $uid);
+    }
+
+    /** The URL of a field's share link. */
+    public function field_share_url(string $slug): string
+    {
+        return (defined('UIR') ? UIR : 'index.php?Route=') . 'BattleGame/f/' . rawurlencode($slug);
     }
 
     // -----------------------------------------------------------------------

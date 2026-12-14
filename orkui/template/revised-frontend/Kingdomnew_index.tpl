@@ -933,6 +933,7 @@
 						<ul>
 							<?php if ($IsLoggedIn): ?>
 							<li><a href="<?= UIR ?>BattleGame/index/Kingdom/<?= (int) $kingdom_id ?>">Battle games of this kingdom</a></li>
+							<li><a href="<?= UIR ?>BattleGame/fields&amp;scope=kingdom&amp;scope_kingdom_id=<?= (int) $kingdom_id ?>">Fields of this kingdom</a></li>
 							<?php endif; ?>
 							<li><a href="<?= UIR ?>BattleGame/index">Battle Game Library</a></li>
 						</ul>

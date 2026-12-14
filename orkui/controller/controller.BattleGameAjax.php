@@ -15,7 +15,7 @@
 class Controller_BattleGameAjax extends Controller
 {
     /** Read-only actions, exempt from the CSRF check. BattleGamePureTest pins this list. */
-    private const CSRF_EXEMPT = ['get', 'preview_md', 'search', 'tags', 'activity'];
+    private const CSRF_EXEMPT = ['get', 'preview_md', 'search', 'tags', 'activity', 'field_list', 'field_get', 'field_owners'];
 
     public function __construct($call = null, $id = null)
     {
@@ -340,7 +340,7 @@ class Controller_BattleGameAjax extends Controller
 
     private function activityBody(int $uid): array
     {
-        return $this->wireFromDomain($this->BattleGame->activity((int) ($_POST['id'] ?? 0), $uid));
+        return $this->wireFromDomain($this->BattleGame->activity((int) ($_POST['id'] ?? 0), $uid, $this->subjectField()));
     }
 
     /** The optional posted share slug, or null. */
@@ -385,5 +385,235 @@ class Controller_BattleGameAjax extends Controller
     {
         $uid = $this->requireLogin();
         $this->jsonOut($this->wireFromDomain($this->BattleGame->delete((int) ($_POST['id'] ?? 0), $uid)));
+    }
+
+    // ---- field bases (phase 5) -------------------------------------------------------------
+
+    /**
+     * A posted JSON string, length-capped BEFORE json_decode, decoded to a list or object.
+     * Returns [value, null] or [[], error body] when it is over the cap or malformed.
+     *
+     * @return array{0: array, 1: ?array}
+     */
+    private function jsonListOrError(string $name, int $maxBytes): array
+    {
+        $raw = $_POST[$name] ?? null;
+        if ($raw === null || $raw === '') {
+            return [[], null];
+        }
+        if (!is_string($raw)) {
+            return [[], ['status' => 1, 'error' => 'Bad request.']];
+        }
+        if (strlen($raw) > $maxBytes) {
+            return [[], ['status' => 1, 'error' => 'That is too large to save.']];
+        }
+        $decoded = json_decode($raw, true, 6);
+        if (!is_array($decoded)) {
+            return [[], ['status' => 1, 'error' => 'Bad request.']];
+        }
+        return [$decoded, null];
+    }
+
+    /**
+     * The posted drawing, still a string: capped at map_doc_bytes before anything decodes it. The domain
+     * decodes it again under the same caps (BattleGameMap::decode) and stores only what it re-encodes.
+     *
+     * @return array{0: string, 1: ?array}
+     */
+    private function docOrError(): array
+    {
+        $raw = $_POST['doc'] ?? '';
+        if (!is_string($raw)) {
+            return ['', ['status' => 1, 'error' => 'Bad request.']];
+        }
+        if (strlen($raw) > (int) $this->BattleGame->limits()['map_doc_bytes']) {
+            return ['', ['status' => 1, 'error' => 'That drawing is too large to save.']];
+        }
+        return [$raw, null];
+    }
+
+    private function ownerTypeField(): string
+    {
+        $raw = $_POST['owner_type'] ?? 'player';
+        return is_string($raw) ? $raw : '';
+    }
+
+    /** POST q, scope, park_id, page. Read-only: the fields the caller may see. */
+    public function field_list($p = null)
+    {
+        $this->jsonOut($this->fieldListBody());
+    }
+
+    private function fieldListBody(): array
+    {
+        $per  = (int) $this->BattleGame->limits()['page_size'];
+        $page = max(1, min(100000, (int) ($_POST['page'] ?? 1)));
+        $viewer = $this->BattleGame->viewer($this->sessionUid());
+        $filters = [
+            'q' => is_string($_POST['q'] ?? null) ? $_POST['q'] : '',
+            'scope' => is_string($_POST['scope'] ?? null) ? $_POST['scope'] : 'all',
+            'park_id' => (int) ($_POST['park_id'] ?? 0),
+        ];
+        $r = $this->BattleGame->field_list($viewer, $filters, ($page - 1) * $per, $per);
+        if ((int) $r['Status'] !== 0) {
+            return $this->wireFromDomain($r);
+        }
+        $rows = [];
+        foreach ($r['Rows'] as $row) {
+            $rows[] = [
+                'id' => $row['id'], 'name' => $row['name'], 'owner_label' => $row['owner_label'], 'owner_type' => $row['owner_type'],
+                'grid' => ['w' => $row['grid_w'], 'h' => $row['grid_h']], 'playable_sqft' => $row['playable_sqft'],
+                'visibility' => $row['visibility'], 'version' => $row['version'], 'updated_at' => $row['updated_at'], 'is_mine' => $row['is_mine'], 'url' => $row['url'],
+            ];
+        }
+        return ['status' => 0, 'total' => $r['Total'], 'page' => $page, 'per_page' => $per, 'rows' => $rows];
+    }
+
+    /** POST id or slug, version (optional). Read-only. A manager's payload carries share_url (never the bare slug). */
+    public function field_get($p = null)
+    {
+        $this->jsonOut($this->fieldGetBody());
+    }
+
+    private function fieldGetBody(): array
+    {
+        $id = (int) ($_POST['id'] ?? 0);
+        $slug = null;
+        $raw = $_POST['slug'] ?? null;
+        if (is_string($raw) && $raw !== '') {
+            $row = $this->BattleGame->field_get_by_slug($raw);
+            if ($row === null) {
+                return ['status' => 1, 'error' => 'Field not found.'];
+            }
+            $id = (int) $row['field_id'];
+            $slug = $raw;
+        }
+        $version = isset($_POST['version']) && $_POST['version'] !== '' ? (int) $_POST['version'] : null;
+        $body = $this->wireFromDomain($this->BattleGame->field_get($id, $this->sessionUid(), $slug, $version));
+        if (($body['status'] ?? 1) === 0 && array_key_exists('share_slug', $body['field'])) {
+            $own = $body['field']['share_slug'];
+            $body['field']['share_url'] = is_string($own) && $own !== '' ? $this->BattleGame->field_share_url($own) : null;
+            unset($body['field']['share_slug']);
+        }
+        return $body;
+    }
+
+    /** POST (signed in). Where the caller may put a field: themselves, and the parks and kingdoms they officer. */
+    public function field_owners($p = null)
+    {
+        $uid = $this->requireLogin();
+        $this->jsonOut(['status' => 0, 'owners' => $this->BattleGame->field_owners($uid)]);
+    }
+
+    /** POST owner_type, owner_id, meta (JSON), doc (JSON string). */
+    public function field_create($p = null)
+    {
+        $uid = $this->requireLogin();
+        $this->jsonOut($this->fieldCreateBody($uid));
+    }
+
+    private function fieldCreateBody(int $uid): array
+    {
+        [$meta, $bad] = $this->jsonListOrError('meta', 16384);
+        [$doc, $badDoc] = $this->docOrError();
+        if (($bad ?? $badDoc) !== null) {
+            return $bad ?? $badDoc;
+        }
+        return $this->wireFromDomain($this->BattleGame->field_create($uid, $this->ownerTypeField(), (int) ($_POST['owner_id'] ?? 0), $meta, $doc));
+    }
+
+    /** POST id, version (the one loaded), doc (JSON string), note. */
+    public function field_save($p = null)
+    {
+        $uid = $this->requireLogin();
+        $this->jsonOut($this->fieldSaveBody($uid));
+    }
+
+    private function fieldSaveBody(int $uid): array
+    {
+        [$doc, $bad] = $this->docOrError();
+        if ($bad !== null) {
+            return $bad;
+        }
+        $note = is_string($_POST['note'] ?? null) ? $_POST['note'] : '';
+        return $this->wireFromDomain($this->BattleGame->field_save((int) ($_POST['id'] ?? 0), $uid, $doc, (int) ($_POST['version'] ?? 0), $note));
+    }
+
+    /** POST id, meta (JSON). */
+    public function field_meta($p = null)
+    {
+        $uid = $this->requireLogin();
+        $this->jsonOut($this->fieldMetaBody($uid));
+    }
+
+    private function fieldMetaBody(int $uid): array
+    {
+        [$meta, $bad] = $this->jsonListOrError('meta', 16384);
+        return $bad ?? $this->wireFromDomain($this->BattleGame->field_meta((int) ($_POST['id'] ?? 0), $uid, $meta));
+    }
+
+    /** POST id, rules (JSON list). Answers the cleaned rules and how many layouts it touched (0 until phase 6). */
+    public function field_rules($p = null)
+    {
+        $uid = $this->requireLogin();
+        $this->jsonOut($this->fieldRulesBody($uid));
+    }
+
+    private function fieldRulesBody(int $uid): array
+    {
+        [$rules, $bad] = $this->jsonListOrError('rules', 32768);
+        return $bad ?? $this->wireFromDomain($this->BattleGame->field_rules((int) ($_POST['id'] ?? 0), $uid, $rules));
+    }
+
+    /** POST id, visibility. */
+    public function field_visibility($p = null)
+    {
+        $uid = $this->requireLogin();
+        $vis = $_POST['visibility'] ?? '';
+        $this->jsonOut($this->wireFromDomain($this->BattleGame->field_visibility((int) ($_POST['id'] ?? 0), $uid, is_string($vis) ? $vis : '')));
+    }
+
+    /** POST id, mode (on | off | regenerate). Answers share_url, null when off. */
+    public function field_share_link($p = null)
+    {
+        $uid = $this->requireLogin();
+        $this->jsonOut($this->fieldShareLinkBody($uid));
+    }
+
+    private function fieldShareLinkBody(int $uid): array
+    {
+        $mode = $_POST['mode'] ?? '';
+        $body = $this->wireFromDomain($this->BattleGame->field_share_link((int) ($_POST['id'] ?? 0), $uid, is_string($mode) ? $mode : ''));
+        if (($body['status'] ?? 1) === 0) {
+            $slug = $body['slug'] ?? null;
+            unset($body['slug']);
+            $body['share_url'] = is_string($slug) && $slug !== '' ? $this->BattleGame->field_share_url($slug) : null;
+        }
+        return $body;
+    }
+
+    /** POST id, slug (optional), owner_type, owner_id. Answers the new id and its url. */
+    public function field_clone($p = null)
+    {
+        $uid = $this->requireLogin();
+        $body = $this->wireFromDomain($this->BattleGame->field_clone((int) ($_POST['id'] ?? 0), $uid, $this->ownerTypeField(), (int) ($_POST['owner_id'] ?? $uid), $this->slugField()));
+        if (($body['status'] ?? 1) === 0) {
+            $body['url'] = (defined('UIR') ? UIR : 'index.php?Route=') . 'BattleGame/field/' . (int) $body['id'];
+        }
+        $this->jsonOut($body);
+    }
+
+    /** POST id, owner_type, owner_id. */
+    public function field_transfer($p = null)
+    {
+        $uid = $this->requireLogin();
+        $this->jsonOut($this->wireFromDomain($this->BattleGame->field_transfer((int) ($_POST['id'] ?? 0), $uid, $this->ownerTypeField(), (int) ($_POST['owner_id'] ?? 0))));
+    }
+
+    /** POST id. */
+    public function field_delete($p = null)
+    {
+        $uid = $this->requireLogin();
+        $this->jsonOut($this->wireFromDomain($this->BattleGame->field_delete((int) ($_POST['id'] ?? 0), $uid)));
     }
 }

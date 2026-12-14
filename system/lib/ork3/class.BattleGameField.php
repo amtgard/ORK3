@@ -526,7 +526,10 @@ class BattleGameField
                 $w[] = $park > 0 ? 'f.scope_park_id = ' . $park . ' AND f.visibility <> \'private\'' : '0 = 1';
                 break;
             case 'kingdom':
-                $ks = array_values(array_filter(array_map('intval', $viewer['kingdom_match_ids'] ?? []), static fn($i) => $i > 0));
+                $kid = (int) ($filters['scope_kingdom_id'] ?? 0);
+                $ks  = $kid > 0
+                    ? array_merge([$kid], $this->game()->principalitiesOf($kid))
+                    : array_values(array_filter(array_map('intval', $viewer['kingdom_match_ids'] ?? []), static fn($i) => $i > 0));
                 $w[] = $ks ? 'f.scope_kingdom_id IN (' . implode(',', $ks) . ') AND f.visibility <> \'private\'' : '0 = 1';
                 break;
             case 'public':

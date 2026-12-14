@@ -9,6 +9,10 @@
  * Route=BattleGame/edit/{id}       the form, loaded
  * Route=BattleGame/game/{id}       the read view (never an action named `view`: that overrides
  *                                  Controller::view(), the page renderer)
+ * Route=BattleGame/fields          field bases (phase 5): the list, tabs Mine / My park's / My kingdom's / Public
+ * Route=BattleGame/field/{id}      one field base, read-only map, rules, versions, sharing
+ * Route=BattleGame/f/{slug}        the same page through a share link
+ * Route=BattleGame/fieldedit/{id}  the map editor; fieldedit/new starts a new field
  *
  * Every mutation lives in Controller_BattleGameAjax; this controller only renders pages. A game the
  * caller may not view is shown exactly as a missing one ("Battle game not found.").
@@ -271,6 +275,158 @@ class Controller_BattleGame extends Controller
         }
         $this->data['Game']      = $game;
         $this->data['Catalog']   = $this->BattleGame->catalog();
+        $this->data['BglConfig'] = $config;
+    }
+
+    // -----------------------------------------------------------------------
+    // Field bases (phase 5)
+    // -----------------------------------------------------------------------
+
+    /** BattleGame/fields: the field list, server-rendered from $_GET like the library (README D15). */
+    public function fields($p = null)
+    {
+        $this->template = 'BattleGame_fields.tpl';
+        $this->data['no_index'] = true;
+        $this->setPageTitle('Battle Game Fields');
+        if ($this->disabled()) {
+            return;
+        }
+        if (!$this->require_login('BattleGame/fields')) {
+            return;
+        }
+        $uid    = $this->uid();
+        $viewer = $this->BattleGame->viewer($uid);
+        $tabs   = [['scope' => 'mine', 'label' => 'Mine']];
+        if ($viewer['park_id'] > 0) {
+            $tabs[] = ['scope' => 'park', 'label' => "My park's"];
+        }
+        if ($viewer['kingdom_id'] > 0) {
+            $tabs[] = ['scope' => 'kingdom', 'label' => "My kingdom's"];
+        }
+        $tabs[] = ['scope' => 'public', 'label' => 'Public'];
+        if (!empty($viewer['is_admin'])) {
+            $tabs[] = ['scope' => 'removed', 'label' => 'Removed'];
+            $tabs[] = ['scope' => 'held', 'label' => 'Held'];
+        }
+        $scope = is_string($_GET['scope'] ?? null) ? $_GET['scope'] : 'mine';
+        // 'all' is the Reports-tab link's scope (every field the caller may see, for one park or kingdom): no tab of its own.
+        $kingdomId = (int) ($_GET['scope_kingdom_id'] ?? 0);
+        if (!in_array($scope, array_column($tabs, 'scope'), true) && $scope !== 'all' && !($scope === 'kingdom' && $kingdomId > 0)) {
+            $scope = 'mine';
+        }
+        $page = self::pageParam($_GET['page'] ?? 1);
+        $per  = (int) $this->BattleGame->limits()['page_size'];
+        $q    = is_string($_GET['q'] ?? null) ? $_GET['q'] : '';
+        $parkId = (int) ($_GET['park_id'] ?? 0);
+        $r = $this->BattleGame->field_list($viewer, ['scope' => $scope, 'q' => $q, 'park_id' => $parkId, 'scope_kingdom_id' => $kingdomId], ($page - 1) * $per, $per);
+        $this->data['Tabs']      = $tabs;
+        $this->data['Scope']     = $scope;
+        $this->data['Query']     = mb_substr($q, 0, (int) $this->BattleGame->limits()['q_chars']);
+        $this->data['ParkId']    = $parkId;
+        $this->data['KingdomId'] = $kingdomId;
+        $this->data['KingdomName'] = $kingdomId > 0 ? (string) ($this->BattleGame->kingdom_name($kingdomId) ?? '') : '';
+        $this->data['ParkName']  = $parkId > 0 ? (string) ($this->BattleGame->park_name($parkId) ?? '') : '';
+        $this->data['Page']      = $page;
+        $this->data['PerPage']   = $per;
+        $this->data['Result']    = (int) $r['Status'] === 0 ? $r : ['Rows' => [], 'Total' => 0];
+        $this->data['CanCreate'] = !$viewer['read_only'];
+    }
+
+    /** BattleGame/field/{id} */
+    public function field($p = null)
+    {
+        $this->showField(self::idParam($p), null);
+    }
+
+    /** BattleGame/f/{slug}: the field page through a share link. */
+    public function f($p = null)
+    {
+        $slug = (string) strtok((string) $p, '/');
+        $row  = preg_match('/^[a-z0-9]{16}$/', $slug) ? $this->BattleGame->field_get_by_slug($slug) : null;
+        $this->showField($row === null ? 0 : (int) $row['field_id'], $row === null ? null : $slug);
+    }
+
+    private function showField(int $id, ?string $slug): void
+    {
+        $this->template = 'BattleGame_field.tpl';
+        $this->data['no_index'] = true;
+        $this->setPageTitle('Battle Game Field');
+        if ($this->disabled()) {
+            return;
+        }
+        $uid = $this->uid();
+        $r   = $this->BattleGame->field_get($id, $uid, $slug);
+        if ((int) $r['Status'] !== 0) {
+            $this->data['Error'] = 'Field not found.';
+            return;
+        }
+        $field = $r['Field'];
+        if ($field['visibility'] === 'public' && $field['status'] === 'active' && empty($field['via_slug'])) {
+            unset($this->data['no_index']);
+        }
+        $this->setPageTitle((string) $field['meta']['name']);
+        if (array_key_exists('share_slug', $field)) {
+            $own = $field['share_slug'];
+            unset($field['share_slug']);
+            $field['share_url'] = is_string($own) && $own !== '' ? $this->BattleGame->field_share_url($own) : null;
+        }
+        $config = [
+            'uir' => UIR, 'csrf' => $this->data['BattleGameCsrf'] ?? '', 'catalog' => $this->BattleGame->catalog(),
+            'mode' => 'view', 'field' => $field, 'signed_in' => $uid > 0,
+            // The slug the visitor already presented, so a clone can send it back. Never a stored slug.
+            'slug' => !empty($field['via_slug']) ? $slug : null,
+            'owners' => $uid > 0 && ($field['can_manage'] || $field['can_clone']) ? $this->BattleGame->field_owners($uid) : [],
+            'persona' => $uid > 0 ? $this->BattleGame->persona($uid) : '',
+        ];
+        $names = $uid > 0 ? $this->BattleGame->home_names($uid) : ['park' => '', 'kingdom' => ''];
+        $viewer = $this->BattleGame->viewer($uid);
+        $config['share'] = ['park_name' => $names['park'], 'kingdom_name' => $names['kingdom'], 'has_park' => $viewer['park_id'] > 0, 'has_kingdom' => $viewer['kingdom_id'] > 0];
+        $this->data['Field']     = $field;
+        $this->data['BglConfig'] = $config;
+    }
+
+    /** BattleGame/fieldedit/{id} or fieldedit/new: the map editor (base mode). */
+    public function fieldedit($p = null)
+    {
+        $this->template = 'BattleGame_map.tpl';
+        $this->data['no_index'] = true;
+        $this->setPageTitle('Field Editor');
+        if ($this->disabled()) {
+            return;
+        }
+        $seg = strtolower((string) strtok((string) $p, '/'));
+        $id  = $seg === 'new' ? 0 : self::idParam($p);
+        if (!$this->require_login('BattleGame/fieldedit/' . ($seg === 'new' ? 'new' : $id))) {
+            return;
+        }
+        $uid    = $this->uid();
+        $viewer = $this->BattleGame->viewer($uid);
+        $config = [
+            'uir' => UIR, 'csrf' => $this->data['BattleGameCsrf'] ?? '', 'catalog' => $this->BattleGame->catalog(),
+            'mode' => 'base', 'field' => null, 'persona' => $this->BattleGame->persona($uid), 'uid' => $uid,
+        ];
+        if ($seg === 'new') {
+            if ($viewer['read_only']) {
+                $this->data['Error'] = "Your account can't make fields right now.";
+                return;
+            }
+            $config['owners'] = $this->BattleGame->field_owners($uid);
+            $this->setPageTitle('New Field');
+        } else {
+            $r = $this->BattleGame->field_get($id, $uid);
+            if ((int) $r['Status'] !== 0) {
+                $this->data['Error'] = 'Field not found.';
+                return;
+            }
+            if (empty($r['Field']['can_manage'])) {
+                $this->data['Error'] = "You can't edit this field.";
+                return;
+            }
+            $field = $r['Field'];
+            unset($field['share_slug']);
+            $config['field'] = $field;
+            $this->setPageTitle('Edit: ' . (string) $field['meta']['name']);
+        }
         $this->data['BglConfig'] = $config;
     }
 

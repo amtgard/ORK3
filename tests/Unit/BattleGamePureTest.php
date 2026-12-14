@@ -262,7 +262,7 @@ final class BattleGamePureTest extends TestCase
 
     public function testCsrfExemptPinned(): void
     {
-        $this->assertSame(['get', 'preview_md', 'search', 'tags', 'activity'], (new ReflectionClass($this->ajax()))->getConstant('CSRF_EXEMPT'));
+        $this->assertSame(['get', 'preview_md', 'search', 'tags', 'activity', 'field_list', 'field_get', 'field_owners'], (new ReflectionClass($this->ajax()))->getConstant('CSRF_EXEMPT'));
     }
 
     public function testDecideCsrf(): void
@@ -274,6 +274,14 @@ final class BattleGamePureTest extends TestCase
         $this->assertNull($this->callPrivate('decideCsrf', ['search', 5, null, $token]));
         $this->assertNull($this->callPrivate('decideCsrf', ['tags', 5, null, $token]));
         $this->assertNull($this->callPrivate('decideCsrf', ['activity', 5, null, $token]));
+        foreach (['field_list', 'field_get', 'field_owners'] as $act) {
+            $this->assertNull($this->callPrivate('decideCsrf', [$act, 5, null, $token]), $act);
+        }
+        // Every field action that changes state needs the token (phase 5).
+        foreach (['field_create', 'field_save', 'field_meta', 'field_rules', 'field_visibility', 'field_share_link', 'field_clone', 'field_transfer', 'field_delete'] as $act) {
+            $this->assertSame(3, $this->callPrivate('decideCsrf', [$act, 5, null, $token])['status'], $act);
+            $this->assertNull($this->callPrivate('decideCsrf', [$act, 5, $token, $token]), $act . ' with the token');
+        }
         // Moderation and sharing change state, so they are not exempt.
         foreach (['unshare', 'release', 'remove', 'restore', 'copy', 'save', 'unsave'] as $act) {
             $this->assertSame(3, $this->callPrivate('decideCsrf', [$act, 5, null, $token])['status'], $act);
@@ -313,7 +321,7 @@ final class BattleGamePureTest extends TestCase
 
     public function testControllerHelpersAreNotRoutable(): void
     {
-        foreach (['jsonOut', 'requireLogin', 'decideCsrf', 'wireFromDomain', 'gameField', 'sessionUid', 'getBody', 'searchBody', 'tagsBody', 'setVisibilityBody', 'shareLinkBody', 'copyBody', 'saveBody', 'unsaveBody', 'slugField', 'unshareBody', 'releaseBody', 'removeBody', 'restoreBody', 'activityBody', 'subjectField', 'textField', 'moderationBody'] as $m) {
+        foreach (['jsonOut', 'requireLogin', 'decideCsrf', 'wireFromDomain', 'gameField', 'sessionUid', 'getBody', 'searchBody', 'tagsBody', 'setVisibilityBody', 'shareLinkBody', 'copyBody', 'saveBody', 'unsaveBody', 'slugField', 'unshareBody', 'releaseBody', 'removeBody', 'restoreBody', 'activityBody', 'subjectField', 'textField', 'moderationBody', 'jsonListOrError', 'docOrError', 'ownerTypeField', 'fieldListBody', 'fieldGetBody', 'fieldCreateBody', 'fieldSaveBody', 'fieldMetaBody', 'fieldRulesBody', 'fieldShareLinkBody'] as $m) {
             $this->assertTrue((new ReflectionMethod($this->ajax(), $m))->isPrivate(), $m);
         }
         $public = array_map(
@@ -321,7 +329,7 @@ final class BattleGamePureTest extends TestCase
             array_filter((new ReflectionClass($this->ajax()))->getMethods(ReflectionMethod::IS_PUBLIC), static fn($m) => $m->getDeclaringClass()->getName() === Controller_BattleGameAjax::class)
         );
         sort($public);
-        $this->assertSame(['__construct', 'activity', 'copy', 'create', 'delete', 'get', 'preview_md', 'release', 'remove', 'restore', 'save', 'search', 'set_visibility', 'share_link', 'tags', 'unsave', 'unshare', 'update'], $public);
+        $this->assertSame(['__construct', 'activity', 'copy', 'create', 'delete', 'field_clone', 'field_create', 'field_delete', 'field_get', 'field_list', 'field_meta', 'field_owners', 'field_rules', 'field_save', 'field_share_link', 'field_transfer', 'field_visibility', 'get', 'preview_md', 'release', 'remove', 'restore', 'save', 'search', 'set_visibility', 'share_link', 'tags', 'unsave', 'unshare', 'update'], $public);
     }
 
     public function testCreditLine(): void
