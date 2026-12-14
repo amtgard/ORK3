@@ -1240,4 +1240,88 @@ class Controller_PlayerAjax extends Controller
         exit;
     }
 
+    /**
+     * Award photos: attach a photo to a recommendation or a granted award.
+     * POST Kind (rec|award), Id, Caption, file Photo. Replies {status, error, photo}.
+     */
+    public function award_photo_upload($p = null)
+    {
+        $this->awardPhotoGate();
+        $this->load_model('Award');
+        $post = [
+            'Kind'    => strtolower(trim((string)($_POST['Kind'] ?? ''))),
+            'Id'      => (int)($_POST['Id'] ?? 0),
+            'Caption' => (string)($_POST['Caption'] ?? ''),
+        ];
+        $file = (isset($_FILES['Photo']) && is_array($_FILES['Photo'])) ? $_FILES['Photo'] : [];
+        $this->awardPhotoReply(
+            $this->Award->award_photo_upload($post, $file, $this->session->token ?? '')
+        );
+    }
+
+    /** Delete one award photo. POST PhotoId. Replies {status, error}. */
+    public function award_photo_delete($p = null)
+    {
+        $this->awardPhotoGate();
+        $this->load_model('Award');
+        $post = ['PhotoId' => (int)($_POST['PhotoId'] ?? 0)];
+        $this->awardPhotoReply(
+            $this->Award->award_photo_delete($post, $this->session->token ?? '')
+        );
+    }
+
+    // JSON header, POST only, logged in (status 5), then CSRF. Exits on failure.
+    private function awardPhotoGate(): void
+    {
+        header('Content-Type: application/json');
+        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+            echo json_encode(['status' => 1, 'error' => 'POST required.']);
+            exit;
+        }
+        if (!isset($this->session->user_id) || (int)$this->session->user_id <= 0) {
+            echo json_encode(['status' => 5, 'error' => 'Not logged in']);
+            exit;
+        }
+        $this->requireAwardPhotoCsrf();
+    }
+
+    // Same contract as SurveyAjax::requireCsrf: X-CSRF-Token against the session token.
+    private function requireAwardPhotoCsrf(): void
+    {
+        $presented = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? null;
+        if (!class_exists('AwardPhoto') || !AwardPhoto::csrfValid($this->session, $presented)) {
+            echo json_encode([
+                'status' => 3,
+                'csrf'   => true,
+                'error'  => 'Your security token expired. Reload the page and try again.',
+            ]);
+            exit;
+        }
+    }
+
+    // Normalise the model shim's result (service-style Status/Error/Photo or
+    // already-lowercase) into {status, error, photo}.
+    private function awardPhotoReply($r): void
+    {
+        if (!is_array($r)) {
+            echo json_encode(['status' => 1, 'error' => 'Award photos are unavailable.']);
+            exit;
+        }
+        $status = $r['status'] ?? ($r['Status'] ?? 1);
+        if (is_array($status)) {
+            $err    = trim((string)($status['Error'] ?? '') . ' ' . (string)($status['Detail'] ?? ''));
+            $status = (int)($status['Status'] ?? 1);
+        } else {
+            $status = (int)$status;
+            $err    = (string)($r['error'] ?? ($r['Error'] ?? ($r['Detail'] ?? '')));
+        }
+        $out = ['status' => $status, 'error' => $status === 0 ? '' : trim($err)];
+        $photo = $r['photo'] ?? ($r['Photo'] ?? ($r['Detail'] ?? null));
+        if ($status === 0 && is_array($photo)) {
+            $out['photo'] = $photo;
+        }
+        echo json_encode($out);
+        exit;
+    }
+
 }

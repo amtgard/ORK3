@@ -1121,6 +1121,20 @@ class Report extends Ork3
             }
             unset($rec);
 
+            // Photos ride in the cached rows (visibility filtering still drops hidden
+            // rows after the cache read). Only the single-player profile view carries
+            // them; kingdom/park lists leave the key off and the UI treats it as [].
+            if (valid_id($request['PlayerId'] ?? 0)
+                && isset(Ork3::$Lib->awardphoto)
+                && method_exists(Ork3::$Lib->awardphoto, 'forRecommendations')) {
+                $photos_by_rec = Ork3::$Lib->awardphoto->forRecommendations($rec_ids);
+                foreach ($response['AwardRecommendations'] as &$rec) {
+                    $rid = (int)$rec['RecommendationsId'];
+                    $rec['Photos'] = isset($photos_by_rec[$rid]) ? array_values($photos_by_rec[$rid]) : array();
+                }
+                unset($rec);
+            }
+
             $response['Status'] = Success();
         } else {
             $response['Status'] = InvalidParameter();
@@ -1609,6 +1623,10 @@ class Report extends Ork3
             // anonymous recommendation is still its author and may edit their own
             // reason. Masking below then removes the id from what the viewer sees.
             $rec['ViewerCanEditReason'] = ($viewer_id === (int)$rec['RecommendedById']);
+            if (isset($rec['Photos'])) {
+                $rec['ViewerCanAddPhoto'] = ($viewer_id === (int)$rec['RecommendedById'])
+                    && count($rec['Photos']) < 4;
+            }
             $rec['ViewerCanSecond'] = (
                 $viewer_id !== (int)$rec['MundaneId']
                 && $viewer_id !== (int)$rec['RecommendedById']

@@ -2572,6 +2572,12 @@ class Player extends Ork3
     // without wiring it in is how the app and the DB drift apart for a whole TTL.
     // Pass kingdom_id/park_id when the caller already knows them (e.g.
     // merge/delete after the row is gone); otherwise we look them up.
+    /** Public entry for other services (AwardPhoto) that change what rec lists show. */
+    public function bustRecommendationCaches(int $mundaneId): void
+    {
+        $this->bust_player_award_recs_cache($mundaneId);
+    }
+
     private function bust_player_award_recs_cache($mundane_id, $kingdom_id = null, $park_id = null)
     {
         if (!valid_id($mundane_id)) {
@@ -4443,6 +4449,11 @@ class Player extends Ork3
 
                 Ork3::$Lib->dangeraudit->audit(__CLASS__ . "::" . __FUNCTION__, $request, 'Player', $awards->mundane_id, $this->get_award($awards));
 
+                // Cascade: photos hang off the award row and would orphan files.
+                $awardsId = (int) $awards->awards_id;
+                if (isset(Ork3::$Lib->awardphoto) && method_exists(Ork3::$Lib->awardphoto, 'deleteFor')) {
+                    Ork3::$Lib->awardphoto->deleteFor('award', $awardsId);
+                }
                 $awards->delete();
             } else {
                 return NoAuthorization();

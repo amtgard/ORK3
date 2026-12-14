@@ -73,11 +73,59 @@ class AwardProvenance extends Ork3
             'RecsShown'       => $recsShown,
             // Why recs are withheld, for the empty state: 'login' (anonymous) or 'private'.
             'RecsWithheld'    => $recsShown ? '' : ($viewer > 0 ? 'private' : 'login'),
-            'Recommendations' => $recsShown ? $this->grantedRecs($award, $viewer) : [],
+            'Recommendations' => $recsShown ? $this->withRecPhotos($this->grantedRecs($award, $viewer)) : [],
             'Court'           => $court,
             'PrintedWithScrollery' => $lastPrinted !== '',
             'LastPrintedAt'   => $lastPrinted,
-        ];
+        ] + $this->awardPhotoPayload($award, $viewer);
+    }
+
+    /**
+     * Photos on the award itself, plus whether $viewer may add / delete them.
+     * Award photos are as public as the profile's award list. Same authority
+     * rule as AwardPhoto (recipient, or park AUTH_CREATE over the recipient's
+     * park; Legend blocks edits); the service re-checks on every write.
+     */
+    private function awardPhotoPayload(array $award, int $viewer): array
+    {
+        $out = ['Photos' => [], 'CanAddPhoto' => false, 'CanDeletePhotos' => false];
+        $svc = Ork3::$Lib->awardphoto ?? null;
+        if ($svc === null || !method_exists($svc, 'forAward')) {
+            return $out;
+        }
+        $out['Photos'] = array_values($svc->forAward($award['AwardsId']));
+        if ($viewer <= 0 || Legend::blocksEdit($viewer, $award['MundaneId'])) {
+            return $out;
+        }
+        $mayManage = $viewer === $award['MundaneId']
+            || Ork3::$Lib->authorization->HasAuthority($viewer, AUTH_PARK, $award['ParkOfRecipient'], AUTH_CREATE);
+        $out['CanAddPhoto']     = $mayManage && count($out['Photos']) < 4;
+        $out['CanDeletePhotos'] = $mayManage || Ork3::$Lib->authorization->HasAuthority($viewer, AUTH_ADMIN, 0, AUTH_EDIT);
+
+        return $out;
+    }
+
+    /**
+     * Attach Photos to each already-shaped (and already visibility-filtered) rec.
+     * shapeRec stays pure; this is a separate pass over its output.
+     */
+    private function withRecPhotos(array $recs): array
+    {
+        $svc = Ork3::$Lib->awardphoto ?? null;
+        if (!$recs || $svc === null || !method_exists($svc, 'forRecommendations')) {
+            return $recs;
+        }
+        $ids = array_map(function ($r) {
+            return (int) $r['RecommendationsId'];
+        }, $recs);
+        $byRec = $svc->forRecommendations($ids);
+        foreach ($recs as &$rec) {
+            $rid = (int) $rec['RecommendationsId'];
+            $rec['Photos'] = isset($byRec[$rid]) ? array_values($byRec[$rid]) : [];
+        }
+        unset($rec);
+
+        return $recs;
     }
 
     /**
