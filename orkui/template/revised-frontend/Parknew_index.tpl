@@ -1844,11 +1844,11 @@
 							data-filter="<?= !empty($rec['AlreadyHas']) ? 'already' : ((array_key_exists('IsLadder', $rec) ? !empty($rec['IsLadder']) : (int)$rec['Rank'] > 0) ? 'below' : 'nonladder') ?>">
 							<td><a href="<?= UIR ?>Player/profile/<?= (int)$rec['MundaneId'] ?>"><?= htmlspecialchars($rec['Persona']) ?></a></td>
 							<td><?= htmlspecialchars(preg_replace('/^Order of(?:\\s+the)?\\s+/i', '', $rec['AwardName'])) ?><?php /* officers only: a monarchy decision about a pending award */ if (!empty($rec['PassedToLocal']) && (!empty($CanAdminPark) || !empty($CallerIsOrkAdmin))): ?> <span class="pk-rec-passlocal" data-tip="The kingdom delegated this to the local park to award."><i class="fas fa-arrow-down"></i> passed to local</span><?php endif; ?><?= ork_monarchy_only_badge((int)($rec['MonarchyOnlyLevel'] ?? 0)) ?></td>
-							<td style="white-space:nowrap" data-order="<?= max(0, (int)$rec['Rank']) ?>" data-ladder="<?= (array_key_exists('IsLadder', $rec) ? !empty($rec['IsLadder']) : (int)$rec['Rank'] > 0) ? '1' : '0' ?>" data-master="<?= !empty($rec['IsMaster']) ? '1' : '0' ?>">
-								<?php if ((int)$rec['Rank'] > 0): ?><span class="ladder-rank" data-lvl="<?= min((int)$rec['Rank'], 10) ?>"><?= (int)$rec['Rank'] ?></span><?php else: ?>&mdash;<?php endif; ?>
+							<td style="white-space:nowrap" data-order="<?= !empty($rec['IsMaster']) ? 11 : max(0, (int)$rec['Rank']) ?>" data-ladder="<?= (array_key_exists('IsLadder', $rec) ? !empty($rec['IsLadder']) : (int)$rec['Rank'] > 0) ? '1' : '0' ?>" data-master="<?= !empty($rec['IsMaster']) ? '1' : '0' ?>">
+								<?php if (!empty($rec['IsMaster'])): ?><span class="ladder-rank ladder-rank-master" title="Master award">M</span><?php elseif ((int)$rec['Rank'] > 0): ?><span class="ladder-rank" data-lvl="<?= min((int)$rec['Rank'], 10) ?>"><?= (int)$rec['Rank'] ?></span><?php else: ?>&mdash;<?php endif; ?>
 								<?php if (!empty($rec['AlreadyHas'])): ?>
 								<span class="pk-rec-has-tip"
-									title="<?= (int)$rec['Rank'] > 0 ? 'Player is currently at rank ' . (int)$rec['CurrentRank'] . ' as of ' . htmlspecialchars($rec['CurrentRankDate'] ?? '') : 'Player already has this award (granted ' . htmlspecialchars($rec['CurrentRankDate'] ?? 'unknown date') . ')' ?>">
+									title="<?= (int)$rec['Rank'] > 0 && empty($rec['IsMaster']) ? 'Player is currently at rank ' . (int)$rec['CurrentRank'] . ' as of ' . htmlspecialchars($rec['CurrentRankDate'] ?? '') : 'Player already has this award (granted ' . htmlspecialchars($rec['CurrentRankDate'] ?? 'unknown date') . ')' ?>">
 									<i class="fas fa-info-circle"></i>
 								</span>
 								<?php endif; ?>

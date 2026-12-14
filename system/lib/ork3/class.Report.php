@@ -638,6 +638,9 @@ class Report extends Ork3
                     // Award::effectiveIsLadder. The row templates used to recompute it
                     // as `Rank > 0`, which is circular for a rank-less ladder rec.
                     'IsLadder'       => !empty($rec['IsLadder']),
+                    // Same source. A Master peerage: rendered as the "M" pill and sorted
+                    // as the "M" stop, never by the rank someone happened to type.
+                    'IsMaster'       => !empty($rec['IsMaster']),
                     'Persona'        => $rec['Persona'] ?? '',
                     'AwardName'      => $rec['AwardName'] ?? '',
                     'ParkId'         => (int)($rec['ParkId'] ?? 0),
@@ -1409,12 +1412,17 @@ class Report extends Ork3
             . ")";
 
         $dir = (strtolower((string)($request['SortDir'] ?? 'desc')) === 'asc') ? 'ASC' : 'DESC';
+        // A Master award is a single award, not a rung, but the rec form accepts a
+        // rank for it and people type anything. Sort every master as the "M" stop
+        // (RANK_FILTER_MASTER) so masters cluster at the top instead of scattering
+        // by whatever number was entered. MAX() keeps it valid under the GROUP BY.
+        $rankSort = "IF(MAX($isMasterExpr), " . self::RANK_FILTER_MASTER . ", COALESCE(recs.rank,0))";
         switch ((string)($request['SortKey'] ?? 'date')) {
-            case 'recip': $order = "m.persona $dir, award_name ASC, COALESCE(recs.rank,0) ASC";
+            case 'recip': $order = "m.persona $dir, award_name ASC, $rankSort ASC";
                 break;
-            case 'award': $order = "award_name $dir, COALESCE(recs.rank,0) $dir, m.persona ASC";
+            case 'award': $order = "award_name $dir, $rankSort $dir, m.persona ASC";
                 break;
-            case 'rank':  $order = "COALESCE(recs.rank,0) $dir, award_name ASC, m.persona ASC";
+            case 'rank':  $order = "$rankSort $dir, award_name ASC, m.persona ASC";
                 break;
             case 'supp':  $order = "support_count $dir, MIN(recs.date_recommended) DESC";
                 break;
