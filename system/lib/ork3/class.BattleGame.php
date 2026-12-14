@@ -342,6 +342,70 @@ class BattleGame
     }
 
     // -----------------------------------------------------------------------
+    // The SQL twin of canView (phase 2, README 5.7)
+    // -----------------------------------------------------------------------
+
+    /**
+     * The visibility rule as one SQL boolean, rule for rule the same as canViewRow(). Empty IN lists are
+     * omitted (an empty list is a syntax error). $ownerSql replaces the owner test (phase 5 passes its own);
+     * $includeInactive adds rule 1's admin branch. Library lists pass false: a deleted or removed row
+     * never appears there, even for its owner.
+     */
+    public function visibleWhere(array $viewer, string $alias = 'g', bool $includeInactive = false, ?string $ownerSql = null): string
+    {
+        if (!preg_match('/^[a-z][a-z0-9_]{0,15}$/', $alias)) {
+            throw new InvalidArgumentException('Bad table alias.');
+        }
+        $a   = $alias;
+        $uid = (int) ($viewer['uid'] ?? 0);
+        $ids = static function ($list): string {
+            $out = [];
+            foreach ((array) $list as $v) {
+                if ((int) $v > 0) {
+                    $out[(int) $v] = (int) $v;
+                }
+            }
+            return implode(',', $out);
+        };
+        $or = [];
+        if ($uid > 0) {
+            $or[] = $ownerSql ?? ($a . '.owner_mundane_id = ' . $uid);
+        }
+        $via = $viewer['via_slug'] ?? null;
+        if (is_string($via) && preg_match('/^[a-z0-9]{16}$/', $via)) {
+            $or[] = $a . '.share_slug = \'' . $this->esc($via) . '\'';
+        }
+        $or[] = $a . '.visibility = \'public\'';
+        if ($uid > 0) {
+            if (($list = $ids($viewer['kingdom_match_ids'] ?? [])) !== '') {
+                $or[] = '(' . $a . '.visibility = \'kingdom\' AND ' . $a . '.scope_kingdom_id IN (' . $list . '))';
+            }
+            $park = (int) ($viewer['park_id'] ?? 0);
+            if ($park > 0) {
+                $or[] = '(' . $a . '.visibility IN (\'park\', \'kingdom\') AND ' . $a . '.scope_park_id > 0 AND ' . $a . '.scope_park_id = ' . $park . ')';
+            }
+            $parks    = $ids($viewer['officer_park_ids'] ?? []);
+            $kingdoms = $ids($viewer['officer_kingdom_ids'] ?? []);
+            $parkOfficer = [];
+            if ($parks !== '') {
+                $parkOfficer[] = $a . '.scope_park_id IN (' . $parks . ')';
+            }
+            if ($kingdoms !== '') {
+                $parkOfficer[] = $a . '.scope_kingdom_id IN (' . $kingdoms . ')';
+                $or[] = '(' . $a . '.visibility = \'kingdom\' AND ' . $a . '.scope_kingdom_id IN (' . $kingdoms . '))';
+            }
+            if ($parkOfficer) {
+                $or[] = '(' . $a . '.visibility = \'park\' AND (' . implode(' OR ', $parkOfficer) . '))';
+            }
+        }
+        $sql = '(' . $a . '.status = \'active\' AND (' . implode(' OR ', $or) . '))';
+        if ($includeInactive && !empty($viewer['is_admin'])) {
+            $sql = '(' . $sql . ' OR ' . $a . '.status <> \'active\')';
+        }
+        return $sql;
+    }
+
+    // -----------------------------------------------------------------------
     // Sharing and searching: pure helpers (phase 2, README 6)
     // -----------------------------------------------------------------------
 
