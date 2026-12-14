@@ -179,7 +179,7 @@ final class AwardPhotoTest extends TestCase
         $this->assertSame('Caption here', $photo['Caption']);
         $this->assertSame(1000, $photo['Width']);
         $this->assertSame(500, $photo['Height']);
-        $this->assertSame($this->id($c['author']), $photo['CreatedBy']);
+        $this->assertArrayNotHasKey('CreatedBy', $photo);
 
         $rows = $this->photoRows('recommendations_id', $rec);
         $this->assertCount(1, $rows);
@@ -575,5 +575,31 @@ final class AwardPhotoTest extends TestCase
         unset($_SESSION['is_authorized_mundane_id']);
         $del = $m->award_photo_delete(['PhotoId' => $ok['Photo']['PhotoId']], $c['author']['token']);
         $this->assertSame(0, $del['Status']);
+    }
+
+    // ---- data-access store ---------------------------------------------------
+
+    public function testStoreRoundTripCountLockAndDelete(): void
+    {
+        $store = Ork3::$Lib->awardphotostore;
+        $uid   = $this->id($this->cast()['author']);
+        $award = 2000000000 + random_int(1, 999999);
+        $a = $store->insert('award', $award, 'jpg', str_repeat('a', 16), 10, 20, "it's \"q\"", $uid);
+        $b = $store->insert('award', $award, 'png', str_repeat('b', 16), 30, 40, '', $uid);
+        $this->assertGreaterThan(0, $a);
+        $this->assertGreaterThan($a, $b);
+        $this->assertSame("it's \"q\"", $store->find($a)['caption']);
+        $this->assertSame([$a, $b], array_map('intval', array_column($store->forAward($award), 'award_photo_id')));
+        $this->assertSame(2, $store->countFor('award', $award));
+        $this->assertSame([$a, $b], $store->idsUploadedBy($uid, [$a, $b, 0]));
+        $this->assertSame([], $store->idsUploadedBy($uid + 1, [$a, $b]));
+        $this->assertSame(0, $store->insert('bogus', $award, 'jpg', str_repeat('a', 16), 1, 1, '', $uid));
+        $this->assertTrue($store->lock('award', $award));
+        $store->unlock('award', $award);
+        $this->assertTrue($store->begin());
+        $this->assertTrue($store->rollback());
+        $this->assertTrue($store->delete($a));
+        $this->assertNull($store->find($a));
+        $this->assertTrue($store->delete($b));
     }
 }

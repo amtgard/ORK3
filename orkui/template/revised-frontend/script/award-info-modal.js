@@ -72,8 +72,11 @@
         });
         return h + '</div>';
     }
+    // The shell's own button look: .rm-btn on the Recommendations Manager (which does
+    // not load revised.css), .pn-btn everywhere else.
+    var addBtnClass = ov.classList.contains('rm-modal-overlay') ? 'rm-btn rm-btn-ghost' : 'pn-btn pn-btn-secondary pn-btn-sm';
     function addBtn(kind, id) {
-        return '<button type="button" class="pn-ai-photo-add" data-kind="' + kind + '" data-id="' + (+id) + '"><i class="fas fa-camera"></i> Add photo</button>';
+        return '<button type="button" class="pn-ai-photo-add ' + addBtnClass + '" data-kind="' + kind + '" data-id="' + (+id) + '"><i class="fas fa-camera"></i> Add photo</button>';
     }
     function renderAwardPhotos(info) {
         var photos = info.Photos || [];

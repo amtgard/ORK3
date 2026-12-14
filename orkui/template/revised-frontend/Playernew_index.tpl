@@ -8531,7 +8531,7 @@ $(function() {
 				if (window.ornAwardPhotos && (recPhotos.length || (rec.ViewerCanAddPhoto && PnConfig.awardPhotoCsrf))) {
 					reasonCell += '<div class="pn-rec-photos">'
 						+ window.ornAwardPhotos.thumbs(recPhotos, 'prec-' + recId, false)
-						+ (rec.ViewerCanAddPhoto && PnConfig.awardPhotoCsrf ? '<button type="button" class="pn-ai-photo-add pn-rec-photo-add" data-rec="' + recId + '"><i class="fas fa-camera"></i> Add photo</button>' : '')
+						+ (rec.ViewerCanAddPhoto && PnConfig.awardPhotoCsrf ? '<button type="button" class="pn-btn pn-btn-secondary pn-btn-sm pn-rec-photo-add" data-rec="' + recId + '"><i class="fas fa-camera"></i> Add photo</button>' : '')
 						+ '</div>';
 				}
 				html += '<tr data-rec-id="' + recId + '">'

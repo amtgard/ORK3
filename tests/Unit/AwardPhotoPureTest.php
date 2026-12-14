@@ -208,4 +208,29 @@ final class AwardPhotoPureTest extends TestCase
         $this->assertSame(4, AwardPhoto::MAX_PER_TARGET);
         $this->assertSame(140, AwardPhoto::CAPTION_MAX);
     }
+
+    public function testStoreAddressesOnlyTheTwoTargetKinds(): void
+    {
+        $this->assertSame('recommendations_id', AwardPhotoStore::column('rec'));
+        $this->assertSame('awards_id', AwardPhotoStore::column('award'));
+        $this->assertNull(AwardPhotoStore::column('mundane_id'));
+        $this->assertTrue(AwardPhotoStore::hasKind('rec'));
+        $this->assertFalse(AwardPhotoStore::hasKind(''));
+    }
+
+    public function testSqlLivesOnlyInTheStore(): void
+    {
+        $service = file_get_contents(ORK3_ROOT . '/system/lib/ork3/class.AwardPhoto.php');
+        $this->assertNotFalse($service);
+        $this->assertDoesNotMatchRegularExpression('/\b(SELECT|INSERT\s+INTO|DELETE\s+FROM|UPDATE\s+\w+\s+SET|GET_LOCK|START\s+TRANSACTION)\b/', $service);
+        $this->assertStringNotContainsString('award_photo ', str_replace("'award_photo_csrf'", '', $service));
+        $this->assertStringNotContainsString('DataSet(', $service);
+
+        // Nothing else in the diff reaches the table directly.
+        foreach (['class.AwardProvenance.php', 'class.Report.php'] as $file) {
+            $src = file_get_contents(ORK3_ROOT . '/system/lib/ork3/' . $file);
+            $this->assertStringNotContainsString(DB_PREFIX . 'award_photo', $src);
+            $this->assertStringNotContainsString("'award_photo", $src);
+        }
+    }
 }

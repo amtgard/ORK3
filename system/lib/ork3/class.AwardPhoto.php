@@ -215,7 +215,7 @@ class AwardPhoto extends Ork3
         if ($viewer <= 0) {
             return $this->denied('You must be logged in to remove a photo.');
         }
-        $row = $this->fetchRow('SELECT * FROM ' . DB_PREFIX . 'award_photo WHERE award_photo_id = ' . (int) $photoId);
+        $row = $this->photos()->find($photoId);
         if ($row === null) {
             return $this->invalid('Photo not found.');
         }
@@ -280,11 +280,8 @@ class AwardPhoto extends Ork3
         if ($viewer <= 0 || $manager || !$ids) {
             return $out;
         }
-        foreach ($this->fetchAll(
-            'SELECT award_photo_id FROM ' . DB_PREFIX . 'award_photo
-              WHERE created_by = ' . $viewer . ' AND award_photo_id IN (' . implode(',', $ids) . ')'
-        ) as $row) {
-            $out[(int) $row['award_photo_id']] = true;
+        foreach ($this->photos()->idsUploadedBy($viewer, $ids) as $id) {
+            $out[$id] = true;
         }
 
         return $out;
@@ -298,13 +295,11 @@ class AwardPhoto extends Ork3
      */
     public function deleteFor(string $kind, int $id): int
     {
-        $col = $this->targetColumn($kind);
-        if ($col === null || $id <= 0) {
+        if (!AwardPhotoStore::hasKind($kind) || $id <= 0) {
             return 0;
         }
-        $rows = $this->fetchAll('SELECT * FROM ' . DB_PREFIX . 'award_photo WHERE ' . $col . ' = ' . $id);
 
-        return $this->removeRows($rows);
+        return $this->removeRows($this->photos()->forTarget($kind, $id));
     }
 
     // -----------------------------------------------------------------------
@@ -317,17 +312,8 @@ class AwardPhoto extends Ork3
      */
     public function forRecommendations(array $recIds): array
     {
-        $ids = array_values(array_unique(array_filter(array_map('intval', $recIds), function ($i) {
-            return $i > 0;
-        })));
-        if (empty($ids)) {
-            return [];
-        }
         $out = [];
-        foreach ($this->fetchAll(
-            'SELECT * FROM ' . DB_PREFIX . 'award_photo WHERE recommendations_id IN (' . implode(',', $ids) . ')
-              ORDER BY award_photo_id'
-        ) as $row) {
+        foreach ($this->photos()->forRecs($recIds) as $row) {
             $out[(int) $row['recommendations_id']][] = self::payload($row);
         }
 
@@ -341,9 +327,7 @@ class AwardPhoto extends Ork3
             return [];
         }
         $out = [];
-        foreach ($this->fetchAll(
-            'SELECT * FROM ' . DB_PREFIX . 'award_photo WHERE awards_id = ' . $awardsId . ' ORDER BY award_photo_id'
-        ) as $row) {
+        foreach ($this->photos()->forAward($awardsId) as $row) {
             $out[] = self::payload($row);
         }
 
@@ -360,8 +344,7 @@ class AwardPhoto extends Ork3
      */
     private function store(int $viewer, string $kind, int $targetId, string $tmpPath, string $caption): array
     {
-        $col = $this->targetColumn($kind);
-        if ($col === null || $targetId <= 0) {
+        if (!AwardPhotoStore::hasKind($kind) || $targetId <= 0) {
             return $this->invalid('Photo not found.');
         }
         // is_uploaded_file is the real guard; the CLI escape hatch exists only so
@@ -410,36 +393,32 @@ class AwardPhoto extends Ork3
         }
 
         // Serialize count+insert per target so concurrent uploads cannot exceed the cap.
-        $lock = 'award_photo:' . $col . ':' . $targetId;
-        if (!$this->acquireLock($lock)) {
+        if (!$this->photos()->lock($kind, $targetId)) {
             imagedestroy($img);
             return $this->invalid('Could not save the photo. Please try again.');
         }
         try {
-            return $this->insertLocked($viewer, $col, $targetId, $caption, $img, $ext, $width, $height);
+            return $this->insertLocked($viewer, $kind, $targetId, $caption, $img, $ext, $width, $height);
         } finally {
-            $this->releaseLock($lock);
+            $this->photos()->unlock($kind, $targetId);
         }
     }
 
     /** Count check + insert + file writes + commit. Caller holds the target lock; consumes $img. */
-    private function insertLocked(int $viewer, string $col, int $targetId, string $caption, $img, string $ext, int $width, int $height): array
+    private function insertLocked(int $viewer, string $kind, int $targetId, string $caption, $img, string $ext, int $width, int $height): array
     {
-        if ($this->countFor($col, $targetId) >= self::MAX_PER_TARGET) {
+        $store = $this->photos();
+        if ($store->countFor($kind, $targetId) >= self::MAX_PER_TARGET) {
             imagedestroy($img);
             return $this->invalid('That already has ' . self::MAX_PER_TARGET . ' photos. Remove one to add another.');
         }
         $token = bin2hex(random_bytes(8));
-        $ok    = $this->exec('START TRANSACTION') && $this->exec(
-            'INSERT INTO ' . DB_PREFIX . 'award_photo
-                (' . $col . ', ext, token, width, height, caption, created_by, created_at)
-             VALUES (' . $targetId . ', \'' . $ext . '\', \'' . $token . '\', ' . (int) $width . ', ' . (int) $height . ',
-                     \'' . $this->esc(self::cleanCaption($caption)) . '\', ' . $viewer . ', \'' . date('Y-m-d H:i:s') . '\')'
-        );
-        $photoId = $ok ? $this->lastInsertId() : 0;
+        $photoId = $store->begin()
+            ? $store->insert($kind, $targetId, $ext, $token, $width, $height, self::cleanCaption($caption), $viewer)
+            : 0;
         if ($photoId <= 0) {
             imagedestroy($img);
-            $this->exec('ROLLBACK');
+            $store->rollback();
             return $this->invalid('Could not save the photo.');
         }
 
@@ -460,14 +439,14 @@ class AwardPhoto extends Ork3
             }
         }
         imagedestroy($img);
-        if (!$written || !$smallOk || !$this->exec('COMMIT')) {
+        if (!$written || !$smallOk || !$store->commit()) {
             @unlink($path);
             @unlink($spath);
-            $this->exec('ROLLBACK');
+            $store->rollback();
             return $this->invalid('Could not write the photo.');
         }
 
-        $saved = $this->fetchRow('SELECT * FROM ' . DB_PREFIX . 'award_photo WHERE award_photo_id = ' . $photoId);
+        $saved = $store->find($photoId);
 
         return $this->ok(['Photo' => self::payload($saved ?? $row + [
             'width' => $width, 'height' => $height, 'caption' => self::cleanCaption($caption), 'created_by' => $viewer,
@@ -578,20 +557,24 @@ class AwardPhoto extends Ork3
         if ($awardsId <= 0) {
             return null;
         }
-        $row = $this->fetchRow(
-            'SELECT aw.awards_id, aw.mundane_id, aw.revoked, IFNULL(m.park_id, 0) AS park_id
-               FROM ' . DB_PREFIX . 'awards aw
-               LEFT JOIN ' . DB_PREFIX . 'mundane m ON m.mundane_id = aw.mundane_id
-              WHERE aw.awards_id = ' . $awardsId . ' LIMIT 1'
-        );
-        if ($row === null || (int) $row['mundane_id'] <= 0 || (!$allowRevoked && (int) $row['revoked'] !== 0)) {
+        $awards = new yapo($this->db, DB_PREFIX . 'awards');
+        $awards->clear();
+        $awards->awards_id = $awardsId;
+        if (!$awards->find()) {
             return null;
         }
+        $mundaneId = (int) $awards->mundane_id;
+        if ($mundaneId <= 0 || (!$allowRevoked && (int) $awards->revoked !== 0)) {
+            return null;
+        }
+        $mundane = new yapo($this->db, DB_PREFIX . 'mundane');
+        $mundane->clear();
+        $mundane->mundane_id = $mundaneId;
 
         return [
-            'AwardsId'  => (int) $row['awards_id'],
-            'MundaneId' => (int) $row['mundane_id'],
-            'ParkId'    => (int) $row['park_id'],
+            'AwardsId'  => (int) $awards->awards_id,
+            'MundaneId' => $mundaneId,
+            'ParkId'    => $mundane->find() ? (int) $mundane->park_id : 0,
         ];
     }
 
@@ -624,32 +607,9 @@ class AwardPhoto extends Ork3
     // Plumbing
     // -----------------------------------------------------------------------
 
-    private function targetColumn(string $kind): ?string
+    private function photos(): AwardPhotoStore
     {
-        if ($kind === 'rec') {
-            return 'recommendations_id';
-        }
-
-        return $kind === 'award' ? 'awards_id' : null;
-    }
-
-    private function acquireLock(string $name): bool
-    {
-        $r = $this->fetchRow('SELECT GET_LOCK(\'' . $this->esc($name) . '\', 5) AS got');
-
-        return $r !== null && (int) $r['got'] === 1;
-    }
-
-    private function releaseLock(string $name): void
-    {
-        $this->fetchRow('SELECT RELEASE_LOCK(\'' . $this->esc($name) . '\') AS rel');
-    }
-
-    private function countFor(string $col, int $id): int
-    {
-        $r = $this->fetchRow('SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'award_photo WHERE ' . $col . ' = ' . $id);
-
-        return $r === null ? 0 : (int) $r['n'];
+        return Ork3::$Lib->awardphotostore;
     }
 
     /**
@@ -663,7 +623,7 @@ class AwardPhoto extends Ork3
         foreach ($rows as $row) {
             @unlink(DIR_AWARD_PHOTO . self::fileName($row));
             @unlink(DIR_AWARD_PHOTO . self::smallFileName($row));
-            if ($this->exec('DELETE FROM ' . DB_PREFIX . 'award_photo WHERE award_photo_id = ' . (int) $row['award_photo_id'])) {
+            if ($this->photos()->delete((int) $row['award_photo_id'])) {
                 $n++;
             }
         }
@@ -688,69 +648,6 @@ class AwardPhoto extends Ork3
         if (!is_dir(DIR_AWARD_PHOTO)) {
             @mkdir(DIR_AWARD_PHOTO, 0775, true);
         }
-    }
-
-    private function fetchAll(string $sql): array
-    {
-        $this->db->Clear();
-        $rs  = $this->db->DataSet($sql);
-        $out = [];
-        if ($rs) {
-            while ($rs->Next()) {
-                $out[] = $rs->CurrentFieldSet();
-            }
-        }
-
-        return $out;
-    }
-
-    private function fetchRow(string $sql): ?array
-    {
-        $this->db->Clear();
-        $rs = $this->db->DataSet($sql);
-        if ($rs && $rs->Next()) {
-            return $rs->CurrentFieldSet();
-        }
-
-        return null;
-    }
-
-    /** One write; false when the statement really failed. Transactions are depth-counted (see Survey::exec). */
-    private function exec(string $sql): bool
-    {
-        $this->db->Clear();
-        if (method_exists($this->db, 'BeginTrans')) {
-            switch ($sql) {
-                case 'START TRANSACTION':
-                    if ($this->db->BeginTrans() && $this->db->InTrans()) {
-                        return true;
-                    }
-                    $this->db->RollbackTrans();
-                    return false;
-                case 'COMMIT':
-                    return (bool) $this->db->CommitTrans();
-                case 'ROLLBACK':
-                    return $this->db->RollbackTrans() || !$this->db->InTrans() || (bool) $this->db->ExecuteChecked('ROLLBACK');
-            }
-        }
-        if (method_exists($this->db, 'ExecuteChecked')) {
-            return (bool) $this->db->ExecuteChecked($sql);
-        }
-        $this->db->Execute($sql);
-
-        return true;
-    }
-
-    private function lastInsertId(): int
-    {
-        $r = $this->fetchRow('SELECT LAST_INSERT_ID() AS new_id');
-
-        return $r === null ? 0 : (int) $r['new_id'];
-    }
-
-    private function esc($v): string
-    {
-        return mysql_real_escape_string((string) $v);
     }
 
     /** @param array<string, mixed> $payload */
