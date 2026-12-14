@@ -160,11 +160,20 @@ $sections = ['flavor' => 'Flavor', 'description' => 'Overview', 'setup' => 'Setu
 <?php if ($core['summary'] !== '') : ?>
 				<p class="bgl-summary"><?= $h($core['summary']) ?></p>
 <?php endif; ?>
+<?php if (!empty($g['credit'])) : ?>
+				<p class="bgl-lineage"><?php if (!empty($g['credit']['game_id'])) : ?><a href="<?= UIR ?>BattleGame/game/<?= (int) $g['credit']['game_id'] ?>"><?= $h($g['credit']['text']) ?></a><?php else : ?><?= $h($g['credit']['text']) ?><?php endif; ?></p>
+<?php endif; ?>
 			</div>
 			<div class="bgl-actions">
 <?php if (!empty($g['can_edit'])) : ?>
 				<a class="bgl-btn bgl-btn-primary" href="<?= UIR ?>BattleGame/edit/<?= (int) $g['id'] ?>"><i class="fas fa-pen" aria-hidden="true"></i> Edit</a>
 				<button type="button" class="bgl-btn bgl-btn-danger" id="bgl-delete"><i class="fas fa-trash" aria-hidden="true"></i> Delete</button>
+<?php endif; ?>
+<?php if (!empty($g['can_save'])) : ?>
+				<button type="button" class="bgl-btn" id="bgl-save" aria-pressed="<?= !empty($g['saved']) ? 'true' : 'false' ?>"><i class="<?= !empty($g['saved']) ? 'fas' : 'far' ?> fa-bookmark" aria-hidden="true"></i> <span class="bgl-save-label"><?= !empty($g['saved']) ? 'Saved' : 'Save' ?></span> <span class="bgl-save-count" id="bgl-save-count"><?= (int) $g['save_count'] > 0 ? (int) $g['save_count'] : '' ?></span></button>
+<?php endif; ?>
+<?php if (!empty($g['can_copy'])) : ?>
+				<button type="button" class="bgl-btn" id="bgl-copy"><i class="fas fa-copy" aria-hidden="true"></i> Copy to my games</button>
 <?php endif; ?>
 				<button type="button" class="bgl-btn" id="bgl-print"><i class="fas fa-print" aria-hidden="true"></i> Print</button>
 			</div>
@@ -234,6 +243,9 @@ $sections = ['flavor' => 'Flavor', 'description' => 'Overview', 'setup' => 'Setu
 		</ul>
 <?php endif; ?>
 
+<?php if (preg_match('#^https?://#i', (string) $core['rules_url'])) : ?>
+		<p class="bgl-rules-link">Rules: <a class="bgl-ext" href="<?= $h($core['rules_url']) ?>" rel="noopener nofollow ugc"><?= $h($core['rules_url']) ?></a></p>
+<?php endif; ?>
 <?php if ($facts) : ?>
 		<dl class="bgl-facts">
 <?php foreach ($facts as $label => $value) : ?>

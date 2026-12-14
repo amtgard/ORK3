@@ -216,6 +216,53 @@ class Controller_BattleGameAjax extends Controller
         return $body;
     }
 
+    /** POST id, slug (optional). Copies a game the caller can see into a private game of their own. Answers id and url (the editor). */
+    public function copy($p = null)
+    {
+        $uid = $this->requireLogin();
+        $this->jsonOut($this->copyBody($uid));
+    }
+
+    private function copyBody(int $uid): array
+    {
+        $body = $this->wireFromDomain($this->BattleGame->copy((int) ($_POST['id'] ?? 0), $uid, $this->slugField()));
+        if (($body['status'] ?? 1) === 0) {
+            $body['url'] = (defined('UIR') ? UIR : 'index.php?Route=') . 'BattleGame/edit/' . (int) $body['id'];
+        }
+        return $body;
+    }
+
+    /** POST id, slug (optional). Bookmarks a game the caller can see. Answers saved and save_count. */
+    public function save($p = null)
+    {
+        $uid = $this->requireLogin();
+        $this->jsonOut($this->saveBody($uid));
+    }
+
+    private function saveBody(int $uid): array
+    {
+        return $this->wireFromDomain($this->BattleGame->save((int) ($_POST['id'] ?? 0), $uid, $this->slugField()));
+    }
+
+    /** POST id. Drops the caller's own bookmark (always allowed). */
+    public function unsave($p = null)
+    {
+        $uid = $this->requireLogin();
+        $this->jsonOut($this->unsaveBody($uid));
+    }
+
+    private function unsaveBody(int $uid): array
+    {
+        return $this->wireFromDomain($this->BattleGame->unsave((int) ($_POST['id'] ?? 0), $uid));
+    }
+
+    /** The optional posted share slug, or null. */
+    private function slugField(): ?string
+    {
+        $raw = $_POST['slug'] ?? null;
+        return is_string($raw) && $raw !== '' ? $raw : null;
+    }
+
     /** POST md: Markdown to HTML for the editor's preview. Signed in; capped at md_chars. */
     public function preview_md($p = null)
     {

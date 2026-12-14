@@ -335,3 +335,90 @@ test.describe('phase 2: sharing and browsing', () => {
     }
   });
 });
+
+// ------------------------------------------------------------------------------------------------
+// Phase 3: copy, save, park and kingdom routes, print. Emily_BH (same kingdom as Dex_FF's park) copies and
+// saves a kingdom-shared game of Dex_FF. Copies made by Emily_BH are deleted through the endpoint.
+// ------------------------------------------------------------------------------------------------
+
+test.describe('phase 3: copy and save', () => {
+  const emilyMade: number[] = [];
+
+  test.afterAll(async () => {
+    // Emily_BH's copies are hers to delete; her page holds a token on any battle game page.
+    if (emilyMade.length && emily) {
+      await emily.page.goto('./index.php?Route=BattleGame/create');
+      for (const id of emilyMade) {
+        await api(emily.page, 'delete', { id: String(id) });
+      }
+    }
+  });
+
+  test('copy lands in the editor as a private game with a "Copied from" line', async () => {
+    const title = `E2E Copy ${STAMP}`;
+    const src = await makeGame(dex.page, completeDoc(title), 'kingdom');
+    const p = emily.page;
+    await p.goto(`./index.php?Route=BattleGame/game/${src.id}`);
+    await p.click('#bgl-copy');
+    await expect(p).toHaveURL(/BattleGame\/edit\/\d+/, { timeout: 20_000 });
+    const id = parseInt(p.url().match(/BattleGame\/edit\/(\d+)/)![1], 10);
+    emilyMade.push(id);
+    await p.goto(`./index.php?Route=BattleGame/game/${id}`);
+    await expect(p.locator('.bgl-lineage')).toContainText(`Copied from “${title}”`);
+    await expect(p.locator('input[name="bgl-visibility"][value="private"]')).toBeChecked();
+  });
+
+  test('saving puts a game in the Saved tab, and it drops out when the owner makes it private', async () => {
+    const title = `E2E Save ${STAMP}`;
+    const src = await makeGame(dex.page, completeDoc(title), 'kingdom');
+    const p = emily.page;
+    await p.goto(`./index.php?Route=BattleGame/game/${src.id}`);
+    await p.click('#bgl-save');
+    await expect(p.locator('#bgl-save')).toHaveAttribute('aria-pressed', 'true');
+    await p.goto('./index.php?Route=BattleGame/index&scope=saved&q=' + encodeURIComponent(title));
+    await expect(p.locator('.bgl-card', { hasText: title })).toBeVisible();
+
+    const v = await api(dex.page, 'set_visibility', { id: String(src.id), visibility: 'private' });
+    expect(v.status).toBe(0);
+    await p.reload();
+    await expect(p.locator('.bgl-card', { hasText: title })).toHaveCount(0);
+  });
+
+  test('the park page Reports tab links to the park\'s battle games', async () => {
+    const p = dex.page;
+    await p.goto('./index.php?Route=BattleGame/index');
+    const profile = await p.locator('.nav-dropdown-menu a', { hasText: 'View Profile' }).first().getAttribute('href');
+    await p.goto(profile!);
+    await p.locator('a[href*="Park/profile/"]').first().click();
+    await p.locator('li[data-pktab="reports"]').click();
+    const link = p.locator('#pk-tab-reports a', { hasText: 'Battle games of this park' });
+    await expect(link).toBeVisible();
+    await link.click();
+    await expect(p).toHaveURL(/BattleGame\/index\/Park\/\d+/);
+    await expect(p.locator('.bgl-title')).toContainText('Battle games of');
+  });
+
+  test('a scope route lists the park\'s games under its own heading', async () => {
+    const title = `E2E Park Route ${STAMP}`;
+    await makeGame(dex.page, completeDoc(title), 'park');
+    const p = dex.page;
+    await p.goto('./index.php?Route=BattleGame/index&q=' + encodeURIComponent(title));
+    const href = await p.locator('.bgl-card', { hasText: title }).locator('a').first().getAttribute('href');
+    expect(href).toContain('BattleGame/game/');
+    await p.goto('./index.php?Route=BattleGame/index/Park/99999999');
+    await expect(p.locator('.bgl-error')).toHaveText('Park not found.');
+    await p.goto('./index.php?Route=BattleGame/index/Bogus/1');
+    await expect(p.locator('.bgl-error')).toHaveText('Page not found.');
+  });
+
+  test('print emulation hides the action bar', async () => {
+    const g = await makeGame(dex.page, completeDoc(`E2E Print ${STAMP}`), 'public');
+    const p = dex.page;
+    await p.goto(`./index.php?Route=BattleGame/game/${g.id}`);
+    await expect(p.locator('.bgl-actions')).toBeVisible();
+    await p.emulateMedia({ media: 'print' });
+    await expect(p.locator('.bgl-actions')).toBeHidden();
+    await expect(p.locator('.bgl-title')).toBeVisible();
+    await p.emulateMedia({ media: 'screen' });
+  });
+});

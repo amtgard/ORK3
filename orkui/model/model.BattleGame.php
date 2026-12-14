@@ -89,6 +89,31 @@ class Model_BattleGame extends Model
         return BattleGame::normalizeFilters($raw);
     }
 
+    public function copy(int $id, int $uid, ?string $slug = null): array
+    {
+        return $this->game()->copy($id, $uid, $slug);
+    }
+
+    public function save(int $id, int $uid, ?string $slug = null): array
+    {
+        return $this->game()->save($id, $uid, $slug);
+    }
+
+    public function unsave(int $id, int $uid): array
+    {
+        return $this->game()->unsave($id, $uid);
+    }
+
+    public function park_name(int $parkId): ?string
+    {
+        return $this->game()->parkName($parkId);
+    }
+
+    public function kingdom_name(int $kingdomId): ?string
+    {
+        return $this->game()->kingdomName($kingdomId);
+    }
+
     public function home_names(int $uid): array
     {
         return $this->game()->homeNames($uid);

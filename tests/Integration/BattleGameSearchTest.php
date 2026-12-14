@@ -332,6 +332,17 @@ final class BattleGameSearchTest extends TestCase
         $this->assertSame(['Flag Rush', 'Ring the Bell'], $this->names($r));
     }
 
+    public function testKingdomScopeRouteIncludesPrincipalities(): void
+    {
+        $this->mk('pgame', 'Principality Game', [], [], ['visibility' => 'kingdom', 'scope_park_id' => 0, 'scope_kingdom_id' => $this->o['P']]);
+        $viewer = $this->bg()->viewer($this->o['aMate']);
+        $r = $this->bg()->search($viewer, ['scope' => 'kingdom', 'scope_kingdom_id' => $this->o['K'], 'per_page' => 100]);
+        $this->assertContains('Principality Game', $this->names($r), 'the kingdom route lists its principalities\' games');
+        $this->assertContains('Kingdom Only', $this->names($r));
+        $r = $this->bg()->search($viewer, ['scope' => 'kingdom', 'scope_kingdom_id' => $this->o['X'], 'per_page' => 100]);
+        $this->assertSame([], $r['Rows'], 'a stranger to that kingdom sees none of its non-public games');
+    }
+
     public function testFitSortTotalIsTheListedCountAndEveryPageHasRows(): void
     {
         // Passes the SQL players filter but is "too few for even teams" at 8: ranked as a stretch and never listed.

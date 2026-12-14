@@ -147,6 +147,47 @@
         });
     }
 
+    // ---------------------------------------------------------------- copy and save (signed-in readers)
+
+    var copyBtn = document.getElementById('bgl-copy');
+    if (copyBtn && game.can_copy) {
+        copyBtn.addEventListener('click', function () {
+            copyBtn.disabled = true;
+            post('copy', game.slug ? { id: game.id, slug: game.slug } : { id: game.id }).then(function (r) {
+                if (r.status === 0 && r.url) { window.location.href = r.url; return; }
+                copyBtn.disabled = false;
+                if (r.csrf && window.orkAlert) {
+                    window.orkAlert({ title: 'Session expired', body: r.error || 'Reload the page and try again.', confirmLabel: 'Reload' }).then(function () { window.location.reload(); });
+                } else if (window.orkAlert) {
+                    window.orkAlert({ title: 'Could not copy', body: r.error || 'Try again.' });
+                }
+            });
+        });
+    }
+
+    var saveBtn2 = document.getElementById('bgl-save');
+    if (saveBtn2 && game.can_save) {
+        var saved = !!game.saved;
+        var paint = function (count) {
+            saveBtn2.setAttribute('aria-pressed', saved ? 'true' : 'false');
+            saveBtn2.querySelector('.bgl-save-label').textContent = saved ? 'Saved' : 'Save';
+            var icon = saveBtn2.querySelector('i');
+            if (icon) icon.className = (saved ? 'fas' : 'far') + ' fa-bookmark';
+            var c = document.getElementById('bgl-save-count');
+            if (c && typeof count === 'number') c.textContent = count > 0 ? String(count) : '';
+        };
+        saveBtn2.addEventListener('click', function () {
+            saveBtn2.disabled = true;
+            var payload = { id: game.id };
+            if (!saved && game.slug) payload.slug = game.slug;
+            post(saved ? 'unsave' : 'save', payload).then(function (r) {
+                saveBtn2.disabled = false;
+                if (r.status === 0) { saved = !!r.saved; paint(r.save_count); return; }
+                if (window.orkAlert) window.orkAlert({ title: 'Could not update your saved games', body: r.error || 'Try again.' });
+            });
+        });
+    }
+
     var printBtn = document.getElementById('bgl-print');
     if (printBtn) printBtn.addEventListener('click', function () { window.print(); });
 

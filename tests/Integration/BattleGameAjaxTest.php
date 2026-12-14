@@ -208,9 +208,35 @@ final class BattleGameAjaxTest extends TestCase
         $this->assertSame(['status' => 0, 'tags' => []], $this->body('tagsBody', ['prefix' => ['x']], 0));
     }
 
+    public function testCopySaveUnsaveBodies(): void
+    {
+        $id = $this->shareableGame();
+        $this->body('setVisibilityBody', ['id' => $id, 'visibility' => 'public'], $this->owner, true);
+
+        $s = $this->body('saveBody', ['id' => $id], $this->other, true);
+        $this->assertSame(['status' => 0, 'saved' => true, 'save_count' => 1], $s);
+        $u = $this->body('unsaveBody', ['id' => $id], $this->other, true);
+        $this->assertSame(['status' => 0, 'saved' => false, 'save_count' => 0], $u);
+        $own = $this->body('saveBody', ['id' => $id], $this->owner, true);
+        $this->assertSame(1, $own['status']);
+
+        $c = $this->body('copyBody', ['id' => $id], $this->other, true);
+        $this->assertSame(0, $c['status'], json_encode($c));
+        $this->trackGame($c['id']);
+        $this->assertSame(['status', 'id', 'url'], array_keys($c));
+        $this->assertStringEndsWith('BattleGame/edit/' . $c['id'], $c['url']);
+
+        // Hidden games and bad slugs look like missing games.
+        $priv = $this->game($this->owner);
+        $this->assertSame('{"status":1,"error":"Battle game not found."}', json_encode($this->body('copyBody', ['id' => $priv], $this->other, true)));
+        $this->assertSame('{"status":1,"error":"Battle game not found."}', json_encode($this->body('saveBody', ['id' => $priv, 'slug' => ['x']], $this->other, true)));
+        $bad = $this->body('copyBody', ['id' => $priv, 'slug' => 'aaaaaaaaaaaaaaaa'], $this->other, true);
+        $this->assertSame(1, $bad['status']);
+    }
+
     public function testModelDelegatesAreExplicit(): void
     {
-        foreach (['enabled', 'viewer', 'get', 'get_row', 'create', 'update', 'delete', 'list_mine', 'render_markdown', 'active_classes', 'catalog', 'can_view', 'can_edit', 'csrf_token', 'csrf_valid', 'set_visibility', 'set_share_link', 'get_by_slug', 'search', 'tag_suggest', 'scope_label', 'share_url'] as $name) {
+        foreach (['enabled', 'viewer', 'get', 'get_row', 'create', 'update', 'delete', 'list_mine', 'render_markdown', 'active_classes', 'catalog', 'can_view', 'can_edit', 'csrf_token', 'csrf_valid', 'set_visibility', 'set_share_link', 'get_by_slug', 'search', 'tag_suggest', 'scope_label', 'share_url', 'copy', 'save', 'unsave', 'park_name', 'kingdom_name'] as $name) {
             $this->assertTrue(method_exists(Model_BattleGame::class, $name), $name);
         }
         $this->assertArrayHasKey('OBJECTIVE_TYPES', $this->model()->catalog());

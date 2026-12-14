@@ -309,7 +309,7 @@ final class BattleGamePureTest extends TestCase
 
     public function testControllerHelpersAreNotRoutable(): void
     {
-        foreach (['jsonOut', 'requireLogin', 'decideCsrf', 'wireFromDomain', 'gameField', 'sessionUid', 'getBody', 'searchBody', 'tagsBody', 'setVisibilityBody', 'shareLinkBody'] as $m) {
+        foreach (['jsonOut', 'requireLogin', 'decideCsrf', 'wireFromDomain', 'gameField', 'sessionUid', 'getBody', 'searchBody', 'tagsBody', 'setVisibilityBody', 'shareLinkBody', 'copyBody', 'saveBody', 'unsaveBody', 'slugField'] as $m) {
             $this->assertTrue((new ReflectionMethod($this->ajax(), $m))->isPrivate(), $m);
         }
         $public = array_map(
@@ -317,7 +317,7 @@ final class BattleGamePureTest extends TestCase
             array_filter((new ReflectionClass($this->ajax()))->getMethods(ReflectionMethod::IS_PUBLIC), static fn($m) => $m->getDeclaringClass()->getName() === Controller_BattleGameAjax::class)
         );
         sort($public);
-        $this->assertSame(['__construct', 'create', 'delete', 'get', 'preview_md', 'search', 'set_visibility', 'share_link', 'tags', 'update'], $public);
+        $this->assertSame(['__construct', 'copy', 'create', 'delete', 'get', 'preview_md', 'save', 'search', 'set_visibility', 'share_link', 'tags', 'unsave', 'update'], $public);
     }
 
     public function testCreditLine(): void

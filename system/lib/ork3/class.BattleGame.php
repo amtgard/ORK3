@@ -869,6 +869,8 @@ class BattleGame
             'can_save'     => $canCopy && !$isOwner,
             'saved'        => $saved,
             'credit'       => $credit,
+            'save_count'   => (int) $row['save_count'],
+            'copy_count'   => (int) $row['copy_count'],
             'can_moderate' => false,
             'hold'         => null,
         ];
@@ -1660,6 +1662,32 @@ class BattleGame
         return ['park' => (string) ($r['park'] ?? ''), 'kingdom' => (string) ($r['kingdom'] ?? '')];
     }
 
+    /** A park's name, or null when it does not exist. */
+    public function parkName(int $parkId): ?string
+    {
+        $r = $this->fetchRow('SELECT name FROM ' . DB_PREFIX . 'park WHERE park_id = ' . (int) $parkId);
+        return $r === null ? null : (string) $r['name'];
+    }
+
+    /** A kingdom's name, or null when it does not exist. */
+    public function kingdomName(int $kingdomId): ?string
+    {
+        $r = $this->fetchRow('SELECT name FROM ' . DB_PREFIX . 'kingdom WHERE kingdom_id = ' . (int) $kingdomId);
+        return $r === null ? null : (string) $r['name'];
+    }
+
+    /** Kingdoms whose parent is $kingdomId (its direct principalities). */
+    public function principalitiesOf(int $kingdomId): array
+    {
+        $out = [];
+        foreach ($this->fetchAll('SELECT kingdom_id FROM ' . DB_PREFIX . 'kingdom WHERE parent_kingdom_id = ' . (int) $kingdomId) as $r) {
+            if ((int) $r['kingdom_id'] > 0) {
+                $out[] = (int) $r['kingdom_id'];
+            }
+        }
+        return $out;
+    }
+
     /** "Only you", "Shared with <park>", "Shared in <kingdom>" or "Everyone" for a raw row. */
     public function scopeLabel(array $row): string
     {
@@ -1931,7 +1959,7 @@ class BattleGame
                 $w[]  = $park > 0 ? 'g.scope_park_id = ' . $park . ' AND g.visibility <> \'private\'' : '0 = 1';
                 break;
             case 'kingdom':
-                $ks = $f['scope_kingdom_id'] ? [$f['scope_kingdom_id']] : array_values(array_filter(array_map('intval', $viewer['kingdom_match_ids'] ?? []), static fn($i) => $i > 0));
+                $ks = $f['scope_kingdom_id'] ? array_merge([$f['scope_kingdom_id']], $this->principalitiesOf((int) $f['scope_kingdom_id'])) : array_values(array_filter(array_map('intval', $viewer['kingdom_match_ids'] ?? []), static fn($i) => $i > 0));
                 $w[] = $ks ? 'g.scope_kingdom_id IN (' . implode(',', $ks) . ') AND g.visibility <> \'private\'' : '0 = 1';
                 break;
             case 'public':

@@ -18,6 +18,7 @@ $h = static fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
 <?php return; endif;
 
 $f   = $Filters;
+$RoutePath = $RoutePath ?? null; // set only on index/Park/{id} and index/Kingdom/{id}
 $cat = $Catalog;
 $lab = static function ($const, $key) use ($cat) {
 	$v = $cat[$const][$key] ?? '';
@@ -26,10 +27,13 @@ $lab = static function ($const, $key) use ($cat) {
 // The base URL of the form (UIR ends in "index.php?Route=").
 $formAction = strpos(UIR, '?') !== false ? substr(UIR, 0, strpos(UIR, '?')) : UIR;
 // A link back to the library with these filters, overriding some. Defaults are left out of the URL.
-$query = static function (array $over = []) use ($f, $Defaults): string {
+$query = static function (array $over = []) use ($f, $Defaults, $RoutePath): string {
 	$vals = $over + $f;
 	$out  = [];
 	foreach ($vals as $k => $v) {
+		if (!empty($RoutePath) && in_array($k, ['scope', 'scope_park_id', 'scope_kingdom_id'], true)) {
+			continue; // fixed by the route
+		}
 		if ($v === null || $v === '' || $v === false || $v === [] || (array_key_exists($k, $Defaults) && $v === $Defaults[$k])) {
 			continue;
 		}
@@ -37,7 +41,8 @@ $query = static function (array $over = []) use ($f, $Defaults): string {
 	}
 	return $out ? '&' . http_build_query($out, '', '&') : '';
 };
-$link = static fn(array $over = []) => UIR . 'BattleGame/index' . $query($over);
+$routePath = (string) ($RoutePath ?? 'BattleGame/index');
+$link = static fn(array $over = []) => UIR . $routePath . $query($over);
 $checked = static fn($on) => $on ? ' checked' : '';
 $selected = static fn($a, $b) => (string) $a === (string) $b ? ' selected' : '';
 
@@ -81,7 +86,7 @@ $visLabel  = ['park' => 'Park', 'kingdom' => 'Kingdom', 'private' => 'Private'];
 $tierLabel = ['great' => 'Great fit', 'fits' => 'Fits', 'stretch' => 'A stretch'];
 ?>
 	<header class="bgl-header">
-		<h1 class="bgl-title">Battle Game Library</h1>
+		<h1 class="bgl-title"><?= $h($Heading ?? 'Battle Game Library') ?></h1>
 <?php if (!empty($SignedIn) && !empty($CanCreate)) : ?>
 		<a class="bgl-btn bgl-btn-primary" href="<?= UIR ?>BattleGame/create"><i class="fas fa-plus" aria-hidden="true"></i> New battle game</a>
 <?php elseif (empty($SignedIn)) : ?>
@@ -89,16 +94,22 @@ $tierLabel = ['great' => 'Great fit', 'fits' => 'Fits', 'stretch' => 'A stretch'
 <?php endif; ?>
 	</header>
 
+<?php if (!empty($Tabs)) : ?>
 	<nav class="bgl-tabs" aria-label="Library sections">
 <?php foreach ($Tabs as $tab) :
 	$on = $f['scope'] === $tab['scope']; ?>
 		<a class="bgl-tab<?= $on ? ' is-active' : '' ?>"<?= $on ? ' aria-current="page"' : '' ?> href="<?= $h($link(['scope' => $tab['scope'], 'page' => 1])) ?>"><?= $h($tab['label']) ?></a>
 <?php endforeach; ?>
 	</nav>
+<?php else : ?>
+	<p class="bgl-hint"><a href="<?= UIR ?>BattleGame/index">Back to the whole library</a></p>
+<?php endif; ?>
 
 	<form class="bgl-filters" id="bgl-filter-form" method="get" action="<?= $h($formAction) ?>">
-		<input type="hidden" name="Route" value="BattleGame/index">
+		<input type="hidden" name="Route" value="<?= $h($routePath) ?>">
+<?php if (empty($RoutePath)) : ?>
 		<input type="hidden" name="scope" value="<?= $h($f['scope']) ?>">
+<?php endif; ?>
 		<div class="bgl-filter-main">
 			<div class="bgl-field bgl-grow">
 				<label for="bgl-q">Search</label>
@@ -114,11 +125,13 @@ $tierLabel = ['great' => 'Great fit', 'fits' => 'Fits', 'stretch' => 'A stretch'
 					<option value="recent"<?= $selected($f['sort'], 'recent') ?>>Recently changed</option>
 					<option value="title"<?= $selected($f['sort'], 'title') ?>>Title</option>
 					<option value="fit"<?= $selected($f['sort'], 'fit') ?>>Best fit for my players</option>
+					<option value="copies"<?= $selected($f['sort'], 'copies') ?>>Most copied</option>
+					<option value="saves"<?= $selected($f['sort'], 'saves') ?>>Most saved</option>
 				</select>
 			</div>
 			<div class="bgl-filter-buttons">
 				<button type="submit" class="bgl-btn bgl-btn-primary">Apply</button>
-				<a class="bgl-btn" href="<?= $h(UIR . 'BattleGame/index' . ($f['scope'] !== 'all' ? '&scope=' . rawurlencode($f['scope']) : '')) ?>">Clear</a>
+				<a class="bgl-btn" href="<?= $h(UIR . $routePath . (empty($RoutePath) && $f['scope'] !== 'all' ? '&scope=' . rawurlencode($f['scope']) : '')) ?>">Clear</a>
 			</div>
 		</div>
 

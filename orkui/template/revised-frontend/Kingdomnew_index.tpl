@@ -927,8 +927,17 @@
 							<li><a href="<?= UIR ?>Unit/unitlist&KingdomId=<?= $kingdom_id ?>">Unit List</a></li>
 						</ul>
 					</div>
-
-
+					<?php if (!defined('BGL_ENABLED') || BGL_ENABLED): ?>
+					<div class="kn-report-group">
+						<h5><i class="fas fa-chess-knight"></i> Battle Games</h5>
+						<ul>
+							<?php if ($IsLoggedIn): ?>
+							<li><a href="<?= UIR ?>BattleGame/index/Kingdom/<?= (int) $kingdom_id ?>">Battle games of this kingdom</a></li>
+							<?php endif; ?>
+							<li><a href="<?= UIR ?>BattleGame/index">Battle Game Library</a></li>
+						</ul>
+					</div>
+					<?php endif; ?>
 
 				</div>
 			</div>

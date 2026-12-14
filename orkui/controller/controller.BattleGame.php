@@ -75,6 +75,30 @@ class Controller_BattleGame extends Controller
         if ($this->disabled()) {
             return;
         }
+        // Scope routes: index/Park/{id} and index/Kingdom/{id} are the library with a fixed scope.
+        $route = null;
+        $raw   = trim((string) $action, '/');
+        if ($raw !== '') {
+            $parts = explode('/', $raw);
+            $kind  = strtolower($parts[0]);
+            $sid   = count($parts) === 2 && ctype_digit($parts[1]) && strlen($parts[1]) < 10 ? (int) $parts[1] : 0;
+            if (($kind !== 'park' && $kind !== 'kingdom') || $sid <= 0) {
+                $this->data['Error']    = 'Page not found.';
+                $this->data['no_index'] = true;
+                return;
+            }
+            if (!$this->require_login('BattleGame/index/' . ($kind === 'park' ? 'Park' : 'Kingdom') . '/' . $sid)) {
+                return;
+            }
+            $name = $kind === 'park' ? $this->BattleGame->park_name($sid) : $this->BattleGame->kingdom_name($sid);
+            if ($name === null) {
+                $this->data['Error']    = ($kind === 'park' ? 'Park' : 'Kingdom') . ' not found.';
+                $this->data['no_index'] = true;
+                return;
+            }
+            $route = ['kind' => $kind, 'id' => $sid, 'name' => $name, 'path' => 'BattleGame/index/' . ($kind === 'park' ? 'Park' : 'Kingdom') . '/' . $sid];
+            $this->setPageTitle('Battle games of ' . $name);
+        }
         $uid    = $this->uid();
         $viewer = $this->BattleGame->viewer($uid);
         $f      = $this->BattleGame->normalize_filters($_GET);
@@ -89,9 +113,20 @@ class Controller_BattleGame extends Controller
         }
         if ($uid > 0) {
             $tabs[] = ['scope' => 'mine', 'label' => 'Mine'];
+            $tabs[] = ['scope' => 'saved', 'label' => 'Saved'];
         }
         if (!in_array($f['scope'], array_column($tabs, 'scope'), true) && $f['scope'] !== 'public') {
             $f['scope'] = 'all';
+        }
+        if ($route !== null) {
+            // A scope route fixes the scope; the page is never for search engines.
+            $f['scope'] = $route['kind'];
+            $f['scope_park_id']    = $route['kind'] === 'park' ? $route['id'] : 0;
+            $f['scope_kingdom_id'] = $route['kind'] === 'kingdom' ? $route['id'] : 0;
+            $tabs = [];
+            $this->data['no_index'] = true;
+            $this->data['Heading']  = 'Battle games of ' . $route['name'];
+            $this->data['RoutePath'] = $route['path'];
         }
         // Only the unfiltered library is for search engines (README 5.8).
         $defaults = $this->BattleGame->normalize_filters([]);
@@ -99,7 +134,7 @@ class Controller_BattleGame extends Controller
         unset($f2['page']);
         $d2 = $defaults;
         unset($d2['page']);
-        if ($f2 !== $d2) {
+        if ($f2 !== $d2 || $route !== null) {
             $this->data['no_index'] = true;
         }
         $this->data['SignedIn']  = $uid > 0;
@@ -204,7 +239,12 @@ class Controller_BattleGame extends Controller
         $config = [
             'uir'  => UIR,
             'csrf' => $this->data['BattleGameCsrf'] ?? '',
-            'game' => ['id' => $game['id'], 'html' => $game['html'], 'can_edit' => $game['can_edit']],
+            'game' => [
+                'id' => $game['id'], 'html' => $game['html'], 'can_edit' => $game['can_edit'],
+                'can_copy' => $game['can_copy'], 'can_save' => $game['can_save'], 'saved' => $game['saved'], 'save_count' => $game['save_count'],
+                // The slug the visitor already presented, so copy and save can send it back. Never a stored slug.
+                'slug' => !empty($game['via_slug']) ? $slug : null,
+            ],
         ];
         if (!empty($game['can_edit'])) {
             $slugOut = $game['share_slug'] ?? null;
