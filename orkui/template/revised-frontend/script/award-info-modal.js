@@ -61,7 +61,7 @@
         var h = '<div class="pn-ai-photos">';
         photos.forEach(function(p) {
             var cap = p.Caption || '';
-            var del = (canDelete || (viewerId > 0 && +p.CreatedBy === viewerId))
+            var del = (viewerId > 0 && p.ViewerCanDelete)
                 ? '<button type="button" class="pn-ai-photo-del" data-photo-id="' + (+p.PhotoId) + '" aria-label="Delete photo" title="Delete photo">&times;</button>' : '';
             h += '<figure class="pn-ai-photo">'
                 + '<a class="pn-ai-photo-thumb" href="' + esc(p.Url) + '" data-full="' + esc(p.Url) + '" data-caption="' + esc(cap) + '" data-group="' + esc(group) + '" target="_blank" rel="noopener">'

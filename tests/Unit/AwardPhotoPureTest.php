@@ -61,14 +61,15 @@ final class AwardPhotoPureTest extends TestCase
         $p = AwardPhoto::payload($row);
 
         $this->assertSame(
-            ['PhotoId', 'Url', 'SmallUrl', 'Width', 'Height', 'Caption', 'CreatedBy'],
+            ['PhotoId', 'Url', 'SmallUrl', 'Width', 'Height', 'Caption'],
             array_keys($p)
         );
         $this->assertSame(42, $p['PhotoId']);
         $this->assertSame(1200, $p['Width']);
         $this->assertSame(800, $p['Height']);
         $this->assertSame('The scroll', $p['Caption']);
-        $this->assertSame(9, $p['CreatedBy']);
+        $this->assertArrayNotHasKey('CreatedBy', $p);
+        $this->assertStringNotContainsString('created_by', strtolower(json_encode($p)));
         $this->assertSame(HTTP_AWARD_PHOTO . '000042-' . self::TOKEN . '.jpg', $p['Url']);
         $this->assertSame(HTTP_AWARD_PHOTO . '000042-' . self::TOKEN . '-s.jpg', $p['SmallUrl']);
     }

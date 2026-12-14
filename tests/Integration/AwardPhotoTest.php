@@ -487,6 +487,47 @@ final class AwardPhotoTest extends TestCase
         $this->assertFalse($asOutsider['ViewerCanAddPhoto']);
     }
 
+    public function testAnonymousRecPhotoNeverExposesTheAuthorIdToAPlainViewer(): void
+    {
+        $c      = $this->cast();
+        $rec    = $this->rec($c, ['mask_giver' => 1]);
+        $author = $this->id($c['author']);
+        $this->svc->addToRecommendation($author, $rec, $this->image(300, 300), 'anon');
+
+        $find = function (array $viewer) use ($c, $rec): ?array {
+            unset($_SESSION['is_authorized_mundane_id']);
+            $r = Ork3::$Lib->report->PlayerAwardRecommendations([
+                'PlayerId'    => $this->id($c['recipient']),
+                'Token'       => $viewer['token'],
+                'RequestedBy' => $this->id($viewer),
+            ]);
+            foreach ($r['AwardRecommendations'] ?? [] as $row) {
+                if ((int) $row['RecommendationsId'] === $rec) {
+                    return $row;
+                }
+            }
+
+            return null;
+        };
+
+        // Warm the shared cache as the author, then read as a plain viewer.
+        $asAuthor = $find($c['author']);
+        $this->assertNotNull($asAuthor);
+        $this->assertTrue($asAuthor['Photos'][0]['ViewerCanDelete']);
+
+        $row = $find($c['outsider']);
+        $this->assertNotNull($row);
+        $this->assertCount(1, $row['Photos']);
+        $this->assertFalse($row['Photos'][0]['ViewerCanDelete']);
+        $this->assertArrayNotHasKey('CreatedBy', $row['Photos'][0]);
+        $this->assertNull($row['RecommendedById']);
+        // The author's id must appear as a value nowhere in the photo payloads.
+        $this->assertNotContains($author, array_map('intval', array_filter(
+            iterator_to_array(new RecursiveIteratorIterator(new RecursiveArrayIterator($row['Photos']))),
+            'is_numeric'
+        )) ?: [0]);
+    }
+
     public function testAwardProvenanceShowsPhotosAndWhoMayManageThem(): void
     {
         $c     = $this->cast();

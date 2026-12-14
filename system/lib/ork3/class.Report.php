@@ -1572,6 +1572,12 @@ class Report extends Ork3
         // to happen — a signed-out visitor is emphatically not an admin.
         if ($viewer_id <= 0) {
             foreach ($response['AwardRecommendations'] as &$anonRec) {
+                if (isset($anonRec['Photos'])) {
+                    foreach ($anonRec['Photos'] as &$anonPhoto) {
+                        $anonPhoto['ViewerCanDelete'] = false;
+                    }
+                    unset($anonPhoto);
+                }
                 $this->maskAnonymousRecommender($anonRec, $viewerIsAdmin);
             }
             unset($anonRec);
@@ -1616,6 +1622,7 @@ class Report extends Ork3
             }
         }
 
+        $parkAuth = array();
         foreach ($response['AwardRecommendations'] as &$rec) {
             $rid    = (int)$rec['RecommendationsId'];
             $ownKey = $rec['MundaneId'] . '|' . $rec['KingdomAwardId'] . '|' . (int)($rec['Rank'] ?? 0);
@@ -1625,7 +1632,23 @@ class Report extends Ork3
             $rec['ViewerCanEditReason'] = ($viewer_id === (int)$rec['RecommendedById']);
             if (isset($rec['Photos'])) {
                 $rec['ViewerCanAddPhoto'] = ($viewer_id === (int)$rec['RecommendedById'])
-                    && count($rec['Photos']) < 4;
+                    && empty($rec['IsDismissed'])
+                    && count($rec['Photos']) < AwardPhoto::MAX_PER_TARGET;
+                // Same rule as AwardPhoto::delete for a rec photo: uploader, admin, or
+                // park authority over the recipient's park; Legend recipients are locked.
+                $parkId = (int)($rec['ParkId'] ?? 0);
+                if (!isset($parkAuth[$parkId])) {
+                    $parkAuth[$parkId] = $parkId > 0
+                        && (bool)Ork3::$Lib->authorization->HasAuthority($viewer_id, AUTH_PARK, $parkId, AUTH_CREATE);
+                }
+                $manager = ($viewerIsAdmin || $parkAuth[$parkId]) && !Legend::blocksEdit($viewer_id, (int)$rec['MundaneId']);
+                $mine = (!$manager && !Legend::blocksEdit($viewer_id, (int)$rec['MundaneId']) && !empty($rec['Photos']) && isset(Ork3::$Lib->awardphoto))
+                    ? Ork3::$Lib->awardphoto->viewerDeletable($viewer_id, array_column($rec['Photos'], 'PhotoId'), false)
+                    : array();
+                foreach ($rec['Photos'] as &$photo) {
+                    $photo['ViewerCanDelete'] = $manager || !empty($mine[(int)$photo['PhotoId']]);
+                }
+                unset($photo);
             }
             $rec['ViewerCanSecond'] = (
                 $viewer_id !== (int)$rec['MundaneId']

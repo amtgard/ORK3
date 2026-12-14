@@ -18,6 +18,13 @@
  *
  * Read paths (forRecommendations, forAward) do NO authorization: callers filter
  * rows by what the viewer may see before they ask.
+ *
+ * The payload deliberately carries NO uploader id (a rec may be anonymous, and
+ * rec lists are cached viewer-agnostically). Callers compute a per-viewer
+ * ViewerCanDelete flag after any cache read via viewerDeletable().
+ *
+ * Note: photo files stay URL-reachable (token-protected file names) after their
+ * recommendation is soft-deleted or hidden; only the rows' visibility changes.
  */
 class AwardPhoto extends Ork3
 {
@@ -56,7 +63,7 @@ class AwardPhoto extends Ork3
      * PURE (no disk access: smallFileName is always written when the master is
      * larger than SMALL_EDGE, and the master URL is a valid thumbnail otherwise).
      *
-     * @return array{PhotoId:int,Url:string,SmallUrl:string,Width:int,Height:int,Caption:string,CreatedBy:int}
+     * @return array{PhotoId:int,Url:string,SmallUrl:string,Width:int,Height:int,Caption:string}
      */
     public static function payload(array $row): array
     {
@@ -72,7 +79,6 @@ class AwardPhoto extends Ork3
             'Width'     => $w,
             'Height'    => $h,
             'Caption'   => (string) ($row['caption'] ?? ''),
-            'CreatedBy' => (int) ($row['created_by'] ?? 0),
         ];
     }
 
@@ -223,6 +229,9 @@ class AwardPhoto extends Ork3
             if ($rec === null || !$vis->canSee($viewer, $rec)) {
                 return $this->invalid('Photo not found.');
             }
+            if (Legend::blocksEdit($viewer, (int) $rec['MundaneId'])) {
+                return $this->denied(Legend::REFUSED);
+            }
             if (!$isUploader && !$this->isAdmin($viewer)
                 && !$this->hasParkAuthority($viewer, (int) $rec['ParkId'])) {
                 return $this->denied('You cannot remove this photo.');
@@ -248,6 +257,37 @@ class AwardPhoto extends Ork3
         }
 
         return $this->ok(['Photo' => self::payload($row)]);
+    }
+
+    /**
+     * Per-viewer delete flag for already-loaded photo payloads: PhotoId => bool.
+     * True for everything when $manager (the caller's admin / park-authority
+     * verdict), else only for photos $viewer uploaded. The uploader id never
+     * leaves this method.
+     *
+     * @param int[] $photoIds
+     * @return array<int, bool>
+     */
+    public function viewerDeletable(int $viewer, array $photoIds, bool $manager): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $photoIds), function ($i) {
+            return $i > 0;
+        })));
+        $out = [];
+        foreach ($ids as $id) {
+            $out[$id] = $viewer > 0 && $manager;
+        }
+        if ($viewer <= 0 || $manager || !$ids) {
+            return $out;
+        }
+        foreach ($this->fetchAll(
+            'SELECT award_photo_id FROM ' . DB_PREFIX . 'award_photo
+              WHERE created_by = ' . $viewer . ' AND award_photo_id IN (' . implode(',', $ids) . ')'
+        ) as $row) {
+            $out[(int) $row['award_photo_id']] = true;
+        }
+
+        return $out;
     }
 
     /**
@@ -348,18 +388,16 @@ class AwardPhoto extends Ork3
             return $this->invalid('That image has too many pixels (max '
                 . (int) (self::MAX_PIXELS / 1000000) . ' megapixels).');
         }
-        if ($this->countFor($col, $targetId) >= self::MAX_PER_TARGET) {
-            return $this->invalid('That already has ' . self::MAX_PER_TARGET . ' photos. Remove one to add another.');
-        }
-
         $img = ($detected === IMAGETYPE_PNG) ? @imagecreatefrompng($tmpPath) : @imagecreatefromjpeg($tmpPath);
         if (!$img) {
             return $this->invalid('That image could not be read.');
         }
+        // Clamp first so the rotate/flip works on at most MAX_EDGE pixels, not the
+        // full decoded master. Orientation never changes the longest edge.
+        $img = $this->clampEdge($img);
         if ($detected === IMAGETYPE_JPEG) {
             $img = $this->applyExifOrientation($img, $tmpPath);
         }
-        $img = $this->clampEdge($img);
         $width  = imagesx($img);
         $height = imagesy($img);
 
@@ -371,6 +409,26 @@ class AwardPhoto extends Ork3
             $img = $this->flattenOnWhite($img);
         }
 
+        // Serialize count+insert per target so concurrent uploads cannot exceed the cap.
+        $lock = 'award_photo:' . $col . ':' . $targetId;
+        if (!$this->acquireLock($lock)) {
+            imagedestroy($img);
+            return $this->invalid('Could not save the photo. Please try again.');
+        }
+        try {
+            return $this->insertLocked($viewer, $col, $targetId, $caption, $img, $ext, $width, $height);
+        } finally {
+            $this->releaseLock($lock);
+        }
+    }
+
+    /** Count check + insert + file writes + commit. Caller holds the target lock; consumes $img. */
+    private function insertLocked(int $viewer, string $col, int $targetId, string $caption, $img, string $ext, int $width, int $height): array
+    {
+        if ($this->countFor($col, $targetId) >= self::MAX_PER_TARGET) {
+            imagedestroy($img);
+            return $this->invalid('That already has ' . self::MAX_PER_TARGET . ' photos. Remove one to add another.');
+        }
         $token = bin2hex(random_bytes(8));
         $ok    = $this->exec('START TRANSACTION') && $this->exec(
             'INSERT INTO ' . DB_PREFIX . 'award_photo
@@ -573,6 +631,18 @@ class AwardPhoto extends Ork3
         }
 
         return $kind === 'award' ? 'awards_id' : null;
+    }
+
+    private function acquireLock(string $name): bool
+    {
+        $r = $this->fetchRow('SELECT GET_LOCK(\'' . $this->esc($name) . '\', 5) AS got');
+
+        return $r !== null && (int) $r['got'] === 1;
+    }
+
+    private function releaseLock(string $name): void
+    {
+        $this->fetchRow('SELECT RELEASE_LOCK(\'' . $this->esc($name) . '\') AS rel');
     }
 
     private function countFor(string $col, int $id): int

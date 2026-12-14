@@ -8577,6 +8577,19 @@ $(function() {
 		});
 	});
 
+	// Recs-tab photo delete (server decides via ViewerCanDelete; the service re-checks).
+	document.addEventListener('click', function(e) {
+		var d = e.target.closest ? e.target.closest('.pn-rec-photos .pn-ai-photo-del') : null;
+		if (!d || !window.ornAwardPhotos) return;
+		e.preventDefault();
+		if (!window.confirm('Delete this photo?')) return;
+		d.disabled = true;
+		window.ornAwardPhotos.remove(d.getAttribute('data-photo-id'), function(err) {
+			if (err) { d.disabled = false; alert(err); return; }
+			window.pnReloadRecs();
+		});
+	});
+
 	// Allow OrkRsCfg.reload (set above) to force a recs reload after seconds actions.
 	window.pnReloadRecs = function() { pnRecsLoaded = false; pnLoadRecs(); };
 	// A rec restored from the closed-recs panel is live again: show it in the list.

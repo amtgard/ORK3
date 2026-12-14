@@ -4449,12 +4449,18 @@ class Player extends Ork3
 
                 Ork3::$Lib->dangeraudit->audit(__CLASS__ . "::" . __FUNCTION__, $request, 'Player', $awards->mundane_id, $this->get_award($awards));
 
-                // Cascade: photos hang off the award row and would orphan files.
+                // Delete the award first; only on success cascade to its photos
+                // (rows + files) so a failed delete never strips photos off a live award.
                 $awardsId = (int) $awards->awards_id;
-                if (isset(Ork3::$Lib->awardphoto) && method_exists(Ork3::$Lib->awardphoto, 'deleteFor')) {
+                $awards->delete();
+                // yapo's delete() reports nothing: confirm the row is really gone.
+                $check = new yapo($this->db, DB_PREFIX . 'awards');
+                $check->clear();
+                $check->awards_id = $awardsId;
+                if (!$check->find()
+                    && isset(Ork3::$Lib->awardphoto) && method_exists(Ork3::$Lib->awardphoto, 'deleteFor')) {
                     Ork3::$Lib->awardphoto->deleteFor('award', $awardsId);
                 }
-                $awards->delete();
             } else {
                 return NoAuthorization();
             }

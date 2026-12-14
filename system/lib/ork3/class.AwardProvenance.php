@@ -73,7 +73,7 @@ class AwardProvenance extends Ork3
             'RecsShown'       => $recsShown,
             // Why recs are withheld, for the empty state: 'login' (anonymous) or 'private'.
             'RecsWithheld'    => $recsShown ? '' : ($viewer > 0 ? 'private' : 'login'),
-            'Recommendations' => $recsShown ? $this->withRecPhotos($this->grantedRecs($award, $viewer)) : [],
+            'Recommendations' => $recsShown ? $this->withRecPhotos($this->grantedRecs($award, $viewer), $award, $viewer) : [],
             'Court'           => $court,
             'PrintedWithScrollery' => $lastPrinted !== '',
             'LastPrintedAt'   => $lastPrinted,
@@ -94,13 +94,26 @@ class AwardProvenance extends Ork3
             return $out;
         }
         $out['Photos'] = array_values($svc->forAward($award['AwardsId']));
+        foreach ($out['Photos'] as &$photo) {
+            $photo['ViewerCanDelete'] = false;
+        }
+        unset($photo);
         if ($viewer <= 0 || Legend::blocksEdit($viewer, $award['MundaneId'])) {
             return $out;
         }
         $mayManage = $viewer === $award['MundaneId']
             || Ork3::$Lib->authorization->HasAuthority($viewer, AUTH_PARK, $award['ParkOfRecipient'], AUTH_CREATE);
-        $out['CanAddPhoto']     = $mayManage && count($out['Photos']) < 4;
-        $out['CanDeletePhotos'] = $mayManage || Ork3::$Lib->authorization->HasAuthority($viewer, AUTH_ADMIN, 0, AUTH_EDIT);
+        $out['CanAddPhoto']     = $mayManage && count($out['Photos']) < AwardPhoto::MAX_PER_TARGET;
+        $isAdmin                = (bool) Ork3::$Lib->authorization->HasAuthority($viewer, AUTH_ADMIN, 0, AUTH_EDIT);
+        $out['CanDeletePhotos'] = $mayManage || $isAdmin;
+        // Per photo, the AwardPhoto::delete rule: uploader, admin, or park authority.
+        $parkAuth = (int) $award['ParkOfRecipient'] > 0
+            && Ork3::$Lib->authorization->HasAuthority($viewer, AUTH_PARK, $award['ParkOfRecipient'], AUTH_CREATE);
+        $can = $svc->viewerDeletable($viewer, array_column($out['Photos'], 'PhotoId'), $isAdmin || $parkAuth);
+        foreach ($out['Photos'] as &$photo) {
+            $photo['ViewerCanDelete'] = !empty($can[(int) $photo['PhotoId']]);
+        }
+        unset($photo);
 
         return $out;
     }
@@ -109,7 +122,7 @@ class AwardProvenance extends Ork3
      * Attach Photos to each already-shaped (and already visibility-filtered) rec.
      * shapeRec stays pure; this is a separate pass over its output.
      */
-    private function withRecPhotos(array $recs): array
+    private function withRecPhotos(array $recs, array $award = [], int $viewer = 0): array
     {
         $svc = Ork3::$Lib->awardphoto ?? null;
         if (!$recs || $svc === null || !method_exists($svc, 'forRecommendations')) {
@@ -119,9 +132,28 @@ class AwardProvenance extends Ork3
             return (int) $r['RecommendationsId'];
         }, $recs);
         $byRec = $svc->forRecommendations($ids);
+        // Per-viewer delete flag (AwardPhoto::delete rule); never an uploader id.
+        $manager = false;
+        if ($viewer > 0 && $award && !Legend::blocksEdit($viewer, $award['MundaneId'])) {
+            $manager = (bool) Ork3::$Lib->authorization->HasAuthority($viewer, AUTH_ADMIN, 0, AUTH_EDIT)
+                || ((int) $award['ParkOfRecipient'] > 0
+                    && Ork3::$Lib->authorization->HasAuthority($viewer, AUTH_PARK, $award['ParkOfRecipient'], AUTH_CREATE));
+        }
+        $locked = $viewer <= 0 || ($award && Legend::blocksEdit($viewer, $award['MundaneId']));
+        $allIds = [];
+        foreach ($byRec as $list) {
+            foreach ($list as $p) {
+                $allIds[] = (int) $p['PhotoId'];
+            }
+        }
+        $can = $locked ? [] : $svc->viewerDeletable($viewer, $allIds, $manager);
         foreach ($recs as &$rec) {
             $rid = (int) $rec['RecommendationsId'];
             $rec['Photos'] = isset($byRec[$rid]) ? array_values($byRec[$rid]) : [];
+            foreach ($rec['Photos'] as &$photo) {
+                $photo['ViewerCanDelete'] = !empty($can[(int) $photo['PhotoId']]);
+            }
+            unset($photo);
         }
         unset($rec);
 
