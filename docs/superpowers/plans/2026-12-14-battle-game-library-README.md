@@ -1083,6 +1083,8 @@ staff.role 20, credit.role 16, mode 20, purpose 24, activity.action 16`.
 | D18 | `kingdom` visibility "or the reverse" | `kingdom_match_ids` (own kingdom, its parent, its direct principalities) used by both PHP and SQL | One list makes the two implementations agree trivially. |
 | D19 | `preview_md` needs login, no CSRF | Same, and capped at `md_chars` | — |
 | D20 | Activity actions `link_on`, `link_off` | Adds `link_regen` | Regenerating is a distinct, auditable event. |
+| D21 | A hold's officer "cannot see" the private game afterwards (phase 4 plan) | An officer who can release a park or kingdom hold may still read the held private game (`mayReadHeld`); an admin's authority alone never makes a private game readable | The release button needs a page to live on; the officer only gets what their scope already gave them. |
+| D22 | Card shape of README 5.6 | Cards gain `saved`; `get()` gains `credit`, `save_count`, `copy_count`, `can_copy`, `can_save`, `can_moderate`, `can_release`, `can_remove`, `can_restore`; unshare and moderation responses carry `game_status` | Phases 3 and 4 needed them; tests pin the key lists. |
 
 ## 9. Definition of done (each phase)
 

@@ -105,3 +105,57 @@ Regression tests came first for every behavioural fix.
 - **N3 skipped:** whether a per-team role such as a captain counts toward a fixed team size is a rules question, not clearly a bug (the captain may be one of the k players). Left for phase 8, which owns the ranking inputs.
 - **N6 not changed:** `BglCore.filtersToQuery` stays exported and tested; the server builds every link on the index page, so it is unused at runtime.
 - **N7 carried forward:** the odd-number penalty applies to `count_basis = total` games too. Phase 8's builder must keep this or change it together with `BattleGameSuggestTest`.
+
+## Phase 3 (copy and save)
+
+Commits: copy with lineage and id remapping; saves and the Saved tab; copy and save UI with park and kingdom links and print.
+
+### Deviations and decisions
+
+- `BattleGame::copy` uses the shared `createLimitRefusal($uid)` (also used by `create`). Child rows are cloned with `INSERT ... SELECT` per `WRITE_ORDER` table, with `team_id` remapped through the team map (unmapped becomes NULL). `fetchAll` cannot tell a failed read from an empty one, so each list is COUNT-checked before and after and the transaction aborts on a mismatch.
+- The source row is re-read `FOR UPDATE` inside the transaction and `canView` is rechecked. The copy is private, owned by the caller, slug NULL, scope 0, counts 0, rev 1, `parent_id` = source, `root_id` = source's root or the source. `recountCopies($root)` recounts the root's `copy_count`, excluding removed rows.
+- **Seam shape for later phases:** `copyLayouts(int $fromId, int $toId, array $maps)` where `$maps = ['team'=>[old=>new], 'objective'=>[...], 'zone'=>[...]]`. `layoutRefsCleared` is still the seam for edits that drop referenced rows. Phase 6 and later must honor both.
+- `get()` gained `credit` (from the pure `creditLine`), `can_copy`, `can_save`, `saved`, `save_count`, `copy_count`. Cards gained `saved` (README 5.6 extended, tests updated). `rules_url` now shows on the read view (an `a.bgl-ext` link, http and https only).
+- `unsave` has no visibility check and reports `SaveCount` 0 when the game is no longer visible to the caller. `save` refuses the caller's own game. Saved scope uses EXISTS on the save table plus the normal visibility rule.
+- Sorts `copies` and `saves` added. Kingdom scope with an explicit id now includes the kingdom's principalities.
+- Scope routes `BattleGame/index/Park/{id}` and `/Kingdom/{id}`: login required, "Park not found." / "Kingdom not found." / "Page not found.", `no_index`, tabs hidden, `Heading` and `RoutePath` in the template data. The Park and Kingdom Reports tabs link to them (README D10).
+- Print CSS hides the site chrome by id and class from `default.theme` (`#newmenu`, banners, `#wn-overlay`, `.ork-site-footer`). Not checked in a real print preview.
+- Copy and save send the share slug back only when the page was opened by slug (`config.game.slug`).
+
+### Runtime-only (not run here)
+
+- Playwright (phase 3 describe block) needs the docker stack. Print preview, copy-button flow and the Reports-tab links were checked by headless render only.
+
+### Known gaps
+
+- Layout copying is a no-op until phase 6 supplies `copyLayouts`.
+
+## Phase 4 (moderation)
+
+Commits: domain methods; Ajax endpoints; UI.
+
+### Rules as built
+
+- `holdLevelFor` and `canRelease` are static and pure (matrix tests). Level: park officer of the game's park for park games, kingdom officer (kingdom or principality) for kingdom games, admin for anything active including private ones. Release by level: admin any; kingdom officer park and kingdom holds of their kingdom; park officer park holds of their park; admin holds admin only.
+- `unshare` sets private, clears the slug, writes the four hold columns, logs `unshare` with the reason. It does not bump `updated_at`. Reason is 1 to 300 characters (`Errors['reason']`). A second unshare answers "This game is already unshared." Release leaves the game private. `remove`/`restore` are admin only; restore needs a removed game; remove of a copy recounts the root.
+- `get()` carries `hold` ({level, reason, at, by_persona, scope_label}) for the owner and anyone who can release, plus `can_moderate`, `can_release`, `can_remove`, `can_restore`.
+- `activity` is allowed for admins, and for owner or moderator of an active game; a `copy` entry's source id is hidden when the caller cannot see the source.
+- Ajax: `unshare/release/remove/restore` need login and CSRF; `activity` is login plus CSRF-exempt (pinned list now `get, preview_md, search, tags, activity`). The `subject` param must be `game` or `field`; `field` answers "Not available." until phase 5. Responses carry `visibility` and `game_status`.
+- Library: admins get a Removed tab (`scope=removed`, admin only, `0 = 1` for others); cards there are marked Removed.
+
+### Decisions to review
+
+- **D21:** a releasing officer can read a held private game (park or kingdom holds only) so the Release button has somewhere to live. An admin's authority never opens a private game for reading outside the removed or hold paths.
+- Admin may unshare or remove any active game, private ones included.
+- The viewer array is cached per `BattleGame` instance; tests that change authorization mid-test use a fresh instance.
+- The unshare and remove dialog is a custom themed dialog (no prompt helper exists), built with `createElement` and `orkDialogTrap`.
+
+### Runtime-only (not run here)
+
+- Playwright (phase 4 describe block) not run. Never sign in as an admin in a browser. Dark theme, 390px width and the focus trap in the reason dialog were not looked at by eye.
+
+## For later phases (5 to 10)
+
+- The phase 5 to 10 plans still carry the README section 11 corrections that were not applied to them; re-read README section 11 before each phase.
+- Honor: the `copyLayouts` map shape, the `layoutRefsCleared` seam, `recountCopies` / `recountSaves`, `holdLevelFor` / `canRelease`, the `subject` param convention, and scope-route `RoutePath`.
+
