@@ -210,6 +210,53 @@ trait BattleGameFixture
         return $this->pdo->query($sql)->fetchColumn();
     }
 
+    // ---- Phase 2 helpers (shared by the share, agreement and search tests) ----
+
+    /**
+     * The org the sharing tests use. Kingdom K with principality P; parks A and A2 in K, B in P; an
+     * unrelated kingdom X with park XP. Players: owner and aMate (A), kMate (A2), pMember (B),
+     * outsider, parkOfficer (officer of A), kingOfficer (officer of K) and admin (all living in XP),
+     * homeless (no park, no kingdom).
+     *
+     * @return array<string, int>
+     */
+    private function shareOrg(): array
+    {
+        $o = [];
+        $o['K']  = $this->kingdom('K');
+        $o['P']  = $this->kingdom('P', $o['K']);
+        $o['X']  = $this->kingdom('X');
+        $o['A']  = $this->park($o['K'], 'A');
+        $o['A2'] = $this->park($o['K'], 'A2');
+        $o['B']  = $this->park($o['P'], 'B');
+        $o['XP'] = $this->park($o['X'], 'XP');
+        $o['owner']    = $this->player('owner', $o['A'], $o['K']);
+        $o['aMate']    = $this->player('amate', $o['A'], $o['K']);
+        $o['kMate']    = $this->player('kmate', $o['A2'], $o['K']);
+        $o['pMember']  = $this->player('pmember', $o['B'], $o['P']);
+        $o['outsider'] = $this->player('outsider', $o['XP'], $o['X']);
+        $o['parkOfficer'] = $this->player('parkoff', $o['XP'], $o['X']);
+        $this->officer($o['parkOfficer'], 'park', $o['A']);
+        $o['kingOfficer'] = $this->player('kingoff', $o['XP'], $o['X']);
+        $this->officer($o['kingOfficer'], 'kingdom', $o['K']);
+        $o['admin'] = $this->player('admin', $o['XP'], $o['X']);
+        $this->officer($o['admin'], 'admin', 0);
+        $o['homeless'] = $this->player('homeless', 0, 0);
+        return $o;
+    }
+
+    /** A game that passes the share check: summary, players_min, team structure, lives, respawn, a mode and an objective. */
+    private function completeGame(int $ownerUid, array $core = [], array $sqlSet = []): int
+    {
+        $id = $this->game($ownerUid, $core + [
+            'summary' => 'BGLTEST objective', 'players_min' => 6, 'team_structure' => 'two_team',
+            'lives_mode' => 'single', 'respawn_trigger' => 'none',
+        ], $sqlSet);
+        $this->bglInsert('battlegame_mode', ['battlegame_id' => $id, 'mode' => 'ditch', 'fit' => 'designed', 'rule_note' => '']);
+        $this->child('objectives', $id, ['type' => 'strike_target']);
+        return $id;
+    }
+
     /** Remember a game a test created through the domain class so teardown removes it. */
     private function trackGame(int $gameId): void
     {

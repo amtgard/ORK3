@@ -779,7 +779,8 @@ class BattleGame
             ],
             'owner'        => ['id' => (int) $row['owner_mundane_id'], 'persona' => $persona[(int) $row['owner_mundane_id']] ?? ''],
             'visibility'   => (string) $row['visibility'],
-            'scope_label'  => '',
+            'scope_label'  => $this->scopeLabel($row),
+            'via_slug'     => $slug !== null && $slug !== '' && $row['share_slug'] !== null && hash_equals((string) $row['share_slug'], $slug),
             'status'       => (string) $row['status'],
             'created_at'   => (string) $row['created_at'],
             'updated_at'   => (string) $row['updated_at'],
@@ -789,6 +790,10 @@ class BattleGame
             'saved'        => false,
             'can_moderate' => false,
         ];
+        if ($canEdit) {
+            // Only the owner learns the slug (the controller turns it into share_url).
+            $game['share_slug'] = $row['share_slug'] === null ? null : (string) $row['share_slug'];
+        }
         return $this->ok(['Game' => $game]);
     }
 
@@ -1183,7 +1188,7 @@ class BattleGame
         if (!$this->exec('START TRANSACTION')) {
             return $this->fail('Could not save the game.');
         }
-        $locked = $this->fetchRow('SELECT rev, status FROM ' . DB_PREFIX . 'battlegame WHERE battlegame_id = ' . (int) $gameId . ' FOR UPDATE');
+        $locked = $this->fetchRow('SELECT rev, status, visibility, share_slug FROM ' . DB_PREFIX . 'battlegame WHERE battlegame_id = ' . (int) $gameId . ' FOR UPDATE');
         if ($locked === null || $locked['status'] !== 'active') {
             return $this->abortWith($this->notFound());
         }
@@ -1197,6 +1202,13 @@ class BattleGame
             return $this->abortWith($this->formErrors($errors));
         }
         $clean = $v['doc'];
+        if ($locked['visibility'] !== 'private' || $locked['share_slug'] !== null) {
+            // A shared game (or one reachable by link) gets the profanity check on every save.
+            $bad = self::profanityErrors($clean);
+            if ($bad) {
+                return $this->abortWith($this->fail(ProfanityFilter::ERROR_MESSAGE) + ['Errors' => $bad]);
+            }
+        }
         [$tmin, $tmax] = BattleGameCatalog::deriveTotals($clean['core'], $clean['teams'], $clean['roles']);
         $anchored = BattleGameCatalog::deriveAnchored($clean['props']);
         $now      = self::nowSql();
@@ -1260,6 +1272,216 @@ class BattleGame
             return $this->abort('Could not delete the game.');
         }
         return $this->ok();
+    }
+
+    // -----------------------------------------------------------------------
+    // Sharing (phase 2): visibility, share link, slug access
+    // -----------------------------------------------------------------------
+
+    private const HOLD_MESSAGE = "An officer has unshared this game. It can't be shared again until they release it.";
+
+    /** 16 random lowercase letters and digits. */
+    private function newSlug(): string
+    {
+        $chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+        $out = '';
+        for ($i = 0; $i < 16; $i++) {
+            $out .= $chars[random_int(0, 35)];
+        }
+        return $out;
+    }
+
+    /** The raw row a share link names, or null. The slug must be 16 lowercase letters and digits. No visibility check. */
+    public function getBySlug(string $slug): ?array
+    {
+        if (!preg_match('/^[a-z0-9]{16}$/', $slug)) {
+            return null;
+        }
+        return $this->fetchRow('SELECT * FROM ' . DB_PREFIX . 'battlegame WHERE share_slug = \'' . $this->esc($slug) . '\'');
+    }
+
+    /** "Only you", "Shared with <park>", "Shared in <kingdom>" or "Everyone" for a raw row. */
+    public function scopeLabel(array $row): string
+    {
+        switch ((string) $row['visibility']) {
+            case 'public':
+                return 'Everyone';
+            case 'park':
+                $r = $this->fetchRow('SELECT name FROM ' . DB_PREFIX . 'park WHERE park_id = ' . (int) $row['scope_park_id']);
+                return 'Shared with ' . ($r !== null && (string) $r['name'] !== '' ? (string) $r['name'] : 'a park');
+            case 'kingdom':
+                $r = $this->fetchRow('SELECT name FROM ' . DB_PREFIX . 'kingdom WHERE kingdom_id = ' . (int) $row['scope_kingdom_id']);
+                return 'Shared in ' . ($r !== null && (string) $r['name'] !== '' ? (string) $r['name'] : 'a kingdom');
+            default:
+                return 'Only you';
+        }
+    }
+
+    /** The game as the share and profanity checks read it: core and every list, typed. */
+    private function documentFor(int $gameId): array
+    {
+        $row = $this->getRow($gameId);
+        return ['core' => $row === null ? [] : $this->typedCore($row)] + $this->loadChildren($gameId);
+    }
+
+    /**
+     * The checks every step above "private" needs: the share list, then profanity.
+     * Returns an envelope to hand back, or null when the game may be shared.
+     */
+    private function shareRefusal(int $gameId): ?array
+    {
+        $doc      = $this->documentFor($gameId);
+        $problems = self::shareProblems($doc);
+        if ($problems) {
+            return $this->fail('Add these before sharing:') + ['Problems' => $problems];
+        }
+        $bad = self::profanityErrors($doc);
+        if ($bad) {
+            return $this->fail(ProfanityFilter::ERROR_MESSAGE) + ['Errors' => $bad];
+        }
+        return null;
+    }
+
+    /**
+     * Resolve the row and check the caller owns it and may edit. Returns [row, viewer, null] or [null, null, envelope].
+     */
+    private function ownedForSharing(int $gameId, int $uid): array
+    {
+        $row    = $this->getRow($gameId);
+        $viewer = $this->viewer($uid);
+        if ($row === null || !self::canView($row, $viewer)) {
+            return [null, null, $this->notFound()];
+        }
+        if (!self::canEdit($row, $viewer)) {
+            return [null, null, $this->denied('Only the owner can change who sees this game.')];
+        }
+        return [$row, $viewer, null];
+    }
+
+    /**
+     * Change who can see a game. Sharing above private needs the README 6 items and passes the profanity
+     * check; the scope (park and kingdom) is snapshotted from the owner's home at that moment.
+     *
+     * @return array Status, Visibility, ScopeLabel | Problems | Errors
+     */
+    public function setVisibility(int $gameId, int $uid, string $visibility): array
+    {
+        if (!self::enabled()) {
+            return $this->fail('Not available.');
+        }
+        [$row, $viewer, $refused] = $this->ownedForSharing($gameId, $uid);
+        if ($refused !== null) {
+            return $refused;
+        }
+        if (!isset(BattleGameCatalog::VISIBILITIES[$visibility])) {
+            return $this->fail('Pick who can see this game.');
+        }
+        $old = (string) $row['visibility'];
+        if ($visibility === $old) {
+            return $this->ok(['Visibility' => $old, 'ScopeLabel' => $this->scopeLabel($row)]);
+        }
+        $raising = $visibility !== 'private';
+        if ($raising && $row['hold_by'] !== null) {
+            return $this->denied(self::HOLD_MESSAGE);
+        }
+        if ($visibility === 'park' && $viewer['park_id'] <= 0) {
+            return $this->fail('You need a home park to share with your park.');
+        }
+        if ($visibility === 'kingdom' && $viewer['kingdom_id'] <= 0) {
+            return $this->fail('You need a home kingdom to share with your kingdom.');
+        }
+        if ($raising && ($refusal = $this->shareRefusal($gameId)) !== null) {
+            return $refusal;
+        }
+        if (!$this->exec('START TRANSACTION')) {
+            return $this->fail('Could not change who can see this game.');
+        }
+        $locked = $this->fetchRow('SELECT status, hold_by FROM ' . DB_PREFIX . 'battlegame WHERE battlegame_id = ' . (int) $gameId . ' FOR UPDATE');
+        if ($locked === null || $locked['status'] !== 'active') {
+            return $this->abortWith($this->notFound());
+        }
+        if ($raising && $locked['hold_by'] !== null) {
+            return $this->abortWith($this->denied(self::HOLD_MESSAGE));
+        }
+        $set = ['visibility = \'' . $this->esc($visibility) . '\''];
+        if ($raising) {
+            $set[] = 'scope_park_id = ' . (int) $viewer['park_id'];
+            $set[] = 'scope_kingdom_id = ' . (int) $viewer['kingdom_id'];
+            $set[] = 'published_at = COALESCE(published_at, ' . self::nowSql() . ')';
+        }
+        // updated_at is left alone: sharing is not a content edit.
+        if (!$this->exec('UPDATE ' . DB_PREFIX . 'battlegame SET ' . implode(', ', $set) . ' WHERE battlegame_id = ' . (int) $gameId)
+            || !$this->logActivity('game', $gameId, $uid, 'visibility', $old . ' -> ' . $visibility)
+            || !$this->exec('COMMIT')) {
+            return $this->abort('Could not change who can see this game.');
+        }
+        return $this->ok(['Visibility' => $visibility, 'ScopeLabel' => $this->scopeLabel($this->getRow($gameId) ?? $row)]);
+    }
+
+    /**
+     * Switch the share link on, off, or make a new one. $mode is on | off | regenerate.
+     *
+     * @return array Status, Slug (null when off)
+     */
+    public function setShareLink(int $gameId, int $uid, string $mode): array
+    {
+        if (!self::enabled()) {
+            return $this->fail('Not available.');
+        }
+        [$row, , $refused] = $this->ownedForSharing($gameId, $uid);
+        if ($refused !== null) {
+            return $refused;
+        }
+        if (!in_array($mode, ['on', 'off', 'regenerate'], true)) {
+            return $this->fail('Pick on, off or a new link.');
+        }
+        $current = $row['share_slug'] === null ? null : (string) $row['share_slug'];
+        if ($mode === 'off' && $current === null) {
+            return $this->ok(['Slug' => null]);
+        }
+        if ($mode === 'on' && $current !== null) {
+            if ($row['hold_by'] !== null) {
+                return $this->denied(self::HOLD_MESSAGE);
+            }
+            return $this->ok(['Slug' => $current]);
+        }
+        if ($mode !== 'off') {
+            if ($row['hold_by'] !== null) {
+                return $this->denied(self::HOLD_MESSAGE);
+            }
+            if (($refusal = $this->shareRefusal($gameId)) !== null) {
+                return $refusal;
+            }
+        }
+        if (!$this->exec('START TRANSACTION')) {
+            return $this->fail('Could not change the share link.');
+        }
+        $locked = $this->fetchRow('SELECT status, hold_by FROM ' . DB_PREFIX . 'battlegame WHERE battlegame_id = ' . (int) $gameId . ' FOR UPDATE');
+        if ($locked === null || $locked['status'] !== 'active') {
+            return $this->abortWith($this->notFound());
+        }
+        if ($mode !== 'off' && $locked['hold_by'] !== null) {
+            return $this->abortWith($this->denied(self::HOLD_MESSAGE));
+        }
+        $slug = null;
+        if ($mode !== 'off') {
+            for ($i = 0; $i < 5 && $slug === null; $i++) {
+                $try = $this->newSlug();
+                if ($this->fetchRow('SELECT 1 AS x FROM ' . DB_PREFIX . 'battlegame WHERE share_slug = \'' . $try . '\'') === null) {
+                    $slug = $try;
+                }
+            }
+            if ($slug === null) {
+                return $this->abort('Could not make a link. Try again.');
+            }
+        }
+        $action = $mode === 'off' ? 'link_off' : ($mode === 'on' ? 'link_on' : 'link_regen');
+        if (!$this->exec('UPDATE ' . DB_PREFIX . 'battlegame SET share_slug = ' . ($slug === null ? 'NULL' : '\'' . $slug . '\'') . ' WHERE battlegame_id = ' . (int) $gameId)
+            || !$this->logActivity('game', $gameId, $uid, $action, null)
+            || !$this->exec('COMMIT')) {
+            return $this->abort('Could not change the share link.');
+        }
+        return $this->ok(['Slug' => $slug]);
     }
 
     // -----------------------------------------------------------------------
