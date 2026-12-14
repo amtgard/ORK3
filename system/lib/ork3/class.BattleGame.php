@@ -1364,6 +1364,18 @@ class BattleGame
         return $this->fetchRow('SELECT * FROM ' . DB_PREFIX . 'battlegame WHERE share_slug = \'' . $this->esc($slug) . '\'');
     }
 
+    /** The names of a player's home park and kingdom ('' when none), for the share panel's labels. */
+    public function homeNames(int $uid): array
+    {
+        $r = $this->fetchRow(
+            'SELECT p.name AS park, k.name AS kingdom FROM ' . DB_PREFIX . 'mundane m
+             LEFT JOIN ' . DB_PREFIX . 'park p ON p.park_id = m.park_id
+             LEFT JOIN ' . DB_PREFIX . 'kingdom k ON k.kingdom_id = m.kingdom_id
+             WHERE m.mundane_id = ' . (int) $uid
+        );
+        return ['park' => (string) ($r['park'] ?? ''), 'kingdom' => (string) ($r['kingdom'] ?? '')];
+    }
+
     /** "Only you", "Shared with <park>", "Shared in <kingdom>" or "Everyone" for a raw row. */
     public function scopeLabel(array $row): string
     {

@@ -417,6 +417,79 @@
         return out;
     }
 
+    // ------------------------------------------------------------ library filters
+
+    /** The eight "My constraints" switches (README: BattleGame::normalizeFilters), in form order. */
+    var CONSTRAINT_SWITCHES = ['no_archery', 'nothing_thrown', 'no_siege', 'no_casters', 'wants_archery', 'nothing_staked', 'youth', 'newcomer'];
+    var STORE_KEY = 'bgl-constraints';
+
+    function isOn(v) { return v === true || v === 1 || v === '1' || v === 'on' || v === 'true'; }
+
+    /** A query string from filter values: keys sorted, empties dropped, lists comma-joined, true as 1. */
+    function filtersToQuery(obj) {
+        if (!obj || typeof obj !== 'object') return '';
+        var parts = [];
+        Object.keys(obj).sort().forEach(function (k) {
+            var v = obj[k];
+            if (v === null || v === undefined || v === false || v === '') return;
+            if (Array.isArray(v)) {
+                if (!v.length) return;
+                v = v.join(',');
+            } else if (v === true) {
+                v = '1';
+            }
+            parts.push(encodeURIComponent(k) + '=' + encodeURIComponent(String(v)));
+        });
+        return parts.join('&');
+    }
+
+    /** The constraint switches that are on in a query string ('?a=1&b=on'), as {name: true}. */
+    function constraintsFromQuery(search) {
+        var out = {};
+        if (typeof search !== 'string') return out;
+        search.replace(/^\?/, '').split('&').forEach(function (pair) {
+            if (!pair) return;
+            var i = pair.indexOf('=');
+            var k = decodeURIComponent((i < 0 ? pair : pair.slice(0, i)).replace(/\+/g, ' '));
+            var v = i < 0 ? '' : decodeURIComponent(pair.slice(i + 1).replace(/\+/g, ' '));
+            if (CONSTRAINT_SWITCHES.indexOf(k) >= 0 && isOn(v)) out[k] = true;
+        });
+        return out;
+    }
+
+    /** The remembered switch names (known names only, in form order). Never throws. */
+    function storedConstraints(storage) {
+        try {
+            var raw = storage && storage.getItem(STORE_KEY);
+            if (!raw) return [];
+            var list = JSON.parse(raw);
+            if (!Array.isArray(list)) return [];
+            return CONSTRAINT_SWITCHES.filter(function (n) { return list.indexOf(n) >= 0; });
+        } catch (e) { return []; }
+    }
+
+    function storeConstraints(storage, list) {
+        try {
+            if (!storage) return;
+            var clean = CONSTRAINT_SWITCHES.filter(function (n) { return (list || []).indexOf(n) >= 0; });
+            if (clean.length) storage.setItem(STORE_KEY, JSON.stringify(clean));
+            else storage.removeItem(STORE_KEY);
+        } catch (e) { /* storage may be blocked */ }
+    }
+
+    // The form section that holds a server error path ('core.summary', 'objectives.0.label'), or null.
+    function sectionOfField(path) {
+        if (typeof path !== 'string' || !path) return null;
+        var parts = path.split('.');
+        var secs = FORM_SECTIONS, i;
+        if (parts[0] === 'core') {
+            for (i = 0; i < secs.length; i++) if (secs[i].fields.indexOf(parts[1]) >= 0) return secs[i].id;
+            return null;
+        }
+        for (i = 0; i < secs.length; i++) if (secs[i].lists.indexOf(parts[0]) >= 0) return secs[i].id;
+        return null;
+    }
+
     return {
         UNSET: UNSET,
         undoableFields: undoableFields,
@@ -433,6 +506,12 @@
         newKey: newKey,
         specOf: specOf,
         intOrNull: intOrNull,
-        FORM_SECTIONS: FORM_SECTIONS
+        FORM_SECTIONS: FORM_SECTIONS,
+        CONSTRAINT_SWITCHES: CONSTRAINT_SWITCHES,
+        filtersToQuery: filtersToQuery,
+        constraintsFromQuery: constraintsFromQuery,
+        storedConstraints: storedConstraints,
+        storeConstraints: storeConstraints,
+        sectionOfField: sectionOfField
     };
 });

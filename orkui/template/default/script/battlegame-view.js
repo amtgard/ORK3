@@ -21,6 +21,129 @@
         el.innerHTML = clean(variants[el.getAttribute('data-md-variant')]);
     });
 
+    // ---------------------------------------------------------------- share panel (owner only)
+
+    var share = cfg.share;
+    var C = window.BglCore;
+    var panel = document.getElementById('bgl-share');
+    if (panel && share && game.can_edit) initShare();
+
+    function post(action, data) {
+        var fd = new FormData();
+        Object.keys(data).forEach(function (k) { fd.append(k, data[k]); });
+        return fetch(cfg.uir + 'BattleGameAjax/' + action, {
+            method: 'POST', body: fd, credentials: 'same-origin', headers: { 'X-CSRF-Token': cfg.csrf || '' }
+        }).then(function (r) { return r.json(); }).catch(function () { return { status: 1, error: 'Network problem. Try again.' }; });
+    }
+
+    function initShare() {
+        var statusEl = document.getElementById('bgl-share-status');
+        var problemsEl = document.getElementById('bgl-share-problems');
+        var saveBtn = document.getElementById('bgl-share-save');
+        var linkOn = document.getElementById('bgl-link-on');
+        var linkBox = document.getElementById('bgl-link-box');
+        var linkUrl = document.getElementById('bgl-link-url');
+
+        function setStatus(msg, isErr) {
+            statusEl.textContent = msg || '';
+            statusEl.classList.toggle('bgl-status-err', !!isErr);
+        }
+
+        function editLink(field) {
+            var sec = C && C.sectionOfField ? C.sectionOfField(field) : null;
+            return cfg.uir + 'BattleGame/edit/' + game.id + (sec ? '#bgl-sec-' + sec : '');
+        }
+
+        function showProblems(r) {
+            problemsEl.textContent = '';
+            var items = [];
+            (r.problems || []).forEach(function (p) { items.push({ field: p.field, message: p.message }); });
+            Object.keys(r.errors || {}).forEach(function (k) { items.push({ field: k, message: r.errors[k] }); });
+            items.forEach(function (it) {
+                var li = document.createElement('li');
+                var a = document.createElement('a');
+                a.href = editLink(it.field);
+                a.textContent = it.message;
+                li.appendChild(a);
+                problemsEl.appendChild(li);
+            });
+            problemsEl.hidden = !items.length;
+        }
+
+        // Anything the server refuses with a list shows the list; a lost token reloads; the rest is a message.
+        function refused(r) {
+            if (r.csrf && window.orkAlert) {
+                window.orkAlert({ title: 'Session expired', body: r.error || 'Reload the page and try again.', confirmLabel: 'Reload' }).then(function () { window.location.reload(); });
+                return;
+            }
+            showProblems(r);
+            setStatus(r.error || 'Could not save.', true);
+        }
+
+        function selected() {
+            var r = panel.querySelector('input[name="bgl-visibility"]:checked');
+            return r ? r.value : null;
+        }
+
+        saveBtn.addEventListener('click', function () {
+            var vis = selected();
+            if (!vis) return;
+            saveBtn.disabled = true;
+            setStatus('Saving...');
+            post('set_visibility', { id: game.id, visibility: vis }).then(function (r) {
+                saveBtn.disabled = false;
+                if (r.status === 0) {
+                    showProblems({});
+                    setStatus(r.scope_label || 'Saved');
+                    return;
+                }
+                refused(r);
+            });
+        });
+
+        function showLink(url) {
+            linkUrl.value = url || '';
+            linkBox.hidden = !url;
+            linkOn.checked = !!url;
+        }
+
+        linkOn.addEventListener('change', function () {
+            var turningOn = linkOn.checked;
+            var go = function () {
+                linkOn.disabled = true;
+                post('share_link', { id: game.id, mode: turningOn ? 'on' : 'off' }).then(function (r) {
+                    linkOn.disabled = false;
+                    if (r.status === 0) { showProblems({}); showLink(r.share_url); setStatus(turningOn ? 'Link is on.' : 'Link is off.'); return; }
+                    showLink(share.share_url_now || (turningOn ? '' : linkUrl.value));
+                    linkOn.checked = !turningOn;
+                    refused(r);
+                });
+            };
+            if (turningOn || !window.orkConfirm) { go(); return; }
+            window.orkConfirm({ title: 'Turn the link off?', body: 'The current link will stop working.', confirmLabel: 'Turn off' }).then(function (ok) {
+                if (ok) go(); else linkOn.checked = true;
+            });
+        });
+
+        document.getElementById('bgl-link-copy').addEventListener('click', function () {
+            var done = function () { setStatus('Link copied.'); };
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(linkUrl.value).then(done, function () { linkUrl.select(); document.execCommand('copy'); done(); });
+            } else { linkUrl.select(); document.execCommand('copy'); done(); }
+        });
+
+        document.getElementById('bgl-link-regen').addEventListener('click', function () {
+            if (!window.orkConfirm) return;
+            window.orkConfirm({ title: 'Make a new link?', body: 'The old link will stop working.', confirmLabel: 'Make new link' }).then(function (ok) {
+                if (!ok) return;
+                post('share_link', { id: game.id, mode: 'regenerate' }).then(function (r) {
+                    if (r.status === 0) { showLink(r.share_url); setStatus('New link made.'); return; }
+                    refused(r);
+                });
+            });
+        });
+    }
+
     var printBtn = document.getElementById('bgl-print');
     if (printBtn) printBtn.addEventListener('click', function () { window.print(); });
 

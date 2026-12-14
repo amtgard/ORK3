@@ -170,6 +170,51 @@ $sections = ['flavor' => 'Flavor', 'description' => 'Overview', 'setup' => 'Setu
 			</div>
 		</header>
 
+<?php if (!empty($g['can_edit']) && !empty($BglConfig['share'])) :
+	$sh = $BglConfig['share'];
+	$held = !empty($sh['hold']);
+	$visOptions = [
+		'private' => ['Only me', true],
+		'park'    => ['My park' . ($sh['park_name'] !== '' ? ' (' . $sh['park_name'] . ')' : ''), !empty($sh['has_park'])],
+		'kingdom' => ['My kingdom' . ($sh['kingdom_name'] !== '' ? ' (' . $sh['kingdom_name'] . ')' : ''), !empty($sh['has_kingdom'])],
+		'public'  => ['Everyone', true],
+	]; ?>
+		<section class="bgl-share" id="bgl-share" aria-labelledby="bgl-share-h">
+			<h2 id="bgl-share-h">Who can see this game</h2>
+<?php 	if ($held) : ?>
+			<p class="bgl-hold" role="note">An officer has unshared this game. It can't be shared again until they release it.<?= is_array($sh['hold']) && !empty($sh['hold']['reason']) ? ' Reason: ' . $h($sh['hold']['reason']) : '' ?></p>
+<?php 	endif; ?>
+			<fieldset class="bgl-fieldset"<?= $held ? ' disabled' : '' ?>>
+				<legend class="bgl-sr">Visibility</legend>
+				<div class="bgl-radios">
+<?php 	foreach ($visOptions as $key => [$label, $enabled]) : ?>
+					<label class="bgl-radio"><input type="radio" name="bgl-visibility" value="<?= $h($key) ?>"<?= $g['visibility'] === $key ? ' checked' : '' ?><?= $enabled ? '' : ' disabled' ?>> <?= $h($label) ?></label>
+<?php 	endforeach; ?>
+				</div>
+<?php 	if (empty($sh['has_park']) || empty($sh['has_kingdom'])) : ?>
+				<p class="bgl-hint">Set your home park in your profile to share with your park or kingdom.</p>
+<?php 	endif; ?>
+				<div class="bgl-share-row">
+					<button type="button" class="bgl-btn bgl-btn-primary" id="bgl-share-save">Save</button>
+					<span class="bgl-status" id="bgl-share-status" role="status" aria-live="polite"><?= $h($g['scope_label']) ?></span>
+				</div>
+				<ul class="bgl-problems" id="bgl-share-problems" hidden></ul>
+				<div class="bgl-link-share">
+					<label class="bgl-check"><input type="checkbox" id="bgl-link-on"<?= !empty($sh['share_url']) ? ' checked' : '' ?>> Share by link</label>
+					<div class="bgl-link-box" id="bgl-link-box"<?= empty($sh['share_url']) ? ' hidden' : '' ?>>
+						<input type="text" id="bgl-link-url" readonly value="<?= $h((string) $sh['share_url']) ?>" aria-label="Share link">
+						<button type="button" class="bgl-btn" id="bgl-link-copy">Copy</button>
+						<button type="button" class="bgl-btn" id="bgl-link-regen">Make a new link</button>
+					</div>
+					<p class="bgl-hint">Anyone with the link can read this game, even if they are signed out.</p>
+				</div>
+			</fieldset>
+		</section>
+<?php endif; ?>
+<?php if (!empty($g['via_slug']) && empty($g['can_edit'])) : ?>
+		<p class="bgl-linknote" role="note">You're viewing this by a shared link.</p>
+<?php endif; ?>
+
 <?php if ($g['summary_line'] !== '') : ?>
 		<p class="bgl-line"><?= $h($g['summary_line']) ?></p>
 <?php endif; ?>
@@ -339,4 +384,5 @@ $sections = ['flavor' => 'Flavor', 'description' => 'Overview', 'setup' => 'Setu
 <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"
 	integrity="sha512-jB0TkTBeQC9ZSkBqDhdmfTv1qdfbWpGE72yJ/01Srq6hEzZIz2xkz1e57p9ai7IeHMwEG7HpzG6NdptChif5Pg=="
 	crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="<?= HTTP_TEMPLATE ?>default/script/battlegame-core.js?v=<?= filemtime(__DIR__ . '/script/battlegame-core.js') ?>"></script>
 <script src="<?= HTTP_TEMPLATE ?>default/script/battlegame-view.js?v=<?= filemtime(__DIR__ . '/script/battlegame-view.js') ?>"></script>

@@ -433,6 +433,21 @@
             } })]));
         });
         var input = mk('input', { type: 'text', maxlength: (cat.LIMITS.tag_chars || 30), 'aria-label': 'Add a tag', placeholder: 'Add a tag, press Enter' });
+        var dl = mk('datalist', { id: 'bgl-tag-suggest' });
+        input.setAttribute('list', 'bgl-tag-suggest');
+        var tagTimer = null;
+        input.addEventListener('input', function () {
+            clearTimeout(tagTimer);
+            tagTimer = setTimeout(function () {
+                var prefix = input.value.trim();
+                if (prefix.length < 2) { dl.textContent = ''; return; }
+                post('tags', { prefix: prefix }).then(function (j) {
+                    dl.textContent = '';
+                    if (!j || j.status !== 0 || !j.tags) return;
+                    j.tags.forEach(function (t) { dl.appendChild(mk('option', { value: t.tag, label: t.tag + ' (' + t.count + ')' })); });
+                });
+            }, 250);
+        });
         function add() {
             var v = input.value.replace(/,/g, ' ').trim().toLowerCase();
             if (!v) return;
@@ -442,7 +457,7 @@
         }
         input.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); add(); } });
         box.appendChild(chips);
-        box.appendChild(mk('div', { class: 'bgl-field' }, [input, mk('div', { class: 'bgl-hint', text: 'Up to ' + max + ' tags.' }), mk('div', { class: 'bgl-err', role: 'alert', hidden: true })]));
+        box.appendChild(mk('div', { class: 'bgl-field' }, [input, dl, mk('div', { class: 'bgl-hint', text: 'Up to ' + max + ' tags.' }), mk('div', { class: 'bgl-err', role: 'alert', hidden: true })]));
         pathCtl['tags'] = box;
     }
 

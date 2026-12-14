@@ -3,7 +3,8 @@
 /**
  * Controller_BattleGame — battle game library page routes (spec 5, README 5.1).
  *
- * Route=BattleGame/index           the library (phase 1: "Mine")
+ * Route=BattleGame/index           the library: tabs, search and filters from the query string
+ * Route=BattleGame/s/{slug}        the game page through its share link
  * Route=BattleGame/create          the form, empty
  * Route=BattleGame/edit/{id}       the form, loaded
  * Route=BattleGame/game/{id}       the read view (never an action named `view`: that overrides
@@ -65,7 +66,7 @@ class Controller_BattleGame extends Controller
     }
 
     // -----------------------------------------------------------------------
-    // index — the library. Phase 1: the signed-in player's own games.
+    // index: the library. Server-rendered from $_GET (README D15); the JS only enhances.
     // -----------------------------------------------------------------------
     public function index($action = null)
     {
@@ -74,18 +75,43 @@ class Controller_BattleGame extends Controller
         if ($this->disabled()) {
             return;
         }
-        $uid = $this->uid();
-        $this->data['SignedIn'] = $uid > 0;
-        if ($uid <= 0) {
-            return;
+        $uid    = $this->uid();
+        $viewer = $this->BattleGame->viewer($uid);
+        $f      = $this->BattleGame->normalize_filters($_GET);
+        $f['page'] = self::pageParam($_GET['page'] ?? 1);
+        // Tabs: All everywhere; My park, My kingdom and Mine need a signed-in player with a home.
+        $tabs = [['scope' => 'all', 'label' => 'All']];
+        if ($uid > 0 && $viewer['park_id'] > 0) {
+            $tabs[] = ['scope' => 'park', 'label' => 'My park'];
         }
-        $limit = $this->BattleGame->limits()['page_size'];
-        $page  = self::pageParam($_GET['page'] ?? 1);
-        $mine  = $this->BattleGame->list_mine($uid, ($page - 1) * $limit, $limit);
-        $this->data['Mine']     = (int) $mine['Status'] === 0 ? $mine : ['Rows' => [], 'Total' => 0];
-        $this->data['Page']     = $page;
-        $this->data['PageSize'] = $limit;
-        $this->data['CanCreate'] = !$this->BattleGame->viewer($uid)['read_only'];
+        if ($uid > 0 && $viewer['kingdom_id'] > 0) {
+            $tabs[] = ['scope' => 'kingdom', 'label' => 'My kingdom'];
+        }
+        if ($uid > 0) {
+            $tabs[] = ['scope' => 'mine', 'label' => 'Mine'];
+        }
+        if (!in_array($f['scope'], array_column($tabs, 'scope'), true) && $f['scope'] !== 'public') {
+            $f['scope'] = 'all';
+        }
+        // Only the unfiltered library is for search engines (README 5.8).
+        $defaults = $this->BattleGame->normalize_filters([]);
+        $f2 = $f;
+        unset($f2['page']);
+        $d2 = $defaults;
+        unset($d2['page']);
+        if ($f2 !== $d2) {
+            $this->data['no_index'] = true;
+        }
+        $this->data['SignedIn']  = $uid > 0;
+        $this->data['CanCreate'] = $uid > 0 && !$viewer['read_only'];
+        $this->data['Filters']   = $f;
+        $this->data['Defaults']  = $defaults;
+        $this->data['Tabs']      = $tabs;
+        $result = $this->BattleGame->search($viewer, $f);
+        $this->data['Result']    = (int) $result['Status'] === 0 ? $result : ['Rows' => [], 'Total' => 0, 'UnsetCount' => null, 'Page' => 1, 'PerPage' => $f['per_page']];
+        $this->data['Catalog']   = $this->BattleGame->catalog();
+        $this->data['Classes']   = $this->BattleGame->active_classes();
+        $this->data['BglConfig'] = ['uir' => UIR, 'csrf' => $this->data['BattleGameCsrf'] ?? ''];
     }
 
     // -----------------------------------------------------------------------
@@ -140,31 +166,66 @@ class Controller_BattleGame extends Controller
     }
 
     // -----------------------------------------------------------------------
-    // game — the read view. Route: BattleGame/game/{id}
+    // game: the read view. Route: BattleGame/game/{id}
+    // s: the same page through a share link. Route: BattleGame/s/{slug}
     // -----------------------------------------------------------------------
     public function game($p = null)
     {
+        $this->showGame(self::idParam($p), null);
+    }
+
+    public function s($p = null)
+    {
+        $slug = (string) strtok((string) $p, '/');
+        $row  = preg_match('/^[a-z0-9]{16}$/', $slug) ? $this->BattleGame->get_by_slug($slug) : null;
+        $this->showGame($row === null ? 0 : (int) $row['battlegame_id'], $row === null ? null : $slug);
+    }
+
+    private function showGame(int $id, ?string $slug): void
+    {
         $this->template = 'BattleGame_game.tpl';
-        $this->data['no_index'] = true; // nothing is public yet (phase 2 lifts this for public games opened by id)
+        $this->data['no_index'] = true;
         $this->setPageTitle('Battle Game');
         if ($this->disabled()) {
             return;
         }
-        $id = self::idParam($p);
-        $r  = $this->BattleGame->get($id, $this->uid());
+        $uid = $this->uid();
+        $r   = $this->BattleGame->get($id, $uid, $slug);
         if ((int) $r['Status'] !== 0) {
             $this->data['Error'] = 'Battle game not found.';
             return;
         }
         $game = $r['Game'];
+        // Only a public, active game opened by its id is for search engines (README 5.8).
+        if ($game['visibility'] === 'public' && $game['status'] === 'active' && empty($game['via_slug'])) {
+            unset($this->data['no_index']);
+        }
         $this->setPageTitle((string) $game['core']['title']);
-        $this->data['Game']    = $game;
-        $this->data['Catalog'] = $this->BattleGame->catalog();
-        $this->data['BglConfig'] = [
+        $config = [
             'uir'  => UIR,
             'csrf' => $this->data['BattleGameCsrf'] ?? '',
             'game' => ['id' => $game['id'], 'html' => $game['html'], 'can_edit' => $game['can_edit']],
         ];
+        if (!empty($game['can_edit'])) {
+            $slugOut = $game['share_slug'] ?? null;
+            unset($game['share_slug']);
+            $game['share_url'] = is_string($slugOut) && $slugOut !== '' ? $this->BattleGame->share_url($slugOut) : null;
+            $viewer = $this->BattleGame->viewer($uid);
+            $names  = $this->BattleGame->home_names($uid);
+            $config['share'] = [
+                'visibility'    => $game['visibility'],
+                'scope_label'   => $game['scope_label'],
+                'share_url'     => $game['share_url'],
+                'park_name'     => $names['park'],
+                'kingdom_name'  => $names['kingdom'],
+                'has_park'      => $viewer['park_id'] > 0,
+                'has_kingdom'   => $viewer['kingdom_id'] > 0,
+                'hold'          => $game['hold'] ?? null,
+            ];
+        }
+        $this->data['Game']      = $game;
+        $this->data['Catalog']   = $this->BattleGame->catalog();
+        $this->data['BglConfig'] = $config;
     }
 
     /** The window.BglConfig of the form page. */

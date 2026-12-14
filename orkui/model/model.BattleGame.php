@@ -83,6 +83,17 @@ class Model_BattleGame extends Model
         return $this->game()->tagSuggest($viewer, $prefix);
     }
 
+    /** Pure: the clean, typed library filters for a request array ($_GET). */
+    public function normalize_filters(array $raw): array
+    {
+        return BattleGame::normalizeFilters($raw);
+    }
+
+    public function home_names(int $uid): array
+    {
+        return $this->game()->homeNames($uid);
+    }
+
     public function scope_label(array $row): string
     {
         return $this->game()->scopeLabel($row);
