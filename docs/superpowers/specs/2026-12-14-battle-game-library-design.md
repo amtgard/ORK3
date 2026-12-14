@@ -2,17 +2,20 @@
 
 Date: 2026-12-14
 Branch: `claude/awesome-noether-ajaguk`
-Status: design only. Nothing is built. The calls in §4 are defaults for the owner to
-confirm; §14 lists the questions behind them.
+Status: design only. Nothing is built. The owner is away and has authorized autonomous
+work, so every open question is resolved with a default and recorded as an assumption
+(§4 and §18). None of them blocks the build.
 
-**Unverified input, read this first.** The game metadata in §6 (team modes, life and respawn
-rules, objective types, class restrictions, props) was meant to be derived from a research
-reference at `docs/superpowers/research/2026-12-14-amtgard-battlegame-structure.md`. That
-file did not exist when this spec was finished (checked four times). §6.2 to §6.6 are
-therefore written from general knowledge of the Amtgard Rules of Play, **not from the
-reference**. Before phase 1 is built, the vocabularies in §6.3 must be reconciled against
-that file's attribute taxonomy. The design keeps every vocabulary in one PHP catalogue and
-stores keys as `VARCHAR`, so reconciling is a code change, not a schema change.
+**Where the game metadata comes from.** §6 follows the attribute taxonomy in
+`docs/superpowers/research/2026-12-14-amtgard-battlegame-structure.md` (its §9), which was
+built from AmtWiki per-game pages, the Easygard library, A Champion's Handbook, the
+Emerald Hills champion document and the V8 / V9 Rules of Play, and validated against 21
+real games (its §8). Two caveats carry over: that first pass read its sources through
+search extracts, not full pages, and a full-text second pass was announced but had not
+landed when this spec was finished (the file was re-read last at 322 lines). Phase 1 must
+re-read the reference and reconcile `BattleGameCatalog` with it. Every vocabulary is a
+`VARCHAR` key checked in one PHP catalogue, so reconciling is a code change, not a
+migration.
 
 ## 1. Intent
 
@@ -48,18 +51,28 @@ its starts, spawns and objectives on top.
 8. **Game layouts** (phase 6): zero or more layouts per game, each optionally on top of a
    field base, placing team starts, spawns, objectives, walls, boundaries and terrain.
    Read-only rendering on the game page and export to SVG, PNG and print.
+9. **Suitability and site rules** (§12): a game says which modes it supports and whether
+   it needs archery, magic and the rest; a field says what the site forbids; the designer
+   is warned of conflicts and the library can be filtered by a viewer's own constraints.
+10. **Use a game at my field** (phase 7, §13): see the original map, check whether it fits
+    my own field, adopt it, or continue without a map.
+11. **Suggestions at sign-in** (phase 8, §14): from the park day's headcount, with an
+    optional play log.
+12. **Cuttable creative additions** (§17), each flagged and removable.
 
-**Non-goals** (v1; each is a default, see §14)
+**Non-goals** (each is a default, see §18)
 
-- Running a game: scoring, timers, live state. The legacy `Game` class and `ork_game*`
-  tables (§5) do a version of that and are not touched or reused.
+- Server-side live game state. The legacy `Game` class and `ork_game*` tables (§5) do a
+  version of that and are not touched or reused. (A phone-only runner is a cuttable
+  addition, CA-04.)
 - Co-authors on a game. One owner per game. Others copy. (Field bases can be org-owned.)
-- Comments, ratings, reviews. Copy and save counts are the only signal.
+- Free-text comments and reviews. Copy, save and play counts are the signal in the core
+  (structured after-game feedback is a cuttable addition, CA-07).
 - Content version history of a game's text. (Field bases are versioned, §7.3, because
   layouts depend on them.)
 - Linking a library game to an event schedule item (`EventPlanning::CATEGORIES`
-  `Battlegame`). Phase 7.
-- A JSON-gateway (`orkservice/Json`) API for third-party apps. Phase 7.
+  `Battlegame`). Its own spec.
+- A JSON-gateway (`orkservice/Json`) API for third-party apps. Its own spec.
 - Import from Google Docs or the Amtgard wiki.
 - GPS, satellite tiles or real-world map projection. The grid is a drawing, not a survey.
 - Encoding the Rules of Play. The form records what a game says; it does not check that a
@@ -97,6 +110,16 @@ its starts, spawns and objectives on top.
 - As a **reeve on the day**, I open the game on a tablet, see the layout, and print it.
 - As a **park officer**, I take an inappropriate game out of my park's shared list.
 - As an **ORK admin**, I remove a public game that breaks the rules of conduct.
+- As a **park officer**, I mark Field 3 "no projectiles (city ordinance)" and "capacity 40".
+- As a **game author** laying out an archery game on Field 3, I am told at once, and either
+  make archery optional or tick "I have permission".
+- As a **reeve at a no-archery park**, I filter the library to games that work without
+  archery, and see which ones were drawn for a site like mine.
+- As a **champion** browsing, I open a game from another kingdom, look at its original
+  field, check it against mine, see "fits if rotated; Blue's respawn lands in the creek",
+  and adopt it; or continue without a map.
+- As a **park monarch at sign-in**, with 6 people on the sheet, I open "Battle games for
+  today" and see games for 6, not games for 20, with last week's game ranked down.
 - As a **signed-out visitor**, I read public games and games I have a link to.
 
 ## 4. Decisions made on the owner's behalf (my calls)
@@ -159,9 +182,8 @@ Map:
 23. **Sharing a layout shares the base's drawing, not its details.** A viewer of the game
     sees the pinned shape, features and no-go zones (with their safety notes, which exist to
     be read). The base's name, address and notes show only if that viewer can view the base.
-    The base's owner is told this when a base is first used by someone else's layout is not
-    possible (others cannot see a private base), so in practice this covers the owner's own
-    private bases and bases later made private.
+    A layout can only be created on a base its author can view, so this matters for the
+    author's own private bases and for bases made private later.
 24. **Field bases may be owned by a park or kingdom; games may not.** A site outlives the
     officer who drew it. A game is one person's design.
 25. **Layouts have no visibility of their own.** They are part of their game.
@@ -174,6 +196,33 @@ Map:
     calibration step and a decision about hosting map screenshots.
 29. **Validation has two levels.** Errors block saving (out of bounds, element in a no-go
     zone, oversize). Warnings never block (spawns too close, uneven distances).
+
+Suitability, sites, reuse, suggestions (§12 to §14):
+
+30. **A game's own flags are the source of truth for compatibility; a site's rules are the
+    origin of defaults, warnings and badges.** A site rule never changes what a game says
+    about itself.
+31. **Tri-state switches** (`required` / `allowed` / `none`, plus `unset`) for magic,
+    projectiles, spell balls, siege, monsters and magic items. "Works without archery"
+    means `none` or `allowed`.
+32. **A hard conflict with a site rule blocks that layout until it is fixed or explicitly
+    acknowledged** ("I have permission for this at this site"), recorded per rule per
+    layout and shown on the layout. Soft conflicts warn.
+33. **Site rules are not versioned and apply as they stand today**; site-rule badges are
+    denormalized and recomputed when a layout or a field's rules change (§12.4).
+34. **Several layouts on differently restricted sites are listed per layout**; the game
+    card says "has a layout for a no-archery site", never "is a no-archery game".
+35. **Games that do not state a switch are left out of "works without" filters**, behind a
+    visible toggle.
+36. **Nothing is scaled when a layout moves to another field.** 5 ft stays 5 ft.
+37. **Adopting someone else's layout copies the game**; layouts never hang off a game their
+    author does not own.
+38. **The suggestions panel is lazy, read-only and never on the sign-in path.** The
+    headcount override is the browser's, not the server's.
+39. **Logging a play needs the authority that signing people in needs** for that park, and
+    grants no credit.
+40. **Creative additions (§17) are flagged, file-separated and one-way dependent.** The
+    core never calls them.
 
 ## 5. Constraints (verified in the codebase)
 
@@ -222,44 +271,127 @@ Map:
 
 ## 6. Data model: games
 
-Migration `db-migrations/2026-12-14-battle-game-library.sql` (phases 1 to 4), idempotent
+Migration `db-migrations/2026-12-14-battle-game-library.sql` (phases 1 to 4; later phases
+and each creative addition have their own files, named in their sections), idempotent
 (`CREATE TABLE IF NOT EXISTS`), classified `{ "class": "S", "render": "full" }`. New tables
 only. Every table: `ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci`
 (omitted below for space).
 
 ### 6.1 `ork_battlegame`: one row per game, the filterable core
 
+Column groups follow the research taxonomy (its §9.1 to §9.7). Two principles from it are
+built in. A value of `'unset'` or `NULL` always means "the write-up does not say"; nothing
+is guessed. And **every quantitative field is sometimes free text** on real pages ("See
+below", "as desired", "30 ditch/militia, 60 class"), so each group has a short `*_note`
+shown beside the structured value, and type-specific values have their own rows (§6.2).
+
 ```sql
 CREATE TABLE IF NOT EXISTS ork_battlegame (
   battlegame_id     INT UNSIGNED NOT NULL AUTO_INCREMENT,
   owner_mundane_id  INT NOT NULL,
+  -- Identity.
   title             VARCHAR(120) NOT NULL,
-  summary           VARCHAR(300) NOT NULL DEFAULT '',   -- plain text, shown on cards
-  difficulty        ENUM('unset','beginner','intermediate','advanced') NOT NULL DEFAULT 'unset',
-  -- Players. NULL = not stated.
+  aliases           VARCHAR(200) NOT NULL DEFAULT '',   -- "Shatter Battle; Bell", searched
+  summary           VARCHAR(300) NOT NULL DEFAULT '',   -- the objective in one line (Easygard's required "Objective")
+  origin_kind       VARCHAR(20) NOT NULL DEFAULT 'unset', -- §6.3; people are rows in ork_battlegame_credit
+  origin_text       VARCHAR(120) NOT NULL DEFAULT '',   -- "Dagorhir", a film, "the internet"
+  rules_url         VARCHAR(300) NOT NULL DEFAULT '',   -- rules kept elsewhere and updated there (Phoenix Ball); http(s) only
+  rules_maintainer  VARCHAR(80) NOT NULL DEFAULT '',
+  rules_version     VARCHAR(16) NOT NULL DEFAULT 'unset', -- v6|v7|v8|v8_6|v9_playtest|system_agnostic|unset
+  -- Players and staffing.
   players_min       SMALLINT UNSIGNED NULL,
   players_max       SMALLINT UNSIGNED NULL,             -- NULL with a min = "N or more"
-  players_ideal     SMALLINT UNSIGNED NULL,
+  players_ideal_min SMALLINT UNSIGNED NULL,
+  players_ideal_max SMALLINT UNSIGNED NULL,
+  count_basis       VARCHAR(10) NOT NULL DEFAULT 'total', -- total|per_team|per_role: "10+" vs "3+ per team"
+  alternates        TINYINT UNSIGNED NULL,              -- Jugging: 1
+  players_note      VARCHAR(120) NOT NULL DEFAULT '',
+  total_min         SMALLINT UNSIGNED NULL,             -- derived on save: whole-field headcount, for filters
+  total_max         SMALLINT UNSIGNED NULL,
   reeves_min        TINYINT UNSIGNED NULL,
-  -- Teams (keys: BattleGameCatalog::TEAM_MODES). Rows in ork_battlegame_team.
-  team_mode         VARCHAR(16) NOT NULL DEFAULT 'unset', -- teams|free_for_all|asymmetric|cooperative|unset
+  reeves_ideal      TINYINT UNSIGNED NULL,
+  -- Teams. Rows in ork_battlegame_team / _role.
+  team_structure    VARCHAR(20) NOT NULL DEFAULT 'unset', -- §6.3
   team_count_min    TINYINT UNSIGNED NULL,
   team_count_max    TINYINT UNSIGNED NULL,
-  -- Time.
-  duration_min      SMALLINT UNSIGNED NULL,             -- minutes, typical run
+  team_size_fixed   TINYINT UNSIGNED NULL,              -- teams of exactly 2, 3, 5 (Three Man Forever)
+  team_formation    VARCHAR(24) NOT NULL DEFAULT 'unset', -- the suggested method
+  team_switching    VARCHAR(20) NOT NULL DEFAULT 'none',
+  role_rotation     VARCHAR(18) NOT NULL DEFAULT 'none',  -- sides or roles swap (Castle Defense)
+  teams_note        VARCHAR(120) NOT NULL DEFAULT '',
+  uneven_ok         TINYINT(1) NULL,                    -- plays fine with odd numbers / uneven sides
+  -- Winning and time.
+  win_metric        VARCHAR(20) NOT NULL DEFAULT 'unset',
+  win_score_target  SMALLINT UNSIGNED NULL,             -- "first to 3"; Quidditch 50
+  win_margin        TINYINT UNSIGNED NULL,              -- Jugging: win by 2
+  round_structure   VARCHAR(24) NOT NULL DEFAULT 'unset',
+  rounds_count      TINYINT UNSIGNED NULL,
+  round_minutes_min SMALLINT UNSIGNED NULL,
+  round_minutes_max SMALLINT UNSIGNED NULL,
+  round_reset       VARCHAR(24) NOT NULL DEFAULT 'unset', -- Ring the Bell: positions reset, "not a Refresh"
+  time_limit        SMALLINT UNSIGNED NULL,             -- minutes, a hard clock
+  time_limit_max    SMALLINT UNSIGNED NULL,             -- when given as a range (10 to 25)
+  secret_timing     VARCHAR(120) NOT NULL DEFAULT '',   -- Elfland: Holds every 9 to 11 min, known only to reeves
+  briefing_minutes  TINYINT UNSIGNED NULL,              -- Easygard's five-minute explanation rule
+  timing_note       VARCHAR(120) NOT NULL DEFAULT '',
+  duration_min      SMALLINT UNSIGNED NULL,             -- minutes, a typical run
   duration_max      SMALLINT UNSIGNED NULL,
-  time_limit        SMALLINT UNSIGNED NULL,             -- minutes, a hard clock; NULL = none
-  rounds            TINYINT UNSIGNED NULL,
-  -- Classes and lives: game-wide defaults; a team row may override.
-  class_mode        VARCHAR(16) NOT NULL DEFAULT 'unset', -- full_class|militia|limited|unset
-  life_mode         VARCHAR(16) NOT NULL DEFAULT 'unset', -- limited|unlimited|single|team_pool|unset
-  life_count        SMALLINT UNSIGNED NULL,             -- per player, or the pool for team_pool
-  respawn_mode      VARCHAR(16) NOT NULL DEFAULT 'unset', -- base|respawn_point|wave|in_place|none|unset
-  death_count       SMALLINT UNSIGNED NULL,             -- the count a dead player waits, as called
+  setup_minutes     SMALLINT UNSIGNED NULL,
+  setup_effort      VARCHAR(10) NOT NULL DEFAULT 'unset', -- none|minimal|moderate|heavy
+  tie_breaker       VARCHAR(200) NOT NULL DEFAULT '',   -- and what to do if the game stalls
+  -- Lives, death, respawn, refresh: game-wide defaults; team and role rows may override.
+  lives_mode        VARCHAR(20) NOT NULL DEFAULT 'unset',
+  lives_count       SMALLINT UNSIGNED NULL,             -- per player, or the pool
+  lives_formula     VARCHAR(60) NOT NULL DEFAULT '',    -- "2 x players"; pool losses ("a wipe costs 4")
+  out_term          VARCHAR(30) NOT NULL DEFAULT '',    -- "Shattered"
+  out_fallback      VARCHAR(120) NOT NULL DEFAULT '',   -- "returns as a Peasant with infinite lives"
+  lives_note        VARCHAR(120) NOT NULL DEFAULT '',
+  respawn_trigger   VARCHAR(24) NOT NULL DEFAULT 'unset',
+  respawn_location  VARCHAR(20) NOT NULL DEFAULT 'unset',
+  respawn_seconds   SMALLINT UNSIGNED NULL,             -- the count, as called
+  respawn_seconds_max SMALLINT UNSIGNED NULL,           -- when a range
+  respawn_start     VARCHAR(24) NOT NULL DEFAULT 'unset', -- at_death|on_arrival_at_nirvana|after_last_party_death
+  respawn_group     TINYINT UNSIGNED NULL,              -- "in groups of 3+"
+  dead_zone         VARCHAR(24) NOT NULL DEFAULT 'unset',
+  respawn_note      VARCHAR(120) NOT NULL DEFAULT '',   -- "Stun 5, Limb 7, Death 15"
+  refresh_trigger   VARCHAR(24) NOT NULL DEFAULT 'unset',
+  refresh_value     SMALLINT UNSIGNED NULL,             -- minutes, count or points, per the trigger
+  refresh_scope     VARCHAR(20) NOT NULL DEFAULT 'unset', -- all|scoring_team|losing_team|per_team_threshold
+  refresh_note      VARCHAR(120) NOT NULL DEFAULT '',   -- caps: "no more than 1 per 2 points"
+  healing           VARCHAR(20) NOT NULL DEFAULT 'unset',
+  -- Suitability (§12): what the game needs and tolerates. Source of truth for compatibility.
+  classes_mode      VARCHAR(16) NOT NULL DEFAULT 'unset', -- none|all|restricted|forced_single|per_role|monster_allowed
+  magic             VARCHAR(10) NOT NULL DEFAULT 'unset', -- required|allowed|none|unset  (spellcasters)
+  projectiles       VARCHAR(10) NOT NULL DEFAULT 'unset', -- required|allowed|none|unset  (bows, thrown weapons)
+  spell_balls       VARCHAR(10) NOT NULL DEFAULT 'unset', -- required|allowed|none|unset  (thrown magic balls)
+  siege             VARCHAR(10) NOT NULL DEFAULT 'unset', -- required|allowed|none|unset
+  monsters          VARCHAR(10) NOT NULL DEFAULT 'unset',
+  magic_items       VARCHAR(10) NOT NULL DEFAULT 'unset',
+  armor             VARCHAR(10) NOT NULL DEFAULT 'unset', -- rules_default|none|capped|unset
+  armor_cap         TINYINT UNSIGNED NULL,
+  shields           VARCHAR(14) NOT NULL DEFAULT 'unset', -- rules_default|breakable|unbreakable|banned|unset
+  weapon_rule       VARCHAR(20) NOT NULL DEFAULT 'unset', -- any|any_melee|single_short|short_only|fixed_loadout|positional_loadout|improvised
+  weapon_note       VARCHAR(200) NOT NULL DEFAULT '',   -- "nothing over 4 ft may strike the bell"
+  anchored_props    TINYINT(1) NULL,                    -- needs stakes or anything fixed in the ground
+  -- Feel and audience.
+  battle_category   VARCHAR(18) NOT NULL DEFAULT 'unset', -- open_field|woods|bridge_pass|castle_structure|water_feature|sport_pitch|indoor|mixed
+  field_w_ft        SMALLINT UNSIGNED NULL,             -- stated dimensions: Jugging 100 x 50 ft
+  field_h_ft        SMALLINT UNSIGNED NULL,
+  field_needs       VARCHAR(200) NOT NULL DEFAULT '',   -- "trees you can hug", "water with an island"
+  complexity        TINYINT UNSIGNED NULL,              -- 1..5
+  intensity         TINYINT UNSIGNED NULL,              -- 1..5, physical
+  running_heavy     TINYINT(1) NULL,                    -- the footrace warning
+  roleplay          VARCHAR(10) NOT NULL DEFAULT 'unset', -- none|light|expected|heavy
+  audience          VARCHAR(12) NOT NULL DEFAULT 'unset', -- newcomer|youth|all_ages|veteran|competitive|teaching
   -- Narrative, Markdown source. Rendered server-side, never stored as HTML.
+  flavor_md         TEXT NULL,                          -- story intro (Boss Room Scramble)
+  description_md    TEXT NULL,                          -- the full rules as written
   setup_md          TEXT NULL,
-  rules_md          TEXT NULL,                          -- special rules beyond the structured facts
-  reeve_md          TEXT NULL,                          -- reeve notes, safety, what went wrong
+  rules_md          TEXT NULL,                          -- scenario rules, granted abilities, chants
+  win_md            TEXT NULL,                          -- win condition in words
+  reeve_md          TEXT NULL,                          -- reeve roles and notes
+  safety_md         TEXT NULL,
+  balance_md        TEXT NULL,                          -- balance notes and tuning knobs
   -- Sharing.
   visibility        ENUM('private','park','kingdom','public') NOT NULL DEFAULT 'private',
   scope_park_id     INT NOT NULL DEFAULT 0,             -- snapshot, set when visibility >= park
@@ -270,7 +402,7 @@ CREATE TABLE IF NOT EXISTS ork_battlegame (
   root_id           INT UNSIGNED NULL,
   copy_count        INT UNSIGNED NOT NULL DEFAULT 0,    -- kept on the root
   save_count        INT UNSIGNED NOT NULL DEFAULT 0,    -- phase 3
-  layout_count      TINYINT UNSIGNED NOT NULL DEFAULT 0,-- phase 6; "has a field layout" filter
+  layout_count      TINYINT UNSIGNED NOT NULL DEFAULT 0,-- phase 6
   -- Lifecycle and moderation.
   status            ENUM('active','deleted','removed') NOT NULL DEFAULT 'active',
   hold_by           INT NULL,
@@ -285,17 +417,21 @@ CREATE TABLE IF NOT EXISTS ork_battlegame (
   KEY idx_public (status, visibility, updated_at),
   KEY idx_park (scope_park_id, status, visibility),
   KEY idx_kingdom (scope_kingdom_id, status, visibility),
-  KEY idx_players (status, players_min, players_max),
+  KEY idx_headcount (status, total_min, total_max),
   KEY idx_parent (parent_id),
   KEY idx_root (root_id),
-  FULLTEXT KEY ft_title_summary (title, summary)
+  FULLTEXT KEY ft_text (title, aliases, summary)
 );
 ```
 
-Mode columns are `VARCHAR` keys checked against the catalogue, not `ENUM`s, so the
-research reconciliation and later additions need no migration. `'unset'` is a real value
-meaning "the author did not say"; it is never guessed. Each `*_md` is capped at 20,000
-characters.
+- **`total_min` / `total_max`** are derived by the server on every save so that every
+  headcount filter and the attendance suggestions (§14) compare one thing:
+  `per_team` counts are multiplied by `team_count_min` (min) and `team_count_max` (max;
+  `NULL` when either is open-ended); `per_role` counts are summed over the role rows;
+  `total` counts are copied.
+- A "status: draft / published" column from the taxonomy is not added: `visibility =
+  'private'` is the draft state.
+- Each `*_md` is capped at 20,000 characters; the whole posted game at 512 KB.
 
 ### 6.2 Child tables: typed rows
 
@@ -312,15 +448,17 @@ CREATE TABLE IF NOT EXISTS ork_battlegame_team (
   sort           TINYINT UNSIGNED NOT NULL DEFAULT 0,
   name           VARCHAR(40) NOT NULL,                -- "Attackers", "Red", "Monsters"
   color          VARCHAR(12) NOT NULL DEFAULT '',     -- palette key (§10.5), not a hex value
-  role           VARCHAR(16) NOT NULL DEFAULT 'team', -- team|attackers|defenders|monsters|neutral|solo_role
+  side           VARCHAR(12) NOT NULL DEFAULT 'team', -- team|attackers|defenders|npc|neutral
   size_mode      VARCHAR(12) NOT NULL DEFAULT 'even', -- even|fixed|ratio|remainder
   size_min       SMALLINT UNSIGNED NULL,              -- fixed: players
   size_max       SMALLINT UNSIGNED NULL,
   size_ratio     TINYINT UNSIGNED NULL,               -- ratio: parts, e.g. 1 vs 3
-  life_mode      VARCHAR(16) NULL,                    -- NULL = the game's default
-  life_count     SMALLINT UNSIGNED NULL,
-  respawn_mode   VARCHAR(16) NULL,
-  death_count    SMALLINT UNSIGNED NULL,
+  lives_mode     VARCHAR(20) NULL,                    -- NULL = the game's default
+  lives_count    SMALLINT UNSIGNED NULL,
+  lives_formula  VARCHAR(60) NOT NULL DEFAULT '',     -- defenders: "2 x players"
+  respawn_trigger VARCHAR(24) NULL,
+  respawn_seconds SMALLINT UNSIGNED NULL,
+  respawn_group  TINYINT UNSIGNED NULL,               -- attackers "in groups of three or more"
   note           VARCHAR(300) NOT NULL DEFAULT '',
   PRIMARY KEY (team_id),
   KEY idx_game (battlegame_id, sort)
@@ -348,7 +486,7 @@ CREATE TABLE IF NOT EXISTS ork_battlegame_restriction (
   restriction_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
   battlegame_id  INT UNSIGNED NOT NULL,
   team_id        INT UNSIGNED NULL,                   -- NULL = everyone
-  kind           VARCHAR(16) NOT NULL,                -- class|ability|equipment|enchantment|level|monster|game_item
+  kind           VARCHAR(16) NOT NULL,                -- §6.3 restriction kinds
   class_id       INT NULL,                            -- ork_class.class_id when kind = class
   subject        VARCHAR(60) NOT NULL DEFAULT '',     -- free text for the other kinds: "Fireball", "Bows", "Relics"
   rule           VARCHAR(12) NOT NULL,                -- allowed|banned|limited|required
@@ -365,7 +503,8 @@ CREATE TABLE IF NOT EXISTS ork_battlegame_prop (
   prop_id        INT UNSIGNED NOT NULL AUTO_INCREMENT,
   battlegame_id  INT UNSIGNED NOT NULL,
   sort           TINYINT UNSIGNED NOT NULL DEFAULT 0,
-  kind           VARCHAR(16) NOT NULL,                -- flag|base_marker|boundary|team_marker|token|game_item|timer|target|structure|other
+  kind           VARCHAR(16) NOT NULL,                -- §6.3 prop kinds
+  anchored       TINYINT(1) NOT NULL DEFAULT 0,       -- staked or fixed in the ground
   label          VARCHAR(60) NOT NULL,
   quantity       SMALLINT UNSIGNED NULL,
   quantity_per   VARCHAR(8) NOT NULL DEFAULT 'game',  -- game|team|player
@@ -388,7 +527,7 @@ CREATE TABLE IF NOT EXISTS ork_battlegame_variant (
   KEY idx_game (battlegame_id, sort)
 );
 
--- Fixed vocabulary (BattleGameCatalog::PURPOSES). Up to 5 a game.
+-- Fixed vocabulary (BattleGameCatalog::PURPOSES). Up to 6 a game.
 CREATE TABLE IF NOT EXISTS ork_battlegame_purpose (
   battlegame_id  INT UNSIGNED NOT NULL,
   purpose        VARCHAR(24) NOT NULL,
@@ -427,59 +566,216 @@ CREATE TABLE IF NOT EXISTS ork_battlegame_activity (
 );
 ```
 
-### 6.3 The catalogue (provisional, see the note at the top)
+```sql
+-- Game types the game supports (research 4.1: "types best supported", a multi-select).
+CREATE TABLE IF NOT EXISTS ork_battlegame_mode (
+  battlegame_id  INT UNSIGNED NOT NULL,
+  mode           VARCHAR(20) NOT NULL,                -- BattleGameCatalog::MODES
+  fit            ENUM('designed','works') NOT NULL DEFAULT 'works',
+  rule_note      VARCHAR(200) NOT NULL DEFAULT '',    -- type-specific rule: "played as Ditch it is called Warlord"
+  respawn_seconds SMALLINT UNSIGNED NULL,             -- type-specific value: 30 ditch/militia, 60 class
+  PRIMARY KEY (battlegame_id, mode),
+  KEY idx_mode (mode, battlegame_id)
+);
+
+-- Named roles inside or across teams: Captain, King, Shark, NPC Troll. Max 12 a game.
+CREATE TABLE IF NOT EXISTS ork_battlegame_role (
+  role_id        INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  battlegame_id  INT UNSIGNED NOT NULL,
+  team_id        INT UNSIGNED NULL,                   -- NULL = every team, or no team
+  sort           TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  name           VARCHAR(40) NOT NULL,
+  filled_by      VARCHAR(16) NOT NULL DEFAULT 'player', -- player|reeve|npc_volunteer|non_combatant
+  count_mode     VARCHAR(12) NOT NULL DEFAULT 'per_team', -- per_team|total|per_n_players
+  count_value    SMALLINT UNSIGNED NULL,              -- "1 per team", "5 Victims", "1 per 5 players"
+  count_note     VARCHAR(80) NOT NULL DEFAULT '',     -- "at least 1 Soldier per Healer"
+  point_value    SMALLINT NULL,                       -- Captain 20, Orc 4
+  class_rule     VARCHAR(80) NOT NULL DEFAULT '',
+  weapon_rule    VARCHAR(80) NOT NULL DEFAULT '',
+  lives_mode     VARCHAR(20) NULL,                    -- NULL = the game's default
+  lives_count    SMALLINT UNSIGNED NULL,              -- Regicide captain: 5 to 10
+  respawn_trigger VARCHAR(20) NULL,
+  respawn_seconds SMALLINT UNSIGNED NULL,
+  note           VARCHAR(300) NOT NULL DEFAULT '',    -- special rules for the role
+  PRIMARY KEY (role_id),
+  KEY idx_game (battlegame_id, sort)
+);
+```
+
+```sql
+-- Who made it. "Credited To" is on 68 of 68 Easygard entries, often several people. Max 10.
+CREATE TABLE IF NOT EXISTS ork_battlegame_credit (
+  credit_id      INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  battlegame_id  INT UNSIGNED NOT NULL,
+  sort           TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  role           VARCHAR(16) NOT NULL,                -- original_author|adapter|modifier|variant_author|introduced_by|inspired_by|editor
+  person_name    VARCHAR(80) NOT NULL DEFAULT '',     -- as written; a credit is not an ORK login
+  mundane_id     INT NULL,                            -- optional link to an ORK player
+  kingdom_id     INT NULL,
+  park_id        INT NULL,
+  group_text     VARCHAR(80) NOT NULL DEFAULT '',     -- a company, a league
+  PRIMARY KEY (credit_id),
+  KEY idx_game (battlegame_id, sort),
+  KEY idx_player (mundane_id)
+);
+
+-- Things the game is played with that have rules of their own: flag, bomb, payload. Max 12.
+CREATE TABLE IF NOT EXISTS ork_battlegame_object (
+  object_id      INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  battlegame_id  INT UNSIGNED NOT NULL,
+  sort           TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  name           VARCHAR(60) NOT NULL,
+  quantity       SMALLINT UNSIGNED NULL,
+  indestructible TINYINT(1) NULL,
+  heavy          TINYINT(1) NULL,                     -- carrier is slowed
+  who_can_touch  VARCHAR(80) NOT NULL DEFAULT '',
+  drop_rule      VARCHAR(120) NOT NULL DEFAULT '',
+  note           VARCHAR(200) NOT NULL DEFAULT '',    -- states it inflicts, chants ("I capture this point" x5)
+  PRIMARY KEY (object_id),
+  KEY idx_game (battlegame_id, sort)
+);
+
+-- Named areas with an effect: base, Nirvana, jail, castle, swamp, crease. Max 12.
+-- A layout marker or area may point at a zone row, as it may at a team or objective.
+CREATE TABLE IF NOT EXISTS ork_battlegame_zone (
+  zone_id        INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  battlegame_id  INT UNSIGNED NOT NULL,
+  sort           TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  kind           VARCHAR(16) NOT NULL,                -- §6.3
+  name           VARCHAR(60) NOT NULL,
+  team_id        INT UNSIGNED NULL,
+  effect         VARCHAR(200) NOT NULL DEFAULT '',    -- "kneel while in the swamp"
+  size_note      VARCHAR(80) NOT NULL DEFAULT '',     -- "10 ft circle", "entrances 7 to 8 ft wide"
+  PRIMARY KEY (zone_id),
+  KEY idx_game (battlegame_id, sort)
+);
+
+-- Staff beyond a head count. Max 10.
+CREATE TABLE IF NOT EXISTS ork_battlegame_staff (
+  staff_id       INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  battlegame_id  INT UNSIGNED NOT NULL,
+  role           VARCHAR(20) NOT NULL,                -- §6.3
+  quantity       TINYINT UNSIGNED NOT NULL DEFAULT 1,
+  note           VARCHAR(120) NOT NULL DEFAULT '',
+  PRIMARY KEY (staff_id),
+  KEY idx_game (battlegame_id)
+);
+```
+
+The prop table gains `quantity_note` (formulas: "3 per side", "5 to 7") and `substitute`
+("unused throwies work great"); the variant table gains `credit` (who the variant is by).
+In-entry variants stay descriptions; a variant that changes structure is a copy (§9.2),
+which is what the lineage columns are for. The source list from the taxonomy is one
+`sources_md` field's worth of links inside `description_md`, not a table.
+
+The restriction table also carries `max_level` (class level cap), and `holder` and `uses`
+for kind `granted_ability`.
+
+### 6.3 The catalogue (from the research taxonomy)
 
 `system/lib/ork3/class.BattleGameCatalog.php`, pure, no DB, the single source for the
-form, the filters, validation and the labels on the read view.
+form, the filters, validation and the labels on the read view. Keys below are the
+research reference's revised taxonomy (its §9) unless marked *added*. Parameter sets are
+this spec's; the reference lists types, not parameters.
 
-**Purposes**: `warmup` Warm-up · `ditch` Ditch / line fighting · `park_day` Park day
-battlegame · `event` Large event battlegame · `quest` Quest / roleplay · `training`
-Training / drill · `newcomer` Newcomer friendly · `youth` Youth / family · `small_turnout`
-Small turnout · `tournament` Tournament / competitive · `siege` Siege / objective · `other`.
+**Modes** (`ork_battlegame_mode`): `ditch` (no classes, armor, projectiles or siege) ·
+`militia` (no classes; armor and projectiles allowed) · `full_class_no_magic` ·
+`full_class` (the taxonomy's `class`) · `scenario` · `team_quest` · `adventure_quest` ·
+`sandbox_roleplay` · `tournament_duel` · `sport_league` · `other`. The taxonomy's `all` is
+not stored: the form's "All" button ticks the first four. Three filter groups are derived
+from modes, never stored: **class-less** = `ditch` or `militia`; **classes, no casters** =
+`full_class_no_magic`; **full magic** = `full_class`, `scenario`, `team_quest` or
+`adventure_quest`.
 
-**Team modes**: `teams` (two or more like sides) · `free_for_all` · `asymmetric` (sides
-with different sizes, roles or rules, such as attackers and defenders) · `cooperative`
-(players against reeve-run monsters or the scenario).
+**Purposes**: `practice` · `teaching_drill` · `warm_up` · `casual` · `competitive` ·
+`league` · `tournament` · `quest` · `war_event` · `campaign_meta` · `novelty` · `filler`.
+Newcomer and youth suitability are `audience` (§6.1), not purposes.
 
-**Class modes**: `full_class` · `militia` (no classes or abilities) · `limited` (classes
-with the restrictions listed).
+**Origin kind**: `amtgard_standard` · `person` · `park` · `kingdom` · `other_larp` ·
+`media` · `internet_unknown` · `original` *(added: the author's own)*.
 
-**Life modes**: `limited` (N lives each) · `unlimited` · `single` (one life, no respawn) ·
-`team_pool` (the team shares N lives). **Respawn modes**: `base` · `respawn_point` (a marked
-point that is not the base) · `wave` (dead return together on a signal or timer) ·
-`in_place` · `none`.
+**Team structure**: `free_for_all` · `two_team` · `multi_team` · `many_small_teams` ·
+`asymmetric_attack_defense` · `vip` · `predator_prey` · `pve_roles` · `dynamic_switching` ·
+`cooperative`. **Team formation (suggested)**: `reeve_balanced` · `squads_balanced` ·
+`quick_assignment` · `captains_traditional` · `captains_backwards` · `captains_to_and_fro` ·
+`cup_of_unbalancing` · `zack_morris` · `fixed_by_scenario` · `by_company` · `random`.
+**Team switching**: `none` · `on_death_to_killer` · `on_code_word` · `winner_first_dead` ·
+`converted_on_death` · `winner_vip_swaps`. **Role rotation**: `none` · `per_round` ·
+`per_timed_period` · `on_score`.
+
+**Win metric**: `points` · `points_time_limit` · `hold_time` · `defense_time` · `kills` ·
+`survivors` · `last_standing` · `distance` · `tokens` · `objectives_completed` · `none`.
+**Round structure**: `single_continuous` · `rounds_until_elimination` · `timed_rounds` ·
+`halves` · `role_rotation` · `best_of_n` · `repeat_as_necessary` · `campaign`.
+**Round reset**: `none` · `positions_reset_only` · `positions_and_refresh` · `full_reset` ·
+`hold_called`.
+
+**Lives mode**: `unlimited` · `single` · `single_per_round` · `fixed_per_player` ·
+`team_pool` · `role_specific` · `per_class_cycle` · `as_desired` · `custom`.
+**Respawn trigger**: `instant` · `count` · `count_by_hit_severity` · `next_round` ·
+`on_reset` · `group_size` · `timed_wave` · `killer_killed` · `leader_event` ·
+`objective_event` · `prison_rescue` · `none`. **Respawn location**: `base` ·
+`respawn_zone` · `where_died` · `behind_goal` · `on_vip` · `nirvana_then_base` · `jail` ·
+`start_line`. **Dead zone**: `nirvana` · `dead_zone` · `in_place` · `jail` ·
+`separate_area_in_base`. **Refresh trigger**: `none` · `optional` · `standard_rules` ·
+`reeve_discretion` · `interval_minutes` · `half_time` · `per_point_scored` ·
+`every_n_points` · `catch_up_losing_team` · `per_role_change` · `count_interval` ·
+`on_special_event` · `vouchers`. **Healing**: `rules_default` · `none` ·
+`ground_weapon_count` · `healer_corridor` · `class_only` · `custom`.
+
+**Zone kinds**: `base` · `nirvana` · `jail` · `castle` · `holy_ground` · `swamp` · `water` ·
+`bridge` · `crease` · `village` · `scoring_zone` · `control_point` · `other`.
+**Staff roles**: `head_reeve` · `field_reeve` · `base_reeve` · `scoring_reeve` ·
+`caller_reeve` · `control_point_reeve` · `timekeeper_counter` · `npc_reeve` ·
+`quest_master` · `non_combatant_helper` · `game_support`.
 
 **Objective types.** Each defines its parameters as `key: type(bounds) = default`.
 `validateObjective($type, $params)` drops unknown keys, coerces and bounds known ones, and
 returns field errors. The form's conditional fields (§8.3) are generated from this table.
+The example column is the real game from research §8 that the parameters were checked
+against.
 
-| type | meaning | params |
+| type | params | checked against |
 |---|---|---|
-| `elimination` | Last side with living players wins | `scope: enum(team, player) = team` |
-| `life_pool` | Drain the other side's shared lives | `pool: int(1..999)` |
-| `capture_flag` | Take an item from its place to yours | `flags_per_team: int(1..10) = 1`, `captures_to_win: int(1..50) = 1`, `own_flag_home: bool = false` (must your own flag be home to score), `carrier_rule: text(120)` |
-| `hold_point` | Control a point or area (king of the hill) | `point_count: int(1..12) = 1`, `hold_seconds: int(5..3600)`, `mode: enum(continuous, cumulative, most_at_end) = cumulative` |
-| `score_points` | First to N, or most when time ends | `target: int(1..9999)?`, `scored_by: text(200)` |
-| `deliver` | Carry or escort something or someone to a place | `item: text(60)`, `count: int(1..50) = 1` |
-| `collect` | Gather items from the field | `item: text(60)`, `count: int(1..200)` |
-| `kill_target` | Kill a named player or role (VIP, king, monster) | `target: text(60)`, `target_lives: int(1..50) = 1` |
-| `defend` | Hold out until time ends or attackers fail | `minutes: int(1..600)` |
-| `destroy` | Destroy or breach a structure or object | `target: text(60)`, `hits: int(1..200)?` |
-| `reach` | Get players to a place | `players_needed: int(1..200) = 1` |
-| `survive` | Still be alive when time ends | `minutes: int(1..600)` |
-| `quest` | Scenario steps, puzzles, roleplay goals | `steps: text(500)` |
-| `timed_end` | End condition only: the clock | `minutes: int(1..600)` |
-| `custom` | Anything else | `description: text(300)` |
+| `elimination` | `scope: enum(team, all_others) = team` | Ditching, Mutual Annihilation |
+| `last_player_standing` | — | free-for-alls |
+| `kill_count` | `target: int(1..9999)?`, `points_by_role: bool = false` (uses role `point_value`) | Great Goblin Massacre |
+| `vip_assassination` | `vip_role: text(60) = "Captain"`, `ends_when: enum(vip_out_of_lives, vip_killed_once) = vip_out_of_lives` | Regicide |
+| `capture_flag` | `flags_per_team: int(1..10) = 1`, `captures_to_win: int(1..50)?`, `own_flag_home: bool = true`, `carrier_rule: text(120)` | Capture the Flag |
+| `plant_deliver` | `object: text(60)`, `deliveries_to_win: int(1..50) = 1`, `hold_seconds: int(0..600)?` | Plant the Flag, Very Heavy Object |
+| `payload_distance` | `object: text(60)`, `measure: enum(furthest, reach_line) = furthest` | payload games |
+| `strike_target` | `target: text(60) = "bell"`, `strikes_to_win: int(1..50)?`, `striker_rule: text(120)` | Ring the Bell |
+| `control_points` | `points: int(1..12)`, `capture_by: text(120)` (chant or count), `all_held_countdown_seconds: int(1..600)?`, `scoring: enum(hold_all, ticks, most_at_end) = ticks` | Domination, Ticker |
+| `timed_hold` | `zones: int(1..12) = 1`, `credit_after_seconds: int(0..600)?`, `scoring: enum(most_total_time, points_per_interval, continuous_hold) = most_total_time`, `interval_seconds: int(1..600)?` | Hold the Clock, Capture and Hold |
+| `defend_structure` | `scoring: enum(longest_defense, survive_clock) = longest_defense`, `minutes: int(1..600)?` | Castle Defense |
+| `collect_tokens` | `token: text(60)`, `count: int(1..500)?` | Hoarder-style games |
+| `capture_players_jail` | `rescue_rule: text(120)` | jail games |
+| `ball_sport` | `score_by: text(120)`, `points_to_win: int(1..999)?`, `win_margin: int(1..10)?` | Jugging, Trollball, Almost Quidditch |
+| `escape_extraction` | `who: text(60)`, `count: int(1..200)?` | — |
+| `crossing_survival` | `crossings: int(1..50)?` | Sharks & Minnows, Don't Wake Grampa |
+| `pve_rescue` | `rescue: text(60)`, `count: int(1..200)?` | Healer's Mercy (5 Victims) |
+| `infection_conversion` | `starting_infected: int(1..50) = 1`, `ends_when: enum(one_left, all_converted, clock) = one_left` | Foxtrot |
+| `skill_drill` | `skill: text(80)` | Barrage, Back to Back |
+| `territory_campaign` | `description: text(300)` | Amtrisk |
+| `storyline_quest` | `steps: text(500)` | Boss Room Scramble |
+| `brawl` | `description: text(300)` | Tavern Brawl |
+| `no_winner_practice` | — | practice games |
+| `custom` *(added)* | `description: text(300)` | — |
 
-`role = 'end'` marks a row that ends the game without deciding a winner (a clock, a
-reeve's call). A game shared above private needs at least one objective row (§8.2).
+Objective `role` is `win` · `secondary` · `bonus` · `end` (`end` ends the game without
+deciding a winner: a clock, a reeve's call).
 
-**Restriction kinds**: `class` (uses `ork_class`), `ability`, `equipment` (weapon, shield,
-armour, bow), `enchantment`, `level`, `monster`, `game_item` (relics and scenario items).
-**Rules**: `allowed`, `banned`, `limited` (with count and per), `required`.
+**Restriction kinds**: `class` (uses `ork_class`; rule `allowed` / `banned` / `required` /
+`limited`, with `max_level` and a count per team), `ability`, `granted_ability` (given by
+the scenario, with holder and uses: "Reinforcements!" twice a game), `equipment`,
+`enchantment`, `monster`, `magic_item`. The coarse switches (magic, projectiles, siege, armor, shields)
+are columns (§6.1), because they are what people filter on.
 
-**Prop kinds**: `flag`, `base_marker`, `boundary` (rope, cones), `team_marker` (headbands,
-tabards), `token`, `game_item`, `timer`, `target`, `structure`, `other`.
+**Prop kinds**: `bell` · `flag` · `base_marker` · `boundary` (cones, ribbon, rope) ·
+`carried_object` · `ball` · `goal` · `structure` (castle, bridge lane) · `team_marker`
+(sashes, tabards) · `token` · `timer` · `costume` (NPC) · `map` · `improvised` · `other`.
+A prop row has an `anchored` flag (staked or fixed in the ground); the game's
+`anchored_props` is derived from it.
 
 ### 6.4 The visibility rule (one place)
 
@@ -497,7 +793,7 @@ via_slug}`. The same rule serves games and field bases (§7.1); for an org-owned
 8. Otherwise no, answered as **not found**, never "forbidden".
 
 It exists twice by necessity: a pure PHP function for one row and a SQL `WHERE` builder for
-lists (`visibleWhere`). An integration test asserts they agree (§12).
+lists (`visibleWhere`). An integration test asserts they agree (§15).
 
 ### 6.5 Search and filters
 
@@ -506,16 +802,19 @@ max 100), filters normalized by `normalizeFilters()`:
 
 | filter | SQL |
 |---|---|
-| `q` | `MATCH(title, summary) AGAINST (? IN BOOLEAN MODE)`, operators stripped, `*` per word; under 3 characters `title LIKE 'q%'` |
+| `q` | `MATCH(title, aliases, summary) AGAINST (? IN BOOLEAN MODE)`, operators stripped, `*` per word; under 3 characters `title LIKE 'q%'` |
 | `scope`: `all` / `mine` / `saved` / `park` / `kingdom` / `public` | narrows `visibleWhere` |
 | `purpose[]` (any of), `tag[]` (all of) | `EXISTS` on the child table |
-| `players` ("I have N") | `(players_min IS NULL OR players_min <= N) AND (players_max IS NULL OR players_max >= N)` |
-| `team_mode`, `class_mode`, `life_mode`, `difficulty` | equality against catalogue keys |
+| `players` ("I have N") | `(total_min IS NULL OR total_min <= N) AND (total_max IS NULL OR total_max >= N)`; with sort `fit`, ranked by §14.3 |
+| `team_structure`, `lives_mode`, `win_metric`, `battle_category`, `audience`, `setup_effort` | equality against catalogue keys |
+| `mode[]`, mode groups, and the "my constraints" switches | §12.4 |
+| `complexity_max`, `intensity_max`, `reeves` ("we have N reeves") | `<=` (NULL excluded when set) |
+| `credit` (a name, or an ORK player) | `EXISTS` on `ork_battlegame_credit` |
 | `objective[]` (any of) | `EXISTS` on `ork_battlegame_objective.type` |
 | `class_id` + `class_rule` ("no archers", "needs a healer") | `EXISTS` on `ork_battlegame_restriction` |
 | `max_minutes` | `duration_min <= ?` (NULL excluded when set) |
 | `has_layout` (phase 6) | `layout_count > 0` |
-| `sort`: `recent` / `copies` / `saves` / `title` | whitelisted column map |
+| `sort`: `recent` / `fit` / `copies` / `saves` / `title` | whitelisted column map; `fit` needs `players` |
 
 Returns `{total, rows[]}`; rows carry card fields only.
 
@@ -586,6 +885,7 @@ CREATE TABLE IF NOT EXISTS ork_battlegame_layout (
   battlegame_id  INT UNSIGNED NOT NULL,
   sort           TINYINT UNSIGNED NOT NULL DEFAULT 0,
   name           VARCHAR(80) NOT NULL,                  -- "Field 3", "Small turnout"
+  kind           ENUM('site','generic') NOT NULL DEFAULT 'site', -- generic: the default map to adapt (§13)
   variant_id     INT UNSIGNED NULL,                     -- optional: the variant this drawing is for
   base_field_id  INT UNSIGNED NULL,                     -- NULL = free grid, no base
   base_version   INT UNSIGNED NULL,                     -- the pinned version
@@ -594,7 +894,9 @@ CREATE TABLE IF NOT EXISTS ork_battlegame_layout (
   doc            MEDIUMTEXT NOT NULL,                   -- JSON overlay, §7.5; max 256 KB
   doc_schema     TINYINT UNSIGNED NOT NULL DEFAULT 1,
   element_count  SMALLINT UNSIGNED NOT NULL DEFAULT 0,
-  needs_review   TINYINT(1) NOT NULL DEFAULT 0,         -- a team/objective ref was cleared (call 26)
+  needs_review   TINYINT(1) NOT NULL DEFAULT 0,         -- a reference was cleared (call 26) or a site conflict appeared (§12.3)
+  site_rules     VARCHAR(200) NOT NULL DEFAULT '',      -- snapshot of the base's rule keys (§12.4)
+  acks           TEXT NULL,                             -- JSON: acknowledged site conflicts (§12.3)
   rev            INT UNSIGNED NOT NULL DEFAULT 1,       -- bumped on every save; stale-save check
   created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL,
   PRIMARY KEY (layout_id),
@@ -715,7 +1017,8 @@ so everything snaps to the 5 ft grid. Areas are stored as row runs `[y, x0, x1]`
   `boundary`, `gate`, `barricade`), `markers` (`team_start`, `spawn`, `respawn`, `base`,
   `flag`, `capture_point`, `objective`, `item`, `reeve`, `monster_start`).
 - **References.** `team_id` must be a team of this layout's game; `objective_id` an
-  objective of this game. `team_start`, `spawn`, `respawn` and `base` take a team; `flag`,
+  objective of this game; `zone_id` (on `zones` elements and on `base` markers) a zone row
+  of this game (§6.2), which gives the area its name and effect. `team_start`, `spawn`, `respawn` and `base` take a team; `flag`,
   `capture_point` and `objective` take an objective and optionally a team. Both are
   optional so a layout can be drawn before the game's structure is filled in. `seq` (1..99)
   numbers ordered markers ("objective 1, 2, 3").
@@ -728,8 +1031,9 @@ so everything snaps to the 5 ft grid. Areas are stored as row runs `[y, x0, x1]`
 
 - The layout editor's palette is built from the game: one draggable start, spawn and
   respawn per team, in the team's colour; one marker per objective, using the objective
-  type's default map element (`capture_flag` → `flag`, `hold_point` → `capture_point`,
-  others → `objective`).
+  type's default map element (`capture_flag` → `flag`, `control_points` and `timed_hold` →
+  `capture_point`, `strike_target` → `objective` drawn as a bell, others → `objective`),
+  and one draggable area per zone row.
 - On layout save the server checks every `team_id` and `objective_id` against the game's
   rows.
 - On game save, when a team or objective row is deleted, the same transaction rewrites the
@@ -758,48 +1062,75 @@ The share check runs in `setVisibility` / `setShareLink` and names what is missi
 
 | # | Section | Fields | Draft | Share |
 |---|---|---|---|---|
-| 1 | Basics | Title · Summary · Purposes (chips, up to 5) · Difficulty | Title | Title, one purpose |
-| 2 | Players | Minimum · Maximum ("or more" when blank) · Ideal · Reeves needed | — | Minimum |
-| 3 | Teams | Team mode · count min/max · team rows (name, colour, role, size) | — | Team mode |
-| 4 | Lives and respawn | Life mode · lives · respawn mode · death count; per-team overrides | — | — |
-| 5 | Objectives | Typed rows: type, role, team, label, points, type parameters, note | — | One objective |
-| 6 | Time | Typical length min/max · hard time limit · rounds | — | — |
-| 7 | Classes and restrictions | Class mode · restriction rows | — | — |
-| 8 | Props and equipment | Rows: kind, label, quantity, per, required | — | — |
-| 9 | Setup and rules | Setup · Special rules · Reeve notes (Markdown, preview toggle) | — | — |
-| 10 | Variants | Rows: title, player range, what changes | — | — |
-| 11 | Tags | Chip input with suggestions | — | — |
-| 12 | Field layouts (phase 6) | List of layouts, "Add a layout"; opens the map editor | — | — |
+| 1 | Basics | Title · Objective in one line · Also known as · Modes supported (chips; "All") · Purposes | Title | Title, objective line, one mode |
+| 2 | Players and staff | Minimum · Maximum ("or more" when blank) · Ideal range · counted in total / per team / per role · Alternates · Reeves (minimum, ideal) · staff role rows | — | Minimum |
+| 3 | Teams and roles | Team structure · team count · fixed team size · suggested formation · switching · rotation · uneven numbers fine? · team rows · role rows | — | Team structure |
+| 4 | Lives, respawn, refresh | Lives mode, count, formula, out term · Respawn trigger, location, count, group, dead zone · Refresh trigger, value, scope · Healing; per-mode respawn; per-team and per-role overrides | — | Lives mode, respawn trigger |
+| 5 | Objectives and winning | Typed objective rows (type, role, team, label, points, parameters) · Win metric, target, margin · Tie-breaker | — | One objective |
+| 6 | Rounds and time | Round structure, count, length, reset · Time limit · Typical length · Setup time and effort · Briefing minutes · Secret timing | — | — |
+| 7 | Classes and equipment | Classes mode · the tri-state switches (§12.1) · armor, shields, weapons · restriction rows | — | — |
+| 8 | Objects, zones and props | Game object rows · zone rows · prop rows (kind, label, quantity, formula, substitute, anchored, required) | — | — |
+| 9 | Field | Battle category · stated dimensions · what the field must have | — | — |
+| 10 | Rules text | Flavour · Full rules · Setup · Scenario rules · Win condition in words (Markdown, preview) | — | — |
+| 11 | Notes and feel | Reeve notes · Safety · Balance and tuning · Complexity · Intensity · Running-heavy · Roleplay · Audience | — | — |
+| 12 | Variants | Rows: title, by whom, player range, what changes | — | — |
+| 13 | Credits and origin | Credit rows (role, name, optional ORK player, kingdom, park) · Origin kind and text · Rules version · Externally maintained rules link | — | — |
+| 14 | Tags | Chip input with suggestions | — | — |
+| 15 | Field layouts (phase 6) | List of layouts, "Add a layout", the generic map; opens the map editor | — | — |
+
+The share list is the research reference's "minimum viable entry" (its §9.7), less the
+items a real write-up often omits. Every structured group ends with its `*_note` box
+("anything the fields above do not capture"), which is shown verbatim beside the values.
+A new game's first credit row is pre-filled with the author as `original_author`; an
+author entering someone else's game changes the role and name, and the read view then says
+"Entered by" for the ORK owner and "Credited to" for the credits.
 
 Sharing controls are **not** on the form. They live in a Share panel on the view page, so
 saving content can never change who sees it.
 
 ### 8.3 Conditional fields
 
-- **Team mode** drives section 3: `free_for_all` hides team rows and counts (an "add a
-  role" link remains, for a lone monster or VIP); `teams` shows a count and seeds two rows
-  named Team 1 and Team 2 with `size_mode = even`; `asymmetric` seeds Attackers and
-  Defenders and shows size mode per row (`fixed` → min/max, `ratio` → parts, `remainder` →
-  "everyone else", allowed on one row only); `cooperative` seeds Players and Monsters.
-- **Life mode**: `limited` and `team_pool` show a count (required once the mode is picked);
-  `single` sets respawn to `none` and hides it; `unlimited` hides the count.
-- **Respawn mode**: `base`, `respawn_point` and `wave` show the death count; `wave` relabels
-  it "wave every".
-- **Per-team overrides** are behind "Different for this team" on each team row.
+- **Modes** (section 1) pre-fill the switches in section 7 (§12.1) and decide which
+  per-mode respawn boxes section 4 offers ("Ditch / Militia: 30", "Class: 60").
+- **Team structure** drives section 3: `free_for_all` hides team rows and counts (roles
+  remain, for a lone VIP or monster); `two_team` and `multi_team` show a count and seed
+  rows named Team 1 and Team 2 with `size_mode = even`; `many_small_teams` shows fixed team
+  size instead of rows; `asymmetric_attack_defense` seeds Attackers and Defenders with
+  size mode per row (`fixed` → min/max, `ratio` → parts, `remainder` → "everyone else",
+  one row only) and offers role rotation; `vip` seeds a Captain role per team;
+  `predator_prey` and `dynamic_switching` seed the two roles and show team switching;
+  `pve_roles` and `cooperative` seed Players and an NPC side filled by reeves.
+- **Counted per team / per role** relabels the player boxes and shows the derived total
+  ("3+ per team, 2 teams: 6 or more on the field").
+- **Lives mode**: `fixed_per_player` shows a count; `team_pool` shows a count or a formula;
+  `single` and `single_per_round` set the respawn trigger to `none` / `next_round` and
+  hide the count; `role_specific` opens the role rows' overrides; `per_class_cycle` and
+  `as_desired` show only the note.
+- **Respawn trigger**: `count` shows seconds (and "to", for a range) and where the count
+  starts; `count_by_hit_severity` shows the note box with a "Stun / Limb / Death" hint;
+  `group_size` shows the group; `timed_wave` relabels seconds "wave every"; `prison_rescue`
+  suggests adding a jail zone.
+- **Refresh trigger**: `interval_minutes`, `count_interval`, `every_n_points` show a value;
+  `catch_up_losing_team` sets scope to losing team; `none` hides scope.
+- **Per-team and per-role overrides** are behind "Different for this team / role".
 - **Objective type** swaps in that type's parameter fields from the catalogue (§6.3): a
   `capture_flag` row shows flags per team, captures to win, own-flag-home and carrier rule;
-  `hold_point` shows number of points, hold time and scoring mode; `score_points` shows the
-  target and "scored by"; and so on. Changing type keeps values for parameters both types
-  share and drops the rest after an inline "this clears N fields" notice. The team picker on
-  an objective appears only when the game has team rows.
-- **Class mode** `militia` collapses restriction rows of kind `class`, `ability` and
-  `enchantment` (kept, greyed, not deleted, in case the author switches back); `limited`
-  opens the restriction list with one empty row.
+  `control_points` shows the number of points, how one is captured, the all-held countdown
+  and scoring; `ball_sport` shows points to win and win margin; and so on. Changing type
+  keeps values for parameters both types share and drops the rest after an inline "this
+  clears N fields" notice. The team picker appears only when the game has team rows.
+  `kill_count` with "points by role" shows each role's point value inline.
+- **Win metric** shows target and margin only for `points`, `points_time_limit`, `kills`,
+  `tokens`; `none` hides the tie-breaker.
+- **Round structure**: `timed_rounds`, `halves` show round length; `best_of_n` shows the
+  count; `role_rotation` ties to section 3's rotation.
+- **Classes mode** `none` collapses restriction rows of kind `class`, `ability` and
+  `enchantment` (kept, greyed, not deleted); `restricted` and `forced_single` open the
+  list with one empty row; `per_role` points at the role rows' class rule.
 - **Restriction rule** `limited` shows count and per. **Kind** `class` swaps the subject
   text box for a class select from `ork_class` (active rows).
-- **Variant** player range is optional; when both a variant range and the game range are
-  given, the variant's must overlap nothing in particular (no check: a small-turnout
-  variant may sit below the game's minimum on purpose).
+- **Site guidance** (phase 6): beside each switch in section 7, a note when the game's
+  layouts sit on sites that restrict it (§12.3).
 
 The catalogue is emitted once into `window.BglConfig.catalog`; the form script renders
 conditional fields from it, so adding an objective type touches PHP only.
@@ -828,7 +1159,11 @@ conditional fields from it, so adding an objective type touches PHP only.
 | `…/bgm-editor.js`, `bgm-tools.js`, `bgm-store.js` | editor shell, tools, save queue | 5 |
 | `…/bgm-export.js` | SVG, PNG and print | 5 |
 | `orkui/template/default/style/battlegame-map.css` | editor and map styles, both themes | 5 |
-| `tests/…` | §12 | all |
+| `system/lib/ork3/class.BattleGameFit.php`, `class.BattleGameSuggest.php` | pure: site conflicts and roll-ups; headcount ranking | 6; 2 and 8 |
+| `orkui/template/default/script/battlegame-suggest.js` + one panel header in `Attendance_park.tpl` | suggestions panel (§14) | 8 |
+| `db-migrations/…-battle-game-plays.sql` | play log | 8 |
+| `system/lib/ork3/class.BattleGameFeatures.php`, `controller.BattleGameX.php`, `controller.BattleGameXAjax.php` | flags, slots and the shared home of the creative additions (§17) | 9 |
+| `tests/…` | §15 | all |
 | `docs/battle-game-library-guide.md` | user guide, at release | 2 |
 
 ### 9.2 Domain classes
@@ -839,9 +1174,13 @@ the session user passed down by the controller; `0` means signed out.
 
 ```php
 // class.BattleGameCatalog.php — pure, static
-const PURPOSES, TEAM_MODES, CLASS_MODES, LIFE_MODES, RESPAWN_MODES, DIFFICULTIES,
-      OBJECTIVE_TYPES, RESTRICTION_KINDS, RESTRICTION_RULES, PROP_KINDS, TEAM_COLORS,
-      FIELD_ELEMENT_TYPES, LAYOUT_ELEMENT_TYPES, LIMITS;
+const MODES, MODE_GROUPS, MODE_DEFAULTS, PURPOSES, ORIGIN_KINDS, TEAM_STRUCTURES, TEAM_FORMATIONS,
+      TEAM_SWITCHING, WIN_METRICS, ROUND_STRUCTURES, LIVES_MODES, RESPAWN_TRIGGERS, RESPAWN_LOCATIONS,
+      REFRESH_TRIGGERS, HEALING, TRISTATE, OBJECTIVE_TYPES, RESTRICTION_KINDS, PROP_KINDS, ZONE_KINDS,
+      STAFF_ROLES, CREDIT_ROLES, SITE_RULES, TEAM_COLORS, FIELD_ELEMENT_TYPES, LAYOUT_ELEMENT_TYPES, LIMITS;
+static function applyModeDefaults(array $game): array;                  // §12.1; never overwrites a set value
+static function deriveTotals(array $game): array;                       // total_min / total_max
+static function consistencyErrors(array $game): array;                  // §12.1
 static function validateObjective(string $type, array $params): array;  // [clean, errors]
 static function validateTeam(array $row, string $teamMode): array;
 static function validateRestriction(array $row): array;
@@ -875,11 +1214,16 @@ public function save(int $id, int $uid): array;  public function unsave(int $id,
 public function unshare(int $id, int $uid, string $reason): array;      // phase 4
 public function release(int $id, int $uid): array;  public function remove(...): array;  public function restore(...): array;
 
+// class.BattleGameFit.php — pure, static (phase 6): siteConflicts(), layoutSiteRules(), rollUp()
+// class.BattleGameSuggest.php — pure, static (phases 2 and 8): rank(), tier(), teamArithmetic()
+// class.BattleGameFeatures.php — pure: on($name), slots()   (§17.1)
+
 // class.BattleGameMap.php — pure, static (phase 5)
 static function validateField(array $doc): array;                       // [clean, errors, warnings, summary]
 static function validateLayout(array $doc, ?array $baseDoc, array $teamIds, array $objectiveIds): array;
 static function cellRoles(array $fieldDoc): array;                      // packed playable / nogo sets
 static function clearRefs(array $layoutDoc, array $teamIds, array $objectiveIds): array; // [doc, cleared]
+static function transform(array $layoutDoc, array $t, array $targetGrid): array;       // rot / mirror / dx / dy (§13.3)
 static function remapRefs(array $layoutDoc, array $teamMap, array $objectiveMap): array;
 
 // class.BattleGameField.php (phase 5)
@@ -940,6 +1284,9 @@ failed `canView` renders the standard not-found page; titles go through an escap
 | `BattleGame/field/{id}`, `BattleGame/f/{slug}` | per `canView` | A field: drawing, details, sharing, versions, "used by N layouts". | 5 |
 | `BattleGame/fieldedit/{id}` (`new` to create) | per `canManage` | Map editor, base mode. | 5 |
 | `BattleGame/layout/{layoutId}` | game owner | Map editor, layout mode. | 6 |
+| `BattleGame/fit/{id}` (`?layout=`, `?field=`) | signed in, per `canView` | "Use at my field": original map, field picker, fit report, adopt or continue without a map. | 7 |
+| `Attendance/park/{id}` (existing) | as today | gains one lazy panel, "Battle games for today" (§14). | 8 |
+| `BattleGameX/…` | per addition | creative additions (§17), each behind its flag. | 9+ |
 
 Navigation: "Battle Games" in the user dropdown in `orkui/template/default/default.theme`
 (beside "View Profile", around line 634); "Battle games" and (phase 5) "Fields" links in
@@ -978,12 +1325,16 @@ posted as one JSON string field, size-capped before `json_decode` (the
 | `layout_rebase_preview` | yes | no | `id, version` | `errors[], warnings[]` |
 | `layout_rebase` | yes | yes | `id, version, rev, doc` | `rev` |
 | `layout_rename`, `layout_reorder`, `layout_delete` | yes | yes | as named | — |
+| `layout_ack` | yes | yes | `id, rule, ack: 0\|1` | `acks[]` (§12.3) |
+| `field_rules` | yes | yes | `id, rules[{rule, value_int?, value_text?, note?}]` | `rules[], layouts_affected, new_conflicts` |
+| `layout_adopt` | yes | yes | §13.3 | `game_id, layout_id` |
+| `suggest`, `play_log`, `play_undo`, `plays` | §14.5 | | | |
 
 `CSRF_EXEMPT` is exactly the rows marked "no"; none of them writes. `share_url` goes only
 to someone who may manage the row. `layout_list` runs the game's `canView`; the base name
 is included only when the viewer can view the base (call 23).
 
-No `orkservice` surface (§5). Phase 7 sketch: a `class.BattleGameService.php` whose
+No `orkservice` surface (§5). Later, as its own spec: a `class.BattleGameService.php` whose
 methods take `Token` and resolve the user through
 `Ork3::$Lib->authorization->IsAuthorized()`, read-only, added to the `JsonServer` list and
 documented in `docs/api/battle-games.md` in the style of `docs/api/authorization.md`.
@@ -1115,8 +1466,8 @@ On narrow screens the palette and side panel become bottom sheets and the toolba
 | Snap to element | should | Phase 6 |
 | True-scale tiled print | should | Phase 6 |
 | Clone a field; clone a layout onto another base | should | Phase 5 / 6 |
-| Starter layouts gallery (two-base CTF, three-point hold, attack and defend) | nice | Phase 7. Shipped as ORK-admin-owned public games with free-grid layouts; no new mechanism. |
-| Reachability check (objective walled off) | nice | Phase 7. Needs a flood fill and a rule for what blocks movement; warnings only. |
+| Starter layouts (two-base CTF, three-point hold, attack and defend) | nice | Phase 7, by content: ORK-admin-owned public games with generic layouts (§13.1); no new mechanism. |
+| Reachability check (objective walled off) | nice | Deferred. Needs a flood fill and a rule for what blocks movement; warnings only. |
 | Sight-line check between spawns | nice | Deferred. Needs heights and opacity the model does not have; the distance check covers most of the value. |
 | Background image underlay (upload, opacity, calibrate scale) | nice | Deferred, own spec. Needs storage and size limits on the survey image pipeline's model (GD re-encode, per-field budget, own asset dir and a test dir in `config.test.php`), a two-point calibration, and a decision that the image is a private trace aid never shown to viewers. |
 | Layout version history | nice | Deferred. Bases are versioned because others depend on them; layouts are not. |
@@ -1156,6 +1507,7 @@ Field bases:
 | Create a personal field | no | yes¹ | — | yes¹ | yes¹ |
 | Create a park / kingdom field | no | no | — | yes (their org) | yes |
 | Edit drawing and details, share, delete | no | no | yes¹ ² | yes | no |
+| Set site rules (§12.2) | no | no | yes | yes | no |
 | Transfer a personal field to an org | no | no | if also an officer of it | — | no |
 | Clone | no | if can view¹ | yes | yes | yes |
 | Use as a layout's base | no | if can view¹ | yes | yes | if can view |
@@ -1163,6 +1515,12 @@ Field bases:
 | Remove / restore | no | no | no | no | yes |
 
 ¹ Not while suspended or penalty-boxed. ² Not above private while a hold is set.
+
+Plays and suggestions: anyone may open suggestions (they see only games they may view).
+Logging or undoing a play for a park needs `AUTH_PARK` / `AUTH_EDIT` on that park, the bar
+`Controller_Attendance::park()` sets for adding attendance; the park's play list is for
+those officers; a game shows only its play count. Acknowledging a site conflict is the
+layout owner's act alone.
 
 An org-owned field has no single author: any current officer of that org manages it, and a
 former officer loses access with their authority. Admins and officers never edit someone
@@ -1225,7 +1583,11 @@ Thresholds live in `BattleGameCatalog::LIMITS` and are the same in PHP and JS.
 - **Leaks**: the credit line names a parent only if viewable (call 8); a layout exposes a
   base's geometry but not its name, address or notes (call 23); `copy_count` and "used by N
   layouts" are numbers with no list behind them.
-- **CSRF**: `X-CSRF-Token` on every mutating action. Pages are GET and never write.
+- **CSRF**: `X-CSRF-Token` on every mutating action. Pages are GET and never write. The
+  attendance page loads no battle-game CSRF token until the panel is opened; the panel
+  fetches one with its first call (`suggest` returns it to a signed-in caller).
+- **Attendance data**: `suggest` returns a count and class tallies for a park and date,
+  which the attendance page already shows to the same audience; it returns no names.
 - **XSS**: every template echo through `htmlspecialchars(..., ENT_QUOTES, 'UTF-8')`; JSON
   embedded in pages with `JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT`;
   client rendering by `textContent`. Markdown is Parsedown safe-mode output passed through
@@ -1249,7 +1611,398 @@ Thresholds live in `BattleGameCatalog::LIMITS` and are the same in PHP and JS.
 - **Indexing**: `noindex` on slug pages and every non-public game or field; nothing is
   added to `class.Sitemap.php` in v1.
 
-## 12. Testing
+## 12. Suitability and site rules
+
+Two different things, kept apart on purpose:
+
+- **Game suitability** says what a game needs and tolerates (§6.1 columns, §6.3 modes). It
+  is written by the game's author and is **the source of truth for compatibility**.
+- **Site rules** say what a place forbids or limits. They are written on a field base and
+  are **the origin of a default and of a warning**, never of a game's compatibility.
+
+### 12.1 Suitability on a game
+
+| Fact | Storage | Values |
+|---|---|---|
+| Modes supported | `ork_battlegame_mode` (multi) | §6.3 modes, each `designed` or `works` |
+| Spellcasting | `magic` | `required` / `allowed` / `none` / `unset` |
+| Archery and thrown weapons | `projectiles` | same tri-state |
+| Thrown magic balls | `spell_balls` | same |
+| Siege weapons | `siege` | same |
+| Monsters; magic items | `monsters`, `magic_items` | same |
+| Armor; shields | `armor` (+ `armor_cap`), `shields` | §6.1 |
+| Weapon limits | `weapon_rule`, `weapon_note` | §6.1 |
+| Anything staked in the ground | `anchored_props` | derived from props |
+| Audience; intensity; running; roleplay | `audience`, `intensity`, `running_heavy`, `roleplay` | §6.1 |
+
+**Mode defaults.** Picking a mode pre-fills switches the mode implies, and the author may
+change them: `ditch` sets `magic`, `projectiles`, `spell_balls`, `siege` to `none`, `armor`
+to `none`, `shields` to `unbreakable`, `classes_mode` to `none`; `militia` sets `magic` and
+`spell_balls` to `none`, `classes_mode` to `none`, `projectiles` to `allowed`;
+`full_class_no_magic` sets `magic` and `spell_balls` to `none`; `full_class` sets them to
+`allowed`. With several modes ticked the most permissive value wins and the form says
+"allowed in some modes". A value the author sets by hand is never overwritten.
+
+**Consistency checks** (errors on save): `magic = required` with only class-less modes;
+`projectiles = required` with only `ditch`; `classes_mode != none` with only class-less
+modes.
+
+"Contact level" from the request is not a field: every Amtgard game is the same contact
+rules. `intensity` (1 to 5) and `safety_md` carry what differs (crowding at a bridge,
+running, heat).
+
+### 12.2 Site rules on a field base
+
+```sql
+-- db-migrations/…-battle-game-fields.sql (phase 5). Max 20 a field.
+CREATE TABLE IF NOT EXISTS ork_battlegame_field_rule (
+  field_id    INT UNSIGNED NOT NULL,
+  rule        VARCHAR(20) NOT NULL,                 -- BattleGameCatalog::SITE_RULES
+  value_int   INT NULL,                             -- max_players: the cap
+  value_text  VARCHAR(120) NOT NULL DEFAULT '',     -- quiet_hours: "after 9 pm"; time_window: "Sat 10 to 4"
+  note        VARCHAR(200) NOT NULL DEFAULT '',     -- "city ordinance", who to call
+  PRIMARY KEY (field_id, rule)
+);
+```
+
+Site rules are **not versioned** with the drawing: they describe the site today, so the
+current rules apply to every layout on the field whatever version it pins. The field's
+free-text `notes` (§7.1) holds anything that does not fit a rule.
+
+| rule | meaning | checked against a game |
+|---|---|---|
+| `no_projectiles` | no bows, arrows or thrown weapons | `projectiles` |
+| `no_thrown` | nothing thrown at all, spell balls included | `spell_balls`, `projectiles` |
+| `no_siege` | no siege engines | `siege` |
+| `no_stakes` | nothing anchored in the ground | `anchored_props` |
+| `no_structures` | no built or free-standing structures | props of kind `structure` |
+| `max_players` (`value_int`) | capacity | `total_min`, `total_max` |
+| *(the drawing itself)* | what the site has | `field_needs`, `field_w_ft` × `field_h_ft`, `battle_category` (soft: "needs water with an island; this field has no water", "wants 100 × 50 ft; playable area is 80 × 60 ft") |
+| `hard_surface` | pavement or gym floor: no falls, no running games | `running_heavy`, `intensity` ≥ 4 (soft) |
+| `shared_space` | the public walks through | `running_heavy`, `intensity` ≥ 4 (soft) |
+| `no_fire` | no flame or pyrotechnic props | informational |
+| `no_alcohol` | informational | — |
+| `quiet_hours` (`value_text`) | noise limits | informational |
+| `time_window` (`value_text`) | when the site may be used | informational |
+| `permit_required` | a permit or booking is needed | informational |
+| `no_night_play` | closes at dusk | informational |
+| `other` (`value_text`) | anything else | informational |
+
+A rule is **hard-checkable**, **soft** or **informational**, set in the catalogue.
+
+### 12.3 Design-time guidance
+
+`BattleGameFit::siteConflicts(array $game, array $siteRules): array` (pure, in
+`class.BattleGameFit.php`, mirrored in `bgm-core.js`) returns
+`[{rule, level, field, message}]`:
+
+| Game says | Site says | Level | Message |
+|---|---|---|---|
+| `required` | forbidden | **conflict** | "This game needs archery. City Park, Field 3 does not allow projectiles." |
+| `allowed` | forbidden | **adjust** | "Archery is optional in this game and not allowed here. This layout will be marked 'no archery at this site'." |
+| `none` | forbidden | fits | (a positive note: "No archery needed. Fits this site's rule.") |
+| `unset` | forbidden | **ask** | "Does this game use archery? This site does not allow it." with the three choices inline |
+| `total_min` > cap | `max_players` | **conflict** | "Needs at least 20 players. This site holds 16." |
+| `total_max` > cap or open | `max_players` | **adjust** | "Cap this layout at 16 players." |
+| soft rule matched | — | **warn** | never blocks |
+
+Where it shows:
+
+- **Layout editor (phase 6)**: a "Site rules" strip above the canvas lists the base's rules
+  from the moment a base is chosen; conflicts sit at the top of the Checks panel.
+- **Creating a layout on a base, or re-basing**: a **conflict** blocks the save until the
+  author either changes the game (a link back to the field in the form) or ticks **"I have
+  permission for this at this site"**, which is recorded on the layout
+  (`ork_battlegame_layout.acks`: JSON list of `{rule, by, at}`; the acknowledgement is per
+  rule, per layout, and is cleared when that rule's value changes). An acknowledged
+  conflict renders as a visible note on the layout ("Archery used here by permission"),
+  never hidden.
+- **Game form**: once a game has layouts on bases, section 7 (Classes and equipment) shows
+  a side note per switch: "2 of your layouts are on no-archery sites." Setting
+  `projectiles = required` then does not fail; the save succeeds, the affected layouts get
+  `needs_review = 1`, and the response names them, so the conflict surfaces where it can be
+  acknowledged or fixed.
+- **Field editor (base mode)**: saving a new rule on a field reports how many layouts it
+  now conflicts with; it never blocks the field's owner.
+
+Nothing fails silently and nothing is changed on the author's behalf.
+
+### 12.4 Propagation to the library
+
+**Rules**
+
+1. **Compatibility comes only from the game's own flags.** "Works without archery" is
+   `projectiles IN ('none','allowed')`. A site rule never makes a game compatible or
+   incompatible.
+2. **Site rules become badges, per layout.** Each layout row carries a denormalized
+   snapshot `site_rules` (a `VARCHAR(200)` list of rule keys, from its base's current
+   rules). The read view shows them beside the layout's name: "Drawn for a no-archery
+   site", "Site capacity 16".
+3. **The game gets a roll-up for cards and filters**: `ork_battlegame_site_rule`
+   (`battlegame_id`, `rule`, `layouts` = how many of its layouts carry the rule). A card
+   badge reads "Has a layout for a no-archery site". It is phrased as *has a layout for*,
+   not *is*, because of rule 1. With several layouts on sites with different rules, every
+   rule that any layout carries is listed with its count; nothing is merged into a single
+   "compatible with all" claim.
+4. **What recomputes, and when** (all inside the transaction that caused it):
+
+| Event | Recompute |
+|---|---|
+| Layout created, re-based, deleted, or game copied | that layout's `site_rules`; that game's roll-up |
+| A field's rules are edited | `site_rules` of every layout on that field (`idx_base`), and those games' roll-ups; layouts with a new conflict get `needs_review = 1` |
+| A field is deleted or removed | nothing: layouts keep their last snapshot, as they keep the pinned drawing (call 22) |
+| The game's suitability changes | no site data changes; conflicts are re-evaluated and `needs_review` set (§12.3) |
+
+   Stored, not computed at query time: the library filters and cards must not join through
+   layouts and fields on every search, and a field edit is rare. A field with more than
+   2,000 dependent layouts is recomputed in batches of 500 within the same request; that
+   bound is far above anything expected.
+5. **Privacy**: a rule badge reveals a property of a site, not which site. It is shown to
+   anyone who can view the game, consistent with call 23.
+
+```sql
+-- db-migrations/…-battle-game-layouts.sql (phase 6)
+CREATE TABLE IF NOT EXISTS ork_battlegame_site_rule (
+  battlegame_id  INT UNSIGNED NOT NULL,
+  rule           VARCHAR(20) NOT NULL,
+  layouts        TINYINT UNSIGNED NOT NULL,
+  PRIMARY KEY (battlegame_id, rule),
+  KEY idx_rule (rule, battlegame_id)
+);
+-- and on ork_battlegame_layout:  site_rules VARCHAR(200) NOT NULL DEFAULT '',  acks TEXT NULL,
+--                                kind ENUM('site','generic') NOT NULL DEFAULT 'site'   (§13)
+```
+
+**Library filters** ("My constraints", a collapsible group, remembered per browser):
+
+| Filter | Predicate |
+|---|---|
+| Works without archery | `projectiles IN ('none','allowed')` |
+| Nothing thrown | `projectiles IN ('none','allowed') AND spell_balls IN ('none','allowed')` |
+| No siege | `siege IN ('none','allowed')` |
+| No casters needed | `magic IN ('none','allowed')` |
+| Mode: class-less / classes without casters / full magic | `EXISTS` on `ork_battlegame_mode` per the groups in §6.3 |
+| Mode: any specific mode | `EXISTS` on `ork_battlegame_mode` |
+| Uses archery (I want it) | `projectiles IN ('required','allowed')` |
+| Nothing staked | `anchored_props = 0` |
+| Youth friendly; newcomer friendly | `audience IN ('all_ages','youth')`; `audience IN ('all_ages','newcomer','teaching')` |
+| Fits N players | `total_min`, `total_max` (§6.5) |
+| Has a layout for a site like mine | `EXISTS` on `ork_battlegame_site_rule` (a convenience, labelled as such) |
+| "Match my field" (phase 6) | picks one of my fields and switches on the filters its hard-checkable rules imply |
+
+Games that do not state a switch (`unset`) are **left out** of a "works without" filter by
+default, with a visible "Include games that don't say (N)" toggle, so a strict search never
+quietly drops most of the library nor quietly includes an unsuitable game.
+
+## 13. Using a game at your own field
+
+Confirmed by the owner: some games ship a default map that you can edit for your own
+field; browsing the library you can pick a game designed elsewhere, see the map from its
+original location, and check whether it overlays cleanly onto your own location; if it
+does not, you choose whether to continue without a map.
+
+### 13.1 What a game carries
+
+- **Site layouts** (`kind = 'site'`): drawn on a field base. The original location's map
+  travels with the game as pinned geometry (call 22), visible to every viewer of the game.
+- **A generic layout** (`kind = 'generic'`): drawn on a free grid with no base, meant as
+  the default map anyone can adapt ("two bases 150 ft apart, bell in the middle"). At most
+  one per game. It is the first candidate offered for a fit check.
+
+### 13.2 The flow: "Use at my field"
+
+On the game page, beside Copy (signed in; phase 7):
+
+1. **See the original map(s)**: the layout switcher, as for any viewer.
+2. **Pick one of my fields**: fields I manage or can view, my park's first.
+3. **Fit check** (§13.3) runs in the browser against the chosen layout and shows a report:
+   a verdict line, the list of what does not fit, and a preview with the layout ghosted
+   over my field in the best orientation.
+4. **Choose**:
+   - **Adopt onto my field**: makes my own copy of the game (the normal copy, §9.2) with
+     one layout on my base, elements placed by the best transform; elements that did not
+     fit wait in a "To place" tray beside the canvas, and the layout opens in the editor.
+     If the game is already mine, it adds a layout instead of copying.
+   - **Adopt and adjust the game**: the same, after showing the site-rule conflicts from
+     §12.3 with their choices.
+   - **Continue without a map**: the normal copy with no layouts. Always offered; it is the
+     default button when the verdict is "does not fit".
+   - **Cancel**.
+
+Nothing is scaled: a cell is 5 ft on both fields, so a 50 ft spell range stays 50 ft. A
+field that is too small gets an honest "does not fit" with the numbers.
+
+### 13.3 Fit check (sketch)
+
+`BgmCore.fitCheck(layoutDoc, sourceBaseDoc|null, targetFieldDoc, game, targetRules)`; pure;
+the server runs the ordinary layout validation (§11.2) on whatever is finally saved, so
+the check itself is advisory.
+
+1. **Footprint.** Rasterize every `markers` and `structures` element and every `zones`
+   element to cells: set `F`, with bounding box `bw × bh`. Record each element's cells.
+2. **Target mask.** `P` = target playable cells; `X` = target no-go cells.
+3. **Orientations.** The 8 rigid ones: rotations of 0 / 90 / 180 / 270°, each plain and
+   mirrored. Rotation by 90° is allowed here (unlike the editor) because the whole layout
+   moves as one and the result lands on a different canvas.
+4. **Placements.** For each orientation, slide the footprint's bounding box over `P`'s
+   bounding box, one cell at a time. Reject at once any placement where a footprint cell
+   lies in `X`. Score the rest by `(elements fully inside P, footprint cells inside P,
+   −distance between the footprint's centroid and P's centroid)`, compared in that order.
+   Rows are held as bitsets, so one placement costs `bh` bitwise operations; worst case
+   8 × 120 × 120 placements × 120 rows ≈ 14 million word operations, run in slices so the
+   page stays responsive, and stopped early on a perfect score.
+5. **Verdict.**
+   - **Fits**: every element inside `P`.
+   - **Fits with changes**: at least 70% of elements and every team's start inside; the
+     rest are listed ("Blue respawn falls in the creek", "Capture point 3 is outside the
+     field") and go to the tray on adopt.
+   - **Does not fit**: anything less, or the footprint's box exceeds the playable box in
+     every orientation ("Needs about 180 × 120 ft; your field is 150 × 100 ft").
+6. **Also reported**, after the best placement: elements landing on the target's terrain
+   (a start in "water" or "woods": warning); the §11.3 warnings recomputed; **site-rule
+   conflicts** between the game and the target field (§12.3); how the original site's
+   rules differ from mine ("drawn for a site that allows archery; yours does not").
+7. Distances between elements are unchanged by construction, so spawn spacing and range
+   relationships survive the move; the report says so.
+
+API: fit checking needs no endpoint (`field_get` and `layout_list` already return the
+documents). Adoption is one action, `BattleGameAjax/layout_adopt` (login, CSRF):
+`game_id, layout_id, slug?, field_id, transform{rot, mirror, dx, dy}, tray[]` →
+`{game_id, layout_id}`. The server applies the transform itself with
+`BattleGameMap::transform()`, validates, and drops into the stored document only elements
+that pass; tray elements are returned to the editor and not stored until placed.
+
+## 14. Attendance-aware suggestions
+
+The moment a game is chosen is at the park, after sign-in. The library should be one tap
+from there and already know how many people are on the field.
+
+### 14.1 Where it attaches (verified)
+
+- Sign-in page: `Attendance/park/{park_id}` → `Controller_Attendance::park()`
+  (`orkui/controller/controller.Attendance.php`), template
+  `orkui/template/default/Attendance_park.tpl`. Rows are added by
+  `AttendanceAjax/park/{id}/add` → `Attendance::AddAttendance`
+  (`system/lib/ork3/class.Attendance.php`), and by self sign-in links (`SignIn/index`,
+  `Attendance::UseAttendanceLink`). The page's list is
+  `Model_Attendance::get_attendance_for_date($park_id, $date)`.
+- Who may sign people in: `has_authority($uid, AUTH_PARK, $park_id, AUTH_EDIT)`
+  (`CanAddAttendance` in that controller).
+- `ork_attendance` has `park_id`, `date`, `mundane_id`, `class_id`; one row per player per
+  park day.
+
+### 14.2 Design
+
+- **Non-blocking.** `Attendance_park.tpl` gains one collapsed panel header, "Battle games
+  for today (N signed in)". Nothing is fetched until it is opened; then
+  `battlegame-suggest.js` is loaded and calls `BattleGameAjax/suggest`. `park()` and the
+  add path are not touched: no extra query, no extra include. If the library is switched
+  off or the call fails, the panel says so and sign-in is unaffected.
+- **Count source.** Server-side: `COUNT(DISTINCT mundane_id)` from `ork_attendance` for
+  that `park_id` and `date` with `event_id = 0`, excluding rows flagged online (the
+  `Online` flag `AddAttendance` already takes). The panel shows it in an editable box
+  ("Playing: 14") because sign-in is not the field: people leave, reeves sit out. The
+  override lives in the browser for that park and date; it is never stored on the server.
+  The panel re-reads the count when the page's own add or delete calls succeed (it listens
+  for the event the page already raises, or re-polls on focus), never on a timer.
+- **Read-only and permission-true.** `suggest` is a search: it returns only games the
+  caller may view (`visibleWhere`), ranked. Anyone who can open the attendance page can
+  open the panel; a signed-out viewer gets public games. It writes nothing.
+
+### 14.3 Matching and ranking
+
+`BattleGameSuggest::rank(array $games, int $n, array $ctx): array` (pure, in
+`class.BattleGameSuggest.php`). For headcount `n`, per game, using `total_min` /
+`total_max` and the ideal range converted the same way:
+
+| Tier | Rule | Shown as |
+|---|---|---|
+| **Great fit** | `n` inside the ideal range; or no ideal given and `n` in the middle half of min..max | first |
+| **Fits** | `total_min ≤ n ≤ total_max` (open ends count as fitting) | second |
+| **Stretch** | outside by at most `max(2, 15% of the bound)` | a separate, labelled list: "A stretch at 6: needs 8+" |
+| **Hidden** | further outside | not shown ("6 signed in" never shows a 20-minimum game) |
+| **Unknown** | no player counts stated | last, collapsed: "Doesn't say how many players" |
+
+Adjustments within a tier (a score, highest first):
+
+- **Team arithmetic.** For `two_team` / `multi_team` / `many_small_teams` with `count_basis = per_team`, there
+  must be a team count `t` in `team_count_min..max` with `n / t ≥ players_min`; otherwise
+  the game drops to Stretch. If `n` is not divisible into even teams and `uneven_ok` is
+  not 1, a small penalty and a note: "Odd number: one side will be short." `uneven_ok = 1`,
+  `free_for_all`, `asymmetric_attack_defense`, `predator_prey`, `dynamic_switching` and
+  `pve_roles` take no penalty; `team_size_fixed` must divide `n` (or leave a remainder the
+  note names: "teams of 3: two players over"); roles with a fixed count are subtracted
+  first (one Shark, two Captains), and roles filled by reeves are not counted at all.
+- **Reeves.** `n` is players; if `reeves_min` is set the card says "plus 2 reeves" and, when
+  the caller has ticked "reeves come out of the headcount", the game is ranked at
+  `n − reeves_min`.
+- **Recently played here.** A play logged at this park (§14.4) in the last 14 days: strong
+  down-rank and a "Played here last week" tag; 15 to 42 days: mild. Never hidden.
+- **This park's own.** Games shared to this park or kingdom, games in the park's saved or
+  featured sets (phase 3, CA-13 when on), and games with a layout on one of this park's
+  fields rank up, in that order, and say why.
+- **Time.** With "minutes left" entered, games whose `duration_min + setup_minutes`
+  exceeds it drop to Stretch with the reason.
+
+Optional filters, carried from the park and all visible and switchable (none is silent):
+
+| Filter | Default | Source |
+|---|---|---|
+| Site rules | **on** when every active field linked to this park (`ork_battlegame_field.park_id` or park-owned) shares a hard-checkable rule, e.g. no archery; a field picker when the park has several | §12.2 |
+| Mode mix | off; a hint is offered: "9 of 14 signed in as a class with spells" from today's `class_id`s | `ork_attendance.class_id` |
+| Youth present | off, manual | ORK has no reliable age data to derive it from |
+| Minutes left | empty, manual | — |
+| Props we have | off, manual tick list of prop kinds (the park inventory when CA-09 is on) | §6.2 props |
+| Purpose | any | §6.3 |
+
+### 14.4 Play log
+
+```sql
+-- db-migrations/…-battle-game-plays.sql (phase 8)
+CREATE TABLE IF NOT EXISTS ork_battlegame_play (
+  play_id        INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  battlegame_id  INT UNSIGNED NOT NULL,
+  park_id        INT NOT NULL,
+  played_on      DATE NOT NULL,                  -- matches ork_attendance.date for that park day
+  event_calendardetail_id INT NOT NULL DEFAULT 0,
+  player_count   SMALLINT UNSIGNED NULL,         -- the panel's "Playing" number at the time
+  layout_id      INT UNSIGNED NULL,
+  logged_by      INT NOT NULL,
+  created_at     DATETIME NOT NULL,
+  PRIMARY KEY (play_id),
+  UNIQUE KEY uq_once (battlegame_id, park_id, played_on, logged_by),
+  KEY idx_park (park_id, played_on),
+  KEY idx_game (battlegame_id, played_on)
+);
+```
+
+- A **"We played this"** button on each suggestion and on the game page (with a park and
+  date picker there). Logging needs the same authority as signing people in for that park
+  (`AUTH_PARK` / `AUTH_EDIT`), and the game must be viewable by the logger. Undo for the
+  same person the same day.
+- The log is tied to attendance by `(park_id, played_on)`, not by a foreign key into
+  `ork_attendance` (which is per player). It never writes to attendance and grants no
+  credit.
+- A play is visible to officers of that park and, as a bare count ("played 12 times"), to
+  viewers of the game. Which parks played it is not shown to others (CA-16 opens that to
+  the game's owner, in aggregate).
+- It is optional throughout: suggestions work with an empty log.
+
+### 14.5 API
+
+| Action | Login | CSRF | Request | Success payload |
+|---|---|---|---|---|
+| `suggest` | no | no | `park_id, date, n?` (override), `reeves_in_count?, minutes?, youth?, modes[]?, props[]?, field_id?, rules[]?, purpose[]?` | `count{signed_in, used}, park_rules[{rule, on, source}], class_hint, tiers{great[], fits[], stretch[], unknown_count}`; each row is a card plus `why[]`, `note?`, `last_played?` |
+| `play_log` | yes | yes | `game_id, park_id, played_on, player_count?, layout_id?` | `play_id` |
+| `play_undo` | yes | yes | `play_id` | — |
+| `plays` | yes | no | `park_id, from?, to?` | `plays[{play_id, game{id, title}, played_on, player_count}]` (park officers) |
+
+`suggest` validates `date` and bounds `n` to 1..2000; when `n` is absent it uses the
+attendance count; it caps the candidate set at 500 rows from SQL (headcount window plus
+filters) before the PHP ranking. The standalone library gets the same ranking under a
+"For N players" sort, so the panel is not the only way in.
+
+## 15. Testing
 
 Matches the existing setup: PHPUnit suites `unit` and `integration` (`phpunit.xml.dist`,
 sandbox DB `ork_test`, `ork3_test_db_available()` skip guard); JS unit tests under
@@ -1312,44 +2065,401 @@ sandbox DB `ork_test`, `ork3_test_db_available()` skip guard); JS unit tests und
     team's start; undo and redo; the read-only view shows the legend and scale bar; SVG and
     PNG exports download; a touch-emulated tablet viewport can place and move a marker.
   - `package.json`: `"test:e2e:battlegames"` and `"test:e2e:battlemap"`.
+- **Catalogue against the research** (`BattleGameCatalogTest`, phase 1): a fixture
+  `tests/fixtures/battlegames/research-examples.json` holds at least 15 of the reference's
+  §8 games entered through the real validators (Ring the Bell, Capture the Flag, Castle
+  Defense with its 2 × players pool and grouped attacker respawn, Regicide's Captain pool,
+  Jugging's hit-severity respawn and win by 2, Three Man Forever, Assassin Game, Domination,
+  Trollball, Healer's Mercy, Sharks & Minnows, Elfland's secret Holds, Island of Dread,
+  Phoenix Ball's external rules, Tavern Brawl). Each must save without using a `custom`
+  key for anything the taxonomy names, and `deriveTotals` and `summaryLine` are asserted
+  for each. This is the schema's acceptance test.
+- **Suitability and site rules** (unit `BattleGameFitTest.php`; integration in the field
+  and layout tests): mode defaults never overwrite a set value; consistency errors;
+  `siteConflicts` for every row of the §12.3 table; a conflict blocks a layout save, an
+  acknowledgement unblocks it and is cleared when the rule changes; editing a field's
+  rules rewrites `site_rules` on its layouts and the games' roll-ups in the same
+  transaction and sets `needs_review`; a deleted field leaves snapshots alone; each
+  §12.4 filter, including the "doesn't say" toggle and its count; the JS mirror agrees on
+  shared fixtures.
+- **Fit check** (`tests/js/bgm-core.fit.test.js`, phase 7): fits as drawn; fits only
+  rotated or mirrored; fits with two elements out (and which); too large with the reported
+  dimensions; never places a cell in a no-go zone; distances preserved; a 120 × 120 worst
+  case finishes within a time bound. Integration: `layout_adopt` applies the transform
+  server-side, stores only valid elements, copies the game when it is not mine and adds a
+  layout when it is; refused for a game or field the caller cannot view.
+- **Suggestions** (unit `BattleGameSuggestTest.php`; integration
+  `BattleGameSuggestTest` with `AttendanceFixture`): tier boundaries (6 signed in never
+  returns a 20-minimum game; a 7-minimum game is a labelled stretch); per-team and per-role
+  arithmetic; fixed team size remainders; odd numbers with and without `uneven_ok`;
+  reeve-filled roles not counted; recently-played down-rank; the count excludes online and
+  event rows and duplicates; override wins; only viewable games returned for each fixture
+  viewer; park rule defaults on only when every linked field shares the rule; `play_log`
+  refused without park authority, unique per day, undoable, and writes nothing to
+  `ork_attendance`. A regression test asserts `Controller_Attendance::park()` issues no
+  battle-game query (the panel is lazy). Playwright (`battle-game-suggest.spec.ts`): sign
+  in two players on the attendance page, open the panel, see the count and a fitting game,
+  change the override, log a play, see "Played here today".
+- **Creative additions** (`tests/Unit/BattleGameX*Test.php`, `tests/Integration/…`, one
+  file per addition, deleted with it): each addition's pure class; and one shared
+  `BattleGameFeaturesTest` asserting that with every flag off, every `BattleGameX` route
+  and action answers not-available and every slot renders empty, and that the core suites
+  pass with all flags off and with all flags on.
 - During the build run unit tests and the phase's own specs; full e2e near merge only.
 
-## 13. Phases
+## 16. Phases
 
-Each phase ships on its own and leaves the site working.
+Each phase ships on its own and leaves the site working. Core phases 1 to 8 depend on no
+creative addition (§17).
 
 1. **Write and keep.** Library migration; `BattleGameCatalog` reconciled with the research
    reference; domain read and write for the owner; model; the form (§8) with all
-   structured sections and conditional fields; read view with the summary line; `index`
-   (Mine only); soft delete; CSRF; unit and integration tests. Nav entry.
+   structured sections, mode defaults and conditional fields; read view with the summary
+   line; `index` (Mine only); soft delete; CSRF; unit and integration tests. Nav entry.
 2. **Share and browse.** Visibility with snapshots; `canView` + `visibleWhere`; share check;
-   library tabs, search and filters; share link and `BattleGame/s/{slug}`; signed-out public
-   view; profanity check; limits; `noindex`; the agreement test; e2e spec. **Release
-   point**: What's New entry and `docs/battle-game-library-guide.md`.
+   library tabs, search and filters including the suitability filters (§12.4);
+   "For N players" ranking (the pure part of §14.3); share link and `BattleGame/s/{slug}`;
+   signed-out public view; profanity check; limits; `noindex`; the agreement test; e2e
+   spec. **Release point**: What's New entry and `docs/battle-game-library-guide.md`.
 3. **Copy and save.** Copy with lineage and credit; saves and the Saved tab; sort by copies
    and saves; park and kingdom profile links and scope routes; print stylesheet.
 4. **Moderation.** Officer unshare and release, admin remove and restore, hold banner,
    activity log, a removed-games filter for ORK admins.
-5. **Field bases and the editor.** Field tables; `BattleGameMap` validation with the shared
-   fixtures; `BattleGameField`; `bgm-core`, `bgm-render`, editor in base mode with the
-   "must" and phase-5 "should" rows of §10.6; field list and view pages; org ownership;
-   sharing; clone; SVG / PNG / print. Useful alone: a park's field map.
+5. **Field bases and the editor.** Field tables including site rules (§12.2);
+   `BattleGameMap` validation with the shared fixtures; `BattleGameField`; `bgm-core`,
+   `bgm-render`, the editor in base mode with the "must" and phase-5 "should" rows of
+   §10.6; field list and view pages; org ownership; sharing; clone; SVG / PNG / print.
+   Useful alone: a park's field map with its rules.
 6. **Layouts on top.** Layout table; `BattleGameLayout`; layout mode with the dimmed base;
-   palette from the game's teams and objectives; containment validation; reference
-   clearing and remapping; pinning and rebase review; free-grid layouts; mirror; warnings;
-   layouts on the game and share pages; `has_layout` filter; copy carries layouts.
-7. **Later, each its own spec.** Starter layouts gallery; reachability warning; background
-   image underlay; attach a library game to an event schedule item; read-only JSON-gateway
-   service and `docs/api/battle-games.md`; "report this game"; kingdom "featured" shelf;
-   sitemap.
+   palette from the game's teams, objectives and zones; containment validation; reference
+   clearing and remapping; pinning and rebase review; free-grid and generic layouts;
+   mirror; warnings; site-rule guidance and acknowledgements (§12.3); badges, roll-up and
+   "Match my field" (§12.4); layouts on the game and share pages; copy carries layouts.
+7. **Use at my field.** Fit check, adopt, tray, continue without a map (§13).
+8. **Attendance-aware suggestions and the play log** (§14). Needs only phase 2; it uses
+   site rules when phase 5 exists and works without them. May ship any time after 2.
+9. **Creative additions, wave A**: the "must" items of §17, each behind its flag, in the
+   order listed there.
+10. **Creative additions, wave B**: the "later" items of §17, each its own small build.
 
-## 14. Open questions and assumptions
+Not planned as phases: the read-only JSON-gateway service and `docs/api/battle-games.md`
+(§9.3), the background image underlay and the reachability warning (§10.6), a sitemap
+entry. Each is its own spec when wanted.
+
+## 17. Creative additions (cuttable)
+
+Ideas beyond the request, mined from the research reference's §10 (35 ideas, each tied to
+a real game or to Easygard's design guidance) and from the shape of a game day: choose,
+form teams, brief, run, score, log, adapt. **Everything here is optional and removable.**
+
+### 17.1 Rules that make them cuttable
+
+- **A flag each.** `define('BGL_CA_<NAME>', …);` in `config.dist.php` (shipped `false`),
+  `config.dev.php` and `config.test.php` (`true`), the way those files already carry optional switches
+  (`SURVEY_EDIT_SECRET`, `CACHE_ENABLED`). An undefined or false flag means off.
+  `BattleGameFeatures::on('card')` (`system/lib/ork3/class.BattleGameFeatures.php`, pure:
+  `defined()` + `constant()`) is the only way code asks. Off means: routes answer
+  not-found, AJAX actions answer `{status:1, error:'Not available.'}`, and the core
+  templates' extension slots render nothing.
+- **Its own files.** One migration per addition that needs tables
+  (`db-migrations/…-battle-game-ca-<name>.sql`, new tables only, never an `ALTER` of a core
+  table); one domain class (`class.BattleGame<Name>.php`); one page controller
+  `controller.BattleGameX.php` and one JSON controller `controller.BattleGameXAjax.php`
+  **shared by all additions**, with one clearly delimited method group per addition;
+  templates `BattleGameX_<name>.tpl`; scripts `battlegame-x-<name>.js`; tests
+  `BattleGameX<Name>Test.php`. Deleting an addition is deleting its files and its method
+  group, then dropping its tables.
+- **One-way dependency.** Core code never calls an addition's class. Core templates expose
+  named slots (`<?php bgl_slot('game_view_actions', $ctx) ?>`), and each enabled addition
+  registers what it puts there in `BattleGameFeatures::slots()`. With every flag off the
+  slots are empty and the core is byte-for-byte what phases 1 to 8 built.
+- **No core column, constant or validation rule exists for an addition's sake.** Where an
+  addition wants to store something on a game, it has a side table keyed by `battlegame_id`.
+- **Data on removal.** Each migration file ends with a commented `DROP TABLE` block for the
+  day the addition is cut.
+- **Priority**: **must** = build in wave A; **later** = wave B, documented here in enough
+  detail to build; **idea** = recorded, not designed.
+
+### 17.2 Summary
+
+| ID | Addition | Value | Effort | Priority | Needs |
+|---|---|---|---|---|---|
+| CA-01 | Game card and briefing sheet (print, QR) | high | low | must | phase 1 |
+| CA-02 | Auto-written rules summary and "explain it in 60 seconds" | high | low | must | phase 1 |
+| CA-03 | Surprise me | medium | low | must | phase 2 |
+| CA-04 | Game runner: clock, score, pools, refresh, on a phone | high | medium | must | phase 1 |
+| CA-05 | Game-day plan (run sheet) | high | medium | must | phase 2 |
+| CA-06 | Collections | medium | low | must | phase 2 |
+| CA-07 | After-game feedback: worked well, best headcount, balanced? | high | low | must | phase 8 |
+| CA-08 | Sit-out estimate and design hints | medium | low | must | phase 1 |
+| CA-09 | Park prop kit and "can we run this?" | medium | medium | must | phase 8 |
+| CA-10 | Export (Markdown, JSON, Easygard field set) | medium | low | must | phase 1 |
+| CA-11 | Team maker from the sign-in list | high | medium | later | phase 8 |
+| CA-12 | Secret-assignment dealer | medium | medium | later | CA-11 |
+| CA-13 | Featured shelf for a park or kingdom | medium | low | later | phase 4 |
+| CA-14 | Report a game | medium | low | later | phase 4 |
+| CA-15 | Lineage tree | low | low | later | phase 3 |
+| CA-16 | Designer stats and "games designed by" on a profile | medium | low | later | phase 8 |
+| CA-17 | Change history and revert | medium | medium | later | phase 1 |
+| CA-18 | Follow a game: notify on update | low | low | later | phase 3 |
+| CA-19 | Modifier games (EPIC, Spy) stacked on a base game | medium | medium | later | CA-01 |
+| CA-20 | Glossary pop-ups | low | low | later | phase 1 |
+| CA-21 | Import (JSON; paste a write-up and map its fields) | medium | medium | later | CA-10 |
+| CA-22 | Class-mix warnings from today's sign-in | medium | medium | later | phase 8 |
+| CA-23 | Rotation scheduler for role-rotation games | low | low | later | CA-04 |
+| CA-24 | League and tournament mode | — | high | idea | — |
+| CA-25 | Quest-night planner | — | high | idea | — |
+| CA-26 | Progressive monthly campaign planner | — | medium | idea | CA-05 |
+| CA-27 | Free-text reviews and comments | — | medium | idea | CA-14 |
+| CA-28 | Kingdom review queue (draft / reviewed states) | — | medium | idea | — |
+| CA-29 | Localized strings | — | medium | idea | — |
+| CA-30 | Seasonal and event theme tags | — | — | idea | — |
+| CA-31 | Live shared scoreboard (several phones, one game) | — | high | idea | CA-04 |
+
+### 17.3 Wave A (must)
+
+**CA-01 Game card and briefing sheet.** `BGL_CA_CARD`.
+*Why*: Easygard's own rule is "if the game can't be explained clearly in the five minutes
+before the game starts, it might be too complex", and its template leads with the
+objective (research §10.3 idea 9). A reeve needs one page in hand, not a web page.
+*What*: `BattleGameX/card/{id}` (and `/card/s/{slug}`): a one-page, large-type sheet built
+only from stored fields. Front: title, objective line, teams, lives / respawn / refresh,
+win condition, zones and chants, the layout if any. Back: setup checklist with tick boxes,
+prop list with quantities and substitutes, staff roles, a blank score grid shaped by
+`win_metric` (tally columns per team; a time column for `hold_time`), safety notes. A QR
+code of the share link when one is on, drawn by the existing `Controller_QR` code path.
+Type-aware (idea 10): choose "playing as Ditch / Class" and the card shows that mode's
+respawn value from `ork_battlegame_mode`. Warns "long briefing" above 12 rule lines.
+*Touches*: `BattleGameX_card.tpl`, `battlegame-x-card.css` (print), slot
+`game_view_actions`. No tables.
+
+**CA-02 Auto-written rules summary.** `BGL_CA_NARRATE`.
+*Why*: most real write-ups are a field list plus a paragraph; authors who fill the fields
+should not have to write the paragraph too, and a consistent "say it in 60 seconds" script
+is what a newcomer hears (research §10.3, §10.7).
+*What*: `BattleGameNarrator::summary($game)` and `::pitch($game)`, pure functions that turn
+the structured fields into plain sentences ("Two teams. Everyone has unlimited lives and
+comes back at their base after a 60 count. First team to ring the other's bell three times
+wins."). Shown on the read view and the card under "In short"; the author may replace it
+with their own text and reset to automatic at any time.
+*Touches*: `class.BattleGameNarrator.php`; side table `ork_battlegame_pitch`
+(`battlegame_id` PK, `pitch_md`, `teach_md` teaching tips); `BattleGameXAjax/pitch_get`,
+`pitch_save`; slots `game_view_top`, `game_edit_extra`.
+
+**CA-03 Surprise me.** `BGL_CA_RANDOM`.
+*Why*: the hardest part of park day is deciding; "pick one for us" inside today's limits
+ends the debate.
+*What*: a button on the library and on the suggestions panel that returns one random game
+from the current filter set, weighted toward the "great fit" tier and away from recently
+played. "Another" re-rolls without repeating within the session.
+*Touches*: `BattleGameXAjax/random` (reuses `BattleGame::search` and
+`BattleGameSuggest::rank`); slot `library_toolbar`. No tables.
+
+**CA-04 Game runner.** `BGL_CA_RUNNER`.
+*Why*: reeves keep clocks, pools and scores in their heads and on paper while refereeing.
+The research lists the real needs: halves with a break (Trollball), hidden random Holds
+every 9 to 11 minutes known only to reeves (Elfland), refresh every N minutes or points, a
+countdown when all points are held (Domination), pools with penalties (Island of Dread
+wipe = −4), per-role point values (Captain 20, Orc 4), win by two (Jugging) (§10.4 ideas
+12 to 15).
+*What*: `BattleGameX/run/{id}`: a phone-first page configured from the game's fields.
+Game and round clocks; a respawn "count caller" (tap to start a 60 count, several at
+once); team score with buttons generated from objectives and role point values; life-pool
+counters per team and per VIP role with a "Shattered" state; refresh reminders from
+`refresh_trigger`; secret-timing alerts shown only on this screen; a refresh-voucher
+tally; sound and vibration; Screen Wake Lock where the browser has it. **All state lives
+in the browser (`localStorage`)**: no server writes, works with a weak signal, nothing to
+moderate. "Finish" offers the result to the play log when phase 8 is on.
+*Touches*: `BattleGameX_run.tpl`, `battlegame-x-runner.js` with a pure UMD core
+`battlegame-x-runner-core.js` (clock maths, scoring, pool rules) tested under `tests/js`;
+slot `game_view_actions`. No tables.
+
+**CA-05 Game-day plan.** `BGL_CA_PLAN`.
+*Why*: a park day is a sequence: warm-up, main game, filler. Easygard's pacing guidance is
+about one refresh an hour and a mix of intensity (§10.9 idea 31).
+*What*: an ordered list of games for a date and park, with per-item minutes. The plan page
+totals time (duration plus setup), flags prop changeovers between consecutive games,
+shows a variety strip (intensity, mode, objective type) and warns on three high-intensity
+games in a row or a plan with no newcomer-suitable game. "Fill it for me" proposes a
+warm-up, a main and a filler from the suggestions for a headcount. Prints as a run sheet
+that concatenates game cards (CA-01 when on). Private to its owner, or shared with the
+park's officers.
+*Touches*: `…-battle-game-ca-plan.sql`: `ork_battlegame_plan` (`plan_id`,
+`owner_mundane_id`, `park_id`, `plan_date`, `title`, `shared_with_park`, timestamps),
+`ork_battlegame_plan_item` (`plan_id`, `sort`, `battlegame_id`, `minutes`, `note`);
+`class.BattleGamePlan.php`; `BattleGameX/plans`, `/plan/{id}`; `BattleGameXAjax/plan_*`;
+slots `game_view_actions` ("Add to plan"), `suggest_row_actions`.
+
+**CA-06 Collections.** `BGL_CA_COLLECTIONS`.
+*Why*: people already group games by occasion ("Practice Games" sections in both champion
+handbooks; a newcomer "first day" set, research §10.7 idea 25).
+*What*: named, ordered sets of games ("Newcomer day", "Rainy-day indoor", "Quest night")
+with the same four visibility levels and share link as a game. A collection shows only the
+members the viewer may see. Three starter collections are seeded as ordinary rows owned by
+an ORK admin once the library has content; no special mechanism.
+*Touches*: `…-battle-game-ca-collections.sql`: `ork_battlegame_collection` (same sharing
+columns as a game), `ork_battlegame_collection_item`; `class.BattleGameCollection.php`
+(reuses `BattleGame::canView` / `visibleWhere`); `BattleGameX/collections`,
+`/collection/{id}`, `/c/{slug}`; slots `library_tabs`, `game_view_actions`.
+
+**CA-07 After-game feedback.** `BGL_CA_FEEDBACK`.
+*Why*: "take notes, and reflect on the choices you made after the game" (Easygard,
+research §10.9 idea 35); and the question a browser most wants answered is "did it work,
+and with how many?".
+*What*: after "We played this" (§14.4), four taps, all optional: worked well / it was fine
+/ would not run again; balanced? yes / one-sided; how long it really took; a 200-character
+private note to self. The game page shows aggregates only: "Played 12 times · worked well
+9 · best with 12 to 18 players (from 12 plays) · usually 25 min". No free text is shown to
+others, so there is nothing to moderate. Aggregates appear from 3 plays up.
+*Touches*: `…-battle-game-ca-feedback.sql`: `ork_battlegame_play_feedback` (`play_id` PK,
+`verdict`, `balanced`, `minutes`, `note`); `class.BattleGameFeedback.php`;
+`BattleGameXAjax/feedback_save`, `feedback_summary`; slots `game_view_stats`,
+`play_logged`. Reads `ork_battlegame_play`; never alters it.
+
+**CA-08 Sit-out estimate and design hints.** `BGL_CA_HINTS`.
+*Why*: Easygard's "Keep People Active" principle, its warning that personal life pools
+leave newer players "Shattered out of games early... as long as a half hour", and "dying
+should generally be the worst outcome on the field" (research §10.8 idea 30, §3).
+*What*: `BattleGameHints::for($game)`, pure, returns advisory lines for the form's side
+panel and the read view's "Design notes": expected sit-out per death from the respawn
+count; "one life and no rounds: first players out wait the whole game"; a respawn shorter
+than the count named in a zone or ability note; a team pool formula against the stated
+player range; "this is a footrace: the faster runner decides it" when `running_heavy` and
+a grab-from-centre objective; a briefing-length estimate against `briefing_minutes`.
+Never blocks, never edits.
+*Touches*: `class.BattleGameHints.php`; `BattleGameXAjax/hints`; slots `game_edit_side`,
+`game_view_notes`. No tables.
+
+**CA-09 Park prop kit.** `BGL_CA_KIT`.
+*Why*: an Equipment field is on 55 of 68 Easygard entries, with substitutes ("unused
+throwies work great"; a medium shield as the bell) (§10.5 idea 18).
+*What*: a park's officers keep a short inventory by prop kind with a quantity and a note
+("cones 20, in the shed"). The suggestions panel gains "Props we have" from it
+automatically; a game page shows "Your park can run this" or a bring list of what is
+missing, counting declared substitutes.
+*Touches*: `…-battle-game-ca-kit.sql`: `ork_battlegame_park_kit` (`park_id`, `kind`,
+`label`, `quantity`, `note`); `class.BattleGameKit.php`; `BattleGameX/kit/{park_id}`
+(officers: `AUTH_PARK` / `AUTH_EDIT`); slots `suggest_filters`, `game_view_props`.
+
+**CA-10 Export.** `BGL_CA_EXPORT`.
+*Why*: backup, and sharing outside the ORK. Easygard takes submissions as a fixed field
+set by email (§10.6 idea 24).
+*What*: for a game the viewer can see: Markdown (the read view as text), JSON (the full
+game document, layouts included, schema-versioned), and an "Easygard fields" text block
+(Objective, Teams, Lives, Respawn, Refresh, Players, Types, Equipment, Credited To, rules).
+PDF is the browser's print of CA-01. Streams, writes nothing.
+*Touches*: `class.BattleGameExport.php`; `BattleGameX/export/{id}/{format}`; slot
+`game_view_actions`. No tables.
+
+### 17.4 Wave B (later)
+
+**CA-11 Team maker.** `BGL_CA_TEAMS`. *Why*: Easygard's balancing checklist (headcount,
+class type, levels, keep companies apart) and its named methods: Quick Assignment,
+Captains Traditional / Backwards / To-and-Fro, the Cup of Unbalancing, Zack Morris (§10.2
+ideas 5 to 8). *What*: from today's sign-in list (names and classes already on the
+attendance page), split into the game's team shape by a chosen method; drag to adjust;
+"reeves sit out" picks; a squad mode above 40 players. Shown on a phone to read out.
+Nothing is stored except, optionally, the method name on the play log. *Touches*:
+`class.BattleGameTeams.php` (pure split functions), `BattleGameX_teams.tpl`,
+`battlegame-x-teams.js`; reads attendance through the existing model; officers of the park
+only. No tables.
+
+**CA-12 Secret-assignment dealer.** `BGL_CA_DEAL`. *Why*: Assassin "Marks", Spy code
+words in equal counts per team, Lords' Secret Agents: all dealt today by paper in a hat
+(§10.4 idea 17). *What*: deal roles from `ork_battlegame_role` to the team maker's list
+and show each on the reeve's phone one at a time ("hand the phone to Sir Dex"). No
+accounts, no messages sent. *Touches*: `battlegame-x-deal.js`; client-only. Needs CA-11.
+
+**CA-13 Featured shelf.** `BGL_CA_FEATURED`. *Why*: a park's champion wants "our games"
+one tap away, and the suggestions ranking already has a slot for them (§14.3). *What*:
+officers pin up to 20 viewable games to their park or kingdom, shown first on that scope's
+library page. *Touches*: `…-ca-featured.sql`: `ork_battlegame_featured` (`scope_type`,
+`scope_id`, `battlegame_id`, `sort`, `added_by`); slot `library_scope_top`.
+
+**CA-14 Report a game.** `BGL_CA_REPORT`. *Why*: public games have no officer tier (§11.1);
+admins need to hear about problems. *What*: signed-in "Report" with a reason pick and 200
+characters; a queue for ORK admins and, for park / kingdom games, that scope's officers;
+one report per player per game; resolves into the existing unshare / remove actions.
+*Touches*: `…-ca-report.sql`: `ork_battlegame_report`; `BattleGameX/reports`.
+
+**CA-15 Lineage tree.** `BGL_CA_LINEAGE`. *Why*: named variants are everywhere and are
+credited as "Original, below is a modification" (§10.6 idea 20). *What*: on a game page, a
+small tree of `root_id` relatives the viewer can see, with hidden ones counted but not
+named; a "what changed" list comparing structured fields with the parent. *Touches*:
+`BattleGame`-free reader `class.BattleGameLineage.php`; slot `game_view_credit`. No tables.
+
+**CA-16 Designer stats.** `BGL_CA_STATS`. *Why*: credit is the reward for sharing
+("Credited To" on every Easygard entry; §10.6 idea 23). *What*: the owner sees plays over
+time, how many distinct parks and kingdoms (counts, never names), copies and saves; a
+"Battle games designed" list on the player profile showing public games only. *Touches*:
+`class.BattleGameStats.php`; `BattleGameX/stats/{id}`; one slot in
+`orkui/template/revised-frontend/Playernew_index.tpl` guarded by the flag.
+
+**CA-17 Change history and revert.** `BGL_CA_HISTORY`. *Why*: authors tune games after
+each run; a bad edit should be undoable. *What*: on save, the previous full game document
+is kept (last 20 per game); the owner can view a diff of structured fields and restore.
+Hooks in through a `game_saved` slot callback, not a call from `BattleGame::update`.
+*Touches*: `…-ca-history.sql`: `ork_battlegame_revision` (`battlegame_id`, `rev`, `doc`,
+`by`, `at`).
+
+**CA-18 Follow a game.** `BGL_CA_FOLLOW`. *Why*: a saved game that changes should say so.
+*What*: saving a game can opt in to one notification per day when it is updated, through
+the existing `Notification::Add` (`system/lib/ork3/class.Notification.php`). *Touches*:
+`…-ca-follow.sql`: `ork_battlegame_follow`; `game_saved` slot callback.
+
+**CA-19 Modifier games.** `BGL_CA_MODIFIER`. *Why*: EPIC and Assassination/Spy are rule
+sets laid over a base game (taxonomy `is_modifier`, §10.6 idea 22). *What*: a side table
+marks a game as a modifier and lists base games it suits; a game page offers "Play with a
+modifier", and the card (CA-01) merges both rule lists. *Touches*: `…-ca-modifier.sql`:
+`ork_battlegame_modifier` (`battlegame_id` PK), `ork_battlegame_modifier_base`.
+
+**CA-20 Glossary pop-ups.** `BGL_CA_GLOSSARY`. *Why*: Nirvana, Shattered, Refresh, Lay-On,
+Hold, "Alive!" are opaque to a newcomer (§10.7 idea 26). *What*: a fixed term list in
+`BattleGameCatalog`-independent `class.BattleGameGlossary.php`; the read view wraps first
+occurrences with a `data-tip`. No tables.
+
+**CA-21 Import.** `BGL_CA_IMPORT`. *Why*: the existing corpus is text. *What*: (a) import
+the JSON that CA-10 exports, as a new private game through the normal validators; (b) a
+paste box that recognises "Label: value" lines (Objective, Teams, Lives, Respawn, Refresh,
+Players, Equipment, Credited To) and pre-fills the form for review, never saving on its
+own. The importer must set credits from the text and leave `origin_kind` for the user: an
+imported write-up is someone else's game. *Touches*: `class.BattleGameImport.php`;
+`BattleGameX/import`.
+
+**CA-22 Class-mix warnings.** `BGL_CA_CLASSMIX`. *Why*: Regicide is "very unbalanced if one
+team has the ability to repeatedly resurrect their King"; forced-class games need enough
+players of that class (§10.1 ideas 2 and 3). *What*: in the suggestions panel, notes from
+today's `class_id` counts against a game's class restrictions and `balance_md` keywords
+("needs Archers: 2 of 14 signed in as Archer"). Advisory. *Touches*:
+`class.BattleGameClassMix.php`; slot `suggest_row_notes`.
+
+**CA-23 Rotation scheduler.** `BGL_CA_ROTATION`. *Why*: Castle Defense, Great Goblin
+Massacre, The Kings Crown and Island of Dread rotate roles and compare times (§10.9 idea
+32). *What*: a runner (CA-04) mode: timed turns per team, cumulative results. Client-only.
+
+### 17.5 Ideas only
+
+- **CA-24 League and tournament mode** (rosters, standings; Jugging 5 + 1 alternate).
+  Large, and ORK has a `Tournament` module to reconcile with first.
+- **CA-25 Quest-night planner** (NPC roster, artifacts, Quest Master). A different product.
+- **CA-26 Progressive campaign planner**: "run simple games over a month to introduce a
+  mechanic, then add another". A recurring view over CA-05.
+- **CA-27 Free-text reviews and comments.** Deliberately not built: CA-07 gets the signal
+  without the moderation load.
+- **CA-28 Kingdom review queue** with reviewed / endorsed states.
+- **CA-29 Localized strings.** `orkui/language/` exists; the catalogue's labels are already
+  in one class, which is the hard part.
+- **CA-30 Seasonal and event theme tags.** Free tags already cover it.
+- **CA-31 Live shared scoreboard** across several phones. Needs server state and polling;
+  CA-04 is single-device on purpose.
+
+## 18. Open questions and assumptions
 
 Each has a default applied above.
 
 | # | Question | Default taken | Cost of changing |
 |---|---|---|---|
-| Q1 | **The research reference was not available.** Do the vocabularies in §6.3 match how Amtgard battlegames are really specified? | Written from general knowledge of the Rules of Play; flagged at the top. Reconcile in phase 1. | Small if only keys and parameters change (code). Medium if the reference shows a whole missing dimension (a new child table). |
+| Q1 | Do the vocabularies in §6.3 match how Amtgard battlegames are really specified? | Taken from the research reference's revised taxonomy (82 games, 68 read in full from Easygard). AmtWiki stayed unreadable, so its facts are snippet-only; objective *parameters* are this spec's own. Re-check both in phase 1. | Small: keys and parameters are code. |
 | Q2 | Who may create games: every player, or officers only? | Every logged-in, non-suspended player. | Small. |
 | Q3 | Does a game belong to a person or to a park / kingdom? | A person. Fields may be org-owned (call 24). | Large for games: officer edit rights and a hand-over story. Decide before phase 2. |
 | Q4 | Which park and kingdom does "share with my park" mean? | The owner's home ones, snapshotted. | Medium: a scope picker and a posting rule. |
@@ -1357,23 +2467,37 @@ Each has a default applied above.
 | Q6 | Moderation of public games beyond ORK admins? | No; no report button in v1. | Medium. |
 | Q7 | Can an author forbid copying? | No. | Small. |
 | Q8 | Do copies stay linked for updates? | No. | Large; not recommended. |
-| Q9 | Is "difficulty" meaningful, and by whose judgement? | Author's own, three steps, optional. | Trivial. |
+| Q9 | Complexity and intensity: by whose judgement? | The author's, 1 to 5, optional; CA-07 feedback can later show what players found. | Trivial. |
 | Q10 | Should class restrictions understand the rules (levels, abilities by name)? | No. Classes come from `ork_class`; everything else is free text with a rule. | Large: an abilities catalogue that follows rules revisions. |
-| Q11 | Are variants descriptions or full alternative games? | Descriptions with an optional player range; a layout may be tied to one. A truly different game is a copy. | Medium. |
+| Q11 | Are variants descriptions or full alternative games? | Descriptions with an optional player range and credit; a layout may be tied to one. A variant that changes structure is a copy with lineage. The taxonomy's `changed_fields` JSON is not stored. | Medium. |
 | Q12 | What "officer" level manages org fields and moderates? | `AUTH_CREATE` on the park or kingdom, as surveys use. | Trivial. |
 | Q13 | Maximum field size. | 120 × 120 cells (600 × 600 ft). | Small; revisit if a real site is bigger. Rendering cost grows with area. |
 | Q14 | When a base changes, what happens to layouts on it? | They stay on their pinned version until their owner reviews and moves them. | Medium to change to auto-follow; not recommended (silent breakage). |
 | Q15 | A viewer of a shared game sees the geometry of a base they cannot view. Acceptable? | Yes: drawing only, no name, address or notes (call 23). | Medium: otherwise sharing a game requires its bases to be at least as visible. |
 | Q16 | Are no-go safety notes shown to everyone who sees a layout? | Yes; that is their purpose. | Trivial. |
-| Q17 | Should distances be straight-line or walking distance around walls? | Straight line between cell centres. | Medium (pathfinding), with reachability in phase 7. |
+| Q17 | Should distances be straight-line or walking distance around walls? | Straight line between cell centres. | Medium (pathfinding). |
 | Q18 | Warning thresholds (50 ft spawn spacing, 20% imbalance, 100 sq ft a player). | Guesses, in one constants block. | Trivial; needs a reeve's opinion. |
 | Q19 | Is a satellite or photo underlay wanted, given storage and screenshot-licensing questions? | Deferred to its own spec. | Medium. |
-| Q20 | Comments, ratings, "we ran this" reports? | None. | Medium to large, plus moderation load. |
-| Q21 | Tie-in to the event schedule's Battlegame items; third-party API? | Neither in v1 (phase 7); classes stay off the `JsonServer` list. | Medium each. |
+| Q20 | Comments, ratings, "we ran this" reports? | A play log in the core (§14.4); structured feedback as CA-07; no free text shown to others. | Medium, plus moderation load, for free text. |
+| Q21 | Tie-in to the event schedule's Battlegame items; third-party API? | Neither; classes stay off the `JsonServer` list. | Medium each. |
 | Q22 | Does any of this touch the legacy `Game` class / `ork_game*` tables? | No. | — |
 | Q23 | Should ORK admins read private games and fields? | No, not through the UI. | Trivial, but a privacy decision. |
+| Q24 | Is `unset` on a suitability switch treated as "probably fine" or "unknown"? | Unknown: left out of "works without" filters, behind a toggle with a count (call 35). | Trivial. |
+| Q25 | Should a site-rule conflict ever be a hard stop with no override? | No. Every hard conflict can be acknowledged ("I have permission"), visibly. | Trivial. |
+| Q26 | Which site rules exist? | The 15 in §12.2; "no alcohol" and the time rules are informational only. "Contact level" is not modelled (one rule set for all Amtgard). | Trivial: a catalogue entry each. |
+| Q27 | A game with layouts on sites with different rules: one claim or several? | Several, per layout, with a per-rule count on the card (call 34). | Small. |
+| Q28 | Fit thresholds: 70% of elements and every team start for "fits with changes". | A guess, one constant. | Trivial. |
+| Q29 | May the fit check rotate a layout by 90°? | Yes, in the fit check only (the editor does not). | Small. |
+| Q30 | Whose fields can I fit a game onto? | Any field I can view; my park's listed first. | Trivial. |
+| Q31 | What is "the headcount"? | Distinct players signed in at that park for that date, not online, not at an event; editable in the panel. Reeves are in it unless the box is ticked. | Trivial. |
+| Q32 | Stretch margin: `max(2, 15%)`; recently played: 14 and 42 days. | Guesses, in `BattleGameCatalog::LIMITS`. | Trivial. |
+| Q33 | Who sees that a park played a game? | That park's officers; everyone else sees a bare count on the game. | Small. |
+| Q34 | Should "youth present" come from ORK data? | No: manual toggle. ORK has no dependable age field to derive it from. | Medium, and a privacy question. |
+| Q35 | Are entries of other people's games (AmtWiki, Easygard write-ups) welcome? | Yes, with credit rows and `origin_kind`; the ORK owner is shown as "Entered by". Bulk import is CA-21 and must respect the source's terms; AmtWiki blocked automated reading and was not circumvented. | Policy, not code. |
+| Q36 | Which creative additions get built? | Wave A (CA-01 to CA-10), each behind a flag set on in dev and test and **off in `config.dist.php` until the owner switches it on**. | None: that is the point of the flags. |
+| Q37 | Should the suggestions panel also sit on the newer park profile page? | No, only `Attendance/park` in phase 8; the standalone library has the same ranking. | Small. |
 
-## 15. Left to the builder
+## 19. Left to the builder
 
 - Exact markup, class names, card layout, and the filter bar on phones.
 - Whether the CSRF helper is copied into `Model_BattleGame` or lifted into a trait shared
@@ -1384,4 +2508,4 @@ Each has a default applied above.
 - How merged cell outlines are computed, and whether the grid is an SVG `<pattern>`.
 - Save-queue debounce and retry timings; how the rebase review lays out old and new.
 - The print tiling's page maths.
-- The boolean-mode sanitiser for `q`, as long as the tests in §12 hold.
+- The boolean-mode sanitiser for `q`, as long as the tests in §15 hold.
