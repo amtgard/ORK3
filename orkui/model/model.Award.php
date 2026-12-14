@@ -133,4 +133,52 @@ class Model_Award extends Model
     {
         return Ork3::$Lib->awardprovenance->award_provenance((int)$awards_id, (int)$viewer);
     }
+
+    /**
+     * Attach a photo to a recommendation ($post['Kind'] = 'rec') or a granted
+     * award ($post['Kind'] = 'award'). The viewer comes from the session Token,
+     * never from the request. $file is the $_FILES entry for the upload.
+     *
+     * @return array{Status:int,Error:string,Photo?:array}
+     */
+    public function award_photo_upload(array $post, array $file, $token)
+    {
+        $viewer = (int) Ork3::$Lib->authorization->IsAuthorized((string) $token);
+        if ($viewer <= 0) {
+            return ['Status' => AwardPhoto::STATUS_NO_AUTH, 'Error' => 'You must be logged in to add a photo.'];
+        }
+        if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+            $tooBig = in_array($file['error'] ?? 0, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true);
+            return ['Status' => AwardPhoto::STATUS_INVALID,
+                'Error' => $tooBig ? 'That image is too large (max 2 MB).' : 'No file was uploaded.'];
+        }
+        $id      = (int) ($post['Id'] ?? 0);
+        $caption = (string) ($post['Caption'] ?? '');
+        $tmp     = (string) ($file['tmp_name'] ?? '');
+        $kind    = (string) ($post['Kind'] ?? '');
+        if ($kind === 'rec') {
+            return Ork3::$Lib->awardphoto->addToRecommendation($viewer, $id, $tmp, $caption);
+        }
+        if ($kind === 'award') {
+            return Ork3::$Lib->awardphoto->addToAward($viewer, $id, $tmp, $caption);
+        }
+
+        return ['Status' => AwardPhoto::STATUS_INVALID, 'Error' => 'Unknown photo target.'];
+    }
+
+    /**
+     * Remove a photo. Allowed for its uploader, park officers over the recipient
+     * (AUTH_CREATE) and ORK admins; AwardPhoto::delete decides.
+     *
+     * @return array{Status:int,Error:string,Photo?:array}
+     */
+    public function award_photo_delete(array $post, $token)
+    {
+        $viewer = (int) Ork3::$Lib->authorization->IsAuthorized((string) $token);
+        if ($viewer <= 0) {
+            return ['Status' => AwardPhoto::STATUS_NO_AUTH, 'Error' => 'You must be logged in to remove a photo.'];
+        }
+
+        return Ork3::$Lib->awardphoto->delete($viewer, (int) ($post['PhotoId'] ?? 0));
+    }
 }

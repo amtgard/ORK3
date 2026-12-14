@@ -57,7 +57,7 @@ define('DIR_TMP', DIR_ASSETS . 'tmp/');
 define('DIR_WAIVERS', DIR_ASSETS . "waivers/");
 define('DIR_HERALDRY', DIR_ASSETS . "heraldry/");
 define('DIR_SURVEY_IMAGE', DIR_ASSETS . "survey/");
-define('DIR_AWARD_PHOTO', DIR_ASSETS . \"award-photos/\");
+define('DIR_AWARD_PHOTO', DIR_ASSETS . "award-photos/");
 define('DIR_PLAYER_IMAGE', DIR_ASSETS . "players/");
 define('DIR_PLAYER_HERALDRY', DIR_HERALDRY . "player/");
 define('DIR_PARK_HERALDRY', DIR_HERALDRY . "park/");
