@@ -154,6 +154,22 @@ Commits: domain methods; Ajax endpoints; UI.
 
 - Playwright (phase 4 describe block) not run. Never sign in as an admin in a browser. Dark theme, 390px width and the focus trap in the reason dialog were not looked at by eye.
 
+## Review fixes (3-4)
+
+Commit "Battle games: review fixes (phases 3-4)". Regression tests came first for every behavioural fix
+(`BattleGameReviewFixes34Test`, `BattleGameConcurrencyTest`, and edits to the pure and moderation tests).
+
+- **I1** `copy()` refuses a held game (Status 3, checked on the first read and again on the locked row); a releasing officer who may read the held game gets the same answer as the owner; everyone who cannot see it still gets not found. `can_copy` and `can_save` are false while held. README D23.
+- **I2** Decision (a), tightened. `scope=held` (admin-only Held tab, admin-held games only), `mayReadHeld` admits an admin for `hold_level = 'admin'` only, D21 reworded (also covers N1). **Deviation from the review's wording:** an admin can no longer unshare a *private* game (it looks missing to them, `holdLevelFor` returns null for admin on a private row). Without that, an admin could "hold" any private draft and then read it through the new admin-level reader, which would have broken the guarantee that admin authority alone never opens somebody's private game. Removing a private game (and then reading it as removed) and the history endpoint stay admin powers by design (D21). The earlier note "admin may unshare private ones" no longer holds.
+- **M1** `get()` computes `can_copy` from `canView` (not `mayReadHeld`), adds `can_unshare` (active, not held, `holdLevelFor` non-null), `can_moderate = can_unshare || can_release`, and `can_release` only on active rows. Template and `BglConfig` use `can_unshare` for the Unshare button.
+- **M2** Lock order is now the lineage root row, then the row itself, in `copy`, `remove`, `restore` (new `lockRootThenRow`), and the game row before the save row in `save` and `unsave`. Reproduced with two real PHP processes started on a shared barrier (`tests/Support/bgl-concurrency-worker.php`, `BattleGameConcurrencyTest`: 25 games saved by two players at once, an unsave/save race, and 12 + 12 copies of two siblings of one root). Before the fix all three tests failed on every one of three runs with "Could not save/copy the game."; after it they passed 5 of 5 runs. Still probabilistic by nature, but it reproduced every time before the fix.
+- **M3** New hold level `parent` and viewer key `officer_via_parent_kingdom_ids` (README D24). The label on the banner is the parent kingdom's name. Edge: an officer who holds both a principality directly and its parent kingdom holds at `parent` (the stronger level). Existing `kingdom` holds on principality games keep working.
+- **M4** Chose (a): refuse (D25). The Saved tab is unchanged.
+- **M5** The user guide has sections for copy, save, park and kingdom pages, officer unshare and release, and admin remove, held and removed.
+- **N1** folded into D21. **N3** history shows "Shared with park → kingdom" (labels map in `battlegame-view.js`). **N4** kept "Copied from", README D27. **N5** print CSS restores swatch colours. **N6** noted: `copy()` checks the daily limit before locking, so parallel copies can overshoot 30 a day by a few (acceptable, as in `create`).
+- **N2 skipped:** the phase 4 plan explicitly says not found, and the review calls the change optional.
+- **N7 skipped:** whether officers should be anonymous to owners is a product decision (the plan asks for the persona); left for the owner.
+
 ## For later phases (5 to 10)
 
 - The phase 5 to 10 plans still carry the README section 11 corrections that were not applied to them; re-read README section 11 before each phase.

@@ -311,6 +311,8 @@ its modes, teams and first win objective.
   'officer_park_ids'    => [],     // parks held directly with AUTH_CREATE (each confirmed by HasAuthority)
   'officer_kingdom_ids' => [],     // kingdoms held with AUTH_CREATE plus their principalities at any depth
                                    // (each confirmed by HasAuthority), built as Survey::manageableScopes does
+  'officer_via_parent_kingdom_ids' => [], // the subset of the above reached only through a parent kingdom the
+                                   // viewer holds (a strict descendant of a held kingdom); phase 4 review M3
   'is_admin'            => false,
   'read_only'           => false,  // suspended or penalty-boxed
   'via_slug'            => null,   // the slug presented on this request, or null
@@ -1083,8 +1085,14 @@ staff.role 20, credit.role 16, mode 20, purpose 24, activity.action 16`.
 | D18 | `kingdom` visibility "or the reverse" | `kingdom_match_ids` (own kingdom, its parent, its direct principalities) used by both PHP and SQL | One list makes the two implementations agree trivially. |
 | D19 | `preview_md` needs login, no CSRF | Same, and capped at `md_chars` | — |
 | D20 | Activity actions `link_on`, `link_off` | Adds `link_regen` | Regenerating is a distinct, auditable event. |
-| D21 | A hold's officer "cannot see" the private game afterwards (phase 4 plan) | An officer who can release a park or kingdom hold may still read the held private game (`mayReadHeld`); an admin's authority alone never makes a private game readable | The release button needs a page to live on; the officer only gets what their scope already gave them. |
+| D21 | A hold's officer "cannot see" the private game afterwards (phase 4 plan) | An officer who can release a park, kingdom or parent hold may still read the held private game (`mayReadHeld`), and an ORK admin may read a game held at admin level, so the release button has a page. Apart from those and the admin-only removed path (rule 1) and history endpoint, an admin's authority alone never makes a private game readable. An admin cannot place a hold on a private game (it looks missing to them), so a hold is never a way in | The release button needs a page to live on; each reader only gets what their scope already gave them, or the hold they placed themselves. Review phase 3-4 I2, N1 |
 | D22 | Card shape of README 5.6 | Cards gain `saved`; `get()` gains `credit`, `save_count`, `copy_count`, `can_copy`, `can_save`, `can_moderate`, `can_release`, `can_remove`, `can_restore`; unshare and moderation responses carry `game_status` | Phases 3 and 4 needed them; tests pin the key lists. |
+| D23 | Phase 3 lets the owner copy any game they can view | A game with a hold (`hold_by` set) cannot be copied by anyone (Status 3, "This game is on hold. It can't be copied until the hold is released."); `can_copy` and `can_save` are false while held. Phase 7's "Adopt onto my field" and phase 5's field clone inherit this | Copy gave the owner a way round a hold: copy the held game, then share the copy. Review I1 |
+| D24 | `hold_level` is `park`, `kingdom` or `admin` | Adds `parent`: an officer who reaches the game's kingdom only through a parent kingdom holds at `parent`, and only officers of a kingdom above the game's own (or an admin) release it. Viewer gains `officer_via_parent_kingdom_ids`; `get()` gains `can_unshare` (D22 list) | A principality's officers must not lift its parent kingdom's hold (D6, one level up). `can_moderate` is now `can_unshare or can_release`. Review M1, M3 |
+| D25 | Saving a game opened by its link is allowed | Refused ("Games opened by a link can't be saved. Copy it to keep it."), and `can_save` is false then. The Saved tab lists what the player may see without a link | A bookmark that never shows in the Saved tab still counted toward `save_count`. Review M4 |
+| D26 | Admin list of holds | The `held` library scope (an admin-only Held tab) lists games held at admin level | Review I2 |
+| D27 | Credit line "Adapted from another game" (spec rule 8) | "Copied from ..." (the phase 3 plan's wording), kept | Review N4 |
+
 
 ## 9. Definition of done (each phase)
 

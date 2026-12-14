@@ -252,7 +252,7 @@
     }
 
     var unshareBtn = document.getElementById('bgl-unshare');
-    if (unshareBtn && game.can_moderate) {
+    if (unshareBtn && game.can_unshare) {
         unshareBtn.addEventListener('click', function () {
             askReason({ title: 'Unshare this game?', body: "It becomes private to its owner, who can't share it again until the hold is released. The owner will see your reason.", confirmLabel: 'Unshare', danger: false }).then(function (reason) {
                 if (reason !== null) moderate(unshareBtn, 'unshare', { id: game.id, reason: reason, subject: 'game' }, 'Could not unshare');
@@ -289,10 +289,13 @@
         link_on: 'Turned on the share link', link_off: 'Turned off the share link', link_regen: 'Made a new share link',
         unshare: 'Unshared', release: 'Released the hold', remove: 'Removed', restore: 'Restored'
     };
+    var VIS_WORDS = { private: 'private', park: 'park', kingdom: 'kingdom', public: 'everyone' };
+    function visWord(k) { return VIS_WORDS[k] || k; }
     function historyLine(row) {
         var words = ACTION_WORDS[row.action] || row.action;
         var d = row.detail || '';
         if (row.action === 'copy') words = d !== '' ? 'Copied ' + d : 'Copied from another game';
+        else if (row.action === 'visibility' && /^(\w+) -> (\w+)$/.test(d)) words = 'Shared with ' + visWord(d.split(' -> ')[0]) + ' \u2192 ' + visWord(d.split(' -> ')[1]);
         else if (d !== '' && (row.action === 'unshare' || row.action === 'remove' || row.action === 'visibility')) words += ': ' + d;
         var when = row.at ? new Date(String(row.at).replace(' ', 'T')) : null;
         var dateText = when && !isNaN(when) ? when.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '';

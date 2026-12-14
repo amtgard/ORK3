@@ -195,7 +195,7 @@ if ($hold !== null) :
 <?php if (!empty($g['can_copy'])) : ?>
 				<button type="button" class="bgl-btn" id="bgl-copy"><i class="fas fa-copy" aria-hidden="true"></i> Copy to my games</button>
 <?php endif; ?>
-<?php if (!empty($g['can_moderate'])) : ?>
+<?php if (!empty($g['can_unshare'])) : ?>
 				<button type="button" class="bgl-btn" id="bgl-unshare"><i class="fas fa-eye-slash" aria-hidden="true"></i> Unshare</button>
 <?php endif; ?>
 <?php if (!empty($g['can_remove'])) : ?>

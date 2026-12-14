@@ -49,10 +49,45 @@ number are listed, great fits first, then fits. Each card says why, including od
 Titles and text have length limits, a game has a size limit, you can keep up to 300 games, and you can make 30
 new games a day. Searches are capped at 100 characters. The editor shows the limit next to each field.
 
+## Copy and save
+
+**Copy to my games** makes a private game of your own from any game you can open, including one opened by a
+share link. Every field, team, role and objective comes across, and the copy carries a credit line. If you can
+open the original, the line names it ("Copied from "Capture the Flag" by Dex"); if you cannot, it says "Copied
+from another game". The original never learns who copied it, and its copy count goes up by one. A game that an
+officer has unshared cannot be copied until the hold is released.
+
+**Save** is a bookmark. Saved games appear in the **Saved** tab, and only the ones you can still open are listed:
+if the owner makes a game private again, or an officer unshares it, it drops out of the tab until it is shared
+again. You cannot save your own game (it is already in Mine), and a game you can only open through a share link
+cannot be saved. Copy it to keep it.
+
+## Park and kingdom pages
+
+A park's or kingdom's Reports tab has a **Battle games** link. It lists the games shared with that park or
+kingdom (and, for a kingdom, its principalities) that you are allowed to see.
+
 ## For officers
 
-Officers of a park or kingdom can already open the games shared at their level. The ability to unshare a game
-that breaks the rules is coming in a later phase.
+Officers of a park or kingdom can open the games shared at their level. An officer can **Unshare** a game that
+breaks the rules. The game becomes private and its share link stops working, and the officer must give a reason,
+which the owner reads on the game's page. While the hold stands the owner cannot share the game again or turn
+the link on, and nobody can copy it. A park officer holds a game shared with their park; a kingdom officer holds
+games shared with their kingdom or its parks; an officer of a parent kingdom holds games of its principalities.
+
+A hold can be **released** by an officer of the level that placed it or above (a park hold by the park's or its
+kingdom's officers, a kingdom hold by the kingdom's officers, and a hold placed by a parent kingdom only by
+officers of a kingdom above the game's own). The owner cannot release their own hold. Releasing leaves the game
+private; the owner shares it again if they want to. Each game has a **History** list of sharing and moderation
+events, visible to the owner and to officers.
+
+## For ORK admins
+
+Admins can unshare a game that is shared with everyone (the hold is at admin level, and only an admin can
+release it) and **remove** any game from the library. A removed game is hidden from everyone but admins and can
+be restored. Two extra tabs in the library are for admins: **Removed** lists removed games, and **Held** lists
+games held at admin level, so they can be opened and released. An admin's authority never opens somebody's
+private game: only games the admin held themselves, and removed games, can be opened.
 
 ## Proposed What's New entry (for the maintainer)
 

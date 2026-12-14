@@ -279,6 +279,7 @@ $tierLabel = ['great' => 'Great fit', 'fits' => 'Fits', 'stretch' => 'A stretch'
 			<p class="bgl-card-meta">
 <?php 		if (!empty($card['is_mine'])) : ?>Yours &middot; <?php elseif ($card['owner']['persona'] !== '') : ?>By <?= $h($card['owner']['persona']) ?> &middot; <?php endif; ?>
 <?php 		if ($f['scope'] === 'removed') : ?><strong>Removed</strong> &middot; <?php endif; ?>
+<?php 		if ($f['scope'] === 'held') : ?><strong>Held</strong> &middot; <?php endif; ?>
 <?php 		if ($card['visibility'] !== 'public') : ?><?= $h($visLabel[$card['visibility']] ?? '') ?> &middot; <?php endif; ?>
 				Updated <?= $h(date('j M Y', strtotime((string) $card['updated_at']))) ?>
 			</p>

@@ -125,7 +125,7 @@ final class BattleGameSearchPureTest extends TestCase
 
     public function testFilterScope(): void
     {
-        foreach (['all', 'mine', 'saved', 'park', 'kingdom', 'public', 'removed'] as $s) {
+        foreach (['all', 'mine', 'saved', 'park', 'kingdom', 'public', 'removed', 'held'] as $s) {
             $this->assertSame($s, self::nf(['scope' => $s])['scope']);
         }
         $this->assertSame('saved', self::nf(['scope' => 'saved'])['scope'], 'phase 3 adds the Saved tab');

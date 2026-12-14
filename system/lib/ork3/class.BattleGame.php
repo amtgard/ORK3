@@ -53,6 +53,8 @@ class BattleGame
             'kingdom_match_ids'   => [],
             'officer_park_ids'    => [],
             'officer_kingdom_ids' => [],
+            // Kingdoms the viewer reaches only as an ancestor's officer (a principality under a kingdom they hold).
+            'officer_via_parent_kingdom_ids' => [],
             'is_admin'            => false,
             'read_only'           => false,
             'via_slug'            => null,
@@ -179,7 +181,7 @@ class BattleGame
                 $v['read_only']         = (int) $row['suspended'] === 1 || (int) $row['penalty_box'] === 1;
                 $v['kingdom_match_ids'] = $this->kingdomMatchIds($v['kingdom_id'], $v['parent_kingdom_id']);
                 $v['is_admin']          = $this->isOrkAdmin($uid);
-                [$v['officer_park_ids'], $v['officer_kingdom_ids']] = $this->officerScopes($uid);
+                [$v['officer_park_ids'], $v['officer_kingdom_ids'], $v['officer_via_parent_kingdom_ids']] = $this->officerScopes($uid);
             }
         }
         return $this->viewerCache[$ck] = $v;
@@ -204,7 +206,8 @@ class BattleGame
     }
 
     /**
-     * [park ids held directly with create authority, kingdom ids held plus their principalities].
+     * [park ids held directly with create authority, kingdom ids held plus their principalities,
+     * kingdom ids reached only through an ancestor the viewer holds (the principalities)].
      * Grant rows only nominate candidates; HasAuthority decides (as Survey::manageableScopes does).
      */
     private function officerScopes(int $uid): array
@@ -223,11 +226,13 @@ class BattleGame
             }
         }
         $frontier = array_keys($kingdomIds);
+        $viaParent = [];
         for ($depth = 0; $frontier && $depth < 5; $depth++) {
             $next = [];
             foreach ($this->fetchAll('SELECT kingdom_id FROM ' . DB_PREFIX . 'kingdom
                                       WHERE parent_kingdom_id IN (' . implode(',', array_map('intval', $frontier)) . ')') as $c) {
                 $cid = (int) $c['kingdom_id'];
+                $viaParent[$cid] = true;
                 if (!isset($kingdomIds[$cid])) {
                     $kingdomIds[$cid] = true;
                     $next[] = $cid;
@@ -247,7 +252,9 @@ class BattleGame
                 $kingdoms[] = $kid;
             }
         }
-        return [$parks, $kingdoms];
+        // Only ids the viewer really has authority over count as "through a parent".
+        $via = array_values(array_filter(array_keys($viaParent), static fn($k) => in_array($k, $kingdoms, true)));
+        return [$parks, $kingdoms, $via];
     }
 
     // -----------------------------------------------------------------------
@@ -547,7 +554,7 @@ class BattleGame
         $f['q'] = trim(mb_substr($q, 0, (int) $L['q_chars']));
 
         $scope = (string) ($raw['scope'] ?? 'all');
-        $f['scope'] = in_array($scope, ['all', 'mine', 'saved', 'park', 'kingdom', 'public', 'removed'], true) ? $scope : 'all';
+        $f['scope'] = in_array($scope, ['all', 'mine', 'saved', 'park', 'kingdom', 'public', 'removed', 'held'], true) ? $scope : 'all';
         $f['scope_park_id']    = (int) (self::intIn($raw['scope_park_id'] ?? null, 1, PHP_INT_MAX >> 32) ?? 0);
         $f['scope_kingdom_id'] = (int) (self::intIn($raw['scope_kingdom_id'] ?? null, 1, PHP_INT_MAX >> 32) ?? 0);
 
@@ -791,12 +798,21 @@ class BattleGame
 
     /**
      * The officer who unshared a game keeps reading it while the hold stands (it is private now, so
-     * canView says no, but they need to judge it and may release it). Park and kingdom holds only, and
-     * only through officer rights: an ORK admin's own authority never makes a private game readable.
+     * canView says no, but they need to judge it and may release it): park, kingdom and parent-kingdom
+     * holds, through officer rights only. An ORK admin reads a game held at admin level (D21), and no
+     * other private game through this path: their authority alone never makes a private game readable.
      */
     private function mayReadHeld(array $row, array $viewer): bool
     {
-        if ($row['status'] !== 'active' || $row['hold_by'] === null || !in_array((string) $row['hold_level'], ['park', 'kingdom'], true)) {
+        if ($row['status'] !== 'active' || $row['hold_by'] === null) {
+            return false;
+        }
+        $level = (string) $row['hold_level'];
+        // An admin reads a game held at admin level (they placed that hold and must be able to release it).
+        if ($level === 'admin') {
+            return !empty($viewer['is_admin']) && (int) ($viewer['uid'] ?? 0) > 0;
+        }
+        if (!in_array($level, ['park', 'kingdom', 'parent'], true)) {
             return false;
         }
         return self::canRelease($row, ['is_admin' => false] + $viewer);
@@ -812,6 +828,11 @@ class BattleGame
         }
         if (($level === 'kingdom' || ($level === 'park' && $label === '')) && (int) $row['scope_kingdom_id'] > 0) {
             $label = (string) ($this->kingdomName((int) $row['scope_kingdom_id']) ?? '');
+        }
+        if ($level === 'parent' && (int) $row['scope_kingdom_id'] > 0) {
+            // The hold was placed by an officer of the kingdom above the game's own (principality) kingdom.
+            $up = $this->fetchRow('SELECT parent_kingdom_id FROM ' . DB_PREFIX . 'kingdom WHERE kingdom_id = ' . (int) $row['scope_kingdom_id']);
+            $label = (string) ($this->kingdomName((int) ($up['parent_kingdom_id'] ?? 0)) ?? '');
         }
         return [
             'level'       => $level,
@@ -864,8 +885,14 @@ class BattleGame
             $children['objectives']
         );
         $active  = $row['status'] === 'active';
-        $canCopy = $active && $viewer['uid'] > 0 && !$viewer['read_only'];
-        $isOwner = self::isOwnerOf($row, $viewer);
+        $held    = $row['hold_by'] !== null;
+        // Copy and save need a game the caller may really view: a releasing officer reads a held game
+        // through mayReadHeld only, and a held game cannot be copied by anyone (review I1).
+        $viewable = self::canView($row, $viewer);
+        $canCopy  = $viewable && $active && !$held && $viewer['uid'] > 0 && !$viewer['read_only'];
+        $isOwner  = self::isOwnerOf($row, $viewer);
+        // Saving needs the game to be visible without the link (review M4).
+        $saveable = $canCopy && !$isOwner && ($slug === null || $slug === '' || self::canView($row, $this->viewer($uid)));
         $credit  = null;
         if ($row['parent_id'] !== null) {
             $parent = $this->getRow((int) $row['parent_id']);
@@ -899,12 +926,13 @@ class BattleGame
             'updated_at'   => (string) $row['updated_at'],
             'can_edit'     => $canEdit,
             'can_copy'     => $canCopy,
-            'can_save'     => $canCopy && !$isOwner,
+            'can_save'     => $saveable,
             'saved'        => $saved,
             'credit'       => $credit,
             'save_count'   => (int) $row['save_count'],
             'copy_count'   => (int) $row['copy_count'],
             'can_moderate' => false,
+            'can_unshare'  => false,
             'can_release'  => false,
             'can_remove'   => false,
             'can_restore'  => false,
@@ -914,8 +942,9 @@ class BattleGame
         if ($row['hold_by'] !== null && ($canEdit || self::isOwnerOf($row, $viewer) || self::canRelease($row, $viewer))) {
             $game['hold'] = $this->holdPayload($row);
         }
-        $game['can_moderate'] = self::holdLevelFor($row, $viewer) !== null || self::canRelease($row, $viewer);
-        $game['can_release']  = self::canRelease($row, $viewer) && $row['status'] === 'active';
+        $game['can_unshare']  = $active && !$held && self::holdLevelFor($row, $viewer) !== null;
+        $game['can_release']  = self::canRelease($row, $viewer) && $active;
+        $game['can_moderate'] = $game['can_unshare'] || $game['can_release'];
         $game['can_remove']   = !empty($viewer['is_admin']) && $row['status'] === 'active';
         $game['can_restore']  = !empty($viewer['is_admin']) && $row['status'] === 'removed';
         if ($canEdit) {
@@ -1455,6 +1484,25 @@ class BattleGame
     }
 
     /**
+     * Inside a transaction: lock the lineage root row, then the row itself, in that order everywhere
+     * (copy, remove, restore). Returns the locked row, or null when it is gone or its lineage changed
+     * since $unlocked was read (the caller aborts).
+     */
+    private function lockRootThenRow(int $gameId, array $unlocked): ?array
+    {
+        $rootGuess = $unlocked['root_id'] !== null ? (int) $unlocked['root_id'] : (int) $gameId;
+        if ($rootGuess !== (int) $gameId) {
+            $this->fetchRow('SELECT battlegame_id FROM ' . DB_PREFIX . 'battlegame WHERE battlegame_id = ' . $rootGuess . ' FOR UPDATE');
+        }
+        $locked = $this->fetchRow('SELECT status, root_id FROM ' . DB_PREFIX . 'battlegame WHERE battlegame_id = ' . (int) $gameId . ' FOR UPDATE');
+        if ($locked === null) {
+            return null;
+        }
+        $root = $locked['root_id'] !== null ? (int) $locked['root_id'] : (int) $gameId;
+        return $root === $rootGuess ? $locked : null;
+    }
+
+    /**
      * Set a lineage root's copy_count to its live descendants (every game naming it as root that is
      * not removed). Recounts rather than adds, so it stays exact. Runs inside the caller's transaction.
      */
@@ -1487,8 +1535,12 @@ class BattleGame
             return $this->denied("Your account can't copy battle games right now.");
         }
         $src = $this->getRow($gameId);
-        if ($src === null || $src['status'] !== 'active' || !self::canView($src, $viewer)) {
+        // A releasing officer reads a held game (mayReadHeld) and so may be told why it cannot be copied.
+        if ($src === null || $src['status'] !== 'active' || !(self::canView($src, $viewer) || $this->mayReadHeld($src, $viewer))) {
             return $this->notFound();
+        }
+        if ($src['hold_by'] !== null) {
+            return $this->denied(self::HOLD_COPY_MESSAGE);
         }
         if (($refusal = $this->createLimitRefusal($uid)) !== null) {
             return $refusal;
@@ -1496,12 +1548,24 @@ class BattleGame
         if (!$this->exec('START TRANSACTION')) {
             return $this->fail('Could not copy the game.');
         }
-        // Re-read under a lock: the source may have been unshared or removed since the first look.
-        $locked = $this->fetchRow('SELECT * FROM ' . DB_PREFIX . 'battlegame WHERE battlegame_id = ' . (int) $gameId . ' FOR UPDATE');
-        if ($locked === null || $locked['status'] !== 'active' || !self::canView($locked, $viewer)) {
+        // Lock order, here and in save/unsave/remove/restore: the lineage root first, then the row itself.
+        // Two transactions of one lineage then queue up instead of deadlocking on each other's recount.
+        $rootGuess = $src['root_id'] !== null ? (int) $src['root_id'] : (int) $src['battlegame_id'];
+        if ($rootGuess !== (int) $gameId && $this->fetchRow('SELECT battlegame_id FROM ' . DB_PREFIX . 'battlegame WHERE battlegame_id = ' . $rootGuess . ' FOR UPDATE') === null) {
             return $this->abortWith($this->notFound());
         }
+        // Re-read under a lock: the source may have been unshared or removed since the first look.
+        $locked = $this->fetchRow('SELECT * FROM ' . DB_PREFIX . 'battlegame WHERE battlegame_id = ' . (int) $gameId . ' FOR UPDATE');
+        if ($locked === null || $locked['status'] !== 'active' || !(self::canView($locked, $viewer) || $this->mayReadHeld($locked, $viewer))) {
+            return $this->abortWith($this->notFound());
+        }
+        if ($locked['hold_by'] !== null) {
+            return $this->abortWith($this->denied(self::HOLD_COPY_MESSAGE));
+        }
         $root = $locked['root_id'] !== null ? (int) $locked['root_id'] : (int) $locked['battlegame_id'];
+        if ($root !== $rootGuess) {
+            return $this->abortWith($this->fail('Could not copy the game.'));
+        }
         $now  = self::nowSql();
 
         $copied = array_merge(array_keys(BattleGameCatalog::CORE_FIELDS), ['total_min', 'total_max', 'anchored_props']);
@@ -1624,8 +1688,16 @@ class BattleGame
         if (self::isOwnerOf($row, $viewer)) {
             return $this->fail("This is your own game; it's already in Mine.");
         }
+        // A bookmark must be reachable from the Saved tab, which lists what the player may see without the link (review M4).
+        if (!self::canView($row, $this->viewer($uid))) {
+            return $this->fail("Games opened by a link can't be saved. Copy it to keep it.");
+        }
         if (!$this->exec('START TRANSACTION')) {
             return $this->fail('Could not save the game.');
+        }
+        // Lock the game row before the save row so concurrent saves queue up (review M2).
+        if ($this->fetchRow('SELECT battlegame_id FROM ' . DB_PREFIX . 'battlegame WHERE battlegame_id = ' . (int) $gameId . ' FOR UPDATE') === null) {
+            return $this->abortWith($this->notFound());
         }
         if (!$this->exec('INSERT IGNORE INTO ' . DB_PREFIX . 'battlegame_save (mundane_id, battlegame_id, saved_at) VALUES (' . (int) $uid . ', ' . (int) $gameId . ', ' . self::nowSql() . ')')
             || !$this->recountSaves($gameId)
@@ -1652,6 +1724,8 @@ class BattleGame
         if (!$this->exec('START TRANSACTION')) {
             return $this->fail('Could not update your saved games.');
         }
+        // Game row first (the same order as save), then the save row (review M2).
+        $this->fetchRow('SELECT battlegame_id FROM ' . DB_PREFIX . 'battlegame WHERE battlegame_id = ' . (int) $gameId . ' FOR UPDATE');
         $had = $this->fetchRow('SELECT 1 AS x FROM ' . DB_PREFIX . 'battlegame_save WHERE mundane_id = ' . (int) $uid . ' AND battlegame_id = ' . (int) $gameId . ' FOR UPDATE') !== null;
         if ($had && (!$this->exec('DELETE FROM ' . DB_PREFIX . 'battlegame_save WHERE mundane_id = ' . (int) $uid . ' AND battlegame_id = ' . (int) $gameId)
             || !$this->recountSaves($gameId))) {
@@ -1673,8 +1747,9 @@ class BattleGame
     /**
      * Pure: the hold level this viewer would place on this row, or null when they may not unshare it.
      * Decided from the row's scope snapshot (never the owner's current home): an officer of the park
-     * a game is shared with holds at 'park', an officer of its kingdom at 'kingdom', an ORK admin at
-     * 'admin' (the only level that reaches public and private rows). Only active rows.
+     * a game is shared with holds at 'park', an officer of its kingdom at 'kingdom' (at 'parent' when they
+     * reach that kingdom only as an officer of its parent kingdom), an ORK admin at 'admin' (public rows
+     * only: an admin's authority alone never opens a private game). Only active rows.
      */
     public static function holdLevelFor(array $row, array $viewer): ?string
     {
@@ -1690,15 +1765,19 @@ class BattleGame
             return 'park';
         }
         if (($visibility === 'park' || $visibility === 'kingdom') && $scopeKingdom > 0 && in_array($scopeKingdom, $kingdoms, true)) {
-            return 'kingdom';
+            // An officer who reaches this kingdom only through a parent kingdom holds at 'parent', so the
+            // principality's own officers cannot lift it (review M3, the D6 rule one level up).
+            return in_array($scopeKingdom, array_map('intval', $viewer['officer_via_parent_kingdom_ids'] ?? []), true) ? 'parent' : 'kingdom';
         }
-        return !empty($viewer['is_admin']) ? 'admin' : null;
+        // An admin reaches public rows only: a private game is never opened by a hold (review I2, D21).
+        return !empty($viewer['is_admin']) && $visibility !== 'private' ? 'admin' : null;
     }
 
     /**
      * Pure: may this viewer release this row's hold? An admin always; a park hold by an officer of
-     * the park or of its kingdom; a kingdom hold by an officer of the kingdom only; an admin hold by
-     * an admin only. The owner never releases their own hold.
+     * the park or of its kingdom; a kingdom hold by an officer of the kingdom (a parent kingdom's
+     * officers included); a parent hold only by an officer of a kingdom above the game's own; an admin
+     * hold by an admin only. The owner never releases their own hold.
      */
     public static function canRelease(array $row, array $viewer): bool
     {
@@ -1718,6 +1797,10 @@ class BattleGame
         }
         if ($level === 'kingdom') {
             return $scopeKingdom > 0 && in_array($scopeKingdom, $kingdoms, true);
+        }
+        if ($level === 'parent') {
+            $via = array_map('intval', $viewer['officer_via_parent_kingdom_ids'] ?? []);
+            return $scopeKingdom > 0 && in_array($scopeKingdom, $via, true);
         }
         return false;
     }
@@ -1753,7 +1836,9 @@ class BattleGame
         }
         $viewer = $this->viewer($uid);
         $row    = $this->getRow($gameId);
-        if ($uid <= 0 || $row === null || !(self::canView($row, $viewer) || !empty($viewer['is_admin']) || $this->mayReadHeld($row, $viewer))) {
+        // An admin's authority reaches shared (non-private) games only; a private game looks missing to them.
+        $adminReach = !empty($viewer['is_admin']) && $row !== null && $row['status'] === 'active' && $row['visibility'] !== 'private';
+        if ($uid <= 0 || $row === null || !(self::canView($row, $viewer) || $adminReach || $this->mayReadHeld($row, $viewer))) {
             return $this->notFound();
         }
         if ($row['hold_by'] !== null && $row['status'] === 'active') {
@@ -1852,10 +1937,10 @@ class BattleGame
         if (!$this->exec('START TRANSACTION')) {
             return $this->fail('Could not remove the game.');
         }
-        $locked = $this->fetchRow('SELECT status, root_id FROM ' . DB_PREFIX . 'battlegame WHERE battlegame_id = ' . (int) $gameId . ' FOR UPDATE');
-        if ($locked === null || $locked['status'] !== 'active') {
+        if (($lock = $this->lockRootThenRow($gameId, $row)) === null || $lock['status'] !== 'active') {
             return $this->abortWith($this->fail('Only active games can be removed.'));
         }
+        $locked = $lock;
         if (!$this->exec('UPDATE ' . DB_PREFIX . 'battlegame SET status = \'removed\', share_slug = NULL WHERE battlegame_id = ' . (int) $gameId)
             || ($locked['root_id'] !== null && !$this->recountCopies((int) $locked['root_id']))
             || !$this->logActivity('game', $gameId, $uid, 'remove', $reason)
@@ -1890,10 +1975,10 @@ class BattleGame
         if (!$this->exec('START TRANSACTION')) {
             return $this->fail('Could not restore the game.');
         }
-        $locked = $this->fetchRow('SELECT status, root_id FROM ' . DB_PREFIX . 'battlegame WHERE battlegame_id = ' . (int) $gameId . ' FOR UPDATE');
-        if ($locked === null || $locked['status'] !== 'removed') {
+        if (($lock = $this->lockRootThenRow($gameId, $row)) === null || $lock['status'] !== 'removed') {
             return $this->abortWith($this->fail('Only removed games can be restored.'));
         }
+        $locked = $lock;
         if (!$this->exec('UPDATE ' . DB_PREFIX . 'battlegame SET status = \'active\' WHERE battlegame_id = ' . (int) $gameId)
             || ($locked['root_id'] !== null && !$this->recountCopies((int) $locked['root_id']))
             || !$this->logActivity('game', $gameId, $uid, 'restore', null)
@@ -1954,6 +2039,7 @@ class BattleGame
     // Sharing (phase 2): visibility, share link, slug access
     // -----------------------------------------------------------------------
 
+    private const HOLD_COPY_MESSAGE = "This game is on hold. It can't be copied until the hold is released.";
     private const HOLD_MESSAGE = "An officer has unshared this game. It can't be shared again until they release it.";
 
     /** 16 random lowercase letters and digits. */
@@ -2272,6 +2358,13 @@ class BattleGame
         if ($f['scope'] === 'removed') {
             // Admins only, and the one place a removed game is listed: no visibility rule, nothing else.
             $w = !empty($viewer['is_admin']) && $uid > 0 ? ['g.status = \'removed\''] : ['0 = 1'];
+        }
+        if ($f['scope'] === 'held') {
+            // Admins only: games held at admin level, so the release has a page to live on (review I2). They are
+            // private by now, so there is no visibility rule here; the admin reads exactly these through mayReadHeld.
+            $w = !empty($viewer['is_admin']) && $uid > 0
+                ? ['g.status = \'active\'', 'g.hold_by IS NOT NULL', 'g.hold_level = \'admin\'']
+                : ['0 = 1'];
         }
 
         switch ($f['scope']) {

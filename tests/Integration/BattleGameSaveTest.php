@@ -80,7 +80,8 @@ final class BattleGameSaveTest extends TestCase
         $id = $this->game($this->o['owner'], [], ['share_slug' => 'abcdefghij012345']);
         $this->assertSame(1, $this->bg()->save($id, $this->o['outsider'])['Status']);
         $this->assertSame(1, $this->bg()->save($id, $this->o['outsider'], 'zzzzzzzzzzzzzzzz')['Status']);
-        $this->assertSame(0, $this->bg()->save($id, $this->o['outsider'], 'abcdefghij012345')['Status']);
+        // The right slug opens the page but is not enough to save (review M4); see BattleGameReviewFixes34Test.
+        $this->assertSame(1, $this->bg()->save($id, $this->o['outsider'], 'abcdefghij012345')['Status']);
     }
 
     public function testSuspendedCannotSaveButCanUnsave(): void

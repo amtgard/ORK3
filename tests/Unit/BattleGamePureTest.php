@@ -377,7 +377,8 @@ final class BattleGamePureTest extends TestCase
         foreach (['public', 'private'] as $vis) {
             $r = self::modRow($vis);
             $this->assertNull(BattleGame::holdLevelFor($r, self::modViewer(['uid' => 1, 'officer_park_ids' => [5], 'officer_kingdom_ids' => [2]])), $vis . ': officers cannot');
-            $this->assertSame('admin', BattleGame::holdLevelFor($r, self::modViewer(['uid' => 1, 'is_admin' => true])), $vis);
+            // An admin holds at admin level on a public row only; a private game is never opened by a hold (review I2).
+            $this->assertSame($vis === 'public' ? 'admin' : null, BattleGame::holdLevelFor($r, self::modViewer(['uid' => 1, 'is_admin' => true])), $vis);
             $this->assertNull(BattleGame::holdLevelFor($r, self::modViewer(['uid' => 9])), $vis . ': owner');
         }
         foreach (['deleted', 'removed'] as $st) {

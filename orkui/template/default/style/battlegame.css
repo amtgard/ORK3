@@ -202,7 +202,7 @@ html[data-theme="dark"] .bgl-btn-danger { color: #fda29b; border-color: #fda29b;
 	.bgl-md { max-width: none; width: 100%; }
 	a { text-decoration: none; }
 	a.bgl-ext::after { content: " (" attr(href) ")"; }
-	.bgl-swatch { border: 1px solid #000; }
+	.bgl-swatch { border: 1px solid #000; background: var(--bgl-sw, #888) !important; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }
 @media (max-width: 640px) {
 	.bgl-filter-buttons { width: 100%; }

@@ -229,12 +229,11 @@ final class BattleGameModerationTest extends TestCase
         $this->notFound($this->bg()->get($id, $this->o['aMate']), 'a park-mate');
         $this->notFound($this->bg()->get($id, $this->o['admin']), 'an admin gets no read access to a private game');
 
-        // An admin hold on a private draft does not make the draft readable to the admin either.
+        // An admin cannot hold a private draft (that would be a way in): it looks missing to them (review I2).
         $draft = $this->completeGame($this->o['owner']);
-        $this->bg()->unshare($draft, $this->o['admin'], 'Policy');
+        $this->notFound($this->bg()->unshare($draft, $this->o['admin'], 'Policy'));
         $this->notFound($this->bg()->get($draft, $this->o['admin']));
-        $this->assertSame('Policy', $this->bg()->get($draft, $this->o['owner'])['Game']['hold']['reason']);
-        $this->assertTrue($this->bg()->get($draft, $this->o['owner'])['Game']['hold']['level'] === 'admin');
+        $this->assertNull($this->bg()->get($draft, $this->o['owner'])['Game']['hold']);
     }
 
     public function testPlayersWhoCannotReleaseNeverSeeTheHold(): void
