@@ -632,6 +632,9 @@ document.addEventListener('keydown', function (e) {
 				</button>
 				<div class='nav-dropdown-menu'>
 					<a href='<?=UIR?>Player/profile/<?=$__navUid?>'><i class='fas fa-user'></i> View Profile</a>
+					<?php if (!defined('BGL_ENABLED') || BGL_ENABLED): ?>
+					<a href='<?=UIR?>BattleGame/index'><i class='fas fa-chess-knight'></i> Battle Games</a>
+					<?php endif; ?>
 <?php if ($NavIsOrkAdmin): ?>
 					<div class='nav-dropdown-divider'></div>
 					<a href='<?=UIR?>Admin'><i class='fas fa-shield-alt'></i> ORK Admin</a>

@@ -112,7 +112,7 @@ class Controller_BattleGameAjax extends Controller
         if (!is_string($raw)) {
             $this->jsonOut(['status' => 1, 'error' => 'Bad request.']);
         }
-        if (strlen($raw) > BattleGameCatalog::LIMITS['game_json_bytes']) {
+        if (strlen($raw) > $this->BattleGame->limits()['game_json_bytes']) {
             $this->jsonOut(['status' => 1, 'error' => 'That game is too large to save.']);
         }
         $decoded = json_decode($raw, true);
@@ -141,7 +141,7 @@ class Controller_BattleGameAjax extends Controller
         if (!is_string($md)) {
             $this->jsonOut(['status' => 1, 'error' => 'Bad request.']);
         }
-        if (mb_strlen($md) > BattleGameCatalog::LIMITS['md_chars']) {
+        if (mb_strlen($md) > $this->BattleGame->limits()['md_chars']) {
             $this->jsonOut(['status' => 1, 'error' => 'That text is too long to preview.']);
         }
         $this->jsonOut(['status' => 0, 'html' => $this->BattleGame->render_markdown($md)]);

@@ -1,0 +1,342 @@
+<?php
+/**
+ * BattleGame_game.tpl — the read view of one battle game.
+ *
+ * Vars from Controller_BattleGame::game(): $Error, $Game (BattleGame::get payload), $Catalog
+ * (BattleGameCatalog::forClient()), $BglConfig. Markdown HTML is never echoed here: the containers
+ * stay empty and battlegame-view.js inserts it after DOMPurify.sanitize().
+ */
+$h = static fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+?>
+<link rel="stylesheet" href="<?= HTTP_TEMPLATE ?>default/style/battlegame.css?v=<?= filemtime(__DIR__ . '/style/battlegame.css') ?>">
+<div class="bgl-root">
+<?php if (!empty($Error)) : ?>
+	<div class="bgl-error" role="alert"><?= $h($Error) ?></div>
+</div>
+<?php return; endif;
+
+$g    = $Game;
+$core = $g['core'];
+$cat  = $Catalog;
+$unsetKey = static fn($v) => $v === null || $v === '' || $v === 'unset';
+$lab = static function ($const, $key) use ($cat) {
+	$v = $cat[$const][$key] ?? '';
+	return is_array($v) ? (string) ($v['label'] ?? '') : (string) $v;
+};
+$enum = static function ($const, $key) use ($lab, $unsetKey) {
+	return $unsetKey($key) ? null : $lab($const, $key);
+};
+$range = static function ($min, $max, $suffix = '') {
+	if ($min !== null && $max !== null) {
+		return ($min === $max ? $min : $min . ' to ' . $max) . $suffix;
+	}
+	if ($min !== null) {
+		return $min . ' or more' . $suffix;
+	}
+	if ($max !== null) {
+		return 'up to ' . $max . $suffix;
+	}
+	return null;
+};
+$basisSuffix = ['total' => '', 'per_team' => ' per team', 'per_role' => ' (see roles)'][$core['count_basis']] ?? '';
+$secs = static fn($n) => $n === null ? null : $n . ' seconds';
+$mins = static fn($n) => $n === null ? null : $n . ' minutes';
+
+$lives = $enum('LIVES_MODES', $core['lives_mode']);
+if ($lives !== null && $core['lives_count'] !== null) {
+	$lives .= ' (' . $core['lives_count'] . ')';
+}
+if ($lives !== null && $core['lives_formula'] !== '') {
+	$lives .= ', ' . $core['lives_formula'];
+}
+$respawn = $enum('RESPAWN_TRIGGERS', $core['respawn_trigger']);
+if ($respawn !== null && $core['respawn_seconds'] !== null) {
+	$respawn .= ': ' . $core['respawn_seconds'] . ($core['respawn_seconds_max'] !== null ? ' to ' . $core['respawn_seconds_max'] : '') . ' seconds';
+}
+$refresh = $enum('REFRESH_TRIGGERS', $core['refresh_trigger']);
+if ($refresh !== null && $core['refresh_value'] !== null) {
+	$unit = $cat['REFRESH_VALUE_UNITS'][$core['refresh_trigger']] ?? '';
+	$refresh .= ' (' . $core['refresh_value'] . ($unit !== '' ? ' ' . $unit : '') . ')';
+}
+$win = $enum('WIN_METRICS', $core['win_metric']);
+if ($win !== null && $core['win_score_target'] !== null) {
+	$win .= ' (' . $core['win_score_target'] . ($core['win_margin'] !== null ? ', win by ' . $core['win_margin'] : '') . ')';
+}
+$rounds = $enum('ROUND_STRUCTURES', $core['round_structure']);
+if ($rounds !== null && $core['rounds_count'] !== null) {
+	$rounds .= ' (' . $core['rounds_count'] . ')';
+}
+$field = ($core['field_w_ft'] !== null && $core['field_h_ft'] !== null) ? $core['field_w_ft'] . ' by ' . $core['field_h_ft'] . ' feet' : null;
+$armor = $enum('ARMOR', $core['armor']);
+if ($armor !== null && $core['armor_cap'] !== null) {
+	$armor .= ' (up to ' . $core['armor_cap'] . ')';
+}
+$yn = static fn($v) => $v === null ? null : ($v ? 'Yes' : 'No');
+
+$facts = [
+	'Players'        => $range($core['players_min'], $core['players_max'], $basisSuffix),
+	'Ideal players'  => $range($core['players_ideal_min'], $core['players_ideal_max'], $basisSuffix),
+	'In total'       => ($core['count_basis'] !== 'total') ? $range($g['totals']['min'], $g['totals']['max']) : null,
+	'Alternates'     => ($core['alternates'] ?? 0) > 0 ? (string) $core['alternates'] : null,
+	'Player note'    => $core['players_note'] !== '' ? $core['players_note'] : null,
+	'Reeves'         => ($core['reeves_min'] ?? 0) > 0 ? $core['reeves_min'] . ($core['reeves_ideal'] !== null ? ' (ideal ' . $core['reeves_ideal'] . ')' : '') : null,
+	'Teams'          => $enum('TEAM_STRUCTURES', $core['team_structure']),
+	'Team formation' => $enum('TEAM_FORMATIONS', $core['team_formation']),
+	'Switching'      => $core['team_switching'] !== 'none' ? $enum('TEAM_SWITCHING', $core['team_switching']) : null,
+	'Role rotation'  => $core['role_rotation'] !== 'none' ? $enum('ROLE_ROTATION', $core['role_rotation']) : null,
+	'Uneven teams ok' => $yn($core['uneven_ok']),
+	'Lives'          => $lives,
+	'Respawn'        => $respawn,
+	'Respawn at'     => $enum('RESPAWN_LOCATIONS', $core['respawn_location']),
+	'Dead players'   => $enum('DEAD_ZONES', $core['dead_zone']),
+	'Refresh'        => $refresh,
+	'Refresh applies to' => $enum('REFRESH_SCOPES', $core['refresh_scope']),
+	'Healing'        => $enum('HEALING', $core['healing']),
+	'Win by'         => $win,
+	'Tie breaker'    => $core['tie_breaker'] !== '' ? $core['tie_breaker'] : null,
+	'Rounds'         => $rounds,
+	'Round reset'    => $enum('ROUND_RESETS', $core['round_reset']),
+	'Time limit'     => $mins($core['time_limit']),
+	'Typical length' => $range($core['duration_min'], $core['duration_max'], ' minutes'),
+	'Setup'          => $core['setup_minutes'] !== null ? $core['setup_minutes'] . ' minutes' : $enum('SETUP_EFFORT', $core['setup_effort']),
+	'Classes'        => $enum('CLASSES_MODES', $core['classes_mode']),
+	'Armor'          => $armor,
+	'Shields'        => $enum('SHIELDS', $core['shields']),
+	'Weapons'        => $enum('WEAPON_RULES', $core['weapon_rule']),
+	'Field'          => $field,
+	'Setting'        => $enum('BATTLE_CATEGORIES', $core['battle_category']),
+	'Field needs'    => $core['field_needs'] !== '' ? $core['field_needs'] : null,
+	'Roleplay'       => $enum('ROLEPLAY', $core['roleplay']),
+	'Best for'       => $enum('AUDIENCES', $core['audience']),
+	'Complexity'     => $core['complexity'] !== null ? $core['complexity'] . ' of 5' : null,
+	'Intensity'      => $core['intensity'] !== null ? $core['intensity'] . ' of 5' : null,
+	'Rules version'  => $enum('RULES_VERSIONS', $core['rules_version']),
+	'Origin'         => $enum('ORIGIN_KINDS', $core['origin_kind']),
+];
+foreach ($cat['TRISTATE_FIELDS'] as $f => $label) {
+	$facts[$label] = $enum('TRISTATE', $core[$f]);
+}
+$facts = array_filter($facts, static fn($v) => $v !== null && $v !== '');
+
+$modeLabels = [];
+foreach ($g['modes'] as $m) {
+	$modeLabels[] = $lab('MODES', $m['mode']) . ($m['fit'] === 'designed' ? ' (designed for)' : '');
+}
+$purposeLabels = array_map(static fn($p) => $lab('PURPOSES', $p), $g['purposes']);
+
+$teamNames = [];
+foreach ($g['teams'] as $t) {
+	$teamNames[$t['id']] = $t['name'];
+}
+$paramText = static function (array $objective) use ($cat) {
+	$def = $cat['OBJECTIVE_TYPES'][$objective['type']] ?? null;
+	$out = [];
+	if ($def === null) {
+		return $out;
+	}
+	foreach ($def['params'] as $key => $p) {
+		$v = $objective['params'][$key] ?? null;
+		if ($v === null || $v === '' || $v === false && $p['type'] !== 'bool') {
+			continue;
+		}
+		if ($p['type'] === 'bool') {
+			$v = $v ? 'Yes' : 'No';
+		} elseif ($p['type'] === 'enum') {
+			$v = $p['options'][$v] ?? $v;
+		}
+		$out[] = [$p['label'], (string) $v];
+	}
+	return $out;
+};
+$sections = ['flavor' => 'Flavor', 'description' => 'Overview', 'setup' => 'Setup', 'rules' => 'Rules', 'win' => 'Winning', 'reeve' => 'For the reeve', 'safety' => 'Safety', 'balance' => 'Balance'];
+?>
+	<article class="bgl-game">
+		<header class="bgl-header">
+			<div>
+				<h1 class="bgl-title"><?= $h($core['title']) ?></h1>
+<?php if ($core['aliases'] !== '') : ?>
+				<p class="bgl-aliases">Also called <?= $h($core['aliases']) ?></p>
+<?php endif; ?>
+<?php if ($core['summary'] !== '') : ?>
+				<p class="bgl-summary"><?= $h($core['summary']) ?></p>
+<?php endif; ?>
+			</div>
+			<div class="bgl-actions">
+<?php if (!empty($g['can_edit'])) : ?>
+				<a class="bgl-btn bgl-btn-primary" href="<?= UIR ?>BattleGame/edit/<?= (int) $g['id'] ?>"><i class="fas fa-pen" aria-hidden="true"></i> Edit</a>
+				<button type="button" class="bgl-btn bgl-btn-danger" id="bgl-delete"><i class="fas fa-trash" aria-hidden="true"></i> Delete</button>
+<?php endif; ?>
+				<button type="button" class="bgl-btn" id="bgl-print"><i class="fas fa-print" aria-hidden="true"></i> Print</button>
+			</div>
+		</header>
+
+<?php if ($g['summary_line'] !== '') : ?>
+		<p class="bgl-line"><?= $h($g['summary_line']) ?></p>
+<?php endif; ?>
+		<p class="bgl-byline">Entered by <?= $h($g['owner']['persona']) ?>
+<?php foreach ($g['credits'] as $c) :
+	$who = trim($c['person_name'] . ($c['person_title'] !== '' ? ', ' . $c['person_title'] : '') . ($c['group_text'] !== '' ? ' (' . $c['group_text'] . ')' : ''));
+	if ($who === '') { continue; } ?>
+			<span class="bgl-credit"><?= $h($lab('CREDIT_ROLES', $c['role'])) ?>: <?= $h($who) ?></span>
+<?php endforeach; ?>
+		</p>
+
+<?php if ($modeLabels || $purposeLabels || $g['tags']) : ?>
+		<ul class="bgl-chips">
+<?php foreach ($modeLabels as $l) : ?><li class="bgl-chip"><?= $h($l) ?></li><?php endforeach; ?>
+<?php foreach ($purposeLabels as $l) : ?><li class="bgl-chip bgl-chip-alt"><?= $h($l) ?></li><?php endforeach; ?>
+<?php foreach ($g['tags'] as $l) : ?><li class="bgl-chip bgl-chip-tag">#<?= $h($l) ?></li><?php endforeach; ?>
+		</ul>
+<?php endif; ?>
+
+<?php if ($facts) : ?>
+		<dl class="bgl-facts">
+<?php foreach ($facts as $label => $value) : ?>
+			<div class="bgl-fact"><dt><?= $h($label) ?></dt><dd><?= $h($value) ?></dd></div>
+<?php endforeach; ?>
+		</dl>
+<?php endif; ?>
+
+<?php if ($g['teams']) : ?>
+		<section class="bgl-section"><h2>Teams</h2>
+			<ul class="bgl-rows">
+<?php foreach ($g['teams'] as $t) :
+	$colour = $cat['TEAM_COLORS'][$t['color'] ?? ''] ?? null; ?>
+				<li>
+<?php if ($colour !== null) : ?><span class="bgl-swatch bgl-shape-<?= $h($colour['shape']) ?>" data-color="<?= $h($t['color']) ?>" aria-hidden="true"></span><?php endif; ?>
+					<strong><?= $h($t['name']) ?></strong>
+					<span class="bgl-muted"><?= $h(implode(', ', array_filter([
+						$colour !== null ? $colour['label'] : '',
+						$lab('TEAM_SIDES', $t['side']),
+						$lab('TEAM_SIZE_MODES', $t['size_mode']),
+						$t['lives_mode'] !== null ? $lab('LIVES_MODES', $t['lives_mode']) : '',
+						$t['note'],
+					]))) ?></span>
+				</li>
+<?php endforeach; ?>
+			</ul>
+		</section>
+<?php endif; ?>
+
+<?php if ($g['roles']) : ?>
+		<section class="bgl-section"><h2>Roles</h2>
+			<ul class="bgl-rows">
+<?php foreach ($g['roles'] as $r) : ?>
+				<li><strong><?= $h($r['name']) ?></strong>
+					<span class="bgl-muted"><?= $h(implode(', ', array_filter([
+						$r['team_id'] !== null ? ($teamNames[$r['team_id']] ?? '') : '',
+						$lab('ROLE_FILLED_BY', $r['filled_by']),
+						$r['count_value'] !== null ? $lab('ROLE_COUNT_MODES', $r['count_mode']) . ': ' . $r['count_value'] : '',
+						$r['note'],
+					]))) ?></span></li>
+<?php endforeach; ?>
+			</ul>
+		</section>
+<?php endif; ?>
+
+<?php if ($g['objectives']) : ?>
+		<section class="bgl-section"><h2>Objectives</h2>
+			<ul class="bgl-rows">
+<?php foreach ($g['objectives'] as $o) : ?>
+				<li><strong><?= $h($o['label'] !== '' ? $o['label'] : $lab('OBJECTIVE_TYPES', $o['type'])) ?></strong>
+					<span class="bgl-muted"><?= $h($lab('OBJECTIVE_ROLES', $o['role'])) ?><?= $o['label'] !== '' ? ', ' . $h($lab('OBJECTIVE_TYPES', $o['type'])) : '' ?></span>
+<?php 	$pt = $paramText($o); if ($pt) : ?>
+					<ul class="bgl-params">
+<?php 		foreach ($pt as [$pl, $pv]) : ?><li><?= $h($pl) ?>: <?= $h($pv) ?></li><?php endforeach; ?>
+					</ul>
+<?php 	endif; ?>
+				</li>
+<?php endforeach; ?>
+			</ul>
+		</section>
+<?php endif; ?>
+
+<?php if ($g['restrictions']) : ?>
+		<section class="bgl-section"><h2>Restrictions</h2>
+			<ul class="bgl-rows">
+<?php foreach ($g['restrictions'] as $r) : ?>
+				<li><strong><?= $h($lab('RESTRICTION_RULES', $r['rule'])) ?>:</strong> <?= $h($lab('RESTRICTION_KINDS', $r['kind'])) ?>
+					<?= $h($r['subject']) ?>
+					<span class="bgl-muted"><?= $h(implode(', ', array_filter([$r['limit_count'] !== null ? 'limit ' . $r['limit_count'] . ' per ' . ($cat['PER'][$r['limit_per']] ?? 'game') : '', $r['note']]))) ?></span></li>
+<?php endforeach; ?>
+			</ul>
+		</section>
+<?php endif; ?>
+
+<?php if ($g['props']) : ?>
+		<section class="bgl-section"><h2>Props</h2>
+			<ul class="bgl-rows">
+<?php foreach ($g['props'] as $r) : ?>
+				<li><strong><?= $h($r['label']) ?></strong>
+					<span class="bgl-muted"><?= $h(implode(', ', array_filter([$lab('PROP_KINDS', $r['kind']), $r['quantity'] !== null ? $r['quantity'] . ' per ' . ($cat['PER'][$r['quantity_per']] ?? 'game') : '', $r['anchored'] ? 'fixed in place' : '', $r['required'] ? '' : 'optional', $r['substitute'] !== '' ? 'or ' . $r['substitute'] : '', $r['note']]))) ?></span></li>
+<?php endforeach; ?>
+			</ul>
+		</section>
+<?php endif; ?>
+
+<?php if ($g['objects']) : ?>
+		<section class="bgl-section"><h2>Game objects</h2>
+			<ul class="bgl-rows">
+<?php foreach ($g['objects'] as $r) : ?>
+				<li><strong><?= $h($r['name']) ?></strong>
+					<span class="bgl-muted"><?= $h(implode(', ', array_filter([$r['quantity'] !== null ? 'x' . $r['quantity'] : '', $r['indestructible'] ? 'indestructible' : '', $r['heavy'] ? 'heavy' : '', $r['who_can_touch'], $r['drop_rule'], $r['note']]))) ?></span></li>
+<?php endforeach; ?>
+			</ul>
+		</section>
+<?php endif; ?>
+
+<?php if ($g['zones']) : ?>
+		<section class="bgl-section"><h2>Zones</h2>
+			<ul class="bgl-rows">
+<?php foreach ($g['zones'] as $r) : ?>
+				<li><strong><?= $h($r['name']) ?></strong>
+					<span class="bgl-muted"><?= $h(implode(', ', array_filter([$lab('ZONE_KINDS', $r['kind']), $r['team_id'] !== null ? ($teamNames[$r['team_id']] ?? '') : '', $r['effect'], $r['size_note']]))) ?></span></li>
+<?php endforeach; ?>
+			</ul>
+		</section>
+<?php endif; ?>
+
+<?php if ($g['staff']) : ?>
+		<section class="bgl-section"><h2>Staff</h2>
+			<ul class="bgl-rows">
+<?php foreach ($g['staff'] as $r) : ?>
+				<li><strong><?= $h($lab('STAFF_ROLES', $r['role'])) ?></strong> x<?= (int) $r['quantity'] ?>
+					<span class="bgl-muted"><?= $h($r['note']) ?></span></li>
+<?php endforeach; ?>
+			</ul>
+		</section>
+<?php endif; ?>
+
+<?php foreach ($sections as $key => $title) :
+	if (($g['html'][$key] ?? '') === '') { continue; } ?>
+		<section class="bgl-section"><h2><?= $h($title) ?></h2>
+			<div class="bgl-md" data-md="<?= $h($key) ?>"></div>
+		</section>
+<?php endforeach; ?>
+
+<?php if ($g['variants']) : ?>
+		<section class="bgl-section"><h2>Variants</h2>
+<?php foreach ($g['variants'] as $v) : ?>
+			<div class="bgl-variant">
+				<h3><?= $h($v['title']) ?></h3>
+<?php 	$vp = $range($v['players_min'], $v['players_max'], ' players');
+	$meta = array_filter([$vp, $v['credit'] !== '' ? 'Credit: ' . $v['credit'] : null]);
+	if ($meta) : ?>
+				<p class="bgl-muted"><?= $h(implode(' · ', $meta)) ?></p>
+<?php 	endif; ?>
+				<div class="bgl-md" data-md-variant="<?= (int) $v['id'] ?>"></div>
+			</div>
+<?php endforeach; ?>
+		</section>
+<?php endif; ?>
+
+		<div class="bgl-layouts" id="bgl-layouts"></div>
+
+		<footer class="bgl-footer">Updated <?= $h(date('j M Y', strtotime((string) $g['updated_at']))) ?></footer>
+	</article>
+</div>
+<script>window.BglConfig = <?= json_encode($BglConfig, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"
+	integrity="sha512-jB0TkTBeQC9ZSkBqDhdmfTv1qdfbWpGE72yJ/01Srq6hEzZIz2xkz1e57p9ai7IeHMwEG7HpzG6NdptChif5Pg=="
+	crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="<?= HTTP_TEMPLATE ?>default/script/battlegame-view.js?v=<?= filemtime(__DIR__ . '/script/battlegame-view.js') ?>"></script>

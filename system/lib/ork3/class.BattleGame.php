@@ -350,6 +350,12 @@ class BattleGame
     /** NOT NULL columns whose clean value may be null: stored as ''. */
     private const NULL_AS_EMPTY = ['teams.color', 'variants.description_md'];
 
+    /** A player's persona name, or ''. */
+    public function persona(int $uid): string
+    {
+        return $this->personas([$uid])[$uid] ?? '';
+    }
+
     /** The raw ork_battlegame row, or null. No visibility check. */
     public function getRow(int $gameId): ?array
     {

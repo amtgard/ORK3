@@ -58,6 +58,11 @@ class Model_BattleGame extends Model
         return $this->game()->listMine($uid, $offset, $limit);
     }
 
+    public function persona(int $uid): string
+    {
+        return $this->game()->persona($uid);
+    }
+
     public function render_markdown(?string $md): string
     {
         return $this->game()->renderMarkdown($md);
@@ -71,6 +76,12 @@ class Model_BattleGame extends Model
     public function catalog(): array
     {
         return BattleGameCatalog::forClient();
+    }
+
+    /** BattleGameCatalog::LIMITS (page sizes, text caps, request caps). */
+    public function limits(): array
+    {
+        return BattleGameCatalog::LIMITS;
     }
 
     public function can_view(array $row, array $viewer): bool

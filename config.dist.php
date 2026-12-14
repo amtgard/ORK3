@@ -132,6 +132,10 @@ define('IDP_CLIENT_SECRET', 'ORK_CLIENT_SECRET');
 // Empty (or unset, with no SURVEY_EDIT_SECRET environment variable) turns the
 // feature off. Changing it later ends every open survey's edit links.
 define('SURVEY_EDIT_SECRET', '');
+
+// Battle game library kill switch. Set to false to hide the nav entry and make every
+// BattleGame page and endpoint answer "not available". Absent means enabled.
+define('BGL_ENABLED', true);
 define('IDP_BASE_URL', 'https://idp.amtgard.com');
 define('IDP_API_URL', 'https://idp.amtgard.com');
 
