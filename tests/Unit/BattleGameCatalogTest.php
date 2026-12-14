@@ -88,7 +88,7 @@ final class BattleGameCatalogTest extends TestCase
     public function testEveryLabelNonEmpty(): void
     {
         foreach (BattleGameCatalog::forClient() as $name => $value) {
-            if ($name === 'unset' || !is_array($value) || in_array($name, ['MODE_ALL', 'LIMITS', 'CORE_FIELDS', 'CORE_ORDERED_PAIRS', 'CHILD_LISTS', 'SET_LISTS', 'MODE_DEFAULTS', 'MODE_GROUPS', 'TRISTATE_ORDER', 'REFRESH_VALUE_UNITS', 'VISIBILITY_RANK', 'WIN_TARGET_METRICS', 'OBJECTIVE_TYPES', 'TEAM_COLORS'], true)) {
+            if ($name === 'unset' || !is_array($value) || in_array($name, ['MODE_ALL', 'LIMITS', 'CORE_FIELDS', 'CORE_ORDERED_PAIRS', 'CHILD_LISTS', 'SET_LISTS', 'MODE_DEFAULTS', 'MODE_GROUPS', 'TRISTATE_ORDER', 'REFRESH_VALUE_UNITS', 'VISIBILITY_RANK', 'WIN_TARGET_METRICS', 'OBJECTIVE_TYPES', 'TEAM_COLORS', 'FIELD_ELEMENT_TYPES', 'SITE_RULES', 'MAP_SHAPES_AREA', 'map'], true)) {
                 continue;
             }
             foreach ($value as $k => $label) {
@@ -593,5 +593,59 @@ final class BattleGameCatalogTest extends TestCase
     {
         $fresh = json_encode(BattleGameCatalog::forClient(), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
         $this->assertSame($fresh, (string) file_get_contents(self::FIXTURES . 'catalog.json'), 'Regenerate tests/fixtures/battlegames/catalog.json (see the phase 1 plan, Task 7 Step 2).');
+    }
+
+    // ----- Phase 5: the map catalogue ------------------------------------------------------------
+
+    public function testMapCatalogMatchesCommittedCopy(): void
+    {
+        $this->assertJsonStringEqualsJsonFile(
+            ORK3_ROOT . '/tests/fixtures/battlegame-maps/catalog-map.json',
+            json_encode(BattleGameCatalog::mapCatalog()),
+            'Regenerate with php tools/battlegame/dump-map-catalog.php > tests/fixtures/battlegame-maps/catalog-map.json'
+        );
+    }
+
+    public function testSiteRuleKeysFitColumn(): void
+    {
+        foreach (BattleGameCatalog::SITE_RULES as $key => [$label, $level, $value]) {
+            $this->assertLessThanOrEqual(20, strlen($key), $key);
+            $this->assertNotSame('', $label);
+            $this->assertContains($level, ['hard', 'soft', 'info'], $key);
+            $this->assertContains($value, ['none', 'int', 'text'], $key);
+        }
+    }
+
+    public function testFieldTypesKeysFitAndShapesKnown(): void
+    {
+        $this->assertSame(['terrain', 'features'], array_keys(BattleGameCatalog::FIELD_ELEMENT_TYPES));
+        $seen = [];
+        foreach (BattleGameCatalog::FIELD_ELEMENT_TYPES as $layer => $types) {
+            foreach ($types as $key => [$label, $shapes]) {
+                $this->assertLessThanOrEqual(20, strlen($key), $key);
+                $this->assertNotSame('', $label);
+                $this->assertNotSame([], $shapes, $key);
+                foreach ($shapes as $shape) {
+                    $this->assertContains($shape, ['cells', 'rect', 'line', 'polygon', 'point'], $key);
+                }
+                $seen[$key][] = $layer;
+            }
+        }
+        // `other` is the only key allowed in more than one layer (it is not: features only), so keys are unique.
+        foreach ($seen as $key => $layers) {
+            $this->assertCount(1, $layers, $key);
+        }
+        foreach (BattleGameCatalog::FIELD_SURFACES as $key => $label) {
+            $this->assertLessThanOrEqual(12, strlen($key), $key);
+        }
+        $this->assertSame(5, BattleGameCatalog::CELL_FT);
+    }
+
+    public function testForClientCarriesMap(): void
+    {
+        $c = BattleGameCatalog::forClient();
+        $this->assertSame(5, $c['map']['cell_ft']);
+        $this->assertSame(262144, $c['map']['limits']['map_doc_bytes']);
+        $this->assertArrayHasKey('FIELD_ELEMENT_TYPES', $c);
     }
 }

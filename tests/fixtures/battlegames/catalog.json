@@ -1032,7 +1032,270 @@
         "q_chars": 100,
         "reason_chars": 300,
         "suggest_stretch_pct": 15,
-        "suggest_stretch_min": 2
+        "suggest_stretch_min": 2,
+        "map_doc_bytes": 262144,
+        "map_depth": 8,
+        "grid_min": 4,
+        "grid_max": 120,
+        "map_elements": 400,
+        "map_labels": 100,
+        "map_nogo": 30,
+        "map_annotations": 20,
+        "map_runs": 4000,
+        "map_points": 50,
+        "label_margin": 10,
+        "text_name": 40,
+        "text_note": 120,
+        "text_label": 80,
+        "fields_per_player": 50,
+        "fields_per_org": 100,
+        "field_rules": 20,
+        "field_notes": 1000,
+        "field_name": 120,
+        "field_address": 200,
+        "rule_value_text": 120,
+        "rule_note": 200,
+        "max_players_cap": 2000,
+        "field_change_note": 200
+    },
+    "CELL_FT": 5,
+    "MAP_SHAPES_AREA": [
+        "cells",
+        "rect",
+        "polygon"
+    ],
+    "FIELD_ELEMENT_TYPES": {
+        "terrain": {
+            "rough": [
+                "Rough ground",
+                [
+                    "cells",
+                    "rect",
+                    "polygon"
+                ]
+            ],
+            "water": [
+                "Water",
+                [
+                    "cells",
+                    "rect",
+                    "polygon"
+                ]
+            ],
+            "woods": [
+                "Woods",
+                [
+                    "cells",
+                    "rect",
+                    "polygon"
+                ]
+            ],
+            "hill": [
+                "Hill",
+                [
+                    "cells",
+                    "rect",
+                    "polygon"
+                ]
+            ],
+            "mud": [
+                "Mud",
+                [
+                    "cells",
+                    "rect",
+                    "polygon"
+                ]
+            ],
+            "sand": [
+                "Sand",
+                [
+                    "cells",
+                    "rect",
+                    "polygon"
+                ]
+            ],
+            "pavement": [
+                "Pavement",
+                [
+                    "cells",
+                    "rect",
+                    "polygon"
+                ]
+            ]
+        },
+        "features": {
+            "tree": [
+                "Tree",
+                [
+                    "point"
+                ]
+            ],
+            "wall": [
+                "Wall",
+                [
+                    "line"
+                ]
+            ],
+            "fence": [
+                "Fence",
+                [
+                    "line"
+                ]
+            ],
+            "structure": [
+                "Structure",
+                [
+                    "cells",
+                    "rect",
+                    "polygon"
+                ]
+            ],
+            "path": [
+                "Path",
+                [
+                    "line"
+                ]
+            ],
+            "road": [
+                "Road",
+                [
+                    "line",
+                    "cells",
+                    "rect"
+                ]
+            ],
+            "hazard": [
+                "Hazard",
+                [
+                    "point",
+                    "cells",
+                    "rect",
+                    "polygon"
+                ]
+            ],
+            "bench": [
+                "Bench",
+                [
+                    "point",
+                    "line"
+                ]
+            ],
+            "gate": [
+                "Gate",
+                [
+                    "point",
+                    "line"
+                ]
+            ],
+            "context_area": [
+                "Context area",
+                [
+                    "cells",
+                    "rect",
+                    "polygon"
+                ]
+            ],
+            "other": [
+                "Other",
+                [
+                    "point",
+                    "line",
+                    "cells",
+                    "rect",
+                    "polygon"
+                ]
+            ]
+        }
+    },
+    "SITE_RULES": {
+        "no_projectiles": [
+            "No projectiles",
+            "hard",
+            "none"
+        ],
+        "no_thrown": [
+            "Nothing thrown",
+            "hard",
+            "none"
+        ],
+        "no_siege": [
+            "No siege weapons",
+            "hard",
+            "none"
+        ],
+        "no_stakes": [
+            "Nothing staked in the ground",
+            "hard",
+            "none"
+        ],
+        "no_structures": [
+            "No structures",
+            "hard",
+            "none"
+        ],
+        "max_players": [
+            "Capacity",
+            "hard",
+            "int"
+        ],
+        "hard_surface": [
+            "Hard surface",
+            "soft",
+            "none"
+        ],
+        "shared_space": [
+            "Shared public space",
+            "soft",
+            "none"
+        ],
+        "no_fire": [
+            "No fire or pyrotechnics",
+            "info",
+            "none"
+        ],
+        "no_alcohol": [
+            "No alcohol",
+            "info",
+            "none"
+        ],
+        "quiet_hours": [
+            "Quiet hours",
+            "info",
+            "text"
+        ],
+        "time_window": [
+            "Usable hours",
+            "info",
+            "text"
+        ],
+        "permit_required": [
+            "Permit or booking needed",
+            "info",
+            "none"
+        ],
+        "no_night_play": [
+            "Closes at dusk",
+            "info",
+            "none"
+        ],
+        "other": [
+            "Other",
+            "info",
+            "text"
+        ]
+    },
+    "FIELD_SURFACES": {
+        "grass": "Grass",
+        "dirt": "Dirt",
+        "sand": "Sand",
+        "gravel": "Gravel",
+        "pavement": "Pavement",
+        "indoor_floor": "Indoor floor",
+        "mixed": "Mixed"
+    },
+    "FIELD_ENVIRONMENTS": {
+        "outdoor": "Outdoor",
+        "indoor": "Indoor"
     },
     "CORE_FIELDS": {
         "title": {
@@ -1984,6 +2247,245 @@
         "tags": {
             "table": "battlegame_tag",
             "max": 8
+        }
+    },
+    "map": {
+        "cell_ft": 5,
+        "field_types": {
+            "terrain": {
+                "rough": {
+                    "label": "Rough ground",
+                    "shapes": [
+                        "cells",
+                        "rect",
+                        "polygon"
+                    ]
+                },
+                "water": {
+                    "label": "Water",
+                    "shapes": [
+                        "cells",
+                        "rect",
+                        "polygon"
+                    ]
+                },
+                "woods": {
+                    "label": "Woods",
+                    "shapes": [
+                        "cells",
+                        "rect",
+                        "polygon"
+                    ]
+                },
+                "hill": {
+                    "label": "Hill",
+                    "shapes": [
+                        "cells",
+                        "rect",
+                        "polygon"
+                    ]
+                },
+                "mud": {
+                    "label": "Mud",
+                    "shapes": [
+                        "cells",
+                        "rect",
+                        "polygon"
+                    ]
+                },
+                "sand": {
+                    "label": "Sand",
+                    "shapes": [
+                        "cells",
+                        "rect",
+                        "polygon"
+                    ]
+                },
+                "pavement": {
+                    "label": "Pavement",
+                    "shapes": [
+                        "cells",
+                        "rect",
+                        "polygon"
+                    ]
+                }
+            },
+            "features": {
+                "tree": {
+                    "label": "Tree",
+                    "shapes": [
+                        "point"
+                    ]
+                },
+                "wall": {
+                    "label": "Wall",
+                    "shapes": [
+                        "line"
+                    ]
+                },
+                "fence": {
+                    "label": "Fence",
+                    "shapes": [
+                        "line"
+                    ]
+                },
+                "structure": {
+                    "label": "Structure",
+                    "shapes": [
+                        "cells",
+                        "rect",
+                        "polygon"
+                    ]
+                },
+                "path": {
+                    "label": "Path",
+                    "shapes": [
+                        "line"
+                    ]
+                },
+                "road": {
+                    "label": "Road",
+                    "shapes": [
+                        "line",
+                        "cells",
+                        "rect"
+                    ]
+                },
+                "hazard": {
+                    "label": "Hazard",
+                    "shapes": [
+                        "point",
+                        "cells",
+                        "rect",
+                        "polygon"
+                    ]
+                },
+                "bench": {
+                    "label": "Bench",
+                    "shapes": [
+                        "point",
+                        "line"
+                    ]
+                },
+                "gate": {
+                    "label": "Gate",
+                    "shapes": [
+                        "point",
+                        "line"
+                    ]
+                },
+                "context_area": {
+                    "label": "Context area",
+                    "shapes": [
+                        "cells",
+                        "rect",
+                        "polygon"
+                    ]
+                },
+                "other": {
+                    "label": "Other",
+                    "shapes": [
+                        "point",
+                        "line",
+                        "cells",
+                        "rect",
+                        "polygon"
+                    ]
+                }
+            }
+        },
+        "site_rules": {
+            "no_projectiles": {
+                "label": "No projectiles",
+                "level": "hard",
+                "value": "none"
+            },
+            "no_thrown": {
+                "label": "Nothing thrown",
+                "level": "hard",
+                "value": "none"
+            },
+            "no_siege": {
+                "label": "No siege weapons",
+                "level": "hard",
+                "value": "none"
+            },
+            "no_stakes": {
+                "label": "Nothing staked in the ground",
+                "level": "hard",
+                "value": "none"
+            },
+            "no_structures": {
+                "label": "No structures",
+                "level": "hard",
+                "value": "none"
+            },
+            "max_players": {
+                "label": "Capacity",
+                "level": "hard",
+                "value": "int"
+            },
+            "hard_surface": {
+                "label": "Hard surface",
+                "level": "soft",
+                "value": "none"
+            },
+            "shared_space": {
+                "label": "Shared public space",
+                "level": "soft",
+                "value": "none"
+            },
+            "no_fire": {
+                "label": "No fire or pyrotechnics",
+                "level": "info",
+                "value": "none"
+            },
+            "no_alcohol": {
+                "label": "No alcohol",
+                "level": "info",
+                "value": "none"
+            },
+            "quiet_hours": {
+                "label": "Quiet hours",
+                "level": "info",
+                "value": "text"
+            },
+            "time_window": {
+                "label": "Usable hours",
+                "level": "info",
+                "value": "text"
+            },
+            "permit_required": {
+                "label": "Permit or booking needed",
+                "level": "info",
+                "value": "none"
+            },
+            "no_night_play": {
+                "label": "Closes at dusk",
+                "level": "info",
+                "value": "none"
+            },
+            "other": {
+                "label": "Other",
+                "level": "info",
+                "value": "text"
+            }
+        },
+        "limits": {
+            "map_doc_bytes": 262144,
+            "map_depth": 8,
+            "grid_min": 4,
+            "grid_max": 120,
+            "map_elements": 400,
+            "map_labels": 100,
+            "map_nogo": 30,
+            "map_annotations": 20,
+            "map_runs": 4000,
+            "map_points": 50,
+            "label_margin": 10,
+            "text_name": 40,
+            "text_note": 120,
+            "text_label": 80
         }
     }
 }

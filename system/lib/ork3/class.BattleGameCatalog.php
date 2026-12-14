@@ -333,7 +333,75 @@ final class BattleGameCatalog
         'q_chars' => 100, 'reason_chars' => 300,
         // Phase 2 (BattleGameSuggest). Phase 8 adds its own keys; phases 5 and 6 add the map keys.
         'suggest_stretch_pct' => 15, 'suggest_stretch_min' => 2,
+        // Phase 5 (field bases and the map editor). Phase 6 adds the layout keys.
+        'map_doc_bytes' => 262144, 'map_depth' => 8, 'grid_min' => 4, 'grid_max' => 120,
+        'map_elements' => 400, 'map_labels' => 100, 'map_nogo' => 30, 'map_annotations' => 20,
+        'map_runs' => 4000, 'map_points' => 50, 'label_margin' => 10,
+        'text_name' => 40, 'text_note' => 120, 'text_label' => 80,
+        'fields_per_player' => 50, 'fields_per_org' => 100, 'field_rules' => 20,
+        'field_notes' => 1000, 'field_name' => 120, 'field_address' => 200,
+        'rule_value_text' => 120, 'rule_note' => 200, 'max_players_cap' => 2000,
+        'field_change_note' => 200,
     ];
+
+    // ----- Field bases and the map editor (phase 5) --------------------------
+    /** One grid cell is 5 ft. */
+    public const CELL_FT = 5;
+
+    /** Shape kinds an area uses (the other kinds are 'line' and 'point'). */
+    public const MAP_SHAPES_AREA = ['cells', 'rect', 'polygon'];
+
+    /** Field document layers => type => [label, allowed shape kinds]. Fixed; no user-made layers. */
+    public const FIELD_ELEMENT_TYPES = [
+        'terrain' => [
+            'rough'    => ['Rough ground', ['cells', 'rect', 'polygon']],
+            'water'    => ['Water',        ['cells', 'rect', 'polygon']],
+            'woods'    => ['Woods',        ['cells', 'rect', 'polygon']],
+            'hill'     => ['Hill',         ['cells', 'rect', 'polygon']],
+            'mud'      => ['Mud',          ['cells', 'rect', 'polygon']],
+            'sand'     => ['Sand',         ['cells', 'rect', 'polygon']],
+            'pavement' => ['Pavement',     ['cells', 'rect', 'polygon']],
+        ],
+        'features' => [
+            'tree'         => ['Tree',          ['point']],
+            'wall'         => ['Wall',          ['line']],
+            'fence'        => ['Fence',         ['line']],
+            'structure'    => ['Structure',     ['cells', 'rect', 'polygon']],
+            'path'         => ['Path',          ['line']],
+            'road'         => ['Road',          ['line', 'cells', 'rect']],
+            'hazard'       => ['Hazard',        ['point', 'cells', 'rect', 'polygon']],
+            'bench'        => ['Bench',         ['point', 'line']],
+            'gate'         => ['Gate',          ['point', 'line']],
+            'context_area' => ['Context area',  ['cells', 'rect', 'polygon']],
+            'other'        => ['Other',         ['point', 'line', 'cells', 'rect', 'polygon']],
+        ],
+    ];
+
+    /** Site rules (spec 12.2): key => [label, level: hard|soft|info, value: none|int|text]. */
+    public const SITE_RULES = [
+        'no_projectiles'  => ['No projectiles',                'hard', 'none'],
+        'no_thrown'       => ['Nothing thrown',                'hard', 'none'],
+        'no_siege'        => ['No siege weapons',              'hard', 'none'],
+        'no_stakes'       => ['Nothing staked in the ground',  'hard', 'none'],
+        'no_structures'   => ['No structures',                 'hard', 'none'],
+        'max_players'     => ['Capacity',                      'hard', 'int'],
+        'hard_surface'    => ['Hard surface',                  'soft', 'none'],
+        'shared_space'    => ['Shared public space',           'soft', 'none'],
+        'no_fire'         => ['No fire or pyrotechnics',       'info', 'none'],
+        'no_alcohol'      => ['No alcohol',                    'info', 'none'],
+        'quiet_hours'     => ['Quiet hours',                   'info', 'text'],
+        'time_window'     => ['Usable hours',                  'info', 'text'],
+        'permit_required' => ['Permit or booking needed',      'info', 'none'],
+        'no_night_play'   => ['Closes at dusk',                'info', 'none'],
+        'other'           => ['Other',                         'info', 'text'],
+    ];
+
+    /** The ground a field is on (`ork_battlegame_field.surface`, VARCHAR(12)); 'unset' is also accepted. */
+    public const FIELD_SURFACES = [
+        'grass' => 'Grass', 'dirt' => 'Dirt', 'sand' => 'Sand', 'gravel' => 'Gravel', 'pavement' => 'Pavement',
+        'indoor_floor' => 'Indoor floor', 'mixed' => 'Mixed',
+    ];
+    public const FIELD_ENVIRONMENTS = ['outdoor' => 'Outdoor', 'indoor' => 'Indoor'];
 
     /**
      * Writable ork_battlegame columns, in form order (spec §6.1, §8.2).
@@ -1486,7 +1554,32 @@ final class BattleGameCatalog
     // Client export
     // =========================================================================
 
-    /** What BglConfig.catalog gets: every constant as plain arrays, plus 'unset' => 'Not stated'. */
+    /**
+     * What the map editor's JS and tests read (phase 5): cell size, field element types, site rules and the
+     * map limits. tests/fixtures/battlegame-maps/catalog-map.json is a committed copy (a unit test pins it).
+     */
+    public static function mapCatalog(): array
+    {
+        $types = [];
+        foreach (self::FIELD_ELEMENT_TYPES as $layer => $list) {
+            foreach ($list as $key => [$label, $shapes]) {
+                $types[$layer][$key] = ['label' => $label, 'shapes' => $shapes];
+            }
+        }
+        $rules = [];
+        foreach (self::SITE_RULES as $key => [$label, $level, $value]) {
+            $rules[$key] = ['label' => $label, 'level' => $level, 'value' => $value];
+        }
+        $limitKeys = ['map_doc_bytes', 'map_depth', 'grid_min', 'grid_max', 'map_elements', 'map_labels', 'map_nogo',
+            'map_annotations', 'map_runs', 'map_points', 'label_margin', 'text_name', 'text_note', 'text_label'];
+        $limits = [];
+        foreach ($limitKeys as $k) {
+            $limits[$k] = self::LIMITS[$k];
+        }
+        return ['cell_ft' => self::CELL_FT, 'field_types' => $types, 'site_rules' => $rules, 'limits' => $limits];
+    }
+
+    /** What BglConfig.catalog gets: every constant as plain arrays, plus 'unset' => 'Not stated' and the 'map' catalogue. */
     public static function forClient(): array
     {
         $out = ['unset' => 'Not stated'];
@@ -1496,6 +1589,7 @@ final class BattleGameCatalog
             }
             $out[$c->getName()] = $c->getValue();
         }
+        $out['map'] = self::mapCatalog();
         return $out;
     }
 }

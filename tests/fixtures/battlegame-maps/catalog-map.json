@@ -1,0 +1,239 @@
+{
+    "cell_ft": 5,
+    "field_types": {
+        "terrain": {
+            "rough": {
+                "label": "Rough ground",
+                "shapes": [
+                    "cells",
+                    "rect",
+                    "polygon"
+                ]
+            },
+            "water": {
+                "label": "Water",
+                "shapes": [
+                    "cells",
+                    "rect",
+                    "polygon"
+                ]
+            },
+            "woods": {
+                "label": "Woods",
+                "shapes": [
+                    "cells",
+                    "rect",
+                    "polygon"
+                ]
+            },
+            "hill": {
+                "label": "Hill",
+                "shapes": [
+                    "cells",
+                    "rect",
+                    "polygon"
+                ]
+            },
+            "mud": {
+                "label": "Mud",
+                "shapes": [
+                    "cells",
+                    "rect",
+                    "polygon"
+                ]
+            },
+            "sand": {
+                "label": "Sand",
+                "shapes": [
+                    "cells",
+                    "rect",
+                    "polygon"
+                ]
+            },
+            "pavement": {
+                "label": "Pavement",
+                "shapes": [
+                    "cells",
+                    "rect",
+                    "polygon"
+                ]
+            }
+        },
+        "features": {
+            "tree": {
+                "label": "Tree",
+                "shapes": [
+                    "point"
+                ]
+            },
+            "wall": {
+                "label": "Wall",
+                "shapes": [
+                    "line"
+                ]
+            },
+            "fence": {
+                "label": "Fence",
+                "shapes": [
+                    "line"
+                ]
+            },
+            "structure": {
+                "label": "Structure",
+                "shapes": [
+                    "cells",
+                    "rect",
+                    "polygon"
+                ]
+            },
+            "path": {
+                "label": "Path",
+                "shapes": [
+                    "line"
+                ]
+            },
+            "road": {
+                "label": "Road",
+                "shapes": [
+                    "line",
+                    "cells",
+                    "rect"
+                ]
+            },
+            "hazard": {
+                "label": "Hazard",
+                "shapes": [
+                    "point",
+                    "cells",
+                    "rect",
+                    "polygon"
+                ]
+            },
+            "bench": {
+                "label": "Bench",
+                "shapes": [
+                    "point",
+                    "line"
+                ]
+            },
+            "gate": {
+                "label": "Gate",
+                "shapes": [
+                    "point",
+                    "line"
+                ]
+            },
+            "context_area": {
+                "label": "Context area",
+                "shapes": [
+                    "cells",
+                    "rect",
+                    "polygon"
+                ]
+            },
+            "other": {
+                "label": "Other",
+                "shapes": [
+                    "point",
+                    "line",
+                    "cells",
+                    "rect",
+                    "polygon"
+                ]
+            }
+        }
+    },
+    "site_rules": {
+        "no_projectiles": {
+            "label": "No projectiles",
+            "level": "hard",
+            "value": "none"
+        },
+        "no_thrown": {
+            "label": "Nothing thrown",
+            "level": "hard",
+            "value": "none"
+        },
+        "no_siege": {
+            "label": "No siege weapons",
+            "level": "hard",
+            "value": "none"
+        },
+        "no_stakes": {
+            "label": "Nothing staked in the ground",
+            "level": "hard",
+            "value": "none"
+        },
+        "no_structures": {
+            "label": "No structures",
+            "level": "hard",
+            "value": "none"
+        },
+        "max_players": {
+            "label": "Capacity",
+            "level": "hard",
+            "value": "int"
+        },
+        "hard_surface": {
+            "label": "Hard surface",
+            "level": "soft",
+            "value": "none"
+        },
+        "shared_space": {
+            "label": "Shared public space",
+            "level": "soft",
+            "value": "none"
+        },
+        "no_fire": {
+            "label": "No fire or pyrotechnics",
+            "level": "info",
+            "value": "none"
+        },
+        "no_alcohol": {
+            "label": "No alcohol",
+            "level": "info",
+            "value": "none"
+        },
+        "quiet_hours": {
+            "label": "Quiet hours",
+            "level": "info",
+            "value": "text"
+        },
+        "time_window": {
+            "label": "Usable hours",
+            "level": "info",
+            "value": "text"
+        },
+        "permit_required": {
+            "label": "Permit or booking needed",
+            "level": "info",
+            "value": "none"
+        },
+        "no_night_play": {
+            "label": "Closes at dusk",
+            "level": "info",
+            "value": "none"
+        },
+        "other": {
+            "label": "Other",
+            "level": "info",
+            "value": "text"
+        }
+    },
+    "limits": {
+        "map_doc_bytes": 262144,
+        "map_depth": 8,
+        "grid_min": 4,
+        "grid_max": 120,
+        "map_elements": 400,
+        "map_labels": 100,
+        "map_nogo": 30,
+        "map_annotations": 20,
+        "map_runs": 4000,
+        "map_points": 50,
+        "label_margin": 10,
+        "text_name": 40,
+        "text_note": 120,
+        "text_label": 80
+    }
+}
