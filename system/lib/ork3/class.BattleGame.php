@@ -334,7 +334,673 @@ class BattleGame
         return (string) $pd->text($md);
     }
 
-    // @@TASK4@@
+    // -----------------------------------------------------------------------
+    // Reads
+    // -----------------------------------------------------------------------
+
+    /** The child lists in the order they are written: teams first so new team ids exist for references. */
+    private const WRITE_ORDER = ['teams', 'roles', 'objectives', 'restrictions', 'props', 'variants', 'credits', 'objects', 'zones', 'staff'];
+
+    /** The Markdown core fields, and the key each takes in the get() html map. */
+    private const MD_HTML_KEYS = [
+        'flavor_md' => 'flavor', 'description_md' => 'description', 'setup_md' => 'setup', 'rules_md' => 'rules',
+        'win_md' => 'win', 'reeve_md' => 'reeve', 'safety_md' => 'safety', 'balance_md' => 'balance',
+    ];
+
+    /** NOT NULL columns whose clean value may be null: stored as ''. */
+    private const NULL_AS_EMPTY = ['teams.color', 'variants.description_md'];
+
+    /** The raw ork_battlegame row, or null. No visibility check. */
+    public function getRow(int $gameId): ?array
+    {
+        if ($gameId <= 0) {
+            return null;
+        }
+        return $this->fetchRow('SELECT * FROM ' . DB_PREFIX . 'battlegame WHERE battlegame_id = ' . (int) $gameId);
+    }
+
+    /** Active ork_class rows for the restriction form and reference checks. */
+    public function activeClasses(): array
+    {
+        $out = [];
+        foreach ($this->fetchAll('SELECT class_id, name FROM ' . DB_PREFIX . 'class WHERE active = 1 ORDER BY name') as $r) {
+            $out[] = ['id' => (int) $r['class_id'], 'name' => (string) $r['name']];
+        }
+        return $out;
+    }
+
+    private function notFound(): array
+    {
+        return $this->fail('Battle game not found.');
+    }
+
+    /** Cast one DB value to the PHP type its spec calls for. */
+    private function castValue(array $spec, $v)
+    {
+        switch ($spec[0]) {
+            case 'int':
+            case 'class':
+            case 'player':
+            case 'park':
+            case 'kingdom':
+            case 'ref':
+                return $v === null ? null : (int) $v;
+            case 'flag':
+                return (int) $v;
+            case 'bool':
+                return $v === null ? null : (int) $v;
+            case 'md':
+                return $v === null ? null : (string) $v;
+            case 'enum':
+                return $v === null ? null : (string) $v;
+            default:
+                return (string) $v;
+        }
+    }
+
+    private function typedCore(array $row): array
+    {
+        $out = [];
+        foreach (BattleGameCatalog::CORE_FIELDS as $name => $spec) {
+            $out[$name] = $this->castValue($spec, $row[$name] ?? null);
+        }
+        return $out;
+    }
+
+    /** Every child list and set list of a game, sorted, typed, objectives' params decoded. */
+    private function loadChildren(int $gameId): array
+    {
+        $out = [];
+        $g   = (int) $gameId;
+        foreach (BattleGameCatalog::CHILD_LISTS as $list => $def) {
+            $rows = [];
+            foreach ($this->fetchAll('SELECT * FROM ' . DB_PREFIX . $def['table'] . ' WHERE battlegame_id = ' . $g . ' ORDER BY sort, ' . $def['id']) as $r) {
+                $row = ['id' => (int) $r[$def['id']]];
+                foreach ($def['fields'] as $name => $spec) {
+                    if ($spec[0] === 'params') {
+                        $p = json_decode((string) ($r[$name] ?? '{}'), true);
+                        $row[$name] = is_array($p) ? $p : [];
+                        continue;
+                    }
+                    $row[$name] = $this->castValue($spec, $r[$name] ?? null);
+                }
+                $rows[] = $row;
+            }
+            $out[$list] = $rows;
+        }
+        $modes = [];
+        foreach ($this->fetchAll('SELECT * FROM ' . DB_PREFIX . 'battlegame_mode WHERE battlegame_id = ' . $g) as $r) {
+            $modes[(string) $r['mode']] = [
+                'mode' => (string) $r['mode'], 'fit' => (string) $r['fit'], 'rule_note' => (string) $r['rule_note'],
+                'respawn_seconds' => $r['respawn_seconds'] === null ? null : (int) $r['respawn_seconds'],
+            ];
+        }
+        $out['modes'] = [];
+        foreach (array_keys(BattleGameCatalog::MODES) as $k) {
+            if (isset($modes[$k])) {
+                $out['modes'][] = $modes[$k];
+            }
+        }
+        $out['purposes'] = [];
+        foreach ($this->fetchAll('SELECT purpose FROM ' . DB_PREFIX . 'battlegame_purpose WHERE battlegame_id = ' . $g) as $r) {
+            $out['purposes'][] = (string) $r['purpose'];
+        }
+        $out['tags'] = [];
+        foreach ($this->fetchAll('SELECT tag FROM ' . DB_PREFIX . 'battlegame_tag WHERE battlegame_id = ' . $g . ' ORDER BY tag') as $r) {
+            $out['tags'][] = (string) $r['tag'];
+        }
+        return $out;
+    }
+
+    /** persona by mundane id, one query. */
+    private function personas(array $ids): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids), static fn($i) => $i > 0)));
+        $out = [];
+        if ($ids) {
+            foreach ($this->fetchAll('SELECT mundane_id, persona FROM ' . DB_PREFIX . 'mundane WHERE mundane_id IN (' . implode(',', $ids) . ')') as $r) {
+                $out[(int) $r['mundane_id']] = (string) $r['persona'];
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * The README 5.5 game payload. A row the caller may not view is answered exactly as a
+     * missing row. Markdown source is included only for the editor.
+     */
+    public function get(int $gameId, int $uid, ?string $slug = null): array
+    {
+        $row = $this->getRow($gameId);
+        if ($row === null) {
+            return $this->notFound();
+        }
+        $viewer = $this->viewer($uid, $slug);
+        if (!self::canView($row, $viewer)) {
+            return $this->notFound();
+        }
+        $canEdit  = self::canEdit($row, $viewer);
+        $core     = $this->typedCore($row);
+        $children = $this->loadChildren($gameId);
+
+        $html = [];
+        foreach (self::MD_HTML_KEYS as $col => $key) {
+            $html[$key] = $this->renderMarkdown($core[$col]);
+        }
+        $html['variants'] = [];
+        foreach ($children['variants'] as $i => $v) {
+            $html['variants'][$v['id']] = $this->renderMarkdown($v['description_md']);
+            if (!$canEdit) {
+                unset($children['variants'][$i]['description_md']);
+            }
+        }
+        if (!$canEdit) {
+            foreach (array_keys(self::MD_HTML_KEYS) as $col) {
+                unset($core[$col]);
+            }
+        }
+        $persona = $this->personas([(int) $row['owner_mundane_id']]);
+        $line    = BattleGameCatalog::summaryLine(
+            $this->typedCore($row) + ['total_min' => $row['total_min'], 'total_max' => $row['total_max']],
+            $children['modes'],
+            $children['teams'],
+            $children['objectives']
+        );
+        $game = [
+            'id'           => (int) $row['battlegame_id'],
+            'rev'          => (int) $row['rev'],
+            'core'         => $core,
+        ] + $children + [
+            'html'         => $html,
+            'summary_line' => $line,
+            'totals'       => [
+                'min' => $row['total_min'] === null ? null : (int) $row['total_min'],
+                'max' => $row['total_max'] === null ? null : (int) $row['total_max'],
+            ],
+            'owner'        => ['id' => (int) $row['owner_mundane_id'], 'persona' => $persona[(int) $row['owner_mundane_id']] ?? ''],
+            'visibility'   => (string) $row['visibility'],
+            'scope_label'  => '',
+            'status'       => (string) $row['status'],
+            'created_at'   => (string) $row['created_at'],
+            'updated_at'   => (string) $row['updated_at'],
+            'can_edit'     => $canEdit,
+            'can_copy'     => false,
+            'can_save'     => false,
+            'saved'        => false,
+            'can_moderate' => false,
+        ];
+        return $this->ok(['Game' => $game]);
+    }
+
+    /** The caller's own active games, newest edit first. */
+    public function listMine(int $uid, int $offset = 0, int $limit = 25): array
+    {
+        if ($uid <= 0) {
+            return $this->denied('Sign in to see your battle games.');
+        }
+        $limit  = max(1, min($limit, BattleGameCatalog::LIMITS['page_size_max']));
+        $offset = max(0, $offset);
+        $where  = 'owner_mundane_id = ' . (int) $uid . ' AND status = \'active\'';
+        $total  = $this->fetchRow('SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'battlegame WHERE ' . $where);
+        $rows   = $this->fetchAll(
+            'SELECT * FROM ' . DB_PREFIX . 'battlegame WHERE ' . $where
+            . ' ORDER BY updated_at DESC, battlegame_id DESC LIMIT ' . $offset . ', ' . $limit
+        );
+        return $this->ok(['Rows' => $this->cards($rows, $uid), 'Total' => (int) ($total['n'] ?? 0)]);
+    }
+
+    /**
+     * README 5.6 cards for raw ork_battlegame rows. Batch-loads modes, purposes, tags, teams,
+     * objectives and owner personas (one query each).
+     */
+    private function cards(array $rows, int $uid): array
+    {
+        if (!$rows) {
+            return [];
+        }
+        $ids = array_map(static fn($r) => (int) $r['battlegame_id'], $rows);
+        $in  = implode(',', $ids);
+        $modes = $purposes = $tags = $teams = $objectives = [];
+        foreach ($this->fetchAll('SELECT battlegame_id, mode, fit FROM ' . DB_PREFIX . 'battlegame_mode WHERE battlegame_id IN (' . $in . ')') as $r) {
+            $modes[(int) $r['battlegame_id']][] = ['mode' => (string) $r['mode'], 'fit' => (string) $r['fit']];
+        }
+        foreach ($this->fetchAll('SELECT battlegame_id, purpose FROM ' . DB_PREFIX . 'battlegame_purpose WHERE battlegame_id IN (' . $in . ')') as $r) {
+            $purposes[(int) $r['battlegame_id']][] = (string) $r['purpose'];
+        }
+        foreach ($this->fetchAll('SELECT battlegame_id, tag FROM ' . DB_PREFIX . 'battlegame_tag WHERE battlegame_id IN (' . $in . ') ORDER BY tag') as $r) {
+            $tags[(int) $r['battlegame_id']][] = (string) $r['tag'];
+        }
+        foreach ($this->fetchAll('SELECT battlegame_id, size_mode FROM ' . DB_PREFIX . 'battlegame_team WHERE battlegame_id IN (' . $in . ') ORDER BY sort, team_id') as $r) {
+            $teams[(int) $r['battlegame_id']][] = ['size_mode' => (string) $r['size_mode']];
+        }
+        foreach ($this->fetchAll('SELECT battlegame_id, type, role, label, params FROM ' . DB_PREFIX . 'battlegame_objective WHERE battlegame_id IN (' . $in . ') ORDER BY sort, objective_id') as $r) {
+            $p = json_decode((string) $r['params'], true);
+            $objectives[(int) $r['battlegame_id']][] = ['type' => (string) $r['type'], 'role' => (string) $r['role'], 'label' => (string) $r['label'], 'params' => is_array($p) ? $p : []];
+        }
+        $personas = $this->personas(array_map(static fn($r) => (int) $r['owner_mundane_id'], $rows));
+        $out = [];
+        foreach ($rows as $r) {
+            $id    = (int) $r['battlegame_id'];
+            $owner = (int) $r['owner_mundane_id'];
+            $gm    = $this->sortModes($modes[$id] ?? []);
+            $core  = $this->typedCore($r) + ['total_min' => $r['total_min'], 'total_max' => $r['total_max']];
+            $out[] = [
+                'id'           => $id,
+                'title'        => (string) $r['title'],
+                'summary'      => (string) $r['summary'],
+                'summary_line' => BattleGameCatalog::summaryLine($core, $gm, $teams[$id] ?? [], $objectives[$id] ?? []),
+                'total_min'    => $r['total_min'] === null ? null : (int) $r['total_min'],
+                'total_max'    => $r['total_max'] === null ? null : (int) $r['total_max'],
+                'team_structure' => (string) $r['team_structure'],
+                'modes'        => array_column($gm, 'mode'),
+                'purposes'     => $purposes[$id] ?? [],
+                'tags'         => $tags[$id] ?? [],
+                'duration_min' => $r['duration_min'] === null ? null : (int) $r['duration_min'],
+                'complexity'   => $r['complexity'] === null ? null : (int) $r['complexity'],
+                'intensity'    => $r['intensity'] === null ? null : (int) $r['intensity'],
+                'visibility'   => (string) $r['visibility'],
+                'owner'        => ['id' => $owner, 'persona' => $personas[$owner] ?? ''],
+                'updated_at'   => (string) $r['updated_at'],
+                'copy_count'   => (int) $r['copy_count'],
+                'save_count'   => (int) $r['save_count'],
+                'layout_count' => (int) $r['layout_count'],
+                'is_mine'      => $uid > 0 && $owner === $uid,
+                'url'          => 'index.php?Route=BattleGame/game/' . $id,
+            ];
+        }
+        return $out;
+    }
+
+    /** Mode rows in catalogue order. */
+    private function sortModes(array $modes): array
+    {
+        $by = [];
+        foreach ($modes as $m) {
+            $by[$m['mode']] = $m;
+        }
+        $out = [];
+        foreach (array_keys(BattleGameCatalog::MODES) as $k) {
+            if (isset($by[$k])) {
+                $out[] = $by[$k];
+            }
+        }
+        return $out;
+    }
+
+    // -----------------------------------------------------------------------
+    // Writes
+    // -----------------------------------------------------------------------
+
+    private function sqlValue($v): string
+    {
+        if ($v === null) {
+            return 'NULL';
+        }
+        if (is_int($v) || is_bool($v)) {
+            return (string) (int) $v;
+        }
+        return '\'' . $this->esc($v) . '\'';
+    }
+
+    /** "col = value, ..." for the core fields of a clean core. */
+    private function coreAssignments(array $core): array
+    {
+        $out = [];
+        foreach (array_keys(BattleGameCatalog::CORE_FIELDS) as $name) {
+            $out[$name] = $this->sqlValue($core[$name] ?? null);
+        }
+        return $out;
+    }
+
+    private function formErrors(array $errors): array
+    {
+        return ['Status' => 1, 'Error' => 'Please fix the highlighted fields.', 'Errors' => $errors];
+    }
+
+    /** Existing child ids per list, read inside the caller's transaction. */
+    private function existingChildIds(int $gameId): array
+    {
+        $out = [];
+        foreach (BattleGameCatalog::CHILD_LISTS as $list => $def) {
+            $out[$list] = [];
+            foreach ($this->fetchAll('SELECT ' . $def['id'] . ' AS id FROM ' . DB_PREFIX . $def['table'] . ' WHERE battlegame_id = ' . (int) $gameId) as $r) {
+                $out[$list][] = (int) $r['id'];
+            }
+        }
+        return $out;
+    }
+
+    /** Errors for ids the validator can only type-check: classes must be active, people and places must exist. */
+    private function checkReferences(array $doc): array
+    {
+        $errors = [];
+        $classes = array_column($this->activeClasses(), 'id');
+        foreach ($doc['restrictions'] ?? [] as $i => $r) {
+            if (($r['class_id'] ?? null) !== null && !in_array((int) $r['class_id'], $classes, true)) {
+                $errors['restrictions.' . $i . '.class_id'] = 'Pick a class from the list.';
+            }
+        }
+        $tables = ['mundane_id' => ['mundane', 'mundane_id'], 'park_id' => ['park', 'park_id'], 'kingdom_id' => ['kingdom', 'kingdom_id']];
+        foreach ($tables as $field => [$table, $col]) {
+            $wanted = [];
+            foreach ($doc['credits'] ?? [] as $c) {
+                if (($c[$field] ?? null) !== null) {
+                    $wanted[(int) $c[$field]] = true;
+                }
+            }
+            if (!$wanted) {
+                continue;
+            }
+            $found = [];
+            foreach ($this->fetchAll('SELECT ' . $col . ' FROM ' . DB_PREFIX . $table . ' WHERE ' . $col . ' IN (' . implode(',', array_keys($wanted)) . ')') as $r) {
+                $found[(int) $r[$col]] = true;
+            }
+            foreach ($doc['credits'] ?? [] as $i => $c) {
+                if (($c[$field] ?? null) !== null && !isset($found[(int) $c[$field]])) {
+                    $errors['credits.' . $i . '.' . $field] = 'Pick from the list.';
+                }
+            }
+        }
+        return $errors;
+    }
+
+    /** Sharing and moderation events only, never content edits. Part of the caller's transaction. */
+    private function logActivity(string $subjectType, int $subjectId, int $uid, string $action, ?string $detail): bool
+    {
+        $detailSql = $detail === null ? 'NULL' : '\'' . $this->esc(mb_substr($detail, 0, BattleGameCatalog::LIMITS['reason_chars'])) . '\'';
+        return $this->exec(
+            'INSERT INTO ' . DB_PREFIX . 'battlegame_activity (subject_type, subject_id, mundane_id, action, detail, created_at)
+             VALUES (\'' . ($subjectType === 'field' ? 'field' : 'game') . '\', ' . (int) $subjectId . ', ' . (int) $uid . ', \'' . $this->esc($action) . '\', ' . $detailSql . ', ' . self::nowSql() . ')'
+        );
+    }
+
+    /**
+     * Seam (README 5.12): layouts reference teams, objectives and zones. Phase 6 fills this in.
+     * Runs inside the caller's transaction; never begins or commits. A negative return aborts the save.
+     *
+     * @param array{team: int[], objective: int[], zone: int[]} $gone ids of child rows this save deleted
+     */
+    public function layoutRefsCleared(int $gameId, array $gone): int
+    {
+        return 0;
+    }
+
+    /**
+     * Insert, update and delete every child row and replace the set lists. Runs inside the
+     * caller's transaction. Returns ['ids' => [list => [key => id]], 'gone' => [...]] or null on a failed statement.
+     */
+    private function writeChildren(int $gameId, array $doc, array $existing): ?array
+    {
+        $g      = (int) $gameId;
+        $idMap  = [];
+        $gone   = ['team' => [], 'objective' => [], 'zone' => []];
+        $goneOf = ['teams' => 'team', 'objectives' => 'objective', 'zones' => 'zone'];
+        foreach (self::WRITE_ORDER as $list) {
+            $def   = BattleGameCatalog::CHILD_LISTS[$list];
+            $table = DB_PREFIX . $def['table'];
+            $idMap[$list] = [];
+            $keep = [];
+            foreach (array_values($doc[$list] ?? []) as $i => $row) {
+                $cols = ['sort' => (string) (int) $i];
+                foreach ($def['fields'] as $name => $spec) {
+                    $v = $row[$name] ?? null;
+                    if ($spec[0] === 'ref') {
+                        $v = $this->resolveRef($v, $idMap['teams'] ?? []);
+                    } elseif ($spec[0] === 'params') {
+                        $v = json_encode(empty($v) ? (object) [] : $v, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                    } elseif ($v === null && in_array($list . '.' . $name, self::NULL_AS_EMPTY, true)) {
+                        $v = '';
+                    }
+                    $cols[$name] = $this->sqlValue($v);
+                }
+                if (isset($row['id'])) {
+                    $set = [];
+                    foreach ($cols as $c => $sql) {
+                        $set[] = '`' . $c . '` = ' . $sql;
+                    }
+                    if (!$this->exec('UPDATE ' . $table . ' SET ' . implode(', ', $set) . ' WHERE ' . $def['id'] . ' = ' . (int) $row['id'] . ' AND battlegame_id = ' . $g)) {
+                        return null;
+                    }
+                    $keep[] = (int) $row['id'];
+                } else {
+                    $names = array_map(static fn($c) => '`' . $c . '`', array_keys($cols));
+                    if (!$this->exec('INSERT INTO ' . $table . ' (battlegame_id, ' . implode(', ', $names) . ') VALUES (' . $g . ', ' . implode(', ', $cols) . ')')) {
+                        return null;
+                    }
+                    $newId = $this->lastInsertId();
+                    if ($newId <= 0) {
+                        return null;
+                    }
+                    $idMap[$list][(string) $row['key']] = $newId;
+                    $keep[] = $newId;
+                }
+            }
+            $missing = array_values(array_diff(array_map('intval', $existing[$list] ?? []), $keep));
+            if ($missing) {
+                if (!$this->exec('DELETE FROM ' . $table . ' WHERE battlegame_id = ' . $g . ' AND ' . $def['id'] . ' IN (' . implode(',', $missing) . ')')) {
+                    return null;
+                }
+                if (isset($goneOf[$list])) {
+                    $gone[$goneOf[$list]] = $missing;
+                }
+            }
+        }
+        $p = DB_PREFIX;
+        foreach (['battlegame_mode', 'battlegame_purpose', 'battlegame_tag'] as $t) {
+            if (!$this->exec('DELETE FROM ' . $p . $t . ' WHERE battlegame_id = ' . $g)) {
+                return null;
+            }
+        }
+        foreach ($doc['modes'] ?? [] as $m) {
+            if (!$this->exec('INSERT INTO ' . $p . 'battlegame_mode (battlegame_id, mode, fit, rule_note, respawn_seconds) VALUES ('
+                . $g . ', ' . $this->sqlValue($m['mode']) . ', ' . $this->sqlValue($m['fit'] ?? 'works') . ', '
+                . $this->sqlValue($m['rule_note'] ?? '') . ', ' . $this->sqlValue($m['respawn_seconds'] ?? null) . ')')) {
+                return null;
+            }
+        }
+        foreach ($doc['purposes'] ?? [] as $pu) {
+            if (!$this->exec('INSERT INTO ' . $p . 'battlegame_purpose (battlegame_id, purpose) VALUES (' . $g . ', ' . $this->sqlValue($pu) . ')')) {
+                return null;
+            }
+        }
+        foreach ($doc['tags'] ?? [] as $tag) {
+            if (!$this->exec('INSERT INTO ' . $p . 'battlegame_tag (battlegame_id, tag) VALUES (' . $g . ', ' . $this->sqlValue($tag) . ')')) {
+                return null;
+            }
+        }
+        return ['ids' => $idMap, 'gone' => $gone];
+    }
+
+    /** A team reference: null, an existing id, or the key of a team inserted in this save. */
+    private function resolveRef($ref, array $newTeams): ?int
+    {
+        if ($ref === null || $ref === '') {
+            return null;
+        }
+        if (is_string($ref) && isset($newTeams[$ref])) {
+            return (int) $newTeams[$ref];
+        }
+        return is_int($ref) || (is_string($ref) && ctype_digit($ref)) ? (int) $ref : null;
+    }
+
+    /** Add the default credit (the author) when the document names none. */
+    private function withDefaultCredit(array $doc, int $uid): array
+    {
+        if (empty($doc['credits'])) {
+            $persona = $this->personas([$uid])[$uid] ?? '';
+            $doc['credits'] = [['key' => 'c0', 'role' => 'original_author', 'mundane_id' => $uid, 'person_name' => mb_substr($persona, 0, 80)]];
+        }
+        return $doc;
+    }
+
+    /**
+     * Create a private draft. Only a title is required. Status 3 for a read-only account.
+     *
+     * @return array Status, Id, Rev, Ids | Errors
+     */
+    public function create(int $uid, array $doc): array
+    {
+        if (!self::enabled()) {
+            return $this->fail('Not available.');
+        }
+        $viewer = $this->viewer($uid);
+        if ($viewer['uid'] <= 0) {
+            return $this->denied('Sign in to add battle games.');
+        }
+        if ($viewer['read_only']) {
+            return $this->denied("Your account can't create battle games right now.");
+        }
+        $lim = BattleGameCatalog::LIMITS;
+        $n   = $this->fetchRow('SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'battlegame WHERE owner_mundane_id = ' . (int) $uid . ' AND status = \'active\'');
+        if ((int) ($n['n'] ?? 0) >= $lim['games_per_owner']) {
+            return $this->fail('You have reached the limit of ' . $lim['games_per_owner'] . ' battle games. Delete one to add another.');
+        }
+        $since = date('Y-m-d H:i:s', time() - 86400);
+        $n = $this->fetchRow('SELECT COUNT(*) AS n FROM ' . DB_PREFIX . 'battlegame WHERE owner_mundane_id = ' . (int) $uid . ' AND created_at >= \'' . $since . '\'');
+        if ((int) ($n['n'] ?? 0) >= $lim['creates_per_day']) {
+            return $this->fail("You've added " . $lim['creates_per_day'] . ' battle games today. Try again tomorrow.');
+        }
+        $v      = BattleGameCatalog::validateDocument($this->withDefaultCredit($doc, $uid), []);
+        $errors = $v['errors'] + $this->checkReferences($v['doc']);
+        if ($errors) {
+            return $this->formErrors($errors);
+        }
+        $clean = $v['doc'];
+        [$tmin, $tmax] = BattleGameCatalog::deriveTotals($clean['core'], $clean['teams'], $clean['roles']);
+        $anchored = BattleGameCatalog::deriveAnchored($clean['props']);
+
+        if (!$this->exec('START TRANSACTION')) {
+            return $this->fail('Could not save the game.');
+        }
+        $cols = $this->coreAssignments($clean['core']) + [
+            'owner_mundane_id' => (string) (int) $uid,
+            'total_min'        => $this->sqlValue($tmin),
+            'total_max'        => $this->sqlValue($tmax),
+            'anchored_props'   => $this->sqlValue($anchored),
+            'visibility'       => '\'private\'',
+            'rev'              => '1',
+            'created_at'       => self::nowSql(),
+            'updated_at'       => self::nowSql(),
+        ];
+        $names = array_map(static fn($c) => '`' . $c . '`', array_keys($cols));
+        if (!$this->exec('INSERT INTO ' . DB_PREFIX . 'battlegame (' . implode(', ', $names) . ') VALUES (' . implode(', ', $cols) . ')')) {
+            return $this->abort('Could not save the game.');
+        }
+        $id = $this->lastInsertId();
+        if ($id <= 0) {
+            return $this->abort('Could not save the game.');
+        }
+        $written = $this->writeChildren($id, $clean, []);
+        if ($written === null || !$this->logActivity('game', $id, $uid, 'create', null)) {
+            return $this->abort('Could not save the game.');
+        }
+        if (!$this->exec('COMMIT')) {
+            return $this->abort('Could not save the game.');
+        }
+        return $this->ok(['Id' => $id, 'Rev' => 1, 'Ids' => $written['ids']]);
+    }
+
+    /**
+     * Save a game. $loadedRev is the rev the editor loaded: a different stored rev is refused
+     * as stale and nothing changes. Child rows with an id are updated, rows with a key inserted,
+     * rows missing from the document deleted, all in one transaction.
+     *
+     * @return array Status, Rev, UpdatedAt, Ids, LayoutRefsCleared | Errors | Stale
+     */
+    public function update(int $gameId, int $uid, array $doc, int $loadedRev): array
+    {
+        if (!self::enabled()) {
+            return $this->fail('Not available.');
+        }
+        $row    = $this->getRow($gameId);
+        $viewer = $this->viewer($uid);
+        if ($row === null || !self::canView($row, $viewer)) {
+            return $this->notFound();
+        }
+        if (!self::canEdit($row, $viewer)) {
+            return $this->denied("You can't edit this game.");
+        }
+        if (!$this->exec('START TRANSACTION')) {
+            return $this->fail('Could not save the game.');
+        }
+        $locked = $this->fetchRow('SELECT rev, status FROM ' . DB_PREFIX . 'battlegame WHERE battlegame_id = ' . (int) $gameId . ' FOR UPDATE');
+        if ($locked === null || $locked['status'] !== 'active') {
+            return $this->abortWith($this->notFound());
+        }
+        if ((int) $locked['rev'] !== $loadedRev) {
+            return $this->abortWith($this->fail('This game was changed somewhere else. Reload to get the latest version, then make your change again.') + ['Stale' => true]);
+        }
+        $existing = $this->existingChildIds($gameId);
+        $v        = BattleGameCatalog::validateDocument($doc, $existing);
+        $errors   = $v['errors'] + $this->checkReferences($v['doc']);
+        if ($errors) {
+            return $this->abortWith($this->formErrors($errors));
+        }
+        $clean = $v['doc'];
+        [$tmin, $tmax] = BattleGameCatalog::deriveTotals($clean['core'], $clean['teams'], $clean['roles']);
+        $anchored = BattleGameCatalog::deriveAnchored($clean['props']);
+        $now      = self::nowSql();
+
+        $set = [];
+        foreach ($this->coreAssignments($clean['core']) as $c => $sql) {
+            $set[] = '`' . $c . '` = ' . $sql;
+        }
+        $set[] = 'total_min = ' . $this->sqlValue($tmin);
+        $set[] = 'total_max = ' . $this->sqlValue($tmax);
+        $set[] = 'anchored_props = ' . $this->sqlValue($anchored);
+        $set[] = 'rev = rev + 1';
+        $set[] = 'updated_at = ' . $now;
+        if (!$this->exec('UPDATE ' . DB_PREFIX . 'battlegame SET ' . implode(', ', $set) . ' WHERE battlegame_id = ' . (int) $gameId)) {
+            return $this->abort('Could not save the game.');
+        }
+        $written = $this->writeChildren($gameId, $clean, $existing);
+        if ($written === null) {
+            return $this->abort('Could not save the game.');
+        }
+        $cleared = $this->layoutRefsCleared($gameId, $written['gone']);
+        if ($cleared < 0 || !$this->exec('COMMIT')) {
+            return $this->abort('Could not save the game.');
+        }
+        return $this->ok([
+            'Rev'               => $loadedRev + 1,
+            'UpdatedAt'         => trim($now, '\''),
+            'Ids'               => $written['ids'],
+            'LayoutRefsCleared' => $cleared,
+        ]);
+    }
+
+    /** ROLLBACK and return an envelope that carries extra keys. */
+    private function abortWith(array $envelope): array
+    {
+        $this->exec('ROLLBACK');
+        return $envelope;
+    }
+
+    /** Soft delete: status 'deleted'. The owner only; rows are never physically deleted by the app. */
+    public function delete(int $gameId, int $uid): array
+    {
+        if (!self::enabled()) {
+            return $this->fail('Not available.');
+        }
+        $row    = $this->getRow($gameId);
+        $viewer = $this->viewer($uid);
+        if ($row === null || !self::canView($row, $viewer)) {
+            return $this->notFound();
+        }
+        if (!self::canEdit($row, $viewer)) {
+            return $this->denied("You can't delete this game.");
+        }
+        if (!$this->exec('START TRANSACTION')) {
+            return $this->fail('Could not delete the game.');
+        }
+        if (!$this->exec('UPDATE ' . DB_PREFIX . 'battlegame SET status = \'deleted\', updated_at = ' . self::nowSql()
+            . ' WHERE battlegame_id = ' . (int) $gameId . ' AND status = \'active\'')
+            || !$this->logActivity('game', $gameId, $uid, 'delete', null)
+            || !$this->exec('COMMIT')) {
+            return $this->abort('Could not delete the game.');
+        }
+        return $this->ok();
+    }
 
     // -----------------------------------------------------------------------
     // Internals (copied from class.Survey.php, README 5.2)
