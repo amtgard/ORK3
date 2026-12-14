@@ -188,6 +188,135 @@
         });
     }
 
+    // ---------------------------------------------------------------- moderation and history
+
+    function el(tag, cls, text) {
+        var e = document.createElement(tag);
+        if (cls) e.className = cls;
+        if (text) e.textContent = text;
+        return e;
+    }
+
+    /** A themed dialog with a required reason (there is no prompt helper). Resolves to the reason, or null on cancel. */
+    function askReason(opts) {
+        return new Promise(function (resolve) {
+            var overlay = el('div', 'bgl-modal-overlay');
+            var box = el('div', 'bgl-modal');
+            box.setAttribute('role', 'dialog');
+            box.setAttribute('aria-modal', 'true');
+            box.setAttribute('aria-labelledby', 'bgl-modal-title');
+            var title = el('h2', 'bgl-modal-title', opts.title);
+            title.id = 'bgl-modal-title';
+            var body = el('p', 'bgl-modal-body', opts.body);
+            var label = el('label', 'bgl-modal-label', 'Reason');
+            var area = document.createElement('textarea');
+            area.id = 'bgl-modal-reason';
+            area.maxLength = 300;
+            area.rows = 4;
+            label.setAttribute('for', area.id);
+            var err = el('p', 'bgl-status bgl-status-err');
+            err.setAttribute('role', 'alert');
+            var row = el('div', 'bgl-modal-actions');
+            var cancel = el('button', 'bgl-btn', 'Cancel');
+            cancel.type = 'button';
+            var go = el('button', 'bgl-btn ' + (opts.danger ? 'bgl-btn-danger' : 'bgl-btn-primary'), opts.confirmLabel);
+            go.type = 'button';
+            row.appendChild(cancel);
+            row.appendChild(go);
+            [title, body, label, area, err, row].forEach(function (n) { box.appendChild(n); });
+            overlay.appendChild(box);
+            document.body.appendChild(overlay);
+            var trap = window.orkDialogTrap ? window.orkDialogTrap(box, { onEscape: function () { close(null); }, initialFocus: area }) : null;
+            function close(v) {
+                if (typeof trap === 'function') trap();
+                overlay.remove();
+                resolve(v);
+            }
+            cancel.addEventListener('click', function () { close(null); });
+            overlay.addEventListener('mousedown', function (e) { if (e.target === overlay) close(null); });
+            go.addEventListener('click', function () {
+                var v = area.value.trim();
+                if (v === '') { err.textContent = 'Please give a reason.'; area.focus(); return; }
+                close(v);
+            });
+        });
+    }
+
+    function moderate(btn, action, data, failTitle) {
+        btn.disabled = true;
+        post(action, data).then(function (r) {
+            if (r.status === 0) { window.location.reload(); return; }
+            btn.disabled = false;
+            if (window.orkAlert) window.orkAlert({ title: failTitle, body: r.error || 'Try again.' });
+        });
+    }
+
+    var unshareBtn = document.getElementById('bgl-unshare');
+    if (unshareBtn && game.can_moderate) {
+        unshareBtn.addEventListener('click', function () {
+            askReason({ title: 'Unshare this game?', body: "It becomes private to its owner, who can't share it again until the hold is released. The owner will see your reason.", confirmLabel: 'Unshare', danger: false }).then(function (reason) {
+                if (reason !== null) moderate(unshareBtn, 'unshare', { id: game.id, reason: reason, subject: 'game' }, 'Could not unshare');
+            });
+        });
+    }
+    var removeBtn = document.getElementById('bgl-remove');
+    if (removeBtn && game.can_remove) {
+        removeBtn.addEventListener('click', function () {
+            askReason({ title: 'Remove this game?', body: 'It disappears for everyone except ORK admins. You can restore it later.', confirmLabel: 'Remove', danger: true }).then(function (reason) {
+                if (reason !== null) moderate(removeBtn, 'remove', { id: game.id, reason: reason, subject: 'game' }, 'Could not remove');
+            });
+        });
+    }
+    var restoreBtn = document.getElementById('bgl-restore');
+    if (restoreBtn && game.can_restore && window.orkConfirm) {
+        restoreBtn.addEventListener('click', function () {
+            window.orkConfirm({ title: 'Restore this game?', body: 'It returns to how it was before it was removed.', confirmLabel: 'Restore' }).then(function (ok) {
+                if (ok) moderate(restoreBtn, 'restore', { id: game.id, subject: 'game' }, 'Could not restore');
+            });
+        });
+    }
+    var releaseBtn = document.getElementById('bgl-release');
+    if (releaseBtn && game.can_release && window.orkConfirm) {
+        releaseBtn.addEventListener('click', function () {
+            window.orkConfirm({ title: 'Release this game?', body: 'The owner will be able to share it again.', confirmLabel: 'Release' }).then(function (ok) {
+                if (ok) moderate(releaseBtn, 'release', { id: game.id, subject: 'game' }, 'Could not release');
+            });
+        });
+    }
+
+    var ACTION_WORDS = {
+        create: 'Created', copy: 'Copied', delete: 'Deleted', visibility: 'Changed who can see it',
+        link_on: 'Turned on the share link', link_off: 'Turned off the share link', link_regen: 'Made a new share link',
+        unshare: 'Unshared', release: 'Released the hold', remove: 'Removed', restore: 'Restored'
+    };
+    function historyLine(row) {
+        var words = ACTION_WORDS[row.action] || row.action;
+        var d = row.detail || '';
+        if (row.action === 'copy') words = d !== '' ? 'Copied ' + d : 'Copied from another game';
+        else if (d !== '' && (row.action === 'unshare' || row.action === 'remove' || row.action === 'visibility')) words += ': ' + d;
+        var when = row.at ? new Date(String(row.at).replace(' ', 'T')) : null;
+        var dateText = when && !isNaN(when) ? when.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+        var who = row.by && row.by.persona ? row.by.persona : '';
+        return [dateText, who, words].filter(Boolean).join(' · ');
+    }
+    var historyEl = document.getElementById('bgl-history');
+    if (historyEl) {
+        var historyLoaded = false;
+        historyEl.addEventListener('toggle', function () {
+            if (!historyEl.open || historyLoaded) return;
+            historyLoaded = true;
+            var list = document.getElementById('bgl-history-list');
+            list.textContent = '';
+            list.appendChild(el('li', 'bgl-muted', 'Loading...'));
+            post('activity', { id: game.id }).then(function (r) {
+                list.textContent = '';
+                if (r.status !== 0) { historyLoaded = false; list.appendChild(el('li', 'bgl-status-err', r.error || 'Could not load the history.')); return; }
+                if (!(r.rows || []).length) { list.appendChild(el('li', 'bgl-muted', 'Nothing yet.')); return; }
+                r.rows.forEach(function (row) { list.appendChild(el('li', '', historyLine(row))); });
+            });
+        });
+    }
+
     var printBtn = document.getElementById('bgl-print');
     if (printBtn) printBtn.addEventListener('click', function () { window.print(); });
 

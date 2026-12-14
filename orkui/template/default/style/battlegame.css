@@ -168,11 +168,31 @@ html[data-theme="dark"] .bgl-tier-great { border-color: #6ce9a6; color: #6ce9a6;
 .bgl-save-count:not(:empty)::before { content: "("; }
 .bgl-save-count:not(:empty)::after { content: ")"; }
 
+/* Moderation (phase 4) */
+.bgl-hold-banner { margin: 0 0 14px; }
+.bgl-hold-banner p { margin: 4px 0; }
+.bgl-hold-reason { overflow-wrap: anywhere; white-space: pre-wrap; }
+.bgl-hold-actions { margin-top: 8px; }
+.bgl-removed { background: var(--ork-bg-secondary); border: 1px solid var(--ork-alert-danger-border, #b42318); border-radius: var(--ork-radius-sm); padding: 8px 12px; margin: 0 0 14px; font-weight: var(--ork-font-weight-semibold); }
+.bgl-history { margin: 20px 0 8px; border-top: 1px solid var(--ork-divider); padding-top: 8px; }
+.bgl-history summary { cursor: pointer; font-weight: var(--ork-font-weight-semibold); min-height: 44px; display: flex; align-items: center; }
+.bgl-history-list { list-style: none; margin: 4px 0 0; padding: 0; }
+.bgl-history-list li { padding: 5px 0; border-bottom: 1px solid var(--ork-divider); overflow-wrap: anywhere; }
+.bgl-modal-overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, .5); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 10050; }
+.bgl-modal { background: var(--ork-card-bg); color: var(--ork-text); border: 1px solid var(--ork-border-dark); border-radius: var(--ork-radius-md); padding: 16px 18px; width: 100%; max-width: 460px; box-shadow: 0 8px 30px rgba(0, 0, 0, .3); }
+.bgl-modal-title { margin: 0 0 8px; font-size: 1.15rem; }
+.bgl-modal-body { margin: 0 0 10px; color: var(--ork-text-secondary); }
+.bgl-modal-label { display: block; font-weight: var(--ork-font-weight-semibold); margin-bottom: 4px; }
+.bgl-modal textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; padding: 8px 10px; background: var(--ork-input-bg); color: var(--ork-text); border: 1px solid var(--ork-input-border); border-radius: var(--ork-radius-sm); }
+.bgl-modal-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 10px; }
+html[data-theme="dark"] .bgl-modal { box-shadow: 0 8px 30px rgba(0, 0, 0, .7); }
+html[data-theme="dark"] .bgl-btn-danger { color: #fda29b; border-color: #fda29b; }
+
 /* Print: the game and nothing else. The site's own header, menu, banners and footer are hidden here
    (their ids and classes come from default.theme). */
 @media print {
 	#newmenu, #ork-env-banner, #ork-survey-banner, #ork-offline-banner, #ork-dues-banner, #wn-overlay, .ork-site-footer,
-	.bgl-actions, .bgl-share, .bgl-modbar, .bgl-hold-actions, .bgl-history, .bgl-linknote, .bgl-tabs, .bgl-filters, .bgl-pager,
+	.bgl-modal-overlay, .bgl-actions, .bgl-share, .bgl-modbar, .bgl-hold-actions, .bgl-history, .bgl-linknote, .bgl-tabs, .bgl-filters, .bgl-pager,
 	.bgl-root button { display: none !important; }
 	body, .bgl-root, .bgl-game { background: #fff !important; color: #000 !important; }
 	.bgl-root *, .bgl-game * { background: transparent !important; color: #000 !important; box-shadow: none !important; }

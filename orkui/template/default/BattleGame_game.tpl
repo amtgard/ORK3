@@ -151,6 +151,26 @@ $paramText = static function (array $objective) use ($cat) {
 $sections = ['flavor' => 'Flavor', 'description' => 'Overview', 'setup' => 'Setup', 'rules' => 'Rules', 'win' => 'Winning', 'reeve' => 'For the reeve', 'safety' => 'Safety', 'balance' => 'Balance'];
 ?>
 	<article class="bgl-game">
+<?php if (($g['status'] ?? 'active') === 'removed') : ?>
+		<p class="bgl-removed" role="status"><i class="fas fa-ban" aria-hidden="true"></i> Removed. Only ORK admins can see this game.</p>
+<?php endif; ?>
+<?php $hold = is_array($g['hold'] ?? null) ? $g['hold'] : null;
+if ($hold !== null) :
+	$holdWho = $hold['level'] === 'admin' ? 'An ORK admin' : 'An officer of ' . ($hold['scope_label'] !== '' ? $hold['scope_label'] : 'this scope');
+	$holdOn  = $hold['at'] ? date('j M Y', strtotime((string) $hold['at'])) : ''; ?>
+		<div class="bgl-hold bgl-hold-banner" role="status">
+			<p><strong><?= $h($holdWho) ?> unshared this game<?= $holdOn !== '' ? ' on ' . $h($holdOn) : '' ?>.</strong></p>
+<?php 	if ($hold['reason'] !== '') : ?>
+			<p class="bgl-hold-reason">Reason: <?= $h($hold['reason']) ?></p>
+<?php 	endif; ?>
+<?php 	if (!empty($g['can_edit'])) : ?>
+			<p>It stays private until they release it.</p>
+<?php 	endif; ?>
+<?php 	if (!empty($g['can_release'])) : ?>
+			<div class="bgl-hold-actions"><button type="button" class="bgl-btn" id="bgl-release">Release</button></div>
+<?php 	endif; ?>
+		</div>
+<?php endif; ?>
 		<header class="bgl-header">
 			<div>
 				<h1 class="bgl-title"><?= $h($core['title']) ?></h1>
@@ -175,6 +195,15 @@ $sections = ['flavor' => 'Flavor', 'description' => 'Overview', 'setup' => 'Setu
 <?php if (!empty($g['can_copy'])) : ?>
 				<button type="button" class="bgl-btn" id="bgl-copy"><i class="fas fa-copy" aria-hidden="true"></i> Copy to my games</button>
 <?php endif; ?>
+<?php if (!empty($g['can_moderate'])) : ?>
+				<button type="button" class="bgl-btn" id="bgl-unshare"><i class="fas fa-eye-slash" aria-hidden="true"></i> Unshare</button>
+<?php endif; ?>
+<?php if (!empty($g['can_remove'])) : ?>
+				<button type="button" class="bgl-btn bgl-btn-danger" id="bgl-remove"><i class="fas fa-ban" aria-hidden="true"></i> Remove</button>
+<?php endif; ?>
+<?php if (!empty($g['can_restore'])) : ?>
+				<button type="button" class="bgl-btn" id="bgl-restore"><i class="fas fa-undo" aria-hidden="true"></i> Restore</button>
+<?php endif; ?>
 				<button type="button" class="bgl-btn" id="bgl-print"><i class="fas fa-print" aria-hidden="true"></i> Print</button>
 			</div>
 		</header>
@@ -191,7 +220,7 @@ $sections = ['flavor' => 'Flavor', 'description' => 'Overview', 'setup' => 'Setu
 		<section class="bgl-share" id="bgl-share" aria-labelledby="bgl-share-h">
 			<h2 id="bgl-share-h">Who can see this game</h2>
 <?php 	if ($held) : ?>
-			<p class="bgl-hold" role="note">An officer has unshared this game. It can't be shared again until they release it.<?= is_array($sh['hold']) && !empty($sh['hold']['reason']) ? ' Reason: ' . $h($sh['hold']['reason']) : '' ?></p>
+			<p class="bgl-hint">Sharing is off while the hold above is in place.</p>
 <?php 	endif; ?>
 			<fieldset class="bgl-fieldset"<?= $held ? ' disabled' : '' ?>>
 				<legend class="bgl-sr">Visibility</legend>
@@ -388,6 +417,13 @@ $sections = ['flavor' => 'Flavor', 'description' => 'Overview', 'setup' => 'Setu
 <?php endif; ?>
 
 		<div class="bgl-layouts" id="bgl-layouts"></div>
+
+<?php if (!empty($g['can_edit']) || !empty($g['can_moderate']) || !empty($g['can_release']) || !empty($g['can_remove']) || !empty($g['can_restore'])) : ?>
+		<details class="bgl-history" id="bgl-history">
+			<summary>History</summary>
+			<ul class="bgl-history-list" id="bgl-history-list" aria-live="polite"></ul>
+		</details>
+<?php endif; ?>
 
 		<footer class="bgl-footer">Updated <?= $h(date('j M Y', strtotime((string) $g['updated_at']))) ?></footer>
 	</article>

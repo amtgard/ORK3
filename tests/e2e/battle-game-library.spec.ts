@@ -422,3 +422,50 @@ test.describe('phase 3: copy and save', () => {
     await p.emulateMedia({ media: 'screen' });
   });
 });
+
+// ------------------------------------------------------------------------------------------------
+// Phase 4: moderation. loulee is a park officer of Felfrost (Dex_FF's park). Never sign in as an
+// admin in a browser; the admin paths are covered by the integration tests.
+// ------------------------------------------------------------------------------------------------
+
+test.describe('phase 4: moderation', () => {
+  let loulee: { ctx: BrowserContext; page: Page };
+
+  test.beforeAll(async ({ browser }) => {
+    loulee = await loginAs(browser, LOULEE);
+  });
+
+  test.afterAll(async () => {
+    await loulee?.ctx.close();
+  });
+
+  test('a park officer unshares with a reason, the owner sees the banner, the officer releases, the owner shares again', async () => {
+    const title = `E2E Hold ${STAMP}`;
+    const g = await makeGame(dex.page, completeDoc(title), 'park');
+    const url = `./index.php?Route=BattleGame/game/${g.id}`;
+
+    await loulee.page.goto(url);
+    await loulee.page.click('#bgl-unshare');
+    // A reason is required.
+    await loulee.page.click('.bgl-modal .bgl-btn-primary');
+    await expect(loulee.page.locator('.bgl-modal [role="alert"]')).toHaveText('Please give a reason.');
+    await loulee.page.fill('#bgl-modal-reason', 'Not suitable for a park day');
+    await loulee.page.click('.bgl-modal .bgl-btn-primary');
+    await expect(loulee.page.locator('.bgl-hold')).toContainText('unshared this game');
+    await expect(loulee.page.locator('#bgl-release')).toBeVisible();
+
+    await dex.page.goto(url);
+    await expect(dex.page.locator('.bgl-hold')).toContainText('Not suitable for a park day');
+    await expect(dex.page.locator('.bgl-hold')).toContainText('It stays private until they release it.');
+    await expect(dex.page.locator('input[name="bgl-visibility"][value="park"]')).toBeDisabled();
+
+    await loulee.page.click('#bgl-release');
+    await loulee.page.getByRole('button', { name: 'Release' }).last().click();
+    await expect(loulee.page.locator('.bgl-hold')).toHaveCount(0);
+
+    await dex.page.reload();
+    await expect(dex.page.locator('.bgl-hold')).toHaveCount(0);
+    const v = await api(dex.page, 'set_visibility', { id: String(g.id), visibility: 'park' });
+    expect(v.status).toBe(0);
+  });
+});

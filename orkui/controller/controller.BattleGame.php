@@ -115,6 +115,9 @@ class Controller_BattleGame extends Controller
             $tabs[] = ['scope' => 'mine', 'label' => 'Mine'];
             $tabs[] = ['scope' => 'saved', 'label' => 'Saved'];
         }
+        if (!empty($viewer['is_admin'])) {
+            $tabs[] = ['scope' => 'removed', 'label' => 'Removed'];
+        }
         if (!in_array($f['scope'], array_column($tabs, 'scope'), true) && $f['scope'] !== 'public') {
             $f['scope'] = 'all';
         }
@@ -241,6 +244,8 @@ class Controller_BattleGame extends Controller
             'csrf' => $this->data['BattleGameCsrf'] ?? '',
             'game' => [
                 'id' => $game['id'], 'html' => $game['html'], 'can_edit' => $game['can_edit'],
+                'can_moderate' => !empty($game['can_moderate']), 'can_release' => !empty($game['can_release']),
+                'can_remove' => !empty($game['can_remove']), 'can_restore' => !empty($game['can_restore']),
                 'can_copy' => $game['can_copy'], 'can_save' => $game['can_save'], 'saved' => $game['saved'], 'save_count' => $game['save_count'],
                 // The slug the visitor already presented, so copy and save can send it back. Never a stored slug.
                 'slug' => !empty($game['via_slug']) ? $slug : null,
