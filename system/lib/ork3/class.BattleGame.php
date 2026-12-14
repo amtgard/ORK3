@@ -1549,6 +1549,259 @@ class BattleGame
     }
 
     // -----------------------------------------------------------------------
+    // Library search (phase 2)
+    // -----------------------------------------------------------------------
+
+    /** Seam (README 5.12): phase 6 adds site-rule badges to cards. Returns the rows unchanged until then. */
+    public function decorateCards(array $rows): array
+    {
+        return $rows;
+    }
+
+    /** The "My constraints" switches: which column and values each one needs. */
+    private function switchPredicates(array $f, bool $includeUnset): array
+    {
+        $col = static function (string $c, array $values) use ($includeUnset): string {
+            $in = "g.$c IN ('" . implode("','", $values) . "')";
+            return $includeUnset ? "($in OR g.$c = 'unset')" : $in;
+        };
+        $out = [];
+        if ($f['no_archery']) {
+            $out[] = $col('projectiles', ['none', 'allowed']);
+        }
+        if ($f['nothing_thrown']) {
+            $out[] = $col('projectiles', ['none', 'allowed']);
+            $out[] = $col('spell_balls', ['none', 'allowed']);
+        }
+        if ($f['no_siege']) {
+            $out[] = $col('siege', ['none', 'allowed']);
+        }
+        if ($f['no_casters']) {
+            $out[] = $col('magic', ['none', 'allowed']);
+        }
+        if ($f['wants_archery']) {
+            $out[] = $col('projectiles', ['required', 'allowed']);
+        }
+        if ($f['nothing_staked']) {
+            $out[] = $includeUnset ? '(g.anchored_props = 0 OR g.anchored_props IS NULL)' : 'g.anchored_props = 0';
+        }
+        if ($f['youth']) {
+            $out[] = $col('audience', ['all_ages', 'youth']);
+        }
+        if ($f['newcomer']) {
+            $out[] = $col('audience', ['all_ages', 'newcomer', 'teaching']);
+        }
+        return $out;
+    }
+
+    private static function anySwitch(array $f): bool
+    {
+        foreach (['no_archery', 'nothing_thrown', 'no_siege', 'no_casters', 'wants_archery', 'nothing_staked', 'youth', 'newcomer'] as $n) {
+            if ($f[$n]) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** A quoted, escaped SQL list of catalogue keys (already whitelisted by normalizeFilters). */
+    private function inList(array $keys): string
+    {
+        return implode(', ', array_map(fn($k) => '\'' . $this->esc($k) . '\'', $keys));
+    }
+
+    /** The WHERE of a library search (without the word WHERE). $f is a normalised filter array. */
+    private function searchWhere(array $viewer, array $f, bool $includeUnset): string
+    {
+        $p   = DB_PREFIX;
+        $uid = (int) ($viewer['uid'] ?? 0);
+        $w   = ['g.status = \'active\'', $this->visibleWhere($viewer, 'g')];
+
+        switch ($f['scope']) {
+            case 'mine':
+                $w[] = $uid > 0 ? 'g.owner_mundane_id = ' . $uid : '0 = 1';
+                break;
+            case 'park':
+                $park = $f['scope_park_id'] ?: (int) ($viewer['park_id'] ?? 0);
+                $w[]  = $park > 0 ? 'g.scope_park_id = ' . $park . ' AND g.visibility <> \'private\'' : '0 = 1';
+                break;
+            case 'kingdom':
+                $ks = $f['scope_kingdom_id'] ? [$f['scope_kingdom_id']] : array_values(array_filter(array_map('intval', $viewer['kingdom_match_ids'] ?? []), static fn($i) => $i > 0));
+                $w[] = $ks ? 'g.scope_kingdom_id IN (' . implode(',', $ks) . ') AND g.visibility <> \'private\'' : '0 = 1';
+                break;
+            case 'public':
+                $w[] = 'g.visibility = \'public\'';
+                break;
+        }
+
+        if ($f['q'] !== '') {
+            $ft = self::fulltextQuery($f['q']);
+            $w[] = $ft !== null
+                ? 'MATCH(g.title, g.aliases, g.summary) AGAINST (\'' . $this->esc($ft) . '\' IN BOOLEAN MODE)'
+                : 'g.title LIKE \'' . $this->esc(addcslashes($f['q'], '%_\\')) . '%\'';
+        }
+        if ($f['purpose']) {
+            $w[] = 'EXISTS (SELECT 1 FROM ' . $p . 'battlegame_purpose x WHERE x.battlegame_id = g.battlegame_id AND x.purpose IN (' . $this->inList($f['purpose']) . '))';
+        }
+        foreach ($f['tag'] as $tag) {
+            $w[] = 'EXISTS (SELECT 1 FROM ' . $p . 'battlegame_tag x WHERE x.battlegame_id = g.battlegame_id AND x.tag = \'' . $this->esc($tag) . '\')';
+        }
+        if ($f['players'] !== null) {
+            $n   = (int) $f['players'];
+            $c   = '(g.total_min IS NULL OR g.total_min <= ' . $n . ') AND (g.total_max IS NULL OR g.total_max >= ' . $n . ')';
+            $w[] = $includeUnset ? $c : $c . ' AND NOT (g.total_min IS NULL AND g.total_max IS NULL)';
+        }
+        foreach (array_keys(self::FILTER_ENUMS) as $key) {
+            if ($f[$key] !== null) {
+                $w[] = 'g.' . $key . ' = \'' . $this->esc($f[$key]) . '\'';
+            }
+        }
+        if ($f['mode']) {
+            $w[] = 'EXISTS (SELECT 1 FROM ' . $p . 'battlegame_mode x WHERE x.battlegame_id = g.battlegame_id AND x.mode IN (' . $this->inList($f['mode']) . '))';
+        }
+        if ($f['mode_group']) {
+            $modes = [];
+            foreach ($f['mode_group'] as $grp) {
+                $modes = array_merge($modes, BattleGameCatalog::MODE_GROUPS[$grp]['modes']);
+            }
+            $w[] = 'EXISTS (SELECT 1 FROM ' . $p . 'battlegame_mode x WHERE x.battlegame_id = g.battlegame_id AND x.mode IN (' . $this->inList(array_values(array_unique($modes))) . '))';
+        }
+        foreach ($this->switchPredicates($f, $includeUnset) as $pred) {
+            $w[] = $pred;
+        }
+        foreach (['complexity_max' => 'complexity', 'intensity_max' => 'intensity'] as $key => $col) {
+            if ($f[$key] !== null) {
+                $w[] = 'g.' . $col . ' IS NOT NULL AND g.' . $col . ' <= ' . (int) $f[$key];
+            }
+        }
+        if ($f['reeves'] !== null) {
+            $w[] = '(g.reeves_min IS NULL OR g.reeves_min <= ' . (int) $f['reeves'] . ')';
+        }
+        if ($f['max_minutes'] !== null) {
+            $w[] = 'g.duration_min IS NOT NULL AND g.duration_min <= ' . (int) $f['max_minutes'];
+        }
+        if ($f['credit'] !== '') {
+            $w[] = 'EXISTS (SELECT 1 FROM ' . $p . 'battlegame_credit x WHERE x.battlegame_id = g.battlegame_id AND x.person_name LIKE \'%' . $this->esc(addcslashes($f['credit'], '%_\\')) . '%\')';
+        }
+        if ($f['credit_id'] !== null) {
+            $w[] = 'EXISTS (SELECT 1 FROM ' . $p . 'battlegame_credit x WHERE x.battlegame_id = g.battlegame_id AND x.mundane_id = ' . (int) $f['credit_id'] . ')';
+        }
+        if ($f['objective']) {
+            $w[] = 'EXISTS (SELECT 1 FROM ' . $p . 'battlegame_objective x WHERE x.battlegame_id = g.battlegame_id AND x.type IN (' . $this->inList($f['objective']) . '))';
+        }
+        if ($f['class_id'] !== null) {
+            $rule = $f['class_rule'] !== null ? ' AND x.rule = \'' . $this->esc($f['class_rule']) . '\'' : '';
+            $w[]  = 'EXISTS (SELECT 1 FROM ' . $p . 'battlegame_restriction x WHERE x.battlegame_id = g.battlegame_id AND x.kind = \'class\' AND x.class_id = ' . (int) $f['class_id'] . $rule . ')';
+        }
+        return implode(' AND ', $w);
+    }
+
+    /**
+     * The library query. $filters are raw or clean (normalizeFilters runs again, idempotently). When the
+     * filters carry `page` or `per_page` those win; otherwise $offset and $limit are used.
+     *
+     * @return array Status, Rows (README 5.6 cards), Total, UnsetCount (int|null), Page, PerPage
+     */
+    public function search(array $viewer, array $filters, int $offset = 0, int $limit = 25): array
+    {
+        if (!self::enabled()) {
+            return $this->fail('Not available.');
+        }
+        $f   = self::normalizeFilters($filters);
+        $max = (int) BattleGameCatalog::LIMITS['page_size_max'];
+        if (isset($filters['page']) || isset($filters['per_page'])) {
+            $limit  = $f['per_page'];
+            $offset = ($f['page'] - 1) * $limit;
+        } else {
+            $limit  = max(1, min($limit, $max));
+            $offset = max(0, $offset);
+            $f['per_page'] = $limit;
+            $f['page']     = intdiv($offset, $limit) + 1;
+        }
+        $uid   = (int) ($viewer['uid'] ?? 0);
+        $from  = ' FROM ' . DB_PREFIX . 'battlegame g WHERE ';
+        $where = $this->searchWhere($viewer, $f, $f['include_unset']);
+        $total = (int) ($this->fetchRow('SELECT COUNT(*) AS n' . $from . $where)['n'] ?? 0);
+
+        $unset = null;
+        if (self::anySwitch($f) && !$f['include_unset']) {
+            $with  = (int) ($this->fetchRow('SELECT COUNT(*) AS n' . $from . $this->searchWhere($viewer, $f, true))['n'] ?? 0);
+            $unset = max(0, $with - $total);
+        }
+
+        if ($f['sort'] === 'fit') {
+            $rows = $this->fitPage($viewer, $f, $where, $offset, $limit);
+        } else {
+            $order = $f['sort'] === 'title' ? 'g.title ASC, g.battlegame_id ASC' : 'g.updated_at DESC, g.battlegame_id DESC';
+            $rows  = $this->fetchAll('SELECT g.*' . $from . $where . ' ORDER BY ' . $order . ' LIMIT ' . $offset . ', ' . $limit);
+        }
+        $cards = $this->decorateCards($this->cards($rows['rows'] ?? $rows, $uid));
+        foreach ($cards as $i => $c) {
+            if (isset($rows['rank'][$c['id']])) {
+                $cards[$i] += $rows['rank'][$c['id']];
+            }
+        }
+        return $this->ok(['Rows' => $cards, 'Total' => $total, 'UnsetCount' => $unset, 'Page' => $f['page'], 'PerPage' => $limit]);
+    }
+
+    /**
+     * "Best fit for N": up to the candidate cap of matching rows, ranked in PHP. Only great and fits
+     * games are listed (a stretch is outside the range the player asked for). Returns the page's raw
+     * rows in order plus each one's tier, why and note.
+     */
+    private function fitPage(array $viewer, array $f, string $where, int $offset, int $limit): array
+    {
+        $cap  = (int) (BattleGameCatalog::LIMITS['suggest_candidates'] ?? 500);
+        $rows = $this->fetchAll('SELECT g.* FROM ' . DB_PREFIX . 'battlegame g WHERE ' . $where . ' ORDER BY g.updated_at DESC, g.battlegame_id DESC LIMIT ' . $cap);
+        if (!$rows) {
+            return ['rows' => [], 'rank' => []];
+        }
+        $ids   = array_map(static fn($r) => (int) $r['battlegame_id'], $rows);
+        $roles = [];
+        foreach ($this->fetchAll('SELECT battlegame_id, count_mode, count_value, filled_by FROM ' . DB_PREFIX . 'battlegame_role WHERE battlegame_id IN (' . implode(',', $ids) . ')') as $r) {
+            $roles[(int) $r['battlegame_id']][] = ['count_mode' => (string) $r['count_mode'], 'count_value' => $r['count_value'], 'filled_by' => (string) $r['filled_by']];
+        }
+        $byId  = [];
+        $input = [];
+        foreach ($rows as $r) {
+            $id        = (int) $r['battlegame_id'];
+            $byId[$id] = $r;
+            $input[]   = $r + ['id' => $id, 'roles' => $roles[$id] ?? []];
+        }
+        $ranked = BattleGameSuggest::rank($input, (int) $f['players'], []);
+        $order  = array_merge($ranked['great'], $ranked['fits']);
+        $page   = array_slice($order, $offset, $limit);
+        $out    = ['rows' => [], 'rank' => []];
+        foreach ($page as $r) {
+            $out['rows'][]          = $byId[(int) $r['id']];
+            $out['rank'][(int) $r['id']] = ['tier' => $r['tier'], 'why' => $r['why'], 'note' => $r['note']];
+        }
+        return $out;
+    }
+
+    /** Tags of games the viewer can see that start with $prefix, most used first. */
+    public function tagSuggest(array $viewer, string $prefix): array
+    {
+        if (!self::enabled()) {
+            return $this->fail('Not available.');
+        }
+        $tag = BattleGameCatalog::normalizeTag($prefix);
+        if ($tag === null) {
+            return $this->ok(['Tags' => []]);
+        }
+        $rows = $this->fetchAll(
+            'SELECT t.tag, COUNT(*) AS n FROM ' . DB_PREFIX . 'battlegame_tag t JOIN ' . DB_PREFIX . 'battlegame g ON g.battlegame_id = t.battlegame_id
+             WHERE g.status = \'active\' AND ' . $this->visibleWhere($viewer, 'g') . ' AND t.tag LIKE \'' . $this->esc(addcslashes($tag, '%_\\')) . '%\'
+             GROUP BY t.tag ORDER BY n DESC, t.tag ASC LIMIT ' . (int) BattleGameCatalog::LIMITS['tag_suggest']
+        );
+        $out = [];
+        foreach ($rows as $r) {
+            $out[] = ['tag' => (string) $r['tag'], 'count' => (int) $r['n']];
+        }
+        return $this->ok(['Tags' => $out]);
+    }
+
+    // -----------------------------------------------------------------------
     // Internals (copied from class.Survey.php, README 5.2)
     // -----------------------------------------------------------------------
 
