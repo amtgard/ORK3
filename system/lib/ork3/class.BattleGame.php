@@ -342,6 +342,253 @@ class BattleGame
     }
 
     // -----------------------------------------------------------------------
+    // Sharing and searching: pure helpers (phase 2, README 6)
+    // -----------------------------------------------------------------------
+
+    /** Words InnoDB's default stopword list (plus a few site words) would make a `+word*` term match nothing. */
+    private const FT_STOPWORDS = ['a', 'about', 'an', 'are', 'as', 'at', 'be', 'by', 'com', 'de', 'en', 'for', 'from', 'how', 'i', 'in', 'is', 'it',
+        'la', 'of', 'on', 'or', 'that', 'the', 'this', 'to', 'und', 'was', 'what', 'when', 'where', 'who', 'will', 'with', 'www'];
+
+    /** Switches the filter form offers (all boolean). */
+    private const FILTER_SWITCHES = ['no_archery', 'nothing_thrown', 'no_siege', 'no_casters', 'wants_archery', 'nothing_staked', 'youth', 'newcomer', 'include_unset'];
+
+    /** Single-choice filters: filter key => catalogue constant of its keys. */
+    private const FILTER_ENUMS = [
+        'team_structure' => 'TEAM_STRUCTURES', 'lives_mode' => 'LIVES_MODES', 'win_metric' => 'WIN_METRICS',
+        'battle_category' => 'BATTLE_CATEGORIES', 'audience' => 'AUDIENCES', 'setup_effort' => 'SETUP_EFFORT',
+    ];
+
+    /**
+     * What a game needs before it can leave "private" (README 6). $doc is a get() payload or a stored
+     * document (core plus lists). Returns [['field' => 'core.summary', 'message' => '...'], ...].
+     */
+    public static function shareProblems(array $doc): array
+    {
+        $core = is_array($doc['core'] ?? null) ? $doc['core'] : [];
+        $unset = static fn($v): bool => $v === null || $v === '' || $v === BattleGameCatalog::UNSET;
+        $out = [];
+        $add = static function (string $field, string $message) use (&$out): void {
+            $out[] = ['field' => $field, 'message' => $message];
+        };
+        if (trim((string) ($core['title'] ?? '')) === '') {
+            $add('core.title', 'Add a title.');
+        }
+        if (trim((string) ($core['summary'] ?? '')) === '') {
+            $add('core.summary', 'Add the objective in one line.');
+        }
+        if (empty($doc['modes']) || !is_array($doc['modes'])) {
+            $add('modes', 'Pick at least one mode.');
+        }
+        if (!isset($core['players_min']) || $core['players_min'] === '') {
+            $add('core.players_min', 'Say the minimum number of players.');
+        }
+        if ($unset($core['team_structure'] ?? null)) {
+            $add('core.team_structure', 'Say how the teams work.');
+        }
+        if ($unset($core['lives_mode'] ?? null)) {
+            $add('core.lives_mode', 'Say how many lives players have.');
+        }
+        if ($unset($core['respawn_trigger'] ?? null)) {
+            $add('core.respawn_trigger', "Say how players come back (or that they don't).");
+        }
+        if (empty($doc['objectives']) || !is_array($doc['objectives'])) {
+            $add('objectives', 'Add at least one objective.');
+        }
+        return $out;
+    }
+
+    /** A list from the request: an array or a comma-separated string, as trimmed strings (no cleaning beyond that). */
+    private static function rawList($raw): array
+    {
+        if (is_string($raw)) {
+            $raw = explode(',', $raw);
+        }
+        if (!is_array($raw)) {
+            return [];
+        }
+        $out = [];
+        foreach ($raw as $v) {
+            if (is_string($v) || is_int($v)) {
+                $t = trim((string) $v);
+                if ($t !== '') {
+                    $out[] = $t;
+                }
+            }
+        }
+        return $out;
+    }
+
+    /** Tag list from the request: "a, b" or an array; each normalised, unique, at most the tag cap. */
+    public static function normalizeTags($raw): array
+    {
+        $out = [];
+        foreach (self::rawList($raw) as $t) {
+            $n = BattleGameCatalog::normalizeTag($t);
+            if ($n !== null && !in_array($n, $out, true)) {
+                $out[] = $n;
+            }
+        }
+        return array_slice($out, 0, (int) BattleGameCatalog::SET_LISTS['tags']['max']);
+    }
+
+    /** A list of catalogue keys: unknown keys dropped, unique, at most 20. */
+    private static function keyList($raw, array $allowed): array
+    {
+        $out = [];
+        foreach (self::rawList($raw) as $k) {
+            if (isset($allowed[$k]) && !in_array($k, $out, true)) {
+                $out[] = $k;
+            }
+        }
+        return array_slice($out, 0, 20);
+    }
+
+    private static function intIn($v, int $min, int $max): ?int
+    {
+        if (!is_string($v) && !is_int($v)) {
+            return null;
+        }
+        $s = trim((string) $v);
+        if (!preg_match('/^-?\d{1,9}$/', $s)) {
+            return null;
+        }
+        $n = (int) $s;
+        return ($n >= $min && $n <= $max) ? $n : null;
+    }
+
+    /** An integer string clamped into min..max (a huge value becomes max), or null when it is not a positive number. */
+    private static function clampedInt($v, int $min, int $max): ?int
+    {
+        if ((!is_string($v) && !is_int($v)) || !preg_match('/^\s*\d+\s*$/', (string) $v)) {
+            return null;
+        }
+        $n = ltrim(trim((string) $v), '0');
+        if ($n === '' || strlen($n) > 12) {
+            return $n === '' ? null : $max;
+        }
+        return max($min, min($max, (int) $n));
+    }
+
+    /**
+     * Whitelisted, typed library filters (README D15). Unknown keys are dropped and bad values become
+     * their default. Idempotent: normalising a clean array returns it unchanged.
+     */
+    public static function normalizeFilters(array $raw): array
+    {
+        $L = BattleGameCatalog::LIMITS;
+        $f = [];
+
+        $q = is_string($raw['q'] ?? null) ? mb_scrub($raw['q']) : '';
+        $q = trim((string) preg_replace('/[\x00-\x1F\x7F]/u', '', $q));
+        $f['q'] = trim(mb_substr($q, 0, (int) $L['q_chars']));
+
+        $scope = (string) ($raw['scope'] ?? 'all');
+        $f['scope'] = in_array($scope, ['all', 'mine', 'park', 'kingdom', 'public'], true) ? $scope : 'all';
+        $f['scope_park_id']    = (int) (self::intIn($raw['scope_park_id'] ?? null, 1, PHP_INT_MAX >> 32) ?? 0);
+        $f['scope_kingdom_id'] = (int) (self::intIn($raw['scope_kingdom_id'] ?? null, 1, PHP_INT_MAX >> 32) ?? 0);
+
+        $f['purpose'] = self::keyList($raw['purpose'] ?? [], BattleGameCatalog::PURPOSES);
+        $f['tag']     = self::normalizeTags($raw['tag'] ?? []);
+        $f['players'] = self::intIn($raw['players'] ?? null, 1, (int) $L['players_max']);
+
+        foreach (self::FILTER_ENUMS as $key => $const) {
+            $v = $raw[$key] ?? null;
+            $f[$key] = (is_string($v) && isset(constant('BattleGameCatalog::' . $const)[$v])) ? $v : null;
+        }
+
+        $f['mode']       = self::keyList($raw['mode'] ?? [], BattleGameCatalog::MODES);
+        $f['mode_group'] = self::keyList($raw['mode_group'] ?? [], BattleGameCatalog::MODE_GROUPS);
+        foreach (self::FILTER_SWITCHES as $name) {
+            $v = $raw[$name] ?? false;
+            $f[$name] = $v === true || $v === 1 || $v === '1' || $v === 'on' || $v === 'true';
+        }
+
+        $f['complexity_max'] = self::intIn($raw['complexity_max'] ?? null, 1, 5);
+        $f['intensity_max']  = self::intIn($raw['intensity_max'] ?? null, 1, 5);
+        $f['reeves']         = self::intIn($raw['reeves'] ?? null, 0, 50);
+
+        $credit = is_string($raw['credit'] ?? null) ? trim((string) preg_replace('/[\x00-\x1F\x7F]/u', '', mb_scrub($raw['credit']))) : '';
+        $f['credit']    = trim(mb_substr($credit, 0, 80));
+        $f['credit_id'] = self::intIn($raw['credit_id'] ?? null, 1, PHP_INT_MAX >> 32);
+
+        $f['objective'] = self::keyList($raw['objective'] ?? [], BattleGameCatalog::OBJECTIVE_TYPES);
+        $f['class_id']  = self::intIn($raw['class_id'] ?? null, 1, PHP_INT_MAX >> 32);
+        $rule = $raw['class_rule'] ?? null;
+        $f['class_rule']  = (is_string($rule) && isset(BattleGameCatalog::RESTRICTION_RULES[$rule])) ? $rule : null;
+        $f['max_minutes'] = self::intIn($raw['max_minutes'] ?? null, 1, (int) $L['minutes_max']);
+
+        $sort = (string) ($raw['sort'] ?? 'recent');
+        if (!in_array($sort, ['recent', 'title', 'fit'], true) || ($sort === 'fit' && $f['players'] === null)) {
+            $sort = 'recent';
+        }
+        $f['sort'] = $sort;
+        $f['page']     = self::clampedInt($raw['page'] ?? null, 1, 100000) ?? 1;
+        $f['per_page'] = self::clampedInt($raw['per_page'] ?? null, 1, (int) $L['page_size_max']) ?? (int) $L['page_size'];
+        return $f;
+    }
+
+    /**
+     * A FULLTEXT boolean-mode string from free text, or null when nothing searchable remains (the caller
+     * then falls back to a title prefix LIKE). Every term is `+word*`; words shorter than 3 letters and
+     * InnoDB stopwords are dropped because they make a required term match nothing (README D13).
+     */
+    public static function fulltextQuery(string $q): ?string
+    {
+        $s = mb_strtolower(mb_scrub($q));
+        $s = (string) preg_replace("/[^\\p{L}\\p{N}\\s'\\-]/u", ' ', $s); // operators first ...
+        $s = str_replace('-', ' ', $s);                                   // ... hyphens second
+        $words = [];
+        foreach (preg_split('/\s+/u', trim($s)) ?: [] as $w) {
+            $w = trim($w, "'");
+            if (mb_strlen($w) < 3 || in_array($w, self::FT_STOPWORDS, true)) {
+                continue;
+            }
+            $words[] = '+' . $w . '*';
+            if (count($words) >= 8) {
+                break;
+            }
+        }
+        return $words ? implode(' ', $words) : null;
+    }
+
+    /**
+     * Profanity in the shared short text of a document (README 6). Returns [errorKey => message].
+     * Markdown and notes are never scanned.
+     */
+    public static function profanityErrors(array $doc): array
+    {
+        $pf  = new ProfanityFilter();
+        $err = [];
+        $bad = static fn($v): bool => is_string($v) && $v !== '' && $pf->firstMatch($v) !== null;
+        $core = is_array($doc['core'] ?? null) ? $doc['core'] : [];
+        foreach (['title', 'aliases', 'summary', 'origin_text', 'tie_breaker', 'out_term', 'alive_call'] as $f) {
+            if ($bad($core[$f] ?? null)) {
+                $err['core.' . $f] = ProfanityFilter::ERROR_MESSAGE;
+            }
+        }
+        foreach (array_values(is_array($doc['tags'] ?? null) ? $doc['tags'] : []) as $i => $t) {
+            if ($bad($t)) {
+                $err['tags.' . $i] = ProfanityFilter::ERROR_MESSAGE;
+            }
+        }
+        $fields = [
+            'teams' => ['name'], 'roles' => ['name'], 'objects' => ['name'], 'zones' => ['name'],
+            'objectives' => ['label'], 'props' => ['label'], 'variants' => ['title'],
+            'credits' => ['person_name', 'person_title', 'group_text'],
+        ];
+        foreach ($fields as $list => $names) {
+            foreach (array_values(is_array($doc[$list] ?? null) ? $doc[$list] : []) as $i => $row) {
+                foreach ($names as $n) {
+                    if (is_array($row) && $bad($row[$n] ?? null)) {
+                        $err[$list . '.' . $i . '.' . $n] = ProfanityFilter::ERROR_MESSAGE;
+                    }
+                }
+            }
+        }
+        return $err;
+    }
+
+    // -----------------------------------------------------------------------
     // Reads
     // -----------------------------------------------------------------------
 
