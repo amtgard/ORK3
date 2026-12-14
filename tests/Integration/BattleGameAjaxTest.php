@@ -234,9 +234,69 @@ final class BattleGameAjaxTest extends TestCase
         $this->assertSame(1, $bad['status']);
     }
 
+    public function testModerationBodies(): void
+    {
+        $k = $this->kingdom('MK');
+        $pk = $this->park($k, 'MA');
+        $mate = $this->player('mmate', $pk, $k);
+        $off  = $this->player('moff', $pk, $k);
+        $this->officer($off, 'park', $pk);
+        $adm  = $this->player('madm', $pk, $k);
+        $this->officer($adm, 'admin', 0);
+        $id = $this->completeGame($this->owner, [], ['visibility' => 'park', 'scope_park_id' => $pk, 'scope_kingdom_id' => $k]);
+        $this->pdo->exec("UPDATE ork_mundane SET park_id = $pk, kingdom_id = $k WHERE mundane_id = {$this->owner}");
+
+        $b = $this->body('unshareBody', ['id' => $id, 'reason' => 'Too rough'], $off, true);
+        $this->assertSame(['status' => 0, 'visibility' => 'private', 'game_status' => 'active'], $b);
+
+        // The history is hidden from a plain player (not found), shown to the owner and the officer.
+        $this->assertSame('{"status":1,"error":"Battle game not found."}', json_encode($this->body('activityBody', ['id' => $id], $mate, true)));
+        $act = $this->body('activityBody', ['id' => $id], $this->owner, true);
+        $this->assertSame(0, $act['status']);
+        $this->assertSame('unshare', $act['rows'][0]['action']);
+        $this->assertSame('Too rough', $act['rows'][0]['detail']);
+        $this->assertSame(0, $this->body('activityBody', ['id' => $id], $off, true)['status']);
+
+        // subject: bogus is a bad request (the request ends in the real controller; here the helper is read directly),
+        // field reaches the domain, which says not available.
+        $r = $this->body('releaseBody', ['id' => $id, 'subject' => 'field'], $off, true);
+        $this->assertSame([1, 'Not available.'], [$r['status'], $r['error']]);
+        $r = $this->body('releaseBody', ['id' => $id], $off, true);
+        $this->assertSame(['status' => 0, 'visibility' => 'private', 'game_status' => 'active'], $r);
+
+        $pub = $this->completeGame($this->owner, [], ['visibility' => 'public']);
+        $r = $this->body('removeBody', ['id' => $pub, 'reason' => 'Spam'], $off, true);
+        $this->assertSame(3, $r['status'], 'an officer cannot remove');
+        $r = $this->body('removeBody', ['id' => $pub, 'reason' => 'Spam'], $adm, true);
+        $this->assertSame(['status' => 0, 'visibility' => 'public', 'game_status' => 'removed'], $r);
+        $r = $this->body('restoreBody', ['id' => $pub], $adm, true);
+        $this->assertSame(['status' => 0, 'visibility' => 'public', 'game_status' => 'active'], $r);
+        $r = $this->body('unshareBody', ['id' => $pub, 'reason' => ''], $adm, true);
+        $this->assertSame(1, $r['status']);
+        $this->assertArrayHasKey('reason', $r['errors']);
+    }
+
+    public function testSubjectFieldRejectsUnknownSubjects(): void
+    {
+        $ctl = (new ReflectionClass(Controller_BattleGameAjax::class))->newInstanceWithoutConstructor();
+        $m = new ReflectionMethod(Controller_BattleGameAjax::class, 'subjectField');
+        $m->setAccessible(true);
+        $saved = $_POST;
+        try {
+            $_POST = [];
+            $this->assertSame('game', $m->invoke($ctl));
+            $_POST = ['subject' => 'field'];
+            $this->assertSame('field', $m->invoke($ctl));
+            $_POST = ['subject' => 'game'];
+            $this->assertSame('game', $m->invoke($ctl));
+        } finally {
+            $_POST = $saved;
+        }
+    }
+
     public function testModelDelegatesAreExplicit(): void
     {
-        foreach (['enabled', 'viewer', 'get', 'get_row', 'create', 'update', 'delete', 'list_mine', 'render_markdown', 'active_classes', 'catalog', 'can_view', 'can_edit', 'csrf_token', 'csrf_valid', 'set_visibility', 'set_share_link', 'get_by_slug', 'search', 'tag_suggest', 'scope_label', 'share_url', 'copy', 'save', 'unsave', 'park_name', 'kingdom_name'] as $name) {
+        foreach (['enabled', 'viewer', 'get', 'get_row', 'create', 'update', 'delete', 'list_mine', 'render_markdown', 'active_classes', 'catalog', 'can_view', 'can_edit', 'csrf_token', 'csrf_valid', 'set_visibility', 'set_share_link', 'get_by_slug', 'search', 'tag_suggest', 'scope_label', 'share_url', 'copy', 'save', 'unsave', 'park_name', 'kingdom_name', 'can_moderate', 'unshare', 'release', 'remove', 'restore', 'activity'] as $name) {
             $this->assertTrue(method_exists(Model_BattleGame::class, $name), $name);
         }
         $this->assertArrayHasKey('OBJECTIVE_TYPES', $this->model()->catalog());

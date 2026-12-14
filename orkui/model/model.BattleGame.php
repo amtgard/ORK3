@@ -104,6 +104,36 @@ class Model_BattleGame extends Model
         return $this->game()->unsave($id, $uid);
     }
 
+    public function can_moderate(int $uid, array $row): bool
+    {
+        return $this->game()->canModerate($uid, $row);
+    }
+
+    public function unshare(int $id, int $uid, string $reason, string $subject = 'game'): array
+    {
+        return $this->game()->unshare($id, $uid, $reason, $subject);
+    }
+
+    public function release(int $id, int $uid, string $subject = 'game'): array
+    {
+        return $this->game()->release($id, $uid, $subject);
+    }
+
+    public function remove(int $id, int $uid, string $reason, string $subject = 'game'): array
+    {
+        return $this->game()->remove($id, $uid, $reason, $subject);
+    }
+
+    public function restore(int $id, int $uid, string $subject = 'game'): array
+    {
+        return $this->game()->restore($id, $uid, $subject);
+    }
+
+    public function activity(int $id, int $uid): array
+    {
+        return $this->game()->activity($id, $uid);
+    }
+
     public function park_name(int $parkId): ?string
     {
         return $this->game()->parkName($parkId);

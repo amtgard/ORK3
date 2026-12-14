@@ -15,7 +15,7 @@
 class Controller_BattleGameAjax extends Controller
 {
     /** Read-only actions, exempt from the CSRF check. BattleGamePureTest pins this list. */
-    private const CSRF_EXEMPT = ['get', 'preview_md', 'search', 'tags'];
+    private const CSRF_EXEMPT = ['get', 'preview_md', 'search', 'tags', 'activity'];
 
     public function __construct($call = null, $id = null)
     {
@@ -254,6 +254,93 @@ class Controller_BattleGameAjax extends Controller
     private function unsaveBody(int $uid): array
     {
         return $this->wireFromDomain($this->BattleGame->unsave((int) ($_POST['id'] ?? 0), $uid));
+    }
+
+    // ---- moderation (phase 4) ---------------------------------------------------------------
+
+    /**
+     * The `subject` of a moderation action: 'game' (the default) or 'field'. Anything else ends the
+     * request as a bad request; 'field' reaches the domain, which answers "Not available." until phase 5.
+     */
+    private function subjectField(): string
+    {
+        $raw = $_POST['subject'] ?? 'game';
+        if (!is_string($raw) || !in_array($raw, ['game', 'field'], true)) {
+            $this->jsonOut(['status' => 1, 'error' => 'Bad request.']);
+        }
+        return $raw;
+    }
+
+    private function textField(string $name): string
+    {
+        $raw = $_POST[$name] ?? '';
+        return is_string($raw) ? $raw : '';
+    }
+
+    /** A moderation result as the wire body: visibility, game_status (the envelope already owns `status`). */
+    private function moderationBody(array $domain): array
+    {
+        return $this->wireFromDomain($domain);
+    }
+
+    /** POST id, reason, subject. An officer of the game's scope, or an admin. Answers visibility and game_status. */
+    public function unshare($p = null)
+    {
+        $uid = $this->requireLogin();
+        $this->jsonOut($this->unshareBody($uid));
+    }
+
+    private function unshareBody(int $uid): array
+    {
+        return $this->moderationBody($this->BattleGame->unshare((int) ($_POST['id'] ?? 0), $uid, $this->textField('reason'), $this->subjectField()));
+    }
+
+    /** POST id, subject. Whoever may release the hold. */
+    public function release($p = null)
+    {
+        $uid = $this->requireLogin();
+        $this->jsonOut($this->releaseBody($uid));
+    }
+
+    private function releaseBody(int $uid): array
+    {
+        return $this->moderationBody($this->BattleGame->release((int) ($_POST['id'] ?? 0), $uid, $this->subjectField()));
+    }
+
+    /** POST id, reason, subject. ORK admins only. */
+    public function remove($p = null)
+    {
+        $uid = $this->requireLogin();
+        $this->jsonOut($this->removeBody($uid));
+    }
+
+    private function removeBody(int $uid): array
+    {
+        return $this->moderationBody($this->BattleGame->remove((int) ($_POST['id'] ?? 0), $uid, $this->textField('reason'), $this->subjectField()));
+    }
+
+    /** POST id, subject. ORK admins only. */
+    public function restore($p = null)
+    {
+        $uid = $this->requireLogin();
+        $this->jsonOut($this->restoreBody($uid));
+    }
+
+    private function restoreBody(int $uid): array
+    {
+        return $this->moderationBody($this->BattleGame->restore((int) ($_POST['id'] ?? 0), $uid, $this->subjectField()));
+    }
+
+    /** POST id. The game's sharing and moderation history, for its owner and moderators. Read-only (no CSRF token needed). */
+    public function activity($p = null)
+    {
+        $uid = $this->requireLogin();
+        $this->jsonOut($this->activityBody($uid));
+    }
+
+    private function activityBody(int $uid): array
+    {
+        return $this->wireFromDomain($this->BattleGame->activity((int) ($_POST['id'] ?? 0), $uid));
     }
 
     /** The optional posted share slug, or null. */
