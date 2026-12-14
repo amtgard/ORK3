@@ -166,6 +166,33 @@ final class BattleGamePureTest extends TestCase
         $this->assertStringContainsString('a &lt;b&gt;bold&lt;/b&gt; alt', $html);
     }
 
+    /** Review M1: an image with a non-allowed target must not raise a PHP warning. */
+    public function testRenderMarkdownImageWithBadTargetRaisesNoWarning(): void
+    {
+        set_error_handler(static function (int $no, string $str): bool {
+            throw new ErrorException($str, 0, $no);
+        });
+        try {
+            foreach (['![a](/x.png)', '![a](javascript:alert(1))', '![a](data:image/png;base64,AAA)', '[![img](javascript:a)](https://e.org)'] as $md) {
+                $html = $this->md($md);
+                $this->assertStringNotContainsString('<img', $html, $md);
+                $this->assertStringNotContainsString('javascript', strtolower($html), $md);
+            }
+            $this->assertSame('<p>a</p>', $this->md('![a](/x.png)'));
+            $this->assertSame('<p>a</p>', $this->md('![a](javascript:x)'));
+        } finally {
+            restore_error_handler();
+        }
+    }
+
+    /** Review N3: link titles would become native tooltips (README 5.9), so they are dropped. */
+    public function testRenderMarkdownDropsLinkTitles(): void
+    {
+        $html = $this->md('[a](https://e.org "tip")');
+        $this->assertStringContainsString('href="https://e.org"', $html);
+        $this->assertStringNotContainsString('title=', $html);
+    }
+
     public function testRenderMarkdownLinksCarryRel(): void
     {
         foreach (['[x](https://e.org)', '<https://e.org>', 'see https://e.org/page now', '[m](mailto:a@e.org)', '[ref][r]' . "\n\n[r]: https://e.org"] as $md) {
@@ -180,6 +207,40 @@ final class BattleGamePureTest extends TestCase
         $this->assertStringContainsString('<br />', $this->md("one\ntwo"));
         $this->assertSame('', (new BattleGame())->renderMarkdown(null));
         $this->assertSame('', (new BattleGame())->renderMarkdown("  \n "));
+    }
+
+    // ------------------------------------------------------------- page params
+
+    private function pageCtl(): string
+    {
+        require_once DIR_UI . 'controller/controller.BattleGame.php';
+        return Controller_BattleGame::class;
+    }
+
+    /** Review M7: a huge page parameter must stay an int (it overflowed into a float and a TypeError). */
+    public function testPageParamIsClamped(): void
+    {
+        $c = $this->pageCtl();
+        $this->assertSame(1, $c::pageParam(null));
+        $this->assertSame(1, $c::pageParam('abc'));
+        $this->assertSame(1, $c::pageParam('-5'));
+        $this->assertSame(1, $c::pageParam(['x']) );
+        $this->assertSame(7, $c::pageParam('7'));
+        $this->assertSame(100000, $c::pageParam('9999999999999999999'));
+        $this->assertSame(100000, $c::pageParam('100001'));
+        $this->assertIsInt(($c::pageParam('9999999999999999999') - 1) * 25);
+    }
+
+    /** Review N5: BattleGame/game/12/34 is game 12, not game 1234. */
+    public function testIdParamTakesTheFirstSegment(): void
+    {
+        $c = $this->pageCtl();
+        $this->assertSame(12, $c::idParam('12'));
+        $this->assertSame(12, $c::idParam('12/34'));
+        $this->assertSame(12, $c::idParam('12abc'));
+        $this->assertSame(0, $c::idParam('abc'));
+        $this->assertSame(0, $c::idParam(null));
+        $this->assertSame(0, $c::idParam(''));
     }
 
     // ---------------------------------------------------------------- ajax

@@ -284,6 +284,7 @@ class BattleGame
                 $href = (string) ($inline['element']['attributes']['href'] ?? '');
                 if ($this->allowed($href)) {
                     $inline['element']['attributes']['rel'] = 'noopener nofollow ugc';
+                    unset($inline['element']['attributes']['title']);
                     return $inline;
                 }
                 if (isset($inline['element']['handler'])) {
@@ -298,13 +299,19 @@ class BattleGame
 
             protected function inlineImage($Excerpt)
             {
-                $inline = parent::inlineImage($Excerpt);
-                if (!is_array($inline)) {
-                    return $inline;
+                if (!isset($Excerpt['text'][1]) || $Excerpt['text'][1] !== '[') {
+                    return null;
+                }
+                $Excerpt['text'] = substr($Excerpt['text'], 1);
+                // Parsedown's own link parser, not the guarded override: an image is never kept, so
+                // the guard must not rewrite its anchor first (that raised an undefined-key warning).
+                $Link = parent::inlineLink($Excerpt);
+                if (!is_array($Link)) {
+                    return null;
                 }
                 return [
-                    'extent'  => $inline['extent'],
-                    'element' => ['text' => (string) ($inline['element']['attributes']['alt'] ?? '')],
+                    'extent'  => $Link['extent'] + 1,
+                    'element' => ['text' => (string) ($Link['element']['handler']['argument'] ?? '')],
                 ];
             }
 

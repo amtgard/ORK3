@@ -683,6 +683,10 @@ final class BattleGameCatalog
                 if (mb_strlen($s) > (int) $spec[1]) {
                     return [$s, 'Keep this under ' . (int) $spec[1] . ' characters.'];
                 }
+                if (strlen($s) > 65535) {
+                    // Wide characters (emoji) can exceed a TEXT column before the character cap.
+                    return [$s, 'This text is too long to store. Shorten it.'];
+                }
                 return [$s, null];
             case 'int':
                 return self::cleanInt($v, (int) $spec[1], (int) $spec[2], $spec['default'] ?? null);
@@ -1066,6 +1070,14 @@ final class BattleGameCatalog
         [$cleanCore, $e] = self::validateCore($core);
         $errors += $e;
         $out = ['core' => $cleanCore];
+
+        // A list posted as a non-array is a client bug, not "delete every row" (a missing key is by design).
+        foreach (array_merge(array_keys(self::CHILD_LISTS), array_keys(self::SET_LISTS)) as $list) {
+            if (array_key_exists($list, $doc) && !is_array($doc[$list])) {
+                $errors[$list] = 'Bad list.';
+                $doc[$list] = [];
+            }
+        }
 
         [$out['modes'], $e] = self::validateModes($doc['modes'] ?? []);
         self::prefixErrors('modes', $e, $errors);

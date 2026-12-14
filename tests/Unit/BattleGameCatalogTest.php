@@ -248,6 +248,25 @@ final class BattleGameCatalogTest extends TestCase
         $this->assertArrayHasKey('core.uneven_ok', BattleGameCatalog::validateCore(['title' => 'x', 'uneven_ok' => 'maybe'])[1]);
     }
 
+    /** Review M2: a Markdown field under the character cap can still overflow a TEXT column in bytes. */
+    public function testCoreMarkdownByteLimitForWideCharacters(): void
+    {
+        $err = BattleGameCatalog::validateCore(['title' => 'x', 'rules_md' => str_repeat("\u{1F600}", 20000)])[1];
+        $this->assertArrayHasKey('core.rules_md', $err);
+        $this->assertArrayNotHasKey('core.rules_md', BattleGameCatalog::validateCore(['title' => 'x', 'rules_md' => str_repeat("\u{1F600}", 10000)])[1]);
+    }
+
+    /** Review N6: a list posted as a non-array is an error, not "delete every row". */
+    public function testListPostedAsNonArrayIsAnError(): void
+    {
+        foreach (['teams', 'roles', 'modes', 'tags', 'purposes'] as $list) {
+            $r = BattleGameCatalog::validateDocument(['core' => ['title' => 'x'], $list => 'x'], []);
+            $this->assertSame('Bad list.', $r['errors'][$list] ?? null, $list);
+        }
+        $this->assertSame([], BattleGameCatalog::validateDocument(['core' => ['title' => 'x']], [])['errors']);
+        $this->assertSame([], BattleGameCatalog::validateDocument(['core' => ['title' => 'x'], 'teams' => []], [])['errors']);
+    }
+
     public function testCoreControlCharactersRemoved(): void
     {
         [$clean] = BattleGameCatalog::validateCore(['title' => "A\x00B\x07C\tD"]);

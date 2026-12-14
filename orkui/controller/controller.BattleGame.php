@@ -35,6 +35,18 @@ class Controller_BattleGame extends Controller
         $this->data['page_title_verbatim'] = true;
     }
 
+    /** The `page` query parameter as a safe page number: 1 to 100000 (a huge value once overflowed into a float). */
+    public static function pageParam($raw): int
+    {
+        return max(1, min(100000, is_scalar($raw) ? (int) $raw : 1));
+    }
+
+    /** The id in `BattleGame/game/12` or `BattleGame/edit/12/anything`: the leading digits only, else 0. */
+    public static function idParam($p): int
+    {
+        return (int) strtok((string) $p, '/');
+    }
+
     private function uid(): int
     {
         return isset($this->session->user_id) ? (int) $this->session->user_id : 0;
@@ -68,7 +80,7 @@ class Controller_BattleGame extends Controller
             return;
         }
         $limit = $this->BattleGame->limits()['page_size'];
-        $page  = max(1, (int) ($_GET['page'] ?? 1));
+        $page  = self::pageParam($_GET['page'] ?? 1);
         $mine  = $this->BattleGame->list_mine($uid, ($page - 1) * $limit, $limit);
         $this->data['Mine']     = (int) $mine['Status'] === 0 ? $mine : ['Rows' => [], 'Total' => 0];
         $this->data['Page']     = $page;
@@ -109,7 +121,7 @@ class Controller_BattleGame extends Controller
         if ($this->disabled()) {
             return;
         }
-        $id = (int) preg_replace('/[^0-9]/', '', (string) $p);
+        $id = self::idParam($p);
         if (!$this->require_login('BattleGame/edit/' . $id)) {
             return;
         }
@@ -138,7 +150,7 @@ class Controller_BattleGame extends Controller
         if ($this->disabled()) {
             return;
         }
-        $id = (int) preg_replace('/[^0-9]/', '', (string) $p);
+        $id = self::idParam($p);
         $r  = $this->BattleGame->get($id, $this->uid());
         if ((int) $r['Status'] !== 0) {
             $this->data['Error'] = 'Battle game not found.';

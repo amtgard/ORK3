@@ -1,5 +1,5 @@
 /*
- * BattleGameCore: pure-logic helpers for the battle game form. No DOM access.
+ * BglCore (window.BglCore): pure-logic helpers for the battle game form. No DOM access.
  *
  * deriveTotals, summaryLine and applyModeDefaults mirror BattleGameCatalog in PHP, and the two are
  * held to the same fixtures (tests/fixtures/battlegames/*.json). Change one, change the other.
@@ -7,7 +7,7 @@
  */
 (function (root, factory) {
     if (typeof module === 'object' && module.exports) module.exports = factory();
-    else root.BattleGameCore = factory();
+    else root.BglCore = factory();
 })(this, function () {
     'use strict';
 
@@ -380,8 +380,49 @@
         return out;
     }
 
+    // ------------------------------------------------------------ form helpers
+
+    /** Fields an Undo may revert: those the mode defaults set (applied) that still hold that value. */
+    function undoableFields(core, applied) {
+        var out = [];
+        if (!applied || !core) return out;
+        Object.keys(applied).forEach(function (f) { if (core[f] === applied[f]) out.push(f); });
+        return out;
+    }
+
+    /** Counts edits so a save can tell whether the user typed while it was in flight. */
+    function editTracker() {
+        var seq = 0;
+        return {
+            touch: function () { seq++; },
+            mark: function () { return seq; },
+            settled: function (marked) { return seq === marked; }
+        };
+    }
+
+    /** How the form should treat an Ajax save response: saved | stale | csrf | errors | error. */
+    function saveOutcome(r) {
+        if (!r || typeof r !== 'object') return 'error';
+        if (r.status === 0) return 'saved';
+        if (r.stale) return 'stale';
+        if (r.csrf) return 'csrf';
+        if (r.errors) return 'errors';
+        return 'error';
+    }
+
+    /** Split error paths by whether their control is on screen (isHidden(path) is the caller's test). */
+    function partitionErrors(errors, isHidden) {
+        var out = { visible: [], hidden: [] };
+        Object.keys(errors || {}).forEach(function (path) { (isHidden(path) ? out.hidden : out.visible).push(path); });
+        return out;
+    }
+
     return {
         UNSET: UNSET,
+        undoableFields: undoableFields,
+        editTracker: editTracker,
+        saveOutcome: saveOutcome,
+        partitionErrors: partitionErrors,
         deriveTotals: deriveTotals,
         summaryLine: summaryLine,
         applyModeDefaults: applyModeDefaults,

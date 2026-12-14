@@ -33,3 +33,24 @@ Where the plan and README disagree the README wins; where either disagrees with 
 - Class restrictions show as "Class" plus the (empty) subject on the read view; the class name is not resolved there. The form picks the class from a list.
 - The view page has an empty `#bgl-layouts` container for phase 6.
 - `layoutRefsCleared()` returns 0 until phase 6.
+
+### Review fixes (phase 1 review, commit "Battle games: review fixes (phase 1)")
+
+All eight minors and all six nits were fixed. Regression tests came first where the fix is behavioural.
+
+- **M1** `inlineImage` no longer calls the guarded `inlineLink`; test `testRenderMarkdownImageWithBadTargetRaisesNoWarning` turns warnings into exceptions.
+- **M2** `cleanField` (`md`) refuses text over 65,535 bytes with "This text is too long to store. Shorten it." Test in `BattleGameCatalogTest`.
+- **M3** `showErrors` reports errors on hidden controls in the status line (with the field label) and un-hides the field's "kept" note. Pure part: `BglCore.partitionErrors`.
+- **M4** `post()` no longer overwrites the token. A `csrf` response (`BglCore.saveOutcome`) shows a "Session expired" alert and reloads.
+- **M5** `BglCore.editTracker` counts edits; a save only clears `dirty` when nothing changed while it was in flight ("Saved (you have newer changes)" otherwise).
+- **M6** Chose the client-side option: after a successful create the form calls `get` and adopts the server's credits and (normalised) tags, unless the user has typed since. `update` is unchanged, so removing every credit on an existing game still works.
+- **M7** `Controller_BattleGame::pageParam()` clamps `page` to 1..100000.
+- **M8** Renamed the export to `root.BglCore` / `window.BglCore` (matches README 5.1, which needed no change). No plan file named the old global.
+- **N1** `[hidden]` rule is now `.bgl-root [hidden]`.
+- **N2** Deviation from the suggested fix: the status line toggles `bgl-status-err` (light and dark rules), not `bgl-err`, because `clearErrors()` empties and hides every `.bgl-err`, which would wipe the status line.
+- **N3** Markdown link titles are dropped (README 5.9: no native tooltips).
+- **N4** Undo keeps a field-to-value map across mode ticks and reverts only fields still holding the auto-filled value (`BglCore.undoableFields`).
+- **N5** `Controller_BattleGame::idParam()` takes the leading segment (`12/34` is game 12).
+- **N6** `validateDocument` answers `<list>: Bad list.` for a list posted as a non-array (a missing key still means "no change" by design).
+
+Tests added: `tests/js/bgl-core.review.test.js` (5), plus cases in `BattleGamePureTest` and `BattleGameCatalogTest`. The form changes were also driven in headless Chrome against a stubbed endpoint (create, sync after create, a hidden-field error).

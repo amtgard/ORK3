@@ -6,7 +6,7 @@
 (function () {
     'use strict';
     var cfg = window.BglConfig || {};
-    var C = window.BattleGameCore;
+    var C = window.BglCore;
     var cat = cfg.catalog;
     if (!cfg || !C || !cat) return;
 
@@ -82,7 +82,8 @@
     var pathCtl = {};       // error path -> element
     var refSelects = [];    // [{sel, list, row, field}]
     var sectionEls = {};
-    var modeBox, modeNote, undoModes = null;
+    var modeBox, modeNote, tagBox, undoApplied = null;
+    var edits = C.editTracker();
     var summaryTimer = null;
 
     function mk(tag, attrs, kids) {
@@ -99,10 +100,10 @@
         return e;
     }
 
-    function dirty() { state.dirty = true; scheduleSummary(); }
+    function dirty() { state.dirty = true; edits.touch(); scheduleSummary(); }
     function setStatus(msg, isErr) {
         statusEl.textContent = msg || '';
-        statusEl.style.color = isErr ? '#b42318' : '';
+        statusEl.classList.toggle('bgl-status-err', !!isErr);
     }
 
     function enumMap(constName) {
@@ -128,7 +129,7 @@
      */
     function control(spec, id, value, onChange) {
         var s = C.specOf(spec), el, input, get, set;
-        function fire() { state.dirty = true; if (onChange) onChange(get()); scheduleSummary(); }
+        function fire() { state.dirty = true; edits.touch(); if (onChange) onChange(get()); scheduleSummary(); }
         if (s.type === 'text' || s.type === 'url') {
             input = el = mk('input', { type: s.type === 'url' ? 'url' : 'text', id: id, maxlength: s.max, oninput: fire });
             get = function () { return input.value; };
@@ -388,15 +389,19 @@
         lists.modes.sort(function (a, b) { return Object.keys(cat.MODES).indexOf(a.mode) - Object.keys(cat.MODES).indexOf(b.mode); });
         var res = C.applyModeDefaults(core, lists.modes, cat);
         var names = Object.keys(res.set);
-        undoModes = names.length ? names.slice() : null;
+        // Remember what the defaults set (across ticks) so Undo reverts only what is still untouched.
+        if (names.length) {
+            undoApplied = undoApplied || {};
+            names.forEach(function (f) { undoApplied[f] = res.set[f]; });
+        }
         names.forEach(function (f) { setCore(f, res.set[f]); });
         renderModes();
         modeNote.textContent = '';
         if (names.length) {
             modeNote.appendChild(document.createTextNode('Set by your modes: ' + names.map(function (f) { return LABELS[f] || f; }).join(', ') + '. '));
             modeNote.appendChild(mk('button', { type: 'button', class: 'bgl-linkbtn', text: 'Undo', onclick: function () {
-                (undoModes || []).forEach(function (f) { setCore(f, 'unset'); });
-                undoModes = null; modeNote.textContent = ''; refreshVisibility(); dirty();
+                C.undoableFields(core, undoApplied).forEach(function (f) { setCore(f, 'unset'); });
+                undoApplied = null; modeNote.textContent = ''; refreshVisibility(); dirty();
             } }));
             if (res.mixed.length) {
                 modeNote.appendChild(document.createTextNode(' Allowed in some modes: ' + res.mixed.map(function (f) { return LABELS[f] || f; }).join(', ') + '.'));
@@ -769,7 +774,7 @@
                     el.appendChild(pb); renderPurposes(pc);
                 } else if (l === 'tags') {
                     var tb = mk('div', { class: 'bgl-field' }, [mk('span', { class: 'bgl-label', text: 'Tags' })]);
-                    var tc = mk('div'); tb.appendChild(tc); el.appendChild(tb); renderTags(tc);
+                    var tc = mk('div'); tagBox = tc; tb.appendChild(tc); el.appendChild(tb); renderTags(tc);
                 } else {
                     el.appendChild(buildListSection(l));
                 }
@@ -791,8 +796,7 @@
         Object.keys(data).forEach(function (k) { fd.append(k, data[k]); });
         return fetch(cfg.uir + 'BattleGameAjax/' + action, {
             method: 'POST', body: fd, credentials: 'same-origin', headers: { 'X-CSRF-Token': cfg.csrf || '' }
-        }).then(function (r) { return r.json(); }).catch(function () { return { status: 1, error: 'Network problem. Try again.' }; })
-            .then(function (j) { if (j && j.csrf) cfg.csrf = j.csrf; return j; });
+        }).then(function (r) { return r.json(); }).catch(function () { return { status: 1, error: 'Network problem. Try again.' }; });
     }
 
     function rowOut(list, row) {
@@ -844,7 +848,18 @@
     function showErrors(errors) {
         clearErrors();
         var first = null, unplaced = [];
-        Object.keys(errors).forEach(function (path) {
+        // A control can be hidden by a choice above it (its value is kept): say so in the status line
+        // and un-hide its "kept" note instead of pointing at nothing.
+        var parts = C.partitionErrors(errors, function (path) {
+            var t = findTarget(path);
+            return !!(t && t.el.closest('[hidden]'));
+        });
+        parts.hidden.forEach(function (path) {
+            var field = path.replace(/^core\./, '');
+            unplaced.push((LABELS[field] || field) + ': ' + errors[path]);
+            if (coreCtl[field]) coreCtl[field].kept.hidden = false;
+        });
+        parts.visible.forEach(function (path) {
             var t = findTarget(path);
             if (!t) { unplaced.push(errors[path]); return; }
             if (!placeError(t, errors[path])) unplaced.push(errors[path]);
@@ -883,29 +898,56 @@
         var isNew = state.id == null;
         var data = { game: JSON.stringify(buildDoc()) };
         if (!isNew) { data.id = state.id; data.rev = state.rev; }
+        var seq = edits.mark();
         post(isNew ? 'create' : 'update', data).then(function (r) {
             state.saving = false; saveBtn.disabled = false;
-            if (r.status === 0) {
+            var outcome = C.saveOutcome(r);
+            if (outcome === 'saved') {
                 clearErrors();
                 if (isNew) { state.id = r.id; }
                 state.rev = r.rev;
                 adoptIds(r.ids);
                 Object.keys(cat.CHILD_LISTS).forEach(renderList);
-                state.dirty = false;
-                setStatus('Saved');
+                // Edits made while the request was in flight were not sent: stay dirty for them.
+                state.dirty = !edits.settled(seq);
+                setStatus(state.dirty ? 'Saved (you have newer changes)' : 'Saved');
                 if (isNew && window.history && history.replaceState) history.replaceState(null, '', cfg.uir + 'BattleGame/edit/' + state.id);
+                if (isNew) syncWithServer(seq);
                 return;
             }
-            if (r.stale) {
+            if (outcome === 'stale') {
                 setStatus('');
-                var msg = r.error || 'This game was changed somewhere else.';
-                if (window.orkAlert) {
-                    window.orkAlert({ title: 'Changed elsewhere', body: msg, confirmLabel: 'Reload' }).then(function () { state.dirty = false; location.reload(); });
-                } else { state.dirty = false; location.reload(); }
+                reloadAfter({ title: 'Changed elsewhere', body: r.error || 'This game was changed somewhere else.' });
                 return;
             }
-            if (r.errors) { showErrors(r.errors); return; }
+            if (outcome === 'csrf') {
+                setStatus('');
+                reloadAfter({ title: 'Session expired', body: r.error || 'Your session expired. Reload the page and try again.' });
+                return;
+            }
+            if (outcome === 'errors') { showErrors(r.errors); return; }
             setStatus(r.error || 'Could not save.', true);
+        });
+    }
+
+    function reloadAfter(opts) {
+        function go() { state.dirty = false; location.reload(); }
+        if (window.orkAlert) {
+            window.orkAlert({ title: opts.title, body: opts.body, confirmLabel: 'Reload' }).then(go);
+        } else { go(); }
+    }
+
+    // After a create the server may hold rows the form never posted (the default credit) or a normalised
+    // copy of the tags. Fetch the game and adopt those, unless the user has already typed more.
+    function syncWithServer(seq) {
+        post('get', { id: state.id }).then(function (r) {
+            if (!r || r.status !== 0 || !r.game || !edits.settled(seq)) return;
+            lists.credits = (r.game.credits || []).map(function (c) { var o = {}; Object.keys(c).forEach(function (k) { o[k] = c[k]; }); return o; });
+            renderList('credits');
+            lists.tags = (r.game.tags || []).slice();
+            if (tagBox) renderTags(tagBox);
+            state.rev = r.game.rev;
+            state.dirty = false;
         });
     }
 
