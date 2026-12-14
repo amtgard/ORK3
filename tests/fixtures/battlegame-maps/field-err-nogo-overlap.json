@@ -1,0 +1,97 @@
+{
+  "name": "No-go zone over playable cells",
+  "kind": "field",
+  "doc": {
+    "schema": 1,
+    "kind": "field",
+    "cell_ft": 5,
+    "grid": {
+      "w": 20,
+      "h": 14
+    },
+    "north": 0,
+    "playable": [
+      [
+        2,
+        2,
+        17
+      ],
+      [
+        3,
+        2,
+        17
+      ],
+      [
+        4,
+        2,
+        17
+      ],
+      [
+        5,
+        2,
+        17
+      ],
+      [
+        6,
+        2,
+        17
+      ],
+      [
+        7,
+        2,
+        17
+      ],
+      [
+        8,
+        2,
+        17
+      ],
+      [
+        9,
+        2,
+        17
+      ],
+      [
+        10,
+        2,
+        17
+      ],
+      [
+        11,
+        2,
+        17
+      ]
+    ],
+    "nogo": [
+      {
+        "id": "n1",
+        "name": "Pit",
+        "note": "",
+        "runs": [
+          [
+            5,
+            4,
+            6
+          ]
+        ]
+      }
+    ],
+    "layers": [
+      {
+        "id": "terrain",
+        "elements": []
+      },
+      {
+        "id": "features",
+        "elements": []
+      }
+    ],
+    "labels": []
+  },
+  "expect": {
+    "errors": [
+      "nogo_overlap nogo[0]"
+    ],
+    "warnings": []
+  }
+}

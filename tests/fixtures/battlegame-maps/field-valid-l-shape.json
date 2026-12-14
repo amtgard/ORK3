@@ -1,0 +1,185 @@
+{
+  "name": "L-shaped field with a parking lot no-go zone",
+  "kind": "field",
+  "doc": {
+    "schema": 1,
+    "kind": "field",
+    "cell_ft": 5,
+    "grid": {
+      "w": 24,
+      "h": 16
+    },
+    "north": 0,
+    "playable": [
+      [
+        2,
+        2,
+        21
+      ],
+      [
+        3,
+        2,
+        21
+      ],
+      [
+        4,
+        2,
+        21
+      ],
+      [
+        5,
+        2,
+        21
+      ],
+      [
+        6,
+        2,
+        9
+      ],
+      [
+        7,
+        2,
+        9
+      ],
+      [
+        8,
+        2,
+        9
+      ],
+      [
+        9,
+        2,
+        9
+      ],
+      [
+        10,
+        2,
+        9
+      ],
+      [
+        11,
+        2,
+        9
+      ],
+      [
+        12,
+        2,
+        9
+      ],
+      [
+        13,
+        2,
+        9
+      ]
+    ],
+    "nogo": [
+      {
+        "id": "n1",
+        "name": "Parking lot",
+        "note": "Cars. Stay out.",
+        "runs": [
+          [
+            14,
+            0,
+            5
+          ],
+          [
+            15,
+            0,
+            5
+          ]
+        ]
+      }
+    ],
+    "layers": [
+      {
+        "id": "terrain",
+        "elements": []
+      },
+      {
+        "id": "features",
+        "elements": [
+          {
+            "id": "e1",
+            "type": "tree",
+            "shape": {
+              "kind": "point",
+              "x": 12,
+              "y": 3
+            }
+          },
+          {
+            "id": "e2",
+            "type": "fence",
+            "shape": {
+              "kind": "line",
+              "points": [
+                [
+                  10,
+                  6
+                ],
+                [
+                  10,
+                  14
+                ]
+              ]
+            },
+            "name": "Chain fence"
+          }
+        ]
+      }
+    ],
+    "labels": [
+      {
+        "id": "l1",
+        "text": "Field 3",
+        "at": [
+          18.0,
+          2.5
+        ],
+        "size": "l",
+        "rot": 0
+      },
+      {
+        "id": "l2",
+        "text": "Gate",
+        "at": [
+          -3.0,
+          10.0
+        ],
+        "size": "s",
+        "rot": 0,
+        "leader": {
+          "to": [
+            6.0,
+            10.0
+          ],
+          "arrow": true
+        }
+      },
+      {
+        "id": "l3",
+        "text": "Old oak",
+        "attach": "e1",
+        "offset": [
+          0.0,
+          -1.0
+        ],
+        "size": "s",
+        "rot": 0
+      }
+    ]
+  },
+  "expect": {
+    "errors": [],
+    "warnings": [],
+    "summary": {
+      "grid_w": 24,
+      "grid_h": 16,
+      "playable_cells": 144,
+      "nogo_cells": 12,
+      "element_count": 2,
+      "label_count": 3
+    }
+  }
+}

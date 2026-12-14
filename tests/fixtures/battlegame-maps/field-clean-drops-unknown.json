@@ -1,0 +1,134 @@
+{
+  "name": "Unknown keys are dropped",
+  "kind": "field",
+  "doc": {
+    "schema": 1,
+    "kind": "field",
+    "cell_ft": 5,
+    "grid": {
+      "w": 20,
+      "h": 14,
+      "zzz_grid": 2
+    },
+    "north": 0,
+    "playable": [
+      [
+        2,
+        2,
+        17
+      ],
+      [
+        3,
+        2,
+        17
+      ],
+      [
+        4,
+        2,
+        17
+      ],
+      [
+        5,
+        2,
+        17
+      ],
+      [
+        6,
+        2,
+        17
+      ],
+      [
+        7,
+        2,
+        17
+      ],
+      [
+        8,
+        2,
+        17
+      ],
+      [
+        9,
+        2,
+        17
+      ],
+      [
+        10,
+        2,
+        17
+      ],
+      [
+        11,
+        2,
+        17
+      ]
+    ],
+    "nogo": [
+      {
+        "id": "n1",
+        "name": "Pit",
+        "note": "",
+        "runs": [
+          [
+            0,
+            0,
+            3
+          ]
+        ],
+        "zzz_nogo": 1
+      }
+    ],
+    "layers": [
+      {
+        "id": "terrain",
+        "elements": [],
+        "zzz_layer": 1
+      },
+      {
+        "id": "features",
+        "elements": [
+          {
+            "id": "e1",
+            "type": "tree",
+            "shape": {
+              "kind": "point",
+              "x": 5,
+              "y": 5,
+              "zzz_shape": 3
+            },
+            "zzz_el": 4
+          }
+        ]
+      }
+    ],
+    "labels": [
+      {
+        "id": "l1",
+        "text": "Hi",
+        "at": [
+          2.0,
+          2.0
+        ],
+        "zzz_label": 5,
+        "leader": {
+          "to": [
+            4.0,
+            4.0
+          ],
+          "zzz_leader": 6
+        }
+      }
+    ],
+    "zzz_root": 1
+  },
+  "expect": {
+    "errors": [],
+    "warnings": [],
+    "summary": {
+      "playable_cells": 160,
+      "nogo_cells": 4,
+      "element_count": 1,
+      "label_count": 1
+    }
+  }
+}

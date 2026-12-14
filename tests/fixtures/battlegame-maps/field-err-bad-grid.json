@@ -1,0 +1,84 @@
+{
+  "name": "Grid narrower than 4",
+  "kind": "field",
+  "doc": {
+    "schema": 1,
+    "kind": "field",
+    "cell_ft": 5,
+    "grid": {
+      "w": 3,
+      "h": 14
+    },
+    "north": 0,
+    "playable": [
+      [
+        2,
+        2,
+        17
+      ],
+      [
+        3,
+        2,
+        17
+      ],
+      [
+        4,
+        2,
+        17
+      ],
+      [
+        5,
+        2,
+        17
+      ],
+      [
+        6,
+        2,
+        17
+      ],
+      [
+        7,
+        2,
+        17
+      ],
+      [
+        8,
+        2,
+        17
+      ],
+      [
+        9,
+        2,
+        17
+      ],
+      [
+        10,
+        2,
+        17
+      ],
+      [
+        11,
+        2,
+        17
+      ]
+    ],
+    "nogo": [],
+    "layers": [
+      {
+        "id": "terrain",
+        "elements": []
+      },
+      {
+        "id": "features",
+        "elements": []
+      }
+    ],
+    "labels": []
+  },
+  "expect": {
+    "errors": [
+      "bad_grid grid"
+    ],
+    "warnings": []
+  }
+}

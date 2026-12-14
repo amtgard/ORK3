@@ -1,0 +1,67 @@
+{
+  "name": "Two separate playable blocks",
+  "kind": "field",
+  "doc": {
+    "schema": 1,
+    "kind": "field",
+    "cell_ft": 5,
+    "grid": {
+      "w": 20,
+      "h": 14
+    },
+    "north": 0,
+    "playable": [
+      [
+        2,
+        2,
+        5
+      ],
+      [
+        2,
+        10,
+        13
+      ],
+      [
+        3,
+        2,
+        5
+      ],
+      [
+        3,
+        10,
+        13
+      ],
+      [
+        4,
+        2,
+        5
+      ],
+      [
+        4,
+        10,
+        13
+      ]
+    ],
+    "nogo": [],
+    "layers": [
+      {
+        "id": "terrain",
+        "elements": []
+      },
+      {
+        "id": "features",
+        "elements": []
+      }
+    ],
+    "labels": []
+  },
+  "expect": {
+    "errors": [],
+    "warnings": [
+      "playable_disconnected playable"
+    ],
+    "summary": {
+      "playable_cells": 24
+    }
+  }
+}

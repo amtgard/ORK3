@@ -1,0 +1,52 @@
+{
+  "name": "Playable cells touch the canvas edge",
+  "kind": "field",
+  "doc": {
+    "schema": 1,
+    "kind": "field",
+    "cell_ft": 5,
+    "grid": {
+      "w": 20,
+      "h": 14
+    },
+    "north": 0,
+    "playable": [
+      [
+        2,
+        0,
+        5
+      ],
+      [
+        3,
+        0,
+        5
+      ],
+      [
+        4,
+        0,
+        5
+      ]
+    ],
+    "nogo": [],
+    "layers": [
+      {
+        "id": "terrain",
+        "elements": []
+      },
+      {
+        "id": "features",
+        "elements": []
+      }
+    ],
+    "labels": []
+  },
+  "expect": {
+    "errors": [],
+    "warnings": [
+      "playable_on_edge playable"
+    ],
+    "summary": {
+      "playable_cells": 18
+    }
+  }
+}

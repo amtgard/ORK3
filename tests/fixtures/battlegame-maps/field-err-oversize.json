@@ -1,0 +1,11 @@
+{
+  "name": "Over the size cap",
+  "kind": "field",
+  "raw": "@oversize",
+  "expect": {
+    "errors": [
+      "too_large"
+    ],
+    "warnings": []
+  }
+}
