@@ -15,7 +15,7 @@
 class Controller_BattleGameAjax extends Controller
 {
     /** Read-only actions, exempt from the CSRF check. BattleGamePureTest pins this list. */
-    private const CSRF_EXEMPT = ['get', 'preview_md'];
+    private const CSRF_EXEMPT = ['get', 'preview_md', 'search', 'tags'];
 
     public function __construct($call = null, $id = null)
     {
@@ -126,11 +126,94 @@ class Controller_BattleGameAjax extends Controller
     // Actions
     // -----------------------------------------------------------------------
 
-    /** POST id. Read-only: anyone who may view the game. */
+    /**
+     * POST id or slug. Read-only: anyone who may view the game. A slug opens the game through its share
+     * link. The owner's payload carries share_url (never the bare slug); nobody else gets either.
+     */
     public function get($p = null)
     {
-        $id = (int) ($_POST['id'] ?? 0);
-        $this->jsonOut($this->wireFromDomain($this->BattleGame->get($id, $this->sessionUid(), null)));
+        $this->jsonOut($this->getBody());
+    }
+
+    private function getBody(): array
+    {
+        $id   = (int) ($_POST['id'] ?? 0);
+        $slug = null;
+        $raw  = $_POST['slug'] ?? null;
+        if (is_string($raw) && $raw !== '') {
+            $row = $this->BattleGame->get_by_slug($raw);
+            if ($row === null) {
+                return ['status' => 1, 'error' => 'Battle game not found.'];
+            }
+            $id   = (int) $row['battlegame_id'];
+            $slug = $raw;
+        }
+        $body = $this->wireFromDomain($this->BattleGame->get($id, $this->sessionUid(), $slug));
+        if (($body['status'] ?? 1) === 0) {
+            $own = $body['game']['share_slug'] ?? null;
+            if (array_key_exists('share_slug', $body['game'])) {
+                $body['game']['share_url'] = is_string($own) && $own !== '' ? $this->BattleGame->share_url($own) : null;
+                unset($body['game']['share_slug']);
+            }
+        }
+        return $body;
+    }
+
+    /** POST the library filters (README names), page, per_page. Read-only. */
+    public function search($p = null)
+    {
+        $this->jsonOut($this->searchBody());
+    }
+
+    private function searchBody(): array
+    {
+        $viewer = $this->BattleGame->viewer($this->sessionUid());
+        return $this->wireFromDomain($this->BattleGame->search($viewer, $_POST));
+    }
+
+    /** POST prefix. Read-only: tags of games the caller can see. */
+    public function tags($p = null)
+    {
+        $this->jsonOut($this->tagsBody());
+    }
+
+    private function tagsBody(): array
+    {
+        $prefix = $_POST['prefix'] ?? '';
+        $viewer = $this->BattleGame->viewer($this->sessionUid());
+        return $this->wireFromDomain($this->BattleGame->tag_suggest($viewer, is_string($prefix) ? $prefix : ''));
+    }
+
+    /** POST id, visibility. Owner only. A refused share answers {status:1, error, problems} or {errors}. */
+    public function set_visibility($p = null)
+    {
+        $uid = $this->requireLogin();
+        $this->jsonOut($this->setVisibilityBody($uid));
+    }
+
+    private function setVisibilityBody(int $uid): array
+    {
+        $vis = $_POST['visibility'] ?? '';
+        return $this->wireFromDomain($this->BattleGame->set_visibility((int) ($_POST['id'] ?? 0), $uid, is_string($vis) ? $vis : ''));
+    }
+
+    /** POST id, mode (on | off | regenerate). Owner only. Answers share_url, null when off. */
+    public function share_link($p = null)
+    {
+        $uid = $this->requireLogin();
+        $this->jsonOut($this->shareLinkBody($uid));
+    }
+
+    private function shareLinkBody(int $uid): array
+    {
+        $mode = $_POST['mode'] ?? '';
+        $body = $this->wireFromDomain($this->BattleGame->set_share_link((int) ($_POST['id'] ?? 0), $uid, is_string($mode) ? $mode : ''));
+        if (($body['status'] ?? 1) === 0) {
+            $slug = $body['slug'] ?? null;
+            unset($body['slug']);
+            $body['share_url'] = is_string($slug) && $slug !== '' ? $this->BattleGame->share_url($slug) : null;
+        }
+        return $body;
     }
 
     /** POST md: Markdown to HTML for the editor's preview. Signed in; capped at md_chars. */

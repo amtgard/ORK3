@@ -262,7 +262,7 @@ final class BattleGamePureTest extends TestCase
 
     public function testCsrfExemptPinned(): void
     {
-        $this->assertSame(['get', 'preview_md'], (new ReflectionClass($this->ajax()))->getConstant('CSRF_EXEMPT'));
+        $this->assertSame(['get', 'preview_md', 'search', 'tags'], (new ReflectionClass($this->ajax()))->getConstant('CSRF_EXEMPT'));
     }
 
     public function testDecideCsrf(): void
@@ -271,6 +271,11 @@ final class BattleGamePureTest extends TestCase
         // Read-only actions are exempt, signed in or not, with or without a header.
         $this->assertNull($this->callPrivate('decideCsrf', ['get', 5, null, $token]));
         $this->assertNull($this->callPrivate('decideCsrf', ['preview_md', 5, 'wrong', $token]));
+        $this->assertNull($this->callPrivate('decideCsrf', ['search', 5, null, $token]));
+        $this->assertNull($this->callPrivate('decideCsrf', ['tags', 5, null, $token]));
+        // Sharing changes state, so it is not exempt.
+        $this->assertSame(3, $this->callPrivate('decideCsrf', ['set_visibility', 5, null, $token])['status']);
+        $this->assertSame(3, $this->callPrivate('decideCsrf', ['share_link', 5, 'wrong', $token])['status']);
         // Signed out: login check answers later.
         $this->assertNull($this->callPrivate('decideCsrf', ['create', 0, null, '']));
         // Signed in: header must match.
@@ -304,7 +309,7 @@ final class BattleGamePureTest extends TestCase
 
     public function testControllerHelpersAreNotRoutable(): void
     {
-        foreach (['jsonOut', 'requireLogin', 'decideCsrf', 'wireFromDomain', 'gameField', 'sessionUid'] as $m) {
+        foreach (['jsonOut', 'requireLogin', 'decideCsrf', 'wireFromDomain', 'gameField', 'sessionUid', 'getBody', 'searchBody', 'tagsBody', 'setVisibilityBody', 'shareLinkBody'] as $m) {
             $this->assertTrue((new ReflectionMethod($this->ajax(), $m))->isPrivate(), $m);
         }
         $public = array_map(
@@ -312,6 +317,6 @@ final class BattleGamePureTest extends TestCase
             array_filter((new ReflectionClass($this->ajax()))->getMethods(ReflectionMethod::IS_PUBLIC), static fn($m) => $m->getDeclaringClass()->getName() === Controller_BattleGameAjax::class)
         );
         sort($public);
-        $this->assertSame(['__construct', 'create', 'delete', 'get', 'preview_md', 'update'], $public);
+        $this->assertSame(['__construct', 'create', 'delete', 'get', 'preview_md', 'search', 'set_visibility', 'share_link', 'tags', 'update'], $public);
     }
 }

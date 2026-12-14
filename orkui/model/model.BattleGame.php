@@ -58,6 +58,42 @@ class Model_BattleGame extends Model
         return $this->game()->listMine($uid, $offset, $limit);
     }
 
+    public function set_visibility(int $id, int $uid, string $visibility): array
+    {
+        return $this->game()->setVisibility($id, $uid, $visibility);
+    }
+
+    public function set_share_link(int $id, int $uid, string $mode): array
+    {
+        return $this->game()->setShareLink($id, $uid, $mode);
+    }
+
+    public function get_by_slug(string $slug): ?array
+    {
+        return $this->game()->getBySlug($slug);
+    }
+
+    public function search(array $viewer, array $filters, int $offset = 0, int $limit = 25): array
+    {
+        return $this->game()->search($viewer, $filters, $offset, $limit);
+    }
+
+    public function tag_suggest(array $viewer, string $prefix): array
+    {
+        return $this->game()->tagSuggest($viewer, $prefix);
+    }
+
+    public function scope_label(array $row): string
+    {
+        return $this->game()->scopeLabel($row);
+    }
+
+    /** The absolute-from-the-UI URL of a share link (the same base Survey uses). */
+    public function share_url(string $slug): string
+    {
+        return (defined('UIR') ? UIR : 'index.php?Route=') . 'BattleGame/s/' . rawurlencode($slug);
+    }
+
     public function persona(int $uid): string
     {
         return $this->game()->persona($uid);
