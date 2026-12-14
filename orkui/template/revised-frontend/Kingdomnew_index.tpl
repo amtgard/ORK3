@@ -644,10 +644,10 @@
 						</div>
 						<div class="kn-sub-wrap" id="kn-sub-wrap" style="position:relative">
 							<button class="kn-view-btn" id="kn-sub-btn" title="Subscribe to calendar"
-								onclick="(function(btn){var p=document.getElementById('kn-sub-pop');var r=btn.getBoundingClientRect();p.style.top=(r.bottom+6)+'px';p.style.right=(window.innerWidth-r.right)+'px';var show=p.style.display==='none';p.style.setProperty('display',show?'block':'none','important');event.stopPropagation();})(this)">
+								onclick="(function(btn){var p=document.getElementById('kn-sub-pop');var r=btn.getBoundingClientRect();var show=p.style.display==='none';p.style.setProperty('display',show?'block':'none','important');var w=p.offsetWidth||280;p.style.top=(r.bottom+6)+'px';p.style.right='auto';p.style.left=Math.max(8,Math.min(r.right-w,window.innerWidth-w-8))+'px';event.stopPropagation();})(this)">
 								<i class="fas fa-rss"></i>
 							</button>
-							<div class="kn-sub-pop" id="kn-sub-pop" style="display:none;position:fixed;z-index:9000;background:var(--ork-card-bg,#fff);border:1px solid var(--ork-input-border,#c3ccd7);border-radius:8px;box-shadow:var(--ork-shadow-dropdown);padding:12px 14px;width:280px;font-size:13px;color:var(--ork-text,#2d3748)">
+							<div class="kn-sub-pop" id="kn-sub-pop" style="display:none;position:fixed;z-index:9000;background:var(--ork-card-bg,#fff);border:1px solid var(--ork-input-border,#c3ccd7);border-radius:8px;box-shadow:var(--ork-shadow-dropdown);padding:12px 14px;width:min(280px,calc(100vw - 16px));font-size:13px;color:var(--ork-text,#2d3748)">
 								<div class="kn-sub-pop-title"><i class="fas fa-calendar-check" style="margin-right:5px"></i>Subscribe to Events</div>
 								<div class="kn-sub-pop-row">
 									<input class="kn-sub-url-input" id="kn-sub-url-input" type="text"
